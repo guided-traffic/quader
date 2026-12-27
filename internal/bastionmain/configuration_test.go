@@ -179,7 +179,7 @@ func TestR_LIM_045_ABatchsUsageGoesToTheBuffer(t *testing.T) {
 	})
 	rec := Recognition{Bastion: "partners", BastionID: "b-1", Replica: "r-1", FromEgress: true} // from its networks: the rows count as named
 	bucket := now.Truncate(5 * time.Minute)
-	req := iface.DownloadsRequest{Usage: iface.UsageReport{BucketSeconds: 300, Rows: []iface.UsageRow{
+	req := iface.DownloadsRequest{Usage: iface.UsageReport{Stream: "0193a0c4-0000-4000-8000-000000000001", Sequence: 1, BucketSeconds: 300, Rows: []iface.UsageRow{
 		{BucketStart: bucket, Subject: "user:u-1", Credential: "tok-1", Repository: "web/npm", Rules: []string{"r-1"}, Requests: 5, Limited: map[string]int64{"cachedBytesPerHour": 1}},
 		{BucketStart: bucket, Subject: "technical_token:tt-1", Credential: "secret-1", Repository: "web/npm", Requests: 2, WouldLimit: map[string]int64{"requestsPerHour": 3}},
 		{BucketStart: bucket, Subject: "anonymous:198.51.100.7", Repository: "web/npm", Requests: 1},

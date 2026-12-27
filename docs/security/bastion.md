@@ -408,6 +408,7 @@ What each layer of the cache holds, and what protects it, without a cache key (t
 | Entries (content address, size, headers, repository, `validatedAt`) | `entries/` | HMAC-SHA-256 over every field and the cache key (`cache.Signer`); a record that fails, or carries no signature, is ignored, deleted and counted as `stale`. The key is required to serve with every backend ([Q-BAS-98](../spec/bastion.md#q-bas-98--every-cache-is-opened-with-a-signer-and-the-signing-key-is-required-for-every-backend)) | Deletes; cannot point an entry at other bytes, move it to another key, or extend its validity |
 | Artifact and document bytes | `sha256/`, `documents/` | the content address, checked while served by a verifying reader that withholds the last 64 KiB until the SHA-256 and the length match | Replaces: the next whole read aborts, deletes the object and the entry, and counts `quader_bastion_cache_corrupt_total`; the next request refetches. A range is answered through the verifying read of the whole object (Q-BAS-82, H-449), so it is verified too; the replacement stays until read (H-453) |
 | Access markers, modification times | `access/` | nothing | Steers the order of eviction (H-453) |
+| Markers of the running replicas | `running/` | nothing; empty | Adds one: the Bastion reports a loss, and "not downloaded for N days" judges nothing in its repositories for the rule's days. Removes one: the end of that replica without a drain goes unseen (R-BAS-140) |
 | The audit spool | `audit-spool/` | nothing; the files are events the main installation receives as reports of the Bastion's own token | Deletes events or adds events marked with the Bastion's registration (H-386's capability, from the bucket) |
 
 A fill is spooled to a temporary directory of the volume or the pod's `tmp` and committed under its address only after its digest
@@ -434,10 +435,11 @@ layout family by family is on the [developer page](../developer/bastion.md#the-c
 | Artifact and document bytes | encrypted, named by an HMAC of their digest under the name key; read as the copy of their content address, so the record must bind that digest before a byte leaves; then the verifying reader as without a key | Replaces or moves: refused at the record or at the first changed segment, before a byte of it leaves; the object and its entry are deleted and counted in `quader_bastion_cache_corrupt_total`. A range authenticates the segments of its window ([H-451](../spec/bastion.md#h-451--a-ranged-read-of-a-cached-artifact-is-not-verified) narrowed) |
 | Entries | encrypted, their plaintext the object's name and the signed entry, named by an HMAC of the cache key's hash | Moves or rewrites: refused, deleted, counted as `stale`. The entry is bound to its name besides its signature, so pointing one at other bytes needs the cache key besides the signing key ([H-387](../spec/bastion.md#h-387--the-signing-key-and-write-access-to-the-bastions-valkey-or-bucket-together-forge-answers-and-entries)) |
 | Access markers | empty objects named by their object's keyed name | Steers the order of eviction as without a key ([H-453](../spec/bastion.md#h-453--objects-and-markers-are-not-signed-a-replaced-object-is-found-only-when-it-is-read-and-markers-steer-eviction)) |
+| Markers of the running replicas | empty objects under `r/<replica>/<UUID of the start>` | As without a key |
 | The audit spool | encrypted and bound to its name `s/<replica>/<unix ms>` | Deletes events; a forged or moved file is refused, deleted and counted corrupt, so events can no longer be made up through the store (H-386's capability through the bucket); a copy of a genuine file put back is delivered again and records nothing, since the main installation holds its events' IDs until they expire ([Q-BAS-546](../spec/bastion.md#q-bas-546--a-spooled-download-event-carries-an-id-and-the-main-installation-records-each-id-once)) |
 | An object of another key or another tree put into the tree | refused for its key identifier (`unknown_key` counts as a refusal here: the tree holds only what its key wrote) | Deleted when read |
 
-A holder of the store learns sizes, counts, times, the key's identifier and the replica names of the spool's files
+A holder of the store learns sizes, counts, times, the key's identifier and the replica names of the spool's files and the markers
 ([H-1318](stored-content-visibility.md#h-1318--the-bastions-cache-shows-sizes-counts-and-times-and-stays-plain-without-a-key)). The key file is
 read once; no error, log line or metric names a byte of it, and a `sealer` renders its identifier only. With the volume backend the fills in
 progress are spooled on the pod's temporary volume, so the cache volume holds ciphertext only (Q-BAS-214). A new key is a new tree: the old
@@ -1000,13 +1002,8 @@ row, is set aside with `limits.usage.set_aside`; it never holds the replica's fl
 (R-LIM-028, R-LIM-045; until 2026-11-30 a report of the largest counts stopped every flush of the replica until a restart and, 30 days
 on, the cleanup). Bounded by 100,000 keys a flush (Q-LIM-308), sent in batches of at most 10,000 (Q-BAS-552), and those counts a row; the event budget (R-BAS-016) charges only a
 batch's events, so batches of usage alone come at any rate. No package closes it: the place names the Bastion, so a reader can tell whose
-word a row is.
-
-A replica with no one behind it counts usage twice, too. When the main installation took a batch and its answer never reached the replica
-(a connection cut or a client timeout after the intake handed the rows on), the replica hands that batch's part back to its buffer and
-sends it again with the next flush, so those rows are stored twice: at most 10,000 rows per lost answer (Q-BAS-552). Live since E9b
-(2026-11-26), per batch since Q-BAS-552. The counters are not affected, only the overview's rows at the Bastion's place; usage rows
-carry no ID that the intake could hold once, as spooled events do (Q-BAS-546).
+word a row is. A report sent again after a lost answer is stored once
+([Q-BAS-30161](../spec/bastion.md#q-bas-30161--a-usage-report-is-numbered-and-the-main-installation-takes-each-number-once)).
 
 ### H-2582 · A Bastion token moves the download statistics of the repositories its registration distributes
 

@@ -84,6 +84,8 @@ type Intake struct {
 
 	mu       sync.Mutex
 	prunedAt time.Time
+	// usagePrunedAt is when this replica last dropped the streams of usage reports that fell silent.
+	usagePrunedAt time.Time
 }
 
 // NewIntake returns the intake.
@@ -113,6 +115,9 @@ type Outcome struct {
 	// UsageDropped are the usage rows and overflow rows that broke a rule of R-LIM-045 (a subject, credential or repository that does
 	// not read, a time older than max_age) and were not stored.
 	UsageDropped int
+	// UsageRepeated is true for a usage report the intake took before (Q-BAS-30161): a resend after a lost answer. Nothing of it is
+	// stored again.
+	UsageRepeated bool
 	// Repeated events carry the ID of a spooled event the intake took before (Q-BAS-546): a spool line delivered again. They are not
 	// recorded, not counted for a link and not counted as dropped.
 	Repeated int
@@ -127,7 +132,8 @@ type Outcome struct {
 // of receipt, one older than max_age or one that breaks the contract of the event is dropped and counted. A batch that reports lost
 // events, or loses events here, writes one bastion.downloads.dropped with the total, so the loss is in the audit trail itself. The
 // usage and the state are stored whether or not downloads are recorded, after every refusal was decided, so a batch sent again after
-// a refusal is never counted twice. A spooled event whose ID the intake took before is a repeat and changes nothing (Q-BAS-546); the
+// a refusal is never counted twice; one sent again after an answer that was lost is not either, by the number of its usage report. A
+// spooled event whose ID the intake took before is a repeat and changes nothing (Q-BAS-546); the
 // IDs are kept after the last step that can fail, so a batch refused or failed here is taken whole when it is sent again. A report of
 // served downloads (R-BAS-140) that breaks its contract refuses the batch (422); one with rows costs the budget one unit; it moves the
 // items' statistics after every refusal was decided, whatever audit.record_downloads says, and its ID makes a resend count nothing twice.
@@ -172,7 +178,15 @@ func (in *Intake) Accept(ctx context.Context, rec Recognition, req iface.Downloa
 	if err != nil {
 		return Outcome{}, err
 	}
-	out := Outcome{Repeated: repeated, UsageDropped: in.acceptUsage(ctx, rec, req.Usage, now), Served: served}
+	// The last step that can fail: a batch refused or failed before it is sent again with a number that still counts.
+	fresh, err := in.takeUsage(ctx, rec, req.Usage, now)
+	if err != nil {
+		return Outcome{}, err
+	}
+	out := Outcome{Repeated: repeated, UsageRepeated: !fresh, Served: served}
+	if fresh {
+		out.UsageDropped = in.acceptUsage(ctx, rec, req.Usage, now)
+	}
 	in.noteLinks(events, now)
 	if !in.o.Record {
 		out.Disabled = true

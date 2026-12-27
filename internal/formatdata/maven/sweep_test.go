@@ -113,7 +113,7 @@ func TestR_MVN_009_ARepositoryABastionLeftUnreportedIsHeld(t *testing.T) {
 		t.Errorf("an overdue Bastion: %q", why)
 	}
 	lost := []q.BastionServedUnknownRow{{Bastion: "far", ReportedUs: now.Add(-time.Minute).UnixMicro(), LostUs: now.Add(-time.Hour).UnixMicro()}}
-	if why := heldReason(lost, now, start); !strings.Contains(why, "far") || !strings.Contains(why, "lost a download") {
+	if why := heldReason(lost, now, start); !strings.Contains(why, "far") || !strings.Contains(why, "lost its count of downloads") {
 		t.Errorf("a lost download: %q", why)
 	}
 }

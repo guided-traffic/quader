@@ -71,6 +71,18 @@ fold says how many. A version that was scheduled and is kept by the time it is d
 Settings › Cleanup rules** disables every rule and stops every open run at once: a waiting run ends at once, a running one before its next
 batch.
 
+## With a Bastion
+
+Downloads a [Bastion](../bastion/run-a-bastion.md) serves from its cache count: each replica reports them every minute. Where the reports
+are missing, "not downloaded for N days" deletes nothing in the repositories that Bastion serves, and the run lists each as skipped with the reason:
+
+| The run says | What to do |
+|---|---|
+| The Bastion last reported more than 15 minutes before the run | Restore its connection; a Bastion that is gone for good: [disable or delete it](../bastion/run-a-bastion.md#disable-or-delete-a-bastion) |
+| The Bastion lost its count of downloads within the rule's days | Nothing: a replica crashed or was killed before it reported. The rule deletes again once its days have passed since then |
+
+Conditions that read no downloads are not held back.
+
 ## Related settings
 
 - **Admin area › Settings › Storage › Untagged images**: how long an image that lost its last tag stays for pulls by its digest (90 days).

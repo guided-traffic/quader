@@ -402,7 +402,7 @@ func (s *Server) wireLink(d *engine.Deps) {
 			Spool: d.Cache.Backend(),
 		}
 		if s.reporting != nil {
-			o.Report, o.Restore = s.reporting.report, s.reporting.usage.Restore
+			o.Usage, o.Status = s.reporting.usage.Drain, s.reporting.status
 		}
 		if d.Shared != nil && d.Shared.Flights != nil {
 			o.Claim = d.Shared.Flights.TryAcquire

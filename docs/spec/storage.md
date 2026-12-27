@@ -7629,7 +7629,7 @@ Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008
   ([bastion.md](bastion.md) R-BAS-140). While a registration that distributes the repository is overdue with its reports (more than 15
   minutes since its last) or lost a served download within the rule's days, the condition `notDownloadedForDays` judges nothing in that
   repository: the run notes it once as `skipped` with the reason and removes and marks nothing there; the other conditions are not held
-  back. What a replica loses without its drain is H-2576 of [bastion.md](bastion.md).
+  back. A replica that ends without its drain counts as such a loss; what is left is H-2576 of [bastion.md](bastion.md).
 - **Patterns** (`spec.packages`, `spec.versions`, `spec.paths`: `include` and `exclude`, at most 100 each) are the globs of
   [authorization.md](authorization.md) R-AUTHZ-005, matched against the stored normalized name and version (the repository's own
   include and exclude patterns match the same, R-REPO-005), and the path of a file for a format without versions. An exclude is the

@@ -19,7 +19,7 @@ func TestR_BAS_140_ARegistrationLeavesDownloadsUnknownWhenOverdueOrLossy(t *test
 		{Bastion: "late", Reported: now.Add(-iface.ServedOverdue - time.Minute)},
 		{Bastion: "lossy", Reported: now.Add(-time.Minute), Lost: start.Add(time.Hour)},
 	}, now, start)
-	if len(why) != 2 || !strings.Contains(why[0], "the Bastion late") || !strings.Contains(why[1], "the Bastion lossy distributes it and lost a download") {
+	if len(why) != 2 || !strings.Contains(why[0], "the Bastion late") || !strings.Contains(why[1], "the Bastion lossy distributes it and lost its count of download") {
 		t.Fatalf("%q", why)
 	}
 	if got := Why([]Entry{{Bastion: "fresh", Reported: now}}, now, start); len(got) != 0 {

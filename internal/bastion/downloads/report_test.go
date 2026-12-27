@@ -3,7 +3,8 @@ package downloads_test
 import (
 	"errors"
 	"net/http"
-	"sync"
+	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -13,55 +14,80 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 )
 
+// usageRows are n rows of a few bytes, each of its own count.
+func usageRows(n int) []iface.UsageRow {
+	rows := make([]iface.UsageRow, n)
+	for i := range rows {
+		rows[i] = iface.UsageRow{Subject: "user:u1", Repository: "web/npm-all", Requests: int64(i + 1)}
+	}
+	return rows
+}
+
+func stateOnly() iface.ReplicaStatus {
+	return iface.ReplicaStatus{Replica: "replica-a", SharedState: iface.SharedState{State: iface.SharingPerReplica, Replicas: 1}}
+}
+
 // TestR_LIM_045_EveryFlushSendsTheUsageAndTheStateAlsoWithoutDownloads: while downloads are not recorded every flush still sends a
-// batch with the usage and the replica's state and no event, and a usage the main installation did not take is handed back. Rows
-// of bytes, a flush of 20 ms.
+// batch with the usage and the replica's state and no event; a flush without usage sends the state alone. A usage the main installation
+// did not answer for is sent again as it was, with its stream and number, and what was counted meanwhile waits for the next cut.
+// Rows of bytes, milliseconds.
 func TestR_LIM_045_EveryFlushSendsTheUsageAndTheStateAlsoWithoutDownloads(t *testing.T) {
-	var mu sync.Mutex
-	var restored []iface.UsageReport
-	calls := 0
-	e := newEnv(t, func(c *config.BastionAudit, o *downloads.ReporterOptions) {
-		c.BatchSize = 2
-		o.Report = func() (iface.UsageReport, iface.ReplicaStatus) {
-			mu.Lock()
-			defer mu.Unlock()
-			calls++
-			return iface.UsageReport{BucketSeconds: 300, Rows: []iface.UsageRow{{Subject: "user:u1", Repository: "web/npm-all", Requests: int64(calls)}}},
-				iface.ReplicaStatus{Replica: "replica-a", At: time.Now()}
+	cuts := 0
+	e := newEnv(t, func(_ *config.BastionAudit, o *downloads.ReporterOptions) {
+		o.Usage = func() iface.UsageReport {
+			cuts++
+			if cuts == 3 {
+				return iface.UsageReport{BucketSeconds: 300}
+			}
+			return iface.UsageReport{BucketSeconds: 300, Rows: []iface.UsageRow{{Subject: "user:u1", Repository: "web/npm-all", Requests: int64(cuts)}}}
 		}
-		o.Restore = func(u iface.UsageReport) { mu.Lock(); restored = append(restored, u); mu.Unlock() }
+		o.Status = stateOnly
 	})
-	failOnce := true
-	e.snd.fail = func(int) error {
-		if failOnce {
-			failOnce = false
-			return errors.New("the main installation is away")
+	var lost iface.DownloadsRequest
+	e.snd.lose = func(n int, req iface.DownloadsRequest) error {
+		if n == 1 {
+			lost = req // taken, and the answer never came
+			return errors.New("the connection was cut")
 		}
 		return nil
 	}
-	e.run(t)
-	eventually(t, "two batches without downloads", func() bool { return len(e.snd.all()) >= 2 })
-	for _, b := range e.snd.all()[:2] {
-		if len(b.Events) != 0 || b.Status.Replica != "replica-a" || len(b.Usage.Rows) != 1 {
-			t.Fatalf("a batch without downloads %+v", b)
+	for range 4 {
+		downloads.Flush(t.Context(), e.r)
+	}
+	all := e.snd.all()
+	if len(all) != 3 || cuts != 3 {
+		t.Fatalf("%d batches answered for, %d cuts; want 3 and 3", len(all), cuts)
+	}
+	for i, b := range all {
+		if err := b.Usage.Validate(); err != nil || len(b.Events) != 0 || b.Status.Replica != "replica-a" {
+			t.Fatalf("batch %d %+v: %v", i, b, err)
 		}
 	}
-	mu.Lock()
-	defer mu.Unlock()
-	if len(restored) == 0 || restored[0].Rows[0].Requests != 1 {
-		t.Fatalf("the usage of the failed send was not handed back: %+v", restored)
+	if lost.Usage.Stream == "" || !reflect.DeepEqual(all[0].Usage, lost.Usage) {
+		t.Fatalf("sent again as %+v, want it unchanged: %+v", all[0].Usage, lost.Usage)
+	}
+	if u := all[1].Usage; u.Stream != lost.Usage.Stream || u.Sequence != lost.Usage.Sequence+1 || u.Rows[0].Requests != 2 {
+		t.Fatalf("the next cut %+v", u)
+	}
+	if u := all[2].Usage; !u.Empty() || u.Stream != "" {
+		t.Fatalf("a flush without usage sent %+v", u)
+	}
+	other := newEnv(t, func(_ *config.BastionAudit, o *downloads.ReporterOptions) {
+		o.Usage = func() iface.UsageReport { return iface.UsageReport{Rows: usageRows(1)} }
+	})
+	downloads.Flush(t.Context(), other.r)
+	if u := other.snd.all()[0].Usage; u.Stream == lost.Usage.Stream || u.Sequence != 1 {
+		t.Fatalf("another start of the process took the stream %q, number %d", u.Stream, u.Sequence)
 	}
 }
 
-// TestR_LIM_045_OnlyTheFirstBatchOfAFlushCarriesTheReport: five events in batches of two send the report once.
+// TestR_LIM_045_OnlyTheFirstBatchOfAFlushCarriesTheReport: five events in batches of two send the state once.
 func TestR_LIM_045_OnlyTheFirstBatchOfAFlushCarriesTheReport(t *testing.T) {
 	reports := 0
 	e := newEnv(t, func(c *config.BastionAudit, o *downloads.ReporterOptions) {
 		c.BatchSize, c.FlushInterval = 2, time.Hour
-		o.Report = func() (iface.UsageReport, iface.ReplicaStatus) {
-			reports++
-			return iface.UsageReport{}, iface.ReplicaStatus{Replica: "replica-a"}
-		}
+		o.Usage = func() iface.UsageReport { return iface.UsageReport{} }
+		o.Status = func() iface.ReplicaStatus { reports++; return stateOnly() }
 	})
 	e.r.SetEnabled(true)
 	for i := range 5 {
@@ -77,76 +103,71 @@ func TestR_LIM_045_OnlyTheFirstBatchOfAFlushCarriesTheReport(t *testing.T) {
 }
 
 // TestR_LIM_045_AFlushSendsItsUsageInBatchesOfAtMostMaxUsageRows (Q-BAS-552): 25,000 rows and three events in batches of two go as
-// three batches of 10,000, 10,000 and 5,000 rows, the state and the overflow with the first. A batch the main installation could not
-// take hands back its part and the parts after it, never one it took; a batch it refused for good loses its part alone. Rows of a few
-// bytes, under a second.
+// three batches of 10,000, 10,000 and 5,000 rows, numbered in order, the state and the overflow with the first. The part the main
+// installation did not answer for and the parts after it go with the next flush under their numbers, never one it took; a part it
+// refused for good is lost alone. Rows of a few bytes, under a second.
 func TestR_LIM_045_AFlushSendsItsUsageInBatchesOfAtMostMaxUsageRows(t *testing.T) {
-	const total = 25_000
-	type outcome struct {
-		sent     []int // rows per batch the main installation took
-		restored int   // rows handed back
+	type part struct {
+		rows     int
+		sequence int64
 	}
-	flush := func(t *testing.T, fail func(n int) error) outcome {
+	flush := func(t *testing.T, fail func(n int) error) (parts []part, again []part) {
 		t.Helper()
-		var out outcome
+		cuts := 0
 		e := newEnv(t, func(c *config.BastionAudit, o *downloads.ReporterOptions) {
 			c.BatchSize, c.FlushInterval = 2, time.Hour
-			o.Report = func() (iface.UsageReport, iface.ReplicaStatus) {
-				rows := make([]iface.UsageRow, total)
-				for i := range rows {
-					rows[i] = iface.UsageRow{Subject: "user:u1", Repository: "web/npm-all", Requests: int64(i + 1)}
+			o.Usage = func() iface.UsageReport {
+				if cuts++; cuts > 1 {
+					return iface.UsageReport{}
 				}
-				return iface.UsageReport{BucketSeconds: 300, Rows: rows, Overflow: []iface.UsageOverflow{{SubjectKind: "anonymous", Repository: "web/npm-all", Subjects: 3}}},
-					iface.ReplicaStatus{Replica: "replica-a"}
+				return iface.UsageReport{BucketSeconds: 300, Rows: usageRows(25_000), Overflow: []iface.UsageOverflow{{SubjectKind: "anonymous", Repository: "web/npm-all", Subjects: 3}}}
 			}
-			o.Restore = func(u iface.UsageReport) { out.restored += len(u.Rows) }
+			o.Status = stateOnly
 		})
 		e.snd.fail = fail
 		e.r.SetEnabled(true)
 		for i := range 3 {
 			e.r.Add(ev(i))
 		}
-		if err := e.r.Drain(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+		downloads.Flush(t.Context(), e.r)
+		first := len(e.snd.all())
 		for i, b := range e.snd.all() {
-			out.sent = append(out.sent, len(b.Usage.Rows))
-			if first := i == 0; (b.Status.Replica == "replica-a") != first || (len(b.Usage.Overflow) == 1) != first {
+			if isFirst := i == 0; (b.Status.Replica == "replica-a") != isFirst || (len(b.Usage.Overflow) == 1) != isFirst {
 				t.Errorf("batch %d: state %q, %d overflow rows; only the first carries them", i+1, b.Status.Replica, len(b.Usage.Overflow))
 			}
-			if len(b.Usage.Rows) > iface.MaxUsageRows {
-				t.Errorf("batch %d carries %d rows", i+1, len(b.Usage.Rows))
+		}
+		downloads.Flush(t.Context(), e.r)
+		for i, b := range e.snd.all() {
+			p := part{len(b.Usage.Rows), b.Usage.Sequence}
+			switch {
+			case i < first:
+				parts = append(parts, p)
+			case p.rows > 0:
+				again = append(again, p)
 			}
 		}
-		return out
+		return parts, again
 	}
-
-	t.Run("three batches", func(t *testing.T) {
-		out := flush(t, nil)
-		if len(out.sent) != 3 || out.sent[0] != 10_000 || out.sent[1] != 10_000 || out.sent[2] != 5_000 || out.restored != 0 {
-			t.Fatalf("rows per batch %v, %d handed back; want [10000 10000 5000], 0", out.sent, out.restored)
-		}
-	})
-	t.Run("the second batch could not be sent", func(t *testing.T) {
-		out := flush(t, func(n int) error {
-			if n == 2 {
-				return errors.New("the main installation is away")
+	away := errors.New("the main installation is away")
+	for _, tc := range []struct {
+		name         string
+		second       error // what the second batch meets
+		parts, again []part
+	}{
+		{"three batches", nil, []part{{10_000, 1}, {10_000, 2}, {5_000, 3}}, nil},
+		{"the second batch was not answered", away, []part{{10_000, 1}}, []part{{10_000, 2}, {5_000, 3}}},
+		{"the second batch was refused for good", &mainclient.AnswerError{Status: http.StatusUnprocessableEntity}, []part{{10_000, 1}, {5_000, 3}}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			parts, again := flush(t, func(n int) error {
+				if n == 2 {
+					return tc.second
+				}
+				return nil
+			})
+			if !slices.Equal(parts, tc.parts) || !slices.Equal(again, tc.again) {
+				t.Fatalf("sent %v, then %v; want %v, then %v", parts, again, tc.parts, tc.again)
 			}
-			return nil
 		})
-		if len(out.sent) != 1 || out.sent[0] != 10_000 || out.restored != 15_000 {
-			t.Fatalf("rows per batch %v, %d handed back; want [10000], 15000", out.sent, out.restored)
-		}
-	})
-	t.Run("the second batch was refused for good", func(t *testing.T) {
-		out := flush(t, func(n int) error {
-			if n == 2 {
-				return &mainclient.AnswerError{Status: http.StatusUnprocessableEntity}
-			}
-			return nil
-		})
-		if len(out.sent) != 2 || out.sent[0] != 10_000 || out.sent[1] != 5_000 || out.restored != 0 {
-			t.Fatalf("rows per batch %v, %d handed back; want [10000 5000], 0", out.sent, out.restored)
-		}
-	})
+	}
 }

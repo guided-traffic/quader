@@ -9092,8 +9092,8 @@ export interface paths {
          *     also carries the replica's `usage` and `status` (R-LIM-045), valid without an event; their bounds are checked (`422`
          *     beyond them; at most 10,000 usage rows, a replica sends a larger report in several batches, Q-BAS-552). The usage rows go
          *     into the usage store at the place `bastion:<id>` through the replica's usage buffer, and the status replaces the replica's
-         *     row of `bastion_status`, whether or not downloads are recorded; a refused batch stores neither, so a batch sent again is
-         *     never counted twice. The body is at most `bastions.downloads.max_batch` × 10 KiB for the events, 640 bytes for each of
+         *     row of `bastion_status`, whether or not downloads are recorded; a refused batch stores neither, and the usage of a batch
+         *     sent again after a lost answer is known by its `stream` and `sequence`, so it is never counted twice. The body is at most `bastions.downloads.max_batch` × 10 KiB for the events, 640 bytes for each of
          *     10,000 usage rows and 256 KiB for the rest, about 16 MiB with the defaults; a larger body answers `413` before it is
          *     decoded.
          */
@@ -24997,6 +24997,16 @@ export interface components {
             droppedSince?: string;
             /** @description What the Bastion counted per subject, credential and repository in buckets (R-LIM-045); at most 10,000 rows (Q-BAS-552). */
             usage: {
+                /**
+                 * Format: uuid
+                 * @description The start of the replica's process, present with sequence on a report with rows or an overflow and on no other; the main installation takes each number of a stream once (Q-BAS-30161).
+                 */
+                stream?: string;
+                /**
+                 * Format: int64
+                 * @description The number of the report in its stream, from 1.
+                 */
+                sequence?: number;
                 bucketSeconds: number;
                 rows: {
                     /** Format: date-time */

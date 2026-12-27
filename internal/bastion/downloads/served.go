@@ -115,10 +115,14 @@ func (r *Reporter) cutLocked(heartbeat bool) {
 	}
 }
 
-// servedParts returns the reports a flush sends: the ones that wait, or, when none waits and the time came, a new cut.
+// servedParts returns the reports a flush sends: the ones that wait, or, when none waits and the time came, a new cut. None goes before
+// the markers of the running replicas were read once.
 func (r *Reporter) servedParts(now time.Time) []iface.ServedReport {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.o.Spool != nil && !r.looked {
+		return nil // what a replica that ended lost is not known yet; a report now would end the wait for it
+	}
 	s := &r.served
 	if len(s.pending) == 0 && !now.Before(s.due) {
 		r.cutLocked(true)

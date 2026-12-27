@@ -10,13 +10,14 @@
 //	entries/<k0k1>/<sha256 of the cache key>.json   signed entries
 //	access/<64 hex>                              empty access markers; the modification time is the last access
 //	audit-spool/<replica>/<unix ms>.jsonl        events a draining replica could not send
+//	running/<replica>/<run ID>                   empty markers of the running replicas; the modification time is the last renewal
 //
 // A fill writes no access marker; only a serve from the cache does ([Cache.Touch]). An object with a marker was therefore
 // served twice, and that marker is also its protection (R-BAS-098, Q-BAS-460): the sweep evicts what was served once before
 // what was served twice, and at most 80 % of an area is protected.
 //
 // With a cache key (bastion.cache.encryption_key_file, R-BAS-061) the layout is the sealed one of layout.go below
-// bc-<identifier>/: every object but the empty access markers is an object of the stored format of
+// bc-<identifier>/: every object but the empty markers is an object of the stored format of
 // internal/blob/blobcrypt, its record in front of its body, every name keyed. Nothing above the backend sees it.
 //
 // A fill is spooled to temporary storage and committed under its content address only after its SHA-256 was
@@ -104,6 +105,16 @@ type SpoolFile struct {
 	Size    int64
 }
 
+// RunMarker is the marker a running replica keeps in the backend and removes with its drain (R-BAS-140): one that is not renewed
+// any more belongs to a replica that ended without its drain.
+type RunMarker struct {
+	Replica string
+	// ID is the UUID of the run, one start of the process.
+	ID string
+	// At is the last renewal by the store's clock, set by RunList.
+	At time.Time
+}
+
 // Usage is what the backend holds by area (quader_bastion_cache_bytes).
 type Usage struct {
 	Artifacts int64
@@ -167,4 +178,10 @@ type Backend interface {
 	SpoolList(ctx context.Context) ([]SpoolFile, error)
 	SpoolRead(ctx context.Context, f SpoolFile) ([]byte, error)
 	SpoolDelete(ctx context.Context, f SpoolFile) error
+
+	// The markers of the running replicas (R-BAS-140): RunMark writes or renews one, RunList reads those of every replica that
+	// uses the backend, RunUnmark removes one, a missing one included.
+	RunMark(ctx context.Context, replica, id string) error
+	RunList(ctx context.Context) ([]RunMarker, error)
+	RunUnmark(ctx context.Context, m RunMarker) error
 }

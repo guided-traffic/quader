@@ -353,7 +353,7 @@ func value(t testing.TB, c interface{ Write(*dto.Metric) error }) float64 {
 	return m.Gauge.GetValue()
 }
 
-var layout = regexp.MustCompile(`^(?:(?:sha256|documents)/[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f]{64}|entries/[0-9a-f]{2}/[0-9a-f]{64}\.json|access/[0-9a-f]{64}|audit-spool/[A-Za-z0-9._-]+/[0-9]+\.jsonl)$`)
+var layout = regexp.MustCompile(`^(?:(?:sha256|documents)/[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f]{64}|entries/[0-9a-f]{2}/[0-9a-f]{64}\.json|access/[0-9a-f]{64}|running/[A-Za-z0-9._-]+/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|audit-spool/[A-Za-z0-9._-]+/[0-9]+\.jsonl)$`)
 
 func sortedKeys(m map[string]int) []string {
 	out := make([]string, 0, len(m))

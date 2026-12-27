@@ -286,7 +286,7 @@ func TestR_LIM_045_ABatchsUsageAndStateAreStored(t *testing.T) {
 	bucket := now.Truncate(5 * time.Minute)
 	req := iface.DownloadsRequest{
 		Events: []iface.DownloadEvent{},
-		Usage: iface.UsageReport{BucketSeconds: 300, Rows: []iface.UsageRow{
+		Usage: iface.UsageReport{Stream: "0192f0d1-1c2a-4c3e-8a51-6f7d2b9c4e51", Sequence: 7, BucketSeconds: 300, Rows: []iface.UsageRow{
 			{BucketStart: bucket, Subject: "user:" + user, Credential: "0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e41", Repository: "web/npm", Requests: 812, CachedBytes: 4096, Limited: map[string]int64{"cachedBytesPerHour": 1}},
 			{BucketStart: bucket, Subject: "anonymous:198.51.100.7", Repository: "web/npm", Requests: 3},
 			{BucketStart: bucket, Subject: "technical_token:0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e42", Repository: "web/npm", Requests: 1, WouldLimit: map[string]int64{"requestsPerHour": 2}},
@@ -300,14 +300,40 @@ func TestR_LIM_045_ABatchsUsageAndStateAreStored(t *testing.T) {
 	if err != nil || out.UsageDropped != 0 {
 		t.Fatalf("Accept: %+v %v", out, err)
 	}
+	// Sent again after an answer that was lost, at another replica of the main installation, and once more behind a later report: every
+	// number of the stream counts once (Q-BAS-30161). Another start of the replica counts from 1 again.
+	other := bastionmain.NewIntake(bastionmain.IntakeOptions{DB: r.db, MaxBatch: 10, MaxAge: 24 * time.Hour, Usage: bastionmain.UsageOptions{Sink: buf, Writer: r.db}})
+	again := func(stream string, sequence int64) bool {
+		t.Helper()
+		u := req.Usage
+		u.Stream, u.Sequence = stream, sequence
+		if sequence != req.Usage.Sequence {
+			u.Rows, u.Overflow = nil, []iface.UsageOverflow{{BucketStart: bucket, SubjectKind: "user", Repository: "web/npm", Subjects: 1, Requests: 1}}
+		}
+		out, err := other.Accept(ctx, rec, iface.DownloadsRequest{Usage: u})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out.UsageRepeated
+	}
+	stream := req.Usage.Stream
+	if !again(stream, 7) || again(stream, 8) || !again(stream, 8) || !again(stream, 7) || again("0192f0d1-1c2a-4c3e-8a51-6f7d2b9c4e52", 1) {
+		t.Fatal("a report counted twice, or a new one was taken for a repeat")
+	}
 	if err := buf.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
 	place := limits.BastionPlaceKeyPrefix + bid
-	if n := e.number(`SELECT count(*) FROM usage_bucket WHERE granularity = '5m' AND place = $1`, place); n != 4 {
-		t.Fatalf("%d five-minute rows at %s, want 4", n, place)
+	if n := e.number(`SELECT requests FROM usage_bucket WHERE granularity = '5m' AND place = $1 AND subject_kind = 'user' AND subject_ref = 'overflow'`, place); n != 2 {
+		t.Fatalf("the two new reports count %d requests, want 2", n)
 	}
-	if n := e.number(`SELECT requests FROM usage_bucket WHERE granularity = '1h' AND place = $1 AND subject_ref = 'overflow'`, place); n != 41000 {
+	if n := e.number(`SELECT sum(requests) FROM usage_bucket WHERE granularity = '5m' AND place = $1 AND subject_ref <> 'overflow'`, place); n != 812+3+1 {
+		t.Fatalf("the report taken once counts %d requests, want 816", n)
+	}
+	if n := e.number(`SELECT count(*) FROM usage_bucket WHERE granularity = '5m' AND place = $1`, place); n != 5 {
+		t.Fatalf("%d five-minute rows at %s, want 5", n, place)
+	}
+	if n := e.number(`SELECT requests FROM usage_bucket WHERE granularity = '1h' AND place = $1 AND subject_kind = 'anonymous' AND subject_ref = 'overflow'`, place); n != 41000 {
 		t.Fatalf("the overflow row's hour holds %d requests", n)
 	}
 	if n := e.number(`SELECT count(*) FROM usage_limit_event WHERE place = $1 AND granularity = '5m'`, place); n != 2 {

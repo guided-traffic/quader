@@ -20,6 +20,7 @@ const (
 	dirEntries   = "entries"
 	dirAccess    = "access"
 	dirSpool     = "audit-spool"
+	dirRunning   = "running"
 	dirProbe     = "probe"
 	// fileConfiguration is the configuration a replica applied, kept for a restart without the main installation (R-BAS-093,
 	// Q-BAS-327).
@@ -48,6 +49,7 @@ var (
 	replica     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 	spoolFn     = regexp.MustCompile(`^[0-9]{1,19}\.jsonl$`)
 	spoolSealed = regexp.MustCompile(`^[0-9]{1,19}$`)
+	runID       = regexp.MustCompile(`^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 )
 
 func validHash(s string) bool { return hex64.MatchString(s) }
@@ -70,6 +72,8 @@ type layout interface {
 	spool(replica, name string) (string, error)
 	spoolDir() string
 	spoolName(ms int64) string
+	// runningDir is the prefix of the markers of the running replicas; a marker is <replica>/<run ID> below it (R-BAS-140).
+	runningDir() string
 	// probe is the name of the probe of the first readiness check.
 	probe(id string) string
 	// configuration is the name of the stored configuration (R-BAS-093).
@@ -80,7 +84,7 @@ type layout interface {
 //
 //	sha256/<h0h1>/<h2h3>/<64 hex>    documents/<h0h1>/<h2h3>/<64 hex>    entries/<k0k1>/<64 hex>.json
 //	access/<64 hex>                  audit-spool/<replica>/<unix ms>.jsonl    probe/<32 hex>
-//	configuration/current.json
+//	configuration/current.json       running/<replica>/<run ID>
 //
 // An access marker is per content address, whatever the area.
 type plainLayout struct{}
@@ -116,6 +120,8 @@ func (plainLayout) spoolDir() string { return dirSpool + "/" }
 
 func (plainLayout) spoolName(ms int64) string { return strconv.FormatInt(ms, 10) + ".jsonl" }
 
+func (plainLayout) runningDir() string { return dirRunning + "/" }
+
 func (plainLayout) probe(id string) string { return dirProbe + "/" + id }
 
 func (plainLayout) configuration() string { return fileConfiguration }
@@ -124,7 +130,7 @@ func (plainLayout) configuration() string { return fileConfiguration }
 // name of [sealer.name], 64 hex):
 //
 //	bc-<id>/a/<m0m1>/<m2m3>/<m>    bc-<id>/d/<m0m1>/<m2m3>/<m>    bc-<id>/e/<m0m1>/<m>    bc-<id>/x/<m>
-//	bc-<id>/s/<replica>/<unix ms>  bc-<id>/p/<32 hex>  bc-<id>/c/current
+//	bc-<id>/s/<replica>/<unix ms>  bc-<id>/p/<32 hex>  bc-<id>/c/current  bc-<id>/r/<replica>/<run ID>
 //
 // The marker of an object is named by the object's m, so the area is part of it.
 type sealedLayout struct {
@@ -210,6 +216,8 @@ func (l sealedLayout) spoolDir() string { return l.root + "s/" }
 
 func (sealedLayout) spoolName(ms int64) string { return strconv.FormatInt(ms, 10) }
 
+func (l sealedLayout) runningDir() string { return l.root + "r/" }
+
 func (l sealedLayout) probe(id string) string { return l.root + "p/" + id }
 
 // configuration is bc-<id>/c/current: a name of its own family, bound to it like an entry's.
@@ -247,6 +255,14 @@ func spoolKey(replicaName, name string) (string, error) {
 		return "", fmt.Errorf("%w: spool file %q/%q", ErrInvalid, shorten(replicaName), shorten(name))
 	}
 	return dirSpool + "/" + replicaName + "/" + name, nil
+}
+
+// runningKey is the name of a run's marker below dir, the layout's runningDir.
+func runningKey(dir, replicaName, id string) (string, error) {
+	if !replica.MatchString(replicaName) || !runID.MatchString(id) {
+		return "", fmt.Errorf("%w: run %q/%q", ErrInvalid, shorten(replicaName), shorten(id))
+	}
+	return dir + replicaName + "/" + id, nil
 }
 
 func shorten(s string) string {

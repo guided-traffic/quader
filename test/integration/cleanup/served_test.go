@@ -56,7 +56,7 @@ func TestR_BAS_140_ARepositoryWhoseBastionReportsAreOverdueIsNotJudged(t *testin
 		t.Fatalf("a rule without the download condition was held back: selected %d, skipped %q", n, why)
 	}
 	e.st.Exec(`UPDATE bastion_served SET reported_at = now(), lost_at = now() - interval '2 days'`)
-	if n, why := preview("unused"); n != 0 || !strings.Contains(why, "lost a download") {
+	if n, why := preview("unused"); n != 0 || !strings.Contains(why, "lost its count of downloads") {
 		t.Fatalf("a loss within the rule's days: selected %d, skipped %q", n, why)
 	}
 	e.st.Exec(`UPDATE bastion_served SET lost_at = now() - interval '40 days'`)

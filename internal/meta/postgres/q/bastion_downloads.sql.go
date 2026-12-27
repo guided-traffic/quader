@@ -178,3 +178,40 @@ func (q *Queries) BastionSpooledEventsPrune(ctx context.Context) (int64, error) 
 	}
 	return result.RowsAffected(), nil
 }
+
+const bastionUsageReportPrune = `-- name: BastionUsageReportPrune :execrows
+DELETE FROM bastion_usage_report WHERE reported_at < now() - make_interval(secs => $1::float8)
+`
+
+// Drop the streams without a report for older_than_secs seconds (bastions.downloads.max_age, 00382).
+func (q *Queries) BastionUsageReportPrune(ctx context.Context, olderThanSecs float64) (int64, error) {
+	result, err := q.db.Exec(ctx, bastionUsageReportPrune, olderThanSecs)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const bastionUsageReportTake = `-- name: BastionUsageReportTake :execrows
+INSERT INTO bastion_usage_report AS r (bastion_id, stream, sequence, reported_at)
+VALUES ($1::text::uuid, $2::text::uuid, $3::bigint, now())
+ON CONFLICT (bastion_id, stream) DO UPDATE
+   SET sequence = EXCLUDED.sequence, reported_at = EXCLUDED.reported_at
+ WHERE r.sequence < EXCLUDED.sequence
+`
+
+type BastionUsageReportTakeParams struct {
+	BastionID string
+	Stream    string
+	Sequence  int64
+}
+
+// Take the part sequence of the stream of a registration's replica (R-LIM-045, 00382): one row when its number is above the last one
+// taken, none when the part was taken before. Of two deliveries at the same moment the second waits for the first and finds its number.
+func (q *Queries) BastionUsageReportTake(ctx context.Context, arg BastionUsageReportTakeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bastionUsageReportTake, arg.BastionID, arg.Stream, arg.Sequence)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

@@ -13,7 +13,7 @@ import (
 )
 
 // The downloads a Bastion served from its cache move the download statistics of the main installation's items (R-BAS-140, Q-BAS-561,
-// closing H-2576): every replica reports its count per repository and content about every minute (iface.ServedEvery), whatever
+// Q-BAS-30160): every replica reports its count per repository and content about every minute (iface.ServedEvery), whatever
 // audit.record_downloads says, and the intake adds it to item_download_stats of the items that hold the content, in one transaction
 // with the report's ID and the registration's time of report.
 

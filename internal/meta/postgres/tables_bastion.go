@@ -23,6 +23,8 @@ import "github.com/guided-traffic/quader/internal/backup/tables"
 //     00205 also the IDs of the reports of served downloads (R-BAS-140), which a restore brings back with the statistics they moved.
 //   - bastion_served (00205): data. When a registration last reported the downloads it served from its cache and last lost one
 //     (R-BAS-140); a restore brings it back with the statistics of its point, and the next report, a minute later, replaces it.
+//   - bastion_usage_report (00382): transient. The number of the last usage report taken of each start of a replica (R-LIM-045); the
+//     usage it guards is transient too, so after a restore a report sent again is counted as the new one it then is.
 //   - bastion_deleted_token (00373): data. What a rejection reads of a deleted registration's tokens (Q-BAS-15533): hashes, as
 //     api_token's, and like its revoked rows restored with their point, so a use after a restore is still logged.
 //
@@ -38,5 +40,6 @@ func init() {
 	tables.Register("repository_bastion", tables.Data, tables.Options{})
 	tables.Register("bastion_spooled_event", tables.Data, tables.Options{})
 	tables.Register("bastion_served", tables.Data, tables.Options{})
+	tables.Register("bastion_usage_report", tables.Transient, tables.Options{})
 	tables.Register("bastion_deleted_token", tables.Data, tables.Options{})
 }

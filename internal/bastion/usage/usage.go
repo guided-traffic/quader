@@ -1,7 +1,7 @@
 // Package usage is a Bastion replica's buffer of the usage it counted at its place (R-LIM-045, Q-LIM-308): per subject key,
 // credential, repository and rules in buckets of five minutes, the requests, refused requests, cached and uncached bytes,
 // upstream requests and the limit events per figure. The engine adds what each request costs; the download reporter drains the
-// buffer with every flush into the batch's usage member and hands back what it could not send.
+// buffer into the batch's usage member with every flush, unless a part of the last drain still waits for the main installation.
 //
 // The buffer is bounded as the main installation's own is (R-LIM-028): at most MaxRows rows between two drains, and
 // what a further key would have made is folded into an overflow row per bucket, repository and subject kind, which counts the
@@ -166,53 +166,6 @@ func (b *Buffer) Drain() iface.UsageReport {
 		rep.Overflow = append(rep.Overflow, *o)
 	}
 	return rep
-}
-
-// Restore adds back a report that could not be sent, so the next drain carries it with what was counted meanwhile. Its rows go
-// through the bound again; its overflow rows are added to the overflow.
-func (b *Buffer) Restore(rep iface.UsageReport) {
-	for _, r := range rep.Rows {
-		b.Add(Delta{
-			At: r.BucketStart, Subject: r.Subject, Credential: r.Credential, Repository: r.Repository, Rules: r.Rules,
-			Requests: r.Requests, Refused: r.Refused, Cached: r.CachedBytes, Uncached: r.UncachedBytes, Upstream: r.UpstreamRequests,
-		})
-		b.addEvents(r)
-	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	for _, o := range rep.Overflow {
-		k := overKey{bucket: bucketOf(o.BucketStart), kind: o.SubjectKind, repository: o.Repository}
-		cur := b.over[k]
-		if cur == nil {
-			c := o
-			b.over[k] = &c
-			b.folded[k] = map[string]struct{}{}
-			continue
-		}
-		cur.Subjects += o.Subjects
-		cur.Requests += o.Requests
-		cur.Refused += o.Refused
-		cur.CachedBytes += o.CachedBytes
-		cur.UncachedBytes += o.UncachedBytes
-		cur.UpstreamRequests += o.UpstreamRequests
-	}
-}
-
-// addEvents adds the limit events of a restored row to its row; a row that was folded loses them, as the overflow counts none.
-func (b *Buffer) addEvents(r iface.UsageRow) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	k := keyOf(r.BucketStart, r.Subject, r.Credential, r.Repository, r.Rules)
-	cur := b.rows[k]
-	if cur == nil {
-		return
-	}
-	for f, n := range r.Limited {
-		cur.Limited[f] += n
-	}
-	for f, n := range r.WouldLimit {
-		cur.WouldLimit[f] += n
-	}
 }
 
 // Len is the number of rows held, for the tests.

@@ -87,6 +87,44 @@ func TestR_BAS_030_EntriesMarkersAndTheSpoolHaveTheirPlaces(t *testing.T) {
 	if len(files) != 1 || !strings.HasSuffix(files[0].Name(), ".jsonl") {
 		t.Fatalf("spool files: %v", files)
 	}
+	if err := r.Backend().RunMark(ctx, "bastion-0", testRun); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(filepath.Join(r.dir, "running", "bastion-0", testRun)); err != nil || fi.Size() != 0 {
+		t.Fatalf("the marker of the running replica: %v", err)
+	}
+}
+
+const testRun = "0193a0c4-0000-4000-8000-000000000001"
+
+// TestR_BAS_140_TheMarkerOfARunningReplicaIsRenewedListedAndRemoved: the time of a marker is its last renewal, another replica lists and
+// removes it, a second removal is no error, and a file of another name is no marker.
+func TestR_BAS_140_TheMarkerOfARunningReplicaIsRenewedListedAndRemoved(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	b := r.Backend()
+	if err := b.RunMark(ctx, "bastion-0", testRun); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(r.dir, "running", "bastion-0", "other"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.clock.Advance(time.Minute)
+	if err := b.RunMark(ctx, "bastion-0", testRun); err != nil {
+		t.Fatal(err)
+	}
+	ms, err := b.RunList(ctx)
+	if err != nil || len(ms) != 1 || ms[0].Replica != "bastion-0" || ms[0].ID != testRun || !ms[0].At.Equal(r.clock.Now()) {
+		t.Fatalf("markers %+v, %v; want one renewed at %v", ms, err, r.clock.Now())
+	}
+	for range 2 {
+		if err := b.RunUnmark(ctx, ms[0]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if ms, err := b.RunList(ctx); err != nil || len(ms) != 0 {
+		t.Fatalf("after the removal: %+v, %v", ms, err)
+	}
 }
 
 func TestR_BAS_030_ANameOutsideTheLayoutIsRefused(t *testing.T) {
@@ -107,9 +145,15 @@ func TestR_BAS_030_ANameOutsideTheLayoutIsRefused(t *testing.T) {
 		if err := r.Backend().SpoolWrite(ctx, rep, nil); !errors.Is(err, ErrInvalid) {
 			t.Errorf("SpoolWrite(%q): %v", rep, err)
 		}
+		if err := r.Backend().RunMark(ctx, rep, testRun); !errors.Is(err, ErrInvalid) {
+			t.Errorf("RunMark(%q): %v", rep, err)
+		}
 	}
 	if _, err := r.Backend().SpoolRead(ctx, SpoolFile{Replica: "a", Name: "../x"}); !errors.Is(err, ErrInvalid) {
 		t.Errorf("SpoolRead: %v", err)
+	}
+	if err := r.Backend().RunUnmark(ctx, RunMarker{Replica: "a", ID: "../x"}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("RunUnmark: %v", err)
 	}
 }
 

@@ -914,14 +914,18 @@ func (f *Faulty) take() bool {
 	}
 }
 
-// MemSpool is an in-memory audit spool for the tests of the download buffer (the spool methods of
-// cache.Backend). Files are named by a counter so that two writes never collide.
+// MemSpool is an in-memory audit spool with the markers of the running replicas for the tests of the download buffer (the spool and run
+// methods of cache.Backend). Files are named by a counter so that two writes never collide.
 type MemSpool struct {
 	mu    sync.Mutex
 	n     int
 	files map[string]memFile
 	// FailWrites makes SpoolWrite fail, for the case of a spool that cannot be written.
 	FailWrites bool
+	// FailRuns makes the three run methods fail; Now is the store's clock, nil time.Now. Set both before the spool is used.
+	FailRuns atomic.Bool
+	Now      func() time.Time
+	runs     map[[2]string]time.Time
 }
 
 type memFile struct {
@@ -930,7 +934,9 @@ type memFile struct {
 }
 
 // NewMemSpool returns an empty spool.
-func NewMemSpool() *MemSpool { return &MemSpool{files: map[string]memFile{}} }
+func NewMemSpool() *MemSpool {
+	return &MemSpool{files: map[string]memFile{}, runs: map[[2]string]time.Time{}}
+}
 
 // Files returns the contents of the spool, by file name.
 func (s *MemSpool) Files() map[string]string {

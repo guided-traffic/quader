@@ -133,4 +133,7 @@ package iface
 //
 // Version 35 (R-BAS-013, R-BAS-139, Q-BAS-22830): the subject of a link names its creator ("link=<link ID>; principal=<principal ID>"),
 // so that a principal entry of the feed drops what a Bastion keeps of the links that person made.
-const InterfaceVersion = 35
+//
+// Version 36 (R-LIM-045, Q-BAS-30161): a usage report with rows or an overflow carries [UsageReport.Stream] and [UsageReport.Sequence],
+// which the main installation takes once, so a report whose answer was lost is counted once.
+const InterfaceVersion = 36

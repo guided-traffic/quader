@@ -25,12 +25,16 @@ type Sender interface {
 	Downloads(ctx context.Context, req iface.DownloadsRequest) error
 }
 
-// Spool is the audit spool of the cache backend (R-BAS-039): cache.Backend implements it.
+// Spool is the audit spool of the cache backend (R-BAS-039) and the markers of the running replicas beside it (R-BAS-140):
+// cache.Backend implements it.
 type Spool interface {
 	SpoolWrite(ctx context.Context, replica string, jsonl []byte) error
 	SpoolList(ctx context.Context) ([]cache.SpoolFile, error)
 	SpoolRead(ctx context.Context, f cache.SpoolFile) ([]byte, error)
 	SpoolDelete(ctx context.Context, f cache.SpoolFile) error
+	RunMark(ctx context.Context, replica, id string) error
+	RunList(ctx context.Context) ([]cache.RunMarker, error)
+	RunUnmark(ctx context.Context, m cache.RunMarker) error
 }
 
 // DefaultAdoptEvery is how often a replica looks for spool files.
@@ -43,7 +47,7 @@ type ReporterOptions struct {
 	// Replica names the spool directory this replica writes to and is the replica of an event.
 	Replica string
 	Sender  Sender
-	// Spool is the backend's audit spool; nil spools nothing, and a drain drops what it cannot send.
+	// Spool is the backend's audit spool; nil spools nothing, a drain drops what it cannot send, and no marker says that the replica runs.
 	Spool Spool
 	// Reachable tells whether the main installation is reachable (link.Link.Reachable); nil means always.
 	Reachable func() bool
@@ -56,12 +60,11 @@ type ReporterOptions struct {
 	AdoptEvery time.Duration
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
-	// Report returns the usage counted since the last flush and the replica's state (R-LIM-045), which every flush sends, also while
-	// downloads are not recorded and without an event: the state with the first batch, the usage in parts of at most
-	// iface.MaxUsageRows rows, one per batch (Q-BAS-552). Restore takes back the parts that could not be sent. nil sends neither, and
-	// a batch only when it holds events.
-	Report  func() (iface.UsageReport, iface.ReplicaStatus)
-	Restore func(iface.UsageReport)
+	// Usage drains the usage counted since the last cut and Status returns the replica's state (R-LIM-045). Every flush sends both, also
+	// while downloads are not recorded and without an event: the state with the first batch, the usage in parts of at most
+	// iface.MaxUsageRows rows, one per batch (Q-BAS-552). nil sends neither, and a batch only when it holds events.
+	Usage  func() iface.UsageReport
+	Status func() iface.ReplicaStatus
 }
 
 // Reporter is the download buffer of a replica (R-BAS-016, R-BAS-039, Q-BAS-45). It implements [Buffer].
@@ -71,8 +74,16 @@ type Reporter struct {
 	now func() time.Time
 
 	kick chan struct{}
+	// run is the UUID of this start of the process: the name of its marker and the stream of its usage reports.
+	run  string
+	runs runs
 
 	sendMu sync.Mutex // one send at a time: the flush loop, the drain
+	// usage are the parts of the usage's last cut the main installation has not taken, sequence the number of the last part cut
+	// (Q-BAS-30161). Both are guarded by sendMu.
+	usage    []iface.UsageReport
+	sequence int64
+
 	mu     sync.Mutex
 	enable bool
 	events []iface.DownloadEvent
@@ -80,6 +91,8 @@ type Reporter struct {
 	dropped      int
 	droppedSince time.Time
 	drained      bool
+	// looked: the markers of the running replicas were read once, so a report can say what an ended replica lost.
+	looked bool
 	// served is the count of the downloads served from the cache per content (R-BAS-140), kept whatever recordDownloads says.
 	served served
 }
@@ -100,7 +113,7 @@ func NewReporter(o ReporterOptions) *Reporter {
 	if o.Reachable == nil {
 		o.Reachable = func() bool { return true }
 	}
-	return &Reporter{o: o, log: o.Log.With("component", "downloads"), now: o.Now, kick: make(chan struct{}, 1)}
+	return &Reporter{o: o, log: o.Log.With("component", "downloads"), now: o.Now, kick: make(chan struct{}, 1), run: eventID()}
 }
 
 func (r *Reporter) gaugeLocked() { r.o.Metrics.AuditBuffer.Set(float64(len(r.events))) }
@@ -174,11 +187,13 @@ func (r *Reporter) Enabled() bool {
 	return r.enable
 }
 
-// Run implements [Buffer]: it flushes every flush interval and when a batch is full, and looks at the spool.
+// Run implements [Buffer]: it flushes every flush interval and when a batch is full, and looks at the spool and at the
+// markers of the running replicas.
 func (r *Reporter) Run(ctx context.Context) error {
 	var wg sync.WaitGroup
-	wg.Add(1)
+	wg.Add(2)
 	go func() { defer wg.Done(); r.adoptLoop(ctx) }()
+	go func() { defer wg.Done(); r.lookLoop(ctx) }()
 	t := time.NewTicker(r.o.Config.FlushInterval)
 	defer t.Stop()
 	for {
@@ -275,12 +290,10 @@ func (r *Reporter) flushLocked(ctx context.Context) (ok bool) {
 	}
 	// Every flush sends the usage and the state (R-LIM-045): the state with the first batch, the usage one part per batch beside the
 	// events, so a flush sends at least one batch, whether or not it holds events (Q-BAS-552).
-	var parts []iface.UsageReport
+	parts := r.usageParts()
 	var status iface.ReplicaStatus
-	if r.o.Report != nil {
-		var u iface.UsageReport
-		u, status = r.o.Report()
-		parts = splitUsage(u)
+	if r.o.Status != nil {
+		status = r.o.Status()
 	}
 	// The count of the downloads served from the cache goes one report per batch beside the events and the usage, the reports that
 	// wait first (R-BAS-140); a report stays waiting until the main installation took it.
@@ -303,52 +316,64 @@ func (r *Reporter) flushLocked(ctx context.Context) (ok bool) {
 		switch {
 		case err == nil:
 			r.sent(n, req.Dropped)
+			r.usageDone(req.Usage)
 			r.servedSent(req.Served)
 		case permanent(err):
 			// The main installation stored nothing of the batch; its usage part is lost, its served downloads are reported as lost, the
 			// other parts are sent.
 			r.log.Error("the main installation refused a batch of download events and usage; its events are counted as dropped", "events", n, "usageRows", len(req.Usage.Rows), "error", err)
 			r.rejected(req, n)
+			r.usageDone(req.Usage)
 			r.servedRefused(req.Served)
 		default:
-			// The main installation stored nothing of this batch and has every part sent before: this part and the rest go back.
+			// Whether the main installation stored the batch is not known: its answer may be what was lost. The usage part waits with its
+			// number, which the main installation takes once.
 			r.log.Debug("download events and usage could not be sent; they stay buffered", "events", n, "error", err)
-			r.restore(append([]iface.UsageReport{req.Usage}, parts...))
 			return false
 		}
 	}
-	r.restore(parts)
 	return false
 }
 
-// splitUsage cuts a flush's usage into parts of at most iface.MaxUsageRows rows (Q-BAS-552); the first carries the overflow. A usage
-// without rows is one part, so the flush still sends its state.
-func splitUsage(u iface.UsageReport) []iface.UsageReport {
-	parts := make([]iface.UsageReport, 0, len(u.Rows)/iface.MaxUsageRows+1)
-	for i := 0; i == 0 || i < len(u.Rows); i += iface.MaxUsageRows {
-		p := iface.UsageReport{BucketSeconds: u.BucketSeconds, Rows: u.Rows[i:min(i+iface.MaxUsageRows, len(u.Rows))]}
-		if i == 0 {
-			p.Overflow = u.Overflow
-		}
-		parts = append(parts, p)
+// usageParts returns the usage a flush sends, one part per batch: the parts that wait, or, when none waits, a new cut of the usage
+// counted since the last one, so an outage of any length holds one cut and one buffer. Each part of a cut has at most
+// iface.MaxUsageRows rows (Q-BAS-552), the first carries the overflow, and each has the next number of this process's stream. A usage
+// without rows is one part without a number, which nothing keeps, so the flush still sends its state. r.sendMu is held.
+func (r *Reporter) usageParts() []iface.UsageReport {
+	if r.o.Usage == nil {
+		return nil
 	}
-	return parts
+	if len(r.usage) == 0 {
+		u := r.o.Usage()
+		if u.Empty() {
+			return []iface.UsageReport{u}
+		}
+		r.usage = make([]iface.UsageReport, 0, len(u.Rows)/iface.MaxUsageRows+1)
+		for i := 0; i == 0 || i < len(u.Rows); i += iface.MaxUsageRows {
+			r.sequence++
+			p := iface.UsageReport{
+				Stream: r.run, Sequence: r.sequence, BucketSeconds: u.BucketSeconds, Rows: u.Rows[i:min(i+iface.MaxUsageRows, len(u.Rows))],
+			}
+			if i == 0 {
+				p.Overflow = u.Overflow
+			}
+			r.usage = append(r.usage, p)
+		}
+	}
+	return r.usage
 }
 
-// restore hands the usage parts that were not sent back to the buffer.
-func (r *Reporter) restore(parts []iface.UsageReport) {
-	if r.o.Restore == nil {
-		return
-	}
-	for _, p := range parts {
-		if len(p.Rows) > 0 || len(p.Overflow) > 0 {
-			r.o.Restore(p)
-		}
+// usageDone lets go of the first waiting part, which the main installation took or refused for good; a batch without usage ends none.
+// r.sendMu is held.
+func (r *Reporter) usageDone(p iface.UsageReport) {
+	if !p.Empty() {
+		r.usage = r.usage[1:]
 	}
 }
 
 // Drain implements [Buffer]: it sends what is buffered while the main installation is reachable and spools the
-// rest, at most bastion.audit.spool_max_events (R-BAS-039). Calling it again does nothing.
+// rest, at most bastion.audit.spool_max_events (R-BAS-039); then the marker of the running replica goes (R-BAS-140). Calling it again
+// does nothing.
 func (r *Reporter) Drain(ctx context.Context) error {
 	r.sendMu.Lock()
 	defer r.sendMu.Unlock()
@@ -369,10 +394,11 @@ func (r *Reporter) Drain(ctx context.Context) error {
 	r.gaugeLocked()
 	r.mu.Unlock()
 	served := r.servedRest()
-	if len(events) == 0 && dropped == 0 && len(served) == 0 {
-		return nil
+	var err error
+	if len(events) > 0 || dropped > 0 || len(served) > 0 {
+		err = r.spool(ctx, events, dropped, since, served)
 	}
-	return r.spool(ctx, events, dropped, since, served)
+	return errors.Join(err, r.closeRun(ctx, err == nil || len(served) == 0))
 }
 
 // eventID returns a random UUID (RFC 9562, version 4): the ID of a spooled event, which every delivery of its line carries, so that

@@ -642,6 +642,13 @@ type BastionStatus struct {
 	Status     json.RawMessage
 }
 
+type BastionUsageReport struct {
+	BastionID  pgtype.UUID
+	Stream     pgtype.UUID
+	Sequence   int64
+	ReportedAt pgtype.Timestamptz
+}
+
 type Blob struct {
 	Sha256          []byte
 	Sha1            []byte

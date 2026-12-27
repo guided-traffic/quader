@@ -198,7 +198,7 @@ func TestR_BAS_016_ABatchAboveMaxBatchIsRefusedAsAWhole(t *testing.T) {
 // Milliseconds, no database.
 func TestR_BAS_017_AReportFromOutsideItsNetworksSpeaksForNoCallersAddress(t *testing.T) {
 	bucket := now.Truncate(5 * time.Minute)
-	req := iface.DownloadsRequest{Events: []iface.DownloadEvent{oneEvent(now)}, Usage: iface.UsageReport{BucketSeconds: 300, Rows: []iface.UsageRow{
+	req := iface.DownloadsRequest{Events: []iface.DownloadEvent{oneEvent(now)}, Usage: iface.UsageReport{Stream: "0193a0c4-0000-4000-8000-000000000001", Sequence: 1, BucketSeconds: 300, Rows: []iface.UsageRow{
 		{BucketStart: bucket, Subject: "anonymous:203.0.113.7", Repository: "web/npm-all", Requests: 2},
 		{BucketStart: bucket, Subject: "anonymous:2001:db8:7::/64", Repository: "web/npm-all", Requests: 3},
 		{BucketStart: bucket, Subject: "user:u-1", Credential: "tok-1", Repository: "web/npm-all", Requests: 5},
@@ -264,6 +264,7 @@ func TestR_LIM_045_AUsageCountNoBucketCanHoldRefusesTheBatch(t *testing.T) {
 			UncachedBytes: math.MaxInt64,
 		}}}, "/usage/overflow/0/uncachedBytes"},
 	} {
+		tc.usage.Stream, tc.usage.Sequence = "0193a0c4-0000-4000-8000-000000000001", 1
 		sink := &deltas{}
 		in := NewIntake(IntakeOptions{MaxBatch: 3, MaxAge: time.Hour, Now: func() time.Time { return now }, Usage: UsageOptions{Sink: sink}})
 		_, err := in.Accept(context.Background(), recogn, iface.DownloadsRequest{Usage: tc.usage})
@@ -274,7 +275,7 @@ func TestR_LIM_045_AUsageCountNoBucketCanHoldRefusesTheBatch(t *testing.T) {
 	}
 	sink := &deltas{}
 	in := NewIntake(IntakeOptions{MaxBatch: 3, MaxAge: time.Hour, Now: func() time.Time { return now }, Usage: UsageOptions{Sink: sink}})
-	if _, err := in.Accept(context.Background(), recogn, iface.DownloadsRequest{Usage: iface.UsageReport{Rows: []iface.UsageRow{row(maxUsageRowCount, maxUsageRowBytes)}}}); err != nil || len(*sink) != 1 {
+	if _, err := in.Accept(context.Background(), recogn, iface.DownloadsRequest{Usage: iface.UsageReport{Stream: "0193a0c4-0000-4000-8000-000000000001", Sequence: 1, Rows: []iface.UsageRow{row(maxUsageRowCount, maxUsageRowBytes)}}}); err != nil || len(*sink) != 1 {
 		t.Fatalf("a row at the bounds: %v, %d rows", err, len(*sink))
 	}
 }

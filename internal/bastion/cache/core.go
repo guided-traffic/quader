@@ -546,3 +546,39 @@ func (b *backend) SpoolDelete(ctx context.Context, f SpoolFile) error {
 	}
 	return b.fail(metrics.OpSpool, b.s.remove(ctx, key))
 }
+
+// RunMark implements [Backend]: an empty object, whose modification time is the renewal. Like an access marker it is empty with a
+// cache key too.
+func (b *backend) RunMark(ctx context.Context, replicaName, id string) error {
+	key, err := runningKey(b.lay.runningDir(), replicaName, id)
+	if err != nil {
+		return err
+	}
+	return b.fail(metrics.OpPut, b.s.touch(ctx, key))
+}
+
+// RunList implements [Backend]; a name of another form is left out.
+func (b *backend) RunList(ctx context.Context) ([]RunMarker, error) {
+	var out []RunMarker
+	dir := b.lay.runningDir()
+	err := b.s.list(ctx, dir, func(key string, _ int64, at time.Time) error {
+		name, id, _ := strings.Cut(strings.TrimPrefix(key, dir), "/")
+		if _, err := runningKey(dir, name, id); err == nil {
+			out = append(out, RunMarker{Replica: name, ID: id, At: at})
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, b.fail(metrics.OpList, err)
+	}
+	return out, nil
+}
+
+// RunUnmark implements [Backend].
+func (b *backend) RunUnmark(ctx context.Context, m RunMarker) error {
+	key, err := runningKey(b.lay.runningDir(), m.Replica, m.ID)
+	if err != nil {
+		return err
+	}
+	return b.fail(metrics.OpDelete, b.s.remove(ctx, key))
+}

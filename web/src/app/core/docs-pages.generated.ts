@@ -528,6 +528,7 @@ export interface DocPages {
     | 'related-settings'
     | 'scheduled-deletions'
     | 'what-always-stays'
+    | 'with-a-bastion'
     | 'write-a-rule';
   'administer/storage-quotas': 'free-space' | 'limits' | 'what-happens-at-the-quota';
   'administer/dashboard':

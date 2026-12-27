@@ -1,4 +1,4 @@
-interface version 35
+interface version 36
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -221,6 +221,7 @@ func (SourceAsk) String() string
 func (Subject) Header() string
 func (SubjectLimits) Header() string
 func (SubjectLimits) Valid() bool
+func (UsageReport) Empty() bool
 func (UsageReport) MarshalJSON() ([]byte, error)
 func (UsageReport) Validate() error
 func DecodeHandover(v string) (Handover, error)
@@ -645,6 +646,8 @@ type UsageReport struct
 type UsageReport: field BucketSeconds int `json:"bucketSeconds"`
 type UsageReport: field Overflow []UsageOverflow `json:"overflow"`
 type UsageReport: field Rows []UsageRow `json:"rows"`
+type UsageReport: field Sequence int64 `json:"sequence,omitempty"`
+type UsageReport: field Stream string `json:"stream,omitempty"`
 type UsageRow struct
 type UsageRow: field BucketStart time.Time `json:"bucketStart"`
 type UsageRow: field CachedBytes int64 `json:"cachedBytes"`

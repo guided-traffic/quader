@@ -716,7 +716,9 @@ The Bastion interface has a version of its own, separate from the release number
   by BASTION-CATALOGUE); 31, the format table's sixth error shape `pub` (R-BAS-095, [formats/pub.md](formats/pub.md) R-PUB-023,
   [ADR-792](../decisions.md#adr-792--the-bastion-gains-a-sixth-error-shape-pub), built on 2026-12-19 by PUB-1); 32, the configuration's
   `display.theme`, the installation's theme (R-BAS-128, [api-and-ui.md](api-and-ui.md) R-UI-294, built on 2026-12-20 by THEME-FU); 33, its
-  `display.defaultLocale`, the installation's language (R-BAS-128, built on 2026-12-22 by BASTION-MENU). The version is
+  `display.defaultLocale`, the installation's language (R-BAS-128, built on 2026-12-22 by BASTION-MENU); 36, the usage report's
+  `stream` and `sequence` (R-BAS-016, [Q-BAS-30161](#q-bas-30161--a-usage-report-is-numbered-and-the-main-installation-takes-each-number-once),
+  built on 2026-12-27 by GAP-5). The version is
   `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
@@ -1214,7 +1216,7 @@ most `bastions.downloads.max_batch` (owner, [Q-BAS-13](#q-bas-13--downloads-serv
   state, also without an event and while downloads are not recorded; a usage the main installation did not take is kept for the next
   flush (R-BAS-096, [Q-BAS-474](#q-bas-474--a-replica-reports-its-usage-as-deltas-with-every-flush-and-its-state-says-of-each-figure-whose-it-is)).
   *Since interface version 19 ([Q-BAS-552](#q-bas-552--a-bastion-sends-its-usage-in-batches-of-at-most-10000-rows)):* a batch carries at
-  most 10,000 usage rows; a flush sends its usage in as many batches as it needs, the state with the first, and hands back only the parts
+  most 10,000 usage rows; a flush sends its usage in as many batches as it needs, the state with the first, and keeps only the parts
   the main installation did not take. The body bound is `max_batch` × 10 KiB + 10,000 × 1,024 bytes + 256 KiB, about 20 MiB with the
   defaults (1,024 bytes a row since [Q-BAS-555](#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes), which lets a row name up to eleven rules); a larger body is refused `413` before it is decoded (`TestR_BAS_016_ABodyAboveTheBoundIsRefused413`,
   `TestR_LIM_045_AFlushSendsItsUsageInBatchesOfAtMostMaxUsageRows`).
@@ -1223,6 +1225,10 @@ most `bastions.downloads.max_batch` (owner, [Q-BAS-13](#q-bas-13--downloads-serv
   and whatever `audit.record_downloads` says; it moves the download statistics of the items that hold the content. A report that breaks its
   contract refuses the batch `422` at `/served`; one with rows or a loss costs the budget one unit (100 events). The body bound gains
   10,000 × 256 bytes, about 22 MiB with the defaults.
+- *Since interface version 36 ([Q-BAS-30161](#q-bas-30161--a-usage-report-is-numbered-and-the-main-installation-takes-each-number-once)):*
+  a usage report with rows carries `stream`, a UUID of the replica's start, and `sequence`, its number in it. The replica sends a report
+  whose answer it did not get again as it was, and the main installation stores each number once
+  (`TestR_LIM_045_ABatchsUsageAndStateAreStored`, area `bastionreg`).
 
 ```yaml
 bastions:                              # the main installation's section (the Bastion's own is bastion)
@@ -2068,7 +2074,8 @@ is a tree of its own beside the layout below, `catalogue/documents/<h0h1>/<h2h3>
   identity; a bucket of the guided-traffic stackit-s3-provisioner, or SeaweedFS in the local profile). Layout below `prefix`:
   `sha256/<h0h1>/<h2h3>/<64 hex>` (the bytes of artifacts, INV-4's form), `documents/<h0h1>/<h2h3>/<64 hex>` (the bytes of shared
   documents, [Q-BAS-87](#q-bas-87--the-bytes-of-documents-have-a-tree-of-their-own)), `entries/<k0k1>/<sha256 of the cache key>.json` (signed entries),
-  `access/<64 hex>` (empty access markers, R-BAS-031), `audit-spool/<replica>/<unix ms>.jsonl` (R-BAS-039). Only `PutObject`,
+  `access/<64 hex>` (empty access markers, R-BAS-031), `audit-spool/<replica>/<unix ms>.jsonl` (R-BAS-039),
+  `running/<replica>/<UUID of the start>` (the empty marker of a running replica, R-BAS-140). Only `PutObject`,
   `GetObject`, `HeadObject`, `ListObjectsV2` and `DeleteObject` are used; no versioning, no conditional write.
 - **`volume`**: a local volume per replica, the same layout below `bastion.cache.volume.dir`; generic ephemeral
   (`ReadWriteOnce`, deleted with the pod, the default) or persistent per pod (a StatefulSet with a claim template). No volume is
@@ -2292,7 +2299,8 @@ what the Bastion may read: never the main installation's object store (Q-BAS-10)
   - entries, signed as R-BAS-032 says, as objects whose plaintext is the object's name, a line feed and the signed entry, under
     `e/<m0m1>/<m>` with `m` the keyed name of area `e` over the SHA-256 of the cache key
     ([Q-BAS-213](#q-bas-213--entries-and-the-spools-files-are-objects-of-the-format-bound-to-their-names));
-  - access markers, empty, under `x/<m>` with the `m` of their object; every file of the audit spool (R-BAS-039), bound to its name like an
+  - access markers, empty, under `x/<m>` with the `m` of their object; the markers of the running replicas (R-BAS-140), empty, under
+    `r/<replica>/<UUID of the start>`; every file of the audit spool (R-BAS-039), bound to its name like an
     entry, under `s/<replica>/<unix ms>`; and the probe of the first readiness check (R-BAS-043), bound likewise under `p/<32 hex>` and
     deleted at once.
 - **Reads.** An artifact is read as [storage.md](storage.md) R-STOR-082 says, its content address and the size its stored size gives as the
@@ -2317,7 +2325,8 @@ what the Bastion may read: never the main installation's object store (Q-BAS-10)
   ([H-1318](../security/stored-content-visibility.md#h-1318--the-bastions-cache-shows-sizes-counts-and-times-and-stays-plain-without-a-key)):
   the number and sizes of objects (which give away the plaintext sizes), their times, and the modification times of the access markers, which
   the eviction reads by listing (R-BAS-031); the key's identifier; the replica's name and the time in the name of each file of the audit
-  spool; the answers in Valkey, which are signed (R-BAS-032) and short-lived and lie in Valkey, not in the cache store; and the spool of fills
+  spool, and the replica's name and the UUID of its start in the name of its marker; the answers in Valkey, which are signed (R-BAS-032)
+  and short-lived and lie in Valkey, not in the cache store; and the spool of fills
   in progress on the pod's temporary volume, as the main installation's spool ([storage.md](storage.md) R-STOR-004).
 
 Acceptance criteria (unit, `internal/bastion/cache`, a temporary volume; chart render tests):
@@ -2835,7 +2844,7 @@ Priority: **MVP** · Covers: RMT-041
   an event sent from the buffer carries none.
 - *Since interface version 24:* every serve this rule reports is also counted per repository and content, whatever `recordDownloads`
   says, and reported about once a minute in the batch's `served`; the drain spools the reports the main installation did not take as lines
-  of the same file, whatever `spool_max_events` says
+  of the same file, whatever `spool_max_events` says, and then removes the replica's marker
   ([R-BAS-140](#r-bas-140--a-bastions-cache-hits-count-as-downloads-at-the-main-installation)).
 
 ```yaml
@@ -6892,6 +6901,7 @@ the Bastion's place, and a marking that names limits for a subject other than a 
   "events": [],
   "dropped": 0,
   "usage": {
+    "stream": "7c9e6679-7425-40de-944b-e07fc1f90ae7", "sequence": 412,
     "bucketSeconds": 300,
     "rows": [
       {"bucketStart": "2026-11-26T12:05:00Z", "subject": "user:0191…", "credential": "0192…", "repository": "web/npm-all",
@@ -6916,7 +6926,8 @@ the Bastion's place, and a marking that names limits for a subject other than a 
 
 - A replica's buffer holds at most 100,000 keys per flush and the rest in `overflow`, per repository and subject kind (Q-LIM-308);
   *since interface version 19* `usage.rows` holds at most 10,000 of them and a flush sends the rest in further batches, `overflow` with
-  the first (Q-BAS-552);
+  the first (Q-BAS-552); *since interface version 36* `usage.stream` (a lowercase UUID, one per start of the replica) and
+  `usage.sequence` (from 1, one more per report) stand on every report with rows or an overflow and on no other (Q-BAS-30161);
   `status.blocks` at most 100, the newest. `events` and `dropped` keep their meaning; the Bastion sends a batch every flush whether or not
   `recordDownloads` is true, and with it false `events` is empty.
 - The types are `iface.UsageReport`, `iface.UsageRow`, `iface.UsageOverflow` and `iface.ReplicaStatus` (with `CacheStatus`,
@@ -9203,11 +9214,12 @@ sequenceDiagram
 | The count at the replica | In memory, at most 100,000 contents between two reports (`downloads.MaxServedContents`, about 20 MB); a download of a further content is lost, counted (`quader_bastion_served_downloads_total{outcome="lost"}`) and reported as lost with its time. A content's count stops at 2^32 (`iface.MaxServedCount`); its time still moves |
 | The report | Every minute of the replica's clock (`iface.ServedEvery`) the count is cut into reports of at most 10,000 rows (`iface.MaxServedRows`) in the order of repository and digest, each with a random UUID and the loss on the first; one report rides in each reporting batch (R-BAS-016) as `served`. A minute without a download sends a report without rows and without an ID, which says that the replica reported. A replica's first flush reports at once |
 | Until it is taken | A report waits until the main installation answered `2xx` and is sent again with the same ID and a new `sentAt`; no new cut is made while one waits, so an outage of any length holds one cut and one count. A report refused for good (`400`, `413`, `422`) is lost and the next report carries the loss. The drain cuts what is left and writes the waiting reports as lines of the audit spool with their IDs, whatever `spool_max_events` says; any replica delivers them with its own `sentAt` (R-BAS-039) |
+| A replica that ends without its drain | It loses its count, and says so through a marker: every start of a replica keeps `running/<replica>/<UUID>` in the cache backend, renewed every minute; its drain removes it once the count was sent or spooled. A replica that finds the marker of an earlier start of its own, or one nobody renewed for five minutes, reports a loss at the time it finds it and removes the marker; the condition then waits as for every loss. The first report of a start goes only after the markers were read ([Q-BAS-30160](#q-bas-30160--a-running-replica-keeps-a-marker-in-the-cache-backend-and-one-nobody-renews-reports-a-loss)) |
 | The clock | The times of a report are the replica's clock, and only their distance to `sentAt` counts: the main installation places a row's last download at its time of receipt minus (`sentAt` − `last`), never later than the receipt. A replica whose clock is off moves no time; the error is the report's transit, and for a spooled line another replica delivers, the difference of the two replicas' clocks |
 | At the main installation | One transaction per report: the ID into `bastion_spooled_event`, kept `bastions.downloads.max_age` after the receipt; a report whose ID was held moves no statistics (a resend after a lost answer). Otherwise each row counts in the repository it names only where the registration distributes it (R-BAS-134), for a virtual repository in every member, recursively, the registration distributes too (R-AUTHZ-043): every live item there that holds the content adds the count to `downloads` and moves `last_download_at` to the later time, in item id order as the statistics buffer writes (R-STOR-015); the downloader stays unknown. Then `bastion_served` notes the registration's time of report (the receipt) and of loss (the later one) |
 | What it costs | One statement a minute per replica, one more per further 10,000 contents; the report with rows costs the registration's budget one unit (100 events, Q-BAS-117), one without rows nothing; the body bound grows by 10,000 × 256 bytes. The serving path takes one map update under the reporter's lock and no I/O |
 | The cleanup condition | `notDownloadedForDays` judges no repository a registration distributes while that registration, not disabled and with a report before, last reported more than 15 minutes (`iface.ServedOverdue`) before the run, or lost a served download at or after the start of the rule's days: the run notes the repository once as `skipped` with the reason (R-STOR-042) and removes and marks nothing there, and a later run judges it once the reports go through. A registration that never reported has served nothing from a cache; a disabled one serves nothing. The other conditions read no downloads and are not held back |
-| What the replica shows | `quader_bastion_served_downloads_total{outcome}` (`sent`, `spooled`, `lost`), `quader_bastion_served_contents`, `quader_bastion_served_reported_timestamp_seconds` (R-BAS-040), and the reported check `servedDownloads`, which fails at the age at which the main installation stops judging (since its start before the first report) and never makes the replica unready (R-BAS-043) |
+| What the replica shows | A log line `a replica ended without its drain` with the replica's name and when it was last seen; `quader_bastion_served_downloads_total{outcome}` (`sent`, `spooled`, `lost`), `quader_bastion_served_contents`, `quader_bastion_served_reported_timestamp_seconds` (R-BAS-040), and the reported check `servedDownloads`, which fails at the age at which the main installation stops judging (since its start before the first report) and never makes the replica unready (R-BAS-043) |
 
 Interface version 24 carries the member. No setting: the minute, the fifteen minutes and the bounds are constants of the interface
 (`iface.ServedEvery`, `iface.ServedOverdue`, `iface.MaxServedRows`, `iface.MaxServedCount`), each justified in Q-BAS-561. *Built on
@@ -9217,7 +9229,9 @@ Interface version 24 carries the member. No setting: the minute, the fifteen min
 [served.go](../../internal/bastionmain/served.go) and `Accept` of [downloads.go](../../internal/bastionmain/downloads.go); the statements
 `BastionServedStamp`, `BastionServedNote` and `BastionServedUnknown` in
 [bastion_downloads.sql](../../internal/meta/postgres/queries/bastion_downloads.sql); the table in migration `00205_bastion_served`; the
-condition in [served.go](../../internal/cleanup/served.go).
+condition in [served.go](../../internal/cleanup/served.go). *Added on 2026-12-27 (package GAP-5):* the marker, in
+[runs.go](../../internal/bastion/downloads/runs.go) and the backend's `RunMark`, `RunList` and `RunUnmark`
+([core.go](../../internal/bastion/cache/core.go)).
 
 Acceptance criteria:
 
@@ -9225,7 +9239,14 @@ Acceptance criteria:
   `TestR_BAS_140_AReplicaCountsItsServedDownloadsPerContentAndReportsThemEveryMinute`,
   `TestR_BAS_140_AReportWaitsWithItsIDUntilTheMainInstallationTookIt`,
   `TestR_BAS_140_AFullCountLosesANewContentAndALargeCountTakesSeveralReports` (100,001 digests in memory, half a second),
-  `TestR_BAS_140_ADrainSpoolsTheCountAndAnotherReplicaDeliversIt`; at the main installation
+  `TestR_BAS_140_ADrainSpoolsTheCountAndAnotherReplicaDeliversIt`; of the marker
+  ([runs_test.go](../../internal/bastion/downloads/runs_test.go), [backend_test.go](../../internal/bastion/cache/backend_test.go))
+  `TestR_BAS_140_AReplicaStartedAgainAfterACrashReportsTheLossWithItsFirstReport`,
+  `TestR_BAS_140_AnotherReplicaReportsTheLossOfOneThatEnded`,
+  `TestR_BAS_140_ARunningReplicaWhoseStoresClockIsOffIsMistakenOnce`,
+  `TestR_BAS_140_ADrainRemovesTheMarkerOnlyWhenItKeptTheCount`,
+  `TestR_BAS_140_NoReportGoesBeforeTheMarkersWereRead`,
+  `TestR_BAS_140_TheMarkerOfARunningReplicaIsRenewedListedAndRemoved`; at the main installation
   `TestR_BAS_140_AReportOfServedDownloadsIsCheckedChargedAndPlacedOnTheMainInstallationsClock`
   ([served_test.go](../../internal/bastionmain/served_test.go)).
 - Integration without a Bastion (`bastioniface`, about 1 s beside the package's set-up, three items over two blobs of a few bytes):
@@ -18418,7 +18439,7 @@ Bastion token sends it.
 |---|---|---|
 | Split | `splitUsage` of [reporter.go](../../internal/bastion/downloads/reporter.go) | the flush's rows in parts of at most `iface.MaxUsageRows`; the first part carries the overflow; a usage without rows is one part, so every flush still sends the state |
 | Send | `flushLocked` | the i-th part rides with the i-th batch of events, the state with the first; batches of usage alone follow when the events run out |
-| A batch not taken | `flushLocked`, `restore` | a failure that may pass (an unreachable main installation, `429` of the events' budget, `5xx`) hands its part and every later part back to the buffer, never a part taken before; a refusal for good (`400`, `413`, `422`) loses its part alone and the later parts are sent |
+| A batch not taken | `flushLocked`, `usageDone` | a failure that may pass (an unreachable main installation, `429` of the events' budget, `5xx`) leaves its part and every later part waiting, never a part taken before; a refusal for good (`400`, `413`, `422`) loses its part alone and the later parts are sent |
 | Intake | `downloadsBodyLimit` of [bastion_downloads_api.go](../../internal/api/v1/bastion_downloads_api.go), `Intake.Accept` | a body above the bound is `413` before it is decoded, more than 10,000 rows `422`; nothing else changes |
 
 ```mermaid
@@ -18429,15 +18450,15 @@ sequenceDiagram
   M-->>R: 204, usage stored
   R->>M: batch 2: events, rows 10,001–20,000
   M-->>R: 429 or 5xx, nothing stored
-  Note over R: parts 2 and 3 go back to the buffer, part 1 does not
+  Note over R: parts 2 and 3 wait for the next flush, part 1 is done
 ```
 
 Q-BAS-442's "usage stored after every refusal was decided" is a property of one request: a refusal decides its own batch and touches no
-batch taken before, so the intake needs no change; that a part sent again is counted once rests on the Bastion handing back only the parts
-not taken. The spooled event IDs of Q-BAS-546 meet no usage: a spool line carries events and no usage, and a batch with usage carries
+batch taken before, so the intake needs no change; that a part sent again is counted once rests on its number
+([Q-BAS-30161](#q-bas-30161--a-usage-report-is-numbered-and-the-main-installation-takes-each-number-once)).
+The spooled event IDs of Q-BAS-546 meet no usage: a spool line carries events and no usage, and a batch with usage carries
 events from the buffer, which have no ID. In the intake the principals' kinds and the IDs come before the usage is handed on, so a batch
-refused or failed keeps no ID and stores no usage. What stays as it was: an answer lost after the main installation took a batch hands
-that part back, and it is counted twice ([security/bastion.md](../security/bastion.md#h-2282--the-usage-and-the-state-a-bastion-reports-are-its-word), H-2282). A main installation and a Bastion of different versions refuse each other at the handshake
+refused or failed keeps no ID and stores no usage. A main installation and a Bastion of different versions refuse each other at the handshake
 (`400 bastion_interface_mismatch`, R-BAS-009). **Applied in the spec:** R-BAS-009, R-BAS-016, the wire, Q-BAS-442,
 [usage-and-limits.md](usage-and-limits.md) R-LIM-045; H-2354 closed; code: `MaxUsageRows` in [usage.go](../../internal/bastion/iface/usage.go),
 `MaxRows` in [usage.go](../../internal/bastion/usage/usage.go).
@@ -18596,7 +18617,7 @@ was full. Content pulled only through a Bastion counted as not downloaded and a 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A count per repository and content at each replica, cut every minute into reports with an ID on the reporting batch; the intake stamps the items that hold the content; the condition waits while a registration's reports are overdue or lost one (chosen) | R-BAS-140 | Aggregated (one statement a minute per replica, whatever the traffic), asynchronous, off the serving path; every format, since every reported serve names its repository and digest; no new route, credential or state the internet reaches; a resend counts once | A content held by several items of the reached repositories counts at each; a crash loses the count since the last report |
+| (a) A count per repository and content at each replica, cut every minute into reports with an ID on the reporting batch; the intake stamps the items that hold the content; the condition waits while a registration's reports are overdue or lost one (chosen) | R-BAS-140 | Aggregated (one statement a minute per replica, whatever the traffic), asynchronous, off the serving path; every format, since every reported serve names its repository and digest; no new route, credential or state the internet reaches; a resend counts once | A content held by several items of the reached repositories counts at each; a crash loses the count since the last report (reported as a loss since Q-BAS-30160) |
 | (b) Stamp from the download events (what H-2576 named) | Every hit an event, sent whatever `audit.record_downloads` says | No new member | One event per hit on the wire and in the intake's budget, the events a full buffer drops are lost for the statistics too; "cheap, aggregated" is not met |
 | (c) The main installation names the item in the marking, the Bastion counts per item | `Quader-Bastion-Counted: download; item=<id>` | Exact per path | Every fill path, the cache entry's format and the handover change for every format; the Bastion holds internal identifiers of the main installation (the k3 note of W-35) |
 | (d) No report: the condition never selects in a repository a Bastion distributes | | No code at the Bastion | The condition is useless exactly where content is published; the figures stay wrong |
@@ -18609,7 +18630,8 @@ was full. Content pulled only through a Bastion counted as not downloaded and a 
   at two paths (a generic file uploaded twice, one layer under two image names of one repository) counts at both; the time, which the
   condition reads, is right for both. Recorded as what is left in H-2576.
 - **Once a minute** (`iface.ServedEvery`): the condition reads days; the main installation's own buffer flushes every 10 s (R-STOR-015). A
-  minute keeps the intake at one statement per replica and minute and bounds what a crash loses to a minute. No setting: no operator has a
+  minute keeps the intake at one statement per replica and minute and bounds what a crash loses to a minute while the main
+  installation is reachable. No setting: no operator has a
   reason to trade these two.
 - **The clock** is the main installation's, as `asOf` is the server's ([api-and-ui.md](api-and-ui.md) Q-UI-1701): it takes from the
   replica only a distance, `sentAt` − `last`, and places it back from its own time of receipt, so a replica's clock that is off moves
@@ -19940,6 +19962,71 @@ reach a Bastion as a `principal` entry, which matched no answer of a link: the B
 **Applied in the spec:** R-BAS-013, R-BAS-139; code: `Subject` of [marking.go](../../internal/bastion/iface/marking.go), `noteCaller` of
 [mark.go](../../internal/api/bastionmark/mark.go), `identity` of [answerstore.go](../../internal/bastion/engine/answerstore.go).
 
+### Q-BAS-30160 · A running replica keeps a marker in the cache backend, and one nobody renews reports a loss
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-5) — selected from the options below; it stands until the owner
+objects. It adds to [Q-BAS-561](#q-bas-561--a-bastion-reports-its-cache-hits-per-content-once-a-minute-and-the-cleanup-condition-waits-for-its-reports).
+
+Context: the count of the cache hits is in memory. A replica that crashed lost it without a trace, and after an outage of the main
+installation the first report of the restarted replica let "not downloaded for N days" judge as if nothing had been used.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An empty marker per start in the cache backend, renewed every minute, removed by the drain that kept the count; who finds one left over reports a loss (chosen) | One small write and one listing a minute; nothing on the serving path; the loss already holds the condition back (R-BAS-140) | How much was lost stays unknown; the end of a replica is noticed by another one only after five minutes |
+| (b) Write the count itself to the cache backend every few seconds | A crash loses seconds | A file of up to 100,000 contents again and again for the rare crash, and still a rest that is lost |
+| (c) A marker without renewal, judged by its replica's name | No clock | On a shared bucket nobody can tell a replica that runs from one that ended |
+| (d) The main installation watches the replicas | Nothing at the Bastion | Pod names change with every rollout: a replica that drained looks like one that crashed (Q-BAS-561) |
+
+**Choice:** (a).
+
+```mermaid
+stateDiagram-v2
+  [*] --> Marked: start, the marker is written before any report
+  Marked --> Marked: every minute, renewed
+  Marked --> Gone: drain, the count was sent or spooled
+  Marked --> Left: crash, or a drain that kept nothing
+  Left --> Gone: the same pod starts again, or another replica sees no renewal for five minutes
+  note right of Left: whoever finds it reports a loss at that time
+```
+
+- **The time of the loss is the time it is found**, not that of the last report: the replica can have served until then, and the condition
+  waits while the loss lies within the rule's days, so the later time is the safe one. It needs no clock but the finder's own.
+- **What it costs a cleanup rule:** after an end without a drain "not downloaded for N days" judges nothing in the repositories the
+  registration distributes until the rule's days have passed, and each run says so. It holds back too often, never too rarely.
+- **Clocks:** a renewal is the store's time. Where it is off from the replica's, a running replica is mistaken for an ended one once and
+  then judged by its renewals; that costs one loss reported for nothing.
+- **Two replicas may find the same marker** and both report the loss, which changes nothing: the later time counts.
+
+**Applied in the spec:** R-BAS-030, R-BAS-039, R-BAS-061, R-BAS-140, H-2576 (narrowed), [storage.md](storage.md) R-STOR-038; code:
+[runs.go](../../internal/bastion/downloads/runs.go).
+
+### Q-BAS-30161 · A usage report is numbered, and the main installation takes each number once
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-5) — selected from the options below; it stands until the owner
+objects. It replaces what [Q-BAS-552](#q-bas-552--a-bastion-sends-its-usage-in-batches-of-at-most-10000-rows) said of a part not taken.
+
+Context: a usage part whose answer was lost went back into the replica's buffer, was merged with newer rows and sent again, and the
+overview counted it twice.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each start of a replica is a stream, its reports are numbered and sent strictly in order; the main installation keeps the last number per stream (chosen) | One row per start of a replica, however long it runs | Interface version 36; a part that waits holds back the later ones |
+| (b) A random ID per part in `bastion_spooled_event`, as `served` has | The ledger is there | A flush is a second: a row a second and replica for 30 days, about 2.6 million rows a replica [derived] |
+| (c) The last number per replica name | No row per start | Two deployments of one registration can have pods of the same name, and each would refuse the other's reports |
+
+**Choice:** (a). What holds now:
+
+| Where | What |
+|---|---|
+| The replica | Cuts its usage into numbered parts and sends them in order; a part without an answer waits unchanged and goes first the next time. No new cut is made while one waits, so an outage holds one cut and one buffer |
+| The main installation | `bastion_usage_report` holds the last number per registration and stream. A higher one is taken, another one is answered `204` and stored no second time; the events, the state and `served` of its batch are taken as ever. A stream's row goes `bastions.downloads.max_age` after its last report |
+| What it does not promise | A part is stored at most once: what the main installation's own usage buffer holds is lost with a crash of that replica (R-LIM-028), and what a Bastion replica holds with a crash of that one. Usage feeds the overview, never a limit or a cleanup rule |
+
+**Applied in the spec:** R-BAS-009, R-BAS-016, the wire, Q-BAS-552, [usage-and-limits.md](usage-and-limits.md) R-LIM-045,
+[security/bastion.md](../security/bastion.md#h-2282--the-usage-and-the-state-a-bastion-reports-are-its-word) H-2282 (narrowed). Code:
+`usageParts` of [reporter.go](../../internal/bastion/downloads/reporter.go), `takeUsage` of
+[report.go](../../internal/bastionmain/report.go). Migration `00382_bastion_usage_report`.
+
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 
 Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects.
@@ -20838,23 +20925,20 @@ kind of the catalogue's grammar), which a list then reads once.
 *Kept on 2026-12-04 by the development agent:* a list shows the grade, and the version's page shows when, by which unit and against which
 database. That split is the owner's "simple by default, details on demand" (R-UI-067), so the gap stays as it is.
 
-### H-2576 · A Bastion replica that ends without its drain loses its count of cache hits since its last report
+### H-2576 · A Bastion reports its cache hits per registration and content, not per replica and file
 
 Stage: R-BAS-140, [storage.md](storage.md) R-STOR-038 (the cleanup condition `notDownloadedForDays`). Subject: the download statistics of
 the content a Bastion serves from its cache, and the versions a rule with that condition removes by them.
 
-*Narrowed on 2026-12-05 by [Q-BAS-561](#q-bas-561--a-bastion-reports-its-cache-hits-per-content-once-a-minute-and-the-cleanup-condition-waits-for-its-reports):*
-until then a cache hit moved no `last_download_at` at all, so a rule removed what was pulled only through a Bastion. Since interface version
-24 every replica reports its hits per content once a minute, and the condition judges no repository whose registration's reports are
-overdue or lost one within the rule's days. What is left, per case:
+*Narrowed on 2026-12-05 by [Q-BAS-561](#q-bas-561--a-bastion-reports-its-cache-hits-per-content-once-a-minute-and-the-cleanup-condition-waits-for-its-reports)
+and on 2026-12-27 by [Q-BAS-30160](#q-bas-30160--a-running-replica-keeps-a-marker-in-the-cache-backend-and-one-nobody-renews-reports-a-loss):*
+every replica reports its hits once a minute, one that ends without its drain is reported as a loss, and the condition judges no
+repository whose registration's reports are overdue or lost one within the rule's days. What is left, per case:
 
-- **A replica that ends without its drain** (a crash, an out-of-memory kill, a lost node) loses its count since the last report the main
-  installation took, without a trace: at most one minute while the main installation is reachable, as the main installation's own buffer
-  loses one flush interval (R-STOR-015); during an outage the whole outage. The outage itself holds the condition back, but the first report
-  of the restarted replica ends that, and a version used only during the outage then counts as not used. Live wherever a Bastion serves; real
-  only for content used in that window and in no other within the rule's days. What would close it: a marker in the cache backend that a
-  replica writes at its start and its drain removes, so that a replica finding a marker without a drain reports a loss at the time of that
-  replica's last report.
+- **An end noticed late.** On a shared bucket another replica notices the end of one after five to six minutes. A run in these minutes,
+  after an outage in which the ended replica had kept its count, judges without it. A replica started again in the same pod notices at once.
+- **A marker that is not there.** Where the cache backend takes no write, or a volume went with its node, the end of the replica leaves no
+  trace; the replica warns in its log while it cannot keep the marker.
 - **One replica cut off while another reports.** The time of report is the registration's, not the replica's (pod names change with every
   rollout), so a replica that cannot reach the main installation while a sibling can keeps the condition going: its waiting hits arrive
   when it reconnects, after a run may have judged. Real only for a network fault that separates the replicas of one Bastion.

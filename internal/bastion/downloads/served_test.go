@@ -31,11 +31,13 @@ func (c *clock) Advance(d time.Duration) {
 	c.mu.Unlock()
 }
 
+// newServedEnv is an environment on a clock the test moves. The loop looks at the markers and the spool once, at its start, so that
+// after the first report every read of the clock is a flush's.
 func newServedEnv(t *testing.T, mut func(*config.BastionAudit, *downloads.ReporterOptions)) (*env, *clock) {
 	t.Helper()
 	clk := &clock{now: time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC)}
 	return newEnv(t, func(c *config.BastionAudit, o *downloads.ReporterOptions) {
-		o.Now = clk.Now
+		o.Now, o.AdoptEvery = clk.Now, time.Hour
 		if mut != nil {
 			mut(c, o)
 		}

@@ -16851,6 +16851,12 @@ type BastionDownloadsRequest struct {
 			UpstreamRequests int64            `json:"upstreamRequests"`
 			WouldLimit       map[string]int64 `json:"wouldLimit"`
 		} `json:"rows"`
+
+		// Sequence The number of the report in its stream, from 1.
+		Sequence *int64 `json:"sequence,omitempty"`
+
+		// Stream The start of the replica's process, present with sequence on a report with rows or an overflow and on no other; the main installation takes each number of a stream once (Q-BAS-30161).
+		Stream *openapi_types.UUID `json:"stream,omitempty"`
 	} `json:"usage"`
 }
 

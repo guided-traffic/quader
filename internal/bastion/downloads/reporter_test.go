@@ -23,7 +23,8 @@ import (
 type sender struct {
 	mu      sync.Mutex
 	batches []iface.DownloadsRequest
-	fail    func(n int) error // n is the number of the call, from 1
+	fail    func(n int) error                             // n is the number of the call, from 1
+	lose    func(n int, req iface.DownloadsRequest) error // like fail, and sees the batch
 	calls   int
 }
 
@@ -33,6 +34,11 @@ func (s *sender) Downloads(_ context.Context, req iface.DownloadsRequest) error 
 	s.calls++
 	if s.fail != nil {
 		if err := s.fail(s.calls); err != nil {
+			return err
+		}
+	}
+	if s.lose != nil {
+		if err := s.lose(s.calls, req); err != nil {
 			return err
 		}
 	}
@@ -284,7 +290,7 @@ func TestR_BAS_039_AFailedSendKeepsTheEventsAndARefusedBatchIsDroppedAndCounted(
 	e.run(t)
 	eventually(t, "the refused batch is dropped", func() bool { return maintest.Value(e.m.AuditDropped) == 4 })
 	// The loss is reported on its own, at once: with nothing else buffered the batch has no events.
-	eventually(t, "the loss is reported", func() bool { return len(e.snd.all()) == 1 })
+	eventually(t, "the loss is reported", func() bool { return len(e.snd.all()) >= 1 })
 	b := e.snd.all()[0]
 	if b.Dropped != 4 || b.DroppedSince == nil || !b.DroppedSince.Equal(ev(0).At) || len(b.Events) != 0 {
 		t.Errorf("batch %+v", b)
@@ -305,6 +311,10 @@ func TestR_BAS_039_ADrainSendsWhatItCanAndSpoolsTheRest(t *testing.T) {
 		e.r.SetEnabled(true)
 		for i := 0; i < 25; i++ {
 			e.r.Add(ev(i))
+		}
+		// The served downloads are sent only after a look at the markers of the running replicas (R-BAS-140); before one they are spooled.
+		if err := downloads.Look(ctx, e.r); err != nil {
+			t.Fatal(err)
 		}
 		if err := e.r.Drain(ctx); err != nil {
 			t.Fatal(err)

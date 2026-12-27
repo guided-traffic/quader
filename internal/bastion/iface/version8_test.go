@@ -192,16 +192,22 @@ func TestR_BAS_016_ABatchCarriesUsageAndStatusWithoutADownload(t *testing.T) {
 		t.Fatalf("decode: %+v %v", back, err)
 	}
 	row := iface.UsageRow{BucketStart: time.Unix(0, 0).UTC(), Subject: "user:1", Requests: 3, Limited: map[string]int64{"cachedBytesPerHour": 1}}
-	if err := (iface.UsageReport{BucketSeconds: 300, Rows: []iface.UsageRow{row}}).Validate(); err != nil {
+	const stream = "0193a0c4-0000-4000-8000-000000000001"
+	if err := (iface.UsageReport{Stream: stream, Sequence: 1, BucketSeconds: 300, Rows: []iface.UsageRow{row}}).Validate(); err != nil {
 		t.Errorf("a valid row is refused: %v", err)
 	}
 	bad := row
 	bad.Limited = map[string]int64{"place": 1}
 	for name, u := range map[string]iface.UsageReport{
-		"a key that is no figure": {Rows: []iface.UsageRow{bad}},
-		"a negative count":        {Rows: []iface.UsageRow{{Requests: -1}}},
-		"too many rows":           {Rows: make([]iface.UsageRow, iface.MaxUsageRows+1)},
-		"a negative bucket":       {BucketSeconds: -300},
+		"a key that is no figure":      {Stream: stream, Sequence: 1, Rows: []iface.UsageRow{bad}},
+		"a negative count":             {Stream: stream, Sequence: 1, Rows: []iface.UsageRow{{Requests: -1}}},
+		"too many rows":                {Stream: stream, Sequence: 1, Rows: make([]iface.UsageRow, iface.MaxUsageRows+1)},
+		"a negative bucket":            {BucketSeconds: -300},
+		"rows and no stream":           {Sequence: 1, Rows: []iface.UsageRow{row}},
+		"rows and no number":           {Stream: stream, Rows: []iface.UsageRow{row}},
+		"a stream that is no UUID":     {Stream: "bastion-0", Sequence: 1, Rows: []iface.UsageRow{row}},
+		"an overflow and no stream":    {Overflow: []iface.UsageOverflow{{SubjectKind: "anonymous"}}},
+		"a number and nothing counted": {Stream: stream, Sequence: 1},
 	} {
 		if u.Validate() == nil {
 			t.Errorf("usage with %s is accepted", name)

@@ -28,7 +28,7 @@ func Why(es []Entry, now, start time.Time) []string {
 			out = append(out, fmt.Sprintf("the Bastion %s distributes it and last reported the downloads it served from its cache at %s, more than %d "+
 				"minutes before", e.Bastion, e.Reported.UTC().Format(time.RFC3339), int(iface.ServedOverdue.Minutes())))
 		case !e.Lost.IsZero() && !e.Lost.Before(start):
-			out = append(out, fmt.Sprintf("the Bastion %s distributes it and lost a download it served from its cache at %s, within the period",
+			out = append(out, fmt.Sprintf("the Bastion %s distributes it and lost its count of downloads served from its cache at %s, within the period",
 				e.Bastion, e.Lost.UTC().Format(time.RFC3339)))
 		}
 	}

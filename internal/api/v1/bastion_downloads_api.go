@@ -66,6 +66,9 @@ func (s *Server) BastionDownloads(w http.ResponseWriter, r *http.Request, _ gen.
 	if out.UsageDropped > 0 {
 		bastionLog(r).Warn("a Bastion reported usage rows that were not stored", "bastion", rec.Bastion, "replica", rec.Replica, "rows", out.UsageDropped)
 	}
+	if out.UsageRepeated {
+		bastionLog(r).Info("a Bastion sent a usage report again; it was counted before", "bastion", rec.Bastion, "replica", rec.Replica)
+	}
 	if out.Served.Repeated {
 		bastionLog(r).Info("a Bastion sent a report of served downloads again; it was counted before", "bastion", rec.Bastion, "replica", rec.Replica)
 	}

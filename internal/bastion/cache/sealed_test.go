@@ -246,6 +246,9 @@ func TestR_BAS_061_WithAKeyNoObjectHoldsAPlainRunOrANameOfWhatTheCacheKeeps(t *t
 	if err := r.Backend().SpoolWrite(ctx, "bastion-0", spoolEvents); err != nil {
 		t.Fatal(err)
 	}
+	if err := r.Backend().RunMark(ctx, "bastion-0", testRun); err != nil {
+		t.Fatal(err)
+	}
 	recA, _ := json.Marshal(ea)
 	recD, _ := json.Marshal(ed)
 	plain := map[string][]byte{"tarball": art, "document": doc, "artifact entry": recA, "document entry": recD, "spooled event": spoolEvents}
@@ -269,7 +272,7 @@ func TestR_BAS_061_WithAKeyNoObjectHoldsAPlainRunOrANameOfWhatTheCacheKeeps(t *t
 			}
 		}
 	}
-	if want := map[string]int{"a": 1, "d": 1, "e": 2, "x": 2, "s": 1}; fmt.Sprint(families) != fmt.Sprint(want) {
+	if want := map[string]int{"a": 1, "d": 1, "e": 2, "x": 2, "s": 1, "r": 1}; fmt.Sprint(families) != fmt.Sprint(want) {
 		t.Errorf("objects by family %v, want %v (the probe of the first check is deleted)", families, want)
 	}
 	for key, want := range map[string][]byte{tarballKey: art, documentKey: doc} {
@@ -467,6 +470,9 @@ func TestR_BAS_061_ABastionWithAnotherKeyStartsMissesSweepsTheOldTreeAndFillsAga
 	if gone(filepath.Join(dir, "sha256", e.SHA256[0:2], e.SHA256[2:4], e.SHA256)) {
 		t.Fatal("without a key the layout is not R-BAS-030's")
 	}
+	if err := plain.Backend().RunMark(ctx, "bastion-0", testRun); err != nil {
+		t.Fatal(err)
+	}
 	if err := plain.SweepOnce(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -486,7 +492,7 @@ func TestR_BAS_061_ABastionWithAnotherKeyStartsMissesSweepsTheOldTreeAndFillsAga
 			t.Fatal("the sweep that deleted the plain layout did not say so")
 		}
 	}
-	for _, fam := range []string{"sha256", "documents", "entries", "access", "audit-spool"} {
+	for _, fam := range []string{"sha256", "documents", "entries", "access", "audit-spool", "running"} {
 		if n := filesBelow(t, filepath.Join(dir, fam)); n != 0 {
 			t.Errorf("%d objects of the plain layout's %s survive the sweep", n, fam)
 		}

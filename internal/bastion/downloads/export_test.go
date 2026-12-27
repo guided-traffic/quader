@@ -6,5 +6,8 @@ import "context"
 // one: the loop sends only through it.
 func Flush(ctx context.Context, r *Reporter) { r.flush(ctx) }
 
+// Look runs one look of the loop's at the markers of the running replicas at once.
+func Look(ctx context.Context, r *Reporter) error { return r.look(ctx) }
+
 // KickPending reports whether a full batch has asked the loop for a flush that the loop has not taken yet.
 func KickPending(r *Reporter) bool { return len(r.kick) > 0 }

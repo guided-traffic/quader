@@ -42,11 +42,6 @@ type reporting struct {
 	handovers *handover.Outcomes
 }
 
-// report drains the usage and builds the state.
-func (r *reporting) report() (iface.UsageReport, iface.ReplicaStatus) {
-	return r.usage.Drain(), r.status()
-}
-
 // status is the replica's state now (R-LIM-045, R-UI-240).
 func (r *reporting) status() iface.ReplicaStatus {
 	st := iface.ReplicaStatus{Replica: r.replica, At: r.now().UTC()}

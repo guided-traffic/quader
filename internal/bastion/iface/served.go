@@ -34,7 +34,8 @@ type ServedReport struct {
 	SentAt time.Time   `json:"sentAt"`
 	Rows   []ServedRow `json:"rows"`
 	// Lost counts the downloads the replica served but could not count or report (a full count, a report the main installation
-	// refused), LostLast the latest of them.
+	// refused), and one for a replica that ended without its drain, whose count nobody knows (Q-BAS-30160); LostLast is the latest of
+	// them, for an ended replica the time it was found.
 	Lost     int64      `json:"lost,omitempty"`
 	LostLast *time.Time `json:"lostLast,omitempty"`
 }

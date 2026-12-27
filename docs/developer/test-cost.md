@@ -7984,3 +7984,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `files` | the downloads and the count of the source in the subtest of the explicit deploy by checksum | milliseconds | the 12 bytes it had | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: a link and a deploy by checksum are the same for every format.
+
+## 400. What the marker of a running Bastion replica and the numbered usage reports add (GAP-5, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/downloads` | the five cases of `runs_test.go` (R-BAS-140), a moved clock | up to 0.01 s each | rows in memory | none measurable |
+| Unit, `internal/bastion/cache` | `TestR_BAS_140_TheMarkerOfARunningReplicaIsRenewedListedAndRemoved`, a marker more in the test of the sealed names | under 0.01 s | empty files | none measurable |
+| Unit, `internal/bastion/downloads`, `iface`, `bastionmain` | the tests of the usage's parts rewritten for numbered reports, one of `internal/bastion/usage` gone | none more | rows in memory | none measurable |
+| Integration, `bastionreg` | three resends and two new reports in `TestR_LIM_045_ABatchsUsageAndStateAreStored` | five more statements of its 1.6 s [derived] | rows only | none measurable |
+| Integration, `bastioncache` | the marker written, listed and removed in the test of two replicas on one bucket | a few requests of its 0.4 s [derived] | empty objects | none measurable |
+
+No client and no end-to-end case. An answer lost between the two in process was measured in the area `bastion` and left out: 6 s for what
+the reporter's unit test and `bastionreg` show. With 25 formats nothing grows: neither the marker nor the usage report knows a format.

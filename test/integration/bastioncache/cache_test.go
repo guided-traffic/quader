@@ -78,6 +78,20 @@ func TestR_BAS_030_TwoReplicasSharingABucketSeeEachOthersBytes(t *testing.T) {
 	if files, _ := a.Backend().SpoolList(ctx); len(files) != 0 {
 		t.Errorf("spool after delete: %+v", files)
 	}
+	// So are the markers of the running replicas (R-BAS-140): A marks itself, B sees when, and removes it.
+	if err := a.Backend().RunMark(ctx, "bastion-a", "0193a0c4-0000-4000-8000-000000000001"); err != nil {
+		t.Fatal(err)
+	}
+	runs, err := b.Backend().RunList(ctx)
+	if err != nil || len(runs) != 1 || runs[0].Replica != "bastion-a" || time.Since(runs[0].At).Abs() > 5*time.Minute {
+		t.Fatalf("the markers as B sees them: %+v %v", runs, err)
+	}
+	if err := b.Backend().RunUnmark(ctx, runs[0]); err != nil {
+		t.Fatal(err)
+	}
+	if runs, err := a.Backend().RunList(ctx); err != nil || len(runs) != 0 {
+		t.Errorf("markers after the removal: %+v %v", runs, err)
+	}
 }
 
 func TestR_BAS_030_OnlyTheFiveOperationsAreUsedAndTheLayoutIsTheSpecs(t *testing.T) {

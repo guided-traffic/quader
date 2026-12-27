@@ -52,8 +52,8 @@ func servedReason(rows []q.BastionServedUnknownRow, now, start time.Time) string
 			parts = append(parts, fmt.Sprintf("the Bastion %s distributes it and last reported the downloads it served from its cache at %s, "+
 				"more than %d minutes before the run", r.Bastion, at.Format(time.RFC3339), int(iface.ServedOverdue.Minutes())))
 		case r.LostUs != 0 && !time.UnixMicro(r.LostUs).Before(start):
-			parts = append(parts, fmt.Sprintf("the Bastion %s distributes it and lost a download it served from its cache at %s, within the "+
-				"rule's days", r.Bastion, time.UnixMicro(r.LostUs).UTC().Format(time.RFC3339)))
+			parts = append(parts, fmt.Sprintf("the Bastion %s distributes it and lost its count of downloads served from its cache at %s, within "+
+				"the rule's days", r.Bastion, time.UnixMicro(r.LostUs).UTC().Format(time.RFC3339)))
 		}
 	}
 	return "Not judged: " + strings.Join(parts, "; ") + ". \"Not downloaded for N days\" cannot tell what was downloaded through it, " +

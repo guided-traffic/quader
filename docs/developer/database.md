@@ -884,6 +884,12 @@ one statement by `AdvanceBreakGlassKeyCounter` of [login.sql](../../internal/met
 `replica.login_providers`, the IDs of the providers a replica lists, read by `LoginProvidersListedElsewhere` of
 [cluster.sql](../../internal/meta/postgres/queries/cluster.sql). Expand phase only.
 
+**00382_bastion_usage_report** ([bastion.md](../spec/bastion.md) R-BAS-016, Q-BAS-30161): `bastion_usage_report` (`bastion_id` cascading
+with `bastion`, `stream`, `sequence`, `reported_at`; export class `transient`), the number of the last usage report taken per start of a
+Bastion replica. `BastionUsageReportTake` raises it in one statement and says whether the report is new; `BastionUsageReportPrune` deletes
+rows older than `bastions.downloads.max_age`. Queries in
+[bastion_downloads.sql](../../internal/meta/postgres/queries/bastion_downloads.sql). Expand phase only.
+
 **00209_runtime_end_of_life** ([vulnerability-scanning.md](../spec/vulnerability-scanning.md) R-VULN-038, R-VULN-056, Q-VULN-304):
 `runtime_eol_line` (`product`, `line`, `release_date`, `eol_from`, `latest`; the lines of the source `eol`, replaced as a whole by an
 import), `vuln_source_state.ended_digest` (the digest of the lines with whether each had ended on the day of the last comparison),

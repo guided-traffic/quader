@@ -3884,7 +3884,7 @@ specified retention policies (R-STOR-037 to R-STOR-042) were instance-wide, by c
 **Consequences.** A new format adds its `VersionLine` table and its protections, nothing else. A rule's removal is permanent while the
 trash can is not built (H-2579); a Bastion's cache hits move no last download (H-2576). *Narrowed on 2026-12-05:* a Bastion's replicas
 report their cache hits once a minute and the condition waits while a registration's reports are overdue
-([bastion.md](spec/bastion.md) R-BAS-140, Q-BAS-561); what is left is H-2576.
+([bastion.md](spec/bastion.md) R-BAS-140, Q-BAS-561) or a replica ended without its drain (Q-BAS-30160); what is left is H-2576.
 
 **Alternatives considered.** A `RemoveVersion` hook per format: a second removal path beside the storage hooks. Release lines read from the
 version strings by the engine: every format's grammar in one place.
@@ -19097,10 +19097,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-519 questions on [spec/bastion.md](spec/bastion.md).
+521 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 519 questions</summary>
+<summary>Q-BAS: 521 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19623,6 +19623,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-15532](spec/bastion.md#q-bas-15532--the-feeds-empty-answer-carries-the-main-installations-time) | The feed's empty answer carries the main installation's time | Decided by the development agent on 2026-12-26 | (b), also when the request's time lies ahead of the database's: the one step back applies an entry a second time at most, which only makes answers unusable. | — |
 | [Q-BAS-15533](spec/bastion.md#q-bas-15533--the-tokens-of-a-deleted-registration-stay-known-as-revoked-in-a-table-of-their-own) | The tokens of a deleted registration stay known as revoked in a table of their own | Decided by the development agent on 2026-12-26 | (c) Copy what a rejection reads into `bastion_deleted_token` | — |
 | [Q-BAS-22830](spec/bastion.md#q-bas-22830--the-marking-of-a-link-names-its-creator) | The marking of a link names its creator | Decided by the development agent on 2026-12-27 | (a) The subject is `link=<link ID>; principal=<creator>`, and the kept answers carry the creator | — |
+| [Q-BAS-30160](spec/bastion.md#q-bas-30160--a-running-replica-keeps-a-marker-in-the-cache-backend-and-one-nobody-renews-reports-a-loss) | A running replica keeps a marker in the cache backend, and one nobody renews reports a loss | Decided by the development agent on 2026-12-27 | (a) An empty marker per start in the cache backend, renewed every minute, removed by the drain that kept the count; who finds one left over reports a loss | [ADR-332](#adr-332--cleanup-rules-one-engine-over-every-formats-versions) |
+| [Q-BAS-30161](spec/bastion.md#q-bas-30161--a-usage-report-is-numbered-and-the-main-installation-takes-each-number-once) | A usage report is numbered, and the main installation takes each number once | Decided by the development agent on 2026-12-27 | (a) Each start of a replica is a stream, its reports are numbered and sent strictly in order; the main installation keeps the last number per stream | — |
 
 </details>
 

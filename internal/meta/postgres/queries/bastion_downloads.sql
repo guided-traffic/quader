@@ -73,3 +73,16 @@ SELECT pr.name::text AS bastion, (extract(epoch FROM bs.reported_at) * 1000000):
    AND b.disabled IS NULL
    AND (bs.reported_at < sqlc.arg(overdue_before)::text::timestamptz OR bs.lost_at >= sqlc.arg(window_start)::text::timestamptz)
  ORDER BY pr.name;
+
+-- name: BastionUsageReportTake :execrows
+-- Take the part sequence of the stream of a registration's replica (R-LIM-045, 00382): one row when its number is above the last one
+-- taken, none when the part was taken before. Of two deliveries at the same moment the second waits for the first and finds its number.
+INSERT INTO bastion_usage_report AS r (bastion_id, stream, sequence, reported_at)
+VALUES (sqlc.arg(bastion_id)::text::uuid, sqlc.arg(stream)::text::uuid, sqlc.arg(sequence)::bigint, now())
+ON CONFLICT (bastion_id, stream) DO UPDATE
+   SET sequence = EXCLUDED.sequence, reported_at = EXCLUDED.reported_at
+ WHERE r.sequence < EXCLUDED.sequence;
+
+-- name: BastionUsageReportPrune :execrows
+-- Drop the streams without a report for older_than_secs seconds (bastions.downloads.max_age, 00382).
+DELETE FROM bastion_usage_report WHERE reported_at < now() - make_interval(secs => sqlc.arg(older_than_secs)::float8);

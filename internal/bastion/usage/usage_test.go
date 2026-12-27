@@ -3,8 +3,6 @@ package usage
 import (
 	"testing"
 	"time"
-
-	"github.com/guided-traffic/quader/internal/bastion/iface"
 )
 
 // The usage buffer of a Bastion replica (R-LIM-045, Q-LIM-308): rows of bytes, no other data.
@@ -22,6 +20,7 @@ func TestR_LIM_045_TheUsageReportIsBoundedAndFoldsTheRestIntoAnOverflowRow(t *te
 	b.Add(Delta{At: at, Subject: "user:u1", Repository: "web/npm-all", Rules: []string{"r1"}, Limited: "cachedBytesPerHour"})
 	b.Add(Delta{At: at, Subject: "user:u1", Requests: 1}) // no repository: counted in the budgets, no row
 	rep := b.Drain()
+	rep.Stream, rep.Sequence = "0193a0c4-0000-4000-8000-000000000001", 1 // the reporter numbers what it sends
 	if err := rep.Validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -39,19 +38,5 @@ func TestR_LIM_045_TheUsageReportIsBoundedAndFoldsTheRestIntoAnOverflowRow(t *te
 	}
 	if b.Len() != 0 {
 		t.Fatal("a drain leaves the buffer empty")
-	}
-}
-
-// TestR_LIM_045_AReportThatCouldNotBeSentIsRestored: what a failed send hands back is added to what was counted meanwhile.
-func TestR_LIM_045_AReportThatCouldNotBeSentIsRestored(t *testing.T) {
-	b := New(0)
-	b.Add(Delta{At: at, Subject: "user:u1", Repository: "web/npm-all", Rules: []string{"r1"}, Requests: 2, Limited: "requestsPerHour"})
-	rep := b.Drain()
-	b.Add(Delta{At: at, Subject: "user:u1", Repository: "web/npm-all", Rules: []string{"r1"}, Requests: 1})
-	b.Restore(rep)
-	b.Restore(iface.UsageReport{Overflow: []iface.UsageOverflow{{BucketStart: at, SubjectKind: "anonymous", Repository: "web/npm-all", Subjects: 5, Requests: 7}}})
-	got := b.Drain()
-	if len(got.Rows) != 1 || got.Rows[0].Requests != 3 || got.Rows[0].Limited["requestsPerHour"] != 1 || len(got.Overflow) != 1 || got.Overflow[0].Subjects != 5 {
-		t.Fatalf("report %+v", got)
 	}
 }

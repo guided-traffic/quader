@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/cache"
 )
@@ -48,5 +49,48 @@ func (s *MemSpool) SpoolDelete(_ context.Context, f cache.SpoolFile) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.files, f.Name)
+	return nil
+}
+
+var errRuns = errors.New("maintest: the markers of the running replicas cannot be reached")
+
+// RunMark writes or renews a marker at the store's time.
+func (s *MemSpool) RunMark(_ context.Context, replica, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.FailRuns.Load() {
+		return errRuns
+	}
+	now := time.Now
+	if s.Now != nil {
+		now = s.Now
+	}
+	s.runs[[2]string{replica, id}] = now()
+	return nil
+}
+
+// RunList lists the markers in the order of replica and run.
+func (s *MemSpool) RunList(context.Context) ([]cache.RunMarker, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.FailRuns.Load() {
+		return nil, errRuns
+	}
+	var out []cache.RunMarker
+	for k, at := range s.runs {
+		out = append(out, cache.RunMarker{Replica: k[0], ID: k[1], At: at})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Replica+"/"+out[i].ID < out[j].Replica+"/"+out[j].ID })
+	return out, nil
+}
+
+// RunUnmark removes a marker.
+func (s *MemSpool) RunUnmark(_ context.Context, m cache.RunMarker) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.FailRuns.Load() {
+		return errRuns
+	}
+	delete(s.runs, [2]string{m.Replica, m.ID})
 	return nil
 }
