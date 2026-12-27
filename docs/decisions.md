@@ -21495,10 +21495,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-165 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+167 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 165 questions</summary>
+<summary>Q-MAL: 167 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21667,6 +21667,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-26970](spec/malware-scanning.md#q-mal-26970--a-find-stays-until-a-check-finds-nothing-or-a-release) | A find stays until a check finds nothing, or a release | Decided by the development agent on 2026-12-26 in building package SRF-FAILEDOVERINFECTED-1 | (b), (b) and (a), for `infected` only: what a failed rescan does to a `clean` verdict is the switch's promise ([Q-MAL-15](spec/malware-scanning.md#q-mal-15--what-every-artifact-one-switch-and-checked-mean)) and not decided here. | — |
 | [Q-MAL-32960](spec/malware-scanning.md#q-mal-32960--a-compressed-file-and-a-zip-below-the-third-level-are-opened) | A compressed file and a zip below the third level are opened | Decided by the development agent on 2026-12-27 in building package GAP-24 | (d) Sixteen, then `unpack_depth`; (a) Three, then handed whole, as before; (a) Three, then handed whole, as before | — |
 | [Q-MAL-32970](spec/malware-scanning.md#q-mal-32970--the-first-headers-checksum-tells-a-tar) | The first header's checksum tells a tar | Decided by the development agent on 2026-12-27 in building package GAP-24 | (b) By the letters and the header's checksum | — |
+| [Q-MAL-39080](spec/malware-scanning.md#q-mal-39080--a-zips-member-is-opened-where-clamav-cannot-read-it) | A zip's member is opened where ClamAV cannot read it | Decided by the development agent on 2026-12-27 in building package GAP-25 | (b) What ClamAV cannot read: `ar`, zstd, lz4, lzip and `compress`, stored or deflated; (d) Handed on as it is, as any file inside the artifact ([Q-MAL-26930](spec/malware-scanning.md#q-mal-26930--a-broken-file-inside-an-artifact-is-checked-as-the-file-it-is)); but a stored zstd stream of the zip the blob is ends the check | — |
+| [Q-MAL-39090](spec/malware-scanning.md#q-mal-39090--cpio-archives-and-lz4-lzip-and-compress-streams-are-opened) | Cpio archives and lz4, lzip and compress streams are opened | Decided by the development agent on 2026-12-27 in building package GAP-25 | (a) in all three. | — |
 
 </details>
 

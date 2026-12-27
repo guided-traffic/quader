@@ -7449,3 +7449,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 No client, no integration and no end-to-end case: the walk is a function of a stream. With 25 formats nothing grows: the levels are the
 walk's, whatever format holds the artifact. The survey of real archives and the runs for memory were measurements, run once
 ([Q-MAL-32960](../spec/malware-scanning.md#q-mal-32960--a-compressed-file-and-a-zip-below-the-third-level-are-opened)).
+
+## 362. What the further archives of the malware walk add (GAP-25, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/unpack` | the six tests of [inner_test.go](../../internal/malware/unpack/inner_test.go); six cases more in the table of broken files | 0.2 s together | archives of bytes, built by the test, two with 65 KiB of line breaks | 0.2 s in the job `unit` |
+| Unit, `internal/formats/untrusted` | `TestR_MAL_007_TheFramesAndMembersOfAStreamAreReadOneAfterAnother`, `TestR_MAL_007_AStreamThatBreaksIsToldFromOneThatIsNotRead`, `TestR_MAL_007_ACompressStreamIsReadToItsEnd` | under 0.1 s together | one file of 5 KiB in the repository | none measurable |
+
+No client, no integration and no end-to-end case: the walk is a function of a stream. With 25 formats nothing grows: a kind of archive is the
+walk's, whatever format holds it. The survey of real archives was a measurement, run once
+([Q-MAL-39080](../spec/malware-scanning.md#q-mal-39080--a-zips-member-is-opened-where-clamav-cannot-read-it)).
