@@ -328,6 +328,11 @@ type UpstreamPreset struct {
 	// R-REPO-3270), 0 for none: a create or a replace whose URL is on the host and that omits the member stores it, and the well-known
 	// repository holds it as part of the product's address. The presets of one host name the same one, since they share its turns.
 	UpstreamRequestsPerMinute int
+	// AnonymousRequestsPerHour is the ceiling of all anonymous callers together, upstreamRequestsPerHour, that a remote on this
+	// preset's host starts with while it sends no credential (usage-and-limits.md R-LIM-015, Q-LIM-17251), 0 for none: the share of the
+	// registry's allowance for an address without an account that callers without a sign-in may spend. The presets of one host name
+	// the same one.
+	AnonymousRequestsPerHour int
 }
 
 // MaxUpstreamRequestsPerMinute is the largest pace of a remote (R-REPO-3270); the smallest is 1.
@@ -398,14 +403,23 @@ func (f Facts) PresetFor(url string) (UpstreamPreset, bool) {
 }
 
 // PresetPace is the pace of the format's presets on the host of url (UpstreamPreset.UpstreamRequestsPerMinute), 0 for a host without one.
-func (f Facts) PresetPace(url string) int {
+func (f Facts) PresetPace(url string) int { return f.presetOnHost(url).UpstreamRequestsPerMinute }
+
+// PresetAnonymousCeiling is the ceiling the format's presets on the host of url start a remote without a credential with
+// (UpstreamPreset.AnonymousRequestsPerHour), 0 for a host without one.
+func (f Facts) PresetAnonymousCeiling(url string) int {
+	return f.presetOnHost(url).AnonymousRequestsPerHour
+}
+
+// presetOnHost is the format's first preset on the host of url, the zero value for a host of none.
+func (f Facts) presetOnHost(url string) UpstreamPreset {
 	host := hostOf(url)
 	for _, p := range f.UpstreamPresets {
 		if host != "" && hostOf(p.URL) == host {
-			return p.UpstreamRequestsPerMinute
+			return p
 		}
 	}
-	return 0
+	return UpstreamPreset{}
 }
 
 // The values of OwnershipDefault (R-AUTHZ-018 packageOwnership).
@@ -1025,6 +1039,9 @@ func checkPresets(f Facts) error {
 			return fmt.Errorf("%q: the upstream preset %q names a pace of %d requests a minute", f.ID, p.ID, n)
 		} else if n != f.PresetPace(p.URL) {
 			return fmt.Errorf("%q: the upstream presets of the host of %q differ in their pace", f.ID, p.ID)
+		}
+		if n := p.AnonymousRequestsPerHour; n < 0 || n != f.PresetAnonymousCeiling(p.URL) {
+			return fmt.Errorf("%q: the upstream preset %q names an anonymous ceiling below none or another than its host's", f.ID, p.ID)
 		}
 		ids[p.ID], urls[p.URL] = true, true
 		if p.Default {

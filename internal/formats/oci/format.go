@@ -33,6 +33,11 @@ const DefaultMaxArtifactBytes int64 = 150 << 30
 // storage layout and nowhere else.
 const Layout = "oci"
 
+// dockerHubAnonymousPerHour is the anonymous ceiling a remote of Docker Hub starts with while it has no account (usage-and-limits.md
+// Q-LIM-17251): half of the 100 pulls Docker Hub allows such an address in six hours, 50, at the 46 upstream requests a first pull
+// of an image of 40 layers costs (R-LIM-042), an hour's part of it: 50 × 46 ÷ 6, rounded down.
+const dockerHubAnonymousPerHour = 380
+
 // upstreamPresets are the four public registries the owner named (R-OCI-001, R-REPO-062, Q-REPO-321), Docker Hub the default.
 // Docker Hub's and GitLab's token services live on a host of their own, which receives the repository's credential (R-OCI-021);
 // Quay's and ghcr.io's are on the registry's origin. The host Docker Hub redirects blob downloads to
@@ -44,7 +49,7 @@ func upstreamPresets() []catalog.UpstreamPreset {
 			ID: "docker-hub", DisplayName: "Docker Hub", URL: "https://registry-1.docker.io/", Default: true,
 			ExtraHosts: []catalog.PresetHost{{Pattern: "auth.docker.io", SendCredentials: true}},
 			// Docker Hub counts pulls without an account per public address and allows an account more (Q-UI-1160).
-			AccountRaisesLimit: true,
+			AccountRaisesLimit: true, AnonymousRequestsPerHour: dockerHubAnonymousPerHour,
 			// The Hub API answers the search, a namespace's images and a tag's facts (remote-curation.md R-CUR-008, R-OCI-038); it gets no
 			// credential.
 			CatalogueHosts: []catalog.PresetHost{{Pattern: hubAPI}},

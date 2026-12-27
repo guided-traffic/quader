@@ -144,7 +144,8 @@ write raises `config_version`, records `account: {source, authMode}` and calls `
 (`source: configuration` and the files' state, read with `Options.ReadFile`), the refusals (`declaredAccount`: the replica's entry or the
 mark), and the client of the upstream (`upstream.Options.Accounts`). Each read of a file goes to `upstream.Options.Credentials`, the
 replica's `CredentialLedger` ([upstream_credentials.go](../../internal/repository/upstream_credentials.go)), which records a new value once
-across the cluster (Q-REPO-495).
+across the cluster (Q-REPO-495). A declaration and its end also move the ceiling `upstream/docker-hub` starts with (`declaredAround` in
+[start_ceiling.go](../../internal/repository/start_ceiling.go)), since the stored document shows no account in either case.
 
 The list's order (`upstreamRank`): the preset repositories in catalog order, a retired one after them by key, the system repositories last.
 The list reads five queries whatever the number of repositories: the rows, `upstreamFactsByID`, `listedByCounts`, the Bastions and

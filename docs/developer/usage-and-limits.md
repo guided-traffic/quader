@@ -76,6 +76,11 @@ a body, the usage store behind the overview, the API and the screens. The techni
 | [`internal/limits/httplimit`](../../internal/limits/httplimit) | edge | `ProtocolRequest` (the one question whether a request is charged: a protocol path, or a download of the content route) with its path part `ProtocolPath`, `Repo`, `CallerOf`, `CallerOfJob`, `BeginRead` (the charge of a copy's fetches, in its request or its job), the counting and pacing `Writer`, the log fields, the `RateLimit` fields |
 | [`internal/cluster/kv/valkey_limits.go`](../../internal/cluster/kv/valkey_limits.go), [`valkey_take.go`](../../internal/cluster/kv/valkey_take.go) | infrastructure | `LimitBatch`, `LimitCounters` (Valkey), `MemoryLimits` (the replica's fallback and the unit tests), `Estimate`, `RoomAfter`; the take (`OpTake`, `WindowTake` with `Peek` for a window that is only checked, the script, `EVAL` after `NOSCRIPT`) and its give-back (`OpGiveBack` in the same script, `MemoryLimits.Return`; `Limiter.GiveBack` for a limiter's own take, Q-LIM-110) |
 
+**The ceiling a remote starts with** ([Q-LIM-17251](../spec/usage-and-limits.md#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling)) is
+written by the repository service, not by this package: `StartLimitCeiling` and `LiftStartedLimitCeiling` in
+[limits.sql](../../internal/meta/postgres/queries/limits.sql) touch only a row whose `updated_by` is null. `Store.SetCeilings` writes only the
+class whose figures a person changed, so that a save of the other class adopts nothing.
+
 Migrations: [00081_limits.sql](../../internal/meta/postgres/migrations/00081_limits.sql) (profiles with the five built-ins, rules with
 the built-in rule set, ceilings, project maxima, settings, blocks, the change area `limits`),
 [00082_usage.sql](../../internal/meta/postgres/migrations/00082_usage.sql),

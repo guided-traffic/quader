@@ -124,8 +124,8 @@ docker pull quader.example.com/demo/docker/alpine:3.20                          
 
 Podman takes the same commands (`podman login`, `podman push`, `podman pull`); the page **Set up client** of a repository gives the snippets
 of your installation, a Kubernetes image pull secret among them ([container images](../manual/formats/container-images.md)). A
-Docker Hub remote without credentials shares the anonymous pull allowance of Quader's address; give it an account
-([container images](../manual/formats/container-images.md#settings)). Not verified in this
+Docker Hub remote without credentials shares the anonymous pull allowance of Quader's address and starts with a ceiling for anonymous
+callers (R-LIM-015); give it an account ([container images](../manual/formats/container-images.md#settings)). Not verified in this
 pass: no stack was started for these steps; the same requests run in the e2e set `oci` with real Docker and Podman clients
 ([e2e.md](e2e.md#the-oci-tests)), the protocol tests of `test/integration/oci` and the conformance suite.
 

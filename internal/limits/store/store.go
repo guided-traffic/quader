@@ -508,6 +508,10 @@ func (s *Store) DeleteRule(ctx context.Context, actor audit.Actor, r limits.Rule
 func (s *Store) SetCeilings(ctx context.Context, actor audit.Actor, repo string, repoID int64, before, after [2]limits.Ceiling) error {
 	return s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {
 		for i, class := range []limits.CeilingClass{limits.CeilingAnonymous, limits.CeilingSignedIn} {
+			// A class whose figures stay is not written, so a ceiling the remote started with is still no person's (Q-LIM-17251).
+			if after[i].UncachedBytesPerHour == before[i].UncachedBytesPerHour && after[i].UpstreamRequestsPerHour == before[i].UpstreamRequestsPerHour {
+				continue
+			}
 			if err := qs.UpsertLimitCeiling(ctx, q.UpsertLimitCeilingParams{
 				RepositoryID: repoID, Class: string(class), UncachedBytesPerHour: after[i].UncachedBytesPerHour,
 				UpstreamRequestsPerHour: after[i].UpstreamRequestsPerHour, Actor: actor.ID,

@@ -233,6 +233,27 @@ func (q *Queries) LiftLimitBlock(ctx context.Context, arg LiftLimitBlockParams) 
 	return result.RowsAffected(), nil
 }
 
+const liftStartedLimitCeiling = `-- name: LiftStartedLimitCeiling :execrows
+UPDATE limit_ceiling
+   SET upstream_requests_per_hour = NULL, version = version + 1, updated_at = now()
+ WHERE repository_id = $1 AND class = 'anonymous' AND updated_by IS NULL
+   AND uncached_bytes_per_hour IS NULL AND upstream_requests_per_hour = $2::bigint
+`
+
+type LiftStartedLimitCeilingParams struct {
+	RepositoryID            int64
+	UpstreamRequestsPerHour int64
+}
+
+// Takes the ceiling StartLimitCeiling set away again, where nobody has changed it.
+func (q *Queries) LiftStartedLimitCeiling(ctx context.Context, arg LiftStartedLimitCeilingParams) (int64, error) {
+	result, err := q.db.Exec(ctx, liftStartedLimitCeiling, arg.RepositoryID, arg.UpstreamRequestsPerHour)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const limitAssignments = `-- name: LimitAssignments :many
 SELECT a.id::text AS id, a.place_kind, COALESCE(a.project_id::text, '')::text AS project_id,
        COALESCE(a.repository_id, 0)::bigint AS repository_id,
@@ -893,6 +914,29 @@ func (q *Queries) LimitUserNames(ctx context.Context, ids []string) ([]LimitUser
 		return nil, err
 	}
 	return items, nil
+}
+
+const startLimitCeiling = `-- name: StartLimitCeiling :execrows
+INSERT INTO limit_ceiling (repository_id, class, upstream_requests_per_hour)
+VALUES ($1, 'anonymous', $2::bigint)
+ON CONFLICT (repository_id, class) DO UPDATE
+   SET upstream_requests_per_hour = EXCLUDED.upstream_requests_per_hour, version = limit_ceiling.version + 1, updated_at = now()
+ WHERE limit_ceiling.updated_by IS NULL
+   AND limit_ceiling.uncached_bytes_per_hour IS NULL AND limit_ceiling.upstream_requests_per_hour IS NULL
+`
+
+type StartLimitCeilingParams struct {
+	RepositoryID            int64
+	UpstreamRequestsPerHour int64
+}
+
+// The anonymous ceiling a remote starts with (Q-LIM-17251), where nobody has set the class: a row a person wrote names its writer.
+func (q *Queries) StartLimitCeiling(ctx context.Context, arg StartLimitCeilingParams) (int64, error) {
+	result, err := q.db.Exec(ctx, startLimitCeiling, arg.RepositoryID, arg.UpstreamRequestsPerHour)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateLimitAssignment = `-- name: UpdateLimitAssignment :execrows

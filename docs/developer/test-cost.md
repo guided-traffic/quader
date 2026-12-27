@@ -7904,6 +7904,9 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/limits` | `TestR_LIM_024_OneSubjectsTransfersHoldAtMostHalfOfAnEndpointsRequestSlots` (its wait runs on a test clock) | under 0.01 s | none | none measurable |
+| Unit, `internal/formats/catalog`, `internal/formats/oci` | two refusals more in the registration's table, one member more in the presets' | under 0.01 s | none | none measurable |
+| Unit, `internal/repository` | `TestR_LIM_015_TheCeilingARemoteStartsWith` (eight documents) | under 0.01 s | none | none measurable |
+| Integration, `upstream` | the case `R-LIM-015` of `TestR_REPO_073_TheOperationsOfTheWellKnownRepositories`: the starting ceiling through the API and two runs of the migration, on the test's own database and replicas | 1.4 s | rows only | the leg of the set `upstream` 1.4 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: the limits know no format.
 

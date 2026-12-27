@@ -52,6 +52,8 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	_ "github.com/guided-traffic/quader/internal/formats/all" // registers the formats the catalog answers for
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/limits"
+	"github.com/guided-traffic/quader/internal/limits/store"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/project"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -661,6 +663,11 @@ func (r *Replica) serve(o Options, rec audit.Recorder) {
 			o.Authz = v1.AuthzServices{Policies: r.Service, Engine: r.Engine, Projects: r.Projects, Visibility: r.Visibility}
 			o.API = v1.Services{Config: cfg, Paging: edgetest.Paging(cfg), Store: r.DB, Audit: rec}
 			o.Repositories = v1.RepositoryServices{Service: r.Repos, Authz: r.Engine, Reader: repositories{r.E}}
+			// The stored limits, for a remote's ceilings (R-LIM-015); the engine counts nothing, since the stand-in charges no request.
+			o.Limits = v1.LimitsServices{
+				Store:  store.New(store.Options{Runner: r.DB, Changes: r.Changes, Audit: rec}),
+				Engine: limits.NewEngine(limits.Options{}), Repos: repositories{r.E},
+			}
 		},
 	})
 	r.Server = httptest.NewServer(h)

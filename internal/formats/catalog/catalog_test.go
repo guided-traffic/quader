@@ -292,6 +292,9 @@ func TestR_REPO_062_RegisterRefusesPresetsThatBreakTheRules(t *testing.T) {
 		"a pace below none":                      remoteWith("probe-paceneg", a, withPace(b, -1)),
 		"a pace above a remote's":                remoteWith("probe-pacemax", a, withPace(b, MaxUpstreamRequestsPerMinute+1)),
 		"two presets of one host, one of a pace": remoteWith("probe-pacehost", a, withPace(b, 20), preset("gamma", "https://b.example.com/other/", false)),
+		"an anonymous ceiling below none":        remoteWith("probe-ceilneg", a, withCeiling(b, -1)),
+		"two presets of one host, one of an anonymous ceiling": remoteWith("probe-ceilhost", a, withCeiling(b, 20),
+			preset("gamma", "https://b.example.com/other/", false)),
 	}
 	for name, e := range bad {
 		t.Run("R-REPO-062 Register panics on "+name, func(t *testing.T) {
@@ -401,6 +404,12 @@ func TestR_REPO_062_APresetsIDIsARepositoryKeyOfTheProjectUpstream(t *testing.T)
 // withPace is p with the pace of its upstream (R-REPO-3270).
 func withPace(p UpstreamPreset, perMinute int) UpstreamPreset {
 	p.UpstreamRequestsPerMinute = perMinute
+	return p
+}
+
+// withCeiling is p with the anonymous ceiling a remote of it starts with (R-LIM-015).
+func withCeiling(p UpstreamPreset, perHour int) UpstreamPreset {
+	p.AnonymousRequestsPerHour = perHour
 	return p
 }
 

@@ -114,6 +114,22 @@ ON CONFLICT (repository_id, class) DO UPDATE
        upstream_requests_per_hour = EXCLUDED.upstream_requests_per_hour,
        version = limit_ceiling.version + 1, updated_at = now(), updated_by = EXCLUDED.updated_by;
 
+-- name: StartLimitCeiling :execrows
+-- The anonymous ceiling a remote starts with (Q-LIM-17251), where nobody has set the class: a row a person wrote names its writer.
+INSERT INTO limit_ceiling (repository_id, class, upstream_requests_per_hour)
+VALUES (sqlc.arg(repository_id), 'anonymous', sqlc.arg(upstream_requests_per_hour)::bigint)
+ON CONFLICT (repository_id, class) DO UPDATE
+   SET upstream_requests_per_hour = EXCLUDED.upstream_requests_per_hour, version = limit_ceiling.version + 1, updated_at = now()
+ WHERE limit_ceiling.updated_by IS NULL
+   AND limit_ceiling.uncached_bytes_per_hour IS NULL AND limit_ceiling.upstream_requests_per_hour IS NULL;
+
+-- name: LiftStartedLimitCeiling :execrows
+-- Takes the ceiling StartLimitCeiling set away again, where nobody has changed it.
+UPDATE limit_ceiling
+   SET upstream_requests_per_hour = NULL, version = version + 1, updated_at = now()
+ WHERE repository_id = sqlc.arg(repository_id) AND class = 'anonymous' AND updated_by IS NULL
+   AND uncached_bytes_per_hour IS NULL AND upstream_requests_per_hour = sqlc.arg(upstream_requests_per_hour)::bigint;
+
 -- name: LimitProjectMaxima :many
 SELECT m.project_id::text AS project_id, pr.key AS project_key, p.key AS profile, m.overrides, m.version, m.updated_at,
        COALESCE(m.updated_by::text, '')::text AS updated_by

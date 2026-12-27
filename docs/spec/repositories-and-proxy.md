@@ -3207,6 +3207,11 @@ Priority: **MVP** · Covers: RMT-004
   `maxUpstreamRequestsPerMinute`, `null` for none), which a remote of the format on the preset's host takes unless the request names another or
   `null` (R-REPO-3270). Registration refuses one outside 1 to 60,000 and two presets of one host whose paces differ, since the host shares one.
   One preset carries one: Chocolatey's community repository, 15 ([Q-REPO-8413](#q-repo-8413--no-remote-has-a-pace-by-default-and-a-preset-may-carry-its-upstreams)).
+- **A preset's anonymous ceiling.** A preset may carry the ceiling for callers who are not signed in that a remote on its host starts with
+  while it sends no account (`UpstreamPreset.AnonymousRequestsPerHour`, [usage-and-limits.md](usage-and-limits.md) R-LIM-015,
+  [Q-LIM-17251](usage-and-limits.md#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling)). It is no member of the remote's
+  document: `GET …/limits/ceilings` shows it. Registration refuses a negative one and two presets of one host whose values differ. One preset
+  carries one: Docker Hub, 380 upstream requests an hour.
 - **Mirror bound.** Every preset's URL is a well-known upstream for R-REPO-052 ([Q-REPO-323](#q-repo-323--every-preset-is-a-well-known-upstream-for-the-mirror-bound)).
 - **A preset's terms.** A preset whose provider attaches terms to its use carries them (`UpstreamPreset.Terms`: the URL of the provider's
   terms and the kind of note that says what they ask, worded and translated by the UI); `GET /api/v1/formats` serves them with the preset.
@@ -16743,7 +16748,8 @@ R-NUGET-046):
 **Choice:** (a) and (d). An omitted member takes the preset's, an explicit `null` is none, as `maxArtifactBytes` tells the
 two apart (Q-HF-11). It does not touch
 [Q-LIM-16](usage-and-limits.md#q-lim-16--a-ceiling-is-a-remote-repositorys-for-the-two-upstream-figures-and-none-is-set-by-default): the
-ceilings stay empty on every remote, Chocolatey's included, and a pace spends nobody's quota.
+ceilings stay empty on every remote, Chocolatey's included, and a pace spends nobody's quota. (*Since 2026-12-27* a
+Docker Hub remote without an account starts with one, [Q-LIM-17251](usage-and-limits.md#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling).)
 
 **Why 15:** a default is a value in the field, editable, not a hint beside an empty one. It protects from the first request. It stands a
 quarter below the about 20 package requests a minute that R-NUGET-046 records of the upstream's own page ([V-live] of 2026-12-18), since the

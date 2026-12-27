@@ -17418,6 +17418,27 @@ document for a while.
 
 **Spec:** [storage.md](spec/storage.md) R-STOR-019, Q-STOR-36070; [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-934 · A format's preset may carry the ceiling a remote without an account starts with
+
+**Status:** Decided by the owner (2026-12-27): (a) of
+[Q-LIM-17251](spec/usage-and-limits.md#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling), as the development
+agent had built it (package GAP-46). `ContractVersion` stays: an addition whose zero value changes nothing for a format.
+
+**Context.** Docker Hub bounds the pulls of an address without an account, and every caller of a remote shares them. The figure that fits an
+upstream is a fact of the preset, as its pace is; the ceilings (R-LIM-015) are the platform's and know no format.
+
+**Decision.** `catalog.UpstreamPreset` gains `AnonymousRequestsPerHour`, 0 for none, and `catalog.Facts` gains `PresetAnonymousCeiling(url)`,
+which answers for a URL on the preset's host. Registration refuses a negative figure and two presets of one host whose figures differ.
+
+**Consequences.** Docker Hub's preset carries 380; every other format and preset is unchanged. The repository service writes the figure as the
+remote's anonymous ceiling. `internal/formats/testdata/contract.txt` records both names.
+
+**Alternatives considered.** The host's name in the repository service: a fact of one registry in the platform. A figure in the
+configuration: a number an operator would have to know.
+
+**Spec:** [usage-and-limits.md](spec/usage-and-limits.md) R-LIM-015, Q-LIM-17251; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
+R-REPO-062.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -21642,10 +21663,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-LIM
 
-98 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
+99 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
 
 <details>
-<summary>Q-LIM: 98 questions</summary>
+<summary>Q-LIM: 99 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21747,6 +21768,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-LIM-4171](spec/usage-and-limits.md#q-lim-4171--a-token-request-is-taken-for-the-caller-the-token-service-authenticated-and-can-be-refused-there) | A token request is taken for the caller the token service authenticated, and can be refused there | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-LIM-10040](spec/usage-and-limits.md#q-lim-10040--a-block-valkey-did-not-take-stays-due-and-is-recorded-once-valkey-holds-it) | A block Valkey did not take stays due, and is recorded once Valkey holds it | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-LIM-17250](spec/usage-and-limits.md#q-lim-17250--one-subjects-transfers-hold-at-most-half-of-an-endpoints-request-slots-on-a-replica) | One subject's transfers hold at most half of an endpoint's request slots on a replica | Decided by the development agent on 2026-12-27 | (a), the constant `limits.SubjectShare` (2). | — |
+| [Q-LIM-17251](spec/usage-and-limits.md#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling) | A Docker Hub remote without an account starts with an anonymous ceiling | Decided by the owner (2026-12-27): (a) | (a), `dockerHubAnonymousPerHour` of [format.go](../internal/formats/oci/format.go). | [ADR-934](#adr-934--a-formats-preset-may-carry-the-ceiling-a-remote-without-an-account-starts-with) |
 
 </details>
 

@@ -820,7 +820,15 @@ belongs to the installation).
 
 - A ceiling has two figures, `uncachedBytesPerHour` and `upstreamRequestsPerHour`
   ([Q-LIM-16](#q-lim-16--a-ceiling-is-a-remote-repositorys-for-the-two-upstream-figures-and-none-is-set-by-default)); each is
-  empty (unlimited) by default. Local and virtual repositories have none (422 `not_applicable`).
+  empty (unlimited) by default, with the one exception of the next item. Local and virtual repositories have none (422 `not_applicable`).
+- **A remote of Docker Hub that sends no account starts with 380 `upstreamRequestsPerHour` for the anonymous class**
+  ([Q-LIM-17251](#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling)), a value in the field that whoever may
+  set the ceiling changes or empties. A preset names it (`UpstreamPreset.AnonymousRequestsPerHour`, R-REPO-062), Docker Hub's alone. It is
+  written when a remote on the preset's host is created without an account, `upstream/docker-hub` included, or becomes such a remote (its
+  account removed, its upstream moved there); the write that gives it an account, one the configuration declares (R-REPO-077) included,
+  or another host takes it away. A remote whose row holds no `remote` section has no upstream and starts with no ceiling. A ceiling a
+  person changed, an emptied one included, is never written; a class whose figures a save leaves alone does not count as changed. Each
+  such write records `limits.ceiling.changed` with the actor of the write that caused it.
 - A request that needs the upstream must fit its subject's budget **and** the ceiling of its class at the remote that fetches
   (through a virtual repository: the remote member). The ceiling is checked at step 9a of R-REPO-025 with the subject's upstream
   figures, charged by the same exchange, and answered as they are (R-LIM-022). A ceiling slows nothing. How many requests a remote
@@ -836,6 +844,14 @@ belongs to the installation).
   ([Q-LIM-62](#q-lim-62--a-request-through-a-virtual-repository-to-a-well-known-member-is-decided-at-the-addressed-repository-and-the-members-ceilings-bound-it)).
 - The owner's example of a public remote, all signed-in callers 50 GB and 2,000 upstream requests per hour, all anonymous callers
   10 GB and 100, is the example of the API (R-LIM-032), not a default.
+
+Acceptance criteria of the starting ceiling (integration area `upstream`, about 1.5 s):
+
+- `GET …/limits/ceilings` of `upstream/docker-hub` on a new installation, and of a project's remote created on
+  `https://registry-1.docker.io/` without an account, answers 380 at `/anonymous/upstreamRequestsPerHour` and `null` everywhere else;
+  `upstream/quay`, and a remote created with an account, answer `null` throughout.
+- An account stored, or declared in the configuration, empties it, and its removal brings it back, each under a new `ETag`; an anonymous
+  ceiling a person emptied stays empty through both.
 
 Data model:
 
@@ -2718,7 +2734,8 @@ subjects appears. **Applied in the spec:** R-LIM-025.
 
 ### Q-LIM-16 · A ceiling is a remote repository's, for the two upstream figures, and none is set by default
 
-Status: **Decided by the owner (2026-11-19): (a)**, as the development agent had built it.
+Status: **Decided by the owner (2026-11-19): (a)**, as the development agent had built it. *Since 2026-12-27 one preset departs from "none by
+default", by the owner's decision: a remote of Docker Hub without an account ([Q-LIM-17251](#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling)).*
 
 Context: the owner's example names uncached bytes and upstream requests per hour for each class; whether the other figures are
 offered was open.
@@ -4000,7 +4017,9 @@ old value itself is the estimate being replaced.
 
 ### Q-LIM-298 · The built-in figures grant nothing a public registry refuses, and a remote's ceilings stay the administrator's
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. *Revised by
+the owner on 2026-12-27 for Docker Hub without an account alone ([Q-LIM-17251](#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling)): option (c), in
+exchanges, for the anonymous class.*
 
 Context: a profile's upstream figures bound what one caller makes Quader ask of an upstream; the upstream counts on its own. Docker Hub
 (its page *Docker Hub usage and limits*, read 2026-11-26): 100 pulls per six hours for an unauthenticated address (an IPv4 address or an
@@ -4511,6 +4530,36 @@ endpoint's `max_in_flight`. In `audit` nothing is refused (Q-LIM-4), so the shar
 **Applied in the spec:** R-LIM-024, Q-LIM-294. Code: `SlotGate` in
 [slotgate.go](../../internal/limits/slotgate.go), `Engine.parallel` in [engine.go](../../internal/limits/engine.go).
 
+### Q-LIM-17251 · A Docker Hub remote without an account starts with an anonymous ceiling
+
+Status: **Decided by the owner (2026-12-27): (a)**, as the development agent had built it (package GAP-46). It is the one exception to
+his "none is set by default"
+([Q-LIM-16](#q-lim-16--a-ceiling-is-a-remote-repositorys-for-the-two-upstream-figures-and-none-is-set-by-default)) for this one upstream.
+
+Context: Docker Hub counts the pulls of an address without an account, 100 in six hours (Q-LIM-298), and every caller of the remote shares
+them. The ceilings started empty, so callers who are not signed in could use up what the signed-in ones need.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The preset carries a ceiling for the anonymous class: half of the allowance, 380 upstream requests an hour (chosen)** | A new remote is guarded from its first request; the value stands in the field and can be changed or emptied; an account takes it away | It counts exchanges and Docker Hub pulls, so for images of few layers it holds less (H-2263); anonymous callers of a busy remote without an account meet it |
+| (b) Empty, and the manual advises | Q-LIM-16 without an exception | Guards only the installation whose administrator read the page |
+| (c) A ceiling that counts pulls | Exact | A third figure for one registry, in the counters, the API and the UI |
+| (d) A ceiling for the signed-in class too | Guards the address against everyone | The people the installation is for would be refused before Docker Hub refuses them |
+
+**Choice:** (a), `dockerHubAnonymousPerHour` of [format.go](../../internal/formats/oci/format.go).
+
+**Rationale for 380:** half of the 100 pulls stays for signed-in callers. A first pull of an image of 40 layers is 46 upstream requests
+(R-LIM-042), so 50 × 46 in six hours is 383 an hour, rounded down. An image of two platforms is about twice that and fits four times an
+hour; the cache serves what is stored without counting. A smaller figure would refuse a first pull of an ordinary image.
+
+**Only what nobody set.** The row the product wrote names no writer (`updated_by` null), which is how a write of the remote tells it from
+a person's. A remote that existed before gets no ceiling until such a write (pre-alpha: no stored data is migrated).
+
+**Applied in the spec:** R-LIM-015, Q-LIM-16, Q-LIM-298, H-2263; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-062;
+[ADR-934](../decisions.md#adr-934--a-formats-preset-may-carry-the-ceiling-a-remote-without-an-account-starts-with). Code:
+`Service.startCeiling` in [start_ceiling.go](../../internal/repository/start_ceiling.go), `Facts.PresetAnonymousCeiling` in
+[catalog.go](../../internal/formats/catalog/catalog.go).
+
 ## What this does not cover
 
 - The protocol gaps for the owner: [Gaps of the protocols](#gaps-of-the-protocols).
@@ -4557,18 +4606,15 @@ up to `proxy.queue_timeout_seconds`.
 
 ### H-2263 · An anonymous caller can spend the pulls of a remote of Docker Hub for every caller of the remote
 
-Component: the built-in Anonymous profile's `upstreamRequestsPerHour` (3,000 since Q-LIM-296) and a remote repository of Docker Hub
-without credentials or with a Personal account, whose ceilings are unset by default (R-LIM-015, Q-LIM-16). Subject: every caller of that
-remote, signed in or not, for what is not cached. Live in `enforce` and `audit` where anonymous callers may read the remote's artifacts.
-What makes it real: one or a few anonymous addresses pull distinct images for the first time; each first pull is one Docker Hub pull per
-platform, so about 60 an hour from one address spend an unauthenticated address's 100 pulls per six hours (Q-LIM-298); Docker Hub then
-answers 429, the remote's circuit opens, and every caller gets 503 `upstream_rate_limited` for what is not cached until the circuit
-closes. What closes it for an installation: credentials of a paid Docker Hub account on the remote, or the remote's anonymous ceiling
-set to what the account allows; the default does neither. *Since 2026-12-04 (#102b, [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts), the owner's answer "b")* a probe's download
-ahead of a tag's other platforms is the system's, not the caller's, and counts in the remote's ceiling of the caller's class (R-LIM-015,
-R-LIM-037): a first pull of a two-platform image spends a Docker Hub pull per platform, and the ceiling counts every one, so a ceiling set to
-the account's allowance holds it. What stays: a download decided while the ceiling had room runs to its end and may pass it by the
-platforms it fetches.
+*Narrowed on 2026-12-27 (GAP-46): a remote of Docker Hub without an account starts with an anonymous ceiling (R-LIM-015,
+[Q-LIM-17251](#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling)).* Component: the ceilings of a remote of Docker
+Hub. Subject: every caller of that remote, signed in or not, for what is not cached. Live in `enforce` and `audit` where anonymous callers
+may read the remote's artifacts; in `audit` the ceiling refuses nothing. What makes the rest real: the ceiling counts upstream requests
+and Docker Hub counts pulls, so images of few layers use more of the allowance than the ceiling assumes; the class of the signed-in
+callers starts without a ceiling; so does a remote with a Personal account, whose allowance is higher and still bounded (Q-LIM-298); and
+a probe's download decided while the ceiling had room runs to its end and may pass it by the platforms it fetches (R-LIM-037). When Docker
+Hub refuses, the remote's circuit opens and every caller gets 503 `upstream_rate_limited` for what is not cached until it closes. What
+closes it for an installation: the account of a paid Docker Hub plan on the remote.
 
 ### H-2264 · The upstream cost of an act was counted at the test stubs, not at the public registries
 

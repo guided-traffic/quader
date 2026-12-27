@@ -48,9 +48,9 @@ They are sized so that a large company's normal use never meets them. **Standard
 an hour; **Technical** takes twenty parallel CI jobs installing 475 packages each on a cold cache.
 
 > [!WARNING]
-> No profile gives what a public registry refuses. Docker Hub allows an address without an account 100 pulls in six hours, and each first
-> pull through a remote is one. For a busy Docker Hub remote, give it a paid account, or set its ceilings to what the account allows:
-> they also count the platforms Quader downloads ahead of a pull.
+> Docker Hub allows an address without an account 100 pulls in six hours; each first pull through a remote is one. A Docker Hub remote
+> without an account starts with a ceiling of 380 upstream requests an hour for callers who are not signed in: change or empty it in its
+> **Settings › Download limits**. It goes with an account. For a busy remote add a paid one.
 > An installation that serves the internet lowers **Anonymous**.
 
 ## Audit and Enforce

@@ -1122,7 +1122,9 @@ func (s *Server) ceilingsOf(ctx context.Context, projectKey, repoKey string) (Li
 	return l, out, place, nil
 }
 
-func ceilingsVersion(c [2]limits.Ceiling) int64 { return max(1, c[0].Version+c[1].Version-1) }
+// ceilingsVersion is the version of both classes: one more than the versions of their rows, so that it rises with every write, also
+// with the first row, which a remote of Docker Hub starts with (Q-LIM-17251).
+func ceilingsVersion(c [2]limits.Ceiling) int64 { return 1 + c[0].Version + c[1].Version }
 
 func (s *Server) answerCeilings(w http.ResponseWriter, r *http.Request, projectKey, repoKey string) {
 	ctx := r.Context()

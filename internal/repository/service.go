@@ -406,6 +406,9 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 		if err := s.writeSecrets(ctx, tx, rows[0].ID, d.pending); err != nil {
 			return Stored{}, err
 		}
+		if err := s.startCeiling(ctx, tx, qs, c, rows[0].ID, qname.Repo{Project: project, Key: d.Key}, nil, d); err != nil {
+			return Stored{}, err
+		}
 	}
 	if kind != "" {
 		if err := qs.InsertUpstreamRepository(ctx, q.InsertUpstreamRepositoryParams{RepositoryID: rows[0].ID, Kind: string(kind)}); err != nil {
@@ -655,10 +658,7 @@ func (s *Service) updateTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 		return Stored{}, err
 	}
 	if nd.Class == Remote {
-		if err := s.writeSecrets(ctx, tx, row.ID, nd.pending); err != nil {
-			return Stored{}, err
-		}
-		if err := s.upstreamChanged(ctx, tx, c, cur, nd, before); err != nil {
+		if err := s.remoteUpdated(ctx, tx, qs, c, row.ID, cur, nd, before); err != nil {
 			return Stored{}, err
 		}
 	}

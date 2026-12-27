@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/observability"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 )
@@ -555,6 +556,18 @@ func (s *Service) upstreamEvidenceChanged(before, after Document) bool {
 		return false
 	}
 	return e.UpstreamEvidenceChanged(m.read(&before.Settings), m.read(&after.Settings))
+}
+
+// remoteUpdated writes what an update of a remote changes beside its row: its secrets, what is cached of its upstream and the ceiling
+// it starts with.
+func (s *Service) remoteUpdated(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, id int64, before, after Document, repo Repository) error {
+	if err := s.writeSecrets(ctx, tx, id, after.pending); err != nil {
+		return err
+	}
+	if err := s.upstreamChanged(ctx, tx, c, before, after, repo); err != nil {
+		return err
+	}
+	return s.startCeiling(ctx, tx, qs, c, id, repo.Name, &before, after)
 }
 
 // upstreamChanged calls the invalidation hook inside the transaction of an update.
