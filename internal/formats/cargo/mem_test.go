@@ -166,6 +166,15 @@ func (t *twin) SetRemoteLines(_ context.Context, _ formats.Tx, repoID int64, can
 	return changed, nil
 }
 
+func (t *twin) SetRemoteFacts(_ context.Context, _ formats.Tx, repoID int64, canonical, versionCanon string, facts []byte, readme rows.Readme) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if i := t.find(repoID, canonical, versionCanon); i >= 0 && t.versions[i].State == rows.StateLive {
+		t.versions[i].Facts, t.versions[i].Readme = facts, readme
+	}
+	return nil
+}
+
 // storeIndex stores a remote's index file as the engine stores what it fetched.
 func (t *twin) storeIndex(repoID int64, path string, doc []byte) {
 	t.mu.Lock()

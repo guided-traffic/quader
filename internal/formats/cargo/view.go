@@ -13,7 +13,7 @@ import (
 )
 
 // The package screens of the format (R-CARGO-023, R-CARGO-024): a version row is keyed by its version as published and ordered by SemVer
-// precedence (R-CARGO-005), and described by its row: the facts its publish sent (rows.Facts; a remote's are what its line tells), its
+// precedence (R-CARGO-005), and described by its row: the facts its publish sent or a remote read of its .crate (rows.Facts), its
 // index line and its README.
 //
 //	summary  the description and the keywords; the yank with its reason (R-CARGO-012)
@@ -21,7 +21,7 @@ import (
 //	         homepage, documentation, repository); dependencies (each as the line names it: name, package of a renamed one, req, kind,
 //	         optional, defaultFeatures, features, target, registry), normal, build and dev alike; features (each name and what it
 //	         enables, by name); checksum (the line's cksum, a detail by R-UI-283); yankedUpstream (a remote's yank, which its upstream
-//	         made); readmeCut; whether there is a README; the content key (the checksum) and, for a remote's crate, incomplete
+//	         made); readmeCut; whether there is a README; the content key (the checksum) and, for a remote's crate that was not read, incomplete
 //	readme   + the README's text and its file's name
 
 // View is the format's part of the package screens.
@@ -179,9 +179,9 @@ func describe(r rows.ViewVersion, class formats.Class, want formats.ViewFields) 
 			d.ContentKey = contentKey(l.Cksum)
 		}
 	}
-	// A remote's crate is described by its line alone (Q-CARGO-61): the README, the license and the publish's facts are another copy's
-	// of the same checksum to give (H-4135, ADR-805).
-	d.Incomplete = class == formats.Remote
+	// A remote's crate that was not read is described by its line alone: the README, the license and the rest are another copy's of the same
+	// checksum to give (ADR-805).
+	d.Incomplete = fx.Unread
 	if r.Yanked && class == formats.Remote {
 		md[memberYankedUpstream] = true
 	}

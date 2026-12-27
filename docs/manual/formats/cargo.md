@@ -55,12 +55,12 @@ publish there.
 
 | Tab | What it shows |
 |---|---|
-| **README** | the README the publish sent |
+| **README** | the README the publish sent, or a remote's crate holds |
 | **Details** | the dependencies grouped as `dependencies`, `build-dependencies` and `dev-dependencies`, each with its requirement, a renamed one with its package, a target, another registry and optional ones marked; **Crate** with the name as published, the Rust it needs, the native library it links, authors, categories and the checksum with a copy button; **Features**, each with what it enables |
 | **Files** | the `.crate` |
 
-A yanked version carries **Yanked**; `cargo yank --undo` takes the mark away. A remote's crate shows its dependencies, features and
-checksum, which its index line gives, without a description or a README.
+A yanked version carries **Yanked**; `cargo yank --undo` takes the mark away. A remote's crate shows its description,
+license and README like a published one, as soon as Quader has fetched it.
 
 Quader answers a refusal with Cargo's error list, whose detail Cargo prints; the guide's **Troubleshooting** lists every code.
 

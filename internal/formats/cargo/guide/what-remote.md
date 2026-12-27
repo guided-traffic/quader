@@ -5,4 +5,5 @@ A remote repository is a cache in front of a sparse index such as crates.io's, `
 - Quader checks every `.crate` against the SHA-256 of its line in the index file and refuses one that does not match, whatever the remote's other settings.
 - crates.io keeps its `.crate` files on `static.crates.io`. Quader fetches them there and never sends that host the remote's account.
 - A version the remote stored stays in its index file when the upstream drops it.
-- A remote takes no publish and no yank; it answers both with `405`. Its crates show their dependencies and features, but no description, licence or README, which an index line does not carry.
+- A remote takes no publish and no yank; it answers both with `405`.
+- A crate shows its description, licence and README as soon as Quader has fetched its `.crate`.

@@ -73,6 +73,18 @@ func (s *Store) SetRemoteLines(ctx context.Context, tx meta.Tx, repoID int64, ca
 	return changed, nil
 }
 
+// SetRemoteFacts implements the port; the facts are cleaned as versionRow cleans them.
+func (s *Store) SetRemoteFacts(ctx context.Context, tx meta.Tx, repoID int64, canonical, versionCanon string, facts []byte, readme rows.Readme) error {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	p := versionRow(rows.Version{Facts: facts, Readme: readme})
+	return qs.CargoSetRemoteFacts(ctx, q.CargoSetRemoteFactsParams{
+		Facts: p.Facts, Readme: p.Readme, ReadmeCut: p.ReadmeCut, RepoID: repoID, NameCanon: canonical, VersionCanon: versionCanon,
+	})
+}
+
 // EraseFunc empties one remote repository's cached items through the storage delete path (R-STOR-018, the trash can bypassed), so the
 // format's storage hook updates its rows and packages.rev_seq grows. It is idempotent.
 type EraseFunc func(ctx context.Context, repoID int64, name qname.Repo, format string) error

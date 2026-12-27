@@ -1,6 +1,6 @@
 // Package cargotest builds .crate files and publish bodies for the format's tests and its integration tests (formats/cargo.md R-CARGO-007,
-// R-CARGO-010): a .crate of a few hundred bytes, a gzipped tar of `<name>-<version>/Cargo.toml` and `src/lib.rs` as `cargo package` writes
-// one, the body of `cargo publish`, framed as the Cargo Book says, and an upstream's index line of a crate. Nothing of the product imports
+// R-CARGO-010): a .crate of a few hundred bytes, a gzipped tar of `<name>-<version>/Cargo.toml`, `src/lib.rs` and the README as `cargo package`
+// writes one, the body of `cargo publish`, framed as the Cargo Book says, and an upstream's index line of a crate. Nothing of the product imports
 // it.
 package cargotest
 
@@ -24,8 +24,10 @@ type Spec struct {
 	Name, Version string
 	// Links and RustVersion are set in Cargo.toml and in the publish's JSON alike, "" for none.
 	Links, RustVersion string
-	// Description and Readme are the publish's texts, "" for none; a README is named README.md.
+	// Description and Readme are the texts of the publish, of Cargo.toml and of the .crate alike, "" for none; a README is named README.md.
 	Description, Readme string
+	// Package are further lines of [package] in Cargo.toml, which the publish's JSON does not repeat.
+	Package []string
 	// Keywords are the publish's keywords, Features the crate's features.
 	Keywords []string
 	Features map[string][]string
@@ -34,6 +36,8 @@ type Spec struct {
 	// Index is the index URL of the registry published to, which Cargo.toml names for a dependency without a Registry; "" stands for an
 	// address the registry does not know itself by.
 	Index string
+	// Files are further files of the .crate by their paths below the package's folder.
+	Files map[string]string
 	// Data is the content of src/lib.rs; "" stands for a line naming the crate.
 	Data string
 	// Manifest replaces the generated Cargo.toml when it is not "".
@@ -72,6 +76,15 @@ func Manifest(s Spec) string {
 	}
 	if s.RustVersion != "" {
 		b.WriteString("rust-version = \"" + s.RustVersion + "\"\n")
+	}
+	if s.Description != "" {
+		fmt.Fprintf(&b, "description = %q\n", s.Description)
+	}
+	if s.Readme != "" {
+		b.WriteString("readme = \"README.md\"\n")
+	}
+	for _, line := range s.Package {
+		b.WriteString(line + "\n")
 	}
 	if len(s.Features) > 0 {
 		b.WriteString("\n[features]\n")
@@ -133,7 +146,14 @@ func Crate(s Spec) []byte {
 	var buf bytes.Buffer
 	gz, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
 	tw := tar.NewWriter(gz)
-	for _, f := range []struct{ name, body string }{{root + "Cargo.toml", Manifest(s)}, {root + "src/lib.rs", data}} {
+	files := []struct{ name, body string }{{root + "Cargo.toml", Manifest(s)}, {root + "src/lib.rs", data}}
+	if s.Readme != "" {
+		files = append(files, struct{ name, body string }{root + "README.md", s.Readme})
+	}
+	for _, name := range slices.Sorted(maps.Keys(s.Files)) {
+		files = append(files, struct{ name, body string }{root + name, s.Files[name]})
+	}
+	for _, f := range files {
 		_ = tw.WriteHeader(&tar.Header{Name: f.name, Mode: 0o644, Size: int64(len(f.body)), ModTime: mtime, Typeflag: tar.TypeReg, Format: tar.FormatUSTAR})
 		_, _ = tw.Write([]byte(f.body))
 	}

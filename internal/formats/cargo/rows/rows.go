@@ -32,9 +32,9 @@ type Version struct {
 	// Yanked as given: false for a publish, the upstream's for a remote's fill.
 	Yanked     bool
 	YankReason string
-	// Facts is the JSON of what the screens show of the version, kept from the publish (Facts).
+	// Facts is the JSON of what the screens show of the version, kept from the publish or the remote's fill (Facts).
 	Facts []byte
-	// Readme is the publish's README text, cut at 64 KiB; zero for none.
+	// Readme is the README's text, the publish's or the .crate's, cut at 64 KiB; zero for none.
 	Readme Readme
 	// State is StateLive, StateTrashed or StateDeleted; a write records StateLive.
 	State string
@@ -48,8 +48,9 @@ type Readme struct {
 	Cut  bool
 }
 
-// Facts is what a version keeps of its publish for the screens (formats/cargo.md R-CARGO-007): the JSON of cargo_versions.facts and
-// of the version's attributes. A member the publish did not send is absent; ReadmeFile is the README's path in the package.
+// Facts is what a version keeps for the screens of its publish (formats/cargo.md R-CARGO-007) or, in a remote, of its line and its .crate
+// (R-CARGO-015): the JSON of cargo_versions.facts and of the version's attributes. A member the publish did not send is absent; ReadmeFile
+// is the README's path in the package. Unread says that a remote's .crate was not read, so its line alone speaks for the version.
 type Facts struct {
 	Name          string   `json:"name"`
 	Version       string   `json:"version"`
@@ -65,6 +66,7 @@ type Facts struct {
 	RustVersion   string   `json:"rustVersion,omitempty"`
 	Links         string   `json:"links,omitempty"`
 	ReadmeFile    string   `json:"readmeFile,omitempty"`
+	Unread        bool     `json:"unread,omitempty"`
 }
 
 // Line is a live version's line as an index file lists it, in the order of the publishes.

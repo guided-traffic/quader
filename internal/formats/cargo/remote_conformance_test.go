@@ -89,6 +89,7 @@ func remoteConformance(fx *formattest.Fixture) {
 		{Name: "an api that is no URL", Doc: []byte(`{"dl":"https://static.crates.io/crates","api":"crates.io"}`)},
 	}
 	fx.Catalogue = catalogueFixture()
+	fx.Reread = rereadFixture()
 	fx.Delivery = &formattest.DeliveryFixture{
 		Remote:   func() *formattest.MemRemote { return kitRemote(kitKept, kitRefused) },
 		Upstream: kitUpstream,
@@ -122,6 +123,22 @@ func remoteConformance(fx *formattest.Fixture) {
 		formattest.ContentCase{Name: "a remote's search, passed through", Path: pathCrates + "?q=kit", Remote: searched},
 		formattest.ContentCase{Name: "a remote's search from its rows", Path: pathCrates + "?q=kit", Remote: remote},
 	)
+}
+
+// rereadFixture is check 39's file (storage.md Q-STOR-8750): a .crate with a description and a README that a remote stored without reading it.
+func rereadFixture() *formattest.RereadFixture {
+	taken := cargotest.Crate(cargotest.Spec{Name: kitCrate, Version: kitKept, Description: "The kit.", Readme: "# Kit\n", Links: "kit"})
+	return &formattest.RereadFixture{
+		Path: names.CratePath(kitCrate, kitKept), Taken: taken, Unread: []byte("not a .crate"),
+		Seed: storedIndex(cargotest.Line(kitCrate, kitKept, taken, false)),
+		Rows: func(h *formattest.Host) any {
+			tw, ok := h.FormatData(ID).(*twin)
+			if !ok {
+				return "the host's data port is no twin"
+			}
+			return tw.versions
+		},
+	}
 }
 
 // catalogueFixture is check 22's cases (R-CARGO-018): crates.io's shape, whose config.json names an api on its own host that answers the

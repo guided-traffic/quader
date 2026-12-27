@@ -87,7 +87,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 |---|---|---|---|---|---|---|---|
 | `apk` | `upstream` | – | – | yes | – | always verified; `require` refused | read before it is stored; streams to the first client |
 | `ansible` | `list` | yes | yes | yes | – | always verified | read before it is stored; held back until then |
-| `cargo` | `names` | yes | – | yes | – | always verified | – |
+| `cargo` | `names` | yes | – | yes | – | always verified | read before it is stored; streams to the first client |
 | `clamav` | – | – | – | – | – | – | – |
 | `composer` | `names` | yes | – | yes | – | by policy; `require` refused | – |
 | `conan` | `names` | yes | – | – | – | by policy; `require` refused | read before it is stored; streams to the first client |

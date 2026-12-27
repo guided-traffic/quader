@@ -34,6 +34,8 @@ const (
 type Want struct {
 	Name, Version      string
 	Links, RustVersion string
+	// PathOnly says that a path alone asks, which names no links and no rust-version, so neither is compared.
+	PathOnly bool
 }
 
 // Crate is what the read learned of a .crate.

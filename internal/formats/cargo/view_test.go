@@ -12,7 +12,7 @@ import (
 // TestR_CARGO_023_AVersionIsDescribedByItsPublishItsLineAndItsReadme: the summary is the description, the keywords and the yank; the
 // details add the crate, every dependency as the line names it (a renamed one with its package, a target's, a dev one), the features of
 // features and features2 by name, the checksum and a remote's yank; the README comes with its file's name. The details name the crate's
-// content by its checksum, and a remote's copy, which its line alone describes, is incomplete (H-4135, ADR-805).
+// content by its checksum, and a remote's copy whose .crate was not read, which its line alone describes, is incomplete (ADR-805).
 func TestR_CARGO_023_AVersionIsDescribedByItsPublishItsLineAndItsReadme(t *testing.T) {
 	facts, err := json.Marshal(rows.Facts{
 		Name: "Acme-Core", Version: "1.2.0", Description: "Parts for coyotes", License: "MIT OR Apache-2.0", Keywords: []string{"parts"},
@@ -56,8 +56,11 @@ func TestR_CARGO_023_AVersionIsDescribedByItsPublishItsLineAndItsReadme(t *testi
 	if string(got) != want {
 		t.Errorf("metadata =\n%s\nwant\n%s", got, want)
 	}
-	if d.ContentKey != "cksum ab12cd34" || !d.Incomplete {
+	if d.ContentKey != "cksum ab12cd34" || d.Incomplete {
 		t.Errorf("a remote's copy: content key %q, incomplete %v", d.ContentKey, d.Incomplete)
+	}
+	if u := describe(rows.ViewVersion{Facts: []byte(`{"name":"Acme-Core","unread":true}`), Line: line}, formats.Remote, formats.ViewDetails); u.ContentKey != d.ContentKey || !u.Incomplete {
+		t.Errorf("a remote's .crate that was not read: content key %q, incomplete %v", u.ContentKey, u.Incomplete)
 	}
 	local := describe(r, formats.Local, formats.ViewDetails)
 	if local.Metadata[memberYankedUpstream] != nil || local.Readme != "" {

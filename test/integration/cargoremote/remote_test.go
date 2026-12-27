@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/cargo/names"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/cargostub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/stubkit"
@@ -44,6 +45,10 @@ func TestR_CARGO_015_To_R_CARGO_017_ARemoteReadsASparseIndex(t *testing.T) {
 	e.stub.SetCrate("crates", "dropped", d010, d020)
 	yankee := version("yankee", "1.0.0")
 	e.stub.SetCrate("crates", "yankee", yankee)
+	e.stub.SetCrate("crates", "coyote-parts", cargostub.Version{Name: "coyote-parts", Version: "2.0.0", Body: cargotest.Crate(cargotest.Spec{
+		Name: "coyote-parts", Version: "2.0.0", Description: "Parts for coyotes", Readme: "# Coyote parts\n\nSprings and rockets.\n",
+		Package: []string{`license = "MIT OR Apache-2.0"`, `repository = "https://code.example.test/coyote"`},
+	})})
 	e.repo("cargo-remote", "crates")
 	// R-CUR-001: a rule that holds back hello 1.1.0.
 	e.st.DeliveryRule("cargo-remote", testenv.VersionRule("hello", "1.1.0", "block"))
@@ -96,6 +101,29 @@ func TestR_CARGO_015_To_R_CARGO_017_ARemoteReadsASparseIndex(t *testing.T) {
 			t.Errorf("%d version rows of hello, want the two fetched .crate files'", n)
 		}
 		e.st.CopiedOut(e.r, e.admin, "cargo", "cargo-remote", "hello", h100.Version)
+	})
+
+	t.Run("R_CARGO_023_AFetchedCrateShowsItsDescriptionItsLicenseAndItsReadme", func(t *testing.T) {
+		e := e.at(t)
+		if a := e.get("cargo-remote", names.CratePath("coyote-parts", "2.0.0")); a.Status != http.StatusOK {
+			t.Fatalf("the .crate: %d %.200s", a.Status, a.Body)
+		}
+		page := "/api/v1/packages/" + view.ID("cargo", "coyote_parts") + "/versions/2.0.0"
+		v := e.st.Do(e.r, http.MethodGet, page, e.admin, nil)
+		for _, want := range []string{
+			`"MIT OR Apache-2.0"`, `"repository":"https://code.example.test/coyote"`, `"hasReadme":true`,
+		} {
+			if v.Status != http.StatusOK || !strings.Contains(string(v.Body), want) {
+				t.Errorf("the version's page lacks %s: %d %s", want, v.Status, v.Body)
+			}
+		}
+		if r := e.st.Do(e.r, http.MethodGet, page+"/readme", e.admin, nil); r.Status != http.StatusOK || !strings.Contains(string(r.Body), "Springs and rockets.") {
+			t.Errorf("the README: %d %s", r.Status, r.Body)
+		}
+		l := e.st.Do(e.r, http.MethodGet, "/api/v1/packages?format=cargo&q=parts+for+coyotes", e.admin, nil)
+		if l.Status != http.StatusOK || !strings.Contains(string(l.Body), `"description":"Parts for coyotes"`) {
+			t.Errorf("the search by description: %d %s", l.Status, l.Body)
+		}
 	})
 
 	t.Run("a held-back version, one its index file lacks and a mismatching .crate ask no file and store nothing", func(t *testing.T) {

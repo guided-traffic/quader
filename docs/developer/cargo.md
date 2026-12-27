@@ -63,7 +63,7 @@ The migration [00301_cargo.sql](../../internal/meta/postgres/migrations/00301_ca
 | `seq` | the publish order, the order of the lines in the index file |
 | `cksum`, `line` | the `.crate`'s SHA-256 and the index line as served |
 | `yanked`, `yank_reason` | the yank; the reason only the platform's operation gives |
-| `facts`, `readme`, `readme_cut` | the publish's texts for the screens (R-CARGO-007) |
+| `facts`, `readme`, `readme_cut` | the texts for the screens: the publish's (R-CARGO-007), a remote's from its `.crate` (R-CARGO-015) |
 | `state`, `removed_at` | `live`, `trashed` or `deleted`: a removed version stays as a tombstone that keeps its `cksum` and the crate's spelling |
 
 The table is named in `upstream_repository_purge`, which the migration recreates.
@@ -91,7 +91,8 @@ flowchart LR
   art --> req["remote.go UpstreamRequest<br/>dl expanded"]
   req --> disc[("upstream config.json<br/>discovery.go")]
   req --> dl[("dl host<br/>the .crate")]
-  art -- "fill, Commit" --> hook["hooks_remote.go commitFill<br/>version row from the line"]
+  art -- "fill" --> insp["remote_fill.go InspectFill<br/>Cargo.toml and README of the .crate"]
+  insp -- "Commit" --> hook["hooks_remote.go commitFill<br/>version row from the line and what was read"]
   ri -- "OnFill" --> rec["hooks_remote.go recordLines<br/>held rows' line and yank"]
   hook --> rows[("cargo_versions")]
   rec --> rows
@@ -114,7 +115,8 @@ What the platform asks of the remote adapter beside a client's request:
 | [remote.go](../../internal/formats/cargo/remote.go) | The descriptor's remote facts (the periods, `MaxDocumentBytes`, `ChecksumAlwaysVerified`, the probe, the catalogue caps); the adapter: `UpstreamRequest` (the index file below the upstream, a `.crate` at the expanded `dl`, the search at `api`), `PrepareFill` (the discovery document and the index file read before they are stored), `BeforeArtifact` (the line's `cksum`, a missing line `404`), `UpstreamQuery`, `ListedVersions`, `DeletedVersions` and `DeletedStoredVersions` (Q-CARGO-46) |
 | [discovery.go](../../internal/formats/cargo/discovery.go) | The upstream's `config.json` as the discovery document: `dl`, `api`, `auth-required`; the `dl` expansion with Cargo's markers (Q-CARGO-45) |
 | [remote_index.go](../../internal/formats/cargo/remote_index.go) | An upstream's index file read line by line (`walkIndex`, at most `maxIndexLines`, Q-ARCH-1588), a line Quader cannot read left out alone (Q-CARGO-49); `index.ParseLine` takes the members by their exact names, each once, as Cargo does (Q-CARGO-740); `readIndex` keeps and charges every line, `findLine` ends at a version's; the file served with the held lines appended (R-CARGO-016) |
-| [hooks_remote.go](../../internal/formats/cargo/hooks_remote.go) | The fill's commit: the version row from the line the `.crate` was checked against; `OnFill`, an upstream's change of a held version's line and yank written onto its row (Q-CARGO-47) |
+| [remote_fill.go](../../internal/formats/cargo/remote_fill.go) | `FillInspector` and `FillStreamer` (Q-CARGO-20420): the spooled `.crate` read as a publish reads it, then a second time for the README its `Cargo.toml` names ([about.go](../../internal/formats/cargo/crate/about.go)); one a publish would refuse is stored and marked `cargo.unread` |
+| [hooks_remote.go](../../internal/formats/cargo/hooks_remote.go) | The fill's commit: the version row from the line the `.crate` was checked against, with the facts and the README the fill read; `rereadFill`, the same after a second read, by the row's line (Q-STOR-8750); `OnFill`, an upstream's change of a held version's line and yank written onto its row (Q-CARGO-47) |
 | [catalogue.go](../../internal/formats/cargo/catalogue.go) | The catalogue: the lookup by exact name in each spelling Cargo tries, the guide `cargo` (Q-CARGO-48), the search through the upstream's `api` (Q-CARGO-51), `VersionProbe`; the shadowing check's further spelling (Q-CARGO-52) |
 | [probe_hint.go](../../internal/formats/cargo/probe_hint.go) | The connection test's hint: `cargo_sparse_index_expected`, `cargo_git_index`, `cargo_config_unreadable` (Q-CARGO-50) |
 | [mirror.go](../../internal/formats/cargo/mirror.go) | The mirror's method `names` and a crate's plan from its index file (Q-CARGO-53) |
@@ -160,8 +162,8 @@ The publish, the yank and the unyank serve the classes `local` and `virtual` (ro
 the virtual's URL, so a dependency that names the virtual's index loses its `registry` as one of the target's does.
 
 A publish, a fill and a copy write the version's dependencies in the commit that inserts its package version (`PutVersionFacts`); the
-view reads a version's row by its package version id. A remote's crate is described by its line alone: no `FillInspector` reads its
-`.crate` (Q-CARGO-61, H-4135); the view names its content by the line's `cksum` and marks it incomplete, so its page takes the README and
+view reads a version's row by its package version id. The view names a crate's content by the line's `cksum` and marks a remote's crate
+that Quader did not read (`Facts.Unread`) incomplete, so its page takes the README and
 the license of a local copy of the same `.crate` (api-and-ui.md Q-UI-2413). On an endpoint with exposure rules the index file, the `.crate` and the search are filtered by the version
 as published, which a rule's literal names with its build metadata (`publishedVersion`, Q-CARGO-60, Q-CARGO-13020); a remote's search there answers from its rows.
 

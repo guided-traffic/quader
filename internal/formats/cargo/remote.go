@@ -28,7 +28,8 @@ import (
 //	GET <dir>/<lname>        ─▶ a document of the metadata period (600 s) ─▶ <upstream><dir>/<lname>
 //	                            the handler: its lines as they came, the lines the remote holds that it no longer lists, rules, grants
 //	GET crates/<n>/<n>-<v>.crate ─▶ BeforeArtifact: the line's cksum ─▶ the upstream's dl expanded, the bytes checked, stored once
-//	                            OnCommit: the version's row with the line (hooks_remote.go)
+//	                            InspectFill: its Cargo.toml and README (remote_fill.go)
+//	                            OnCommit: the version's row with the line and both (hooks_remote.go)
 //	GET api/v1/crates?q=     ─▶ a Volatile query of the metadata period ─▶ <api>/api/v1/crates (search.go)
 
 // The defaults of a remote's periods (Q-CARGO-16): an index file and config.json are fresh for 600 s, crates.io's own max-age, and an
@@ -69,13 +70,17 @@ func remoteFacts(d *formats.Descriptor) {
 	// A fill of an index file replaces a stored document without raising a package row unless a held version's line changed, so it
 	// signals the early eviction of merged documents itself (R-REPO-020).
 	d.NotifyAreas = []string{catalog.MetadataChangedArea}
+	d.MarksUnread = true // a .crate a publish would refuse (remote_fill.go)
 }
 
 // Remote returns the format's remote adapter.
-func (f *Format) Remote() formats.RemoteAdapter { return remoteAdapter{} }
+func (f *Format) Remote() formats.RemoteAdapter { return remoteAdapter{f: f} }
 
 // remoteAdapter is the format's [formats.RemoteAdapter].
-type remoteAdapter struct{ formats.RemoteBase }
+type remoteAdapter struct {
+	formats.RemoteBase
+	f *Format
+}
 
 var (
 	_ formats.RemoteAdapter  = remoteAdapter{}

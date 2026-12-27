@@ -280,6 +280,36 @@ func (q *Queries) CargoSearch(ctx context.Context, arg CargoSearchParams) ([]Car
 	return items, nil
 }
 
+const cargoSetRemoteFacts = `-- name: CargoSetRemoteFacts :exec
+UPDATE cargo_versions
+   SET facts = $1::jsonb, readme = $2::bytea, readme_cut = $3::boolean
+ WHERE repo_id = $4::bigint AND name_canon = $5::text
+   AND version_canon = $6::text AND state = 'live'
+`
+
+type CargoSetRemoteFactsParams struct {
+	Facts        json.RawMessage
+	Readme       []byte
+	ReadmeCut    bool
+	RepoID       int64
+	NameCanon    string
+	VersionCanon string
+}
+
+// Sets the facts and the README of a remote's live version as a second read of its stored .crate found them (storage.md Q-STOR-8750); its
+// line, its place and its times stay.
+func (q *Queries) CargoSetRemoteFacts(ctx context.Context, arg CargoSetRemoteFactsParams) error {
+	_, err := q.db.Exec(ctx, cargoSetRemoteFacts,
+		arg.Facts,
+		arg.Readme,
+		arg.ReadmeCut,
+		arg.RepoID,
+		arg.NameCanon,
+		arg.VersionCanon,
+	)
+	return err
+}
+
 const cargoSetRemoteLine = `-- name: CargoSetRemoteLine :execrows
 UPDATE cargo_versions
    SET line = $1::bytea, yanked = $2::boolean, yank_reason = '', changed_at = now()
@@ -589,7 +619,7 @@ type CargoViewVersionsRow struct {
 }
 
 // What the screens show of package versions by their ids (formats/cargo.md R-CARGO-024), from the live row of the version's repository,
-// crate and version without its build metadata: the facts the publish sent, the yank and its reason, whether a README is kept and whether
+// crate and version without its build metadata: the facts of the publish or of a remote's fill, the yank and its reason, whether a README is kept and whether
 // it was cut; the line only with with_line and the README's text only with with_readme, which a list of versions never reads.
 func (q *Queries) CargoViewVersions(ctx context.Context, arg CargoViewVersionsParams) ([]CargoViewVersionsRow, error) {
 	rows, err := q.db.Query(ctx, cargoViewVersions, arg.WithLine, arg.WithReadme, arg.Ids)

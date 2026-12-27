@@ -3,7 +3,6 @@ package cargo
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -21,14 +20,15 @@ import (
 // later changes of that line, its yank above all, recorded on the row at each fill of the index file. No event is recorded: no one in
 // Quader changed anything.
 //
-//	.crate fill (OnCommit)    ─▶ the stored index file's line ─▶ the package, the version, the properties, the row
+//	.crate fill (OnCommit)    ─▶ the stored index file's line, what InspectFill read of the .crate (remote_fill.go)
+//	                              ─▶ the package, the version, the properties, the row
 //	index file fill (OnFill)  ─▶ every live row whose line the file now lists otherwise ─▶ its line and its yanked, the revision
 
 // commitFill records a .crate a remote stored: the crate's package row (its spelling the line's), the version as published with the
-// .crate as its lead file, the facts the line tells and the rows of its dependencies (R-API-086), the .crate's properties, and the version's row with the line and its yanked. The
-// line is the one the stored index file lists, which BeforeArtifact read the .crate's cksum from; a file that no longer lists it (the
-// upstream dropped the version between the two) refuses the fill with 502, and the next request reads the file again. A remote claims
-// nothing: a remote's crate is no publish.
+// .crate as its lead file, the facts the line and the .crate tell and the rows of its dependencies (R-API-086), the .crate's properties, and
+// the version's row with the line, its yanked and the README. The line is the one the stored index file lists, which BeforeArtifact read the
+// .crate's cksum from; a file that no longer lists it (the upstream dropped the version between the two) refuses the fill with 502, and the
+// next request reads the file again. A remote claims nothing: a remote's crate is no publish.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	name, v, ok := names.ParseCratePath(c.Path.Path)
 	if !ok {
@@ -37,6 +37,9 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	st, err := portOf(c.Data)
 	if err != nil {
 		return err
+	}
+	if c.Reread {
+		return rereadFill(ctx, tx, st, c, names.Canonical(name), semver.Canon(v))
 	}
 	doc, found, err := st.StoredIndex(ctx, tx, c.Repo.ID, names.IndexPath(name), MaxDocumentBytes)
 	if err != nil {
@@ -51,57 +54,95 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if !found {
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's index file no longer lists "+name+" "+v+".")
 	}
-	line := l.stored()
-	parsed, err := index.ParseLine(line)
+	row := rows.Version{
+		RepoID: c.Repo.ID, Canonical: names.Canonical(name), Name: l.name, VersionCanon: l.versionCanon, Version: l.vers, Cksum: l.cksum,
+		Line: l.stored(), Yanked: l.yanked, State: rows.StateLive,
+	}
+	props, err := describeFilled(&row, filled(c))
 	if err != nil {
 		return err
 	}
-	canonical := names.Canonical(name)
-	facts, err := json.Marshal(rows.Facts{Name: l.name, Version: l.vers, RustVersion: parsed.RustVersion, Links: parsed.Links})
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, row.Canonical, row.Name)
 	if err != nil {
 		return err
 	}
-	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, canonical, l.name)
+	id, err := joinFilled(ctx, c, pkg, row)
 	if err != nil {
 		return err
 	}
-	live, err := c.Packages.Versions(ctx, pkg)
-	if err != nil {
+	if err := st.PutVersionFacts(ctx, tx, int64(id), row.Line); err != nil {
 		return err
 	}
-	var id formats.VersionID
-	for _, r := range live {
-		if semver.Canon(r.Version) == l.versionCanon {
-			if err := c.Packages.LinkItem(ctx, c.Item, r.ID, r.LeadItem == 0); err != nil {
-				return err
-			}
-			id = r.ID
-			break
-		}
-	}
-	if id == 0 {
-		if id, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
-			Version: l.vers, DisplayVersion: l.vers, LeadItem: &c.Item, Attributes: facts, CreatedBy: c.Actor,
-		}); err != nil {
-			return err
-		}
-	}
-	if err := st.PutVersionFacts(ctx, tx, int64(id), line); err != nil {
-		return err
-	}
-	props := properties(crate.Manifest{Name: l.name, Version: l.vers, RustVersion: parsed.RustVersion, Links: parsed.Links})
 	if err := c.Packages.SetProperties(ctx, c.Item, props); err != nil {
 		return err
-	}
-	row := rows.Version{
-		RepoID: c.Repo.ID, Canonical: canonical, Name: l.name, VersionCanon: l.versionCanon, Version: l.vers, Cksum: l.cksum,
-		Line: line, Yanked: l.yanked, Facts: facts, State: rows.StateLive,
 	}
 	if err := st.PutVersion(ctx, tx, row); err != nil {
 		return err
 	}
 	_, _, err = c.Packages.BumpRevision(ctx, pkg)
 	return err
+}
+
+// describeFilled gives the row of a remote's .crate its facts and README from its line and what the fill read, and returns the .crate's
+// properties.
+func describeFilled(row *rows.Version, fc *filledCrate) (props map[string]string, err error) {
+	parsed, err := index.ParseLine(row.Line)
+	if err != nil {
+		return nil, err
+	}
+	row.Facts, row.Readme, err = fc.facts(rows.Facts{Name: row.Name, Version: row.Version, RustVersion: parsed.RustVersion, Links: parsed.Links})
+	props = properties(crate.Manifest{Name: row.Name, Version: row.Version, RustVersion: parsed.RustVersion, Links: parsed.Links})
+	if fc.unread != "" {
+		props[propUnread] = fc.unread
+	}
+	return props, err
+}
+
+// joinFilled links the .crate to the live version of its row, or creates the version with the .crate as its lead and the row's facts as its
+// attributes; it returns the version.
+func joinFilled(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, row rows.Version) (formats.VersionID, error) {
+	live, err := c.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return 0, err
+	}
+	for _, r := range live {
+		if semver.Canon(r.Version) == row.VersionCanon {
+			if err := c.Packages.LinkItem(ctx, c.Item, r.ID, r.LeadItem == 0); err != nil {
+				return 0, err
+			}
+			return r.ID, c.Packages.SetVersionAttributes(ctx, r.ID, row.Facts)
+		}
+	}
+	return c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+		Version: row.Version, DisplayVersion: row.Version, LeadItem: &c.Item, Attributes: row.Facts, CreatedBy: c.Actor,
+	})
+}
+
+// rereadFill records what a second read of a stored .crate found (CommitEvent.Reread, storage.md Q-STOR-8750): the facts and the README of its
+// version, with the line the row keeps. The upstream may list the version no longer, so its index file is not read.
+func rereadFill(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, canonical, versionCanon string) error {
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, canonical, canonical)
+	if err != nil {
+		return err
+	}
+	row, found, err := st.Version(ctx, tx, c.Repo.ID, canonical, versionCanon)
+	if err != nil {
+		return err
+	}
+	if !found || row.State != rows.StateLive {
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, "The stored file "+c.Path.Path+" is no version the remote holds.")
+	}
+	props, err := describeFilled(&row, filled(c))
+	if err != nil {
+		return err
+	}
+	if _, err := joinFilled(ctx, c, pkg, row); err != nil {
+		return err
+	}
+	if err := c.Packages.SetProperties(ctx, c.Item, props); err != nil {
+		return err
+	}
+	return st.SetRemoteFacts(ctx, tx, c.Repo.ID, canonical, versionCanon, row.Facts, row.Readme)
 }
 
 // OnFill keeps the engine's order of fetches, records an index file's changed lines on the versions the remote holds (recordLines)

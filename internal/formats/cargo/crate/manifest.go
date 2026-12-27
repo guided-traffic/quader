@@ -11,13 +11,15 @@ import (
 )
 
 // Manifest is what Quader reads of Cargo.toml (R-CARGO-007, Q-CARGO-9): the four fields of [package], the dependencies and the features
-// the publish is checked against (Q-CARGO-5750).
+// the publish is checked against (Q-CARGO-5750), and what the page of a remote's crate shows.
 type Manifest struct {
 	Name, Version      string
 	Links, RustVersion string
 	// Tables are the tables of dependencies in the order of their kinds and targets, Features the values of each feature.
 	Tables   []Table
 	Features map[string][]string
+	// About is what [package] says of the crate for its page.
+	About About
 }
 
 // Table is one table of dependencies: [dependencies], [dev-dependencies] or [build-dependencies], of the crate or of one target.
@@ -64,6 +66,7 @@ func ParseManifest(data []byte) (Manifest, error) {
 	var r reader
 	p := r.table(doc, "package")
 	m := Manifest{Name: r.text(p, "name"), Version: r.text(p, "version"), Links: r.text(p, "links"), RustVersion: r.text(p, "rust-version")}
+	m.About = about(p)
 	m.Tables = r.tables(doc, "")
 	targets := r.table(doc, "target")
 	for _, target := range slices.Sorted(maps.Keys(targets)) {
@@ -79,9 +82,13 @@ func ParseManifest(data []byte) (Manifest, error) {
 }
 
 // Check compares the manifest with the publish (R-CARGO-007): package.name and package.version must be the publish's name and
-// version, and package.links and package.rust-version the publish's links and rust_version where either side sets one. A difference
+// version, and package.links and package.rust-version the publish's links and rust_version where either side sets one
+// and a publish asks (Want.PathOnly). A difference
 // is 400 cargo_manifest_mismatch naming both sides. The dependencies and the features are compared by the format (Q-CARGO-5750).
 func (m Manifest) Check(want Want) error {
+	if want.PathOnly {
+		want.Links, want.RustVersion = m.Links, m.RustVersion
+	}
 	for _, f := range [...]struct{ field, got, want string }{
 		{"name", m.Name, want.Name},
 		{"version", m.Version, want.Version},

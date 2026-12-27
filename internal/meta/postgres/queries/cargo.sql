@@ -56,6 +56,14 @@ UPDATE cargo_versions
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name_canon = sqlc.arg(name_canon)::text
    AND version_canon = sqlc.arg(version_canon)::text AND state = 'live' AND line <> sqlc.arg(line)::bytea;
 
+-- name: CargoSetRemoteFacts :exec
+-- Sets the facts and the README of a remote's live version as a second read of its stored .crate found them (storage.md Q-STOR-8750); its
+-- line, its place and its times stay.
+UPDATE cargo_versions
+   SET facts = sqlc.arg(facts)::jsonb, readme = sqlc.arg(readme)::bytea, readme_cut = sqlc.arg(readme_cut)::boolean
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name_canon = sqlc.arg(name_canon)::text
+   AND version_canon = sqlc.arg(version_canon)::text AND state = 'live';
+
 -- name: CargoRemoteIndex :one
 -- The upstream's index file a remote stores at path (R-CARGO-015): the blob of the stored metadata entry and its size, which the .crate's
 -- address and its fill read the line from. No row: none is stored.
@@ -66,7 +74,7 @@ SELECT e.blob_sha256, b.size
 
 -- name: CargoViewVersions :many
 -- What the screens show of package versions by their ids (formats/cargo.md R-CARGO-024), from the live row of the version's repository,
--- crate and version without its build metadata: the facts the publish sent, the yank and its reason, whether a README is kept and whether
+-- crate and version without its build metadata: the facts of the publish or of a remote's fill, the yank and its reason, whether a README is kept and whether
 -- it was cut; the line only with with_line and the README's text only with with_readme, which a list of versions never reads.
 SELECT pv.id, v.facts::text AS facts, v.yanked, v.yank_reason,
        (CASE WHEN sqlc.arg(with_line)::boolean THEN v.line ELSE ''::bytea END)::bytea AS line,

@@ -123,9 +123,9 @@ The format `cargo` is registered in `internal/formats/all` ([all.go](../../../in
 | `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds` | `600`, `600` | Q-CARGO-16 |
 | `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on the canonical name (R-CARGO-004) |
 | `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local crate keeps remotes away from its name (R-CARGO-019) |
-| `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `false`, `false`, none, `false` | the README comes with the publish; Cargo reads index files; crates have no namespace; the checksum is in the line |
+| `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `false`, `false`, none, `false` | the README comes with the publish or out of a remote's `.crate`; Cargo reads index files; crates have no namespace; the checksum is in the line |
 | `clients` | `cargo` | R-CARGO-021, R-CARGO-022 |
-| `PropertyPrefix` | `cargo.` | `cargo.name`, `cargo.version`, `cargo.rustVersion`, `cargo.links` on every `.crate` |
+| `PropertyPrefix` | `cargo.` | `cargo.name`, `cargo.version`, `cargo.rustVersion`, `cargo.links` on every `.crate`; `cargo.unread` on a remote's that Quader did not read (R-CARGO-015) |
 | `Ecosystem` | `crates.io` | OSV's name (R-CARGO-024) |
 | `MaxDocumentBytes` | 64 MiB | an upstream's index file; crates.io's largest found, `swc_core`'s, is 17.0 MB [V-live] ([Q-ARCH-1590](../architecture.md#q-arch-1590--a-cargo-remote-reads-an-index-file-of-up-to-64-mib)) |
 | `VersionCanon` | the version without build metadata (R-CARGO-005) | delivery rules and the catalogue |
@@ -137,8 +137,8 @@ The format `cargo` is registered in `internal/formats/all` ([all.go](../../../in
 
 - The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `ItemsCopier`, `Yanker`, `VersionLiner`,
   `DependencyRanges`, `VulnerabilityAdapter` and `Exposure`; on its remote adapter `Discoverer` (the upstream's `config.json`),
-  `Catalogue`, `VersionProber`, `MirrorLister` and `ProbeHinter`. Its remote adapter has no `FillInspector`: a remote's crate is
-  described by its line (Q-CARGO-61). It implements no `RawDeployer` and no `ScreenPublisher`
+  `Catalogue`, `VersionProber`, `MirrorLister` and `ProbeHinter`, and `FillInspector` with `FillStreamer`: the fill reads the `.crate`
+  for the screens while it streams to its client (R-CARGO-015, Q-CARGO-20420). It implements no `RawDeployer` and no `ScreenPublisher`
   (Q-CARGO-8) and no `Deprecator`: Cargo knows no deprecation, and a mark Cargo never reads would reach no client. It needs no `NameServer` and no
   `DocumentNamedArtifacts`: an index file is a crate's package document, and the upstream's `dl` template derives every `.crate`'s
   address (R-CARGO-015).
@@ -321,6 +321,7 @@ Status: **Built** (CARGO-2: the reader, its bounds, `Cargo.toml` and its check,
   publish's name and version as sent, no link, at most 10,000 entries, `Cargo.toml` at that folder's root of at most 1 MiB (Q-CARGO-32),
   spelled once: `cargo.toml` beside it is refused (Q-ARCH-1586), and
   so is an entry with two extension headers of a kind (Q-ARCH-1600). A violation answers `400 cargo_invalid_crate` naming the entry and the rule.
+- **A remote's `.crate`** is read within the same bounds, for the screens alone (R-CARGO-015).
 - **`Cargo.toml`** is read with BurntSushi/toml (Q-CARGO-9), after a scan that bounds what the parser keeps (Q-CARGO-31): arrays and inline
   tables nested at most 32 deep, keys and table headers of at most 32 parts, at most 32,768 parts in the paths of all keys. Its `package.name` and `package.version` must equal the publish's `name` and
   `vers`, else `400 cargo_manifest_mismatch`; its `package.links` and `package.rust-version` must equal the JSON's `links` and
@@ -521,9 +522,9 @@ stateDiagram-v2
   protocol has no delete; Cargo's answer to a removed version is the yank.
 - The trash's restore brings the `.crate` back with its line at its place in the publish order (`ItemsRestorer`, Q-CARGO-40).
 - **A copy is a publish of the same line** (R-STOR-019): the target's copier writes the version's row with the source's line, its `cksum`
-  and its yank, without reading a byte; a name the target holds in another spelling answers `cargo_name_taken`, a version it holds or
+  its yank, its facts and its README, without reading a byte; a name the target holds in another spelling answers `cargo_name_taken`, a version it holds or
   held with another `cksum`, or holds in the trash, `cargo_version_exists`, the publish's own checks and codes (Q-CARGO-41). A move
-  leaves the source's tombstone. Out of a remote the line is the upstream's, and nothing compares it with the `.crate`
+  leaves the source's tombstone. Out of a remote the line is the upstream's, and nothing compares its dependencies with the `.crate`'s
   ([H-5049](../../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated)).
 
 Acceptance criteria:
@@ -581,8 +582,9 @@ Priority: **P2** · Covers: PKG-CARGO-010, PKG-CARGO-011
 
 Status: **Partly built** (CARGO-5): [discovery.go](../../../internal/formats/cargo/discovery.go) (the upstream's `config.json`, the `dl`
 expansion), [remote.go](../../../internal/formats/cargo/remote.go) (the addresses),
-[hooks_remote.go](../../../internal/formats/cargo/hooks_remote.go) (the version row of a fill); unit
-`TestR_CARGO_015_ACrateIsAddressedByTheUpstreamsDl`, integration `cargoremote`, kit `TestR_CARGO_001_Conformance`. Not built: removing a
+[hooks_remote.go](../../../internal/formats/cargo/hooks_remote.go) (the version row of a fill); GAP-75: what the fill reads of the `.crate`,
+[remote_fill.go](../../../internal/formats/cargo/remote_fill.go) and [about.go](../../../internal/formats/cargo/crate/about.go); unit
+`TestR_CARGO_015_*`, the kit's check 39, integration `cargoremote`, kit `TestR_CARGO_001_Conformance`. Not built: removing a
 leading `sparse+` when the URL is saved; such a URL is refused as no `http` or `https` URL ([validate_remote.go](../../../internal/repository/validate_remote.go)
 `NormalizeUpstreamURL`), which needs a hook of the format the platform does not offer.
 
@@ -626,6 +628,12 @@ sequenceDiagram
   local's (Q-CARGO-47). An index file the upstream no longer lists the fetched version in refuses the fill with `502`. The purge of a
   restore that left the remote caches out removes the `.crate` items, the stored documents and the version rows
   ([cargo.go](../../../internal/backup/fixup/cargo.go), R-BAK-008).
+- **What a remote reads of a `.crate`** (Q-CARGO-20420): once, at the fill, the `[package]` table of its `Cargo.toml` (`description`,
+  `license`, `license-file`, `keywords`, `categories`, `authors`, `homepage`, `documentation`, `repository`) and its README, at most 64 KiB:
+  the file `readme` names, `README.md`, `README.txt` or `README` where it names none, none where it is `false`. The name, the version, the
+  Rust version, `links`, the dependencies and the features stay the line's, which Cargo resolves by. The `.crate` streams to its client
+  meanwhile, and nothing in it refuses the fill. One a publish would refuse for its archive, its `Cargo.toml` or the name and version
+  in it is served, shows what its line tells, and carries `cargo.unread`, so no copy takes it (R-STOR-019).
 - **The lines are served as they came** (Q-CARGO-18): a line of crates.io names a dependency of crates.io with no `registry`, which Cargo
   then reads from the registry it read the line from, the remote or the virtual over it, and that is where the setup sends crates.io's
   crates (R-CARGO-022).
@@ -638,7 +646,10 @@ Acceptance criteria:
 - Integration (`cargoremote`, the counting stub `test/cargostub` serving crates of one file built in code, its `dl` on a second host):
   `config.json` and an index file twice, one upstream request each; a `.crate` fetched from the second host once and then served with no
   request; the remote's own `config.json` names the remote; an upstream with `auth-required` answered with the remote's credential; the
-  purge of a restore leaves no row and the next read asks the upstream again.
+  purge of a restore leaves no row and the next read asks the upstream again; a fetched crate's page shows its description, license and
+  README, and the search finds it by its description.
+- Unit (`cargo`): the facts and the README of a fetched `.crate`; one that is no archive and one of another version stored with the line's
+  facts and marked; each way a `Cargo.toml` names its README.
 
 ### R-CARGO-016 · Remote: periods, immutables, absences and held lines
 Priority: **P2** · Covers: PKG-CARGO-010
@@ -895,8 +906,9 @@ metadata, the README with its file's name, the search by description and keyword
 CARGO-9: the screens, [cargo-facts.ts](../../../web/src/app/views/packages/cargo-facts.ts) read by the version's page, the publish line
 of the repository's page (Q-UI-2351), the source RustSec of R-VULN-003 (Q-CARGO-63) with the record's own licence (Q-CARGO-13021); web unit `cargo-facts.spec.ts`; the renders
 `new-cargo-*`, `setup-cargo-*`, `package-version-cargo*`, `package-cargo-versions` and `repository-cargo-local` of
-[cargo.ts](../../../web/e2e/renders/cargo.ts)). A remote's crate is described by its line (Q-CARGO-61). CARD-FOLLOW: a crate names its
-content by the line's `cksum` and a remote's copy is incomplete, so its page takes the README, the license and the keywords of the oldest
+[cargo.ts](../../../web/e2e/renders/cargo.ts)). GAP-75: a remote's crate is described as a published one, by what its fill read
+(Q-CARGO-20420); integration `cargoremote`. CARD-FOLLOW: a crate names its
+content by the line's `cksum`, and a remote's copy that Quader did not read is incomplete, so its page takes the README, the license and the keywords of the oldest
 local copy of the same `.crate` the reader may read ([api-and-ui.md Q-UI-2413](../api-and-ui.md#q-ui-2413--an-incomplete-copy-is-described-by-a-complete-copy-of-the-same-content));
 unit `TestR_CARGO_023_AVersionIsDescribedByItsPublishItsLineAndItsReadme`.
 
@@ -913,7 +925,8 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   `.crate`; a yanked version carries the mark with its reason, a remote's **Yanked upstream.**, a held one R-REPO-079's mark. The `cksum`
   stands in the version's details with a copy action, never as a column or a title (R-UI-283). A crate's page shows its description,
   keywords, categories and its repository, homepage and documentation links.
-- Package lists, the search and the suggestions find crates by name, by canonical name and by description (R-API-062).
+- Package lists, the search and the suggestions find crates by name, by canonical name and by description (R-API-062), a remote's among
+  them.
 - **A repository's page** shows, where an upload would stand, `cargo publish --registry <name>` with its copy action to a caller who holds
   `deploy` on a local or virtual repository (Q-UI-2351).
 - Every view reads again by itself (R-UI-213), every load shows the spinner (R-UI-217), and the page has one scrollbar (R-UI-215).
@@ -1925,18 +1938,19 @@ Context: the decision point judges a `.crate` by the version its path names, as 
 
 ### Q-CARGO-61 · A remote's crate is described by its line
 
-Status: **Decided by the development agent** on 2026-12-17 (CARGO-7) — selected from the options below; it stands until the owner objects.
+Status: **Superseded** by [Q-CARGO-20420](#q-cargo-20420--a-remotes-crate-is-described-by-its-own-cargotoml-and-readme-read-once-at-the-fill) on 2026-12-27. Decided by the
+development agent on 2026-12-17 (CARGO-7).
 
 Context: a publish sends the description, the license, the keywords and the README (R-CARGO-007); a remote reads an upstream's line,
 which carries none of them, and the `.crate`, whose `Cargo.toml` and README hold them.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The line alone: dependencies, features, the checksum, the Rust version and the upstream's yank (chosen) | Nothing more of an upstream's file is read than its frame and its `Cargo.toml`'s identity (R-CARGO-007) | A remote's crate shows no description, license or README, and the search by description does not find it (H-4135) |
+| (a) The line alone: dependencies, features, the checksum, the Rust version and the upstream's yank (chosen) | Nothing more of an upstream's file is read than its frame and its `Cargo.toml`'s identity (R-CARGO-007) | A remote's crate shows no description, license or README, and the search by description does not find it |
 | (b) A `FillInspector` that reads the `.crate`'s `Cargo.toml` and README before it is stored | The remote's crate reads like a published one | Every fill reads the archive a second time, and the manifest reader reads fields of an upstream's file it refuses to read today |
 | (c) crates.io's web API per version | The registry's own metadata | A request per version, an upstream other than the index, crates.io alone |
 
-**Choice:** (a). **Applied in the spec:** R-CARGO-001, R-CARGO-023.
+**Choice:** (a), until Q-CARGO-20420.
 
 ### Q-CARGO-62 · The registry's name is the repository key as Cargo takes it
 
@@ -2243,6 +2257,29 @@ record says which in `database_specific.license` (Q-CARGO-63). The page of an ad
 `RecordLicense` and `SourceOfRecord` of [source.go](../../../internal/vuln/advisory/source.go), migration 00381. Tested by
 `TestR_VULN_003_ARustSecRecordNamesItsOwnLicense`, `TestR_VULN_006_TheLicenseOfARustSecRecordIsKept` and integration `vulnapi`.
 
+### Q-CARGO-20420 · A remote's crate is described by its own `Cargo.toml` and README, read once at the fill
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-75) — selected from the options below; it stands until the owner
+objects. It supersedes Q-CARGO-61.
+
+Context: the index line a remote's version is built from has no description, license or README. The `.crate` has them, and the remote
+fetches it anyway.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The fill reads the spooled `.crate`'s `Cargo.toml` and README into the version's row (chosen)** | The page, the lists and the search show a remote's crate as a published one, with no request more and no read of the store | A `.crate` is read twice from the spool; one larger than an upload's part is spooled whole and no longer staged (R-STOR-118), and a remote that stores nothing holds it back until it has read it |
+| (b) The page reads the stored `.crate` when it is opened | Nothing at the fill | Each view reads the object store, and neither a list nor the search shows the description |
+| (c) The registry's web API | The registry's own words | A request per version, and only crates.io's kind of registry has one |
+| (d) The line alone, as before | Nothing is read | A crate of a remote says nothing about itself |
+
+**Choice:** (a). The line stays what Cargo gets and what the dependencies are read from: `Cargo.toml` adds what the line lacks and corrects
+nothing. A value of another type than Cargo's is left out alone. A `.crate` a publish would refuse is marked `cargo.unread`
+([storage.md](../storage.md) Q-STOR-2210) and read again by a later release (Q-STOR-8750); its `links` and `rust-version` are not compared
+with the line, since lines written before those members existed lack them. A crate stored before this is described at its next fetch.
+
+**Applied in the spec:** R-CARGO-001, R-CARGO-007, R-CARGO-013, R-CARGO-015, R-CARGO-023; [storage.md](../storage.md) Q-STOR-741,
+Q-STOR-2210, Q-STOR-8750; [api-and-ui.md](../api-and-ui.md) R-API-029.
+
 ## What this does not cover
 
 ### H-4060 · A dependency written without `registry =` is a crates.io dependency outside Quader
@@ -2328,14 +2365,6 @@ the page the client asked for (10 by default, at most 100). Live since CARGO-8. 
 and names those of the page alone, so telling which of the others a claim or a rule keeps away, or another member holds too, would take
 every page. They stay in `total`, which can be too high by them; `cargo search` prints it as the number of further crates [I]. What makes it
 real: a broad query. The number is the upstream's own and tells nothing of a crate Quader holds.
-
-### H-4135 · A remote's crate shows no description, license or README
-
-Component: the view of a remote repository (R-CARGO-023, Q-CARGO-61). Subject: every crate a remote stores. Live since CARGO-7. The line
-carries none of them. Since CARD-FOLLOW the version's page takes the README, the license and the keywords from a local copy of the same
-`.crate` the reader may read (api-and-ui.md Q-UI-2413); a crate no such copy holds, the common case of a crates.io remote, still shows
-none, another remote's copy gives nothing, and the package's description, its lists and the search by description read the remote's own
-copy, so they stay without one. What makes it real: a plain user who browses a crates.io remote.
 
 ### H-4140 · Two repositories of one key in two projects get one registry name
 

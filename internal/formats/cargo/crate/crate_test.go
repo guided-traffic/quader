@@ -128,6 +128,7 @@ func TestR_CARGO_007_ACrateIsReadWithinItsBounds(t *testing.T) {
 				{Kind: "normal", Target: "cfg(windows)", Dependencies: []Dependency{{Key: "winapi", Package: "winapi", Req: "0.3", Features: []string{"std"}, DefaultFeatures: true}}},
 			},
 			Features: map[string][]string{"default": {"dep:serde", "chrono?/serde"}},
+			About:    About{Description: "A crate", Readme: []string{"README.md", "README.txt", "README"}},
 		}); !reflect.DeepEqual(c.Manifest, want) {
 			t.Errorf("manifest %+v, want %+v", c.Manifest, want)
 		}

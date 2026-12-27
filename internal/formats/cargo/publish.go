@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strconv"
 	"time"
-	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -211,15 +210,8 @@ func readmeOf(text *string) rows.Readme {
 	if text == nil || *text == "" {
 		return rows.Readme{}
 	}
-	t := *text
-	if len(t) <= maxReadme {
-		return rows.Readme{Text: []byte(t)}
-	}
-	cut := maxReadme
-	for cut > 0 && !utf8.RuneStart(t[cut]) {
-		cut--
-	}
-	return rows.Readme{Text: []byte(t[:cut]), Cut: true}
+	t, cut := crate.Cut(*text, maxReadme)
+	return rows.Readme{Text: []byte(t), Cut: cut}
 }
 
 func deref(s *string) string {

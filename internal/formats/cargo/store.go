@@ -35,6 +35,9 @@ type Store interface {
 	// upstream's index file now lists them (R-CARGO-016); the reason is cleared and no event is recorded. changed is false when every
 	// row held its line already.
 	SetRemoteLines(ctx context.Context, tx formats.Tx, repoID int64, canonical string, lines []rows.RemoteLine) (changed bool, err error)
+	// SetRemoteFacts writes the facts and the README of a remote's live version in tx, as a second read of its .crate found them (storage.md
+	// Q-STOR-8750); the line, the yank, the order and the times stay.
+	SetRemoteFacts(ctx context.Context, tx formats.Tx, repoID int64, canonical, versionCanon string, facts []byte, readme rows.Readme) error
 	// StoredIndex reads the upstream's index file a remote stores at path, in tx and whole from the blob store, verified against its
 	// digest (R-CARGO-015); found is false when none is stored, or it is larger than limit.
 	StoredIndex(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (doc []byte, found bool, err error)
