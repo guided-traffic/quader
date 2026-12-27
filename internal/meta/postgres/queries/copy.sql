@@ -53,6 +53,15 @@ SELECT i.id, i.path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size, i.gener
  WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.path = ANY(sqlc.arg(paths)::text[]) AND i.kind = 'file' AND i.trashed_at IS NULL
  ORDER BY i.path;
 
+-- name: DocumentsAtPaths :many
+-- The documents a remote stores at the paths a format's closure names (Q-STOR-36070): cache entries without an item, one the upstream
+-- deleted since included, as the remote serves it.
+SELECT e.path, e.blob_sha256, b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = ANY(sqlc.arg(paths)::text[]) AND e.variant = '' AND e.kind = 'metadata'
+ ORDER BY e.path;
+
 -- name: ShareCopySources :many
 -- The source files of a unit, read again in the copy's transaction and held FOR SHARE until it ends: a delete of a source waits for
 -- the copy, and the copy links the blob the source holds now.
@@ -61,6 +70,15 @@ SELECT id, path, blob_sha256, COALESCE(size, 0)::bigint AS size, COALESCE(versio
  WHERE id = ANY(sqlc.arg(ids)::bigint[]) AND repo_id = sqlc.arg(repo_id)::bigint AND kind = 'file' AND trashed_at IS NULL
  ORDER BY path
    FOR SHARE;
+
+-- name: ShareCopyDocuments :many
+-- ShareCopySources for the documents of a remote: a refresh waits for the copy.
+SELECT e.path, e.blob_sha256, b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = ANY(sqlc.arg(paths)::text[]) AND e.variant = '' AND e.kind = 'metadata'
+ ORDER BY e.path
+   FOR SHARE OF e;
 
 -- name: LockMoveSources :many
 -- ShareCopySources for a move, which removes the sources in the same transaction.
@@ -84,6 +102,17 @@ SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(parent)::text, 
 ON CONFLICT (repo_id, path) WHERE trashed_at IS NULL DO NOTHING
 RETURNING id;
 
+-- name: InsertCopiedDocument :many
+-- InsertCopiedFile for a document a remote stores: the entry's bytes, media type and upstream URL become an item of the target.
+INSERT INTO items (repo_id, path, parent_path, name_fold, kind, blob_sha256, size, media_type, upstream_url, created_by, modified_by)
+SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(parent)::text, sqlc.arg(name_fold)::text, 'file',
+       e.blob_sha256, b.size, e.media_type, e.upstream_url, NULLIF(sqlc.arg(actor)::text, '')::uuid, NULLIF(sqlc.arg(actor)::text, '')::uuid
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = sqlc.arg(source_repo_id)::bigint AND e.path = sqlc.arg(source_path)::text AND e.variant = '' AND e.kind = 'metadata'
+ON CONFLICT (repo_id, path) WHERE trashed_at IS NULL DO NOTHING
+RETURNING id;
+
 -- name: ReplaceWithCopy :execrows
 -- An overwrite by a copy: the target's file takes the source's content in place. Its version link ends; the target's format links it
 -- again (Q-STOR-741).
@@ -94,6 +123,17 @@ UPDATE items t
        modified_at = now(), updated_at = now(), modified_by = NULLIF(sqlc.arg(actor)::text, '')::uuid
   FROM items s
  WHERE t.id = sqlc.arg(id)::bigint AND s.id = sqlc.arg(source_id)::bigint AND t.trashed_at IS NULL AND s.trashed_at IS NULL;
+
+-- name: ReplaceWithDocument :execrows
+-- ReplaceWithCopy for a document a remote stores.
+UPDATE items t
+   SET blob_sha256 = e.blob_sha256, size = b.size, media_type = e.media_type,
+       declared_sha256 = NULL, declared_sha512 = NULL, declared_sha1 = NULL, declared_md5 = NULL, upstream_url = e.upstream_url,
+       version_id = NULL, modified_at = now(), updated_at = now(), modified_by = NULLIF(sqlc.arg(actor)::text, '')::uuid
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE t.id = sqlc.arg(id)::bigint AND t.trashed_at IS NULL
+   AND e.repo_id = sqlc.arg(source_repo_id)::bigint AND e.path = sqlc.arg(source_path)::text AND e.variant = '' AND e.kind = 'metadata';
 
 -- name: DeleteCopiedProperties :exec
 -- The properties of a replaced target item a copy writes again: those outside the reserved namespaces, and those below the kept ones

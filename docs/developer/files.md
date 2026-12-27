@@ -299,19 +299,21 @@ flowchart TD
   caller may know a repository, for the target and for `TrashRepo`, which asks it without the path a request names (Q-STOR-9230). `planSight` is `PlanSpec.See`: the store leaves out the rows it calls
   kept and names none it calls unread. `asDownload` asks of one file what `Stat` and the gates would answer, for a copy and for a deploy by
   checksum; `sourceGates` asks it once per source path and run, one read of the item each, and compares the digest with the plan's.
-  `lockSources` of items/copy.go compares it again in the transaction.
+  `lockSources` of items/copy.go compares it again in the transaction. A `CopyFile` with `Document` is a remote's cache entry, not an item:
+  its `ID` is 0, `sourceGates` asks the patterns alone, and `linkCopy` makes the item from the entry's row (`InsertCopiedDocument`).
 - A target path that breaks a rule of `repository.CheckPath`, in practice one that is too long, refuses the whole plan (`checkTarget`,
   `checkVersionTargets`; [Q-STOR-3800](../spec/storage.md#q-stor-3800--a-copy-or-a-move-whose-target-no-request-could-name-is-refused-whole)).
 - Out of a remote `fetchUnits` asks `CopyFetching.CopyFetches` (the host's `FilesSeam`, the source format's `formats.CopyFetcher`) which
-  files a version unit lacks, decides the caller's `read` on them, and fetches each through `CopyFetch`: a GET of the format's own route
+  files a version unit lacks (a `Listing` it names, an upstream's document, is read first and the format asked again; an `Optional` file's
+  failed fetch refuses nothing), decides the caller's `read` on them, and fetches each through `CopyFetch`: a GET of the format's own route
   of the remote (at `DownloadPather`'s path, where the format has one) with the caller's subject and index, its body discarded; a fetch that brought a file has the unit planned again by
-  `PlanVersion` (Q-STOR-808). The fetch is done when the remote holds the file afterwards, whatever the read answered (Q-STOR-21870).
+  `PlanVersion` (Q-STOR-808, Q-STOR-36070). The fetch is done when the remote holds the file afterwards, whatever the read answered (Q-STOR-21870).
   `Caller.Upstream` carries the caller's charge of the download limits into the fetches: `copyUpstream` of
   [api/v1/copy_api.go](../../internal/api/v1/copy_api.go) in a request, the `CopyJobCharge` handed to `CopyJob` in a job
   (`copyJobCharge` of [app/wire_files.go](../../internal/app/wire_files.go), Q-STOR-15190). The charge names the job's subject
   as the caller in the context, so the records of the fetch say who asked.
 - **A failed fetch** is a `files.CopyFetchRefused`: [formathost/copy_fetch.go](../../internal/formathost/copy_fetch.go) joins the format's
-  code and sentence (what the copy lacks), the cause's words from `proxy.Describe` and what copying again can do, and `fetchUnit` puts text and
+  code and sentence (what the copy lacks), the cause's words from `proxy.Describe` and what copying again can do, and `unitFetch.complete` puts text and
   `items.CopyFetchFailure` on the unit's messages (Q-STOR-21860). Every other error of the seam is the operation's, never a unit's.
   A closure that asks the upstream itself (PyPI's page) gets the same answer from `Renew` of the background upstream
   ([formathost/copy_renew.go](../../internal/formathost/copy_renew.go), Q-PYPI-7170): a `copyAskFailed`, which the format puts under its

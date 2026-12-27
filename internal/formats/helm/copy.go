@@ -20,18 +20,18 @@ var (
 // CopyFetches implements formats.CopyFetcher (R-HELM-012, Q-HELM-41): a remote caches a chart's provenance file only when a client
 // asked for it, so a copied version whose archive the remote holds without its `.prov` has the `.prov` fetched through the remote first.
 // The upstream's 404 says the chart is unsigned, and it is copied without one.
-func (*Format) CopyFetches(paths []string) []string {
+func (*Format) CopyFetches(_ context.Context, _ formats.DataPorts, _ formats.RepoRef, paths []string) ([]formats.CopyFetch, error) {
 	held := make(map[string]bool, len(paths))
 	for _, p := range paths {
 		held[p] = true
 	}
-	var out []string
+	var out []formats.CopyFetch
 	for _, p := range paths {
 		if _, ok := archiveOf(p); ok && !held[p+suffixProvenance] {
-			out = append(out, p+suffixProvenance)
+			out = append(out, formats.CopyFetch{Path: p + suffixProvenance})
 		}
 	}
-	return out
+	return out, nil
 }
 
 // CopyFetchFailed implements formats.CopyFetcher (Q-HELM-41): a fetch of the provenance file that failed otherwise than with the

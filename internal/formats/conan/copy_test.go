@@ -1,8 +1,10 @@
 package conan
 
 import (
+	"crypto/sha256"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -36,12 +38,19 @@ func copyTo(t *testing.T, src, dst *formattest.Host, st *twin, path string) (int
 	}
 	for _, c := range closure {
 		f := files[c.Source]
+		if c.Document {
+			b := st.documents[c.Source]
+			f = rows.File{SHA256: sha256.Sum256(b), Size: int64(len(b))}
+		}
 		it := formats.CopiedItem{Target: formats.ItemRef{Repo: dst.Ref(), Path: c.Target}, SHA256: f.SHA256[:], Size: f.Size}
 		// An item a refused copy left is not the target's: the platform takes it back with its transaction.
 		if id := st.itemAt(dst.Ref().ID, c.Target); id != 0 && there[c.Target] == f.SHA256 {
 			it.Unchanged, it.Target.ID = true, id
 		} else {
 			b, fetched := st.contents[c.Source]
+			if c.Document {
+				b, fetched = st.documents[c.Source]
+			}
 			if !fetched {
 				body, _ := src.SignatureEventOf(c.Source, formats.OriginUpload)
 				if b, err = body.Content.Bytes(1 << 20); err != nil {
@@ -56,6 +65,8 @@ func copyTo(t *testing.T, src, dst *formattest.Host, st *twin, path string) (int
 	if err != nil {
 		t.Fatal(err)
 	}
+	st.notes = nil
+	ev.Note = func(n formats.CopyNote) { st.notes = append(st.notes, n.Code+": "+n.Text) }
 	return len(closure), dst.WriteCopy(t.Context(), caller, func(tx formats.Tx, w formats.PackageWriter) error {
 		ev.Packages = w
 		return noting{New()}.OnItemsCopied(t.Context(), tx, ev)
@@ -231,15 +242,10 @@ func TestR_CONAN_015_ACopyOutOfARemoteIsWhole(t *testing.T) {
 		fetched(recipe, "conanmanifest.txt", "conanfile.py"), fetched(binary, "conanmanifest.txt", "conaninfo.txt"),
 	}
 	src, dst, st := hosts(installed...)
-	var held []string
-	for p := range src.LiveItems("") {
-		held = append(held, p)
-	}
-	slices.Sort(held)
-	want := []string{recipe.Stored("conan_export.tgz"), recipe.Stored("conan_sources.tgz"), binary.Stored("conan_package.tgz")}
-	if got := New().CopyFetches(held); !slices.Equal(got, want) {
-		t.Errorf("the copy fetches %v, want %v", got, want)
-	}
+	lists := []formats.CopyFetch{{Path: recipe.Dir() + "/files", Listing: true}, {Path: binary.Dir() + "/files", Listing: true}}
+	fetches(t, src, "without the upstream's lists", nil,
+		lists[0], formats.CopyFetch{Path: recipe.Stored("conan_export.tgz")}, formats.CopyFetch{Path: recipe.Stored("conan_sources.tgz")},
+		lists[1], formats.CopyFetch{Path: binary.Stored("conan_package.tgz")})
 	_, err := copyTo(t, src, dst, st, "")
 	if refuses(t, "a recipe without its sources", err, "without its conan_sources.tgz"); !strings.Contains(err.Error(), errs.CodeConanNotCached) {
 		t.Errorf("refused with %v", err)
@@ -262,6 +268,10 @@ func TestR_CONAN_015_ACopyOutOfARemoteIsWhole(t *testing.T) {
 		t.Errorf("whole: %d files, %v", n, err)
 	}
 	holds(t, dst, "the copy", recipe, binary)
+	if len(st.notes) != 1 || !strings.HasPrefix(st.notes[0], "conan_metadata_missing: Whether the upstream ") {
+		t.Errorf("the upstream's list was never read: %q", st.notes)
+	}
+	fetches(t, src, "whole without the upstream's lists", nil, lists...)
 
 	src, dst, st = hosts(append(installed, fetched(recipe, "conan_sources.tgz"), fetched(binary, "conan_package.tgz"))...)
 	st.unchecked = binary.Stored("conan_package.tgz")
@@ -271,4 +281,67 @@ func TestR_CONAN_015_ACopyOutOfARemoteIsWhole(t *testing.T) {
 
 	failed := New().CopyFetchFailed(recipe.Stored("conan_sources.tgz"))
 	refuses(t, "a fetch that failed", failed, "The remote does not hold "+recipe.Stored("conan_sources.tgz")+" and could not fetch it.")
+}
+
+// fetches holds what a copy of what src holds fetches, beside the files at also, to want.
+func fetches(t *testing.T, src *formattest.Host, what string, also []string, want ...formats.CopyFetch) {
+	t.Helper()
+	held := slices.Clone(also)
+	for p := range src.LiveItems("") {
+		held = append(held, p)
+	}
+	slices.Sort(held)
+	got, err := New().CopyFetches(t.Context(), src, src.Ref(), held)
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("%s: the copy fetches\n%+v, want\n%+v (%v)", what, got, want, err)
+	}
+}
+
+// TestR_CONAN_015_ACopyOutOfARemoteTakesWhatTheUpstreamLists: by the upstream's list of a revision's files a copy asks for the archives
+// under the compression the upstream has them in, and for the metadata/ files, those the remote lacks first and at most a hundred of a
+// revision; what the remote stores of them is copied with their revision, and the copy says when one the upstream lists is not in it
+// (Q-CONAN-10500). Recipes and binaries below a kilobyte.
+func TestR_CONAN_015_ACopyOutOfARemoteTakesWhatTheUpstreamLists(t *testing.T) {
+	const log, sbom = "metadata/logs/build.log", "metadata/sbom.json"
+	recipe := conantest.Recipe("acme-core/1.0.0", "one").Zstd("conan_sources")
+	src, st := remoteHost(t, &formattest.MemRemote{}, fetched(recipe, "conanmanifest.txt", "conanfile.py"))
+	o := hostOptions()
+	o.Data, o.RepoKey, o.RepoID, o.FirstID = st, "copy-target", 2, 1<<20
+	dst, _ := newHost(t, o)
+
+	list := formats.CopyFetch{Path: recipe.Dir() + "/files", Listing: true}
+	st.documents[list.Path] = conantest.FilesJSON(recipe.With(log, nil).With(sbom, nil).With("cmd.txt", nil))
+	optional := func(name string) formats.CopyFetch {
+		return formats.CopyFetch{Path: recipe.Stored(name), Optional: true}
+	}
+	fetches(t, src, "by the upstream's list", nil, list, formats.CopyFetch{Path: recipe.Stored("conan_sources.tzst")}, optional(log), optional(sbom))
+
+	if err := fetched(recipe, "conan_sources.tzst")(src); err != nil {
+		t.Fatal(err)
+	}
+	st.documents[recipe.Stored(log)] = []byte("built once\n")
+	fetches(t, src, "with the log stored", []string{recipe.Stored(log)}, list, optional(sbom), optional(log))
+	if n, err := copyTo(t, src, dst, st, ""); n != 4 || err != nil {
+		t.Fatalf("%d files, %v", n, err)
+	}
+	holds(t, dst, "the copy", recipe.With(log, []byte("built once\n")))
+	if got := revisionsIn(t, st, 2); len(got) != 1 || len(got[0].Files) != 4 {
+		t.Errorf("the target holds %+v", got)
+	}
+	if len(st.notes) != 1 || !strings.HasPrefix(st.notes[0], "conan_metadata_missing: 1 of the files below metadata/ ") {
+		t.Errorf("a file the copy lacks: %q", st.notes)
+	}
+	st.documents[recipe.Stored(sbom)] = []byte("{}\n")
+	if n, err := copyTo(t, src, dst, st, ""); n != 5 || err != nil || len(st.notes) != 0 {
+		t.Errorf("again, with every file: %d files, %v, %q", n, err, st.notes)
+	}
+
+	many := recipe
+	for i := range maxCopiedMetadata + 1 {
+		many = many.With("metadata/"+strconv.Itoa(i), nil)
+	}
+	st.documents[list.Path] = conantest.FilesJSON(many)
+	if got, err := New().CopyFetches(t.Context(), src, src.Ref(), []string{recipe.Stored("conanmanifest.txt")}); err != nil || len(got) != 3+maxCopiedMetadata {
+		t.Errorf("of a hundred and one metadata files the copy names %d paths, %v", len(got), err)
+	}
 }

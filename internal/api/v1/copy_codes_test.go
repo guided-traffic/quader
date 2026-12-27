@@ -223,6 +223,10 @@ func reachedCodes(t *testing.T, file string) []string {
 					case *ast.SelectorExpr:
 						callee = fn.Sel.Name
 					}
+					if callee == "listedFiles" {
+						// An upstream's list that does not read counts as none to Conan's copy: its refusal is no item's (Q-CONAN-10500).
+						return false
+					}
 					if _, ok := bodies[callee]; ok && depth < 3 {
 						walk(callee, depth+1)
 					}

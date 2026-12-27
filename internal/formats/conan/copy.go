@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conan/archive"
 	"github.com/guided-traffic/quader/internal/formats/conan/manifest"
+	"github.com/guided-traffic/quader/internal/formats/conan/refs"
 	"github.com/guided-traffic/quader/internal/formats/conan/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
@@ -27,10 +29,12 @@ import (
 // A path inside a revision names the revision, which is never taken in part.
 //
 // A remote holds of a revision what clients asked for, often a recipe without its sources (H-4392). A copy out of one takes the revisions
-// the remote holds and has the missing files fetched first (Q-CONAN-57):
+// the remote holds and has the missing files fetched first (Q-CONAN-57, Q-CONAN-10500):
 //
-//	VersionClosure ─▶ CopyFetches: the archives the revision has no file of ─▶ the remote's own fetch and check (fill.go; 404: none)
-//	               ─▶ OnItemsCopied: the manifest names a member no file holds ─▶ 409 conan_not_cached, nothing of the version is copied
+//	CopyFetches ─▶ each revision's `files`, the upstream's list ─▶ the archives it names, .tgz, .txz or .tzst, and its metadata/ files
+//	            ─▶ the remote's own fetch and check (fill.go; 404: none)
+//	VersionClosure ─▶ the files the remote holds, and its metadata/ files, which it stores as documents
+//	OnItemsCopied  ─▶ the manifest names a member no file holds ─▶ 409 conan_not_cached, nothing of the version is copied
 
 var (
 	_ formats.VersionCopier = (*Format)(nil)
@@ -38,8 +42,11 @@ var (
 	_ formats.ItemsCopier   = (*Format)(nil)
 )
 
+// maxCopiedMetadata bounds the metadata/ files of one revision a copy fetches through a remote: each is a request to the upstream.
+const maxCopiedMetadata = 100
+
 // VersionClosure implements formats.VersionCopier: the files of the named revisions the source holds, at their own paths, without a
-// revision the target holds in other bytes (Q-CONAN-55).
+// revision the target holds in other bytes (Q-CONAN-55). What a remote stores below a revision's metadata/ is a document and goes with it.
 func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, repo formats.RepoRef, v formats.CopyVersion) ([]formats.ClosureItem, error) {
 	st, err := hostPort(ports)
 	if err != nil {
@@ -63,6 +70,16 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 			there[r.Key] = r
 		}
 	}
+	var documents []string
+	if repo.Class == formats.Remote {
+		at, err := refs.ParseVersionText(v.Package, v.Version)
+		if err != nil {
+			return nil, err
+		}
+		if documents, err = st.StoredMetadata(ctx, nil, repo.ID, at.Path()); err != nil {
+			return nil, err
+		}
+	}
 	var out []formats.ClosureItem
 	for _, r := range held {
 		k := r.Key
@@ -73,20 +90,77 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 		for _, x := range r.Files {
 			out = append(out, formats.ClosureItem{Source: x.Stored, Target: x.Stored})
 		}
+		for _, p := range documents {
+			if l, ok := parseStored(p); ok && l.key(repo.ID) == r.Key {
+				out = append(out, formats.ClosureItem{Source: p, Target: p, Document: true})
+			}
+		}
 	}
 	return out, nil
 }
 
-// CopyFetches implements formats.CopyFetcher: of each revision the file that identifies it and its archives, where no file of that kind is
-// among the paths. An archive is asked for by the name Conan gives it by default; that the upstream has none is the 404 of a recipe without
-// exports, and OnItemsCopied holds the revision to its manifest.
-func (*Format) CopyFetches(paths []string) []string {
-	type has struct {
-		named bool
-		kinds map[archive.Kind]bool
+// lacking is a revision of a copy's unit by the files the remote holds of it.
+type lacking struct {
+	l     location
+	names []string // the paths in the revision
+}
+
+// has reports a file of the archive kind of the name.
+func (r lacking) has(name string) bool {
+	a, _ := archive.ParseName(name)
+	return slices.ContainsFunc(r.names, func(held string) bool { h, ok := archive.ParseName(held); return ok && h.Kind == a.Kind })
+}
+
+// CopyFetches implements formats.CopyFetcher (Q-CONAN-10500): of each revision the upstream's list of its files first, and by that list
+// the file that identifies the revision and the archives the remote holds no file of, under the names the upstream has them, and the
+// metadata/ files, of which one the remote stores already is read again once its period is over. Without a list the revision's manifest
+// says what is missing, and an archive is asked for by the name Conan gives it by default; OnItemsCopied holds the revision to its
+// manifest either way.
+func (*Format) CopyFetches(ctx context.Context, ports formats.DataPorts, repo formats.RepoRef, paths []string) ([]formats.CopyFetch, error) {
+	st, err := hostPort(ports)
+	if err != nil {
+		return nil, err
 	}
-	revisions := map[location]*has{}
-	var order []location
+	var out []formats.CopyFetch
+	for _, r := range revisionsAt(paths) {
+		out = append(out, formats.CopyFetch{Path: r.l.document(segFiles), Listing: true})
+		listed, known, err := listedFiles(ctx, nil, st, repo.ID, r.l)
+		if err != nil {
+			return nil, err
+		}
+		if !known {
+			if listed, err = r.byManifest(ctx, st, repo.ID); err != nil {
+				return nil, err
+			}
+		}
+		if !slices.Contains(r.names, r.l.named()) {
+			out = append(out, formats.CopyFetch{Path: r.l.stored(r.l.named())})
+		}
+		var missing, stored []formats.CopyFetch
+		for _, name := range listed {
+			at := r.l
+			at.file = name
+			switch kind := at.kind(); {
+			case kind == fileArchive && !r.has(name):
+				r.names = append(r.names, name)
+				out = append(out, formats.CopyFetch{Path: r.l.stored(name)})
+			case kind == fileMetadata && slices.Contains(r.names, name):
+				stored = append(stored, formats.CopyFetch{Path: r.l.stored(name), Optional: true})
+			case kind == fileMetadata:
+				missing = append(missing, formats.CopyFetch{Path: r.l.stored(name), Optional: true})
+			}
+		}
+		// Those the remote lacks first: a copy made again brings the next of a revision past the bound.
+		metadata := append(missing, stored...)
+		out = append(out, metadata[:min(len(metadata), maxCopiedMetadata)]...)
+	}
+	return out, nil
+}
+
+// revisionsAt sorts the stored paths by revision, in the order of the first path of each.
+func revisionsAt(paths []string) []*lacking {
+	at := map[location]*lacking{}
+	var out []*lacking
 	for _, p := range paths {
 		l, ok := parseStored(p)
 		if !ok {
@@ -94,32 +168,30 @@ func (*Format) CopyFetches(paths []string) []string {
 		}
 		file := l.file
 		l.file = ""
-		r := revisions[l]
-		if r == nil {
-			r = &has{kinds: map[archive.Kind]bool{}}
-			revisions[l], order = r, append(order, l)
+		if at[l] == nil {
+			at[l] = &lacking{l: l}
+			out = append(out, at[l])
 		}
-		r.named = r.named || file == l.named()
-		if a, ok := archive.ParseName(file); ok {
-			r.kinds[a.Kind] = true
-		}
-	}
-	var out []string
-	for _, l := range order {
-		r, kinds := revisions[l], []archive.Kind{archive.Export, archive.Sources}
-		if !l.isRecipe() {
-			kinds = []archive.Kind{archive.Package}
-		}
-		if !r.named {
-			out = append(out, l.stored(l.named()))
-		}
-		for _, k := range kinds {
-			if !r.kinds[k] {
-				out = append(out, l.stored(k.Default()))
-			}
-		}
+		at[l].names = append(at[l].names, file)
 	}
 	return out
+}
+
+// byManifest names by default the archives the revision may lack, none of one its stored manifest says is whole.
+func (r *lacking) byManifest(ctx context.Context, st Store, repoID int64) ([]string, error) {
+	data, found, err := st.StoredFile(ctx, nil, repoID, r.l.stored(manifest.FileName), manifest.MaxBytes)
+	if err != nil {
+		return nil, err
+	}
+	if found {
+		if m, err := manifest.Parse(data); err == nil && archive.Missing(m, r.l.isRecipe(), r.names) == "" {
+			return nil, nil
+		}
+	}
+	if r.l.isRecipe() {
+		return []string{archive.Export.Default(), archive.Sources.Default()}, nil
+	}
+	return []string{archive.Package.Default()}, nil
 }
 
 // CopyFetchFailed implements formats.CopyFetcher: a file of a revision the remote could neither give nor fetch refuses the version.
@@ -256,7 +328,43 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	if err := c.publish(e, live, revisions); err != nil {
 		return err
 	}
+	if err := c.sayMissingMetadata(e, revisions); err != nil {
+		return err
+	}
 	return c.settle(true)
+}
+
+// noteMetadataMissing is the note of a version that was copied out of a remote without every metadata/ file its upstream has.
+const noteMetadataMissing = "conan_metadata_missing"
+
+// sayMissingMetadata tells whoever copies out of a remote that the copy lacks a metadata/ file the upstream lists, or that the upstream's
+// list could not be read (Q-CONAN-10500).
+func (c *change) sayMissingMetadata(e formats.CopyEvent, revisions []copied) error {
+	if e.Source.Class != formats.Remote {
+		return nil
+	}
+	missing := 0
+	for _, r := range revisions {
+		listed, known, err := listedFiles(c.ctx, c.tx, c.st, e.Source.ID, r.l)
+		if err != nil {
+			return err
+		}
+		if !known {
+			e.Say(formats.CopyNote{Code: noteMetadataMissing, Text: "Whether the upstream of " + e.Source.Name.String() + " has files below metadata/ of " +
+				r.l.ref.String() + " could not be learned; a copy made again later asks for them again."})
+			return nil
+		}
+		for _, name := range listed {
+			if isMetadata(name) && !r.holds(name) {
+				missing++
+			}
+		}
+	}
+	if missing > 0 {
+		e.Say(formats.CopyNote{Code: noteMetadataMissing, Text: strconv.Itoa(missing) + " of the files below metadata/ that the upstream of " +
+			e.Source.Name.String() + " lists of " + c.ref.Name + "/" + c.ref.Version + " are not in the copy; a copy made again later asks for them again."})
+	}
+	return nil
 }
 
 // copiedRevisions sorts a unit's files by revision, the recipe revisions first and each kind in the order of the source's times, and holds

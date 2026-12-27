@@ -106,8 +106,11 @@ import (
 // a format whose images are scanned must answer.
 // Version 38 is the unread indexes a miss names (remote-curation.md Q-CUR-9860, ADR-931): discover.PackageInfo.UnreadIndexes replaces
 // NextIndex and names every level of the remote whose index Quader has not read, so that a lookup passes over one whose read failed.
+// Version 39 is the copy that asks the upstream which files a version has (storage.md Q-STOR-36070, ADR-933): [CopyFetcher.CopyFetches]
+// takes the data ports and the repository, answers a [CopyFetch] for each file, which may be optional or a listing to read first, and is
+// asked again once the listings are read. [ClosureItem].Document is an addition.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 38
+const ContractVersion = 39
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

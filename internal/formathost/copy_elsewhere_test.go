@@ -6,6 +6,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -18,7 +19,13 @@ type fetchingFormat struct {
 	matched *int
 }
 
-func (fetchingFormat) CopyFetches(paths []string) []string { return paths }
+func (fetchingFormat) CopyFetches(_ context.Context, _ formats.DataPorts, _ formats.RepoRef, paths []string) ([]formats.CopyFetch, error) {
+	out := make([]formats.CopyFetch, len(paths))
+	for i, p := range paths {
+		out[i].Path = p
+	}
+	return out, nil
+}
 
 func (fetchingFormat) CopyFetchFailed(path string) error {
 	return errs.E(errs.Conflict, errs.CodeConflict, "The copy lacks "+path+".")
@@ -54,7 +61,7 @@ func TestR_ARCH_001_TheSeamOfAHostWithoutAnEngineSaysThatAnotherReplicaAsks(t *t
 		t.Errorf("a host without an engine asks: %v, %v", asks, err)
 	}
 	source := repository.Repository{ID: "1", Name: qr("named-remote"), Class: repository.Remote, Format: "named"}
-	if _, err := s.CopyFetch(context.Background(), source, nil, authz.Subject{}, "a/1"); !errs.IsUpstreamElsewhere(err) || matched != 0 {
+	if _, err := s.CopyFetch(context.Background(), source, nil, authz.Subject{}, files.CopyWant{Path: "a/1"}); !errs.IsUpstreamElsewhere(err) || matched != 0 {
 		t.Errorf("the fetch: %v after %d routes", err, matched)
 	}
 	target := repository.Repository{ID: "2", Name: qr("named-local"), Class: repository.Local, Format: "named"}

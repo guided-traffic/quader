@@ -337,7 +337,15 @@ func TestR_HELM_012_ACopyOutOfARemoteFetchesTheProvenanceFileItLacks(t *testing.
 		{[]string{a + suffixProvenance}, nil},
 		{[]string{fileIndex, "charts/nginx/README.md"}, nil},
 	} {
-		if got := f.CopyFetches(tc.paths); !slices.Equal(got, tc.want) {
+		fetches, err := f.CopyFetches(t.Context(), nil, formats.RepoRef{}, tc.paths)
+		var got []string
+		for _, w := range fetches {
+			if w.Optional || w.Listing {
+				t.Errorf("%+v is not a file the chart needs", w)
+			}
+			got = append(got, w.Path)
+		}
+		if err != nil || !slices.Equal(got, tc.want) {
 			t.Errorf("%v: %v, want %v", tc.paths, got, tc.want)
 		}
 	}

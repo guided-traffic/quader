@@ -33,6 +33,8 @@ type twin struct {
 	documents, contents map[string][]byte
 	// unchecked is the stored path of an archive with the mark of one.
 	unchecked string
+	// notes are what the last copy said of its version.
+	notes []string
 }
 
 type twinRevision struct {
@@ -124,6 +126,19 @@ func (t *twin) UpstreamRevisions(_ context.Context, _ formats.Tx, k rows.Key, li
 
 func (t *twin) StoredDocument(_ context.Context, _ formats.Tx, _ int64, path string, limit int64) ([]byte, bool, error) {
 	return t.blob(t.documents, path, limit)
+}
+
+func (t *twin) StoredMetadata(_ context.Context, _ formats.Tx, _ int64, folder string) ([]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []string
+	for p := range t.documents {
+		if strings.HasPrefix(p, folder+"/") {
+			out = append(out, p)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
 }
 
 func (t *twin) StoredFile(_ context.Context, _ formats.Tx, _ int64, path string, limit int64) ([]byte, bool, error) {

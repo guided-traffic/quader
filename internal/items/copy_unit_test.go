@@ -295,7 +295,7 @@ func TestR_STOR_019_AMovesSourceRemovalThatConflictsRefusesThatUnitOnly(t *testi
 		Key: "v7", Version: &CopyVersion{ID: 7, Package: "app", Version: "1.0", TargetPackage: "app", TargetVersion: "1.0"},
 		Files: []CopyFile{{ID: 1, Source: manifest, Target: manifest}, {ID: 2, Source: tag, Target: tag}},
 	}
-	sources := map[int64]copySource{1: {ID: 1, Path: manifest, Size: 3}, 2: {ID: 2, Path: tag, Size: 3}}
+	sources := map[string]copySource{manifest: {ID: 1, Path: manifest, Size: 3}, tag: {ID: 2, Path: tag, Size: 3}}
 	spec := CopySpec{From: RepoRef{ID: 1, Format: "oci"}, To: RepoRef{ID: 2, Format: "oci"}, Move: true}
 	move := func(lock error) (*unitRefusal, []string, *fakeSavepoint, error) {
 		var asked []string

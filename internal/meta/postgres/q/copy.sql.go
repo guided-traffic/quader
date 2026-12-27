@@ -197,6 +197,47 @@ func (q *Queries) DeleteCopiedProperties(ctx context.Context, arg DeleteCopiedPr
 	return err
 }
 
+const documentsAtPaths = `-- name: DocumentsAtPaths :many
+SELECT e.path, e.blob_sha256, b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = $1::bigint AND e.path = ANY($2::text[]) AND e.variant = '' AND e.kind = 'metadata'
+ ORDER BY e.path
+`
+
+type DocumentsAtPathsParams struct {
+	RepoID int64
+	Paths  []string
+}
+
+type DocumentsAtPathsRow struct {
+	Path       string
+	BlobSha256 []byte
+	Size       int64
+}
+
+// The documents a remote stores at the paths a format's closure names (Q-STOR-36070): cache entries without an item, one the upstream
+// deleted since included, as the remote serves it.
+func (q *Queries) DocumentsAtPaths(ctx context.Context, arg DocumentsAtPathsParams) ([]DocumentsAtPathsRow, error) {
+	rows, err := q.db.Query(ctx, documentsAtPaths, arg.RepoID, arg.Paths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DocumentsAtPathsRow{}
+	for rows.Next() {
+		var i DocumentsAtPathsRow
+		if err := rows.Scan(&i.Path, &i.BlobSha256, &i.Size); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const findCopyVersion = `-- name: FindCopyVersion :many
 SELECT v.id, v.version, v.display_version, COALESCE(v.lead_item_id, 0)::bigint AS lead_item_id, v.attributes, v.created_at,
        COALESCE(v.created_by::text, '')::text AS created_by, p.id AS package_id, p.name, p.display_name,
@@ -255,6 +296,56 @@ func (q *Queries) FindCopyVersion(ctx context.Context, arg FindCopyVersionParams
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const insertCopiedDocument = `-- name: InsertCopiedDocument :many
+INSERT INTO items (repo_id, path, parent_path, name_fold, kind, blob_sha256, size, media_type, upstream_url, created_by, modified_by)
+SELECT $1::bigint, $2::text, $3::text, $4::text, 'file',
+       e.blob_sha256, b.size, e.media_type, e.upstream_url, NULLIF($5::text, '')::uuid, NULLIF($5::text, '')::uuid
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = $6::bigint AND e.path = $7::text AND e.variant = '' AND e.kind = 'metadata'
+ON CONFLICT (repo_id, path) WHERE trashed_at IS NULL DO NOTHING
+RETURNING id
+`
+
+type InsertCopiedDocumentParams struct {
+	RepoID       int64
+	Path         string
+	Parent       string
+	NameFold     string
+	Actor        string
+	SourceRepoID int64
+	SourcePath   string
+}
+
+// InsertCopiedFile for a document a remote stores: the entry's bytes, media type and upstream URL become an item of the target.
+func (q *Queries) InsertCopiedDocument(ctx context.Context, arg InsertCopiedDocumentParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, insertCopiedDocument,
+		arg.RepoID,
+		arg.Path,
+		arg.Parent,
+		arg.NameFold,
+		arg.Actor,
+		arg.SourceRepoID,
+		arg.SourcePath,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -574,6 +665,38 @@ func (q *Queries) ReplaceWithCopy(ctx context.Context, arg ReplaceWithCopyParams
 	return result.RowsAffected(), nil
 }
 
+const replaceWithDocument = `-- name: ReplaceWithDocument :execrows
+UPDATE items t
+   SET blob_sha256 = e.blob_sha256, size = b.size, media_type = e.media_type,
+       declared_sha256 = NULL, declared_sha512 = NULL, declared_sha1 = NULL, declared_md5 = NULL, upstream_url = e.upstream_url,
+       version_id = NULL, modified_at = now(), updated_at = now(), modified_by = NULLIF($1::text, '')::uuid
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE t.id = $2::bigint AND t.trashed_at IS NULL
+   AND e.repo_id = $3::bigint AND e.path = $4::text AND e.variant = '' AND e.kind = 'metadata'
+`
+
+type ReplaceWithDocumentParams struct {
+	Actor        string
+	ID           int64
+	SourceRepoID int64
+	SourcePath   string
+}
+
+// ReplaceWithCopy for a document a remote stores.
+func (q *Queries) ReplaceWithDocument(ctx context.Context, arg ReplaceWithDocumentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, replaceWithDocument,
+		arg.Actor,
+		arg.ID,
+		arg.SourceRepoID,
+		arg.SourcePath,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const rollbackCopyUnit = `-- name: RollbackCopyUnit :exec
 ROLLBACK TO SAVEPOINT copy_unit
 `
@@ -590,6 +713,47 @@ SAVEPOINT copy_unit
 func (q *Queries) SavepointCopyUnit(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, savepointCopyUnit)
 	return err
+}
+
+const shareCopyDocuments = `-- name: ShareCopyDocuments :many
+SELECT e.path, e.blob_sha256, b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = $1::bigint AND e.path = ANY($2::text[]) AND e.variant = '' AND e.kind = 'metadata'
+ ORDER BY e.path
+   FOR SHARE OF e
+`
+
+type ShareCopyDocumentsParams struct {
+	RepoID int64
+	Paths  []string
+}
+
+type ShareCopyDocumentsRow struct {
+	Path       string
+	BlobSha256 []byte
+	Size       int64
+}
+
+// ShareCopySources for the documents of a remote: a refresh waits for the copy.
+func (q *Queries) ShareCopyDocuments(ctx context.Context, arg ShareCopyDocumentsParams) ([]ShareCopyDocumentsRow, error) {
+	rows, err := q.db.Query(ctx, shareCopyDocuments, arg.RepoID, arg.Paths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ShareCopyDocumentsRow{}
+	for rows.Next() {
+		var i ShareCopyDocumentsRow
+		if err := rows.Scan(&i.Path, &i.BlobSha256, &i.Size); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const shareCopySources = `-- name: ShareCopySources :many

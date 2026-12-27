@@ -2923,8 +2923,9 @@ Q-ANS-156, Q-ANS-157).
 Built (package CONAN-5): Conan's closure and copier ([formats/conan.md](formats/conan.md) R-CONAN-015); the closure question carries the
 path the copy names and the target ([Q-ARCH-1403](architecture.md#q-arch-1403--a-formats-closure-knows-the-path-a-copy-names-and-the-repository-it-goes-to)),
 so a path inside a Conan version copies the revisions at and below it; every other format's version goes whole.
-Out of a Conan remote the copy has the archives a held revision lacks fetched, the way of LO-111 below, by the path the format serves a
-stored file at (Q-CONAN-57).
+Out of a Conan remote the copy has the files a held revision lacks fetched, the way of LO-111 below, by the path the format serves a
+stored file at (Q-CONAN-57), after the upstream's own list of them
+([Q-STOR-36070](#q-stor-36070--a-copy-out-of-a-remote-reads-the-upstreams-list-first-and-takes-the-documents-its-format-names)).
 
 Built (package LO-111): a copy out of a remote fetches what the source's format names as missing (Helm's `.prov`) through the remote before
 the units are decided, `fetchUnits` of [files/copy.go](../../internal/files/copy.go) through `FilesSeam.CopyFetch` of
@@ -16881,6 +16882,36 @@ on that file, so its downloads did not say who has its content.
 **Choice:** (a). The file is the first the caller may list and download (Q-STOR-783) that still holds the content. A refused deploy, and one
 that finds the same content at its path, gave the caller nothing and records none. **Applied in the spec:** R-STOR-008, R-STOR-015,
 [operations-and-observability.md](operations-and-observability.md) R-OPS-016.
+
+### Q-STOR-36070 · A copy out of a remote reads the upstream's list first, and takes the documents its format names
+
+Status: **Decided by the development agent** on 2026-12-27 (package GAP-58) — selected from the options below; it stands until the owner
+objects. Built: `unitFetch` of [files/copy.go](../../internal/files/copy.go), `ShareCopyDocuments` and `InsertCopiedDocument` of
+[copy.sql](../../internal/meta/postgres/queries/copy.sql); the contract is `CopyFetch` and `ClosureItem.Document` of
+[formats/copy.go](../../internal/formats/copy.go).
+
+Context: Q-STOR-808 fetches the paths a format can tell from the files held. Conan's cannot be told: the upstream chose an archive's
+compression, and a file below `metadata/` is named nowhere else. A remote stores such a file as a document with a period, since its upstream
+may change it, and a copy took items alone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format names an upstream's list, which the copy reads through the format's route before it asks the format again; a closure names a stored document, which becomes an item of the target (chosen) | The list and every file are decided, limited and charged as the caller's read; a remote's refresh of the document stays as it is | The closure knows two kinds of source |
+| (b) The format's copier reads the list itself | No change of the contract | A second way to the upstream, past the route's decisions |
+| (c) A remote stores `metadata/` files as items | One kind of source | An item is never asked for again: a changed log stays old for ever |
+
+**Choice:** (a).
+
+| Point | Rule |
+|---|---|
+| A list that cannot be read | Refuses nothing: the format names the files without it |
+| A file the version is whole without | Its failed fetch leaves the version as it is, and the format says so in a note |
+| Who may read a document | The caller's `read` on its path, the source's patterns and the route's decision; no gate holds a document in the source. In the target it is an item, and the target's gates decide its download |
+| The transaction | Holds the document's row and compares its digest, as an item's: a refresh in between is `source_gone` |
+| A replica that asks no upstream | A version of a format with a list always becomes the copy's job |
+
+**Applied in the spec:** R-STOR-019; [architecture.md](architecture.md) R-ARCH-008,
+[ADR-933](../decisions.md#adr-933--a-copier-may-ask-the-upstream-which-files-a-version-has-and-the-format-contract-rises-to-39).
 
 ## What this does not cover
 

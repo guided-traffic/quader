@@ -38625,6 +38625,14 @@
         <source>No checksum database has verified it, so virtual repositories with this target treat its module as private (GONOSUMDB). To change that, download the version with the go command through a remote whose checksum database holds it, then copy it from there.</source>
       </segment>
     </unit>
+    <unit id="copy.note.conan-metadata">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:401</note>
+      </notes>
+      <segment>
+        <source>The copy may lack files below metadata/ (build logs, software bills of materials): the source could not read them all from its upstream. The package itself is whole. Copy the version again later to add them.</source>
+      </segment>
+    </unit>
     <unit id="cran.upload.title">
       <notes>
         <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:54,55</note>

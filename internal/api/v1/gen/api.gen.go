@@ -2637,12 +2637,15 @@ func (e CopyMessageLevel) Valid() bool {
 
 // Defines values for CopyNoteCode.
 const (
-	GoCopiedUnverified CopyNoteCode = "go_copied_unverified"
+	ConanMetadataMissing CopyNoteCode = "conan_metadata_missing"
+	GoCopiedUnverified   CopyNoteCode = "go_copied_unverified"
 )
 
 // Valid indicates whether the value is a known member of the CopyNoteCode enum.
 func (e CopyNoteCode) Valid() bool {
 	switch e {
+	case ConanMetadataMissing:
+		return true
 	case GoCopiedUnverified:
 		return true
 	default:
@@ -19754,7 +19757,8 @@ type CopyMessageLevel string
 
 // CopyNoteCode `go_copied_unverified`: the version is an upstream's, and the target holds it without a checksum database's verification, so a
 // virtual repository that contains the target answers checksum lookups of its module as for a private module (formats/go.md
-// R-GO-009). The list is closed: `TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList` holds the copiers to it, and the copy dialog
+// R-GO-009). `conan_metadata_missing`: the version came out of a remote whose upstream has files below `metadata/` that the copy lacks,
+// or whose list of them could not be read; its recipe and its binaries are whole (formats/conan.md Q-CONAN-10500). The list is closed: `TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList` holds the copiers to it, and the copy dialog
 // has a sentence for each (`copyNotes` of copy-model.ts).
 type CopyNoteCode string
 
@@ -19787,7 +19791,8 @@ type CopyResult struct {
 type CopyVersionNote struct {
 	// Code `go_copied_unverified`: the version is an upstream's, and the target holds it without a checksum database's verification, so a
 	// virtual repository that contains the target answers checksum lookups of its module as for a private module (formats/go.md
-	// R-GO-009). The list is closed: `TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList` holds the copiers to it, and the copy dialog
+	// R-GO-009). `conan_metadata_missing`: the version came out of a remote whose upstream has files below `metadata/` that the copy lacks,
+	// or whose list of them could not be read; its recipe and its binaries are whole (formats/conan.md Q-CONAN-10500). The list is closed: `TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList` holds the copiers to it, and the copy dialog
 	// has a sentence for each (`copyNotes` of copy-model.ts).
 	Code CopyNoteCode `json:"code"`
 

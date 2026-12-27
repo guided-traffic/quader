@@ -9,6 +9,15 @@ SELECT e.blob_sha256, b.size
   JOIN blobs b ON b.sha256 = e.blob_sha256
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text AND e.variant = '' AND e.kind = 'metadata';
 
+-- name: ConanStoredMetadata :many
+-- The paths of the metadata/ files a remote stores of the revisions of a version, whose stored paths lie from lo to below hi: documents
+-- by their own path, where the JSON answers have the client's.
+SELECT e.path
+  FROM remote_cache_entries e
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path >= sqlc.arg(lo)::text AND e.path < sqlc.arg(hi)::text
+   AND e.variant = '' AND e.kind = 'metadata'
+ ORDER BY e.path;
+
 -- name: ConanStoredFile :one
 -- The live file a repository holds at path: its blob and its size. No row: none is stored.
 SELECT i.blob_sha256, i.size::bigint AS size

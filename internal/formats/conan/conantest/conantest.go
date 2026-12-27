@@ -10,8 +10,11 @@ import (
 	"crypto/md5"  //nolint:gosec // Conan's manifest
 	"crypto/sha1" //nolint:gosec // Conan's package ID and X-Checksum-Sha1
 	"encoding/hex"
+	"io"
 	"sort"
 	"strings"
+
+	"github.com/klauspost/compress/zstd"
 
 	"github.com/guided-traffic/quader/internal/formats/conan/refs"
 )
@@ -98,6 +101,27 @@ func (r Revision) Without(name string) Revision {
 func (r Revision) Just(name string, data []byte) Revision {
 	r.Files = []File{{Name: name, Data: data}}
 	return r
+}
+
+// Zstd is the revision with the archive of the base name (conan_sources) as .tzst in place of .tgz, as a client configured for that
+// compression uploads it: the same members, so the same manifest and revision.
+func (r Revision) Zstd(base string) Revision {
+	zr, err := gzip.NewReader(bytes.NewReader(r.File(base + ".tgz").Data))
+	if err != nil {
+		panic(err) // an archive of Tar always reads
+	}
+	var b bytes.Buffer
+	zw, err := zstd.NewWriter(&b)
+	if err != nil {
+		panic(err) // no option that could be refused
+	}
+	if _, err := io.Copy(zw, zr); err != nil { //nolint:gosec // the test's own archive, below a kilobyte
+		panic(err)
+	}
+	if err := zw.Close(); err != nil {
+		panic(err)
+	}
+	return r.Without(base+".tgz").With(base+".tzst", b.Bytes())
 }
 
 // Ref parses a reference as Conan writes it; an invalid one is the test's own mistake.

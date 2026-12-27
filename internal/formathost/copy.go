@@ -353,17 +353,26 @@ func (h *Hooks) KeptByMove(ctx context.Context, tx meta.Tx, repo items.RepoRef, 
 	return mk.KeptByMove(ctx, tx, h.d.Bindings, refOf(repo), paths)
 }
 
-// CopyFetches implements [files.CopyFetching]: the paths the source's format fetches through a remote before a copy of the version takes
-// its files (formats.CopyFetcher, Q-STOR-808); none for a format without it.
-func (s *FilesSeam) CopyFetches(source repository.Repository, paths []string) []string {
+// CopyFetches implements [files.CopyFetching]: what the source's format fetches through a remote before a copy of the version takes its
+// files (formats.CopyFetcher, Q-STOR-808); none for a format without it.
+func (s *FilesSeam) CopyFetches(ctx context.Context, source repository.Repository, paths []string) ([]files.CopyWant, error) {
 	f, ok := s.d.lookup(source.Format)
 	if !ok {
-		return nil
+		return nil, nil
 	}
-	if cf := formats.CapabilitiesOf(f).CopyFetcher; cf != nil {
-		return cf.CopyFetches(paths)
+	cf := formats.CapabilitiesOf(f).CopyFetcher
+	if cf == nil {
+		return nil, nil
 	}
-	return nil
+	got, err := cf.CopyFetches(ctx, s.d.Bindings, repoRef(source), paths)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]files.CopyWant, len(got))
+	for i, w := range got {
+		out[i] = files.CopyWant{Path: w.Path, Optional: w.Optional, Listing: w.Listing}
+	}
+	return out, nil
 }
 
 // AsksUpstream implements [files.CopyFetching]: whether the process's host has a remote engine (Host.AsksUpstream). A host that cannot be
@@ -382,12 +391,13 @@ func (s *FilesSeam) AsksUpstream() (bool, error) {
 
 // CopyFetch implements [files.CopyFetching]: a GET of the stored path, where the format serves it (formats.DownloadPather), as the copy's caller
 // (Q-STOR-808), so that the route's read decision, the populate decision, the delivery rules, the format's gate and the remote engine
-// with its limits decide it as they decide a client's read; the body goes nowhere. The file is found exactly when the remote holds it
-// afterwards, whatever the read answered (Q-STOR-21870), and the source's own gates judge it then; the upstream's 404 is found false; for
+// with its limits decide it as they decide a client's read; the body goes nowhere. A listing is read at the path it names. The file is
+// found exactly when the remote holds it afterwards, as an item or as a document it stores for a while (Q-STOR-36070), whatever the read answered (Q-STOR-21870), and the source's own gates judge it then; the upstream's 404 is found false; for
 // anything else the unit is refused with what the format says the copy lacks and the failure classified here ([copyFetchRefused],
 // Q-STOR-21860). A replica that contacts no upstream calls no route and answers
 // errs.UpstreamElsewhere. The caller's charge, if any, travels in ctx.
-func (s *FilesSeam) CopyFetch(ctx context.Context, source repository.Repository, idx *authz.Index, sub authz.Subject, path string) (bool, error) {
+func (s *FilesSeam) CopyFetch(ctx context.Context, source repository.Repository, idx *authz.Index, sub authz.Subject, want files.CopyWant) (bool, error) {
+	path := want.Path
 	f, ok := s.d.lookup(source.Format)
 	cf := formats.CapabilitiesOf(f).CopyFetcher
 	h, err := s.host()
@@ -406,7 +416,7 @@ func (s *FilesSeam) CopyFetch(ctx context.Context, source repository.Repository,
 		return false, err
 	}
 	at := path
-	if dp := formats.CapabilitiesOf(f).DownloadPather; dp != nil {
+	if dp := formats.CapabilitiesOf(f).DownloadPather; dp != nil && !want.Listing {
 		var ok bool
 		if at, ok = dp.DownloadPath(path); !ok {
 			return false, errs.E(errs.Internal, errs.CodeInternal, "The format "+source.Format+" serves "+path+" at no route.")
@@ -438,7 +448,7 @@ func (s *FilesSeam) CopyFetch(ctx context.Context, source repository.Repository,
 	if errs.IsAbsent(err) {
 		return false, nil // the engine asked the upstream, or remembers its answer: neither has the file
 	}
-	_, stored, cachedErr := h.Remote().Cached(rq.Context(), rq, formats.Path{Path: path})
+	stored, cachedErr := remoteHolds(rq.Context(), h.Remote(), rq, formats.Path{Path: path})
 	switch {
 	case stored:
 		return true, nil
@@ -450,6 +460,15 @@ func (s *FilesSeam) CopyFetch(ctx context.Context, source repository.Repository,
 		return false, nil
 	}
 	return false, s.copyFetchRefused(rq.Context(), source, cf, path, err)
+}
+
+// remoteHolds reports whether the remote holds the path, as an item or as a stored document.
+func remoteHolds(ctx context.Context, r formats.RemoteFetcher, rq *formats.Request, p formats.Path) (bool, error) {
+	if _, stored, err := r.Cached(ctx, rq, p); err != nil || stored {
+		return stored, err
+	}
+	st, err := r.EntryState(ctx, rq, p)
+	return st.Stored, err
 }
 
 // discard is the response of a copy's fetch: the remote stores the body, and the copy reads it from the remote's item afterwards.

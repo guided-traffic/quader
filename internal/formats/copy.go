@@ -113,16 +113,33 @@ type MoveKeeper interface {
 
 // CopyFetcher is the optional interface of a format whose remote repositories hold a file of a version only once a client asked for it,
 // and whose version is not whole in a copy's target without it (a Helm chart's provenance file, storage.md Q-STOR-808, formats/helm.md
-// Q-HELM-41). CopyFetches names, of the canonical paths a version unit copied out of a remote repository holds, the paths the copy fetches
-// through the remote before its transaction, as the copying caller's read of them through the format's own route (at
-// [DownloadPather]'s path where the format has one); none for a unit that is whole. A fetch the upstream answers with 404 is no refusal: the version has no such file, and the copy goes on without it.
+// Q-HELM-41). CopyFetches names, beside the canonical paths a version unit copied out of the remote repository repo holds, what the copy
+// fetches through the remote before its transaction, as the copying caller's read through the format's own route; none for a unit that is
+// whole. It reads what the remote stores through the format's data port and asks no upstream itself. Where it names a [CopyFetch.Listing],
+// the copy fetches the listings first and asks a second time. A fetch the upstream answers with 404 is no refusal: the version has no such
+// file, and the copy goes on without it.
 // CopyFetchFailed names what the copy lacks where path could not be fetched for any other reason: an errs.Error with the format's own code
 // and one sentence, which the copy reports for each item of the unit. It is told no cause: why the fetch failed, whose it was and whether
 // another copy can help are the platform's to say, once for every format, and stand behind the format's sentence (storage.md Q-STOR-21860).
 // [CapabilitiesOf] finds it.
 type CopyFetcher interface {
-	CopyFetches(paths []string) []string
+	CopyFetches(ctx context.Context, ports DataPorts, repo RepoRef, paths []string) ([]CopyFetch, error)
 	CopyFetchFailed(path string) error
+}
+
+// CopyFetch is what a copy fetches through its source remote (storage.md Q-STOR-36070): a file of the version at its canonical path, read
+// at [DownloadPather]'s path where the format has one.
+//
+//	            read at          the caller may not read it       the fetch failed
+//	a file      DownloadPath     the version is refused           the version is refused (CopyFetchFailed)
+//	Optional    DownloadPath     the version is refused           the version goes on without it
+//	Listing     Path itself      the route's own decision         CopyFetches is asked again without it
+type CopyFetch struct {
+	Path string
+	// Optional says that the version is whole without the file.
+	Optional bool
+	// Listing says that Path is the client's path of an upstream's document that no copy takes and that names the version's files.
+	Listing bool
 }
 
 // CopyVersion is the version a [VersionCopier] names the closure of: normalized names and versions. Path is the source path the copy
@@ -139,9 +156,12 @@ type CopyVersion struct {
 // ClosureItem is one item of a version's closure: the canonical path of the source item and the path it takes in the target. A source
 // item may stand in a closure more than once with other targets (an OCI remote's manifest is its tag's content as well). Refusal, when
 // set, is the format's refusal of an item the version needs and the source cannot give (a remote's layer it has not cached:
-// oci_not_cached): the platform reports it for Source with the error's code and text and copies nothing of the unit.
+// oci_not_cached): the platform reports it for Source with the error's code and text and copies nothing of the unit. Document says that
+// Source is no item but a document a remote stores for a while (Q-STOR-36070): a file its upstream may change, which becomes an item of the
+// target with the bytes the remote holds now.
 type ClosureItem struct {
-	Source  string
-	Target  string
-	Refusal error
+	Source   string
+	Target   string
+	Refusal  error
+	Document bool
 }

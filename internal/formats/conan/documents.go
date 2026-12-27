@@ -201,6 +201,20 @@ func readFiles(d document, body []byte) (docAnswer, error) {
 	return docAnswer{files: out}, nil
 }
 
+// listedFiles is what the upstream lists of a revision's files, by the `files` answer the remote stores; known is false where it stores
+// none that reads.
+func listedFiles(ctx context.Context, tx formats.Tx, st Store, repoID int64, l location) (names []string, known bool, err error) {
+	body, found, err := st.StoredDocument(ctx, tx, repoID, l.document(segFiles), maxAnswerBytes)
+	if err != nil || !found {
+		return nil, false, err
+	}
+	a, err := readAnswer(document{kind: docFiles, l: l}, body)
+	if err != nil {
+		return nil, false, nil //nolint:nilerr // stored by a release that read it otherwise: as if none were stored
+	}
+	return a.files, true, nil
+}
+
 // binaryJSON is an entry of an upstream's binary search: conaninfo.txt as content, or the facts it would hold (ConanCenter sends both).
 type binaryJSON struct {
 	Content  *string                    `json:"content"`

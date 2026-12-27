@@ -192,17 +192,18 @@ type fetchSeam struct {
 
 func (s *fetchSeam) AsksUpstream() (bool, error) { return !s.asksNone, nil }
 
-func (*fetchSeam) CopyFetches(_ repository.Repository, paths []string) []string {
-	var out []string
+func (*fetchSeam) CopyFetches(_ context.Context, _ repository.Repository, paths []string) ([]CopyWant, error) {
+	var out []CopyWant
 	for _, p := range paths {
 		if !slices.Contains(paths, p+".prov") && !strings.HasSuffix(p, ".prov") {
-			out = append(out, p+".prov")
+			out = append(out, CopyWant{Path: p + ".prov"})
 		}
 	}
-	return out
+	return out, nil
 }
 
-func (s *fetchSeam) CopyFetch(_ context.Context, _ repository.Repository, _ *authz.Index, _ authz.Subject, path string) (bool, error) {
+func (s *fetchSeam) CopyFetch(_ context.Context, _ repository.Repository, _ *authz.Index, _ authz.Subject, want CopyWant) (bool, error) {
+	path := want.Path
 	s.fetched = append(s.fetched, path)
 	switch {
 	case s.down, strings.Contains(path, "/down-"):
@@ -305,6 +306,63 @@ func TestR_STOR_019_ACopyOutOfARemoteFetchesWhatItsFormatNamesBeforeItsTransacti
 	}
 }
 
+// listedSeam is a format whose upstream lists a version's files: before the listing was read it names one file by its default name.
+type listedSeam struct {
+	fetchSeam
+	unlisted bool // the listing cannot be read
+	listed   bool
+}
+
+func (s *listedSeam) CopyFetches(context.Context, repository.Repository, []string) ([]CopyWant, error) {
+	out := []CopyWant{{Path: "v2/files", Listing: true}}
+	if s.listed {
+		return append(out, CopyWant{Path: "charts/signed-1.txz"}, CopyWant{Path: "charts/down-log", Optional: true}), nil
+	}
+	return append(out, CopyWant{Path: "charts/signed-1.tgz"}), nil
+}
+
+func (s *listedSeam) CopyFetch(ctx context.Context, repo repository.Repository, idx *authz.Index, sub authz.Subject, want CopyWant) (bool, error) {
+	if want.Listing {
+		s.fetched = append(s.fetched, want.Path)
+		if s.listed = !s.unlisted; s.unlisted {
+			return false, &CopyFetchRefused{Code: errs.CodeConflict}
+		}
+		return true, nil
+	}
+	return s.fetchSeam.CopyFetch(ctx, repo, idx, sub, want)
+}
+
+// TestR_STOR_019_ACopyReadsTheUpstreamsListFirst: where the source's format names an upstream's list, the copy reads it before it asks the
+// format which files to fetch (Q-STOR-36070); a list that cannot be read leaves what the format names without it, and a file the version is
+// whole without refuses nothing when its fetch fails. A replica that contacts no upstream reads no list and hands the copy to its job. Unit
+// tier, microseconds, no data.
+func TestR_STOR_019_ACopyReadsTheUpstreamsListFirst(t *testing.T) {
+	a := "charts/signed/signed-1.0.0.tgz"
+	units := []items.CopyUnit{{
+		Key: "v1", Version: &items.CopyVersion{Package: "signed", Version: "1.0.0", TargetPackage: "signed", TargetVersion: "1.0.0"},
+		Files: []items.CopyFile{{Source: a, Target: a}},
+	}}
+	op := copyOp{source: repository.Repository{ID: "1", Format: "helm", Class: repository.Remote}, versions: true}
+	c := Caller{Access: &access{allow: true}}
+	for _, tc := range []struct {
+		seam *listedSeam
+		want []string
+	}{
+		{&listedSeam{}, []string{"v2/files", "charts/signed-1.txz", "charts/down-log"}},
+		{&listedSeam{unlisted: true}, []string{"v2/files", "charts/signed-1.tgz"}},
+		{&listedSeam{fetchSeam: fetchSeam{asksNone: true}}, nil},
+	} {
+		s := &Service{formats: tc.seam}
+		_, next, msgs, err := s.fetchUnits(t.Context(), c, planStore{}, op, units)
+		if err != nil || len(next) != 1 || msgs != nil || !slices.Equal(tc.seam.fetched, tc.want) {
+			t.Errorf("fetched %v, want %v; %d units go on, %v, %v", tc.seam.fetched, tc.want, len(next), msgs, err)
+		}
+		if err := s.asksElsewhere(t.Context(), op, next); errs.IsUpstreamElsewhere(err) != tc.seam.asksNone {
+			t.Errorf("handed to a job: %v", err)
+		}
+	}
+}
+
 // remoteFetches is the copier format of the copy tests with the fetches of fetchSeam; charged are the subjects its fetches ran for, as
 // the context of each carries them.
 type remoteFetches struct {
@@ -314,10 +372,10 @@ type remoteFetches struct {
 
 type chargedTo struct{}
 
-func (s *remoteFetches) CopyFetch(ctx context.Context, repo repository.Repository, idx *authz.Index, sub authz.Subject, path string) (bool, error) {
+func (s *remoteFetches) CopyFetch(ctx context.Context, repo repository.Repository, idx *authz.Index, sub authz.Subject, want CopyWant) (bool, error) {
 	who, _ := ctx.Value(chargedTo{}).(string)
 	s.charged = append(s.charged, who)
-	return s.fetchSeam.CopyFetch(ctx, repo, idx, sub, path)
+	return s.fetchSeam.CopyFetch(ctx, repo, idx, sub, want)
 }
 
 // brokenStore ends a copy at its transaction, after its fetches.

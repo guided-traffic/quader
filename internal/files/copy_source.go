@@ -246,7 +246,15 @@ func (s *Service) gatesOf(c Caller, op copyOp) *sourceGates {
 
 // refusal is the code and the text the file is refused with, "" for one the source serves the caller now. A file that is gone, kept from
 // the caller or replaced since it was planned is source_gone: it was planned with other bytes, or the caller is not told that it is there.
+// A document of a remote is no item: no check holds it and its download was decided by the read of its path, so the repository's patterns
+// alone are asked, and the transaction finds one that was replaced (Q-STOR-36070).
 func (g *sourceGates) refusal(ctx context.Context, f items.CopyFile) (code, text string, err error) {
+	if f.Document {
+		if repo := g.kept.repo; !admits(repo, f.Source, false, g.s.classify(repo, f.Source, false)) {
+			return errs.CodeNotFound, "The source does not serve you this file now, so it is not copied.", nil
+		}
+		return "", "", nil
+	}
 	h, ok := g.asked[f.Source]
 	if !ok {
 		var mayWrite func(context.Context) (bool, error)

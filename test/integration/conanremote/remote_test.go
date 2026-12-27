@@ -121,8 +121,11 @@ func TestR_CONAN_017_To_R_CONAN_020_ARemoteReadsAConanRepository(t *testing.T) {
 
 	t.Run("a copy into a local repository fetches what the remote lacks, and refuses a revision it cannot have whole", func(t *testing.T) {
 		e := e.at(t)
-		whole, part := conantest.Recipe("acme-whole/1.0.0", "one"), conantest.Recipe("acme-part/1.0.0", "one")
-		installed := conantest.Binary(whole, "Linux", "one")
+		// The upstream's archives are compressed as its clients chose, and a build log lies beside the recipe: no client asked for either.
+		const log = "metadata/logs/build.log"
+		whole, part := conantest.Recipe("acme-whole/1.0.0", "one").Zstd("conan_sources"), conantest.Recipe("acme-part/1.0.0", "one")
+		installed := conantest.Binary(whole, "Linux", "one").Zstd("conan_package")
+		whole = whole.With(log, []byte("built once\n"))
 		for _, r := range []conantest.Revision{whole, installed, part} {
 			e.stub.Add("hub", conanstub.Revision{Revision: r, Time: before})
 		}
@@ -138,16 +141,25 @@ func TestR_CONAN_017_To_R_CONAN_020_ARemoteReadsAConanRepository(t *testing.T) {
 				"target": map[string]string{"repository": project + "/" + promoted, "path": dir},
 			})
 		}
-		if a := copied(whole); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"files":6`) {
-			t.Errorf("the copy: %d %s, want the six files of the recipe and its binary", a.Status, a.Body)
+		if a := copied(whole); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"files":7`) {
+			t.Errorf("the copy: %d %s, want the seven files of the recipe and its binary", a.Status, a.Body)
 		}
 		for _, r := range []conantest.Revision{whole, installed} {
 			for _, f := range r.Files {
 				e.want(promoted, r.Path(f.Name), http.StatusOK, string(f.Data))
 			}
 		}
-		if n := e.asked(whole.Path("conan_sources.tgz")); n != 1 {
-			t.Errorf("the sources were asked %d times, want once by the copy", n)
+		for path, want := range map[string]int64{
+			whole.Path("conan_sources.tzst"): 1, whole.Path(log): 1, whole.Dir() + "/files": 1, // by the copy
+			whole.Path("conan_sources.tgz"): 0, whole.Path("conan_export.tgz"): 0, installed.Path("conan_package.tgz"): 0, // the upstream lists none
+		} {
+			if n := e.asked(path); int64(n) != want {
+				t.Errorf("%s was asked %d times, want %d", path, n, want)
+			}
+		}
+		if n := e.st.Number(`SELECT count(*) FROM conan_files f JOIN conan_revisions r ON r.id = f.revision_id JOIN items i ON i.id = f.item_id
+			WHERE r.repo_id = $1 AND f.path = $2 AND i.version_id IS NOT NULL`, e.repoID(promoted), log); n != 1 {
+			t.Errorf("%d rows of the copied log at its revision and its version, want one", n)
 		}
 		// A refused unit is a message of the copy's answer, each of its files with the code.
 		if a := copied(part); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"files":0,`) ||

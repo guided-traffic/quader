@@ -35,11 +35,15 @@ func (f answeringFormat) Match(string, string) (*formats.Route, formats.Params, 
 	return &formats.Route{Handler: f.read}, nil, nil
 }
 
-// holdingEngine is a remote engine whose cache holds the file, or does not, or cannot say.
+// holdingEngine is a remote engine whose cache holds the file as an item or as a document, or does not, or cannot say.
 type holdingEngine struct {
 	RemoteEngine
-	stored bool
-	err    error
+	stored, document bool
+	err              error
+}
+
+func (e holdingEngine) EntryState(context.Context, int64, string) (proxy.EntryState, error) {
+	return proxy.EntryState{Stored: e.document}, nil
 }
 
 func (e holdingEngine) Cached(context.Context, proxy.Request) (items.Item, bool, error) {
@@ -64,7 +68,7 @@ func copyFetch(t *testing.T, ctx context.Context, read formats.HandlerFunc, eng 
 	}
 	source := backgroundTestRepo(t, "4", "2")
 	source.Format = "named"
-	return NewFilesSeam(func() (formats.Host, error) { return h, nil }, Deps{Formats: find}).CopyFetch(ctx, source, nil, authz.Subject{}, "a/1.0.0")
+	return NewFilesSeam(func() (formats.Host, error) { return h, nil }, Deps{Formats: find}).CopyFetch(ctx, source, nil, authz.Subject{}, files.CopyWant{Path: "a/1.0.0"})
 }
 
 // TestR_STOR_019_ACopysFailedFetchSaysWhoseItWasAndWhetherACopyCanHelp: a copy's fetch that failed refuses the unit with the format's
@@ -217,6 +221,7 @@ func TestR_STOR_019_ACopysFetchIsDoneWhenTheRemoteHoldsTheFile(t *testing.T) {
 		code  string // the cause's, "" for no refusal
 	}{
 		{"fetched and stored", answers(nil), holdingEngine{stored: true}, true, ""},
+		{"fetched and stored as a document", answers(nil), holdingEngine{document: true}, true, ""},
 		{"stored and held back", answers(held), holdingEngine{stored: true}, true, ""},
 		{"stored and hidden", answers(errs.NotFoundBecause("a rule")), holdingEngine{stored: true}, true, ""},
 		{"answered and not stored", answers(nil), holdingEngine{}, false, errs.CodeObjectStoreUnavail},

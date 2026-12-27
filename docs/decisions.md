@@ -17397,6 +17397,27 @@ same version of a crate. No check of Cargo's literals: a literal in no form of a
 **Spec:** [spec/formats/cargo.md](spec/formats/cargo.md) R-CARGO-025; [spec/endpoints.md](spec/endpoints.md) R-EP-012, R-EP-018, Q-EP-69;
 [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-933 · A copier may ask the upstream which files a version has, and the format contract rises to 39
+
+**Status:** Decided by the development agent on 2026-12-27, building package GAP-58
+([Q-STOR-36070](spec/storage.md#q-stor-36070--a-copy-out-of-a-remote-reads-the-upstreams-list-first-and-takes-the-documents-its-format-names));
+it stands until the owner objects. `ContractVersion` rises to 39: a method's signature and meaning change.
+
+**Context.** `CopyFetcher.CopyFetches(paths)` ([ADR-628](#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction))
+named what a copy fetches from the paths the source holds alone. A Conan revision's files cannot be told from them: the upstream chose an
+archive's compression, and a file below `metadata/` is named only in the upstream's list.
+
+**Decision.** The method takes the data ports and the repository and answers a `CopyFetch` for each file. One marked `Listing` is a
+document of the upstream that names the version's files: the files layer reads it through the format's route and asks the format again. One
+marked `Optional` refuses nothing when its fetch fails. `ClosureItem.Document`, an addition, names a source that a remote stores as a
+document for a while.
+
+**Consequences.** Helm and Conan change; Helm answers as before. `internal/formats/testdata/contract.txt` records the method and the types.
+
+**Alternatives considered.** The format's copier reads the list itself: a second way to the upstream, past the route's decisions.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-019, Q-STOR-36070; [architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -19957,10 +19978,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONAN
 
-80 questions on [spec/formats/conan.md](spec/formats/conan.md).
+81 questions on [spec/formats/conan.md](spec/formats/conan.md).
 
 <details>
-<summary>Q-CONAN: 80 questions</summary>
+<summary>Q-CONAN: 81 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20044,6 +20065,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-1190](spec/formats/conan.md#q-conan-1190--a-search-for-one-name-is-withheld-for-that-name-alone) | A search for one name is withheld for that name alone | Decided by the development agent on 2026-12-25 | (a), one name is judged exactly. | — |
 | [Q-CONAN-3180](spec/formats/conan.md#q-conan-3180--every-token-the-endpoint-accepts-logs-conan-in-without-a-setting) | Every token the endpoint accepts logs Conan in, without a setting | Decided by the development agent on 2026-12-26 | (c): the route hands back the token the stage accepted. | — |
 | [Q-CONAN-10490](spec/formats/conan.md#q-conan-10490--an-unfinished-upload-goes-to-the-trash-can-seven-days-after-its-last-file) | An unfinished upload goes to the trash can seven days after its last file | Decided by the development agent on 2026-12-27 in building package GAP-58 | (a) A daily task, a fixed period of seven days since the last file, the files to the trash can | — |
+| [Q-CONAN-10500](spec/formats/conan.md#q-conan-10500--a-copy-out-of-a-remote-asks-the-upstream-which-files-a-revision-has) | A copy out of a remote asks the upstream which files a revision has | Decided by the development agent on 2026-12-27 in building package GAP-58 | (a) Read the revision's `files` through the remote, then fetch what it lists; without a list, what the manifest says is missing under Conan's default name | — |
 
 </details>
 
@@ -23848,10 +23870,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-421 questions on [spec/storage.md](spec/storage.md).
+422 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 421 questions</summary>
+<summary>Q-STOR: 422 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24276,6 +24298,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-28750](spec/storage.md#q-stor-28750--a-fill-that-finds-no-room-for-its-next-part-is-refused-not-held) | A fill that finds no room for its next part is refused, not held | Decided by the development agent on 2026-12-27 | (a), as Q-STOR-716 refuses at the start. | — |
 | [Q-STOR-28760](spec/storage.md#q-stor-28760--the-refusal-for-a-callers-share-of-the-staged-fills-answers-no-other-caller) | The refusal for a caller's share of the staged fills answers no other caller | Decided by the development agent on 2026-12-27 | (a), for an announced length too. | — |
 | [Q-STOR-36060](spec/storage.md#q-stor-36060--a-deploy-by-checksum-is-a-download-of-its-source) | A deploy by checksum is a download of its source | Decided by the development agent on 2026-12-27 | (a) Recorded as every download is, once the deploy stored a file: the count always, `artifact.downloaded` with `audit.record_downloads` | — |
+| [Q-STOR-36070](spec/storage.md#q-stor-36070--a-copy-out-of-a-remote-reads-the-upstreams-list-first-and-takes-the-documents-its-format-names) | A copy out of a remote reads the upstream's list first, and takes the documents its format names | Decided by the development agent on 2026-12-27 (package GAP-58) | (a) The format names an upstream's list, which the copy reads through the format's route before it asks the format again; a closure names a stored document, which becomes an item of the target | [ADR-933](#adr-933--a-copier-may-ask-the-upstream-which-files-a-version-has-and-the-format-contract-rises-to-39) |
 
 </details>
 

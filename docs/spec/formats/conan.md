@@ -616,11 +616,16 @@ remote, `conanremote`; CONAN-12: **Delete** of a recipe revision and of a binary
   - A revision the target holds stays as it is; the copied ones take the target's time, in the source's order (Q-CONAN-56).
   - A move never deletes a file it did not copy: moving a recipe revision without its binaries is refused.
   - A binary copied where its recipe revision is missing is refused (`409 conan_recipe_missing`).
-  - **Out of a remote** (Q-CONAN-57) the copy takes the revisions and binaries the remote holds. A file of them that no client fetched is
-    fetched through the remote first. Where the upstream has it no longer, or the fetch failed, the version is refused
-    (`409 conan_not_cached`) and nothing of it is copied; for a failed fetch the message says why, whose failure it was and whether copying
-    again can help (Q-STOR-21860). The folder of a revision the remote holds whole is copied alone. An archive past the bounds of the check is refused
-    (`422 upload_would_be_refused`, Q-STOR-2210). Files below `metadata/` stay behind (H-4395).
+  - **Out of a remote** (Q-CONAN-57) the copy takes the revisions and binaries the remote holds. What no client fetched of them is
+    fetched through the remote first, by the upstream's own list of each revision's files (Q-CONAN-10500):
+
+    | File | Fetched | Where it cannot be had |
+    |---|---|---|
+    | the recipe, `conaninfo.txt`, an archive as `.tgz`, `.txz` or `.tzst` | where the remote holds none | the version is refused (`409 conan_not_cached`) and nothing of it is copied; for a failed fetch the message says why, whose failure it was and whether copying again can help (Q-STOR-21860) |
+    | a file below `metadata/` | always, again once its period is over; at most 100 of a revision | the version is copied without it, with the note `conan_metadata_missing` |
+
+    The folder of a revision the remote holds whole is copied alone, also while the upstream cannot be reached. An archive past the bounds
+    of the check is refused (`422 upload_would_be_refused`, Q-STOR-2210).
 - **The screens.** The version's page offers **Copy to…**; its folder under **Files** offers **Copy to…**, **Move to…** and **Delete
   folder** for the version, a revision and a binary, and the question says what else goes with a file. The trash can names an entry by the
   version and the part that went, "hello 1.0.0" with "Recipe revision" or "Binary" ([trash-model.ts](../../../web/src/app/features/repositories/trash/trash-model.ts)),
@@ -633,7 +638,8 @@ Acceptance criteria:
 
 - Integration (`conanlocal`): the three deletes and their answers; a restore; a copy of a revision with two binaries into another local,
   listed there.
-- Integration (`conanremote`): a copy out of the remote fetches the sources no client fetched; a recipe whose sources the upstream dropped
+- Integration (`conanremote`): a copy out of the remote fetches the sources, the binary's archive and the build log no client fetched, under
+  the names the upstream lists; a recipe whose sources the upstream dropped
   is refused and leaves nothing.
 
 ### R-CONAN-016 · The repository's storage and its quota
@@ -2039,7 +2045,7 @@ revision without a file its manifest names is refused (R-CONAN-012).
 | (d) Every binary the upstream lists | The whole version | Binaries nobody asked for: `zlib/1.3.1` has twelve, and one of `boost/1.86.0` is 22 MB |
 
 **Choice:** (a). An archive the remote stored past the bounds of the check (Q-CONAN-49) refuses the copy, as an upload of it is refused.
-**Applied in the spec:** R-CONAN-015, H-4392, H-4395.
+**Applied in the spec:** R-CONAN-015, H-4392. Which files are asked for: Q-CONAN-10500.
 
 ### Q-CONAN-59 · The search lists names, the exact name first
 
@@ -2511,6 +2517,27 @@ them.
 the files and the revision as every removal does and decides again, so an upload that goes on keeps its files. **Applied in the spec:**
 R-CONAN-014; [storage.md](../storage.md) Q-STOR-748; [operations-and-observability.md](../operations-and-observability.md) R-OPS-019.
 
+### Q-CONAN-10500 · A copy out of a remote asks the upstream which files a revision has
+
+Status: **Decided by the development agent** on 2026-12-27 in building package GAP-58 — selected from the options below; it stands until
+the owner objects. Built: `CopyFetches`, `VersionClosure` and `sayMissingMetadata` of [copy.go](../../../internal/formats/conan/copy.go).
+
+Context: an archive may be `.tgz`, `.txz` or `.tzst`, and a revision may have files below `metadata/`, a signing plugin's among them, which
+no manifest names. A copy that guesses the names misses both.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Read the revision's `files` through the remote, then fetch what it lists; without a list, what the manifest says is missing under Conan's default name (chosen) | One request says which archive exists and which `metadata/` files; a revision held whole needs no upstream | One request per revision whose answer is past its period |
+| (b) Try each of the three names | No list needed | Up to six requests answered `404` for a recipe, and `metadata/` stays behind |
+
+| Of a `metadata/` file | Rule | Why |
+|---|---|---|
+| Its fetch fails | the version is copied, with a note | the recipe and the binaries are whole without it, and a log must not block a promotion |
+| How many | 100 of a revision and copy, those the remote lacks first | each is a request to the upstream; the same copy again brings the next |
+| The target has it with other bytes | as out of a local repository: `exists`, unless **Overwrite** is on | one rule for both sources |
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-015; [storage.md](../storage.md) Q-STOR-36070.
+
 ## What this does not cover
 
 ### H-4340 · A recipe revision in scm mode is taken as written
@@ -2623,13 +2650,6 @@ the remote holds, so a build from source through Quader misses the exported sour
 version a mirror keeps, and of each version downloaded ahead, has every recipe file. A repository that must outlive its upstream mirrors
 its names, builds each pinned recipe once through Quader, or copies the version into a local repository: the copy fetches the missing
 files while the upstream has them, and is refused where it has them no longer (Q-CONAN-57).
-
-### H-4395 · A copy out of a remote brings no `metadata/` file and looks for archives under their `.tgz` names alone
-
-Component: the copy (R-CONAN-015, Q-CONAN-57). Subject: a version copied out of a remote into a local repository. **Live**: the files below
-`metadata/` of a remote are documents, which a copy does not take, so the files of a package signing plugin stay behind and the client's
-plugin finds the copied revision unsigned. An archive the upstream holds as `.txz` or `.tzst` and no client fetched is not found, and the
-copy is refused (`conan_not_cached`) until one `conan download` through the remote fetched it. ConanCenter has `.tgz` alone.
 
 ### H-4400 · A remote whose search answers `404` shadows nothing
 

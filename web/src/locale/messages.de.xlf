@@ -43362,6 +43362,15 @@
         <target>Keine Prüfsummendatenbank hat sie verifiziert, daher behandeln virtuelle Repositories mit diesem Ziel ihr Modul als privat (GONOSUMDB). Um das zu ändern, laden Sie die Version mit dem go-Befehl über ein Remote-Repository herunter, dessen Prüfsummendatenbank sie enthält, und kopieren Sie sie dann von dort.</target>
       </segment>
     </unit>
+    <unit id="copy.note.conan-metadata">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:401</note>
+      </notes>
+      <segment>
+        <source>The copy may lack files below metadata/ (build logs, software bills of materials): the source could not read them all from its upstream. The package itself is whole. Copy the version again later to add them.</source>
+        <target>Der Kopie fehlen eventuell Dateien unter metadata/ (Build-Protokolle, Stücklisten): Die Quelle konnte nicht alle von ihrem Upstream lesen. Das Paket selbst ist vollständig. Kopieren Sie die Version später erneut, um sie zu ergänzen.</target>
+      </segment>
+    </unit>
     <unit id="cran.upload.title">
       <notes>
         <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:54,55</note>

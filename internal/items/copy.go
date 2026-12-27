@@ -46,6 +46,8 @@ type CopyFile struct {
 	Size      int64
 	Version   int64
 	Generated bool
+	// Document says that the source is no item but a document a remote stores (ClosurePath.Document); ID and Version are 0.
+	Document bool
 }
 
 // CopyVersion names the version a unit is: the source's normalized package and version, and the ones it takes in the target. Path is the
@@ -163,9 +165,11 @@ type CopyVersionKey struct {
 
 // ClosurePath is one item of a version's closure: the source path and its target path. A source path may stand more than once with
 // other targets. Refusal is the format's refusal of an item the source cannot give (formats.ClosureItem.Refusal): the unit is reported
-// refused, per item, and not copied; Fetch is the failed request behind the refusal, nil for a refusal without one.
+// refused, per item, and not copied; Fetch is the failed request behind the refusal, nil for a refusal without one. Document names a stored
+// document of a remote in place of an item (formats.ClosureItem.Document, Q-STOR-36070).
 type ClosurePath struct {
 	Source, Target string
+	Document       bool
 	Refusal        error
 	Fetch          *CopyFetchFailure
 }
@@ -562,29 +566,44 @@ func versionKey(v CopyVersion) string {
 // the closure names that the source does not hold (removed since the format read it) is a 409, which does not name it: whether the caller
 // may read it is not decided yet.
 func closureFiles(ctx context.Context, qs *q.Queries, repo RepoRef, v CopyVersion, closure []ClosurePath) ([]CopyFile, error) {
-	paths := make([]string, 0, len(closure))
+	var paths, documents []string
 	seen := make(map[string]bool, len(closure))
 	for _, c := range closure {
-		if !seen[c.Source] {
-			seen[c.Source] = true
+		if seen[c.Source] {
+			continue
+		}
+		seen[c.Source] = true
+		if c.Document {
+			documents = append(documents, c.Source)
+		} else {
 			paths = append(paths, c.Source)
 		}
 	}
+	at := make(map[string]CopyFile, len(seen))
 	rows, err := qs.ItemsAtPaths(ctx, q.ItemsAtPathsParams{RepoID: repo.ID, Paths: paths})
 	if err != nil {
 		return nil, err
 	}
-	at := make(map[string]q.ItemsAtPathsRow, len(rows))
 	for _, r := range rows {
-		at[r.Path] = r
+		at[r.Path] = CopyFile{ID: r.ID, Source: r.Path, SHA256: r.BlobSha256, Size: r.Size, Version: r.VersionID, Generated: r.Generated}
+	}
+	if len(documents) > 0 {
+		rows, err := qs.DocumentsAtPaths(ctx, q.DocumentsAtPathsParams{RepoID: repo.ID, Paths: documents})
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			at[r.Path] = CopyFile{Source: r.Path, SHA256: r.BlobSha256, Size: r.Size, Document: true}
+		}
 	}
 	files := make([]CopyFile, 0, len(closure))
 	for _, c := range closure {
-		r, ok := at[c.Source]
+		f, ok := at[c.Source]
 		if !ok {
 			return nil, errs.E(errs.Conflict, errs.CodeConflict, "The version "+v.Version+" of "+v.Package+" is not whole in the source: a file its format names is missing.")
 		}
-		files = append(files, CopyFile{ID: r.ID, Source: r.Path, Target: c.Target, SHA256: r.BlobSha256, Size: r.Size, Version: r.VersionID, Generated: r.Generated})
+		f.Target = c.Target
+		files = append(files, f)
 	}
 	return files, nil
 }
@@ -845,7 +864,7 @@ func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 	ev.Note = func(n CopyNote) { out.Note = &n }
 	var recs []copiedRecord
 	for _, f := range u.Files {
-		src := sources[f.ID]
+		src := sources[f.Source]
 		it, n, err := s.linkCopy(ctx, qs, spec, f, src, actor)
 		if err != nil {
 			return CopyResult{}, err
@@ -943,7 +962,7 @@ func copySignatures(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpe
 	return nil
 }
 
-// copySource is a source file as the copy's transaction holds it.
+// copySource is a source file as the copy's transaction holds it; ID is 0 for a remote's document.
 type copySource struct {
 	ID         int64
 	Path       string
@@ -952,21 +971,26 @@ type copySource struct {
 	Version    int64
 }
 
-// lockSources reads the unit's sources again in the transaction, FOR SHARE (FOR UPDATE for a move): a source that is gone, or that holds
-// other bytes than the generic layer asked the source's gates about, refuses the unit.
-func (s *Store) lockSources(ctx context.Context, qs *q.Queries, spec CopySpec, u CopyUnit) (map[int64]copySource, error) {
-	ids := make([]int64, len(u.Files))
-	for i, f := range u.Files {
-		ids[i] = f.ID
+// lockSources reads the unit's sources again in the transaction, by their path, FOR SHARE (FOR UPDATE for a move, whose sources are items):
+// a source that is gone, or that holds other bytes than the generic layer asked the source's gates about, refuses the unit.
+func (s *Store) lockSources(ctx context.Context, qs *q.Queries, spec CopySpec, u CopyUnit) (map[string]copySource, error) {
+	ids := make([]int64, 0, len(u.Files))
+	var documents []string
+	for _, f := range u.Files {
+		if f.Document {
+			documents = append(documents, f.Source)
+		} else {
+			ids = append(ids, f.ID)
+		}
 	}
-	out := make(map[int64]copySource, len(ids))
+	out := make(map[string]copySource, len(u.Files))
 	if spec.Move {
 		rows, err := qs.LockMoveSources(ctx, q.LockMoveSourcesParams{Ids: ids, RepoID: spec.From.ID})
 		if err != nil {
 			return nil, err
 		}
 		for _, r := range rows {
-			out[r.ID] = copySource{r.ID, r.Path, r.BlobSha256, r.Size, r.VersionID}
+			out[r.Path] = copySource{r.ID, r.Path, r.BlobSha256, r.Size, r.VersionID}
 		}
 	} else {
 		rows, err := qs.ShareCopySources(ctx, q.ShareCopySourcesParams{Ids: ids, RepoID: spec.From.ID})
@@ -974,11 +998,20 @@ func (s *Store) lockSources(ctx context.Context, qs *q.Queries, spec CopySpec, u
 			return nil, err
 		}
 		for _, r := range rows {
-			out[r.ID] = copySource{r.ID, r.Path, r.BlobSha256, r.Size, r.VersionID}
+			out[r.Path] = copySource{r.ID, r.Path, r.BlobSha256, r.Size, r.VersionID}
+		}
+	}
+	if len(documents) > 0 {
+		rows, err := qs.ShareCopyDocuments(ctx, q.ShareCopyDocumentsParams{RepoID: spec.From.ID, Paths: documents})
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			out[r.Path] = copySource{Path: r.Path, BlobSha256: r.BlobSha256, Size: r.Size}
 		}
 	}
 	for _, f := range u.Files {
-		if src, ok := out[f.ID]; !ok || src.Path != f.Source || !bytes.Equal(src.BlobSha256, f.SHA256) {
+		if src, ok := out[f.Source]; !ok || src.ID != f.ID || !bytes.Equal(src.BlobSha256, f.SHA256) {
 			return nil, &unitRefusal{path: f.Source, code: CopySourceGone, text: "The source was removed or replaced while the copy ran."}
 		}
 	}
@@ -1014,10 +1047,19 @@ func (s *Store) linkCopy(ctx context.Context, qs *q.Queries, spec CopySpec, f Co
 	}
 	switch {
 	case len(rows) == 0:
-		ids, err := qs.InsertCopiedFile(ctx, q.InsertCopiedFileParams{
-			RepoID: spec.To.ID, Path: f.Target, Parent: ParentOf(f.Target),
-			NameFold: NameFold(f.Target), Actor: actor, SourceID: src.ID,
-		})
+		var ids []int64
+		var err error
+		if f.Document {
+			ids, err = qs.InsertCopiedDocument(ctx, q.InsertCopiedDocumentParams{
+				RepoID: spec.To.ID, Path: f.Target, Parent: ParentOf(f.Target),
+				NameFold: NameFold(f.Target), Actor: actor, SourceRepoID: spec.From.ID, SourcePath: src.Path,
+			})
+		} else {
+			ids, err = qs.InsertCopiedFile(ctx, q.InsertCopiedFileParams{
+				RepoID: spec.To.ID, Path: f.Target, Parent: ParentOf(f.Target),
+				NameFold: NameFold(f.Target), Actor: actor, SourceID: src.ID,
+			})
+		}
 		if err != nil {
 			return CopiedItem{}, 0, err
 		}
@@ -1051,7 +1093,12 @@ func (s *Store) linkCopy(ctx context.Context, qs *q.Queries, spec CopySpec, f Co
 		if it.entry, err = s.overwriteEntry(spec.To, true, op, f.Target, rows[0].BlobSha256, spec.Actor); err != nil {
 			return CopiedItem{}, 0, err
 		}
-		if _, err := qs.ReplaceWithCopy(ctx, q.ReplaceWithCopyParams{ID: rows[0].ID, SourceID: src.ID, Actor: actor}); err != nil {
+		if f.Document {
+			_, err = qs.ReplaceWithDocument(ctx, q.ReplaceWithDocumentParams{ID: rows[0].ID, SourceRepoID: spec.From.ID, SourcePath: src.Path, Actor: actor})
+		} else {
+			_, err = qs.ReplaceWithCopy(ctx, q.ReplaceWithCopyParams{ID: rows[0].ID, SourceID: src.ID, Actor: actor})
+		}
+		if err != nil {
 			return CopiedItem{}, 0, err
 		}
 		it.Target.ID, it.Replaced = rows[0].ID, rows[0].BlobSha256
@@ -1135,7 +1182,7 @@ func (s *Store) copied(ctx context.Context, tx meta.Tx, qs *q.Queries, ev Copied
 // removal answers (a concurrent write that named a source after the format looked) refuses the unit, as a refusal of the target's
 // copier does, instead of the whole operation. The removal is journaled as a person's removal for good (Q-STOR-801): the entries,
 // a version's files together, come back by the path of the source whose artifact.moved carries each.
-func (s *Store) moveSources(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, sources map[int64]copySource) ([]CopyMessage, map[string]json.RawMessage, error) {
+func (s *Store) moveSources(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, sources map[string]copySource) ([]CopyMessage, map[string]json.RawMessage, error) {
 	keep, err := s.keptByMove(ctx, tx, spec.From, u, sources)
 	if err != nil {
 		return nil, nil, err
@@ -1145,7 +1192,7 @@ func (s *Store) moveSources(ctx context.Context, tx meta.Tx, qs *q.Queries, spec
 	removed := make(map[int64]bool, len(u.Files))
 	var msgs []CopyMessage
 	for _, f := range u.Files {
-		src := sources[f.ID]
+		src := sources[f.Source]
 		if removed[src.ID] {
 			continue // a source a closure names twice is removed once
 		}
@@ -1187,14 +1234,14 @@ func (s *Store) moveSources(ctx context.Context, tx meta.Tx, qs *q.Queries, spec
 }
 
 // keptByMove asks the source format which of a version unit's sources the move leaves (formats.MoveKeeper); a unit of files keeps none.
-func (s *Store) keptByMove(ctx context.Context, tx meta.Tx, from RepoRef, u CopyUnit, sources map[int64]copySource) (map[string]bool, error) {
+func (s *Store) keptByMove(ctx context.Context, tx meta.Tx, from RepoRef, u CopyUnit, sources map[string]copySource) (map[string]bool, error) {
 	h, ok := s.hooks.(CopyHooks)
 	if !ok || u.Version == nil {
 		return nil, nil
 	}
 	paths := make([]string, 0, len(u.Files))
 	for _, f := range u.Files {
-		paths = append(paths, sources[f.ID].Path)
+		paths = append(paths, sources[f.Source].Path)
 	}
 	kept, err := h.KeptByMove(ctx, tx, from, paths)
 	if err != nil || len(kept) == 0 {

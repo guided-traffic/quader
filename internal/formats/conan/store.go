@@ -84,6 +84,8 @@ type remoteStore interface {
 	// StoredDocument reads the upstream's document a remote stores at path, whole and verified against its digest; found is false when none
 	// is stored or it is larger than limit.
 	StoredDocument(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (doc []byte, found bool, err error)
+	// StoredMetadata lists the stored paths of the metadata/ files a remote stores below folder, the folder of a reference, in their order.
+	StoredMetadata(ctx context.Context, tx formats.Tx, repoID int64, folder string) ([]string, error)
 	// StoredFile reads the live file a repository holds at path, as StoredDocument reads a document.
 	StoredFile(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (data []byte, found bool, err error)
 	// VersionFiles reads the files the repository holds of every revision of a version, recipe and package revisions.

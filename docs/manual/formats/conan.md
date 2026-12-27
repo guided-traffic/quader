@@ -165,7 +165,7 @@ conan remove "hello/1.0.0:*" -r quader -c         # every binary of the newest r
 | Remove a revision, or one of its files | the whole revision goes to the [trash can](../use/trash-can.md), a recipe revision with its binaries; a file below `metadata/` goes alone |
 | Restore | the revision is back with its old time. Restore a recipe revision before its binaries |
 | Copy or move | **Copy to…** on the version's page or a folder among the [raw files](files.md), **Move to…** there; a revision the target has stays |
-| Copy out of a remote | **Copy to…** also fetches what the remote lacks, such as a recipe's sources |
+| Copy out of a remote | **Copy to…** also fetches what the remote lacks, such as a recipe's sources, and the files below `metadata/`. Where a file below `metadata/` cannot be fetched, the package is copied without it and the result says so |
 
 ## Package signatures
 

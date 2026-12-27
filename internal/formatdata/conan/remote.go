@@ -31,6 +31,16 @@ func (s *Store) StoredDocument(ctx context.Context, tx meta.Tx, repoID int64, pa
 	})
 }
 
+// StoredMetadata implements the port.
+func (s *Store) StoredMetadata(ctx context.Context, tx meta.Tx, repoID int64, folder string) (paths []string, err error) {
+	err = s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		// "0" is the character after "/": every path below the folder.
+		paths, err = qs.ConanStoredMetadata(ctx, q.ConanStoredMetadataParams{RepoID: repoID, Lo: folder + "/", Hi: folder + "0"})
+		return err
+	})
+	return paths, err
+}
+
 // StoredFile implements the port.
 func (s *Store) StoredFile(ctx context.Context, tx meta.Tx, repoID int64, path string, limit int64) ([]byte, bool, error) {
 	return s.stored(ctx, tx, limit, func(qs *q.Queries) ([]byte, int64, error) {

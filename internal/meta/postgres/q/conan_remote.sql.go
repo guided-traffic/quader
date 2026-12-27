@@ -62,6 +62,42 @@ func (q *Queries) ConanStoredFile(ctx context.Context, arg ConanStoredFileParams
 	return i, err
 }
 
+const conanStoredMetadata = `-- name: ConanStoredMetadata :many
+SELECT e.path
+  FROM remote_cache_entries e
+ WHERE e.repo_id = $1::bigint AND e.path >= $2::text AND e.path < $3::text
+   AND e.variant = '' AND e.kind = 'metadata'
+ ORDER BY e.path
+`
+
+type ConanStoredMetadataParams struct {
+	RepoID int64
+	Lo     string
+	Hi     string
+}
+
+// The paths of the metadata/ files a remote stores of the revisions of a version, whose stored paths lie from lo to below hi: documents
+// by their own path, where the JSON answers have the client's.
+func (q *Queries) ConanStoredMetadata(ctx context.Context, arg ConanStoredMetadataParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, conanStoredMetadata, arg.RepoID, arg.Lo, arg.Hi)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, err
+		}
+		items = append(items, path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const conanUpstreamClear = `-- name: ConanUpstreamClear :execrows
 UPDATE conan_revisions
    SET upstream_gone_at = NULL
