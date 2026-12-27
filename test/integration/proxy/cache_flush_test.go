@@ -48,7 +48,7 @@ func TestR_OPS_047_TheFlushReachesEveryReplica(t *testing.T) {
 	if got := a.metric("quader_cache_flushes_total", "reason", cache.ReasonAdmin); got < 1 {
 		t.Fatalf("the writing replica had not flushed when the call returned: %v", got)
 	}
-	waitFor(t, "the flush on the other replica", 5*time.Second, func() bool {
+	waitFor(t, "the flush on the other replica", slotsBound, func() bool {
 		return b.metric("quader_cache_flushes_total", "reason", cache.ReasonAdmin) >= 1 &&
 			!b.inv.NegativeValid(rem.ID(), path, time.Now().Add(-time.Second))
 	})
@@ -56,7 +56,7 @@ func TestR_OPS_047_TheFlushReachesEveryReplica(t *testing.T) {
 		t.Fatal("the flush deleted the miss's key in Valkey")
 	}
 	for _, r := range []*replica{a, b} {
-		waitFor(t, r.name+"'s reload of the invalidations", 5*time.Second, func() bool {
+		waitFor(t, r.name+"'s reload of the invalidations", slotsBound, func() bool {
 			return !r.inv.NegativeValid(rem.ID(), path, time.Now().Add(-time.Second))
 		})
 		if s := r.metadata(rem, path); s.status != 200 {

@@ -66,7 +66,7 @@ func (e *env) transactionsEnd(t *testing.T, while string) {
 	if err := e.admin.QueryRow(t.Context(), `SELECT clock_timestamp()`).Scan(&since); err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+	for deadline := time.Now().Add(slotsBound); ; time.Sleep(20 * time.Millisecond) {
 		var open int64
 		var which string
 		if err := e.admin.QueryRow(t.Context(), `SELECT count(*), COALESCE(string_agg(application_name || ' | ' || state || ' | ' || left(query, 200), E'\n'), '')
@@ -192,12 +192,12 @@ func TestCollapse(t *testing.T) {
 		go func() {
 			answers <- burst(100, []*replica{a, b}, rem, path, func(rq *proxy.Request) { rq.Populate = pop })
 		}()
-		waitFor(t, "one replica to ask the upstream and the other to wait for it, all 100 requests past the cache", 30*time.Second, func() bool {
+		waitFor(t, "one replica to ask the upstream and the other to wait for it, all 100 requests past the cache", slotsBound, func() bool {
 			return up.Count("GET", "/"+path) > 0 && waits.Load() > 0 && pop.Asks() >= 100
 		})
 		e.transactionsEnd(t, "the upstream has not answered")
 		close(answer)
-		waitFor(t, "the first half of the body", 30*time.Second, func() bool { return received.n.Load() >= int64(len(tarball)/2) })
+		waitFor(t, "the first half of the body", slotsBound, func() bool { return received.n.Load() >= int64(len(tarball)/2) })
 		e.transactionsEnd(t, "the upstream sends the body")
 		close(rest)
 		got := <-answers
@@ -306,15 +306,19 @@ func TestCollapse(t *testing.T) {
 		up := e.upstream()
 		up.Set("/"+path, proxytest.Route{Body: tarball, Type: "application/octet-stream", Chunk: 20_000, ChunkDelay: 300 * time.Millisecond})
 		rem := e.remote("collapse-quiesce", up)
-		a, b := e.newReplica("a", replicaOpts{}), e.newReplica("b", replicaOpts{})
+		var waits atomic.Int64
+		a := e.newReplica("a", replicaOpts{})
+		b := e.newReplica("b", replicaOpts{flights: func(l kv.FlightLock) kv.FlightLock { return countedWaits{l, &waits} }})
 		first := make(chan served, 1)
 		go func() { first <- a.artifact(rem, path) }()
-		waitFor(t, "the first fetch to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/"+path) == 1 })
-		follower := make(chan served, 1)
-		go func() { follower <- a.artifact(rem, path) }()
+		waitFor(t, "the first fetch to reach the upstream", slotsBound, func() bool { return up.Count("GET", "/"+path) == 1 })
+		follower, joining := make(chan served, 1), proxytest.Allowed()
+		go func() { follower <- a.artifact(rem, path, func(rq *proxy.Request) { rq.Populate = joining }) }()
 		second := make(chan served, 1)
 		go func() { second <- b.artifact(rem, path) }()
-		time.Sleep(500 * time.Millisecond) // the follower joined a's flight, the second request waits on it from b
+		waitFor(t, "the follower to join a's flight and the second request to wait on it from b", slotsBound, func() bool {
+			return joining.Asks() > 0 && waits.Load() > 0
+		})
 		start := time.Now()
 		a.engine.Drain(context.Background())
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -341,21 +345,16 @@ func TestCollapse(t *testing.T) {
 					name, s.status, s.aborted, s.header.Get("Retry-After"), s.err)
 			}
 		}
-		select {
-		case s := <-second:
-			if s.status != 200 || !bytes.Equal(s.body, tarball) {
-				t.Fatalf("the waiter got %d (%v)", s.status, s.err)
-			}
-		case <-time.After(30 * time.Second):
-			t.Fatal("the waiter was not served")
-		}
-		// The waiter fetched the whole body itself; the time it took to take over is the
-		// time it needed minus the transfer. The transfer takes 20 chunks of 300 ms.
-		if took := time.Since(start); took > 10*time.Second {
-			t.Fatalf("took %s", took)
+		if s := next(t, "the answer of the waiter", second); s.status != 200 || !bytes.Equal(s.body, tarball) {
+			t.Fatalf("the waiter got %d (%v)", s.status, s.err)
 		}
 		if n := up.Count("GET", "/"+path); n != 2 {
 			t.Fatalf("the upstream saw %d GETs, want the cancelled one and the takeover", n)
+		}
+		// The waiter takes over when the holder releases the flight, not when the lock expires (cluster.flight_lock_ttl, 30 s). Its own
+		// transfer, 20 chunks of 300 ms, is not part of that.
+		if took := up.Seen()[1].At.Sub(start); took > 10*time.Second {
+			t.Fatalf("the waiter asked the upstream %s after the holder's stop", took)
 		}
 		if n := e.number("SELECT count(*) FROM remote_cache_entries WHERE blob_sha256 = $1", proxytest.SHA256(tarball)); n != 1 ||
 			e.number("SELECT count(*) FROM remote_cache_entries") != 1 {
@@ -373,7 +372,7 @@ func TestCollapse(t *testing.T) {
 		admin := e.valkeyAdmin(a)
 		res := make(chan served, 1)
 		go func() { res <- a.artifact(rem, path) }()
-		waitFor(t, "the fetch to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/"+path) == 1 })
+		waitFor(t, "the fetch to reach the upstream", slotsBound, func() bool { return up.Count("GET", "/"+path) == 1 })
 		if v, ok := getKey(t, admin, e.lockKey(rem, path, "")); ok {
 			t.Fatalf("a draining replica took the lock: %q", v)
 		}
@@ -388,9 +387,12 @@ func TestCollapse(t *testing.T) {
 	t.Run("R-REPO-026 a draining replica joins a flight another replica holds as a waiter", func(t *testing.T) {
 		e := newEnv(t)
 		up := e.upstream()
-		up.Set("/"+path, slow)
-		rem := e.remote("collapse-drain-wait", up)
-		a, b := e.newReplica("a", replicaOpts{}), e.newReplica("b", replicaOpts{})
+		g := newGate(t) // the upstream holds b's fetch until a waits for it
+		up.Set("/"+path, g.routeOf(tarball))
+		rem := e.remote("collapse-drain-wait", up, patientUpstream)
+		var waits atomic.Int64
+		a := e.newReplica("a", replicaOpts{flights: func(l kv.FlightLock) kv.FlightLock { return countedWaits{l, &waits} }})
+		b := e.newReplica("b", replicaOpts{})
 		first := make(chan served, 1)
 		go func() { first <- b.artifact(rem, path) }()
 		// The subject is a waiter on a flight that Valkey shows held. A Valkey call given up on at valkey.command_timeout (500 ms,
@@ -400,16 +402,23 @@ func TestCollapse(t *testing.T) {
 		// and Release 43179952672 (F-135); the forced subtests below pin them. When one of them happened here, this run did not
 		// exercise its subject, and it says so instead of failing.
 		admin := e.valkeyAdmin(a)
-		waitFor(t, "the holder to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/"+path) == 1 })
+		waitFor(t, "the holder to reach the upstream", slotsBound, func() bool { return up.Count("GET", "/"+path) == 1 })
 		if _, held := getKey(t, admin, e.lockKey(rem, path, "")); !held {
 			if b.metric("quader_flight_lock_bypass_total", "reason", "valkey_unavailable") == 0 {
 				t.Fatalf("b reached the upstream without the flight and without a Valkey call given up on (%s)", bypasses(a, b))
 			}
+			g.release()
 			<-first
 			t.Skipf("b's acquire was given up on and b fetched without the lock (%s): the subject needs Valkey to answer within valkey.command_timeout", bypasses(a, b))
 		}
 		a.engine.Drain(context.Background())
-		s := a.artifact(rem, path)
+		second := make(chan served, 1)
+		go func() { second <- a.artifact(rem, path) }()
+		waitFor(t, "the draining replica to wait for the flight, or to fetch itself", slotsBound, func() bool {
+			return waits.Load() > 0 || up.Count("GET", "/"+path) > 1
+		})
+		g.release()
+		s := next(t, "the answer of the draining replica", second)
 		<-first
 		if s.status != 200 || !bytes.Equal(s.body, tarball) {
 			t.Fatalf("%d %q (%v); %s", s.status, s.cacheStatus(), s.err, bypasses(a, b))
@@ -431,18 +440,23 @@ func TestCollapse(t *testing.T) {
 	t.Run("R-REPO-026 a draining replica whose wait is given up on fetches under its own single-flight", func(t *testing.T) {
 		e := newEnv(t)
 		up := e.upstream()
-		up.Set("/"+path, slow)
-		rem := e.remote("collapse-drain-wait-lost", up)
+		g := newGate(t) // the upstream holds both fetches until it has both
+		up.Set("/"+path, g.routeOf(tarball))
+		rem := e.remote("collapse-drain-wait-lost", up, patientUpstream)
 		a := e.newReplica("a", replicaOpts{flights: func(l kv.FlightLock) kv.FlightLock { return givenUpFlights{FlightLock: l, wait: true} }})
 		b := e.newReplica("b", replicaOpts{})
 		first := make(chan served, 1)
 		go func() { first <- b.artifact(rem, path) }()
-		waitFor(t, "the holder to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/"+path) == 1 })
+		waitFor(t, "the holder to reach the upstream", slotsBound, func() bool { return up.Count("GET", "/"+path) == 1 })
 		if _, held := getKey(t, e.valkeyAdmin(a), e.lockKey(rem, path, "")); !held {
 			t.Fatalf("b reached the upstream without holding the flight (%s)", bypasses(a, b))
 		}
 		a.engine.Drain(context.Background())
-		s := a.artifact(rem, path)
+		second := make(chan served, 1)
+		go func() { second <- a.artifact(rem, path) }()
+		waitFor(t, "the draining replica's own fetch beside the holder's", slotsBound, func() bool { return g.held.Load() == 2 })
+		g.release()
+		s := next(t, "the answer of the draining replica", second)
 		<-first
 		if s.status != 200 || !bytes.Equal(s.body, tarball) || collapsedOrHit(s) {
 			t.Fatalf("%d %q (%v), want the draining replica's own fetch; %s", s.status, s.cacheStatus(), s.err, bypasses(a, b))
@@ -458,15 +472,20 @@ func TestCollapse(t *testing.T) {
 	t.Run("R-REPO-026 a draining replica fetches under its own single-flight when the holder's acquire was given up on", func(t *testing.T) {
 		e := newEnv(t)
 		up := e.upstream()
-		up.Set("/"+path, slow)
-		rem := e.remote("collapse-drain-nolock", up)
+		g := newGate(t) // the upstream holds both fetches until it has both
+		up.Set("/"+path, g.routeOf(tarball))
+		rem := e.remote("collapse-drain-nolock", up, patientUpstream)
 		a := e.newReplica("a", replicaOpts{})
 		b := e.newReplica("b", replicaOpts{flights: func(l kv.FlightLock) kv.FlightLock { return givenUpFlights{FlightLock: l, acquire: true} }})
 		first := make(chan served, 1)
 		go func() { first <- b.artifact(rem, path) }()
-		waitFor(t, "the holder to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/"+path) == 1 })
+		waitFor(t, "the holder to reach the upstream", slotsBound, func() bool { return up.Count("GET", "/"+path) == 1 })
 		a.engine.Drain(context.Background())
-		s := a.artifact(rem, path)
+		second := make(chan served, 1)
+		go func() { second <- a.artifact(rem, path) }()
+		waitFor(t, "the draining replica's own fetch beside the holder's", slotsBound, func() bool { return g.held.Load() == 2 })
+		g.release()
+		s := next(t, "the answer of the draining replica", second)
 		<-first
 		if s.status != 200 || !bytes.Equal(s.body, tarball) || collapsedOrHit(s) {
 			t.Fatalf("%d %q (%v), want the draining replica's own fetch; %s", s.status, s.cacheStatus(), s.err, bypasses(a, b))
@@ -486,7 +505,11 @@ func TestCollapse(t *testing.T) {
 		rem := e.remote("collapse-poll", up)
 		// The holder is a hand-written lock whose release publishes nothing; the entry is
 		// stored by a replica that does not use the lock, and the key is then deleted.
-		b := e.newReplica("b", replicaOpts{cluster: func(c *config.Cluster) { c.FlightLockTTL = 30 * time.Second }})
+		var waits atomic.Int64
+		b := e.newReplica("b", replicaOpts{
+			cluster: func(c *config.Cluster) { c.FlightLockTTL = 30 * time.Second },
+			flights: func(l kv.FlightLock) kv.FlightLock { return countedWaits{l, &waits} },
+		})
 		plain := e.newReplica("plain", replicaOpts{valkey: vkUnreachable})
 		admin := e.valkeyAdmin(b)
 		setForeign(t, admin, e.lockKey(rem, path, ""), 30*time.Second)
@@ -494,14 +517,16 @@ func TestCollapse(t *testing.T) {
 			served
 			at time.Time
 		}
-		results := make(chan finished, 50)
+		results, pop := make(chan finished, 50), proxytest.Allowed()
 		for range 50 {
 			go func() {
-				s := b.artifact(rem, path)
+				s := b.artifact(rem, path, func(rq *proxy.Request) { rq.Populate = pop })
 				results <- finished{s, time.Now()}
 			}()
 		}
-		time.Sleep(300 * time.Millisecond)
+		waitFor(t, "all 50 requests past the cache and their flight to wait for the lock", slotsBound, func() bool {
+			return waits.Load() > 0 && pop.Asks() >= 50
+		})
 		if s := plain.artifact(rem, path); s.status != 200 {
 			t.Fatalf("%d", s.status)
 		}
@@ -509,16 +534,12 @@ func TestCollapse(t *testing.T) {
 		delKey(t, admin, e.lockKey(rem, path, ""))
 		var last time.Time
 		for range 50 {
-			select {
-			case s := <-results:
-				if s.status != 200 || !bytes.Equal(s.body, tarball) {
-					t.Fatalf("%d (%v)", s.status, s.err)
-				}
-				if s.at.After(last) {
-					last = s.at
-				}
-			case <-time.After(30 * time.Second):
-				t.Fatal("a waiter was not served")
+			s := next(t, "the answer of a waiter", results)
+			if s.status != 200 || !bytes.Equal(s.body, tarball) {
+				t.Fatalf("%d (%v)", s.status, s.err)
+			}
+			if s.at.After(last) {
+				last = s.at
 			}
 		}
 		// Every waiter notices the missing key within one poll (100 ms) and then
@@ -595,13 +616,13 @@ func TestCollapse(t *testing.T) {
 		if took < 1500*time.Millisecond || took > 3*time.Second {
 			t.Fatalf("served stale after %s, want about 2 s", took)
 		}
-		waitFor(t, "the revalidation without the lock", 10*time.Second, func() bool { return up.Conditional("/pkg/held") == 1 })
+		waitFor(t, "the revalidation without the lock", slotsBound, func() bool { return up.Conditional("/pkg/held") == 1 })
 		if seen := up.Seen(); seen[len(seen)-1].At.Sub(start) < 4*time.Second {
 			t.Fatalf("the conditional request came %s after the request, the wait bound is 5 s", seen[len(seen)-1].At.Sub(start))
 		}
 		// The upstream sees the conditional request before the replica has stored the refreshed entry, so a request in that
 		// gap joins the revalidation in flight (fwd=stale, collapsed); once it is stored, the entry is a fresh hit again.
-		waitFor(t, "the refreshed entry served as a fresh hit", 5*time.Second, func() bool {
+		waitFor(t, "the refreshed entry served as a fresh hit", slotsBound, func() bool {
 			return strings.HasPrefix(b.metadata(rem, "pkg/held").cacheStatus(), "quader; hit; ttl=")
 		})
 	})
@@ -611,16 +632,19 @@ func TestCollapse(t *testing.T) {
 		up := e.upstream()
 		var n atomic.Int64
 		first, second := proxytest.Body("first", 300_000), proxytest.Body("second", 300_000)
+		c := &concurrency{}
+		c.expect(2) // each fetch waits in the upstream for the other, so neither replica finds what the other stored
 		up.Set("/"+path, proxytest.Route{Handler: func(w http.ResponseWriter, r *http.Request) {
 			body := first
 			if n.Add(1) > 1 {
 				body = second
 			}
-			time.Sleep(600 * time.Millisecond)
+			c.enter()
+			defer c.leave()
 			w.Header().Set("Content-Type", "application/octet-stream")
 			_, _ = w.Write(body)
 		}})
-		rem := e.remote("collapse-dup", up)
+		rem := e.remote("collapse-dup", up, patientUpstream)
 		a, b := e.newReplica("a", replicaOpts{valkey: vkUnreachable}), e.newReplica("b", replicaOpts{valkey: vkUnreachable})
 		got := burst(2, []*replica{a, b}, rem, path)
 		if c := e.number("SELECT count(*) FROM remote_cache_entries WHERE kind = 'artifact'"); c != 1 {

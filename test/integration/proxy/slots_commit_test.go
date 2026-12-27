@@ -147,6 +147,9 @@ func recordOf(log *syncBuffer, path string) map[string]any {
 	return nil
 }
 
+// The second fetch is answered while the first one's commit is held, however long that takes on a loaded machine: that it is shows that the
+// share was free. The comparison of the two records' times is the criterion of R-REPO-040: taking a free slot is a step in memory, far
+// below the 300 ms of the first transfer.
 func TestR_REPO_040_ABlockedCommitDoesNotHoldTheUpstreamShare(t *testing.T) {
 	const a, b = "pkg/a/-/a-1.tgz", "pkg/b/-/b-1.tgz"
 	bodyA, bodyB := []byte("tarball-a"), []byte("tarball-b")
@@ -159,23 +162,18 @@ func TestR_REPO_040_ABlockedCommitDoesNotHoldTheUpstreamShare(t *testing.T) {
 		rem := e.remote("share-tarball", up, func(s *repository.RemoteSettings) { s.Limits.MaxConcurrentFetches = 1 })
 		g := newCommitGate(t, only(a))
 		var log syncBuffer
-		r := e.newReplica("a", replicaOpts{items: g.items(), upstreamLog: &log})
+		r := e.newReplica("a", replicaOpts{items: g.items(), upstreamLog: &log, proxy: patient})
 
 		gotA := make(chan served, 1)
 		go func() { gotA <- r.artifact(rem, a) }()
-		waitFor(t, "the commit of the first tarball to be held", 10*time.Second, func() bool { return g.has(a) })
+		waitFor(t, "the commit of the first tarball to be held", slotsBound, func() bool { return g.has(a) })
 
 		gotB := make(chan served, 1)
 		go func() { gotB <- r.artifact(rem, b) }()
-		waitFor(t, "the upstream to receive the second tarball while the first commit is held", 2*time.Second,
+		waitFor(t, "the upstream to receive the second tarball while the first commit is held", slotsBound,
 			func() bool { return up.Count("GET", "/"+b) == 1 })
-		select {
-		case s := <-gotB:
-			if s.status != 200 || !bytes.Equal(s.body, bodyB) {
-				t.Fatalf("the second tarball: %d %s (%v)", s.status, s.body, s.err)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatal("the second tarball was not answered while the first commit is held")
+		if s := next(t, "the answer of the second tarball while the first commit is held", gotB); s.status != 200 || !bytes.Equal(s.body, bodyB) {
+			t.Fatalf("the second tarball: %d %s (%v)", s.status, s.body, s.err)
 		}
 		select {
 		case <-gotA:
@@ -193,13 +191,8 @@ func TestR_REPO_040_ABlockedCommitDoesNotHoldTheUpstreamShare(t *testing.T) {
 		}
 
 		g.let()
-		select {
-		case s := <-gotA:
-			if s.status != 200 || !bytes.Equal(s.body, bodyA) {
-				t.Fatalf("the first tarball: %d %s (%v)", s.status, s.body, s.err)
-			}
-		case <-time.After(10 * time.Second):
-			t.Fatal("the first tarball was not answered after its commit was let go")
+		if s := next(t, "the answer of the first tarball after its commit was let go", gotA); s.status != 200 || !bytes.Equal(s.body, bodyA) {
+			t.Fatalf("the first tarball: %d %s (%v)", s.status, s.body, s.err)
 		}
 		for _, p := range []string{a, b} {
 			if n := e.number("SELECT count(*) FROM items WHERE path = $1", p); n != 1 {
@@ -221,23 +214,18 @@ func TestR_REPO_040_ABlockedCommitDoesNotHoldTheUpstreamShare(t *testing.T) {
 		var commits atomic.Int32
 		g := newCommitGate(t, func(string) bool { return commits.Add(1) == 1 }) // the first document's commit
 		var log syncBuffer
-		r := e.newReplica("a", replicaOpts{blobs: g.blobs(), upstreamLog: &log})
+		r := e.newReplica("a", replicaOpts{blobs: g.blobs(), upstreamLog: &log, proxy: patient})
 
 		gotA := make(chan served, 1)
 		go func() { gotA <- r.metadata(rem, docA) }()
-		waitFor(t, "the commit of the first document to be held", 10*time.Second, func() bool { return g.count() == 1 })
+		waitFor(t, "the commit of the first document to be held", slotsBound, func() bool { return g.count() == 1 })
 
 		gotB := make(chan served, 1)
 		go func() { gotB <- r.metadata(rem, docB) }()
-		waitFor(t, "the upstream to receive the second document while the first commit is held", 2*time.Second,
+		waitFor(t, "the upstream to receive the second document while the first commit is held", slotsBound,
 			func() bool { return up.Count("GET", "/"+docB) == 1 })
-		select {
-		case s := <-gotB:
-			if s.status != 200 || string(s.body) != `{"name":"b"}` {
-				t.Fatalf("the second document: %d %s (%v)", s.status, s.body, s.err)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatal("the second document was not answered while the first commit is held")
+		if s := next(t, "the answer of the second document while the first commit is held", gotB); s.status != 200 || string(s.body) != `{"name":"b"}` {
+			t.Fatalf("the second document: %d %s (%v)", s.status, s.body, s.err)
 		}
 		recA, recB := recordOf(&log, "/"+docA), recordOf(&log, "/"+docB)
 		waitB, okB := recB["slot_wait_ms"].(float64)
@@ -247,13 +235,8 @@ func TestR_REPO_040_ABlockedCommitDoesNotHoldTheUpstreamShare(t *testing.T) {
 		}
 
 		g.let()
-		select {
-		case s := <-gotA:
-			if s.status != 200 || string(s.body) != `{"name":"a"}` {
-				t.Fatalf("the first document: %d %s (%v)", s.status, s.body, s.err)
-			}
-		case <-time.After(10 * time.Second):
-			t.Fatal("the first document was not answered after its commit was let go")
+		if s := next(t, "the answer of the first document after its commit was let go", gotA); s.status != 200 || string(s.body) != `{"name":"a"}` {
+			t.Fatalf("the first document: %d %s (%v)", s.status, s.body, s.err)
 		}
 		for _, p := range []string{docA, docB} {
 			if n := e.number("SELECT count(*) FROM remote_cache_entries WHERE path = $1", p); n != 1 {
@@ -334,7 +317,7 @@ func TestR_REPO_040_AHeldWriteAfterA304DoesNotHoldTheUpstreamShare(t *testing.T)
 		s.Cache.MetadataTTLSeconds = 1
 	})
 	var log syncBuffer
-	r := e.newReplica("a", replicaOpts{runner: func(in meta.Runner) meta.Runner { return gatedRunner{Runner: in, g: g} }, upstreamLog: &log})
+	r := e.newReplica("a", replicaOpts{runner: func(in meta.Runner) meta.Runner { return gatedRunner{Runner: in, g: g} }, upstreamLog: &log, proxy: patient})
 
 	if s := r.metadata(rem, docA); s.status != 200 {
 		t.Fatalf("the first fetch: %d (%v)", s.status, s.err)
@@ -342,27 +325,17 @@ func TestR_REPO_040_AHeldWriteAfterA304DoesNotHoldTheUpstreamShare(t *testing.T)
 	time.Sleep(1200 * time.Millisecond) // the document is stale now
 	gotA := make(chan served, 1)
 	go func() { gotA <- r.metadata(rem, docA) }()
-	waitFor(t, "the revalidation to be held after the 304", 10*time.Second, func() bool { return g.count() == 1 })
+	waitFor(t, "the revalidation to be held after the 304", slotsBound, func() bool { return g.count() == 1 })
 
 	gotB := make(chan served, 1)
 	go func() { gotB <- r.metadata(rem, docB) }()
-	waitFor(t, "the upstream to receive the second document while the 304's write is held", 2*time.Second, func() bool { return up.Count("GET", "/"+docB) == 1 })
-	select {
-	case s := <-gotB:
-		if s.status != 200 {
-			t.Fatalf("the second document: %d (%v)", s.status, s.err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("the second document was not answered while the 304's write is held")
+	waitFor(t, "the upstream to receive the second document while the 304's write is held", slotsBound, func() bool { return up.Count("GET", "/"+docB) == 1 })
+	if s := next(t, "the answer of the second document while the 304's write is held", gotB); s.status != 200 {
+		t.Fatalf("the second document: %d (%v)", s.status, s.err)
 	}
 	g.let()
-	select {
-	case s := <-gotA:
-		if s.status != 200 || string(s.body) != `{"name":"a"}` {
-			t.Fatalf("the revalidated document: %d %s (%v)", s.status, s.body, s.err)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the revalidation did not end")
+	if s := next(t, "the end of the revalidation", gotA); s.status != 200 || string(s.body) != `{"name":"a"}` {
+		t.Fatalf("the revalidated document: %d %s (%v)", s.status, s.body, s.err)
 	}
 	rec := recordWith(&log, "/"+docA, http.StatusNotModified)
 	if rec == nil {
@@ -382,31 +355,21 @@ func TestR_REPO_040_AHeldWriteAfterA404DoesNotHoldTheUpstreamShare(t *testing.T)
 	rem := e.remote("share-404", up, func(s *repository.RemoteSettings) { s.Limits.MaxConcurrentFetches = 1 })
 	g := newArmedGate(t)
 	g.armed.Store(true) // the first negative entry is held back
-	r := e.newReplica("a", replicaOpts{negatives: func(in kv.NegativeStore) kv.NegativeStore { return gatedNegatives{NegativeStore: in, g: g} }})
+	r := e.newReplica("a", replicaOpts{negatives: func(in kv.NegativeStore) kv.NegativeStore { return gatedNegatives{NegativeStore: in, g: g} }, proxy: patient})
 
 	gotA := make(chan served, 1)
 	go func() { gotA <- r.metadata(rem, docA) }()
-	waitFor(t, "the negative entry to be held back", 10*time.Second, func() bool { return g.count() == 1 })
+	waitFor(t, "the negative entry to be held back", slotsBound, func() bool { return g.count() == 1 })
 
 	gotB := make(chan served, 1)
 	go func() { gotB <- r.metadata(rem, docB) }()
-	waitFor(t, "the upstream to receive the second document while the 404's write is held", 2*time.Second, func() bool { return up.Count("GET", "/"+docB) == 1 })
-	select {
-	case s := <-gotB:
-		if s.status != 200 {
-			t.Fatalf("the second document: %d (%v)", s.status, s.err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("the second document was not answered while the 404's write is held")
+	waitFor(t, "the upstream to receive the second document while the 404's write is held", slotsBound, func() bool { return up.Count("GET", "/"+docB) == 1 })
+	if s := next(t, "the answer of the second document while the 404's write is held", gotB); s.status != 200 {
+		t.Fatalf("the second document: %d (%v)", s.status, s.err)
 	}
 	g.let()
-	select {
-	case s := <-gotA:
-		if s.status != http.StatusNotFound {
-			t.Fatalf("the missing document: %d (%v)", s.status, s.err)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the first request did not end")
+	if s := next(t, "the end of the first request", gotA); s.status != http.StatusNotFound {
+		t.Fatalf("the missing document: %d (%v)", s.status, s.err)
 	}
 }
 
@@ -417,42 +380,44 @@ func TestR_REPO_040_AFillWhoseOwnFetchFailedAfterItsSpoolFetchesNoSecondTime(t *
 	body := proxytest.Body("joined", 100_000) // above the withheld tail: the client's flight streams and can end unstored
 	e := newEnv(t)
 	up := e.upstream()
+	g := newGate(t) // holds the client's fetch, which the fill joins
 	var hits atomic.Int32
-	var firstEnd atomic.Int64 // when the client's fetch got its answer, in unix nanoseconds
-	up.Set("/"+path, proxytest.Route{Handler: func(w http.ResponseWriter, _ *http.Request) {
-		first := hits.Add(1) == 1
-		if first {
-			time.Sleep(800 * time.Millisecond) // the client's fetch, which the fill joins
+	first, own := g.routeOf(body), proxytest.Route{Body: body, Type: "application/octet-stream"}
+	up.Set("/"+path, proxytest.Route{Handler: func(w http.ResponseWriter, r *http.Request) {
+		if hits.Add(1) == 1 {
+			first.Handler(w, r)
+			return
 		}
-		w.Header().Set("Content-Type", "application/octet-stream")
-		_, _ = w.Write(body)
-		if first {
-			firstEnd.Store(time.Now().UnixNano())
-		}
+		w.Header().Set("Content-Type", own.Type)
+		_, _ = w.Write(own.Body)
 	}})
-	rem := e.remote("fill-joined", up)
-	r := e.newReplica("a", replicaOpts{})
+	rem := e.remote("fill-joined", up, patientUpstream)
+	var log syncBuffer
+	r := e.newReplica("a", replicaOpts{upstreamLog: &log})
 	r.obj.down.Store(true) // the client's flight cannot store: it ends unusable for whoever joined it
 
 	clientDone := make(chan served, 1)
 	go func() { clientDone <- r.artifact(rem, path) }()
-	waitFor(t, "the client's fetch to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/"+path) == 1 })
+	waitFor(t, "the client's fetch to reach the upstream", slotsBound, func() bool { return g.held.Load() == 1 })
 
+	pop := proxytest.Allowed()
 	rq := r.bg(rem, path, proxy.Artifact, 1, "job-1")
 	rq.Expected = proxy.Digests{SHA256: make([]byte, 32)} // the own fetch fails after its spool
-	rq.AlwaysVerify = true
-	started := time.Now()
-	_, err := r.engine.Fill(context.Background(), rq)
-	ended := time.Now()
-	// The guard is only exercised if the fill joined the client's flight: it started while the flight was open (200 ms or more
-	// before the client's answer) and returned only after the flight ended.
-	if end := firstEnd.Load(); end == 0 || end-started.UnixNano() < int64(200*time.Millisecond) || ended.UnixNano() < end {
-		t.Fatalf("the fill did not join the client's open flight: started %v, client answered at %v, fill ended %v", started, time.Unix(0, firstEnd.Load()), ended)
-	}
+	rq.AlwaysVerify, rq.Populate = true, pop
+	filled := make(chan error, 1)
+	go func() { _, err := r.engine.Fill(context.Background(), rq); filled <- err }()
+	// The populate check is the fill's last step before it joins the flight of its key.
+	waitFor(t, "the fill to pass its populate check", slotsBound, func() bool { return pop.Asks() > 0 })
+	g.release()
+	err := next(t, "the end of the fill", filled)
 	if ee, ok := errs.As(err); !ok || ee.Code != errs.CodeUpstreamIntegrityMismatch {
 		t.Fatalf("the fill: %v, want the integrity mismatch of its own fetch", err)
 	}
 	<-clientDone // the client's answer is not the subject: its flight ended without a stored item
+	// The guard is only exercised if the fill joined the client's flight, which the record of the client's fetch counts.
+	if rec := recordOf(&log, path); rec == nil || rec["collapsed_waiters"] != float64(1) {
+		t.Fatalf("the fill did not join the client's open flight: %v", rec)
+	}
 	if n := up.Count("GET", "/"+path); n != 2 {
 		t.Fatalf("the upstream served the item %d times, want the client's and the fill's own", n)
 	}
@@ -507,6 +472,7 @@ func TestR_REPO_040_TheUpstreamBoundHoldsWhileEveryCommitIsHeld(t *testing.T) {
 
 	t.Run("a budget of 2 serves all 20 from the upstream with at most 2 open", func(t *testing.T) {
 		up, c, g, r, rem := setup(t, 2)
+		c.expect(2) // the first two fetches wait for each other in the upstream, so the peak the budget allows is reached
 		out := run(r, rem)
 		waitFor(t, "the upstream to serve all 20 tarballs while every commit is held", slotsBound, func() bool { return up.Total() == n })
 		if p := c.peak.Load(); p > 2 || p < 2 {
@@ -537,13 +503,14 @@ func TestR_REPO_055_ABackgroundFillWhoseCommitIsHeldIsNotPreempted(t *testing.T)
 	up := e.upstream()
 	up.Set("/"+p, proxytest.Route{Body: []byte("tarball-p"), Type: "application/octet-stream"})
 	up.Set("/"+q, proxytest.Route{Body: []byte("tarball-q"), Type: "application/octet-stream"})
+	both := newGate(t) // holds the client fetches until both are at the upstream
 	for _, c := range []string{"c1", "c2"} {
-		up.Set("/pkg/"+c+"/-/"+c+"-1.tgz", proxytest.Route{Body: []byte(c), Type: "application/octet-stream", Delay: 500 * time.Millisecond})
+		up.Set("/pkg/"+c+"/-/"+c+"-1.tgz", both.routeOf([]byte(c)))
 	}
 	// maxConcurrentFetches 2: the background share is B = 1 and the repository's share is 2.
-	rem := e.remote("bg-commit", up, func(s *repository.RemoteSettings) { s.Limits.MaxConcurrentFetches = 2 })
+	rem := e.remote("bg-commit", up, func(s *repository.RemoteSettings) { s.Limits.MaxConcurrentFetches, s.ReadTimeoutMs = 2, patientRead })
 	g := newCommitGate(t, only(p))
-	r := e.newReplica("a", replicaOpts{items: g.items(), signals: true})
+	r := e.newReplica("a", replicaOpts{items: g.items(), signals: true, proxy: patient})
 
 	type result struct {
 		out proxy.FillOutcome
@@ -551,7 +518,7 @@ func TestR_REPO_055_ABackgroundFillWhoseCommitIsHeldIsNotPreempted(t *testing.T)
 	}
 	done := make(chan result, 1)
 	go func() { o, err := r.fill(rem, p, 1); done <- result{o, err} }()
-	waitFor(t, "the commit of the background fill to be held", 10*time.Second, func() bool { return g.has(p) })
+	waitFor(t, "the commit of the background fill to be held", slotsBound, func() bool { return g.has(p) })
 
 	// Two client fetches in flight at once: the second would have to pre-empt the background fetch if it still held its share.
 	type clientResult struct {
@@ -562,17 +529,11 @@ func TestR_REPO_055_ABackgroundFillWhoseCommitIsHeldIsNotPreempted(t *testing.T)
 	for _, c := range []string{"c1", "c2"} {
 		go func() { clients <- clientResult{c, r.artifact(rem, "pkg/"+c+"/-/"+c+"-1.tgz")} }()
 	}
-	for _, c := range []string{"c1", "c2"} {
-		waitFor(t, "the client fetch "+c+" to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/pkg/"+c+"/-/"+c+"-1.tgz") == 1 })
-	}
+	waitFor(t, "both client fetches to be at the upstream at once", slotsBound, func() bool { return both.held.Load() == 2 })
+	both.release()
 	for range 2 {
-		select {
-		case res := <-clients:
-			if res.s.status != 200 || string(res.s.body) != res.name {
-				t.Fatalf("%s: %d %s (%v)", res.name, res.s.status, res.s.body, res.s.err)
-			}
-		case <-time.After(10 * time.Second):
-			t.Fatal("a client fetch was not answered")
+		if res := next(t, "the answer of a client fetch", clients); res.s.status != 200 || string(res.s.body) != res.name {
+			t.Fatalf("%s: %d %s (%v)", res.name, res.s.status, res.s.body, res.s.err)
 		}
 	}
 	// The signal of another process pre-empts a running background fetch; this one is storing.
@@ -589,13 +550,8 @@ func TestR_REPO_055_ABackgroundFillWhoseCommitIsHeldIsNotPreempted(t *testing.T)
 	}
 
 	g.let()
-	select {
-	case res := <-done:
-		if errors.Is(res.err, proxy.ErrPreempted) || res.err != nil || res.out.Bytes <= 0 {
-			t.Fatalf("the fill: %+v %v", res.out, res.err)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the fill did not end after its commit was let go")
+	if res := next(t, "the end of the fill after its commit was let go", done); errors.Is(res.err, proxy.ErrPreempted) || res.err != nil || res.out.Bytes <= 0 {
+		t.Fatalf("the fill: %+v %v", res.out, res.err)
 	}
 	if n := up.Count("GET", "/"+p); n != 1 {
 		t.Fatalf("the upstream served the background item %d times", n)
@@ -638,17 +594,12 @@ func TestR_REPO_055_TheDiscoveryDocumentUnderABackgroundSlotKeepsTheItemsShare(t
 
 	errX := make(chan error, 1)
 	go func() { errX <- fill("pkg/x/-/x-1.tgz") }()
-	waitFor(t, "the discovery document to be served", 10*time.Second, func() bool { return up.Count("GET", "/disc/index") == 1 })
+	waitFor(t, "the discovery document to be served", slotsBound, func() bool { return up.Count("GET", "/disc/index") == 1 })
 	errY := make(chan error, 1)
 	go func() { errY <- fill("pkg/y/-/y-1.tgz") }()
 	for _, c := range []chan error{errX, errY} {
-		select {
-		case err := <-c:
-			if err != nil {
-				t.Fatal(err)
-			}
-		case <-time.After(20 * time.Second):
-			t.Fatal("a fill did not end")
+		if err := next(t, "the end of a fill", c); err != nil {
+			t.Fatal(err)
 		}
 	}
 	mu.Lock()
@@ -668,7 +619,7 @@ func TestR_REPO_055_TheDiscoveryDocumentUnderABackgroundSlotKeepsTheItemsShare(t
 // hold run for a while, and measures the events with its own clock: the second fetch started queueing before the signal and
 // got its slot not before the release, so its wait lies between the time from the signal to the release and the whole duration
 // of the second request. The signal is delivered at most once and throttled to once a second per repository and replica, and every
-// way this coupling can break fails loudly: a lost signal fails the test after 10 s, an earlier signal only tightens the bound.
+// way this coupling can break fails loudly: a lost signal fails the test after slotsBound, an earlier signal only tightens the bound.
 func TestR_OPS_011_TheUpstreamRecordOfAFetchCarriesItsSlotWait(t *testing.T) {
 	const a, b = "pkg/a/-/a-1.tgz", "pkg/b/-/b-1.tgz"
 	e := newEnv(t)
@@ -686,9 +637,9 @@ func TestR_OPS_011_TheUpstreamRecordOfAFetchCarriesItsSlotWait(t *testing.T) {
 		_, _ = w.Write([]byte("tarball-a"))
 	}})
 	up.Set("/"+b, proxytest.Route{Body: []byte("tarball-b"), Type: "application/octet-stream"})
-	rem := e.remote("slot-wait", up, func(s *repository.RemoteSettings) { s.Limits.MaxConcurrentFetches = 1 })
+	rem := e.remote("slot-wait", up, func(s *repository.RemoteSettings) { s.Limits.MaxConcurrentFetches, s.ReadTimeoutMs = 1, patientRead })
 	var log syncBuffer
-	r := e.newReplica("a", replicaOpts{upstreamLog: &log, signals: true})
+	r := e.newReplica("a", replicaOpts{upstreamLog: &log, signals: true, proxy: patient})
 
 	queuing := make(chan time.Time, 1)
 	id := strconv.FormatInt(rem.ID(), 10)
@@ -708,29 +659,15 @@ func TestR_OPS_011_TheUpstreamRecordOfAFetchCarriesItsSlotWait(t *testing.T) {
 
 	gotA := make(chan served, 1)
 	go func() { gotA <- r.artifact(rem, a) }()
-	select {
-	case <-reached:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the first tarball did not reach the upstream")
-	}
+	next(t, "the first tarball to reach the upstream", reached)
 	gotB := make(chan served, 1)
 	startB := time.Now()
 	go func() { gotB <- r.artifact(rem, b) }()
-	var queued time.Time
-	select {
-	case queued = <-queuing:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the second fetch did not queue for the slot")
-	}
+	queued := next(t, "the second fetch to queue for the slot", queuing)
 	time.Sleep(200 * time.Millisecond) // the interval the slot stays held; the bound below is the measured one
 	released := time.Now()
 	close(release)
-	var sb served
-	select {
-	case sb = <-gotB:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the second tarball was not answered")
-	}
+	sb := next(t, "the answer of the second tarball", gotB)
 	endB := time.Now()
 	if sb.status != 200 {
 		t.Fatalf("the second tarball: %d (%v)", sb.status, sb.err)

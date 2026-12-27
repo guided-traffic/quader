@@ -30,11 +30,15 @@ func TestR_REPO_055_AClientNeverWaitsUnderTheBackgroundRulesOfAFlightItJoined(t 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	bg := make(chan error, 1)
+	pop := proxytest.Allowed()
 	go func() {
-		_, err := r.engine.Fill(ctx, r.bg(rem, "pkg/p/-/p-1.tgz", proxy.Artifact, 2, "job-1"))
+		rq := r.bg(rem, "pkg/p/-/p-1.tgz", proxy.Artifact, 2, "job-1")
+		rq.Populate = pop
+		_, err := r.engine.Fill(ctx, rq)
 		bg <- err
 	}()
-	time.Sleep(300 * time.Millisecond) // the background fetch waits for the window to end
+	// Past its populate check the background fetch waits for the window to end.
+	waitFor(t, "the background request to pass its populate check", slotsBound, func() bool { return pop.Asks() > 0 })
 
 	got := make(chan served, 1)
 	go func() { got <- r.artifact(rem, "pkg/p/-/p-1.tgz") }()
@@ -43,20 +47,15 @@ func TestR_REPO_055_AClientNeverWaitsUnderTheBackgroundRulesOfAFlightItJoined(t 
 		if s.status != 200 || string(s.body) != "p-body" {
 			t.Fatalf("%d %s", s.status, s.body)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second): // half the window: a client under the background rules waits for its end
 		t.Fatal("a client that asked for the item of a waiting background request waited under the background rules")
 	}
 	if n := up.Count("GET", "/pkg/p/-/p-1.tgz"); n != 1 {
 		t.Fatalf("the item was fetched %d times", n)
 	}
 	cancel()
-	select {
-	case err := <-bg:
-		if err == nil {
-			t.Fatal("the background request ran inside the window")
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("the background request did not end with the context of its pass")
+	if err := next(t, "the end of the background request with the context of its pass", bg); err == nil {
+		t.Fatal("the background request ran inside the window")
 	}
 	if n := up.Count("GET", "/pkg/p/-/p-1.tgz"); n != 1 {
 		t.Fatalf("the cancelled pass fetched on: %d requests", n)
@@ -79,7 +78,7 @@ func TestR_REPO_054_ABackgroundRequestThatJoinedAClientsFlightReadsAThrottlingAn
 
 	client := make(chan served, 1)
 	go func() { client <- r.artifact(rem, "pkg/hot/-/hot-1.tgz") }()
-	waitFor(t, "the client's fetch to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/pkg/hot/-/hot-1.tgz") == 1 })
+	waitFor(t, "the client's fetch to reach the upstream", slotsBound, func() bool { return up.Count("GET", "/pkg/hot/-/hot-1.tgz") == 1 })
 
 	_, err := r.fill(rem, "pkg/hot/-/hot-1.tgz", 2) // joins the client's flight
 	var wait *proxy.BackgroundWait

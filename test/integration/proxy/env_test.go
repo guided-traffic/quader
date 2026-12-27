@@ -919,6 +919,18 @@ func waitFor(t testing.TB, what string, within time.Duration, cond func() bool) 
 	t.Fatalf("%s did not happen within %s", what, within)
 }
 
+// next is the next value of a channel: the answer or the event a test waits for. slotsBound only ends a hung test.
+func next[T any](t testing.TB, what string, c <-chan T) T {
+	t.Helper()
+	select {
+	case v := <-c:
+		return v
+	case <-time.After(slotsBound):
+		t.Fatalf("%s did not happen within %s", what, slotsBound)
+		panic("unreachable")
+	}
+}
+
 // notifyState announces a change of a repository's upstream state the way the replica
 // that made it does (the change area upstream_state of R-ARCH-018), for a test that
 // changes the rows itself.

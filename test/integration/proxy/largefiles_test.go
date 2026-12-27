@@ -82,7 +82,7 @@ func TestR_REPO_078_AClientTakesALargeArtifactFromTheWorkersBackgroundDownload(t
 
 	background := make(chan error, 1)
 	go func() { _, err := worker.fill(rem, path, 1); background <- err }()
-	waitFor(t, "the worker's download to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/"+path) == 1 })
+	waitFor(t, "the worker's download to reach the upstream", slotsBound, func() bool { return up.Count("GET", "/"+path) == 1 })
 	up.Set("/"+path, proxytest.Route{Body: body, Type: "application/octet-stream"})
 
 	// Rule 1: the client's request finds the flight lock held by a background download, raises flight_takeover, and leads a fetch of
@@ -103,7 +103,7 @@ func TestR_REPO_078_AClientTakesALargeArtifactFromTheWorkersBackgroundDownload(t
 		if !errors.Is(err, proxy.ErrPreempted) {
 			t.Fatalf("the worker's download returned %v, want a pre-emption", err)
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(slotsBound):
 		t.Fatal("the worker did not pre-empt its download for the client")
 	}
 	// The take-over opens no yield window (Q-REPO-604): the worker's next background fill of the remote starts at once, where the
@@ -114,14 +114,14 @@ func TestR_REPO_078_AClientTakesALargeArtifactFromTheWorkersBackgroundDownload(t
 	if _, err := worker.fill(rem, other, 1); err != nil || time.Since(next) > 2*time.Second {
 		t.Fatalf("the worker's next background fill: %v after %v, want it stored at once", err, time.Since(next))
 	}
-	waitFor(t, "the client's first byte", 2*time.Second, func() bool { _, first := w.got(); return !first.IsZero() })
+	waitFor(t, "the client's first byte", slotsBound, func() bool { _, first := w.got(); return !first.IsZero() })
 	if _, first := w.got(); first.Sub(start) > 2*time.Second {
 		t.Fatalf("the client's first byte came after %v", first.Sub(start))
 	}
 
 	// Rule 2: the address fixes the SHA-256 the body is verified against, so the client holds the whole body while the commit is held.
-	waitFor(t, "the client's commit to be held", 5*time.Second, func() bool { return gate.count() == 1 })
-	waitFor(t, "the client's last byte before the commit", 2*time.Second, func() bool { n, _ := w.got(); return n == len(body) })
+	waitFor(t, "the client's commit to be held", slotsBound, func() bool { return gate.count() == 1 })
+	waitFor(t, "the client's last byte before the commit", slotsBound, func() bool { n, _ := w.got(); return n == len(body) })
 	select {
 	case err := <-done:
 		t.Fatalf("the client's request ended before the commit was let go: %v", err)
@@ -215,7 +215,7 @@ func TestR_REPO_078_ARangeOfAFileAWorkerDownloadsWaitsForTheDownload(t *testing.
 	worker := e.newReplica("worker", replicaOpts{signals: true, downloads: got})
 	background := make(chan error, 1)
 	go func() { _, err := worker.fill(rem, path, 1); background <- err }()
-	waitFor(t, "the worker's download to begin", 5*time.Second, func() bool { return got.n.Load() > 0 })
+	waitFor(t, "the worker's download to begin", slotsBound, func() bool { return got.n.Load() > 0 })
 
 	w := newStreamed()
 	done := make(chan error, 1)
@@ -225,7 +225,7 @@ func TestR_REPO_078_ARangeOfAFileAWorkerDownloadsWaitsForTheDownload(t *testing.
 		rq := clients.request(rem, path, proxy.Artifact, func(rq *proxy.Request) { rq.Serve = clients.serveFunc() })
 		done <- clients.engine.Artifact(context.Background(), rq, w, r)
 	}()
-	waitFor(t, "the client's wait to be renewed", 30*time.Second, func() bool { return flights.n.Load() > 0 })
+	waitFor(t, "the client's wait to be renewed", slotsBound, func() bool { return flights.n.Load() > 0 })
 	close(renewed)
 	if err := <-background; err != nil {
 		t.Fatalf("the worker's download: %v", err)
@@ -269,12 +269,12 @@ func TestR_REPO_078_AWorkerThatDiesWhileAClientWaitsHoldsItNoLonger(t *testing.T
 	worker := e.newReplica("worker", replicaOpts{signals: true, downloads: got})
 	background := make(chan error, 1)
 	go func() { _, err := worker.fill(rem, path, 1); background <- err }()
-	waitFor(t, "the worker's download to be almost done", 5*time.Second, func() bool { return got.n.Load() == almost })
+	waitFor(t, "the worker's download to be almost done", slotsBound, func() bool { return got.n.Load() == almost })
 
 	answer := make(chan served, 1)
 	go func() { answer <- clients.artifact(rem, path) }()
 	admin, key := e.valkeyAdmin(clients), e.lockKey(rem, path, "")
-	waitFor(t, "the worker to let the client wait", 5*time.Second, func() bool {
+	waitFor(t, "the worker to let the client wait", slotsBound, func() bool {
 		ttl, err := admin.Do(t.Context(), admin.B().Pttl().Key(key).Build()).AsInt64()
 		return err == nil && ttl > 0 && ttl <= 1000
 	})

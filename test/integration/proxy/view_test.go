@@ -88,9 +88,9 @@ func TestViewReadsWhatTheEngineStored(t *testing.T) {
 		r := r.at(t)
 		_ = r.metadata(rem, "pkg/busy2") // a second path: one path counts once (Q-REPO-498)
 		_ = r.metadata(rem, "pkg/busy")
-		waitFor(t, "the circuit to open", 2*time.Second, func() bool { return r.metric("quader_remote_upstream_up", "repo", "view") == 0 })
+		waitFor(t, "the circuit to open", slotsBound, func() bool { return r.metric("quader_remote_upstream_up", "repo", "view") == 0 })
 		var peek proxy.Peek
-		waitFor(t, "the view to see the open circuit", 5*time.Second, func() bool {
+		waitFor(t, "the view to see the open circuit", slotsBound, func() bool {
 			var err error
 			if peek, err = view.Peek(ctx, rem, "pkg/other", ""); err != nil {
 				t.Fatal(err)

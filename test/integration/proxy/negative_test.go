@@ -106,7 +106,7 @@ func TestNegativeCache(t *testing.T) {
 		if _, err := a.invSvc.Invalidate(context.Background(), repository.Caller{}, rem.Repo, "", "negative"); err != nil {
 			t.Fatal(err)
 		}
-		waitFor(t, "the invalidation on the other replica", 5*time.Second, func() bool {
+		waitFor(t, "the invalidation on the other replica", slotsBound, func() bool {
 			return !b.inv.NegativeValid(rem.ID(), "pkg/late", time.Now().Add(-time.Second))
 		})
 		if s := a.metadata(rem, "pkg/late"); s.status != 200 {

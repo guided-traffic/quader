@@ -322,7 +322,7 @@ func TestProbe(t *testing.T) {
 			t.Fatalf("%v", got)
 		}
 		_ = probe("pkg/busy2") // a second path: one path counts once (Q-REPO-498)
-		waitFor(t, "the circuit to open", 2*time.Second, func() bool { return r.metric("quader_remote_upstream_up", "repo", "probe") == 0 })
+		waitFor(t, "the circuit to open", slotsBound, func() bool { return r.metric("quader_remote_upstream_up", "repo", "probe") == 0 })
 		before := up.Total()
 		res := probe("pkg/there")
 		if res.Outcome != proxy.Undetermined || res.RetryAfter <= 0 || up.Total() != before {

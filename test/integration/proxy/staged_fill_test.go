@@ -11,7 +11,6 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"testing"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/config"
@@ -37,7 +36,7 @@ func (e *env) stagingReplica(name string) *replica {
 // nothingStaged fails the test while a fill's session row or a multipart upload of the test's prefix is left.
 func (e *env) nothingStaged(t *testing.T) {
 	t.Helper()
-	waitFor(t, "the staged fill's session to end", 10*time.Second, func() bool {
+	waitFor(t, "the staged fill's session to end", slotsBound, func() bool {
 		return e.number("SELECT count(*) FROM upload_sessions WHERE origin = 'fill'") == 0
 	})
 	ups, err := e.obj.ListMultipart(context.Background(), blob.UploadsPrefix(e.s3.Connections[0].KeyPrefix()))

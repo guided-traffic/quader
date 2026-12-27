@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -188,7 +189,7 @@ func TestFillHook(t *testing.T) {
 		}()
 		select {
 		case <-entered:
-		case <-time.After(20 * time.Second):
+		case <-time.After(slotsBound):
 			t.Fatal("the hook never ran")
 		}
 		time.Sleep(400 * time.Millisecond)
@@ -207,8 +208,19 @@ func TestFillHook(t *testing.T) {
 	t.Run("R-NUGET-015 the control: an artifact without a hook streams to the leader while it is fetched", func(t *testing.T) {
 		e := newEnv(t)
 		up := e.upstream()
-		up.Set("/"+path, proxytest.Route{Body: tarball, Type: "application/octet-stream", Chunk: 40_000, ChunkDelay: 150 * time.Millisecond})
-		rem := e.remote("hook-control", up)
+		rest := newGate(t) // the upstream holds the second half until the observer saw the first byte
+		up.Set("/"+path, proxytest.Route{Handler: func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Header().Set("Content-Length", strconv.Itoa(len(tarball)))
+			_, _ = w.Write(tarball[:len(tarball)/2])
+			w.(http.Flusher).Flush()
+			select {
+			case <-rest.open:
+				_, _ = w.Write(tarball[len(tarball)/2:])
+			case <-r.Context().Done():
+			}
+		}})
+		rem := e.remote("hook-control", up, patientUpstream)
 		r := e.newReplica("a", replicaOpts{})
 		w := newWatchedWriter()
 		done := make(chan error, 1)
@@ -218,7 +230,7 @@ func TestFillHook(t *testing.T) {
 			rq.Serve, rq.Arriving = r.serveFunc(), arrivingAnswer(req)
 			done <- r.engine.Artifact(context.Background(), rq, w, req)
 		}()
-		waitFor(t, "the first byte before the transfer ends", 5*time.Second, w.reached)
+		waitFor(t, "the first byte before the transfer ends", slotsBound, w.reached)
 		select {
 		case err := <-done:
 			if err != nil {
@@ -227,6 +239,7 @@ func TestFillHook(t *testing.T) {
 			t.Fatal("the request ended before the observer saw the first byte arrive early; the control proves nothing")
 		default:
 		}
+		rest.release()
 		if err := <-done; err != nil {
 			t.Fatal(err)
 		}
@@ -396,7 +409,7 @@ func TestDiscoveryDocument(t *testing.T) {
 			if s.status != 200 || !bytes.Equal(s.body, tarball) {
 				t.Fatalf("%d (%v)", s.status, s.err)
 			}
-		case <-time.After(20 * time.Second):
+		case <-time.After(slotsBound):
 			t.Fatal("the fetch waits for its own slot")
 		}
 	})

@@ -110,7 +110,7 @@ func (e *env) certificateReplica(t *testing.T, bundle string, hosts ...string) (
 	if err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+	for deadline := time.Now().Add(slotsBound); ; time.Sleep(20 * time.Millisecond) {
 		if _, err := snap.Certificate("partner"); err == nil {
 			return r, store
 		}

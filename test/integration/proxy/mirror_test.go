@@ -7,10 +7,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http"
 	"net/url"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -39,29 +37,6 @@ func (r *replica) fill(rem proxy.Remote, path string, ceiling int) (proxy.FillOu
 	return r.engine.Fill(context.Background(), r.bg(rem, path, proxy.Artifact, ceiling, "job-1"))
 }
 
-// held tracks the requests the upstream holds open: a handler that waits until its request is cancelled or its delay is over.
-type held struct{ cur, peak atomic.Int64 }
-
-func (h *held) route(delay time.Duration) proxytest.Route {
-	return proxytest.Route{Handler: func(w http.ResponseWriter, r *http.Request) {
-		n := h.cur.Add(1)
-		for {
-			p := h.peak.Load()
-			if n <= p || h.peak.CompareAndSwap(p, n) {
-				break
-			}
-		}
-		defer h.cur.Add(-1)
-		select {
-		case <-time.After(delay):
-		case <-r.Context().Done():
-			return
-		}
-		w.Header().Set("Content-Type", "application/octet-stream")
-		_, _ = w.Write([]byte("tarball"))
-	}}
-}
-
 func histogramSum(r *replica, name, repo string) float64 {
 	mfs, err := r.reg.Gather()
 	if err != nil {
@@ -83,14 +58,17 @@ func histogramSum(r *replica, name, repo string) float64 {
 func TestR_REPO_055_AClientFetchPreemptsABackgroundFetchOnOneReplica(t *testing.T) {
 	e := newEnv(t)
 	up := e.upstream()
-	h := &held{}
-	up.Set("/pkg/bg/-/bg-1.tgz", h.route(3*time.Second))
-	up.Set("/pkg/c1/-/c1-1.tgz", h.route(2*time.Second))
+	// The upstream holds the background fetch and the first client fetch, so no slot comes free by a fetch that ends: the second client
+	// fetch is served from the slot of the pre-empted one.
+	h := newGate(t)
+	up.Set("/pkg/bg/-/bg-1.tgz", h.route())
+	up.Set("/pkg/c1/-/c1-1.tgz", h.route())
 	up.Set("/pkg/c2/-/c2-1.tgz", proxytest.Route{Body: []byte("c2"), Type: "application/octet-stream"})
 	// maxConcurrentFetches 2: the background share is B = 1.
-	rem := e.remote("pre", up, func(s *repository.RemoteSettings) { s.Limits.MaxConcurrentFetches = 2 })
-	r := e.newReplica("a", replicaOpts{})
+	rem := e.remote("pre", up, func(s *repository.RemoteSettings) { s.Limits.MaxConcurrentFetches, s.ReadTimeoutMs = 2, patientRead })
+	r := e.newReplica("a", replicaOpts{proxy: patient})
 	ceiling := proxy.BackgroundShare(2, 4)
+	first := make(chan served, 1)
 
 	t.Run("R-REPO-055 the second client fetch pre-empts the background fetch, waits less than 50 ms for its slot and nothing of the pre-empted fetch is stored", func(t *testing.T) {
 		e := e.at(t)
@@ -99,23 +77,20 @@ func TestR_REPO_055_AClientFetchPreemptsABackgroundFetchOnOneReplica(t *testing.
 		}
 		done := make(chan error, 1)
 		go func() { _, err := r.fill(rem, "pkg/bg/-/bg-1.tgz", ceiling); done <- err }()
-		waitFor(t, "the background fetch to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/pkg/bg/-/bg-1.tgz") == 1 })
-		go r.artifact(rem, "pkg/c1/-/c1-1.tgz")
-		waitFor(t, "the first client fetch to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/pkg/c1/-/c1-1.tgz") == 1 })
+		waitFor(t, "the background fetch to reach the upstream", slotsBound, func() bool { return up.Count("GET", "/pkg/bg/-/bg-1.tgz") == 1 })
+		go func() { first <- r.artifact(rem, "pkg/c1/-/c1-1.tgz") }()
+		waitFor(t, "the first client fetch to reach the upstream", slotsBound, func() bool { return up.Count("GET", "/pkg/c1/-/c1-1.tgz") == 1 })
 
 		if s := r.artifact(rem, "pkg/c2/-/c2-1.tgz"); s.status != 200 || string(s.body) != "c2" {
 			t.Fatalf("the second client fetch: %d %s", s.status, s.body)
 		}
+		// The time is the criterion's (R-REPO-055): the client fetch takes the pre-empted one's slot in the same step, in memory, and
+		// queues for nothing the machine has to do first.
 		if wait := histogramSum(r, "quader_remote_fetch_queue_wait_seconds", "pre"); wait > 0.05 {
 			t.Fatalf("the client fetches waited %.3f s for their slots in all", wait)
 		}
-		select {
-		case err := <-done:
-			if !errors.Is(err, proxy.ErrPreempted) {
-				t.Fatalf("the pre-empted fetch returned %v", err)
-			}
-		case <-time.After(2 * time.Second):
-			t.Fatal("the background fetch was not pre-empted")
+		if err := next(t, "the end of the background fetch, which the upstream holds", done); !errors.Is(err, proxy.ErrPreempted) {
+			t.Fatalf("the pre-empted fetch returned %v", err)
 		}
 		if n := e.number("SELECT count(*) FROM remote_cache_entries WHERE path = 'pkg/bg/-/bg-1.tgz'") +
 			e.number("SELECT count(*) FROM items WHERE path = 'pkg/bg/-/bg-1.tgz'"); n != 0 {
@@ -131,7 +106,10 @@ func TestR_REPO_055_AClientFetchPreemptsABackgroundFetchOnOneReplica(t *testing.
 
 	t.Run("R-REPO-055 the pre-empted item is fetched again later and stored once", func(t *testing.T) {
 		e := e.at(t)
-		waitFor(t, "the first client fetch to end", 6*time.Second, func() bool { return h.cur.Load() == 0 })
+		h.release()
+		if s := next(t, "the end of the first client fetch", first); s.status != 200 {
+			t.Fatalf("the first client fetch: %d (%v)", s.status, s.err)
+		}
 		up.Set("/pkg/bg/-/bg-1.tgz", proxytest.Route{Body: []byte("bg-body"), Type: "application/octet-stream"})
 		out, err := r.fill(rem, "pkg/bg/-/bg-1.tgz", ceiling)
 		if err != nil || out.Present || out.Bytes != int64(len("bg-body")) {
@@ -157,17 +135,17 @@ func TestR_REPO_055_AClientFetchPreemptsABackgroundFetchOnOneReplica(t *testing.
 func TestR_REPO_055_AClientOnAnotherReplicaMakesTheBackgroundYieldThroughTheSignal(t *testing.T) {
 	e := newEnv(t)
 	up := e.upstream()
-	h := &held{}
+	h := newGate(t) // the upstream holds every fetch to the end of the test: no slot comes free by a fetch that ends
 	for _, name := range []string{"b1", "b2"} {
-		up.Set("/pkg/"+name+"/-/"+name+"-1.tgz", h.route(8*time.Second))
+		up.Set("/pkg/"+name+"/-/"+name+"-1.tgz", h.route())
 	}
 	for i := range 9 {
-		up.Set("/pkg/c"+string(rune('0'+i))+"/-/c"+string(rune('0'+i))+"-1.tgz", h.route(10*time.Second))
+		up.Set("/pkg/c"+string(rune('0'+i))+"/-/c"+string(rune('0'+i))+"-1.tgz", h.route())
 	}
 	// maxConcurrentFetches 8: B = 2. The replica that serves clients and the one that runs the pass share the installation's
 	// Valkey, and only the signal reaches from the first to the second.
-	rem := e.remote("yield", up, func(s *repository.RemoteSettings) { s.Limits.MaxConcurrentFetches = 8 })
-	clientSide := e.newReplica("clients", replicaOpts{signals: true})
+	rem := e.remote("yield", up, func(s *repository.RemoteSettings) { s.Limits.MaxConcurrentFetches, s.ReadTimeoutMs = 8, patientRead })
+	clientSide := e.newReplica("clients", replicaOpts{signals: true, proxy: patient})
 	passSide := e.newReplica("pass", replicaOpts{signals: true})
 	ceiling := proxy.BackgroundShare(8, 4)
 	if ceiling != 2 {
@@ -178,27 +156,25 @@ func TestR_REPO_055_AClientOnAnotherReplicaMakesTheBackgroundYieldThroughTheSign
 	for _, name := range []string{"b1", "b2"} {
 		go func() { _, err := passSide.fill(rem, "pkg/"+name+"/-/"+name+"-1.tgz", ceiling); results <- err }()
 	}
-	waitFor(t, "both background fetches to reach the upstream", 5*time.Second, func() bool { return h.cur.Load() == 2 })
+	waitFor(t, "both background fetches to reach the upstream", slotsBound, func() bool { return h.held.Load() == 2 })
+	clients := make(chan served, 9)
 	for i := range 8 {
-		go clientSide.artifact(rem, "pkg/c"+string(rune('0'+i))+"/-/c"+string(rune('0'+i))+"-1.tgz")
+		go func() {
+			clients <- clientSide.artifact(rem, "pkg/c"+string(rune('0'+i))+"/-/c"+string(rune('0'+i))+"-1.tgz")
+		}()
 	}
-	waitFor(t, "eight client fetches to take the client replica's slots", 5*time.Second, func() bool { return h.cur.Load() == 10 })
+	waitFor(t, "eight client fetches to take the client replica's slots", slotsBound, func() bool { return h.held.Load() == 10 })
 	if w := histogramSum(clientSide, "quader_remote_fetch_queue_wait_seconds", "yield"); w > 0.5 {
 		t.Fatalf("the eight client fetches waited %.2f s for slots", w)
 	}
 
-	go clientSide.artifact(rem, "pkg/c8/-/c8-1.tgz") // the ninth waits for a slot and raises the signal
+	go func() { clients <- clientSide.artifact(rem, "pkg/c8/-/c8-1.tgz") }() // the ninth waits for a slot and raises the signal
 	for range 2 {
-		select {
-		case err := <-results:
-			if !errors.Is(err, proxy.ErrPreempted) {
-				t.Fatalf("a background fetch returned %v, want a pre-emption", err)
-			}
-		case <-time.After(3 * time.Second):
-			t.Fatal("the process that runs the pass did not pre-empt its background fetches after the signal")
+		if err := next(t, "the pre-emption of a background fetch after the signal", results); !errors.Is(err, proxy.ErrPreempted) {
+			t.Fatalf("a background fetch returned %v, want a pre-emption", err)
 		}
 	}
-	waitFor(t, "the upstream to hold at most eight connections", time.Second, func() bool { return h.cur.Load() <= 8 })
+	waitFor(t, "the upstream to hold at most eight connections", slotsBound, func() bool { return h.held.Load() <= 8 })
 
 	// The pass starts nothing for 30 s after the signal: a new background fetch waits.
 	up.Set("/pkg/late/-/late-1.tgz", proxytest.Route{Body: []byte("late"), Type: "application/octet-stream"})
@@ -209,6 +185,12 @@ func TestR_REPO_055_AClientOnAnotherReplicaMakesTheBackgroundYieldThroughTheSign
 	}
 	if up.Count("GET", "/pkg/late/-/late-1.tgz") != 0 {
 		t.Fatal("the upstream saw a background request in the window of the signal")
+	}
+	h.release()
+	for range 9 {
+		if s := next(t, "the answer of a client", clients); s.status != 200 {
+			t.Fatalf("a client: %d (%v)", s.status, s.err)
+		}
 	}
 }
 
@@ -316,7 +298,7 @@ func TestR_REPO_054_ABackgroundRequestNeitherMovesNorResetsTheCircuit(t *testing
 
 	t.Run("R-REPO-054 a background success after the open period does not reset the circuit; a client's does", func(t *testing.T) {
 		e := e.at(t)
-		waitFor(t, "the open period to pass", 5*time.Second, func() bool {
+		waitFor(t, "the open period to pass", slotsBound, func() bool {
 			pk, _ := r.engine.Peek(context.Background(), rem, "pkg/fine/-/f-1.tgz", "")
 			return pk.CircuitOpenFor == 0
 		})

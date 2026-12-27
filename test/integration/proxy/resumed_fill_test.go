@@ -106,6 +106,19 @@ func staging(s *config.Storage) {
 	s.Spool.MaxBytes = 1 << 30
 }
 
+// askedContext closes asked when its deadline is read: the shutdown reads it to share its time out right after it has told the staged
+// fills to end at their part.
+type askedContext struct {
+	context.Context
+	asked chan struct{}
+	once  sync.Once
+}
+
+func (c *askedContext) Deadline() (time.Time, bool) {
+	c.once.Do(func() { close(c.asked) })
+	return c.Context.Deadline()
+}
+
 // TestR_STOR_118_AFillADrainCutIsContinuedByAnotherReplica: a replica that shuts down in the second part of a client's fill ends that part
 // and leaves its stage; another replica fetches the third part alone, checks the SHA-256 of the whole file and stores it.
 func TestR_STOR_118_AFillADrainCutIsContinuedByAnotherReplica(t *testing.T) {
@@ -126,15 +139,15 @@ func TestR_STOR_118_AFillADrainCutIsContinuedByAnotherReplica(t *testing.T) {
 
 	first := make(chan served, 1)
 	go func() { first <- a.artifact(rem, path, verified) }()
-	waitFor(t, "the fill to be in its second part", 10*time.Second, func() bool { return tra.read.Load() == int64(f.first) })
-	quiet := make(chan struct{})
+	waitFor(t, "the fill to be in its second part", slotsBound, func() bool { return tra.read.Load() == int64(f.first) })
+	quiet, told := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(quiet)
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), slotsBound)
 		defer cancel()
-		a.engine.Quiesce(ctx)
+		a.engine.Quiesce(&askedContext{Context: ctx, asked: told})
 	}()
-	time.Sleep(50 * time.Millisecond) // the shutdown has told the fill to end at its part
+	next(t, "the shutdown to tell the fill to end at its part", told)
 	f.let()
 	if s := <-first; s.status == http.StatusOK && !s.aborted {
 		t.Fatalf("the cut fill answered its client as complete: %d bytes", len(s.body))
@@ -176,7 +189,7 @@ func TestR_STOR_118_APreemptedBackgroundFillIsContinuedByTheClient(t *testing.T)
 
 	background := make(chan error, 1)
 	go func() { _, err := worker.fill(rem, path, 1); background <- err }()
-	waitFor(t, "the first part to be staged", 10*time.Second, func() bool { _, received := e.stages(); return received == stagedPart })
+	waitFor(t, "the first part to be staged", slotsBound, func() bool { _, received := e.stages(); return received == stagedPart })
 
 	w := newStreamed()
 	rq := clients.request(rem, path, proxy.Artifact, func(rq *proxy.Request) { rq.Serve = clients.serveFunc() })

@@ -116,18 +116,31 @@ func TestR_REPO_025_APassThatJoinsAClientsRefillThatLeftTheItemLostIsNotPresent(
 	const path = "pkg/-/pkg-2.0.0.tgz"
 	up := e.upstream()
 	up.Set("/"+path, proxytest.Route{Body: bytes.Repeat([]byte("a"), 8192), Type: "application/octet-stream"})
-	rem := e.remote("lost-joined", up)
+	rem := e.remote("lost-joined", up, patientUpstream)
 	a := e.newReplica("a", replicaOpts{})
 	if s := a.artifact(rem, path); s.status != 200 {
 		t.Fatalf("fill: %d (%v)", s.status, s.err)
 	}
 	e.loseObject(e.itemDigest("lost-joined", path))
-	// The upstream serves other bytes, slowly: the pass joins the client's refill while it runs.
-	up.Set("/"+path, proxytest.Route{Body: bytes.Repeat([]byte("b"), 8192), Type: "application/octet-stream", Delay: 1500 * time.Millisecond})
+	// The upstream serves other bytes and holds the client's refill until the pass has joined it.
+	g := newGate(t)
+	up.Set("/"+path, g.routeOf(bytes.Repeat([]byte("b"), 8192)))
 	client := make(chan served, 1)
 	go func() { client <- a.artifact(rem, path) }()
-	time.Sleep(500 * time.Millisecond) // the client's refill holds the flight for 1.5 s
-	out, err := a.fill(rem, path, 2)
+	waitFor(t, "the client's refill to reach the upstream", slotsBound, func() bool { return g.held.Load() == 1 })
+	pop := proxytest.Allowed()
+	rq := a.bg(rem, path, proxy.Artifact, 2, "job-1")
+	rq.Populate = pop
+	var out proxy.FillOutcome
+	filled := make(chan error, 1)
+	go func() {
+		var err error
+		out, err = a.engine.Fill(context.Background(), rq)
+		filled <- err
+	}()
+	waitFor(t, "the pass to pass its populate check, the last step before it joins the refill", slotsBound, func() bool { return pop.Asks() > 0 })
+	g.release()
+	err := next(t, "the end of the pass's fill", filled)
 	if err == nil || out.Present {
 		t.Fatalf("the pass that joined the refill: %+v %v, want a failure of the item (Q-REPO-205)", out, err)
 	}

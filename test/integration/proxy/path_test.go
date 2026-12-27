@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/proxy/proxytest"
@@ -98,7 +97,7 @@ func TestRequestOrder(t *testing.T) {
 	// An open circuit: one counted failure opens it (threshold 1).
 	up.Set("/pkg/other", proxytest.Route{Status: 503})
 	_ = r.metadata(rem, "pkg/other")
-	waitFor(t, "the circuit to open", 5*time.Second, func() bool { return r.metric("quader_remote_upstream_up", "repo", "order") == 0 })
+	waitFor(t, "the circuit to open", slotsBound, func() bool { return r.metric("quader_remote_upstream_up", "repo", "order") == 0 })
 
 	offline := rem
 	offline.Settings.Availability.Mode = repository.AvailabilityOffline

@@ -120,7 +120,7 @@ func TestR_REPO_037_ARemoteReachesItsUpstreamThroughTheNamedProxy(t *testing.T) 
 	// await waits until the replica's snapshot shows what the change area announced.
 	await := func(what string, ok func() bool) {
 		t.Helper()
-		for deadline := time.Now().Add(5 * time.Second); !ok(); time.Sleep(20 * time.Millisecond) {
+		for deadline := time.Now().Add(slotsBound); !ok(); time.Sleep(20 * time.Millisecond) {
 			if time.Now().After(deadline) {
 				t.Fatalf("the snapshot did not follow: %s", what)
 			}

@@ -58,7 +58,7 @@ func TestCircuit(t *testing.T) {
 		}
 		asked := up.Total()
 		for _, r := range []*replica{a, b} {
-			waitFor(t, r.name+" to hold the circuit open", 2*time.Second, func() bool {
+			waitFor(t, r.name+" to hold the circuit open", slotsBound, func() bool {
 				return r.metric("quader_remote_upstream_up", "repo", "circuit") == 0
 			})
 		}
@@ -81,7 +81,7 @@ func TestCircuit(t *testing.T) {
 
 		t.Run("R-REPO-029 a failed probe reopens the circuit, also on a path that failed before", func(t *testing.T) {
 			e := e.at(t)
-			waitFor(t, "the open period to pass", 5*time.Second, func() bool {
+			waitFor(t, "the open period to pass", slotsBound, func() bool {
 				return a.metadata(rem, "pkg/cached").cacheStatus() != "quader; hit; detail=served-stale"
 			})
 			if n := e.number("SELECT consecutive_failures FROM remote_upstream_state"); n != 6 {
@@ -96,13 +96,13 @@ func TestCircuit(t *testing.T) {
 			b := b.at(t)
 			e := e.at(t)
 			up.Set("/pkg/cached", proxytest.Route{Body: []byte(`{"name":"cached","v":2}`), Type: "application/json", ETag: `"c2"`})
-			waitFor(t, "the open period to pass", 5*time.Second, func() bool {
+			waitFor(t, "the open period to pass", slotsBound, func() bool {
 				return a.metadata(rem, "pkg/cached").cacheStatus() != "quader; hit; detail=served-stale"
 			})
 			if s := a.metadata(rem, "pkg/cached"); s.status != 200 || !strings.Contains(string(s.body), `"v":2`) {
 				t.Fatalf("%d %s", s.status, s.body)
 			}
-			waitFor(t, "b to see the circuit closed", 2*time.Second, func() bool { return b.metric("quader_remote_upstream_up", "repo", "circuit") == 1 })
+			waitFor(t, "b to see the circuit closed", slotsBound, func() bool { return b.metric("quader_remote_upstream_up", "repo", "circuit") == 1 })
 			if n := e.number("SELECT consecutive_failures FROM remote_upstream_state"); n != 0 {
 				t.Fatalf("consecutive_failures = %d after a success", n)
 			}
@@ -142,12 +142,12 @@ func TestCircuit(t *testing.T) {
 		if s.status != 503 || s.header.Get("Retry-After") == "" {
 			t.Fatalf("%d %v", s.status, s.header)
 		}
-		waitFor(t, "the circuit to open", 2*time.Second, func() bool { return a.metric("quader_remote_upstream_up", "repo", "circuit-429") == 0 })
+		waitFor(t, "the circuit to open", slotsBound, func() bool { return a.metric("quader_remote_upstream_up", "repo", "circuit-429") == 0 })
 		before := up.Total()
 		if s := a.metadata(rem, "pkg/other"); s.status != 503 || up.Total() != before {
 			t.Fatalf("%d, %d requests", s.status, up.Total()-before)
 		}
-		waitFor(t, "the Retry-After (2 s, not the 300 s period) to pass", 6*time.Second, func() bool {
+		waitFor(t, "the Retry-After (2 s, not the 300 s period) to pass", slotsBound, func() bool {
 			up.Set("/pkg/other", proxytest.Route{Body: []byte("{}"), Type: "application/json"})
 			return a.metadata(rem, "pkg/other").status == 200
 		})
@@ -256,7 +256,7 @@ func TestGonePackages(t *testing.T) {
 
 	t.Run("R-REPO-029 an artifact the cache does not hold answers 404 on both replicas within 2 s, and the upstream is not asked for it", func(t *testing.T) {
 		for _, r := range []*replica{a, b} {
-			// A HEAD stores nothing: before the mark reached the replica it is the upstream's answer.
+			// The 2 s are the promise the test is about. A HEAD stores nothing: before the mark reached the replica it is the upstream's answer.
 			waitFor(t, r.name+" to know the mark", 2*time.Second, func() bool {
 				return r.artifactWith(rem, http.MethodHead, "pkg/gone/-/gone-2.0.0.tgz", nil).status == 404
 			})

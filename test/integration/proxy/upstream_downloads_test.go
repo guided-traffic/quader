@@ -170,7 +170,7 @@ func TestR_OPS_050_TwoReplicasShowOneRunningDownload(t *testing.T) {
 		go func() { done <- a.artifact(rem, "pkg/held/-/held-1.tgz") }()
 
 		var got fills.Entry
-		waitFor(t, "the running download with a speed", 10*time.Second, func() bool {
+		waitFor(t, "the running download with a speed", slotsBound, func() bool {
 			pubA.Tick(ctx)
 			v, err := storeB.ReadUpstreamDownloads(ctx)
 			if err != nil || len(v.Live) != 1 || len(v.Live[0].Downloads) != 1 {

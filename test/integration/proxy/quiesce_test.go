@@ -69,12 +69,12 @@ func quiescedWaiter(t *testing.T, name string, fn func(b *replica, rem proxy.Rem
 	a := e.newReplica("a", replicaOpts{})
 	b := e.newReplica("b", replicaOpts{flights: func(l kv.FlightLock) kv.FlightLock { fl.FlightLock = l; return fl }})
 	go a.artifact(rem, path)
-	waitFor(t, "a's fetch to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/"+path) == 1 })
+	waitFor(t, "a's fetch to reach the upstream", slotsBound, func() bool { return up.Count("GET", "/"+path) == 1 })
 	done := make(chan struct{})
 	go func() { defer close(done); fn(b, rem, path) }()
 	select {
 	case <-fl.entered:
-	case <-time.After(10 * time.Second):
+	case <-time.After(slotsBound):
 		t.Fatal("b did not wait for the holder's flight")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -82,7 +82,7 @@ func quiescedWaiter(t *testing.T, name string, fn func(b *replica, rem proxy.Rem
 	cancel()
 	select {
 	case <-done:
-	case <-time.After(10 * time.Second):
+	case <-time.After(slotsBound):
 		t.Fatal("b's request did not end at Quiesce")
 	}
 	return up, path
@@ -134,7 +134,7 @@ func TestR_REPO_053_AFillInTheChecksOfItsFlightAnswersShuttingDownAtQuiesce(t *t
 	}()
 	select {
 	case <-br.entered:
-	case <-time.After(10 * time.Second):
+	case <-time.After(slotsBound):
 		t.Fatal("the fill did not reach the checks of its flight")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -145,7 +145,7 @@ func TestR_REPO_053_AFillInTheChecksOfItsFlightAnswersShuttingDownAtQuiesce(t *t
 		if !isShuttingDownErr(err) {
 			t.Fatalf("the fill answered %v, want code %s", err, errs.CodeShuttingDown)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(slotsBound):
 		t.Fatal("the fill did not end at Quiesce")
 	}
 	if n := up.Count("GET", "/"+path); n != 0 {

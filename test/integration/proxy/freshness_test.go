@@ -80,7 +80,7 @@ func TestFreshness(t *testing.T) {
 		if took < 800*time.Millisecond || took > 2*time.Second {
 			t.Fatalf("the stale copy came after %s, want about the refresh timeout of 1 s", took)
 		}
-		waitFor(t, "the detached refresh to store the new document", 10*time.Second, func() bool {
+		waitFor(t, "the detached refresh to store the new document", slotsBound, func() bool {
 			return strings.HasPrefix(r.metadata(rem, "pkg/slow").cacheStatus(), "quader; hit; ttl=")
 		})
 		if s := r.metadata(rem, "pkg/slow"); string(s.body) != `{"v":2}` {

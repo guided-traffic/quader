@@ -93,8 +93,10 @@ type concurrency struct {
 	deadline  time.Time
 }
 
-// slotsBound is the upper bound of every wait of a test that queues fetches for a slot: it only ends a hung test. The replicas' queue
-// timeout and the upstream's read timeout of the test are longer, so that neither ends a request the test still waits for.
+// slotsBound is the upper bound of the area's waits for a state: it only ends a hung test, so a loaded machine makes a test late and
+// never red. A wait whose bound is a time the product promises names that time instead. Where a test queues fetches for a slot or holds
+// the upstream back, the replicas' queue timeout (patient) and the upstream's read timeout (patientRead) are longer, so that neither ends
+// a request the test still waits for.
 const slotsBound = 60 * time.Second
 
 // expect makes the requests that enter from now on wait until n of them are in the upstream at once; 0 lets them through.
@@ -152,7 +154,10 @@ func newGate(t *testing.T) *gate {
 func (g *gate) release() { g.once.Do(func() { close(g.open) }) }
 
 // route answers "x" once the gate is open.
-func (g *gate) route() proxytest.Route {
+func (g *gate) route() proxytest.Route { return g.routeOf([]byte("x")) }
+
+// routeOf answers body once the gate is open.
+func (g *gate) routeOf(body []byte) proxytest.Route {
 	return proxytest.Route{Handler: func(w http.ResponseWriter, r *http.Request) {
 		g.held.Add(1)
 		defer g.held.Add(-1)
@@ -162,12 +167,15 @@ func (g *gate) route() proxytest.Route {
 			return
 		}
 		w.Header().Set("Content-Type", "application/octet-stream")
-		_, _ = w.Write([]byte("x"))
+		_, _ = w.Write(body)
 	}}
 }
 
-// patientRead is the upstream's read timeout of the remotes of TestFetchSlots, longer than slotsBound.
+// patientRead is the upstream's read timeout of a remote whose upstream a test holds back, longer than slotsBound.
 var patientRead = 2 * int(slotsBound/time.Millisecond)
+
+// patientUpstream gives a remote the read timeout patientRead.
+func patientUpstream(s *repository.RemoteSettings) { s.ReadTimeoutMs = patientRead }
 
 // patient is the replicas' queue timeout of a test whose queued fetches are all to be served, longer than slotsBound.
 func patient(p *config.Proxy) { p.QueueTimeoutSeconds = 2 * int(slotsBound/time.Second) }

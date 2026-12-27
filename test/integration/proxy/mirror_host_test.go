@@ -129,7 +129,7 @@ func TestR_REPO_057_AFillOfTheMirrorWritesThePopulateEventWithTheSystemAsActorAn
 		if err != nil || res.Present || res.Bytes != int64(len("tarball-a")) {
 			t.Fatalf("%+v %v", res, err)
 		}
-		waitFor(t, "the populate event to be recorded", 2*time.Second, func() bool { return len(r.rec.ofType(authz.EventWriteAllowed)) == 1 })
+		waitFor(t, "the populate event to be recorded", slotsBound, func() bool { return len(r.rec.ofType(authz.EventWriteAllowed)) == 1 })
 		ev := r.rec.ofType(authz.EventWriteAllowed)[0]
 		if ev.Actor.Kind != "system" || ev.Actor.Name != "mirror" || ev.Reason != "mirror" || ev.Repository != "it/hosted" || ev.Path != "pkg/a/-/a-1.tgz" {
 			t.Fatalf("%+v", ev)
@@ -204,34 +204,35 @@ func TestR_REPO_057_AFillOfTheMirrorWritesThePopulateEventWithTheSystemAsActorAn
 func TestR_REPO_055_AFillThatAClientPreemptsReturnsMirrorErrPreempted(t *testing.T) {
 	e := newEnv(t)
 	up := e.upstream()
-	h := &held{}
-	up.Set("/pkg/bg/-/bg-1.tgz", h.route(3*time.Second))
-	up.Set("/pkg/c1/-/c1-1.tgz", h.route(2*time.Second))
+	h := newGate(t) // the upstream holds both to the end: only the pre-emption gives the second client fetch a slot
+	up.Set("/pkg/bg/-/bg-1.tgz", h.route())
+	up.Set("/pkg/c1/-/c1-1.tgz", h.route())
 	up.Set("/pkg/c2/-/c2-1.tgz", proxytest.Route{Body: []byte("c2"), Type: "application/octet-stream"})
-	rem := e.remote("hosted-pre", up, func(s *repository.RemoteSettings) { s.Limits.MaxConcurrentFetches = 2 })
-	r := e.newReplica("a", replicaOpts{})
+	rem := e.remote("hosted-pre", up, func(s *repository.RemoteSettings) { s.Limits.MaxConcurrentFetches, s.ReadTimeoutMs = 2, patientRead })
+	r := e.newReplica("a", replicaOpts{proxy: patient})
 	mh := r.mirrorHost(nil)
 	done := make(chan error, 1)
 	go func() {
 		_, err := mh.Fill(context.Background(), rem.Repo, mirror.Pass{JobID: "j", Ceiling: 1}, discover.Item{Path: "pkg/bg/-/bg-1.tgz"})
 		done <- err
 	}()
-	waitFor(t, "the fill to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/pkg/bg/-/bg-1.tgz") == 1 })
-	go r.artifact(rem, "pkg/c1/-/c1-1.tgz")
-	waitFor(t, "the first client fetch to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/pkg/c1/-/c1-1.tgz") == 1 })
+	waitFor(t, "the fill to reach the upstream", slotsBound, func() bool { return up.Count("GET", "/pkg/bg/-/bg-1.tgz") == 1 })
+	first := make(chan served, 1)
+	go func() { first <- r.artifact(rem, "pkg/c1/-/c1-1.tgz") }()
+	waitFor(t, "the first client fetch to reach the upstream", slotsBound, func() bool { return up.Count("GET", "/pkg/c1/-/c1-1.tgz") == 1 })
 	if s := r.artifact(rem, "pkg/c2/-/c2-1.tgz"); s.status != 200 {
 		t.Fatalf("%d", s.status)
 	}
-	select {
-	case err := <-done:
-		if !errors.Is(err, mirror.ErrPreempted) {
-			t.Fatalf("%v", err)
-		}
-		if _, ok := discover.AsRateLimited(err); ok {
-			t.Fatal("a pre-emption is no rate limit")
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("the fill was not pre-empted")
+	err := next(t, "the end of the fill, which the upstream holds", done)
+	if !errors.Is(err, mirror.ErrPreempted) {
+		t.Fatalf("%v", err)
+	}
+	if _, ok := discover.AsRateLimited(err); ok {
+		t.Fatal("a pre-emption is no rate limit")
+	}
+	h.release()
+	if s := next(t, "the answer of the first client fetch", first); s.status != 200 {
+		t.Fatalf("the first client fetch: %d (%v)", s.status, s.err)
 	}
 }
 

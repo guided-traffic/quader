@@ -205,13 +205,14 @@ func TestR_ARCH_013_IdenticalQueriesWaitForOneContact(t *testing.T) {
 			_, err := r.queryCtx(ctx, rem, "search", url.Values{"q": {"abandoned"}}, time.Minute)
 			led <- err
 		}()
-		waitFor(t, "the leader to reach the upstream", 5*time.Second, func() bool { return s2.count() == 1 })
+		waitFor(t, "the leader to reach the upstream", slotsBound, func() bool { return s2.count() == 1 })
 		waited := make(chan error, 1)
+		pop := proxytest.Allowed()
 		go func() {
-			_, err := r.query(rem, "search", url.Values{"q": {"abandoned"}}, time.Minute)
+			_, err := r.query(rem, "search", url.Values{"q": {"abandoned"}}, time.Minute, func(q *proxy.QueryRequest) { q.Populate = pop })
 			waited <- err
 		}()
-		time.Sleep(100 * time.Millisecond)
+		waitFor(t, "the second query to pass its populate check, the last step before it waits", slotsBound, func() bool { return pop.Asks() > 0 })
 		cancel()
 		if err := <-waited; err != nil {
 			t.Fatalf("the waiter failed with its leader: %v", err)
@@ -526,7 +527,7 @@ func TestR_ARCH_013_AChangeOfTheRepositoryFlushesItsCopies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the change to drop the repository's copy", 5*time.Second, func() bool { return entries() == 1 })
+	waitFor(t, "the change to drop the repository's copy", slotsBound, func() bool { return entries() == 1 })
 	before := s.count()
 	if got, err := r.query(rem, "search", url.Values{"q": {"x"}}, time.Hour); err != nil || got.Cached {
 		t.Fatalf("a copy survived the change: %+v %v", got, err)
@@ -647,7 +648,7 @@ func TestR_ARCH_013_ACopyOfTheCurrentConfigurationOutlivesTheChange(t *testing.T
 			_, err := r.query(next, "slow", x, time.Hour)
 			done <- err
 		}()
-		waitFor(t, "the fill to reach the upstream", 5*time.Second, func() bool { return slow.Load() == 1 })
+		waitFor(t, "the fill to reach the upstream", slotsBound, func() bool { return slow.Load() == 1 })
 		update(other.Repo.Name.Key)
 		poll()
 		release()
