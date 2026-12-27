@@ -46,7 +46,7 @@ type VirtualRemotesOptions struct {
 	// Engine is the remote engine of a replica that fills caches. Exactly one of Engine and View is set.
 	Engine RemotesEngine
 	// View is the read-only view of a replica that fills none (the role api, Q-ARCH-294): Metadata and Probe, which
-	// would contact an upstream, answer Unavailable.
+	// would contact an upstream, answer Unavailable with the cause errs.ErrUpstreamElsewhere.
 	View RemotesReader
 	// Repos finds a remote repository by its id (the seam's EntryState names ids).
 	Repos repository.Reader
@@ -76,9 +76,11 @@ type vremotes struct {
 	rd RemotesReader
 }
 
-// errReadOnly is the answer of Metadata and Probe on a replica whose remote engine is the read-only view.
+// errReadOnly is the answer of Metadata and Probe on a replica whose remote engine is the read-only view: its cause says that another
+// replica can ask (errs.IsUpstreamElsewhere).
 func errReadOnly() error {
-	return errs.E(errs.Unavailable, errs.CodeUnavailable, "This replica reads the state of the remote members and does not contact their upstreams.")
+	return errs.E(errs.Unavailable, errs.CodeUnavailable, "This replica reads the state of the remote members and does not contact their upstreams.",
+		errs.WithCause(errs.ErrUpstreamElsewhere))
 }
 
 var _ virtual.Remotes = (*vremotes)(nil)
@@ -259,9 +261,6 @@ func (v *vremotes) byID(ctx context.Context, id int64) (repository.Repository, b
 // not depend on who publishes. It is not [repository.Routing]'s KeepsAway, which also holds the stem of a blocked prefix, a name the
 // member may deliver (Q-REPO-1440).
 func (v *vremotes) Probe(ctx context.Context, rc virtual.RemoteCall) (virtual.ProbeResult, error) {
-	if v.o.Engine == nil {
-		return virtual.ProbeResult{}, errReadOnly()
-	}
 	// Without the subject: the member's rules let a system subject pass.
 	rq, err := v.request(ctx, virtual.RemoteCall{
 		Remote: rc.Remote, Addressed: rc.Addressed, Path: rc.Path, Variant: rc.Variant, Package: rc.Package, Endpoint: rc.Endpoint, MayFill: rc.MayFill,
@@ -271,6 +270,9 @@ func (v *vremotes) Probe(ctx context.Context, rc virtual.RemoteCall) (virtual.Pr
 	}
 	if rq.Undelivered != nil {
 		return virtual.ProbeResult{Outcome: virtual.NotServed}, nil //nolint:nilerr // the member's refusal is the answer: it does not serve the name
+	}
+	if v.o.Engine == nil {
+		return virtual.ProbeResult{}, errReadOnly()
 	}
 	res, err := v.o.Engine.Probe(ctx, rq.Remote, rc.Path, rq.Adapter)
 	if err != nil {

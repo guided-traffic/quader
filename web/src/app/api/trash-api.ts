@@ -16,7 +16,8 @@ export type TrashRestoreResult = Schema<'TrashRestoreResult'>;
 /** Whether a deletion in a local repository goes to the trash can, and the days it stays (Q-STOR-749). */
 export type TrashSettings = Schema<'StorageTrashSettings'>;
 
-/** A restore answers what it did (200), or the job that runs it above the synchronous bound (202, R-API-015). */
+/** A restore answers what it did (200), or the job that runs it (202, R-API-015): above the synchronous bound, or where an upstream has to
+ *  be asked first. The job's result is a `TrashRestoreResult`. */
 export type TrashRestoreOutcome =
   | { readonly done: true; readonly result: TrashRestoreResult }
   | { readonly done: false; readonly job: JobReference };

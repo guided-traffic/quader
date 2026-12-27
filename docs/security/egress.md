@@ -313,7 +313,8 @@ discovery document, the addresses that document names (the format's adapter read
 Q-ARCH-268). No client path chooses a host. A discovery document is a cache entry like any other: a caller who may not fill the cache never causes
 its fetch, and a probe of the shadowing check resolves it as the system, so a first publish can cause one request to the upstream's discovery
 document and store it. The probe and the fetches of a copy that runs as a job leave from the `worker`, under the same rules and the same
-upstream clients ([Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)).
+upstream clients ([Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)); none leaves from `api`, which hands
+such a copy, move or restore to the job ([Q-ARCH-33160](../spec/architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)).
 
 ## The connection tests
 

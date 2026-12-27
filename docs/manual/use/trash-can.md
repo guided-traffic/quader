@@ -19,12 +19,12 @@ repository have none. Deleting asks first and says which of the two happens.
 | A row | One deletion, named by what was deleted (`lib 4.3`, an image's `app latest`, or the path), who deleted it, when, its size and how many more days it is kept |
 | **Folder or path** | Shows the deletions under a path |
 | The arrow before the name | The deleted path, the day it is removed, and its first eight files with their sizes; the fingerprint shows a file's SHA-256. **and N more files** opens a page with every file of the deletion |
-| **Restore** | Brings the whole deletion back where it was |
+| **Restore** | Brings the whole deletion back where it was; a large one, or one that first asks an upstream about the name, shows its progress in the row |
 | **Restore and replace** | Offered when another file holds the path now; restores the deletion and sends that file to the trash can |
 | **Delete permanently** | In the row's menu; asks, then removes the deletion for good |
 
 A restore that cannot bring every file back says which and why in the row: another file at the path, a version published again, the
-repository's patterns or its storage quota. A Hugging Face model or dataset stays in the trash can when it was created again since, or
+repository's patterns, its storage quota, or a remote repository beside it that serves the name. A Hugging Face model or dataset stays in the trash can when it was created again since, or
 would then have too many branches and tags.
 
 ## Settings and the whole installation

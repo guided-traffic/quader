@@ -5,8 +5,12 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/npm"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/proxy"
+	"github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
 )
@@ -60,9 +64,9 @@ func TestR_ARCH_001_VirtualRemotesOverAReadOnlyView(t *testing.T) {
 		}
 	})
 
-	t.Run("the view answers the reads and refuses Metadata and Probe with Unavailable, never contacting an upstream", func(t *testing.T) {
-		view := &viewOnly{}
-		r, err := bind(VirtualRemotesOptions{View: view})
+	t.Run("the view answers the reads and says of Metadata and Probe that another replica asks the upstream", func(t *testing.T) {
+		view, f := &viewOnly{}, npm.New()
+		r, err := bind(VirtualRemotesOptions{View: view, Deps: Deps{Formats: func(string) (formats.Format, bool) { return f, true }}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -73,11 +77,23 @@ func TestR_ARCH_001_VirtualRemotesOverAReadOnlyView(t *testing.T) {
 		if paths, err := r.CachedArtifacts(t.Context(), 7, "a/"); err != nil || len(paths) != 1 {
 			t.Errorf("CachedArtifacts = %v, %v", paths, err)
 		}
-		if _, err := r.Metadata(t.Context(), virtual.RemoteCall{}); errs.KindOf(err) != errs.Unavailable {
+		if _, err := r.Metadata(t.Context(), virtual.RemoteCall{}); errs.KindOf(err) != errs.Unavailable || !errs.IsUpstreamElsewhere(err) {
 			t.Errorf("Metadata on a view: %v, want Unavailable", err)
 		}
-		if _, err := r.Probe(t.Context(), virtual.RemoteCall{}); errs.KindOf(err) != errs.Unavailable {
+		repo, err := repository.Build(7, 1, qr("npm-remote"), repository.Remote, "npm", []byte(`{"remote":{"url":"https://upstream.example.org/"}}`), nil)
+		if err == nil {
+			repo, err = repository.WithRules(repo, remotecuration.AllExceptBlocked,
+				[]rules.Rule{{Kind: remotecuration.KindSection, Pattern: "acme-*", Effect: remotecuration.Block}}, rules.Canon{})
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.Probe(t.Context(), virtual.RemoteCall{Remote: repo, Path: "lodash", Package: "lodash"}); errs.KindOf(err) != errs.Unavailable || !errs.IsUpstreamElsewhere(err) {
 			t.Errorf("Probe on a view: %v, want Unavailable", err)
+		}
+		// What the member's rules keep back is answered without an upstream (R-CUR-002).
+		if res, err := r.Probe(t.Context(), virtual.RemoteCall{Remote: repo, Path: "acme-ui", Package: "acme-ui"}); err != nil || res.Outcome != virtual.NotServed {
+			t.Errorf("Probe of a blocked name on a view: %+v, %v", res, err)
 		}
 	})
 }

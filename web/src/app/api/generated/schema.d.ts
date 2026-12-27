@@ -6058,7 +6058,9 @@ export interface paths {
          *     the format decides claims and package ownership for the caller. In the transaction each unit runs in a savepoint: a target
          *     item that holds the same bytes counts as `unchanged`, other bytes are `exists` unless `overwrite`, a folder where a file
          *     would go is `type_conflict`. `dryRun` runs the same transaction and rolls it back. Above `storage.delete.max_sync_items`
-         *     items the copy runs as the job `items-copy` (`202`); the same request by the same caller while it runs answers with that job,
+         *     items the copy runs as the job `items-copy` (`202`), and so does one of any size, a dry run included, that has to ask an upstream
+         *     first (a file the version lacks in the remote, whether a remote serves the name) at a replica that contacts none (the role `api`);
+         *     nothing is stored or charged before the hand-over. The same request by the same caller while it runs answers with that job,
          *     any other request is a job of its own (Q-STOR-867). The audit records `artifact.copied` per file.
          */
         post: operations["copyContent"];
@@ -6082,8 +6084,8 @@ export interface paths {
          * @description A copy (see `copyContent`) and the removal of the sources with the reason `move`, in one transaction per unit (R-STOR-019,
          *     Q-STOR-743): `delete` on every source item beside `read`, and a local source repository only. The source format's
          *     removal hook runs (npm and NuGet keep the version's tombstone in the source). Until the trash can exists the sources are
-         *     removed as a delete removes them. Above `storage.delete.max_sync_items` items the move runs as the job `items-move`
-         *     (`202`). The audit records `artifact.moved` per file and no `artifact.deleted`.
+         *     removed as a delete removes them. Above `storage.delete.max_sync_items` items, or where a copy would have to
+         *     ask an upstream first, the move runs as the job `items-move` (`202`). The audit records `artifact.moved` per file and no `artifact.deleted`.
          */
         post: operations["moveContent"];
         delete?: never;
@@ -6706,8 +6708,9 @@ export interface paths {
          *     `type_conflict` when a folder holds a path, `version_republished` when the version was published again meanwhile,
          *     `not_in_trash` when it left the trash can meanwhile, `not_admitted`, `quota_exceeded`, `shadows_remote_package`,
          *     `shadow_check_unavailable`, or a format's own code. The folders a file needs are created. The version row comes back with
-         *     its attributes, and the format lifts the version's tombstone. Above `storage.delete.max_sync_items` files the restore runs as
-         *     the job `trash-restore` (`202`), which decides every batch again; the same request by the same caller while it runs answers
+         *     its attributes, and the format lifts the version's tombstone. Above `storage.delete.max_sync_items` files, or where the
+         *     shadowing check has to ask an upstream at a replica that contacts none (the role `api`), the restore runs as the job
+         *     `trash-restore` (`202`), which decides every batch again; the same request by the same caller while it runs answers
          *     with that job (Q-STOR-867). The audit records `artifact.restored` per file.
          */
         post: operations["restoreTrash"];
@@ -8561,8 +8564,8 @@ export interface paths {
          * @description Promotes a version: copies it with its closure, which its format names (`VersionCopier`, otherwise the items of the version),
          *     into a local repository of the same format or a virtual repository's deployment target (R-STOR-119, Q-STOR-740), as `copyContent`
          *     copies: metadata only, `read` on each source item and what its download would answer, `deploy` on each target path, `overwrite`
-         *     where asked and needed, the target's patterns, upload limit and quota, the target format's copier in the transaction, `dryRun`, the per-item codes, and above
-         *     `storage.delete.max_sync_items` items the job `items-copy` (`202`). `package` and `version` default to the source's; another
+         *     where asked and needed, the target's patterns, upload limit and quota, the target format's copier in the transaction, `dryRun`, the per-item codes, and, above
+         *     `storage.delete.max_sync_items` items or where an upstream has to be asked first, the job `items-copy` (`202`). `package` and `version` default to the source's; another
          *     name or version only where the format can rename (`422 rename_not_supported`). A copy, never a move.
          */
         post: operations["copyPackageVersion"];

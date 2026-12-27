@@ -184,7 +184,11 @@ func TestR_STOR_019_TheShadowingCheckRunsOncePerNameAndRefusesItsUnits(t *testin
 type fetchSeam struct {
 	copySeam
 	fetched []string
+	// asksNone is a replica that contacts no upstream.
+	asksNone bool
 }
+
+func (s *fetchSeam) AsksUpstream() (bool, error) { return !s.asksNone, nil }
 
 func (*fetchSeam) CopyFetches(_ repository.Repository, paths []string) []string {
 	var out []string

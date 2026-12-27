@@ -265,6 +265,13 @@ func (h *Host) Packages() formats.PackageStore { return packageStore{s: h.o.Pack
 // Remote implements [formats.Host].
 func (h *Host) Remote() formats.RemoteFetcher { return h.o.Remote }
 
+// AsksUpstream reports whether the host has a remote engine to ask an upstream with: every host of a client path and of a worker's jobs
+// has one, the management host of the role api has none (architecture.md Q-ARCH-301).
+func (h *Host) AsksUpstream() bool {
+	_, none := h.o.Remote.(unsupportedRemote)
+	return !none
+}
+
 // Resolver implements [formats.Host].
 func (h *Host) Resolver() formats.Resolver { return h.o.Resolver }
 

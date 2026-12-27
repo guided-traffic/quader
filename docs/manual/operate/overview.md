@@ -25,7 +25,7 @@ Deployment.
 |---|---|---|
 | `api` | The UI, the management API, sign-in, the CI token exchange and the documentation; holds the sessions and the sign-in secrets; queues background work but runs none | Deployment `<fullname>-api`, 2 pods |
 | `packages` | The package protocols and `/files/`, for tokens only (a session cookie counts as absent); fills remote repositories from their upstreams; the scan listener | Deployment `<fullname>-packages`, 3 pods |
-| `worker` | The background jobs: garbage collection, deletions, large copies, moves and restores, retention, the advisory sync, mirror passes, the scans; no client port | Deployment `<fullname>-worker`, 2 pods |
+| `worker` | The background jobs: garbage collection, deletions, copies, moves and restores that are large or first ask an upstream, retention, the advisory sync, mirror passes, the scans; no client port | Deployment `<fullname>-worker`, 2 pods |
 | `scanner` | Wraps Grype, Trivy or ClamAV for the worker; holds no database, Valkey or object-store credential | `<fullname>-vuln-scanner-grype` (or `<fullname>-vuln-scanner-trivy`), `<fullname>-malware-scanner-clamav`, `<fullname>-malware-updater-freshclam`, while the scanning is on |
 | `web`, `all` | Several roles in one process, for development and tests; each logs a warning at start | Never |
 

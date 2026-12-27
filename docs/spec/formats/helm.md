@@ -482,7 +482,8 @@ R-HELM-012).
   both kept, so `helm verify` passes in the target. `package.published` names the source as `copiedFrom`.
 - **Out of a remote** that holds the archive without its `.prov`, the copy first fetches the `.prov` through the remote as the caller's
   read ([Q-HELM-41](#q-helm-41--a-copy-out-of-a-remote-fetches-the-provenance-file-first-and-refuses-the-version-when-it-cannot-learn-whether-one-exists),
-  [storage.md](../storage.md) Q-STOR-808):
+  [storage.md](../storage.md) Q-STOR-808), at the role `api` in the copy's job
+  ([Q-ARCH-33160](../architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)):
 
   | The upstream answers | The copy |
   |---|---|

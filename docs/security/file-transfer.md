@@ -288,7 +288,8 @@ the one that was asked about; a file replaced in between is `source_gone`.
 A copy out of a remote may ask its upstream before the transaction: a file the source's format names as missing from a version (a Helm
 chart's `.prov`) is fetched through the remote as a GET of the caller, after its `read` on the path, through the populate check, the
 delivery rules and the remote's limits, as a client's read of it; a failure other than the upstream's 404 refuses the version, so a
-signature is never dropped unseen (Q-STOR-808, Q-HELM-41).
+signature is never dropped unseen (Q-STOR-808, Q-HELM-41). The role `api` asks no upstream for a caller: there the copy, and a move or a
+restore whose name has to be asked for, becomes its job after the decisions and before anything is stored or charged ([Q-ARCH-33160](../spec/architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)).
 
 Into a format with claims (`catalog.Facts.PinsAndClaims`: every format but generic and ClamAV), two more steps decide each version as its publish would, for the copy's caller:
 
@@ -347,7 +348,7 @@ flowchart LR
   S --> T["one transaction: the move's removal check,<br/>a savepoint per unit, the target's OnItemsCopied<br/>with the caller's ownership"]
 ```
 
-Above `storage.delete.max_sync_items` items the jobs `items-copy` and `items-move` run it on the subject that asked, as the delete job
+Above `storage.delete.max_sync_items` items, or handed over by `api`, the jobs `items-copy` and `items-move` run it on the subject that asked, as the delete job
 does, and ask the format host of the replica that runs them for the same checks ([Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)):
 each attempt finds both repositories by ID, plans and decides again on the subject's standing, and holds its credential in every
 batch's transaction (`Standings.Hold`), so a withdrawal stops the next batch (Q-STOR-755). A request is answered with a running job only

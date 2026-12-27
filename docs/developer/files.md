@@ -282,6 +282,8 @@ route with `Version` set).
 flowchart TD
   P["prepareCopy: coarse read and deploy,<br/>resolve, copySources, copyMode"] --> L["planCopy: Store.PlanCopy / PlanVersion<br/>units of files or versions"]
   L -- "more than max_sync_items" --> J["job items-copy / items-move<br/>(CopyJob: plan again, batches)"]
+  D -- "a file to fetch, no engine here" --> J
+  SH -- "a remote to probe, no engine here" --> J
   L --> RU["readUnits: read per unit;<br/>unreadable files counted, not named"]
   RU --> F["remote source: fetchUnits fetches what<br/>CopyFetching names, plans the unit again"]
   F --> D["decideUnits: a move's delete, deploy, patterns,<br/>upload limit, overwrite, sourceGates, quota per unit"]
@@ -310,6 +312,10 @@ flowchart TD
 - A job asks the seam as a request does. In a replica of the role `worker` the seam gets the host of the area `mirror-engine`
   (`App.seamHost` of [app/wire_mirror_host.go](../../internal/app/wire_mirror_host.go), [Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)); `runCopyJob` asks for
   it before the copy, because `fetchUnit` and `asDownload` turn an error of the seam into the refusal of a version or a file.
+- A replica of the role `api` asks no upstream for a caller ([Q-ARCH-33160](../spec/architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)). `fetchUnits` asks `CopyFetching.AsksUpstream` first and there only notes
+  what it would fetch; `asksElsewhere`, after `decideUnits`, returns `errs.ErrUpstreamElsewhere` when a unit that is not refused needs it, and
+  `CopyShadowCheck` returns it for a check with an unasked remote. `Service.Copy` and `RestoreTrash` answer that error with `enqueueCopy` and
+  `enqueueRestore`; in a job it fails the attempt.
 - Into a format with claims `shadowUnits` runs R-REPO-048's check once per target package name through `CopyShadowing.CopyShadowCheck`
   (the host's `FilesSeam`, the publish's own check) and refuses a name's units per item (Q-STOR-761). A `CopyBinding` (the caller's index,
   subject, actor, source and the check's basis per name) travels through `CopySpec.Binding` to the host, whose `copyWriter` decides
@@ -348,6 +354,7 @@ flowchart TD
   S["TrashSelection: operation, ids,<br/>or repository + path"] --> P["Store.PlanTrash: cutUnits<br/>(op + package, or op + path)"]
   P --> D["planTrash, decideTrash: deploy and delete<br/>on every path, else 403;<br/>a hidden repository's units left out"]
   D -- "more than max_sync_items" --> J["job trash-restore<br/>(RestoreJob: plan again, batches)"]
+  A -- "a remote to probe, no engine here" --> J
   D --> A["admitTrash (patterns, quota),<br/>shadowTrash (first version, claims)"]
   A --> R["Store.Restore: per unit LockRemoval, withoutRepublished,<br/>clearPath, UntrashItems, UntrashVersions, OnItemsRestored"]
 ```
@@ -432,7 +439,7 @@ The trash can ([R-UI-014](../spec/api-and-ui.md#r-ui-014--trash-can)) lives in
 
 | File | Responsibility |
 |---|---|
-| [trash-list.ts](../../web/src/app/features/repositories/trash/trash-list.ts) | the table of deletions, one repository's or every one's; a row's details, **Restore**, **Restore and replace**, **Delete permanently**, the restore's job; reads itself again (`live()`) |
+| [trash-list.ts](../../web/src/app/features/repositories/trash/trash-list.ts) | the table of deletions, one repository's or every one's; a row's details, **Restore**, **Restore and replace**, **Delete permanently**, the restore's job and what it did (`showRestored`, for a request and a job alike); reads itself again (`live()`) |
 | [repository-trash.ts](../../web/src/app/features/repositories/trash/repository-trash.ts) | `…/repositories/{key}/trash`: the description from `GET /api/v1/trash-can/settings`, the path filter, the permissions anywhere in the repository |
 | [trash-deletion.ts](../../web/src/app/features/repositories/trash/trash-deletion.ts) | `…/repositories/{key}/trash/{id}`: one deletion's files with **Load more**, linked from a row's "and N more files" (Q-UI-2091) |
 | [admin-trash.ts](../../web/src/app/features/repositories/trash/admin-trash.ts) | `/admin/trash`: every repository's deletions and **Empty trash can** (`POST /api/v1/trash-can/purge`) |
@@ -474,6 +481,8 @@ the request's index (`Decider.Begin(ctx, sub, key)`, R-ARCH-011 step 2, Q-ARCH-4
 | unit | [files/copy_source_test.go](../../internal/files/copy_source_test.go) | every gate of a download refuses a copy and a move with its code, the writer's pass, what the source keeps, a replaced file, no message with an unreadable path, the target's upload limit, a hidden target and trash repository |
 | unit | [files/queued_test.go](../../internal/files/queued_test.go), [jobs/request_key_test.go](../../internal/jobs/request_key_test.go), [items/job_guard_test.go](../../internal/items/job_guard_test.go) | the key of a queued copy, move, restore and delete per option and caller, and the trash can's entries in a hidden repository; in memory, milliseconds |
 | unit | [files/copy_test.go](../../internal/files/copy_test.go), [items/copy_unit_test.go](../../internal/items/copy_unit_test.go), kit check 31 ([kit_copy_test.go](../../internal/formats/formattest/kit_copy_test.go)) | the copy's mode by the target's format, a refused item refusing its unit, the target paths of a folder's files, a rename only with a closure; the kit copies the test format's version into a second repository; milliseconds |
+| unit | [files/elsewhere_test.go](../../internal/files/elsewhere_test.go), [formathost/copy_elsewhere_test.go](../../internal/formathost/copy_elsewhere_test.go) | a copy, a dry run and a restore that have to ask an upstream become their job where the replica asks none, before a charge; a copy refused whole stays a request |
+| integration | [helmremote/copy_on_api_test.go](../../test/integration/helmremote/copy_on_api_test.go), [npm/copy_on_api_test.go](../../test/integration/npm/copy_on_api_test.go) | the same on a replica `api` with a `worker`: the worker fetches and probes, the check's answer for a holder of `deploy` and of `manage` |
 | integration | [copy_test.go](../../test/integration/files/copy_test.go) (`TestR_STOR_019_CopyAndMove`) | a repeated copy unchanged without nesting and without an object-store request, dry runs without `deploy` and without `delete`, the quota, generic into a format (`not_a_package`), a move with `artifact.moved`, a move the source's format refuses, the job `items-copy`; under a second of subtests, files of a few bytes |
 | unit | [files/deploy_checksum_test.go](../../internal/files/deploy_checksum_test.go), [rawfiles/deploy_checksum_test.go](../../internal/api/rawfiles/deploy_checksum_test.go) | the deploy by checksum: a link, a hidden referrer answered as unknown content, a `sha-512` mismatch, the malformed explicit form, the upload limit and a virtual's target, the transparent form linked or uploaded, switched off; the header's forms |
 | integration | [deploy_checksum_test.go](../../test/integration/files/deploy_checksum_test.go) (`deployByChecksum`, on the stack of `TestR_STOR_020_ItemProperties` with repositories and users of its own) | both forms without an object-store write, an unreadable referrer answered byte for byte as a random digest, `201` before the body (no `100 Continue`) over a raw connection; about 0.3 s, one file of 12 bytes |

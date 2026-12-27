@@ -341,6 +341,20 @@ func UpstreamMissing(opts ...Option) *Error {
 // the format's handler asks for it there, so the refusal is no failure of a download (formats/generic.md R-GENERIC-013).
 var ErrUpstreamMoved = errors.New("the upstream moved the path to another of its paths")
 
+// ErrUpstreamElsewhere is the cause of an answer that only says that this replica contacts no upstream (architecture.md R-ARCH-001, the
+// role api): the question is one for a replica that does, so who asked hands the operation to a job (files.Service.Copy, RestoreTrash).
+var ErrUpstreamElsewhere = errors.New("the upstream is asked by a replica that contacts upstreams, not by this one")
+
+// UpstreamElsewhere is the 503 around [ErrUpstreamElsewhere]. No client reads it from a replica that hands the operation over; in a job it
+// says that the replica that runs jobs contacts no upstream either, and the attempt is repeated.
+func UpstreamElsewhere() *Error {
+	return E(Unavailable, CodeUnavailable, "This replica of Quader does not contact upstreams; the operation runs as a job on a worker.",
+		WithCause(ErrUpstreamElsewhere))
+}
+
+// IsUpstreamElsewhere reports whether err says that this replica contacts no upstream ([ErrUpstreamElsewhere]).
+func IsUpstreamElsewhere(err error) bool { return errors.Is(err, ErrUpstreamElsewhere) }
+
 // NotFoundBecause is the 404 of an item a caller may read and that is not there: the one answer of a missing or hidden resource, code
 // and detail (R-AUTHZ-016), so that a caller cannot tell why an item is missing, nor a missing item from a hidden one. why is the
 // cause, which the log keeps for an operator.

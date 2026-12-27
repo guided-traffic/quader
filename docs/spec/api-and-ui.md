@@ -895,8 +895,8 @@ Acceptance criteria:
 ### R-API-015 · Long-running work as jobs
 Priority: **MVP** · Covers: ADMAPI-002, API-063
 
-Work that can outlast a request (repository deletion, reindexing, garbage collection, large copy,
-move or restore, configuration apply, retention runs, support bundles, storage summary refresh)
+Work that can outlast a request (repository deletion, reindexing, garbage collection, a copy,
+move or restore that is large or has to ask an upstream first, configuration apply, retention runs, support bundles, storage summary refresh)
 answers 202 with `Location` of the job and the job representation as body. Jobs, their states and
 their API (`GET /api/v1/system/jobs`, `GET /api/v1/system/jobs/{id}`,
 `POST /api/v1/system/jobs/{id}/cancel`) are R-ARCH-016 in [architecture.md](architecture.md)
@@ -1735,7 +1735,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: API-023, API-024, API-111
 
 Built: the copy, the move and the version's copy (package M8-P3) in [copy_api.go](../../internal/api/v1/copy_api.go) (`200` with
-the result, `202` with the job above `storage.delete.max_sync_items` items), and the trash can's routes (package M8-P2) in
+the result, `202` with the job above `storage.delete.max_sync_items` items or where the role `api` would have to ask an upstream, [Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)), and the trash can's routes (package M8-P2) in
 [trash_api.go](../../internal/api/v1/trash_api.go): the restore answers `200` with the result or `202` with the job `trash-restore`, the
 purge `202` with the job `trash-purge` and its result `{purged, failed}`, the settings' read (package M8-P5, Q-API-539) the trash's two settings; a selection names exactly one of a deletion, entry ids and a repository's path, else
 `422 validation_failed`.
@@ -5842,7 +5842,7 @@ menu ([package-version.ts](../../web/src/app/features/packages/package-version.t
   a version that is taken (`CopyNoteCode`, [formats/go.md](formats/go.md#q-go-16941--the-note-stands-at-the-version-and-the-same-copy-again-brings-the-record)
   Q-GO-16941) stands under its line in the text's colour, one sentence for each code, and counts as nothing left out; of more than five
   versions the refused and the noted come first. A real run without a refusal and without a note closes the dialog and names
-  where the content went; any other shows what was done. Above `storage.delete.max_sync_items` items the operation runs as a job,
+  where the content went; any other shows what was done. Above `storage.delete.max_sync_items` items, or when an upstream has to be asked first, the operation runs as a job,
   whose progress the dialog follows by itself (R-UI-042, R-UI-213) and whose report it shows when it ends.
 
 Acceptance criteria:
@@ -5913,8 +5913,9 @@ flowchart LR
   when the deletion is gone; the trail names it by the deletion (Q-UI-2091).
 - **Restore** brings the deletion back where it was ([storage.md](storage.md) Q-STOR-747). A whole restore removes the row and says so; a
   restore that left files behind says how many and why in the row, one sentence per reason; for a path another file holds, the row offers
-  **Restore and replace** (`overwrite: true`), which sends the occupant to the trash can. A restore above the synchronous bound shows its
-  job in the row (R-UI-042), and the list reads itself again fast while it runs (R-UI-213). **Restore** is offered to a caller holding
+  **Restore and replace** (`overwrite: true`), which sends the occupant to the trash can. A restore that runs as a job
+  ([storage.md](storage.md) R-STOR-023) shows the job in the row (R-UI-042), then what its result says, as the request's answer is shown;
+  the list reads itself again fast while it runs (R-UI-213). **Restore** is offered to a caller holding
   `deploy` and `delete` anywhere in the repository, **Delete permanently** to one holding `delete` or `manage`; the server decides per
   path (Q-STOR-768).
 - **Delete permanently**, in the row's menu (R-UI-163: one word act per row), asks, naming the deletion and its files' count, and

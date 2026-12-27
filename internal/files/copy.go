@@ -41,8 +41,9 @@ type Copiers interface {
 // CopyShadowing is an optional interface of [Formats]: the shadowing check of repositories-and-proxy.md R-REPO-048 for a copy into a
 // local repository of a format with claims (R-STOR-019, Q-STOR-761), the same check a publish of the format runs, with the caller in
 // the publisher's place. origin says whether the version that arrives is the target's own or an upstream's under its name, which decides
-// what the target must hold already for the check to let it pass unasked (R-REPO-048). A target with claims on a seam without it refuses
-// the copy (fail closed).
+// what the target must hold already for the check to let it pass unasked (R-REPO-048). A replica that contacts no upstream answers
+// errs.UpstreamElsewhere for a name only an upstream can answer, and the operation becomes its job (Q-ARCH-33160). A target with claims on
+// a seam without it refuses the copy (fail closed).
 type CopyShadowing interface {
 	CopyShadowCheck(ctx context.Context, target repository.Repository, idx *authz.Index, sub authz.Subject, name string, origin repository.NameOrigin) (ShadowResult, error)
 }
@@ -50,11 +51,13 @@ type CopyShadowing interface {
 // CopyFetching is an optional interface of [Formats]: the files a copy of versions out of a remote repository fetches through the remote
 // before its transaction (R-STOR-019, Q-STOR-808), those the remote caches only once a client asked for them and without which the version
 // is not whole in the target (a Helm chart's provenance file, formats.CopyFetcher). CopyFetches names them of the paths a unit holds, none
-// for a format without them. CopyFetch reads one through the format's own route as the caller (its read and populate decisions, the
+// for a format without them. AsksUpstream is false on a replica that contacts no upstream, where a copy that has to fetch becomes its job
+// (Q-ARCH-33160). CopyFetch reads one through the format's own route as the caller (its read and populate decisions, the
 // remote's engine with its limits): found is false when the upstream answers 404, which is no refusal; an error is the refusal of the
 // unit, with the format's code. A seam without it copies what the remote holds.
 type CopyFetching interface {
 	CopyFetches(source repository.Repository, paths []string) []string
+	AsksUpstream() (bool, error)
 	CopyFetch(ctx context.Context, source repository.Repository, idx *authz.Index, sub authz.Subject, path string) (found bool, err error)
 }
 
@@ -133,8 +136,9 @@ type copyOp struct {
 // (`read` on the source path, the target visible), then its units are planned from what the source shows the caller, every item is decided
 // (`read` on the source, for a move `delete` too; `deploy` on the target path; the target's patterns, upload limit and quota; `overwrite`
 // where asked; and what a download from the source would answer, copy_source.go), and the item store runs the allowed units in one
-// transaction, each in a savepoint, reporting the refused ones per item. Above storage.delete.max_sync_items items it queues the job
-// `items-copy` or `items-move` (202), which decides again on every batch.
+// transaction, each in a savepoint, reporting the refused ones per item. Above storage.delete.max_sync_items items, and on a replica that
+// contacts no upstream where the operation has to ask one (Q-ARCH-33160), it queues the job `items-copy` or `items-move` (202), which
+// decides again on every batch.
 func (s *Service) Copy(ctx context.Context, c Caller, req CopyRequest) (CopyOutcome, error) {
 	store, ok := s.items.(CopyStore)
 	if !ok {
@@ -161,7 +165,11 @@ func (s *Service) Copy(ctx context.Context, c Caller, req CopyRequest) (CopyOutc
 		return CopyOutcome{}, err
 	}
 	out, err := s.runCopy(ctx, c, store, op, plan.Units, nil)
-	if err != nil {
+	switch {
+	case errs.IsUpstreamElsewhere(err):
+		job, err := s.enqueueCopy(ctx, c, store, op)
+		return CopyOutcome{Job: job}, err
+	case err != nil:
 		return CopyOutcome{}, err
 	}
 	res.Add(out)
@@ -315,7 +323,8 @@ func (s *Service) planCopy(ctx context.Context, c Caller, store CopyStore, op co
 }
 
 // runCopy decides every item of the units and runs the allowed ones in one transaction; hold, when set, runs first in it (a job's
-// credential).
+// credential). Where an allowed unit needs an upstream that this replica does not contact, it ends with errs.UpstreamElsewhere before it
+// wrote, charged or recorded anything.
 func (s *Service) runCopy(ctx context.Context, c Caller, store CopyStore, op copyOp, units []items.CopyUnit, hold func(context.Context, meta.Tx) error) (items.CopyResult, error) {
 	mine, readMsgs, unread, err := s.readUnits(ctx, c, op, units)
 	if err != nil {
@@ -327,6 +336,9 @@ func (s *Service) runCopy(ctx context.Context, c Caller, store CopyStore, op cop
 	}
 	allowed, msgs, mayOverwrite, err := s.decideUnits(ctx, c, op, next)
 	if err != nil {
+		return items.CopyResult{}, err
+	}
+	if err := s.asksElsewhere(op, allowed); err != nil {
 		return items.CopyResult{}, err
 	}
 	msgs = slices.Concat(readMsgs, fetchMsgs, msgs)
@@ -480,7 +492,8 @@ func unitRefused(u items.CopyUnit, refusal error, code, text string) []items.Cop
 // A path the caller may not read refuses its unit as forbidden, before any fetch; a fetch the upstream answers 404 leaves the unit as it
 // is; any other failure refuses the unit, per item with the format's code. It returns every unit as planned now (all), those that go on
 // to the decisions (next) and the refusals; under stopOnError the units after the first refused one go nowhere. A copy that is no
-// version's, or not out of a remote, is returned as it is.
+// version's, or not out of a remote, is returned as it is. On a replica that contacts no upstream nothing is fetched and no charge begins:
+// the units go on to the decisions as they are, and asksElsewhere hands the operation over for those that pass.
 func (s *Service) fetchUnits(ctx context.Context, c Caller, store CopyStore, op copyOp, units []items.CopyUnit) (all, next []items.CopyUnit, msgs []items.CopyMessage, err error) {
 	seam, ok := s.formats.(CopyFetching)
 	if !ok || !op.versions || op.source.Class != repository.Remote {
@@ -501,8 +514,12 @@ func (s *Service) fetchUnits(ctx context.Context, c Caller, store CopyStore, op 
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	asks, err := seam.AsksUpstream()
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	fetchCtx := ctx
-	if c.Upstream != nil {
+	if asks && c.Upstream != nil {
 		var done func()
 		fetchCtx, done = c.Upstream(ctx, op.source)
 		defer done()
@@ -510,8 +527,12 @@ func (s *Service) fetchUnits(ctx context.Context, c Caller, store CopyStore, op 
 	all = slices.Clone(units)
 	at := 0
 	for i := range all {
-		u, refused, err := s.fetchUnit(fetchCtx, c, store, op, seam, all[i], wants[i], readable[at:at+len(wants[i])])
-		at += len(wants[i])
+		want, may := wants[i], readable[at:at+len(wants[i])]
+		at += len(want)
+		if !asks && !slices.Contains(may, false) {
+			want = nil
+		}
+		u, refused, err := s.fetchUnit(fetchCtx, c, store, op, seam, all[i], want, may)
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -532,14 +553,17 @@ func (s *Service) fetchUnits(ctx context.Context, c Caller, store CopyStore, op 
 // a file; refused are the messages of a unit the caller may not complete.
 func (s *Service) fetchUnit(ctx context.Context, c Caller, store CopyStore, op copyOp, seam CopyFetching, u items.CopyUnit, want []string, readable []bool,
 ) (items.CopyUnit, []items.CopyMessage, error) {
+	if slices.Contains(readable, false) {
+		return u, unitRefused(u, errs.E(errs.Forbidden, errs.CodeForbidden,
+			"The copy would fetch a file of the version through the remote that you may not read."), "", ""), nil
+	}
 	found := false
-	for i, p := range want {
-		if !readable[i] {
-			return u, unitRefused(u, errs.E(errs.Forbidden, errs.CodeForbidden,
-				"The copy would fetch a file of the version through the remote that you may not read."), "", ""), nil
-		}
+	for _, p := range want {
 		got, err := seam.CopyFetch(ctx, op.source, c.Access.Index(), c.Subject, p)
-		if err != nil {
+		switch {
+		case errs.IsUpstreamElsewhere(err):
+			return u, nil, err
+		case err != nil:
 			return u, unitRefused(u, err, errs.CodeUpstreamFailed, "The copy could not fetch "+p+" through the remote: "+err.Error()), nil
 		}
 		found = found || got
@@ -555,6 +579,25 @@ func (s *Service) fetchUnit(ctx context.Context, c Caller, store CopyStore, op c
 		u.Files = plan.Units[0].Files
 	}
 	return u, nil, nil
+}
+
+// asksElsewhere is errs.UpstreamElsewhere where a unit that passed its decisions lacks a file its source's format fetches and this replica
+// contacts no upstream (Q-ARCH-33160): the operation belongs to its job. It is asked after the decisions, so that a copy they refuse whole
+// is answered in its request.
+func (s *Service) asksElsewhere(op copyOp, units []items.CopyUnit) error {
+	seam, ok := s.formats.(CopyFetching)
+	if !ok || !op.versions || op.source.Class != repository.Remote {
+		return nil
+	}
+	if asks, err := seam.AsksUpstream(); err != nil || asks {
+		return err
+	}
+	for _, u := range units {
+		if u.Version != nil && len(seam.CopyFetches(op.source, sourceFiles([]items.CopyUnit{u}))) > 0 {
+			return errs.UpstreamElsewhere()
+		}
+	}
+	return nil
 }
 
 // sourceFiles lists the source paths of the units' files.
@@ -718,7 +761,7 @@ type CopyJobArgs struct {
 	Subject  json.RawMessage `json:"subject"`
 }
 
-// enqueueCopy queues the job of a large copy or move; the same request of the same caller is answered with the job that runs, any other
+// enqueueCopy queues the job of a copy or move that is large or has to ask an upstream elsewhere; the same request of the same caller is answered with the job that runs, any other
 // gets a job of its own (Q-STOR-867).
 func (s *Service) enqueueCopy(ctx context.Context, c Caller, store CopyStore, op copyOp) (items.DeleteResult, error) {
 	subject, err := json.Marshal(c.Access.JobSubject())

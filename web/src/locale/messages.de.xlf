@@ -60628,7 +60628,7 @@
     <unit id="trash.details.files">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:108</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:663</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:667</note>
       </notes>
       <segment>
         <source>Files of <ph id="0" equiv="name" disp="deletionName(op)"/></source>
@@ -60656,7 +60656,7 @@
     <unit id="trash.details.checksums">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:141</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:668</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:672</note>
       </notes>
       <segment>
         <source>Checksums of <ph id="0" equiv="name" disp="fileWords(e.path)"/></source>
@@ -60666,7 +60666,7 @@
     <unit id="trash.details.copy-sha256">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:150</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:677</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:681</note>
       </notes>
       <segment>
         <source>Copy SHA-256</source>
@@ -60846,8 +60846,7 @@
     </unit>
     <unit id="trash.restored">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:544</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:560</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:556</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="deletionName(op)"/> is restored.</source>
@@ -60856,7 +60855,7 @@
     </unit>
     <unit id="trash.restore.failed">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:564</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:568</note>
       </notes>
       <segment>
         <source>The restore of <ph id="0" equiv="name" disp="deletionName(op)"/> did not finish. What it restored stays restored.</source>
@@ -60865,7 +60864,7 @@
     </unit>
     <unit id="trash.remove.title">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:576</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:580</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="name" disp="name"/> permanently?</source>
@@ -60874,7 +60873,7 @@
     </unit>
     <unit id="trash.remove.line-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:579</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:583</note>
       </notes>
       <segment>
         <source>Its file is removed for good and cannot be restored.</source>
@@ -60883,7 +60882,7 @@
     </unit>
     <unit id="trash.remove.line">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:580</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:584</note>
       </notes>
       <segment>
         <source>Its <ph id="0" equiv="count" disp="op.items"/> files are removed for good and cannot be restored.</source>
@@ -60892,7 +60891,7 @@
     </unit>
     <unit id="trash.remove.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:582</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:586</note>
       </notes>
       <segment>
         <source>Delete permanently</source>
@@ -60901,7 +60900,7 @@
     </unit>
     <unit id="trash.removed">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:589</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:593</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is deleted permanently.</source>
@@ -60910,7 +60909,7 @@
     </unit>
     <unit id="trash.purge-failed.later">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:624</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:628</note>
       </notes>
       <segment>
         <source>An error in Quader keeps it from being removed for good. The next attempt is <ph id="0" equiv="when" disp="timeAgo(f.retryAt, now)"/>.</source>
@@ -60919,7 +60918,7 @@
     </unit>
     <unit id="trash.purge-failed.next">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:625</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:629</note>
       </notes>
       <segment>
         <source>An error in Quader keeps it from being removed for good. The next cleanup tries again.</source>
@@ -60928,7 +60927,7 @@
     </unit>
     <unit id="trash.files-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:635</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:639</note>
       </notes>
       <segment>
         <source>1 file</source>
@@ -60937,7 +60936,7 @@
     </unit>
     <unit id="trash.files">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:636</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:640</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> files</source>
@@ -60946,7 +60945,7 @@
     </unit>
     <unit id="trash.more-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:641</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:645</note>
       </notes>
       <segment>
         <source>and 1 more file</source>
@@ -60955,7 +60954,7 @@
     </unit>
     <unit id="trash.more">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:642</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:646</note>
       </notes>
       <segment>
         <source>and <ph id="0" equiv="count" disp="n"/> more files</source>
@@ -60964,7 +60963,7 @@
     </unit>
     <unit id="trash.outcome.none-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:648</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:652</note>
       </notes>
       <segment>
         <source>Not restored: its file stays in the trash can.</source>
@@ -60973,7 +60972,7 @@
     </unit>
     <unit id="trash.outcome.none">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:649</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:653</note>
       </notes>
       <segment>
         <source>Not restored: its <ph id="0" equiv="count" disp="o.skipped"/> files stay in the trash can.</source>
@@ -60982,7 +60981,7 @@
     </unit>
     <unit id="trash.outcome.part">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:651</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:655</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="restored" disp="o.restored"/> restored, <ph id="1" equiv="skipped" disp="o.skipped"/> left in the trash can.</source>
@@ -60991,7 +60990,7 @@
     </unit>
     <unit id="trash.acts">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:655</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:659</note>
       </notes>
       <segment>
         <source>More actions for <ph id="0" equiv="name" disp="this.name(op)"/></source>
@@ -61000,7 +60999,7 @@
     </unit>
     <unit id="trash.details.label">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:659</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:663</note>
       </notes>
       <segment>
         <source>Details of <ph id="0" equiv="name" disp="deletionName(op)"/></source>

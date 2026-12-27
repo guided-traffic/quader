@@ -180,6 +180,39 @@ describe('The trash screens', () => {
     expect(lib.querySelector<HTMLButtonElement>('[data-testid="trash-restore"]')!.disabled).toBe(true);
   });
 
+  it('R-UI-014 a restore whose job left files behind says why in the row, as its request would have', async () => {
+    const { root, fixture, get } = await openRepository((t) => {
+      t.restoreAnswer = () => ({ done: false, job: { id: 'job-restore', kind: 'trash-restore', state: 'queued', href: '/api/v1/system/jobs/job-restore' } });
+    });
+    const result = restoreResult({
+      restored: 0,
+      skipped: 1,
+      messages: [{ level: 'error', path: 'lib/-/lib-4.3.0.tgz', code: 'shadows_remote_package', text: 'A remote repository serves the name.' }],
+    });
+    (get(JobsApi) as FakeJobsApi).jobList.push(sampleJob({ id: 'job-restore', kind: 'trash-restore', state: 'succeeded', result: { ...result } }));
+    const lib = rows(root).find((r) => text(r).includes('lib 4.3.0'))!;
+    await answerOf(fixture, () => lib.querySelector<HTMLButtonElement>('[data-testid="trash-restore"]')!.click());
+    await settle(fixture);
+    const answer = root.querySelector('[data-testid="trash-answer"]')!;
+    expect(text(answer)).toContain('Not restored: its file stays in the trash can.');
+    expect(text(answer)).toContain('A remote repository beside it serves this package name now.');
+    expect(answer.querySelector('quader-job-progress')).toBeNull();
+    expect(get(Notifier).notices().map((n) => n.text)).not.toContain('lib 4.3.0 is restored.');
+    await expectAccessible(root);
+  });
+
+  it('R-UI-014 a restore whose job brought everything back leaves no answer in the row and says so', async () => {
+    const { root, fixture, get } = await openRepository((t) => {
+      t.restoreAnswer = () => ({ done: false, job: { id: 'job-restore', kind: 'trash-restore', state: 'queued', href: '/api/v1/system/jobs/job-restore' } });
+    });
+    (get(JobsApi) as FakeJobsApi).jobList.push(sampleJob({ id: 'job-restore', kind: 'trash-restore', state: 'succeeded', result: { ...restoreResult({ restored: 1 }) } }));
+    const lib = rows(root).find((r) => text(r).includes('lib 4.3.0'))!;
+    await answerOf(fixture, () => lib.querySelector<HTMLButtonElement>('[data-testid="trash-restore"]')!.click());
+    await settle(fixture);
+    expect(root.querySelector('[data-testid="trash-answer"]')).toBeNull();
+    expect(get(Notifier).notices().map((n) => n.text)).toContain('lib 4.3.0 is restored.');
+  });
+
   it('R-UI-014 Delete permanently asks first, naming the deletion, and removes it', async () => {
     const { root, fixture, trash } = await openRepository();
     const lib = rows(root).find((r) => text(r).includes('lib 4.3.0'))!;

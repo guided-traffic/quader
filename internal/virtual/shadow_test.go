@@ -247,6 +247,26 @@ func TestR_REPO_048_Outcomes(t *testing.T) {
 		}
 	})
 
+	t.Run("R-REPO-048 a replica that contacts no upstream leaves the question unasked, for a holder of manage too, and counts nothing", func(t *testing.T) {
+		w := shadowWorld(t)
+		w.remote.ProbeErr["npm-remote"] = errs.UpstreamElsewhere()
+		for _, sub := range []authz.Subject{ciBot, lead} {
+			out, err := w.shadow(sub, "x")
+			if err != nil || out.Proceed || !out.Unasked || out.Undetermined || !errs.IsUpstreamElsewhere(out.Err("x")) {
+				t.Fatalf("%s: out %+v err %v", sub.Name, out, err)
+			}
+		}
+		if n := shadowCount(t, w, virtual.OutcomeUnavailable) + shadowCount(t, w, virtual.OutcomeUndeterminedAllowed); n != 0 {
+			t.Errorf("%v checks counted", n)
+		}
+		// Another remote that is known to serve the name answers the check.
+		w.router.Exposure["npm-local"] = []repository.Exposure{{Virtual: w.v, Remote: remote}, {Virtual: w.v, Remote: remote2}}
+		w.remote.SetProbe("npm-remote2", virtual.ProbeResult{Outcome: virtual.Served})
+		if out, err := w.shadow(ciBot, "x"); err != nil || out.Unasked || out.Code != errs.CodeShadowsRemotePackage {
+			t.Fatalf("beside a remote that serves it: out %+v err %v", out, err)
+		}
+	})
+
 	t.Run("R-REPO-048 a replica without the remote engine fails closed", func(t *testing.T) {
 		w := shadowWorld(t)
 		r, err := virtual.New(virtual.Options{Router: w.router, Decider: w.authz, Locals: w.rows})

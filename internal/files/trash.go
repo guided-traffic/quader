@@ -275,8 +275,8 @@ type TrashOutcome struct {
 // RestoreTrash implements the restore of R-STOR-023: the selection is cut into units, every path is decided (`deploy` and `delete`; a
 // refusal answers 403 and changes nothing), each repository's include and exclude patterns and quota admit its units, a unit that gives
 // its repository a package name's first version again passes the shadowing check, and the item store restores the units in one
-// transaction, each whole or skipped with a code. Above storage.delete.max_sync_items files it queues the job `trash-restore` (202),
-// which decides every batch again.
+// transaction, each whole or skipped with a code. Above storage.delete.max_sync_items files, and on a replica that contacts no upstream
+// where the check has to ask one (Q-ARCH-33160), it queues the job `trash-restore` (202), which decides every batch again.
 func (s *Service) RestoreTrash(ctx context.Context, c Caller, req TrashRestoreRequest) (TrashOutcome, error) {
 	store, err := s.trashStore()
 	if err != nil {
@@ -294,6 +294,10 @@ func (s *Service) RestoreTrash(ctx context.Context, c Caller, req TrashRestoreRe
 		return TrashOutcome{Job: job}, err
 	}
 	res, err := s.runRestore(ctx, c, store, req, plan.Units, nil, "")
+	if errs.IsUpstreamElsewhere(err) {
+		job, err := s.enqueueRestore(ctx, c, store, req, plan)
+		return TrashOutcome{Job: job}, err
+	}
 	return TrashOutcome{Result: res}, err
 }
 
@@ -640,7 +644,7 @@ type TrashJobArgs struct {
 	Subject json.RawMessage     `json:"subject"`
 }
 
-// enqueueRestore queues the job of a large restore; the same request of the same caller is answered with the job that runs, any other gets
+// enqueueRestore queues the job of a restore that is large or has to ask an upstream elsewhere; the same request of the same caller is answered with the job that runs, any other gets
 // a job of its own (Q-STOR-867). The job carries of an id selection only what the caller's plan holds, so an id it was told nothing of
 // does not show in how the job ends either.
 func (s *Service) enqueueRestore(ctx context.Context, c Caller, store TrashStore, req TrashRestoreRequest, plan items.TrashPlan) (items.DeleteResult, error) {

@@ -311,7 +311,8 @@ func (w *copyWriter) AutoClaim(ctx context.Context, name string) (formats.AutoCl
 }
 
 // CopyShadowCheck implements [files.CopyShadowing]: the shadowing check a publish of the target's format runs (resolver.shadowCheck,
-// R-REPO-048), for the caller of a copy (Q-STOR-761); origin says whose version the copy brings. A replica without the virtual engine cannot check and refuses the copy.
+// R-REPO-048), for the caller of a copy (Q-STOR-761); origin says whose version the copy brings. A replica without the virtual engine
+// cannot check and refuses the copy; one that contacts no upstream answers errs.UpstreamElsewhere for a name only an upstream can answer.
 func (s *FilesSeam) CopyShadowCheck(ctx context.Context, target repository.Repository, idx *authz.Index, sub authz.Subject, name string, origin repository.NameOrigin) (files.ShadowResult, error) {
 	unwired := errs.E(errs.Internal, errs.CodeInternal, "The shadowing check of a copy is not wired on this replica; the copy is refused.")
 	h, err := s.host()
@@ -326,8 +327,11 @@ func (s *FilesSeam) CopyShadowCheck(ctx context.Context, target repository.Repos
 		return files.ShadowResult{}, unwired
 	}
 	_, out, err := r.shadowCheck(ctx, virtual.Caller{Subject: sub, Index: idx}, target, name, origin)
-	if err != nil {
+	switch {
+	case err != nil:
 		return files.ShadowResult{}, err
+	case out.Unasked:
+		return files.ShadowResult{}, out.Err(name)
 	}
 	res := files.ShadowResult{Proceed: out.Proceed, Refusal: out.Err(name), Undetermined: out.Proceed && out.Undetermined, Basis: out.Basis}
 	for _, x := range out.Shadowed {
@@ -363,10 +367,25 @@ func (s *FilesSeam) CopyFetches(source repository.Repository, paths []string) []
 	return nil
 }
 
+// AsksUpstream implements [files.CopyFetching]: whether the process's host has a remote engine (Host.AsksUpstream). A host that cannot be
+// built is an error, which the caller asks again (Q-ARCH-312).
+func (s *FilesSeam) AsksUpstream() (bool, error) {
+	h, err := s.host()
+	if err != nil {
+		return false, err
+	}
+	a, ok := h.(interface{ AsksUpstream() bool })
+	if !ok {
+		return false, errs.E(errs.Internal, errs.CodeInternal, "The format host is not wired on this replica; the copy cannot tell what it may fetch.")
+	}
+	return a.AsksUpstream(), nil
+}
+
 // CopyFetch implements [files.CopyFetching]: a GET of the stored path, where the format serves it (formats.DownloadPather), as the copy's caller
 // (Q-STOR-808), so that the route's read decision, the populate decision, the delivery rules, the format's gate and the remote engine
 // with its limits decide it as they decide a client's read; the body goes nowhere. The upstream's 404 is found false; any other failure is
-// the format's refusal (formats.CopyFetcher.CopyFetchFailed). The caller's charge, if any, travels in ctx.
+// the format's refusal (formats.CopyFetcher.CopyFetchFailed). A replica that contacts no upstream calls no route and answers
+// errs.UpstreamElsewhere. The caller's charge, if any, travels in ctx.
 func (s *FilesSeam) CopyFetch(ctx context.Context, source repository.Repository, idx *authz.Index, sub authz.Subject, path string) (bool, error) {
 	f, ok := s.d.lookup(source.Format)
 	cf := formats.CapabilitiesOf(f).CopyFetcher
@@ -378,6 +397,12 @@ func (s *FilesSeam) CopyFetch(ctx context.Context, source repository.Repository,
 		return false, err
 	case h == nil:
 		return false, errs.E(errs.Internal, errs.CodeInternal, "The format host is not wired on this replica; the copy cannot fetch "+path+".")
+	}
+	if asks, err := s.AsksUpstream(); err != nil || !asks {
+		if err == nil {
+			err = errs.UpstreamElsewhere()
+		}
+		return false, err
 	}
 	at := path
 	if dp := formats.CapabilitiesOf(f).DownloadPather; dp != nil {

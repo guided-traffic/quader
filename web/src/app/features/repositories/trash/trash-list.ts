@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { Job, JobReference, jobActive } from '../../../api/jobs-api';
 import { Page } from '../../../api/pagination';
 import { ApiError } from '../../../api/problem';
-import { TrashApi, TrashEntry, TrashOperation, TrashPurgeFailure } from '../../../api/trash-api';
+import { TrashApi, TrashEntry, TrashOperation, TrashPurgeFailure, TrashRestoreResult } from '../../../api/trash-api';
 import { LIVE_FAST_MS, LIVE_SLOW_MS, live } from '../../../core/live-refresh';
 import { Notifier } from '../../../core/notifier';
 import { fileWords, fileTitle } from '../../../shared/blob-name';
@@ -538,26 +538,30 @@ export class TrashList {
         this.setState(op.id, { job: outcome.job });
         return;
       }
-      const o = restoreOutcome(outcome.result);
-      if (o.skipped === 0) {
-        this.setState(op.id, null);
-        this.notifier.status($localize`:@@trash.restored:${deletionName(op)}:name: is restored.`);
-        await this.list.refresh();
-      } else {
-        this.setState(op.id, { outcome: o });
-        if (o.restored > 0) await this.list.refresh();
-      }
+      if (this.showRestored(op, outcome.result)) await this.list.refresh();
     } catch (e) {
       this.setState(op.id, { failure: asApiError(e) });
     }
   }
 
-  /** A restore's job ended: the list reads again, and a failure stays in the row. */
+  /** What a restore did, by its request or by its job: a status where everything is back, else the row says what stayed and why. True where
+   *  the list has changed. */
+  private showRestored(op: TrashOperation, result: TrashRestoreResult): boolean {
+    const o = restoreOutcome(result);
+    if (o.skipped > 0) {
+      this.setState(op.id, { outcome: o });
+      return o.restored > 0;
+    }
+    this.setState(op.id, null);
+    this.notifier.status($localize`:@@trash.restored:${deletionName(op)}:name: is restored.`);
+    return true;
+  }
+
+  /** A restore's job ended: its result is the restore's (R-API-015), shown as the request's answer is, and the list reads again. */
   protected async jobEnded(op: TrashOperation, job: Job): Promise<void> {
     if (jobActive(job.state)) return;
-    if (job.state === 'succeeded') {
-      this.setState(op.id, null);
-      this.notifier.status($localize`:@@trash.restored:${deletionName(op)}:name: is restored.`);
+    if (job.state === 'succeeded' && job.result) {
+      this.showRestored(op, job.result as unknown as TrashRestoreResult);
     } else {
       this.setState(op.id, null);
       this.notifier.alert(

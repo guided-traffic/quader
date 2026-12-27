@@ -2913,6 +2913,9 @@ Built (package SRF-COPY-1): the source's side of a copy and a move, in [files/co
 Built (package SRF-WORKERCOPYHOST-1): the jobs `items-copy` and `items-move` ask the format host of the replica that runs them, also where
 that is a `worker` alone ([Q-ARCH-26810](architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)).
 
+Built (package SRF-APICOPYUPSTREAM-1): a copy or a move that has to ask an upstream becomes its job on the role `api`
+([Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)).
+
 Built (package SRL-COPYMARK-1): the refusal of a file its remote marked, `refuseUnread` of
 [formathost/copy.go](../../internal/formathost/copy.go) ([Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
 
@@ -2995,7 +2998,8 @@ Content-Type: application/json
   Before the units are decided, a copy of versions out of a remote fetches each file the source's format names as missing from a unit
   through the remote, as a GET of the caller through the format's route: the caller's `read` on the path first, then the populate
   decision, the delivery rules and the remote's engine with its limits, charged to the caller's budget key at the source. The upstream's
-  404 copies the unit as it is; any other failure refuses the unit with the format's code. A dry run fetches as well; a job fetches before
+  404 copies the unit as it is; any other failure refuses the unit with the format's code. A dry run fetches as well; on the role `api`, which
+  contacts no upstream for a caller, a copy that has to fetch is its job ([Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)); a job fetches before
   each batch, through the remote engine of the replica that runs it, charged to the same budget key ([Q-STOR-808](#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction),
   [Q-STOR-15190](#q-stor-15190--what-a-copys-job-fetches-is-charged-to-who-asked-for-the-copy)).
 - **A file an upload would refuse is not copied out of a remote.** A remote serves a file as its upstream sent it, also one whose upload
@@ -3072,7 +3076,8 @@ Content-Type: application/json
   ([operations-and-observability.md](operations-and-observability.md) R-OPS-037); a move records no `artifact.deleted`, and its
   `artifact.moved` journals the source's removal ([Q-STOR-801](#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved)).
 - Response `200`: `{"files": 12, "folders": 3, "unchanged": 0, "bytes": 81233920, "messages": [{"level": "error", "path": "tools/widget/2.3/a.bin", "code": "exists", "text": "target exists and overwrite is false"}], "versions": [], "unreadable": 0}`.
-  Above `storage.delete.max_sync_items` items the operation runs as a background job (`202`), whose result is this body. The same request
+  Above `storage.delete.max_sync_items` items, and at any size where the role `api` would have to ask an upstream
+  ([Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)), the operation runs as a background job (`202`), whose result is this body. The same request
   by the same caller is answered with its running job; another option, another target or another caller is a job of its own
   ([Q-STOR-867](#q-stor-867--a-queued-file-operation-is-one-job-per-request-and-caller)).
 - `versions` names each version the operation took or refused, in the order of the request's units: `package`, `version`,
@@ -3137,7 +3142,7 @@ Content-Type: application/json
 - **How**: as R-STOR-019 copies, in one operation: metadata only, no byte moves; `read` on each source item and what a download of it
   from the source would answer (a version the source keeps from the caller is the `404` of one it does not hold), `deploy` on each target
   path, `overwrite` where a target item holds other content; the target's patterns and upload limit, the format's per-item refusals, the shadowing check and the
-  target's hooks in the transaction; `dryRun`; the per-item codes; above `storage.delete.max_sync_items` items a job (`202`).
+  target's hooks in the transaction; `dryRun`; the per-item codes; a job (`202`) where R-STOR-019 makes it one.
 - `package` and `version` default to the source's; another name or version only where the format states that it renames
   (`Descriptor.CopyRenames`; OCI does: digests do not change); elsewhere `422 rename_not_supported`, decided by the platform before the
   closure is asked ([Q-STOR-771](#q-stor-771--a-format-states-whether-its-version-copy-renames)).
@@ -3441,14 +3446,14 @@ flowchart LR
   D -- "no, repository hidden" --> N["left out;<br/>404 when nothing is left"]
   D -- yes --> A["patterns, quota,<br/>shadowing check per unit"]
   A --> T["one transaction, a savepoint per unit:<br/>restored whole, or skipped with a code"]
-  A -- "above max_sync_items" --> J["job trash-restore,<br/>every batch decided again"]
+  A -- "above max_sync_items, or api<br/>would have to ask an upstream" --> J["job trash-restore,<br/>every batch decided again"]
 ```
 
 | Method | Path | Body / parameters | Result | Permission |
 |---|---|---|---|---|
 | `GET` | `/api/v1/trash-can/operations` | `repository`, `path` (prefix), `operationId` (one deletion, the page of its files, [api-and-ui.md](api-and-ui.md) Q-UI-2091), `purgeFailed` (`true`: those that could not be purged), `cursor`, `limit` | deletions `{id, repository, path, cause, package, version, items, bytes, trashedAt, trashedBy, expiresAt}`; `package` where the items are one package's, `version` where they are one version's, a file that names no version (an image's manifest) taking its neighbours' ([api-and-ui.md](api-and-ui.md) Q-API-540); to a system administrator also `purgeFailure` `{failures, failedAt, retryAt, code, reason}` where the purge failed | visibility rule of R-STOR-022, on the path the deletion named (Q-STOR-768) |
 | `GET` | `/api/v1/trash-can/items` | `operationId` or `repository` + `path` (prefix), `cursor`, `limit` | entries `{id, repository, path, kind, size, sha256, trashedAt, trashedBy, operationId, expiresAt}` | visibility rule of R-STOR-022 |
-| `POST` | `/api/v1/trash-can/restorations` | `{"operationId": "…"}` or `{"ids": [..]}` or `{"source": {"repository": "web/generic-local", "path": "…"}}`; `"overwrite": false` | `200 {"restored": n, "skipped": n, "messages": [..]}`; `202` with job URL above `storage.delete.max_sync_items` | `deploy` and `delete` on each item's original path |
+| `POST` | `/api/v1/trash-can/restorations` | `{"operationId": "…"}` or `{"ids": [..]}` or `{"source": {"repository": "web/generic-local", "path": "…"}}`; `"overwrite": false` | `200 {"restored": n, "skipped": n, "messages": [..]}`; `202` with job URL above `storage.delete.max_sync_items`, or where an upstream has to be asked first | `deploy` and `delete` on each item's original path |
 | `DELETE` | `/api/v1/trash-can/items` | `operationId`, `ids` or `repository` + `path` | `204` | `delete` or `manage` on the original path |
 | `POST` | `/api/v1/trash-can/purge` | — | `202` | system administrator; a session after a recent sign-in ([api-and-ui.md](api-and-ui.md) R-API-007) |
 | `GET` | `/api/v1/trash-can/settings` | — | `{"enabled": true, "retentionDays": 14}`, the two settings of R-STOR-022 | signed in ([api-and-ui.md](api-and-ui.md) Q-API-539) |
@@ -3491,7 +3496,8 @@ flowchart LR
   ([Q-STOR-868](#q-stor-868--what-lies-in-a-repository-the-caller-cannot-see-is-not-in-the-trash-can-for-it)).
   Whether it sees the repository is asked of the repository as a whole, also where a request names a path
   ([Q-STOR-9230](#q-stor-9230--a-trash-request-asks-whether-the-caller-sees-the-repository-not-the-path)).
-  Above `storage.delete.max_sync_items` files the restore runs as the job `trash-restore`, one per request and caller
+  Above `storage.delete.max_sync_items` files, and at any size where the shadowing check of the role `api` would have to ask an upstream
+  ([Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)), the restore runs as the job `trash-restore`, one per request and caller
   ([Q-STOR-867](#q-stor-867--a-queued-file-operation-is-one-job-per-request-and-caller)), which plans the units again and decides every
   batch on what the subject that asked holds then; the shadowing check asks the format host of the replica that runs the job
   ([Q-ARCH-26810](architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)); a caller who sees none of it any more ends the job with that `404`. A unit that fails with an error that is no refusal does not keep the others in the trash can: the
@@ -14537,7 +14543,8 @@ have [V]. Its probes reach upstreams and must not hold a transaction open.
 | (c) A second check in the files layer | No seam | Two implementations of R-REPO-048 to keep alike |
 
 **Choice:** (a). A proceed whose basis is undetermined is recorded in `artifact.copied` as `"shadowCheck": "undetermined"`. A job runs
-the check before each batch. **Applied in the spec:** R-STOR-019.
+the check before each batch; the role `api` hands an operation whose check has to ask an upstream to its job
+([Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)). **Applied in the spec:** R-STOR-019.
 
 ### Q-STOR-762 · A copy's target writer decides claims and ownership for the copy's caller
 
@@ -15466,9 +15473,9 @@ unsigned ([formats/helm.md](formats/helm.md) Q-HELM-41). A fetch must not hold t
 
 | Point | Rule |
 |---|---|
-| Who may | The caller's `read` on each path, decided before any fetch: a path it may not read refuses its unit as `forbidden`. The route decides `read` again, and the engine the populate check (R-AUTHZ-008) |
+| Who may | The caller's `read` on each path of the unit, decided before its first fetch: a path it may not read refuses its unit as `forbidden`. The route decides `read` again, and the engine the populate check (R-AUTHZ-008) |
 | Who pays | The synchronous copy begins one charge of the caller's budget key at the source (`copyUpstream` of [copy_api.go](../../internal/api/v1/copy_api.go)), in which the engine's step 9a decides each upstream request and counts its uncached bytes, and the remote's own limits apply. A copy's job begins the same charge for the subject it carries ([Q-STOR-15190](#q-stor-15190--what-a-copys-job-fetches-is-charged-to-who-asked-for-the-copy)) |
-| Through which engine | The remote engine of the replica that runs the copy; for a job in a `worker` the worker's own ([Q-ARCH-26810](architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)) |
+| Through which engine | The remote engine of the replica that runs the copy; for a job in a `worker` the worker's own ([Q-ARCH-26810](architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)). The role `api` has none for a caller's fetch: the copy becomes its job before a charge begins ([Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)) |
 | What tells "none" | The upstream's 404 copies the unit as it is; an offline remote's `not_cached_offline`, which asked no upstream, is a failure |
 | A failure | Refuses the unit with the format's code (`formats.CopyFetcher.CopyFetchFailed`); under `stopOnError` the units after it are not run |
 | A dry run | Fetches as well, so that it predicts the copy, refusals included; the fetched file stays in the remote's cache |

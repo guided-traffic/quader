@@ -7618,3 +7618,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `govirtual` | a second stub in the test process, a second remote, and copies in the step of the unverified copy | the step takes 3 s of the test's 13.5 s on a loaded host, 0.5 s before | one module of a few hundred bytes | about 2.5 s in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: the record is Go's alone.
+
+## 375. What a copy, a move and a restore handed over by the role `api` add (SRF-APICOPYUPSTREAM-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/files`, `internal/formathost`, `internal/virtual` | the hand-over of a copy, a dry run and a restore, the attempt of a job that may not ask; the seam without an engine; the unasked check | 0.1 s together | none | none measurable |
+| Unit, `web/` | two cases in `trash.spec.ts`: the result of a restore's job | 0.1 s together | none | none measurable |
+| Integration, `helmremote` | `TestR_STOR_019_ACopyThatHasToAskAnUpstreamIsHandedOverByTheRoleAPI` | 4.4 s, most of it the start of its stack | two charts of about 300 bytes | the same in the area's shard |
+| Integration, `npm` | `TestR_REPO_048_TheRoleAPIHandsTheQuestionForANameToTheWorker` | 5.4 s, most of it the start of its stack | tarballs of a few hundred bytes | the same in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: the rule is the files layer's; Helm stands for the formats that fetch and npm
+for those whose names are checked.

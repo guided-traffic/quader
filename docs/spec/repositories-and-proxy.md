@@ -2050,6 +2050,8 @@ identity and fine-grained authorization has passed (R-ARCH-014 steps 4 and 5), b
 depends on whether the caller holds `manage`, and before the commit (step 6); for item operations,
 before the operation's transaction. No database transaction is held open during a probe. The replica that runs the write probes:
 `packages` for a publish, the `worker` for an item operation that runs as a job ([Q-ARCH-26810](architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)).
+The role `api` probes nothing: where no stored state shows that a remote serves n and one is left to probe, the item operation becomes its job
+([Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)).
 
 **Outcome.**
 
@@ -2073,7 +2075,7 @@ before the operation's transaction. No database transaction is held open during 
   repository is asked once per publish however many virtual repositories of the exposure set contain
   it; when several answer "undetermined" the Retry-After is the longest of them; an error while
   reading the stored state fails the publish and is no verdict; a replica without the remote engine
-  treats every remote repository as undetermined (Q-REPO-115).
+  hands an item operation it would have to probe for to its job (Q-REPO-115).
 - **Approval in advance.** A manual claim of L that covers n satisfies the check, because the check
   runs only when no claim of L covers n. A `members` claim needs `manage` on L (R-REPO-023), so it
   is the same decision taken ahead of time. This is the path for CI: a `manage` holder claims
@@ -8510,6 +8512,9 @@ Context: R-REPO-048 fixes the outcomes. It leaves open how several virtual repos
 | (c) A read error is undetermined | A publish by a manage holder goes on | Never refuses for a database error | A database fault would decide a security question |
 
 **Choice:** (a). The probe is made on behalf of the publisher without the cache-fill check and stores nothing. `formats.ShadowOutcome` gains `Refusal` (the 403 or 503 to answer, naming the package and the virtual repositories the caller can read, never a remote member) and `Shadowed` (the pairs for `repository.remote_package_shadowed`). The codes `shadows_remote_package` and `shadow_check_unavailable` are registered in the problem catalog.
+
+**Changed for a replica without the remote engine (2026-12-27).** A remote it would have to probe is unasked, not undetermined: the check
+counts no outcome, and the copy, move or restore runs as its job, which asks ([Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)).
 
 **Rationale:** the spec says an unreachable upstream must not be a way around the check and that a value read from outside may only make Quader refuse; (a) extends that to the engine's own failures. The development agent would revisit the approach to read errors if the database fault window of a publish turns out to be a support cost.
 

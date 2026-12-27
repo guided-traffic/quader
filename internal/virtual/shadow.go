@@ -27,6 +27,10 @@ type ShadowOutcome struct {
 	// Undetermined is set when the write proceeds although a remote member could not be asked:
 	// the publish's audit event records `shadowCheck: undetermined`.
 	Undetermined bool
+	// Unasked is set when no remote is known to serve the name and one of them could be asked only by a replica that contacts upstreams
+	// (errs.ErrUpstreamElsewhere, the role api): the check decided nothing and counted nothing, whoever the caller is. Proceed is false,
+	// and the write belongs to a job.
+	Unasked bool
 	// Shadowed are the pairs (V, R) in which R serves the name, for the security audit event
 	// repository.remote_package_shadowed that the commit transaction records.
 	Shadowed []repository.Exposure
@@ -46,10 +50,13 @@ type ShadowOutcome struct {
 // Err is the refusal of an outcome that does not proceed: 403 shadows_remote_package naming the
 // package and the virtual repositories the caller can read, with what a version of its own changes
 // for a name the repository holds only as copies, or 503 shadow_check_unavailable with
-// Retry-After. It is nil for an outcome that proceeds.
+// Retry-After, or errs.UpstreamElsewhere for a check that asked nobody (Unasked). It is nil for an outcome that proceeds.
 func (o ShadowOutcome) Err(pkg string) error {
 	if o.Proceed {
 		return nil
+	}
+	if o.Unasked {
+		return errs.UpstreamElsewhere()
 	}
 	if o.Code == errs.CodeShadowCheckUnavailable {
 		return errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
@@ -80,6 +87,8 @@ type NameServers interface {
 type shadowResult struct {
 	outcome ProbeOutcome
 	retry   time.Duration
+	// unasked is set beside Undetermined when this replica contacts no upstream (errs.ErrUpstreamElsewhere).
+	unasked bool
 	err     error
 }
 
@@ -93,7 +102,8 @@ type shadowResult struct {
 // upstream's arrives, or when a claim of its own covers the name. Otherwise it asks each remote repository of the exposure set once, however many
 // virtual repositories contain it: stored state first (a stored document that is not gone serves the
 // name), then the engine's probe. A docPath of "" is a format without a package document: the pair is then asked of Options.Names in
-// the scope of its virtual repository (Q-REPO-270), once per pair of the exposure set. A negative entry is never read, and nothing is stored: a probe
+// the scope of its virtual repository (Q-REPO-270), once per pair of the exposure set. On a replica that contacts no upstream a name that
+// no stored document answers is Unasked. A negative entry is never read, and nothing is stored: a probe
 // that stored the document would advertise versions on behalf of a publisher who need not hold the
 // cache-fill action.
 func (r *Resolver) ShadowCheck(ctx context.Context, c Caller, local repository.Repository, name, docPath string, origin repository.NameOrigin) (ShadowOutcome, error) {
@@ -162,7 +172,7 @@ func (r *Resolver) ShadowCheck(ctx context.Context, c Caller, local repository.R
 	}
 	wg.Wait()
 
-	var served, undetermined bool
+	var served, undetermined, unasked bool
 	var retry time.Duration
 	for _, x := range remotes {
 		res := results[key(x)]
@@ -173,9 +183,12 @@ func (r *Resolver) ShadowCheck(ctx context.Context, c Caller, local repository.R
 		case Served:
 			served = true
 		case Undetermined:
-			undetermined = true
+			undetermined, unasked = true, unasked || res.unasked
 			retry = max(retry, res.retry)
 		}
+	}
+	if unasked && !served {
+		return ShadowOutcome{Unasked: true}, nil
 	}
 	if !served && !undetermined {
 		r.m.checked(local.Name.String(), OutcomeClear)
@@ -261,6 +274,8 @@ func (r *Resolver) serves(ctx context.Context, c Caller, x Exposure, name, docPa
 		switch {
 		case err != nil && ctx.Err() != nil:
 			return shadowResult{err: ctx.Err()}
+		case errs.IsUpstreamElsewhere(err):
+			return shadowResult{outcome: Undetermined, unasked: true}
 		case err != nil:
 			// Every failure the engine did not classify is undetermined (step 5).
 			res.outcome = Undetermined

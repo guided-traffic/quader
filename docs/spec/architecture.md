@@ -184,7 +184,8 @@ routes read them. The areas of the client listener are split by route family:
   sends are the upstream test of [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-024, which takes no fetch slot
   (Q-ARCH-297), and, through the engine of its `mirror-engine` area, the reads of the upstream catalogue
   ([remote-curation.md](remote-curation.md) Q-CUR-60) and the core metadata a PyPI copy lacks
-  ([formats/pypi.md](formats/pypi.md) Q-PYPI-62). The
+  ([formats/pypi.md](formats/pypi.md) Q-PYPI-62). A copy, a move or a restore that has to ask an upstream, for a file a version lacks or
+  for whether a remote serves a name, is handed to its job on a `worker` before anything is written ([Q-ARCH-33160](#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)). The
   explanation of a virtual repository (R-REPO-019) asks the remote members only what the item store, the cache entries,
   the negative store and the circuit state answer (`Cached`, `EntryState`); a read-only view gives them and refuses
   `Metadata` and `Probe` with `Unavailable`. The UI's downloads and uploads reach `api` through the session-only content
@@ -12446,6 +12447,9 @@ built without that part (`unsupportedRemote`, `unsupportedResolver`); no route t
 would revisit it when an operation of the management API other than the explanation needs the remote engine (a bulk
 "warm this package" operation, say): that operation belongs on `packages` or on a `worker`, not on `api`.
 
+**Met by the copy, the move and the restore (2026-12-27).** They may need an upstream; `api` hands such a one to its job
+([Q-ARCH-33160](#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)).
+
 **Applied in the spec:** R-ARCH-001 (the MUST NOT list of `api`); [developer/proxy.md](../developer/proxy.md) and
 [developer/virtual.md](../developer/virtual.md) (the view).
 
@@ -15810,6 +15814,9 @@ unchanged). The management API's deprecation operation takes the area's Host. `T
 and the screens' reads to a replica of the role `api`. **Revisit** when an operation of the management API needs the remote engine: it
 belongs on `packages` or a `worker`, as Q-ARCH-301 says. Since [authorization.md](authorization.md) Q-AUTHZ-255 (owner, 2026-11-29) the
 deprecation asks no read scope (`formats.CallerVersions` is gone); the Host keeps its Resolver, as every Host has one.
+
+**The files seam says what this Host cannot ask (2026-12-27).** Its remote engine is the stub, so the seam answers a copy's fetch and an
+unasked shadowing check with `errs.ErrUpstreamElsewhere`, and the operation becomes its job ([Q-ARCH-33160](#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)).
 
 ### Q-ARCH-1071 · The layout checks render the screens in parallel legs, each every n-th pair of screen and kind of user
 
@@ -21404,6 +21411,67 @@ would revisit it if a job needs the merged documents of a virtual repository, wh
 
 **Applied in the spec:** R-ARCH-001 (the area table), Q-ARCH-316, Q-ARCH-317; [storage.md](storage.md) R-STOR-019, R-STOR-023, Q-STOR-808;
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040, R-REPO-048.
+
+### Q-ARCH-33160 · What `api` would have to ask an upstream for becomes its job
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-APICOPYUPSTREAM-1) — selected from the options below; it stands
+until the owner objects. Built: `errs.ErrUpstreamElsewhere` of [errs.go](../../internal/errs/errs.go), `Service.Copy`, `fetchUnits` and
+`asksElsewhere` of [files/copy.go](../../internal/files/copy.go), `RestoreTrash` of [files/trash.go](../../internal/files/trash.go),
+`FilesSeam` of [formathost/copy.go](../../internal/formathost/copy.go), `ShadowOutcome.Unasked` of
+[virtual/shadow.go](../../internal/virtual/shadow.go). Tests: unit `TestR_STOR_019_ACopyThatHasToAskAnUpstreamElsewhereBecomesItsJob`,
+`TestR_STOR_023_ARestoreThatHasToAskAnUpstreamElsewhereBecomesItsJob`,
+`TestR_ARCH_001_TheSeamOfAHostWithoutAnEngineSaysThatAnotherReplicaAsks`; integration, a replica `api` and a replica `worker`,
+`TestR_STOR_019_ACopyThatHasToAskAnUpstreamIsHandedOverByTheRoleAPI` (`helmremote`),
+`TestR_REPO_048_TheRoleAPIHandsTheQuestionForANameToTheWorker` (`npm`).
+
+Context: `api` serves the copy, the move and the restore and has no remote engine (Q-ARCH-301). Two steps of them may need an upstream: the
+fetch of a file a version lacks in the remote (Q-STOR-808), and the shadowing check of a name whose document no remote has stored
+(Q-STOR-761). Both failed on `api`, with the words of a missing engine or as an upstream that does not answer, at every retry.
+
+*Who asks the upstream*
+
+| Option | For | Against |
+|---|---|---|
+| (A) The operation becomes its job where it would have to ask (chosen) | Q-ARCH-301's rule; the job's host asks as a request on `web` does (Q-ARCH-26810): one code path, one set of decisions; the API and both dialogs know `202` | A small copy may answer `202`; without a `worker` it waits, as every job |
+| (B) The host of `api` gets the engine of its `mirror-engine` area | The answer stays in the request | `api` would serve a client's fetch, which R-ARCH-001 forbids, in the process that holds the login secrets; its engine does not divide a remote's slots (Q-ARCH-317), and requests are not bounded as jobs are |
+| (C) `api` probes through its background engine; fetches stay refused | The check answers in the request | Half the gap; a second kind of virtual engine; a name a caller chose becomes an upstream request of `api` |
+| (D) Refuse on `api` and say so | Small | Nothing a user of the UI can act on: the UI is `api` |
+
+*How the request knows*
+
+| Option | For | Against |
+|---|---|---|
+| (a) The seam answers one sentinel where it would have to ask, and the files layer hands over on it (chosen) | Exact: a covered name, a stored document and a format without fetches stay requests; no list of formats | Plan and decisions run twice, in the request and in the job: rows only |
+| (b) By class and format: every version copy out of a remote, every target with claims | No error path | Most copies into a repository with claims would be jobs for nothing |
+| (c) `api` reads the negative cache first | Fewer jobs | A second reading of the engine's state, to spare a cheap job |
+
+**Choice:** (A) and (a).
+
+```mermaid
+flowchart LR
+  R["copy, move or restore<br/>at api"] --> D["plan, every decision<br/>on the paths"]
+  D -- "refused whole" --> A["200, per item"]
+  D --> Q{"file to fetch, or name<br/>no remote has stored?"}
+  Q -- no --> T["transaction: 200"]
+  Q -- "yes: 202" --> J["items-copy, items-move,<br/>trash-restore on a worker"] --> U["upstream"]
+```
+
+| Point | Rule |
+|---|---|
+| When | After the decisions on the paths and before the transaction: nothing is stored, no charge of the caller's download limits is begun, and a copy that is refused whole stays in the request |
+| A dry run | Becomes the job too: its answer depends on the upstream's |
+| The shadowing check | A remote that serves the name by its stored state decides at once; else one unasked remote hands over, also for a holder of `manage`, so the worker's answer is what the event `repository.remote_package_shadowed` records. A member whose delivery rules keep the name is answered by the rules and asked nothing |
+| A path the caller may not read | Refuses its unit before anything is asked |
+| In a job | The sentinel is a fault of the wiring: the attempt fails with its sentence and is tried again |
+| What `api` still asks itself | Background reads through its `mirror-engine` area: the upstream catalogue (Q-CUR-60) and PyPI's core metadata (Q-PYPI-62), small, bounded, with the remote's account. Never a caller's fetch or a name a caller chose |
+
+**Rationale:** `api` lacks an engine by its role. What was wrong is that an operation that needs one started there; the job is where
+Q-ARCH-301 puts it, and the two steps that know the need say so. The development agent would revisit it if most copies on `api` ended as
+jobs.
+
+**Applied in the spec:** R-ARCH-001, Q-ARCH-301, Q-ARCH-1070; [storage.md](storage.md) R-STOR-019, R-STOR-023, R-STOR-119, Q-STOR-761,
+Q-STOR-808; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048, Q-REPO-115; [api-and-ui.md](api-and-ui.md) R-API-015,
+R-API-027, R-UI-014.
 
 ### Q-ARCH-20740 · The shared zip reader refuses a member whose headers or data descriptor disagree
 
