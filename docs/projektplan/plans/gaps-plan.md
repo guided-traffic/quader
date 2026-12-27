@@ -1,21 +1,22 @@
 # Item 9 · The open H gaps, planned as one effort
 
-**State (2026-12-26): planned on 2026-12-21; seventeen of its 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
+**State (2026-12-27): planned on 2026-12-21; eighteen of its 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
 freigegeben"), GAP-49 with chain 30, GAP-23 with chain 31, GAP-50 and GAP-39 with chain 33, GAP-13, GAP-14 and GAP-18 with chain
-35, GAP-21 whole with chain 36, GAP-37, GAP-7, GAP-10, GAP-36 and GAP-41 with chain 39, and GAP-35, GAP-74 and GAP-12 with
-chain 40. Chain 33 also landed the parts GAP-22a and GAP-51a, chain 34 the part GAP-51c, chain 38 the parts GAP-4a and GAP-73a,
-and chain 40 the part GAP-67a. The triage of 2026-12-26 [added eight](#the-30-headings-triaged-on-2026-12-26), GAP-90 to GAP-97,
-of which GAP-90 landed with chain 35, and the owner pulled three more the same day, [GAP-98 to
-GAP-100](#g--pulled-by-the-owner-on-2026-12-26), of which GAP-98 landed with chain 36 and GAP-99 with chain 37. So 80 packages
-are left, about 139 builder-days [I]. The owner released them into the current fix run on 2026-12-25** ("Ist hiermit teil der
-aktuellen Session. Plan das also in den aktuellen fix lauf mit ein.", [step 4](#continue-in-a-separate-session)); 78 are to
-build, since the rest of GAP-47 and GAP-96 go into packages of [the fix run](security-fixes-plan.md). GAP-100 is built, and its
-renders are with the owner. A planner took the count again on 2026-12-25 (step 5) and placed them [beside the run's other
-packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of `05ce724f4` are triaged and consolidated: 1,045
-ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages of 173.5 builder-days [I] (80 code packages of
-163.5 days, 9 documentation packages of 10 days). The plan's one question for the owner, on the parked items, [is
-answered](#questions-for-the-owner). Once every package has landed about 930 headings remain [I], namely the 829 accepted limits
-that stay, the 90 dormant gaps, the 3 OWNER rows that stay parked and 8 headings of other verdicts narrowed to their rest.
+35, GAP-21 whole with chain 36, GAP-37, GAP-7, GAP-10, GAP-36 and GAP-41 with chain 39, GAP-35, GAP-74 and GAP-12 with chain 40,
+and GAP-6 with chain 42. Chain 33 also landed the parts GAP-22a and GAP-51a, chain 34 the part GAP-51c, chain 38 the parts
+GAP-4a and GAP-73a, and chain 40 the part GAP-67a. The triage of 2026-12-26 [added
+eight](#the-30-headings-triaged-on-2026-12-26), GAP-90 to GAP-97, of which GAP-90 landed with chain 35, and the owner pulled
+three more the same day, [GAP-98 to GAP-100](#g--pulled-by-the-owner-on-2026-12-26), of which GAP-98 landed with chain 36 and
+GAP-99 with chain 37. So 79 packages are left, about 138 builder-days [I]. The owner released them into the current fix run on
+2026-12-25** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen fix lauf mit ein.", [step
+4](#continue-in-a-separate-session)); 77 are to build, since the rest of GAP-47 and GAP-96 go into packages of [the fix
+run](security-fixes-plan.md). GAP-100 is built, and its renders are with the owner. A planner took the count again on 2026-12-25
+(step 5) and placed them [beside the run's other packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of
+`05ce724f4` are triaged and consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages
+of 173.5 builder-days [I] (80 code packages of 163.5 days, 9 documentation packages of 10 days). The plan's one question for the
+owner, on the parked items, [is answered](#questions-for-the-owner). Once every package has landed about 930 headings remain
+[I], namely the 829 accepted limits that stay, the 90 dormant gaps, the 3 OWNER rows that stay parked and 8 headings of other
+verdicts narrowed to their rest.
 
 The owner, 2026-12-21: "Starte die Planung für die H-Lücken", and the same hour: "Das Ergebnis der H-Lücken muss unbedingt in einer
 seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren kann." This file and the folder
@@ -84,7 +85,8 @@ chain 38 removes H-460 and H-2316, narrows H-428, H-2280, H-2927, H-2928 and H-3
 H-5112, which left 1,516; chain 39 removes H-78, H-436, H-445, H-592, H-641, H-2465, H-2481, H-3003, H-4506 and H-4560 and
 narrows H-2468 and H-2480, which left 1,506; chain 40 removes H-2468, H-2613, H-3644, H-4439, H-4511 and H-4520, narrows H-628,
 widens H-2616, H-4433 and H-5065 and adds none, which left 1,500; chain 41 removes H-5098, changes H-313, H-2926, H-4173, H-5100
-and H-5101 and adds H-5117, H-5118, H-5120 and H-5121, which leaves 1,503.
+and H-5101 and adds H-5117, H-5118, H-5120 and H-5121, which left 1,503; chain 42 removes H-3742, narrows H-1252 and H-558 and
+adds H-5124, H-5126 and H-5129, which leaves 1,505.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest goes into SRF-RANGEOTHERREPLICA-1 and SRF-RANGESTAGED-1. Nine are narrower than their sections say (GAP-2, GAP-3,
@@ -109,22 +111,21 @@ lane, with this plan's packages alone:
 | CI and tests | GAP-38, GAP-65, GAP-64, GAP-80 |
 | Malware, models, images, advisories | GAP-26, GAP-27, GAP-29, GAP-16, GAP-30, GAP-46, GAP-28, GAP-43, GAP-77, GAP-72a, GAP-68 |
 | Single formats (only the packages of one format follow each other) | GAP-100 (built, waits for the owner's look); GAP-17a, GAP-17b, GAP-19, GAP-58, GAP-62, GAP-44, GAP-75, GAP-72b, GAP-71b, GAP-79, GAP-93 |
-| The shared readers of archives | GAP-24, GAP-22b, GAP-25, GAP-92 |
+| The shared readers of archives | GAP-24 (in work), GAP-22b, GAP-25, GAP-92 |
 | Sign-in, endpoints, limits | GAP-33, GAP-9, GAP-45 |
-| Alpine | GAP-15, GAP-20, GAP-52, GAP-55, GAP-78 |
+| Alpine | GAP-15 (in work), GAP-20, GAP-52, GAP-55, GAP-78 |
 | RubyGems, npm, Maven, pub | GAP-3, GAP-59, GAP-61, GAP-73b |
-| Screens (only the packages of one screen follow each other) | GAP-32, GAP-40, GAP-69, GAP-70, GAP-66, GAP-71a, GAP-67b, GAP-97 |
+| Screens (only the packages of one screen follow each other) | GAP-32, GAP-40, GAP-69, GAP-70, GAP-66, GAP-71a, GAP-67b (in work), GAP-97 |
 | Bastion | GAP-34, GAP-5, GAP-4b, GAP-8, GAP-57, GAP-42, GAP-63 |
 | RPM and Debian | GAP-2, GAP-31, GAP-56, GAP-76; GAP-94 in any free slot |
 | Conda and CRAN | GAP-51b, GAP-53, GAP-60b, GAP-95, GAP-60a, GAP-54; GAP-96, inside SRF-FORMATCACHE-1 |
 | Downloads from a remote | the rest of GAP-47, inside SRF-RANGEOTHERREPLICA-1 and SRF-RANGESTAGED-1 |
-| Restore, storage, files | GAP-6, GAP-1a, GAP-11, GAP-1b; GAP-91 after the bundle CLAIMS |
+| Restore, storage, files | GAP-1a, GAP-11, GAP-1b; GAP-91 after the bundle CLAIMS |
 | Documentation | GAP-81 to GAP-89 |
 
-**In work:** none; the first package of each lane that waits for nothing is free to start. The others start as soon as what they
-wait for stands in an assembled chain: GAP-51b after the bundle CONDA, and GAP-22b after the bundle FAILWORDS and GAP-24.
-GAP-24, which waited for SRF-SCANBROKENINNER-1 of [the fix run](security-fixes-plan.md), is free to start since that package
-stands in chain 41.
+**In work since 2026-12-27:** GAP-67b, GAP-24 and GAP-15. The first package of each other lane that waits for nothing is free to
+start. The others start as soon as what they wait for stands in an assembled chain: GAP-51b after the bundle CONDA, GAP-22b
+after the bundle FAILWORDS and GAP-24, and GAP-25 after GAP-24.
 
 **Decided by the deciding agent on 2026-12-26:** GAP-4a and GAP-73a, which both landed with chain 38. What the plan had
 otherwise stands in the section of each package. **Left to decide:** GAP-53, once SRF-FORMATCACHE-1 has landed (GAP-54 follows
@@ -250,7 +251,6 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-3](#gap-3--restore-replays-pushes) | RESTORE-REPLAYS-PUSHES | H-51 (H-644 and H-3204 ended with chain 79) | 3, fewer without them | — | — |
 | [GAP-4](#gap-4--bastion-keys) | BASTION-KEYS | H-451 (H-460 and H-2316 closed by GAP-4a) | 1 | — | GAP-32, GAP-42, GAP-43 |
 | [GAP-5](#gap-5--bastion-reports) | BASTION-REPORTS | H-2576; narrows H-2282 | 2 | — | — |
-| [GAP-6](#gap-6--storage-reads) | STORAGE-READS | H-3742; narrows H-1252, H-558 | 1 | — | — |
 | [GAP-8](#gap-8--bastion-feed-block) | BASTION-FEED-BLOCK | narrows H-385, H-1380 | 1.5 | — | GAP-34 |
 | [GAP-9](#gap-9--sessions-and-local-sign-in) | SESSIONS-AND-LOCAL-SIGN-IN | H-93, H-3593, H-2521, H-2588, H-328 | 2.5 | — | — |
 | [GAP-11](#gap-11--backup-checks) | BACKUP-CHECKS | H-564, H-792, H-793 | 2 | — | — |
@@ -334,7 +334,7 @@ its own set. All times are estimates [I] until the package has run them.
 
 ### A · Data and security
 
-<details><summary>28 packages left, 56 builder-days [I], of 41 in GAP-1 to GAP-41</summary>
+<details><summary>27 packages left, 55 builder-days [I], of 41 in GAP-1 to GAP-41</summary>
 
 #### GAP-1 · RESTORE-NARROWINGS
 
@@ -402,19 +402,6 @@ A Bastion's counts survive a crash and a lost answer.
 - **What CI gains:** `make test` under 1 s; integration +1 s on the `bastion` leg.
 - **Builder-days [I]:** 2. **Depends on:** —.
 - **From:** G1 · BAS-REPORTS.
-
-#### GAP-6 · STORAGE-READS
-
-A ranged read prefers a verified copy; a copy job's fetches are charged.
-
-- **Closes:** [H-3742](../../spec/storage.md#h-3742--a-copy-jobs-fetches-through-a-remote-are-charged-to-nobody).
-- **Narrows** (the heading stays with its rest): [H-1252](../../security/object-store-connections.md#h-1252--a-server-side-copy-or-an-adopted-object-counts-as-present-before-it-is-read), [H-558](../../spec/backup-and-restore.md#h-558--a-server-side-copy-into-the-blob-store-is-checked-by-size-not-by-content).
-- **Change:** A ranged read orders the copies with `VerifiedAt` set before those never verified (`readOrder` takes the range into account); what stays of H-1252 is a blob none of whose copies is verified (an adoption after a restore) until the scrub, and H-558 loses the same case. The fetches of an `items-copy` job through a remote are charged to the subject the job carries, as a request's are.
-- **Files:** `internal/blob/connections.go`, `internal/blob/download.go`, the copy job's fetch (`items-copy`) and the download limits' charge; spec `storage.md`; security `object-store-connections.md`.
-- **Tests:** unit (ms): the order of copies for a ranged and a whole read; the job's charge on the caller's key.
-- **What CI gains:** `make test` under 1 s.
-- **Builder-days [I]:** 1. **Depends on:** —.
-- **From:** G3 · G3-P4.
 
 #### GAP-8 · BASTION-FEED-BLOCK
 
@@ -534,7 +521,7 @@ The malware walk reads past three levels.
 
 - **Closes:** [H-2541](../../security/malware-scanning.md#h-2541--below-three-levels-a-gzip-xz-or-bzip2-stream-is-handed-to-clamd-whole), [H-4057](../../security/malware-scanning.md#h-4057--a-zip-reader-other-than-pythons-zipfile-may-find-members-the-scanner-does-not-read).
 - **Change:** At depth three and below a gzip, xz or bzip2 stream is decompressed and its bytes handed on, `unpack_depth` when they begin with zstd or `ar` (`internal/malware/unpack/unpack.go:185`).
-- **Changed by the decisions of 2026-12-26:** nothing is to be done here for a zip above the third level. The files of a zip artifact are each checked, and a zip inside an artifact's layers or members is checked down to the second level (SRF-SCANZIPUNREAD-1, SRF-SCANZIPLOCAL-1 and SRF-SCANZIPNESTED-1, all landed; Q-MAL-21410). This package keeps the depth below three levels, the zip on the third level that H-2541 names, and the readers other than the zip reader. What is left of H-4057 is read when it starts. A stream there that breaks inside a file follows SRF-SCANBROKENINNER-1 ([Q-MAL-26930](../../spec/malware-scanning.md#q-mal-26930--a-broken-file-inside-an-artifact-is-checked-as-the-file-it-is)): a new member is walked as a file, a decoder's error counts as broken content, and a memory bound and a valid form that is not read have marks of their own. SRF-TARFIRSTHEADER-1 of the fix run goes with this package.
+- **Changed by the decisions of 2026-12-26:** nothing is to be done here for a zip above the third level. The files of a zip artifact are each checked, and a zip inside an artifact's layers or members is checked down to the second level (SRF-SCANZIPUNREAD-1, SRF-SCANZIPLOCAL-1 and SRF-SCANZIPNESTED-1, all landed; Q-MAL-21410). This package keeps the depth below three levels, the zip on the third level that H-2541 names, and the readers other than the zip reader. What is left of H-4057 is read when it starts, and with it [H-5124](../../spec/architecture.md#h-5124--a-zips-members-are-not-inflated-at-the-upload-to-check-what-their-headers-state), which SRF-ZIPDESCRIPTOR-1 opened: at the upload no member is inflated to check what its headers state. The two are decided together. A stream there that breaks inside a file follows SRF-SCANBROKENINNER-1 ([Q-MAL-26930](../../spec/malware-scanning.md#q-mal-26930--a-broken-file-inside-an-artifact-is-checked-as-the-file-it-is)): a new member is walked as a file, a decoder's error counts as broken content, and a memory bound and a valid form that is not read have marks of their own. SRF-TARFIRSTHEADER-1 of the fix run goes with this package.
 - **Files:** `internal/malware/unpack/unpack.go`, `zip.go`; spec `malware-scanning.md` (R-MAL-007, Q-MAL-166); security `malware-scanning.md`.
 - **Tests:** unit, under 2 s: five crafted archives under 4 KiB built in the test.
 - **What CI gains:** `make test` +2 s.
@@ -1617,7 +1604,7 @@ triage file is corrected and says so.
 | [H-2588](../../security/login-and-sessions.md#h-2588--a-cloned-security-key-is-not-detected) | the security key's counter | `internal/auth/oidc/securitykey.go:136-138` | agreed [V] |
 | [H-2521](../../security/login-and-sessions.md#h-2521--a-sign-in-through-an-older-replica-during-the-rollout-that-removes-a-provider-keeps-its-synchronized-groups) | the removal of login providers at start | `internal/app/migrate_declared.go:60` | agreed [V] |
 | [H-328](../../security/login-and-sessions.md#h-328--well-formed-random-session-cookies-each-cost-an-indexed-query-and-are-not-counted-as-failed-credentials) | the session branch of the stage and the throttle | `internal/auth/stage.go:649-655` (no count on `ErrInvalid`), `:541` (the throttle on tokens only) | agreed [V] |
-| [H-3742](../../spec/storage.md#h-3742--a-copy-jobs-fetches-through-a-remote-are-charged-to-nobody) | the copy's charge and the job's caller | `internal/files/copy.go:446-450`, `:723`; `internal/api/v1/copy_api.go:88` | agreed: the job's caller carries no charge [V] |
+| H-3742, closed by GAP-6 | the copy's charge and the job's caller | `internal/files/copy.go:446-450`, `:723`; `internal/api/v1/copy_api.go:88` | agreed: the job's caller carries no charge [V] |
 | H-3003, closed by GAP-10 | the download grant | `internal/auth/downloadgrant/grant.go:208-215` | agreed [V] |
 | H-2720, closed by SRF-LOGINNAMES-1 | npm's routes | `internal/formats/npm/routes.go:107-113` | agreed; where the `404` is answered is not traced (GAP-10's first step) [V] |
 | H-78, closed by GAP-10 | the outbound policy | `internal/config/outbound.go:173-175`, `internal/outbound/policy.go:131-136` | agreed [V] |
@@ -1779,7 +1766,7 @@ change of their own.
 | [composer-plan.md](composer-plan.md) | (2026-12-18) specified, nothing built | built whole with chain 36 (open.md's resume [V]) |
 | [rubygems-plan.md](rubygems-plan.md) | (2026-12-18) specified, nothing built | built whole with chain 37 (open.md's resume [V]) |
 | [formats-completion-plan.md](formats-completion-plan.md) | (2026-12-14) being built | every FC package landed (G4's notes) [I] |
-| [leftover-plan.md](leftover-plan.md) | in work since 2026-12-15 | every LO package landed (G4's notes) [I]; LO-111 is live (H-3742 [V]) |
+| [leftover-plan.md](leftover-plan.md) | in work since 2026-12-15 | every LO package landed (G4's notes) [I]; LO-111 is live (H-3742 [V], closed since by GAP-6) |
 | [cran-plan.md](cran-plan.md) | listed CRAN-7 and CRAN-10, which had landed | corrected on `main` by `1c0ad4649` [V] |
 
 Beside these, [open.md](../open.md)'s "Global features kept for later" still lists npm trusted publishing, which is built (R-NPM-022);
