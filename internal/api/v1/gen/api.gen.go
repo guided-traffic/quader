@@ -5647,6 +5647,8 @@ func (e MalwareLimit) Valid() bool {
 // Defines values for MalwareModelCheckFormat.
 const (
 	Gguf        MalwareModelCheckFormat = "gguf"
+	Keras       MalwareModelCheckFormat = "keras"
+	Numpy       MalwareModelCheckFormat = "numpy"
 	Pickle      MalwareModelCheckFormat = "pickle"
 	PytorchZip  MalwareModelCheckFormat = "pytorch_zip"
 	Safetensors MalwareModelCheckFormat = "safetensors"
@@ -5656,6 +5658,10 @@ const (
 func (e MalwareModelCheckFormat) Valid() bool {
 	switch e {
 	case Gguf:
+		return true
+	case Keras:
+		return true
+	case Numpy:
 		return true
 	case Pickle:
 		return true
@@ -23246,13 +23252,16 @@ type MalwareLimit string
 
 // MalwareModelCheck What Quader's model check found in a model file (R-MAL-044), whichever check decided the verdict: `clean`, `malicious` (a pickle
 // imports what can run code, unpickle a further pickle, open the network, touch the file system or reach the interpreter's state,
-// or an import the file does not name), or `unreadable` (the file could not be read to its end).
+// or an import the file does not name; a GGUF file's chat template uses a name of the interpreter's internals; a Keras file holds a
+// layer that carries code), or `unreadable` (the file could not be read to its end).
 type MalwareModelCheck struct {
-	// Finding The malicious import of a `malicious` file (`posix.system`, `<computed>`, `<extension 1>`), or why an `unreadable` one could
-	// not be read to its end: `truncated`, `malformed`, `past_bound`, `unsupported`; null for a `clean` one. Text, never rendered as
-	// markup.
-	Finding *string                 `json:"finding"`
-	Format  MalwareModelCheckFormat `json:"format"`
+	// Finding Of a `malicious` file the import (`posix.system`, `<computed>`, `<extension 1>`), of a `gguf` one the name its chat template
+	// uses (`__globals__`), of a `keras` one the class of the layer (`Lambda`); why an `unreadable` one could not be read to its
+	// end: `truncated`, `malformed`, `past_bound`, `unsupported`; null for a `clean` one. Text, never rendered as markup.
+	Finding *string `json:"finding"`
+
+	// Format The form the finding was read in; a `.npy` or `.npz` file is `numpy`, a `.keras` file `keras`.
+	Format MalwareModelCheckFormat `json:"format"`
 
 	// Imports The imports outside the list of what weights need that the file's pickles make, the first 16 in the order met, each cut to
 	// 256 bytes (`transformers.training_args.TrainingArguments`): a detail of the verdict, never a reason for it (Q-MAL-148).
@@ -23261,7 +23270,7 @@ type MalwareModelCheck struct {
 	Result  MalwareModelCheckResult `json:"result"`
 }
 
-// MalwareModelCheckFormat defines model for MalwareModelCheck.Format.
+// MalwareModelCheckFormat The form the finding was read in; a `.npy` or `.npz` file is `numpy`, a `.keras` file `keras`.
 type MalwareModelCheckFormat string
 
 // MalwareModelCheckResult defines model for MalwareModelCheck.Result.

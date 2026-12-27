@@ -5195,7 +5195,7 @@ what its pickle imports when it is loaded, which ClamAV's signatures describe fo
 
 **Consequences.** The switch works for model remotes; a model file is judged by what makes it dangerous. A file that holds an object
 besides weights (a pickled `TrainingArguments`) is refused while the scanning is on until an auditor releases it (until ADR-367). The parser reads
-untrusted bytes in the worker. The model check's gaps are [H-3060 to H-3062](security/malware-scanning.md#what-this-does-not-cover).
+untrusted bytes in the worker. The model check's gaps are [H-3060 and H-3062](security/malware-scanning.md#what-this-does-not-cover).
 
 **Alternatives considered.** ClamAV alone (the switch and model remotes exclude each other); the format's weight files exempt from the
 switch (the gap the switch closes); a tool of another project in a pod of its own (one more image and pod for a parser of about 1,500
@@ -21560,10 +21560,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-168 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+171 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 168 questions</summary>
+<summary>Q-MAL: 171 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21735,6 +21735,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-39080](spec/malware-scanning.md#q-mal-39080--a-zips-member-is-opened-where-clamav-cannot-read-it) | A zip's member is opened where ClamAV cannot read it | Decided by the development agent on 2026-12-27 in building package GAP-25 | (b) What ClamAV cannot read: `ar`, zstd, lz4, lzip and `compress`, stored or deflated; (d) Handed on as it is, as any file inside the artifact ([Q-MAL-26930](spec/malware-scanning.md#q-mal-26930--a-broken-file-inside-an-artifact-is-checked-as-the-file-it-is)); but a stored zstd stream of the zip the blob is ends the check | — |
 | [Q-MAL-39090](spec/malware-scanning.md#q-mal-39090--cpio-archives-and-lz4-lzip-and-compress-streams-are-opened) | Cpio archives and lz4, lzip and compress streams are opened | Decided by the development agent on 2026-12-27 in building package GAP-25 | (a) in all three. | — |
 | [Q-MAL-45550](spec/malware-scanning.md#q-mal-45550--what-is-noted-for-a-further-read-is-bounded) | What is noted for a further read is bounded | Decided by the development agent on 2026-12-27 in building package SRF-SCANMEMPEAK-1 | (a) At most 65,536 parts, each part around a noted one counted too; more are `max_entries` | — |
+| [Q-MAL-45600](spec/malware-scanning.md#q-mal-45600--a-chat-template-is-malicious-by-the-names-its-code-uses) | A chat template is malicious by the names its code uses | Decided by the development agent on 2026-12-27 in building package GAP-26 | (a) The names in the template's code and in its strings that are paths of names, against a list | — |
+| [Q-MAL-45610](spec/malware-scanning.md#q-mal-45610--a-zip-with-arrays-or-a-configuration-beside-other-members-counts-only-where-it-is-malicious) | A zip with arrays or a configuration beside other members counts only where it is malicious | Decided by the development agent on 2026-12-27 in building package GAP-26 | (a) An `.npz` is a zip of `*.npy` members alone, a Keras file one with `config.json` and `model.weights.*`; in any other zip the same members are read and count only where they are malicious; (d) Every member, 1,024 entries of the directory at a time, each member counted as 64 of the check's opcodes | — |
+| [Q-MAL-45620](spec/malware-scanning.md#q-mal-45620--a-keras-file-is-malicious-by-a-layer-that-carries-code) | A Keras file is malicious by a layer that carries code | Decided by the development agent on 2026-12-27 in building package GAP-26 | (a) Either class name makes the file malicious; (d) Clean and never whole | — |
 
 </details>
 

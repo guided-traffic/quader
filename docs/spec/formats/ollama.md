@@ -734,7 +734,7 @@ shows with the screens (OL-5).
 
 - **Malware** ([malware-scanning.md](../malware-scanning.md) R-MAL-045): every blob, a config, a layer, a list's child, has its verdict;
   `GET` and `HEAD` of a blob and of a manifest by digest are gated, a manifest by tag is not. A GGUF layer (`model`, `projector`,
-  `adapter`, `draft`) is read by the model check (R-MAL-044: the GGUF header, every key and tensor info), so a GGUF above ClamAV's limits
+  `adapter`, `draft`) is read by the model check (R-MAL-044: the GGUF header, every key and tensor info, the code of its chat template), so a GGUF above ClamAV's limits
   that the check reads whole is `clean` by `malware-model-check`; the text layers (`template`, `system`, `license`, `params`,
   `messages`) and the config go to ClamAV. A `tensor` layer is checked as R-MAL-044 reads its content.
 - **Vulnerabilities.** A model is never sent to the image scanner: the scanner takes manifests of repositories of the format `oci`

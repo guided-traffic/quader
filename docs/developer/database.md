@@ -2305,3 +2305,9 @@ package's file. The scan side is [q/live_item.go](../../internal/meta/postgres/q
 | `search_words_reverse` | B-tree of `search_words` over the word read backwards: a word that ends as the text does. One that starts as it does is read through the primary key |
 
 Both functions are plain SQL that the planner writes into the statement; neither folds case (`TestR_HA_013_NoIndexOrStoredColumnFoldsCase`).
+
+## Two more forms of a model file (00378)
+
+[00378_malware_model_formats](../../internal/meta/postgres/migrations/00378_malware_model_formats.sql) lets `malware_scan.model_format` hold
+`numpy` and `keras` too, the forms the model check reads since then
+([malware-scanning.md](../spec/malware-scanning.md) R-MAL-044). Expand phase only, nothing is filled.

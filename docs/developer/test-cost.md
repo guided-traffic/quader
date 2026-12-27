@@ -7648,3 +7648,27 @@ No client, no integration and no end-to-end case. With 25 formats nothing grows:
 (two slots at the bounds of the walk in a container, about 3 and 4 minutes) were measurements, run once
 ([Q-HA-19320](../spec/ha-and-helm.md#q-ha-19320--the-malware-scanners-memory-limit-holds-its-slots-at-the-bounds-of-the-walk)), as was the
 survey of real files ([Q-MAL-45550](../spec/malware-scanning.md#q-mal-45550--what-is-noted-for-a-further-read-is-bounded)).
+
+## 377. What the chat templates, NumPy and Keras files add (GAP-26, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/modelcheck` | the six tests of [forms_test.go](../../internal/malware/modelcheck/forms_test.go) and the seeds of its fuzz target | 0.02 s together | files of bytes, one zip of 160 KiB, built by the test | none measurable |
+| Unit, `internal/malware` | three cases more of the signatures | under 0.01 s | none | none measurable |
+| Unit, `web/` | one test in `malware-mark.spec.ts` | under 0.1 s | none | none measurable |
+
+No client, no integration and no end-to-end case: the check is a function of a file's bytes, and how its verdict reaches the row is tested
+with the forms there were. With 25 formats nothing grows.
+
+What the new readers hold was a measurement, run once: the live heap above the one before the check, at each reader's bound.
+
+| File | Held at most | The chart counts for a check |
+|---|---|---|
+| GGUF, a chat template of 1 MiB; 20 of them | 3.3 MiB; 3.8 MiB | 30 MiB |
+| NumPy, a header of 1 MiB | 1.1 MiB | 30 MiB |
+| `.npz`, 3,000 members with names of 60 KB | 9.1 MiB | 30 MiB |
+| Keras, a `config.json` of 60 MiB | not measurable: read as a stream | 30 MiB |
+
+An array of objects is walked within the bounds of every pickle and takes one of the two places for a check that holds much (Q-MAL-168).

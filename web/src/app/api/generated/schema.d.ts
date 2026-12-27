@@ -25382,17 +25382,21 @@ export interface components {
         /**
          * @description What Quader's model check found in a model file (R-MAL-044), whichever check decided the verdict: `clean`, `malicious` (a pickle
          *     imports what can run code, unpickle a further pickle, open the network, touch the file system or reach the interpreter's state,
-         *     or an import the file does not name), or `unreadable` (the file could not be read to its end).
+         *     or an import the file does not name; a GGUF file's chat template uses a name of the interpreter's internals; a Keras file holds a
+         *     layer that carries code), or `unreadable` (the file could not be read to its end).
          */
         MalwareModelCheck: {
             /** @enum {string} */
             result: "clean" | "malicious" | "unreadable";
-            /** @enum {string} */
-            format: "pickle" | "pytorch_zip" | "safetensors" | "gguf";
             /**
-             * @description The malicious import of a `malicious` file (`posix.system`, `<computed>`, `<extension 1>`), or why an `unreadable` one could
-             *     not be read to its end: `truncated`, `malformed`, `past_bound`, `unsupported`; null for a `clean` one. Text, never rendered as
-             *     markup.
+             * @description The form the finding was read in; a `.npy` or `.npz` file is `numpy`, a `.keras` file `keras`.
+             * @enum {string}
+             */
+            format: "pickle" | "pytorch_zip" | "safetensors" | "gguf" | "numpy" | "keras";
+            /**
+             * @description Of a `malicious` file the import (`posix.system`, `<computed>`, `<extension 1>`), of a `gguf` one the name its chat template
+             *     uses (`__globals__`), of a `keras` one the class of the layer (`Lambda`); why an `unreadable` one could not be read to its
+             *     end: `truncated`, `malformed`, `past_bound`, `unsupported`; null for a `clean` one. Text, never rendered as markup.
              */
             finding: string | null;
             /**

@@ -90322,7 +90322,7 @@
         <note category="location">src/app/shared/malware/malware-words.ts:13</note>
       </notes>
       <segment>
-        <source>The malware scan finds only malware that a ClamAV signature already describes, not one published today, and model files that import code.</source>
+        <source>The malware scan finds only malware that a ClamAV signature already describes, not one published today, and model files that can run code.</source>
       </segment>
     </unit>
     <unit id="malware.state.clean">
@@ -90574,49 +90574,81 @@
         <source>every scan failed</source>
       </segment>
     </unit>
-    <unit id="malware.model.malicious">
-      <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:176</note>
-      </notes>
-      <segment>
-        <source><ph id="0" equiv="format" disp="format"/> file that imports <ph id="1" equiv="import" disp="finding"/>, which can run code or reach the system when the file is loaded</source>
-      </segment>
-    </unit>
     <unit id="malware.model.unreadable">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:178</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:183</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="format"/> file that could not be read to its end (<ph id="1" equiv="finding" disp="finding"/>)</source>
       </segment>
     </unit>
-    <unit id="malware.model.clean-pickle">
+    <unit id="malware.model.malicious-template">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:181</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:192</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="format" disp="format"/> file with no malicious import</source>
+        <source><ph id="0" equiv="format" disp="format"/> file whose chat template uses <ph id="1" equiv="name" disp="finding"/>, which can run code when the template is used</source>
+      </segment>
+    </unit>
+    <unit id="malware.model.malicious-layer">
+      <notes>
+        <note category="location">src/app/shared/malware/malware-words.ts:194</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="format" disp="format"/> file with a layer that carries code (<ph id="1" equiv="layer" disp="finding"/>), which can run when the file is loaded</source>
+      </segment>
+    </unit>
+    <unit id="malware.model.malicious">
+      <notes>
+        <note category="location">src/app/shared/malware/malware-words.ts:196</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="format" disp="format"/> file that imports <ph id="1" equiv="import" disp="finding"/>, which can run code or reach the system when the file is loaded</source>
+      </segment>
+    </unit>
+    <unit id="malware.model.clean-template">
+      <notes>
+        <note category="location">src/app/shared/malware/malware-words.ts:203</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="format" disp="format"/> file with no malicious chat template; its header was read whole</source>
+      </segment>
+    </unit>
+    <unit id="malware.model.clean-layers">
+      <notes>
+        <note category="location">src/app/shared/malware/malware-words.ts:205</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="format" disp="format"/> file with no layer that carries code</source>
       </segment>
     </unit>
     <unit id="malware.model.clean-header">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:182</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:207</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="format"/> file, whose form holds no code; its header was read whole</source>
       </segment>
     </unit>
-    <unit id="malware.promise.help">
+    <unit id="malware.model.clean-pickle">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:188</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:209</note>
       </notes>
       <segment>
-        <source>It compares every artifact with ClamAV&apos;s signatures of known malware, and Quader&apos;s model check reads which code a model file imports. For npm and NuGet, the vulnerability scanning also blocks known malicious packages by name.</source>
+        <source><ph id="0" equiv="format" disp="format"/> file with no malicious import</source>
+      </segment>
+    </unit>
+    <unit id="malware.promise.help">
+      <notes>
+        <note category="location">src/app/shared/malware/malware-words.ts:215</note>
+      </notes>
+      <segment>
+        <source>It compares every artifact with ClamAV&apos;s signatures of known malware, and Quader&apos;s model check reads what code a model file can run. For npm and NuGet, the vulnerability scanning also blocks known malicious packages by name.</source>
       </segment>
     </unit>
     <unit id="malware.promise.subject">
       <notes>
-        <note category="location">src/app/shared/malware/malware-words.ts:193</note>
+        <note category="location">src/app/shared/malware/malware-words.ts:220</note>
       </notes>
       <segment>
         <source>the malware scan</source>

@@ -2336,7 +2336,8 @@ Ollama remote of the preset `huggingface-gguf` ([formats/ollama.md](ollama.md) R
   bounded node tree without anchors, aliases or tags, and only three short facts leave it (R-HF-018, R-HF-019).
 - Weight files in pickle form can carry code that runs when they are loaded; the model check of the malware scanning reads every
   import and finds one that is malicious: one that runs a program or code, unpickles a further pickle, opens the network or touches the
-  file system ([R-MAL-044](../malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)). A
+  file system ([R-MAL-044](../malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)). It
+  judges a GGUF file's chat template, a NumPy file's objects and a Keras file's layers too. A
   training checkpoint's own classes (transformers' `TrainingArguments`, a scikit-learn estimator) are no malware: they are shown as the
   verdict's detail.
 - L3's write path, its tokens, grants and bounds are a perspective of their own:
@@ -2590,7 +2591,7 @@ carries code, a pickle that imports functions it calls on load (H-2929 of [malwa
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) ClamAV alone | Large files released by hand under the switch | Nothing to build | The switch and model remotes exclude each other; pickles served unread |
-| (b) A model check of Quader's own whose verdict counts (chosen) | safetensors and GGUF: the header read and bounded, no code possible; a pickle (`.bin`, `.pt`, `.ckpt`, `.pkl`, PyTorch's zip): its opcodes walked once as a stream, every import named, `malicious` for one outside a list of what weights need (since 2026-12-11 for a malicious one, Q-MAL-147); ClamAV still scans what it can | Reads what makes a model file dangerous; the switch works for models; one pass, no memory of the file's size | A verdict that is not ClamAV's; the list of allowed imports needs care |
+| (b) A model check of Quader's own whose verdict counts (chosen) | safetensors and GGUF: the header read and bounded, no code possible (a GGUF file's chat template is judged since 2026-12-27, Q-MAL-45600); a pickle (`.bin`, `.pt`, `.ckpt`, `.pkl`, PyTorch's zip): its opcodes walked once as a stream, every import named, `malicious` for one outside a list of what weights need (since 2026-12-11 for a malicious one, Q-MAL-147); ClamAV still scans what it can | Reads what makes a model file dangerous; the switch works for models; one pass, no memory of the file's size | A verdict that is not ClamAV's; the list of allowed imports needs care |
 | (c) The format's weight files exempt from the switch | Served whatever the switch says | No work | Opens the gap the switch exists to close |
 
 **Choice:** (b), package HF-6 of Hugging Face L1.
