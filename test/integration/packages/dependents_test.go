@@ -135,7 +135,7 @@ func TestR_API_086_UsedByListsThePackagesTheCallerMayReadThatDependOnAPackage(t 
 		if got := names(e.all(e.tokE, "/api/v1/packages?format=npm&dependsOn=left-pad")); !slices.Equal(got, []string{"app-a"}) {
 			t.Fatalf("left-pad: %v", got)
 		}
-		for _, bad := range []string{"/api/v1/packages?dependsOn=left-pad", "/api/v1/packages?format=oci&dependsOn=left-pad"} {
+		for _, bad := range []string{"/api/v1/packages?dependsOn=left-pad", "/api/v1/packages?format=generic&dependsOn=left-pad"} {
 			if a := e.get(e.tokE, bad); a.Status != http.StatusUnprocessableEntity {
 				t.Errorf("%s: %d %s", bad, a.Status, a.Body)
 			}

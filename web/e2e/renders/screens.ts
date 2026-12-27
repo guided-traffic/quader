@@ -7754,8 +7754,10 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-oci-facts-repeated', path: `${ver(P, { format: 'oci', name: factsImages.index }, factsImages.tags[0])}?tab=details`, kinds: ['plain'], walk: imageRepeatedPlatform, de: true },
   { id: 'package-version-oci-facts-hidden', path: `${ver(P, { format: 'oci', name: factsImages.index }, factsImages.tags[0])}?tab=details`, kinds: ['plain'], walk: imageConfigHidden },
   { id: 'package-version-oci-bare', path: `${ver(P, { format: 'oci', name: factsImages.bare }, '1.0')}?tab=details`, kinds: ['plain'], walk: imageDetailsOpened, de: true },
-  // A Helm chart (R-OCI-042): it opens on its README; its values, its facts; a deprecated chart without a README.
+  // A Helm chart (R-OCI-042): it opens on its README; its values, its facts, the chart that builds on it (R-API-086); a deprecated chart
+  // without a README.
   { id: 'package-version-oci-chart', path: ver(P, { format: 'oci', name: factsImages.chart }, '0.3.0'), kinds: all, de: true },
+  { id: 'package-version-oci-chart-used-by', path: `${ver(P, { format: 'oci', name: factsImages.chart }, '0.3.0')}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-oci-chart-deprecated', path: `${ver(P, { format: 'oci', name: factsImages.oldChart }, '0.3.0')}?tab=details`, kinds: ['plain'], de: true },
   // A model (R-OCI-047 to R-OCI-049, R-UI-287): four facts beside the size, the rest in Details, its files by path or by role; a Docker
   // model named by roles, a ModelPack by paths, a KitOps ModelKit by its Kitfile's paths; every tab. A reader who may not read the

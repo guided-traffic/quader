@@ -220,7 +220,21 @@ func (s *Store) describeConfig(ctx context.Context, repoID int64, name string, t
 		if err != nil {
 			return err
 		}
-		return qs.OCIPutConfigFacts(ctx, q.OCIPutConfigFactsParams{RepoID: repoID, Name: name, ConfigDigest: config[:], ConfigFacts: raw})
+		depends := s.o.Registry != nil && facts.Chart != nil
+		if depends {
+			// The package row first, as every push of the name takes it: a tag given to the chart meanwhile either reads these facts or is
+			// read below (R-API-086).
+			if _, err := qs.LockPackage(ctx, q.LockPackageParams{RepoID: repoID, Name: name}); err != nil {
+				return err
+			}
+		}
+		if err := qs.OCIPutConfigFacts(ctx, q.OCIPutConfigFactsParams{RepoID: repoID, Name: name, ConfigDigest: config[:], ConfigFacts: raw}); err != nil {
+			return err
+		}
+		if !depends {
+			return nil
+		}
+		return s.putDependencies(ctx, qs, q.OCIVersionsToDependParams{RepoID: repoID, Name: name, ConfigDigest: config[:]})
 	})
 }
 

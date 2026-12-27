@@ -2102,6 +2102,9 @@ whose version page shows the same blocks ([api-and-ui.md](../api-and-ui.md) Q-UI
   host of the login is the image prefix's host and port (the template function `registryhost`): Helm signs in to a host, not to a path.
   A chart's commands offer Helm alone, an image's never (`clientsOfKind` of the web application); **Set up client** lists Helm beside
   Docker and Podman.
+- **Who builds on it** ([api-and-ui.md](../api-and-ui.md) R-API-086, [Q-OCI-13060](#q-oci-13060--a-charts-dependency-in-oci-is-the-image-name-its-address-leads-to-on-this-installation)):
+  the page's section **Used by** lists the charts in OCI repositories of this installation that name the chart as a dependency at its
+  `oci://` address here, each by its name and version with the range; an image has no such section.
 
 Acceptance criteria:
 
@@ -2110,8 +2113,8 @@ Acceptance criteria:
 - Unit (`internal/formats/chartarchive`, milliseconds): the README and the values at the root, a subchart's README and a template folder's
   not, a link entry not followed, a link out of the archive refusing the read, a file over the bound cut, no archive.
 - Unit (`internal/formats/oci`, milliseconds, `TestR_OCI_042_HelmSignsInToTheHostAndPullsByAnOCIReference`).
-- Integration (area `oci`, `TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues`, about 2 s): a chart pushed as Helm's client pushes
-  one (in process, no `helm` binary) is `helm-chart` with its facts, its README rendered and its values.
+- Integration (area `oci`, `TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues`, about 4 s): a chart pushed as Helm's client pushes
+  one (in process, no `helm` binary) is `helm-chart` with its facts, its README rendered, its values and the charts that use it.
 - Renders (`package-version-oci-chart*`): the README with a table and code, values of 200 lines, the dependencies, a deprecated chart.
 
 ## Model artifacts
@@ -7278,6 +7281,62 @@ ended the request with 500.
 | (b) 400 on `cursor`, as a list of the API answers ([api-and-ui.md](../api-and-ui.md) R-API-010) | More explicit | Two rules in one function; the position is the upstream's, not a list's of Quader |
 
 **Choice:** (a). **Applied in the spec:** none; R-CUR-009 ([remote-curation.md](../remote-curation.md)) names no cursor's content.
+
+### Q-OCI-13060 · A chart's dependency in OCI is the image name its address leads to on this installation
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-68, HELM-DEPENDENCIES-IN-OCI) — selected from the options below; it
+stands until the owner objects. Closes the gap H-2221. Code:
+[dependencies.go](../../../internal/formatdata/oci/dependencies.go) (the names), [dependencies.go](../../../internal/formats/oci/dependencies.go)
+(`RangeHolds`), `ociRegistry` of [wire_endpoints.go](../../../internal/app/wire_endpoints.go) (the installation's addresses).
+
+Context: **Used by** ([api-and-ui.md](../api-and-ui.md) R-API-086) finds dependents by a package's name. A `Chart.yaml` names a dependency
+by a registry's address and a chart name, and a chart of the same name in another registry is another chart.
+
+```mermaid
+flowchart LR
+  D["name: common<br/>repository: oci://quader.example.com/web/main/charts"] --> H{"an endpoint's host?"}
+  H -->|no| T["text only"]
+  H -->|"yes, bound to an OCI repository<br/>(host_roots)"| B["the whole path is the image name's start"]
+  H -->|yes| P["project / repository / rest"]
+  B --> N["the row's name:<br/>charts/common"]
+  P --> N
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The address is read when the tag is written, against the addresses of every endpoint, and the row holds the image name (chosen) | One name rule at one place, as every format's; the read is unchanged | A chart stored before an endpoint got an address is not found under it |
+| (b) The row holds the whole address, resolved at the read | Follows a change of the addresses | The read resolves every address of the installation's charts, and the filter `dependsOn` no longer takes a package's name |
+| (c) The chart's name alone, as the format `helm` keeps it | No address needed | Lists the users of any registry's `common`; an image name has a path, which a chart's name lacks |
+
+**Choice:** (a).
+
+- **Name, not repository.** A package is one name across the repositories that hold it (R-API-029), so the page lists the users of the name,
+  whichever repository of this installation their address names. An alias names the subchart's place and is not read. An address Helm
+  refuses (`OCI://`, an empty path segment) is none.
+- **The version is read as Helm reads it** (measured with Helm 4.3.3 against a registry on the loopback interface [V]):
+
+| `version` | Tags it takes | Example |
+|---|---|---|
+| a version | that tag alone, `_` standing for `+` | `1.4` takes `1.4`; `1.3.0` does not take `v1.3.0` |
+| a range | whole SemVer versions without `v`; a pre-release only where the range names one | `^1.0.0` takes `1.2.3_build`, not `1.4`, `v1.3.0` or `latest` |
+| none, or no constraint (`latest`) | unknown | the mark **range not read** |
+
+- **When.** With the tag, in the transaction of its push or copy; a tag moved to anything else loses its rows. A config stored after its
+  manifest is settled by the job `oci-describe`, under the lock of the package's row. A restore writes none and marks none: the task
+  `describe` reads those versions.
+- **Who sees it.** Only a dependent whose version the caller may read is listed ([api-and-ui.md](../api-and-ui.md) Q-API-458), with its
+  range. That one line of the configuration is shown without the read of the config blob (Q-OCI-273), as `deprecated` and `kubeVersion` are.
+- **Not covered.** A chart a remote cached is no dependent: its tags are cache entries. The Dependencies block still shows text, no links.
+- The rule of versions is Helm's own, `internal/formats/helm/version`, which the import rule of R-ARCH-008 lets this format read.
+
+**Applied in the spec:** R-OCI-042, [api-and-ui.md](../api-and-ui.md) R-API-086 and Q-API-455.
+
+### H-5166 · A chart's dependency on a chart of the other kind of repository is not under Used by
+
+Stage: R-OCI-042, [helm.md](helm.md) R-HELM-022. Subject: a chart in an OCI repository that names a chart of this installation's Helm
+repository (`https://…/api/helm/…`), and a chart in a Helm repository that names one at `oci://`. **Used by** stays within one format: both
+charts list the dependency as text, and the chart it means does not list its user. Live for an installation that keeps charts in both kinds
+of repository and lets them depend on each other; what would end it is a dependency row that names the format it leads to.
 
 ### H-2117 · A deprecated chart is not marked in the tab Upstream before it is cached
 

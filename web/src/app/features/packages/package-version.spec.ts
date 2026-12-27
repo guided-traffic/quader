@@ -1144,6 +1144,26 @@ describe('The page of a version (R-UI-111)', () => {
     const copyButtons = (r: Opened) => [...r.root.querySelectorAll<HTMLButtonElement>('.version-tabs quader-copy-button button')];
     const nameOf = (b: HTMLElement) => b.getAttribute('aria-label') ?? text(b);
 
+    it('R-API-086 R-OCI-042 a Helm chart lists the charts that use it, an image has no such section', async () => {
+      const uses = (fake: FakePackagesApi) =>
+        fake.dependentsFixtures.set(OCI_PACKAGE.id, {
+          items: [
+            { packageId: 'pkg_portal', format: 'oci', name: 'team/portal', key: 'team/portal', version: '0.1.0', relations: [{ kind: '', range: '^1.0.0', via: 'team/app', holds: 'yes' }] },
+          ],
+          total: 1,
+          whole: false,
+        });
+      const chart = await image({ tab: 'details' }, (fake) => {
+        uses(fake);
+        fake.versionList = fake.versionList.map((v) =>
+          v.format === 'oci' && v.version === '1.2.0' ? { ...v, metadata: { kind: 'helm-chart', chart: { name: 'app', version: '1.2.0' } } } : v,
+        );
+      });
+      expect([...chart.root.querySelectorAll('quader-used-by li')].map((li) => text(li))).toEqual(['team/portal 0.1.0 ^1.0.0']);
+      const plain = await image({ tab: 'details' }, uses);
+      expect(plain.root.querySelector('quader-used-by')).toBeNull();
+    });
+
     it('R-UI-111 R-OCI-031 R-UI-006 the tag leads the title, the digest is a detail; the header shows the OCI logo beside the format by its name', async () => {
       const r = await image();
       expect(text(r.root.querySelector('h1')!)).toBe('team/app 1.2.0');

@@ -988,6 +988,25 @@ version's page (`formats.ViewFacts`). The members `configs` and `labeled` are co
 `ContentPaths`): `Service.Version` drops them unless `authz.PathReader.MayReadPath` allows the read of every config blob's path. The
 security view is [oci-image-facts.md](../security/oci-image-facts.md).
 
+## Who depends on a Helm chart (R-API-086)
+
+A chart's dependency at an `oci://` address of this installation is a row of `package_dependencies` under the image name it leads to
+(Q-OCI-13060). `Store.PutDependencies` of [dependencies.go](../../internal/formatdata/oci/dependencies.go) writes the rows of the versions
+that hold a manifest, from `config_facts`; every caller holds the lock of the package's row:
+
+| Caller | Why there |
+|---|---|
+| `settleTag` ([hooks.go](../../internal/formats/oci/hooks.go)) | Every tag that is a version, also an image's: a moved tag loses the rows of the chart it held |
+| `putManifest`, for a chart's config | A push by tag records its manifest after the tag's item |
+| `OnItemsCopied` ([copy.go](../../internal/formats/oci/copy.go)) | The target's tag, a new one or one the copy moved |
+| `describeConfig` ([describe.go](../../internal/formatdata/oci/describe.go)) | The configuration came after the manifest; it locks the package's row first, so that no tag given meanwhile is missed |
+| `dependents.Fill`, the task `describe` | Versions without a mark: a restore's replay has no `Options.Registry` and writes nothing |
+
+`Registry` tells a host of the installation and the repository `host_roots` binds it to (`App.ociRegistry` of
+[wire_endpoints.go](../../internal/app/wire_endpoints.go), over every endpoint of the configuration). `RangeHolds`
+([dependencies.go](../../internal/formats/oci/dependencies.go)) reads a dependency's version against a tag; the kit's `Ranges` hold what
+Helm 4.3.3 did.
+
 ## A Helm chart's images and provenance (R-OCI-060)
 
 | What | Where |

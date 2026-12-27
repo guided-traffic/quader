@@ -109,7 +109,13 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	if err := requireInputs(AreaFormatPorts, given("database", in.db), given("audit recorder", in.rec)); err != nil {
 		return formatPortsArea{}, err
 	}
-	ports, keys, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, formatConfigs{Deb: a.cfg.Deb, OCI: a.cfg.OCI, Apk: a.cfg.Apk, RPM: a.cfg.RPM, NPM: a.cfg.NPM.Publish}, a.signaturePorts(), a.log, in.caches)
+	ocis, err := a.ociRegistry()
+	if err != nil {
+		return formatPortsArea{}, err
+	}
+	ports, keys, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, formatConfigs{
+		Deb: a.cfg.Deb, OCI: a.cfg.OCI, Apk: a.cfg.Apk, RPM: a.cfg.RPM, NPM: a.cfg.NPM.Publish, Registry: ocis,
+	}, a.signaturePorts(), a.log, in.caches)
 	if err != nil {
 		return formatPortsArea{}, err
 	}
@@ -449,6 +455,9 @@ type formatConfigs struct {
 	RPM config.RPM
 	// NPM are the publish limits, with which the job npm-remote-describe reads a cached tarball.
 	NPM config.NPMPublish
+	// Registry reads the host of a chart's dependency against the installation's endpoints (R-API-086); nil in a command that stores no
+	// chart and in a restore, whose charts the task describe reads.
+	Registry ocidata.Registry
 	// Replay says that the ports serve a restore: what a storage hook takes out then is missing from indexes built before the backup.
 	Replay bool
 }
@@ -497,7 +506,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	ociOpts := ocidata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom,
 		Actor:                     func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
-		DeclaredUntaggedRetention: ociCfg.UntaggedManifestRetention,
+		DeclaredUntaggedRetention: ociCfg.UntaggedManifestRetention, Registry: cfg.Registry,
 	}
 	if fetches != nil {
 		ociOpts.Signatures = fetches

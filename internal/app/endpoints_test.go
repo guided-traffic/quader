@@ -516,6 +516,35 @@ func TestR_EP_004_AnEndpointNarrowsItsClientCertificates(t *testing.T) {
 	}
 }
 
+// TestR_API_086_TheRegistryAddressesOfTheInstallation: the host of a chart's dependency at oci:// is ours when it is a host of any
+// endpoint, with the port of its address and in either case, and carries the repository host_roots binds it to (Q-OCI-13060). Unit, strings.
+func TestR_API_086_TheRegistryAddressesOfTheInstallation(t *testing.T) {
+	a := &App{cfg: &config.Config{Server: config.Server{
+		Listen: ":8080", OpsListen: ":8081", BaseURL: "https://quader.example.com",
+		Endpoints: map[string]config.Endpoint{"customers": {
+			Listen: ":8443", BaseURL: "https://packages.example.com:8443", Hosts: []string{"charts.example.com"},
+			HostRoots: map[string]string{"charts.example.com": "web/charts"},
+		}},
+	}}}
+	registry, err := a.ociRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for host, want := range map[string]string{
+		"quader.example.com": "true ", "QUADER.example.com": "true ", "packages.example.com:8443": "true ", "packages.example.com": "false ",
+		"charts.example.com:8443": "true web/charts", "registry.example.org": "false ", "": "false ", "a b": "false ",
+	} {
+		ours, bound := registry(host)
+		got := fmt.Sprint(ours, " ")
+		if !bound.IsZero() {
+			got += bound.String()
+		}
+		if got != want {
+			t.Errorf("%q: %q, want %q", host, got, want)
+		}
+	}
+}
+
 // Every process knows the addresses of all endpoints, those another role or pool serves included (endpoints.md Q-EP-3280).
 func TestR_EP_003_TheOriginsOfEveryEndpoint(t *testing.T) {
 	a := &App{cfg: &config.Config{Server: config.Server{

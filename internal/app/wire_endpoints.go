@@ -11,10 +11,12 @@ import (
 	"github.com/guided-traffic/quader/internal/api/registry"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/config"
+	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // endpointRuntime is one client endpoint this process serves (R-EP-002): its
@@ -88,6 +90,38 @@ func (a *App) planEndpoints() error {
 // endpointOrigins reports an origin as the base URL of any endpoint of the configuration, those another role or pool serves included
 // (endpoints.md Q-EP-3280).
 func (a *App) endpointOrigins() (func(origin string) bool, error) {
+	all, err := a.everyEndpoint()
+	if err != nil {
+		return nil, err
+	}
+	return func(origin string) bool {
+		return slices.ContainsFunc(all, func(ep *httpserver.Endpoint) bool { return ep.AnswersAt(origin) })
+	}, nil
+}
+
+// ociRegistry reads the host of an oci:// address against the same endpoints (formats/oci.md Q-OCI-13060): whether it is the address of
+// one, over https or http, which such an address does not say, and the repository the host's root is bound to.
+func (a *App) ociRegistry() (ocidata.Registry, error) {
+	all, err := a.everyEndpoint()
+	if err != nil {
+		return nil, err
+	}
+	return func(host string) (ours bool, bound qname.Repo) {
+		for _, ep := range all {
+			if ep.AnswersAt("https://"+host) || ep.AnswersAt("http://"+host) {
+				u, err := url.Parse("https://" + host)
+				if err != nil {
+					return false, qname.Repo{}
+				}
+				return true, ep.HostRoot(u.Hostname())
+			}
+		}
+		return false, qname.Repo{}
+	}, nil
+}
+
+// everyEndpoint are the endpoints of the configuration, whichever this process serves.
+func (a *App) everyEndpoint() ([]*httpserver.Endpoint, error) {
 	var all []*httpserver.Endpoint
 	for _, r := range a.cfg.Server.ResolveEndpoints() {
 		ep, err := httpserver.NewEndpoint(r, a.cfg.Server.AdditionalBaseURLs)
@@ -96,9 +130,7 @@ func (a *App) endpointOrigins() (func(origin string) bool, error) {
 		}
 		all = append(all, ep)
 	}
-	return func(origin string) bool {
-		return slices.ContainsFunc(all, func(ep *httpserver.Endpoint) bool { return ep.AnswersAt(origin) })
-	}, nil
+	return all, nil
 }
 
 // warnEndpoint logs what the configuration validation allows but an operator

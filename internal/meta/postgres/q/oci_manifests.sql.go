@@ -47,6 +47,44 @@ func (q *Queries) OCICacheConfigWaiting(ctx context.Context, arg OCICacheConfigW
 	return items, nil
 }
 
+const oCIChartDependencies = `-- name: OCIChartDependencies :many
+SELECT pv.id AS version_id, (m.config_facts->'chart'->'dependencies')::jsonb AS dependencies
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
+  JOIN oci_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = i.blob_sha256
+ WHERE pv.id = ANY($1::bigint[]) AND pv.trashed_at IS NULL
+   AND m.config_facts->'chart'->'dependencies' IS NOT NULL
+ ORDER BY pv.id
+`
+
+type OCIChartDependenciesRow struct {
+	VersionID    int64
+	Dependencies json.RawMessage
+}
+
+// The dependencies the Chart.yaml of the charts the given versions point at names, as the configuration's reader kept them (R-OCI-042);
+// a version that is no chart, or whose configuration is not read, has no row.
+func (q *Queries) OCIChartDependencies(ctx context.Context, versionIds []int64) ([]OCIChartDependenciesRow, error) {
+	rows, err := q.db.Query(ctx, oCIChartDependencies, versionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OCIChartDependenciesRow{}
+	for rows.Next() {
+		var i OCIChartDependenciesRow
+		if err := rows.Scan(&i.VersionID, &i.Dependencies); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const oCIChartWaiting = `-- name: OCIChartWaiting :many
 SELECT digest FROM oci_manifests
  WHERE repo_id = $1::bigint AND name = $2::text AND chart_layer = $3::bytea
@@ -1251,6 +1289,57 @@ func (q *Queries) OCIUnreadAmong(ctx context.Context, arg OCIUnreadAmongParams) 
 			return nil, err
 		}
 		items = append(items, digest)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const oCIVersionsToDepend = `-- name: OCIVersionsToDepend :many
+SELECT pv.id
+  FROM packages p
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
+  JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
+ WHERE p.repo_id = $1::bigint AND p.name = $2::text
+   AND ($3::text = '' OR pv.version = $3::text)
+   AND (i.blob_sha256 = $4::bytea
+     OR EXISTS (SELECT 1 FROM oci_manifests m
+                 WHERE m.repo_id = p.repo_id AND m.name = p.name AND m.digest = i.blob_sha256
+                   AND m.config_digest = $5::bytea))
+ ORDER BY pv.id
+`
+
+type OCIVersionsToDependParams struct {
+	RepoID         int64
+	Name           string
+	Tag            string
+	ManifestDigest []byte
+	ConfigDigest   []byte
+}
+
+// The versions of an image name whose dependencies a write settles (api-and-ui.md R-API-086, R-OCI-042), in id order, which is the order
+// their marks are taken in: the live tags whose item holds the manifest manifest_digest, tag alone when it is not empty; with
+// config_digest instead, those whose manifest names that configuration. A remote's tags are no versions of the table.
+func (q *Queries) OCIVersionsToDepend(ctx context.Context, arg OCIVersionsToDependParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, oCIVersionsToDepend,
+		arg.RepoID,
+		arg.Name,
+		arg.Tag,
+		arg.ManifestDigest,
+		arg.ConfigDigest,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

@@ -239,6 +239,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   nuget: true,
   ansible: true,
   deb: true,
+  // An image names no other image, and a chart's dependency names an address, of this installation or not: the names are shown, not linked.
+  // A chart has the section **Used by** all the same (`usedBy`, formats/oci.md Q-OCI-13060).
   oci: false,
   generic: false,
   clamav: false,
@@ -851,16 +853,19 @@ export class PackageVersionView {
     }
   });
   /**
-   * The section **Used by** (R-API-086): in every format whose versions name dependencies of its own packages, on a version's page; a
+   * The section **Used by** (R-API-086): in every format whose versions name dependencies of its own packages, on a version's page; in an
+   * OCI repository on a Helm chart's, the one artifact there that another names (R-OCI-042); a
    * remote's tab Upstream has none (an upstream's dependents are not this installation's to know), and an Ansible role none (a collection
    * depends on collections).
    */
   /** The help of the heading **Used by** (Q-UI-1709): what a line names, and that a mark stands only where a range does not hold. */
   protected readonly usedByName = $localize`:@@pkg.used-by.heading:Used by`;
   protected readonly usedByHelp = $localize`:@@pkg.used-by.help:Each package by its newest version that uses this version. A mark shows where its range asks for another version or cannot be read.`;
-  protected readonly usedBy = computed(
-    () => this.dependents() && perFormat(LINKED_DEPENDENCIES, this.detail()?.format, false) && this.role() === null,
-  );
+  protected readonly usedBy = computed(() => {
+    const format = this.detail()?.format;
+    const named = perFormat(LINKED_DEPENDENCIES, format, false) || (format === 'oci' && this.metadata()['kind'] === 'helm-chart');
+    return this.dependents() && named && this.role() === null;
+  });
   /** The package's normalized name, which the filter of the package list takes; the address's name until the package has answered. */
   protected readonly packageKey = computed(() => this.pkg()?.key ?? this.name());
   /** The keywords or tags the version declares (R-UI-221): chips to the packages that share one. */

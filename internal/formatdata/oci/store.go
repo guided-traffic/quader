@@ -39,6 +39,9 @@ type Options struct {
 	Blobs BlobOpener
 	// Jobs queues the job oci-describe (describe.go) in the transaction of a commit; nil queues none (a restore stores nothing).
 	Jobs Jobs
+	// Registry reads the host of a chart's dependency against the installation's endpoints (dependencies.go, R-API-086); nil records no
+	// dependency (a restore, whose versions the task describe reads).
+	Registry Registry
 	// DeclaredUntaggedRetention is oci.untagged_manifest_retention: a positive value is declared by the configuration and wins over the
 	// administrator's setting, which is then read-only (store_settings.go); 0 declares nothing.
 	DeclaredUntaggedRetention time.Duration

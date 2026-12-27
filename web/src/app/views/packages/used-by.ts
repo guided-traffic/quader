@@ -35,7 +35,8 @@ const CLIENTS: Readonly<Record<FormatName, string | null>> = {
   nuget: 'NuGet',
   deb: 'APT',
   ansible: 'ansible-galaxy',
-  oci: null,
+  // Helm reads a chart's dependency against the tags of its repository (formats/oci.md Q-OCI-13060).
+  oci: 'Helm',
   generic: null,
   clamav: null,
   terraform: null,

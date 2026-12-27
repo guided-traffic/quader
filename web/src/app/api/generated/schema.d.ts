@@ -7069,7 +7069,7 @@ export interface paths {
          *     the version provides is held against the version its `Provides` names; a name only another version provides holds none. At most
          *     50, by name; `total` counts them all, and the list `GET /api/v1/packages?format=&dependsOn=` shows the rest. A dependent in a
          *     repository the caller may not read is neither listed nor counted, and is not read (Q-API-458). `404` when the caller may read no
-         *     such version, as every other read of a version. A format whose versions name no dependencies (OCI, generic files, ClamAV
+         *     such version, as every other read of a version. A version that names no dependencies (an image, generic files, ClamAV
          *     definitions) answers none. `whole` is true when the caller reads every repository of the format (of `project`, when it is
          *     given) whole, which says nothing of the package. A remote repository's upstream is not asked: what depends on a package there is
          *     the upstream's to know.
@@ -47461,7 +47461,7 @@ export interface operations {
                  * @description A package name of the one `format` asked (R-API-086): only the packages with a visible version that depends on it, or on a
                  *     name it provides (Debian's `Provides`), in any kind (a development dependency too). The name is read by the format's name
                  *     rule (NuGet's ID without case). It needs exactly one `format` whose versions name dependencies (`npm`, `nuget`, `deb`,
-                 *     `ansible`, `pypi`, `helm`); otherwise `422 validation_failed`. What `GET /api/v1/packages/{packageId}/versions/{version}/dependents` lists past its bound.
+                 *     `ansible`, `pypi`, `helm`, `oci` and others, which the refusal lists); otherwise `422 validation_failed`. What `GET /api/v1/packages/{packageId}/versions/{version}/dependents` lists past its bound.
                  */
                 dependsOn?: string;
                 /**

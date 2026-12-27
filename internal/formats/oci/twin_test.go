@@ -53,6 +53,15 @@ type twin struct {
 	// EarlierImages answers, by version id.
 	history map[historyKey]rows.TagReplaced
 	earlier map[int64]rows.EarlierImages
+	// depends are the calls of PutDependencies in order, "<repository id> <name>:<tag>" (R-API-086).
+	depends []string
+}
+
+func (t *twin) PutDependencies(_ context.Context, _ formats.Tx, repoID int64, name, tag string, _ [32]byte) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.depends = append(t.depends, fmt.Sprintf("%d %s:%s", repoID, name, tag))
+	return nil
 }
 
 type historyKey struct {

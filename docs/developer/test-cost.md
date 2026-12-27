@@ -7999,3 +7999,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. An answer lost between the two in process was measured in the area `bastion` and left out: 6 s for what
 the reporter's unit test and `bastionreg` show. With 25 formats nothing grows: neither the marker nor the usage report knows a format.
+
+## 401. What the users of a Helm chart in an OCI repository add (GAP-68, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/oci` | `TestR_API_086_AChartsDependenciesAreThoseInThisInstallation`, `TestR_API_086_TheImageNameAChartsAddressLeadsTo` | under 0.01 s each | the 600-byte config `helm push` wrote for a chart; strings | none measurable |
+| Unit, `internal/formats/oci` | `TestR_API_086_ATagsCommitSettlesWhatItsVersionDependsOn`; 14 cases of a range in the kit's run; one assertion in the copy's test | under 0.01 s | manifests of a few hundred bytes in memory | none measurable |
+| Unit, `internal/app` | `TestR_API_086_TheRegistryAddressesOfTheInstallation` | under 0.01 s | strings | none measurable |
+| Unit, `web/` | one case in `package-version.spec.ts` | not measured: written without the web's packages installed | canned answers | none measurable |
+| Integration, `oci` | `usedByOfCharts` in `TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues`, on the stack that test starts: six pushes, three reads, one job more of the worker's run | 1.0 s | six charts of about 600 bytes | 1 s in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: only a chart in an OCI repository names its dependency by an address.

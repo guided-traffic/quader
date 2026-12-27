@@ -36202,7 +36202,7 @@ type ListPackagesParams struct {
 	// DependsOn A package name of the one `format` asked (R-API-086): only the packages with a visible version that depends on it, or on a
 	// name it provides (Debian's `Provides`), in any kind (a development dependency too). The name is read by the format's name
 	// rule (NuGet's ID without case). It needs exactly one `format` whose versions name dependencies (`npm`, `nuget`, `deb`,
-	// `ansible`, `pypi`, `helm`); otherwise `422 validation_failed`. What `GET /api/v1/packages/{packageId}/versions/{version}/dependents` lists past its bound.
+	// `ansible`, `pypi`, `helm`, `oci` and others, which the refusal lists); otherwise `422 validation_failed`. What `GET /api/v1/packages/{packageId}/versions/{version}/dependents` lists past its bound.
 	DependsOn *string `form:"dependsOn,omitempty" json:"dependsOn,omitempty"`
 
 	// Name Package names of the one `format` asked (R-API-029), each read by the format's name rule (NuGet's ID without case): only

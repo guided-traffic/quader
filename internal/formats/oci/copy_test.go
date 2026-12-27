@@ -241,6 +241,9 @@ func TestR_OCI_059_ACopiedTagIsAVersionOfTheTargetWithTheSourcesRows(t *testing.
 	if n := len(dst.Claims()); n == 0 {
 		t.Error("the copy claimed nothing of the name")
 	}
+	if n := len(fx.twin.depends); n == 0 || fx.twin.depends[n-1] != "2 release/app:1.0.0" {
+		t.Errorf("the copy settled the dependencies of %v, want the target's tag last (R-API-086)", fx.twin.depends)
+	}
 
 	// A copy that moved the target's tag from another image records the image the tag named (R-OCI-058).
 	for i := range ev.Items {

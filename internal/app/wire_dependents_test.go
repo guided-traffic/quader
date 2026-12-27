@@ -22,7 +22,7 @@ func TestR_API_086_EveryFormatWithDependenciesHasItsRangeAndItsSource(t *testing
 		}
 	}
 	slices.Sort(declared)
-	wired := slices.Sorted(maps.Keys(dependencySources()))
+	wired := slices.Sorted(maps.Keys(dependencySources(nil)))
 	if !slices.Equal(declared, wired) {
 		t.Fatalf("formats with DependencyRanges %v, formats with a dependents.Source %v: the two are one list", declared, wired)
 	}

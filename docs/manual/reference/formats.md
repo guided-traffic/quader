@@ -89,7 +89,7 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | Maven | yes | – | – | yes | yes |
 | npm | yes | a version | – | yes | yes |
 | NuGet | yes | a version | – | yes | yes |
-| OCI (Docker) | yes | – | – | – | yes |
+| OCI (Docker) | yes | – | – | yes | yes |
 | Ollama | yes | – | – | – | – |
 | PyPI | yes | – | yes | yes | yes |
 | RPM (YUM/DNF) | – | – | – | – | yes |

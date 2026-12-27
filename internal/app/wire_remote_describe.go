@@ -103,6 +103,10 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 	a.debDescribe.set(debdata.DescribeHandler(deb))
 	a.debContents.set(debdata.ContentsHandler(deb))
 	a.ociDescribe.set(ocidata.DescribeHandler(oci))
+	registry, err := a.ociRegistry()
+	if err != nil {
+		return err
+	}
 	entries := []remotedescribe.Format{
 		{Kind: npmdata.DescribeJobKind, Port: npm},
 		{Kind: debdata.DescribeJobKind, Port: deb},
@@ -118,7 +122,7 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 		// Who depends on what (R-API-086): the rows of package_dependencies of every version a restore left without them (the table is
 		// derived and not exported) or an extractor of an older Reader read, from the formats' stored rows. It queues no job and has no
 		// kind: it writes in the run, a batch per transaction.
-		{Port: dependents.Fill{DB: in.db, Sources: dependencySources()}},
+		{Port: dependents.Fill{DB: in.db, Sources: dependencySources(registry)}},
 		// The runtimes versions declare (R-VULN-038): the rows of package_runtimes of every version a restore left without them or an
 		// extractor of an older Reader read, from the formats' stored rows, as the dependencies above.
 		{Port: runtimes.Fill{DB: in.db, Sources: runtimeSources()}},
@@ -262,7 +266,9 @@ func runtimeSources() map[string]runtimes.Source {
 	}
 }
 
-func dependencySources() map[string]dependents.Source {
+// dependencySources are the readers of the dependencies of every format that names them (Q-API-490); registry reads the address of an OCI
+// chart's dependency (Q-OCI-13060).
+func dependencySources(registry ocidata.Registry) map[string]dependents.Source {
 	return map[string]dependents.Source{
 		string(npmformat.ID): npmdata.DependencySource, string(nugetformat.ID): nugetdata.DependencySource,
 		string(debformat.ID): debdata.DependencySource, string(ansibleformat.ID): ansibledata.DependencySource,
@@ -275,5 +281,6 @@ func dependencySources() map[string]dependents.Source {
 		string(conanformat.ID):    conandata.DependencySource,
 		string(cranformat.ID):     crandata.DependencySource,
 		string(hexformat.ID):      hexdata.DependencySource,
+		string(ociformat.ID):      ocidata.DependencySource(registry),
 	}
 }

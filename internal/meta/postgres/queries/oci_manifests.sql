@@ -119,6 +119,34 @@ UPDATE oci_manifests
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND config_digest = sqlc.arg(config_digest)::bytea
    AND config_facts IS NULL;
 
+-- name: OCIVersionsToDepend :many
+-- The versions of an image name whose dependencies a write settles (api-and-ui.md R-API-086, R-OCI-042), in id order, which is the order
+-- their marks are taken in: the live tags whose item holds the manifest manifest_digest, tag alone when it is not empty; with
+-- config_digest instead, those whose manifest names that configuration. A remote's tags are no versions of the table.
+SELECT pv.id
+  FROM packages p
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
+  JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
+ WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(name)::text
+   AND (sqlc.arg(tag)::text = '' OR pv.version = sqlc.arg(tag)::text)
+   AND (i.blob_sha256 = sqlc.narg(manifest_digest)::bytea
+     OR EXISTS (SELECT 1 FROM oci_manifests m
+                 WHERE m.repo_id = p.repo_id AND m.name = p.name AND m.digest = i.blob_sha256
+                   AND m.config_digest = sqlc.narg(config_digest)::bytea))
+ ORDER BY pv.id;
+
+-- name: OCIChartDependencies :many
+-- The dependencies the Chart.yaml of the charts the given versions point at names, as the configuration's reader kept them (R-OCI-042);
+-- a version that is no chart, or whose configuration is not read, has no row.
+SELECT pv.id AS version_id, (m.config_facts->'chart'->'dependencies')::jsonb AS dependencies
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+  JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
+  JOIN oci_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = i.blob_sha256
+ WHERE pv.id = ANY(sqlc.arg(version_ids)::bigint[]) AND pv.trashed_at IS NULL
+   AND m.config_facts->'chart'->'dependencies' IS NOT NULL
+ ORDER BY pv.id;
+
 -- name: OCIPutCacheConfigRead :exec
 -- Records that a build cache's config was read, in every manifest of the name that waits for it (Q-OCI-5740): one that is a cache's makes
 -- them no image to scan, any other leaves them images.

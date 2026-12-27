@@ -234,8 +234,8 @@ func layerTable() []layerRule {
 		// index one way (formats/conda.md R-CONDA-006, R-CONDA-007, R-CONDA-018, Q-CONDA-28).
 		{"internal/formats/conda/repodata", layerLeaf},
 		// The Helm version rule imports only github.com/Masterminds/semver/v3, internal/formats/versionkey and the standard library. A
-		// leaf so that the format (edge) and its data port's extractor of kubeVersion read a constraint one way (formats/helm.md
-		// R-HELM-004, R-HELM-022).
+		// leaf so that the format (edge) and its data port's extractor of kubeVersion, and the OCI format for a chart's dependencies,
+		// read a constraint one way (formats/helm.md R-HELM-004, R-HELM-022; formats/oci.md Q-OCI-13060).
 		{"internal/formats/helm/version", layerLeaf},
 		// The Go module rule libraries import only golang.org/x/mod (never its zip, which starts processes), internal/formats/untrusted,
 		// internal/formats/versionkey, errs, the standard library and each other: module paths and their case escape (modpath),

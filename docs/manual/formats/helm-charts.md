@@ -55,4 +55,6 @@ A dependency that lies in `charts/` both unpacked and as an archive is packed tw
 | **Values** | the chart's `values.yaml` as written |
 | **Files** | the archive and its provenance file; the SHA-256 and the SHA-1 behind the fingerprint button |
 
+[**Used by**](../use/packages.md#a-versions-page) on **Details** lists the charts that depend on this one. In an OCI repository these are the charts whose `Chart.yaml` names it at its `oci://` address here; a chart that names it in another registry is not listed.
+
 A deprecated version carries **Deprecated**: Helm still installs it and prints nothing. **Deprecate version** in the version's menu sets it; Helm's index carries the mark alone, without a message. A chart is not checked for vulnerabilities: its vulnerabilities are those of its images.

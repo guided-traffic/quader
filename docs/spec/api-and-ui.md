@@ -3199,7 +3199,7 @@ reads the format's own stored row where that row is written, in the same transac
 | Conan | none yet: a recipe's `requires` by kind come with the view data ([formats/conan.md](formats/conan.md) R-CONAN-027, package CONAN-9) | — | — | — |
 | CRAN | `Depends`, `Imports`, `LinkingTo`, `Suggests`, `Enhances`: each package of the DESCRIPTION of every live file of the version, once per kind, the conditions of a name written twice joined with `, ` ([Q-CRAN-72](formats/cran.md#q-cran-72--a-name-a-field-names-twice-is-one-dependency-with-both-conditions)); `R` and the base packages R ships write no row | the package's name as written | the upload's and copy's commit, and again when a file goes to the trash, goes for good or is restored (`PutFile`, `PutDependencies` of `internal/formatdata/cran`) | with the remote class, through the same `PutFile` ([formats/cran.md](formats/cran.md) R-CRAN-025) |
 | Hex | `""` and `optional`: each requirement of the release's `metadata.config`, a range as written, none for a requirement that names none | the package's name as written | the publish's, deploy's and copy's commit (`PutDependencies` of `internal/formatdata/hex`) | with the remote class, through the same function ([formats/hex.md](formats/hex.md) R-HEX-024) |
-| OCI | none: an image's base image is no dependency the format states; a Helm chart's dependencies name a chart and a repository address, which no stored package matches by its name alone ([H-2221](#h-2221--a-helm-chart-in-an-oci-repository-lists-its-dependencies-as-text)) | — | — | — |
+| OCI | one list (kind `""`), of a Helm chart alone: `Chart.yaml`'s `dependencies` whose `repository` is an `oci://` address of this installation; none for another registry, `https://` and `file://`; an image names none | the image name the address leads to, the chart's name at its end ([Q-OCI-13060](formats/oci.md#q-oci-13060--a-charts-dependency-in-oci-is-the-image-name-its-address-leads-to-on-this-installation)) | the commit of a push or a copy, from the config read with the manifest, and the job `oci-describe` for one stored later (`PutDependencies` of `internal/formatdata/oci`); a tag that moves is written again | none: a remote's tag is a cache entry, no version of the table |
 | generic files, ClamAV definitions | none | — | — | — |
 
 What a restore left without rows (the table is derived and not exported, R-BAK-004) and what an extractor of an older `Reader` read
@@ -3240,7 +3240,7 @@ is no path for an earlier release's data.
 **The screen** ([Q-UI-1350](#q-ui-1350--used-by-stands-under-the-dependencies-in-their-block),
 [Q-UI-1351](#q-ui-1351--past-50-the-section-says-how-many-more-and-leads-to-the-projects-package-list)): the tab **Details** of a version's
 page shows **Used by** right after **Dependencies**, in every format of the table that names dependencies, a remote's cached version as a
-local's (an Ansible role has none): one line per
+local's (an Ansible role has none, and in an OCI repository only a Helm chart has it): one line per
 dependent, its name a link to its version that uses the version on the page (else its newest that depends), the version, then each
 relation as the format names it (the kind, the name it asks for where it is a name the package provides, the range muted), and a mark only
 where the range does not hold the version: **other version**, a neutral badge, or **range not read**, muted, each with its sentence on
@@ -3270,6 +3270,10 @@ Acceptance criteria:
 - Unit, a remote's fill (`internal/formats/helm`, `internal/formats/go`: `TestR_API_086_ARemotesFillWritesTheRowsOfWhoItDependsOn`,
   milliseconds each): the fill's commit hands the version's facts to the port's `PutVersionFacts`, a Go version's again when its zip
   joins the `.mod`.
+- Unit, a chart in an OCI repository: `TestR_API_086_AChartsDependenciesAreThoseInThisInstallation` (`internal/formatdata/oci`, a config
+  `helm push` wrote), `…_TheImageNameAChartsAddressLeadsTo`, `…_ATagsCommitSettlesWhatItsVersionDependsOn` (`internal/formats/oci`) and
+  `…_TheRegistryAddressesOfTheInstallation` (`internal/app`), milliseconds; integration in area `oci`, within
+  `TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues`: push, another registry's address, a moved tag, the filter, the task `describe`.
 - Integration (`packages`, `TestR_API_086_UsedByListsThePackagesTheCallerMayReadThatDependOnAPackage`, about 9 s with a replica of the role
   api and one of the role worker): the npm commit writes the rows; the read of a version on the role api, each dependent once by its
   newest version that holds it, else its newest, every relation marked (a range that holds, one that does not, a dist-tag, a pre-release);
@@ -35615,9 +35619,9 @@ metadata, Debian's control paragraph, an Ansible collection's map), in four shap
 
 **Choice:** (a). A version whose dependencies were read is marked in `package_dependency_reads` with the extractor's version (`dependents.Reader`),
 so that a version without dependencies is not read again and a changed extractor reads every version again. Both tables are derived: a
-backup does not export them and the task fills them after a restore (R-BAK-004). A Helm chart's dependencies are not kept: they name a
-chart and a repository address, and a chart of the same name in an OCI repository of this installation is another chart unless the
-address is this installation's ([H-2221](#h-2221--a-helm-chart-in-an-oci-repository-lists-its-dependencies-as-text)). Revisit when a
+backup does not export them and the task fills them after a restore (R-BAK-004). A Helm chart in an OCI repository names a chart by a
+registry's address: only one of this installation is kept, by the name it leads to
+([Q-OCI-13060](formats/oci.md#q-oci-13060--a-charts-dependency-in-oci-is-the-image-name-its-address-leads-to-on-this-installation)). Revisit when a
 format is added whose dependencies name packages of another format. **Applied in the spec:** R-API-086. Code:
 `internal/packages/dependents`, `Dependencies` of `internal/formatdata/{npm,nuget,deb,ansible}`.
 
@@ -46703,15 +46707,6 @@ another machine, and it names the pair instead of warning. Someone who starts np
 victim gets a note, not the prominent warning (the consent phishing of
 [identity-and-authentication.md](identity-and-authentication.md#h-15--consent-phishing-of-command-line-browser-login) H-15). Live on
 dual-stack networks; what would end it is a tie between the two families, which neither the browser nor npm sends.
-
-### H-2221 · A Helm chart in an OCI repository lists its dependencies as text
-
-Stage: R-API-086, Q-API-455, the OCI format. A chart's `Chart.yaml` names each dependency by a chart name and a repository address
-(`oci://…`, `https://…`); the chart a dependency means is the chart at that address. The Helm format keeps a chart's dependencies by name
-with their range and answers **Used by** among its own charts ([formats/helm.md](formats/helm.md) R-HELM-022). The OCI format states none:
-a chart pushed to an OCI repository has no **Used by**, and its Dependencies block lists its dependencies as text. Only an address of this
-installation names a package Quader holds, and resolving it needs the installation's base URLs at the write. Live for every chart in an
-OCI repository.
 
 ### H-2224 · The worker's start asks every version of the formats whether it was read
 

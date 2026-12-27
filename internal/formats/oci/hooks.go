@@ -138,8 +138,7 @@ func (f *Format) commitTagItem(ctx context.Context, tx formats.Tx, c formats.Com
 				return err
 			}
 		}
-		_, _, err = c.Packages.BumpRevision(ctx, pkg)
-		return err
+		return settleTag(ctx, tx, c, pkg, p)
 	}
 	// A tag that moved is a change by an owner or a writer and never a claim; a new tag publishes a version, and so does a push over a
 	// copy of the upstream's tag, whose version is the repository's own from then on (R-REPO-023).
@@ -171,6 +170,19 @@ func (f *Format) commitTagItem(ctx context.Context, tx formats.Tx, c formats.Com
 		if err := recordPublished(ctx, tx, c, p, p.tag, claim, ownFirst); err != nil {
 			return err
 		}
+	}
+	return settleTag(ctx, tx, c, pkg, p)
+}
+
+// settleTag ends the commit of a tag that is a version: it records the charts the version depends on, as the tag's manifest names them
+// (R-API-086, Q-OCI-13060), and raises the revision. A push by tag records its manifest after this item: putManifest then writes them.
+func settleTag(ctx context.Context, tx formats.Tx, c formats.CommitEvent, pkg formats.PackageRef, p *pushed) error {
+	st, err := portOf(c.Data)
+	if err != nil {
+		return err
+	}
+	if err := st.PutDependencies(ctx, tx, c.Repo.ID, p.name, p.tag, p.m.Sum); err != nil {
+		return err
 	}
 	_, _, err = c.Packages.BumpRevision(ctx, pkg)
 	return err
@@ -241,6 +253,11 @@ func putManifest(ctx context.Context, tx formats.Tx, st Store, pw formats.Packag
 	in.ChartFiles = p.chart
 	if err := st.PutManifest(ctx, tx, in); err != nil {
 		return err
+	}
+	if m := p.m.Config; m != nil && m.MediaType == manifest.MediaTypeHelmConfig {
+		if err := st.PutDependencies(ctx, tx, repoID, p.name, "", p.m.Sum); err != nil {
+			return err
+		}
 	}
 	_, _, err := pw.BumpRevision(ctx, pkg)
 	return err

@@ -24,6 +24,11 @@ type Store interface {
 	// repository and name, as the source records them (R-OCI-059, Q-OCI-337): a row is a function of the bytes the copy shares. A manifest
 	// the target records already changes nothing.
 	CopyManifests(ctx context.Context, tx formats.Tx, in rows.ManifestCopy) error
+	// PutDependencies records the charts the versions of a name depend on (api-and-ui.md R-API-086, Q-OCI-13060): of every live tag that
+	// holds the manifest, or of tag alone when it is not empty. What a version depended on before is replaced, so a tag that moved from a
+	// chart to anything else depends on nothing. The caller holds the lock of the name's package row and has written the version and,
+	// where it is stored already, the manifest's row.
+	PutDependencies(ctx context.Context, tx formats.Tx, repoID int64, name, tag string, manifest [32]byte) error
 	// RemoveManifest removes the row of a manifest and, with it, the references it names (R-OCI-018). The rows of a remote
 	// repository are tied to the alias item `<name>/_manifests/<digest>` its fill entered (R-OCI-022, Q-OCI-25): the eviction of
 	// a metadata entry reaches no format hook, the removal of that item does, and the hook removes the rows; the rows of a local

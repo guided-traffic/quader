@@ -70,6 +70,10 @@ reader who requests chart pages in turn costs a row's read, not an archive's: a 
 pusher's own request. A row whose package could not be opened shows neither text until the job or the task `describe` reads it
 (Q-OCI-349).
 
+One line of a chart's configuration is shown without the read of its config blob: the range with which it depends on another chart of this
+installation, in that chart's **Used by** (R-API-086, [Q-OCI-13060](../spec/formats/oci.md#q-oci-13060--a-charts-dependency-in-oci-is-the-image-name-its-address-leads-to-on-this-installation)).
+Only a caller who may read the depending chart's version sees it ([search.md](search.md#who-depends-on-a-package)).
+
 ## A WebAssembly component
 
 The config of the CNCF layout (R-OCI-054) is read by the same strict reader as part of `metadata.configs`, so it is decided and held as an

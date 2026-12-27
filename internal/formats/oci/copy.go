@@ -249,6 +249,7 @@ func (w *closureWalk) items(ctx context.Context, root [32]byte, v formats.CopyVe
 //   - the tag's version: a new tag publishes a version (package ownership and, for the name's first version, the auto claim, as the
 //     caller of the copy, Q-STOR-762); a tag the target holds already stays its version, and when an overwrite moved it the image it
 //     named is recorded as an earlier image of the tag (R-OCI-058);
+//   - the charts the version depends on, as a push of the chart records them (R-API-086);
 //   - package.published of a new version, with the source repository the copy took it from.
 //
 // An attachment tag is no version (R-SIG-024): it is stored as a write to the name and gets no row.
@@ -288,6 +289,11 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 		return err
 	}
 	if err := copiedVersion(ctx, tx, st, e, pkg, lead); err != nil {
+		return err
+	}
+	var target [32]byte
+	copy(target[:], lead.SHA256)
+	if err := st.PutDependencies(ctx, tx, e.Target.ID, name, tag, target); err != nil {
 		return err
 	}
 	_, _, err = e.Packages.BumpRevision(ctx, pkg)

@@ -2488,6 +2488,8 @@ export async function seedImageFacts(ctx: APIRequestContext, edge: string, pat: 
       dependencies: [
         { name: 'redis', version: '^19.6.0', repository: 'oci://registry.example-company.com/charts', condition: 'redis.enabled' },
         { name: 'postgresql', version: '~15.5.0', repository: 'oci://registry.example-company.com/charts', alias: 'db' },
+        // The old chart builds on the new one, by its address on this installation: the new one's page names it under **Used by**.
+        ...(deprecated ? [{ name: 'web-api', version: '^0.3.0', repository: `oci://${new URL(edge).host}/${mainProject}/images/charts` }] : []),
       ],
       annotations: { 'artifacthub.io/license': 'Apache-2.0' },
       ...(deprecated ? { deprecated: true } : {}),

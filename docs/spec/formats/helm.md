@@ -920,7 +920,8 @@ flowchart LR
 - **Dependencies** (R-API-086): the `dependencies` of `Chart.yaml` (of `requirements.yaml` where the chart has one) by name with their range;
   `DependencyRanges` answers by Helm's constraint check (Masterminds) for one candidate, `RangeUnknown` for a range the library does not
   read. A dependency's `repository` is shown as written; one at `oci://` or `file://` links to nothing and is no row: it names no chart of
-  a chart repository, so "Used by" of a Helm chart of its name would be wrong. The rows are written in the transaction that creates the
+  a chart repository, so "Used by" of a Helm chart of its name would be wrong ([oci.md](oci.md#h-5166--a-charts-dependency-on-a-chart-of-the-other-kind-of-repository-is-not-under-used-by)
+  H-5166). The rows are written in the transaction that creates the
   version, by the upload's hook and by a remote's fill (R-HELM-013), and by the task `describe` for a
   version without them.
 - **Images** (Q-HELM-23): the annotation `artifacthub.io/images` (a YAML list of `name` and `image`, at most 64 entries of 512 bytes),

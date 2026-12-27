@@ -52,8 +52,8 @@ func chartArchive(t *testing.T, files map[string]string) []byte {
 // as JSON, the content layer the package; the requests in process, no helm binary) is the kind helm-chart; its version carries the
 // chart's facts read at the push (its description fills the one the annotations leave), its README (wiki content, rendered by the
 // README renderer) and its values read from the content layer once, at the push, and kept with the manifest's row (Q-OCI-348), all
-// read on a replica of the role api; a chart left unread is read by the task describe (Q-OCI-349). Two replicas and a worker, three blobs
-// of bytes; about 4 s.
+// read on a replica of the role api; a chart left unread is read by the task describe (Q-OCI-349). On the same stack, the charts of OCI
+// repositories that build on a chart are its "Used by" (R-API-086, usedByOfCharts). Two replicas and a worker, blobs of bytes; about 4 s.
 func TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues(t *testing.T) {
 	p := newProto(t, protoOptions{replicas: 1})
 	cfg, _ := json.Marshal(map[string]any{
@@ -174,13 +174,92 @@ func TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues(t *testing.T) {
 	if files := chartFiles(); files["values"] != nil {
 		t.Fatalf("a chart not read shows values: %v", files)
 	}
+	portalAgain := usedByOfCharts(t, p, apiRep)
 	p.st.Start(t, testenv.ReplicaOptions{Name: "worker", Role: "worker"})
-	if queued := describeRun(t, p.st, p.st.Text(`SELECT id::text FROM job WHERE kind = 'describe' ORDER BY created_at LIMIT 1`)); queued != 1 {
-		t.Fatalf("the run at the worker's start queued %d jobs oci-describe, want 1 for the chart left unread", queued)
+	if queued := describeRun(t, p.st, p.st.Text(`SELECT id::text FROM job WHERE kind = 'describe' ORDER BY created_at LIMIT 1`)); queued != 2 {
+		t.Fatalf("the run at the worker's start queued %d jobs oci-describe, want 2 for the charts left unread", queued)
 	}
 	p.st.WaitJobsOfKind(t, "oci-describe")
+	portalAgain()
 	if files := chartFiles(); files["values"] != "replicaCount: 2\n" {
 		t.Errorf("the values read from the stored content layer: %v", files)
+	}
+}
+
+// chartOn is a Helm chart at 0.1.0 as `helm push` pushes it, with the dependencies its Chart.yaml names, each "<name> <version> <repository>".
+func chartOn(t *testing.T, name string, deps ...string) image {
+	t.Helper()
+	list := []map[string]string{}
+	for _, d := range deps {
+		f := strings.Fields(d)
+		list = append(list, map[string]string{"name": f[0], "version": f[1], "repository": f[2]})
+	}
+	cfg, _ := json.Marshal(map[string]any{"apiVersion": "v2", "name": name, "version": "0.1.0", "dependencies": list})
+	content := chartArchive(t, map[string]string{"Chart.yaml": "apiVersion: v2\nname: " + name + "\nversion: 0.1.0\n"})
+	m, _ := json.Marshal(map[string]any{
+		"schemaVersion": 2, "mediaType": manifestType,
+		"config": map[string]any{"mediaType": "application/vnd.cncf.helm.config.v1+json", "digest": digestOf(cfg), "size": len(cfg)},
+		"layers": []any{map[string]any{"mediaType": "application/vnd.cncf.helm.chart.content.v1.tar+gzip", "digest": digestOf(content), "size": len(content)}},
+	})
+	return image{config: cfg, layers: [][]byte{content}, manifest: m}
+}
+
+// usedByOfCharts holds R-API-086 for the charts of OCI repositories (Q-OCI-13060): a chart whose Chart.yaml names a dependency at an address of
+// this installation is in "Used by" of that chart and in the list filtered by dependsOn, with the range and whether it holds the tag; a
+// chart that names the same chart in another registry is not, nor is one whose tag was moved to a chart without the dependency. It leaves
+// the chart portal as a job that ended left it, its configuration not read, and returns the check that the task describe gave it its row.
+func usedByOfCharts(t *testing.T, p *proto, apiRep *testenv.Replica) (again func()) {
+	t.Helper()
+	here := "oci://quader.test/" + project + "/" + repoLocal + "/charts"
+	push := func(name, tag string, img image) {
+		t.Helper()
+		if a := p.pushImage(p.as("admin"), repoLocal, "charts/"+name, tag, img); a.Status != http.StatusCreated {
+			t.Fatalf("push %s:%s: %d %s", name, tag, a.Status, a.Body)
+		}
+	}
+	push("common", "1.2.0", chartOn(t, "common"))
+	push("common", "2.0.0", chartOn(t, "common"))
+	push("portal", "0.1.0", chartOn(t, "portal", "common ^1.0.0 "+here, "redis ^19.0.0 oci://registry.example.com/charts"))
+	push("stranger", "0.1.0", chartOn(t, "stranger", "common ^1.0.0 oci://registry.example.com/"+project+"/"+repoLocal+"/charts"))
+	push("moved", "0.1.0", chartOn(t, "moved", "common ^1.0.0 "+here))
+	usedBy := func(version string) string {
+		t.Helper()
+		a := p.st.Do(apiRep, http.MethodGet, "/api/v1/packages/"+view.ID("oci", "charts/common")+"/versions/"+version+"/dependents", p.admin, nil)
+		var d struct {
+			Items []struct {
+				Name, Version string
+				Relations     []struct{ Range, Holds string }
+			}
+		}
+		if err := json.Unmarshal(a.Body, &d); err != nil || a.Status != http.StatusOK {
+			t.Fatalf("used by of common %s: %d %s", version, a.Status, a.Body)
+		}
+		var out []string
+		for _, it := range d.Items {
+			for _, r := range it.Relations {
+				out = append(out, it.Name+"@"+it.Version+" "+r.Range+" "+r.Holds)
+			}
+		}
+		return strings.Join(out, "; ")
+	}
+	if got, want := usedBy("1.2.0"), "charts/moved@0.1.0 ^1.0.0 yes; charts/portal@0.1.0 ^1.0.0 yes"; got != want {
+		t.Errorf("used by of common 1.2.0: %q, want %q", got, want)
+	}
+	push("moved", "0.1.0", chartOn(t, "moved"))
+	if got, want := usedBy("2.0.0"), "charts/portal@0.1.0 ^1.0.0 no"; got != want {
+		t.Errorf("used by of common 2.0.0 after the tag of moved moved: %q, want %q", got, want)
+	}
+	list := p.st.Do(apiRep, http.MethodGet, "/api/v1/packages?format=oci&dependsOn=charts/common", p.admin, nil)
+	if found, _ := list.JSON(t)["items"].([]any); len(found) != 1 || found[0].(map[string]any)["name"] != "charts/portal" {
+		t.Errorf("the packages that depend on common: %d %s", list.Status, list.Body)
+	}
+	p.st.Exec(`UPDATE oci_manifests SET config_facts = NULL WHERE name = 'charts/portal'`)
+	p.st.Exec(`DELETE FROM package_dependencies`)
+	return func() {
+		t.Helper()
+		if got, want := usedBy("1.2.0"), "charts/portal@0.1.0 ^1.0.0 yes"; got != want {
+			t.Errorf("used by of common 1.2.0 after the task describe: %q, want %q", got, want)
+		}
 	}
 }
 
