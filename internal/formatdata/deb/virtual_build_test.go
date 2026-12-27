@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/deb/release"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
@@ -19,24 +20,33 @@ func at(s string) *time.Time {
 	return &t
 }
 
-// R-DEB-025: a member release past its Valid-Until is not merged; an unexpired one hands its Valid-Until on.
-func TestAdmitReleaseHoldsAMemberReleaseToItsValidUntil(t *testing.T) {
+// until is a parsed release with the Valid-Until, the zero time for none.
+func until(at time.Time) *release.Release { return &release.Release{ValidUntil: at} }
+
+// R-DEB-025: a member release past its Valid-Until is not merged; an unexpired one hands its Valid-Until on. A member that accepts releases
+// past their Valid-Until is merged and hands none on, whether the date has passed or not (Q-DEB-23061).
+func TestR_DEB_025_AdmitReleaseHoldsAMemberReleaseToItsValidUntil(t *testing.T) {
 	now := *at("2026-11-09T12:00:00Z")
 	m := VirtualMember{Key: "debian", Name: "debian", URL: "https://deb.example/debian/"}
 	rel := rows.Release{ReleaseDate: at("2026-11-09T10:00:00Z")}
 
-	_, _, err := admitRelease(m, rel, *at("2026-11-09T11:00:00Z"), virtualInputs{}, now)
+	_, _, err := admitRelease(m, rel, until(*at("2026-11-09T11:00:00Z")), false, virtualInputs{}, now)
 	var me *memberError
 	if !errors.As(err, &me) || me.reason != ReasonMemberExpired || me.member != "debian" {
 		t.Fatalf("an expired release: %v", err)
 	}
-	_, until, err := admitRelease(m, rel, *at("2026-11-12T00:00:00Z"), virtualInputs{}, now)
-	if err != nil || until == nil || !until.Equal(*at("2026-11-12T00:00:00Z")) {
-		t.Fatalf("an unexpired release: %v %v", until, err)
+	_, carried, err := admitRelease(m, rel, until(*at("2026-11-12T00:00:00Z")), false, virtualInputs{}, now)
+	if err != nil || carried == nil || !carried.Equal(*at("2026-11-12T00:00:00Z")) {
+		t.Fatalf("an unexpired release: %v %v", carried, err)
 	}
-	_, until, err = admitRelease(m, rel, time.Time{}, virtualInputs{}, now)
-	if err != nil || until != nil {
-		t.Fatalf("a release without Valid-Until: %v %v", until, err)
+	_, carried, err = admitRelease(m, rel, until(time.Time{}), false, virtualInputs{}, now)
+	if err != nil || carried != nil {
+		t.Fatalf("a release without Valid-Until: %v %v", carried, err)
+	}
+	for _, day := range []string{"2026-11-09T11:00:00Z", "2026-11-12T00:00:00Z"} {
+		if rec, carried, err := admitRelease(m, rel, until(*at(day)), true, virtualInputs{}, now); err != nil || carried != nil || rec.Date == "" {
+			t.Fatalf("accepted past its Valid-Until %s: %v %v %+v", day, carried, err, rec)
+		}
 	}
 }
 
@@ -48,21 +58,21 @@ func TestAdmitReleaseRefusesARollbackOfTheRecordedDate(t *testing.T) {
 	older := rows.Release{ReleaseDate: at("2026-11-09T08:00:00Z")}
 	prev := virtualInputs{Members: map[string]memberRecord{"debian": {Identity: m.URL, Date: "2026-11-09T09:00:00Z"}}}
 
-	_, _, err := admitRelease(m, older, time.Time{}, prev, now)
+	_, _, err := admitRelease(m, older, until(time.Time{}), false, prev, now)
 	var me *memberError
 	if !errors.As(err, &me) || me.reason != ReasonMemberRollback {
 		t.Fatalf("an older Date: %v", err)
 	}
 	same := rows.Release{ReleaseDate: at("2026-11-09T09:00:00Z")}
-	if rec, _, err := admitRelease(m, same, time.Time{}, prev, now); err != nil || rec.Date != "2026-11-09T09:00:00Z" || rec.Identity != m.URL {
+	if rec, _, err := admitRelease(m, same, until(time.Time{}), false, prev, now); err != nil || rec.Date != "2026-11-09T09:00:00Z" || rec.Identity != m.URL {
 		t.Fatalf("the same Date: %+v %v", rec, err)
 	}
 	other := m
 	other.URL = "https://mirror.example/debian/"
-	if _, _, err := admitRelease(other, older, time.Time{}, prev, now); err != nil {
+	if _, _, err := admitRelease(other, older, until(time.Time{}), false, prev, now); err != nil {
 		t.Fatalf("another upstream shares no floor with the record: %v", err)
 	}
-	if _, _, err := admitRelease(m, older, time.Time{}, virtualInputs{}, now); err != nil {
+	if _, _, err := admitRelease(m, older, until(time.Time{}), false, virtualInputs{}, now); err != nil {
 		t.Fatalf("no record, no floor: %v", err)
 	}
 }
@@ -96,7 +106,7 @@ func TestR_DEB_014_TwoMembersOfOneKeyKeepARecordEach(t *testing.T) {
 		date string
 		sum  byte
 	}{{own, "2026-11-19T08:00:00Z", 1}, {central, "2026-11-05T08:00:00Z", 2}} {
-		rec, _, err := admitRelease(c.m, rows.Release{ReleaseDate: at(c.date), SHA256: [32]byte{c.sum}}, time.Time{}, virtualInputs{}, now)
+		rec, _, err := admitRelease(c.m, rows.Release{ReleaseDate: at(c.date), SHA256: [32]byte{c.sum}}, until(time.Time{}), false, virtualInputs{}, now)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -115,11 +125,11 @@ func TestR_DEB_014_TwoMembersOfOneKeyKeepARecordEach(t *testing.T) {
 	if err := json.Unmarshal(raw, &prev); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := admitRelease(central, rows.Release{ReleaseDate: at("2026-11-06T08:00:00Z")}, time.Time{}, prev, now); err != nil {
+	if _, _, err := admitRelease(central, rows.Release{ReleaseDate: at("2026-11-06T08:00:00Z")}, until(time.Time{}), false, prev, now); err != nil {
 		t.Errorf("upstream/debian's newer release is held to debian's Date: %v", err)
 	}
 	var me *memberError
-	_, _, err = admitRelease(own, rows.Release{ReleaseDate: at("2026-11-10T08:00:00Z")}, time.Time{}, prev, now)
+	_, _, err = admitRelease(own, rows.Release{ReleaseDate: at("2026-11-10T08:00:00Z")}, until(time.Time{}), false, prev, now)
 	if !errors.As(err, &me) || me.reason != ReasonMemberRollback || me.member != "debian" {
 		t.Errorf("debian's older release: %v, want a rollback of debian", err)
 	}

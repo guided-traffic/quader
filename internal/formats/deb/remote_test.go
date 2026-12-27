@@ -169,7 +169,7 @@ func TestPrepareFillChecksAReleaseBeforeItIsStored(t *testing.T) {
 		t.Fatal(err)
 	}
 	rf, ok := p.Data.(*releaseFill)
-	if !ok || rf.signer == "" || !rf.keys.Set() || rf.dir != "dists/stable" || rf.rel.Suite != "stable" {
+	if !ok || rf.signer == "" || !rf.checks.keys.Set() || rf.dir != "dists/stable" || rf.rel.Suite != "stable" {
 		t.Errorf("prepared = %+v", p.Data)
 	}
 	// Another suite's release is refused, a foreign key is a signature failure with its label, and nothing is stored.

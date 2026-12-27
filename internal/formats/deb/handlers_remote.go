@@ -238,12 +238,8 @@ func (f *Format) verifyPair(ctx context.Context, rq *formats.Request, st RemoteS
 	if err != nil {
 		return releaseError(err, rows.UpstreamKeys{})
 	}
-	suite := ""
-	if strings.HasPrefix(dir, dirDists+"/") {
-		suite = suiteOf(dir)
-	}
-	if err := parsed.CheckSuite(suite, time.Now()); err != nil {
-		return releaseError(err, rows.UpstreamKeys{})
+	if err := checksOf(set, rq.RepoRef().Name.Project).suite(parsed, dir, time.Now()); err != nil {
+		return err
 	}
 	repoID := rq.RepoRef().ID
 	have, err := st.Releases(ctx, repoID, []string{dir})

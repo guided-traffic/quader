@@ -3,17 +3,26 @@ import { clientsLoweredWarning } from '../upstream/upstream-words';
 import { memberInactiveText } from './well-known-members';
 
 /** The warnings of a stored setting, which the settings page shows as long as the setting stands (`standingWarnings`). */
-const STANDING: readonly RepositoryWarning['code'][] = ['rpm_expired_keys_accepted', 'deb_expired_keys_accepted'];
+const STANDING: readonly RepositoryWarning['code'][] = [
+  'rpm_expired_keys_accepted',
+  'deb_expired_keys_accepted',
+  'deb_expired_releases_accepted',
+];
 
 /** The warnings a write answered, in words, without those the settings page shows for the stored document anyway. */
 export function writeWarnings(warnings: readonly RepositoryWarning[] | undefined, members: readonly string[] = []): readonly string[] {
   return (warnings ?? []).filter((w) => !STANDING.includes(w.code)).map((w) => repositoryWarningText(w, members));
 }
 
-/** What the settings page of a repository warns of while it is stored so: a remote that accepts signatures of expired keys (Q-RPM-14500). */
+/**
+ * What the settings page of a repository warns of while it is stored so: a remote that accepts signatures of expired keys (Q-RPM-14500), a
+ * Debian remote that accepts releases past their Valid-Until (Q-DEB-23060).
+ */
 export function standingWarnings(repo: Repository | null): readonly string[] {
-  if (repo?.rpm?.acceptExpiredKeys !== true && repo?.deb?.acceptExpiredKeys !== true) return [];
-  return [repositoryWarningText({ code: 'rpm_expired_keys_accepted', detail: '' })];
+  const codes: RepositoryWarning['code'][] = [];
+  if (repo?.rpm?.acceptExpiredKeys === true || repo?.deb?.acceptExpiredKeys === true) codes.push('rpm_expired_keys_accepted');
+  if (repo?.deb?.acceptExpiredReleases === true) codes.push('deb_expired_releases_accepted');
+  return codes.map((code) => repositoryWarningText({ code, detail: '' }));
 }
 
 /**
@@ -42,6 +51,8 @@ export function repositoryWarningText(w: RepositoryWarning, members: readonly st
     case 'rpm_expired_keys_accepted':
     case 'deb_expired_keys_accepted':
       return $localize`:@@repo.warning.expired-keys-accepted:The remote accepts signatures of keys that have expired since: right for an archive that no longer changes, wrong for a repository that is still updated.`;
+    case 'deb_expired_releases_accepted':
+      return $localize`:@@repo.warning.expired-releases-accepted:The remote takes releases past their Valid-Until, so an old state held back or replayed on the way is not noticed: right for an archive that no longer changes, wrong for a repository that is still updated.`;
     case 'plain_http_upstream':
       return $localize`:@@repo.warning.plain-http:The upstream is reached over plain http: credentials and content cross the network unprotected.`;
     case 'source_network_single_address':

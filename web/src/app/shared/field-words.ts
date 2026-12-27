@@ -177,6 +177,11 @@ export function acceptExpiredHint(): string {
   return $localize`:@@field.reason.accept-expired:For an archive that no longer changes, switch on “Accept signatures of expired keys” in the advanced settings.`;
 }
 
+/** The way to take the releases of a Debian archive whose Valid-Until has passed (Q-DEB-23060). */
+export function acceptExpiredReleasesHint(): string {
+  return $localize`:@@field.reason.accept-expired-releases:For an archive that no longer changes, switch on “Accept releases past their Valid-Until” in the advanced settings. The signature is still checked.`;
+}
+
 /**
  * The refusal of an upstream's key file no key of which is valid (Q-RPM-1870): the expired keys by their user IDs, and what helps. A
  * connection test says the same of the keys it finds expired (Q-RPM-1873).

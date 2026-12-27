@@ -15992,6 +15992,8 @@ Built (package SRF-TESTEXPIRED-1): a form whose upstream keys have expired is te
 Signature ([Q-DEB-1321](formats/debian.md#q-deb-1321--the-connection-test-of-a-debian-remote-judges-its-upstream-keys)). Tests: named there, the case
 "R-UI-288 …" of `connection-test.spec.ts` and of `repository-create.spec.ts`. Built (package SRF-EXPIREDARCHIVE-1): such a stage names the
 setting for an archive too, and with it on it passes and says since when the key has expired ([Q-RPM-14500](formats/rpm.md#q-rpm-14500--a-remote-of-an-archive-accepts-keys-that-have-expired-since-by-a-setting-of-its-own)).
+Built (package SRF-DEBVALIDUNTIL-1): a Debian remote's stage states the release's `Valid-Until`, and one that has passed fails it with the setting for
+an archive ([Q-DEB-23062](formats/debian.md#q-deb-23062--the-connection-test-states-the-valid-until-and-fails-on-one-that-has-passed)).
 
 Built (package CT-3): the CI issuer's test with the stages Discovery and Keys, a broken rule of a create failing Address, an issuer's
 own CA bundle named by its reference ([ci-federation.md](ci-federation.md) Q-CI-145 to Q-CI-147,

@@ -192,6 +192,7 @@ import { downloadsFailedWalk } from './downloads-failed';
 import { downloadsRunningWalk } from './downloads-running';
 import { downloadPreviewFailedExpected, downloadPreviewFailedWalk, mirrorFailureItems, upstreamUnknownHostWalk, upstreamVersionFailedWalk } from './downloads-why';
 import { cachedDeb, cachedNpm, goneNpm } from './cached';
+import { debExpiredReleaseTest, debExpiredReleasesAccepted } from './deb-expired-releases';
 import { debMemberDates } from './deb-member-dates';
 import { documentationRefused, explainPath } from './explain-path';
 import { nestedMembers } from './nested-members';
@@ -2351,7 +2352,8 @@ async function* remoteSections(page: Page): AsyncGenerator<string> {
 /**
  * A Debian remote's settings (R-DEB-030, Q-UI-2064): after the sections of remoteSections, the upstream keys with **Replace the keys**
  * open, its field empty, and the question of **Remove the keys**, which names every key (Q-UI-2097); it is cancelled. The preset's
- * keyring is the archive's real one, so the list is as long as Debian's.
+ * keyring is the archive's real one, so the list is as long as Debian's. Then the banner of a remote that takes releases past their
+ * Valid-Until.
  */
 async function* debRemoteKeys(page: Page): AsyncGenerator<string> {
   for await (const step of remoteSections(page)) yield step;
@@ -2366,6 +2368,7 @@ async function* debRemoteKeys(page: Page): AsyncGenerator<string> {
   yield 'keys-remove';
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+  yield* debExpiredReleasesAccepted(page);
 }
 
 /**
@@ -3707,6 +3710,7 @@ const createStates: Screen[] = [
   { id: 'new-npm-set', path: `/ui/projects/${mainProject}/repositories/new/npm/set`, kinds: ['power'], walk: setForm, de: true },
   { id: 'new-oci-set', path: `/ui/projects/${mainProject}/repositories/new/oci/set`, kinds: ['power'], walk: setForm },
   { id: 'new-deb-class-hints', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: debClassHints, de: true },
+  { id: 'new-deb-remote-test', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: debExpiredReleaseTest, de: true },
   { id: 'new-npm-errors', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], de: true, walk: createErrors, expected: refused },
   { id: 'new-npm-eight-members', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], de: true, walk: eightMembers },
   { id: 'new-npm-restricted', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], walk: restrictedCreate },

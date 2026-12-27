@@ -149,6 +149,7 @@ const REASONS: Readonly<Record<string, string>> = {
   rpm_upstream_keys_missing: $localize`:@@upstream.test.rpm-keys-missing:The upstream signs its repomd.xml, but no upstream keys are entered: Quader and its clients check the metadata by TLS alone.`,
   deb_upstream_signature_invalid: $localize`:@@upstream.test.deb-signature-invalid:No key of the upstream keys verifies the archive's release; the server's note says why.`,
   deb_release_invalid: $localize`:@@upstream.test.deb-release-invalid:The address answered, but not with a release document APT reads.`,
+  valid_until_passed: $localize`:@@upstream.test.valid-until-passed:The release is past its Valid-Until, so the remote would refuse it. The upstream no longer renews it, something in between holds an old one back, or this server's clock is wrong.`,
   nothing_signed_asked: $localize`:@@upstream.test.nothing-signed-asked:The test asks the upstream's address, which is not signed: there is no signature to check here.`,
   validation_failed: $localize`:@@conntest.reason.validation-failed:A setting breaks a rule: the fields below name it, the server's message says why.`,
   public_issuer_required: $localize`:@@conntest.reason.public-issuer-required:Anyone can get a token from this issuer: it has to be marked as a public issuer.`,
@@ -224,6 +225,7 @@ const FACTS: Readonly<Record<string, string>> = {
   capabilities: $localize`:@@conntest.fact.capabilities:Capabilities`,
   signedBy: $localize`:@@conntest.fact.signed-by:Signed by a key of the upstream keys`,
   signerExpired: $localize`:@@conntest.fact.signer-expired:That key expired on`,
+  validUntil: $localize`:@@conntest.fact.valid-until:Valid-Until of the release`,
   keyId: $localize`:@@conntest.fact.key-id:Key ID`,
   packages: $localize`:@@conntest.fact.packages:Packages listed`,
   dataFiles: $localize`:@@conntest.fact.data-files:Metadata files listed`,
@@ -276,6 +278,8 @@ const VALUES: Readonly<Record<string, string>> = {
   hexpm_root_keys: $localize`:@@conntest.value.hexpm-root-keys:hex.pm's root keys`,
   upstream_root_keys: $localize`:@@conntest.value.upstream-root-keys:The upstream root keys entered`,
   upstream_public_key: $localize`:@@conntest.value.upstream-public-key:The upstream public key entered`,
+  date_passed: $localize`:@@conntest.value.date-passed:passed`,
+  accepted_by_setting: $localize`:@@conntest.value.accepted-by-setting:taken by the repository's setting`,
   not_stated: $localize`:@@conntest.value.not-stated:Not stated by the upstream`,
 };
 

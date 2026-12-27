@@ -226,10 +226,53 @@ type releaseFill struct {
 	dir, doc string
 	sum      [32]byte
 	signer   string
-	// keys are the upstream keys the document was checked against, and body its bytes: OnFill checks it again when the keys its
-	// transaction reads are others (Q-DEB-133).
+	// checks are the settings the document was checked with, and body its bytes: OnFill checks it again when the keys its transaction
+	// reads are others (Q-DEB-133).
+	checks releaseChecks
+	body   []byte
+}
+
+// upstreamProject is the key of the project of the repositories the product declares (wellknown.ProjectKey, which a format does not import).
+const upstreamProject = "upstream"
+
+// releaseChecks are the settings a remote judges a release document with.
+type releaseChecks struct {
 	keys rows.UpstreamKeys
-	body []byte
+	// acceptExpired is deb.acceptExpiredReleases.
+	acceptExpired bool
+	// fixed says that the product declares the repository's settings, so a refusal names none of them to switch (R-REPO-069).
+	fixed bool
+}
+
+// checksOf are the checks of the settings of a repository of the project.
+func checksOf(set Settings, project string) releaseChecks {
+	return releaseChecks{keys: set.Keys(), acceptExpired: set.AcceptExpiredReleases, fixed: project == upstreamProject}
+}
+
+// suite judges a release that verified against the directory it was asked for: its name, and its Valid-Until (R-DEB-019).
+func (c releaseChecks) suite(rel *release.Release, dir string, now time.Time) error {
+	suite := ""
+	if strings.HasPrefix(dir, dirDists+"/") {
+		suite = suiteOf(dir)
+	}
+	if err := rel.CheckSuite(suite); err != nil {
+		return releaseError(err, rows.UpstreamKeys{})
+	}
+	if e, ok := release.Expired(rel.CheckValidUntil(suite, now, c.acceptExpired)); ok {
+		return expiredRelease(e, !c.fixed)
+	}
+	return nil
+}
+
+// expiredRelease is the 502 of a release whose Valid-Until has passed: the date and the reason stand beside the sentence, which names
+// the setting for an archive where advise says the repository has it (R-DEB-019, Q-DEB-23060).
+func expiredRelease(e *release.ExpiredError, advise bool) error {
+	detail := "The upstream's release document is not accepted: " + e.Error() + "."
+	if advise {
+		detail = e.Advice()
+	}
+	return errs.E(errs.UpstreamFailed, errs.CodeDebReleaseInvalid, detail, errs.WithCause(e),
+		errs.WithExtension("reason", release.ReasonValidUntilPassed), errs.WithExtension("validUntil", e.ValidUntil.UTC().Format(time.RFC3339)))
 }
 
 // invalidRelease is the 502 of a release document that is not what it must be (R-DEB-019).
@@ -240,8 +283,8 @@ func invalidRelease(detail string, cause error) error {
 // PrepareFill checks a fetched release document before anything is stored, outside every transaction (R-ARCH-019, R-DEB-019): at most
 // 16 MiB; an InRelease parses as one cleartext-signed message whose Hash header, when present, matches its signatures; the text
 // parses as one paragraph with a Date and a checksum section whose lines parse. With deb.upstreamKeys a signature verifies (R-DEB-020),
-// and Suite or Codename equals the requested suite and Valid-Until has not passed. A failure stores nothing and answers 502; the stored
-// copy stays. A Release.gpg is checked together with its Release when it is served (handlers_remote.go).
+// and Suite or Codename equals the requested suite and Valid-Until has not passed, unless deb.acceptExpiredReleases is on. A failure stores
+// nothing and answers 502; the stored copy stays. A Release.gpg is checked together with its Release when it is served (handlers_remote.go).
 func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	rp := analyzeRemote(p.Path)
 	if rp.kind != rkRelease || rp.doc == FileReleaseGPG {
@@ -254,7 +297,11 @@ func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p 
 	if err != nil {
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "The fetched document cannot be read.", errs.WithCause(err))
 	}
-	rf, err := checkRelease(rp, doc, SettingsOf(rc.Settings).Keys())
+	project := ""
+	if rc.Repo != nil {
+		project = rc.Repo.Name.Project
+	}
+	rf, err := checkRelease(rp, doc, checksOf(SettingsOf(rc.Settings), project))
 	if err != nil {
 		return formats.Prepared{}, err
 	}
@@ -263,8 +310,8 @@ func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p 
 
 // checkRelease reads a release document of a directory and, with keys, verifies it and checks its suite (R-DEB-019, R-DEB-020): the
 // check of PrepareFill, and of OnFill again when the keys changed while the document was fetched (Q-DEB-133).
-func checkRelease(rp remotePath, doc []byte, keys rows.UpstreamKeys) (*releaseFill, error) {
-	certs, err := certsOf(keys)
+func checkRelease(rp remotePath, doc []byte, checks releaseChecks) (*releaseFill, error) {
+	certs, err := certsOf(checks.keys)
 	if err != nil {
 		return nil, err
 	}
@@ -279,19 +326,15 @@ func checkRelease(rp remotePath, doc []byte, keys rows.UpstreamKeys) (*releaseFi
 		rel, err = release.Parse(doc)
 	}
 	if err != nil {
-		return nil, releaseError(err, keys)
+		return nil, releaseError(err, checks.keys)
 	}
 	if len(certs) > 0 {
-		suite := ""
-		if strings.HasPrefix(rp.dir, dirDists+"/") {
-			suite = suiteOf(rp.dir)
-		}
-		if err := rel.CheckSuite(suite, now); err != nil {
-			return nil, releaseError(err, rows.UpstreamKeys{})
+		if err := checks.suite(rel, rp.dir, now); err != nil {
+			return nil, err
 		}
 	}
 	return &releaseFill{
-		rel: rel, dir: rp.dir, doc: rp.doc, sum: sha256.Sum256(doc), signer: signer, keys: keys, body: doc,
+		rel: rel, dir: rp.dir, doc: rp.doc, sum: sha256.Sum256(doc), signer: signer, checks: checks, body: doc,
 	}, nil
 }
 
@@ -345,15 +388,17 @@ func (a remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.Fil
 		if err != nil {
 			return formats.FillByFetchTime, err
 		}
-		if keys != rf.keys {
-			if rf, err = checkRelease(rp, rf.body, keys); err != nil {
+		if keys != rf.checks.keys {
+			again := rf.checks
+			again.keys = keys
+			if rf, err = checkRelease(rp, rf.body, again); err != nil {
 				return formats.FillByFetchTime, err
 			}
 		}
 		if rf.rel.Date.After(ev.FetchedAt.Add(openpgp.ClockSkew)) {
 			return formats.FillByFetchTime, invalidRelease("its Date lies more than 10 minutes after the time of the database.", nil)
 		}
-		dec, err := st.RecordRelease(ctx, tx, rf.rel.Record(ev.Repo.ID, rf.dir, rf.doc, rf.sum, rf.signer, rf.keys))
+		dec, err := st.RecordRelease(ctx, tx, rf.rel.Record(ev.Repo.ID, rf.dir, rf.doc, rf.sum, rf.signer, rf.checks.keys))
 		if err != nil {
 			return formats.FillByFetchTime, err
 		}

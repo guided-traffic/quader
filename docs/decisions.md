@@ -20248,10 +20248,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-167 questions on [spec/formats/debian.md](spec/formats/debian.md).
+170 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 167 questions</summary>
+<summary>Q-DEB: 170 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20422,6 +20422,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-17210](spec/formats/debian.md#q-deb-17210--a-package-file-of-another-name-is-decided-by-the-package-its-index-or-its-control-data-names) | A package file of another name is decided by the package its index or its control data names | Decided by the development agent on 2026-12-26 | (a) The package is read where the version is: the item lookup's facts for a stored file, the gate's row for another; (d) Refused in `onlyAllowed`; with a block it is fetched, held back and decided by its control data | [ADR-923](#adr-923--a-format-says-that-a-package-files-name-does-not-name-the-package) |
 | [Q-DEB-17220](spec/formats/debian.md#q-deb-17220--a-package-file-below-dists-is-delivered-as-one-of-the-pool) | A package file below dists/ is delivered as one of the pool | Decided by the development agent on 2026-12-26 | (a) A `.deb`, `.udeb` or `.ddeb` below `dists/` is a package file, wherever it stands | — |
 | [Q-DEB-17230](spec/formats/debian.md#q-deb-17230--the-package-of-a-removed-cached-file-is-read-from-its-version) | The package of a removed cached file is read from its version | Decided by the development agent on 2026-12-26 | (a) The package is read from the version the file belonged to | — |
+| [Q-DEB-23060](spec/formats/debian.md#q-deb-23060--a-remote-of-an-archive-takes-releases-past-their-valid-until-by-a-setting-of-its-own) | A remote of an archive takes releases past their `Valid-Until` by a setting of its own | Decided by the development agent on 2026-12-27 | (a) `deb.acceptExpiredReleases`, off by default, needs keys, a standing warning | — |
+| [Q-DEB-23061](spec/formats/debian.md#q-deb-23061--a-member-that-takes-releases-past-their-valid-until-gives-the-virtual-repository-no-date) | A member that takes releases past their `Valid-Until` gives the virtual repository no date | Decided by the development agent on 2026-12-27 | (a) The member gives no date while the setting is on | — |
+| [Q-DEB-23062](spec/formats/debian.md#q-deb-23062--the-connection-test-states-the-valid-until-and-fails-on-one-that-has-passed) | The connection test states the `Valid-Until` and fails on one that has passed | Decided by the development agent on 2026-12-27 | (a) The stage fails with `valid_until_passed` and names the setting; with the setting of the form on it passes and says so | — |
 
 </details>
 

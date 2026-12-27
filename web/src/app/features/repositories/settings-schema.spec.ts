@@ -237,10 +237,11 @@ describe('Settings schema model', () => {
     expect(remote.map((n) => [n.name, n.kind])).toEqual([
       ['upstreamKeys', 'text'],
       ['acceptExpiredKeys', 'boolean'],
+      ['acceptExpiredReleases', 'boolean'],
       ['mirror', 'group'],
     ]);
     expect(remote[0]).toMatchObject({ multiline: true, url: false });
-    const mirror = remote[2];
+    const mirror = remote[3];
     if (mirror?.kind !== 'group') throw new Error('mirror is no group');
     expect(mirror.children.map((n) => [n.name, n.kind, n.pointer])).toEqual([
       ['suites', 'list', '/deb/mirror/suites'],

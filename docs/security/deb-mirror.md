@@ -18,8 +18,8 @@ checks of a pull-through remote are conditions here.
 | Step | Condition | If it fails |
 |---|---|---|
 | The repository is saved as a mirror | `deb.upstreamKeys` set (422 `deb_upstream_keys_required`), at least one suite in `deb.mirror.suites` (422 `required`), a bound for the well-known upstream (R-REPO-052) | not saved |
-| A suite's release is read | the upstream serves `InRelease` or `Release` with `Release.gpg`; the fill verifies it against the keys and the anti-rollback floor ([deb-remote.md](deb-remote.md)) | no release: the suite is recorded `absent` and noted `suite_unavailable`; a bad signature fails the pass's discovery with 502 `deb_upstream_signature_invalid` and stores nothing |
-| The release is used | a key of the current set verifies it (`release_unverified` otherwise), its `Valid-Until` has not passed (`release_expired`), it names the suite | the suite plans nothing |
+| A suite's release is read | the upstream serves `InRelease` or `Release` with `Release.gpg`; the fill verifies it against the keys and the anti-rollback floor ([deb-remote.md](deb-remote.md)) | no release: the suite is recorded `absent` and noted `suite_unavailable`; a bad signature fails the pass's discovery with 502 `deb_upstream_signature_invalid` and stores nothing; a passed `Valid-Until` stores nothing and is noted `release_expired` |
+| The release is used | a key of the current set verifies it (`release_unverified` otherwise), its `Valid-Until` has not passed (`release_expired`; not asked with `deb.acceptExpiredReleases`, [H-5126](deb-remote.md#h-5126--a-remote-that-takes-releases-past-their-valid-until-does-not-notice-one-held-back-or-replayed)), it names the suite | the suite plans nothing |
 | An index file is kept | the release lists it; the file's hash is the listed one (the fill checks it) | `index_unlisted`, or the fill stores nothing |
 | A package file is kept | the digest and size of the newest parsed index row of the file; the gate of R-DEB-022 verifies the download against it | the item fails and is counted by the pass |
 

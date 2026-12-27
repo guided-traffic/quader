@@ -89,8 +89,8 @@ import { SettingSchema, errorTarget, settingLabel, settingNodes } from './settin
 const DEB_KEYS = 'upstreamKeys';
 /** The read-only list the server derives from them (Q-UI-2064). */
 const DEB_KEY_LIST = 'upstreamKeyList';
-/** The setting beside the keys that needs them. */
-const DEB_ACCEPT_EXPIRED = 'acceptExpiredKeys';
+/** The settings beside the keys that need them. */
+const DEB_NEED_KEYS = ['acceptExpiredKeys', 'acceptExpiredReleases'] as const;
 import { upstreamDefaultsOf, withoutPackageNames } from './upstream-model';
 import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 import { MemberChange, VirtualMembers } from './virtual-members';
@@ -756,8 +756,9 @@ export class RepositoryDetail implements HasUnsavedChanges {
   }
 
   private async sendDebKeysRemoval(etag: string): Promise<void> {
-    // Accepting expired keys needs keys: the setting goes with them.
-    const member = { [DEB_KEYS]: null, ...(this.stored()?.deb?.acceptExpiredKeys === true ? { [DEB_ACCEPT_EXPIRED]: null } : {}) };
+    // Accepting expired keys or releases needs keys: the settings go with them.
+    const deb = this.stored()?.deb;
+    const member = { [DEB_KEYS]: null, ...Object.fromEntries(DEB_NEED_KEYS.filter((k) => deb?.[k] === true).map((k) => [k, null])) };
     const saved = await this.api.patch(this.ref(), { [this.member().name]: member }, etag);
     this.takeStoredDebKeys(saved.value, saved.etag);
     this.warnings.set(writeWarnings(saved.value.warnings));
@@ -775,7 +776,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
     this.form.update((f) => {
       if (!f) return f;
       const formatMember = { ...f.formatMember };
-      for (const k of [DEB_KEYS, DEB_KEY_LIST, DEB_ACCEPT_EXPIRED]) {
+      for (const k of [DEB_KEYS, DEB_KEY_LIST, ...DEB_NEED_KEYS]) {
         if (stored[k] === undefined) delete formatMember[k];
         else formatMember[k] = stored[k];
       }

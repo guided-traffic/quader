@@ -103,6 +103,8 @@ type repoInfo struct {
 	Class, Format, Key, Project string
 	// Keys are deb.upstreamKeys and deb.acceptExpiredKeys.
 	Keys rows.UpstreamKeys
+	// AcceptExpiredReleases is deb.acceptExpiredReleases (Q-DEB-23060).
+	AcceptExpiredReleases bool
 	// NotFoundTTL is the remote's not-found period.
 	NotFoundTTL time.Duration
 }
@@ -127,6 +129,7 @@ func (j *RemoteJobs) repo(ctx context.Context, id int64) (repoInfo, bool, error)
 		Deb struct {
 			UpstreamKeys  *string `json:"upstreamKeys"`
 			AcceptExpired bool    `json:"acceptExpiredKeys"`
+			AcceptPassed  bool    `json:"acceptExpiredReleases"`
 		} `json:"deb"`
 		Remote struct {
 			Cache struct {
@@ -135,7 +138,10 @@ func (j *RemoteJobs) repo(ctx context.Context, id int64) (repoInfo, bool, error)
 		} `json:"remote"`
 	}
 	_ = json.Unmarshal(row.Config, &doc) //nolint:errcheck // the service validated the document; a row written around it yields the defaults
-	info := repoInfo{ID: id, Class: row.Class, Format: row.Format, Key: row.Key, Project: row.Project, NotFoundTTL: 300 * time.Second}
+	info := repoInfo{
+		ID: id, Class: row.Class, Format: row.Format, Key: row.Key, Project: row.Project, NotFoundTTL: 300 * time.Second,
+		AcceptExpiredReleases: doc.Deb.AcceptPassed,
+	}
 	if doc.Deb.UpstreamKeys != nil {
 		info.Keys = rows.UpstreamKeys{Armored: strings.TrimSpace(*doc.Deb.UpstreamKeys), AcceptExpired: doc.Deb.AcceptExpired}
 	}
@@ -305,7 +311,8 @@ func (j *RemoteJobs) fetchRelease(ctx context.Context, up discover.Upstream, inf
 }
 
 // verifyPair verifies a Release with its Release.gpg against the keys and records it verified. It does nothing for a remote without
-// keys, whose Release the fill recorded.
+// keys, whose Release the fill recorded. The name of the suite and the Valid-Until are not judged here: the fill that stored the Release
+// judged them, and the mirror and the virtual repository judge the date again when they use it.
 func (j *RemoteJobs) verifyPair(ctx context.Context, up discover.Upstream, info repoInfo, repoID int64, dir string, doc []byte) error {
 	certs, err := info.certs()
 	if err != nil || len(certs) == 0 {

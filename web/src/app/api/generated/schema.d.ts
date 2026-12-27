@@ -20698,7 +20698,7 @@ export interface components {
         /** @description A finding of a write that did not block it. A client matches on `code`; the screen says the warning per code in its own language (R-UI-214), and `detail` is the English sentence for a reader of the API. */
         RepositoryWarning: {
             /** @enum {string} */
-            code: "member_inactive" | "no_members" | "dependency_confusion_unprotected" | "pattern_unscoped_only" | "claim_overlaps" | "reservation_names_owned" | "reservations_inert" | "deb_upstream_unverified" | "rpm_expired_keys_accepted" | "deb_expired_keys_accepted" | "plain_http_upstream" | "source_network_single_address" | "unused_cache_removed" | "mirror_unbounded" | "public_populates_remote" | "public_not_allowed_lowered";
+            code: "member_inactive" | "no_members" | "dependency_confusion_unprotected" | "pattern_unscoped_only" | "claim_overlaps" | "reservation_names_owned" | "reservations_inert" | "deb_upstream_unverified" | "rpm_expired_keys_accepted" | "deb_expired_keys_accepted" | "deb_expired_releases_accepted" | "plain_http_upstream" | "source_network_single_address" | "unused_cache_removed" | "mirror_unbounded" | "public_populates_remote" | "public_not_allowed_lowered";
             pointer?: string;
             detail: string;
         };
@@ -23610,7 +23610,9 @@ export interface components {
              *     `token_service_failed`, `probe_not_found`, `probe_error`. The upstream's stage `signature` (Q-REPO-659): `response_too_large`,
              *     `probe_error`, the request's reasons for a signature asked beside the probe, and the format's `apk_upstream_signature_invalid`,
              *     `apk_index_unreadable`, `rpm_upstream_signature_invalid`, `rpm_upstream_keys_missing`, `rpm_repomd_unreadable`,
-             *     `deb_upstream_signature_invalid`, `deb_release_invalid`, or `upstream_keys_expired`, whose facts `expiredKey` name the
+             *     `deb_upstream_signature_invalid`, `deb_release_invalid`, `valid_until_passed` for a Debian release past the `Valid-Until`
+             *     its fact `validUntil` states (`none`, or the day, with `date_passed` and `accepted_by_setting` where they apply; Q-DEB-23062),
+             *     or `upstream_keys_expired`, whose facts `expiredKey` name the
              *     keys by their user IDs (Q-RPM-1873); with `acceptExpiredKeys` such keys verify as a fetch lets them, and a passed stage names
              *     the day the key of its fact `signedBy` expired in the fact `signerExpired` (Q-RPM-14500); it is skipped with `nothing_signed_asked` where the test asked no file the upstream
              *     signs (Q-DEB-1321). The format's own
@@ -29165,6 +29167,13 @@ export interface components {
              * @default false
              */
             acceptExpiredKeys: boolean;
+            /**
+             * @description Remote repositories (R-DEB-019, Q-DEB-23060). For an archive that no longer changes: the remote takes a release whose
+             *     `Valid-Until` has passed, so one held back or replayed on the way is not noticed. The signature is still checked. It needs
+             *     `upstreamKeys`, and every write of a remote that has it on answers the warning `deb_expired_releases_accepted`.
+             * @default false
+             */
+            acceptExpiredReleases: boolean;
             /**
              * @description Remote, read-only. The certificates of `upstreamKeys` in their order, each with its user ID, its creation time and its v4
              *     fingerprint, so that an operator recognises each key and compares its fingerprint through a second channel (R-DEB-020,

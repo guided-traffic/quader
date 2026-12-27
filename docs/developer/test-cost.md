@@ -7407,3 +7407,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/limits` | one request more in `TestR_LIM_025_TheBlock`; `TestR_LIM_025_ABlockValkeyDidNotTakeIsSetWithTheNextFlushThatReachesIt` (4 cases) | under 0.01 s | none | none measurable |
 
 No integration, client or end-to-end case. With 25 formats nothing grows: the block is the same for every format.
+
+## 359. What a Debian remote that takes releases past their Valid-Until adds (SRF-DEBVALIDUNTIL-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `formats/deb/release`, `formats/deb`, `formatdata/deb`, `repository` | `TestR_DEB_019_TheNameAndTheValidUntilAreJudgedApart`, `TestR_DEB_019_AReleasePastItsValidUntilIsRefusedUnlessTheRemoteTakesIt`, `TestR_DEB_020_R_UI_288_TheConnectionTestStatesTheValidUntil`, `TestR_DEB_025_AdmitReleaseHoldsAMemberReleaseToItsValidUntil`, `TestR_DEB_019_ARemoteIsToldToAcceptReleasesPastTheirValidUntil` | 0.01 s | releases of a few lines | none measurable |
+| Unit, `web/` | one case each in `repository-detail.spec.ts` and `repository-create.spec.ts` | 0.2 s and 0.3 s | none | none measurable |
+| Integration, `debremote` | `TestR_DEB_019_ARemoteOfAnArchiveServesReleasesPastTheirValidUntil` | 2.6 s, most of it the start of its stack | releases of 6.5 KB | the same in the area's shard |
+| Integration, `debvirtual` | two builds more in `TestR_DEB_025_TheEarliestValidUntilIsCarriedOver` | within the noise of its 16 s | the stub's archive the test had | the same in the area's shard |
+| Integration, `mirror` | `TestR_DEB_024_AMirrorPlansNothingOfAReleasePastItsValidUntilUnlessItIsTaken` | 3.0 s, most of it the start of its stack | one package of a kilobyte | the same in the area's shard |
+| Renders | the screen `new-deb-remote-test` in two states, one state more of a Debian remote's settings | 8 s and about 5 s | none | the same in one of the six parts of `ui-renders` |
+
+No client and no end-to-end case. With 25 formats nothing grows: the setting is Debian's own.

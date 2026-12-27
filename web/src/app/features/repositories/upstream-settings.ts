@@ -30,7 +30,7 @@ import {
 } from '../../api/repositories-api';
 import { ConnectionTestOffer, ConnectionTestRun, NO_RUN, finishedRun } from '../../api/connection-test';
 import { ConnectionTest } from '../../shared/ui/connection-test';
-import { acceptExpiredHint } from '../../shared/field-words';
+import { acceptExpiredHint, acceptExpiredReleasesHint } from '../../shared/field-words';
 import { factLabel } from '../../shared/ui/connection-test-words';
 import { ErrorNotice } from '../../shared/error-notice';
 import { heldWhileFocused } from '../../shared/held-while-focused';
@@ -67,12 +67,13 @@ import { SourceAccess, SourceHostChoice, SourceHosts, withSourceHosts } from './
 /**
  * The setting a failed stage asks for, by its reason (R-UI-288): an RPM upstream that signs its metadata while the form holds no
  * upstream keys (formats/rpm.md Q-RPM-94); a Hex upstream other than hex.pm while the form holds no key, whose public key the advanced
- * settings keep (formats/hex.md R-HEX-023, Q-HEX-123). Upstream keys that have expired are the format's own setting (`settingAsked`).
+ * settings keep (formats/hex.md R-HEX-023, Q-HEX-123); a Debian release past its Valid-Until (formats/debian.md Q-DEB-23062). Upstream keys that have expired are the format's own setting (`settingAsked`).
  */
 const SETTING_OF_REASON: Readonly<Record<string, string>> = {
   rpm_upstream_keys_missing: '/rpm/upstreamKeys',
   hex_key_missing: '/hex/upstreamPublicKey',
   vsx_upstream_key_untrusted: '/vsx/upstreamKeys',
+  valid_until_passed: '/deb/acceptExpiredReleases',
 };
 
 /** The setting a failed stage of a test of the format leads to, undefined for a reason that asks for none. */
@@ -82,6 +83,7 @@ function settingAsked(reason: string, format: string): string | undefined {
 }
 
 const KEYS_EXPIRED = 'upstream_keys_expired';
+const RELEASE_EXPIRED = 'valid_until_passed';
 
 /** The id of the section; a server error at a pointer of the upstream settings that has no control lands here. */
 export const UPSTREAM_SECTION_ID = 'f-remote-upstream';
@@ -490,7 +492,9 @@ export function upstreamAuthLabel(mode: string): string {
                     }
                   }
                 </dl>
-              } @else if (asked.expired) {
+              } @else if (asked.reason === releaseExpired) {
+                <p data-testid="upstream-accept-expired-release">{{ acceptExpiredReleasesHint() }}</p>
+              } @else if (asked.reason === keysExpired) {
                 <!-- The reason of an expired key says what to paste already; here is the way for an archive (Q-RPM-14500). -->
                 <p data-testid="upstream-accept-expired">{{ acceptExpiredHint() }}</p>
               } @else {
@@ -507,8 +511,13 @@ export function upstreamAuthLabel(mode: string): string {
                   type="button"
                   data-testid="upstream-open-setting"
                   (click)="openSetting(asked.setting)"
-                  i18n="@@upstream.test.enter-keys"
-                >Enter the keys yourself</button>
+                >
+                  @if (asked.reason === releaseExpired) {
+                    <ng-container i18n="@@upstream.test.show-setting">Show the setting</ng-container>
+                  } @else {
+                    <ng-container i18n="@@upstream.test.enter-keys">Enter the keys yourself</ng-container>
+                  }
+                </button>
               </div>
             </div>
           }
@@ -1308,7 +1317,7 @@ export class UpstreamSettings {
     const s = this.failedStage();
     const setting = s?.reason ? settingAsked(s.reason, this.format().name) : undefined;
     if (!this.formatFields() || !s || setting === undefined) return null;
-    return { setting, offer: s.offer?.setting === setting ? s.offer : null, expired: s.reason === KEYS_EXPIRED };
+    return { setting, offer: s.offer?.setting === setting ? s.offer : null, reason: s.reason };
   });
 
   /**
@@ -1323,7 +1332,10 @@ export class UpstreamSettings {
     return typeof held === 'string' && held.trim() !== '' ? null : u;
   });
 
+  protected readonly keysExpired = KEYS_EXPIRED;
+  protected readonly releaseExpired = RELEASE_EXPIRED;
   protected readonly acceptExpiredHint = acceptExpiredHint;
+  protected readonly acceptExpiredReleasesHint = acceptExpiredReleasesHint;
 
   /** The preset whose keys hold an offered key Quader ships (Q-RPM-100), null for a key of the upstream's own file. */
   protected shippedWith(offer: ConnectionTestOffer): string | null {
@@ -1358,11 +1370,12 @@ export class UpstreamSettings {
     afterNextRender(() => this.focusField(id), { injector: this.injector });
   }
 
-  /** Focuses a field; one whose long text stands folded (format-settings.ts, a key file) is unfolded first, for a folded field takes no focus. */
+  /** Focuses a field; one whose long text stands folded (format-settings.ts, a key file) is unfolded first, for a folded field takes no focus; a fold beside the field stays. */
   private focusField(id: string): void {
     const field = document.getElementById(id);
     const fold = field?.closest('quader-disclosure')?.querySelector<HTMLElement>('.inline-toggle[aria-expanded="false"]');
-    if (!fold) return void field?.focus();
+    const region = document.getElementById(fold?.getAttribute('aria-controls') ?? '');
+    if (!fold || !region?.contains(field)) return void field?.focus();
     fold.click();
     afterNextRender(() => field?.focus(), { injector: this.injector });
   }

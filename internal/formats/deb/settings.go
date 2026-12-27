@@ -33,7 +33,10 @@ type Settings struct {
 	// AcceptExpiredKeys applies to remote repositories: a key of UpstreamKeys that has expired since verifies what it signed while it was
 	// valid (Q-DEB-7390).
 	AcceptExpiredKeys bool
-	Mirror            MirrorSettings
+	// AcceptExpiredReleases applies to remote repositories: a release whose Valid-Until has passed is taken, its signature still checked
+	// (Q-DEB-23060).
+	AcceptExpiredReleases bool
+	Mirror                MirrorSettings
 }
 
 // Keys are the keys a remote verifies its upstream with.
@@ -76,6 +79,7 @@ func SettingsOf(member json.RawMessage) Settings {
 		Components    []string `json:"components"`
 		UpstreamKeys  *string  `json:"upstreamKeys"`
 		AcceptExpired bool     `json:"acceptExpiredKeys"`
+		AcceptPassed  bool     `json:"acceptExpiredReleases"`
 		Mirror        struct {
 			Suites        []string `json:"suites"`
 			Components    []string `json:"components"`
@@ -108,7 +112,7 @@ func SettingsOf(member json.RawMessage) Settings {
 	if doc.UpstreamKeys != nil {
 		out.UpstreamKeys = *doc.UpstreamKeys
 	}
-	out.AcceptExpiredKeys = doc.AcceptExpired
+	out.AcceptExpiredKeys, out.AcceptExpiredReleases = doc.AcceptExpired, doc.AcceptPassed
 	m := doc.Mirror
 	if m.Suites != nil {
 		out.Mirror.Suites = m.Suites

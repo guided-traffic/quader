@@ -531,6 +531,7 @@ export const DEB_SETTINGS_SCHEMA = {
       maxLength: 262144,
     },
     acceptExpiredKeys: { title: 'Accept signatures of expired keys', description: 'For an archive that no longer changes.', type: 'boolean', default: false, 'x-quader-classes': ['remote'] },
+    acceptExpiredReleases: { title: 'Accept releases past their Valid-Until', description: 'For an archive that no longer changes.', type: 'boolean', default: false, 'x-quader-classes': ['remote'] },
     mirror: {
       description: 'What a mirror of the APT archive keeps.',
       type: 'object',

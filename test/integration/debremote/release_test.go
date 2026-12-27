@@ -238,3 +238,69 @@ func TestR_DEB_018_SigningKeyOfARemoteIsTheKeysOfTheUpstream(t *testing.T) {
 		t.Errorf("a remote without keys = %d %s", n.Status, n.Body)
 	}
 }
+
+// TestR_DEB_019_ARemoteOfAnArchiveServesReleasesPastTheirValidUntil: a remote with keys refuses a release whose Valid-Until has passed, with
+// the date and the setting that takes it. With deb.acceptExpiredReleases it serves the InRelease and the pair, and the repository carries the
+// warning; a signature that does not verify is refused as before. Without the setting again the pair is refused at its next request, since
+// the date is read there; the InRelease it holds stays, as one whose date passes while it is stored does (Q-DEB-23060). In process, release
+// documents of 6.5 KB, about 1 s past the stack.
+func TestR_DEB_019_ARemoteOfAnArchiveServesReleasesPastTheirValidUntil(t *testing.T) {
+	e := newEnv(t)
+	set := func(repo string, on bool) string {
+		t.Helper()
+		st, _, raw := e.api(http.MethodPatch, reposPath+"/"+repo, map[string]any{"deb": map[string]any{"acceptExpiredReleases": on}},
+			"Content-Type", "application/merge-patch+json", "If-Match", "*")
+		if st != http.StatusOK {
+			t.Fatalf("acceptExpiredReleases %t: %d %s", on, st, raw)
+		}
+		return string(raw)
+	}
+	mode := func(m debstub.Mode) {
+		t.Helper()
+		if err := e.stub.SetMode(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mode(debstub.Mode{ValidUntil: debstub.ValidUntilPassed})
+	archive, broken := e.fresh(true), e.fresh(true)
+	for _, doc := range []string{"InRelease", "Release"} {
+		a := e.get(archive, suitePath+doc)
+		if a.Status != http.StatusBadGateway || a.Code(t) != "deb_release_invalid" {
+			t.Fatalf("%s: %d %s", doc, a.Status, a.Body)
+		}
+		for _, says := range []string{`"reason":"valid_until_passed"`, `"validUntil":"`, "The release of stable was valid until ", "(deb.acceptExpiredReleases)"} {
+			if !strings.Contains(string(a.Body), says) {
+				t.Errorf("%s: the refusal lacks %s: %s", doc, says, a.Body)
+			}
+		}
+	}
+	if raw := set(archive, true); !strings.Contains(raw, "deb_expired_releases_accepted") {
+		t.Errorf("the answer carries no warning deb_expired_releases_accepted: %s", raw)
+	}
+	set(broken, true)
+	// The replica that serves the read applies the change at its change note or its next poll (Q-REPO-606).
+	eventually(t, 5*time.Second, "the release served", func() bool { return e.get(archive, suitePath+"InRelease").Status == http.StatusOK })
+	for _, doc := range []string{"Release", "Release.gpg"} {
+		if a := e.get(archive, suitePath+doc); a.Status != http.StatusOK {
+			t.Errorf("%s with the setting: %d %s", doc, a.Status, a.Body)
+		}
+	}
+	if v := e.verifiedBy(archive); v != e.fingerprint("a") {
+		t.Errorf("the release is verified by %q, want the key a", v)
+	}
+
+	mode(debstub.Mode{ValidUntil: debstub.ValidUntilPassed, BrokenSignature: true})
+	eventually(t, 5*time.Second, "the broken signature refused for itself", func() bool {
+		a := e.get(broken, suitePath+"InRelease")
+		return a.Status == http.StatusBadGateway && a.Code(t) == "deb_upstream_signature_invalid"
+	})
+
+	set(archive, false)
+	eventually(t, 5*time.Second, "the pair refused without the setting", func() bool {
+		a := e.get(archive, suitePath+"Release")
+		return a.Status == http.StatusBadGateway && strings.Contains(string(a.Body), "valid_until_passed")
+	})
+	if a := e.get(archive, suitePath+"InRelease"); a.Status != http.StatusOK {
+		t.Errorf("the stored InRelease without the setting: %d %s", a.Status, a.Body)
+	}
+}

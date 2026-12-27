@@ -828,6 +828,22 @@ describe('Repository edit form', () => {
       expect(saveButton(r.root, 'Debian (APT)').disabled).toBe(true);
     });
 
+    it('R-DEB-019 Accept releases past their Valid-Until warns as long as it is stored, and goes with the keys', async () => {
+      const warning = 'The remote takes releases past their Valid-Until';
+      const r = await openDeb('remote', { upstreamKeys: 'BLOCK', upstreamKeyList: KEYS, acceptExpiredReleases: true });
+      await openTab(r, 'Debian (APT)');
+      const fake = r.get(RepositoriesApi) as FakeRepositoriesApi;
+      expect(r.root.querySelector<HTMLInputElement>('#f-deb-acceptExpiredReleases')!.checked).toBe(true);
+      expect([...r.root.querySelectorAll('.banner-warning')].filter((b) => text(b).includes(warning))).toHaveLength(1);
+      expect(text(r.root)).not.toContain('signatures of keys that have expired since');
+      button(r.root.querySelector<HTMLElement>('[data-testid="deb-upstream-keys"]')!, 'Remove the keys').click();
+      await settle(r.fixture);
+      button(r.root.ownerDocument.body.querySelector<HTMLElement>('[role="dialog"]')!, 'Remove the keys').click();
+      await settle(r.fixture);
+      expect(fake.patches[0]?.patch).toEqual({ deb: { upstreamKeys: null, acceptExpiredReleases: null } });
+      expect(text(r.root)).not.toContain(warning);
+    });
+
     it('R-DEB-020 the read-only list of keys is never written back: changing another setting patches that setting only', async () => {
       const r = await openDeb('remote', { upstreamKeys: 'BLOCK', upstreamKeyList: KEYS });
       await openTab(r, 'Mirror');

@@ -78,6 +78,13 @@
       "default": false,
       "x-quader-classes": ["remote"]
     },
+    "acceptExpiredReleases": {
+      "title": "Accept releases past their Valid-Until",
+      "description": "For an archive that no longer changes: a release whose Valid-Until has passed is still served, and its signature is still checked. Leave it off for a repository that is still updated: there a passed date means the upstream, or something between it and Quader, holds an old state back.",
+      "type": "boolean",
+      "default": false,
+      "x-quader-classes": ["remote"]
+    },
     "mirror": {
       "title": "Mirror",
       "description": "What a mirror of the APT archive keeps.",

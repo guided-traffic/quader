@@ -90,7 +90,10 @@ func (j *RemoteJobs) reverify(ctx context.Context, up discover.Upstream, info re
 		now := j.now()
 		rel, signer, err := release.Signed(body, certs, now)
 		if err == nil {
-			err = rel.CheckSuite(strings.TrimPrefix(dir, "dists/"), now)
+			suite := strings.TrimPrefix(dir, "dists/")
+			if err = rel.CheckSuite(suite); err == nil {
+				err = rel.CheckValidUntil(suite, now, info.AcceptExpiredReleases)
+			}
 		}
 		if reason := openpgp.Reason(err); reason != "" {
 			j.signatureFailed(ctx, info, dir, reason)

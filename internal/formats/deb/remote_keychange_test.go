@@ -9,9 +9,13 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/deb/release"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
 // keysStore is the part of the data port a release fill touches: the keys its transaction reads and the records it writes. The other
@@ -161,5 +165,56 @@ func TestR_DEB_020_AnExpiredKeyVerifiesTheReleaseOfAnArchive(t *testing.T) {
 		case !accept && (codeOf(err) != errs.CodeDebUpstreamSignatureInvalid || len(st.recorded) != 0):
 			t.Errorf("the setting switched off during the fetch: %v, %d records", err, len(st.recorded))
 		}
+	}
+}
+
+// TestR_DEB_019_AReleasePastItsValidUntilIsRefusedUnlessTheRemoteTakesIt: a signed release whose Valid-Until has passed is refused with the
+// date, the reason and the setting that takes it; a repository the product declares names no setting. With deb.acceptExpiredReleases it is
+// prepared with its signer, while a release of another suite and one no key signs are refused as ever (Q-DEB-23060). A change of the keys
+// during the fetch judges it by the same setting. Milliseconds, releases of 200 bytes.
+func TestR_DEB_019_AReleasePastItsValidUntilIsRefusedUnlessTheRemoteTakesIt(t *testing.T) {
+	now := time.Now()
+	a, b := newTestKey(t), newTestKey(t)
+	passed := now.Add(-26 * time.Hour).UTC().Truncate(time.Second)
+	doc := append([]byte("Valid-Until: "+passed.Format("Mon, 02 Jan 2006 15:04:05 MST")+"\n"), releaseText(now.Add(-48*time.Hour), "stable")...)
+	signed, err := openpgp.ClearSign(doc, []*openpgp.Key{a.key, b.key}, now.Add(-time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fetch := func(path, keys, project string, accept bool) (formats.Prepared, error) {
+		rc := remoteContext(t, "https://deb.example/debian/", keys)
+		rc.Repo = &repository.Repository{Name: qname.Repo{Project: project, Key: "archive"}}
+		if accept {
+			rc.Settings = []byte(`{"acceptExpiredReleases":true,` + string(rc.Settings[1:]))
+		}
+		return New().Remote().PrepareFill(context.Background(), rc, formats.Path{Path: path}, "", bytes.NewReader(signed), int64(len(signed)))
+	}
+	const inRelease = "dists/stable/InRelease"
+	for _, project := range []string{"web", wellknown.ProjectKey} {
+		_, err := fetch(inRelease, a.public, project, false)
+		e, ok := errs.As(err)
+		if !ok || e.Code != errs.CodeDebReleaseInvalid || !strings.Contains(e.Detail, "elease of stable was valid until "+passed.Format(time.DateOnly)) ||
+			e.Extensions["reason"] != release.ReasonValidUntilPassed || e.Extensions["validUntil"] != passed.Format(time.RFC3339) {
+			t.Errorf("%s: %v %+v", project, err, e)
+		}
+		if names := strings.Contains(err.Error(), "deb.acceptExpiredReleases"); names != (project == "web") {
+			t.Errorf("%s: the refusal names the setting: %v", project, names)
+		}
+	}
+	if _, err := fetch("dists/testing/InRelease", a.public, "web", true); codeOf(err) != errs.CodeDebReleaseInvalid || !strings.Contains(err.Error(), "testing") {
+		t.Errorf("another suite, with the setting: %v", err)
+	}
+	if _, err := fetch(inRelease, newTestKey(t).public, "web", true); codeOf(err) != errs.CodeDebUpstreamSignatureInvalid {
+		t.Errorf("a foreign key, with the setting: %v", err)
+	}
+	p, err := fetch(inRelease, a.public, "web", true)
+	if err != nil {
+		t.Fatalf("with the setting: %v", err)
+	}
+	st := &keysStore{keys: rows.UpstreamKeys{Armored: strings.TrimSpace(b.public)}}
+	if _, err := New().Remote().OnFill(context.Background(), nil, formats.FillEvent{
+		Repo: formats.RepoRef{ID: 7}, Path: formats.Path{Path: inRelease}, Prepared: p, FetchedAt: now, Data: st,
+	}); err != nil || len(st.recorded) != 1 || st.recorded[0].VerifiedBy != b.fpr {
+		t.Errorf("the keys changed during the fetch: %v, %+v", err, st.recorded)
 	}
 }

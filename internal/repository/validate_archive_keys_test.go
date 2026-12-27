@@ -200,3 +200,48 @@ func archiveCatalog(t *testing.T, format string) *catalog.Registry {
 	}})
 	return cat
 }
+
+// TestR_DEB_019_ARemoteIsToldToAcceptReleasesPastTheirValidUntil: deb.acceptExpiredReleases needs keys, is a remote's alone, and a remote
+// that has it on carries a warning of its own (Q-DEB-23060). Unit, milliseconds, a key of 1 KB.
+func TestR_DEB_019_ARemoteIsToldToAcceptReleasesPastTheirValidUntil(t *testing.T) {
+	keys := openpgptest.PublicOf(t, "Vendor", "keys@example.com", time.Now().Add(-48*time.Hour), 0)
+	const setting = "/deb/acceptExpiredReleases"
+	for name, c := range map[string]struct {
+		class  Class
+		keys   any
+		on     bool
+		reason errs.Reason
+		warned bool
+	}{
+		"with keys":          {Remote, keys, true, errs.Reason{}, true},
+		"off":                {Remote, keys, false, errs.Reason{}, false},
+		"off, without keys":  {Remote, nil, false, errs.Reason{}, false},
+		"without keys":       {Remote, nil, true, errs.ReasonNeedsOther, false},
+		"a local repository": {Local, nil, true, errs.ReasonNotForKind, false},
+	} {
+		body := map[string]any{"key": "vendor", "class": c.class, "format": debFormat, "deb": map[string]any{"acceptExpiredReleases": c.on}}
+		if c.class == Remote {
+			body["remote"] = map[string]any{"url": "https://archive.example.com/"}
+			body["deb"] = map[string]any{"acceptExpiredReleases": c.on, "upstreamKeys": c.keys}
+		}
+		raw, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, err := DecodeDocument(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, v := validate(archiveCatalog(t, debFormat), &d, true)
+		var reason errs.Reason
+		for _, f := range v.fields {
+			if f.Pointer == setting {
+				reason = f.Reason
+			}
+		}
+		warned := slices.ContainsFunc(v.warnings, func(w Warning) bool { return w.Code == "deb_expired_releases_accepted" && w.Pointer == setting })
+		if reason != c.reason || warned != c.warned {
+			t.Errorf("%s: %+v, warnings %+v", name, v.fields, v.warnings)
+		}
+	}
+}

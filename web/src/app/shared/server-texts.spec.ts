@@ -54,6 +54,7 @@ function sentences(): [string, string][] {
       'deb_upstream_unverified',
       'rpm_expired_keys_accepted',
       'deb_expired_keys_accepted',
+      'deb_expired_releases_accepted',
       'plain_http_upstream',
       'source_network_single_address',
       'mirror_unbounded',
@@ -152,7 +153,7 @@ function sentences(): [string, string][] {
 describe('A server text in the screen\'s language (R-UI-214)', () => {
   it('R-UI-214 every code the server sends has a sentence of the screen, and a German one in the German build', () => {
     const english = sentences();
-    expect(english.length).toBe(89);
+    expect(english.length).toBe(90);
     for (const [code, sentence] of english) {
       expect(sentence, code).not.toBe('');
       expect(sentence, code).not.toContain('the API sentence');
@@ -220,6 +221,7 @@ describe('A server text in the screen\'s language (R-UI-214)', () => {
       'conan_no_revisions',
       'deb_upstream_signature_invalid',
       'deb_release_invalid',
+      'valid_until_passed',
       'nothing_signed_asked',
     ];
     const said = codes.filter((c) => reasonText(c) === general);

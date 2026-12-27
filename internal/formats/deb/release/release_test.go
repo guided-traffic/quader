@@ -2,6 +2,7 @@ package release_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -116,22 +117,45 @@ func TestSignedVerifiesWithKeysAndReadsStructureWithout(t *testing.T) {
 	}
 }
 
-func TestCheckSuiteNamesTheSuiteAndTheValidity(t *testing.T) {
+// TestR_DEB_019_TheNameAndTheValidUntilAreJudgedApart: another suite's release is refused whatever its date; a passed Valid-Until is refused
+// with a kind of its own, which survives the error of a fill, unless the remote accepts such releases; a release without one never expires.
+func TestR_DEB_019_TheNameAndTheValidUntilAreJudgedApart(t *testing.T) {
 	r, err := release.Parse(text("Valid-Until: Mon, 09 Nov 2026 11:00:00 UTC\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 11, 9, 10, 30, 0, 0, time.UTC)
 	for _, suite := range []string{"stable", "ratel", ""} {
-		if err := r.CheckSuite(suite, now); err != nil {
+		if err := r.CheckSuite(suite); err != nil {
 			t.Errorf("%q: %v", suite, err)
 		}
 	}
-	if err := r.CheckSuite("testing", now); err == nil || !strings.Contains(err.Error(), "testing") {
+	err = r.CheckSuite("testing")
+	if err == nil || !strings.Contains(err.Error(), "testing") {
 		t.Errorf("another suite: %v", err)
 	}
-	if err := r.CheckSuite("stable", now.Add(time.Hour)); err == nil {
-		t.Error("an expired Valid-Until was accepted")
+	if _, expired := release.Expired(err); expired {
+		t.Errorf("another suite's release reads as an expired one: %v", err)
+	}
+	later := now.Add(time.Hour)
+	if err := r.CheckValidUntil("stable", now, false); err != nil {
+		t.Errorf("before its Valid-Until: %v", err)
+	}
+	if err := r.CheckValidUntil("stable", later, true); err != nil {
+		t.Errorf("past its Valid-Until, accepted: %v", err)
+	}
+	fill := errs.E(errs.UpstreamFailed, errs.CodeDebReleaseInvalid, "", errs.WithCause(r.CheckValidUntil("stable", later, false)))
+	e, expired := release.Expired(fmt.Errorf("the pass: %w", fill))
+	if !expired || !e.ValidUntil.Equal(time.Date(2026, 11, 9, 11, 0, 0, 0, time.UTC)) ||
+		!strings.HasPrefix(e.Advice(), "The release of stable was valid until 2026-11-09. ") || !strings.Contains(e.Advice(), "deb.acceptExpiredReleases") {
+		t.Errorf("past its Valid-Until: %v", e)
+	}
+	none, err := release.Parse(text(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := none.CheckValidUntil("stable", later, false); err != nil {
+		t.Errorf("without a Valid-Until: %v", err)
 	}
 }
 

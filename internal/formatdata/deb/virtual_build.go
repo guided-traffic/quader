@@ -580,7 +580,7 @@ func (x *Indexer) remoteMember(ctx context.Context, vr VirtualRepo, m VirtualMem
 	// verify is not stored, and the build says so instead of merging the older copy it still holds (R-DEB-025).
 	ferr := x.Remote.fetchRelease(ctx, up, info, m.ID, dir)
 	if e, isErr := errs.As(ferr); isErr && (e.Code == errs.CodeDebUpstreamSignatureInvalid || e.Code == errs.CodeDebReleaseInvalid) {
-		if strings.Contains(ferr.Error(), "was valid until") {
+		if _, expired := release.Expired(ferr); expired {
 			return nil, none, nil, &memberError{reason: ReasonMemberExpired, member: m.Name, detail: e.Code}
 		}
 		return nil, none, nil, &memberError{reason: ReasonMemberUnverified, member: m.Name, detail: e.Code}
@@ -604,7 +604,7 @@ func (x *Indexer) remoteMember(ctx context.Context, vr VirtualRepo, m VirtualMem
 	if err != nil {
 		return nil, none, nil, &memberError{reason: ReasonMemberUnverified, member: m.Name, detail: "the stored release does not read"}
 	}
-	rec, until, err := admitRelease(m, rel, parsed.ValidUntil, prev, now)
+	rec, until, err := admitRelease(m, rel, parsed, info.AcceptExpiredReleases, prev, now)
 	if err != nil {
 		return nil, none, nil, err
 	}
@@ -621,16 +621,16 @@ func (x *Indexer) remoteMember(ctx context.Context, vr VirtualRepo, m VirtualMem
 
 // admitRelease applies the rules of R-DEB-025 to the verified release a remote member holds: an expired one is not merged, nor one
 // older than the Date the last build recorded for the same upstream (Q-DEB-43). It returns the record of the release for the next build
-// and its Valid-Until, if it has one. A record of another upstream (the member's url changed) is not compared, and one of a member that
-// left is not carried over, because the next record holds the members of that build only.
-func admitRelease(m VirtualMember, rel rows.Release, validUntil time.Time, prev virtualInputs, now time.Time) (memberRecord, *time.Time, error) {
+// and its Valid-Until, if it has one. A member that accepts releases past their Valid-Until hands none on, passed or not: its date would
+// expire the virtual repository's own Release (Q-DEB-23061). A record of another upstream (the member's url changed) is not compared, and
+// one of a member that left is not carried over, because the next record holds the members of that build only.
+func admitRelease(m VirtualMember, rel rows.Release, parsed *release.Release, acceptExpired bool, prev virtualInputs, now time.Time) (memberRecord, *time.Time, error) {
 	var until *time.Time
-	if !validUntil.IsZero() {
-		u := validUntil
-		if u.Before(now) {
-			return memberRecord{}, nil, &memberError{reason: ReasonMemberExpired, member: m.Name}
-		}
-		until = &u
+	if err := parsed.CheckValidUntil("", now, acceptExpired); err != nil {
+		return memberRecord{}, nil, &memberError{reason: ReasonMemberExpired, member: m.Name}
+	}
+	if !acceptExpired && !parsed.ValidUntil.IsZero() {
+		until = &parsed.ValidUntil
 	}
 	rec := memberRecord{Identity: m.URL, Release: hex.EncodeToString(rel.SHA256[:])}
 	if rel.ReleaseDate != nil {

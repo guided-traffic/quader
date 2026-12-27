@@ -124,8 +124,8 @@ A local or virtual repository gets its first key at its creation. Its sections *
 | Local, virtual | **Architectures** | `amd64`, `arm64` | Indexes built for each; stored files add theirs, at most 32 in a suite |
 | Local, virtual | **Compression**, **Origin**, **Label** | none, `quader`, the key | `xz` beside gzip; the `Origin` and `Label` of every `Release` |
 | Virtual | **Suites**, **Components** | none, `main` | Suites served besides those of the local members; the components merged |
-| Remote | **Upstream keys** | the archive's, for a preset | The archive's keys (RSA, DSA: from 2048 bits), which verify every release before Quader stores it |
-| Remote | **Accept signatures of expired keys** | off | Only for an archive that no longer changes: an expired key verifies what it signed while valid. Shows a warning |
+| Remote | **Upstream keys** | the archive's, for a preset | Verify every release before Quader stores it (RSA, DSA: from 2048 bits) |
+| Remote | **Accept signatures of expired keys**, **Accept releases past their Valid-Until** | off | Only for an archive that no longer changes: an expired key verifies what it signed while valid; a release past its date is served instead of refused, its signature checked; one held back goes unnoticed. Shows a warning |
 | Remote | **Suites**, **Components**, **Architectures**, **Translations**, **Source packages** | none, `main`, `amd64`, `en`, off | What a mirror copies; **Suites** is required |
 
 A remote offers **Debian** (the default), **Debian security updates**, **Ubuntu**, **Ubuntu security updates** and **Ubuntu ports**; each brings its archive keys. A remote of another archive verifies nothing until **Replace the keys** gets its `PGP PUBLIC KEY BLOCK`, and cannot be a mirror or a virtual member without them:
@@ -134,12 +134,11 @@ A remote offers **Debian** (the default), **Debian security updates**, **Ubuntu*
 gpg --no-default-keyring --keyring /usr/share/keyrings/example-archive-keyring.gpg --export --armor > archive.asc   # example: the archive's keyring
 ```
 
-A new file with one valid key replaces the stored ones. Have all its keys expired, look for a newer file: archives often republish a
-key with a later expiry. A release past its `Valid-Until` stays refused.
+A new file with one valid key replaces the stored ones. Have all expired, look for a newer file: archives often republish keys.
 
-![Settings of a Debian remote: Upstream keys, each key named by its user ID and created date, Remove the keys and the fold Replace the keys](../shots/deb-remote-keys.light.webp)
+![Settings of a Debian remote: Upstream keys, each named by user ID and created date, Remove the keys, Replace the keys](../shots/deb-remote-keys.light.webp)
 
-Compare each key's fingerprint with the archive's. When the archive adds a key, replace the keys with its new keyring first: a release no key verifies answers `502`. Metadata stay cached 600 seconds, "not found" 300.
+Compare each key's fingerprint with the archive's. When it adds a key, replace the keys first: a release no key verifies answers `502`. Metadata stay cached 600 seconds, "not found" 300.
 
 In the mode **Mirror** ([Mirror](../administer/remote-repositories.md#mirror)) a remote copies the named suites, components and architectures (`dep11`, `cnf` included), so `apt-get` works while the archive is away. Name what clients need: `Contents`, installer indexes and `.udeb` files stay pull-through. An interrupted pass resumes. A mirror of `deb.debian.org` needs patterns starting with a literal part, or a storage limit. The timings are keys of [`deb`](../reference/configuration.md#deb).
 

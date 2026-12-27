@@ -135,6 +135,13 @@ func repositoryFields() []field {
 					def:         "false",
 				},
 				{
+					name:        "accept_expired_releases",
+					json:        "acceptExpiredReleases",
+					kind:        kindBool,
+					description: "Remote repositories (R-DEB-019, Q-DEB-23060). For an archive that no longer changes: the remote takes a release whose `Valid-Until` has passed, so one held back or replayed on the way is not noticed. The signature is still checked. It needs `upstreamKeys`, and every write of a remote that has it on answers the warning `deb_expired_releases_accepted`.",
+					def:         "false",
+				},
+				{
 					name:        "architectures",
 					json:        "architectures",
 					kind:        kindStrings,

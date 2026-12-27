@@ -61,7 +61,7 @@ func blockRows() map[string]string {
 		"nuget": `{"deleteMode": "delete", "forwardSearch": false, "symbolServerUrl": "https://symbols.nuget.org/download/symbols",
 			"vulnerabilityInfo": "off"}`,
 		"oci": `{"mirror": {"tags": ["latest", "v*"], "excludeTags": ["*-rc"]}, "platforms": ["linux/amd64"], "untaggedManifestRetentionDays": 14}`,
-		"deb": `{"architectures": ["amd64"], "compression": ["xz"], "acceptExpiredKeys": true, "origin": "acme", "label": "Acme", "suites": ["stable"], "components": ["main"],
+		"deb": `{"architectures": ["amd64"], "compression": ["xz"], "acceptExpiredKeys": true, "acceptExpiredReleases": true, "origin": "acme", "label": "Acme", "suites": ["stable"], "components": ["main"],
 			"upstreamKeys": "-----BEGIN PGP PUBLIC KEY BLOCK-----", "mirror": {"suites": ["bookworm"], "components": ["main"],
 			"architectures": ["arm64"], "translations": ["de"], "sources": true}}`,
 		"apk":      `{"upstreamKeys": "-----BEGIN PUBLIC KEY-----", "mirror": {"directories": ["v3.25/main/x86_64"]}}`,

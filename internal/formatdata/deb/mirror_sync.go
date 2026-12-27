@@ -189,7 +189,7 @@ func (j *RemoteJobs) mirrorRelease(ctx context.Context, up discover.Upstream, in
 	now := j.now()
 	body, found, err := j.document(ctx, up, info, dir, rows.DocInRelease)
 	if err != nil {
-		return nil, "", err
+		return notedRefusal(err)
 	}
 	var rel *release.Release
 	if found {
@@ -201,7 +201,7 @@ func (j *RemoteJobs) mirrorRelease(ctx context.Context, up discover.Upstream, in
 	} else {
 		doc, ok, err := j.document(ctx, up, info, dir, rows.DocRelease)
 		if err != nil {
-			return nil, "", err
+			return notedRefusal(err)
 		}
 		if !ok {
 			return nil, noteSuiteUnavailable, j.Store.RecordAbsent(ctx, repoID, dir)
@@ -220,13 +220,22 @@ func (j *RemoteJobs) mirrorRelease(ctx context.Context, up discover.Upstream, in
 			return nil, noteReleaseUnverified, nil //nolint:nilerr // a Release that does not parse plans nothing
 		}
 	}
-	if !rel.ValidUntil.IsZero() && now.After(rel.ValidUntil) {
-		return nil, noteReleaseExpired, nil
+	if err := rel.CheckValidUntil(suite, now, info.AcceptExpiredReleases); err != nil {
+		return nil, noteReleaseExpired, nil //nolint:nilerr // the suite is noted and plans nothing (Q-DEB-32)
 	}
-	if err := rel.CheckSuite(suite, now); err != nil {
+	if err := rel.CheckSuite(suite); err != nil {
 		return nil, noteReleaseUnverified, nil //nolint:nilerr // the release is another suite's
 	}
 	return rel, "", nil
+}
+
+// notedRefusal is what a pass makes of a release document the fill refused: one past its Valid-Until is noted, as a stored one is, and
+// the pass goes on with the other suites; any other error ends the step.
+func notedRefusal(err error) (*release.Release, string, error) {
+	if _, expired := release.Expired(err); expired {
+		return nil, noteReleaseExpired, nil
+	}
+	return nil, "", err
 }
 
 // fetchVariant keeps one listed file of an index the way a client asks for it: by its hash when the release says Acquire-By-Hash and at

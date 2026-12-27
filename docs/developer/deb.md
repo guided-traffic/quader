@@ -391,7 +391,7 @@ file a release names (any file below `dists/` that is no by-hash file and no pdi
 | Step | Where |
 |---|---|
 | The upstream URL is `remote.url` + the canonical path | `UpstreamRequest` |
-| A release is read, bounded to 16 MiB, parsed ([release](../../internal/formats/deb/release/release.go)) and, with keys, verified (`openpgp.VerifyClear`); a failure is 502 `deb_release_invalid` or `deb_upstream_signature_invalid` and stores nothing | `PrepareFill` |
+| A release is read, bounded to 16 MiB, parsed ([release](../../internal/formats/deb/release/release.go)) and, with keys, verified (`openpgp.VerifyClear`); a failure is 502 `deb_release_invalid` or `deb_upstream_signature_invalid` and stores nothing. A passed `Valid-Until` is a `*release.ExpiredError`, which `release.Expired(err)` finds in the refusal: the mirror and the virtual build decide by it, never by the words | `PrepareFill`, `releaseChecks`, `CheckValidUntil` |
 | The `Date` bound, the anti-rollback decision, the rows of the release and its listed files, and the enqueue of the parse of the indexes the release changes | `OnFill` → `RecordRelease` |
 | An index must be the file the stored release lists, or the fill stores nothing (`deb_index_mismatch`); a `Packages` index enqueues its parse | `OnFill` → `indexFilled` |
 | A by-hash file below `binary-<arch>` (APT's fetch when the release says `Acquire-By-Hash`), or of a flat directory, enqueues the parse of that directory's `Packages` in its commit (Q-CUR-162, Q-DEB-162) | `OnCommit` → `byHashFilled` ([hooks.go](../../internal/formats/deb/hooks.go)) |
@@ -480,7 +480,7 @@ without its row (`QueueUndescribed`, `DebUndescribedPackages`), as for npm ([npm
 
 **Repository rules** ([validate_deb.go](../../internal/repository/validate_deb.go), [members.go](../../internal/repository/members.go),
 [journal_replay.go](../../internal/repository/journal_replay.go), [keys_hooks.go](../../internal/repository/keys_hooks.go), [narrowed.go](../../internal/repository/narrowed.go)):
-keys are checked on save and their fingerprints derived; a mirror needs keys; a remote without keys cannot be a member and a member keeps its keys;
+keys are checked on save and their fingerprints derived; `acceptExpiredKeys` and `acceptExpiredReleases` need keys; a mirror needs keys; a remote without keys cannot be a member and a member keeps its keys;
 an update that removes fingerprints runs the keys-removed hook (the data port clears `verified_by` and enqueues the re-verification); a fill
 and a re-verification record a release under the keys their transaction reads with `UpstreamKeys` (a share lock of the repository's row), so
 one that spans the change is checked again (`checkRelease` in `OnFill`, Q-DEB-133); the update journals
@@ -798,7 +798,7 @@ Not built, or not proven:
 
 - `member_expired` and the dropping of a member's recorded
   `Date` are integration cases of `debvirtual` besides their unit rules: a member whose stored copy was evicted and whose upstream serves a
-  release past its `Valid-Until` fails the build (`TestR_DEB_025_TheEarliestValidUntilIsCarriedOver`; while a verified copy is stored, a
+  release past its `Valid-Until` fails the build until the member accepts it (`TestR_DEB_025_TheEarliestValidUntilIsCarriedOver`; while a verified copy is stored, a
   refused refresh leaves that copy the member's release, Q-DEB-64), and a member taken out and put back has its older release merged after the rollback
   was refused (`TestR_DEB_025_AReleaseOlderThanTheRecordedDateIsNotMerged`).
 - No real apt client is run without a credential against a private repository, and none is to be: the set `deb` runs `apt-get` with an

@@ -1387,8 +1387,8 @@ Shared code that names the format: `FORMAT_CLIENTS.deb` (the client `apt`) and t
 The format form leaves `upstreamKeys` to that component (`formatFormNodes`); `upstreamKeyList` rides in the form's format member but is equal on both sides of the merge patch, so a save never writes it.
 
 `standingWarnings` of [repository-warnings.ts](../../web/src/app/features/repositories/repository-warnings.ts) derives from the stored document what the settings page warns of for as long
-as it is stored so (`rpm_expired_keys_accepted`, `deb_expired_keys_accepted`, Q-RPM-14500): the API sends warnings with a write alone. `banners()` of the detail page shows them with
-those of the last save (`writeWarnings`), each once. **Remove the keys** sends `acceptExpiredKeys: null` too, since the setting needs keys.
+as it is stored so (`rpm_expired_keys_accepted`, `deb_expired_keys_accepted`, Q-RPM-14500; `deb_expired_releases_accepted`, Q-DEB-23060): the API sends warnings with a write alone. `banners()` of the detail page shows them with
+those of the last save (`writeWarnings`), each once. **Remove the keys** sends `null` for `acceptExpiredKeys` and `acceptExpiredReleases` too, since both need keys.
 
 *Tests.* [repository-signing-keys.spec.ts](../../web/src/app/features/repositories/repository-signing-keys.spec.ts), [repository-index-state.spec.ts](../../web/src/app/features/repositories/repository-index-state.spec.ts), the Debian blocks of `format-settings.spec.ts`, `settings-schema.spec.ts`, `repository-detail.spec.ts`, `package-detail.spec.ts` and `package-version.spec.ts` (`debFixture`, `DEB_SETTINGS_SCHEMA`).
 The browser journey [formats/deb/repository.spec.ts](../../web/e2e/formats/deb/repository.spec.ts) (the leg `deb`) walks the key rotation, the section Indexes, the creation form and the setup page; it was written against the generated client and the documented shape of the index state and has not been run (the index endpoint was being built in parallel and the cluster was in use).

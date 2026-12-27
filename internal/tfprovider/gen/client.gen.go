@@ -1441,6 +1441,7 @@ func (e RepositoryReferenceKind) Valid() bool {
 const (
 	ClaimOverlaps                  RepositoryWarningCode = "claim_overlaps"
 	DebExpiredKeysAccepted         RepositoryWarningCode = "deb_expired_keys_accepted"
+	DebExpiredReleasesAccepted     RepositoryWarningCode = "deb_expired_releases_accepted"
 	DebUpstreamUnverified          RepositoryWarningCode = "deb_upstream_unverified"
 	DependencyConfusionUnprotected RepositoryWarningCode = "dependency_confusion_unprotected"
 	MemberInactive                 RepositoryWarningCode = "member_inactive"
@@ -1463,6 +1464,8 @@ func (e RepositoryWarningCode) Valid() bool {
 	case ClaimOverlaps:
 		return true
 	case DebExpiredKeysAccepted:
+		return true
+	case DebExpiredReleasesAccepted:
 		return true
 	case DebUpstreamUnverified:
 		return true
@@ -2204,6 +2207,11 @@ type DebSettings struct {
 	// too weak to trust and a signature dated after the key's expiry verify nothing either way. It needs `upstreamKeys`, and every
 	// write of a remote that has it on answers the warning `deb_expired_keys_accepted`.
 	AcceptExpiredKeys *bool `json:"acceptExpiredKeys,omitempty"`
+
+	// AcceptExpiredReleases Remote repositories (R-DEB-019, Q-DEB-23060). For an archive that no longer changes: the remote takes a release whose
+	// `Valid-Until` has passed, so one held back or replayed on the way is not noticed. The signature is still checked. It needs
+	// `upstreamKeys`, and every write of a remote that has it on answers the warning `deb_expired_releases_accepted`.
+	AcceptExpiredReleases *bool `json:"acceptExpiredReleases,omitempty"`
 
 	// Architectures Local and virtual. Architectures every suite's indexes are built for; a local repository adds the architectures of its stored files. `all` is not listed, since the files of that architecture are listed under every architecture of the suite.
 	Architectures *[]string `json:"architectures,omitempty"`

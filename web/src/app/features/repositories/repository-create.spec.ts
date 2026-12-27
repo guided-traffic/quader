@@ -18,6 +18,8 @@ import {
   RPM_FORMAT,
   sampleRepositoryDefaults,
 } from '../../api/testing/fakes-catalog';
+import { ConnectionTestStage } from '../../api/connection-test';
+import { testStage } from '../../api/testing/fakes-agent-settings';
 import { EXPIRED_KEYS, RPM_OFFERED_KEY, rpmUpstreamTest, upstreamTestFailed, upstreamTestPassed } from '../../api/testing/fakes-upstream-test';
 import { button, expectAccessible, renderScreen, settle, steppedClock, storedText, text, type } from '../../testing/screen';
 import { DraftStore } from '../../shared/drafts';
@@ -627,6 +629,45 @@ describe('The creation form of a repository', () => {
     await settle(r.fixture);
     expect(r.root.querySelector('.whole-text .collapse-region.open')).not.toBeNull();
     expect(document.activeElement?.id).toBe('f-rpm-upstreamKeys');
+  });
+
+  it('R-DEB-020 R-UI-288 a release past its Valid-Until fails the stage Signature with the setting for an archive, which Show the setting focuses', async () => {
+    const url = 'https://archive.ubuntu.com/ubuntu/';
+    const passed = upstreamTestPassed(`${url}dists/noble/Release`, 'none');
+    const signature = (value: string, over: Partial<ConnectionTestStage> = {}): ConnectionTestStage => testStage('signature', { facts: [{ name: 'validUntil', value }], ...over });
+    const r = await openForm('deb', {
+      setup: (fake) =>
+        (fake.upstreamTestResult = {
+          ...passed,
+          passed: false,
+          stages: [...passed.stages, signature('2026-06-14, date_passed', { state: 'failed', reason: 'valid_until_passed', detail: 'was valid until 2026-06-14' })],
+        }),
+    });
+    await chooseClass(r, 'remote');
+    type($(r, '#f-remote-url'), url);
+    await settle(r.fixture);
+    type($(r, '#f-deb-upstreamKeys'), `-----BEGIN PGP PUBLIC KEY BLOCK-----\n${'mDMEZ9Q2ABYJKwYB\n'.repeat(40)}-----END PGP PUBLIC KEY BLOCK-----\n`);
+    await settle(r.fixture);
+    button(r.root, 'Test connection').click();
+    await settle(r.fixture);
+    const stage = $(r, '[data-testid="connection-test"] [data-stage="signature"]');
+    expect(text(stage)).toContain('2026-06-14, passed');
+    expect(text($(r, '[data-testid="upstream-asked-setting"]'))).toBe(
+      'For an archive that no longer changes, switch on “Accept releases past their Valid-Until” in the advanced settings. The signature is still checked.Show the setting',
+    );
+    $<HTMLButtonElement>(r, '[data-testid="upstream-open-setting"]').click();
+    await settle(r.fixture);
+    expect(r.root.querySelector('.advanced-settings .collapse-region.open')).not.toBeNull();
+    expect(document.activeElement?.id).toBe('f-deb-acceptExpiredReleases');
+    // The key file beside it stays folded.
+    expect(r.root.querySelector('.whole-text')).not.toBeNull();
+    expect(r.root.querySelector('.whole-text .collapse-region.open')).toBeNull();
+
+    r.fake.upstreamTestResult = { ...passed, stages: [...passed.stages, signature('2026-06-14, date_passed, accepted_by_setting')] };
+    button(r.root, 'Test connection').click();
+    await settle(r.fixture);
+    expect(text($(r, '[data-testid="connection-test-heading"] strong'))).toContain('The connection works');
+    expect(r.root.querySelector('[data-testid="upstream-asked-setting"]')).toBeNull();
   });
 
   it('R-HELM-021 the line that points to OCI stands on Helm\'s form alone', async () => {

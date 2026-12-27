@@ -7,7 +7,7 @@ A build that cannot merge a member keeps the previous index and says why in `rea
 | Reason | Meaning and remedy |
 |---|---|
 | `member_unverified: <member>` | The member's stored release was not verified by a current upstream key, or the member has no keys. Set `deb.upstreamKeys` on the member; the next build fetches and verifies the release anew. |
-| `member_expired: <member>` | The member's release has a `Valid-Until` that has passed. The archive must publish a new release. |
+| `member_expired: <member>` | The member's release has a `Valid-Until` that has passed. The archive must publish a new release. If it no longer changes, switch on **Accept releases past their Valid-Until** in the member's settings. |
 | `member_rollback: <member>` | The upstream served a release older than the one the last build merged. Taking the member out of the virtual repository and adding it back accepts the older release deliberately. |
 | `member_unavailable: <member>` | The member could not be asked and Quader has no stored copy of its release. |
 | `member_withheld: <member>` | After a restore the member's index is being built again. If it stays, the member's own index state says why. |

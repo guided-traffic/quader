@@ -524,6 +524,7 @@ CREATE TABLE deb_generations (              -- the published and the retained ge
 | `components` | virtual | Components merged | `["main"]` | 1–32 names of R-DEB-002 |
 | `upstreamKeys` | remote | ASCII-armored OpenPGP public keys of the upstream (R-DEB-020) | `null` | at most 256 KiB, 1–32 certificates |
 | `acceptExpiredKeys` | remote | An archive that no longer changes: a key that has expired since verifies what it signed while it was valid (R-DEB-020) | `false` | needs `upstreamKeys` |
+| `acceptExpiredReleases` | remote | An archive that no longer changes: a release whose `Valid-Until` has passed is taken, its signature still checked (R-DEB-019) | `false` | needs `upstreamKeys` |
 | `mirror` | remote | R-DEB-024 | | |
 
 - A change of `architectures`, `compression`, `origin`, `label`, `suites` or `components` reaches the indexes with the next build: in a
@@ -535,7 +536,7 @@ Acceptance criteria:
 - `hello 2.10-3 amd64` (source `hello`) is stored at `pool/h/hello/hello_2.10-3_amd64.deb`, `libxml2-utils 2.9.14+dfsg-1.3 amd64`
   (source `libxml2`) at `pool/libx/libxml2/libxml2-utils_2.9.14+dfsg-1.3_amd64.deb`; `GET /files/web/deb-local/<path>` returns the
   uploaded bytes.
-- A remote created without `deb` reads back `"deb": {"upstreamKeys": null, "acceptExpiredKeys": false, "mirror": {…the defaults of R-DEB-024…}}`; a local
+- A remote created without `deb` reads back `"deb": {"upstreamKeys": null, "acceptExpiredKeys": false, "acceptExpiredReleases": false, "mirror": {…the defaults of R-DEB-024…}}`; a local
   one `"deb": {"architectures": ["amd64", "arm64"], "compression": [], "origin": "quader", "label": "deb-local"}`.
 
 ### R-DEB-009 · Coordinates: suites and components of a package file
@@ -1013,7 +1014,14 @@ Priority: **P2** · Covers: PKG-DEB-021
   Q-DEB-35); the text parses as one deb822 paragraph with a `Date` and checksum fields whose lines parse (R-DEB-034); the `Date`
   is not more than 10 minutes after the PostgreSQL time (Q-DEB-35). With `deb.upstreamKeys` set, also: a signature verifies
   (R-DEB-020); `Suite` or `Codename` equals the requested suite name of a `dists/` directory; a `Valid-Until` has not passed. A
-  failure stores nothing and answers 502 (`deb_release_invalid`, `deb_upstream_signature_invalid`); the stored copy stays.
+  failure stores nothing and answers 502 (`deb_release_invalid`, `deb_upstream_signature_invalid`); the stored copy stays. The refusal
+  of a passed date carries `reason: valid_until_passed`, the date in `validUntil` and the setting that helps.
+- **`deb.acceptExpiredReleases`** (default `false`, a details setting) is for a remote of an archive whose releases no longer change
+  ([Q-DEB-23060](#q-deb-23060--a-remote-of-an-archive-takes-releases-past-their-valid-until-by-a-setting-of-its-own)):
+  its `Valid-Until` is applied nowhere, not at the fetch, the pair, a mirror's pass, the check after a change of keys or a virtual
+  repository's build. The signature, the suite's name and the floor below are checked as before. The repository carries the warning
+  `deb_expired_releases_accepted` while it is on; without keys it answers 422 `needs_other` at `/deb/acceptExpiredReleases`
+  ([H-5126](../../security/deb-remote.md#h-5126--a-remote-that-takes-releases-past-their-valid-until-does-not-notice-one-held-back-or-replayed)).
 - **No rollback below a verified release** (`OnFill`, Q-DEB-35, Q-DEB-42): `deb_remote_releases.floor_date` holds the newest
   `Date` of any release that was ever verified for the directory; it stays when `verified_by` is cleared (R-DEB-020) and only rises.
   While keys are set, a received release whose `Date` is older than the floor keeps the stored document and renews only its
@@ -1078,13 +1086,15 @@ Priority: **P2** · Covers: PKG-DEB-021
   carries the warning `deb_expired_keys_accepted` while it is on; without keys it answers 422 `needs_other` at `/deb/acceptExpiredKeys`. Such
   a remote has keys, so it can be a member of a virtual repository, whose clients then verify Quader's signature. Switching it off verifies the
   releases of expired keys again ([Q-DEB-7390](#q-deb-7390--switching-acceptexpiredkeys-off-verifies-the-releases-of-expired-keys-again)).
-  A release whose `Valid-Until` has passed stays refused (R-DEB-019).
+  It says nothing of a release's `Valid-Until`: that is `deb.acceptExpiredReleases` (R-DEB-019).
 - **The connection test** (R-UI-288) ends with the stage Signature ([Q-DEB-1321](#q-deb-1321--the-connection-test-of-a-debian-remote-judges-its-upstream-keys)). Keys that have all
   expired fail it with `upstream_keys_expired` and their user IDs, whatever the test asked
   ([Q-RPM-1873](rpm.md#q-rpm-1873--a-connection-test-runs-with-a-key-that-has-expired-and-its-stage-signature-names-it)), without
   `deb.acceptExpiredKeys`; with it `signerExpired` is the day the key of `signedBy` expired.
   A test that asks a suite's `Release`, as Ubuntu's presets do, asks `Release.gpg` beside it and verifies the pair: `signedBy` names the key,
   `deb_upstream_signature_invalid` or `deb_release_invalid` says what a fetch would refuse; without keys it passes with `upstreamKeys` `none`.
+  `validUntil` states the verified release's date, and one that has passed fails the stage with `valid_until_passed` unless the form has
+  `deb.acceptExpiredReleases` on ([Q-DEB-23062](#q-deb-23062--the-connection-test-states-the-valid-until-and-fails-on-one-that-has-passed)).
   A test of the archive's address asked nothing that is signed: the stage is skipped with `nothing_signed_asked`.
 - **No signature gate.** A repository's gate "only artifacts with a verified signature" (stage 3 of [signatures.md](../signatures.md),
   R-SIG-061) is not offered for Debian: apt checks the index's signature and no package's, so no `.deb` carries a
@@ -1468,7 +1478,8 @@ A remote repository of the format runs in either mode of R-REPO-050. What a mirr
 - `remote.mode: mirror` with an empty `suites` answers 422 `required`; without `deb.upstreamKeys` 422
   `deb_upstream_keys_required` (R-DEB-020).
 - A pass uses a release document only while it is verified by a key of the current set and its `Valid-Until` has not passed;
-  otherwise the suite is noted (`release_unverified`, `release_expired`) and plans nothing (Q-DEB-32). A release older than the
+  otherwise the suite is noted (`release_unverified`, `release_expired`) and plans nothing (Q-DEB-32), and the pass goes on with the
+  other suites. With `deb.acceptExpiredReleases` the date is not asked (R-DEB-019). A release older than the
   directory's `floor_date` is never stored while keys are set (R-DEB-019); after a restore without remote caches, which deletes the
   floor with the rows, the first release stored is taken as it is ([H-630](#h-630--a-restore-without-remote-caches-forgets-the-newest-upstream-release-a-remote-had-seen)).
 - `deb.mirror` decides what the mirror covers, as the patterns do, so an Owner without `repositories:write-config` keeps it as
@@ -1498,7 +1509,8 @@ Priority: **P2** · Covers: PKG-DEB-023
   - its `verified_by` is a fingerprint of the member's **current** `deb.upstreamKeys` (else `member_unverified: <member>`): a release
     stored before the keys existed, or verified by a key the operator removed since, is fetched and verified anew first
     (R-DEB-020);
-  - its `Valid-Until`, when it has one, has not passed (else `member_expired: <member>`);
+  - its `Valid-Until`, when it has one, has not passed (else `member_expired: <member>`), unless the member has
+    `deb.acceptExpiredReleases` on (R-DEB-019);
   - its `Date` is not older than the `Date` the previous generation merged for that member, recorded in `deb_suites.inputs`
     (else `member_rollback: <member>`). The virtual repository's own rows survive a restore without remote caches, so an older
     upstream release that a remote accepts after losing its stored copy never becomes a newer Quader generation. The recorded
@@ -1513,7 +1525,8 @@ Priority: **P2** · Covers: PKG-DEB-023
     key change took the verification away) and for a member without keys (Q-DEB-64).
 - **Freshness carried over.** The virtual repository's `Release` carries the earliest `Valid-Until` of the member releases it
   merged, when any has one, so a frozen upstream suite expires for the virtual repository's clients as it would for the
-  upstream's: Quader re-signs no staleness into a fresh signature.
+  upstream's: Quader re-signs no staleness into a fresh signature. A member with `deb.acceptExpiredReleases` on gives no date, whether
+  its own has passed or not ([Q-DEB-23061](#q-deb-23061--a-member-that-takes-releases-past-their-valid-until-gives-the-virtual-repository-no-date)).
 - **Members** are local and remote Debian repositories of the project (R-REPO-017); a remote member without `deb.upstreamKeys` is
   refused (422 `needs_other`, R-DEB-020). A nested Debian virtual repository's members are merged in its place
   ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-018), and the index of every virtual repository above a member
@@ -1597,7 +1610,8 @@ Acceptance criteria:
   `member_expired`; the stub serving an older `Date` after the remote lost its stored copy fails it with `member_rollback`, a
   reindex of `apt` fails the same way, and taking `debian` out of `apt` and adding it back lets the next build merge it.
 - The stub's `stable` with `Valid-Until` in six days: the merged `Release` of `apt` carries that `Valid-Until`; a suite in
-  `deb.suites` that the stub does not have contributes nothing and the build publishes.
+  `deb.suites` that the stub does not have contributes nothing and the build publishes. With `deb.acceptExpiredReleases` on the member, a
+  passed date is merged and the merged `Release` has no `Valid-Until`; a second member without the setting gives it that member's.
 - `quader-hello 1.0-1` read once through `apt-ro`, then the stub drops `quader-hello` and `quader-tools`: the next generation of
   `apt-ro` lists `quader-hello 1.0-1` with the paragraph it listed before and not `quader-tools`, its `Release` and by-hash name the
   new `Packages.gz`, and the file answers `200` without an upstream request; once the cache lost the file, the next generation lists it
@@ -6048,6 +6062,60 @@ version of a file whose name says none, or another, stayed in the list without a
 
 **Choice:** (a). The packages of one removal are locked in the order of their names.
 **Applied in the spec:** R-DEB-037.
+
+### Q-DEB-23060 · A remote of an archive takes releases past their `Valid-Until` by a setting of its own
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-DEBVALIDUNTIL-1) — selected from the options below; it stands until
+the owner objects. **Built:** `CheckValidUntil` of [release.go](../../../internal/formats/deb/release/release.go), the one function every
+place asks; `checkExpiredReleasesAccepted` of [validate_deb.go](../../../internal/repository/validate_deb.go). Tests:
+`TestR_DEB_019_AReleasePastItsValidUntilIsRefusedUnlessTheRemoteTakesIt`, `TestR_DEB_019_ARemoteOfAnArchiveServesReleasesPastTheirValidUntil`
+(integration `debremote`), `TestR_DEB_024_AMirrorPlansNothingOfAReleasePastItsValidUntilUnlessItIsTaken` (integration `mirror`).
+
+Context: a remote with keys refused every release past its `Valid-Until`, so a dated copy of a suite, or one its archive no longer renews,
+could be served only by giving up the signature check.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `deb.acceptExpiredReleases`, off by default, needs keys, a standing warning (chosen) | Each setting says one thing ([Q-RPM-14501](rpm.md#q-rpm-14501--the-setting-is-named-by-the-check-it-relaxes-not-archive)): a dated copy of a living suite has a passed date and a valid key | A second checkbox in the advanced settings |
+| (b) Fold it into `acceptExpiredKeys` | One checkbox | Reverses Q-RPM-14501 for one format; who needs one of the two waives both |
+| (c) Read the date for mirrors and virtual repositories alone | No setting | A living suite loses the check that notices a held-back release, and the archive still cannot be mirrored |
+
+**Choice:** (a). Switching it off checks nothing stored again: the pair, a mirror's pass and a virtual repository's build read the date at each
+use, while a stored `InRelease` stays served, as one whose date passes while it is stored does.
+**Applied in the spec:** R-DEB-008, R-DEB-019, R-DEB-020, R-DEB-024, R-DEB-025.
+
+### Q-DEB-23061 · A member that takes releases past their `Valid-Until` gives the virtual repository no date
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-DEBVALIDUNTIL-1) — selected from the options below; it stands until
+the owner objects. **Built:** `admitRelease` of [virtual_build.go](../../../internal/formatdata/deb/virtual_build.go). Test:
+`TestR_DEB_025_TheEarliestValidUntilIsCarriedOver` (integration `debvirtual`).
+
+Context: a virtual repository's `Release` carries the earliest `Valid-Until` of its members (Q-DEB-32). A passed one would have every client
+refuse the virtual repository.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The member gives no date while the setting is on (chosen) | The merged `Release` does not change on the day the member's date passes | A date still ahead no longer bounds the virtual repository; the other members' dates do |
+| (b) Only a passed date is left out | The date holds until it passes | The merged `Release` has to change on that day without a change upstream; clients refuse it until it is built again |
+
+**Choice:** (a). **Applied in the spec:** R-DEB-025.
+
+### Q-DEB-23062 · The connection test states the `Valid-Until` and fails on one that has passed
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-DEBVALIDUNTIL-1) — selected from the options below; it stands until
+the owner objects. **Built:** `judgeValidUntil` of [remote_probe.go](../../../internal/formats/deb/remote_probe.go). Test:
+`TestR_DEB_020_R_UI_288_TheConnectionTestStatesTheValidUntil`.
+
+Context: the stage Signature passed on a release the first fetch refuses for its date.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The stage fails with `valid_until_passed` and names the setting; with the setting of the form on it passes and says so (chosen) | The test says what a fetch does (R-UI-288) | None found |
+| (b) The stage passes with a warning | The connection does work | The saved remote answers 502 after a passed test |
+
+**Choice:** (a). The date is read only where the test asks a suite's `Release`, today Ubuntu's presets; a test of the archive's address knows
+no suite (Q-DEB-1321), and the first fetch's refusal then names the setting. **Applied in the spec:** R-DEB-020,
+[api-and-ui.md](../api-and-ui.md) R-UI-288, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-024.
 
 ## What this does not cover
 

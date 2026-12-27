@@ -51,6 +51,40 @@ func (e *Error) Error() string { return "release: " + e.Reason }
 
 func refuse(format string, args ...any) error { return &Error{Reason: fmt.Sprintf(format, args...)} }
 
+// ReasonValidUntilPassed is the reason of a release refused for its Valid-Until: the member `reason` of the answer's problem document
+// (R-DEB-019) and the code of the connection test's stage Signature (R-DEB-020).
+const ReasonValidUntilPassed = "valid_until_passed"
+
+// ExpiredError is a release whose Valid-Until has passed, for a remote that does not take such a release (R-DEB-019, Q-DEB-23060).
+type ExpiredError struct {
+	// Suite is the suite asked for, "" for a flat directory.
+	Suite      string
+	ValidUntil time.Time
+}
+
+func (e *ExpiredError) Error() string {
+	what := "the upstream's release"
+	if e.Suite != "" {
+		what = "the release of " + shorten(e.Suite)
+	}
+	return what + " was valid until " + e.ValidUntil.UTC().Format(time.DateOnly)
+}
+
+// Advice is the sentence of the refusal with the setting that takes such a release, for a repository whose settings have it.
+func (e *ExpiredError) Advice() string {
+	s := e.Error()
+	return strings.ToUpper(s[:1]) + s[1:] + ". If this upstream is an archive that no longer changes, switch on " +
+		"'Accept releases past their Valid-Until' (deb.acceptExpiredReleases) in the repository's settings."
+}
+
+// Expired finds the refusal for a passed Valid-Until in the cause chain of err: the jobs read it from the error of a fill, whose answer
+// is the deb_release_invalid of every other release document that is not taken.
+func Expired(err error) (*ExpiredError, bool) {
+	var e *ExpiredError
+	ok := errors.As(err, &e)
+	return e, ok
+}
+
 // SignatureReason reads the label of a failed verification (openpgp.Reason) from the error deb_upstream_signature_invalid of a fill,
 // whose cause is the *openpgp.VerifyError: the request's handler and the remote's jobs read it to count the failure and write the
 // security event (R-DEB-020). It is "" for another error.
@@ -214,17 +248,23 @@ func Signed(doc []byte, certs []openpgp.Certificate, now time.Time) (r *Release,
 	return r, signer, err
 }
 
-// CheckSuite is the check of a keyed remote (R-DEB-019): the document names the suite the request asked for, in Suite or Codename,
-// and its Valid-Until has not passed at now. suite is the name below dists/; "" skips the name check (a flat directory has no suite
-// name to compare).
-func (r *Release) CheckSuite(suite string, now time.Time) error {
+// CheckSuite is a check of a keyed remote (R-DEB-019): the document names the suite the request asked for, in Suite or Codename. suite is
+// the name below dists/; "" skips the check (a flat directory has no suite name to compare).
+func (r *Release) CheckSuite(suite string) error {
 	if suite != "" && r.Suite != suite && r.Codename != suite {
 		return refuse("the document is the release of %q and not of %q", shorten(r.Suite), shorten(suite))
 	}
-	if !r.ValidUntil.IsZero() && now.After(r.ValidUntil) {
-		return refuse("the document was valid until %s", r.ValidUntil.UTC().Format(time.RFC3339))
-	}
 	return nil
+}
+
+// CheckValidUntil is the other check of a keyed remote (R-DEB-019): the Valid-Until has not passed at now, or accept,
+// deb.acceptExpiredReleases of the remote, says that its upstream is an archive whose releases no longer change (Q-DEB-23060). Every place
+// that uses a release asks here; the refusal is an *ExpiredError that names suite.
+func (r *Release) CheckValidUntil(suite string, now time.Time, accept bool) error {
+	if accept || r.ValidUntil.IsZero() || !now.After(r.ValidUntil) {
+		return nil
+	}
+	return &ExpiredError{Suite: suite, ValidUntil: r.ValidUntil}
 }
 
 // Record is the row a stored document of this release is recorded as (rows.ReleaseRecord): document is rows.DocInRelease or

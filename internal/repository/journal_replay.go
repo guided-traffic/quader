@@ -1001,6 +1001,7 @@ func (r *replayer) debUpstreamKeysRemoved(remove []string) error {
 				delete(m, "upstreamKeys")
 				delete(m, debKeyList)
 				delete(m, acceptExpiredMember) // it needs keys
+				delete(m, acceptPassedMember)  // so does this
 			} else {
 				raw, _ := json.Marshal(string(openpgp.ArmorCertificates(kept...))) // a string always marshals
 				m["upstreamKeys"], m[debKeyList] = raw, debKeyListOf(kept)

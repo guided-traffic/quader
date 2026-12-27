@@ -109,6 +109,7 @@ Read-Only:
 Read-Only:
 
 - `accept_expired_keys` (Boolean) Remote repositories (R-DEB-020, Q-DEB-7390). For an archive that no longer changes: a key of `upstreamKeys` that has expired since still verifies what it signed while it was valid, and a file whose keys have all expired is taken. A revoked key, one too weak to trust and a signature dated after the key's expiry verify nothing either way. It needs `upstreamKeys`, and every write of a remote that has it on answers the warning `deb_expired_keys_accepted`.
+- `accept_expired_releases` (Boolean) Remote repositories (R-DEB-019, Q-DEB-23060). For an archive that no longer changes: the remote takes a release whose `Valid-Until` has passed, so one held back or replayed on the way is not noticed. The signature is still checked. It needs `upstreamKeys`, and every write of a remote that has it on answers the warning `deb_expired_releases_accepted`.
 - `architectures` (List of String) Local and virtual. Architectures every suite's indexes are built for; a local repository adds the architectures of its stored files. `all` is not listed, since the files of that architecture are listed under every architecture of the suite.
 - `components` (List of String) Virtual. Components merged.
 - `compression` (List of String) Local and virtual. Index variants built besides gzip, which is always built.

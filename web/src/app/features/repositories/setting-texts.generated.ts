@@ -52,6 +52,10 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
       title: $localize`:@@format-setting.deb.acceptExpiredKeys.title:Accept signatures of expired keys`,
       description: $localize`:@@format-setting.deb.acceptExpiredKeys.description:For an archive that no longer changes: a key that has expired since still verifies what it signed while it was valid. Leave it off for a repository that is still updated: an expired key there means the upstream has a new one.`,
     },
+    '/deb/acceptExpiredReleases': {
+      title: $localize`:@@format-setting.deb.acceptExpiredReleases.title:Accept releases past their Valid-Until`,
+      description: $localize`:@@format-setting.deb.acceptExpiredReleases.description:For an archive that no longer changes: a release whose Valid-Until has passed is still served, and its signature is still checked. Leave it off for a repository that is still updated: there a passed date means the upstream, or something between it and Quader, holds an old state back.`,
+    },
     '/deb/architectures': {
       title: $localize`:@@format-setting.deb.architectures.title:Architectures`,
       description: $localize`:@@format-setting.deb.architectures.description:The architectures apt clients can install from, such as amd64 and arm64; in a local repository an upload of another architecture adds it. Architecture-independent packages appear under each one, so the architecture all is not listed here.`,

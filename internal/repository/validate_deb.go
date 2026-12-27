@@ -27,6 +27,10 @@ const (
 	// creation time, in the order they are saved (R-DEB-020, Q-UI-2064).
 	debKeyList     = "upstreamKeyList"
 	debKeysPointer = "/deb/upstreamKeys"
+	// acceptPassedMember is the member of deb that lets a remote take releases whose Valid-Until has passed (R-DEB-019, Q-DEB-23060), and
+	// warningDebExpiredReleasesAccepted the warning of a remote with it on.
+	acceptPassedMember                = "acceptExpiredReleases"
+	warningDebExpiredReleasesAccepted = "deb_expired_releases_accepted"
 )
 
 // stripDebReadOnly takes the read-only member out of the deb member before the member is validated against its schema: a client that
@@ -70,10 +74,30 @@ func validateDeb(v *validation, info catalog.Entry, d *Document) {
 		})
 	}
 	checkExpiredKeysAccepted(v, debFormat, warningDebExpiredKeysAccepted, m, keys)
+	checkExpiredReleasesAccepted(v, m, keys)
 	validateDebMirror(v, d)
 	if keys == "" && remoteMode(d) == ModeMirror {
 		v.put(errs.Required(debKeysPointer, "a mirror hands the upstream's content on to its clients and needs deb.upstreamKeys to verify it"))
 	}
+}
+
+// checkExpiredReleasesAccepted refuses deb.acceptExpiredReleases on a remote without keys, as deb.acceptExpiredKeys, and warns of a remote
+// that has it on: a release held back or replayed on the way is not noticed there (Q-DEB-23060, H-5126).
+func checkExpiredReleasesAccepted(v *validation, m map[string]json.RawMessage, keys string) {
+	var on bool
+	if json.Unmarshal(m[acceptPassedMember], &on) != nil || !on {
+		return
+	}
+	const pointer = "/" + debFormat + "/" + acceptPassedMember
+	if keys == "" {
+		v.put(errs.InvalidValue(pointer, errs.ReasonNeedsOther, "needs deb.upstreamKeys"))
+		return
+	}
+	v.warnings = append(v.warnings, Warning{
+		Code: warningDebExpiredReleasesAccepted, Pointer: pointer,
+		Detail: "the remote accepts releases past their Valid-Until: right for an archive that no longer changes, " +
+			"wrong for a repository that is still updated",
+	})
 }
 
 // debListedKey is one key of deb.upstreamKeyList: what a person recognises a key by (its user ID and its creation date), and its

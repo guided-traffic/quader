@@ -577,3 +577,32 @@ func TestProofMirrorServer(t *testing.T) {
 	}
 	t.Logf("the requests of the clients that failed:\n%s", logLines(web.Logs.String(), `"status":4`, `"status":5`))
 }
+
+// TestR_DEB_024_AMirrorPlansNothingOfAReleasePastItsValidUntilUnlessItIsTaken: a pass notes a suite whose release is past its Valid-Until
+// and stores nothing of it, also when the remote never held a release of it, and it goes on with the other suites; with
+// deb.acceptExpiredReleases the next pass stores the suite's package (Q-DEB-32, Q-DEB-23060). One package of 1 KB, about 2 s past the stack.
+func TestR_DEB_024_AMirrorPlansNothingOfAReleasePastItsValidUntilUnlessItIsTaken(t *testing.T) {
+	r := newDebRig(t, debOptions{include: []string{"quader-hello"}, mode: debstub.Mode{ValidUntil: debstub.ValidUntilPassed}})
+	one := r.runner("runner-1")
+	t0 := r.pass(one)
+	r.waitPass(t0, "full", "complete", passWithin)
+	if note, _ := r.summary()["discoveryNote"].(string); !strings.Contains(note, "release_expired: stable") {
+		t.Errorf("the pass notes %q, want release_expired: stable; %v", note, r.summary())
+	}
+	if got := r.items("pool/"); len(got) != 0 {
+		t.Errorf("stored of a suite past its Valid-Until: %v", got)
+	}
+
+	var doc string
+	r.st.Query(`SELECT jsonb_set(config, '{deb,acceptExpiredReleases}', 'true')::text FROM repositories WHERE id = $1`,
+		func(rows pgx.Rows) error { return rows.Scan(&doc) }, r.repoN)
+	r.setDocument(one, doc)
+	t1 := r.pass(one)
+	r.waitPass(t1, "full", "complete", passWithin)
+	if note, _ := r.summary()["discoveryNote"].(string); strings.Contains(note, "release_expired") {
+		t.Errorf("with the setting the pass notes %q", note)
+	}
+	if got := r.items("pool/"); len(got) == 0 {
+		t.Error("with the setting the pass stored no package")
+	}
+}

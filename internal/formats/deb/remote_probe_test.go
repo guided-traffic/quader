@@ -105,6 +105,7 @@ func TestR_DEB_020_TheConnectionTestTakesAnExpiredKeyAsTheFetchDoes(t *testing.T
 		{Name: "upstreamKeys", Value: "1"},
 		{Name: "signedBy", Value: "Vendor 2022 <keys@example.com>"},
 		{Name: "signerExpired", Value: created.Add(365 * 24 * time.Hour).UTC().Format(time.DateOnly)},
+		{Name: "validUntil", Value: "none"},
 	}
 	if v.Code != "" || !slices.Equal(v.Facts, want) {
 		t.Errorf("with the setting: %+v, want the facts %+v", v, want)
@@ -114,5 +115,48 @@ func TestR_DEB_020_TheConnectionTestTakesAnExpiredKeyAsTheFetchDoes(t *testing.T
 	}
 	if v := (remoteAdapter{f: New()}).ProbeVerify(answer, member(false)); v.Code != probeKeysExpired || !strings.Contains(v.Message, "(deb.acceptExpiredKeys)") {
 		t.Errorf("without the setting: %+v", v)
+	}
+}
+
+// TestR_DEB_020_R_UI_288_TheConnectionTestStatesTheValidUntil: the stage Signature says what the Valid-Until of the release it verified is,
+// and fails for one that has passed exactly when the first fetch would: without deb.acceptExpiredReleases of the form (Q-DEB-23062).
+// Milliseconds, releases of 150 bytes.
+func TestR_DEB_020_R_UI_288_TheConnectionTestStatesTheValidUntil(t *testing.T) {
+	now := time.Now()
+	key := newTestKey(t)
+	day := func(d time.Duration) string { return now.Add(d).UTC().Format(time.DateOnly) }
+	const addr = "https://packages.example.com/debian/dists/bookworm-updates/Release"
+	for name, c := range map[string]struct {
+		until  time.Duration
+		accept bool
+		fact   string
+		code   string
+	}{
+		"none":             {0, false, "none", ""},
+		"ahead":            {72 * time.Hour, false, day(72 * time.Hour), ""},
+		"passed":           {-72 * time.Hour, false, day(-72*time.Hour) + ", date_passed", "valid_until_passed"},
+		"passed, accepted": {-72 * time.Hour, true, day(-72*time.Hour) + ", date_passed, accepted_by_setting", ""},
+	} {
+		doc := releaseText(now.Add(-96*time.Hour), "bookworm-updates")
+		if c.until != 0 {
+			doc = append([]byte("Valid-Until: "+now.Add(c.until).UTC().Format("Mon, 02 Jan 2006 15:04:05 MST")+"\n"), doc...)
+		}
+		sig, err := openpgp.DetachSign(doc, []*openpgp.Key{key.key}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		member, err := json.Marshal(map[string]any{"upstreamKeys": key.public, "acceptExpiredReleases": c.accept})
+		if err != nil {
+			t.Fatal(err)
+		}
+		v := remoteAdapter{f: New()}.ProbeVerify(formats.ProbeAnswer{
+			Address: addr, Status: http.StatusOK, Body: doc, Signature: &formats.ProbeAnswer{Address: addr + ".gpg", Status: http.StatusOK, Body: sig},
+		}, member)
+		if v.Code != c.code || !slices.Contains(v.Facts, formats.ProbeFact{Name: "validUntil", Value: c.fact}) {
+			t.Errorf("%s: %+v, want %q and the date %q", name, v, c.code, c.fact)
+		}
+		if c.code != "" && !strings.HasPrefix(v.Message, "The release of bookworm-updates was valid until "+day(c.until)) {
+			t.Errorf("%s: the message is %q", name, v.Message)
+		}
 	}
 }

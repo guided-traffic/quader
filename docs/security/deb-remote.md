@@ -46,7 +46,7 @@ holds. Nothing re-signs a remote's index, so no remote needs a signing key.
 
 | Document | Checked before it is stored | Checked when it is served |
 |---|---|---|
-| `InRelease` | at most 16 MiB; one cleartext-signed message; `Hash` header (when present) names a signature's hash; one paragraph with a `Date` and a checksum section whose lines parse; `Date` not more than 10 minutes after the database's time. With keys also: a signature of a key of the set that is valid now (its expiry aside with `deb.acceptExpiredKeys`) and was at the signature's time, created before the signature, a hash of SHA-256 or stronger, a signature time not more than 10 minutes ahead; `Suite` or `Codename` is the requested suite; `Valid-Until` has not passed | by the same bytes the client then verifies with its own key |
+| `InRelease` | at most 16 MiB; one cleartext-signed message; `Hash` header (when present) names a signature's hash; one paragraph with a `Date` and a checksum section whose lines parse; `Date` not more than 10 minutes after the database's time. With keys also: a signature of a key of the set that is valid now (its expiry aside with `deb.acceptExpiredKeys`) and was at the signature's time, created before the signature, a hash of SHA-256 or stronger, a signature time not more than 10 minutes ahead; `Suite` or `Codename` is the requested suite; `Valid-Until` has not passed (not asked with `deb.acceptExpiredReleases`) | by the same bytes the client then verifies with its own key |
 | `Release`, `Release.gpg` | the `Release` parses as above | the pair verifies with the keys of the remote ([H-736](#h-736--a-release-and-its-releasegpg-are-stored-before-they-are-verified-as-a-pair)) |
 | An index file a release lists | its SHA-256 is the one the stored release lists for the path, or nothing is stored (`deb_index_mismatch`) | the stored document is the listed file, or the listed file is read outside the cache and verified ([H-740](#h-740--an-index-in-the-window-between-a-refreshed-release-and-its-stored-document-costs-an-upstream-request-per-client-request)) |
 | A path below `dists/` the stored release does not list, no package file | not fetched | `404 deb_not_in_release`, no request to the upstream |
@@ -101,6 +101,9 @@ engine could not store the document because the object store is unavailable: an 
   nothing ([Q-RPM-14502](../spec/formats/rpm.md#q-rpm-14502--only-the-expiry-of-today-is-waived)). The repository carries a warning while
   the setting is on. Switching it off verifies what an expired key verified again
   ([Q-DEB-7390](../spec/formats/debian.md#q-deb-7390--switching-acceptexpiredkeys-off-verifies-the-releases-of-expired-keys-again)).
+  `deb.acceptExpiredReleases`, off by default and set by whoever may write the repository's settings, takes a release past its `Valid-Until`;
+  its signature is still checked ([Q-DEB-23060](../spec/formats/debian.md#q-deb-23060--a-remote-of-an-archive-takes-releases-past-their-valid-until-by-a-setting-of-its-own),
+  [H-5126](#h-5126--a-remote-that-takes-releases-past-their-valid-until-does-not-notice-one-held-back-or-replayed)).
 - **Adding a key** (the upstream rotates, [H-626](../spec/formats/debian.md#h-626--a-verified-remote-fails-closed-when-its-upstream-signs-with-a-new-key)):
   the operator adds the certificate; nothing else changes.
 - **Removing a key.** The update clears `verified_by` of every release the removed key verified, in its own transaction, and enqueues
@@ -210,3 +213,10 @@ A Debian or RPM remote with `deb.acceptExpiredKeys` or `rpm.acceptExpiredKeys`: 
 answer for the upstream can date a signature back into the key's lifetime. Dormant until an administrator switches the setting on. What
 bounds it: the setting is per remote, off by default and shown as a warning, and such a remote is still checked more strictly than one
 without keys.
+
+### H-5126 · A remote that takes releases past their Valid-Until does not notice one held back or replayed
+
+A Debian remote with `deb.acceptExpiredReleases`: a release that something between the upstream and Quader holds back, or answers again, is
+served, mirrored and merged past its date, and a virtual repository over the remote carries no date of it. Dormant until an administrator of
+the repository switches the setting on. What bounds it: the setting is per remote, off by default and shown as a warning; the signature is
+still checked, and a release older than the newest one verified is still refused (R-DEB-019).

@@ -87,7 +87,7 @@ export function failureReasonText(reason: string): string {
     case 'member_unverified':
       return $localize`:@@index-state.reason.unverified:A member's release could not be verified against its upstream keys: ${detail}:member:.`;
     case 'member_expired':
-      return $localize`:@@index-state.reason.expired:A member's release has expired: ${detail}:member:.`;
+      return $localize`:@@index-state.reason.expired:A member's release is past its Valid-Until: ${detail}:member:. If its upstream is an archive that no longer changes, switch on “Accept releases past their Valid-Until” in the member's settings.`;
     case 'member_rollback':
       return $localize`:@@index-state.reason.rollback:A member's release is older than the one already merged: ${detail}:member:. Take the member out and add it back to accept the older release.`;
     // A virtual RPM repository's folder whose build one member failed (formats/rpm.md R-RPM-021); the code names no member.

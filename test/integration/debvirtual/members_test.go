@@ -361,6 +361,30 @@ func TestR_DEB_025_TheEarliestValidUntilIsCarriedOver(t *testing.T) {
 	e.st.Exec(`DELETE FROM remote_cache_entries c USING repositories r WHERE r.id = c.repo_id AND r.key = $1 AND c.path LIKE 'dists/stable/%Release%'`, rRemote)
 	e.rebuild()
 	e.failedWith("member_expired", carried, e.mark())
+
+	// R-DEB-025, Q-DEB-23061: told that its upstream is an archive, the same member is merged, and the merged release has no Valid-Until: the
+	// member's would have every client refuse it.
+	if a := e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/"+rRemote, e.admin,
+		map[string]any{"deb": map[string]any{"acceptExpiredReleases": true}}, "Content-Type", "application/merge-patch+json", "If-Match", "*"); a.Status != 200 {
+		t.Fatalf("acceptExpiredReleases = %d %s", a.Status, a.Body)
+	}
+	e.rebuild()
+	merged := e.published(rApt, "stable", 90*time.Second, func(s suiteState) bool { return s.Generation > carried.Generation })
+	if v, ok := e.verifies(rApt, "stable").Get("Valid-Until"); ok {
+		t.Errorf("the merged release carries the Valid-Until %s of a member whose date does not apply", v)
+	}
+
+	// Another member's date still bounds the merged release.
+	if err := e.stub.SetMode(debstub.Mode{ValidUntil: debstub.ValidUntilSixDays}); err != nil {
+		t.Fatal(err)
+	}
+	e.st.Repository("deb-second", "remote", "deb", e.remoteDoc(1, ""))
+	e.members(rApt, rLocal, rRemote, "deb-second")
+	e.rebuild()
+	e.published(rApt, "stable", 90*time.Second, func(s suiteState) bool { return s.Generation > merged.Generation })
+	if _, ok := e.verifies(rApt, "stable").Get("Valid-Until"); !ok {
+		t.Error("the merged release does not carry the Valid-Until of the member that has one")
+	}
 }
 
 // R-DEB-025: a suite the members do not have contributes nothing and is no failure; the inputs that did not change publish nothing new.
