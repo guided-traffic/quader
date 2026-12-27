@@ -15114,7 +15114,7 @@ export interface components {
             version: string;
             revision: string;
             state: components["schemas"]["ReplicaState"];
-            /** @description The code of the readiness check that fails, `null` while ready: `database` (no signature database loaded yet), `clamd`, `analyser`, `certificate`, `spool`, `seed` (the updater before its seed ended), `starting`. An image scanner's readiness does not wait for its database (R-VULN-049): a pod that has not loaded the database in use shows in `database`. */
+            /** @description The code of the readiness check that fails, `null` while ready: `database` (no signature database loaded yet), `clamd`, `disk` (clamd cannot write its temporary files), `analyser`, `certificate`, `spool`, `seed` (the updater before its seed ended), `starting`. An image scanner's readiness does not wait for its database (R-VULN-049): a pod that has not loaded the database in use shows in `database`. */
             reason: string | null;
             /**
              * Format: date-time
@@ -25685,7 +25685,7 @@ export interface components {
             restingSince: string | null;
             /** Format: date-time */
             restingUntil: string | null;
-            /** @description The code of the call that paused or rested it (`scanner_unavailable`, `clamd_unavailable`, `database_loading`, …). */
+            /** @description The code of the call that paused or rested it (`scanner_unavailable`, `clamd_unavailable`, `scanner_disk_failed`, `database_invalid` for a signature set it alone refused, `database_loading`, …). */
             restReason: string | null;
             scansLastHour: number;
             /** Format: double */

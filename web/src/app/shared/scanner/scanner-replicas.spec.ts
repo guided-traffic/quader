@@ -53,6 +53,12 @@ describe('The scanner replicas (R-OPS-048)', () => {
     await expectAccessible(root);
   });
 
+  it('R-MAL-005 a scanner whose disk is full says so in words', async () => {
+    const full = sampleScannerReplica({ kind: 'clamav', instanceUid: 'c3', state: 'unready', reason: 'disk' });
+    const { root } = await render({ list: sampleScanners({ items: [full] }), kind: 'clamav', view: 'system' });
+    expect(text(root.querySelector('tbody tr')!)).toContain('Disk full or failing');
+  });
+
   it('R-MAL-023 a settings page folds the replicas closed, with the ClamAV version, the database and its date, and the slots', async () => {
     const { root } = await render({ list: list(), kind: 'clamav' });
     const fold = root.querySelector('quader-disclosure')!;

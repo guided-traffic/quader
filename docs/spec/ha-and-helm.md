@@ -642,7 +642,7 @@ leaves their text to them.
   (2), and the scan controller's calls follow it: it resolves the headless Service to the ready replicas every 10 seconds
   ([malware-scanning.md](malware-scanning.md) R-MAL-038), so a replica the autoscaler adds takes calls within seconds of its readiness.
 - **Probes and drain.** Readiness, the check `malwareScannerClamav` ([operations-and-observability.md](operations-and-observability.md#q-ops-221--a-scanner-units-readiness-check-is-its-name-in-camel-case-the-same-in-the-process-that-calls-it) Q-OPS-221), holds while the TLS material is loaded, the first database is
-  loaded and `clamd` answers `PING`, and the process is not draining; the label `listener` of its listener and of the worker's link to it is
+  loaded, `clamd` can write its temporary files (reason `disk`, [Q-MAL-59570](malware-scanning.md#q-mal-59570--a-clamd-that-cannot-write-its-temporary-files-is-a-full-disk-of-its-replica)) and answers `PING`, and the process is not draining; the label `listener` of its listener and of the worker's link to it is
   `malware-scanner-clamav` ([Q-HA-373](#q-ha-373--every-name-an-operator-or-an-auditor-reads-of-a-scanner-unit-carries-its-tool)); liveness is the scanner's `/healthz`. `terminationGracePeriodSeconds: 60`; at `SIGTERM` new calls are answered
   `503 scanner_draining`.
 - **Service and policies.** `<fullname>-malware-scanner-clamav-pods`: headless (`clusterIP: None`, `publishNotReadyAddresses: false`,

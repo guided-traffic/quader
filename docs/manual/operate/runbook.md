@@ -129,9 +129,9 @@ The backup alerts exist only with `backup.enabled: true`.
 |---|---|---|---|
 | `QuaderMalwareFound` | W | A stored file holds malware; its downloads are refused | **Security audit › Malware** ([the finds](../security/malware-scanning.md#the-finds)) |
 | `QuaderMalwareBacklog` | W | A file waits over an hour for scanning | More `malware-scanner-clamav` replicas, or more `config.malware.scanner.slots` and memory |
-| `QuaderMalwareScannerUnavailable` | C | The scan controller reached no scanner for 15 minutes | The scanner pods and their `/readyz?verbose=1` |
+| `QuaderMalwareScannerUnavailable` | C | No scanner was reachable for 15 minutes | The pods' `/readyz?verbose=1`; `disk`: full or failing |
 | `QuaderMalwareChecksOverdue` | W | Checks have been overdue for six hours | The capacity on **Settings › Malware scanning** |
-| `QuaderMalwareDatabaseStale` | W | The signature database is older than `malware.database.stale_after` | `malware-updater-freshclam` and its egress ([Signature updates](../security/malware-scanning.md#signature-updates)) |
+| `QuaderMalwareDatabaseStale` | W | The signatures are older than `malware.database.stale_after` | `malware-updater-freshclam` and its egress ([Signature updates](../security/malware-scanning.md#signature-updates)) |
 | `QuaderMalwareDatabaseMissing` | W | No database stored, or no worker ran `malware-scan`, for two hours | As above, and the workers |
 
 ### Signatures and signing

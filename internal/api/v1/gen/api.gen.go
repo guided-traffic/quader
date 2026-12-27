@@ -23116,7 +23116,7 @@ type MalwareControllerReplica struct {
 	// Instance The pod's name from its last answer; null before one and in an answer to a caller who is not internal.
 	Instance *string `json:"instance"`
 
-	// RestReason The code of the call that paused or rested it (`scanner_unavailable`, `clamd_unavailable`, `database_loading`, …).
+	// RestReason The code of the call that paused or rested it (`scanner_unavailable`, `clamd_unavailable`, `scanner_disk_failed`, `database_invalid` for a signature set it alone refused, `database_loading`, …).
 	RestReason    *string    `json:"restReason"`
 	RestingSince  *time.Time `json:"restingSince"`
 	RestingUntil  *time.Time `json:"restingUntil"`
@@ -28876,7 +28876,7 @@ type ScannerReplica struct {
 	// Node The Kubernetes node name the scanner reports; `null` outside Kubernetes.
 	Node *string `json:"node"`
 
-	// Reason The code of the readiness check that fails, `null` while ready: `database` (no signature database loaded yet), `clamd`, `analyser`, `certificate`, `spool`, `seed` (the updater before its seed ended), `starting`. An image scanner's readiness does not wait for its database (R-VULN-049): a pod that has not loaded the database in use shows in `database`.
+	// Reason The code of the readiness check that fails, `null` while ready: `database` (no signature database loaded yet), `clamd`, `disk` (clamd cannot write its temporary files), `analyser`, `certificate`, `spool`, `seed` (the updater before its seed ended), `starting`. An image scanner's readiness does not wait for its database (R-VULN-049): a pod that has not loaded the database in use shows in `database`.
 	Reason   *string `json:"reason"`
 	Revision string  `json:"revision"`
 	Slots    struct {

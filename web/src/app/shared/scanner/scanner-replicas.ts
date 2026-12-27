@@ -19,6 +19,8 @@ export function scannerReasonText(reason: string): string | null {
       return $localize`:@@scanners.reason.database:No database loaded yet`;
     case 'clamd':
       return $localize`:@@scanners.reason.clamd:clamd does not answer`;
+    case 'disk':
+      return $localize`:@@scanners.reason.disk:Disk full or failing`;
     case 'analyser':
       return $localize`:@@scanners.reason.analyser:Analyser does not run`;
     case 'certificate':

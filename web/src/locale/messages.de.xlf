@@ -72501,9 +72501,27 @@
         <target>clamd hat nicht geantwortet</target>
       </segment>
     </unit>
-    <unit id="malware.controller.reason.unreachable">
+    <unit id="malware.controller.reason.disk">
       <notes>
         <note category="location">src/app/features/settings/malware-controller.ts:52</note>
+      </notes>
+      <segment>
+        <source>its disk is full or failing</source>
+        <target>Platte voll oder gestört</target>
+      </segment>
+    </unit>
+    <unit id="malware.controller.reason.refused">
+      <notes>
+        <note category="location">src/app/features/settings/malware-controller.ts:54</note>
+      </notes>
+      <segment>
+        <source>refused the new signatures</source>
+        <target>hat die neuen Signaturen abgelehnt</target>
+      </segment>
+    </unit>
+    <unit id="malware.controller.reason.unreachable">
+      <notes>
+        <note category="location">src/app/features/settings/malware-controller.ts:56</note>
       </notes>
       <segment>
         <source>not reachable</source>
@@ -72512,7 +72530,7 @@
     </unit>
     <unit id="malware.queue.asked">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:65</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:69</note>
       </notes>
       <segment>
         <source>A download waits</source>
@@ -72521,7 +72539,7 @@
     </unit>
     <unit id="malware.queue.new">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:67</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:71</note>
       </notes>
       <segment>
         <source>New, not checked yet</source>
@@ -72530,7 +72548,7 @@
     </unit>
     <unit id="malware.queue.retry-attempts">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:71</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:75</note>
       </notes>
       <segment>
         <source>Retry after <ph id="0" equiv="attempts" disp="e.attempts"/> failed attempts</source>
@@ -72539,7 +72557,7 @@
     </unit>
     <unit id="malware.queue.retry">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:72</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:76</note>
       </notes>
       <segment>
         <source>Retry after a failed attempt</source>
@@ -72548,7 +72566,7 @@
     </unit>
     <unit id="malware.queue.signatures-day">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:80</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:84</note>
       </notes>
       <segment>
         <source>Signatures 1 day newer</source>
@@ -72557,7 +72575,7 @@
     </unit>
     <unit id="malware.queue.signatures-days">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:81</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:85</note>
       </notes>
       <segment>
         <source>Signatures <ph id="0" equiv="days" disp="n"/> days newer</source>
@@ -72566,7 +72584,7 @@
     </unit>
     <unit id="malware.queue.download">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:88</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:92</note>
       </notes>
       <segment>
         <source>1 download since its check</source>
@@ -72575,7 +72593,7 @@
     </unit>
     <unit id="malware.queue.downloads">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:89</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:93</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> downloads since its check</source>
@@ -72584,7 +72602,7 @@
     </unit>
     <unit id="malware.queue.requested-rescan">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:94</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:98</note>
       </notes>
       <segment>
         <source>Rescan requested</source>
@@ -72593,7 +72611,7 @@
     </unit>
     <unit id="malware.queue.requested-limits">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:97</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:101</note>
       </notes>
       <segment>
         <source>Limits changed</source>
@@ -72602,7 +72620,7 @@
     </unit>
     <unit id="malware.queue.requested-recent">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:100</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:104</note>
       </notes>
       <segment>
         <source>Downloaded lately</source>
@@ -72611,7 +72629,7 @@
     </unit>
     <unit id="malware.controller.slots">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:171</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:175</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {<ph id="0" equiv="INTERPOLATION"/> of 1 slot in use} other {<ph id="1" equiv="INTERPOLATION"/> of <ph id="2" equiv="INTERPOLATION_1"/> slots in use}}</source>
@@ -72620,7 +72638,7 @@
     </unit>
     <unit id="malware.controller.checks">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:173,174</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:177,178</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 check in the last hour} other {<ph id="0" equiv="INTERPOLATION"/> checks in the last hour}}</source>
@@ -72629,7 +72647,7 @@
     </unit>
     <unit id="malware.controller.busy">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:181,182</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:185,186</note>
       </notes>
       <segment>
         <source>Busy <ph id="0" equiv="INTERPOLATION" disp="{{ busy() }}"/> of the last hour</source>
@@ -72638,7 +72656,7 @@
     </unit>
     <unit id="malware.controller.per-scan">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:184,185</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:188,189</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ perScan() }}"/> s a check</source>
@@ -72647,7 +72665,7 @@
     </unit>
     <unit id="malware.controller.as-of">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:187</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:191</note>
       </notes>
       <segment>
         <source>as of</source>
@@ -72656,7 +72674,7 @@
     </unit>
     <unit id="malware.controller.paused">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:198,199</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:202,203</note>
       </notes>
       <segment>
         <source>Paused</source>
@@ -72665,7 +72683,7 @@
     </unit>
     <unit id="malware.controller.resting">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:200,202</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:204,206</note>
       </notes>
       <segment>
         <source>Resting</source>
@@ -72674,7 +72692,7 @@
     </unit>
     <unit id="malware.controller.until">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:208,209</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:212,213</note>
       </notes>
       <segment>
         <source>until <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time class=&quot;nowrap&quot; [attr.datetime]=&quot;until&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ until | time: &apos;time&apos; }}"/></pc></source>
@@ -72683,7 +72701,7 @@
     </unit>
     <unit id="malware.controller.advice-head">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:217</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:221</note>
       </notes>
       <segment>
         <source>Add scanner replicas.</source>
@@ -72692,7 +72710,7 @@
     </unit>
     <unit id="malware.controller.waiting">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:221,223</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:225,227</note>
       </notes>
       <segment>
         <source>Waiting</source>
@@ -72701,7 +72719,7 @@
     </unit>
     <unit id="malware.controller.nothing-waits">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:224,226</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:228,230</note>
       </notes>
       <segment>
         <source>Nothing</source>
@@ -72710,7 +72728,7 @@
     </unit>
     <unit id="malware.controller.lane.asked">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:228,230</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:232,234</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 for a download} other {<ph id="0" equiv="INTERPOLATION"/> for a download}}</source>
@@ -72719,7 +72737,7 @@
     </unit>
     <unit id="malware.controller.lane.new">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:231,232</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:235,236</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ c.lanes.new | number }}"/> new</source>
@@ -72728,7 +72746,7 @@
     </unit>
     <unit id="malware.controller.lane.retry">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:234,236</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:238,240</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 to retry} other {<ph id="0" equiv="INTERPOLATION"/> to retry}}</source>
@@ -72737,7 +72755,7 @@
     </unit>
     <unit id="malware.controller.lane.pressure">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:237,238</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:241,242</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ c.lanes.pressure | number }}"/> by scan pressure</source>
@@ -72746,7 +72764,7 @@
     </unit>
     <unit id="malware.queue.pressure">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:271,272</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:275,276</note>
       </notes>
       <segment>
         <source>Scan pressure <ph id="0" equiv="INTERPOLATION" disp="{{ e.pressure | number }}"/> %</source>
@@ -72755,7 +72773,7 @@
     </unit>
     <unit id="malware.queue.checked">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:273</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:277</note>
       </notes>
       <segment>
         <source>checked</source>
@@ -72764,7 +72782,7 @@
     </unit>
     <unit id="malware.queue.due">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:275</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:279</note>
       </notes>
       <segment>
         <source>due</source>
@@ -72773,7 +72791,7 @@
     </unit>
     <unit id="malware.queue.first">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:284,286</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:288,290</note>
       </notes>
       <segment>
         <source>The first <ph id="0" equiv="INTERPOLATION" disp="{{ c.queue.length }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ waiting() | number }}"/>.</source>
@@ -72782,7 +72800,7 @@
     </unit>
     <unit id="malware.queue.heading">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:355</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:359</note>
       </notes>
       <segment>
         <source>Queue by scan pressure</source>
@@ -72791,7 +72809,7 @@
     </unit>
     <unit id="malware.queue.col.file">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:363</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:367</note>
       </notes>
       <segment>
         <source>File</source>
@@ -72800,7 +72818,7 @@
     </unit>
     <unit id="malware.queue.col.why">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:366</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:370</note>
       </notes>
       <segment>
         <source>Why it is due</source>
@@ -72809,7 +72827,7 @@
     </unit>
     <unit id="malware.queue.col.why-help">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:368</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:372</note>
       </notes>
       <segment>
         <source>Downloads that wait come first, then new files, then retries, then rechecks by scan pressure: how much newer today&apos;s signatures are and how often the file was downloaded since. A recheck is due at 100 %.</source>
@@ -72818,7 +72836,7 @@
     </unit>
     <unit id="malware.advice.checks-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:386</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:390</note>
       </notes>
       <segment>
         <source>1 check waits</source>
@@ -72827,7 +72845,7 @@
     </unit>
     <unit id="malware.advice.checks">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:386</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:390</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count(a.waiting)"/> checks wait</source>
@@ -72836,7 +72854,7 @@
     </unit>
     <unit id="malware.advice.hours-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:387</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:391</note>
       </notes>
       <segment>
         <source>about 1 hour of work</source>
@@ -72845,7 +72863,7 @@
     </unit>
     <unit id="malware.advice.hours">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:387</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:391</note>
       </notes>
       <segment>
         <source>about <ph id="0" equiv="hours" disp="hours"/> hours of work</source>
@@ -72854,7 +72872,7 @@
     </unit>
     <unit id="malware.advice.slots-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:390</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:394</note>
       </notes>
       <segment>
         <source>for the 1 slot, busy <ph id="0" equiv="busy" disp="busy"/> of the last hour</source>
@@ -72863,7 +72881,7 @@
     </unit>
     <unit id="malware.advice.slots">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:391</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:395</note>
       </notes>
       <segment>
         <source>for the <ph id="0" equiv="count" disp="count(capacity)"/> slots, busy <ph id="1" equiv="busy" disp="busy"/> of the last hour</source>
@@ -72872,7 +72890,7 @@
     </unit>
     <unit id="malware.advice.each-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:392</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:396</note>
       </notes>
       <segment>
         <source>of 1 slot</source>
@@ -72881,7 +72899,7 @@
     </unit>
     <unit id="malware.advice.each">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:392</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:396</note>
       </notes>
       <segment>
         <source>of <ph id="0" equiv="count" disp="count(a.slotsEach)"/> slots</source>
@@ -72890,7 +72908,7 @@
     </unit>
     <unit id="malware.advice.more-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:395</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:399</note>
       </notes>
       <segment>
         <source>About 1 more replica <ph id="0" equiv="each" disp="each"/> clears them within an hour.</source>
@@ -72899,7 +72917,7 @@
     </unit>
     <unit id="malware.advice.more">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:396</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:400</note>
       </notes>
       <segment>
         <source>About <ph id="0" equiv="count" disp="count(a.more)"/> more replicas <ph id="1" equiv="each" disp="each"/> clear them within an hour.</source>
@@ -72908,7 +72926,7 @@
     </unit>
     <unit id="malware.advice.load">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:397</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:401</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="checks" disp="checks"/>, <ph id="1" equiv="work" disp="work"/> <ph id="2" equiv="slots" disp="slots"/>. <ph id="3" equiv="more" disp="more"/></source>
@@ -72917,7 +72935,7 @@
     </unit>
     <unit id="malware.queue.count-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:408</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:412</note>
       </notes>
       <segment>
         <source>1 file listed here, the next to be checked</source>
@@ -72926,7 +72944,7 @@
     </unit>
     <unit id="malware.queue.count">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:408</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:412</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> files listed here, the next to be checked</source>
@@ -102758,9 +102776,18 @@
         <target>clamd antwortet nicht</target>
       </segment>
     </unit>
-    <unit id="scanners.reason.analyser">
+    <unit id="scanners.reason.disk">
       <notes>
         <note category="location">src/app/shared/scanner/scanner-replicas.ts:23</note>
+      </notes>
+      <segment>
+        <source>Disk full or failing</source>
+        <target>Platte voll oder gestört</target>
+      </segment>
+    </unit>
+    <unit id="scanners.reason.analyser">
+      <notes>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:25</note>
       </notes>
       <segment>
         <source>Analyser does not run</source>
@@ -102769,7 +102796,7 @@
     </unit>
     <unit id="scanners.reason.certificate">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:25</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:27</note>
       </notes>
       <segment>
         <source>Certificate not loaded</source>
@@ -102778,7 +102805,7 @@
     </unit>
     <unit id="scanners.reason.spool">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:27</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:29</note>
       </notes>
       <segment>
         <source>Spool not writable</source>
@@ -102787,7 +102814,7 @@
     </unit>
     <unit id="scanners.reason.starting">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:29</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:31</note>
       </notes>
       <segment>
         <source>Still starting</source>
@@ -102796,7 +102823,7 @@
     </unit>
     <unit id="scanners.reason.seed">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:31</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:33</note>
       </notes>
       <segment>
         <source>Seed not finished yet</source>
@@ -102805,7 +102832,7 @@
     </unit>
     <unit id="scanners.none.reporting">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:103,104</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:105,106</note>
       </notes>
       <segment>
         <source>No replica of <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc> has reported itself, so no <ph id="2" equiv="INTERPOLATION_1" disp="{{ g.tool }}"/> scanner is known to run.</source>
@@ -102814,7 +102841,7 @@
     </unit>
     <unit id="scanners.none.unverified">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:107,108</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:109,110</note>
       </notes>
       <segment>
         <source>The replicas of <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc> are not listed: without TLS, or without the name of their certificate, the scan listener cannot tell their kind.</source>
@@ -102823,7 +102850,7 @@
     </unit>
     <unit id="scanners.none.updater">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:115,116</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:117,118</note>
       </notes>
       <segment>
         <source>This installation runs no <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc></pc> pod: no <ph id="3" equiv="INTERPOLATION_1" disp="{{ g.tool }}"/> updater is configured (<pc id="4" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="5" equiv="INTERPOLATION_2" disp="{{ urlKey() }}"/></pc> is empty).</source>
@@ -102832,7 +102859,7 @@
     </unit>
     <unit id="scanners.none.none">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:117,118</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:119,120</note>
       </notes>
       <segment>
         <source>This installation runs no <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc></pc> pod: no <ph id="3" equiv="INTERPOLATION_1" disp="{{ g.tool }}"/> scanner is configured (<pc id="4" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="5" equiv="INTERPOLATION_2" disp="{{ urlKey() }}"/></pc> is empty).</source>
@@ -102841,7 +102868,7 @@
     </unit>
     <unit id="scanners.none.off">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:122,123</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:124,125</note>
       </notes>
       <segment>
         <source>No replica of <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc> is listed.</source>
@@ -102850,7 +102877,7 @@
     </unit>
     <unit id="scanners.updater.daily">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:154</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:156</note>
       </notes>
       <segment>
         <source>daily built</source>
@@ -102859,7 +102886,7 @@
     </unit>
     <unit id="scanners.slots-value">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:167,168</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:169,170</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ r.slots.inUse }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ r.slots.total }}"/></source>
@@ -102868,7 +102895,7 @@
     </unit>
     <unit id="scanners.db.current">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:216,217</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:218,219</note>
       </notes>
       <segment>
         <source>Database in use</source>
@@ -102877,7 +102904,7 @@
     </unit>
     <unit id="scanners.db.built">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:218</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:220</note>
       </notes>
       <segment>
         <source>built</source>
@@ -102886,7 +102913,7 @@
     </unit>
     <unit id="scanners.db.older">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:222,223</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:224,225</note>
       </notes>
       <segment>
         <source>Older database</source>
@@ -102895,7 +102922,7 @@
     </unit>
     <unit id="scanners.db.none">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:225,226</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:227,228</note>
       </notes>
       <segment>
         <source>No database yet</source>
@@ -102904,7 +102931,7 @@
     </unit>
     <unit id="scanners.state.lost">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:234,235</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:236,237</note>
       </notes>
       <segment>
         <source>Lost</source>
@@ -102913,7 +102940,7 @@
     </unit>
     <unit id="scanners.state.ready">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:238,239</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:240,241</note>
       </notes>
       <segment>
         <source>Ready</source>
@@ -102922,7 +102949,7 @@
     </unit>
     <unit id="scanners.state.starting">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:241,243</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:243,245</note>
       </notes>
       <segment>
         <source>Starting</source>
@@ -102931,7 +102958,7 @@
     </unit>
     <unit id="scanners.state.draining">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:244,246</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:246,248</note>
       </notes>
       <segment>
         <source>Draining</source>
@@ -102940,7 +102967,7 @@
     </unit>
     <unit id="scanners.state.unready">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:247,249</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:249,251</note>
       </notes>
       <segment>
         <source>Unready</source>
@@ -102949,7 +102976,7 @@
     </unit>
     <unit id="scanners.col.pod-database">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:402</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:404</note>
       </notes>
       <segment>
         <source>Database</source>
@@ -102958,7 +102985,7 @@
     </unit>
     <unit id="scanners.col.pod-database-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:403</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:405</note>
       </notes>
       <segment>
         <source>The advisory database the pod detects with. Database in use: the one Quader uses now, with how long ago it was built. Older database: the pod is still loading the one in use, which takes under a minute, or its container database cannot load it; that container&apos;s log says why. No database yet: the pod&apos;s first load has not finished.</source>
@@ -102967,7 +102994,7 @@
     </unit>
     <unit id="scanners.caption">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:407</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:409</note>
       </notes>
       <segment>
         <source>Replicas of <ph id="0" equiv="deployment" disp="d"/></source>
@@ -102976,7 +103003,7 @@
     </unit>
     <unit id="scanners.fold">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:413</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:415</note>
       </notes>
       <segment>
         <source>Replicas of <ph id="0" equiv="deployment" disp="d"/> (<ph id="1" equiv="count" disp="n"/>)</source>
@@ -102985,8 +103012,8 @@
     </unit>
     <unit id="scanners.col.name">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:425</note>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:443</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:427</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:445</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -102995,7 +103022,7 @@
     </unit>
     <unit id="scanners.col.node">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:426</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:428</note>
       </notes>
       <segment>
         <source>Node</source>
@@ -103004,7 +103031,7 @@
     </unit>
     <unit id="scanners.col.version">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:427</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:429</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -103013,8 +103040,8 @@
     </unit>
     <unit id="scanners.col.state">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:428</note>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:444</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:430</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:446</note>
       </notes>
       <segment>
         <source>State</source>
@@ -103023,7 +103050,7 @@
     </unit>
     <unit id="scanners.col.since">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:431</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:433</note>
       </notes>
       <segment>
         <source>State changed</source>
@@ -103032,7 +103059,7 @@
     </unit>
     <unit id="scanners.col.since-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:432</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:434</note>
       </notes>
       <segment>
         <source>When the replica entered the state it shows, or the reason beside it changed.</source>
@@ -103041,7 +103068,7 @@
     </unit>
     <unit id="scanners.col.heartbeat">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:435</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:437</note>
       </notes>
       <segment>
         <source>Heartbeat</source>
@@ -103050,9 +103077,9 @@
     </unit>
     <unit id="scanners.col.tool">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:437</note>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:438</note>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:445</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:439</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:440</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:447</note>
       </notes>
       <segment>
         <source>Tool</source>
@@ -103061,7 +103088,7 @@
     </unit>
     <unit id="scanners.col.updater-database">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:451</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:453</note>
       </notes>
       <segment>
         <source>Definitions it holds</source>
@@ -103070,7 +103097,7 @@
     </unit>
     <unit id="scanners.col.database">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:452</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:454</note>
       </notes>
       <segment>
         <source>Signature database</source>
@@ -103079,7 +103106,7 @@
     </unit>
     <unit id="scanners.col.slots">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:459</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:461</note>
       </notes>
       <segment>
         <source>Slots</source>
@@ -103088,7 +103115,7 @@
     </unit>
     <unit id="scanners.col.slots-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:461</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:463</note>
       </notes>
       <segment>
         <source>The scans the replica runs now, of the scans it runs at a time.</source>
@@ -103097,7 +103124,7 @@
     </unit>
     <unit id="scanners.col.calls">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:469</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:471</note>
       </notes>
       <segment>
         <source>Working on</source>
@@ -103106,7 +103133,7 @@
     </unit>
     <unit id="scanners.col.calls-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:470</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:472</note>
       </notes>
       <segment>
         <source>What the replica checks now, by its own report, and for how long.</source>

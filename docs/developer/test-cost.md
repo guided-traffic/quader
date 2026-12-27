@@ -7852,3 +7852,19 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/proxy` | `TestR_REPO_041_ACutClientsNextRequestFetchesAnew` (2 cases) | 0.16 s | two transfers of 256 KiB, one more in the second case | about 0.2 s in the job "unit tests" |
 
 No client and no end-to-end case. With 25 formats nothing grows: the engine knows no format.
+
+## 390. What a scanner's full disk and one scanner's refusal add (GAP-16, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/clamd` | `TestR_MAL_007_ATemporaryFileClamdCannotWriteIsItsDisk` | 0.5 s, the wait for a refusal of the last bytes | streams of up to 192 KiB of zeros | none measurable |
+| Unit, `internal/malware/scanner` | `TestR_MAL_005_AFullDiskOfTheScannerIsNoFailedScan` | 0.7 s, for the same wait | the same | none measurable |
+| Unit, `internal/malware/job` | `TestR_MAL_010_OneScannersRefusalPutsNoSetBack`; one row more in the table of `TestR_MAL_038_AFailingReplicaRestsAndItsCallGoesElsewhere` | 0.01 s | none | none measurable |
+| Unit, `internal/malware/database`, `internal/app` | `TestR_MAL_010_ARefusalOfOneScannerIsTold`, a case of the loader's test, `TestR_MAL_010_AnotherScannerThatCanScan` | under 0.01 s | containers of a few hundred bytes | none measurable |
+| Unit, `web/` | assertions in two cases of the specs of the settings page and the scanners' table | under 0.01 s | none | none measurable |
+
+No integration, no client and no end-to-end case. With 25 formats nothing grows: a call says nothing of a format. What the pinned ClamAV
+1.5.5 answers on a full volume was a measurement, run once on volumes of 40 MiB: its texts are in `clamd.go`, and `Client.Room` told the
+full, the small and the freed volume apart in under 0.4 s each.

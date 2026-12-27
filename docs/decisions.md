@@ -21636,10 +21636,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-173 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+175 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 173 questions</summary>
+<summary>Q-MAL: 175 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21816,6 +21816,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-45620](spec/malware-scanning.md#q-mal-45620--a-keras-file-is-malicious-by-a-layer-that-carries-code) | A Keras file is malicious by a layer that carries code | Decided by the development agent on 2026-12-27 in building package GAP-26 | (a) Either class name makes the file malicious; (d) Clean and never whole | — |
 | [Q-MAL-52450](spec/malware-scanning.md#q-mal-52450--a-file-in-an-archive-is-checked-as-one-that-lies-open-and-counts-only-where-it-is-malicious) | A file in an archive is checked as one that lies open, and counts only where it is malicious | Decided by the development agent on 2026-12-27 in building package GAP-27 | (a) Only a malicious one decides; anything else leaves the blob to ClamAV; (c) Two archives, one in the other; (f) The settings of the scanner (`max_uncompressed_size`, `max_entries`), an opcode bound of the archives' own and three quarters of the deadline; past one ClamAV's verdict stands; (h) In the worker's model check | — |
 | [Q-MAL-52460](spec/malware-scanning.md#q-mal-52460--a-zip-of-stored-members-is-split-as-a-tar-is) | A zip of stored members is split as a tar is | Decided by the development agent on 2026-12-27 in building package GAP-27 | (a) The split of R-MAL-046, by the zip's directory, with a word in the call that the ranges are a zip's; (d) Only one that every reader reads the same way: one directory, one name a member, no overlap, local headers that agree | — |
+| [Q-MAL-59570](spec/malware-scanning.md#q-mal-59570--a-clamd-that-cannot-write-its-temporary-files-is-a-full-disk-of-its-replica) | A `clamd` that cannot write its temporary files is a full disk of its replica | Decided by the development agent on 2026-12-27 in building package GAP-16 | (a) `clamd`'s text; for a file of an unpacking also whether the volume has the room one call may need, asked of `clamd` itself; (d) `503` `scanner_disk_failed`: it rests, the call goes to another at once; the pod is not ready (reason `disk`) and takes no call until a small file, tried every 30 seconds, is written | — |
+| [Q-MAL-59580](spec/malware-scanning.md#q-mal-59580--two-scanners-or-the-only-one-put-a-signature-set-back) | Two scanners, or the only one, put a signature set back | Decided by the development agent on 2026-12-27 in building package GAP-16 | (a) A second scanner's refusal of the same version within 15 minutes, or the refusal of the only scanner that can scan; (d) Its loader ends its `clamd`, as before, and tries the set again after ten minutes; it rests meanwhile, its calls go to the others, and the audit log names it | — |
 
 </details>
 

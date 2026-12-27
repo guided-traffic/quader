@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/cluster"
@@ -9,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/malware"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/observability/health"
 	"github.com/guided-traffic/quader/internal/vuln/report"
 )
 
@@ -99,4 +101,44 @@ func (p scannerPresence) MalwareEngine(ctx context.Context) (string, error) {
 		}
 	}
 	return newest, nil
+}
+
+// unreadyCounts is how long a malware scanner that stopped being ready still counts as one that can scan: longer than its loader waits for
+// clamd to load a signature set, which holds clamd's answers and so the readiness.
+const unreadyCounts = 10 * time.Minute
+
+// OtherMalwareScanner tells whether a malware scanner other than the replica named instance can scan (the scan controller's Others,
+// Q-MAL-59580), by the replicas' reports: one statement over scanner_replica, read when a scanner refuses the signature set in use.
+func (p scannerPresence) OtherMalwareScanner(ctx context.Context, instance string) (bool, error) {
+	db := p.a.database()
+	if db == nil {
+		return false, nil
+	}
+	var rows []cluster.ScannerReplica
+	if err := db.Read(ctx, func(c q.DBTX) (err error) {
+		rows, err = cluster.ListScannerReplicas(ctx, c, p.a.cfg.System)
+		return err
+	}); err != nil {
+		return false, err
+	}
+	return otherScanner(rows, instance, time.Now()), nil
+}
+
+// otherScanner tells whether the rows name a malware scanner besides instance that reports itself, is not stopping, holds a signature set,
+// and is ready or was within unreadyCounts. One that never loaded a set does not count: it may wait for the very set that is refused. A
+// refusal without a name is one of the rows itself.
+func otherScanner(rows []cluster.ScannerReplica, instance string, now time.Time) bool {
+	n := 0
+	for _, r := range rows {
+		if r.Kind != string(gen.ScannerKindKindClamav) || r.Lost || r.DatabaseVersion == "" || r.Name == instance {
+			continue
+		}
+		if r.State == string(health.StateReady) || (r.State != string(health.StateDraining) && now.Sub(r.StateSince) < unreadyCounts) {
+			n++
+		}
+	}
+	if instance == "" {
+		n--
+	}
+	return n > 0
 }
