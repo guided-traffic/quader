@@ -13,35 +13,34 @@ SR-002 as signed backups (Ed25519 and ML-DSA-65, both required; the key in the b
 fills (`backup.signing.existingSecret`, made with `quader backup keygen`), and a backup no trusted key signed is refused from
 then on.
 
-**Chain 45 lands eight packages in eleven commits**, four of
-[plans/gaps-plan.md](plans/gaps-plan.md#read-against-main-on-2026-12-25) and four beside them: GAP-38 (the development stack's
-object store has a login per role), GAP-65 (the readers of every format are fuzzed every night at a fixed cost),
-SRF-GOCOPYRECORD-1 (a copied Go version's verification names its checksum database), SRF-APICOPYUPSTREAM-1 (a copy or a restore
-that must first ask an upstream becomes a job), SRF-SCANMEMPEAK-1 (the malware scanner's memory limit fits its slots), GAP-26
-(the model check reads NumPy and Keras files and the chat templates of GGUF files), GAP-3 (a restore keeps npm's tags and
-deprecations and NuGet's unlisted versions) and SRF-COPYFETCHSIDE-1 (a copy whose fetch fails says whose failure it was). It
-stands on chain 44, which is on `main` since 09:06:07 on 2026-12-27 with 10 commits and came out as v0.410.0 ([section
-3](#3--findings-of-tests-and-ci)). After chain 45 come, in this order:
+**Chain 46 lands five packages in seven commits**, two of
+[plans/gaps-plan.md](plans/gaps-plan.md#read-against-main-on-2026-12-25) and three beside them: SRF-UPGRADERELEASETEST-1 (a test
+of the upgrade from the published release), SRF-FIRSTCLIENTPACE-1 (a slow first client no longer sets the pace of a fetch),
+GAP-17 in two parts (what a Terraform remote fetches from a Git server is checked with a hash that notices a made-up collision,
+an address that has ended is asked for again, and each source key takes a list of what it may read), GAP-27 (a model packed in
+an archive is checked) and SRF-PYPICOPYSIDE-1 (a copy out of a PyPI remote says whose failure a stale page was). It stands on
+chain 45, which is on `main` since 11:32 on 2026-12-27 with 11 commits and came out as v0.410.1 ([section
+3](#3--findings-of-tests-and-ci)). After chain 46 come, in this order:
 
-1. in work: SRF-PYPICOPYSIDE-1 (a copy out of a PyPI remote says whose failure a stale page was), GAP-27 (a pickle inside an
-   archive is judged) and GAP-17b (the source keys a Terraform remote accepts, with their field). Built, and landing with the
-   next chain: SRF-FIRSTCLIENTPACE-1 (a slow first client no longer sets the pace of a fetch), GAP-17a (what a Terraform remote
-   fetches from a Git server is checked with a hash that notices a made-up collision) and SRF-UPGRADERELEASETEST-1 (a test of
-   the upgrade from the published release, proven by its run in the pipeline). Built and waiting for his look: GAP-100 (the page
-   of an Ansible role shows its minimum version, platforms, licence and entry points) and SRF-ANCHOREXPIRY-1 (the expiry of a
-   trust anchor);
-2. waiting for a builder: SRF-INSTALLSCRIPTS-1, once GAP-100 has landed; and SRF-ENTRIESMEASURE-1, which is free. What each
-   builds stands in its frame, and what is his to reverse in section 4;
+1. in work: GAP-29 (an advisory above the size bound still blocks, and a lost worker is a failure of its sync), GAP-30 (the
+   block of an image and its release) and GAP-19 (what a NuGet and a pub remote answer). Built, and landing with the next chain:
+   SRF-FETCHSLOTSHARE-1 (one caller has a part of what a remote fetches at a time), whose end-to-end test runs in the pipeline
+   first, and GAP-61 (`gem yank --platform` yanks one platform, and the connection test asks the index host). Built and waiting
+   for his look: GAP-100 (the page of an Ansible role shows its minimum version, platforms, licence and entry points) and
+   SRF-ANCHOREXPIRY-1 (the expiry of a trust anchor);
+2. waiting for a builder: GAP-16 (the malware scanner at a refused definition set and a full disk), which is built on chain 46;
+   SRF-INSTALLSCRIPTS-1, once GAP-100 has landed; and SRF-ENTRIESMEASURE-1, which is free. What each builds stands in its frame,
+   and what is his to reverse in section 4;
 3. decided later: GAP-53, once SRF-FORMATCACHE-1 has landed, and SRF-SPARSECHECK-1, for which SRF-ZIPMEMBERKINDS-1 waits;
 4. [the order of the plan](plans/security-fixes-plan.md#the-order-of-the-follow-ups), and the lanes of
    [plans/gaps-plan.md](plans/gaps-plan.md#read-against-main-on-2026-12-25).
 
-**The owner's installation** runs v0.410.0 (chain 44; read on the installation at 09:48 on 2026-12-27: both charts at 0.410.0
-and ready, 11 pods of Quader and 2 of the Bastion on v0.410.0, no restart, the upgrade's job succeeded; no screen of it was
-looked at): **319 of the 329 findings are fixed there.** Setting `image.tag` alone on a released chart changes only the name;
-the digest still decides what is pulled. How the card "Version" looks on his dashboard only he can see. **To check on it, on his
-word:** whether `user_identity` holds a row of the local administrator (SR-001's builder: a hit would mean the flaw was used or
-tried; the new trigger refuses new rows only). It needs a query in his database, so it is named to him first.
+**The owner's installation** runs v0.410.1 (chain 45; read on the installation at 12:24 on 2026-12-27: both charts at 0.410.1
+and ready, every pod of Quader on v0.410.1, no restart, the upgrade's job succeeded; no screen of it was looked at): **319 of
+the 329 findings are fixed there.** Setting `image.tag` alone on a released chart changes only the name; the digest still
+decides what is pulled. How the card "Version" looks on his dashboard only he can see. **To check on it, on his word:** whether
+`user_identity` holds a row of the local administrator (SR-001's builder: a hit would mean the flaw was used or tried; the new
+trigger refuses new rows only). It needs a query in his database, so it is named to him first.
 
 **What changed on his installation without him:** v0.402.0's chart refuses a worker limit below 1393Mi with his values. The
 development agent raised that limit from 1Gi to 1536Mi, the chart's new default, in his deployment repository at 01:09 on
@@ -69,45 +68,47 @@ has installed the PostgreSQL extension `fuzzystrmatch`; large copies and moves w
 of its own; and a stored malware verdict takes the new depth and the new kinds at the file's next scan. **Since v0.410.0
 there:** migration 00377 has added a table and a column for the sign-in. His values name the Secret of the local administrator,
 so the chart keeps that account on (read in the rendered configuration) and nothing is to be set; they set no further endpoint
-and no user sync, so GAP-33 changes nothing there (read in his values on 2026-12-27). **What waits for it:** chain 45. With it
-the two pods of his malware scanner roll once and their own container's memory limit rises from 1Gi to 1536Mi; its request does
-not change, and his values set neither the limit nor the slots (read on 2026-12-27).
+and no user sync, so GAP-33 changes nothing there (read in his values on 2026-12-27). **Since v0.410.1 there:** migration 00378
+has run, the two pods of his malware scanner rolled once, and their own container's memory limit is 1536Mi where it was 1Gi; his
+values set neither the limit nor the slots (read on 2026-12-27). **What waits for it:** chain 46, which has no migration and
+nothing to set.
 
 **Planned on 2026-12-23** (the owner: "Lass uns gleich die nächsten Finding-fixes planen"):
 [plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49 packages (about 52
 builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds. Its queue
 runs on his word of the same day ("Option A, immer … high agenten": the free slot takes the next package, its builder at effort
 high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); three hundred and
-fifty-one packages have landed. **The list is through: every finding that gets a fix is fixed, 319 of the 329.** Of the other
+fifty-four packages have landed. **The list is through: every finding that gets a fix is fixed, 319 of the 329.** Of the other
 ten, 8 are written down as gaps (SR-075, SR-082, SR-097, SR-121, SR-134, SR-140, SR-178, SR-256) and 2 do not hold (SR-099,
 SR-241). What is left are the follow-ups the builders reported and what is found on the way. By his words of 2026-12-25 all of
 it is built, before anything else starts
-([decisions.md](decisions.md#2026-12-25--everything-found-on-the-way-is-planned-and-built-the-whole-list-first)): 382 rows, in
+([decisions.md](decisions.md#2026-12-25--everything-found-on-the-way-is-planned-and-built-the-whole-list-first)): 391 rows, in
 36 bundles and the decided packages beside them, in [one order](plans/security-fixes-plan.md#the-order-of-the-follow-ups). Since
 the same day the packages of [plans/gaps-plan.md](plans/gaps-plan.md) belong to this run as well (item 6 below, "Item 9");
 GAP-49, GAP-23, GAP-50, GAP-39, GAP-90, GAP-13, GAP-14, GAP-18, GAP-21, GAP-98, GAP-99, GAP-37, GAP-7, GAP-10, GAP-36, GAP-41,
-GAP-35, GAP-74, GAP-12, GAP-6, GAP-24, GAP-25, GAP-15, GAP-67, GAP-33, GAP-9, GAP-38, GAP-65, GAP-26 and GAP-3 have landed, the
-triage of 2026-12-26 added eight and his answers of the same day three, and 69 are left. By his word of 2026-12-24 ("löse die
-Findings") the packages that close findings went first; the 59 Info findings still open were decided that day: 45 get a fix in
-31 packages ([the plan](plans/security-fixes-plan.md#the-info-findings)) and 11 ride with a package that exists, all landed, 3
-are closed by documentation, all written, and no question of them waits for him. Their options are decided before a builder
-starts, by his word of the same day ("Versuche die richtige Option für unsere Software selbstständig zu finden, wenn es nicht
-offensichtlich ist, komm mit den Fragen auf mich zu"): by an agent on the model he named for deciding, built by one on the model
-he named for building ([the decisions](plans/security-fixes-plan.md#the-decisions)); no question of the Medium findings waits
-for him. **The 154 Low findings no package took** were assessed by one agent and decided by a second on 2026-12-23, by his word
-of that day: 137 are fixed, in 92 packages of [the plan](plans/security-fixes-plan.md#the-low-findings), all landed; 11 are
-documented, all written, 5 ride with a package of the first queue, all landed, and 1 falls (SR-241). No question of them is
-open; his answers of 2026-12-23: SR-226 "Option b" (SRL-ORIGIN-1, SRL-ORIGIN-2), SR-145 "Option A passt für mich"
-(SRL-SIGNKEY-1), SR-186 "7 Tage für Go-Module und GitHub Actions", "Ja, 7 Tage auch für Go-Version und versions.env Pins" and
-"Option A" for the pins without a release date (SRL-RENOVATE-1, landed); he released SRL-PROJECTREAD-1's screens with "Vorschau
-Projektnamen freigeben" and SRF-COPY-1's dialog with "Vorschau Kopieren-Dialog freigeben", and on 2026-12-24, with "Vorschauen
-ICON-3, KEEP-1 und EROFS-2 freigeben", the icons of projects and repositories, SRF-KEEP-1's key fields and SRF-EROFS-2's label,
-with "Vorschau REPOFILTER-1 freigeben" the empty list of SRL-REPOFILTER-1, with "Vorschau GEMPLATFORM-1 freigeben" how the files
-of a gem are named (SRF-GEMPLATFORM-1), and with "Alles freigegeben" the previews of SRF-PUBWALK-1 with SRF-PUBRATIO-1,
-SRL-AGENT-1, SRF-AGENTEVENT-1, SRL-CLEANQUEUE-1, SRF-GEMSHA1-1 and SRL-LISTTEXT-1. **Since 2026-12-24 no UI change of these
-packages waits for his look** ("Alles freigegeben, jetzt und in Zukunft für das Security Audit. Bitte alle was du unterwegs
-findest bearbeiten aber auch präsentieren."): it is rendered and looked at by the development agent and lands, and what is found
-on the way is worked on and shown to him; the rule holds for the security fixes, not for other UI work. Then, in order:
+GAP-35, GAP-74, GAP-12, GAP-6, GAP-24, GAP-25, GAP-15, GAP-67, GAP-33, GAP-9, GAP-38, GAP-65, GAP-26, GAP-3, GAP-17 and GAP-27
+have landed, the triage of 2026-12-26 added eight and his answers of the same day three, and 67 are left. By his word of
+2026-12-24 ("löse die Findings") the packages that close findings went first; the 59 Info findings still open were decided that
+day: 45 get a fix in 31 packages ([the plan](plans/security-fixes-plan.md#the-info-findings)) and 11 ride with a package that
+exists, all landed, 3 are closed by documentation, all written, and no question of them waits for him. Their options are decided
+before a builder starts, by his word of the same day ("Versuche die richtige Option für unsere Software selbstständig zu finden,
+wenn es nicht offensichtlich ist, komm mit den Fragen auf mich zu"): by an agent on the model he named for deciding, built by
+one on the model he named for building ([the decisions](plans/security-fixes-plan.md#the-decisions)); no question of the Medium
+findings waits for him. **The 154 Low findings no package took** were assessed by one agent and decided by a second on
+2026-12-23, by his word of that day: 137 are fixed, in 92 packages of [the plan](plans/security-fixes-plan.md#the-low-findings),
+all landed; 11 are documented, all written, 5 ride with a package of the first queue, all landed, and 1 falls (SR-241). No
+question of them is open; his answers of 2026-12-23: SR-226 "Option b" (SRL-ORIGIN-1, SRL-ORIGIN-2), SR-145 "Option A passt für
+mich" (SRL-SIGNKEY-1), SR-186 "7 Tage für Go-Module und GitHub Actions", "Ja, 7 Tage auch für Go-Version und versions.env Pins"
+and "Option A" for the pins without a release date (SRL-RENOVATE-1, landed); he released SRL-PROJECTREAD-1's screens with
+"Vorschau Projektnamen freigeben" and SRF-COPY-1's dialog with "Vorschau Kopieren-Dialog freigeben", and on 2026-12-24, with
+"Vorschauen ICON-3, KEEP-1 und EROFS-2 freigeben", the icons of projects and repositories, SRF-KEEP-1's key fields and
+SRF-EROFS-2's label, with "Vorschau REPOFILTER-1 freigeben" the empty list of SRL-REPOFILTER-1, with "Vorschau GEMPLATFORM-1
+freigeben" how the files of a gem are named (SRF-GEMPLATFORM-1), and with "Alles freigegeben" the previews of SRF-PUBWALK-1 with
+SRF-PUBRATIO-1, SRL-AGENT-1, SRF-AGENTEVENT-1, SRL-CLEANQUEUE-1, SRF-GEMSHA1-1 and SRL-LISTTEXT-1. **Since 2026-12-24 no UI
+change of these packages waits for his look** ("Alles freigegeben, jetzt und in Zukunft für das Security Audit. Bitte alle was
+du unterwegs findest bearbeiten aber auch präsentieren."): it is rendered and looked at by the development agent and lands, and
+what is found on the way is worked on and shown to him; the rule holds for the security fixes, not for other UI work. Then, in
+order:
 
 - **KEY-LIST** (the owner, 2026-12-23: "KEY-LIST soll in der nächsten Session umgesetzt werden"): a backup asks only for the keys it needs.
   Read in the code on 2026-12-23:
@@ -150,44 +151,44 @@ on the way is worked on and shown to him; the rule holds for the security fixes,
 - Then the other follow-ups of item 7.
 - **Item 9** belongs to the current run since the owner's word of 2026-12-25 (item 6 below).
 - **Free identifiers:** the next are Q-ARCH from 1603 (1591, 1592 and 1595 are free below it; 1680 to 1683, 1710, 1960, 2670,
-  4300, 5540, 7330, 7331, 10760 to 10763, 10800, 14990, 20740, 26810, 33160 and 33440 are used), H from 5150 (5114 is reserved
-  for GAP-100 and 5145 for SRF-FIRSTCLIENTPACE-1, which are built and have not landed, 5147 for SRF-PYPICOPYSIDE-1, 5148 for
-  GAP-27 and 5149 for GAP-17b, which are in work; 5028, 5036, 5040, 5043, 5051, 5053, 5056, 5057, 5066, 5067, 5069, 5071 to
-  5080, 5084, 5087, 5088, 5090, 5092, 5093, 5095, 5097, 5106, 5108, 5113, 5115, 5116, 5119, 5122, 5123, 5125, 5127, 5130 to
-  5139, 5141, 5143, 5144, 5146, 4999, 5003, 5004, 5006, 5008, 5009, 5011 and 5014 are free below it), Q-HA from 592 (1100, 1101,
+  4300, 5540, 7330, 7331, 10760 to 10763, 10800, 14990, 20740, 26810, 33160 and 33440 are used), H from 5155 (5114 is reserved
+  for GAP-100 and 5150 for SRF-FETCHSLOTSHARE-1, which are built and have not landed, 5151 for GAP-29, 5153 for GAP-30 and 5154
+  for GAP-19, which are in work; 5028, 5036, 5040, 5043, 5051, 5053, 5056, 5057, 5066, 5067, 5069, 5071 to 5080, 5084, 5087,
+  5088, 5090, 5092, 5093, 5095, 5097, 5106, 5108, 5113, 5115, 5116, 5119, 5122, 5123, 5125, 5127, 5130 to 5139, 5141, 5143,
+  5144, 5146 to 5149, 5152, 4999, 5003, 5004, 5006, 5008, 5009, 5011 and 5014 are free below it), Q-HA from 592 (1100, 1101,
   2130, 2131, 3800, 4320, 4960, 8270, 12860 and 19320 are used), Q-BAK from 155 (190 to 192, 900, 1970, 1971 and 8520 are used),
   Q-NUGET from 269 (268 is free below it, 930, 3840, 8150, 13580 and 20170 are used), Q-OLL from 85, Q-UI from 2627 (2720, 3430
   to 3433, 3550, 7500 and 13410 are used), Q-CUR from 347 (345 and 346 are free below it, 440, 1350 and 2660 are used), Q-STOR
   from 875 (871 is free below it, 1220, 1221, 1340 to 1343, 1380, 1381, 1420, 2210, 3800, 8750, 8790, 9110, 9230, 15180, 15190,
   21380, 21500, 21501, 21860, 21870 and 21880 are used), Q-REPO from 748 (810, 811, 1400, 1401, 1440, 2270, 2271, 5220, 5380,
-  8410 to 8413, 8570, 8610, 13400, 13410, 13420, 18850 and 24640 are used), Q-MVN from 65 (850 and 5720 are used), Q-TF from 123
-  (160, 790, 2420 and 8650 are used), Q-VULN from 405 (500, 3850 and 9560 are used), Q-MAL from 180 (1840, 5150, 8780 to 8782,
-  12610, 12620, 16770, 16780, 21410, 21420, 26850, 26860, 26870, 26930, 26970, 32960, 32970, 39080, 39090, 45550, 45600, 45610
-  and 45620 are used), Q-AUTH from 705 (750, 810 to 813, 900, 1290, 1360, 2030, 3980, 8170, 8180, 13850 and 20120 to 20124 are
-  used), Q-CI after 260 (200, 201, 250, 770, 850 and 7080 are used), Q-OPS after 551 (600, 1230, 2260, 5530 and 9800 are used),
-  Q-IMP after 50 (5040 is used), Q-BAS from 606 (850, 851, 1480, 5950, 5951, 6310, 10460 and 15530 to 15533 are used), Q-AGENT
-  from 78, Q-SIG from 543 (610, 620, 1250 to 1252, 2080, 2200 to 2202, 2240 to 2254, 3440, 4040, 8750, 8751, 14380 and 20770 are
-  used), Q-NPM from 143 (140 is free below it, 180, 850, 1830 to 1832, 3460, 7690 and 14280 are used), Q-CARGO from 69 (740,
-  1650, 2760 and 5750 to 5752 are used), Q-VSX from 120 (780, 1690, 2800, 4430 and 9660 to 9663 are used), Q-PYPI after 112 (380
-  is used), Q-HEX after 170 (600 is used), Q-LIM from 316 (660 to 666, 780, 4170, 4171 and 10040 are used), Q-ANS from 181 (180
-  is free below it, 220, 250, 251, 1360, 5390 to 5394, 9940, 14850 and 20240 are used), Q-DEB from 308 (304 to 307 are free
-  below it, 380, 1170, 1320, 1321, 2720, 6670 to 6677, 7390, 11860, 12660, 17210, 17220, 17230 and 23060 to 23062 are used),
-  Q-OCI from 371 (920, 921, 2590 and 5740 are used), Q-RPM from 218 (211 is free below it, 680, 1750, 1870 to 1873, 2900, 4250,
-  6120, 9710, 9830 and, in steps of ten, 13820 to 13860 and 20090 to 20110, and 14500 to 14502 are used), Q-APK from 86 (85 is
-  free below it, 120, 1590 to 1593, 4660 to 4663, 8170, 11840, 11880, 16630, 16631, 22660 and 22661 are used), Q-GEMS from 69
-  (100, 2010 and 5800 are used), Q-CONAN from 84 (81 is free below it, 1190 and 3180 are used), Q-CONDA from 88 (78 is free
-  below it, 1590, 1591 and 4620 are used), Q-PUB from 65 (100, 310, 2380, 2420 and 2421 are used), Q-GO from 47 (350, 780, 781,
-  860, 1770, 3600, 5320, 5321, 10790 to 10792, 16940, 16941, 17100 and 23370 to 23373 are used), Q-HELM from 47 (80, 110, 900,
-  901 and 3810 are used), Q-GENERIC from 54 (3800 and 3801 are used), Q-CRAN from 124 (5270 and 5271 are used), Q-HF from 190
-  (730 to 732, 2440, 3640 and 7510 are used), Q-API from 653 (641 to 649 are free below it, 1160, 1240, 1400 to 1402, 2110,
-  7100, 7500, 7501, 13410 and 13411 are used), Q-AUTHZ from 474 (471 is free below it, 540, 541, 550, 1140 to 1142, 1180, 1220
-  and 1300 are used), ADR from 928, migrations from 00379 (the next to land takes it). Q-EP-3280, Q-EP-6670, Q-EP-11780 and
-  Q-EP-18010 are used. Builders at work leave a distance of tens above the highest number, so a prefix can have gaps; look
-  before taking one. What the security fixes left unused below those stands in
-  [security-fixes-plan.md](plans/security-fixes-plan.md#in-work). Unused from before: Q-ARCH-1520, 1521, 1525, 1527, 1538, 1540,
-  1547, 1552 and 1553, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, H-4712, H-4713,
-  H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, H-4741, H-4745, H-4746, H-4748, H-4752, Q-OCI-363, Q-UI-2549,
-  Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
+  8410 to 8413, 8570, 8610, 13400, 13410, 13420, 18850, 24640, 31350, 31360, 31370 and 31380 are used), Q-MVN from 65 (850 and
+  5720 are used), Q-TF from 123 (160, 790, 2420, 8650, 15400, 15410, 15420, 22290 and 22300 are used), Q-VULN from 405 (500,
+  3850 and 9560 are used), Q-MAL from 180 (1840, 5150, 8780 to 8782, 12610, 12620, 16770, 16780, 21410, 21420, 26850, 26860,
+  26870, 26930, 26970, 32960, 32970, 39080, 39090, 45550, 45600, 45610, 45620, 52450 and 52460 are used), Q-AUTH from 705 (750,
+  810 to 813, 900, 1290, 1360, 2030, 3980, 8170, 8180, 13850 and 20120 to 20124 are used), Q-CI after 260 (200, 201, 250, 770,
+  850 and 7080 are used), Q-OPS after 551 (600, 1230, 2260, 5530 and 9800 are used), Q-IMP after 50 (5040 is used), Q-BAS from
+  606 (850, 851, 1480, 5950, 5951, 6310, 10460 and 15530 to 15533 are used), Q-AGENT from 78, Q-SIG from 543 (610, 620, 1250 to
+  1252, 2080, 2200 to 2202, 2240 to 2254, 3440, 4040, 8750, 8751, 14380 and 20770 are used), Q-NPM from 143 (140 is free below
+  it, 180, 850, 1830 to 1832, 3460, 7690 and 14280 are used), Q-CARGO from 69 (740, 1650, 2760 and 5750 to 5752 are used), Q-VSX
+  from 120 (780, 1690, 2800, 4430 and 9660 to 9663 are used), Q-PYPI after 112 (380 and 7170 are used), Q-HEX after 170 (600 is
+  used), Q-LIM from 316 (660 to 666, 780, 4170, 4171 and 10040 are used), Q-ANS from 181 (180 is free below it, 220, 250, 251,
+  1360, 5390 to 5394, 9940, 14850 and 20240 are used), Q-DEB from 308 (304 to 307 are free below it, 380, 1170, 1320, 1321,
+  2720, 6670 to 6677, 7390, 11860, 12660, 17210, 17220, 17230 and 23060 to 23062 are used), Q-OCI from 371 (920, 921, 2590 and
+  5740 are used), Q-RPM from 218 (211 is free below it, 680, 1750, 1870 to 1873, 2900, 4250, 6120, 9710, 9830 and, in steps of
+  ten, 13820 to 13860 and 20090 to 20110, and 14500 to 14502 are used), Q-APK from 86 (85 is free below it, 120, 1590 to 1593,
+  4660 to 4663, 8170, 11840, 11880, 16630, 16631, 22660 and 22661 are used), Q-GEMS from 69 (100, 2010 and 5800 are used),
+  Q-CONAN from 84 (81 is free below it, 1190 and 3180 are used), Q-CONDA from 88 (78 is free below it, 1590, 1591 and 4620 are
+  used), Q-PUB from 65 (100, 310, 2380, 2420 and 2421 are used), Q-GO from 47 (350, 780, 781, 860, 1770, 3600, 5320, 5321, 10790
+  to 10792, 16940, 16941, 17100 and 23370 to 23373 are used), Q-HELM from 47 (80, 110, 900, 901 and 3810 are used), Q-GENERIC
+  from 54 (3800 and 3801 are used), Q-CRAN from 124 (5270 and 5271 are used), Q-HF from 190 (730 to 732, 2440, 3640 and 7510 are
+  used), Q-API from 653 (641 to 649 are free below it, 1160, 1240, 1400 to 1402, 2110, 7100, 7500, 7501, 13410 and 13411 are
+  used), Q-AUTHZ from 474 (471 is free below it, 540, 541, 550, 1140 to 1142, 1180, 1220 and 1300 are used), ADR from 928,
+  migrations from 00379 (the next to land takes it). Q-EP-3280, Q-EP-6670, Q-EP-11780 and Q-EP-18010 are used. Builders at work
+  leave a distance of tens above the highest number, so a prefix can have gaps; look before taking one. What the security fixes
+  left unused below those stands in [security-fixes-plan.md](plans/security-fixes-plan.md#in-work). Unused from before:
+  Q-ARCH-1520, 1521, 1525, 1527, 1538, 1540, 1547, 1552 and 1553, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to
+  H-4692, H-4703, H-4706, H-4707, H-4712, H-4713, H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, H-4741, H-4745,
+  H-4746, H-4748, H-4752, Q-OCI-363, Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
    chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
@@ -323,18 +324,18 @@ on the way is worked on and shown to him; the rule holds for the security fixes,
    with chain 71, GAP-49 with chain 30, GAP-23 with chain 31, GAP-50 and GAP-39 with chain 33 GAP-90, GAP-13, GAP-14 and GAP-18
    with chain 35, GAP-21 and GAP-98 with chain 36, GAP-99 with chain 37, GAP-37, GAP-7, GAP-10, GAP-36 and GAP-41 with chain 39,
    GAP-35, GAP-74 and GAP-12 with chain 40, GAP-6 with chain 42, GAP-24, GAP-25, GAP-15 and the rest of GAP-67 with chain 43,
-   GAP-33 and GAP-9 with chain 44, GAP-38, GAP-65, GAP-26 and GAP-3 with chain 45, and beside the packages H-746 and H-3144
-   (item 8); 69 are left, with the eight the triage of 2026-12-26 added and the three he pulled the same day. A planner read
-   them against `main` on 2026-12-25 ([the result](plans/gaps-plan.md#read-against-main-on-2026-12-25)): 1,527 open headings
-   that day (1,491 with chain 45), 81 of them without a triage row; 87 packages to build then in 99 builds, in fourteen lanes
-   beside the list of the follow-ups, at most four builders at once. They add about 2.0 to 3.4 days, and the whole run ends
-   after about 4.0 to 5.6 days if it goes on through the nights [I]. GAP-49 took one builder about an hour. GAP-22a and GAP-51a,
-   which let something real through, and GAP-18b landed with chain 33. With chain 34 landed GAP-51c, GAP-21a and GAP-21c, with
-   chain 38 GAP-4a and GAP-73a, with chain 40 GAP-67a. GAP-100 is built and waits for his look ([the
-   sections](plans/gaps-plan.md#packages)). The 30 headings nobody had triaged [were read the same
-   night](plans/gaps-plan.md#the-30-headings-triaged-on-2026-12-26): 16 stay as accepted limits, 5 belong to packages of the
-   plan, and 9 make the new packages GAP-90 to GAP-97. No package waits for a discussion of its own any more; that rule of his
-   of 2026-12-21 is replaced. The plan's question on the parked items is answered whole
+   GAP-33 and GAP-9 with chain 44, GAP-38, GAP-65, GAP-26 and GAP-3 with chain 45, GAP-17 and GAP-27 with chain 46, and beside
+   the packages H-746 and H-3144 (item 8); 67 are left, with the eight the triage of 2026-12-26 added and the three he pulled
+   the same day. A planner read them against `main` on 2026-12-25 ([the
+   result](plans/gaps-plan.md#read-against-main-on-2026-12-25)): 1,527 open headings that day (1,488 with chain 46), 81 of them
+   without a triage row; 87 packages to build then in 99 builds, in fourteen lanes beside the list of the follow-ups, at most
+   four builders at once. They add about 2.0 to 3.4 days, and the whole run ends after about 4.0 to 5.6 days if it goes on
+   through the nights [I]. GAP-49 took one builder about an hour. GAP-22a and GAP-51a, which let something real through, and
+   GAP-18b landed with chain 33. With chain 34 landed GAP-51c, GAP-21a and GAP-21c, with chain 38 GAP-4a and GAP-73a, with chain
+   40 GAP-67a. GAP-100 is built and waits for his look ([the sections](plans/gaps-plan.md#packages)). The 30 headings nobody had
+   triaged [were read the same night](plans/gaps-plan.md#the-30-headings-triaged-on-2026-12-26): 16 stay as accepted limits, 5
+   belong to packages of the plan, and 9 make the new packages GAP-90 to GAP-97. No package waits for a discussion of its own
+   any more; that rule of his of 2026-12-21 is replaced. The plan's question on the parked items is answered whole
    ([decisions.md](decisions.md#2026-12-26--four-of-the-parked-gaps-are-built-three-stay-parked)), and what a package changes is
    shown to him.
 7. **Follow-ups found tonight:** a changelog shown as Markdown (FOLLOW-1's item 3, its own package); a web resource's first read of a
@@ -2417,6 +2418,16 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 
 ## 3 · Findings of tests and CI
 
+- **Chain 45's gate was green, and it was pushed at 11:32 on 2026-12-27 (11 commits).** The gate ran from 10:04:16 to 11:20:35:
+  the unit tests in 865 s, the web's in 146 s, the chart's in 44 s, 19 integration areas in 1,952 s, 174 screens in English and
+  47 in German, none failed and no finding of the layout. Migration 00378 ran there against a database. The chain's own screens
+  were rendered by hand after it, 47 in English and 43 in German, none failed and no finding. Looked at: the malware details of
+  a large GGUF file, in German, dark, at 390 px; the trash can with a restore that was not taken, in English, light, at 1440 px;
+  and the copy dialog's report of Go modules no checksum database verified, in German, light, at 390 px. Semantic Release
+  brought **v0.410.1** at 11:52, and the run that publishes the images and the charts (52097595568) ended green; it upgraded on
+  his installation, where migration 00378 ran (read at 12:24). Of its push run (52095439588) one job still ran at 12:23, and
+  none had failed.
+
 - **Chain 44's gate was green, and it was pushed at 09:06:07 on 2026-12-27 (10 commits).** The gate ran from 07:12:03 to
   08:54:27: the unit tests in 726 s, the web's in 125 s, 26 integration areas in 3,605 s, 169 screens in English and 52 in
   German, none failed and no finding of the layout. Migration 00377 ran there against a database. The chain's own screens were
@@ -2432,9 +2443,9 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   52077134035): the new job fuzzed its share of the targets in 13 min 57 s, and every one passed. **The first run also showed
   that `e2e (upgrade-release)` is red on `main` since 2026-12-09:** the test asks for at least one background migration, and the
   binary declares none since that day. The upgrade itself passed there: from v0.409.1, under load. The leg runs only on a
-  dispatch that names it, so nobody had seen it. SRF-UPGRADERELEASETEST-1 mends the test and lands with the next chain; on its
-  branch the set passed (run 52079283158: the upgrade from v0.409.1 and the rollback). That branch run ran beside the push run
-  of `main`, which is another workflow; whether one runs beside a nightly of `main` was not seen.
+  dispatch that names it, so nobody had seen it. SRF-UPGRADERELEASETEST-1 mended the test, landed with chain 46, and the set is
+  green again: on its branch it passed whole (run 52079283158: the upgrade from v0.409.1 and the rollback). That branch run ran
+  beside the push run of `main`, which is another workflow; whether one runs beside a nightly of `main` was not seen.
 
 - **Chain 43's gate was green, and it was pushed at 06:24:58 on 2026-12-27 (7 commits).** The gate ran from 04:51:55 to
   06:09:58: the unit tests in 690 s, the web's in 131 s, 25 integration areas in 2,063 s, 176 screens in English and 45 in
@@ -3593,22 +3604,70 @@ reverse:
   member `fetch`; `helm_provenance_unavailable` is a conflict now and no failure of an upstream; and a file that was fetched and
   could not be stored refuses the version, where the copy went on without the file. Why the details end at the trace ID: more
   people may copy than may read an upstream's address and words. Why a job does not repeat the fetch: the request and the job
-  answer the same. What stays open: PyPI's stale page has its old sentence (SRF-PYPICOPYSIDE-1, in work). Rendered and looked at
+  answer the same. PyPI's stale page says the same since chain 46 (SRF-PYPICOPYSIDE-1, its item below). Rendered and looked at
   by the development agent. He can reverse each.
-- **Three branches on origin wait for his word to be deleted:** `gap-38-dev-store`, `gap-65-nightly-fuzz` and
-  `srf-upgradereleasetest-1`. The development agent pushed them on 2026-12-27 to show three packages in the pipeline before they
-  land (section 3). None starts a run by itself.
+- **Four branches on origin wait for his word to be deleted:** `gap-38-dev-store`, `gap-65-nightly-fuzz`,
+  `srf-upgradereleasetest-1` and `srf-fetchslotshare-1`. The development agent pushed them on 2026-12-27 to show four packages
+  in the pipeline before they land (section 3). None starts a run by itself.
 - **The nightly fuzzes the readers of every format** (GAP-65, landed with chain 45;
   [Q-ARCH-33440](../spec/architecture.md#q-arch-33440--the-formats-fuzz-targets-run-every-night-in-one-job-of-a-fixed-budget-a-share-of-them-a-night)).
   One job a night takes the next share of the targets within a fixed time, about 15 runner minutes; a new format makes the round
   longer and not the night. Its first full round found two things and neither a crash nor a hang; both are mended. The
   development stack's object store has a login per role since the same chain (GAP-38,
   [Q-BAK-8520](../spec/backup-and-restore.md#q-bak-8520--the-dev-object-store-has-one-login-per-role)). He can reverse each.
+- **A slow first download no longer slows a fetch for everyone else** (SRF-FIRSTCLIENTPACE-1, landed with chain 46;
+  [Q-REPO-31350](../spec/repositories-and-proxy.md#q-repo-31350--a-spooled-file-is-fetched-at-the-upstreams-pace-and-every-client-reads-it-from-the-spool),
+  [Q-REPO-31360](../spec/repositories-and-proxy.md#q-repo-31360--a-spooled-fill-writes-to-no-client-whatever-its-first-client-asked-with),
+  [Q-REPO-31370](../spec/repositories-and-proxy.md#q-repo-31370--a-transfer-its-own-client-slowed-does-not-count-toward-the-circuit),
+  [Q-REPO-31380](../spec/repositories-and-proxy.md#q-repo-31380--the-first-client-of-a-staged-fill-keeps-pacing-it-as-an-open-gap)).
+  A file a remote keeps in the replica's temporary storage is fetched at the upstream's pace, and its first client reads the
+  arriving file like every other. **What he should know:** a large layer or model file, which is staged in the object store, is
+  still fetched at its first client's pace
+  ([H-5145](../spec/repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-paces-it), SRF-STAGEDPACE-1). No setting
+  and no screen. He can reverse it.
+- **A Terraform module installs again when the address its upstream gave has ended** (GAP-17, landed with chain 46;
+  [Q-TF-15410](../spec/formats/terraform.md#q-tf-15410--a-location-that-refuses-the-fetch-is-asked-for-once-more),
+  [Q-TF-15400](../spec/formats/terraform.md#q-tf-15400--an-object-made-for-a-sha-1-collision-refuses-the-commit),
+  [Q-TF-15420](../spec/formats/terraform.md#q-tf-15420--a-remotes-zip-is-covered-only-while-the-stored-sha256sums-names-it)).
+  Quader asks the upstream once more and fetches from the new address, once; until now the install failed until the metadata
+  period ended. The details of a provider's zip name the upstream's `SHA256SUMS` only while it still lists the zip. **What he
+  should know:** the binary has a new dependency for the hashes of Git, `github.com/pjbgf/sha1cd`; a Git commit with an object
+  made for a collision is refused. Why a module of its own: Go's SHA-1 does not notice such an object, and a port of Quader's
+  own would be cryptographic code to keep. He can reverse each.
+- **Each source key of a Terraform remote takes a list of what it may read** (GAP-17, landed with chain 46;
+  [Q-TF-22290](../spec/formats/terraform.md#q-tf-22290--a-source-key-reads-only-what-its-allow-list-names),
+  [Q-TF-22300](../spec/formats/terraform.md#q-tf-22300--a-wider-allow-list-asks-for-its-key-again)). The SSH, the S3 and the
+  Google key have it in the Upstream details, under Access to module sources. An empty list, the default, sets no limit. **What
+  he should know:** an S3 or Google object outside the list is fetched without the key, as a public one, and a Git repository
+  outside it is refused before a connection; a list that gets wider or is emptied asks for its key again. An entry names whole
+  parts of a path: `acme` does not name `acme-private`. The sentence under a key that must be typed again is reworded, on every
+  form that shares it. Not run: a real S3, Google or Git host. Rendered and looked at by the development agent. He can reverse
+  each.
+- **A model packed in an archive is checked like one that lies open** (GAP-27, landed with chain 46;
+  [Q-MAL-52450](../spec/malware-scanning.md#q-mal-52450--a-file-in-an-archive-is-checked-as-one-that-lies-open-and-counts-only-where-it-is-malicious),
+  [Q-MAL-52460](../spec/malware-scanning.md#q-mal-52460--a-zip-of-stored-members-is-split-as-a-tar-is)). The model check reads
+  the files of zips, wheels and compressed tars and of one archive inside them. Only a malicious file counts; anything else
+  leaves ClamAV's verdict. A model of several weight files in one zip of stored files (DDUF) no longer stays not checkable for
+  its size. **What he should know:** a package whose test data holds a malicious pickle is refused until an auditor releases it;
+  and the worker reads every compressed archive a second time from the object store, at a repeated scan too. Why in the worker:
+  the check, its bounds and its verdict are there, and the scanner pod's memory for a slot does not change. What stays open: the
+  forms
+  [H-3062](../security/malware-scanning.md#h-3062--forms-of-a-model-file-the-model-check-does-not-read-are-judged-by-clamav-alone)
+  lists, and
+  [H-3145](../security/malware-scanning.md#h-3145--a-model-in-a-compressed-tar-above-clamavs-limits-stays-unscannable). Not run:
+  a real DDUF file. He can reverse it.
+- **A PyPI release that is not copied for a stale project page says why** (SRF-PYPICOPYSIDE-1, landed with chain 46;
+  [Q-PYPI-7170](../spec/formats/pypi.md#q-pypi-7170--a-copy-says-why-the-page-was-not-renewed-through-the-one-classification-and-the-refusal-is-a-conflict)).
+  The copy dialog says whether it was the upstream, the connection or Quader, an offline remote for example, and whether copying
+  again can help; its technical details are one click away. **What he should know:** the refusal `pypi_page_stale` is a conflict
+  now (`409`) and no failure of an upstream. Rendered and looked at by the development agent. He can reverse it.
 - **What the next packages change that he would notice** ([the
-  frames](plans/security-fixes-plan.md#follow-ups-the-builders-reported)). SRF-FIRSTCLIENTPACE-1, built for the next chain:
-  packages and small files are no longer fetched at the pace of a slow first client; large layers and model files still are, and
-  that is written down as a gap. SRF-PYPICOPYSIDE-1, in work: the copy dialog says the same of a version out of a PyPI remote
-  whose page is stale. He can reverse each before it lands.
+  frames](plans/security-fixes-plan.md#follow-ups-the-builders-reported)). SRF-FETCHSLOTSHARE-1, built for the next chain: one
+  caller holds at most a part of what a remote fetches at a time on a replica, three quarters by default
+  (`proxy.max_caller_fetch_percent`); a request beyond it waits and then gets a `503` that says so. GAP-29, in work: an advisory
+  above the size bound still blocks. GAP-61, built for the next chain: the connection test of a remote of rubygems.org has a
+  stage more that asks the index host, and `gem yank --platform` yanks that platform alone. GAP-30, in work, changes a screen.
+  He can reverse each before it lands.
 - **A login says of a repository only what its credential may see** (SRF-LOGINNAMES-1, landed with chain 36;
   [Q-ARCH-14990](../spec/architecture.md#q-arch-14990--a-login-route-decides-the-repository-for-the-credential-the-login-presents)).
   It reverses the row of the logins in Q-ARCH-1602, a decision of the development agent. Two things a user notices: by default a
@@ -4615,6 +4674,17 @@ For his information, nothing to decide:
   could not be fetched, the marks and details of a model file and the malware settings have words for the new finds, and the
   list "See also" of an Ansible module shows a name no module can have as text; the other packages change no screen. Not run by
   the builders: real clients.
+- **For the release notes of chain 46:** (SRF-FIRSTCLIENTPACE-1) A slow first download through a remote repository no longer
+  slows the fetch for everyone else. (GAP-17) A remote's module installs again when the address its upstream gave has ended, and
+  a Terraform remote's keys for module sources can be limited to the buckets and repositories they may read. (GAP-27) A model
+  packed in an archive is checked like one that lies open. (SRF-PYPICOPYSIDE-1) A PyPI release that is not copied because its
+  project page could not be renewed says why, whose failure it was and whether copying again can help.
+- **To know, with chain 46's release; nothing to decide:** no migration. A remote's document has three members more,
+  `ssh.allowedRepositories`, `s3.allowedBuckets` and `gcs.allowedBuckets` under `sources`, and the Terraform provider knows
+  them. `pypi_page_stale` answers `409`. The binary has the dependency `github.com/pjbgf/sha1cd`.
+- **Seen on the way with chain 46:** the Upstream details of a Terraform remote have the three lists, the sentence under a key
+  that must be typed again changed on every form that shares it, and the copy dialog has the sentences of a stale PyPI page; the
+  other packages change no screen. Not run by the builders: real clients.
 - **The red shard of chain 15's CI run held no failed test:** Docker could not stop the object store's container at the end of
   the job; since chain 16 the teardown prints which leftover processes it finds and tries once more, and if the warning appears
   in a run, its list names the holder.

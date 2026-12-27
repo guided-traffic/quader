@@ -222,7 +222,7 @@ the AIR, SHA-256 and the other hashes in **Details** (R-UI-283), the delivery ru
 | safetensors, GGUF | the header is checked | nothing new |
 | PyTorch checkpoint, pickle | the imports are walked; a dangerous one makes the file `infected`, and it is not served | nothing new |
 | above ClamAV's limits (most checkpoints) | clean by its structure alone ([H-3060](../../security/malware-scanning.md#h-3060--a-model-file-above-clamavs-limits-is-clean-by-its-structure-alone)) | said on the guide's page |
-| Archive, workflow | ClamAV alone; a pickle inside another archive is not walked ([H-3062](../../security/malware-scanning.md#h-3062--forms-of-a-model-file-the-model-check-does-not-read-are-judged-by-clamav-alone)) | the default takes the primary file only; the guide says it |
+| Archive, workflow | ClamAV, and since GAP-27 the model check for the files of a zip or a compressed tar; what it does not read is listed ([H-3062](../../security/malware-scanning.md#h-3062--forms-of-a-model-file-the-model-check-does-not-read-are-judged-by-clamav-alone)) | the default takes the primary file only; the guide says it |
 | anything new, gate not strict | served until its verdict ([H-1110](../../security/malware-scanning.md#h-1110--with-the-switch-off-new-content-is-served-before-it-is-scanned)) | the installation's switch, not a new one |
 
 The site's own scan (`pickleScanResult`, `virusScanResult`) is shown as the site's word and never counts as Quader's verdict. A

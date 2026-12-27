@@ -95,9 +95,9 @@ Read on 2026-12-23 at `089f8c4ae3` (main). Everything below was read, nothing wa
 - **Docs:** spec R-REPO-033 (its table of what asks again), Q-REPO-503, `formats/terraform.md` R-TF-017 and Q-TF-105 to Q-TF-107;
   `docs/security/egress.md` (about line 198), `data-and-secret-flow.md` (about 113 to 126), `terraform.md` (about 369 to 377, which today
   names a new pinned host only); the manual's page of Terraform remotes where the module sources stand. H-3738 (a hostile upstream reads
-  with the keys whatever it names on their hosts, `docs/security/terraform.md`) stays open: GAP-17 closes it with allow-lists; this
-  package takes away only the writer's part.
-- **Depends on / collides with:** nothing blocks it. GAP-17 (TERRAFORM-REMOTE-TRUST) later changes the same screen component. Any
+  with the keys whatever it names on their hosts, `docs/security/terraform.md`) stayed open: GAP-17 closed it with allow-lists
+  in chain 46; this package takes away only the writer's part.
+- **Depends on / collides with:** nothing blocks it. GAP-17 (TERRAFORM-REMOTE-TRUST) changed the same screen component. Any
   package that takes SR-126 or SR-258 works in the same Go package, in other files. No overlap with SR-001, SR-002, SR-003-004 or
   KEY-LIST.
 - **For the owner:** none.
