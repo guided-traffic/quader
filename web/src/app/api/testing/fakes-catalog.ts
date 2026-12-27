@@ -1597,7 +1597,7 @@ export class FakeEndpointsApi extends EndpointsApi {
         wildcardHost: null,
         hostRoots: {},
         pool: null,
-        surface: ['ui', 'api', 'ci_exchange', 'packages', 'files'],
+        surface: ['ui', 'api', 'ci_exchange', 'scim', 'packages', 'files'],
         auth: { tokenTypes: ['pat', 'sat', 'cit'], boundTokensOnly: false, anonymous: false },
         exposure: 'all',
         cacheFill: true,

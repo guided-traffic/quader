@@ -136,7 +136,7 @@ func (s *Server) scimStatus(ctx context.Context) (gen.AuthSettingsScim, error) {
 	cfg := s.o.Auth.Config.SCIM
 	out := gen.AuthSettingsScim{
 		Enabled: cfg.Enabled, LoginProvider: cfg.LoginProvider, LinkBy: gen.AuthSettingsScimLinkBy(scimLinkBy(cfg)),
-		Endpoint: strings.TrimSuffix(httpserver.InfoFrom(ctx).BaseURL, "/") + strings.TrimSuffix(scim.PathPrefix, "/"),
+		Endpoint: strings.TrimSuffix(s.scimOrigin(ctx), "/") + strings.TrimSuffix(scim.PathPrefix, "/"),
 	}
 	if s.o.Auth.Manager == nil || s.o.Auth.Tokens == nil {
 		return out, nil
@@ -160,6 +160,17 @@ func (s *Server) scimStatus(ctx context.Context) (gen.AuthSettingsScim, error) {
 	}
 	out.Token = tok
 	return out, nil
+}
+
+// scimOrigin is the base URL the identity provider is given: of the first further endpoint whose surface holds scim, since an operator
+// who lists the family there made that endpoint for it, else of the request (Q-EP-18010).
+func (s *Server) scimOrigin(ctx context.Context) string {
+	for _, e := range s.o.Endpoints.Endpoints {
+		if !e.Default && e.Serves(config.SurfaceSCIM) {
+			return e.BaseURL
+		}
+	}
+	return httpserver.InfoFrom(ctx).BaseURL
 }
 
 func scimLinkBy(cfg config.AuthSCIM) string {

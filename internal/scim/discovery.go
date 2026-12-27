@@ -1,5 +1,12 @@
 package scim
 
+import (
+	"context"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/httpserver"
+)
+
 // The discovery documents (RFC 7643 sections 5 to 7): what Quader supports, advertised so that an identity provider does not try
 // what it does not (bulk, sort, ETag, change of password).
 
@@ -21,7 +28,7 @@ type authScheme struct {
 
 type serviceProviderConfig struct {
 	Schemas               []string      `json:"schemas"`
-	DocumentationURI      string        `json:"documentationUri"`
+	DocumentationURI      string        `json:"documentationUri,omitempty"`
 	Patch                 supported     `json:"patch"`
 	Bulk                  bulkSupport   `json:"bulk"`
 	Filter                filterSupport `json:"filter"`
@@ -38,17 +45,27 @@ type bulkSupport struct {
 	MaxPayloadSize int  `json:"maxPayloadSize"`
 }
 
-func (s *Service) serviceProviderConfig() serviceProviderConfig {
+// documentation is the address of the embedded documentation on the origin of the web interface (Q-EP-112); "" on an endpoint whose
+// answers name no page.
+func documentation(ctx context.Context) string {
+	info := httpserver.InfoFrom(ctx)
+	if info.NoPageLinks || info.UIBaseURL == "" {
+		return ""
+	}
+	return strings.TrimSuffix(info.UIBaseURL, "/") + "/docs/"
+}
+
+func serviceProviderConfigOf(ctx context.Context) serviceProviderConfig {
 	return serviceProviderConfig{
 		Schemas:          []string{SchemaSPConfig},
-		DocumentationURI: s.o.BaseURL + "/docs/",
+		DocumentationURI: documentation(ctx),
 		Patch:            supported{Supported: true},
 		Filter:           filterSupport{Supported: true, MaxResults: MaxCount},
 		AuthenticationSchemes: []authScheme{{
 			Type: "oauthbearertoken", Name: "OAuth Bearer Token", Primary: true,
 			Description: "The token of the SCIM connector (qdr_sat_), from the settings page or auth.scim.token_file.",
 		}},
-		Meta: Meta{ResourceType: "ServiceProviderConfig", Location: s.base() + "/ServiceProviderConfig"},
+		Meta: Meta{ResourceType: "ServiceProviderConfig", Location: base(ctx) + "/ServiceProviderConfig"},
 	}
 }
 
@@ -61,15 +78,15 @@ type resourceType struct {
 	Meta     Meta     `json:"meta"`
 }
 
-func (s *Service) resourceTypes() ListResponse {
+func resourceTypes(ctx context.Context) ListResponse {
 	items := []any{
 		resourceType{
 			Schemas: []string{SchemaResourceType}, ID: "User", Name: "User", Endpoint: "/Users", Schema: SchemaUser,
-			Meta: Meta{ResourceType: "ResourceType", Location: s.base() + "/ResourceTypes/User"},
+			Meta: Meta{ResourceType: "ResourceType", Location: base(ctx) + "/ResourceTypes/User"},
 		},
 		resourceType{
 			Schemas: []string{SchemaResourceType}, ID: "Group", Name: "Group", Endpoint: "/Groups", Schema: SchemaGroup,
-			Meta: Meta{ResourceType: "ResourceType", Location: s.base() + "/ResourceTypes/Group"},
+			Meta: Meta{ResourceType: "ResourceType", Location: base(ctx) + "/ResourceTypes/Group"},
 		},
 	}
 	return list(len(items), 1, items)

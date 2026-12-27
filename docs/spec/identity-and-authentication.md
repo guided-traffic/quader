@@ -4241,7 +4241,9 @@ Priority: **P1** · Covers: AUTHN-028, AUTHN-029, AUTHN-030, ADMAPI-035
 Quader implements the SCIM 2.0 service-provider subset that IdPs need for user and group
 lifecycle ([RFC 7643](https://www.rfc-editor.org/rfc/rfc7643),
 [RFC 7644](https://www.rfc-editor.org/rfc/rfc7644)). The base path is `/api/v1/scim/v2`; with `auth.scim.enabled: false` (the
-default) every SCIM route answers `404`.
+default) every SCIM route answers `404`. The routes are the family `scim` of an endpoint's surface, so an endpoint can serve the identity
+provider and nothing else ([endpoints.md](endpoints.md) R-EP-005, [Q-EP-18010](endpoints.md#q-ep-18010--scim-is-a-route-family-of-its-own));
+`meta.location` and `Location` name the endpoint the request came through (`TestR_EP_003_TheSCIMAddressesNameTheEndpointOfTheRequest`).
 
 **Supported:**
 

@@ -493,6 +493,8 @@ func TestEndpoints(t *testing.T) {
 			{"a wildcard host that covers another endpoint's host", base("endpoints.d.port=8444", "endpoints.d.baseUrl=https://q.example.com", "endpoints.d.wildcardHost=*.example.com"), []string{"endpoints.d.wildcardHost", "p.example.com"}},
 			{"an invalid wildcard host", base("endpoints.c.wildcardHost=*.com"), []string{"endpoints.c.wildcardHost"}},
 			{"ui on a further endpoint", base("endpoints.c.surface={ui,packages}"), []string{"endpoints.c.surface", "ui"}},
+			{"scim with bound tokens only", base("endpoints.c.surface={scim}"), []string{"endpoints.c.auth.boundTokensOnly", "scim"}},
+			{"scim without service-account tokens", base("endpoints.c.surface={scim}", "endpoints.c.auth.boundTokensOnly=false", "endpoints.c.auth.tokenTypes={pat}"), []string{"endpoints.c.auth.tokenTypes", "sat"}},
 			{"endpoints set inside config", []string{"config.server.endpoints.x.listen=:9000"}, []string{"config.server.endpoints"}},
 			{"a pool below two replicas", base("endpoints.c.pool.enabled=true", "endpoints.c.pool.replicaCount=1"), []string{"endpoints.c.pool.replicaCount"}},
 			{"extra pairs without TLS", base("tls.enabled=false", "tls.certManager.issuerRef.name=", "endpoints.c.tls.extraSecrets={wild}"), []string{"endpoints.c.tls", "tls.enabled"}},
@@ -507,6 +509,22 @@ func TestEndpoints(t *testing.T) {
 				t.Parallel()
 				renderFails(t, required(), tc.sets, tc.want...)
 			})
+		}
+	})
+
+	t.Run("R-EP-005 R-EP-008 an endpoint for SCIM alone is served by the api pods with its whole host", func(t *testing.T) {
+		t.Parallel()
+		_, docs := render(t, required(), "endpoints.scim.port=8445", "endpoints.scim.baseUrl=https://scim.example.com", "endpoints.scim.surface={scim}",
+			"endpoints.scim.auth.boundTokensOnly=false", "endpoints.scim.ingress.enabled=true")
+		if got := list(configOf(t, docs), "server", "endpoints", "scim", "surface"); len(got) != 1 || got[0] != "scim" {
+			t.Errorf("surface = %v", got)
+		}
+		if got := str(find(docs, "Service", "quader-ep-scim"), "spec", "selector", "app.kubernetes.io/component"); got != "api" {
+			t.Errorf("the Service selects the component %q", got)
+		}
+		paths := list(find(docs, "Ingress", "quader-ep-scim"), "spec", "rules", "0", "http", "paths")
+		if len(paths) != 1 || str(paths[0], "path") != "/" || str(paths[0], "backend", "service", "name") != "quader-ep-scim" {
+			t.Errorf("paths = %v", paths)
 		}
 	})
 

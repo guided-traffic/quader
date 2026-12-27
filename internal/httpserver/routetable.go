@@ -191,23 +191,24 @@ func matchesRegistry(pattern string) (probe string) {
 	return ""
 }
 
-// familyProbes are concrete paths of the management API and of the token
+// familyProbes are concrete paths of the management API, of SCIM and of the token
 // exchange. The surface filter works on registered patterns, not on request
 // paths, so a pattern of another family that can match one of them would serve
 // it on an endpoint whose surface leaves the API out.
 func familyProbes() []string {
 	return []string{
 		"/api/v1/", "/api/v1/system/ping", "/api/v1/a/b/c", "/api/v1/auth/oidc/token",
+		scimPrefix + "/v2/Users",
 		"/-/npm/v1/oidc/token/exchange/package/x",
 	}
 }
 
-// matchesOtherFamily returns a probe path of the API or exchange family that a
+// matchesOtherFamily returns a probe path of the API, SCIM or exchange family that a
 // pattern of any other family can match, or "". A pattern is tried in a ServeMux
 // of its own, with GET and POST.
 func matchesOtherFamily(pattern string) (probe string) {
 	switch FamilyOf(pattern) {
-	case config.SurfaceAPI, config.SurfaceCIExchange, config.SurfaceUI:
+	case config.SurfaceAPI, config.SurfaceCIExchange, config.SurfaceSCIM, config.SurfaceUI:
 		return ""
 	}
 	defer func() {

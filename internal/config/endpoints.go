@@ -29,6 +29,7 @@ const (
 	SurfaceUI         = "ui"
 	SurfaceAPI        = "api"
 	SurfaceCIExchange = "ci_exchange"
+	SurfaceSCIM       = "scim"
 	SurfacePackages   = "packages"
 	SurfaceFiles      = "files"
 )
@@ -46,7 +47,7 @@ var (
 
 // Surfaces returns the route families in their fixed order.
 func Surfaces() []string {
-	return []string{SurfaceUI, SurfaceAPI, SurfaceCIExchange, SurfacePackages, SurfaceFiles}
+	return []string{SurfaceUI, SurfaceAPI, SurfaceCIExchange, SurfaceSCIM, SurfacePackages, SurfaceFiles}
 }
 
 // ValidEndpointName reports whether s is an endpoint name or pool name
@@ -70,7 +71,7 @@ type Endpoint struct {
 	Pool           string            `yaml:"pool" json:"pool,omitempty" doc:"The pool of pods that serves the endpoint; empty is the main pods. Refused on default (R-EP-002)."`
 	MaxInFlight    int               `yaml:"max_in_flight" json:"max_in_flight,omitempty" doc:"Requests in flight per replica; 0 is 1024. Refused on default (server.max_in_flight) (R-EP-002)."`
 	TLS            EndpointTLS       `yaml:"tls" json:"tls" doc:"The endpoint's certificate pairs and client CA; refused on default (server.tls) (R-EP-004)."`
-	Surface        []string          `yaml:"surface" json:"surface,omitempty" doc:"The route families served, of ui, api, ci_exchange, packages and files; ui on default only. Further default [packages], default endpoint all (R-EP-005)."`
+	Surface        []string          `yaml:"surface" json:"surface,omitempty" doc:"The route families served, of ui, api, ci_exchange, scim, packages and files; ui on default only, scim on a further endpoint only with token_types that hold sat and bound_tokens_only false. Further default [packages], default endpoint all (R-EP-005)."`
 	Auth           EndpointAuth      `yaml:"auth" json:"auth" doc:"The credentials the endpoint accepts (R-EP-010)."`
 	Exposure       string            `yaml:"exposure" json:"exposure,omitempty" doc:"rules (only what its exposure rules admit) or all. Further default rules, default endpoint all (R-EP-012)."`
 	CacheFill      *bool             `yaml:"cache_fill" json:"cache_fill,omitempty" doc:"Whether a request may make a remote repository fetch from its upstream. Further default false, default endpoint true (R-EP-019)."`
@@ -557,6 +558,7 @@ func (s *Server) validateEndpointPolicy(r *Report, base string, ep Endpoint, e R
 			r.Add(base+".auth.token_types", "%q is not a token type (%s)", t, strings.Join(tokenTypes(), ", "))
 		}
 	}
+	validateSCIMSurface(r, base, e)
 	validateClientCertificates(r, base, e)
 	if e.Exposure != ExposureAll && e.Exposure != ExposureRules {
 		r.Add(base+".exposure", "%q is neither all nor rules", e.Exposure)
@@ -570,6 +572,21 @@ func (s *Server) validateEndpointPolicy(r *Report, base string, ep Endpoint, e R
 		if _, ok := s.EndpointRateLimits[e.RateLimitClass]; !ok {
 			r.Add(base+".rate_limit_class", "%q names no entry of server.endpoint_rate_limits", e.RateLimitClass)
 		}
+	}
+}
+
+// validateSCIMSurface refuses a further endpoint that serves SCIM and no token of the SCIM connector: a service-account token that is
+// bound to no endpoint (R-AUTH-039). The identity provider would read a 401 there and nothing else (Q-EP-18010). The default endpoint
+// serves every family unless told otherwise, so its surface does not say that an identity provider calls it.
+func validateSCIMSurface(r *Report, base string, e ResolvedEndpoint) {
+	if e.Default || !e.Serves(SurfaceSCIM) {
+		return
+	}
+	if !slices.Contains(e.TokenTypes, "sat") {
+		r.Add(base+".auth.token_types", "holds no sat while the surface serves scim: the identity provider sends the SCIM connector's service-account token (R-AUTH-039)")
+	}
+	if e.BoundTokensOnly {
+		r.Add(base+".auth.bound_tokens_only", "must be false while the surface serves scim: the SCIM connector's token is bound to no endpoint (R-AUTH-039); give scim an endpoint of its own to keep the others to bound tokens")
 	}
 }
 

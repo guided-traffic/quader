@@ -38,7 +38,7 @@
     <div class="settings">
       <quader-text-field width="full" i18n-label="@@ep.col.base-url" label="Base URL" name="baseUrl" [value]="c.baseUrl" [readonly]="true" />
       <quader-text-field width="name" i18n-label="@@ep.col.mode" label="Exposure" name="exposure" [value]="c.exposure" [readonly]="true" />
-      <!-- Up to five parts ("ui, api, ci_exchange, packages, files"): a line of its own, as the field fills a phone's column; half of
+      <!-- Up to six parts ("ui, api, ci_exchange, scim, packages, files"): a line of its own, as the field fills a phone's column; half of
            it cut the list at 390 px (R-UI-085). -->
       <quader-text-field width="name" i18n-label="@@ep.col.surface" label="Surface" name="surface" [value]="c.surface.join(', ')" [readonly]="true" />
       <quader-disclosure

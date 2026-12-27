@@ -20477,10 +20477,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-75 questions on [spec/endpoints.md](spec/endpoints.md).
+76 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 75 questions</summary>
+<summary>Q-EP: 76 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20559,6 +20559,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-3280](spec/endpoints.md#q-ep-3280--the-link-builder-reads-the-repository-a-registrys-address-names-on-every-endpoint) | The link builder reads the repository a registry's address names, on every endpoint | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-EP-6670](spec/endpoints.md#q-ep-6670--a-further-endpoints-class-has-the-request-figures-of-standard-by-default-and-follows-the-token-services-caller) | A further endpoint's class has the request figures of Standard by default and follows the token service's caller | Decided by the development agent on 2026-12-26 | (a) in both. | — |
 | [Q-EP-11780](spec/endpoints.md#q-ep-11780--a-grant-carries-two-macs-one-checked-without-a-lookup-one-over-the-tokens-stored-hash) | A grant carries two MACs, one checked without a lookup, one over the token's stored hash | Decided by the development agent on 2026-12-26 | (a). 128 bits are far beyond guessing at a server that counts each failure against the address. | [ADR-340](#adr-340--the-format-contract-gains-the-download-grant-of-a-route-and-the-hosts-grants) |
+| [Q-EP-18010](spec/endpoints.md#q-ep-18010--scim-is-a-route-family-of-its-own) | SCIM is a route family of its own | Decided by the development agent on 2026-12-27 | (a) A family `scim` beside `ci_exchange`. | — |
 
 </details>
 

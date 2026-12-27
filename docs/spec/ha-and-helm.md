@@ -151,7 +151,7 @@ Priority: **MVP** · Covers: HA-001, HA-002, HA-010
   `process.role: api|packages|worker|web|all`, which has no default. The chart starts each Deployment with
   `quader serve --role <role>`, the flag form that overrides `process.role` (R-HA-002), so the
   shared configuration file names no role:
-  - `api` serves the route families `ui`, `api` and `ci_exchange` on the client listener and the operations listener, and
+  - `api` serves the route families `ui`, `api`, `ci_exchange` and `scim` on the client listener and the operations listener, and
     never claims jobs or leases;
   - `packages` serves the route families `packages` and `files` on the client listener and the operations listener, with
     tokens only, and of `ci_exchange` npm's exchange below a registry URL (Q-HA-72), and never claims jobs or leases;
@@ -297,7 +297,7 @@ role serves, a pool is routing and scheduling only.
   `jobs.workers.<queue>` slots are those of the configuration unless its `extraEnv` sets them.
 - **Endpoint pools.** The pool of a further endpoint (`endpoints.<name>.pool`, [endpoints.md](endpoints.md) R-EP-008,
   Q-EP-3) is named `ep-<name>` and is a pool of the role that serves the endpoint's surface (Q-EP-70): a pool of `packages`
-  for a surface within `packages` and `files`, of `api` for one within `api` and `ci_exchange`, and one of each for a surface
+  for a surface within `packages` and `files`, of `api` for one within `api`, `ci_exchange` and `scim`, and one of each for a surface
   that holds families of both roles. It follows every rule below, but is routed by its own port, Services and edge route
   instead of by path prefix, and its pods open only the listeners of their endpoints (R-EP-002). Endpoint pools are built
   since the MVP as pools of `web`; the cut makes them pools of the role of their surface.
@@ -317,7 +317,7 @@ role serves, a pool is routing and scheduling only.
   exclude list would leave it none, and the binary refuses to start, [architecture.md](architecture.md) R-ARCH-016); a worker
   pool queue that is not a queue of the release (the chart's list is that of [jobs.go](../../internal/config/jobs.go), held equal by
   `TestR_HA_062_TheChartKnowsTheQueuesOfTheRelease`); a worker pool with no replica (`replicaCount: 0`, or an autoscaler whose
-  `minReplicas` is below 1), whose queues nobody would claim because the main worker excludes them; and an `endpoints.default.surface` that holds no family of a role (`api`, `ci_exchange`,
+  `minReplicas` is below 1), whose queues nobody would claim because the main worker excludes them; and an `endpoints.default.surface` that holds no family of a role (`api`, `ci_exchange`, `scim`,
   `ui` for `api`; `packages`, `files` for `packages`) while no further endpoint is served by that role, so that the role's
   Deployments would serve nothing.
 
@@ -6254,7 +6254,7 @@ The HTTPRoute of R-HA-038 reads the same table and is not rendered yet (Q-HA-81)
   | Path prefix | Families | Service |
   |---|---|---|
   | `/` | `ui` (`GET /`, `/ui/…`, `/auth/…`), the npm exchange at the host root (`/-/npm/v1/oidc/…`, `ci_exchange`, P1), and every path no other rule matches | `<fullname>-api` |
-  | `/api/v1` | `api`, and `ci_exchange`'s `POST /api/v1/auth/oidc/token` | `<fullname>-api` |
+  | `/api/v1` | `api`, `scim`, and `ci_exchange`'s `POST /api/v1/auth/oidc/token` | `<fullname>-api` |
   | `/api` | `packages`: `/api/<format>/<projectKey>/<repoKey>/…` | `<fullname>-packages` |
   | `/files` | `files` | `<fullname>-packages` |
   | `/v2`, `/.well-known` | `packages`: the host-root routes reserved by INV-6 and the host-root bindings of [endpoints.md](endpoints.md) R-EP-006 | `<fullname>-packages` |

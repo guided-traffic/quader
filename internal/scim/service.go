@@ -79,16 +79,14 @@ type Options struct {
 	UsernamePrefix string
 	// BreakGlass is the local administrator's username, a reserved name.
 	BreakGlass string
-	// BaseURL is server.base_url; the resources' locations are built from it.
-	BaseURL string
 	// Registry receives quader_scim_requests_total; nil registers nothing.
 	Registry prometheus.Registerer
 }
 
 // OptionsFrom fills the options a configuration decides: the switch, the link of a created user to auth.scim.login_provider with
 // its issuer, the provider's username prefix and the local administrator's reserved name.
-func OptionsFrom(auth config.Auth, m *principal.Manager, baseURL string, reg prometheus.Registerer) Options {
-	o := Options{Manager: m, Config: auth.SCIM, BreakGlass: auth.BreakGlass.Username, BaseURL: baseURL, Registry: reg}
+func OptionsFrom(auth config.Auth, m *principal.Manager, reg prometheus.Registerer) Options {
+	o := Options{Manager: m, Config: auth.SCIM, BreakGlass: auth.BreakGlass.Username, Registry: reg}
 	if p, ok := auth.OIDC.Providers[auth.SCIM.LoginProvider]; ok {
 		o.Link = principal.PendingIdentity{Provider: auth.SCIM.LoginProvider, Issuer: p.Issuer}
 		o.UsernamePrefix = p.UsernamePrefix
@@ -178,9 +176,9 @@ func (s *Service) dispatch(w http.ResponseWriter, r *http.Request, c principal.C
 	ctx := r.Context()
 	switch op {
 	case OpServiceProviderConfig:
-		return write(w, http.StatusOK, s.serviceProviderConfig())
+		return write(w, http.StatusOK, serviceProviderConfigOf(ctx))
 	case OpResourceTypes:
-		return write(w, http.StatusOK, s.resourceTypes())
+		return write(w, http.StatusOK, resourceTypes(ctx))
 	case OpSchemas:
 		return write(w, http.StatusOK, schemas())
 	case OpListUsers:
@@ -192,7 +190,7 @@ func (s *Service) dispatch(w http.ResponseWriter, r *http.Request, c principal.C
 		if err != nil {
 			return err
 		}
-		return write(w, http.StatusOK, userDoc(u, s.base()))
+		return write(w, http.StatusOK, userDoc(u, base(ctx)))
 	case OpReplaceUser:
 		return s.replaceUser(w, r, c, id)
 	case OpPatchUser:
@@ -209,7 +207,7 @@ func (s *Service) dispatch(w http.ResponseWriter, r *http.Request, c principal.C
 		if err != nil {
 			return err
 		}
-		return write(w, http.StatusOK, groupDoc(g, s.base(), members))
+		return write(w, http.StatusOK, groupDoc(g, base(ctx), members))
 	case OpReplaceGroup:
 		return s.replaceGroup(w, r, c, id)
 	case OpPatchGroup:
@@ -220,9 +218,10 @@ func (s *Service) dispatch(w http.ResponseWriter, r *http.Request, c principal.C
 	return &scimError{status: http.StatusNotFound, detail: "No such SCIM operation."}
 }
 
-// base is the URL of /api/v1/scim/v2 on the installation.
-func (s *Service) base() string {
-	return strings.TrimSuffix(s.o.BaseURL, "/") + strings.TrimSuffix(PathPrefix, "/")
+// base is the URL of /api/v1/scim/v2 on the endpoint that took the request (R-EP-003): the resources' locations name the address the
+// identity provider calls, also where SCIM has an endpoint of its own (Q-EP-18010).
+func base(ctx context.Context) string {
+	return strings.TrimSuffix(httpserver.InfoFrom(ctx).BaseURL, "/") + strings.TrimSuffix(PathPrefix, "/")
 }
 
 func noContent(w http.ResponseWriter, err error) error {
@@ -333,7 +332,7 @@ func (s *Service) listUsers(w http.ResponseWriter, r *http.Request) error {
 	}
 	items := make([]any, 0, len(users))
 	for _, u := range users {
-		items = append(items, userDoc(u, s.base()))
+		items = append(items, userDoc(u, base(r.Context())))
 	}
 	return write(w, http.StatusOK, list(total, start, items))
 }
@@ -373,7 +372,7 @@ func (s *Service) createUser(w http.ResponseWriter, r *http.Request, c principal
 	if err != nil {
 		return err
 	}
-	doc := userDoc(rec, s.base())
+	doc := userDoc(rec, base(r.Context()))
 	w.Header().Set("Location", doc.Meta.Location)
 	return write(w, http.StatusCreated, doc)
 }
@@ -391,7 +390,7 @@ func (s *Service) replaceUser(w http.ResponseWriter, r *http.Request, c principa
 	if err != nil {
 		return err
 	}
-	return write(w, http.StatusOK, userDoc(rec, s.base()))
+	return write(w, http.StatusOK, userDoc(rec, base(r.Context())))
 }
 
 func (s *Service) patchUser(w http.ResponseWriter, r *http.Request, c principal.Caller, id string) error {
@@ -422,7 +421,7 @@ func (s *Service) patchUser(w http.ResponseWriter, r *http.Request, c principal.
 	if err != nil {
 		return err
 	}
-	return write(w, http.StatusOK, userDoc(rec, s.base()))
+	return write(w, http.StatusOK, userDoc(rec, base(r.Context())))
 }
 
 func (s *Service) listGroups(w http.ResponseWriter, r *http.Request) error {
@@ -441,7 +440,7 @@ func (s *Service) listGroups(w http.ResponseWriter, r *http.Request) error {
 	}
 	items := make([]any, 0, len(groups))
 	for _, g := range groups {
-		items = append(items, groupDoc(g, s.base(), members))
+		items = append(items, groupDoc(g, base(r.Context()), members))
 	}
 	return write(w, http.StatusOK, list(total, start, items))
 }
@@ -459,7 +458,7 @@ func (s *Service) createGroup(w http.ResponseWriter, r *http.Request, c principa
 	if err != nil {
 		return err
 	}
-	doc := groupDoc(g, s.base(), true)
+	doc := groupDoc(g, base(r.Context()), true)
 	w.Header().Set("Location", doc.Meta.Location)
 	return write(w, http.StatusCreated, doc)
 }
@@ -477,7 +476,7 @@ func (s *Service) replaceGroup(w http.ResponseWriter, r *http.Request, c princip
 	if err != nil {
 		return err
 	}
-	return write(w, http.StatusOK, groupDoc(g, s.base(), true))
+	return write(w, http.StatusOK, groupDoc(g, base(r.Context()), true))
 }
 
 func (s *Service) patchGroup(w http.ResponseWriter, r *http.Request, c principal.Caller, id string) error {
@@ -493,7 +492,7 @@ func (s *Service) patchGroup(w http.ResponseWriter, r *http.Request, c principal
 	if err != nil {
 		return err
 	}
-	return write(w, http.StatusOK, groupDoc(g, s.base(), !excluded(r, "members")))
+	return write(w, http.StatusOK, groupDoc(g, base(r.Context()), !excluded(r, "members")))
 }
 
 // WriteError answers err in the SCIM error shape (RFC 7644 section 3.12): the refusals of the service and of the chain below

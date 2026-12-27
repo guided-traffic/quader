@@ -8,7 +8,7 @@
 - text: Exposure
 - textbox "Exposure": all
 - text: Surface
-- textbox "Surface": ui, api, ci_exchange, packages, files
+- textbox "Surface": ui, api, ci_exchange, scim, packages, files
 - heading "Helm configuration" [level=2]:
   - button "Helm configuration"
 - paragraph: "Read-only: from endpoints of the Helm configuration."

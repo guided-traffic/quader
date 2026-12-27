@@ -108,7 +108,7 @@ func (a *App) wireIdentity(ctx context.Context, in infra) (identityArea, error) 
 	}
 	a.tokenSvc.set(tokens)
 	a.principals.set(manager)
-	scimSvc, err := scim.New(scim.OptionsFrom(cfg, manager, a.cfg.Server.BaseURL, a.tele.metrics.Registry()))
+	scimSvc, err := scim.New(scim.OptionsFrom(cfg, manager, a.tele.metrics.Registry()))
 	if err != nil {
 		return identityArea{}, err
 	}

@@ -44,6 +44,23 @@ answers it too unless an administrator disabled the user, so an enable never giv
 administrator's own disable, which SCIM never lifts, stays reversible
 ([Q-AUTH-663](../spec/identity-and-authentication.md#q-auth-663--an-administrator-disables-and-deletes-a-scim-user-and-enables-only-what-an-administrator-disabled)).
 
+## Where the identity provider reaches it
+
+The SCIM routes are the route family `scim` of an endpoint ([endpoints.md](../spec/endpoints.md) R-EP-005,
+[Q-EP-18010](../spec/endpoints.md#q-ep-18010--scim-is-a-route-family-of-its-own)). A cloud provider (Entra ID, Okta) calls from its own
+network, so an endpoint has to be reachable from there.
+
+| Configuration | Reachable from the provider's network |
+|---|---|
+| An endpoint of its own with `surface: [scim]` | The SCIM routes; every other path answers the `404` of an unknown one |
+| The default endpoint as it is | Every family: the UI, the management API, the packages and SCIM |
+
+- An endpoint of its own accepts service-account tokens that are bound to no endpoint, since the connector's token is one. Another
+  service account's token passes the authentication there and is refused by SCIM with `403`.
+- `endpoints.default.surface` without `scim` takes the routes off the internal address.
+- The NetworkPolicy of the endpoint (`endpoints.<name>.networkPolicy.from`) and the edge can narrow the sources to the provider's ranges;
+  Quader keeps no such list.
+
 ## The connector and its token
 
 The identity provider authenticates with a service-account token (`qdr_sat_`) of the SCIM connector: the service account `scim` that
@@ -104,12 +121,3 @@ that an account of their choosing claims at its first sign-in. Under
 the owner's decision this is the trust given to the identity provider, as a mapped group of OIDC group sync is (R-AUTH-008). What
 limits it: the token reaches nothing but identities; every write is an audit event with `source: scim` and the connector as actor;
 `quader_scim_requests_total` counts the requests; revoking the token by value ends it within the revocation bound.
-
-### H-2731 · The SCIM endpoint must be reachable from the identity provider
-
-Stage: the endpoint that serves the family `api` ([endpoints-and-exposure.md](endpoints-and-exposure.md)). Subject: installations whose
-identity provider is a cloud service (Entra ID, Okta). Live as soon as such a provider provisions. Its provisioning service calls
-`<base_url>/api/v1/scim/v2` from the provider's network, so the endpoint that serves it must be reachable from the internet; on the
-default endpoint that exposes the whole family `api`, not only the SCIM routes. An endpoint of its own whose surface holds the family
-`api` and that accepts service-account tokens narrows what is reachable to the management API, not to SCIM alone. Not verified: whether
-Entra ID's on-premises provisioning agent reaches an internal SCIM URL instead, which would avoid it.

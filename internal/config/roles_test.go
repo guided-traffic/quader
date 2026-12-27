@@ -34,7 +34,7 @@ func TestR_ARCH_001_ProcessRoles(t *testing.T) {
 func TestR_EP_005_RoleFamilies(t *testing.T) {
 	t.Run("R-EP-005 the families of the roles", func(t *testing.T) {
 		for role, want := range map[string][]string{
-			RoleAPI:      {SurfaceUI, SurfaceAPI, SurfaceCIExchange},
+			RoleAPI:      {SurfaceUI, SurfaceAPI, SurfaceCIExchange, SurfaceSCIM},
 			RolePackages: {SurfacePackages, SurfaceFiles},
 			RoleWeb:      Surfaces(),
 			RoleAll:      Surfaces(),

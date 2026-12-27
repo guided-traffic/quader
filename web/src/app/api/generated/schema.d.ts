@@ -19150,7 +19150,10 @@ export interface components {
          */
         AuthSettingsScim: {
             enabled: boolean;
-            /** @description The SCIM base URL, `<server.base_url>/api/v1/scim/v2`. */
+            /**
+             * @description The SCIM base URL, `<base_url>/api/v1/scim/v2`: of the first further endpoint whose surface holds `scim`, else of the
+             *     endpoint the request came through (Q-EP-18010).
+             */
             endpoint: string;
             loginProvider: string;
             /** @enum {string} */
@@ -21606,7 +21609,7 @@ export interface components {
             };
             /** @description The web pool that serves the endpoint; `null` for the main web Deployment. */
             pool: string | null;
-            surface: ("ui" | "api" | "ci_exchange" | "packages" | "files")[];
+            surface: ("ui" | "api" | "ci_exchange" | "scim" | "packages" | "files")[];
             /** @description The credentials the endpoint accepts (R-EP-010). */
             auth: {
                 tokenTypes: ("pat" | "sat" | "cit" | "lnk" | "olk")[];
@@ -46854,6 +46857,7 @@ export interface operations {
                      *               "ui",
                      *               "api",
                      *               "ci_exchange",
+                     *               "scim",
                      *               "packages",
                      *               "files"
                      *             ],

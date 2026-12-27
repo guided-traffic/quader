@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/httpserver"
 )
 
 type fakeLogin struct{ password oidc.PasswordStatus }
@@ -139,5 +140,28 @@ func TestR_AUTH_040_TheETagFollowsTheStatusAndAWriteTakesOnlyTheRevision(t *test
 	}
 	if settingsRevision(Precondition{}) != errs.AnyRevision {
 		t.Error("no header means no revision condition")
+	}
+}
+
+// TestR_AUTH_039_TheSettingsPageNamesTheEndpointThatServesSCIM: the address an administrator copies into the identity provider is the
+// one of the further endpoint that serves the family scim, and the request's own where none does. Unit tier, microseconds.
+func TestR_AUTH_039_TheSettingsPageNamesTheEndpointThatServesSCIM(t *testing.T) {
+	std := config.ResolvedEndpoint{Name: "default", Default: true, BaseURL: "https://quader.example.com", Surface: config.Surfaces()}
+	customers := config.ResolvedEndpoint{Name: "customers", BaseURL: "https://packages.example.com", Surface: []string{config.SurfacePackages}}
+	idp := config.ResolvedEndpoint{Name: "scim", BaseURL: "https://scim.example.com", Surface: []string{config.SurfaceSCIM}}
+	ctx := httpserver.WithResolved(t.Context(), httpserver.RequestInfo{BaseURL: "https://alias.example.com"})
+	for _, tc := range []struct {
+		name      string
+		endpoints []config.ResolvedEndpoint
+		want      string
+	}{
+		{"no further endpoint serves it", []config.ResolvedEndpoint{std, customers}, "https://alias.example.com/api/v1/scim/v2"},
+		{"an endpoint of its own", []config.ResolvedEndpoint{std, customers, idp}, "https://scim.example.com/api/v1/scim/v2"},
+	} {
+		s := &Server{o: Options{Endpoints: EndpointServices{Endpoints: tc.endpoints}}}
+		got, err := s.scimStatus(ctx)
+		if err != nil || got.Endpoint != tc.want {
+			t.Errorf("R-AUTH-039 %s: %q, %v, want %q", tc.name, got.Endpoint, err, tc.want)
+		}
 	}
 }

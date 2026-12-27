@@ -120,7 +120,7 @@ role runs the same ones and is interchangeable with any other replica of that ro
 
 | Role | Serves | Holds | Deployed by the chart as |
 |---|---|---|---|
-| `api` | the route families `ui`, `api`, `ci_exchange` of every endpoint whose surface holds them ([endpoints.md](endpoints.md) R-EP-005), npm's exchange below a registry URL excepted | the session store, the OIDC client secrets, the local administrator's password | `<fullname>-api`, its pools and the `api` part of endpoint pools ([ha-and-helm.md](ha-and-helm.md) R-HA-002, R-HA-062) |
+| `api` | the route families `ui`, `api`, `ci_exchange`, `scim` of every endpoint whose surface holds them ([endpoints.md](endpoints.md) R-EP-005), npm's exchange below a registry URL excepted | the session store, the OIDC client secrets, the local administrator's password | `<fullname>-api`, its pools and the `api` part of endpoint pools ([ha-and-helm.md](ha-and-helm.md) R-HA-002, R-HA-062) |
 | `packages` | the route families `packages`, `files`, and npm's exchange below a registry URL where the surface holds `ci_exchange` ([formats/npm.md](formats/npm.md) R-NPM-022, [ha-and-helm.md](ha-and-helm.md) Q-HA-72); tokens only, a session cookie is ignored as absent; the fills of client misses and the shadowing probes | no session store, no login secret | `<fullname>-packages`, its pools and the `packages` part of endpoint pools |
 | `worker` | the job queue, its leases and the scheduler, the mirror's passes, the advisory sync; the queues it claims are configurable (R-ARCH-016) | the lease pool | `<fullname>-worker` and its pools by queue |
 | `scanner` | a scanning tool's wrapper, called by the worker over its own listener: the analysis of container images or the malware scan, by `process.scanner_kind` (R-ARCH-036; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-041; [malware-scanning.md](malware-scanning.md) R-MAL-005) | nothing of PostgreSQL, the object store, Valkey or the key ring: the TLS pair and the internal CA only | `<fullname>-vuln-scanner-trivy` while the image scanning is on, `<fullname>-malware-scanner-clamav` while the malware scanning is on ([ha-and-helm.md](ha-and-helm.md) R-HA-065, R-HA-068, Q-HA-372) |
@@ -213,7 +213,7 @@ routes read them. The areas of the client listener are split by route family:
   Deployments, each with its own replica count, autoscaler, disruption budget, ingress policy and topology spread
   ([ha-and-helm.md](ha-and-helm.md) R-HA-002).
 - **What "web" means elsewhere** (INV-2). The pages written before the cut name the client-serving role `web`. Such a
-  statement applies to the role that serves the route family it concerns (`api` for `ui`, `api` and `ci_exchange`,
+  statement applies to the role that serves the route family it concerns (`api` for `ui`, `api`, `ci_exchange` and `scim`,
   `packages` for `packages` and `files`), and to both where it concerns every request, such as the listener, the
   drain, the readiness checks and the limits of the chain. A statement about the `web` Deployment, its values or its
   Service describes the releases before the cut; the chart renders no `web` ([ha-and-helm.md](ha-and-helm.md) Q-HA-315).

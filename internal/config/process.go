@@ -4,7 +4,7 @@ import "slices"
 
 // The roles a replica runs in (R-ARCH-001, Q-ARCH-294, Q-ARCH-295).
 const (
-	// RoleAPI serves the route families ui, api and ci_exchange and holds the sessions and the login secrets.
+	// RoleAPI serves the route families ui, api, ci_exchange and scim and holds the sessions and the login secrets.
 	RoleAPI = "api"
 	// RolePackages serves the route families packages and files, with tokens only.
 	RolePackages = "packages"
@@ -86,12 +86,12 @@ func (p *Process) ValidateFor(cmd Command, r *Report) {
 }
 
 // RoleFamilies returns the route families a role serves (R-EP-005, Q-ARCH-298), in the fixed order of [Surfaces]: api the
-// families ui, api and ci_exchange, packages the families packages and files, web and all every family, worker none. A
+// families ui, api, ci_exchange and scim, packages the families packages and files, web and all every family, worker none. A
 // process registers on each endpoint the families of its surface that its role serves.
 func RoleFamilies(role string) []string {
 	switch role {
 	case RoleAPI:
-		return []string{SurfaceUI, SurfaceAPI, SurfaceCIExchange}
+		return []string{SurfaceUI, SurfaceAPI, SurfaceCIExchange, SurfaceSCIM}
 	case RolePackages:
 		return []string{SurfacePackages, SurfaceFiles}
 	case RoleWeb, RoleAll:

@@ -106,7 +106,7 @@ pass `--resolve`.
      │ web pods, listener :8080       │                  │ pool pods (optional), :8443    │
      │ endpoint default               │                  │ endpoint customers             │
      │ surface: ui api ci_exchange    │                  │ surface: packages              │
-     │          packages files        │                  │ credentials: bound SAT tokens  │
+     │          scim packages files   │                  │ credentials: bound SAT tokens  │
      │ exposure: all, cache fill: on  │                  │ exposure: rules, cache fill:   │
      └─────────┬──────────────────────┘                  │ off, rate-limit class external │
                │                                         └─────────┬──────────────────────┘
@@ -194,7 +194,7 @@ server:
   #     hosts: []                         # default (proposed): no host check, R-OPS-005 unchanged
   #     wildcard_host: ""                 # default (proposed)
   #     host_roots: {}                    # default (proposed)
-  #     surface: [ui, api, ci_exchange, packages, files]   # default (proposed)
+  #     surface: [ui, api, ci_exchange, scim, packages, files]   # default (proposed)
   #     auth: {token_types: [pat, sat, cit, lnk, olk], bound_tokens_only: false, anonymous: true}   # default (proposed); anonymous: true lets the visibility levels decide (R-AUTH-037) and makes `public` available (R-AUTHZ-033); false: nothing is read or written without a credential, people still sign in
   #     exposure: all                     # default (proposed)
   #     cache_fill: true                  # default (proposed)
@@ -248,7 +248,7 @@ Priority: **MVP** · Covers: quader-only
   serves the endpoints without a pool, like the main Deployment of its role. A `worker` process opens no client listener.
   The development role `all` opens every listener. Every process opens the ops listener as before. The rule is `servesEndpoint` in
   [internal/app/wire_endpoints.go](../../internal/app/wire_endpoints.go): an `api` process opens no endpoint whose surface is
-  `packages` alone, a `packages` process none whose surface is `api` and `ci_exchange` alone. On the endpoint `customers` with
+  `packages` alone, a `packages` process none whose surface holds `api`, `ci_exchange` and `scim` alone. On the endpoint `customers` with
   the surface `[packages, files, api]` both main Deployments open `:8443`, each with its own families only (`api` serves `api`,
   `packages` serves `packages` and `files`). The development roles `web` and `all`, which the chart never renders, serve every family.
 - **The scan listener** ([architecture.md](architecture.md) R-ARCH-037, ADR-212). A `packages` process, and `all`
@@ -412,7 +412,8 @@ An endpoint serves only the route families of its `surface`:
 | Family | Routes ([architecture.md](architecture.md) R-ARCH-005) | Default endpoint | Further endpoint |
 |---|---|---|---|
 | `ui` | `/ui/…`, `/docs/…` (the documentation site, R-API-054), `GET /{$}`, `/auth/…` (browser sign-in, session, logout, and the connect of an account at a CI provider, `/auth/connect/{provider}/start` and `/callback`, [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-047) | on | not allowed (Q-EP-13) |
-| `api` | `/api/v1/…` except the CI exchange | on | off by default |
+| `api` | `/api/v1/…` except the CI exchange and SCIM | on | off by default |
+| `scim` | `/api/v1/scim/v2/…`, the identity provider's user sync ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-039) | on | off by default |
 | `ci_exchange` | `POST /api/v1/auth/oidc/token`; npm's trusted-publishing exchange at its two places, `/-/npm/v1/oidc/…` at the host root and `/api/npm/<projectKey>/<repoKey>/-/npm/v1/oidc/…` ([formats/npm.md](formats/npm.md) R-NPM-022); ovsx's below every VS Code extension repository ([formats/vsx.md](formats/vsx.md) R-VSX-027) | on | off by default |
 | `packages` | `/api/<format>/<projectKey>/<repoKey>/…` other than the exchange routes, the format host-root routes other than the exchange (`/v2/`, the registry root of the OCI format), and host-root bindings (R-EP-006) | on | on by default |
 | `files` | `/files/…` | on | off by default |
@@ -440,11 +441,16 @@ An endpoint serves only the route families of its `surface`:
   operations are subject to the endpoint's exposure (R-EP-014); its capability operations need the
   capability as everywhere. Startup logs a warning that names the endpoint when `api` or
   `ci_exchange` is enabled on an endpoint with `exposure: rules`.
+- **`scim` on a further endpoint** serves the identity provider's user sync, with `surface: [scim]` and nothing else of Quader
+  ([Q-EP-18010](#q-ep-18010--scim-is-a-route-family-of-its-own)). The SCIM connector's token is a service-account token bound to no
+  endpoint, so startup and the chart refuse a further endpoint that lists `scim` and accepts no `sat`, or bound tokens only: they name
+  `auth.token_types` or `auth.bound_tokens_only`. The locations of the SCIM answers name the endpoint the request came through
+  (R-EP-003), and the settings page names the address of the first further endpoint that serves `scim`.
 - The npm exchange routes belong to `ci_exchange`, not to `packages`, so an endpoint can serve npm
   packages without accepting identity-provider tokens on any route.
 - **The role narrows the surface** (phase 6a, built; [architecture.md](architecture.md) R-ARCH-001,
   Q-ARCH-298). A process registers on each endpoint the families of its surface that its role serves: `api` the families
-  `ui`, `api` and `ci_exchange`, `packages` the families `packages` and `files`, `web` and `all` every family. One route
+  `ui`, `api`, `ci_exchange` and `scim`, `packages` the families `packages` and `files`, `web` and `all` every family. One route
   needs two: npm's exchange below a registry URL is registered where the configured surface holds `ci_exchange` and the role
   serves `packages`, because it lies in the `/api` prefix the edge sends to `packages` ([ha-and-helm.md](ha-and-helm.md)
   Q-HA-72); the host-root exchange stays with `api`. A path of a
@@ -460,6 +466,8 @@ Acceptance criteria:
   `GET /api/v1/repositories`, `POST /api/v1/auth/oidc/token` and `GET /files/web/generic-local/x`
   answer the same `404` problem body as `GET /does-not-exist`; `GET /api/npm/web/npm-customers/`
   answers `200`.
+- On an endpoint with `surface: [scim]`, `GET /api/v1/scim/v2/Users` is served and a path of every other family answers the `404` of an
+  unknown path; on one with `surface: [api]` the SCIM path does (`TestR_EP_005_AnEndpointServesSCIMAlone`).
 - On a `packages` process in mode `enforce`, `PUT /files/web/generic-local/a/-/npm/v1/oidc/x` beyond the burst of
   `api_package_write` answers `429`, and a `GET` of it is charged to the download limits
   (`TestR_EP_005_APathThatHoldsTheExchangesTextIsLimitedAsWhatItIs`).
@@ -467,7 +475,7 @@ Acceptance criteria:
   `server.endpoints.customers.surface`.
 - The route-table test lists, per endpoint, exactly the registered patterns of its families, and
   fails on a fixture that registers a `files` pattern on an endpoint without `files`. Run per role, it lists on the
-  default endpoint of a `packages` process no pattern of `ui`, `api` or `ci_exchange` but npm's exchange below a registry URL,
+  default endpoint of a `packages` process no pattern of `ui`, `api`, `ci_exchange` or `scim` but npm's exchange below a registry URL,
   and on an `api` process no pattern of `packages` or `files` and not that exchange.
 
 ## Host roots and wildcard hosts
@@ -656,7 +664,7 @@ carry its traffic. The default endpoint keeps the objects of [ha-and-helm.md](ha
 R-HA-037 and R-HA-038 (the role Services `<fullname>-api` and `<fullname>-packages`, `ingress.*`, `gateway.*`).
 
 **The role of an endpoint's pods** (phase 6a, built in the chart; Q-EP-70, Q-EP-71). An endpoint is served by the
-roles whose families its surface holds: `packages` for `packages` and `files`, `api` for `api` and `ci_exchange` (`ui` is
+roles whose families its surface holds: `packages` for `packages` and `files`, `api` for `api`, `ci_exchange` and `scim` (`ui` is
 never on a further endpoint). Without a pool, the endpoint's port opens on the main Deployment of each of those roles; with
 `pool.enabled`, on a pool of each of them. An endpoint whose surface holds families of both roles is split by path at its
 edge like the default endpoint (R-HA-037's table, restricted to its families), onto a Service per role.
@@ -3576,6 +3584,31 @@ live token. A registry token is bound to its token's stored hash
 
 **Applied in the spec:** R-EP-021. Code: [downloadgrant](../../internal/auth/downloadgrant/grant.go), `CheckID` of
 [validate.go](../../internal/auth/token/validate.go), [formathost/grants.go](../../internal/formathost/grants.go).
+
+### Q-EP-18010 · SCIM is a route family of its own
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-33) — selected from the options below; it stands until the owner
+objects.
+
+Context: an identity provider in the cloud calls SCIM from its own network. The SCIM routes belonged to the family `api`, so the endpoint
+it reached served the whole management API to that network.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A family `scim` beside `ci_exchange` (chosen)** | An endpoint serves the user sync alone; the default endpoint can leave it out; the rule is the surface's, one place for the router, the stages, the chart and the edge | One more name in the list; `api` no longer brings SCIM |
+| (b) A rule at the edge that lets only `/api/v1/scim` through | No change in Quader | Every operator writes it for their controller, and a mistake opens the management API |
+| (c) A listener of its own, switched by `auth.scim` | No endpoint to configure | A second mechanism beside endpoints for hosts, certificates, network policies and rate limits |
+
+**Choice:** (a) A family `scim` beside `ci_exchange`. A further endpoint that lists `scim` has to accept what the connector sends: a `sat` bound to no endpoint. The defaults of a
+further endpoint do not, so its configuration is refused with the key to change, where the identity provider would otherwise read `401`
+alone. The connector's token is not bound to the endpoint instead: it is issued before anybody says which endpoint serves SCIM.
+
+**Consequence:** `surface: [api]` answers `404` on SCIM. The locations of SCIM's answers follow the endpoint of the request, and the settings
+page shows the address of the first further endpoint that serves `scim`, else of the request's own.
+
+**Applied in the spec:** R-EP-005, [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-039. Code: `familyOfPath` of
+[surface.go](../../internal/httpserver/surface.go), `validateSCIMSurface` of [endpoints.go](../../internal/config/endpoints.go), `scimOrigin`
+of [scim_api.go](../../internal/api/v1/scim_api.go).
 
 ## What this does not cover
 

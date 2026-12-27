@@ -4945,7 +4945,7 @@
                 "type": "string"
               },
               "surface": {
-                "description": "The route families served, of ui, api, ci_exchange, packages and files; ui on default only. Further default [packages], default endpoint all (R-EP-005).",
+                "description": "The route families served, of ui, api, ci_exchange, scim, packages and files; ui on default only, scim on a further endpoint only with token_types that hold sat and bound_tokens_only false. Further default [packages], default endpoint all (R-EP-005).",
                 "items": {
                   "type": "string"
                 },

@@ -18301,7 +18301,7 @@ paths:
                       wildcardHost: null
                       hostRoots: {}
                       pool: null
-                      surface: [ui, api, ci_exchange, packages, files]
+                      surface: [ui, api, ci_exchange, scim, packages, files]
                       auth: {tokenTypes: [pat, sat, cit, lnk, olk], boundTokensOnly: false, anonymous: true}
                       exposure: all
                       cacheFill: true
@@ -42791,7 +42791,9 @@ components:
           type: boolean
         endpoint:
           type: string
-          description: The SCIM base URL, `<server.base_url>/api/v1/scim/v2`.
+          description: |
+            The SCIM base URL, `<base_url>/api/v1/scim/v2`: of the first further endpoint whose surface holds `scim`, else of the
+            endpoint the request came through (Q-EP-18010).
         loginProvider:
           type: string
         linkBy:
@@ -46707,7 +46709,7 @@ components:
           type: array
           items:
             type: string
-            enum: [ui, api, ci_exchange, packages, files]
+            enum: [ui, api, ci_exchange, scim, packages, files]
         auth:
           type: object
           required: [tokenTypes, boundTokensOnly, anonymous]

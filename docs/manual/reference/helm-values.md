@@ -1039,7 +1039,7 @@ customers:                           # example: the endpoint name, ^[a-z][a-z0-9
   hosts: []                          # example [pkgs.example.org]
   wildcardHost: ""                   # example "*.packages.example.com" (one label, at least two labels in the domain)
   hostRoots: {}                      # host -> qualified repository name <projectKey>/<repoKey>; binds the host's /v2/ to an OCI repository (Docker Engine mirror)
-  surface: [packages]                # ui is not allowed on a further endpoint; api, ci_exchange, files are off by default
+  surface: [packages]                # ui is not allowed on a further endpoint; api, ci_exchange, scim, files are off by default; [scim] serves the identity provider's user sync alone and needs auth.boundTokensOnly: false
   auth: {tokenTypes: [sat], boundTokensOnly: true, anonymous: false, clientCertificates: false}   # clientCertificates: a client certificate the endpoint verifies against tls.clientCaSecret is a credential (a further endpoint only, needs clientCaSecret and anonymous: false); it reads only upstream/clamav while ClamAV definition updates is on
   exposure: rules                    # rules | all; enforced from the exposure milestone
   cacheFill: false

@@ -3520,6 +3520,7 @@ const (
 	EndpointConfigurationSurfaceCiExchange EndpointConfigurationSurface = "ci_exchange"
 	EndpointConfigurationSurfaceFiles      EndpointConfigurationSurface = "files"
 	EndpointConfigurationSurfacePackages   EndpointConfigurationSurface = "packages"
+	EndpointConfigurationSurfaceScim       EndpointConfigurationSurface = "scim"
 	EndpointConfigurationSurfaceUi         EndpointConfigurationSurface = "ui"
 )
 
@@ -3533,6 +3534,8 @@ func (e EndpointConfigurationSurface) Valid() bool {
 	case EndpointConfigurationSurfaceFiles:
 		return true
 	case EndpointConfigurationSurfacePackages:
+		return true
+	case EndpointConfigurationSurfaceScim:
 		return true
 	case EndpointConfigurationSurfaceUi:
 		return true
@@ -15920,7 +15923,8 @@ type AuthSettingsProvider struct {
 type AuthSettingsScim struct {
 	Enabled bool `json:"enabled"`
 
-	// Endpoint The SCIM base URL, `<server.base_url>/api/v1/scim/v2`.
+	// Endpoint The SCIM base URL, `<base_url>/api/v1/scim/v2`: of the first further endpoint whose surface holds `scim`, else of the
+	// endpoint the request came through (Q-EP-18010).
 	Endpoint string `json:"endpoint"`
 
 	// Groups The groups of origin `scim`.

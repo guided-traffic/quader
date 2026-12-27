@@ -5227,6 +5227,7 @@
                   "ui",
                   "api",
                   "ci_exchange",
+                  "scim",
                   "packages",
                   "files"
                 ]
@@ -5315,6 +5316,7 @@
                 "ui",
                 "api",
                 "ci_exchange",
+                "scim",
                 "packages",
                 "files"
               ]

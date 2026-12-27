@@ -7528,3 +7528,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/formathost` | `TestR_STOR_004_ACallersFetchesCountUnderTheKeyOfItsUploads` (5 callers) | under 0.01 s | none | none measurable |
 
 No integration, client or end-to-end case. With 25 formats nothing grows: the share is the spool's, whatever the format.
+
+## 368. What SCIM as a route family, the audited requests of an issuance and the presets' hosts add (GAP-33, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/httpserver`, `internal/scim`, `internal/api/v1`, `formats/terraform` | `TestR_EP_005_AnEndpointServesSCIMAlone`, `TestR_EP_003_TheSCIMAddressesNameTheEndpointOfTheRequest`, `TestR_AUTH_039_TheSettingsPageNamesTheEndpointThatServesSCIM`, `TestR_TF_018_ThePresetsListTheHostsOfTheRegistriesAnswers` | under 0.01 s each | none | none measurable |
+| Unit, `internal/config` | one subtest more in the test of the endpoints' configuration | 0.04 s | configurations of a few lines | none measurable |
+| Chart | one render and two refusals more in `TestEndpoints` | three runs of `helm template`, 0.3 to 0.5 s each, beside the others | none | under a second in the job of the chart |
+| Integration, `ci` | one request and two rows more in `TestR_CI_020_TheIssuanceRecordsAndTheBulkRevoke` | milliseconds | two audit events | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: two of the rules are of no format, the third is Terraform's own.

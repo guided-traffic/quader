@@ -45,7 +45,7 @@ func scimAuth(tokens config.AuthTokens, enabled bool) config.Auth {
 func (r *replica) serveSCIM(val *apitest.Validator, enabled bool) *served {
 	r.t.Helper()
 	auth := scimAuth(r.tokenCfg, enabled)
-	svc, err := scim.New(scim.OptionsFrom(auth, r.manager, baseURL, nil))
+	svc, err := scim.New(scim.OptionsFrom(auth, r.manager, nil))
 	if err != nil {
 		r.t.Fatal(err)
 	}

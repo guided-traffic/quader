@@ -24,7 +24,7 @@ A unit is a map with:
 
 {{/*
 The roles that serve the families of an endpoint's surface (Q-EP-70, Q-EP-71): packages for
-packages and files, api for api and ci_exchange; packages first. Argument: dict "root" . "name" "customers".
+packages and files, api for api, ci_exchange and scim; packages first. Argument: dict "root" . "name" "customers".
 Returns a YAML list with one or two entries.
 */}}
 {{- define "quader.surfaceRoles" -}}
@@ -33,7 +33,7 @@ Returns a YAML list with one or two entries.
 {{- if or (has "packages" $e.surface) (has "files" $e.surface) -}}
 {{- $roles = append $roles "packages" -}}
 {{- end -}}
-{{- if or (has "api" $e.surface) (has "ci_exchange" $e.surface) -}}
+{{- if or (has "api" $e.surface) (has "ci_exchange" $e.surface) (has "scim" $e.surface) -}}
 {{- $roles = append $roles "api" -}}
 {{- end -}}
 {{- if not $roles -}}

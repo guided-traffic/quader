@@ -104,7 +104,7 @@ and every role the chart deploys runs as a Deployment of its own (the task areas
 [ADR-153](../decisions.md#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries)
 and [ADR-155](../decisions.md#adr-155--three-roles-api-packages-and-worker-variants-are-pools), owner, 2026-11-04;
 built in phase 6a). Roles:
-- `api`: the route families `ui`, `api` and `ci_exchange` ([endpoints.md](endpoints.md) R-EP-005): the UI, the
+- `api`: the route families `ui`, `api`, `ci_exchange` and `scim` ([endpoints.md](endpoints.md) R-EP-005): the UI, the
   management API, the sign-in with its sessions, the OIDC client secrets and the local administrator, the CI token
   exchange;
 - `packages`: the route families `packages` and `files`: the package protocols and the raw file transfer, with tokens

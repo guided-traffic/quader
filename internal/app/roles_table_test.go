@@ -148,7 +148,7 @@ func TestR_ARCH_001_RoleTableIsData(t *testing.T) {
 
 	t.Run("R-ARCH-001 the families of a role", func(t *testing.T) {
 		for role, want := range map[string][]string{
-			"api":      {config.SurfaceUI, config.SurfaceAPI, config.SurfaceCIExchange},
+			"api":      {config.SurfaceUI, config.SurfaceAPI, config.SurfaceCIExchange, config.SurfaceSCIM},
 			"packages": {config.SurfacePackages, config.SurfaceFiles},
 			"web":      config.Surfaces(),
 			"all":      config.Surfaces(),

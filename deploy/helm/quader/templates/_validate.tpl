@@ -415,6 +415,15 @@ Endpoints (R-EP-008, R-HA-029): every failure names the value. Argument: the roo
 {{- if has "ui" $e.surface -}}
 {{- fail (printf "quader: %s.surface lists ui; sign-in and the UI belong to the default endpoint (surface_not_supported)" $key) -}}
 {{- end -}}
+{{- /* SCIM: the connector's token is a service-account token bound to no endpoint (R-AUTH-039, Q-EP-18010). */ -}}
+{{- if has "scim" $e.surface -}}
+{{- if not (has "sat" $e.tokenTypes) -}}
+{{- fail (printf "quader: %s.surface lists scim, so %s.auth.tokenTypes must hold sat: the identity provider sends the SCIM connector's service-account token" $key $key) -}}
+{{- end -}}
+{{- if $e.boundTokensOnly -}}
+{{- fail (printf "quader: %s.surface lists scim, so %s.auth.boundTokensOnly must be false: the SCIM connector's token is bound to no endpoint; give scim an endpoint of its own to keep the others to bound tokens" $key $key) -}}
+{{- end -}}
+{{- end -}}
 {{- /* Hosts: no host in two endpoints (R-EP-001). */ -}}
 {{- range $h := include "quader.endpointHosts" $e | fromYamlArray -}}
 {{- if hasKey $hostOwner $h -}}

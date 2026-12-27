@@ -396,6 +396,7 @@ export interface DocPages {
   'administer/scim-provisioning':
     | 'a-scim-users-page'
     | 'connect-the-identity-provider'
+    | 'give-scim-an-endpoint-of-its-own'
     | 'keep-the-token-safe'
     | 'switch-it-on'
     | 'what-the-identity-provider-decides';

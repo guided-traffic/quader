@@ -28,7 +28,7 @@ func TestR_EP_005_TheEffectiveSurfaceIsTheSurfaceIntersectedWithTheRole(t *testi
 		role    string
 		want    []string
 	}{
-		"default on api":            {all, "api", []string{"ui", "api", "ci_exchange"}},
+		"default on api":            {all, "api", []string{"ui", "api", "ci_exchange", "scim"}},
 		"default on packages":       {all, "packages", []string{"packages", "files"}},
 		"default on web":            {all, "web", all},
 		"customers on api":          {[]string{"packages", "files", "api"}, "api", []string{"api"}},
@@ -60,6 +60,7 @@ func TestR_ARCH_001_ServesRequestFollowsTheEffectiveSurface(t *testing.T) {
 		"/auth/oidc/corp/start":           {true, false},
 		"/api/v1/system/ping":             {true, false},
 		"/api/v1/auth/oidc/token":         {true, false},
+		"/api/v1/scim/v2/Users":           {true, false},
 		"/-/npm/v1/oidc/token/exchange/x": {true, false},
 		// npm's exchange below a registry URL: packages answers it where the surface holds ci_exchange (Q-HA-72 (b)).
 		"/api/npm/it/npm-local/-/npm/v1/oidc/token/exchange/package/x": {false, true},
@@ -287,5 +288,52 @@ func TestR_EP_005_TheRouterRunsNoHandlerForAFamilyItsEndpointLacks(t *testing.T)
 				t.Errorf("%s: %+v differs from the unknown path's %+v", path, got, want)
 			}
 		}
+	}
+}
+
+// TestR_EP_005_AnEndpointServesSCIMAlone: SCIM's routes are a family of their own. An endpoint whose surface is scim registers them and
+// answers every other path of the management API, the setting of the connector's token among them, as an unknown path; one that serves
+// api without scim answers SCIM's paths so. Unit tier, microseconds.
+func TestR_EP_005_AnEndpointServesSCIMAlone(t *testing.T) {
+	routes := map[string]string{
+		"GET /api/v1/scim/v2/Users": "scim", "PATCH /api/v1/scim/v2/Groups/{id}": "scim", "POST /api/v1/settings/auth/scim/token": "api",
+		"GET /api/v1/users": "api", "POST /api/v1/auth/oidc/token": "ci_exchange", "GET /api/npm/{projectKey}/{repoKey}/{rest...}": "packages",
+	}
+	for pattern, family := range routes {
+		if got := FamilyOf(pattern); got != family {
+			t.Errorf("FamilyOf(%q) = %q, want %q", pattern, got, family)
+		}
+	}
+	paths := map[string][2]string{
+		"/api/v1/scim/v2/Users": {"GET", "scim"}, "/api/v1/scim/v2/Groups/1": {"PATCH", "scim"}, "/api/v1/settings/auth/scim/token": {"POST", "api"},
+		"/api/v1/users": {"GET", "api"}, "/api/v1/auth/oidc/token": {"POST", "ci_exchange"}, "/api/npm/it/npm-local/lodash": {"GET", "packages"},
+	}
+	for _, surface := range [][]string{{"scim"}, {"api"}, {"packages", "scim"}} {
+		e, err := NewEndpoint(config.ResolvedEndpoint{Name: "identity", Surface: surface}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := NewEndpointRouter(e)
+		for pattern := range routes {
+			r.Handle(pattern, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) }))
+		}
+		if v := append(CheckSurface(r.Patterns(), e), CheckRouteTable(r.Patterns(), nil, nil)...); len(v) != 0 {
+			t.Errorf("%v: %v", surface, v)
+		}
+		for path, req := range paths {
+			want := http.StatusNotFound
+			if slices.Contains(surface, req[1]) {
+				want = http.StatusTeapot
+			}
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, httptest.NewRequest(req[0], path, nil))
+			if rec.Code != want || e.ServesRequest(path) != (want == http.StatusTeapot) {
+				t.Errorf("%v: %s %s answers %d, served %v; want %d", surface, req[0], path, rec.Code, e.ServesRequest(path), want)
+			}
+		}
+	}
+	// A pattern of another family that would answer SCIM's paths too is a violation of the route table.
+	if v := CheckRouteTable([]string{"/api/{family}/{version}/{rest...}"}, nil, nil); len(v) == 0 {
+		t.Error("a package pattern that also matches the management API passes")
 	}
 }

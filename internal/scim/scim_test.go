@@ -1,16 +1,19 @@
 package scim
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/httpserver"
 )
 
 // The two grammars of the SCIM routes and the mapping of a refusal (R-AUTH-039). Unit tier, under a second, bytes.
@@ -214,5 +217,24 @@ func TestR_AUTH_039_APagePastEveryResource(t *testing.T) {
 	}
 	if _, _, err := page(httptest.NewRequest(http.MethodGet, PathPrefix+"Users?startIndex=x", nil)); err == nil {
 		t.Error("a startIndex that is no number was taken")
+	}
+}
+
+// TestR_EP_003_TheSCIMAddressesNameTheEndpointOfTheRequest: a resource's location is on the endpoint the identity provider calls, the
+// documentation's address on the origin of the web interface, left out where the endpoint names no page. Unit tier, microseconds.
+func TestR_EP_003_TheSCIMAddressesNameTheEndpointOfTheRequest(t *testing.T) {
+	on := func(info httpserver.RequestInfo) context.Context { return httpserver.WithResolved(t.Context(), info) }
+	own := httpserver.RequestInfo{BaseURL: "https://scim.example.com", UIBaseURL: "https://quader.example.com"}
+	if got := userDoc(principal.SCIMUserRecord{ID: "u1"}, base(on(own))).Meta.Location; got != "https://scim.example.com/api/v1/scim/v2/Users/u1" {
+		t.Errorf("the user's location = %q", got)
+	}
+	doc := serviceProviderConfigOf(on(own))
+	if doc.Meta.Location != "https://scim.example.com/api/v1/scim/v2/ServiceProviderConfig" || doc.DocumentationURI != "https://quader.example.com/docs/" {
+		t.Errorf("location %q, documentation %q", doc.Meta.Location, doc.DocumentationURI)
+	}
+	own.NoPageLinks = true
+	raw, err := json.Marshal(serviceProviderConfigOf(on(own)))
+	if err != nil || strings.Contains(string(raw), "documentationUri") {
+		t.Errorf("an endpoint that names no page: %s, %v", raw, err)
 	}
 }

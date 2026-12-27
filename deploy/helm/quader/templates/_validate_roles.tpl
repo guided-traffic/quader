@@ -301,7 +301,7 @@ role, queues. Runs before the Deployments are listed. Argument: the root context
 {{- $_ := set $served $sr true -}}
 {{- end -}}
 {{- end -}}
-{{- $families := dict "api" (list "api" "ci_exchange" "ui") "packages" (list "packages" "files") -}}
+{{- $families := dict "api" (list "api" "ci_exchange" "scim" "ui") "packages" (list "packages" "files") -}}
 {{- range $role := list "api" "packages" -}}
 {{- $has := false -}}
 {{- range $f := get $families $role -}}

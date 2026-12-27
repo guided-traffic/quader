@@ -18,13 +18,18 @@ const FamilyOther = "other"
 // listener answers them like any unknown path.
 const ScanPrefix = "/scan"
 
+// scimPrefix is the path of the SCIM routes (R-AUTH-039), a family of its own: an endpoint can serve the identity provider's user sync
+// and nothing else of the management API (Q-EP-18010).
+const scimPrefix = "/api/v1/scim"
+
 // FamilyOf classifies a ServeMux pattern into the route families of R-EP-005:
 //
 //	ui           /ui/…, /docs/…, GET /{$}, /auth/…
 //	ci_exchange  POST /api/v1/auth/oidc/token, the npm trusted-publishing
 //	             exchange (R-NPM-022) at the host root or below a registry URL and
 //	             ovsx's below a VS Code extension repository (R-VSX-027)
-//	api          /api/v1/…
+//	scim         /api/v1/scim/…, the identity provider's user sync (R-AUTH-039)
+//	api          /api/v1/… except those two
 //	packages     /api/<format>/<projectKey>/<repoKey>/…, /v2/…, /.well-known/…,
 //	             /scan/… (the malware scanning's routes, which only the scan listener registers)
 //	files        /files/…
@@ -49,6 +54,8 @@ func familyOfPath(path string) string {
 		return config.SurfaceUI
 	case path == "/api/v1/auth/oidc/token", npmExchange(path), vsxExchange(path):
 		return config.SurfaceCIExchange
+	case path == scimPrefix || strings.HasPrefix(path, scimPrefix+"/"):
+		return config.SurfaceSCIM
 	case path == "/api/v1" || strings.HasPrefix(path, "/api/v1/"):
 		return config.SurfaceAPI
 	case strings.HasPrefix(path, "/api/"):

@@ -38,7 +38,7 @@ http for the default endpoint and the endpoint's port number for a further one.
 {{- /* A surface with families of both roles: the rows of the table whose families it holds. */ -}}
 {{- $api := printf "%s-api-ep-%s" $fullname $name -}}
 {{- $s := $e.surface -}}
-{{- if or (has "api" $s) (has "ci_exchange" $s) -}}
+{{- if or (has "api" $s) (has "ci_exchange" $s) (has "scim" $s) -}}
 {{- $rules = append $rules (dict "path" "/api/v1" "service" $api "role" "api") -}}
 {{- end -}}
 {{- if has "packages" $s -}}

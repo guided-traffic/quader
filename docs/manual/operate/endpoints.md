@@ -13,7 +13,7 @@ endpoint is another listener of the same processes, or of its own pool. A reques
 | UI base URL | The UI its answers link to | `config.server.base_url` |
 | Hosts | The exact hosts it answers, or one wildcard such as `*.packages.example.com`; any other answers `421 misdirected_request` | The base URL's host |
 | Certificates | Its own pairs, chosen by SNI | The pair of the pods that serve it |
-| Surface | The route families: `ui`, `api`, `ci_exchange`, `packages`, `files`; a path of another family answers `404` | `packages` (`ui` is refused) |
+| Surface | The route families: `ui`, `api`, `ci_exchange`, `scim`, `packages`, `files`; a path of another family answers `404` | `packages` (`ui` is refused) |
 | Accepted credentials | Token types, tokens bound to it, anonymous reads | Service-account tokens bound to it |
 | Exposure | `rules`: only what its rules expose; `all`: no ceiling | `rules` |
 | Cache fill | Whether a request may make a remote repository contact its upstream | Off |

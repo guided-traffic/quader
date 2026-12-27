@@ -340,7 +340,7 @@ honours its host.
 ## Surface
 
 `FamilyOf(pattern)` classifies a ServeMux pattern: `ui` (`GET /{$}`, `/ui/`, `/auth/`), `ci_exchange`
-(`/api/v1/auth/oidc/token`, npm's `/-/npm/v1/oidc/…` at the host root or right below `/api/npm/<project>/<key>`, ovsx's `/api/vsx/<project>/<key>/api/-/trusted-publishing/token`), `api` (`/api/v1/…`), `packages` (`/api/<format>/…`, `/v2/`,
+(`/api/v1/auth/oidc/token`, npm's `/-/npm/v1/oidc/…` at the host root or right below `/api/npm/<project>/<key>`, ovsx's `/api/vsx/<project>/<key>/api/-/trusted-publishing/token`), `scim` (`/api/v1/scim/…`), `api` (the rest of `/api/v1/…`), `packages` (`/api/<format>/…`, `/v2/`,
 `/.well-known/`), `files` (`/files/`), anything else `other` (test fixtures; default endpoint only).
 `NewEndpointRouter` drops patterns of a family outside the surface, and registers the fixed `GET /{$}` redirect
 only with `ui`. The exchanges of npm and ovsx below a registry URL are the routes of two families: `servesExchangeBelowRegistry` keeps
@@ -348,8 +348,8 @@ them where the configured surface holds `ci_exchange` and the effective one `pac
 `api` does not ([surface.go](../../internal/httpserver/surface.go), Q-HA-72). `CheckSurface` is the independent proof: the composition root runs it with `CheckRouteTable` over
 every endpoint's patterns, and the unit test fails on a `files` pattern registered on an endpoint without `files`.
 `Document.CheckRoutes` (API routes against the OpenAPI document) runs only for endpoints that serve `api`, over the
-registered and the dropped patterns (`checkAPIRoutes`): the ci_exchange route of a surface without it is not missing.
-`CheckRouteTable` also fails a pattern of another family that can match a path of the API or of the exchange
+registered and the dropped patterns (`checkAPIRoutes`): the ci_exchange and scim routes of a surface without them are not missing.
+`CheckRouteTable` also fails a pattern of another family that can match a path of the API, of SCIM or of the exchange
 (`/api/{format}/{projectKey}/{repoKey}/…` matches `/api/v1/…`; checked by trying the pattern in a ServeMux against probe paths).
 The router answers a path of a family outside the surface with the plain 404 before it runs any handler, never a 405 with
 `Allow`, so a handler need not ask (Q-ARCH-1570). The stages ask the same question per request (`Endpoint.ServesRequest`): the authentication stage through

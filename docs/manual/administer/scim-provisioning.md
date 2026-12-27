@@ -40,13 +40,32 @@ the account `scim`. If you already have an account `scim` with grants or tokens,
 | `username` | the mapped username equals `userName` | Dex and other brokers without a directory ID; refused behind a public issuer |
 | `external_id_claim` | the claim (Entra ID's `oid`) equals `externalId` | Entra ID or Okta as login provider |
 
+## Give SCIM an endpoint of its own
+
+A provider in the cloud calls from outside. An endpoint with the surface `scim` shows it the user sync and nothing else of Quader:
+
+```yaml
+endpoints:
+  scim:                                 # example: the endpoint name
+    port: 8445                          # example
+    baseUrl: https://scim.example.com   # example
+    surface: [scim]                     # the user sync alone; every other path answers 404
+    auth:
+      boundTokensOnly: false            # required: the connector's token is bound to no endpoint
+    ingress:
+      enabled: true
+```
+
+The settings page then shows this endpoint's base URL. [Endpoints](../operate/endpoints.md) describes certificates and network rules. A
+provider inside your network can use the default endpoint; skip this step.
+
 ## Connect the identity provider
 
 Open **Admin area › Settings › Authentication** and the section **SCIM provisioning**.
 
 ![The section SCIM provisioning with the base URL and its Copy, and the issued token with Issue new token](../shots/scim-settings.light.webp)
 
-1. Copy the **Base URL**, `https://quader.example.com/api/v1/scim/v2`.
+1. Copy the **Base URL**, such as `https://quader.example.com/api/v1/scim/v2`.
 2. Without `existingSecret`, select **Issue token** and copy the value: it is shown once. A token of the Secret reads **Token of the
    Helm configuration**.
 3. In the identity provider, create an enterprise application with SCIM provisioning: the base URL is its tenant URL, the token its

@@ -195,7 +195,7 @@ func TestR_ARCH_001_ListenerRule(t *testing.T) {
 
 	t.Run("R-EP-002 both main Deployments open an endpoint of [packages, files, api] with their own families only", func(t *testing.T) {
 		eq(t, opens("api", ""), map[string][]string{
-			"default": {"ui", "api", "ci_exchange"}, "customers": {"api"}, "tools": {"api", "ci_exchange"},
+			"default": {"ui", "api", "ci_exchange", "scim"}, "customers": {"api"}, "tools": {"api", "ci_exchange"},
 		})
 		eq(t, opens("packages", ""), map[string][]string{
 			"default": {"packages", "files"}, "customers": {"packages", "files"}, "mirror": {"packages"},
@@ -239,7 +239,7 @@ func TestR_ARCH_001_ListenerRule(t *testing.T) {
 func TestR_EP_005_RoleNarrowedEndpoint(t *testing.T) {
 	r := config.ResolvedEndpoint{Name: "default", Default: true, Surface: config.Surfaces()}
 	for role, want := range map[string][]string{
-		"api":      {"ui", "api", "ci_exchange"},
+		"api":      {"ui", "api", "ci_exchange", "scim"},
 		"packages": {"packages", "files"},
 		"web":      config.Surfaces(),
 	} {

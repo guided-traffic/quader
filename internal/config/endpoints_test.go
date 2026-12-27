@@ -256,6 +256,36 @@ func TestEndpoints(t *testing.T) {
 		}
 	})
 
+	t.Run("R-EP-005 a further endpoint that serves SCIM accepts the connector's token", func(t *testing.T) {
+		const key = "server.endpoints.customers.auth."
+		for _, c := range []struct{ name, extra, want string }{
+			{"the defaults admit bound tokens only", "      surface: [scim]\n", key + "bound_tokens_only"},
+			{"beside packages", "      surface: [packages, scim]\n", key + "bound_tokens_only"},
+			{"no service-account token", "      surface: [scim]\n      auth: {token_types: [pat], bound_tokens_only: false}\n", key + "token_types"},
+			{"admitted", "      surface: [scim]\n      auth: {bound_tokens_only: false}\n", ""},
+			{"without SCIM", "      surface: [api]\n", ""},
+		} {
+			l, err := loadEndpoints(t, customersYAML+c.extra)
+			if c.want != "" {
+				if err == nil || !strings.Contains(err.Error(), c.want) {
+					t.Errorf("%s: %v, want a refusal of %s", c.name, err, c.want)
+				}
+				continue
+			}
+			if err != nil {
+				t.Errorf("%s: %v", c.name, err)
+				continue
+			}
+			if got := l.Config.Server.ResolveEndpoints()[1]; got.Serves(SurfaceSCIM) != strings.Contains(c.extra, "scim") {
+				t.Errorf("%s: surface %v", c.name, got.Surface)
+			}
+		}
+		// The default endpoint serves every family by default; one that takes bound tokens only stays valid.
+		if _, err := loadEndpoints(t, "server:\n  endpoints:\n    default:\n      auth: {bound_tokens_only: true}\n"); err != nil {
+			t.Errorf("the default endpoint: %v", err)
+		}
+	})
+
 	t.Run("R-EP-001 a rate limit class must exist", func(t *testing.T) {
 		_, err := loadEndpoints(t, customersYAML+"      rate_limit_class: nope\n")
 		if err == nil || !strings.Contains(err.Error(), `server.endpoints.customers.rate_limit_class "nope" names no entry of server.endpoint_rate_limits`) {
