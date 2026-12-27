@@ -86,12 +86,12 @@ func eventually(t *testing.T, within time.Duration, what string, cond func() boo
 	}
 }
 
-func startReloader(t *testing.T, r *rig, path string, interval time.Duration, onChange func(mainclient.Token)) (*logSink, context.CancelFunc) {
+func startReloader(t *testing.T, r *rig, path string, interval time.Duration, now func() time.Time, onChange func(mainclient.Token)) (*logSink, context.CancelFunc) {
 	t.Helper()
 	logs := &logSink{}
 	rl := mainclient.NewReloader(mainclient.ReloaderOptions{
 		Path: path, Interval: interval, WatchEvery: 10 * time.Millisecond, Holder: r.holder, Metrics: r.m,
-		Log: slog.New(slog.NewJSONHandler(logs, nil)), OnChange: onChange,
+		Log: slog.New(slog.NewJSONHandler(logs, nil)), OnChange: onChange, Now: now,
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -102,12 +102,20 @@ func startReloader(t *testing.T, r *rig, path string, interval time.Duration, on
 
 // TestR_BAS_006_ARotatedTokenIsUsedFromTheNextRequestAndTheOldOneMayBeRevoked: the Secret's file is swapped; the
 // reloader notices it within the watch cadence, not the reload interval; the next request carries the new token
-// and revoking the old one afterwards fails no request of a concurrent loop.
+// and revoking the old one afterwards fails no request of a concurrent loop. The reloader reports the change after
+// the token is in use, so a request with the new token may be answered before the report: the test holds the report
+// until it has seen one, and waits for the report before it reads what was reported.
 func TestR_BAS_006_ARotatedTokenIsUsedFromTheNextRequestAndTheOldOneMayBeRevoked(t *testing.T) {
 	r := newRig(t, nil)
 	secret := newMountedSecret(t, r.token)
-	var changed atomic.Value
-	startReloader(t, r, secret.path(), time.Hour, func(tok mainclient.Token) { changed.Store(tok.Hint) })
+	reported := make(chan string, 1)
+	seen := make(chan struct{})
+	release := sync.OnceFunc(func() { close(seen) })
+	defer release() // a failed test must not leave the reloader held: the cleanup waits for it
+	startReloader(t, r, secret.path(), time.Hour, nil, func(tok mainclient.Token) {
+		<-seen
+		reported <- tok.Hint
+	})
 
 	// A loop of requests, one at a time, as a replica under load makes them.
 	var failures atomic.Int64
@@ -136,9 +144,16 @@ func TestR_BAS_006_ARotatedTokenIsUsedFromTheNextRequestAndTheOldOneMayBeRevoked
 		h := r.main.Headers("handshake")
 		return h != nil && h.Get("Authorization") == "Bearer "+next
 	})
-	if changed.Load() != next[:12] {
-		t.Errorf("OnChange got %v", changed.Load())
+	release()
+	select {
+	case hint := <-reported:
+		if hint != next[:12] {
+			t.Errorf("OnChange got %v", hint)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the change was not reported within 5s")
 	}
+	// Counted before it was reported, by the same goroutine.
 	if n := maintest.Value(r.m.TokenReloads.WithLabelValues("loaded")); n != 1 {
 		t.Errorf("reloads loaded = %v", n)
 	}
@@ -156,27 +171,33 @@ func TestR_BAS_006_ARotatedTokenIsUsedFromTheNextRequestAndTheOldOneMayBeRevoked
 
 // TestR_BAS_006_AMalformedTokenFileKeepsTheOldTokenAndIsLoggedWithoutItsContent: an unreadable or malformed file
 // (wrong prefix, failed checksum, empty while the Secret is being replaced) leaves the token in use, counts a
-// refusal, logs an error that names the file and never the content; the next good file is used.
+// refusal, logs an error that names the file and never the content; the next good file is used. The same error is
+// logged once in a while only, so the reloader's clock moves an hour per look: every refused file is logged, and the
+// test waits for the line of each, which follows its count.
 func TestR_BAS_006_AMalformedTokenFileKeepsTheOldTokenAndIsLoggedWithoutItsContent(t *testing.T) {
 	r := newRig(t, nil)
 	secret := newMountedSecret(t, r.token)
-	logs, _ := startReloader(t, r, secret.path(), time.Hour, nil)
+	clock := time.Now()
+	logs, _ := startReloader(t, r, secret.path(), time.Hour, func() time.Time { clock = clock.Add(time.Hour); return clock }, nil)
 	junk := "qdr_bst_" + strings.Repeat("Z", 43) + "AAAAAA"
-	for i, bad := range []string{junk, "", "qdr_pat_" + r.token[8:], r.token[:30]} {
+	refused := []string{junk, "", "qdr_pat_" + r.token[8:], r.token[:30]}
+	for i, bad := range refused {
 		secret.set(bad)
-		want := float64(i + 1)
-		eventually(t, 5*time.Second, "the refusal is counted", func() bool { return maintest.Value(r.m.TokenReloads.WithLabelValues("refused")) >= want })
+		eventually(t, 5*time.Second, "the refusal is logged", func() bool { return strings.Count(logs.String(), `"level":"ERROR"`) > i })
+		if n := maintest.Value(r.m.TokenReloads.WithLabelValues("refused")); n < float64(i+1) {
+			t.Errorf("file %d is logged but not counted: refused = %v", i, n)
+		}
 		if r.holder.Token().Value != r.token {
 			t.Fatalf("file %d replaced the token in use", i)
 		}
 	}
 	out := logs.String()
-	if !strings.Contains(out, `"level":"ERROR"`) || !strings.Contains(out, secret.path()) {
+	if !strings.Contains(out, secret.path()) {
 		t.Errorf("the error log does not name the file: %s", out)
 	}
-	for _, secretText := range []string{junk, r.token} {
-		if strings.Contains(out, secretText) {
-			t.Errorf("the log shows token content")
+	for i, content := range refused {
+		if content != "" && strings.Contains(out, content) {
+			t.Errorf("the log shows the content of file %d", i)
 		}
 	}
 	// Requests continue with the old token.
@@ -209,7 +230,7 @@ func TestR_BAS_006_TheReloadIntervalCatchesAChangeTheFileIdentityDoesNot(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	startReloader(t, r, path, 60*time.Millisecond, nil)
+	startReloader(t, r, path, 60*time.Millisecond, nil, nil)
 	next := r.main.NewToken()
 	f, err := os.OpenFile(path, os.O_WRONLY, 0)
 	if err != nil {
