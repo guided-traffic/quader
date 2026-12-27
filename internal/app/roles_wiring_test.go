@@ -138,13 +138,13 @@ func TestR_ARCH_001_AManagementOperationAFormatDecidesHasItsHostOnEveryManagemen
 		}
 	}
 	_, err := appFor(t, "api").wireManagementHost(t.Context(), infra{}, repositoryArea{}, authzArea{}, formatsArea{}, filesArea{},
-		virtualEngineArea{}, formatHostArea{})
+		signaturesArea{}, virtualEngineArea{}, formatHostArea{})
 	if err == nil || !strings.HasPrefix(err.Error(), "management-host: ") || !strings.Contains(err.Error(), "no virtual engine") {
 		t.Errorf("api: err = %v", err)
 	}
 	for _, role := range []string{"web", "all"} {
 		_, err := appFor(t, role).wireManagementHost(t.Context(), infra{}, repositoryArea{}, authzArea{}, formatsArea{}, filesArea{},
-			virtualEngineArea{}, formatHostArea{})
+			signaturesArea{}, virtualEngineArea{}, formatHostArea{})
 		if err == nil || !strings.Contains(err.Error(), "no format host") || strings.Contains(err.Error(), "no virtual engine") {
 			t.Errorf("%s: err = %v", role, err)
 		}

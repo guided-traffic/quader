@@ -23337,10 +23337,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-308 questions on [spec/signatures.md](spec/signatures.md).
+309 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 308 questions</summary>
+<summary>Q-SIG: 309 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23652,6 +23652,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-8750](spec/signatures.md#q-sig-8750--a-sigstore-signature-is-verified-with-the-hash-its-signer-used) | A Sigstore signature is verified with the hash its signer used | Decided by the development agent on 2026-12-25 | (d) A verifier of Quader's own: the named hash, else the hashes a key is used with | — |
 | [Q-SIG-8751](spec/signatures.md#q-sig-8751--a-key-quader-does-not-read-is-named-not-called-weak) | A key Quader does not read is named, not called weak | Decided by the development agent on 2026-12-25 | (a) `version_unsupported`, the detail naming the curve or the kind | — |
 | [Q-SIG-14380](spec/signatures.md#q-sig-14380--a-key-gives-a-sigstore-signature-one-answer-wherever-it-is-known) | A key gives a Sigstore signature one answer wherever it is known | Decided by the development agent on 2026-12-26 | (a) of each: RSA keys of every size within the bounds, Ed25519 keys over the stored bytes, the library's line documented. | — |
+| [Q-SIG-20770](spec/signatures.md#q-sig-20770--every-role-that-holds-the-gate-binds-the-classification-to-the-format-host-it-builds) | Every role that holds the gate binds the classification to the format host it builds | Decided by the development agent on 2026-12-27 | (a) Where `api` builds its host, and a test over the roles | — |
 
 </details>
 

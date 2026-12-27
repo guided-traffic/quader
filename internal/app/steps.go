@@ -233,7 +233,7 @@ func wiringSteps() []step {
 		newStep(AreaVirtualEngine, withListener, (*App).wireVirtualEngine, withOptional(proxyEngineArea{})),
 		newStep(AreaFormatHost, onFilling, (*App).wireFormatHost),
 		// The Host of the management operations a format decides: the format host where the role builds one, else (api) a Host with the
-		// virtual engine as its Resolver (Q-ARCH-1070).
+		// virtual engine as its Resolver (Q-ARCH-1070), which the signature gate of that role classifies through (Q-SIG-20770).
 		newStep(AreaManagementHost, onManagement, (*App).wireManagementHost, withOptional(formatHostArea{})),
 		// The engine and the host of a process's background requests; in a worker also the host its copies, moves and restores ask
 		// (Q-ARCH-316, Q-ARCH-26810).

@@ -21,8 +21,9 @@ type managementHostArea struct{ host formats.Host }
 // writes through it (a deprecation, R-API-085). It has the item store, the package store, the decision point and the virtual engine
 // of the role as its Resolver, so a format asks for the read scope of the caller (formats.Resolver) as it does on a
 // filling role (Q-ARCH-1070). It has no remote engine and no dispatcher: a call that fetches from an upstream or serves a protocol
-// route answers with the internal error of a Host built without them, and no route of the role makes one.
-func (a *App) wireManagementHost(_ context.Context, in infra, repo repositoryArea, az authzArea, fm formatsArea, fa filesArea, ve virtualEngineArea, fh formatHostArea) (managementHostArea, error) {
+// route answers with the internal error of a Host built without them, and no route of the role makes one. The signature gate of the role
+// classifies through it (Q-SIG-20770).
+func (a *App) wireManagementHost(_ context.Context, in infra, repo repositoryArea, az authzArea, fm formatsArea, fa filesArea, sg signaturesArea, ve virtualEngineArea, fh formatHostArea) (managementHostArea, error) {
 	if a.sub.Has(AreaFormatHost) {
 		// web and all: the format host is the role's one host, bound to every format.
 		if err := requireInputs(AreaManagementHost, given("format host", fh.host)); err != nil {
@@ -49,6 +50,8 @@ func (a *App) wireManagementHost(_ context.Context, in infra, repo repositoryAre
 	if err != nil {
 		return managementHostArea{}, err
 	}
+	// The gate asks the item's format what it judges of an item (R-SIG-063), through this host, as wireFormatHost binds it.
+	sg.gate.SetClassifier(host.GateClassify)
 	a.host.set(host)
 	return managementHostArea{host: host}, nil
 }

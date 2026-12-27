@@ -3607,7 +3607,8 @@ Every format on `main` implements it as the table says; NuGet, npm and Ansible G
 the commit (`oci.IsAttachment`, migration 00102; recognised by what it holds since migration 00168, which recomputed the stored rows) and
 reads it with the indexes that list a manifest (`Store.GateFacts`). Kit check 18 has
 `Fixture.GateCases` and the defects `GatesAttachment` and `PassesArtifact`; a format without signatures is held to `GateNone` over every
-content case.
+content case. Every role that holds the gate asks the format, through the format host it has; the role `api` does since 2026-12-27
+([Q-SIG-20770](#q-sig-20770--every-role-that-holds-the-gate-binds-the-classification-to-the-format-host-it-builds)).
 
 Acceptance criteria:
 
@@ -3628,6 +3629,11 @@ Acceptance criteria:
   `signatures`, `TestR_SIG_064_…`, about a second more, bytes): that script beside a signed file of a gated repository is refused.
 - Integration (area `pypilocal`, in `TestR_PYPI_026_…`, one request): under the gate the attested wheel's `.provenance`, whose
   attestation the worker read `valid`, is served.
+- Unit (`internal/app`, `TestR_SIG_063_EveryRoleAsksTheFormatWhatTheGateJudges`, milliseconds): on every role that builds the gate a layer
+  of an image is not judged.
+- Integration (area `signatures`, `TestR_SIG_063_TheRoleAPIJudgesWhatWebDoes`, about 5 s with its stack, bytes): a replica `api` answers as
+  a replica `web` does for a signature file, an SBOM, a file and an image: the preview's counts (R-SIG-072), the member `refused`
+  (R-SIG-073), a content download and a copy.
 
 ### R-SIG-064 · Where the gate acts
 Priority: **P1** · Covers: BEYOND-019
@@ -9776,6 +9782,26 @@ CA anchor knows one of any size. **Applied in the spec:** R-SIG-006, R-SIG-008, 
 [R-OPS-009](operations-and-observability.md#r-ops-009--log-stream-and-record-format). Code: `HintNames` of
 [read.go](../../internal/signatures/scheme/sigstore/read.go), `SignedBytes` of
 [judge.go](../../internal/signatures/scheme/sigstore/judge.go), `answerOf` of [trust.go](../../internal/signatures/trust/trust.go).
+
+### Q-SIG-20770 · Every role that holds the gate binds the classification to the format host it builds
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-GATECLASSIFYAPI-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: every role builds the gate, and a gate without a classification judges every stored file as an artifact. The binding was written
+where the format host of the client path is built, later also for the worker's; the role `api`, whose host is the area `management-host`,
+had none. Its preview and the member `refused` counted signature files, attachments, layers and configs as unsigned artifacts, and its
+content download and its copy refused them where `web` and `packages` serve them. Nothing was handed out that the gate holds back.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Where `api` builds its host, and a test over the roles (chosen) | One line beside the host it needs, as on the other roles; the test closes the class of the miss, a role with the gate and no binding | A third call site |
+| (b) One binding in the signatures' area, resolved at the first question on every role | One place | Rewires the roles that work; a lookup on the gate's path where a direct reference exists |
+| (c) A gate without a classification answers with an error | Loud | Turns a wrong figure into a broken page; the binding is still needed |
+
+**Choice:** (a). The host of `api` has all a classification reads: the item store and the formats' data ports. **Applied in the spec:**
+R-SIG-063; [architecture.md](architecture.md) R-ARCH-001's table. Code:
+[wire_management_host.go](../../internal/app/wire_management_host.go).
 
 ### H-1176 · Without a current P-256 signing identity, `npm audit signatures` through a virtual npm repository reports local packages as missing a registry signature
 

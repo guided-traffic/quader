@@ -7571,3 +7571,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `coordination` | the providers other replicas list: a few rows more in the registry's test | 0.06 s | five rows | the same in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: a sign-in and a session know no format.
+
+## 371. What the signature gate's classification on the role `api` adds (SRF-GATECLASSIFYAPI-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/app` | `TestR_SIG_063_EveryRoleAsksTheFormatWhatTheGateJudges` (every role) | 0.03 s | none | none measurable |
+| Integration, `signatures` | `TestR_SIG_063_TheRoleAPIJudgesWhatWebDoes` | 4.5 s, of which 0.4 s are its questions and the rest the start of its stack | two files, two manifests, a few bytes each | the same in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: the binding is the platform's, and each format's classification is tested
+in its kit.

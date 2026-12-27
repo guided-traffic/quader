@@ -157,9 +157,10 @@ role that enables both. `requireServing` (step 9) asks for the parts of the area
 **What `api` has instead of a format host** (Q-ARCH-301, Q-ARCH-1070). Only the explanation of a resolution reaches an engine on `api`.
 The area `management-host` ([wire_management_host.go](../../internal/app/wire_management_host.go)) builds there, after the virtual engine,
 a `formathost.Host` with the item store, the package store, the decision point and the virtual engine as its Resolver, without remote
-engine and dispatcher: the format's `ServeCheck` reads its stored marks through it, and an operation of the management API that a format
-decides (the deprecation, R-API-085) writes through it. On `web` and `all` the
-area is the format host. An operation of that kind adds its needs to the table `managementNeeds` of
+engine and dispatcher: the format's `ServeCheck` reads its stored marks through it, the signature gate classifies through it
+([Q-SIG-20770](../spec/signatures.md#q-sig-20770--every-role-that-holds-the-gate-binds-the-classification-to-the-format-host-it-builds)),
+and an operation of the management API that a format decides (the deprecation, R-API-085) writes through it. On `web` and `all` the area is
+the format host. An operation of that kind adds its needs to the table `managementNeeds` of
 [roles_wiring_test.go](../../internal/app/roles_wiring_test.go), and its integration case sends it to a replica of the role `api`. **Unserved families** (Q-ARCH-302,
 Q-ARCH-306): every path rule of a chain stage asks `httpserver.Endpoint.ServesRequest` first, so a request of a family the process does not
 serve is the request to `/does-not-exist`, before and after authentication. The authentication stage is given `EndpointRules.Served` and

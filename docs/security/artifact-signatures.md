@@ -287,8 +287,11 @@ members without a read of the virtual repository got its preview counted over th
 in use).
 
 **Where it classifies.** What an item is, an artifact, a signature file or an attachment, the item's format says through the format host of
-the process. In a `worker`, whose copy jobs ask the gate about their source, that is the worker's own host; while it cannot be built the gate
-refuses ([Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)).
+the process, on every role that holds the gate
+([Q-SIG-20770](../spec/signatures.md#q-sig-20770--every-role-that-holds-the-gate-binds-the-classification-to-the-format-host-it-builds)).
+Without a classification the gate judges every file as an artifact: it refuses more, never less. In a `worker`, whose copy jobs ask the gate
+about their source, the host is the worker's own; while it cannot be built the gate refuses
+([Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)).
 
 **What it does when it cannot decide: it refuses.** A signature not checked yet, a trust row not written yet, a remote whose signatures were
 not fetched yet make the request wait up to 25 s from its arrival while that work goes first, then answer `503` with `Retry-After`; nothing is
