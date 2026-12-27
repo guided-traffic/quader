@@ -9,7 +9,7 @@ import (
 
 // The replica's charge buffer (R-LIM-017): every limits.flush_interval one round trip carries the bytes and refused
 // requests of the interval as INCRBY, the end of the downloads that finished (ZREM), the renewal of the leases of downloads
-// older than 20 s, the counts of the leases of the keys being paced (ZCARD) and the block markers the last flush found due.
+// older than 20 s, the counts of the leases of the keys being paced (ZCARD) and the block markers that are due.
 // The consumption goes on to the usage store's buffer. No request waits for it.
 
 // Start runs the flush loop until Stop or ctx ends. It returns at once.
@@ -251,36 +251,20 @@ func (e *Engine) flushCounters(ctx context.Context, now time.Time, keys map[stri
 	for key := range paced {
 		pacedOps[key] = b.Add(kv.LimitOp{Kind: kv.OpLeaseCount, Bucket: kv.LimitBucket(key), Now: now, TTL: 2 * e.o.LeaseTTL})
 	}
-	e.mu.Lock()
-	due := e.due
-	e.due = map[string]*dueBlock{}
-	e.mu.Unlock()
-	markerOps := map[int]*dueBlock{}
-	for _, d := range due {
-		ttl := max(time.Second, d.block.Until.Sub(now))
-		op := b.Add(kv.LimitOp{Kind: kv.OpMarkerSet, Bucket: kv.LimitBucket(d.key), Value: d.block.MarkerValue(), TTL: ttl})
-		markerOps[op] = d
-	}
+	markers := e.addMarkers(ctx, &b, now)
 	res, local, err := e.run(ctx, &b)
 	if err != nil || local {
 		e.keepUnsent(drops)
 	} else {
 		e.sentUnsent(unsent)
 	}
+	e.settleMarkers(ctx, markers, res, err != nil || local)
 	if err != nil {
 		e.o.Log.Warn("the charges of the download limits were not counted", "error", err)
 		return
 	}
 	for key, op := range pacedOps {
 		e.clusterLeases(key, res[op].Count)
-	}
-	for op, d := range markerOps {
-		if res[op].Set {
-			e.m.blockStarted(d.block.Subject.Kind)
-			if e.o.Blocks != nil {
-				e.o.Blocks.Started(context.WithoutCancel(ctx), d.block)
-			}
-		}
 	}
 	blockSeconds := e.index().Settings().BlockSeconds
 	if blockSeconds <= 0 {
@@ -305,9 +289,80 @@ func (e *Engine) flushCounters(ctx context.Context, now time.Time, keys map[stri
 			Refused: int64(est), Limit: rc.k.figures[RefusedPerHour],
 		}
 		e.mu.Lock()
-		e.due[rc.k.key] = &dueBlock{block: blk, key: rc.k.key}
+		if e.due[rc.k.key] == nil { // a block that waits for Valkey keeps its ID and its end
+			e.due[rc.k.key] = &dueBlock{block: blk, key: rc.k.key, share: local}
+		}
 		e.mu.Unlock()
 		e.m.decision(RefusedPerHour.String(), ModeEnforce, "limited")
+	}
+}
+
+// markerOp is a due block's marker in a flush's batch: the index of its SET and, for a kept block, of the GET after it (-1 without).
+type markerOp struct {
+	d        *dueBlock
+	set, get int
+}
+
+// addMarkers takes the due blocks and adds their markers to a flush's batch. A kept block that has ended is recorded and not sent.
+func (e *Engine) addMarkers(ctx context.Context, b *kv.LimitBatch, now time.Time) []markerOp {
+	e.mu.Lock()
+	due := e.due
+	e.due = map[string]*dueBlock{}
+	e.mu.Unlock()
+	ops := make([]markerOp, 0, len(due))
+	for _, d := range due {
+		ttl := d.block.Until.Sub(now)
+		if d.kept && ttl <= 0 {
+			e.blockStarted(ctx, d.block)
+			continue
+		}
+		bucket := kv.LimitBucket(d.key)
+		op := markerOp{d: d, get: -1}
+		op.set = b.Add(kv.LimitOp{Kind: kv.OpMarkerSet, Bucket: bucket, Value: d.block.MarkerValue(), TTL: max(time.Second, ttl)})
+		if d.kept {
+			op.get = b.Add(kv.LimitOp{Kind: kv.OpMarkerGet, Bucket: bucket})
+		}
+		ops = append(ops, op)
+	}
+	return ops
+}
+
+// settleMarkers records the blocks whose marker the round set, and keeps those that failed to reach Valkey (R-LIM-025). A kept block
+// is recorded when Valkey holds its marker, also one an earlier round set there whose answer was lost.
+func (e *Engine) settleMarkers(ctx context.Context, ops []markerOp, res []kv.LimitResult, failed bool) {
+	for _, op := range ops {
+		if failed && e.keepDue(op.d) || op.set >= len(res) {
+			continue
+		}
+		if res[op.set].Set || op.get >= 0 && res[op.get].Value == op.d.block.MarkerValue() {
+			e.blockStarted(ctx, op.d.block)
+		}
+	}
+}
+
+// keepDue leaves a block due whose marker did not reach Valkey; every flush sends it again until one does or the block has ended.
+// Nobody can lift it before: it is recorded, and so listed, only then, or a lift on another replica would be undone when the marker is
+// sent (Q-LIM-10040). A block the replica's share found is sent once and not kept: it rests on a part of the limit, and what the share
+// counted is not merged (R-LIM-019). Beyond kv.MaxFallbackBuckets none is kept.
+func (e *Engine) keepDue(d *dueBlock) bool {
+	if d.share {
+		return false
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if len(e.due) >= kv.MaxFallbackBuckets {
+		return false
+	}
+	d.kept = true
+	e.due[d.key] = d
+	return true
+}
+
+// blockStarted counts and records a block.
+func (e *Engine) blockStarted(ctx context.Context, b Block) {
+	e.m.blockStarted(b.Subject.Kind)
+	if e.o.Blocks != nil {
+		e.o.Blocks.Started(context.WithoutCancel(ctx), b)
 	}
 }
 

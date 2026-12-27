@@ -831,6 +831,9 @@ func TestR_LIM_025_TheBlock(t *testing.T) {
 		r.e.FailedCredential(anonCaller("198.51.100.11"), qname.Repo{})
 	}
 	r.e.Flush(ctx) // counts the refusals and finds the block due
+	if st := r.e.Check(ctx, r.e.Begin(anonCaller("198.51.100.11"), qname.Repo{}), time.Time{}, nil); st.Err != nil || len(r.blocks.b) != 0 {
+		t.Fatalf("a request between the two flushes: %v, %d blocks recorded; want it served", st.Err, len(r.blocks.b))
+	}
 	r.e.Flush(ctx) // sets the marker
 	if len(r.blocks.b) != 1 {
 		t.Fatalf("%d blocks recorded", len(r.blocks.b))
@@ -883,6 +886,110 @@ func TestR_LIM_025_TheBlock(t *testing.T) {
 		_, _, _, _, _, ev := r.usage.sum()
 		if ev["audit:refusedPerHour"] != 1 {
 			t.Fatalf("would_limit of refusedPerHour: %v", ev)
+		}
+	})
+}
+
+// TestR_LIM_025_ABlockValkeyDidNotTakeIsSetWithTheNextFlushThatReachesIt: a block that Valkey's count found due and whose marker did
+// not reach Valkey holds on its replica's share, stays due, and holds on every replica from the first flush that reaches Valkey, until
+// the end it had from the start; it is recorded once, and a lift ends it for good (Q-LIM-10040). Milliseconds, no data.
+func TestR_LIM_025_ABlockValkeyDidNotTakeIsSetWithTheNextFlushThatReachesIt(t *testing.T) {
+	f := BuiltinProfiles()[ProfileAnonymous]
+	f[RefusedPerHour] = 60
+	ctx := context.Background()
+	who := anonCaller("198.51.100.13")
+	refuse := func(r *rig, n int) {
+		for range n {
+			r.e.FailedCredential(who, qname.Repo{})
+		}
+	}
+	check := func(e *Engine) error {
+		c := e.Begin(who, qname.Repo{})
+		defer e.Finish(c)
+		return e.Check(ctx, c, time.Time{}, nil).Err
+	}
+	// due is a replica whose last flush reached Valkey and found the block due, and another replica on the same Valkey.
+	due := func(t *testing.T) (*rig, *Engine) {
+		t.Helper()
+		r := newRig(t, ModeEnforce, f)
+		refuse(r, 61)
+		r.e.Flush(ctx)
+		return r, NewEngine(Options{Store: r.store, Index: func() *Index { return r.x }, Replica: "r2", Now: r.clk.now, Share: func() int { return 2 }})
+	}
+	t.Run("the block holds on every replica once a flush reaches Valkey, is recorded once and can be lifted", func(t *testing.T) {
+		r, other := due(t)
+		r.store.down.Store(true)
+		refuse(r, 31) // the share finds a block of its own, which does not replace the one that waits
+		for range 3 {
+			r.e.Flush(ctx)
+			r.clk.add(100 * time.Second)
+		}
+		if err := check(r.e); codeOf(err) != CodeCallerBlocked {
+			t.Fatalf("on the replica's share: %v, want caller_blocked", err)
+		}
+		r.store.down.Store(false)
+		trips := r.store.trips.Load()
+		r.e.Flush(ctx)
+		trips = r.store.trips.Load() - trips
+		err := check(other)
+		if codeOf(err) != CodeCallerBlocked {
+			t.Fatalf("on another replica: %v, want caller_blocked", err)
+		}
+		if trips != 1 {
+			t.Fatalf("the flush took %d round trips, want 1", trips)
+		}
+		if e, _ := errs.As(err); e.RetryAfter != 600*time.Second {
+			t.Fatalf("Retry-After %s, want what is left of the 900 s", e.RetryAfter)
+		}
+		r.e.Flush(ctx)
+		if len(r.blocks.b) != 1 {
+			t.Fatalf("%d blocks recorded, want 1", len(r.blocks.b))
+		}
+		if err := other.LiftBlock(ctx, r.blocks.b[0]); err != nil {
+			t.Fatal(err)
+		}
+		r.e.Flush(ctx)
+		if err := check(other); err != nil {
+			t.Fatalf("after the lift on another replica: %v", err)
+		}
+	})
+	t.Run("a marker Valkey ran after the timeout is this block's and is recorded once", func(t *testing.T) {
+		r, other := due(t)
+		r.store.late.Store(true)
+		r.e.Flush(ctx)
+		r.store.late.Store(false)
+		r.e.Flush(ctx)
+		r.e.Flush(ctx)
+		if err := check(other); codeOf(err) != CodeCallerBlocked || len(r.blocks.b) != 1 {
+			t.Fatalf("%v, %d blocks recorded; want caller_blocked and 1", err, len(r.blocks.b))
+		}
+	})
+	t.Run("a block that ends before Valkey answers is recorded and not sent", func(t *testing.T) {
+		r, other := due(t)
+		r.store.down.Store(true)
+		r.e.Flush(ctx)
+		r.clk.add(900 * time.Second)
+		r.store.down.Store(false)
+		r.e.Flush(ctx)
+		r.e.Flush(ctx)
+		if err := check(other); err != nil || len(r.blocks.b) != 1 {
+			t.Fatalf("%v, %d blocks recorded; want the request served and 1", err, len(r.blocks.b))
+		}
+	})
+	t.Run("R-LIM-019 a block the replica's share found is not carried to the other replicas", func(t *testing.T) {
+		r := newRig(t, ModeEnforce, f)
+		other := NewEngine(Options{Store: r.store, Index: func() *Index { return r.x }, Replica: "r2", Now: r.clk.now})
+		r.store.down.Store(true)
+		refuse(r, 31) // the share of 60 for two replicas is 30
+		r.e.Flush(ctx)
+		r.e.Flush(ctx)
+		if err := check(r.e); codeOf(err) != CodeCallerBlocked || len(r.blocks.b) != 1 {
+			t.Fatalf("on the share: %v, %d blocks recorded; want caller_blocked and 1", err, len(r.blocks.b))
+		}
+		r.store.down.Store(false)
+		r.e.Flush(ctx)
+		if err := check(other); err != nil {
+			t.Fatalf("on another replica after 31 of 60 refused requests: %v", err)
 		}
 	})
 }

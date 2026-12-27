@@ -21383,10 +21383,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-LIM
 
-96 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
+97 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
 
 <details>
-<summary>Q-LIM: 96 questions</summary>
+<summary>Q-LIM: 97 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21486,6 +21486,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-LIM-780](spec/usage-and-limits.md#q-lim-780--a-batch-that-comes-back-obeys-the-buffers-bound) | A batch that comes back obeys the buffer's bound | Decided by the development agent on 2026-12-25 | (a) The batch comes back by the rule of a new charge: what does not fit goes to the overflow row | — |
 | [Q-LIM-4170](spec/usage-and-limits.md#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload) | The class of writes counts what publishes, not the steps of a blob's upload | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-LIM-4171](spec/usage-and-limits.md#q-lim-4171--a-token-request-is-taken-for-the-caller-the-token-service-authenticated-and-can-be-refused-there) | A token request is taken for the caller the token service authenticated, and can be refused there | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-LIM-10040](spec/usage-and-limits.md#q-lim-10040--a-block-valkey-did-not-take-stays-due-and-is-recorded-once-valkey-holds-it) | A block Valkey did not take stays due, and is recorded once Valkey holds it | Decided by the development agent on 2026-12-27 | (a). | — |
 
 </details>
 

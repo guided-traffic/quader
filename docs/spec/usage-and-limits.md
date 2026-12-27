@@ -1392,11 +1392,15 @@ Acceptance criteria:
 Priority: **MVP** · Covers: BEYOND-030
 
 - When a flush finds a budget key's refused requests per hour above `refusedPerHour`, the next flush sets the block marker
-  (`SET <blk key> <block ID> NX EX <block seconds>`) in its one round trip (R-LIM-017): the block begins up to two
-  `limits.flush_interval` and a round trip after the refusal that passed the limit, and a request before it is served. The block
-  time is the instance setting `blockSeconds` (900 s by default, an estimate; 60 to 86,400). While the marker exists, stage 7
+  (`SET <blk key> <block ID> NX EX <block seconds>`) in its one round trip (R-LIM-017): the block begins with the second flush after
+  the refusal that passed the limit, at most two `limits.flush_interval` and that flush's round trip later (about 2 s at the
+  default), and a request before it is served. The block time is the instance setting `blockSeconds` (900 s by default, an estimate; 60 to 86,400). While the marker exists, stage 7
   answers every request charged to that budget key with 429 `caller_blocked` and a `Retry-After` of the remaining time, before the
   handler.
+- **When Valkey does not take the marker**, the block holds on the replica that found it and stays due: every flush sends it again,
+  with the end it had from the start, and it holds on every replica from the first flush that reaches Valkey
+  ([Q-LIM-10040](#q-lim-10040--a-block-valkey-did-not-take-stays-due-and-is-recorded-once-valkey-holds-it)). A block
+  that the replica's share found (R-LIM-019) is not kept so: it is sent once, with the next flush.
 - **The brake against a caller that keeps sending** is its request figure, not the block (the owner's decision 22,
   [Q-LIM-58](#q-lim-58--a-429-of-a-request-figure-is-not-a-refused-request)): a request refused by a request figure counts in no
   request window (R-LIM-017) and is not a refused request (R-LIM-008), so a caller that sends faster than its figure gets its
@@ -1413,7 +1417,8 @@ Priority: **MVP** · Covers: BEYOND-030
   sets the budget key's refused counters of the current and the previous window to 0 (`SET … KEEPTTL`), so the next refused request
   does not block again at once.
 - **The record**: every block is written to `limit_block` (asynchronously, never failing a request) and audited
-  (`limits.block.started`, `limits.block.lifted`, R-LIM-030).
+  (`limits.block.started`, `limits.block.lifted`, R-LIM-030). One that waits for Valkey is written when Valkey holds its marker, or at
+  its end; until then it is in no list and cannot be lifted.
 - **In `audit`** no marker is set; the flush records `would_limit` for `refusedPerHour` once per budget key and window.
 - **What it cannot do**: an attacker who sends wrong tokens from a victim's NAT address blocks that address's anonymous requests
   (anonymous colleagues of a public repository) for the block time, repeatably; it cannot block a colleague who presents a valid
@@ -1441,9 +1446,12 @@ CREATE INDEX limit_block_until ON limit_block (until);
 
 Acceptance criteria:
 
-- An anonymous address sends 61 requests with revoked tokens within an hour on a profile with `refusedPerHour` 60: within two
-  seconds of the 61st it is blocked; a request with a valid token from the same address is admitted; an anonymous request answers
-  429 `caller_blocked` with a `Retry-After` of at most 900.
+- An anonymous address sends 61 requests with revoked tokens within an hour on a profile with `refusedPerHour` 60: a request before
+  the second flush after the 61st is served; from that flush on, an anonymous request answers 429 `caller_blocked` with a
+  `Retry-After` of at most 900, and a request with a valid token from the same address is admitted (`TestR_LIM_025_TheBlock`).
+- Valkey fails at that second flush: the replica that found the block refuses the address, and with the first flush that reaches
+  Valkey every replica does, for the rest of the block's time; the block is recorded once, and a lift ends it on every replica
+  (`TestR_LIM_025_ABlockValkeyDidNotTakeIsSetWithTheNextFlushThatReachesIt`).
 - An Owner of the project lifts a block at one of its repositories (204); a block at the instance answers that Owner 403.
 
 ### R-LIM-026 · Audit and Enforce
@@ -4436,6 +4444,32 @@ endpoint's class refuses counts nowhere (`Dismiss`). A refusal of a limit is not
 **Applied in the spec:** R-LIM-003, R-LIM-005, Q-LIM-48; [endpoints.md](endpoints.md) R-EP-015. Code: `Retarget`, `CountDeferred`, `Dismiss`
 of [charge.go](../../internal/limits/charge.go), `Engine.check` of [engine.go](../../internal/limits/engine.go), `Token.charge` of
 [token.go](../../internal/api/registry/token.go).
+
+### Q-LIM-10040 · A block Valkey did not take stays due, and is recorded once Valkey holds it
+
+Status: **Decided by the development agent on 2026-12-27** (packages SRF-BLOCKDELAY-1, SRF-BLOCKMARKERLOST-1) — selected from the
+options below; it stands until the owner objects.
+
+Context: a flush counts the refusals and finds a block due, the next one sets its marker (R-LIM-025). When that round failed, the
+marker stood on the replica's share alone and was not sent again: the other replicas went on serving, and so did the replica itself
+once Valkey answered, while the list of blocks showed the block as active.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The block stays due until a flush reaches Valkey or it has ended, and is recorded then (chosen)** | No round trip more; bounded by the block's end and `kv.MaxFallbackBuckets`, as an unsent lease drop (Q-LIM-95) | Until Valkey answers, the block is in no list |
+| (b) As (a), recorded when the share takes it | Listed during the outage | A lift on another replica cannot reach the waiting marker: the next flush would set it again, for a block whose record says lifted |
+| (c) As (b), and the flush reads the record before it sends the marker | Listed, and a lift holds | A read of PostgreSQL in the flush, which has none (R-LIM-017) |
+| (d) The flush that finds the block sets the marker in a second round trip | The block begins one interval sooner | Two round trips a flush for one second of the block; a round that fails still loses it |
+
+**Choice:** (a).
+
+**Rationale:** what Valkey's count decided holds for every replica, and a lift must end a block for good. A block that the share found
+rests on a replica's part of the limit, and what the share counted is not merged (R-LIM-019): kept, it would block a caller on every
+replica below the limit because Valkey had failed. The answer of a round can be lost after Valkey ran it, so a marker that is sent
+again is read in the same batch and recorded when it is the block's own. A replica that stops first takes its waiting block with it;
+the count in Valkey stays above the limit, so the next refused request finds the block again.
+
+**Applied in the spec:** R-LIM-025. Code: `addMarkers`, `settleMarkers`, `keepDue` in [flush.go](../../internal/limits/flush.go).
 
 ## What this does not cover
 

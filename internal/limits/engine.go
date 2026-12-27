@@ -139,7 +139,7 @@ type Engine struct {
 
 	mu     sync.Mutex
 	active map[*Charge]struct{}
-	// due are the block markers a flush found due; the next flush sets them.
+	// due are the block markers a flush found due; the next flush sets them, and one that Valkey did not take stays due (keepDue).
 	due map[string]*dueBlock
 	// wouldRefused remembers the window in which a would-limit of refusedPerHour was recorded per budget key.
 	wouldRefused map[string]int64
@@ -156,6 +156,10 @@ type Engine struct {
 type dueBlock struct {
 	block Block
 	key   string
+	// share says that the replica's share found the block, not Valkey's count.
+	share bool
+	// kept says that a flush sent the marker and Valkey did not answer that it took it.
+	kept bool
 }
 
 // unsentDrop names a lease in Valkey whose drop is still to be sent.

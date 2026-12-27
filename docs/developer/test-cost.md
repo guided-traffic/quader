@@ -7397,3 +7397,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/virtual` | `TestR_REPO_019_AFailedCheckOfAStoredItemLetsTheWalkGoOn` (7 cases), one case more in `TestR_SIG_068_StoredAnswersTheFirstStoredHitWithoutServingIt` | under 0.01 s | strings | none measurable |
 
 No integration, client or end-to-end case. With 25 formats nothing grows: the walk is the engine's, whatever the format.
+
+## 358. What the block that waits for Valkey adds (SRF-BLOCKDELAY-1, SRF-BLOCKMARKERLOST-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/limits` | one request more in `TestR_LIM_025_TheBlock`; `TestR_LIM_025_ABlockValkeyDidNotTakeIsSetWithTheNextFlushThatReachesIt` (4 cases) | under 0.01 s | none | none measurable |
+
+No integration, client or end-to-end case. With 25 formats nothing grows: the block is the same for every format.
