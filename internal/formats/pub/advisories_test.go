@@ -47,8 +47,22 @@ func (d *fakeData) InternalNames(_ context.Context, _ formats.ID, _ qname.Repo, 
 func (d *fakeData) ForNames(_ context.Context, eco string, names []string) (map[string][]advisory.Advisory, error) {
 	out := map[string][]advisory.Advisory{}
 	for _, n := range names {
-		if eco == advisoryEcosystem && d.records[n] != nil {
-			out[n] = d.records[n]
+		for _, a := range d.records[n] {
+			if eco == advisoryEcosystem && !a.IsWithdrawn() { // the store leaves a withdrawn record out
+				out[n] = append(out[n], a)
+			}
+		}
+	}
+	return out, nil
+}
+
+func (d *fakeData) LastWithdrawn(_ context.Context, eco string, names []string) (map[string]time.Time, error) {
+	out := map[string]time.Time{}
+	for _, n := range names {
+		for _, a := range d.records[n] {
+			if eco == advisoryEcosystem && a.IsWithdrawn() && a.Withdrawn.After(out[n]) {
+				out[n] = a.Withdrawn
+			}
 		}
 	}
 	return out, nil
@@ -153,7 +167,7 @@ func advisoriesOfCore(t *testing.T, h *formattest.Host) (answer, int) {
 
 // TestR_PUB_020_TheAdvisoriesAreRenderedFromQuadersRecords is R-PUB-020's unit criterion: a record of ranges alone reaches the client
 // through the served versions its range affects, a record of versions alone keeps its list, both joined in pub's order; a withdrawn
-// record is left out of the answer and of the time; an alias group is one advisory; the display URL is GitHub's for a GitHub record and
+// record is left out of the answer and its withdrawal, the latest change of the name, is the time (Q-PUB-9490); an alias group is one advisory; the display URL is GitHub's for a GitHub record and
 // OSV's otherwise; the listing's advisoriesUpdated is the answer's. Five archives of about 400 bytes, milliseconds.
 func TestR_PUB_020_TheAdvisoriesAreRenderedFromQuadersRecords(t *testing.T) {
 	ranges := record("GHSA-pub0-pub0-0001", "acme_core", at(10), advisory.Affected{Ranges: before("1.0.1")})
@@ -171,9 +185,9 @@ func TestR_PUB_020_TheAdvisoriesAreRenderedFromQuadersRecords(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("advisories: %d", code)
 	}
-	want := timeText(at(14))
+	want := timeText(at(21))
 	if a.AdvisoriesUpdated != want || listingUpdated(t, h) != want {
-		t.Errorf("advisoriesUpdated %q, the listing's %q; want %s, the newest modified of the records served", a.AdvisoriesUpdated, listingUpdated(t, h), want)
+		t.Errorf("advisoriesUpdated %q, the listing's %q; want %s, the withdrawal after the newest modified of the records served", a.AdvisoriesUpdated, listingUpdated(t, h), want)
 	}
 	byID := map[string]int{}
 	for i, x := range a.Advisories {
@@ -202,6 +216,27 @@ func TestR_PUB_020_TheAdvisoriesAreRenderedFromQuadersRecords(t *testing.T) {
 	g := a.Advisories[byID[aliased.ID]]
 	if !slices.Equal(g.Aliases, []string{cve.ID}) || len(g.Affected) != 2 || g.Modified != timeText(at(14)) {
 		t.Errorf("the alias group %+v; want one advisory under the canonical id, the CVE as its alias, the newer modified", g)
+	}
+}
+
+// TestR_PUB_020_AWithdrawalDatesTheAdvisoriesOnlyBesideOthers: a withdrawal before the newest modified of the records served leaves the
+// time alone, and a name whose every record is withdrawn has no advisories (Q-PUB-9490). One archive of about 400 bytes per case,
+// milliseconds.
+func TestR_PUB_020_AWithdrawalDatesTheAdvisoriesOnlyBesideOthers(t *testing.T) {
+	served := record("GHSA-pub0-pub0-0001", "acme_core", at(12), advisory.Affected{Ranges: before("2.0.0")})
+	withdrawn := record("GHSA-pub0-pub0-0002", "acme_core", at(8), advisory.Affected{Ranges: before("2.0.0")})
+	withdrawn.Withdrawn = at(10)
+	for name, c := range map[string]struct {
+		records []advisory.Advisory
+		want    string
+	}{
+		"an earlier withdrawal": {[]advisory.Advisory{served, withdrawn}, timeText(at(12))},
+		"every record":          {[]advisory.Advisory{withdrawn}, ""},
+	} {
+		h := advisoriesHost(t, &fakeData{byDefault: true, complete: true, records: map[string][]advisory.Advisory{"acme_core": c.records}}, "1.0.0")
+		if got := listingUpdated(t, h); got != c.want {
+			t.Errorf("%s: the listing's advisoriesUpdated %q, want %q", name, got, c.want)
+		}
 	}
 }
 

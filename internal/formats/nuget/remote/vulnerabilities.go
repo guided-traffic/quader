@@ -3,6 +3,7 @@ package remote
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"strconv"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -135,4 +136,72 @@ func VulnPage(doc []byte, max int64, m *workmem.Meter) ([]byte, error) {
 		return nil, invalid("The upstream's vulnerability page is no JSON object.")
 	}
 	return doc, nil
+}
+
+// vulnMember is a package of a vulnerability page: its ID as the upstream wrote it and the text of its list.
+type vulnMember struct {
+	id   string
+	list json.RawMessage
+}
+
+// VulnPageWithout is VulnPage without the packages withheld answers true for, which is asked once, about every ID of the page as the
+// upstream wrote it. The lists of the packages that stay are the upstream's text. A page nothing is withheld from is returned as
+// VulnPage returns it.
+func VulnPageWithout(doc []byte, max int64, m *workmem.Meter, withheld func(ids []string) (func(id string) bool, error)) ([]byte, error) {
+	const what = "The upstream's vulnerability page is no JSON object"
+	plain, err := VulnPage(doc, max, m)
+	if err != nil {
+		return nil, err
+	}
+	r, err := newReader(plain, m)
+	if err != nil {
+		return nil, refused(err, what, invalid)
+	}
+	var (
+		members []vulnMember
+		ids     []string
+	)
+	err = r.object(func(key string) error {
+		if err := m.Add(entryBytes); err != nil {
+			return err
+		}
+		v := vulnMember{id: key}
+		if err := r.value(&v.list); err != nil {
+			return err
+		}
+		members, ids = append(members, v), append(ids, key)
+		return nil
+	})
+	if err != nil {
+		return nil, refused(err, what, invalid)
+	}
+	drop, err := withheld(ids)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.ContainsFunc(ids, drop) {
+		return plain, nil
+	}
+	if err := m.Add(int64(len(plain))); err != nil {
+		return nil, err
+	}
+	out := bytes.NewBuffer(make([]byte, 0, len(plain)))
+	out.WriteByte('{')
+	for _, v := range members {
+		if drop(v.id) {
+			continue
+		}
+		if out.Len() > 1 {
+			out.WriteByte(',')
+		}
+		key, err := json.Marshal(v.id)
+		if err != nil {
+			return nil, err
+		}
+		out.Write(key)
+		out.WriteByte(':')
+		out.Write(v.list)
+	}
+	out.WriteByte('}')
+	return out.Bytes(), nil
 }

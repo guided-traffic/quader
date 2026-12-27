@@ -487,3 +487,55 @@ func TestR_NUGET_034_SearchTermsMeetOnlyExposedVersions(t *testing.T) {
 		}
 	})
 }
+
+// TestR_NUGET_010_AHiddenVersionDecidesNeitherThePlaceNorTheID: a search ranks a package by the newest version the caller may read and
+// shows the ID as that version declares it (Q-NUGET-27240, Q-NUGET-27250). The pre-release of the package writes the ID in two words,
+// so its ID answers the phrase; the release writes one word and answers it by its title alone, a rank below. The developer reads both
+// and finds the package before the other one; the customer's rule hides pre-releases, so there the package stands after it, under the
+// ID of the release. Three pushes of under a kilobyte.
+func TestR_NUGET_010_AHiddenVersionDecidesNeitherThePlaceNorTheID(t *testing.T) {
+	x := newExposureEnv(t, 1)
+	for _, p := range []pkgSpec{
+		{id: "RoadRunner", version: "2.0.0-beta", title: "Road runner"},
+		{id: "Roadrunner", version: "1.0.0", title: "Road runner"},
+		{id: "The.Road.Runner", version: "1.0.0", title: "Road runner"},
+	} {
+		body, ct := form(t, nupkg(t, p))
+		if a := x.onDefault(x.reps[0], "PUT", "v3/package", body, "Content-Type", ct); a.Status != http.StatusCreated {
+			t.Fatalf("push %s %s: %d %s", p.id, p.version, a.Status, a.Body)
+		}
+	}
+	a := x.api("POST", "/api/v1/endpoints/customers/exposure-rules", []byte(`{"name":"runners","repository":"it/nuget-customers","enabled":true,
+		"packages":{"include":["Roadrunner","The.Road.Runner"],"exclude":[]},"versions":{"include":[],"exclude":[],"range":""},"prereleases":false}`))
+	if a.Status != http.StatusCreated {
+		t.Fatalf("create the rule: %d %s", a.Status, a.Body)
+	}
+	x.epoch = a.Header.Get("Quader-Authz-Epoch")
+
+	const phrase = "v3/search?prerelease=true&q=%22road+runner%22"
+	for _, c := range []struct {
+		who  string
+		a    testenv.Answer
+		want []string
+	}{
+		{"the developer", x.onDefault(x.reps[0], "GET", phrase, nil), []string{"RoadRunner 2.0.0-beta", "The.Road.Runner 1.0.0"}},
+		{"the customer", x.onCustomers(x.reps[0], "GET", phrase, nil), []string{"The.Road.Runner 1.0.0", "Roadrunner 1.0.0"}},
+	} {
+		var s searchAnswer
+		jsonOf(t, c.a, &s)
+		var got []string
+		for _, h := range s.Data {
+			got = append(got, h.ID+" "+h.Version)
+		}
+		if s.TotalHits != 2 || !slices.Equal(got, c.want) {
+			t.Errorf("%s finds %d: %v, want %v", c.who, s.TotalHits, got, c.want)
+		}
+	}
+	var ac struct {
+		Data []string `json:"data"`
+	}
+	jsonOf(t, x.onCustomers(x.reps[0], "GET", "v3/autocomplete?prerelease=true&q=roadr", nil), &ac)
+	if !slices.Contains(ac.Data, "Roadrunner") || slices.Contains(ac.Data, "RoadRunner") {
+		t.Errorf("the customer's autocomplete: %v", ac.Data)
+	}
+}

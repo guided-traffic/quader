@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -142,6 +143,40 @@ func TestR_NUGET_023_ThePagesOfAnUpstreamAreCachedUnderTheirAddress(t *testing.T
 	d.Vulnerability = nil
 	if _, err := a.UpstreamRequest(context.Background(), formats.RemoteContext{Discovery: d}, formats.Path{Path: vulnIndexPath}, documentVariant); err == nil {
 		t.Error("an upstream without the resource is asked for its index")
+	}
+}
+
+// TestR_NUGET_023_APageLeavesOutTheInternalNames: a page through a virtual repository leaves out the packages whose name is internal for
+// an audit through it (R-VULN-010, Q-NUGET-27260), however the upstream writes the ID, keeps the other packages' lists as written, and is
+// the stored page when nothing is withheld; a page that is no object is refused. Pages of a few hundred bytes, microseconds.
+func TestR_NUGET_023_APageLeavesOutTheInternalNames(t *testing.T) {
+	const list = `[{"severity": 2, "url": "https://github.com/advisories/GHSA-aaaa-aaaa-0001", "versions": "[1.0.0, 1.2.0)"}]`
+	data := newScanning()
+	data.internal["acme.widgets"] = true
+	rq := &formats.Request{Repo: &repository.Repository{Name: qr("nuget-all"), Class: formats.Virtual}}
+	rq.Host = newHost(t, formattest.HostOptions{Vulnerabilities: data})
+	for name, c := range map[string]struct {
+		page, want string
+		withheld   []string
+	}{
+		"nothing withheld": {`{ "other.tool": ` + list + ` }`, `{ "other.tool": ` + list + ` }`, nil},
+		"one of three":     {`{"a": [], "acme.widgets":` + list + `,"other.tool":` + list + `}`, `{"a":[],"other.tool":` + list + `}`, []string{"acme.widgets"}},
+		"another casing, an escape, a second time": {
+			`{"Acme.Widgets":` + list + `,"\u0061cme.widgets":[],"other.tool":[],"acme.widgets":[]}`, `{"other.tool":[]}`, []string{"acme.widgets"},
+		},
+		"the only one":     {`{"acme.widgets":` + list + `}`, `{}`, []string{"acme.widgets"}},
+		"an ID no one has": {`{"acme widgets":[],"":[]}`, `{"acme widgets":[],"":[]}`, nil},
+	} {
+		page, withheld, err := withoutInternal(context.Background(), rq, []byte(c.page), remote.NewMeter(context.Background()))
+		if err != nil || string(page) != c.want || !slices.Equal(withheld, c.withheld) {
+			t.Errorf("%s: %s without %v, %v; want %s without %v", name, page, withheld, err, c.want, c.withheld)
+		}
+	}
+	if n := len(data.through); n == 0 || data.through[n-1] != rq.Repo.Name {
+		t.Errorf("the names were asked through %v, want the repository addressed", data.through)
+	}
+	if _, _, err := withoutInternal(context.Background(), rq, []byte(`["acme.widgets"]`), remote.NewMeter(context.Background())); err == nil {
+		t.Error("a page that is no object was served")
 	}
 }
 

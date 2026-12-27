@@ -12,17 +12,13 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
-	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 )
 
 // Audits reads the advisory data of the client audits (R-VULN-017, R-VULN-018) and implements [vuln.Advisories]. Its
-// queries are queries/vuln_audits.sql; the rule of the internal names is an [InternalNameRule] over the claim index.
-type Audits struct {
-	run   meta.Runner
-	names InternalNameRule
-}
+// queries are queries/vuln_audits.sql.
+type Audits struct{ run meta.Runner }
 
 var _ vuln.Advisories = (*Audits)(nil)
 
@@ -36,24 +32,12 @@ type reader interface {
 	Read(ctx context.Context, fn func(q.DBTX) error) error
 }
 
-// NewAudits builds the advisory reads over a runner and the rule of the internal names.
-func NewAudits(run meta.Runner, names InternalNameRule) (*Audits, error) {
+// NewAudits builds the advisory reads over a runner.
+func NewAudits(run meta.Runner) (*Audits, error) {
 	if run == nil {
 		return nil, errors.New("vuln store: no runner")
 	}
-	if names == nil {
-		return nil, errors.New("vuln store: no internal-name rule")
-	}
-	return &Audits{run: run, names: names}, nil
-}
-
-// InternalNameRule is the rule of the internal names of a client audit (R-VULN-010): evaluate.ClaimRule implements it. It reads
-// the replica's claim index and the repository snapshot, so a call costs no query.
-type InternalNameRule interface {
-	// InternalNames reports which normalized names of the format are internal for an audit through the repository.
-	InternalNames(ctx context.Context, format string, repo qname.Repo, names []string) (map[string]bool, error)
-	// ReachKey is the text of the claim holders an audit through the repository honours.
-	ReachKey(ctx context.Context, format string, repo qname.Repo) (string, error)
+	return &Audits{run: run}, nil
 }
 
 func queriesOf(tx meta.Tx) (*q.Queries, error) {
@@ -77,23 +61,10 @@ func (a *Audits) ForNames(ctx context.Context, ecosystem string, names []string)
 	}
 	var rows []q.AuditAdvisoriesForNamesRow
 	p := q.AuditAdvisoriesForNamesParams{Ecosystem: ecosystem, Names: names, MaxRows: MaxAuditRows + 1}
-	var err error
-	if r, ok := a.run.(reader); ok {
-		// A read-only statement with the failover retry: a client audit never writes (S4).
-		err = r.Read(ctx, func(db q.DBTX) (err error) {
-			rows, err = q.New(db).AuditAdvisoriesForNames(ctx, p)
-			return err
-		})
-	} else {
-		err = a.run.InTx(ctx, func(tx meta.Tx) error {
-			qs, err := queriesOf(tx)
-			if err != nil {
-				return err
-			}
-			rows, err = qs.AuditAdvisoriesForNames(ctx, p)
-			return err
-		})
-	}
+	err := a.read(ctx, func(qs *q.Queries) (err error) {
+		rows, err = qs.AuditAdvisoriesForNames(ctx, p)
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("vuln store: advisories of %d names: %w", len(names), err)
 	}
@@ -154,23 +125,38 @@ func (a *Audits) All(ctx context.Context, ecosystem string) ([]advisory.Advisory
 	return out, nil
 }
 
-// InternalNames implements [vuln.Advisories]: the rule of R-VULN-010 for an audit through the repository; only the internal
-// names are keys.
-func (a *Audits) InternalNames(ctx context.Context, format string, repo qname.Repo, names []string) (map[string]bool, error) {
-	out, err := a.names.InternalNames(ctx, format, repo, names)
+// LastWithdrawn implements [vuln.Advisories].
+func (a *Audits) LastWithdrawn(ctx context.Context, ecosystem string, names []string) (map[string]time.Time, error) {
+	out := map[string]time.Time{}
+	if len(names) == 0 {
+		return out, nil
+	}
+	var rows []q.AuditLastWithdrawnForNamesRow
+	err := a.read(ctx, func(qs *q.Queries) (err error) {
+		rows, err = qs.AuditLastWithdrawnForNames(ctx, q.AuditLastWithdrawnForNamesParams{Ecosystem: ecosystem, Names: names})
+		return err
+	})
 	if err != nil {
-		return nil, fmt.Errorf("vuln store: internal names through %s: %w", repo, err)
+		return nil, fmt.Errorf("vuln store: withdrawals of %d names: %w", len(names), err)
+	}
+	for _, r := range rows {
+		out[r.Name] = time.UnixMicro(r.WithdrawnUs).UTC()
 	}
 	return out, nil
 }
 
-// ReachKey implements [vuln.Advisories].
-func (a *Audits) ReachKey(ctx context.Context, format string, repo qname.Repo) (string, error) {
-	key, err := a.names.ReachKey(ctx, format, repo)
-	if err != nil {
-		return "", fmt.Errorf("vuln store: claim holders reached through %s: %w", repo, err)
+// read runs a read-only statement of a client audit with the failover retry: a client audit never writes (S4).
+func (a *Audits) read(ctx context.Context, fn func(*q.Queries) error) error {
+	if r, ok := a.run.(reader); ok {
+		return r.Read(ctx, func(db q.DBTX) error { return fn(q.New(db)) })
 	}
-	return key, nil
+	return a.run.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := queriesOf(tx)
+		if err != nil {
+			return err
+		}
+		return fn(qs)
+	})
 }
 
 // groupRow adds the row's affected entry to the advisory of its identifier; the rows of one name list an advisory in a run.

@@ -25,8 +25,8 @@ import (
 // advisoriesOf answers nothing while the installation does not answer from its own data (LocalByDefault: vulnerabilities.enabled and the
 // OSV source not off) or the ecosystem's data is not complete, and for a name internal for the repository (R-VULN-010: a claim of a local
 // the repository reaches), whose public advisories are withheld. Otherwise the advisories are the name's records that are not withdrawn,
-// one per canonical identifier, and advisoriesUpdated is the newest modified of them, the same in the listing and in the answer, so that the
-// client's cache follows a change (H-4321).
+// one per canonical identifier, and advisoriesUpdated is the newest modified of them or, when it is later, the time the last record of the
+// name was withdrawn (Q-PUB-9490), the same in the listing and in the answer, so that a client's cached answer follows a withdrawal too.
 
 // The modes and outcomes of quader_vuln_audit_requests_total (R-VULN-024) for an answer of the route.
 const (
@@ -45,7 +45,7 @@ func renderServed(ctx context.Context, rq *formats.Request, l Listing) ([]byte, 
 }
 
 // advisoriesOf reads the advisories of a name the repository answers (the comment at the top of this file) and the newest time any of
-// them was modified; nil and nil for none.
+// them was modified or another record of the name was withdrawn; nil and nil for none.
 func advisoriesOf(ctx context.Context, rq *formats.Request, name string) ([]advisory.Advisory, *time.Time, error) {
 	d := rq.Host.Vulnerabilities()
 	if !d.LocalByDefault() || !d.State(advisoryEcosystem).Complete {
@@ -59,19 +59,19 @@ func advisoriesOf(ctx context.Context, rq *formats.Request, name string) ([]advi
 	if err != nil {
 		return nil, nil, err
 	}
-	var list []advisory.Advisory
-	var updated time.Time
-	for _, a := range found[name] {
-		if a.IsWithdrawn() {
-			continue
-		}
-		list = append(list, a)
+	list := found[name]
+	if len(list) == 0 {
+		return nil, nil, nil
+	}
+	withdrawn, err := d.LastWithdrawn(ctx, advisoryEcosystem, []string{name})
+	if err != nil {
+		return nil, nil, err
+	}
+	updated := withdrawn[name]
+	for _, a := range list {
 		if a.Modified.After(updated) {
 			updated = a.Modified
 		}
-	}
-	if len(list) == 0 {
-		return nil, nil, nil
 	}
 	return list, &updated, nil
 }

@@ -219,8 +219,9 @@ In mode `upstream` (the default of a remote and a virtual repository while vulne
 | 3 | A page is cached under the digest of its address and its `@updated`, so a stored page is never served under another page's date | `vulnPagePath` ([Q-NUGET-190](../spec/formats/nuget.md#q-nuget-190--an-upstreams-vulnerability-page-is-cached-under-its-address-and-its-date)) | — |
 | 4 | A virtual repository takes the pages of the remote members the caller reads whose own mode is not `off`, renamed per member, at most 16 | `vulnMembers`, `concatVulnIndexes` ([Q-NUGET-191](../spec/formats/nuget.md#q-nuget-191--a-virtual-repository-takes-the-pages-of-its-remote-members-whose-own-mode-is-not-off)) | members beyond the bound left out and logged |
 | 5 | The cache view and an endpoint with exposure rules serve neither document, as in mode `local` | `vulnRefusedOn` of [vuln_documents.go](../../internal/formats/nuget/vuln_documents.go) | 404 |
+| 6 | A page through a virtual repository leaves out the names internal for an audit through it: those a claim of one of its local members covers, whether or not the scanning is on. Through a remote no name is internal (R-VULN-010), so a client that has the remote as a source beside a local repository gets the upstream's page whole | `withoutInternal`, `VulnPageWithout` ([Q-NUGET-27260](../spec/formats/nuget.md#q-nuget-27260--an-upstreams-vulnerability-page-leaves-out-the-internal-names-through-a-virtual-repository)) | the entries left out; what their absence tells is [H-487](vulnerability-scanning.md#h-487--the-nuget-pages-absences-tell-internal-names-apart) |
 
-The page's content (the IDs, the ranges, the severities and the advisory URLs a client shows) is served as the upstream wrote it.
+What a page says of the other packages (the ranges, the severities and the advisory URLs a client shows) is served as the upstream wrote it.
 
 ## What this does not cover
 
@@ -259,17 +260,3 @@ they are decoded nor charged to the memory guard: 32 MiB of empty entries become
 
 Live today, for a repository whose administrator set up such a mirror. What makes it real: the upstream serves such a document. No client's request
 reads one. Closing it needs a bound of its own: nuget.org's catalog index lists tens of thousands of pages.
-
-### H-3575 · An upstream's vulnerability pages are not narrowed by the claims of local repositories
-
-Stage: the pass-through of an upstream's vulnerability information, `nuget.vulnerabilityInfo: upstream` ([vuln_upstream.go](../../internal/formats/nuget/vuln_upstream.go)).
-
-Subject: a virtual repository in mode `upstream` with a local member that claims a name, and a client that restores that internal package through it, or
-through the local repository with the remote as a second source.
-
-Live today, wherever a virtual repository or a remote runs in mode `upstream` (the default while scanning is off). Quader's own page leaves the names the
-repository's claims withhold out (R-VULN-018, R-VULN-010); an upstream's page is served unchanged, keyed by the package ID alone, so an advisory the
-upstream holds for a public package of an internal package's ID warns about the internal package. What makes it real: someone publishes a package of the
-internal ID upstream and gets it flagged; every restore of the internal package then reports NU1902 to NU1904, and a build with warnings as errors fails.
-Quader blocks nothing on it: no finding, no download refusal; the client's warning is all. Mode `local` or `off` on the virtual repository removes it.
-

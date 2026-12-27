@@ -1103,6 +1103,7 @@ formats.VulnerabilityData: method CountAudit(ID, string, string)
 formats.VulnerabilityData: method Enabled() bool
 formats.VulnerabilityData: method ForNames(context.Context, string, []string) (map[string][]advisory.Advisory, error)
 formats.VulnerabilityData: method InternalNames(context.Context, ID, qname.Repo, []string) (map[string]bool, error)
+formats.VulnerabilityData: method LastWithdrawn(context.Context, string, []string) (map[string]time.Time, error)
 formats.VulnerabilityData: method LocalByDefault() bool
 formats.VulnerabilityData: method Page(context.Context, string, func(context.Context) ([]byte, error)) ([]byte, error)
 formats.VulnerabilityData: method PageKey(context.Context, string, ID, qname.Repo) (string, error)

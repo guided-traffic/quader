@@ -355,7 +355,8 @@ Package IDs:
   compares name patterns against `lower_id`.
 - The package's display name is the casing of the version that created the `packages` row; it does
   not change on later pushes in other casing, which are accepted (Q-NUGET-5). Every version keeps
-  the casing of its own `.nuspec` in its catalog entry.
+  the casing of its own `.nuspec` in its catalog entry, and a search shows a package under the ID its latest visible version
+  declares (R-NUGET-010, [Q-NUGET-27250](#q-nuget-27250--a-search-shows-the-id-as-the-latest-version-the-caller-may-read-declares-it)).
 
 Versions. NuGet versions are `Major[.Minor[.Patch[.Revision]]][-Prerelease][+Metadata]`
 ([package versioning](https://learn.microsoft.com/en-us/nuget/concepts/package-versioning)).
@@ -439,8 +440,8 @@ Acceptance criteria:
 - Pushing a package with ID `Müller.Logging` or `Acme..Widgets` answers 400. A stub upstream
   serving `Müller.Logging` 1.0.0 lets `dotnet restore` through `nuget-org` restore it, and its
   `lower_id` is `müller.logging`.
-- A push of `ACME.Widgets` 1.2.4 after `Acme.Widgets` 1.2.3 succeeds; search still shows
-  `Acme.Widgets`, and the 1.2.4 catalog entry shows `"id": "ACME.Widgets"`.
+- A push of `ACME.Widgets` 1.2.4 after `Acme.Widgets` 1.2.3 succeeds; search then shows
+  `ACME.Widgets`, and to a caller who may not read 1.2.4 still `Acme.Widgets`.
 - The golden-vector test passes in CI.
 
 ### R-NUGET-004 · SemVer 2.0.0 classification and visibility
@@ -1120,7 +1121,8 @@ itself and by its prefixes ([Q-NUGET-198](#q-nuget-198--the-searchs-questions-ar
 version under `prerelease` and `semVerLevel`): terms and `packageType` are tested against that
 version's row, so what matches is what the result shows (Q-NUGET-46). For a caller who may read
 only some versions, that is the latest version the caller may read: a version the caller may not
-read decides neither whether a package matches nor what `totalHits` counts (Q-NUGET-74). A package
+read decides neither whether a package matches nor what `totalHits` counts (Q-NUGET-74), and neither
+the package's place nor the ID shown (Q-NUGET-27240, Q-NUGET-27250). A package
 the repository's include and exclude patterns do not admit (R-REPO-005) is neither listed nor
 counted, as its documents answer 404 (Q-NUGET-77).
 
@@ -1138,7 +1140,7 @@ package whose latest version under the filters is visible:
 |---|---|
 | `@id`, `registration` | the index URL in the same hive as `versions[].@id` (below) |
 | `@type` | `Package` |
-| `id` | display name |
+| `id` | the ID as the latest visible version declares it ([Q-NUGET-27250](#q-nuget-27250--a-search-shows-the-id-as-the-latest-version-the-caller-may-read-declares-it)) |
 | `version` | full version of the latest visible version |
 | `versions` | every listed version visible under `prerelease` and `semVerLevel`, ascending: `version` (full), `downloads`, `@id` (leaf URL in the `registration-semver2/` hive when `semVerLevel` is 2.0.0 or higher, else in `registration/`) |
 | `description`, `summary`, `title`, `iconUrl`, `licenseUrl`, `projectUrl`, `tags`, `authors` | from the latest visible version |
@@ -1179,8 +1181,9 @@ package whose latest version under the filters is visible:
   which then holds only the versions the caller may read (api-and-ui.md Q-API-489); where Go decides
   versions the statement did not (the delivery rules of a remote, a read the decision point cannot
   compile), the scan stops with 400 when the query matches more than 200,000 packages, all members of
-  a virtual repository together (Q-NUGET-45, Q-NUGET-76). The rank of the scan is the rank of the SQL
-  page, so both callers see the packages in one order.
+  a virtual repository together (Q-NUGET-45, Q-NUGET-76). A package ranks by the latest version the
+  caller may read: the statement gives a candidate one row per rank its versions have, and the format
+  keeps the row of that version's rank ([Q-NUGET-27240](#q-nuget-27240--a-package-ranks-by-the-latest-version-the-caller-may-read)).
 
 Configuration (system file):
 
@@ -1216,6 +1219,9 @@ Acceptance criteria:
   `NewtonsoftJsonSchema` (the ID starts with it) before `Newtonsoft.Json` (a word like it).
 - `Contoso.00e3f8` with the title `Revision 1e5x` is found by `q="contoso 00e3f8"`, `q="contoso 00e3f"`, `q=title:1e5x` and
   `q=title:1e5` (integration `nuget`, `TestR_NUGET_010_IDTokensAndSubstringsMatch`, one push of a package of bytes).
+- A package whose newest version declares `RoadRunner` and an older one `Roadrunner` is found by `q="road runner"` at the rank of its ID
+  and shown as `RoadRunner`; a caller who may not read the newest version finds it by its title, a rank below, as `Roadrunner`
+  (integration `nuget`, `TestR_NUGET_010_AHiddenVersionDecidesNeitherThePlaceNorTheID`).
 
 ### R-NUGET-011 · Autocomplete
 Priority: **P1** · Covers: PKG-NUGET-048
@@ -1225,7 +1231,7 @@ permission and result filtering as R-NUGET-010:
 
 | Request | Response |
 |---|---|
-| `GET <feed>/autocomplete?q=&skip=&take=&prerelease=&semVerLevel=&packageType=` | `totalHits`, `data`: display names of packages with at least one listed visible version whose `lower_id` holds every word of `q` ([Q-NUGET-172](#q-nuget-172--autocomplete-reads-the-id-alone-and-ranks-exact-prefix-token-prefix-substring)) or, for a word of 4 characters or more, holds a word like it ([Q-NUGET-180](#q-nuget-180--a-word-of-an-id-like-the-text-is-the-last-rung-of-autocomplete-and-of-the-search)): ranked the ID equal to the word, the ID starting with it, an ID token starting with it, the word inside the ID, a word of the ID like it; then `lower_id`. Downloads do not rank until R-STOR-015 counts them, as in R-NUGET-010; an empty `q` lists every package by `lower_id` |
+| `GET <feed>/autocomplete?q=&skip=&take=&prerelease=&semVerLevel=&packageType=` | `totalHits`, `data`: the IDs, as a search shows them (R-NUGET-010), of packages with at least one listed visible version whose `lower_id` holds every word of `q` ([Q-NUGET-172](#q-nuget-172--autocomplete-reads-the-id-alone-and-ranks-exact-prefix-token-prefix-substring)) or, for a word of 4 characters or more, holds a word like it ([Q-NUGET-180](#q-nuget-180--a-word-of-an-id-like-the-text-is-the-last-rung-of-autocomplete-and-of-the-search)): ranked the ID equal to the word, the ID starting with it, an ID token starting with it, the word inside the ID, a word of the ID like it; then `lower_id`. Downloads do not rank until R-STOR-015 counts them, as in R-NUGET-010; an empty `q` lists every package by `lower_id` |
 | `GET <feed>/autocomplete?id=&prerelease=&semVerLevel=` | `data` alone: listed visible versions of that ID (full form) the caller may read, ascending ([Q-NUGET-173](#q-nuget-173--the-id-form-is-a-search-for-that-one-id)); empty array for an unknown ID or a text that is no ID, never 404 |
 
 `skip` and `take` follow R-NUGET-010, and so do the bounds of `q` (1,024 bytes, 16 words; a 400 beyond them). `q` is split at white
@@ -2181,6 +2187,10 @@ restore and audit packages locally.
   page URLs pointing at the virtual repository. The index MUST NOT exceed 16 entries; members
   beyond that are dropped in resolution order and the drop is logged
   ([Q-NUGET-191](#q-nuget-191--a-virtual-repository-takes-the-pages-of-its-remote-members-whose-own-mode-is-not-off)).
+- A page served through a virtual repository leaves out every package whose name is internal for an audit through it
+  ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-010), as Quader's own page does, whether or not the scanning is on.
+  Its `ETag` names what is left out. Through a remote no name is internal, so its page is the upstream's
+  ([Q-NUGET-27260](#q-nuget-27260--an-upstreams-vulnerability-page-leaves-out-the-internal-names-through-a-virtual-repository)).
 - Until M4b, local repositories do not list the resource, because Quader holds no advisory data of
   its own then; from M4b they list Quader's resource in mode `local` (R-VULN-018). Because
   advisories are keyed by package ID, a virtual repository that includes a nuget.org remote also
@@ -2194,14 +2204,17 @@ Acceptance criteria:
 - `dotnet restore` through `nuget-all` of a project referencing a package version with a known
   advisory reports the matching `NU190x` warning.
 - The virtual vulnerability index has at most 16 entries and every `@id` points at `nuget-all`.
+- With the scanning off, a name of the upstream's page that a local member of `nuget-all` claims is not in the page of `nuget-all`; the
+  page of the remote has it.
 
 Built (2026-12-14, package FC-7): [vuln_upstream.go](../../../internal/formats/nuget/vuln_upstream.go) (the listing, the index and
 the pages of a remote and a virtual repository), [remote/vulnerabilities.go](../../../internal/formats/nuget/remote/vulnerabilities.go)
 (the checks of an upstream's index and page), the kinds `kindVulnIndex` and `kindVulnPage` of
 [remote.go](../../../internal/formats/nuget/remote.go), the mode and its default `vulnInfoModeOf` of
 [vuln_documents.go](../../../internal/formats/nuget/vuln_documents.go). The acceptance with `dotnet restore` is not run: the stub
-upstream of the integration test serves two pages through a remote and a virtual repository
-(`TestR_NUGET_023_TheUpstreamsVulnerabilityInformationThroughARemoteAndAVirtual`).
+upstream of the integration test serves two pages through a remote and a virtual repository, the second with and without a claimed name
+(`TestR_NUGET_023_TheUpstreamsVulnerabilityInformationThroughARemoteAndAVirtual`). The names left out (2026-12-27, package GAP-19):
+`withoutInternal` of vuln_upstream.go, `VulnPageWithout` of remote/vulnerabilities.go.
 
 ### R-NUGET-024 · Embedded icon, license and README
 Priority: **P1** · Covers: PKG-NUGET-055
@@ -4268,6 +4281,9 @@ management operation that changes the display name would then be the smallest ad
 created the `packages` row and does not change on later pushes, and gains an acceptance criterion
 for a push in other casing.
 
+**Revisited** on 2026-12-27: the display name of the package stays the first casing; what a search shows is the ID its latest visible
+version declares ([Q-NUGET-27250](#q-nuget-27250--a-search-shows-the-id-as-the-latest-version-the-caller-may-read-declares-it)).
+
 ### Q-NUGET-6 · Overwriting an existing version
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -5904,7 +5920,7 @@ Context: R-NUGET-010 matches a package by the row of its latest visible version 
 | (c) Test the terms again in Go on the latest readable version | Fetch that version's metadata and match in Go | No new statement | A second matcher (prefix words, phrases, ID tokens, folding) that must agree with PostgreSQL's forever; the count needs the metadata of every candidate |
 | (d) Record the leak as a gap | Keep the code | Nothing to build | Breaks R-NUGET-034 ("only exposed IDs and versions") and E3.7 on every customer endpoint |
 
-**Choice:** (a). The flag covers every term but `version:`, whose test is an equality on the URL form that the format applies to the readable list. A version the store gave no flag matches nothing, so a store that does not answer the question lists nothing rather than everything. The rank of the scan is the rank of `NuGetSearchPage`, the tier of the latest visible version, so a caller who reads row by row sees the packages in the order of one who reads whole; for a term of several words that meets ID tokens, the tier can follow the ID casing of a newer hidden version ([H-345](../../security/endpoints-and-exposure.md#h-345--the-rank-of-a-nuget-search-result-can-follow-the-id-casing-of-a-hidden-version)).
+**Choice:** (a). The flag covers every term but `version:`, whose test is an equality on the URL form that the format applies to the readable list. A version the store gave no flag matches nothing, so a store that does not answer the question lists nothing rather than everything. The rank follows the same rule since 2026-12-27: it is the tier of the latest version the caller may read ([Q-NUGET-27240](#q-nuget-27240--a-package-ranks-by-the-latest-version-the-caller-may-read)).
 
 **Rationale:** the terms must be applied where the caller's reads are, and only the decision point knows those. Flags per version keep the matcher in one place, PostgreSQL, and the decision in another, the decision point. The development agent revisits this when profiling shows that the per-version scan dominates a replica (the scan would then become option (b) with keyset paging), or when autocomplete (R-NUGET-011) is built and needs the same scan.
 
@@ -8900,6 +8916,67 @@ forth has only its last value.
 **Choice:** (a). The event is shared with formats that write no entry, so its entry is optional (R-OPS-014); what those formats lose is
 [H-5142](../../security/backup-and-restore.md#h-5142--a-restore-forgets-the-yanks-and-deprecations-of-eight-formats-made-after-the-backup).
 **Applied in the spec:** R-NUGET-033, R-OPS-014, R-HA-054, H-4725.
+
+### Q-NUGET-27240 · A package ranks by the latest version the caller may read
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-19) — selected from the options below; it stands until the owner
+objects. **Built:** `NuGetSearchScan` of [nuget_search.sql](../../../internal/meta/postgres/queries/nuget_search.sql), `searchScan` of
+[search.go](../../../internal/formatdata/nuget/search.go). Test: integration
+`TestR_NUGET_010_AHiddenVersionDecidesNeitherThePlaceNorTheID`.
+
+Context: the scan of Q-NUGET-74 tests the terms per version but ranked a package by its latest visible version, whether or not the caller
+may read it. The versions of one package rank differently where a phrase meets the words of the ID, which follow the casing a version
+declares. The statement can leave out most versions the caller may not read (Q-API-489), but not all: a rule with a version range, a rule
+without pre-releases and a remote's delivery rules are decided in Go.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The statement gives a candidate one row per rank its versions have; the format keeps the row whose rank is that of the latest version the caller may read (chosen) | Exact for every caller; the order stays the statement's, so the scan still arrives in batches and holds one page | A package whose versions rank differently is read, and counted against the bound of Q-NUGET-76, once per rank (five at most) |
+| (b) The rank of the latest version the statement holds | One row per package | Right only where the statement decides every version |
+| (c) The format sorts the candidates | One row per package | Every candidate is held until the last has arrived |
+
+**Choice:** (a). Almost every package has one rank, so almost every candidate is one row as before.
+**Applied in the spec:** R-NUGET-010, Q-NUGET-74.
+
+### Q-NUGET-27250 · A search shows the ID as the latest version the caller may read declares it
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-19) — selected from the options below; it stands until the owner
+objects. **Built:** `NuGetSearchPage` and `NuGetSearchVersions` of
+[nuget_search.sql](../../../internal/meta/postgres/queries/nuget_search.sql). Test: as Q-NUGET-27240.
+
+Context: a result showed the package's display name, the casing of the first version ever stored (Q-NUGET-5), also to a caller who may not
+read that version and after it was deleted. Every other member of a result comes from the latest version the caller may read.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The declared ID of the latest visible version the caller may read, for every caller (chosen) | One source for the whole result; a corrected casing shows with the next release; nothing is stored or recomputed | One release in another casing changes how the search writes the package |
+| (b) That ID for a caller who reads some versions, the display name for the others | Nothing changes for most callers | The same package under two rules |
+| (c) The display name derived again at every push, unlist and delete | One name on every screen | A write per change, and still a name of a version some callers may not read |
+
+**Choice:** (a). The objection of Q-NUGET-5 to the highest version's casing was the recomputation of a stored value; here none is stored.
+**Applied in the spec:** R-NUGET-003, R-NUGET-010, R-NUGET-011, Q-NUGET-5.
+
+### Q-NUGET-27260 · An upstream's vulnerability page leaves out the internal names through a virtual repository
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-19) — selected from the options below; it stands until the owner
+objects. **Built:** `withoutInternal` of [vuln_upstream.go](../../../internal/formats/nuget/vuln_upstream.go), `VulnPageWithout` of
+[remote/vulnerabilities.go](../../../internal/formats/nuget/remote/vulnerabilities.go), `wireAudits` of
+[wire_vuln_audits.go](../../../internal/app/wire_vuln_audits.go). Tests: unit `TestR_NUGET_023_APageLeavesOutTheInternalNames`,
+`TestR_NUGET_023_TheInternalNamesAreAnsweredWhileTheScanningIsOff`; integration
+`TestR_NUGET_023_TheUpstreamsVulnerabilityInformationThroughARemoteAndAVirtual`.
+
+Context: Quader's own page withholds the names the claims of the repository reach (R-VULN-010); an upstream's page was served as stored.
+The mode `upstream` is the default while the scanning is off, and the claims rule was wired only while it is on.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The rule of R-VULN-010 for the repository the client addressed, applied when the page is served, with the scanning on or off (chosen) | One rule for both modes; a new claim holds for the next request; the stored page stays the upstream's | The page is read and written again per request through a virtual repository |
+| (b) Applied when the page is stored | Once per page | A remote's page serves many virtual repositories with different claims; a later claim would need a new fetch |
+| (c) Any claim of the installation withholds, through a remote too | A local repository beside a remote as a second source is covered | Against [Q-VULN-301](../vulnerability-scanning.md#q-vuln-301--a-claimed-name-is-withheld-only-from-the-audits-that-reach-the-claiming-repository): through a remote the name is the public package |
+
+**Choice:** (a). The `ETag` is that of the stored page and the names left out, so it changes when a claim changes the page and not
+otherwise. `@updated` stays the upstream's: a client that compares it alone sees a changed claim with the upstream's next page.
+**Applied in the spec:** R-NUGET-023, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-010.
 
 ## What this does not cover
 

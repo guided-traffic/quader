@@ -49,6 +49,8 @@ type vulnArea struct {
 	imports vuln.Imports
 	// advisories reads advisory data for the client audits; nil while vulnerabilities.enabled is false.
 	advisories vuln.Advisories
+	// names is the internal-names rule of R-VULN-010 for the Host, wired whether the scanning is on or off.
+	names vuln.InternalNames
 	// rule is the internal-names rule of R-VULN-010 behind the advisories; the report's views apply it too.
 	rule evaluate.ClaimRule
 	// pages is the cache vuln_nuget_page of the NuGet vulnerability page.

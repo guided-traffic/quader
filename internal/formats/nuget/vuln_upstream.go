@@ -6,12 +6,15 @@ import (
 	"encoding/hex"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/nuget/document"
+	"github.com/guided-traffic/quader/internal/formats/nuget/id"
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/workmem"
@@ -30,6 +33,10 @@ import (
 // each page renamed to "<first 8 hex of SHA-256 of the member's name>-<name>", cut to 32 characters, and named at the virtual
 // repository; at most remote.MaxVulnEntries pages, a member whose pages would pass the bound is left out with every member after
 // it, and the drop is logged (Q-NUGET-191).
+//
+// A page leaves out the packages whose name is internal for an audit through the repository the client addressed (R-VULN-010), as
+// Quader's own page does (Q-NUGET-27260): the names the claims of a virtual repository's local members cover. Through a remote, which
+// reaches no claim, no name is internal and the page is the upstream's.
 
 // vulnIndexPath is the canonical path of the upstream's vulnerability index in a remote's cache (R-NUGET-015).
 const vulnIndexPath = canonVulnerability + "/" + indexFile
@@ -317,7 +324,8 @@ func (f *Format) upstreamVulnIndex(ctx context.Context, rq *formats.Request, w h
 }
 
 // upstreamVulnPage serves <feed>/vulnerabilities/<name>.json in mode upstream: the page the index the repository serves names so,
-// through the remote that stores it. The page holds no address of the upstream's, so it is served as it is stored.
+// through the remote that stores it. The page holds no address of the upstream's, so a remote serves it as it is stored, and a
+// virtual repository without the packages its claims withhold (withoutInternal).
 func (f *Format) upstreamVulnPage(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name := rq.Params.Get("name")
 	var page servedVuln
@@ -350,13 +358,52 @@ func (f *Format) upstreamVulnPage(ctx context.Context, rq *formats.Request, w ht
 	w.Header().Set("Cache-Status", doc.Status.Header)
 	m := remote.NewMeter(ctx)
 	defer m.Release() // the page is what the reply sends
-	return replyVuln(rq, w, etagOf("nuget-vulnerability-upstream-page", strconv.Itoa(RenderVersion), digestHex(doc.Digest)), func() ([]byte, error) {
-		raw, err := doc.Bytes(ctx)
+	etag := []string{"nuget-vulnerability-upstream-page", strconv.Itoa(RenderVersion), digestHex(doc.Digest)}
+	if rq.Repo.Class != formats.Virtual {
+		return replyVuln(rq, w, etagOf(etag...), func() ([]byte, error) {
+			raw, err := doc.Bytes(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return remote.VulnPage(raw, MaxDocumentBytes, m)
+		})
+	}
+	// The validator names what is withheld of the page, so the page is read before it is known.
+	raw, err := doc.Bytes(ctx)
+	if err != nil {
+		return err
+	}
+	body, withheld, err := withoutInternal(ctx, rq, raw, m)
+	if err != nil {
+		return err
+	}
+	return replyVuln(rq, w, etagOf(append(etag, withheld...)...), func() ([]byte, error) { return body, nil })
+}
+
+// withoutInternal is a stored vulnerability page without the packages whose name is internal for an audit through the repository rq
+// addresses (R-VULN-010), and those names, sorted. IDs are compared as R-NUGET-003 compares them, every character lower-cased; an ID
+// no package can have is in no claim.
+func withoutInternal(ctx context.Context, rq *formats.Request, raw []byte, m *workmem.Meter) (page []byte, withheld []string, err error) {
+	page, err = remote.VulnPageWithout(raw, MaxDocumentBytes, m, func(ids []string) (func(string) bool, error) {
+		names := make([]string, 0, len(ids))
+		for _, written := range ids {
+			if n := strings.Map(unicode.ToLower, written); id.ValidateUpstream(n) == nil {
+				names = append(names, n)
+			}
+		}
+		internal, err := rq.Host.Vulnerabilities().InternalNames(ctx, ID, rq.Repo.Name, names)
 		if err != nil {
 			return nil, err
 		}
-		return remote.VulnPage(raw, MaxDocumentBytes, m)
+		for n, is := range internal {
+			if is {
+				withheld = append(withheld, n)
+			}
+		}
+		slices.Sort(withheld)
+		return func(written string) bool { return internal[strings.Map(unicode.ToLower, written)] }, nil
 	})
+	return page, withheld, err
 }
 
 // findVuln finds the page served under the name; its via is nil when there is none.

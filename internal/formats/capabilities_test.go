@@ -149,8 +149,9 @@ func TestNoVulnerabilityDataIsNotCompleteAndRefusesReads(t *testing.T) {
 	}
 	ctx := context.Background()
 	for name, err := range map[string]error{
-		"ForNames": func() error { _, err := d.ForNames(ctx, "npm", []string{"a"}); return err }(),
-		"All":      func() error { _, err := d.All(ctx, "npm"); return err }(),
+		"ForNames":      func() error { _, err := d.ForNames(ctx, "npm", []string{"a"}); return err }(),
+		"All":           func() error { _, err := d.All(ctx, "npm"); return err }(),
+		"LastWithdrawn": func() error { _, err := d.LastWithdrawn(ctx, "npm", []string{"a"}); return err }(),
 		"InternalNames": func() error {
 			_, err := d.InternalNames(ctx, "npm", qname.Repo{Project: "it", Key: "npm-local"}, []string{"a"})
 			return err

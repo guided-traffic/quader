@@ -252,7 +252,7 @@ func (r ClaimRule) ReachKey(ctx context.Context, format string, through qname.Re
 
 // InternalNames reports which of the names are internal for a client audit through the repository (R-VULN-010, R-VULN-017,
 // R-VULN-018): a claim of a holder in the audit's [Reach] covers the name. A claim whose holder the snapshot does not name is
-// in no reach. It is the implementation of vuln.Advisories.InternalNames; the map holds the internal names only. The claims
+// in no reach. It is the implementation of vuln.InternalNames; the map holds the internal names only. The claims
 // come from the replica's claim index and the reach from its snapshot, so a call costs no query.
 func (r ClaimRule) InternalNames(ctx context.Context, format string, through qname.Repo, names []string) (map[string]bool, error) {
 	out := map[string]bool{}

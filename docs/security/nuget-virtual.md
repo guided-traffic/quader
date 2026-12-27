@@ -89,8 +89,7 @@ Gaps recorded on the pages of their mechanisms that apply here: the reach of a t
 search scan for a caller whose reads are decided row by row
 ([H-335](permissions.md#h-335--a-nuget-search-by-a-caller-with-row-level-grants-scans-up-to-200000-matches-per-request)); a version list no kit
 fixture names is filtered only where its handler calls the filter
-([H-295](endpoints-and-exposure.md#h-295--a-version-list-no-kit-fixture-names-is-filtered-only-where-its-handler-calls-the-filter)); the rank of a search result
-([H-345](endpoints-and-exposure.md#h-345--the-rank-of-a-nuget-search-result-can-follow-the-id-casing-of-a-hidden-version)); a format that reads a member
+([H-295](endpoints-and-exposure.md#h-295--a-version-list-no-kit-fixture-names-is-filtered-only-where-its-handler-calls-the-filter)); a format that reads a member
 without `rq.Member` ([H-329](repository-model.md#h-329--a-format-that-reads-a-member-without-rqmember-skips-the-per-member-read-check)).
 
 ### H-352 · A remote member the caller may not fill drops cached versions whose registration page was never stored

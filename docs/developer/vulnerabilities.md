@@ -74,7 +74,8 @@ replica that has not wired the scanning, and every consumer reads it that way.
 |---|---|---|---|
 | `States` | A (`sync/states.go`) | the Host, C (the block check), D, G | `State(ecosystem) DataState{Complete, Stale, SyncedAt, Epoch}` from the per-replica cache `vuln_source_state` (area `vuln_data`, safety TTL 60 s); no query per call; an unknown ecosystem is the zero value (not complete) |
 | `Evaluator` | B (`evaluate`) | the item store's commit hook, C (remote miss) | `OnVersionCommitted(ctx, tx, CommittedVersion{RepoID, Format, ItemID, Trigger})` in the commit transaction after the format's `OnCommit` linked the item to its version (the version is the item's `items.version_id`); `OnVersionsRemoved(ctx, tx, versionIDs)`; `EvaluateMiss(ctx, Miss{RepoKey, Format, Name, Version, Path}) (Block, error)` before a fetch, reading the repository's snapshot itself; `Path` is empty for the upstream catalogue |
-| `Advisories` | D (store plus evaluate helpers) | the Host, hence the formats | `ForNames` (one query, non-withdrawn), `All` (the NuGet page), `InternalNames(ctx, format, repo, names)` (the claims rule of R-VULN-010 for an audit through `repo`, from the claim index and the snapshot), `ReachKey` (the ids of the holders that audit reaches, for the NuGet page's key) |
+| `Advisories` | D (`store.Audits`) | the Host, hence the formats | `ForNames` (one query, non-withdrawn), `All` (the NuGet page), `LastWithdrawn` (one query: when a record naming the package was last withdrawn, for pub's date) |
+| `InternalNames` | B (`evaluate.ClaimRule`) | the Host, hence the formats | `InternalNames(ctx, format, repo, names)` (the claims rule of R-VULN-010 for an audit through `repo`, from the claim index and the snapshot), `ReachKey` (the ids of the holders that audit reaches, for the NuGet page's key). Wired also while the scanning is off: NuGet's mode `upstream` asks it |
 
 The seam of the commit hook is `items.Hooks`: B writes a decorator (`evaluate.Hooks(inner, evaluator)`) and enables it in `vulnArea.hooks`, which `wireFormats` already calls.
 The seam of the repository's settings change is `repository.Hooks.OnUpdated(ctx, tx, caller, before, after)`: `after.VulnerabilitySettings()` and `before.VulnerabilitySettings()`
@@ -114,12 +115,12 @@ from `pendingData`, and a repository that is not covered once more by its state,
 ### Format contract
 
 [internal/formats/vulnerability.go](../../internal/formats/vulnerability.go): `VulnerabilityAdapter` (R-VULN-009 verbatim), `VulnerabilityData` (`State`, `ForNames`, `All`,
-`InternalNames`, `CountAudit`, `Enabled`, `LocalByDefault`, `PageKey`, `Page`) and `NoVulnerabilityData()`. The matcher is not on the interface: a format imports the leaf
+`LastWithdrawn`, `InternalNames`, `CountAudit`, `Enabled`, `LocalByDefault`, `PageKey`, `Page`) and `NoVulnerabilityData()`. The matcher is not on the interface: a format imports the leaf
 `internal/vuln/match` and calls `match.Affects` (Q-VULN-73). `Capabilities.Vulnerability` is filled by `CapabilitiesOf`; `formats.Register` derives `catalog.Entry.Ecosystem` from it. A format whose
 packages belong to one of several ecosystems adds `RepositoryEcosystems` (`Ecosystems()`, `RepositoryEcosystem(class, upstreamURL)`,
 ADR-714): `Register` copies both into `Entry.Ecosystems` and `Entry.RepositoryEcosystem`, and `Entry.EcosystemOf(class, url)` is what the
 repository snapshot stores as a repository's ecosystem.
-`Host.Vulnerabilities()` is implemented by [formathost/vulnerability.go](../../internal/formathost/vulnerability.go) over `formathost.VulnPorts{Enabled, States, Advisories, Audit, LocalDefault, Pages}`
+`Host.Vulnerabilities()` is implemented by [formathost/vulnerability.go](../../internal/formathost/vulnerability.go) over `formathost.VulnPorts{Enabled, States, Advisories, Names, Audit, LocalDefault, Pages}`
 (nil-safe: not complete, and `503 vulnerability_data_unavailable` for a read) and by the conformance kit's in-memory host (`HostOptions.Vulnerabilities`). `Enabled` is set by the
 composition root from `vulnerabilities.enabled`, never derived from which ports are wired. `proxy.Request.Version` and `proxy.Request.Addressed` are filled in
 [formathost/remote.go](../../internal/formathost/remote.go).
@@ -816,10 +817,10 @@ last autovacuum and autoanalyze. A slow request with a stall of about its own ti
 collection; one inside the window of an autoanalyze that the two snapshots bracket, the autovacuum of the 100,000 inserted rows. The same
 lines are in the `go test -json` stream (`test-vuln-perf.json`); both files are in the artifact `vuln-perf`.
 
-| [queries/vuln_audits.sql](../../internal/meta/postgres/queries/vuln_audits.sql) | `AuditAdvisoriesForNames` (one query for a body of names, over `vuln_affected_name`) and `AuditAllAdvisories`; one row per affected entry, times as epoch microseconds, so that no driver type leaves the store |
-| [vuln/store/audits.go](../../internal/vuln/store/audits.go) | `Audits` implements `vuln.Advisories`: `ForNames` (per name, the advisories with that name's entries), `All`, `InternalNames` and `ReachKey` over an `InternalNameRule` (`evaluate.ClaimRule`) |
+| [queries/vuln_audits.sql](../../internal/meta/postgres/queries/vuln_audits.sql) | `AuditAdvisoriesForNames` (one query for a body of names, over `vuln_affected_name`), `AuditAllAdvisories` and `AuditLastWithdrawnForNames`; one row per affected entry, times as epoch microseconds, so that no driver type leaves the store |
+| [vuln/store/audits.go](../../internal/vuln/store/audits.go) | `Audits` implements `vuln.Advisories`: `ForNames` (per name, the advisories with that name's entries), `All` and `LastWithdrawn` |
 | [vuln/store/audits_pages.go](../../internal/vuln/store/audits_pages.go) | `Pages`, the cache `vuln_nuget_page`: `Key(ecosystem)` (the data epoch and the applied epochs of `claims` and `repo_config`), `Page(ctx, key, render)` over `cache.Cache.Load` (the fill rule of R-ARCH-018); areas `vuln_data`, `claims`, `repo_config`; 32 MiB of pages (`PagesMaxBytes`, one page per set of reached holders), safety TTL 15 minutes. The Host's `PageKey` puts `ReachKey` behind `Key` |
-| [app/wire_vuln_audits.go](../../internal/app/wire_vuln_audits.go) | `wireAudits`, called from the `WP-D` block: the audits get `evaluate.ClaimRule` over the claim index (`Routing.ClaimsFor`) and the snapshot; `vulnArea.hostPorts()` |
+| [app/wire_vuln_audits.go](../../internal/app/wire_vuln_audits.go) | `wireAudits`, called from the `WP-D` block: `vulnArea.names` is `evaluate.ClaimRule`, also while the scanning is off, over the claim index (`Routing.ClaimsFor`) and the snapshot; `vulnArea.hostPorts()` |
 | [npm/handlers_audit.go](../../internal/formats/npm/handlers_audit.go) | the dispatch by mode and the count of every answer (`quader_vuln_audit_requests_total`); the forwarder reads the effective mode |
 | [npm/handlers_audit_local.go](../../internal/formats/npm/handlers_audit_local.go) | mode resolution (`auditModeOf`), the local handler, the answer's members, the notice |
 | [npm/handlers_audit_ranges.go](../../internal/formats/npm/handlers_audit_ranges.go) | `vulnerable_versions` text with the `\|\| =V` completion; `auditAdapter`, npm's face for the matcher |

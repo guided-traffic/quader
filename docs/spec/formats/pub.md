@@ -833,7 +833,8 @@ advisories are answered ([formats/composer.md](composer.md) Q-COMPOSER-25):
 - **When.** While the installation answers from its own data (`LocalByDefault` of the scanning, R-VULN-017's rule:
   `vulnerabilities.enabled` and the OSV source not `off`) and the ecosystem `Pub` is complete
   ([vulnerability.go](../../../internal/formats/vulnerability.go) `VulnerabilityData` [V]), a listing whose name has at least one
-  advisory carries `advisoriesUpdated`: the newest `modified` of those advisories. A name internal for the repository (R-VULN-010: a
+  advisory carries `advisoriesUpdated`: the newest `modified` of those advisories, or the time a record that names the package was last
+  withdrawn where that is later ([Q-PUB-9490](#q-pub-9490--a-withdrawal-moves-the-time-of-the-advisories-that-are-left)). A name internal for the repository (R-VULN-010: a
   claim of a local the repository reaches) has none: its public advisories are withheld. A local claims every name published to it
   (R-REPO-023), so its own packages get advisories only where it sets `matchPublicAdvisories: always` and so declares them public packages,
   vendored copies for example (R-VULN-010); through a remote every name has its public advisories. Otherwise the listing carries no
@@ -851,9 +852,10 @@ advisories are answered ([formats/composer.md](composer.md) Q-COMPOSER-25):
 
 Acceptance criteria:
 
-- Unit (`pub`): the rendering of a record with ranges only, with versions only, a withdrawn record left out, the display URL.
+- Unit (`pub`): the rendering of a record with ranges only, with versions only, a withdrawn record left out, the display URL; the time of a
+  withdrawal beside another advisory, and none where the withdrawn record was the only one.
 - Integration (`publocal`, the scanning's test source with two `Pub` records): `advisoriesUpdated` on the listing of an affected name in a
-  local with `matchPublicAdvisories: always`, the answer's versions joined; a name the private local claims by its publish without; the
+  local with `matchPublicAdvisories: always`, the answer's versions joined; a second record of the name, withdrawn, that dates the answer; a name the private local claims by its publish without; the
   data off (a replica whose OSV source is off): no `advisoriesUpdated` and `404`.
 - Integration (`pubremote`): a remote's listing names Quader's `advisoriesUpdated`, not the upstream's; the answer joins the versions of
   the upstream's listing.
@@ -2286,6 +2288,24 @@ the reference (Q-PUB-2420) beyond the tags of Q-PUB-35 [V-run].
 
 **Choice:** (a). **Applied in the spec:** R-PUB-004.
 
+### Q-PUB-9490 · A withdrawal moves the time of the advisories that are left
+
+Status: **Decided by the development agent** on 2026-12-27 — selected from the options below; it stands until the owner objects.
+Built: GAP-19 (`advisoriesOf` of [advisories.go](../../../internal/formats/pub/advisories.go), `AuditLastWithdrawnForNames` of
+[vuln_audits.sql](../../../internal/meta/postgres/queries/vuln_audits.sql)).
+
+Context: `advisoriesUpdated` was the newest `modified` of the advisories served, and a withdrawn record is not served. A withdrawal beside
+a newer advisory left the time as it was, though the answer had changed.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The later of the newest `modified` served and the last withdrawal of a record that names the package, the withdrawal's time being the later of the record's `withdrawn` and `modified` (chosen) | The time moves when a record goes, and never back; the data is stored already | One more query for a package with advisories |
+| (b) The time of the last import | No query per name | Every import moves the time of every package |
+| (c) A stored time per package | One read | A table to keep for one field |
+
+**Choice:** (a). A package whose only advisory was withdrawn names no time: it has no advisory, and the client asks nothing.
+**Applied in the spec:** R-PUB-020; [ADR-929](../../decisions.md#adr-929--a-format-reads-when-an-advisory-of-a-package-was-withdrawn-and-the-internal-names-while-the-scanning-is-off).
+
 ## What this does not cover
 
 ### H-4320 · An upstream without the package `meta` fails the connection test
@@ -2294,13 +2314,6 @@ Component: the connection test (R-PUB-017). Subject: a remote whose upstream hol
 private pub server). Live since PUB-7. The stage Format asks `api/packages/meta`, which such an upstream answers `404`; the hint says
 why, and the remote still serves what the upstream holds. What makes it real: a remote of a partner's private repository. A test that
 takes a package to try would need a change of R-REPO-024.
-
-### H-4321 · A client keeps an advisory withdrawn beside another of the same package
-
-Component: the advisories (R-PUB-020). Subject: a package with two or more advisories, one of them withdrawn. Live since PUB-8.
-`advisoriesUpdated` is the newest `modified` of the advisories still served; a withdrawal leaves it unchanged when another advisory is
-newer, and the client keeps its cached answer with the withdrawn one until the time moves. What makes it real: OSV withdraws a record of a
-package that has a newer one. The withdrawn record is gone from Quader's screens and its download policy at once.
 
 ### H-4322 · `dart pub token add` keeps the token in a file of the user's configuration
 

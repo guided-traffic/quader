@@ -112,7 +112,8 @@ same rules (R-EP-018, [developer/endpoints.md](../developer/endpoints.md#package
   `TestR_NUGET_034_TheValidatorOnAnEndpointWithRulesFollowsOnlyWhatTheEndpointShows`,
   `TestR_NUGET_034_TheValidatorOfARemoteDocumentOnAnEndpointWithRulesFollowsOnlyWhatItShows`). The search decides every version
   by the read scope that holds the same rules, and a term meets only the versions the caller may read, so `totalHits` tells
-  nothing of a hidden version (Q-NUGET-74, H-345 for the order). Through a virtual repository the virtual repository's rules
+  nothing of a hidden version (Q-NUGET-74). A package's place and the ID shown follow the latest version the caller may read
+  (Q-NUGET-27240, Q-NUGET-27250; `TestR_NUGET_010_AHiddenVersionDecidesNeitherThePlaceNorTheID`). Through a virtual repository the virtual repository's rules
   decide, for the search as for the documents ([nuget-virtual.md](nuget-virtual.md), Q-NUGET-75).
 - **RPM** (R-RPM-029): a local or a virtual root's `repomd.xml`, its signature and the `primary`, `filelists` and `other` it names are
   cut to the exposed packages and versions and signed with the repository's key at the request (Q-RPM-93); the attached documents
@@ -301,27 +302,6 @@ check 35 cannot find by itself, since nothing in a route says that its document 
 formats (the rows above) serve today is in a fixture. What makes it real: such a route without the call. The checklist in
 [developer/endpoints.md](../developer/endpoints.md#extension-checklists) asks for the fixture entry, and the check fails a narrowing
 format with no virtual case and no local document at all.
-
-### H-345 · The rank of a NuGet search result can follow the ID casing of a hidden version
-
-Stage: the scan of the NuGet search for a caller whose read is decided per version
-([nuget_search.sql](../../internal/meta/postgres/queries/nuget_search.sql) `NuGetSearchScan`, Q-NUGET-74).
-
-Subject: the order of the results of a query whose term is a quoted phrase or holds punctuation.
-
-Live today, narrowly. Whether a package matches and what `totalHits` counts are decided on the versions the caller may read, and nothing of a hidden
-version is shown. The rank tier is taken from the latest visible version, as for a caller who reads the repository whole, so both callers see one order.
-The tier of a term that is no substring of the ID but meets its ID tokens (the phrase `"acme widgets"` against `AcmeWidgets`) depends on how that version's
-declared ID splits into tokens (`id.Tokens`, R-NUGET-010), and the split follows the casing the version's `.nuspec` declares: a newer hidden version declared
-as `Acmewidgets` moves the package from the token tier to the tier of the other fields. A consumer who compares the order of results can learn that a newer
-hidden version exists and declares the ID in another casing, and nothing more of it.
-
-The displayed ID has the same source. A result shows `id` as `packages.display_name`, the casing of the version that created the package row: the first
-version ever pushed or cached, kept when later versions declare another casing and when that version is unlisted, deleted or hidden by the endpoint
-([packages.sql](../../internal/meta/postgres/queries/packages.sql), `NuGetSearchPage` and `NuGetSearchVersions` in
-[nuget_search.sql](../../internal/meta/postgres/queries/nuget_search.sql), `hitOf` in [search.go](../../internal/formatdata/nuget/search.go)). A consumer who
-reads only a newer version can see the casing of an older hidden one. What makes it real: a package whose versions declare the ID in different casings, and
-a consumer who must not learn that a hidden version exists.
 
 ### H-4992 · The explanation of an exposed repository names what the endpoint hides in it
 

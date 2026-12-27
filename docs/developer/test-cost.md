@@ -7828,3 +7828,17 @@ coverage of `make test`, whose counters are what a reader that looks at every by
 | Integration, `vulnsync` | `TestR_VULN_004_ARunWhoseWorkerDiedRecordsAFailure`; the tests of the record size there were now assert that the long record is applied | 3.2 s | two job rows | 3 s in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: the reader and the hook know no format.
+
+## 388. What NuGet's and pub's narrowed answers add (GAP-19, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/nuget`, `internal/formats/pub`, `internal/formathost` | `TestR_NUGET_023_APageLeavesOutTheInternalNames`, `TestR_PUB_020_AWithdrawalDatesTheAdvisoriesOnlyBesideOthers`, `TestR_NUGET_023_TheInternalNamesAreAnsweredWhileTheScanningIsOff` | under 0.01 s each | none | none measurable |
+| Integration, `nuget` | `TestR_NUGET_010_AHiddenVersionDecidesNeitherThePlaceNorTheID`, on an installation of its own | 3.4 s to 10 s (four runs under changing load) | nine packages of a few hundred bytes | the same in the area's shard |
+| Integration, `nuget` | one push and four reads more in `TestR_NUGET_023_TheUpstreamsVulnerabilityInformationThroughARemoteAndAVirtual`, on its installation | the test takes 1 s | one package of a few hundred bytes | none measurable |
+| Integration, `publocal` | one withdrawn record more in `TestR_PUB_020_To_R_PUB_022_AdvisoriesAndAnEndpointOfALocal` | none measurable | one row | none |
+
+No client and no end-to-end case. With 25 formats nothing grows: the rule of the internal names and the date of a withdrawal are the
+host's, and a format that uses one has its own unit case.

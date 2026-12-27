@@ -182,3 +182,43 @@ func (q *Queries) AuditAllAdvisories(ctx context.Context, ecosystem string) ([]A
 	}
 	return items, nil
 }
+
+const auditLastWithdrawnForNames = `-- name: AuditLastWithdrawnForNames :many
+SELECT af.name, (EXTRACT(EPOCH FROM max(GREATEST(adv.withdrawn, adv.modified))) * 1000000)::bigint AS withdrawn_us
+FROM vuln_affected af
+JOIN vuln_advisory adv ON adv.ecosystem = af.ecosystem AND adv.id = af.advisory_id
+WHERE af.ecosystem = $1::text AND af.name = ANY($2::text[]) AND adv.withdrawn IS NOT NULL
+GROUP BY af.name
+`
+
+type AuditLastWithdrawnForNamesParams struct {
+	Ecosystem string
+	Names     []string
+}
+
+type AuditLastWithdrawnForNamesRow struct {
+	Name        string
+	WithdrawnUs int64
+}
+
+// When a record of an ecosystem that names each of the (normalized) names was withdrawn last: the later of its withdrawal and its
+// modification (formats/pub.md R-PUB-020). A name without a withdrawn record has no row. Over the index vuln_affected_name.
+func (q *Queries) AuditLastWithdrawnForNames(ctx context.Context, arg AuditLastWithdrawnForNamesParams) ([]AuditLastWithdrawnForNamesRow, error) {
+	rows, err := q.db.Query(ctx, auditLastWithdrawnForNames, arg.Ecosystem, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AuditLastWithdrawnForNamesRow{}
+	for rows.Next() {
+		var i AuditLastWithdrawnForNamesRow
+		if err := rows.Scan(&i.Name, &i.WithdrawnUs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

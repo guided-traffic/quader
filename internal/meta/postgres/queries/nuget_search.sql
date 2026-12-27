@@ -82,7 +82,8 @@ SELECT count(*)::bigint AS total
               END, false));
 
 -- name: NuGetSearchPage :many
--- One page of the matches in rank order, each with its latest visible version and the
+-- One page of the matches in rank order, each with its latest visible version, whose declared ID
+-- is the ID a result shows (Q-NUGET-27250), and the
 -- listed visible versions as one JSON array in ascending order. with_metadata false leaves
 -- the metadata of the latest version out (the scan of a caller whose reads are decided row
 -- by row needs the keys and the package types only).
@@ -93,11 +94,9 @@ WITH terms AS MATERIALIZED (
 ), latest AS (
     SELECT DISTINCT ON (nv.lower_id)
            nv.version_id, nv.lower_id, nv.declared_id, nv.sort_key, nv.package_types, nv.search_doc, nv.metadata, nv.search_fields,
-           nv.is_prerelease, nv.is_semver2, nv.published_at, pv.version AS lower_version, pv.display_version,
-           pk.display_name
+           nv.is_prerelease, nv.is_semver2, nv.published_at, pv.version AS lower_version, pv.display_version
       FROM nuget_version nv
       JOIN package_versions pv ON pv.id = nv.version_id
-      JOIN packages pk ON pk.id = pv.package_id
      WHERE nv.repository_id = sqlc.arg(repository_id)::bigint
        AND nv.listed AND pv.trashed_at IS NULL
        AND (sqlc.arg(prerelease)::boolean OR NOT nv.is_prerelease)
@@ -140,7 +139,7 @@ WITH terms AS MATERIALIZED (
      ORDER BY tier, l.lower_id COLLATE "C"
     OFFSET sqlc.arg(row_offset)::bigint LIMIT sqlc.arg(row_limit)::bigint
 )
-SELECT r.lower_id, r.display_name, r.declared_id, r.version_id, r.lower_version, r.display_version, r.is_prerelease, r.is_semver2,
+SELECT r.lower_id, r.declared_id, r.version_id, r.lower_version, r.display_version, r.is_prerelease, r.is_semver2,
        to_char(r.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS published_at, r.package_types,
        CASE WHEN sqlc.arg(with_metadata)::boolean THEN r.metadata::text ELSE '' END::text AS metadata,
        (SELECT COALESCE(jsonb_agg(jsonb_build_object(
@@ -165,11 +164,9 @@ WITH want AS (
       FROM jsonb_array_elements(sqlc.arg(refs)::text::jsonb) AS e
 ), picked AS (
     SELECT nv.version_id, nv.lower_id, nv.declared_id, nv.sort_key, nv.package_types, nv.metadata,
-           nv.is_prerelease, nv.is_semver2, nv.published_at, pv.version AS lower_version, pv.display_version,
-           pk.display_name
+           nv.is_prerelease, nv.is_semver2, nv.published_at, pv.version AS lower_version, pv.display_version
       FROM nuget_version nv
       JOIN package_versions pv ON pv.id = nv.version_id
-      JOIN packages pk ON pk.id = pv.package_id
       JOIN want w ON w.lower_id = nv.lower_id AND w.lower_version = pv.version
      WHERE nv.repository_id = sqlc.arg(repository_id)::bigint
        AND nv.listed AND pv.trashed_at IS NULL
@@ -178,7 +175,7 @@ WITH want AS (
       FROM picked k
      ORDER BY k.lower_id, k.sort_key DESC
 )
-SELECT l.lower_id, l.display_name, l.declared_id, l.version_id, l.lower_version, l.display_version, l.is_prerelease, l.is_semver2,
+SELECT l.lower_id, l.declared_id, l.version_id, l.lower_version, l.display_version, l.is_prerelease, l.is_semver2,
        to_char(l.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS published_at, l.package_types, l.metadata::text AS metadata,
        (SELECT COALESCE(jsonb_agg(jsonb_build_object(
                    'id', k.version_id, 'lower', k.lower_version, 'full', k.display_version, 'declared', k.declared_id,
@@ -193,12 +190,13 @@ SELECT l.lower_id, l.display_name, l.declared_id, l.version_id, l.lower_version,
 -- are tested on the row of every listed visible version, not on the latest alone, because the
 -- latest version may be one the caller cannot read. A package is a candidate when some version
 -- satisfies every term but the version: terms, and every version: term names one of its listed
--- visible versions. Each element of versions carries m, whether that version satisfies every
--- term but the version: terms; the format then applies the text terms to the latest version
--- the caller may read and the version: terms to the versions the caller may read, so a hidden
--- version decides neither whether a package matches nor what is counted. The rank is the one
--- of NuGetSearchPage, the tier of the latest visible version, so a caller who reads the
--- repository whole and one who reads it row by row see the packages in one order. Keys only:
+-- visible versions. Each element of versions carries tier, the rank of NuGetSearchPage that version
+-- gives the package, null for one that does not satisfy every term but the version: terms; the
+-- format then applies the text terms to the latest version the caller may read and the version:
+-- terms to the versions the caller may read, so a hidden version decides neither whether a package
+-- matches nor what is counted. A candidate has one row per tier of its versions, at that tier's
+-- place in the order: the format keeps the row whose tier is that of the latest version the caller
+-- may read, so a hidden version does not decide the place either (Q-NUGET-27240). Keys only:
 -- the page is read afterwards with NuGetSearchVersions. With filtered, readable is the caller's
 -- read compiled by the decision point (internal/rowfilter, api-and-ui.md Q-API-489) and the scan
 -- holds only the versions readable_packages or row_readable (00193) allows, so it walks what the caller may read; the
@@ -208,9 +206,9 @@ WITH terms AS MATERIALIZED (
            prefix_tsquery(e ->> 'tsq_id') AS tsq_id, NULLIF(e ->> 'sim', '') AS sim
       FROM jsonb_array_elements(sqlc.arg(terms)::text::jsonb) AS e
 ), visible AS (
-    SELECT nv.version_id, nv.lower_id, nv.declared_id, nv.sort_key, nv.package_types, nv.search_doc,
+    SELECT nv.version_id, nv.lower_id, nv.declared_id, nv.sort_key, nv.package_types,
            nv.is_prerelease, nv.is_semver2, nv.published_at, pv.version AS lower_version, pv.display_version,
-           NOT EXISTS (
+           CASE WHEN NOT EXISTS (
                SELECT 1 FROM terms t
                 WHERE t.field <> 'version' AND NOT COALESCE(CASE t.field
                       WHEN '' THEN strpos(nv.lower_id, t.value) > 0 OR nv.search_doc @@ t.tsq OR nv.lower_id ~ t.sim
@@ -223,7 +221,17 @@ WITH terms AS MATERIALIZED (
                       WHEN 'description' THEN to_tsvector('simple', COALESCE(nv.search_fields ->> 'description', '')) @@ t.tsq
                       WHEN 'summary' THEN to_tsvector('simple', COALESCE(nv.search_fields ->> 'summary', '')) @@ t.tsq
                       ELSE false
-                      END, false)) AS matched
+                      END, false)) THEN
+               COALESCE((SELECT min(CASE
+                          WHEN nv.lower_id = t.value THEN 0
+                          WHEN starts_with(nv.lower_id, t.value) THEN 1
+                          WHEN t.field = 'name' AND COALESCE(nv.search_doc @@ t.tsq_id, false) THEN 2
+                          WHEN strpos(nv.lower_id, t.value) > 0 AND t.field = 'name' THEN 3
+                          WHEN strpos(nv.lower_id, t.value) > 0 OR COALESCE(nv.search_doc @@ t.tsq_id, false) THEN 2
+                          WHEN t.field = '' AND COALESCE(nv.search_doc @@ t.tsq, false) THEN 3
+                          WHEN COALESCE(nv.lower_id ~ t.sim, false) THEN 4
+                          ELSE 3 END)
+                       FROM terms t WHERE t.field IN ('', 'name')), 3) END AS tier
       FROM nuget_version nv
       JOIN package_versions pv ON pv.id = nv.version_id
      WHERE nv.repository_id = sqlc.arg(repository_id)::bigint
@@ -236,35 +244,22 @@ WITH terms AS MATERIALIZED (
                 AND row_readable(sqlc.arg(repository_id)::bigint, nv.lower_id, pv.version, sqlc.arg(readable)::jsonb)))
 ), candidates AS (
     SELECT v.lower_id,
-           (array_agg(v.search_doc ORDER BY v.sort_key DESC))[1] AS latest_doc,
+           array_agg(DISTINCT v.tier) FILTER (WHERE v.tier IS NOT NULL) AS tiers,
            array_agg(v.lower_version) AS lower_versions,
            jsonb_agg(jsonb_build_object(
                'id', v.version_id, 'lower', v.lower_version, 'full', v.display_version, 'declared', v.declared_id,
-               'pre', v.is_prerelease, 'sv2', v.is_semver2, 'at', v.published_at, 'types', v.package_types, 'm', v.matched)
+               'pre', v.is_prerelease, 'sv2', v.is_semver2, 'at', v.published_at, 'types', v.package_types, 'tier', v.tier)
              ORDER BY v.sort_key) AS versions
       FROM visible v
      GROUP BY v.lower_id
-    HAVING bool_or(v.matched)
-), ranked AS (
-    SELECT c.lower_id, c.versions,
-           COALESCE((SELECT min(CASE
-                          WHEN c.lower_id = t.value THEN 0
-                          WHEN starts_with(c.lower_id, t.value) THEN 1
-                          WHEN t.field = 'name' AND COALESCE(c.latest_doc @@ t.tsq_id, false) THEN 2
-                          WHEN strpos(c.lower_id, t.value) > 0 AND t.field = 'name' THEN 3
-                          WHEN strpos(c.lower_id, t.value) > 0 OR COALESCE(c.latest_doc @@ t.tsq_id, false) THEN 2
-                          WHEN t.field = '' AND COALESCE(c.latest_doc @@ t.tsq, false) THEN 3
-                          WHEN COALESCE(c.lower_id ~ t.sim, false) THEN 4
-                          ELSE 3 END)
-                       FROM terms t WHERE t.field IN ('', 'name')), 3) AS tier
-      FROM candidates c
-     WHERE NOT EXISTS (
-           SELECT 1 FROM terms t
-            WHERE t.field = 'version' AND (t.value = '' OR NOT (t.value = ANY (c.lower_versions))))
+    HAVING bool_or(v.tier IS NOT NULL)
 )
-SELECT r.lower_id, r.versions::text AS versions
-  FROM ranked r
- ORDER BY r.tier, r.lower_id COLLATE "C"
+SELECT c.lower_id, r.tier::int AS tier, c.versions::text AS versions
+  FROM candidates c CROSS JOIN LATERAL unnest(c.tiers) AS r(tier)
+ WHERE NOT EXISTS (
+       SELECT 1 FROM terms t
+        WHERE t.field = 'version' AND (t.value = '' OR NOT (t.value = ANY (c.lower_versions))))
+ ORDER BY r.tier, c.lower_id COLLATE "C"
 OFFSET sqlc.arg(row_offset)::bigint LIMIT sqlc.arg(row_limit)::bigint;
 
 -- name: NuGetSearchSettings :exec

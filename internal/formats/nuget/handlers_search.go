@@ -25,7 +25,8 @@ const (
 	// the store for: keys only, no metadata.
 	searchScanBatch = 500
 	// maxSearchScan bounds the packages the scans of one request look at in which Go decides
-	// rows the statement did not, all members of a virtual repository together (Q-NUGET-76): the
+	// rows the statement did not (a package counts once per rank its versions give it), all
+	// members of a virtual repository together (Q-NUGET-76): the
 	// delivery rules of a remote, and a caller whose read the decision point cannot compile
 	// (Q-API-489). A request that matches more answers 400 and never a partial count. A scan whose
 	// statement returns only what the caller may read is not bounded. The bound is the one the
@@ -308,7 +309,9 @@ type windowEntry struct {
 // visible version and whether each satisfies the terms (PerVersion), and keeps a package when
 // the caller's reads leave it a version, the latest of those satisfies the terms, and every
 // version: term names one of those (Q-NUGET-74): the terms are applied to what the caller may
-// read and never to a version the caller may not. The latest readable version is the one the
+// read and never to a version the caller may not. A package whose versions rank differently is a
+// candidate at each of those ranks and is kept at the one of its latest readable version, so the
+// order follows nothing the caller may not read (Q-NUGET-27240). The latest readable version is the one the
 // package type filter and the result show. Only the entries of the requested page are kept, so
 // the memory is bounded by take; the count is exact because the walk reaches the last
 // candidate. The page is then read with the readable versions alone, so nothing of an
@@ -410,7 +413,7 @@ func readableVersions(h rows.SearchHit, mayRead func(lowerID, lowerVersion strin
 }
 
 // matchedAt reports whether the version at index i of a scan hit satisfies the terms but the
-// version: terms. A hit without the flag matches nothing, so a store that does not answer the
+// version: terms and gives the package the rank the hit stands at. A hit without the flag matches nothing, so a store that does not answer the
 // question lists nothing rather than everything.
 func matchedAt(h rows.SearchHit, i int) bool { return i < len(h.ListedMatch) && h.ListedMatch[i] }
 

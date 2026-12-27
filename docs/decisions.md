@@ -17304,6 +17304,32 @@ every further host (it does not know which document proves one).
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [formats/rubygems.md](spec/formats/rubygems.md) R-GEMS-018.
 
+### ADR-929 · A format reads when an advisory of a package was withdrawn, and the internal names while the scanning is off
+
+**Status:** Decided by the development agent on 2026-12-27, building package GAP-19
+([Q-PUB-9490](spec/formats/pub.md#q-pub-9490--a-withdrawal-moves-the-time-of-the-advisories-that-are-left),
+[Q-NUGET-27260](spec/formats/nuget.md#q-nuget-27260--an-upstreams-vulnerability-page-leaves-out-the-internal-names-through-a-virtual-repository));
+it stands until the owner objects. An addition: `ContractVersion` stays 36.
+
+**Context.** `VulnerabilityData.ForNames` leaves a withdrawn record out, so an answer that carries the time of its advisories could not
+date a withdrawal. `InternalNames` answered only while Quader matches advisories itself, and an upstream's advisories pass through exactly
+while it does not.
+
+**Decision.**
+
+- `VulnerabilityData.LastWithdrawn(ctx, ecosystem, names)` returns, per name, when a record that names it was withdrawn last.
+- `VulnerabilityData.InternalNames` answers whether or not the scanning is on. The claims rule is wired as a port of its own
+  (`vuln.InternalNames`, `formathost.VulnPorts.Names`), no longer as a part of the advisories' store.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the method. pub alone calls it. NuGet reads the internal names for an
+upstream's page. No table changes: a withdrawn record and the names it affects are stored already.
+
+**Alternatives considered.** `ForNames` returning withdrawn records too (every audit would have to drop them, and one that forgot would
+report them). A claims lookup of NuGet's own (a second rule of what is internal).
+
+**Spec:** [formats/pub.md](spec/formats/pub.md) R-PUB-020; [formats/nuget.md](spec/formats/nuget.md) R-NUGET-023;
+[vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-010; [architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -22016,10 +22042,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-209 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+212 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 209 questions</summary>
+<summary>Q-NUGET: 212 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22232,6 +22258,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-8150](spec/formats/nuget.md#q-nuget-8150--the-total-of-a-search-through-a-virtual-repository-stays-an-estimate-and-says-what-it-counts) | The total of a search through a virtual repository stays an estimate and says what it counts | Decided by the development agent on 2026-12-26 | (a) Keep the estimate and say what it counts | — |
 | [Q-NUGET-13580](spec/formats/nuget.md#q-nuget-13580--files-through-a-virtual-repository-routes-a-symbol-file-by-its-routing-name) | /files/ through a virtual repository routes a symbol file by its routing name | Decided by the development agent on 2026-12-26 | (a) Route by the package, else by the routing name | — |
 | [Q-NUGET-20170](spec/formats/nuget.md#q-nuget-20170--a-restore-repeats-nugets-listing-and-deprecations-in-their-order) | A restore repeats NuGet's listing and deprecations in their order | Decided by the development agent on 2026-12-27 | (a) An entry per act with the version's SHA-512, repeated in order, on a live version alone | — |
+| [Q-NUGET-27240](spec/formats/nuget.md#q-nuget-27240--a-package-ranks-by-the-latest-version-the-caller-may-read) | A package ranks by the latest version the caller may read | Decided by the development agent on 2026-12-27 | (a) The statement gives a candidate one row per rank its versions have; the format keeps the row whose rank is that of the latest version the caller may read | — |
+| [Q-NUGET-27250](spec/formats/nuget.md#q-nuget-27250--a-search-shows-the-id-as-the-latest-version-the-caller-may-read-declares-it) | A search shows the ID as the latest version the caller may read declares it | Decided by the development agent on 2026-12-27 | (a) The declared ID of the latest visible version the caller may read, for every caller | — |
+| [Q-NUGET-27260](spec/formats/nuget.md#q-nuget-27260--an-upstreams-vulnerability-page-leaves-out-the-internal-names-through-a-virtual-repository) | An upstream's vulnerability page leaves out the internal names through a virtual repository | Decided by the development agent on 2026-12-27 | (a) The rule of R-VULN-010 for the repository the client addressed, applied when the page is served, with the scanning on or off | [ADR-929](#adr-929--a-format-reads-when-an-advisory-of-a-package-was-withdrawn-and-the-internal-names-while-the-scanning-is-off) |
 
 </details>
 
@@ -22683,10 +22712,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-67 questions on [spec/formats/pub.md](spec/formats/pub.md).
+68 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 67 questions</summary>
+<summary>Q-PUB: 68 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22757,6 +22786,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-2380](spec/formats/pub.md#q-pub-2380--the-version-canon-of-pub-is-its-canonical-form) | The version canon of pub is its canonical form | Decided by the development agent on 2026-12-26 (package SRF-PUBCANON-1) | (a) in each: a rule, a request and a question are folded, and only the plan of a version searches a listing by equality. pub.dev lists each sampled version in its canonical form (H-5018), so nothing it lists is named otherwise than before. | — |
 | [Q-PUB-2420](spec/formats/pub.md#q-pub-2420--the-pubspec-is-read-as-the-yaml-reader-of-the-pinned-sdk-reads-it) | The pubspec is read as the YAML reader of the pinned SDK reads it | Decided by the development agent on 2026-12-26 | (a) The revision the pinned SDK's `DEPS` names | — |
 | [Q-PUB-2421](spec/formats/pub.md#q-pub-2421--what-the-yaml-modules-scanner-reads-otherwise-is-put-right-from-the-source-or-refused) | What the YAML module's scanner reads otherwise is put right from the source, or refused | Decided by the development agent on 2026-12-26 | (a) The three wide line separators masked before the module reads and put back after; a key before a flow indicator, the blank lines of a plain scalar and a block's last line put right in the walk; the other forms refused with their line | — |
+| [Q-PUB-9490](spec/formats/pub.md#q-pub-9490--a-withdrawal-moves-the-time-of-the-advisories-that-are-left) | A withdrawal moves the time of the advisories that are left | Decided by the development agent on 2026-12-27 | (a) The later of the newest `modified` served and the last withdrawal of a record that names the package, the withdrawal's time being the later of the record's `withdrawn` and `modified` | [ADR-929](#adr-929--a-format-reads-when-an-advisory-of-a-package-was-withdrawn-and-the-internal-names-while-the-scanning-is-off) |
 
 </details>
 

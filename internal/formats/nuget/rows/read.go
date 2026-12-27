@@ -84,7 +84,10 @@ type SearchQuery struct {
 	// every version: term names one of its listed visible versions; SearchHit.ListedMatch
 	// says which versions satisfy the terms but the version: terms, and PackageType is not
 	// applied. The format then applies the terms to the versions the caller may read. It
-	// implies KeysOnly; the order is the one of the query without it.
+	// implies KeysOnly. The order is by rank, as without it, and a package whose versions give
+	// it different ranks is a hit at each of them, with ListedMatch set for the versions of
+	// that rank alone: the hit whose latest readable version is flagged is the one at the
+	// package's place for the caller (Q-NUGET-27240).
 	PerVersion bool
 	// Readable, when set, is the caller's read of the repository compiled into the JSON the
 	// statement's row_readable applies (internal/rowfilter, api-and-ui.md Q-API-489): the scan
@@ -114,7 +117,7 @@ type SearchTerm struct {
 // metadata the result shows, and every listed visible version.
 type SearchHit struct {
 	LowerID string
-	// DisplayName is packages.display_name, the casing the result shows as the ID.
+	// DisplayName is the ID as Latest declares it, the casing the result shows (Q-NUGET-27250).
 	DisplayName string
 	// Latest is the highest visible version; its metadata is empty for a KeysOnly query.
 	Latest RegistrationVersion
@@ -123,8 +126,8 @@ type SearchHit struct {
 	Listed      []VersionEntry
 	ListedTypes [][]string
 	// ListedMatch is set by a PerVersion query, index for index with Listed: whether the
-	// version satisfies every term of the query but the version: terms. A version without
-	// an entry matches nothing.
+	// version satisfies every term of the query but the version: terms and gives the package
+	// the rank this hit stands at. A version without an entry matches nothing.
 	ListedMatch []bool
 	// Verified marks a local package whose ID lies under a reservation of its repository for its owners (R-NUGET-010,
 	// R-AUTHZ-018 rule 1); the format sets it after the read (Store.VerifiedIDs).

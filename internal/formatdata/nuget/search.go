@@ -239,7 +239,8 @@ func (s *Store) searchVersions(ctx context.Context, query rows.SearchQuery) ([]r
 }
 
 // searchScan runs the scan of a caller who may read only some versions (Q-NUGET-74): every
-// listed visible version of a candidate with whether it satisfies the terms, keys only.
+// listed visible version of a candidate with whether it satisfies the terms at the rank the hit
+// stands at (Q-NUGET-27240), keys only.
 func (s *Store) searchScan(ctx context.Context, query rows.SearchQuery) ([]rows.SearchHit, error) {
 	var out []rows.SearchHit
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
@@ -261,7 +262,7 @@ func (s *Store) searchScan(ctx context.Context, query rows.SearchQuery) ([]rows.
 			return err
 		}
 		for _, r := range rs {
-			h, err := scanHitOf(r.LowerID, r.Versions)
+			h, err := scanHitOf(r.LowerID, r.Tier, r.Versions)
 			if err != nil {
 				return err
 			}
@@ -300,10 +301,11 @@ func (s *Store) SearchScan(ctx context.Context, query rows.SearchQuery, batch in
 		buf := make([]rows.SearchHit, 0, batch)
 		for rs.Next() {
 			var lowerID, versions string
-			if err := rs.Scan(&lowerID, &versions); err != nil {
+			var tier int32
+			if err := rs.Scan(&lowerID, &tier, &versions); err != nil {
 				return err
 			}
-			h, err := scanHitOf(lowerID, versions)
+			h, err := scanHitOf(lowerID, tier, versions)
 			if err != nil {
 				return err
 			}
@@ -333,9 +335,10 @@ func readableOf(query rows.SearchQuery) (bool, json.RawMessage) {
 	return true, json.RawMessage(query.Readable)
 }
 
-// scanHitOf builds the hit of a scan row: the listed visible versions with their match flags,
+// scanHitOf builds the hit of a scan row, a package at one of the ranks its versions give it: the
+// listed visible versions, each flagged when it satisfies the terms at that rank (Q-NUGET-27240),
 // Latest the highest of them without metadata.
-func scanHitOf(lowerID, versions string) (rows.SearchHit, error) {
+func scanHitOf(lowerID string, tier int32, versions string) (rows.SearchHit, error) {
 	var vs []versionDoc
 	if err := json.Unmarshal([]byte(versions), &vs); err != nil {
 		return rows.SearchHit{}, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
@@ -351,7 +354,7 @@ func scanHitOf(lowerID, versions string) (rows.SearchHit, error) {
 			Listed: true, IsPrerelease: v.Pre, IsSemver2: v.SV2, PublishedAt: at,
 		})
 		h.ListedTypes = append(h.ListedTypes, v.Types)
-		h.ListedMatch = append(h.ListedMatch, v.Matched)
+		h.ListedMatch = append(h.ListedMatch, v.Tier != nil && *v.Tier == tier)
 	}
 	if n := len(h.Listed); n > 0 {
 		h.DisplayName = h.Listed[n-1].DeclaredID
@@ -362,14 +365,14 @@ func scanHitOf(lowerID, versions string) (rows.SearchHit, error) {
 
 // hitRow is the shape both search statements return a package in.
 type hitRow struct {
-	LowerID, DisplayName, DeclaredID string
-	VersionID                        int64
-	LowerVersion                     string
-	DisplayVersion                   string
-	IsPrerelease, IsSemver2          bool
-	PublishedAt                      string
-	PackageTypes                     []string
-	Metadata, Versions               string
+	LowerID, DeclaredID     string
+	VersionID               int64
+	LowerVersion            string
+	DisplayVersion          string
+	IsPrerelease, IsSemver2 bool
+	PublishedAt             string
+	PackageTypes            []string
+	Metadata, Versions      string
 }
 
 // versionDoc is one element of the versions array of a row.
@@ -382,8 +385,8 @@ type versionDoc struct {
 	SV2      bool     `json:"sv2"`
 	At       string   `json:"at"`
 	Types    []string `json:"types"`
-	// Matched is m of the scan statement; the other statements do not set it.
-	Matched bool `json:"m"`
+	// Tier is the rank of the scan statement, nil for a version that does not satisfy the terms; the other statements do not set it.
+	Tier *int32 `json:"tier"`
 }
 
 func parseTime(s string) (time.Time, error) {
@@ -394,13 +397,14 @@ func parseTime(s string) (time.Time, error) {
 	return t.UTC(), nil
 }
 
-// hitOf builds the value that crosses the port from a row.
+// hitOf builds the value that crosses the port from a row. The ID shown is the one the latest version of the row declares, never the
+// package row's display name, which another version gave it (Q-NUGET-27250).
 func hitOf(r hitRow) (rows.SearchHit, error) {
 	at, err := parseTime(r.PublishedAt)
 	if err != nil {
 		return rows.SearchHit{}, err
 	}
-	h := rows.SearchHit{LowerID: r.LowerID, DisplayName: r.DisplayName}
+	h := rows.SearchHit{LowerID: r.LowerID, DisplayName: r.DeclaredID}
 	h.Latest = rows.RegistrationVersion{
 		VersionEntry: rows.VersionEntry{
 			VersionID: r.VersionID, LowerVersion: r.LowerVersion, FullVersion: r.DisplayVersion, DeclaredID: r.DeclaredID,
