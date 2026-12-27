@@ -120,6 +120,9 @@ These go into every subagent's brief.
     that resource, without `-run`; a brief that adds a table names the area `conventions`;
   - a management operation is tested on the role `api`, not only `web`;
   - a reader of a third party's format is proven with a fixture the real tool made;
+  - a test with a clock of its own, or one that asks again after an answer was cut, does not depend on the order of its
+    goroutines: it waits for what it needs instead of assuming it; the builder runs it with few CPUs, with many and with the
+    race detector, and the report says under which it ran;
   - a new method of the format contract joins the developer page's lists; the copy of the chart's values file equals the chart's;
   - every edit under `web/` ends with `make web-i18n` and `make web-i18n-check`; after stacking web packages, regenerate once on
     the top.
