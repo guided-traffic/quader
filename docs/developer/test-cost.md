@@ -8128,5 +8128,6 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `postgres` | one subtest in `TestDebMigrations` | 0.2 s | rows | none measurable |
 | Integration, `debremote` | three requests more in `TestR_BAK_008_ARestoreWithoutRemoteCachesDeletesTheRowsOfADebianRemote` | not measured apart; the whole test 4.3 s | the stub's release of 6.5 KB | under a second (estimated) |
 | Integration, `debvirtual` | one build more in `TestR_DEB_025_AReleaseOlderThanTheRecordedDateIsNotMerged` | 1.4 s; the whole test 21.7 s | the stub's release of 6.5 KB | about 1.5 s |
+| Unit, `web/`; renders | one assertion in `repository-index-state.spec.ts`; one suite more in the screen `repository-settings-deb-virtual` | none measurable | canned answers | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: only a Debian remote has a floor.

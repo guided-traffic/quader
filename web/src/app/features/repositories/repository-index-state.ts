@@ -88,8 +88,8 @@ export function failureReasonText(reason: string): string {
       return $localize`:@@index-state.reason.unverified:A member's release could not be verified against its upstream keys: ${detail}:member:.`;
     case 'member_expired':
       return $localize`:@@index-state.reason.expired:A member's release is past its Valid-Until: ${detail}:member:. If its upstream is an archive that no longer changes, switch on “Accept releases past their Valid-Until” in the member's settings.`;
-    case 'member_rollback':
-      return $localize`:@@index-state.reason.rollback:A member's release is older than the one already merged: ${detail}:member:. Take the member out and add it back to accept the older release.`;
+    case 'member_rollback': // refused by this repository's record or by the member's own floor: the help holds for both (Q-DEB-37510)
+      return $localize`:@@index-state.reason.rollback:The upstream of the member ${detail}:member: serves a release older than one Quader already took from it. The build goes on once the upstream serves a newer release. To accept the older one, take the member out and add it back; if the build fails again, use a new remote repository instead.`;
     // A virtual RPM repository's folder whose build one member failed (formats/rpm.md R-RPM-021); the code names no member.
     case 'member_unavailable':
       return $localize`:@@index-state.reason.unavailable:A remote member could not be asked, and Quader holds no copy of its index for this folder. The next build tries again.`;

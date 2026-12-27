@@ -28,7 +28,7 @@ export async function changeReal<K extends keyof Schemas = never>(route: Route, 
  * whose last merged releases are three hours and two days old, and debian-security, frozen on a release two weeks old. The members, the
  * candidate debian-security and the index state are answered in the browser, since the profile's remotes reach no archive; whether the
  * caller may read the configuration stays the server's. Then its index with a suite that waits for the local member's after a restore
- * (member_withheld, Q-ARCH-1534).
+ * (member_withheld, Q-ARCH-1534) and one that waits for a newer release of the remote's upstream (member_rollback, Q-DEB-37510).
  */
 export async function* debMemberDates(page: Page): AsyncGenerator<string> {
   const now = Date.now();
@@ -68,6 +68,7 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
       ]),
       suite('testing', 17, [['debian', 2 * 24]]),
       { ...suite('internal', 6, []), changeSeq: 13, publishedSeq: 12, publishedAt: before(now, 9), state: 'failed' as const, reason: `member_withheld: ${longDebKey}` },
+      { ...suite('oldstable', 23, []), changeSeq: 47, publishedAt: before(now, 30), state: 'failed' as const, reason: 'member_rollback: debian' },
     ],
   };
   await page.route(index, (route) => answer<'IndexState'>(route, state));
@@ -78,7 +79,7 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
   yield '';
   const toggle = page.locator('main quader-disclosure button.toggle').filter({ hasText: ui('repo.settings.index-state', locale) });
   await toggle.click();
-  await expect(toggle.locator('xpath=ancestor::quader-disclosure[1]').locator('[data-testid="index-state-table"] tbody tr')).toHaveCount(3);
+  await expect(toggle.locator('xpath=ancestor::quader-disclosure[1]').locator('[data-testid="index-state-table"] tbody tr')).toHaveCount(4);
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'index';
   await page.unroute(repo);

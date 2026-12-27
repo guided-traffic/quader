@@ -1771,8 +1771,9 @@ sudo apt-get update && sudo apt-get install hello
   after a promotion; a client clock that trails Quader's database (R-DEB-010): on Debian 13 from about 60 s "OpenPGP signature
   verification failed … created after the --not-after date … is not signed", on the `gpgv` clients from about 70 s "Release file
   … is not valid yet", both cured by the client's time synchronisation; a hash mismatch on an upstream without by-hash, 403 `deb_members_unreadable`, `member_unverified`,
-  `member_expired` and `member_rollback` in a virtual repository's index state (an older upstream release is accepted
-  deliberately by taking the member out and adding it back, Q-DEB-43).
+  `member_expired` and `member_rollback` in a virtual repository's index state (the build goes on once the upstream serves a newer
+  release; the older one is accepted deliberately by taking the member out and adding it back, Q-DEB-43, and where the member's own floor
+  refuses it, R-DEB-019, only by a new remote repository, Q-DEB-37510).
 
 Acceptance criteria:
 
@@ -6187,7 +6188,9 @@ then stores the one it fetched.
 
 **Choice:** (a) for both. The same holds after the cache cleanup removed an unused release document. The two readers of the refusal name it: a
 mirror's pass notes `release_rollback: <suite>` and goes on with the other suites, and a virtual repository's build fails with
-`member_rollback`.
+`member_rollback`. That reason does not say whether the virtual repository's own record or the member's floor refused the release, so its help
+is true for both: wait for a newer release first, then take the member out and add it back, and where the build fails again, a new remote
+repository, which starts without a floor.
 
 **Applied:** migration [00386_deb_remote_floors](../../../internal/meta/postgres/migrations/00386_deb_remote_floors.sql), `record` of
 [remote_store.go](../../../internal/formatdata/deb/remote_store.go), `OnFill` of [remote.go](../../../internal/formats/deb/remote.go),

@@ -56205,8 +56205,8 @@
         <note category="location">src/app/features/repositories/repository-index-state.ts:92</note>
       </notes>
       <segment>
-        <source>A member&apos;s release is older than the one already merged: <ph id="0" equiv="member" disp="detail"/>. Take the member out and add it back to accept the older release.</source>
-        <target>Das Release eines Mitglieds ist älter als das bereits zusammengeführte: <ph id="0" equiv="member" disp="detail"/>. Nehmen Sie das Mitglied heraus und fügen Sie es wieder hinzu, um das ältere Release zu akzeptieren.</target>
+        <source>The upstream of the member <ph id="0" equiv="member" disp="detail"/> serves a release older than one Quader already took from it. The build goes on once the upstream serves a newer release. To accept the older one, take the member out and add it back; if the build fails again, use a new remote repository instead.</source>
+        <target>Der Upstream des Mitglieds <ph id="0" equiv="member" disp="detail"/> liefert ein älteres Release, als Quader schon von ihm übernommen hat. Der Build läuft weiter, sobald der Upstream ein neueres Release liefert. Um das ältere zu übernehmen, nehmen Sie das Mitglied heraus und fügen Sie es wieder hinzu; schlägt der Build erneut fehl, verwenden Sie stattdessen ein neues Remote-Repository.</target>
       </segment>
     </unit>
     <unit id="index-state.reason.unavailable">
