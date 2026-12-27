@@ -107,6 +107,7 @@ func conformance(t *testing.T) formattest.Fixture {
 		WikiSamples: []string{"readme of lodash 4.17.20", "readme of lodash 4.17.21"},
 		Signatures:  signatureCases(t, bind),
 		GateCases:   gateCases(),
+		Forms:       map[string][]string{"Accept": {"application/vnd.npm.install-v1+json"}}, // check 12: the abbreviated document
 		Host: func() formattest.HostOptions {
 			twin = npmtest.New()
 			return formattest.HostOptions{

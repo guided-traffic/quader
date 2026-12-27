@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/pypi/index"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -49,7 +50,8 @@ func conformance() formattest.Fixture {
 		return h.Remove(context.Background(), nil, "trash", FilePath("six", sixWheel))
 	})
 	return formattest.Fixture{
-		Reread: rereadFixture(), // check 39
+		Reread: rereadFixture(),                                                   // check 39
+		Forms:  map[string][]string{"Accept": {index.MediaJSON, index.MediaHTML}}, // check 12: the two types of a page
 		Host: func() formattest.HostOptions {
 			// The members of the merge cases, so that a virtual repository's page is read per member as in production (R-PYPI-018).
 			o := hostOptions()

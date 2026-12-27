@@ -19118,10 +19118,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-523 questions on [spec/bastion.md](spec/bastion.md).
+524 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 523 questions</summary>
+<summary>Q-BAS: 524 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19648,6 +19648,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-30160](spec/bastion.md#q-bas-30160--a-running-replica-keeps-a-marker-in-the-cache-backend-and-one-nobody-renews-reports-a-loss) | A running replica keeps a marker in the cache backend, and one nobody renews reports a loss | Decided by the development agent on 2026-12-27 | (a) An empty marker per start in the cache backend, renewed every minute, removed by the drain that kept the count; who finds one left over reports a loss | [ADR-332](#adr-332--cleanup-rules-one-engine-over-every-formats-versions) |
 | [Q-BAS-30161](spec/bastion.md#q-bas-30161--a-usage-report-is-numbered-and-the-main-installation-takes-each-number-once) | A usage report is numbered, and the main installation takes each number once | Decided by the development agent on 2026-12-27 | (a) Each start of a replica is a stream, its reports are numbered and sent strictly in order; the main installation keeps the last number per stream | — |
 | [Q-BAS-37520](spec/bastion.md#q-bas-37520--an-outage-keeps-the-refusal-of-a-credential-that-was-rejected-before-it) | An outage keeps the refusal of a credential that was rejected before it | Decided by the development agent on 2026-12-27 | (a) The kept `401` through the grace period, on every read and the registry's sign-in routes (chosen; what the code does) | — |
+| [Q-BAS-37530](spec/bastion.md#q-bas-37530--check-12-asks-for-a-document-again-with-other-values-of-the-forwarded-headers) | Check 12 asks for a document again with other values of the forwarded headers | Decided by the development agent on 2026-12-27 | (b) The first caller asks again, one header changed at a time: general values, and those the fixture names in `Forms` | — |
 
 </details>
 

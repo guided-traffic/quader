@@ -116,7 +116,8 @@ func sharedHeaders() []string {
 // and the validators must be equal. The callers differ in the subject, in the request context and in every
 // request header of callerHeaders that the first answer does not name in Vary, and each is given download grants of its own, so a
 // document whose links carry its reader's grant differs. A route that refuses the anonymous caller is check 38's. The seed is made once, by the
-// fixture's own subject, so only the rendering is compared and not what a publisher left in the rows.
+// fixture's own subject, so only the rendering is compared and not what a publisher left in the rows. The first caller then asks again
+// with other values of the forwarded headers a format may choose a form by (forms).
 func (r *run) shared() {
 	routes := r.f.Routes()
 	if len(routes) == 0 {
@@ -129,6 +130,7 @@ func (r *run) shared() {
 	}
 	subjects := sharedSubjects(base)
 	compared := map[string]bool{}
+	asks := r.formAsks()
 	for _, c := range r.fx.Content {
 		method := c.Method
 		if method == "" {
@@ -193,6 +195,7 @@ func (r *run) shared() {
 				}
 			}
 		}
+		r.forms(h, c, method, subjects[0], first, asks)
 	}
 	for _, rt := range routes {
 		if rt.Kind != formats.Metadata && rt.Kind != formats.Computed {

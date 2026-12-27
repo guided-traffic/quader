@@ -1597,6 +1597,7 @@ func (f Format) docGet(ctx context.Context, rq *formats.Request, w http.Response
 		doc = append(append([]byte(nil), doc...), []byte("\n// rendered for "+rq.Header.Get("Npm-Session"))...)
 	}
 	f.strip(w)
+	doc = f.formOf(w, rq, doc)
 	if f.has(string(VaryNpmSession)) {
 		w.Header().Set("Vary", "Npm-Session")
 	}

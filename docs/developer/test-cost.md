@@ -8052,3 +8052,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/bastion/engine` | `TestR_BAS_027_ARejectedCredentialKeepsItsRefusalAtTheRegistrysSignInWhileTheMainInstallationIsUnreachable` (three routes) | 0.02 s with the race detector | none | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the routes are the registry root's, whatever the format.
+
+## 405. What asking for a document's other forms adds to the format kit (SRF-BASKIT-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Kit, each format's conformance test | check 12: six requests more per compared case, seven or eight for npm and PyPI, on the Host the case was seeded on | npm's check 12 from 0.008 s to 0.011 s; NuGet's and PyPI's stay under 0.002 s | none more | none measurable |
+| Unit, `testformat` | `TestR_BAS_013_ADocumentNamesTheHeaderItChoosesItsFormBy` (seven cases) | 0.06 s | bytes | none measurable |
+| Unit, `formattest` | `TestR_BAS_013_EveryForwardedHeaderIsVariedAskedWithOrListed` | under 0.01 s | none | none measurable |
+
+No client and no end-to-end case. A format adds the milliseconds of its own cases and nothing to another format's.

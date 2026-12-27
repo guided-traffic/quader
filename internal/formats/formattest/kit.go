@@ -181,6 +181,10 @@ type Fixture struct {
 	// duty has no exemption. Check 19 refuses an entry without a reason, for a route no content case served, or for a route whose
 	// answers meet both duties.
 	NoBastion map[string]string
+	// Forms are the values of a forwarded request header by which the format's own clients ask for another form of a document (npm's
+	// abbreviated type), by header name, where the general values of check 12 do not reach the form: a page or JSON by Accept, gzip by
+	// Accept-Encoding. The check cannot see that a handler reads a header, so a form that is not named here is not held to its Vary.
+	Forms map[string][]string
 	// Changes are the writes of check 9: every storage hook and every Upload,
 	// Delete or Admin route that changes package rows.
 	Changes []ChangeCase

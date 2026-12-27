@@ -955,7 +955,9 @@ recognized Bastion request; no format code is involved, because the dispatcher k
   conformance kit has a check (check 12, [Q-BAS-72](#q-bas-72--the-conformance-kit-compares-documents-between-callers-as-check-12)) that
   sends one document request as a user, a service account and the anonymous caller - each with a request context of its own and request
   headers of its own (credential, client, session, forwarded address), except the headers the first answer names in `Vary`, which
-  all send alike - and compares status, bytes and validators.
+  all send alike - and compares status, bytes and validators. It then asks again as the first caller with other values of the forwarded
+  headers a format may choose a form by (`Accept`, `Accept-Encoding`, `SymbolChecksum`): an answer that differs names the header in
+  `Vary`, on both forms ([Q-BAS-37530](#q-bas-37530--check-12-asks-for-a-document-again-with-other-values-of-the-forwarded-headers)).
   npm's `-/whoami` and `-/ping` answer by who asks and are `Volatile` since that check found them.
   **An answer that depends on who asks is never `shared`:** a route that names its caller, or hands out a token or a grant of the
   caller's, is `Volatile`, also where it refuses the anonymous caller ([Q-BAS-10460](#q-bas-10460--an-answer-that-names-its-caller-is-volatile-and-the-kit-asks-two-signed-in-callers); kit check 38,
@@ -4404,6 +4406,7 @@ The contract a format keeps so that every Bastion serves it without a decision o
 |---|---|---|
 | A `Download` route serves immutable bytes for a path, with `Content-Length` and a strong `ETag` that is a content address (`"<hex>"` or `"sha256:<hex>"`) equal to the SHA-256 of the body | the Bastion keeps an artifact under its content address and verifies it; without one it passes the bytes through on every request | kit check 19 |
 | A `Metadata` or `Computed` document is the same for every reader of the whole repository, or the route is `Volatile` | a shared document is served to every `full` reader | kit check 12 (built); a route that refuses the anonymous caller: kit check 38 (built) |
+| A document whose form is chosen by a forwarded request header names the header in `Vary`, on every form | the copy is kept per value of the headers `Vary` names | kit check 12 (built, [Q-BAS-37530](#q-bas-37530--check-12-asks-for-a-document-again-with-other-values-of-the-forwarded-headers)) |
 | A document route answers a conditional request with its own validator `304` | the Bastion revalidates documents with conditional requests; a route that ignores them costs a whole transfer per revalidation | kit check 19 |
 | Every response header of a content route is a representation header of the core, a header of the core's own (a request ID, a rate-limit field), or one of `catalog.Facts.Bastion.ReplayHeaders` | a cached answer replays the representation headers and the declared ones, and drops every other | kit check 19 |
 | Every request header an answer of a content route names in `Vary` is one a Bastion forwards (R-BAS-021); a route that reads a new one adds it to `mainclient.ForwardedHeaders` and to the kit's list | the main installation never sees another, so every caller of a Bastion would get the answer to none | kit check 19 |
@@ -5429,7 +5432,7 @@ installation per pull:
 | 13 | A `304` is answered before `Admit`, so download limits never act on a conditional; a Bastion's hits are counted nowhere (R-LIM-001, "Later") | [content.go](../../internal/api/edge/content.go) (lines 73 to 107), [usage-and-limits.md](usage-and-limits.md) R-LIM-001 |
 | 14 | The interface is at version 4; equal versions are required, and a mismatch makes the Bastion treat the main installation as unreachable | [version.go](../../internal/bastion/iface/version.go) (line 12); R-BAS-009, R-BAS-027, R-BAS-028 |
 | 15 | Measured warm pulls with registry tokens: one `304` conditional request per artifact, a forward for the token and for the tag's document (`private`), and one probe for `POST /v2/_token` | [developer/bastion.md](../developer/bastion.md#the-real-clients-through-a-bastion) |
-| 16 | Kit check 12 compares documents only between three callers who read everything; the kit's host records `Authorize` calls | [checks_shared.go](../../internal/formats/formattest/checks_shared.go) (lines 111 to 207), [host.go](../../internal/formats/formattest/host.go) (lines 296 to 332) |
+| 16 | Kit check 12 compares documents only between three callers who read everything, and since [Q-BAS-37530](#q-bas-37530--check-12-asks-for-a-document-again-with-other-values-of-the-forwarded-headers) between the forms one of them asks for; the kit's host records `Authorize` calls | [checks_shared.go](../../internal/formats/formattest/checks_shared.go) (lines 111 to 207), [host.go](../../internal/formats/formattest/host.go) (lines 296 to 332) |
 
 Not verified, and this is the gap: the request counts above for ten layers, and whether Docker 29 always uses `POST` with a probe and whether
 the third forward of the measured warm pull was a version check sent with the token; that every format's content handlers decide all reads
@@ -11003,7 +11006,7 @@ context of its own (a request-log holder naming it, as the chain fills it) and w
 names in `Vary`, which every caller sends alike (all of them for `Vary: *`). A document that varies by a header it does not name in `Vary`
 fails the check (the defect `varies-by-header` of the testformat; with the header in `Vary` it passes). A format reads no principal from the
 context, which R-ARCH-008 keeps out of its imports; the context is varied so that a host or contract code that read it would be compared
-as well. npm and NuGet pass unchanged.
+as well. npm and NuGet pass unchanged. Since [Q-BAS-37530](#q-bas-37530--check-12-asks-for-a-document-again-with-other-values-of-the-forwarded-headers) the check also differs in the headers a format chooses a form by.
 
 **Applied in the spec:** R-BAS-013, R-ARCH-010 (checks 12 and 13); code: `internal/formats/formattest/checks_shared.go`,
 `internal/formats/npm/routes.go`, `internal/formats/npm/format.go`, `internal/archtest/subject.go`.
@@ -11290,7 +11293,8 @@ for one minute; requests for a marked key are not collapsed, so no waiter pays a
 left a shareable result decides again with it and does not wait twice.
 
 **Rationale:** collapsing is for results every caller can use; for the others it only serialises callers. The development agent would revisit (a) if
-restarts of replicas with a large document set show as a burst of fetches.
+restarts of replicas with a large document set show as a burst of fetches. That a format names every header it chooses a form by is kit
+check 12's to hold ([Q-BAS-37530](#q-bas-37530--check-12-asks-for-a-document-again-with-other-values-of-the-forwarded-headers)).
 
 **Applied in the spec:** R-BAS-018, R-BAS-025; code: `engine.computeKey`, `engine.learnVary`, `engine.markVolatile`.
 
@@ -19328,7 +19332,7 @@ others, `Cache-Control` among them, so the first caller's value decided what the
 **Choice:** (b). The cache key is computed from the forwarded values as well, not from what the caller sent: a listed header the caller's
 `Connection` names never reaches the main installation, so its value must not choose the entry. Check 19 holds the duty and not check 12,
 because it serves every answer a Bastion keeps already, downloads included. A route that reads a header without naming it in `Vary` is
-found by check 12 only for the headers its callers differ in, which leaves out `Accept`. **Applied in the spec:** R-BAS-018, R-BAS-021,
+found by check 12, for `Accept`, `Accept-Encoding` and `SymbolChecksum` since [Q-BAS-37530](#q-bas-37530--check-12-asks-for-a-document-again-with-other-values-of-the-forwarded-headers). **Applied in the spec:** R-BAS-018, R-BAS-021,
 R-BAS-058.
 
 ### Q-BAS-593 · A Bastion passes loop marks on, and an answer to the installation's own mark is pass
@@ -20084,6 +20088,36 @@ Context: R-BAS-027 said what an outage does to answers that allow something, not
 The failed-authentication timeout of an address stands before the outage: a credential not seen gets its `429` there.
 
 **Applied in the spec:** R-BAS-027, R-BAS-051. No code changed.
+
+### Q-BAS-37530 · Check 12 asks for a document again with other values of the forwarded headers
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-BASKIT-1) — selected from the options below; it stands until the
+owner objects. It adds to [Q-BAS-72](#q-bas-72--the-conformance-kit-compares-documents-between-callers-as-check-12).
+
+Context: a Bastion keeps one copy of a document per value of the headers its `Vary` names ([Q-BAS-86](#q-bas-86--the-cache-key-learns-vary-per-replica-and-results-that-cannot-be-shared-are-not-collapsed)).
+The kit's callers sent no `Accept`, so whether a format names it was held by reading alone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Other values among the three callers' own headers | No request more | A value a format refuses turns the comparison of the document into one of refusals |
+| (b) The first caller asks again, one header changed at a time: general values, and those the fixture names in `Forms` (chosen) | The case's own answer stays the first; a failure names the header and the value; both forms are held | Six requests in process per case; a format with a media type of its own declares it |
+| (c) Request headers on a content case | The other forms would come under every check | Every check that builds a request changes |
+| (d) A table of every media type in the kit | No fixture changes | The kit would know the formats |
+
+**Choice:** (b). It stays check 12: the rule is the one it holds, a document that varies names the header.
+
+| Header a Bastion forwards | In check 12 |
+|---|---|
+| `Authorization`, `Npm-Command`, `Npm-Session`, `X-NuGet-Session-Id` | the callers differ in it |
+| `Accept`, `Accept-Encoding`, `SymbolChecksum` | asked with |
+| `Sec-Fetch-Dest`, `Sec-Fetch-Mode` | listed: the edge alone reads them, for the challenge of a `401`, which is never kept |
+
+A header added to the Bastion's list fails a test of the kit until it has its place there. The kit cannot see that a handler reads a
+header: a form that only a media type of the format's own reaches, and that `Forms` does not name, is not found. Every format passed the
+first run unchanged.
+
+**Applied in the spec:** R-BAS-013, R-BAS-058, Q-BAS-72, Q-BAS-86, Q-BAS-592. Code:
+[checks_forms.go](../../internal/formats/formattest/checks_forms.go).
 
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 

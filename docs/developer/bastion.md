@@ -1577,13 +1577,17 @@ the four do, or a response that draws on it could be marked with a package it wa
 the first allowed decision of the service calls `Decided`, so a refused read never gets a shape. A route mounted below `/api/<format>/` or
 `/files/` must call `Observer.Matched` before it decides or reads a body, or the backstop would not stop a forwarded write before it; the
 start-up rule `httpserver.CheckDoors` admits no route below them but the dispatcher's and the file handler's. Kit check 12 gives each caller its own request context and headers
-(`callerHeaders`, except those the first answer names in `Vary`); a route that varies by a header it does not name in `Vary` fails it.
+(`callerHeaders`, except those the first answer names in `Vary`) and asks again with other values of the headers a form is chosen by
+(`generalForms`, `Fixture.Forms`); a route that varies by a header it does not name in `Vary`, on every form, fails it.
 
 **A route that reads a new request header.** A Bastion forwards the headers of `ForwardedHeaders` in
 [mainclient/client.go](../../internal/bastion/mainclient/client.go) and no other, and keys its cache on the forwarded values
 (`rq.sentHeader`). Add the header there and in `formattest.ForwardedHeaders`
 (`TestR_BAS_021_TheKitKnowsTheHeadersABastionForwards` holds the two equal), and name it in `Vary` when it changes the answer. Kit
-check 19 fails an answer that names an unlisted one; a header read without `Vary` is not found by it.
+check 19 fails an answer that names an unlisted one, check 12 a document that differs by a listed one it does not name, for the values
+the kit asks with: give the new header a value in `generalForms`, or a reason in `unaskedHeaders`
+([checks_forms.go](../../internal/formats/formattest/checks_forms.go); a test of the kit asks for one), and name a value only the format's
+own clients send in `Fixture.Forms`.
 
 Adding a lookup that decides a `404` in the core (a new engine, a new host store): call `bastionmain.NoteMissing(ctx)` only when the result is
 independent of the subject and of state that can change without the item changing; otherwise `NoteUnknown`. Both are no-ops outside a Bastion
