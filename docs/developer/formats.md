@@ -949,7 +949,8 @@ and watch the test fail.
 ### Fuzzing
 
 `FuzzMatch(f, format)` seeds from the route examples, their traversal mutations and the kit's inputs; for any method and path `Match` must not panic, answer only not found, method not
-allowed (with `Allow`) or invalid path, never resolve a path that `repository.CleanPath` refuses, and answer the same twice. `FuzzInspect(f, format, path, seeds...)` runs `Inspect` with the
+allowed (with `Allow`) or invalid path, never resolve a path that `repository.CleanPath` refuses, and answer the same twice (what a format's client sends in front of a path, APT's `./`, is a
+further argument: what follows it has to be clean). `FuzzInspect(f, format, path, seeds...)` runs `Inspect` with the
 kit's tightened limits: it must not panic, finish within its deadline, fail only with a client error (never `Internal`, never unclassified) and return properties below the descriptor's
 `PropertyPrefix` only. Run one with `go test -run '^$' -fuzz FuzzR_ARCH_028_Match -fuzztime 2m ./internal/formats/formattest/testformat/`.
 

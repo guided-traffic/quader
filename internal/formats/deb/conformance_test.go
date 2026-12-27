@@ -310,8 +310,9 @@ func TestR_ARCH_010_Conformance(t *testing.T) {
 	formattest.Run(t, New(), conformance(t))
 }
 
-// FuzzR_ARCH_028_Match: Match never resolves a path that is not clean and never panics.
-func FuzzR_ARCH_028_Match(f *testing.F) { formattest.FuzzMatch(f, New()) }
+// FuzzR_ARCH_028_Match: Match never resolves a path that is not clean, but for the "./" of a flat repository at the root (Q-DEB-39), and
+// never panics.
+func FuzzR_ARCH_028_Match(f *testing.F) { formattest.FuzzMatch(f, New(), rootFlatPrefix) }
 
 // packagesDoc is a Packages document with one paragraph per version of the package hello.
 func packagesDoc(versions ...string) []byte {

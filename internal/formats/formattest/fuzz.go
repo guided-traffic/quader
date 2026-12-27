@@ -22,7 +22,10 @@ import (
 // input to the same route twice. A format calls it from its own test:
 //
 //	func FuzzR_ARCH_028_Match(f *testing.F) { formattest.FuzzMatch(f, npm.Format{}) }
-func FuzzMatch(f *testing.F, format formats.Format) {
+//
+// lead is what the format's client sends in front of a path and the format reads itself, though it is no clean path (APT's "./"): what
+// follows one of them has to be clean.
+func FuzzMatch(f *testing.F, format formats.Format, lead ...string) {
 	for _, rt := range format.Routes() {
 		for _, ex := range rt.Examples {
 			f.Add(rt.Method, ex)
@@ -36,9 +39,20 @@ func FuzzMatch(f *testing.F, format formats.Format) {
 	}
 	f.Add(http.MethodGet, "")
 	f.Add(http.MethodHead, "a")
+	for _, l := range lead {
+		f.Add(http.MethodGet, l+"a")
+		f.Add(http.MethodGet, l+l+"a")
+	}
 	f.Fuzz(func(t *testing.T, method, escaped string) {
 		rt, params, err := format.Match(method, escaped)
-		_, cerr := repository.CleanPath(escaped)
+		path := escaped
+		for _, l := range lead {
+			if rest, ok := strings.CutPrefix(escaped, l); ok {
+				path = rest
+				break
+			}
+		}
+		_, cerr := repository.CleanPath(path)
 		if err != nil {
 			e, ok := errs.As(err)
 			if !ok || (e.Kind != errs.NotFound && e.Kind != errs.MethodNotAllowed && e.Kind != errs.Invalid) {
