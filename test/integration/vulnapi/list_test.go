@@ -3,12 +3,19 @@
 package vulnapi
 
 import (
+	"context"
 	"encoding/csv"
 	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/guided-traffic/quader/internal/vuln/advisory"
+	"github.com/guided-traffic/quader/internal/vuln/store"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // TestR_VULN_020_List: the sorts, the filters, the default of the status filter, the alias filter, an unknown filter, the
@@ -277,6 +284,44 @@ func TestR_VULN_020_Detail(t *testing.T) {
 	}
 }
 
+// namesItsOwnLicense: a RustSec record written as the sync writes one names the license it states, also after it states another one; a
+// record that states none names both of its source's (R-VULN-003).
+func (e *env) namesItsOwnLicense() {
+	e.t.Helper()
+	const id = "RUSTSEC-2026-0001"
+	conn, err := pgx.Connect(e.t.Context(), testenv.PgDSN(e.t, e.st.Database()))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+	if _, err := conn.Exec(e.t.Context(), `SET search_path = quader`); err != nil {
+		e.t.Fatal(err)
+	}
+	for _, c := range []struct{ stated, want string }{
+		{"CC0-1.0", "CC0 1.0"},
+		{"CC-BY-4.0", "CC-BY 4.0"},
+		{"", "CC0 1.0; advisories imported from the GitHub Advisory Database CC-BY 4.0"},
+	} {
+		if err := (store.Sync{}).Upsert(e.t.Context(), conn, "crates.io", 4, []store.Written{{
+			Advisory: advisory.Advisory{
+				ID: id, Modified: time.Now(), Kind: advisory.KindVulnerability, Severity: advisory.SeverityHigh, SeveritySource: advisory.SourceNone,
+			},
+			License: c.stated, SHA256: []byte{0},
+		}}); err != nil {
+			e.t.Fatal(err)
+		}
+		a := e.get(e.r, "/api/v1/vulnerabilities/advisories/crates.io/"+id, e.tokRita)
+		var d struct {
+			Advisory struct {
+				Source struct{ Name, License string } `json:"source"`
+			} `json:"advisory"`
+		}
+		if a.Status != 200 || json.Unmarshal(a.Body, &d) != nil || d.Advisory.Source.Name != "RustSec Advisory Database" || d.Advisory.Source.License != c.want {
+			e.t.Errorf("a record that states %q: %d %s, want the license %q", c.stated, a.Status, a.Body, c.want)
+		}
+	}
+}
+
 // TestR_VULN_020_Advisory: an advisory by identifier or alias with the findings the caller can read.
 func TestR_VULN_020_Advisory(t *testing.T) {
 	e := newEnv(t)
@@ -322,6 +367,7 @@ func TestR_VULN_020_Advisory(t *testing.T) {
 	if a := e.get(e.r, "/api/v1/vulnerabilities/advisories/npm/CVE-2021-23337", e.tokDave); a.Status != 404 || a.Problem(t) != unknown.Problem(t) {
 		t.Errorf("dave reads no finding of it: %d %s", a.Status, a.Body)
 	}
+	e.namesItsOwnLicense()
 	e.addAdvisory("npm", "GHSA-dddd-eeee-ffff", "No finding", "low")
 	if a := e.get(e.r, "/api/v1/vulnerabilities/advisories/npm/GHSA-dddd-eeee-ffff", e.tokCarol); a.Status != 404 {
 		t.Errorf("carol, an advisory without a finding: %d %s", a.Status, a.Body)

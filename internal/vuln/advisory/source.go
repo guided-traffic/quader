@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,7 +28,8 @@ const (
 	sourceOSVName     = "osv.dev"
 	// RustSec's records (RUSTSEC-) are its own, dedicated to the public domain under CC0 1.0, except the advisories it imported from the
 	// GitHub Advisory Database, which stay under CC-BY 4.0 (LICENSE.txt and README.md of rustsec/advisory-db, read 2026-12-17). The
-	// prefix does not tell the two apart, so the license names both (formats/cargo.md Q-CARGO-63).
+	// prefix does not tell the two apart, the record's own statement does (RecordLicense); a record without one names both
+	// (formats/cargo.md Q-CARGO-13021).
 	sourceRustSecName    = "RustSec Advisory Database"
 	sourceRustSecLicense = "CC0 1.0; advisories imported from the GitHub Advisory Database CC-BY 4.0"
 	rustSecRecordBase    = "https://rustsec.org/advisories/"
@@ -97,6 +99,34 @@ func SourceOf(id string) Source {
 		return Source{Name: sourceEEFName, License: sourceEEFLicense, URL: osvRecordBase + url.PathEscape(id)}
 	}
 	return Source{Name: sourceOSVName, URL: osvRecordBase + url.PathEscape(id)}
+}
+
+// licenseID is the form of an SPDX license identifier.
+var licenseID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+-]{0,63}$`)
+
+// RecordLicense is what the import keeps of the license a record states for itself (database_specific.license, R-VULN-006): the SPDX
+// identifier of a RUSTSEC- record, whose source publishes under two licenses (Q-CARGO-13021). "" for the record of any other source, whose
+// license is the source's, and for a statement that is no identifier.
+func RecordLicense(id, stated string) string {
+	if !strings.HasPrefix(id, "RUSTSEC-") || !licenseID.MatchString(stated) {
+		return ""
+	}
+	return stated
+}
+
+// SourceOfRecord is [SourceIn] of a stored record with the license the import kept of it ([RecordLicense]); "" leaves the source's.
+func SourceOfRecord(ecosystem, id, license string) Source {
+	s := SourceIn(ecosystem, id)
+	switch license {
+	case "":
+	case "CC0-1.0":
+		s.License = "CC0 1.0"
+	case "CC-BY-4.0":
+		s.License = "CC-BY 4.0"
+	default:
+		s.License = license
+	}
+	return s
 }
 
 // ImageSource is the attribution of an advisory an image scan found (R-VULN-003, R-VULN-035): the record comes from the analyser's

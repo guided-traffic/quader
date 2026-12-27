@@ -238,7 +238,9 @@ type Written struct {
 	Advisory advisory.Advisory
 	// Upstream are the record's upstream CVE identifiers (osv.Record.Upstream, Q-VULN-392).
 	Upstream []string
-	SHA256   []byte
+	// License is the license the record states for itself (osv.Record.License).
+	License string
+	SHA256  []byte
 }
 
 type advisoryDoc struct {
@@ -258,6 +260,7 @@ type advisoryDoc struct {
 	CVSSScore    *float64             `json:"cvss_score"`
 	Refs         []advisory.Reference `json:"refs"`
 	CWEIDs       []string             `json:"cwe_ids"`
+	License      string               `json:"license"`
 	RecordSHA256 string               `json:"record_sha256"`
 }
 
@@ -292,7 +295,7 @@ func (Sync) Upsert(ctx context.Context, db q.DBTX, ecosystem string, adapterVers
 		d := advisoryDoc{
 			ID: a.ID, Modified: a.Modified, Kind: string(a.Kind), Aliases: nonNil(a.Aliases), Upstream: nonNil(w.Upstream),
 			Summary: a.Summary, Details: a.Details,
-			Severity: string(a.Severity), SeveritySrc: string(a.SeveritySource), Refs: a.References, CWEIDs: nonNil(a.CWEIDs),
+			Severity: string(a.Severity), SeveritySrc: string(a.SeveritySource), Refs: a.References, CWEIDs: nonNil(a.CWEIDs), License: w.License,
 			RecordSHA256: hex.EncodeToString(w.SHA256),
 		}
 		if d.Refs == nil {

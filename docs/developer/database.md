@@ -1081,6 +1081,13 @@ holds), written with every stored `.vsix`. A local's `vsx_versions` and `vsx_ext
 partial index `vuln_advisory_known_exploited` of the flagged records. No backfill: the package raised `match.AdapterVersion`
 of every ecosystem, so the next run imports each in full.
 
+## The licence a RustSec record states (00381)
+
+[00381_vulnerability_record_license](../../internal/meta/postgres/migrations/00381_vulnerability_record_license.sql) is an expand step of
+R-VULN-003 ([Q-CARGO-13021](../spec/formats/cargo.md#q-cargo-13021--a-rustsec--record-names-the-licence-it-states)): `vuln_advisory.license`
+(`text`, `''` for a record of any other source). No backfill: `match.AdapterVersion` of `crates.io` rose to 4, so its next run imports
+that ecosystem in full.
+
 ## Named outbound proxies (00262)
 
 [00262_outbound_proxies](../../internal/meta/postgres/migrations/00262_outbound_proxies.sql) is an expand step of R-REPO-037: the table

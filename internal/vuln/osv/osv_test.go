@@ -477,6 +477,28 @@ func TestR_VULN_008_DecodeKEV(t *testing.T) {
 	}
 }
 
+// R-VULN-006: the license a RustSec record states is kept; a value of another kind states none and refuses no record, whole or read as a
+// stream; and nothing is kept of another source's.
+func TestR_VULN_006_TheLicenseOfARustSecRecordIsKept(t *testing.T) {
+	for _, c := range []struct{ id, license, want string }{
+		{"RUSTSEC-2023-0001", `"CC0-1.0"`, "CC0-1.0"},
+		{"RUSTSEC-2023-0001", `null`, ""},
+		{"RUSTSEC-2023-0001", `{"name":["CC0-1.0"]}`, ""},
+		{"GHSA-aaaa-aaaa-0001", `"CC-BY-4.0"`, ""},
+	} {
+		body := `{"id":"` + c.id + `","modified":"2026-10-01T00:00:00Z","database_specific":{"license":` + c.license + `,"severity":"HIGH"}}`
+		stream, err := osv.DecodeStream(strings.NewReader(body), "npm", numericAdapter{}, streamLimit)
+		if err != nil {
+			t.Fatalf("%s: %v", body, err)
+		}
+		for how, r := range map[string]*osv.Record{"whole": decode(t, body), "as a stream": stream} {
+			if r.License != c.want || r.Advisory.Severity != advisory.SeverityHigh {
+				t.Errorf("%s read %s: license %q, severity %s, want %q and high", body, how, r.License, r.Advisory.Severity, c.want)
+			}
+		}
+	}
+}
+
 // R-VULN-008, R-VULN-030 (Q-VULN-391): the distributions' advisories name their CVEs in upstream[], not in aliases[]. The decoder keeps
 // the CVE identifiers of upstream[] as the names the known-exploited flag and the EPSS score are read for; a CVE that is also an alias
 // is kept once, as an alias; related[] is never read, so a record that names a CVE only there carries none. The records are trimmed

@@ -551,6 +551,8 @@ type Advisory struct {
 	advisory.Advisory
 	// Upstream are the upstream CVEs of the group's records that are neither a member's identifier nor an alias (Q-VULN-391).
 	Upstream []string
+	// License is the license the record states for itself (advisory.SourceOfRecord); "" for none.
+	License string
 	// CVSSScore is negative when the advisory carries none.
 	CVSSScore             float64
 	KnownExploitedAddedAt string
@@ -600,7 +602,7 @@ func (a *API) Advisory(ctx context.Context, ecosystem, id string) (out Advisory,
 	for _, e := range raw {
 		adv.Affected = append(adv.Affected, advisory.Affected{Name: e.Name, Ranges: e.Ranges, Versions: e.Versions, Fixed: e.Fixed})
 	}
-	return Advisory{Advisory: adv, Upstream: r.Upstream, CVSSScore: r.CvssScore, KnownExploitedAddedAt: r.KevAdded}, true, nil
+	return Advisory{Advisory: adv, Upstream: r.Upstream, License: r.License, CVSSScore: r.CvssScore, KnownExploitedAddedAt: r.KevAdded}, true, nil
 }
 
 // NameVersion is one version of one package, by its stored name: what a grade is asked for (R-VULN-039).

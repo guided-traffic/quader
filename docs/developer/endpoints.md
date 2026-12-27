@@ -450,7 +450,9 @@ addressed repository into `Coordinate.Addressed` when deciding a member of a vir
 1. Return an `ExposureAdapter` from `Exposure()` ([exposure.go](../../internal/formats/exposure.go)): `Dimensions`, `ValidateRange`
    and `InRange`; which version is a pre-release is the view adapter's `Prerelease`, so a format whose rules narrow versions has a view
    adapter, and `CatalogEntry` composes the `catalog.Versioning` of both (Q-API-433); the filter of a merged or rewritten document is the format's own function
-   over `rq.Endpoint.Exposure`, not a method of the adapter (Q-ARCH-257); `formats.Register` puts the facts into the
+   over `rq.Endpoint.Exposure`, not a method of the adapter (Q-ARCH-257). A format that asks the view about a version in another form than
+   its `Descriptor.VersionCanon` declares that form in `ExposureDimensions.VersionCanon` (Cargo), or a rule cannot name such a version
+   (`catalog.Entry.RuleVersions`, Q-EP-69). `formats.Register` puts the facts into the
    catalog, which `NewExposureCeiling` and `ExposureServiceOptions.Ceiling` read (`exposureCeiling` in
    [wire_exposure.go](../../internal/app/wire_exposure.go)). The adapter is the format's own value; a memo it keeps is a field
    of the format, never a package variable (archtest state rule).

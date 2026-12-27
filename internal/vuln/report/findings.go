@@ -42,7 +42,7 @@ type Advisory struct {
 }
 
 func (s *Service) advisoryView(a store.Advisory) Advisory {
-	out := Advisory{Advisory: a, Source: advisory.SourceIn(a.Ecosystem, a.ID)}
+	out := Advisory{Advisory: a, Source: advisory.SourceOfRecord(a.Ecosystem, a.ID, a.License)}
 	for _, af := range a.Affected {
 		for _, v := range af.Fixed {
 			if !slices.Contains(out.FixedVersions, v) {

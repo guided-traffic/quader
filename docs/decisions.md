@@ -17374,6 +17374,29 @@ is asked again without the failed level: a call per failed level.
 **Spec:** [spec/remote-curation.md](spec/remote-curation.md) R-CUR-007, R-CUR-010, Q-CUR-9860; [spec/api-and-ui.md](spec/api-and-ui.md)
 Q-UI-20610.
 
+### ADR-932 · A format says in which form its exposure rules name a version
+
+**Status:** Decided by the development agent on 2026-12-27, building package GAP-77
+([Q-CARGO-13020](spec/formats/cargo.md#q-cargo-13020--a-rule-names-a-version-with-its-build-metadata)); it stands until the owner objects.
+An addition: `ContractVersion` stays 38.
+
+**Context.** A rule's literal version is refused where it is not in the format's `VersionCanon`, since the rules compare letter by letter
+with what the format asks (Q-EP-69). Cargo asks with the build metadata and its canonical form leaves it out, so no literal could name such
+a version.
+
+**Decision.** `ExposureDimensions` gains `VersionCanon`: the form in which the format asks the rules about a version, nil where it is the
+descriptor's. `CatalogEntry` copies it into `catalog.Exposure`, and `catalog.Entry.RuleVersions` answers the form that holds, for the check
+of a rule and for the kit's check 35.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the two fields and the method. Cargo alone declares a form; no other
+format's rules change. No migration, no API field.
+
+**Alternatives considered.** The build metadata kept in Cargo's `VersionCanon`: a delivery rule for `0.1.0` would miss `0.1.0+<build>`, the
+same version of a crate. No check of Cargo's literals: a literal in no form of a version would be taken and meet nothing.
+
+**Spec:** [spec/formats/cargo.md](spec/formats/cargo.md) R-CARGO-025; [spec/endpoints.md](spec/endpoints.md) R-EP-012, R-EP-018, Q-EP-69;
+[spec/architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -19604,10 +19627,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-74 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+76 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 74 questions</summary>
+<summary>Q-CARGO: 76 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19685,6 +19708,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-5750](spec/formats/cargo.md#q-cargo-5750--the-dependencies-and-features-of-a-publish-are-those-of-its-cargotoml) | The dependencies and features of a publish are those of its `Cargo.toml` | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-CARGO-5751](spec/formats/cargo.md#q-cargo-5751--this-registry-is-the-repository-on-every-endpoint-an-address-quader-does-not-know-is-taken-as-cargo-sends-it) | "This registry" is the repository on every endpoint; an address Quader does not know is taken as Cargo sends it | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-CARGO-5752](spec/formats/cargo.md#q-cargo-5752--a-target-and-a-feature-are-read-in-cargos-grammar-and-what-newer-versions-of-it-may-add) | A target and a feature are read in Cargo's grammar and what newer versions of it may add | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-CARGO-13020](spec/formats/cargo.md#q-cargo-13020--a-rule-names-a-version-with-its-build-metadata) | A rule names a version with its build metadata | Decided by the development agent on 2026-12-27 | (a). | [ADR-932](#adr-932--a-format-says-in-which-form-its-exposure-rules-name-a-version) |
+| [Q-CARGO-13021](spec/formats/cargo.md#q-cargo-13021--a-rustsec--record-names-the-licence-it-states) | A RUSTSEC- record names the licence it states | Decided by the development agent on 2026-12-27 | (a). | — |
 
 </details>
 
@@ -20656,7 +20681,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-66](spec/endpoints.md#q-ep-66--a-check-reads-the-callers-unaudited-read-scope-decides-no-version-the-request-named-and-judges-a-cut-before-it-filters) | A check reads the caller's unaudited read scope, decides no version the request named, and judges a cut before it filters | Decided by the development agent | (a) The package screens' unaudited read scope; no decision for named versions; the cut is judged before the filter; a nil filter lists nothing | — |
 | [Q-EP-67](spec/endpoints.md#q-ep-67--what-stored-lists-what-is-served-newest-first-tags-only-for-a-format-with-tags) | What `Stored` lists: what is served, newest first, tags only for a format with tags | Decided by the development agent | (a), in the doc comment of `formats.ViewAdapter.Stored` and in kit check 11. | — |
 | [Q-EP-68](spec/endpoints.md#q-ep-68--a-nuget-endpoint-with-rules-lists-no-publish-resource-and-answers-a-write-sent-to-the-package-url-with-403) | A NuGet endpoint with rules lists no publish resource and answers a write sent to the package URL with 403 | Decided by the development agent | (a) The index lists no `PackagePublish` and no `SymbolPackagePublish`; a write sent to the package URL answers 403 `endpoint_read_only` | — |
-| [Q-EP-69](spec/endpoints.md#q-ep-69--version-names-in-a-rule-are-compared-letter-by-letter-with-the-form-the-format-asks-about) | Version names in a rule are compared letter by letter with the form the format asks about | Decided by the development agent | (c), with (a)'s literal comparison kept. | — |
+| [Q-EP-69](spec/endpoints.md#q-ep-69--version-names-in-a-rule-are-compared-letter-by-letter-with-the-form-the-format-asks-about) | Version names in a rule are compared letter by letter with the form the format asks about | Decided by the development agent | (c), with (a)'s literal comparison kept. | [ADR-932](#adr-932--a-format-says-in-which-form-its-exposure-rules-name-a-version) |
 | [Q-EP-70](spec/endpoints.md#q-ep-70--which-role-an-endpoint-pool-is) | Which role an endpoint pool is | Decided by the development agent | (a) By surface: a pool of each role whose families the surface holds; `packages` for `packages` and `files`, `api` for `api` and `ci_exchange` | [ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools) |
 | [Q-EP-71](spec/endpoints.md#q-ep-71--how-a-further-endpoint-whose-surface-spans-both-roles-is-routed) | How a further endpoint whose surface spans both roles is routed | Decided by the development agent | (a) A Service per role on the endpoint's port, `<fullname>-ep-<name>` for the role of `packages` and `files` (or `api` when the surface holds neither) and `<fullname>-ep-<name>-api` beside it for a mixed surface; the endpoint's edge splits its hosts by the prefixes of R-HA-037 restricted to its families | — |
 | [Q-EP-76](spec/endpoints.md#q-ep-76--a-host-root-binds-a-repository-by-project-and-key-and-the-label-binding-goes) | A host root binds a repository by project and key, and the label binding goes | Decided by the development agent | (a) `host_roots` values are `<projectKey>/<repoKey>`; `wildcard_root` goes | [ADR-156](#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project) |

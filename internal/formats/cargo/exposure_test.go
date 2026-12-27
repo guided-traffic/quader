@@ -2,10 +2,14 @@ package cargo
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/cargo/cargotest"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
 // TestR_CARGO_025_ARangeIsARequirementOfAtMost256Bytes: an exposure rule's range is a version requirement of Cargo's grammar, read by its
@@ -45,5 +49,48 @@ func TestR_CARGO_025_ARemotesSearchOnAnEndpointWithRulesAnswersFromItsRows(t *te
 	rq := &formats.Request{Endpoint: formats.EndpointFacts{Rules: true}}
 	if out, err := remoteSearch(context.Background(), rq, true, "acme", 10); out != nil || err != nil {
 		t.Fatalf("remoteSearch on an endpoint with rules = %+v, %v; want the rows to answer", out, err)
+	}
+}
+
+// TestR_CARGO_025_ALiteralNamesAVersionWithItsBuildMetadata: a rule lists a version with build metadata as it was published and decides that
+// version alone, in the index file and for its .crate; the version without the build metadata names another one. Unit, in-memory host, two
+// crates of a few hundred bytes.
+func TestR_CARGO_025_ALiteralNamesAVersionWithItsBuildMetadata(t *testing.T) {
+	const plain, built = "1.0.0", "1.0.1+build.5"
+	h := formattest.NewHost(New(), hostOptions())
+	for _, v := range []string{plain, built} {
+		if err := published(cargotest.Spec{Name: "acme", Version: v})(h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		name     string
+		versions authz.VersionLists
+		want     []string
+	}{
+		{"included", authz.VersionLists{Include: []string{built}}, []string{built}},
+		{"excluded", authz.VersionLists{Exclude: []string{built}}, []string{plain}},
+		{"without its build metadata", authz.VersionLists{Exclude: []string{"1.0.1"}}, []string{plain, built}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true}, authz.ExposureRuleInput{Enabled: true, Versions: c.versions})
+			index, err := send(h, http.MethodGet, "ac/me/acme", nil)
+			if err != nil || index.Code != http.StatusOK {
+				t.Fatalf("the index file: %v, %+v", err, index)
+			}
+			for _, v := range []string{plain, built} {
+				exposed := strings.Contains(strings.Join(c.want, " "), v)
+				if got := strings.Contains(index.Body.String(), `"vers":"`+v+`"`); got != exposed {
+					t.Errorf("the index file lists %s: %v, want %v", v, got, exposed)
+				}
+				file, err := send(h, http.MethodGet, "crates/acme/acme-"+v+".crate", nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := file.Code == http.StatusOK; got != exposed || !exposed && file.Code != http.StatusNotFound {
+					t.Errorf("the .crate of %s: %d, exposed %v", v, file.Code, exposed)
+				}
+			}
+		})
 	}
 }

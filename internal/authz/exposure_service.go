@@ -407,8 +407,8 @@ func (s *ExposureService) validateForFormat(in ExposureRuleInput, format, prefix
 				noPackagePathDetail(pp.pattern, in.Repository, reason, f.Packages)).OfRepository(in.Repository))
 		}
 	}
-	if known && f.Versions && en.VersionCanon != nil {
-		ps = append(ps, versionSpellings(in, en.VersionCanon, format, prefix)...)
+	if canon := en.RuleVersions(); known && f.Versions && canon != nil {
+		ps = append(ps, versionSpellings(in, canon, format, prefix)...)
 	}
 	// A format that stores lower-case paths compares path patterns in lower case (Q-AUTHZ-254); an upper-case one is refused as
 	// feedback to its writer (Q-AUTHZ-253).
@@ -480,8 +480,8 @@ func (s *ExposureService) validateWhole(in ExposureRuleInput, format string, cla
 }
 
 // versionSpellings refuses a version entry that can match no version the format asks about (R-EP-012, Q-EP-69): the lists are
-// compared letter by letter with the format's canonical form, so a literal in another spelling (NuGet's 2.1 for 2.1.0) would
-// hide or expose nothing. A pattern is refused for an upper-case letter when the canonical form is lower case. The refusal is
+// compared letter by letter with the form the format asks about (catalog.Entry.RuleVersions), so a literal in another spelling (NuGet's
+// 2.1 for 2.1.0) would hide or expose nothing. A pattern is refused for an upper-case letter when the canonical form is lower case. The refusal is
 // feedback to the writer, as for path patterns (Q-AUTHZ-253).
 func versionSpellings(in ExposureRuleInput, canon catalog.VersionCanon, format, prefix string) []ProblemField {
 	var ps []ProblemField

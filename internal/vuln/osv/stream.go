@@ -207,7 +207,7 @@ func (r *reducer) record() error {
 		"references": entries(MaxReferences, members{"type": r.value, "url": r.value}),
 		"affected":   func() error { return r.list(MaxAffected+1, r.affected) },
 		"database_specific": func() error {
-			return r.object(members{"severity": r.value, "cwe_ids": ids(MaxCWEs)})
+			return r.object(members{"severity": r.value, "cwe_ids": ids(MaxCWEs), "license": r.text})
 		},
 	})
 	if err != nil {
@@ -391,6 +391,15 @@ func (r *reducer) value() error {
 		return r.list(-1, r.value)
 	}
 	return r.scalar()
+}
+
+// text copies a string and writes null for a value of another kind, which it skips.
+func (r *reducer) text() error {
+	if r.dec.PeekKind() == jsontext.KindString {
+		return r.scalar()
+	}
+	r.out.WriteString("null")
+	return r.dec.SkipValue()
 }
 
 // scalar copies a string, a number or a literal as it is written, within the bound of what is kept.

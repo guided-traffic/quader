@@ -1090,7 +1090,7 @@ Priority: **MVP** · Covers: quader-only
 |---|---|---|
 | `packages` | include and exclude name globs of R-AUTHZ-005 (the one matcher of [storage.md](storage.md) Q-STOR-9), with the format's case rule | unrestricted |
 | `paths` | include and exclude path patterns of R-AUTHZ-005 | unrestricted |
-| `versions` | include and exclude name globs over the normalized version (Q-STOR-9), and `range`: one version range in the format's native syntax (npm: `>=2.0.0 <4`; NuGet: `[2.0,4.0)`), validated by the format (R-EP-018). A literal entry not in the format's canonical form (NuGet `2.1` for `2.1.0`) and an upper-case pattern of a format whose canonical form is lower case answer `422 invalid_pattern` (Q-EP-69) | unrestricted, no range |
+| `versions` | include and exclude name globs over the normalized version (Q-STOR-9), and `range`: one version range in the format's native syntax (npm: `>=2.0.0 <4`; NuGet: `[2.0,4.0)`), validated by the format (R-EP-018). A literal entry not in the form the format asks about, its canonical form unless it declares another (NuGet `2.1` for `2.1.0`; Cargo's keeps the build metadata, [Q-CARGO-13020](formats/cargo.md#q-cargo-13020--a-rule-names-a-version-with-its-build-metadata)) and an upper-case pattern of a format whose canonical form is lower case answer `422 invalid_pattern` (Q-EP-69) | unrestricted, no range |
 | `prereleases` | `true` exposes pre-release versions (a SemVer pre-release identifier; NuGet's pre-release label). A format without the versions dimension takes only `false`, which refuses no version there ([Q-EP-117](#q-ep-117--a-rule-of-a-format-without-the-versions-dimension-refuses-no-version)) | `false` |
 | `distTags` | include and exclude globs over tag names, for formats with tags (npm) | every tag |
 | `enabled` | `false` makes the rule admit nothing | `true` |
@@ -1508,8 +1508,9 @@ type ExposureAdapter interface {
     // InRange says whether a normalized version lies in a validated range.
     InRange(version, expr string) bool
     // Dimensions says what rules may narrow: packages, versions, tags; the classes exposed
-    // whole (Whole), whether the format cuts its documents without a package (Documents) and
-    // which paths without a package name nothing the repository holds (RepositoryPaths).
+    // whole (Whole), whether the format cuts its documents without a package (Documents),
+    // which paths without a package name nothing the repository holds (RepositoryPaths) and the
+    // form in which a rule names a version where it is not the canonical one (VersionCanon).
     Dimensions() ExposureDimensions
 }
 
@@ -2747,7 +2748,8 @@ Context: `compileRule` compiles the `versions` include and exclude lists as name
 **Choice:** (c), with (a)'s literal comparison kept. It was (a) until `VersionCanon` existed: (c) then needed a contract addition.
 
 **Rationale:** the comparison stays one letter-by-letter match in the hot path; the refusal at the rule's write uses the canonical form every
-format with the class remote already declares, so nothing is added to the contract. The range remains the way to name versions in any spelling.
+format with the class remote already declares. A format that asks in another form declares it (`ExposureDimensions.VersionCanon`: Cargo,
+[ADR-932](../decisions.md#adr-932--a-format-says-in-which-form-its-exposure-rules-name-a-version)). The range remains the way to name versions in any spelling.
 
 **Applied in the spec:** R-EP-012 (validation). Code: [exposure_service.go](../../internal/authz/exposure_service.go) `versionSpellings`. Tests: `TestR_EP_012_AVersionEntryNotInTheCanonicalFormIsRefused`, `TestR_NUGET_034_VersionIncludesAndExcludesCompareTheCanonicalForm` (integration).
 

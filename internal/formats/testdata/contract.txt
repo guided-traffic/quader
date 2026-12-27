@@ -288,6 +288,7 @@ formats.ExposureDimensions: field Documents bool
 formats.ExposureDimensions: field Packages bool
 formats.ExposureDimensions: field RepositoryPaths func(string) bool
 formats.ExposureDimensions: field Tags bool
+formats.ExposureDimensions: field VersionCanon catalog.VersionCanon
 formats.ExposureDimensions: field Versions bool
 formats.ExposureDimensions: field Whole map[Class]string
 formats.ExposureQuery: field Addressed qname.Repo
@@ -1396,6 +1397,7 @@ catalog.Entry: field VersionCanon VersionCanon
 catalog.Entry: field VersionOrder VersionOrder
 catalog.Entry: method EcosystemOf(Class, string) string
 catalog.Entry: method HasSettings() bool
+catalog.Entry: method RuleVersions() VersionCanon
 catalog.Entry: method UpstreamEvidenceChanged(json.RawMessage, json.RawMessage) bool
 catalog.Entry: method UpstreamEvidenceKey(json.RawMessage) string
 catalog.Entry: method ValidateSettings(Class, json.RawMessage) []SettingViolation
@@ -1405,6 +1407,7 @@ catalog.Exposure: field Exposable bool
 catalog.Exposure: field Packages bool
 catalog.Exposure: field RepositoryPaths func(string) bool
 catalog.Exposure: field Tags bool
+catalog.Exposure: field VersionCanon VersionCanon
 catalog.Exposure: field Versioning Versioning
 catalog.Exposure: field Versions bool
 catalog.Exposure: field Whole map[Class]string

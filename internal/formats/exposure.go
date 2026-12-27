@@ -24,12 +24,16 @@ import (
 // relayed checksum database: `supported`, `latest`, a tile): the decision point
 // decides it on the repository, the ceiling as a cut document (Q-EP-118) and
 // every grant as the repository-level coordinate (authorization.md Q-AUTHZ-460);
-// nil for none. The grants decide a cut document on its path.
+// nil for none. The grants decide a cut document on its path. VersionCanon is
+// the form in which the format asks the rules about a version, where that is not
+// the descriptor's (Cargo asks with the build metadata, which its delivery rules
+// leave out): a rule names a version in it (endpoints.md Q-EP-69).
 type ExposureDimensions struct {
 	Packages, Versions, Tags bool
 	Whole                    map[Class]string
 	Documents                bool
 	RepositoryPaths          func(path string) bool
+	VersionCanon             catalog.VersionCanon
 }
 
 // ExposureView answers what an endpoint exposes of the addressed repository. It is

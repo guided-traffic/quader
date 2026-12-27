@@ -261,7 +261,7 @@ func (s *Service) writeFetched(ctx context.Context, eco string, recs []*osv.Reco
 			skipped++
 			continue
 		}
-		batch = append(batch, store.Written{Advisory: r.Advisory, Upstream: r.Upstream, SHA256: r.SHA256[:]})
+		batch = append(batch, store.Written{Advisory: r.Advisory, Upstream: r.Upstream, License: r.License, SHA256: r.SHA256[:]})
 	}
 	if err := s.commitBatch(ctx, eco, batch); err != nil {
 		return 0, 0, err

@@ -7958,3 +7958,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `vsxremote`, `vsxlocal` | three lists of versions and two refused requests in cases that stood | under 0.1 s | none more | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the pacing and the kept directory are tested once.
+
+## 398. What a crate's literal version and a RustSec record's licence add (GAP-77, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/cargo` | `TestR_CARGO_025_ALiteralNamesAVersionWithItsBuildMetadata` (3 cases) | under 0.01 s | two crates of a few hundred bytes | none measurable |
+| Unit, `internal/vuln/advisory`, `internal/vuln/osv` | `TestR_VULN_003_ARustSecRecordNamesItsOwnLicense`, `TestR_VULN_006_TheLicenseOfARustSecRecordIsKept` | under 0.01 s each | records of about 100 bytes | none measurable |
+| Integration, `vulnapi` | one record written and read three times more in `TestR_VULN_020_Advisory`, on its installation | under 0.1 s | one row | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the licence is one source's, and a format that names versions in a form of
+its own has its own unit case.

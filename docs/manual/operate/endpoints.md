@@ -156,9 +156,9 @@ marked **Not configured**.
 4. Select **Create rule**, or **Review and save**, which shows the difference to the stored rule first.
 
 Patterns: `*` any characters but `/`, `**` any including `/`, `?` one character. A path pattern names a package or a folder, never a
-version or a file of one: `tool/-/tool-2.0.0.tgz` is refused, hide a version with **Versions**. A repository without paths (the ClamAV
-definitions) takes no path pattern; a rule exposes it whole. Versions are compared in their canonical form; a range takes the format's
-syntax (`>=2.0.0` for npm, `[2.0,4.0)` for NuGet and Maven, `^1.2` for Composer).
+version or a file of one: `tool/-/tool-2.0.0.tgz` is refused, hide a version with **Versions**. ClamAV's
+definitions take no path pattern. Versions are compared in their canonical form, a crate's as published (`0.1.0+zstd.1.5.6`); a range
+takes the format's syntax (`>=2.0.0` for npm, `[2.0,4.0)` for NuGet and Maven, `^1.2` for Composer).
 
 ## npm through a customer endpoint
 

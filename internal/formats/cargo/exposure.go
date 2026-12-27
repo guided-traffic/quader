@@ -2,6 +2,7 @@ package cargo
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/cargo/semver"
@@ -24,9 +25,22 @@ var _ formats.ExposureAdapter = exposure{}
 // Exposure returns the format's exposure adapter (R-CARGO-025): Cargo repositories can be served on an endpoint with exposure rules.
 func (*Format) Exposure() formats.ExposureAdapter { return exposure{} }
 
-// Dimensions: crate names and versions; Cargo has no tags (R-CARGO-025).
+// Dimensions: crate names and versions, as published; Cargo has no tags (R-CARGO-025).
 func (exposure) Dimensions() formats.ExposureDimensions {
-	return formats.ExposureDimensions{Packages: true, Versions: true}
+	return formats.ExposureDimensions{Packages: true, Versions: true, VersionCanon: publishedVersion{}}
+}
+
+// publishedVersion is the form in which a rule names a version (Q-CARGO-60, Q-CARGO-13020): with its build metadata, as the index file and
+// the path of the .crate carry it, where versionCanon, the form of the delivery rules, leaves it out.
+type publishedVersion struct{}
+
+// Canonical implements [catalog.VersionCanon].
+func (publishedVersion) Canonical(v string) (string, bool) {
+	p, err := semver.Parse(strings.TrimSpace(v))
+	if err != nil {
+		return "", false
+	}
+	return p.String(), true
 }
 
 // ValidateRange checks the range of a rule: a version requirement in Cargo's grammar, not empty, at most 256 bytes.

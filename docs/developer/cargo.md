@@ -163,7 +163,7 @@ A publish, a fill and a copy write the version's dependencies in the commit that
 view reads a version's row by its package version id. A remote's crate is described by its line alone: no `FillInspector` reads its
 `.crate` (Q-CARGO-61, H-4135); the view names its content by the line's `cksum` and marks it incomplete, so its page takes the README and
 the license of a local copy of the same `.crate` (api-and-ui.md Q-UI-2413). On an endpoint with exposure rules the index file, the `.crate` and the search are filtered by the version
-as published (Q-CARGO-60); a remote's search there answers from its rows.
+as published, which a rule's literal names with its build metadata (`publishedVersion`, Q-CARGO-60, Q-CARGO-13020); a remote's search there answers from its rows.
 
 ## The setup, the guide and the screens
 
@@ -185,7 +185,7 @@ flowchart LR
 | [setup.go](../../internal/formats/cargo/setup.go) | The client `cargo` and its snippets (R-CARGO-022): `config.toml` with the registry and `cargo:token`, a remote's and a virtual's replacement of crates-io, `cargo login` on standard input where the repository asks a token, `cargo add` per class (Q-CARGO-64), `publish = [...]` and `cargo publish` |
 | [guide.go](../../internal/formats/cargo/guide.go), [guide/](../../internal/formats/cargo/guide/) | The guide's sections of every class: the three classes, the configuration, the token and its providers with the CI lines (Q-CARGO-65), install, publish, yank and delete, `Cargo.lock`, troubleshooting |
 | [formats/setup.go](../../internal/formats/setup.go) | The template functions `registryname` (the key as Cargo takes it, Q-CARGO-62) and `envname` (its form in a variable's name) |
-| [vuln/advisory/source.go](../../internal/vuln/advisory/source.go) | `RUSTSEC-` named the RustSec Advisory Database with both of its licences and linked at rustsec.org (Q-CARGO-63) |
+| [vuln/advisory/source.go](../../internal/vuln/advisory/source.go) | `RUSTSEC-` named the RustSec Advisory Database and linked at rustsec.org (Q-CARGO-63), with the licence the record states, kept at the import (`RecordLicense`, `SourceOfRecord`, Q-CARGO-13021) |
 | [clients.ts](../../web/src/app/features/setup/clients.ts) | The tab **Cargo** and the captions of its snippets |
 | [cargo-facts.ts](../../web/src/app/views/packages/cargo-facts.ts) | A version's metadata read into the block **Crate**, the dependencies grouped by Cargo's tables, the features and the links (R-CARGO-023, Q-CARGO-66) |
 | [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts) | `cargoPublish`: the line `cargo publish` where an upload would stand, for a caller who may deploy (Q-UI-2351) |

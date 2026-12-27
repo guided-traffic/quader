@@ -85,6 +85,8 @@ type Record struct {
 	// sorted: the vulnerabilities a distribution's advisory is derived from. The known-exploited flag and the EPSS score are read
 	// for them as for the aliases; the alias groups are not (Q-VULN-391, Q-VULN-392).
 	Upstream []string
+	// License is the license the record states for itself, where its source publishes under more than one (advisory.RecordLicense).
+	License string
 }
 
 type wireRecord struct {
@@ -121,6 +123,8 @@ type wireRecord struct {
 	DatabaseSpecific struct {
 		Severity string   `json:"severity"`
 		CWEIDs   []string `json:"cwe_ids"`
+		// License is an SPDX identifier where a source states one; a value of another kind states none and refuses no record.
+		License json.RawMessage `json:"license"`
 	} `json:"database_specific"`
 }
 
@@ -170,6 +174,10 @@ func Decode(data []byte, ecosystem string, ad match.Adapter) (*Record, error) {
 	a.CWEIDs = cweOf(w.DatabaseSpecific.CWEIDs)
 
 	rec := &Record{SHA256: sha256.Sum256(data), Size: len(data), Upstream: upstreamOf(w.ID, a.Aliases, w.Upstream)}
+	var license string
+	if json.Unmarshal(w.DatabaseSpecific.License, &license) == nil {
+		rec.License = advisory.RecordLicense(w.ID, license)
+	}
 	if len(w.Affected) > MaxAffected {
 		return nil, reject("%d affected entries", len(w.Affected))
 	}

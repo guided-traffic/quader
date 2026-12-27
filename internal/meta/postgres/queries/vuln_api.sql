@@ -511,7 +511,7 @@ SELECT rep.ecosystem, rep.canonical_id AS id, rep.kind, rep.summary, rep.details
        COALESCE(rep.cvss_version, '')::text AS cvss_version, COALESCE(rep.cvss_vector, '')::text AS cvss_vector,
        COALESCE(rep.cvss_score, -1)::float8 AS cvss_score, rep.known_exploited,
        COALESCE(to_char(rep.kev_date_added, 'YYYY-MM-DD'), '')::text AS kev_added,
-       rep."references" AS refs, rep.cwe_ids, rep.modified, rep.published, rep.withdrawn,
+       rep."references" AS refs, rep.cwe_ids, rep.license, rep.modified, rep.published, rep.withdrawn,
        COALESCE((SELECT array_agg(DISTINCT s.x ORDER BY s.x)
                    FROM (SELECT g.id AS x FROM vuln_advisory g WHERE g.ecosystem = rep.ecosystem AND g.canonical_id = rep.canonical_id
                          UNION

@@ -505,12 +505,24 @@ type Exposure struct {
 	// mapping's grant match it as the repository-level coordinate
 	// (authorization.md Q-AUTHZ-460). Nil: no such path.
 	RepositoryPaths func(path string) bool
+	// VersionCanon is the form of a version the format asks the rules about, where
+	// it is not [Entry.VersionCanon] ([Entry.RuleVersions]).
+	VersionCanon VersionCanon
+}
+
+// RuleVersions is the form in which an exposure rule names a version of the format (endpoints.md Q-EP-69): the exposure's own, else the
+// format's canonical form; nil for a format without either.
+func (e Entry) RuleVersions() VersionCanon {
+	if e.Exposure.VersionCanon != nil {
+		return e.Exposure.VersionCanon
+	}
+	return e.VersionCanon
 }
 
 // narrows reports whether the exposure declares a dimension a rule narrows or a
 // path the ceiling decides on the repository.
 func (x Exposure) narrows() bool {
-	return x.Packages || x.Versions || x.Tags || len(x.Whole) > 0 || x.Documents || x.RepositoryPaths != nil
+	return x.Packages || x.Versions || x.Tags || len(x.Whole) > 0 || x.Documents || x.RepositoryPaths != nil || x.VersionCanon != nil
 }
 
 // Rewrite is one rule of a rewrite of a name: Pattern is a regular expression anchored at both ends that Go's regexp and PostgreSQL

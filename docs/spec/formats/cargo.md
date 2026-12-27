@@ -893,7 +893,7 @@ Status: **Built** (CARGO-7: the data the screens read, `Describe` and `Find` of 
 the members `kind` (`cargo-crate`), `crate`, `dependencies`, `features`, `checksum`, `yankedUpstream` and `readmeCut` of a version's
 metadata, the README with its file's name, the search by description and keyword; unit `TestR_CARGO_023_…`, integration `cargolocal`.
 CARGO-9: the screens, [cargo-facts.ts](../../../web/src/app/views/packages/cargo-facts.ts) read by the version's page, the publish line
-of the repository's page (Q-UI-2351), the source RustSec of R-VULN-003 (Q-CARGO-63); web unit `cargo-facts.spec.ts`; the renders
+of the repository's page (Q-UI-2351), the source RustSec of R-VULN-003 (Q-CARGO-63) with the record's own licence (Q-CARGO-13021); web unit `cargo-facts.spec.ts`; the renders
 `new-cargo-*`, `setup-cargo-*`, `package-version-cargo*`, `package-cargo-versions` and `repository-cargo-local` of
 [cargo.ts](../../../web/e2e/renders/cargo.ts)). A remote's crate is described by its line (Q-CARGO-61). CARD-FOLLOW: a crate names its
 content by the line's `cksum` and a remote's copy is incomplete, so its page takes the README, the license and the keywords of the oldest
@@ -969,7 +969,7 @@ The format implements `Exposure()` (R-EP-018), so its repositories can be served
 | Dimension (R-EP-012) | For Cargo |
 |---|---|
 | `packages` | globs over the canonical name |
-| `versions` | globs over the version as published, build metadata included (Q-CARGO-60, H-4134), and `range`: a version requirement of R-CARGO-005, at most 256 bytes (`>=1.2, <2`), read by its comparators' bounds (Q-CARGO-59) |
+| `versions` | globs over the version as published, build metadata included (Q-CARGO-60); an entry without wildcards names one version so (`0.1.0+zstd.1.5.6`, [Q-CARGO-13020](#q-cargo-13020--a-rule-names-a-version-with-its-build-metadata)); and `range`: a version requirement of R-CARGO-005, at most 256 bytes (`>=1.2, <2`), read by its comparators' bounds (Q-CARGO-59) |
 | `prereleases` | a SemVer pre-release; the rule's `prereleases` decides one the range's bounds hold (Q-CARGO-59) |
 | `distTags` | none: Cargo has no tags |
 
@@ -979,7 +979,8 @@ The format implements `Exposure()` (R-EP-018), so its repositories can be served
 
 Acceptance criteria:
 
-- Unit (`cargo`): the range's edges (`>=1.2, <2`, `^0.2`, 257 bytes). Integration (`cargolocal`): an endpoint whose rule admits `>=1.1`
+- Unit (`cargo`): the range's edges (`>=1.2, <2`, `^0.2`, 257 bytes); a rule that lists `1.0.1+build.5` decides that version alone, in the
+  index file and for its `.crate`. Integration (`cargolocal`): an endpoint whose rule admits `>=1.1`
   lists `1.1.0` and not `1.0.0`, and answers `404` for `1.0.0`'s `.crate`.
 
 ### R-CARGO-026 · Signatures and the Bastion
@@ -1913,11 +1914,11 @@ exposure rule has its own `prereleases` (R-EP-012).
 Status: **Decided by the development agent** on 2026-12-17 (CARGO-7) — selected from the options below; it stands until the owner objects.
 
 Context: the decision point judges a `.crate` by the version its path names, as published; a `-sys` crate often carries build metadata
-(`0.1.0+zstd.1.5.6`). The rule validator refuses a literal that is not in the canonical form, build metadata dropped (R-EP-012).
+(`0.1.0+zstd.1.5.6`).
 
 | Option | For | Against |
 |---|---|---|
-| (a) The index file's view asks about the version as published, as the decision point of the `.crate` does (chosen) | The line a client reads and the `.crate` it fetches are decided alike, so a listed version always downloads and a hidden one never | A literal cannot name a version with build metadata: such a version is named by a glob (`0.1.0+*`) or a range (H-4134) |
+| (a) The index file's view asks about the version as published, as the decision point of the `.crate` does (chosen) | The line a client reads and the `.crate` it fetches are decided alike, so a listed version always downloads and a hidden one never | A literal `0.1.0` does not name `0.1.0+zstd.1.5.6`: the literal carries the build metadata (Q-CARGO-13020) |
 | (b) The view asks about the version without build metadata | Literals work for every version | The `.crate`'s decision reads the path's version: a literal `0.1.0` would list the line and refuse its `.crate` |
 
 **Choice:** (a). **Applied in the spec:** R-CARGO-025.
@@ -1956,6 +1957,7 @@ token's variable from it. Cargo takes letters, digits, `-` and `_`, the first ch
 ### Q-CARGO-63 · A RUSTSEC- record names the RustSec Advisory Database and both of its licences
 
 Status: **Decided by the development agent** on 2026-12-17 (CARGO-9) — selected from the options below; it stands until the owner objects.
+Superseded in part by [Q-CARGO-13021](#q-cargo-13021--a-rustsec--record-names-the-licence-it-states): a record names the licence it states.
 
 Context: OSV's `crates.io` holds RustSec's own records (`RUSTSEC-`) and GitHub's (`GHSA-`); R-VULN-003 named `osv.dev` for every prefix it
 did not know. RustSec's `LICENSE.txt` and `README.md` (rustsec/advisory-db, read 2026-12-17 [V-live]) dedicate its advisories to the public
@@ -1964,7 +1966,7 @@ domain under CC0 1.0, except those imported from the GitHub Advisory Database, w
 
 | Option | For | Against |
 |---|---|---|
-| (a) By the prefix: `RustSec Advisory Database`, `CC0 1.0; advisories imported from the GitHub Advisory Database CC-BY 4.0`, the record at rustsec.org (chosen) | The source named and linked, as GHSA- and MAL- are; nothing stored that the import does not store today | The licence names both, not the record's own (H-4141) |
+| (a) By the prefix: `RustSec Advisory Database`, `CC0 1.0; advisories imported from the GitHub Advisory Database CC-BY 4.0`, the record at rustsec.org (chosen) | The source named and linked, as GHSA- and MAL- are; nothing stored that the import does not store today | The licence names both, not the record's own (since [Q-CARGO-13021](#q-cargo-13021--a-rustsec--record-names-the-licence-it-states) only where a record states none) |
 | (b) The record's `database_specific.license` stored by the import and shown | The exact licence of each record | A column of the advisory rows and its migration for a value that is CC0 for nearly every record |
 | (c) `osv.dev`, as before | Nothing to build | RustSec's records are attributed to their aggregator, and the link leads past their source |
 
@@ -2102,6 +2104,7 @@ three members hold, was counted and not listed, so `total` told that a hidden cr
 | **(a) Rows are read whole and counted by name; an upstream's total loses what its page shows and the answer leaves out (chosen)** | Exact for everything Quader holds; the rule of NuGet's virtual search (R-NUGET-018) for an upstream | An upstream's crates beyond its page are counted unseen (H-4133) |
 | (b) `total` is the length of the page | Counts nothing unseen | `cargo search` no longer says that more crates match |
 | (c) Every page of every upstream is read | Exact | Many requests to the upstream for one search |
+| (d) The largest page, 100 crates, is asked whatever the client asks (weighed on 2026-12-27, package GAP-77) | One request; exact up to 100 matches | Up to ten times the upstream's answer for every search, for a number a client only prints; past 100 it is as in (a) |
 
 **Choice:** (a), what the answer could list.
 
@@ -2194,6 +2197,52 @@ script, `_`, `-`, `+` and `.`; a value is a feature, `dep:<key>`, `<key>/<featur
 **Applied in the spec:** R-CARGO-007. Code: [grammar.go](../../../internal/formats/cargo/crate/grammar.go). Tested by
 `TestR_CARGO_007_APlatformIsWrittenAsCargoWritesIt` and `TestR_CARGO_007_TheDependenciesAreReadAsCargoReadsThem`.
 
+### Q-CARGO-13020 · A rule names a version with its build metadata
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-77) — selected from the options below; it stands until the owner
+objects.
+
+Context: the rules match a version as published (Q-CARGO-60), and the check of a rule compared its literals with the format's canonical
+form, which leaves the build metadata out. So `0.1.0+zstd.1.5.6` was refused with the advice to write `0.1.0`, which matches nothing of it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The format says in which form the rules are asked, and a literal is held to that form (chosen)** | A literal names the version a person reads on its page; only Cargo's two forms differ, so no other format changes | One field more in the format contract ([ADR-932](../../decisions.md#adr-932--a-format-says-in-which-form-its-exposure-rules-name-a-version)) |
+| (b) The canonical form keeps the build metadata | No new field | A delivery rule for `0.1.0` would no longer meet `0.1.0+zstd.1.5.6`, though a crate holds one of the two only (R-CARGO-005) |
+| (c) A literal matches with and without build metadata | `0.1.0` names both | A rule that lists one published version decides another spelling too; a list is compared letter by letter (Q-EP-69) |
+
+**Choice:** (a).
+
+| A rule's entry | Meets |
+|---|---|
+| `0.1.0+zstd.1.5.6` | that version alone |
+| `0.1.0` | the version published without build metadata |
+| `0.1.0+*` | `0.1.0` with any build metadata |
+| the range `=0.1.0` | all of them |
+
+**Applied in the spec:** R-CARGO-025; [endpoints.md](../endpoints.md) R-EP-012, Q-EP-69. Code: `publishedVersion` of
+[exposure.go](../../../internal/formats/cargo/exposure.go). Tested by `TestR_CARGO_025_ALiteralNamesAVersionWithItsBuildMetadata`.
+
+### Q-CARGO-13021 · A RUSTSEC- record names the licence it states
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-77) — selected from the options below; it stands until the owner
+objects.
+
+Context: RustSec publishes its own records under CC0 1.0 and those it imported from the GitHub Advisory Database under CC-BY 4.0, and a
+record says which in `database_specific.license` (Q-CARGO-63). The page of an advisory named both for every record.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The import keeps the statement of a `RUSTSEC-` record; the attribution names it, and both where a record states none (chosen)** | The licence of the one record a person reads; the one source with two licences pays for it | A column, and one full import of `crates.io` after the update |
+| (b) The statement of every record is kept and named | One rule | Every ecosystem is imported again, and a record could name another licence than the source publishes it under |
+| (c) Both licences, as before | Nothing stored | The reader has to open the record at rustsec.org |
+
+**Choice:** (a). What is kept is an SPDX identifier of at most 64 characters; anything else counts as no statement and refuses no record.
+
+**Applied in the spec:** R-CARGO-023, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-003, R-VULN-006. Code:
+`RecordLicense` and `SourceOfRecord` of [source.go](../../../internal/vuln/advisory/source.go), migration 00381. Tested by
+`TestR_VULN_003_ARustSecRecordNamesItsOwnLicense`, `TestR_VULN_006_TheLicenseOfARustSecRecordIsKept` and integration `vulnapi`.
+
 ## What this does not cover
 
 ### H-4060 · A dependency written without `registry =` is a crates.io dependency outside Quader
@@ -2272,19 +2321,13 @@ is asked for each of them, and its `404` is remembered for the remote's negative
 is compared with its all-`_` and its all-`-` spelling only, as the shadowing check reads it (H-4123). What makes it real: a cold cache and
 a build that resolves many such crates; the merged-metadata cache answers the next reads.
 
-### H-4133 · A virtual's search counts a crate once per member
+### H-4133 · A virtual's search counts the crates past an upstream's page as the upstream does
 
-Component: the virtual's search (R-CARGO-014, Q-CARGO-2760). Subject: a query that matches more crates of a remote member's upstream than one
-page holds. Live since CARGO-8, since Q-CARGO-2760 only past an upstream's page. The upstream states how many crates match, and Quader sees the names of its page alone: a crate past it that a
-claim or a rule keeps away, or that another member holds, is counted; `cargo search` reports the number as the crates beyond its page [I].
-What makes it real: a broad query. The number is the upstream's own and tells nothing of a crate Quader holds.
-
-### H-4134 · A version with build metadata is named by a glob or a range, never a literal
-
-Component: the exposure rules (R-CARGO-025, Q-CARGO-60). Subject: a crate version with build metadata (`0.1.0+zstd.1.5.6`) on an endpoint
-with rules. Live since CARGO-7. The versions dimension matches the version as published, and the validator refuses a literal with build
-metadata as not canonical, so `versions.include: ["0.1.0+zstd.1.5.6"]` is refused and `["0.1.0"]` matches nothing of that version. A glob
-(`0.1.0+*`) or a range (`=0.1.0`) names it. What makes it real: a rule writer who lists exact versions of a `-sys` crate.
+Component: the virtual's search (R-CARGO-014, Q-CARGO-2760). Subject: a query that matches more crates of a remote member's upstream than
+the page the client asked for (10 by default, at most 100). Live since CARGO-8. An accepted limit: the upstream states how many crates match
+and names those of the page alone, so telling which of the others a claim or a rule keeps away, or another member holds too, would take
+every page. They stay in `total`, which can be too high by them; `cargo search` prints it as the number of further crates [I]. What makes it
+real: a broad query. The number is the upstream's own and tells nothing of a crate Quader holds.
 
 ### H-4135 · A remote's crate shows no description, license or README
 
@@ -2300,10 +2343,3 @@ Component: the setup (R-CARGO-022, Q-CARGO-62). Subject: a person who configures
 `~/.cargo/config.toml`. Live since CARGO-9. Both snippets write `[registries.<key>]`, and Cargo refuses the second table; the person renames
 one registry in the file, in `--registry` and in `publish = [...]`, and its variable follows the new name. What makes it real: two teams
 that both call their repository `crates`.
-
-### H-4141 · A RUSTSEC- record names both of RustSec's licences, not its own
-
-Component: the advisory's source (R-VULN-003, Q-CARGO-63). Subject: every advisory of the prefix `RUSTSEC-`. Live since CARGO-9. The source
-is read from the prefix, and RustSec publishes its own records under CC0 1.0 and the ones it imported from the GitHub Advisory Database
-under CC-BY 4.0; the import does not keep the record's `database_specific.license`, so the attribution names both. What makes it real: an
-auditor who needs the licence of one record; the record's page at rustsec.org, which the attribution links, states it.

@@ -32,7 +32,7 @@ const CheckExposedDocuments Check = 35
 const exposedEndpoint = "kit-exposure"
 
 // hidingRules are the rules of an endpoint that hide one version of a package and expose everything else, as an administrator writes
-// them (R-EP-012): one rule exposes the package without the version, in its canonical form as the API takes it (Q-EP-69), and one every
+// them (R-EP-012): one rule exposes the package without the version, in the form the API takes (Q-EP-69), and one every
 // other package. Without a package, one rule hides the version in every package: a merged document's package is the format's name of
 // it. The Host decides with them as the decision point does and builds the view the format filters with from them.
 func hidingRules(pkg, hidden string) []authz.ExposureRuleInput {
@@ -44,6 +44,16 @@ func hidingRules(pkg, hidden string) []authz.ExposureRuleInput {
 		{Name: "hide-version", Enabled: true, Packages: authz.PatternLists{Include: []string{pkg}}, Versions: versions, Prereleases: true},
 		{Name: "others", Enabled: true, Packages: authz.PatternLists{Exclude: []string{pkg}}, Prereleases: true},
 	}
+}
+
+// ruleVersion is the version in the form in which an exposure rule names it.
+func (r *run) ruleVersion(v string) string {
+	if c := formats.CatalogEntry(r.f).RuleVersions(); c != nil {
+		if out, ok := c.Canonical(v); ok {
+			return out
+		}
+	}
+	return v
 }
 
 // exposedDocuments is check 35.
@@ -293,7 +303,7 @@ func (r *run) exposedServe(s exposedSet, p string, rule bool) (*Response, string
 	if rule { // after the seed, whose writes are no reads of the endpoint
 		e := h.opts.Endpoint
 		e.Name, e.Rules, e.ExposureFingerprint = exposedEndpoint, true, exposedEndpoint
-		if err := h.SetEndpoint(e, hidingRules(s.pkg, r.canonical(s.hidden))...); err != nil {
+		if err := h.SetEndpoint(e, hidingRules(s.pkg, r.ruleVersion(s.hidden))...); err != nil {
 			r.failf("check 35: the %s repository's endpoint does not take the rules that hide %s: %v", s.class, s.what(), err)
 			return nil, "", false
 		}

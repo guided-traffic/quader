@@ -21,7 +21,7 @@ WITH hit AS (
    ORDER BY (a.id = $2::text) DESC, (a.canonical_id = $2::text) DESC, a.modified DESC
    LIMIT 1
 ), rep AS (
-  SELECT a.ecosystem, a.id, a.canonical_id, a.modified, a.published, a.withdrawn, a.kind, a.aliases, a.summary, a.details, a.severity, a.severity_source, a.cvss_version, a.cvss_vector, a.cvss_score, a.known_exploited, a.kev_date_added, a."references", a.cwe_ids, a.record_sha256, a.own_severity, a.own_severity_source, a.own_cvss_version, a.own_cvss_vector, a.own_cvss_score, a.adapter_version, a.upstream FROM vuln_advisory a JOIN hit ON a.canonical_id = hit.canonical_id
+  SELECT a.ecosystem, a.id, a.canonical_id, a.modified, a.published, a.withdrawn, a.kind, a.aliases, a.summary, a.details, a.severity, a.severity_source, a.cvss_version, a.cvss_vector, a.cvss_score, a.known_exploited, a.kev_date_added, a."references", a.cwe_ids, a.record_sha256, a.own_severity, a.own_severity_source, a.own_cvss_version, a.own_cvss_vector, a.own_cvss_score, a.adapter_version, a.upstream, a.license FROM vuln_advisory a JOIN hit ON a.canonical_id = hit.canonical_id
    WHERE a.ecosystem = $1::text
    ORDER BY (a.id = hit.canonical_id) DESC, a.modified DESC
    LIMIT 1
@@ -30,7 +30,7 @@ SELECT rep.ecosystem, rep.canonical_id AS id, rep.kind, rep.summary, rep.details
        COALESCE(rep.cvss_version, '')::text AS cvss_version, COALESCE(rep.cvss_vector, '')::text AS cvss_vector,
        COALESCE(rep.cvss_score, -1)::float8 AS cvss_score, rep.known_exploited,
        COALESCE(to_char(rep.kev_date_added, 'YYYY-MM-DD'), '')::text AS kev_added,
-       rep."references" AS refs, rep.cwe_ids, rep.modified, rep.published, rep.withdrawn,
+       rep."references" AS refs, rep.cwe_ids, rep.license, rep.modified, rep.published, rep.withdrawn,
        COALESCE((SELECT array_agg(DISTINCT s.x ORDER BY s.x)
                    FROM (SELECT g.id AS x FROM vuln_advisory g WHERE g.ecosystem = rep.ecosystem AND g.canonical_id = rep.canonical_id
                          UNION
@@ -68,6 +68,7 @@ type VulnAdvisoryResolveRow struct {
 	KevAdded       string
 	Refs           json.RawMessage
 	CweIds         []string
+	License        string
 	Modified       pgtype.Timestamptz
 	Published      pgtype.Timestamptz
 	Withdrawn      pgtype.Timestamptz
@@ -96,6 +97,7 @@ func (q *Queries) VulnAdvisoryResolve(ctx context.Context, arg VulnAdvisoryResol
 		&i.KevAdded,
 		&i.Refs,
 		&i.CweIds,
+		&i.License,
 		&i.Modified,
 		&i.Published,
 		&i.Withdrawn,

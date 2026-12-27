@@ -50,9 +50,9 @@ SELECT DISTINCT ON (v.id) v.id, v.canonical_id, v.aliases, v.kind, (v.withdrawn 
        (CASE WHEN v.own_severity IS NULL THEN COALESCE(v.cvss_score, 0) ELSE COALESCE(v.own_cvss_score, 0) END)::float8 AS own_cvss_score
   FROM unnest($1::text[]) AS n(name)
  CROSS JOIN LATERAL (
-       SELECT x.ecosystem, x.id, x.canonical_id, x.modified, x.published, x.withdrawn, x.kind, x.aliases, x.summary, x.details, x.severity, x.severity_source, x.cvss_version, x.cvss_vector, x.cvss_score, x.known_exploited, x.kev_date_added, x."references", x.cwe_ids, x.record_sha256, x.own_severity, x.own_severity_source, x.own_cvss_version, x.own_cvss_vector, x.own_cvss_score, x.adapter_version, x.upstream FROM vuln_advisory x WHERE x.ecosystem = $2::text AND x.id = n.name
+       SELECT x.ecosystem, x.id, x.canonical_id, x.modified, x.published, x.withdrawn, x.kind, x.aliases, x.summary, x.details, x.severity, x.severity_source, x.cvss_version, x.cvss_vector, x.cvss_score, x.known_exploited, x.kev_date_added, x."references", x.cwe_ids, x.record_sha256, x.own_severity, x.own_severity_source, x.own_cvss_version, x.own_cvss_vector, x.own_cvss_score, x.adapter_version, x.upstream, x.license FROM vuln_advisory x WHERE x.ecosystem = $2::text AND x.id = n.name
        UNION ALL
-       (SELECT x.ecosystem, x.id, x.canonical_id, x.modified, x.published, x.withdrawn, x.kind, x.aliases, x.summary, x.details, x.severity, x.severity_source, x.cvss_version, x.cvss_vector, x.cvss_score, x.known_exploited, x.kev_date_added, x."references", x.cwe_ids, x.record_sha256, x.own_severity, x.own_severity_source, x.own_cvss_version, x.own_cvss_vector, x.own_cvss_score, x.adapter_version, x.upstream FROM vuln_advisory x WHERE x.aliases @> ARRAY[n.name] OFFSET 0)) AS v
+       (SELECT x.ecosystem, x.id, x.canonical_id, x.modified, x.published, x.withdrawn, x.kind, x.aliases, x.summary, x.details, x.severity, x.severity_source, x.cvss_version, x.cvss_vector, x.cvss_score, x.known_exploited, x.kev_date_added, x."references", x.cwe_ids, x.record_sha256, x.own_severity, x.own_severity_source, x.own_cvss_version, x.own_cvss_vector, x.own_cvss_score, x.adapter_version, x.upstream, x.license FROM vuln_advisory x WHERE x.aliases @> ARRAY[n.name] OFFSET 0)) AS v
  WHERE v.ecosystem = $2::text
  ORDER BY v.id
 `
@@ -342,22 +342,22 @@ const vulnAdvisoryUpsert = `-- name: VulnAdvisoryUpsert :exec
 INSERT INTO vuln_advisory (ecosystem, id, canonical_id, modified, published, withdrawn, kind, aliases, upstream, summary, details,
                            severity, severity_source, cvss_version, cvss_vector, cvss_score,
                            own_severity, own_severity_source, own_cvss_version, own_cvss_vector, own_cvss_score,
-                           "references", cwe_ids, record_sha256, adapter_version)
+                           "references", cwe_ids, license, record_sha256, adapter_version)
 SELECT $1::text, d.id, d.id, d.modified, d.published, d.withdrawn, d.kind,
        ARRAY(SELECT jsonb_array_elements_text(d.aliases)), ARRAY(SELECT jsonb_array_elements_text(d.upstream)), d.summary, d.details,
        d.severity, d.severity_source,
        d.cvss_version, d.cvss_vector, d.cvss_score, d.severity, d.severity_source, d.cvss_version, d.cvss_vector, d.cvss_score,
        COALESCE(d.refs, '[]'::jsonb),
-       ARRAY(SELECT jsonb_array_elements_text(d.cwe_ids)), decode(d.record_sha256, 'hex'), $2::int
+       ARRAY(SELECT jsonb_array_elements_text(d.cwe_ids)), COALESCE(d.license, ''), decode(d.record_sha256, 'hex'), $2::int
   FROM jsonb_to_recordset($3::jsonb) AS d(id text, modified timestamptz, published timestamptz, withdrawn timestamptz,
        kind text, aliases jsonb, upstream jsonb, summary text, details text, severity text, severity_source text, cvss_version text,
-       cvss_vector text, cvss_score numeric, refs jsonb, cwe_ids jsonb, record_sha256 text)
+       cvss_vector text, cvss_score numeric, refs jsonb, cwe_ids jsonb, license text, record_sha256 text)
 ON CONFLICT (ecosystem, id) DO UPDATE
    SET modified = EXCLUDED.modified, published = EXCLUDED.published, withdrawn = EXCLUDED.withdrawn, kind = EXCLUDED.kind,
        aliases = EXCLUDED.aliases, upstream = EXCLUDED.upstream, summary = EXCLUDED.summary, details = EXCLUDED.details,
        own_severity = EXCLUDED.own_severity, own_severity_source = EXCLUDED.own_severity_source,
        own_cvss_version = EXCLUDED.own_cvss_version, own_cvss_vector = EXCLUDED.own_cvss_vector,
-       own_cvss_score = EXCLUDED.own_cvss_score, "references" = EXCLUDED."references", cwe_ids = EXCLUDED.cwe_ids,
+       own_cvss_score = EXCLUDED.own_cvss_score, "references" = EXCLUDED."references", cwe_ids = EXCLUDED.cwe_ids, license = EXCLUDED.license,
        record_sha256 = EXCLUDED.record_sha256, adapter_version = EXCLUDED.adapter_version
 `
 

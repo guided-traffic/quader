@@ -3730,6 +3730,7 @@ type VulnAdvisory struct {
 	OwnCvssScore      pgtype.Numeric
 	AdapterVersion    int32
 	Upstream          []string
+	License           string
 }
 
 type VulnAffected struct {

@@ -53,6 +53,26 @@ func TestKindValid(t *testing.T) {
 	}
 }
 
+// R-VULN-003: a RustSec record names the license it states for itself; one that states none, or no identifier, both of its source's; and
+// the record of another source its source's, whatever it states.
+func TestR_VULN_003_ARustSecRecordNamesItsOwnLicense(t *testing.T) {
+	const both = "CC0 1.0; advisories imported from the GitHub Advisory Database CC-BY 4.0"
+	for _, c := range []struct{ ecosystem, id, stated, want string }{
+		{"crates.io", "RUSTSEC-2023-0001", "CC0-1.0", "CC0 1.0"},
+		{"crates.io", "RUSTSEC-2023-0002", "CC-BY-4.0", "CC-BY 4.0"},
+		{"crates.io", "RUSTSEC-2023-0003", "MIT", "MIT"},
+		{"crates.io", "RUSTSEC-2023-0004", "", both},
+		{"crates.io", "RUSTSEC-2023-0005", "see the page", both},
+		{"crates.io", "GHSA-vr7g-88fq-vhq3", "CC0-1.0", "CC-BY 4.0"},
+		{"Rocky Linux", "RLSA-2026:100662", "CC-BY-4.0", "CC-BY 4.0"},
+	} {
+		got, want := SourceOfRecord(c.ecosystem, c.id, RecordLicense(c.id, c.stated)), SourceIn(c.ecosystem, c.id)
+		if want.License = c.want; got != want {
+			t.Errorf("%s that states %q: %+v, want %+v", c.id, c.stated, got, want)
+		}
+	}
+}
+
 // R-VULN-003: the source is taken from the identifier prefix, and Debian's, Rocky Linux's, AlmaLinux's, openSUSE's and Alpine's records from their
 // ecosystem.
 func TestR_VULN_003_SourceOf(t *testing.T) {

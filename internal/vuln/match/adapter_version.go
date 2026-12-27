@@ -11,6 +11,8 @@ const (
 	nugetAdapterVersion   = 3
 	// 3 normalizes a record's versions to pub's canonical form (formats/pub.md Q-PUB-61).
 	pubAdapterVersion = 4
+	// 4 keeps the license a RustSec record states for itself (formats/cargo.md Q-CARGO-13021).
+	cratesAdapterVersion = 4
 )
 
 // AdapterVersion returns the adapter version of an ecosystem; an ecosystem without a constant is at defaultAdapterVersion. A run
@@ -24,6 +26,8 @@ func AdapterVersion(ecosystem string) int {
 		return nugetAdapterVersion
 	case "Pub":
 		return pubAdapterVersion
+	case "crates.io":
+		return cratesAdapterVersion
 	}
 	return defaultAdapterVersion
 }
