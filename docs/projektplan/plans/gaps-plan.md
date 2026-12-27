@@ -1,22 +1,22 @@
 # Item 9 · The open H gaps, planned as one effort
 
-**State (2026-12-27): planned on 2026-12-21; twenty-two of its 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
+**State (2026-12-27): planned on 2026-12-21; twenty-four of its 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
 freigegeben"), GAP-49 with chain 30, GAP-23 with chain 31, GAP-50 and GAP-39 with chain 33, GAP-13, GAP-14 and GAP-18 with chain
 35, GAP-21 whole with chain 36, GAP-37, GAP-7, GAP-10, GAP-36 and GAP-41 with chain 39, GAP-35, GAP-74 and GAP-12 with chain 40,
-GAP-6 with chain 42, and GAP-24, GAP-25, GAP-15 and GAP-67 whole with chain 43. Chain 33 also landed the parts GAP-22a and
-GAP-51a, chain 34 the part GAP-51c, chain 38 the parts GAP-4a and GAP-73a, and chain 40 the part GAP-67a. The triage of
-2026-12-26 [added eight](#the-30-headings-triaged-on-2026-12-26), GAP-90 to GAP-97, of which GAP-90 landed with chain 35, and
-the owner pulled three more the same day, [GAP-98 to GAP-100](#g--pulled-by-the-owner-on-2026-12-26), of which GAP-98 landed
-with chain 36 and GAP-99 with chain 37. So 75 packages are left, about 130 builder-days [I]. The owner released them into the
-current fix run on 2026-12-25** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen fix lauf mit ein.",
-[step 4](#continue-in-a-separate-session)); 73 are to build, since the rest of GAP-47 and GAP-96 go into packages of [the fix
-run](security-fixes-plan.md). GAP-100 is built, and its renders are with the owner. A planner took the count again on 2026-12-25
-(step 5) and placed them [beside the run's other packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of
-`05ce724f4` are triaged and consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages
-of 173.5 builder-days [I] (80 code packages of 163.5 days, 9 documentation packages of 10 days). The plan's one question for the
-owner, on the parked items, [is answered](#questions-for-the-owner). Once every package has landed about 930 headings remain
-[I], namely the 829 accepted limits that stay, the 90 dormant gaps, the 3 OWNER rows that stay parked and 8 headings of other
-verdicts narrowed to their rest.
+GAP-6 with chain 42, GAP-24, GAP-25, GAP-15 and GAP-67 whole with chain 43, and GAP-33 and GAP-9 with chain 44. Chain 33 also
+landed the parts GAP-22a and GAP-51a, chain 34 the part GAP-51c, chain 38 the parts GAP-4a and GAP-73a, and chain 40 the part
+GAP-67a. The triage of 2026-12-26 [added eight](#the-30-headings-triaged-on-2026-12-26), GAP-90 to GAP-97, of which GAP-90
+landed with chain 35, and the owner pulled three more the same day, [GAP-98 to GAP-100](#g--pulled-by-the-owner-on-2026-12-26),
+of which GAP-98 landed with chain 36 and GAP-99 with chain 37. So 73 packages are left, about 125.5 builder-days [I]. The owner
+released them into the current fix run on 2026-12-25** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen
+fix lauf mit ein.", [step 4](#continue-in-a-separate-session)); 71 are to build, since the rest of GAP-47 and GAP-96 go into
+packages of [the fix run](security-fixes-plan.md). GAP-100 is built, and its renders are with the owner. A planner took the
+count again on 2026-12-25 (step 5) and placed them [beside the run's other packages](#read-against-main-on-2026-12-25). The
+1,410 open `H-…` headings of `05ce724f4` are triaged and consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9
+OWNER, 5 PLANNED. 89 packages of 173.5 builder-days [I] (80 code packages of 163.5 days, 9 documentation packages of 10 days).
+The plan's one question for the owner, on the parked items, [is answered](#questions-for-the-owner). Once every package has
+landed about 930 headings remain [I], namely the 829 accepted limits that stay, the 90 dormant gaps, the 3 OWNER rows that stay
+parked and 8 headings of other verdicts narrowed to their rest.
 
 The owner, 2026-12-21: "Starte die Planung für die H-Lücken", and the same hour: "Das Ergebnis der H-Lücken muss unbedingt in einer
 seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren kann." This file and the folder
@@ -87,7 +87,8 @@ narrows H-2468 and H-2480, which left 1,506; chain 40 removes H-2468, H-2613, H-
 widens H-2616, H-4433 and H-5065 and adds none, which left 1,500; chain 41 removes H-5098, changes H-313, H-2926, H-4173, H-5100
 and H-5101 and adds H-5117, H-5118, H-5120 and H-5121, which left 1,503; chain 42 removes H-3742, narrows H-1252 and H-558 and
 adds H-5124, H-5126 and H-5129, which left 1,505; chain 43 removes H-2541, H-2614, H-4028, H-4032 and H-5129, narrows H-2540,
-H-2612 and H-4057, extends H-5118 and adds H-5128, which leaves 1,501.
+H-2612 and H-4057, extends H-5118 and adds H-5128, which left 1,501; chain 44 removes H-93, H-328, H-416, H-2521, H-2588,
+H-2731, H-3040 and H-3593, rewrites H-14 and adds none, which leaves 1,493.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest goes into SRF-RANGEOTHERREPLICA-1 and SRF-RANGESTAGED-1. Nine are narrower than their sections say (GAP-2, GAP-3,
@@ -109,11 +110,11 @@ lane, with this plan's packages alone:
 
 | Lane | Order |
 |---|---|
-| CI and tests | GAP-38, GAP-65, GAP-64, GAP-80 |
-| Malware, models, images, advisories | GAP-26, GAP-27, GAP-29, GAP-16, GAP-30, GAP-46, GAP-28, GAP-43, GAP-77, GAP-72a, GAP-68 |
+| CI and tests | GAP-38 (in work), GAP-65, GAP-64, GAP-80 |
+| Malware, models, images, advisories | GAP-26 (in work), GAP-27, GAP-29, GAP-16, GAP-30, GAP-46, GAP-28, GAP-43, GAP-77, GAP-72a, GAP-68 |
 | Single formats (only the packages of one format follow each other) | GAP-100 (built, waits for the owner's look); GAP-17a, GAP-17b, GAP-19, GAP-58, GAP-62, GAP-44, GAP-75, GAP-72b, GAP-71b, GAP-79, GAP-93 |
 | The shared readers of archives | GAP-22b, GAP-92 |
-| Sign-in, endpoints, limits | GAP-33 (in work), GAP-9 (in work), GAP-45 |
+| Sign-in, endpoints, limits | GAP-45 |
 | Alpine | GAP-20, GAP-52, GAP-55, GAP-78 |
 | RubyGems, npm, Maven, pub | GAP-3, GAP-59, GAP-61, GAP-73b |
 | Screens (only the packages of one screen follow each other) | GAP-32, GAP-40, GAP-69, GAP-70, GAP-66, GAP-71a, GAP-97 |
@@ -124,9 +125,9 @@ lane, with this plan's packages alone:
 | Restore, storage, files | GAP-1a, GAP-11, GAP-1b; GAP-91 after the bundle CLAIMS |
 | Documentation | GAP-81 to GAP-89 |
 
-**In work since 2026-12-27:** GAP-33 and GAP-9, whose migration lands after chain 43. The first package of each other lane that
-waits for nothing is free to start. The others start as soon as what they wait for stands in an assembled chain: GAP-51b after
-the bundle CONDA, and GAP-22b after the bundle FAILWORDS.
+**In work since 2026-12-27:** GAP-26 and GAP-38. The first package of each other lane that waits for nothing is free to start.
+The others start as soon as what they wait for stands in an assembled chain: GAP-51b after the bundle CONDA, and GAP-22b after
+the bundle FAILWORDS.
 
 **Decided by the deciding agent on 2026-12-26:** GAP-4a and GAP-73a, which both landed with chain 38. What the plan had
 otherwise stands in the section of each package. **Left to decide:** GAP-53, once SRF-FORMATCACHE-1 has landed (GAP-54 follows
@@ -224,7 +225,7 @@ Decided by the owner's rules, without a question to him; each can be revised by 
 | What a restore's replay does with a setting tightened after the snapshot (H-569) and an upstream key removed after it (H-4033) | A tightened setting disables the repository for an administrator's review; a removed upstream key is re-applied, for every format, by Debian's pattern ([GAP-1](#gap-1--restore-narrowings)). | Disabling for review is what the replay already does where a re-application could widen (`internal/repository/narrowed.go:26-49` [V]); a key list is exact and only narrows, so Debian already re-applies it (`internal/repository/journal_replay.go:955-964` [V]). |
 | Where the Bastion's mandatory signing key (H-1318) and the dev store's identities (G3-P5) go | H-1318 joined [GAP-4](#gap-4--bastion-keys), and stays open by the decision of 2026-12-26; the dev store's identities are a package of their own ([GAP-38](#gap-38--dev-store-identities)). | H-1318 is the same key in the same values file as H-460, which GAP-4a closed (`deploy/helm/quader-bastion/values.yaml:183-187` [V]); the dev store touches other files, so it can run beside it. |
 | Is H-385 closed by feeding the automatic block? | No: narrowed ([GAP-8](#gap-8--bastion-feed-block)); H-1380 and H-2484 go into its rest ([GAP-82](#gap-82--duplicates-merged)). | A person's removal is journaled but yields no feed entry (`internal/bastionmain/feed.go:94` [V]); an upstream removal and a member removal stay with the revalidation period, as G1's row says. |
-| H-93: the default of the local administrator's sign-in | The binary's default of `auth.break_glass.enabled` becomes `false`, and `true` without `password_file` refuses the start; Q-AUTH-33 is revised in the same change ([GAP-9](#gap-9--sessions-and-local-sign-in)). | Q-AUTH-33 is a decision of the development agent (`docs/spec/identity-and-authentication.md`), not the owner's; the chart already renders `false` without its Secret (`deploy/helm/quader/values.yaml:812` [V]); R-AUTH-014 as written and "simple by default" agree. |
+| H-93: the default of the local administrator's sign-in | The binary's default of `auth.break_glass.enabled` becomes `false`, and `true` without `password_file` refuses the start; Q-AUTH-33 is revised in the same change (GAP-9, landed with chain 44; Q-AUTH-20120). | Q-AUTH-33 is a decision of the development agent (`docs/spec/identity-and-authentication.md`), not the owner's; the chart already renders `false` without its Secret (`deploy/helm/quader/values.yaml:812` [V]); R-AUTH-014 as written and "simple by default" agree. |
 | Do the other searches get the ladder (H-2613) and an edit-distance rung (H-2614)? | Yes, CLOSE in GAP-67; H-2616 (eight similar words) stays accepted. H-2613 is closed by its part a, landed with chain 40; H-2614 by its part b, landed with chain 43. | The owner's bar of 2026-12-06 ("die best mögliche Suche") holds for every search (G4's rows); the edit-distance rung is measured once at 1,000,000 files before it lands, as a measurement and not a test. |
 | H-2060, H-4010 and H-567: keep or delete? | Delete ([GAP-81](#gap-81--stale-and-wrong-texts)). | H-2060: the code redacts (`internal/observability/redact.go:108-116` [V]); what its text keeps is about the owner's installation, not the product. H-4010: a one-time step of an update, and the pre-alpha rule builds no migration path. H-567: tested once at the cheapest tier, as CLAUDE.md asks; G3's own row says the heading can go. |
 | Do H-2927 (a follower waits without a byte) and H-2928 (a range waits for the whole) go together? | H-2927 CLOSE ([GAP-47](#gap-47--followers-stream)); H-2928 was to stay accepted. Changed with SRF-RANGEWAIT-1 (chain 38): on the replica that fetches, a further client and a request for a part both read the arriving file. Both headings are narrowed, and what is left of both is GAP-47's rest. | The last 64 KiB of a file leave only after its checks, to a part as to the whole (Q-REPO-13410), so what R-REPO-078 forbids stays forbidden for the end of the file. |
@@ -253,7 +254,6 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-4](#gap-4--bastion-keys) | BASTION-KEYS | H-451 (H-460 and H-2316 closed by GAP-4a) | 1 | — | GAP-32, GAP-42, GAP-43 |
 | [GAP-5](#gap-5--bastion-reports) | BASTION-REPORTS | H-2576; narrows H-2282 | 2 | — | — |
 | [GAP-8](#gap-8--bastion-feed-block) | BASTION-FEED-BLOCK | narrows H-385, H-1380 | 1.5 | — | GAP-34 |
-| [GAP-9](#gap-9--sessions-and-local-sign-in) | SESSIONS-AND-LOCAL-SIGN-IN | H-93, H-3593, H-2521, H-2588, H-328 | 2.5 | — | — |
 | [GAP-11](#gap-11--backup-checks) | BACKUP-CHECKS | H-564, H-792, H-793 | 2 | — | — |
 | [GAP-16](#gap-16--scanner-robustness) | SCANNER-ROBUSTNESS | H-2474, H-1661 | 1.75 | — | — |
 | [GAP-17](#gap-17--terraform-remote-trust) | TERRAFORM-REMOTE-TRUST | H-3734, H-3738, H-3583, H-3046 | 3 | — | — |
@@ -267,7 +267,6 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-30](#gap-30--image-blocks-and-releases) | IMAGE-BLOCKS-AND-RELEASES | H-811, H-4387, H-2840 | 1.5 | — | — |
 | [GAP-31](#gap-31--rpm-roots) | RPM-ROOTS | H-4179, H-4009, H-4018, H-4127 | 2 | — | GAP-56, GAP-76 |
 | [GAP-32](#gap-32--provider-drift) | PROVIDER-DRIFT | H-3021, H-3022, H-3018, H-3031, H-4380 | 2.5 | — | GAP-4 |
-| [GAP-33](#gap-33--access-small) | ACCESS-SMALL | H-2731, H-416, H-3800, H-3040 | 2 | — | — |
 | [GAP-34](#gap-34--link-audit) | LINK-AUDIT | H-2878, H-3614 | 1 | — | GAP-8 |
 | [GAP-38](#gap-38--dev-store-identities) | DEV-STORE-IDENTITIES | H-566, H-768 | 1 | — | — |
 | [GAP-40](#gap-40--badges-per-endpoint) | BADGES-PER-ENDPOINT | H-2495, H-2501, H-2500 | 1.5 | — | — |
@@ -331,7 +330,7 @@ its own set. All times are estimates [I] until the package has run them.
 
 ### A · Data and security
 
-<details><summary>24 packages left, 48.5 builder-days [I], of 41 in GAP-1 to GAP-41</summary>
+<details><summary>22 packages left, 44 builder-days [I], of 41 in GAP-1 to GAP-41</summary>
 
 #### GAP-1 · RESTORE-NARROWINGS
 
@@ -411,19 +410,6 @@ An automatic download block reaches every Bastion within seconds.
 - **What CI gains:** `make test` under 1 s; integration +1 s on the `bastion` leg.
 - **Builder-days [I]:** 1.5. **Depends on:** —. **Not at once with:** GAP-34.
 - **From:** G1 · BAS-FEED-BLOCK.
-
-#### GAP-9 · SESSIONS-AND-LOCAL-SIGN-IN
-
-The local administrator is off unless configured, and only a person keeps a session alive.
-
-- **Closes:** [H-93](../../security/login-and-sessions.md#h-93--an-enabled-local-administrator-without-a-password-file-starts-silently), [H-3593](../../security/login-and-sessions.md#h-3593--a-tab-left-open-and-seen-keeps-its-session-until-the-absolute-deadline), [H-2521](../../security/login-and-sessions.md#h-2521--a-sign-in-through-an-older-replica-during-the-rollout-that-removes-a-provider-keeps-its-synchronized-groups), [H-2588](../../security/login-and-sessions.md#h-2588--a-cloned-security-key-is-not-detected), [H-328](../../security/login-and-sessions.md#h-328--well-formed-random-session-cookies-each-cost-an-indexed-query-and-are-not-counted-as-failed-credentials).
-- **Change:** `auth.break_glass.enabled` defaults to `false` in the binary, and `enabled: true` without `password_file` refuses the start (R-AUTH-014 as written; Q-AUTH-33 revised, see the decisions). The UI's polls (`live()`, the banner store) carry a background mark that the authentication stage resolves with `Store.Peek`, so only a person's request moves the idle deadline. A well-formed session cookie that finds no session counts toward R-AUTH-038's per-address failure throttle, on the stage and on the `/ui/` redirect. The worker repeats `endRemovedLoginProviders` once at its start. The security key's signature counter is stored per key; a non-zero counter that does not grow fires an alert and an audit detail, with no refusal (passkeys report 0).
-- **First step:** list the dev and test configurations that leave `auth.break_glass.enabled` unset and lean on `true` (the chart renders `false` without a Secret, `deploy/helm/quader/values.yaml:812`).
-- **Files:** `internal/config/login.go`, `internal/auth/oidc/breakglass.go`, `internal/auth/oidc/securitykey.go`, a migration (one table of counters), `internal/auth/session/store.go`, `internal/auth/stage.go`, `internal/app/ui_locale.go`, `internal/app/migrate_declared.go` and the worker's start, `web/src/app/core/live-refresh.ts`, `web/src/app/core/banner-store.ts`, the dev and test configurations that lean on the binary default; spec `identity-and-authentication.md`; security `login-and-sessions.md`; the manual's sign-in page.
-- **Tests:** unit (ms each): the configuration's refusal, the stage with the mark, the throttle's count, the counter rule, the removal at start; one Vitest of the mark; no integration case.
-- **What CI gains:** `make test` under 1 s; `make web-test` under 1 s.
-- **Builder-days [I]:** 2.5. **Depends on:** —.
-- **From:** G3 · G3-P2.
 
 #### GAP-11 · BACKUP-CHECKS
 
@@ -585,18 +571,6 @@ Quader's Terraform provider sees and shows what changed outside it.
 - **What CI gains:** `make test` under 1 s; `make web-test` under 1 s.
 - **Builder-days [I]:** 2.5. **Depends on:** —. **Not at once with:** GAP-4.
 - **From:** G1 · TF-PROVIDER-DRIFT.
-
-#### GAP-33 · ACCESS-SMALL
-
-SCIM alone on an endpoint, an issuance's honest count, a trashed version's key, the presets' hosts.
-
-- **Closes:** [H-2731](../../security/scim-provisioning.md#h-2731--the-scim-endpoint-must-be-reachable-from-the-identity-provider), [H-416](../../security/ci-federation.md#h-416--the-request-count-of-an-issuance-record-leaves-out-allowed-reads-that-are-not-audited), [H-3800](../../security/terraform.md#h-3800--after-a-backup-restore-a-version-that-lay-in-the-trash-across-a-promotion-names-the-retired-key), [H-3040](../../security/terraform.md#h-3040--the-extra-hosts-of-the-two-presets-are-not-confirmed-against-the-registries-live-answers).
-- **Change:** A route family `scim` for `/api/v1/scim/v2/…` beside `ci_exchange`, so an endpoint can serve SCIM alone to the identity provider. The issuance's count is named `auditedRequests` with its sentence. The replay enqueues the re-signing job for each Terraform provider version it restores from the trash. One check of the presets' extra hosts against the live registries, the list corrected [R].
-- **Files:** `internal/httpserver/surface.go`, `internal/config/` (endpoint surfaces), `internal/ci/issuances.go`, the CI view under `web/`, `internal/formats/terraform/` (the replay, the presets); spec `endpoints.md`, `ci-federation.md`, `formats/terraform.md`; security `scim-provisioning.md`, `ci-federation.md`, `terraform.md`.
-- **Tests:** surface and config unit (ms); web unit and renders of the CI view; integration `terraform`: a restored trashed version names the current key (about 1 s, bytes).
-- **What CI gains:** `make test` under 1 s; integration +1 s; `make web-test` under 1 s.
-- **Builder-days [I]:** 2. **Depends on:** —. **Not at once with:** —.
-- **From:** G1 · ACCESS-SMALL.
 
 #### GAP-34 · LINK-AUDIT
 
@@ -1542,11 +1516,11 @@ triage file is corrected and says so.
 | H-436, closed by GAP-7 | the identity and Bastion tables, the registration | `internal/meta/postgres/migrations/00007_identity.sql:139`, `00032_bastion.sql:22`, `internal/bastionmain/registrations.go:830` | agreed [V] |
 | [H-385](../../spec/bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period) | the feed's events and what yields no entry | `internal/bastionmain/feed.go:64`, `:94`, `:265-266` | **corrected**: narrowed, not deleted (a person's removal yields no entry); G1.md says so [V] |
 | [H-1380](../../spec/bastion.md#h-1380--changes-the-feed-does-not-carry-reach-registry-token-and-package-narrowed-readers-within-the-revalidation-periods-no-longer-at-their-next-read) | as H-385 | `internal/bastionmain/feed.go:94` | **corrected** with H-385: goes into its rest [V] |
-| [H-93](../../security/login-and-sessions.md#h-93--an-enabled-local-administrator-without-a-password-file-starts-silently) | the binary default and the password file | `internal/config/login.go:396`, `internal/auth/oidc/breakglass.go:106-107` | agreed [V] |
-| [H-3593](../../security/login-and-sessions.md#h-3593--a-tab-left-open-and-seen-keeps-its-session-until-the-absolute-deadline) | the session's idle deadline | `internal/auth/session/store.go:288-300` | agreed [V] |
-| [H-2588](../../security/login-and-sessions.md#h-2588--a-cloned-security-key-is-not-detected) | the security key's counter | `internal/auth/oidc/securitykey.go:136-138` | agreed [V] |
-| [H-2521](../../security/login-and-sessions.md#h-2521--a-sign-in-through-an-older-replica-during-the-rollout-that-removes-a-provider-keeps-its-synchronized-groups) | the removal of login providers at start | `internal/app/migrate_declared.go:60` | agreed [V] |
-| [H-328](../../security/login-and-sessions.md#h-328--well-formed-random-session-cookies-each-cost-an-indexed-query-and-are-not-counted-as-failed-credentials) | the session branch of the stage and the throttle | `internal/auth/stage.go:649-655` (no count on `ErrInvalid`), `:541` (the throttle on tokens only) | agreed [V] |
+| H-93, closed by GAP-9 | the binary default and the password file | `internal/config/login.go:396`, `internal/auth/oidc/breakglass.go:106-107` | agreed [V] |
+| H-3593, closed by GAP-9 | the session's idle deadline | `internal/auth/session/store.go:288-300` | agreed [V] |
+| H-2588, closed by GAP-9 | the security key's counter | `internal/auth/oidc/securitykey.go:136-138` | agreed [V] |
+| H-2521, closed by GAP-9 | the removal of login providers at start | `internal/app/migrate_declared.go:60` | agreed [V] |
+| H-328, closed by GAP-9 | the session branch of the stage and the throttle | `internal/auth/stage.go:649-655` (no count on `ErrInvalid`), `:541` (the throttle on tokens only) | agreed [V] |
 | H-3742, closed by GAP-6 | the copy's charge and the job's caller | `internal/files/copy.go:446-450`, `:723`; `internal/api/v1/copy_api.go:88` | agreed: the job's caller carries no charge [V] |
 | H-3003, closed by GAP-10 | the download grant | `internal/auth/downloadgrant/grant.go:208-215` | agreed [V] |
 | H-2720, closed by SRF-LOGINNAMES-1 | npm's routes | `internal/formats/npm/routes.go:107-113` | agreed; where the `404` is answered is not traced (GAP-10's first step) [V] |
