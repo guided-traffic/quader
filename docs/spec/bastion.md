@@ -1940,6 +1940,9 @@ age of its last confirmation, which the pages show; the package answers below ke
     entry that a `content` entry of the feed (which the link still reads while it can) names, received after `validatedAt − 15 s`,
     is not served: the grace period extends an answer, never past a withdrawal (Q-BAS-122);
   - a token the Bastion has not seen, and a miss, get `503 unavailable` with `Retry-After: 30`;
+  - a credential whose kept answer is `invalid` gets the Bastion's own `401` with the challenge on every read, the version check, the
+    token service and the catalog of the registry included, while rule 1, extended by `grace_period`, lets that answer stand; after it, `503`
+    like a token the Bastion has not seen ([Q-BAS-37520](#q-bas-37520--an-outage-keeps-the-refusal-of-a-credential-that-was-rejected-before-it));
   - after the grace period of every answer has passed, at the latest `answers.period + grace_period` after unreachability began,
     the replica serves nothing: every read answers `503`.
 - Download events are buffered (R-BAS-039). `quader_bastion_main_reachable` is 0 and
@@ -3850,7 +3853,8 @@ repository ([Q-BAS-165](#q-bas-165--the-registry-root-is-a-path-family-of-the-ba
   credential so (Q-OCI-20), whatever is `public`; with a credential it is forwarded and `pass`.
 - **A rejected credential.** The version check, the token service and the catalog forward a credential unless its kept answer is `invalid`;
   such a one gets the Bastion's own `401` for the answer period, as on every read (R-BAS-036,
-  [Q-BAS-599](#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too)).
+  [Q-BAS-599](#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too)), and for the grace period too while the
+  main installation is unreachable (R-BAS-027).
   A rejected registry token says nothing about the Quader token the client signs in with next: each has a key of its own.
 - **The token service** ([Q-BAS-166](#q-bas-166--the-token-service-at-a-bastion-is-the-main-installations-reached-by-a-forward)). `GET`
   and `POST /v2/_token` are forwarded with the caller's credential to the main installation's token service, which issues the registry
@@ -19455,7 +19459,8 @@ behind it whose token the Bastion had not seen got `429`.
 **Choice:** (a) in each of the three. The owner's rule is that widening a right may take the period
 ([Q-BAS-8](#q-bas-8--answers-are-kept-for-a-period-and-a-revocation-feed-drops-them-within-seconds)), and R-BAS-020 gives a refused caller one
 request per period; no decision exempted the core routes. No artifact is refused that was served. While the main installation is
-unreachable the grace period extends a kept `invalid` like every answer.
+unreachable the grace period extends a kept `invalid` like every answer
+([Q-BAS-37520](#q-bas-37520--an-outage-keeps-the-refusal-of-a-credential-that-was-rejected-before-it)).
 
 Measured once with real clients, a main installation and one Bastion replica as processes, all clients behind one address (2026-12-24)
 [V], requests forwarded to the main installation:
@@ -20054,6 +20059,31 @@ member the caller may not read the coordinate in, as the virtual engine does, an
 **Applied in the spec:** R-BAS-086, H-1383; code: `plannedReads` and `plannedShapes` of
 [checks_planned.go](../../internal/formats/formattest/checks_planned.go), `virtualOf` and `memberResolver` of [members.go](../../internal/formats/formattest/members.go). Test: `TestR_BAS_086_KitCheck21`; every
 format's conformance test.
+
+### Q-BAS-37520 · An outage keeps the refusal of a credential that was rejected before it
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-GRACEINVALID-1) — selected from the options below; it stands until
+the owner objects. It states what [Q-BAS-599](#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too) left to its last
+sentence.
+
+Context: R-BAS-027 said what an outage does to answers that allow something, not to one that refuses.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The kept `401` through the grace period, on every read and the registry's sign-in routes (chosen; what the code does) | The last word of the main installation on that credential, and one answer on every route; the person learns that the credential is the problem; no request | A credential that became valid just before the outage reads "not valid" for up to both periods; nothing could ask for it either way |
+| (b) `503` on the three sign-in routes | A sign-in is where a repaired credential would show | It cannot show during an outage; sign-in and read, `GET` and `POST` of the token service, would differ |
+| (c) No grace period for a rejection | The grace period keeps serving, it does not keep refusing | A wrong password looks like an outage for the rest of it, also to a pipeline that tries again on `503` |
+
+**Choice:** (a).
+
+| While unreachable | A credential rejected before | A credential the Bastion has not seen |
+|---|---|---|
+| Within the answer period and the grace period | `401 invalid_token` with the challenge | `503 unavailable`, `Retry-After: 30` |
+| After them | `503 unavailable` | `503 unavailable` |
+
+The failed-authentication timeout of an address stands before the outage: a credential not seen gets its `429` there.
+
+**Applied in the spec:** R-BAS-027, R-BAS-051. No code changed.
 
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 

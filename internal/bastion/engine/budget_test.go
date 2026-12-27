@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -383,6 +384,65 @@ func TestR_BAS_036_ARejectedCredentialIsRefusedOnTheRegistrysCoreRoutes(t *testi
 				}
 			})
 		}
+	}
+}
+
+// TestR_BAS_027_ARejectedCredentialKeepsItsRefusalAtTheRegistrysSignInWhileTheMainInstallationIsUnreachable: past the answer period and
+// inside the grace period a credential the main installation rejected before is still told so on every core route and by both forms of a
+// sign-in, without a request; one the Bastion has not seen gets 503, and after the grace period both do. Back in reach, the credential is
+// asked again.
+func TestR_BAS_027_ARejectedCredentialKeepsItsRefusalAtTheRegistrysSignInWhileTheMainInstallationIsUnreachable(t *testing.T) {
+	for _, path := range coreRoutes {
+		t.Run(path, func(t *testing.T) {
+			s := coreSite(t, nil)
+			first := s.get(path, "Authorization", basicOf(s.bad))
+			if first.Code != http.StatusUnauthorized || s.main.count() != 1 || s.guard.failedCount() != 1 {
+				t.Fatalf("the rejection: %d, %d requests, %d failed authentications", first.Code, s.main.count(), s.guard.failedCount())
+			}
+			// ask sends the token by GET, by HEAD and, at the token service, by the form, and wants one answer of all, no request and
+			// no failed authentication.
+			ask := func(when, tok string, status int, header, value string) {
+				t.Helper()
+				answers := map[string]*httptest.ResponseRecorder{
+					http.MethodGet:  s.get(path, "Authorization", basicOf(tok)),
+					http.MethodHead: s.do(http.MethodHead, path, nil, "Authorization", basicOf(tok)),
+				}
+				if path == tokenForm {
+					form := url.Values{"grant_type": {"password"}, "username": {"u"}, "password": {tok}}.Encode()
+					answers[http.MethodPost] = s.do(http.MethodPost, path, strings.NewReader(form), "Content-Type", "application/x-www-form-urlencoded")
+				}
+				for method, w := range answers {
+					if w.Code != status || w.Header().Get(header) != value {
+						t.Errorf("%s, %s: %d with %s %q, want %d with %q", when, method, w.Code, header, w.Header().Get(header), status, value)
+					}
+				}
+				if s.main.count() != 1 || s.guard.failedCount() != 1 {
+					t.Errorf("%s: %d requests, %d failed authentications, want 1 and 1", when, s.main.count(), s.guard.failedCount())
+				}
+			}
+			unseen, challenge := newToken(t, "pat"), first.Header().Get("Www-Authenticate")
+			s.setUnreachable(true)
+			s.clock.advance(s.cfg.Bastion.Answers.Period + time.Minute)
+			ask("the rejected credential in the grace period", s.bad, http.StatusUnauthorized, "Www-Authenticate", challenge)
+			ask("a credential not seen", unseen, http.StatusServiceUnavailable, "Retry-After", "30")
+			timeout := func(v guard.Verdict) {
+				s.guard.mu.Lock()
+				defer s.guard.mu.Unlock()
+				s.guard.timeout = v
+			}
+			// The timeout of the address stands before the outage, as while the main installation is reachable.
+			timeout(guard.Verdict{Status: http.StatusTooManyRequests, Code: iface.CodeAuthTimeout, RetryAfter: time.Second, Reason: metrics.RefusedAuthTimeout})
+			ask("the rejected credential in the timeout", s.bad, http.StatusUnauthorized, "Www-Authenticate", challenge)
+			ask("a credential not seen in the timeout", unseen, http.StatusTooManyRequests, "Retry-After", "1")
+			timeout(guard.Allow())
+			s.clock.advance(s.cfg.Bastion.Answers.GracePeriod)
+			ask("the rejected credential after the grace period", s.bad, http.StatusServiceUnavailable, "Retry-After", "30")
+
+			s.setUnreachable(false)
+			if w := s.get(path, "Authorization", basicOf(s.bad)); w.Code != http.StatusUnauthorized || s.main.count() != 2 || s.guard.failedCount() != 2 {
+				t.Fatalf("back in reach: %d, %d requests, %d failed authentications, want 401, 2 and 2", w.Code, s.main.count(), s.guard.failedCount())
+			}
+		})
 	}
 }
 

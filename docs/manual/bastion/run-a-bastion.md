@@ -51,7 +51,8 @@ secrets:
 
 A replica serves cached artifacts and metadata to callers whose token it has checked, for the answer period plus the grace period
 (`bastion.answers.period`, `bastion.answers.grace_period` in [configuration](../reference/configuration.md#bastion)). A token it has not
-seen, and anything not cached, gets `503` with `Retry-After: 30`. After both periods every read answers `503`.
+seen, and anything not cached, gets `503` with `Retry-After: 30`; one that was rejected before keeps its `401`. After both periods every
+read answers `503`.
 
 The replicas keep their counts of downloads and usage meanwhile and report them afterwards. A replica that crashes loses its counts; the
 [cleanup rules](../administer/cleanup-rules.md#with-a-bastion) are told so and hold back.

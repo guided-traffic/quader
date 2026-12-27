@@ -8042,3 +8042,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. A format to come adds its own cases once more, 6 ms on average (40 ms in the race build), and at most one read of `Planned` per route its
 cases do not serve through a virtual repository.
+
+## 404. What the refusal of a rejected credential during an outage adds (SRF-GRACEINVALID-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | `TestR_BAS_027_ARejectedCredentialKeepsItsRefusalAtTheRegistrysSignInWhileTheMainInstallationIsUnreachable` (three routes) | 0.02 s with the race detector | none | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the routes are the registry root's, whatever the format.

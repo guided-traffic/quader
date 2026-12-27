@@ -19118,10 +19118,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-522 questions on [spec/bastion.md](spec/bastion.md).
+523 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 522 questions</summary>
+<summary>Q-BAS: 523 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19647,6 +19647,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-22830](spec/bastion.md#q-bas-22830--the-marking-of-a-link-names-its-creator) | The marking of a link names its creator | Decided by the development agent on 2026-12-27 | (a) The subject is `link=<link ID>; principal=<creator>`, and the kept answers carry the creator | — |
 | [Q-BAS-30160](spec/bastion.md#q-bas-30160--a-running-replica-keeps-a-marker-in-the-cache-backend-and-one-nobody-renews-reports-a-loss) | A running replica keeps a marker in the cache backend, and one nobody renews reports a loss | Decided by the development agent on 2026-12-27 | (a) An empty marker per start in the cache backend, renewed every minute, removed by the drain that kept the count; who finds one left over reports a loss | [ADR-332](#adr-332--cleanup-rules-one-engine-over-every-formats-versions) |
 | [Q-BAS-30161](spec/bastion.md#q-bas-30161--a-usage-report-is-numbered-and-the-main-installation-takes-each-number-once) | A usage report is numbered, and the main installation takes each number once | Decided by the development agent on 2026-12-27 | (a) Each start of a replica is a stream, its reports are numbered and sent strictly in order; the main installation keeps the last number per stream | — |
+| [Q-BAS-37520](spec/bastion.md#q-bas-37520--an-outage-keeps-the-refusal-of-a-credential-that-was-rejected-before-it) | An outage keeps the refusal of a credential that was rejected before it | Decided by the development agent on 2026-12-27 | (a) The kept `401` through the grace period, on every read and the registry's sign-in routes (chosen; what the code does) | — |
 
 </details>
 
