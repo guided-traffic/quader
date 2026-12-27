@@ -195,7 +195,7 @@ func (f *fetcher) run(ctx context.Context) flightResult {
 		}
 	}
 	if err := f.discover(ctx); err != nil {
-		if errors.Is(err, blob.ErrSpoolShare) {
+		if ownShare(err) {
 			return f.shareHeld(err)
 		}
 		return resultOf(err)
@@ -243,6 +243,9 @@ func (f *fetcher) run(ctx context.Context) flightResult {
 		if ctx, hold, err = e.acquireSlot(ctx, rq, f.fl); err != nil {
 			// The queue timed out, or every waiter left (R-REPO-026): nothing was sent (R-LIM-022).
 			f.admitted.NotSent(context.WithoutCancel(ctx))
+			if ownShare(err) {
+				return f.shareHeld(err)
+			}
 			return resultOf(err)
 		}
 		defer hold.release()
@@ -335,8 +338,8 @@ func (f *fetcher) inSlot(ctx context.Context) flightResult {
 	return f.respond(ctx, resp, idle)
 }
 
-// acquireSlot takes the fetch slot of the request (R-REPO-040, R-REPO-055): a client's from the clients' queue, with the
-// queue wait observed; a mirror's background slot, at most the background share of the repository, under a context that
+// acquireSlot takes the fetch slot of the request (R-REPO-040, R-REPO-055): a client's from the clients' queue, within its
+// caller's part, with the queue wait observed; a mirror's background slot, at most the background share of the repository, under a context that
 // a client's pre-emption cancels. The returned context is the one the fetch runs under; the hold's wait is how long the fetch
 // waited.
 func (e *Engine) acquireSlot(ctx context.Context, rq Request, fl *flight) (context.Context, *slotHold, error) {
@@ -350,8 +353,7 @@ func (e *Engine) acquireSlot(ctx context.Context, rq Request, fl *flight) (conte
 		// A follower of this replica that joins the fetch's flight keeps it from being pre-empted (R-REPO-055).
 		return e.slots.acquireBackgroundJoined(ctx, rem.id, budget, ceiling, func() bool { return fl.joined.Load() > 0 }, rq.IgnoresYield)
 	}
-	hold, wait, err := e.slots.acquire(ctx, rem.id, budget, e.o.Config.QueueTimeout())
-	e.m.queueWait.WithLabelValues(rem.Repo.Name.String()).Observe(wait.Seconds())
+	hold, err := e.clientSlot(ctx, rem, slotAsk{caller: rq.Caller.SpoolKey, contested: fl.contest.others()})
 	return ctx, hold, err
 }
 
@@ -896,7 +898,7 @@ func (f *fetcher) spool(ctx context.Context, body io.Reader, contentLength int64
 	return f.e.o.Items.Spool(ctx, body, items.IngestOptions{ContentLength: contentLength, Caller: f.rq.spoolKey(), Fill: true})
 }
 
-// shareHeld ends a fetch whose caller's bodies hold their share of the spool (storage.md R-STOR-004). The refusal is the leader's own, as
+// shareHeld ends a fetch whose caller's other requests hold a share of the caller's own ([ownShare]). The refusal is the leader's own, as
 // step 9a's is: whoever waited for the flight fetches for itself, on its own share.
 func (f *fetcher) shareHeld(err error) flightResult {
 	f.st.share = err

@@ -24,9 +24,9 @@ type fetchResult struct {
 	err    error
 }
 
-// startFetch sends a client GET without failing the test from the goroutine; the answer arrives on the channel. It waits as long as
-// the stub may hold a tarball.
-func (r *rig) startFetch(rep *testenv.Replica, path string, out chan<- fetchResult) {
+// startFetch sends a client GET with the token, without failing the test from the goroutine; the answer arrives on the channel. It
+// waits as long as the stub may hold a tarball.
+func (r *rig) startFetch(rep *testenv.Replica, token, path string, out chan<- fetchResult) {
 	go func() {
 		res := fetchResult{path: path}
 		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+rep.Addr("default")+"/api/"+r.format+"/"+testenv.DefaultProject+"/"+repoKey+"/"+path, nil)
@@ -36,7 +36,7 @@ func (r *rig) startFetch(rep *testenv.Replica, path string, out chan<- fetchResu
 			return
 		}
 		req.Host = testenv.DefaultHost
-		req.Header.Set("Authorization", "Bearer "+r.reader)
+		req.Header.Set("Authorization", "Bearer "+token)
 		client := http.Client{Transport: testenv.Client.Transport, Timeout: holdBound}
 		resp, err := client.Do(req)
 		if err != nil {
@@ -82,11 +82,13 @@ func TestR_REPO_055_AClientFetchThatHasToWaitPreemptsThePassOfAnotherProcess(t *
 	r.pass(run)
 	testenv.WaitFor(t, "the pass to have two background fetches at the stub", passWithin, func() bool { return r.traf.inflight() >= share })
 
+	// Two callers, since one holds six of the eight slots at most (R-REPO-040).
+	callers := []string{r.reader, r.second}
 	results := make(chan fetchResult, clients)
 	t.Run("R-REPO-055 eight client fetches take the client-serving replica's eight slots beside the pass's two fetches", func(t *testing.T) {
 		r := r.at(t)
 		for i := range slots {
-			r.startFetch(web, tarballPath(fmt.Sprintf("@acme/c%03d", i), "1.0.0"), results)
+			r.startFetch(web, callers[i%len(callers)], tarballPath(fmt.Sprintf("@acme/c%03d", i), "1.0.0"), results)
 		}
 		// Nothing is let go, so a fetch that found no slot would not arrive, and it would have pre-empted the pass.
 		testenv.WaitFor(t, "the eight client fetches to reach the stub", passWithin, func() bool { return r.traf.inflight() >= share+slots })
@@ -103,7 +105,7 @@ func TestR_REPO_055_AClientFetchThatHasToWaitPreemptsThePassOfAnotherProcess(t *
 	t.Run("R-REPO-055 a ninth waits, the process that runs the pass pre-empts both background fetches and starts none while the clients press", func(t *testing.T) {
 		r := r.at(t)
 		start := time.Now()
-		r.startFetch(web, ninth, results)
+		r.startFetch(web, r.second, ninth, results)
 		testenv.WaitFor(t, "the pass's process to pre-empt the background fetches", passWithin, func() bool { return preempted(r) >= share })
 		testenv.WaitFor(t, "the stub to have the eight client fetches alone", passWithin, func() bool { return r.traf.inflight() <= slots })
 		t.Logf("both background fetches ended %s after the ninth client fetch began", time.Since(start).Round(time.Millisecond))

@@ -5086,6 +5086,24 @@ Priority: **MVP** · Covers: quader-only
 - Pass-through queries (a forwarded search, R-ARCH-013 step 6) take their slots within the replica's limit and the repository's
   share, and hold at most a quarter of that share at a time, `max(1, floor(share ÷ 4))`: 16 with the defaults on one replica, 5 on
   each of three. A search host that stalls therefore leaves the downloads three quarters of the share (Q-REPO-498).
+- **One caller's part** ([Q-REPO-38290](#q-repo-38290--the-client-fetches-of-one-caller-hold-a-part-of-a-repositorys-fetches-and-of-the-replicas-slots)). The client fetches of one caller hold at most
+  `max(1, floor(limit × proxy.max_caller_fetch_percent ÷ 100))` of each of the two limits above: 48 of a repository's 64 and 192 of the
+  replica's 256 with the defaults. The part of a repository's share ends with the exchange, the part of the replica's slots with the
+  fetch. The caller is the one of the spool's share ([Q-REPO-38310](#q-repo-38310--a-callers-part-counts-under-the-key-of-its-spool-share)); a background fetch, an
+  upstream test and the installation's own reads count on nobody. At a share of one slot the part is the whole share. What stays open is
+  [H-5150](#h-5150--a-callers-part-of-the-fetch-slots-is-each-replicas-own).
+
+  | A fetch beyond its caller's part | |
+  |---|---|
+  | waits | as at a full share, up to `proxy.queue_timeout_seconds`, until one of its caller's fetches ends |
+  | disturbs nobody | it pre-empts no background fetch, holds none back and raises no `mirror_yield` (R-REPO-055) |
+  | gives way | when another caller waits for the same file: `503` at once with `Retry-After: 1`, and the other caller's request fetches it ([Q-REPO-38330](#q-repo-38330--a-fetch-that-waits-for-its-callers-part-gives-way-to-another-caller)) |
+  | times out | `503 fetch_queue_timeout`, `Retry-After: 5`, with a sentence that names the caller's own share and the setting; a document is served from its stored copy ([Q-REPO-38320](#q-repo-38320--a-fetch-beyond-its-callers-part-ends-as-503-fetch_queue_timeout-with-its-own-sentence)) |
+
+  Either `503` is Quader's own and the request's own: nothing counts toward the circuit, no negative entry and no failed download is
+  written, the upstream request of R-LIM-022 is given back, and another caller's request that waited for the file fetches it itself.
+- **No slot is held for a client that reads a file from the spool.** A body that lies whole there, one a remote passes through (R-REPO-044)
+  or one the object store did not take, is written after the fetch gave its slot back.
 
 Configuration:
 
@@ -5094,6 +5112,7 @@ proxy:
   max_artifact_bytes: 10737418240 # default (proposed), 10 GiB
   max_metadata_bytes: 268435456   # default (proposed), 256 MiB
   max_concurrent_fetches: 256     # default (proposed), per replica
+  max_caller_fetch_percent: 75    # default; 1 to 100, 100 sets no part
   queue_timeout_seconds: 10       # default (proposed)
 ```
 
@@ -5122,6 +5141,11 @@ Acceptance criteria:
 - With `proxy.max_concurrent_fetches: 16` (a share of 4), a second query of the repository waits while one is held, does not count as
   a waiting download, and three downloads take the rest of the share at once
   (`TestR_REPO_040_QueriesHoldAtMostAQuarterOfTheRepositorysShare`).
+- A caller's fetch beyond its part waits while another caller's gets a slot at once, takes the slot of the next fetch of its caller that ends,
+  and disturbs no background fetch (`TestR_REPO_040_OneCallersFetchesHoldAPartOfTheSlots`); where another caller asks for the same file, the
+  other gets it and the first reads the `503` (`TestR_REPO_040_ACallerAtItsPartDelaysNoOtherCallersFile`).
+- On a replica of one slot, a client that takes nothing of a file that lies in the spool does not keep the next fetch from its slot
+  (`TestR_REPO_040_AFileThatLiesInTheSpoolIsWrittenToItsClientWithoutASlot`).
 - Seven requests one after another for a file Quader refuses reach the upstream once where the class is `content_refused` or `bound`, twice
   where it is `integrity`, `upstream_invalid` or `upstream_unexpected`, and record as many failed downloads
   (`TestR_REPO_040_AFileQuaderRefusedIsNotFetchedAtEveryRequest`); a changed setting, another announced digest, an invalidation of the
@@ -5324,7 +5348,8 @@ sequenceDiagram
    they need; a batch that names no flight does nothing
    ([Q-ARCH-1299](architecture.md#q-arch-1299--a-batch-of-signals-too-large-for-one-message-is-sent-as-several)). A take-over opens no yield window and pre-empts no other background fetch
    ([Q-REPO-604](#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window)): the client waits for no slot, and its own
-   fetch takes one as any client fetch does, raising `mirror_yield` if it has to wait (R-REPO-055). A background
+   fetch takes one as any client fetch does, raising `mirror_yield` if it has to wait (R-REPO-055). A client whose caller holds its part of
+   the fetch slots (R-REPO-040) takes nothing over: its own fetch would find no slot, so it waits for the background fetch. A background
    fetch past its exchange (Q-REPO-235) is not pre-empted; a client then waits for its commit
    ([H-2927](#h-2927--a-client-waits-without-a-byte-for-an-artifact-another-client-is-fetching-or-any-fetch-is-committing)).
 
@@ -5562,7 +5587,8 @@ in the section **Cache** of a remote's settings ([api-and-ui.md](api-and-ui.md) 
   queues none of its images (Q-REPO-617).
 - The body streams through a hash, without the spool or the object store; a range or a conditional request is answered with the whole
   body, `200`, and `Cache-Status` reads `fwd=uri-miss; fwd-status=200; detail=pass-through`
-  ([Q-REPO-597](#q-repo-597--an-artifact-passed-through-streams-through-a-hash-and-answers-a-range-whole)).
+  ([Q-REPO-597](#q-repo-597--an-artifact-passed-through-streams-through-a-hash-and-answers-a-range-whole)). A streamed body holds its fetch
+  slot until it ends, one that was spooled first gives it back before its client reads (R-REPO-040).
 - An item stored before the switch is still served from the store; a lost one is passed through, not filled again.
 - A body its client received whole is an `artifact.downloaded` of the audit trail and counts on no item
   ([Q-REPO-605](#q-repo-605--a-body-a-remote-delivers-without-storing-it-is-a-download-of-the-audit-trail)).
@@ -6497,7 +6523,8 @@ budget (`limits.maxConcurrentFetches`, R-REPO-040, Q-REPO-8, Q-REPO-97), and cli
   `mirror`, such as role `all`), a background
   fetch starts only while no client fetch of the repository waits for a slot, and a client fetch that finds no free slot
   pre-empts the youngest background fetch of the same repository, or of any repository when the replica's limit is the
-  one exhausted, and takes its slot at once.
+  one exhausted, and takes its slot at once. A client fetch that waits for a share of its own, its caller's part or the queries' (R-REPO-040),
+  does none of this, and raises no signal.
 - **Pre-emption across replicas.** A client-serving replica whose client fetch of repository R has to wait for a slot raises the
   signal `mirror_yield` with R's id, at most once per second per repository ([architecture.md](architecture.md) R-ARCH-018,
   Q-ARCH-286). Every process that runs background fetches of R, the sender included, pre-empts those that no client of its own
@@ -6929,6 +6956,7 @@ L covers the name) is not counted (Q-REPO-115).
 | `quader_flight_lock_bypass_total` | counter | `reason`: `valkey_unavailable` ([architecture.md](architecture.md) R-ARCH-033, which defines the metric), `wait_timeout` and `draining` (R-REPO-026). Until 2026-10-28 this row was `quader_remote_lock_fallbacks_total`, for the exhausted lock pool. |
 | `quader_remote_source_network_unavailable_total` | counter | `repo` (R-REPO-024: the replica has no address in `sourceNetwork`) |
 | `quader_remote_fetch_queue_wait_seconds` | histogram | `repo` |
+| `quader_remote_fetch_slot_refusals_total` | counter | `repo`, `bound`: what was short when the queue answered `503 fetch_queue_timeout` (R-REPO-040): `replica`, `repository` (its share, or its queries' part of it), `caller` (the caller's part alone) |
 | `quader_remote_paced_requests_total` | counter | `repo`, `outcome` (`admitted`, `waited`, `stale`, `refused`, `deferred`; R-REPO-3270) |
 | `quader_remote_pace_wait_seconds` | histogram | `repo`; the waits of the outcome `waited` |
 | `quader_remote_integrity_failures_total` | counter | `repo`, `reason` (`mismatch`, `missing`, `digest_changed`) |
@@ -16833,9 +16861,113 @@ first client has no other early source than the fetch.
 | (c) A caller's share of a repository's fetch slots | Bounds it for one caller | A bound, not an end; it concerns every fetch and is decided on its own |
 | (d) A bounded window of the spool, then the stored file | Ends it | Large; see Q-REPO-31350 option (b) |
 
-**Choice:** (a). (c) and (d) stay open to be built.
+**Choice:** (a). (c) is built since ([Q-REPO-38290](#q-repo-38290--the-client-fetches-of-one-caller-hold-a-part-of-a-repositorys-fetches-and-of-the-replicas-slots)); (d) stays
+open to be built.
 
 **Applied in the spec:** H-5145.
+
+### Q-REPO-38290 · The client fetches of one caller hold a part of a repository's fetches and of the replica's slots
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-FETCHSLOTSHARE-1) — selected from the options below; it
+stands until the owner objects. **Built:** `slots.callerShort` and `Engine.clientSlot` of
+[proxy/caller_slots.go](../../internal/proxy/caller_slots.go), `slots.acquireFor` of [proxy/slots.go](../../internal/proxy/slots.go).
+Tests: the acceptance criteria of R-REPO-040 on one caller's part.
+
+Context: the slots counted the replica, the repository, its background fetches and its queries, and no caller. A staged file and a file
+passed through are fetched at their client's pace, so one caller's downloads could keep everyone else's from a remote.
+
+| Option | For | Against |
+|---|---|---|
+| (A) A part per caller of every client fetch, counted where the slot is taken and in its two parts; beyond it the fetch waits (chosen) | One more count where three are kept; it bounds what a client paces and what Quader paces; nothing fails at once | A caller with more long fetches than its part waits where it did not; several callers together still fill a share |
+| (B) A part of the replica's slots only | One number | A repository's share is a quarter of the replica's: one caller could still hold all of it |
+| (C) A part of the fetches a client paces | Small packages never meet it | Which fetch that is shows only after the slot is taken and the request sent |
+| (D) None | Nothing to build | The state above |
+| (E) Refuse at once beyond the part | No queue | Clients that open a connection per package would fail where they are served in turn |
+
+**Choice:** (A), per replica and in memory as the slots themselves, so it holds while Valkey is unavailable. A body that lies whole in the
+spool needs no part of it: its fetch gives the slot back before its client reads, and the spool's share of the caller counts it (R-STOR-004).
+
+**Applied in the spec:** R-REPO-040, R-REPO-044, R-REPO-055, R-REPO-078, H-5145, H-5150.
+
+### Q-REPO-38300 · One caller's part is three quarters, and a setting
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-FETCHSLOTSHARE-1) — selected from the options below; it
+stands until the owner objects. **Built:** `proxy.max_caller_fetch_percent` of [config/outbound.go](../../internal/config/outbound.go),
+`slots.callerPart`. Test: `TestR_REPO_040_OneCallersFetchesHoldAPartOfTheSlots`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 75 %, a setting (chosen) | On one replica every client of R-LIM-041 that fetches large files stays within it; a quarter is left, the fraction R-REPO-040 uses already | One caller still holds most of a share |
+| (b) 50 %, as the spool's share | Half is left | Ordinary installs wait more often |
+| (c) All but a fixed reserve | The most generous | At a small share the reserve is the share |
+| (d) A count | Plain | It would have to follow the replica count and the budget |
+
+**Choice:** (a). With the defaults:
+
+| Replicas | A repository's share on each | One caller | Left for the others |
+|---|---|---|---|
+| 1 | 64 | 48 | 16 |
+| 2 | 32 | 24 | 8 |
+| 3 | 22 | 16 | 6 |
+| 4 | 16 | 12 | 4 |
+| 8 | 8 | 6 | 2 |
+| 32 | 2 | 1 | 1 |
+| 64 | 1 | 1 | none |
+
+**Applied in the spec:** R-REPO-040.
+
+### Q-REPO-38310 · A caller's part counts under the key of its spool share
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-FETCHSLOTSHARE-1) — selected from the options below; it
+stands until the owner objects. **Built:** `CallerFacts.SpoolKey` of [proxy/types.go](../../internal/proxy/types.go), `queryCaller` of
+[formathost/query.go](../../internal/formathost/query.go). Tests: `TestR_STOR_004_ACallersFetchesCountUnderTheKeyOfItsUploads`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The spool's key: a user, a service account, a CI job, an anonymous client's address prefix (chosen) | The request carries it already; both shares name the same caller | The staged fills count under another key |
+| (b) The staged fills' key, whom the limits charge | One key with those | All jobs of one CI project would share one part |
+
+**Choice:** (a). A pass-through query counts under it too; work done for a background download counts on nobody, whoever started it.
+
+**Applied in the spec:** R-REPO-040.
+
+### Q-REPO-38320 · A fetch beyond its caller's part ends as `503 fetch_queue_timeout` with its own sentence
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-FETCHSLOTSHARE-1) — selected from the options below; it
+stands until the owner objects. **Built:** `slotRefusal.answer` of [proxy/caller_slots.go](../../internal/proxy/caller_slots.go), the code's
+description in [errs/codes.go](../../internal/errs/codes.go). Tests: those of Q-REPO-38290.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The queue's code; the sentence names the caller's own share, the metric's label tells the causes apart (chosen) | The same event, a wait for a slot that ran out, and Quader's own (R-UI-299) | One code, two causes |
+| (b) `429 too_many_parallel_transfers` | "Your own doing" | That code names a figure of the caller's limits, which was not reached |
+| (c) A code of its own | A script tells them apart | One more code for what the sentence says |
+
+**Choice:** (a). The refusal is the leader's own, as that of the spool's share. A request of the same caller that waited for the same file
+has waited as long for the same part and gets the same answer; another caller's fetches for itself.
+
+**Applied in the spec:** R-REPO-040.
+
+### Q-REPO-38330 · A fetch that waits for its caller's part gives way to another caller
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-FETCHSLOTSHARE-1) — selected from the options below; it
+stands until the owner objects. **Built:** `contest` of [proxy/caller_slots.go](../../internal/proxy/caller_slots.go), joined in `collapse` and
+`queryOnce`. Tests: `TestR_REPO_040_ACallerAtItsPartDelaysNoOtherCallersFile`,
+`TestR_REPO_040_AQueryRefusedForItsCallersPartIsNoAnswerForAnother`.
+
+Context: a fetch waits for its slot inside its flight, so whoever asks for the same file would wait for a share that is not theirs.
+
+| Option | For | Against |
+|---|---|---|
+| (a) It ends at once when another caller waits for the file, who then fetches it (chosen) | One mark on the flight | Its client reads a `503` where a longer wait would have been served |
+| (b) It hands the lead over and waits as a follower | Nobody is refused | A new state of the flights |
+| (c) The part is taken before the flight | No wait inside a flight | A request that waits for another replica's fetch would hold its caller's part |
+| (d) The other caller waits too | Nothing to build | One caller's wait would delay another's file |
+
+**Choice:** (a). It gives way only where its caller's part alone is short: at a full share the other caller would wait as well. A flight on
+another replica is not seen (H-5150).
+
+**Applied in the spec:** R-REPO-040, H-5150.
 
 ## What this does not cover
 
@@ -17085,14 +17217,30 @@ it is staged ([storage.md](storage.md) R-STOR-118), and the fetch writes it to i
 
 | Held until that client has its answer | Bounded by |
 |---|---|
-| a fetch slot of the replica and one of the repository's share (R-REPO-040), and the upstream connection | a client that takes no write within a minute is dropped, and the fetch goes on without it |
+| a fetch slot of the replica and one of the repository's share (R-REPO-040), and the upstream connection | the caller's part of both ([H-5150](#h-5150--a-callers-part-of-the-fetch-slots-is-each-replicas-own)); a client that takes no write within a minute is dropped, and the fetch goes on without it |
 | the fill's room among the staged fills (R-STOR-118) | the caller's share of that room |
 | everyone else who asks for the file, until its commit ([H-2927](#h-2927--a-client-waits-without-a-byte-for-an-artifact-another-client-is-fetching-or-any-fetch-is-committing)) | the caller's parallel transfers ([usage-and-limits.md](usage-and-limits.md) R-LIM-024) |
 
 An upstream may end a transfer that slow: the fetch then fails for those who wait, does not count toward the circuit
 ([Q-REPO-31370](#q-repo-31370--a-transfer-its-own-client-slowed-does-not-count-toward-the-circuit)), and the next one continues the stage.
 What makes it real: a large image layer or a model file, first asked for over a slow line. What would end it: the early readers of a staged
-file read a bounded window of the spool and go on from the stored file after the commit. A caller's share of a repository's fetch slots
-would bound it for one caller. A remote that stores nothing (R-REPO-044) passes each file on at the pace of its one client, by design; a
+file read a bounded window of the spool and go on from the stored file after the commit. A remote that stores nothing (R-REPO-044) passes each file on at the pace of its one client, by design; a
 file that is spooled is not concerned
 ([Q-REPO-31350](#q-repo-31350--a-spooled-file-is-fetched-at-the-upstreams-pace-and-every-client-reads-it-from-the-spool)).
+
+### H-5150 · A caller's part of the fetch slots is each replica's own
+
+Component: the fetch slots (R-REPO-040), [caller_slots.go](../../internal/proxy/caller_slots.go). Subject: the callers that may fetch through
+a remote. Live for every remote; one caller is bounded, and this stays:
+
+| What stays | Bounded by |
+|---|---|
+| a caller holds its part on every replica | the remote's `limits.maxConcurrentFetches`, divided among the replicas |
+| several callers together hold a repository's whole share | that share, at most a quarter of a replica's slots |
+| at a share of one slot, the part is the whole share | a larger budget of the remote, or fewer replicas |
+| a request on another replica waits for a fetch that itself waits for its caller's part | `proxy.queue_timeout_seconds` |
+| the first client of a staged file still paces its fetch ([H-5145](#h-5145--the-first-client-of-a-staged-fill-paces-it)) | the caller's part |
+
+What makes it real: many callers that fetch large files not yet cached at once.
+`quader_remote_fetch_slot_refusals_total{bound="repository"}` shows it. What would end the first and the fourth: a count over all replicas,
+which would need Valkey for every fetch; the last ends with H-5145.

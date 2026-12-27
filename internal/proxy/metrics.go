@@ -18,6 +18,7 @@ type metrics struct {
 	sourceNet    *prometheus.CounterVec
 	bypass       *prometheus.CounterVec
 	queueWait    *prometheus.HistogramVec
+	slotRefusals *prometheus.CounterVec
 	// The turns of the paced remotes (pace.go).
 	paced        *prometheus.CounterVec
 	paceWait     *prometheus.HistogramVec
@@ -72,6 +73,10 @@ func newMetrics(reg prometheus.Registerer) *metrics {
 			Help:    "Time a fetch waited for a free fetch slot.",
 			Buckets: []float64{.001, .01, .05, .1, .5, 1, 2.5, 5, 10},
 		}, []string{"repo"}),
+		slotRefusals: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "quader_remote_fetch_slot_refusals_total",
+			Help: "Fetches answered 503 fetch_queue_timeout, by what was short: the replica's slots (replica), the repository's share of them or its queries' (repository), or the caller's part alone (caller) (R-REPO-040).",
+		}, []string{"repo", "bound"}),
 		paced: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "quader_remote_paced_requests_total",
 			Help: "Upstream requests of a remote with limits.maxUpstreamRequestsPerMinute, by outcome: sent at once (admitted) or after a wait (waited); not sent, the client got the stored document (stale), 503 upstream_paced (refused), or the background request repeats later (deferred) (R-REPO-3270).",
@@ -128,7 +133,7 @@ func newMetrics(reg prometheus.Registerer) *metrics {
 	}
 	if reg != nil {
 		reg.MustRegister(m.takeovers, m.takeoverLost, m.stagedContinued, m.stagedRestarted, m.stagedResumedBytes, m.lookups, m.upstreamReqs, m.upstreamDur, m.upstreamUp, m.collapsed, m.sourceNet,
-			m.bypass, m.queueWait, m.paced, m.paceWait, m.integrity, m.egressDenied, m.fillRefused, m.tokens, m.stagedBytes, m.stagedRefuse)
+			m.bypass, m.queueWait, m.slotRefusals, m.paced, m.paceWait, m.integrity, m.egressDenied, m.fillRefused, m.tokens, m.stagedBytes, m.stagedRefuse)
 	}
 	for _, r := range []string{bypassValkey, bypassWaitTimeout, bypassDraining} {
 		m.bypass.WithLabelValues(r) // visible from the first scrape
@@ -155,6 +160,7 @@ func (m *metrics) forget(name string) {
 	m.collapsed.DeletePartialMatch(l)
 	m.sourceNet.DeletePartialMatch(l)
 	m.queueWait.DeletePartialMatch(l)
+	m.slotRefusals.DeletePartialMatch(l)
 	m.paced.DeletePartialMatch(l)
 	m.paceWait.DeletePartialMatch(l)
 	m.integrity.DeletePartialMatch(l)

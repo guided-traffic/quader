@@ -35,7 +35,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 
 | Not done | Instead |
 |---|---|
-| A fair share of a replica's fetch slots: a remote whose upstream answers slowly can hold them all, and the other remotes' uncached requests answer `503 fetch_queue_timeout` | — |
+| A caller's share of a remote's fetches over all replicas: it holds for each replica, and several callers together can use up what one remote fetches at a time | Raise the remote's `limits.maxConcurrentFetches`, or lower `config.proxy.max_caller_fetch_percent` |
 | An anonymous first fetch through a Bastion: what the remote has not cached is refused with `403 populate_not_permitted` | A mirror or a token ([Anonymous clients](../bastion/limits-and-blocking.md#anonymous-clients-and-remote-repositories)) |
 | A Debian package file Quader does not hold yet, whose delivery rules name versions, right after its upstream's index changed: `404` until a background job has parsed the index | Retry later |
 | Judging a Bastion's contact by the server's clock on its card: a browser more than about five minutes ahead says no replica has made contact beside **Connected** | Set the computer's clock |

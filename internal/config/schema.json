@@ -4398,6 +4398,14 @@
           "x-quader-minimum": "1KiB",
           "x-quader-type": "bytes"
         },
+        "max_caller_fetch_percent": {
+          "default": 75,
+          "description": "Share of the fetches a remote repository runs at its upstream on a replica, and of the replica's max_concurrent_fetches, that the requests of one caller hold (a user, a service account, a CI job, an anonymous client's address), at least one; a further one waits as at a full share; 100 sets no share (R-REPO-040).",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer",
+          "x-quader-env": "QUADER_PROXY_MAX_CALLER_FETCH_PERCENT"
+        },
         "max_concurrent_fetches": {
           "default": 256,
           "description": "Per replica: upstream fetches in flight over all remote repositories; one repository takes at most a quarter of them (R-REPO-040).",

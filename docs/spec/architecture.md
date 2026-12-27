@@ -13077,7 +13077,7 @@ Context: `performance.yml` had one concurrency group for the workflow, with `can
 | (b) One group per ref: `${{ github.workflow }}-${{ github.ref }}`, `cancel-in-progress: false` (chosen) | A branch dispatch runs beside main's run; each ref keeps one pending run | No run is replaced by another ref's run | More large legs can run at once, which the bound of each run does not cover |
 | (c) One group for the workflow, one for the large class | Runs queue behind each other | One at a time | Two hours or more, as Q-ARCH-325 option (d) |
 
-**Choice:** (b). **Rationale:** the coordinator of the closing run asked for it, and the cost is named: parallel branch dispatches add their own large legs, which the development agent coordinates when it starts them; the bound of Q-ARCH-431 holds per run. Verified: actionlint passes the file. Not verified on GitHub: that a branch dispatch runs beside main's run (the first such dispatch shows it). Revisit when a branch dispatch and a nightly on main overlap and the class starves again.
+**Choice:** (b). **Rationale:** the coordinator of the closing run asked for it, and the cost is named: parallel branch dispatches add their own large legs, which the development agent coordinates when it starts them; the bound of Q-ARCH-431 holds per run. Verified: actionlint passes the file. Seen on GitHub on 2026-12-27: a branch dispatch ran beside main's run (run 52100094756 beside the scheduled run 52084691232). Revisit when a branch dispatch and a nightly on main overlap and the class starves again.
 
 **Applied in the spec:** none (CI wiring). Code: [performance.yml](../../.github/workflows/performance.yml) (`concurrency`). Elsewhere: [releasing.md](../developer/releasing.md#ha-and-performance-nightly).
 

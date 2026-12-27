@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -116,6 +117,8 @@ type taker struct {
 	stalls bool
 	// takes, when set, lets no write return before it is closed: a client that reads nothing yet.
 	takes chan struct{}
+	// asked says that a write waits for takes.
+	asked atomic.Bool
 }
 
 func (w *taker) Header() http.Header { return w.header }
@@ -128,6 +131,7 @@ func (w *taker) WriteHeader(status int) {
 
 func (w *taker) Write(p []byte) (int, error) {
 	if w.takes != nil {
+		w.asked.Store(true)
 		<-w.takes
 	}
 	w.mu.Lock()

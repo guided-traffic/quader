@@ -93,7 +93,7 @@ func (f *fetcher) passStreamed(ctx context.Context, resp *http.Response, idle *a
 }
 
 // passSpooled reads the body into the spool, verifies and inspects it, and only then gives it to the client whole, with the length the
-// spool counted.
+// spool counted. Its slot goes back first: a client that reads slowly holds its share of the spool and no fetch (R-REPO-040).
 func (f *fetcher) passSpooled(ctx context.Context, resp *http.Response, idle *atomic.Bool) flightResult {
 	body, done := f.bodyReader(ctx, resp, nil)
 	sp, err := f.spool(ctx, body, resp.ContentLength)
@@ -115,6 +115,7 @@ func (f *fetcher) passSpooled(ctx context.Context, resp *http.Response, idle *at
 	if refused := f.passRefusal(ctx, sp.SHA256); refused != nil {
 		return flightResult{err: refused, status: resp.StatusCode} // nothing went out: the refusal is the answer
 	}
+	f.hold.release()
 	tee := f.st.stream
 	f.uncounted(ctx)
 	tee.begin(resp.Header.Get("Content-Type"), sp.Size, passStatus(resp.StatusCode).Header(), f.rq.Headers)

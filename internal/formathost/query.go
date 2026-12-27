@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
@@ -60,6 +61,7 @@ func (r *remote) Query(ctx context.Context, rq *formats.Request, q formats.Query
 		Populate: pop,
 		Caller: proxy.CallerFacts{
 			Principal: pr.ID, Actor: edge.ActorFrom(pr), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
+			SpoolKey: queryCaller(ctx, rq.Subject),
 		},
 	})
 	if errors.Is(err, proxy.ErrOffline) {
@@ -71,6 +73,15 @@ func (r *remote) Query(ctx context.Context, rq *formats.Request, q formats.Query
 	return &formats.QueryResult{
 		ContentType: res.ContentType, Body: res.Body, FetchedAt: res.FetchedAt, Cached: res.Cached, Collapsed: res.Collapsed,
 	}, nil
+}
+
+// queryCaller is whose part of the fetch slots a query counts on (R-REPO-040): its caller's, and nobody's while a format works for a
+// background download, whoever started it.
+func queryCaller(ctx context.Context, sub authz.Subject) string {
+	if _, bg := backgroundFrom(ctx); bg {
+		return ""
+	}
+	return spoolKey(ctx, sub)
 }
 
 // withheld reports whether a client's query tells the upstream a package the remote keeps from it (R-CUR-002): one its delivery rules do

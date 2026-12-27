@@ -53,6 +53,9 @@ func TestProxyDefaults(t *testing.T) {
 		if p.MaxConcurrentFetches != 256 || p.QueueTimeoutSeconds != 10 || p.QueueTimeout() != 10*time.Second {
 			t.Errorf("max_concurrent_fetches = %d, queue_timeout_seconds = %d", p.MaxConcurrentFetches, p.QueueTimeoutSeconds)
 		}
+		if p.MaxCallerFetchPercent != 75 {
+			t.Errorf("max_caller_fetch_percent = %d", p.MaxCallerFetchPercent)
+		}
 	})
 	t.Run("R-REPO-042 proxy.blocked_content_types default", func(t *testing.T) {
 		if got := p.BlockedContentTypes; len(got) != 2 || got[0] != "text/html" || got[1] != "application/xhtml+xml" {
@@ -89,6 +92,9 @@ func TestProxyRanges(t *testing.T) {
 		{"R-REPO-040", "artifact limit below 1 KiB", "proxy:\n  max_artifact_bytes: 512\n", "proxy.max_artifact_bytes", true},
 		{"R-REPO-040", "metadata limit below 1 KiB", "proxy:\n  max_metadata_bytes: 1\n", "proxy.max_metadata_bytes", true},
 		{"R-REPO-040", "no fetch slot", "proxy:\n  max_concurrent_fetches: 0\n", "proxy.max_concurrent_fetches", true},
+		{"R-REPO-040", "a caller without a part", "proxy:\n  max_caller_fetch_percent: 0\n", "proxy.max_caller_fetch_percent", true},
+		{"R-REPO-040", "a caller with the whole share", "proxy:\n  max_caller_fetch_percent: 100\n", "proxy.max_caller_fetch_percent", false},
+		{"R-REPO-040", "a caller with more than the whole", "proxy:\n  max_caller_fetch_percent: 101\n", "proxy.max_caller_fetch_percent", true},
 		{"R-REPO-040", "queue timeout of 0 refuses at once", "proxy:\n  queue_timeout_seconds: 0\n", "proxy.queue_timeout_seconds", false},
 		{"R-REPO-040", "queue timeout above the maximum", "proxy:\n  queue_timeout_seconds: 601\n", "proxy.queue_timeout_seconds", true},
 		{"R-REPO-042", "a media type", "proxy:\n  blocked_content_types: [text/html, application/x-msdownload]\n", "blocked_content_types", false},

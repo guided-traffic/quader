@@ -307,8 +307,8 @@ type rig struct {
 	url, upstream string
 	dial          map[string]string
 	override      *app.MirrorOverride
-	// reader reads through the remote; admin is an administrator.
-	reader, admin string
+	// reader and second read through the remote, two callers; admin is an administrator.
+	reader, second, admin string
 }
 
 // at is the rig as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
@@ -428,10 +428,10 @@ func newRig(t *testing.T, o rigOptions) *rig {
 	// The first pass starts when the test says so: until then the state row holds the next pass an hour away, so that the
 	// dispatch that the scheduler runs at the start of a replica starts nothing (pass makes it due).
 	st.Exec(`INSERT INTO mirror_state (repo_id, next_pass_at) SELECT id, now() + interval '1 hour' FROM repositories WHERE key = $1`, repoKey)
-	reader, rita := st.User("reader"), st.User("rita")
+	reader, second, rita := st.User("reader"), st.User("second-reader"), st.User("rita")
 	st.Bind("admin", rita)
-	st.Policy("readers", []string{"read"}, []string{repoKey}, reader)
-	r.reader = st.Token(reader, scope.Default())
+	st.Policy("readers", []string{"read"}, []string{repoKey}, reader, second)
+	r.reader, r.second = st.Token(reader, scope.Default()), st.Token(second, scope.Default())
 	r.admin = st.Token(rita, scope.Scope{Inherit: true, Admin: true})
 
 	db, err := postgres.Open(context.Background(), st.DatabaseConfig(), "mirror-it", "web", testenv.Quiet())

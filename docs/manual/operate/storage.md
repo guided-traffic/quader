@@ -72,7 +72,7 @@ repairs a damaged one from another connection; **Scrub now** starts it. **Findin
 
 A strip per connection, one cell per hour to week of the period: red where clients were refused, amber where Quader absorbed a fault.
 The list below names each outage, failed start check, damaged copy or refused upload, and whether it lasts. A replica records an outage
-once five failures in a row opened its circuit.
+after five failures in a row.
 
 ## Capacity
 
@@ -100,9 +100,10 @@ Pushes in chunks and remote files above one part hold one spool part; the rest, 
 | The spool | `packages.spool.sizeLimit` or `worker.spool.sizeLimit`, minus `spool.headroom` | 18 GiB, 3 GiB |
 | One caller's part of it | `config.storage.spool.max_principal_percent` | 50 % |
 | Large remote files, per replica | `config.proxy.staged_fills.max_bytes`, a caller `max_caller_percent` | 1 TiB, 25 % |
+| Fetches at once from one remote | its `limits.maxConcurrentFetches`; a caller `config.proxy.max_caller_fetch_percent` | 64, 75 % |
 | A cut large file kept to continue | `config.proxy.staged_fills.stage_max_age` | 20 h |
 
-A download cut by a restart continues from its last stored part, where the upstream allows ranges.
+A cut download continues from its last stored part if the upstream allows ranges.
 
 ## Deletions paused
 
@@ -117,8 +118,8 @@ installation still uploads; until then the notice replaces the button.
 
 ## Download links
 
-The last section switches the delivery by signed links of the object store ([Download links](../administer/download-links.md)). Every
-figure of the page is in the management API: `/api/v1/storage/…`, `/api/v1/system/storage-connections` and `/api/v1/system/encryption`
+The last section switches delivery by the object store's signed links ([Download links](../administer/download-links.md)). The page's
+figures by API: `/api/v1/storage/…`, `/api/v1/system/storage-connections` and `/api/v1/system/encryption`
 ([Management API](../reference/api.md)).
 
 ## Unused content

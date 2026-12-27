@@ -23,8 +23,9 @@ func emptySlots(t *testing.T, s *slots) {
 	t.Helper()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.inUse != 0 || len(s.repo) != 0 || len(s.bg) != 0 || len(s.runs) != 0 {
-		t.Fatalf("counters left over: inUse %d, repo %v, bg %v, runs %v", s.inUse, s.repo, s.bg, s.runs)
+	if s.inUse != 0 || len(s.repo) != 0 || len(s.bg) != 0 || len(s.runs) != 0 || len(s.query) != 0 || len(s.callers) != 0 || len(s.callerRepo) != 0 || len(s.waiting) != 0 {
+		t.Fatalf("counters left over: inUse %d, repo %v, bg %v, runs %v, queries %v, callers %v and %v, waiting %v",
+			s.inUse, s.repo, s.bg, s.runs, s.query, s.callers, s.callerRepo, s.waiting)
 	}
 }
 

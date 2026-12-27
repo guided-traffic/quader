@@ -7800,3 +7800,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Renders | one state more on two screens; the seed yanks one platform | about 2 s a pass | none | the same in one leg of `ui-layout` |
 
 No client and no end-to-end case. With 25 formats nothing grows: the yank is RubyGems' own, and a format without a stage asks nothing more.
+
+## 386. What one caller's part of the fetch slots adds (SRF-FETCHSLOTSHARE-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_REPO_040_OneCallersFetchesHoldAPartOfTheSlots` (the slots alone, 5 cases) | 0.07 s | none | none measurable |
+| Unit, `internal/proxy` | `TestR_REPO_040_ACallerAtItsPartDelaysNoOtherCallersFile` (2 cases), `TestR_REPO_078_ACallerAtItsPartTakesNoBackgroundFetchOver` | 0.02 s, 0.01 s | two files of 256 KiB a case; one of 80 KiB | none measurable |
+| Unit, `internal/proxy` | `TestR_REPO_040_AFileThatLiesInTheSpoolIsWrittenToItsClientWithoutASlot` (2 cases) | 0.01 s | two files of 80 KiB a case | none measurable |
+| Unit, `internal/proxy` | `TestR_REPO_040_AQueryRefusedForItsCallersPartIsNoAnswerForAnother`; one case more each in the tests of R-LIM-022 and of a document refused for a share | under 0.01 s | none | none measurable |
+| Unit, `internal/config`, `internal/formathost` | the setting's default and bounds; whose part a query counts on | under 0.01 s | none | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the engine knows no format.

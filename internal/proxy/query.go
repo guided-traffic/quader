@@ -95,6 +95,8 @@ type queryCall struct {
 	// abandoned: the leader's own request ended before the contact did, so its error says
 	// nothing about the upstream and the waiters ask again.
 	abandoned bool
+	// contest is whose request leads the contact, and whether another caller waits for it.
+	contest *contest
 }
 
 // registerQueries creates the cache of pass-through answers; a size of 0 keeps none.
@@ -181,7 +183,7 @@ func (e *Engine) Query(ctx context.Context, rq QueryRequest) (*QueryResponse, er
 	if rq.Mode != Normal || e.offline(rem) || !e.mayContact(ctx, rq.Populate) {
 		return nil, ErrOffline
 	}
-	return e.queryOnce(ctx, rem.Repo.Name.String(), key, func(ctx context.Context) (*QueryResponse, error) {
+	return e.queryOnce(ctx, rem.Repo.Name.String(), key, rq.Caller.SpoolKey, func(ctx context.Context, c *contest) (*QueryResponse, error) {
 		keep := e.queries != nil && ttl > 0
 		if keep {
 			// A leader that ended just before this one began has stored the answer.
@@ -189,7 +191,7 @@ func (e *Engine) Query(ctx context.Context, rq QueryRequest) (*QueryResponse, er
 				return &ent.resp, nil
 			}
 		}
-		ent, err := e.queryFetch(ctx, rq, cl, req, ttl)
+		ent, err := e.queryFetch(ctx, rq, cl, req, ttl, c)
 		if err != nil {
 			return nil, err
 		}
@@ -225,18 +227,19 @@ func isBudget(err error) bool {
 }
 
 // queryOnce runs fn once for the identical queries in flight on this replica. A request that
-// waited is told so; one whose leader ended before the contact did asks again.
-func (e *Engine) queryOnce(ctx context.Context, repoKey string, key queryKey, fn func(context.Context) (*QueryResponse, error)) (*QueryResponse, error) {
+// waited is told so; one whose leader ended before the contact did asks again, and so does one of
+// another caller than a leader that was refused for its caller's part of the fetch slots.
+func (e *Engine) queryOnce(ctx context.Context, repoKey string, key queryKey, caller string, fn func(context.Context, *contest) (*QueryResponse, error)) (*QueryResponse, error) {
 	for {
 		e.qmu.Lock()
 		c, joined := e.qcalls[key]
 		if !joined {
-			c = &queryCall{done: make(chan struct{})}
+			c = &queryCall{done: make(chan struct{}), contest: newContest(caller)}
 			e.qcalls[key] = c
 		}
 		e.qmu.Unlock()
 		if !joined {
-			res, err := fn(ctx)
+			res, err := fn(ctx, c.contest)
 			e.qmu.Lock()
 			delete(e.qcalls, key)
 			e.qmu.Unlock()
@@ -245,12 +248,13 @@ func (e *Engine) queryOnce(ctx context.Context, repoKey string, key queryKey, fn
 			close(c.done)
 			return res, err
 		}
+		c.contest.join(caller)
 		select {
 		case <-c.done:
 		case <-ctx.Done():
 			return nil, errs.E(errs.Unavailable, errs.CodeUnavailable, "The request ended before the upstream answered.", errs.WithCause(ctx.Err()))
 		}
-		if c.abandoned && ctx.Err() == nil {
+		if (c.abandoned || errors.Is(c.err, errCallerSlots) && !c.contest.answers(c.err, caller)) && ctx.Err() == nil {
 			continue
 		}
 		if c.err != nil {
@@ -264,8 +268,8 @@ func (e *Engine) queryOnce(ctx context.Context, repoKey string, key queryKey, fn
 }
 
 // queryFetch is the contact of the upstream: slot, circuit, request, classification and the
-// bounded read of the body.
-func (e *Engine) queryFetch(ctx context.Context, rq QueryRequest, cl *upstream.Client, req *http.Request, ttl time.Duration) (*queryEntry, error) {
+// bounded read of the body. c is the contest of the request that leads it.
+func (e *Engine) queryFetch(ctx context.Context, rq QueryRequest, cl *upstream.Client, req *http.Request, ttl time.Duration, c *contest) (*queryEntry, error) {
 	rem := rq.Remote
 	f := &fetcher{
 		e: e, rq: Request{Remote: rem, Path: rq.Path, Kind: Metadata, MaxBytes: rq.MaxBytes, Caller: rq.Caller},
@@ -279,14 +283,13 @@ func (e *Engine) queryFetch(ctx context.Context, rq QueryRequest, cl *upstream.C
 	}
 	f.admitted = fetch
 	// The query's slot is one of the repository's query share, a quarter of its share at most (R-REPO-040, Q-REPO-498).
-	hold, wait, err := e.slots.acquireQuery(ctx, rem.id, rem.Settings.Limits.MaxConcurrentFetches, e.o.Config.QueueTimeout())
-	e.m.queueWait.WithLabelValues(rem.Repo.Name.String()).Observe(wait.Seconds())
+	hold, err := e.clientSlot(ctx, rem, slotAsk{caller: rq.Caller.SpoolKey, query: true, contested: c.others()})
 	if err != nil {
 		fetch.NotSent(ctx) // nothing was sent: the upstream request is given back (R-LIM-022)
 		return nil, err
 	}
 	defer hold.release()
-	f.wait, f.hasWait = wait, true
+	f.wait, f.hasWait = hold.wait, true
 	// The repository's circuit is read and never probed: while it is open the upstream is assumed offline for a query too. The
 	// query's own circuit decides the rest (Q-REPO-498).
 	open, retry, err := e.circuitPeek(ctx, rem)

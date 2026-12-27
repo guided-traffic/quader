@@ -207,14 +207,15 @@ func (e *mirrorEnv) clientsFirstPreemption(t *testing.T) {
 
 	// the last names: the pass takes the names in order and is far from them
 	asked := names[passNames:]
-	a := e.adm.withToken(e.token)
+	// Two callers: what one caller alone waits for beyond its part of the share pre-empts nothing (R-REPO-040).
+	callers := []*api{e.adm.withToken(e.token), e.adm.withToken(e.secondToken)}
 	statuses := make([]int, len(asked))
 	var wg sync.WaitGroup
 	for i, name := range asked {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			r, err := a.send(http.MethodGet, "/api/npm/"+repoRef(key)+"/"+name+"/-/"+name+"-1.0.0.tgz", nil)
+			r, err := callers[i%len(callers)].send(http.MethodGet, "/api/npm/"+repoRef(key)+"/"+name+"/-/"+name+"-1.0.0.tgz", nil)
 			if err == nil {
 				statuses[i] = r.Status
 			}

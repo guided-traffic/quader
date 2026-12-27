@@ -45,6 +45,8 @@ const (
 	selMirrorPool = selWorker + ",quader/pool=" + mirrorPoolName
 
 	mirrorSA = "e2e-mirror"
+	// mirrorSecondSA is the other caller of a test that fills a remote's share: one caller holds a part of it (R-REPO-040).
+	mirrorSecondSA = "e2e-mirror-second"
 	// the extra npm packages of the load: published to the test upstream, so that the pass has work that npm ci does not do
 	mirrorExtraPackages = 300
 	// the public registry's names, which the npm test upstream answers to in the cluster (ensurePublicNPMNames)
@@ -64,8 +66,10 @@ type mirrorEnv struct {
 	adm   *api
 	run   string // six hex digits, part of every key and name of this run
 	token string // the service account's token: read on the repositories of the run
-	npm   *npmFixture
-	nuget *nugetFixture
+	// secondToken is mirrorSecondSA's, with the same grants
+	secondToken string
+	npm         *npmFixture
+	nuget       *nugetFixture
 	// extras are the npm packages published for the load, in order; their only version is 1.0.0
 	extras []string
 
@@ -154,6 +158,8 @@ func buildMirrorEnv(t testing.TB) (*mirrorEnv, error) {
 
 	ensureSA(t, e.adm, mirrorSA)
 	e.token = freshSAToken(t, e.adm, mirrorSA, 6*3600, map[string]any{"inherit": true}).Token
+	ensureSA(t, e.adm, mirrorSecondSA)
+	e.secondToken = freshSAToken(t, e.adm, mirrorSecondSA, 6*3600, map[string]any{"inherit": true}).Token
 	e.npm = &npmFixture{adm: e.adm, run: e.run, stubHost: os.Getenv("QUADER_E2E_NPMSTUB_HOST"), token: e.token, rowTokens: map[string]string{}}
 	e.nuget = &nugetFixture{adm: e.adm, run: e.run, token: e.token}
 	if npmStubDeployed {
@@ -209,14 +215,14 @@ func (e *mirrorEnv) publishNames(t testing.TB, label string, n int) []string {
 // ownPrefix is the prefix of the names publishNames gave to a test, which tarballCounts reads back.
 func (e *mirrorEnv) ownPrefix(label string) string { return "e2e-mirror-own-" + label + "-" }
 
-// grant lets the account read the repositories and waits until every replica agrees.
+// grant lets both accounts read the repositories and waits until every replica agrees.
 func (e *mirrorEnv) grant(t testing.TB, format string, keys ...string) {
 	t.Helper()
 	e.mu.Lock()
 	e.grants = append(e.grants, keys...)
 	all := append([]string(nil), e.grants...)
 	e.mu.Unlock()
-	ensurePolicy(t, e.adm, "e2e-mirror-"+e.run, all, [2]any{"sa:" + mirrorSA, []string{"read"}})
+	ensurePolicy(t, e.adm, "e2e-mirror-"+e.run, all, [2]any{"sa:" + mirrorSA, []string{"read"}}, [2]any{"sa:" + mirrorSecondSA, []string{"read"}})
 	switch format {
 	case "nuget":
 		nugetReadableOnEveryReplica(t, e.token, keys...)

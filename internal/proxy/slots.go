@@ -5,8 +5,6 @@ import (
 	"slices"
 	"sync"
 	"time"
-
-	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // slots are the fetch slots of R-REPO-040: per-replica counters, no coordination
@@ -25,6 +23,9 @@ import (
 //
 // A hold has two parts (R-REPO-040, Q-REPO-235): the repository's share, and for a background fetch its background count, end
 // with the upstream exchange ([slotHold.exchanged]); the replica's slot ends with the fetch ([slotHold.release]).
+//
+// The client fetches of one caller hold at most a part of either, counted where the hold is and ending with it ([slots.callerPart],
+// caller_slots.go).
 type slots struct {
 	max      int
 	replicas func() int
@@ -36,6 +37,9 @@ type slots struct {
 	// share is this process's part of a repository's background share while other processes fetch from it too (R-REPO-055,
 	// Q-HA-585); it is called outside the lock. Nil keeps the whole share.
 	share func(ctx context.Context, repoID int64, share int) int
+	// callerPercent is proxy.max_caller_fetch_percent: the part of a repository's share and of the replica's limit the client fetches of
+	// one caller hold. Outside 1 to 99 it sets none.
+	callerPercent int
 
 	mu    sync.Mutex
 	inUse int
@@ -43,7 +47,10 @@ type slots struct {
 	bg    map[int64]int
 	// query counts the pass-through queries of a repository in their exchange, which [slots.queryLimit] bounds (Q-REPO-498).
 	query map[int64]int
-	wake  chan struct{}
+	// callers counts the replica's slots of a caller, callerRepo its share of a repository.
+	callers    map[string]int
+	callerRepo map[callerRepo]int
+	wake       chan struct{}
 	// runs are the running background fetches of a repository in start order; a pre-empted one is removed at once.
 	runs map[int64][]*bgRun
 	seq  uint64
@@ -88,6 +95,8 @@ type slotHold struct {
 	run *bgRun
 	// query: the hold is a pass-through query's, counted in the repository's query share until its exchange ends.
 	query bool
+	// caller is whose part the hold counts on, "" for nobody's.
+	caller string
 	// cancel ends the context of a background hold; nil for a client's.
 	cancel context.CancelCauseFunc
 	// wait is how long acquiring the hold took.
@@ -127,6 +136,9 @@ func (h *slotHold) exchangeLocked() {
 			delete(s.query, h.repo)
 		}
 	}
+	if h.caller != "" {
+		less(s.callerRepo, callerRepo{h.caller, h.repo})
+	}
 	if s.repo[h.repo]--; s.repo[h.repo] <= 0 {
 		delete(s.repo, h.repo)
 	}
@@ -146,6 +158,9 @@ func (h *slotHold) release() {
 		if h.run == nil || !h.run.gone {
 			s.inUse--
 		}
+		if h.caller != "" {
+			less(s.callers, h.caller)
+		}
 		s.broadcast()
 	}
 	s.mu.Unlock()
@@ -161,6 +176,7 @@ func newSlots(max int, replicas func() int) *slots {
 	return &slots{
 		max: max, replicas: replicas, now: time.Now, repo: map[int64]int{}, bg: map[int64]int{}, query: map[int64]int{}, wake: make(chan struct{}),
 		runs: map[int64][]*bgRun{}, waiting: map[int64]int{}, yielding: map[int64]time.Time{},
+		callers: map[string]int{}, callerRepo: map[callerRepo]int{},
 	}
 }
 
@@ -188,77 +204,129 @@ func (s *slots) fits(repoID int64, budget int) bool {
 	return s.inUse < s.max && s.repo[repoID] < s.repoLimit(budget)
 }
 
-// acquire takes a slot for a fetch of repository repoID, waiting up to timeout for
+// slotAsk is a client's request for a slot.
+type slotAsk struct {
+	repo   int64
+	budget int
+	// name is the repository's, for the sentence of a refusal.
+	name string
+	// caller is whose part the fetch counts on ([CallerFacts.SpoolKey]); "" counts on nobody's.
+	caller string
+	// query: the fetch is a pass-through query, at most [slots.queryLimit] of which a repository runs at a time (R-ARCH-013 step 6,
+	// Q-REPO-498).
+	query bool
+	// contested closes when another caller waits for what the fetch brings; nil for a fetch nobody joins.
+	contested <-chan struct{}
+}
+
+// acquire is acquireFor for a fetch of repository repoID that counts on no caller's part.
+func (s *slots) acquire(ctx context.Context, repoID int64, budget int, timeout time.Duration) (hold *slotHold, wait time.Duration, err error) {
+	return s.acquireFor(ctx, slotAsk{repo: repoID, budget: budget}, timeout)
+}
+
+// acquireFor takes a slot for a client's fetch, waiting up to timeout for
 // one to be free. The returned hold gives the slot back, its share when the upstream exchange ends and the rest when the
-// fetch ends; wait is how long the fetch queued. A timeout is 503 with Retry-After 5 (R-REPO-040).
+// fetch ends; wait is how long the fetch queued. A timeout is 503 with Retry-After 5 (R-REPO-040), whose cause is a [*slotRefusal].
 //
 // A fetch that finds no free slot first pre-empts a background fetch when one qualifies (R-REPO-055: the youngest of the
 // repository, or of any repository when only the replica's limit is exhausted; never one a follower joined) and takes its
 // slot at once. Without such a fetch it queues, counts as waiting for the repository, which keeps background fetches of it
 // from starting, and tells the engine through onWait.
-func (s *slots) acquire(ctx context.Context, repoID int64, budget int, timeout time.Duration) (hold *slotHold, wait time.Duration, err error) {
-	return s.acquireAs(ctx, repoID, budget, timeout, false)
-}
-
-// acquireQuery is acquire for a pass-through query (R-ARCH-013 step 6, Q-REPO-498): within the replica's limit and the repository's
-// share, and at most [slots.queryLimit] queries of the repository at a time. A query that waits for the query share alone pre-empts
-// no background fetch, does not count as a waiting client fetch and raises no mirror_yield: what is short is not the downloads'.
-func (s *slots) acquireQuery(ctx context.Context, repoID int64, budget int, timeout time.Duration) (hold *slotHold, wait time.Duration, err error) {
-	return s.acquireAs(ctx, repoID, budget, timeout, true)
-}
-
-// acquireAs is acquire for a client fetch, or for a pass-through query when query is set.
-func (s *slots) acquireAs(ctx context.Context, repoID int64, budget int, timeout time.Duration, query bool) (hold *slotHold, wait time.Duration, err error) {
+//
+// A fetch that waits for a share of its own, its caller's part or the queries' share, does none of that: what is short is not the
+// downloads'. One that waits for its caller's part alone gives up at once when it is contested.
+func (s *slots) acquireFor(ctx context.Context, a slotAsk, timeout time.Duration) (hold *slotHold, wait time.Duration, err error) {
 	start := time.Now()
 	deadline := time.NewTimer(timeout)
 	defer deadline.Stop()
 	tick := time.NewTicker(250 * time.Millisecond) // n may change while a fetch queues
 	defer tick.Stop()
-	queued := false
+	queued, told := false, false
 	defer func() {
-		if queued {
-			s.mu.Lock()
-			if s.waiting[repoID]--; s.waiting[repoID] <= 0 {
-				delete(s.waiting, repoID)
-			}
-			s.broadcast() // a background fetch of the repository may start now
-			s.mu.Unlock()
-		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.queue(a.repo, &queued, false)
 	}()
 	for {
 		s.mu.Lock()
-		own := !query || s.query[repoID] < s.queryLimit(budget)
-		if own && !s.fits(repoID, budget) {
-			s.preempt(repoID, budget)
-		}
-		if own && s.fits(repoID, budget) {
+		short := s.shortOf(a)
+		if short == nil {
 			s.inUse++
-			s.repo[repoID]++
-			if query {
-				s.query[repoID]++
+			s.repo[a.repo]++
+			if a.query {
+				s.query[a.repo]++
+			}
+			if a.caller != "" {
+				s.callers[a.caller]++
+				s.callerRepo[callerRepo{a.caller, a.repo}]++
 			}
 			s.mu.Unlock()
-			return &slotHold{s: s, repo: repoID, query: query, wait: time.Since(start)}, time.Since(start), nil
+			wait = time.Since(start)
+			return &slotHold{s: s, repo: a.repo, query: a.query, caller: a.caller, wait: wait}, wait, nil
 		}
-		first := false
-		if own && !queued {
-			queued, first = true, true
-			s.waiting[repoID]++
-		}
+		s.queue(a.repo, &queued, !short.own)
 		ch := s.wake
 		s.mu.Unlock()
-		if first && s.onWait != nil {
-			s.onWait(repoID)
+		if queued && !told && s.onWait != nil {
+			told = true
+			s.onWait(a.repo)
+		}
+		var contested <-chan struct{}
+		if short.bound == boundCaller {
+			contested = a.contested
 		}
 		select {
 		case <-ch:
 		case <-tick.C:
+		case <-contested:
+			short.yielded = true
+			return nil, time.Since(start), short.answer(a, timeout)
 		case <-ctx.Done():
 			return nil, time.Since(start), ctx.Err()
 		case <-deadline.C:
-			return nil, time.Since(start), errs.E(errs.Unavailable, errs.CodeFetchQueueTimeout,
-				"All upstream fetch slots stayed busy; retry shortly.", errs.WithRetryAfter(5*time.Second))
+			return nil, time.Since(start), short.answer(a, timeout)
 		}
+	}
+}
+
+// shortOf says what keeps a from a slot, nil when it may take one; where a background fetch stands in its way it pre-empts one first.
+// The caller holds mu.
+func (s *slots) shortOf(a slotAsk) *slotRefusal {
+	part := s.callerShort(a)
+	queries := a.query && s.query[a.repo] >= s.queryLimit(a.budget)
+	own := part != nil || queries
+	if !own && !s.fits(a.repo, a.budget) {
+		s.preempt(a.repo, a.budget)
+	}
+	switch {
+	case s.inUse >= s.max:
+		return &slotRefusal{bound: boundReplica, own: own, held: s.inUse, most: s.max}
+	case s.repo[a.repo] >= s.repoLimit(a.budget):
+		return &slotRefusal{bound: boundRepository, own: own, held: s.repo[a.repo], most: s.repoLimit(a.budget)}
+	case queries:
+		return &slotRefusal{bound: boundRepository, own: true, held: s.query[a.repo], most: s.queryLimit(a.budget)}
+	}
+	return part
+}
+
+// queue counts a fetch among those of the repository that wait for a slot, or no longer. The caller holds mu.
+func (s *slots) queue(repoID int64, queued *bool, waits bool) {
+	switch {
+	case *queued == waits:
+		return
+	case waits:
+		s.waiting[repoID]++
+	default:
+		less(s.waiting, repoID)
+		s.broadcast() // a background fetch of the repository may start now
+	}
+	*queued = waits
+}
+
+// less takes one from the count at k and drops a count of none.
+func less[K comparable](m map[K]int, k K) {
+	if m[k]--; m[k] <= 0 {
+		delete(m, k)
 	}
 }
 

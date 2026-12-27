@@ -123,23 +123,32 @@ func TestR_STOR_004_ABackgroundFetchCountsOnNoCallersShare(t *testing.T) {
 	}
 }
 
-// A document's refresh that its caller's share refuses is answered as a failed one: with the stored copy where it may be served, else
-// with the refusal, which is no result of the flight's other requests.
+// A document's refresh that a share of its caller's refuses, of the spool or of the fetch slots, is answered as a failed one: with the
+// stored copy where it may be served, else with the refusal, which is no result of the flight's other requests.
 func TestR_STOR_004_ADocumentRefusedForTheShareIsAnsweredFromItsStoredCopy(t *testing.T) {
 	w := newShareWorld(t)
-	st := &reqState{}
-	f := &fetcher{e: w.e, rq: Request{Remote: w.rem, Kind: Metadata}, st: st}
-	refused := errs.E(errs.Unavailable, errs.CodeUnavailable, "", errs.WithCause(blob.ErrSpoolShare))
-	res := f.bodyFailure(context.Background(), refused, nil)
-	if res.err != nil || !errors.Is(res.own, blob.ErrSpoolShare) || res.usable() {
-		t.Fatalf("the result of the flight is %+v, want an outcome of its leader's own", res)
-	}
-	held := heldCopy{found: true, en: entry{ValidatedAt: time.Now(), TTL: time.Minute}, doc: func(cs CacheStatus) *Document { return &Document{Status: cs} }}
-	d, err := w.e.metadataAnswer(context.Background(), f.rq, st, held, res, endDone)
-	if err != nil || !d.Status.Stale {
-		t.Fatalf("with a stored copy: %+v, %v", d, err)
-	}
-	if _, err = w.e.metadataAnswer(context.Background(), f.rq, st, heldCopy{}, res, endDone); !errors.Is(err, blob.ErrSpoolShare) {
-		t.Fatalf("without a stored copy: %v, want the refusal", err)
+	for _, cause := range []error{blob.ErrSpoolShare, &slotRefusal{bound: boundCaller}} {
+		st := &reqState{}
+		f := &fetcher{e: w.e, rq: Request{Remote: w.rem, Kind: Metadata}, st: st}
+		refused := errs.E(errs.Unavailable, errs.CodeUnavailable, "", errs.WithCause(cause))
+		res := f.shareHeld(refused)
+		if errors.Is(refused, blob.ErrSpoolShare) {
+			res = f.bodyFailure(context.Background(), refused, nil)
+		}
+		if res.err != nil || !errors.Is(res.own, cause) || res.usable() {
+			t.Fatalf("the result of the flight is %+v, want an outcome of its leader's own", res)
+		}
+		held := heldCopy{found: true, en: entry{ValidatedAt: time.Now(), TTL: time.Minute}, doc: func(cs CacheStatus) *Document { return &Document{Status: cs} }}
+		d, err := w.e.metadataAnswer(context.Background(), f.rq, st, held, res, endDone)
+		if err != nil || !d.Status.Stale {
+			t.Fatalf("with a stored copy: %+v, %v", d, err)
+		}
+		if _, err = w.e.metadataAnswer(context.Background(), f.rq, st, heldCopy{}, res, endDone); !errors.Is(err, cause) {
+			t.Fatalf("without a stored copy: %v, want the refusal", err)
+		}
+		// A request a fill hook made for the leader that met the share refuses no bytes: no failed download, nothing remembered.
+		if res := f.refuse(context.Background(), refused, [32]byte{1}, 200); res.err != nil || !errors.Is(res.own, cause) {
+			t.Fatalf("the refusal of a nested request: %+v, want the leader's own", res)
+		}
 	}
 }

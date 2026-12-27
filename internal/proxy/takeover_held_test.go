@@ -259,7 +259,7 @@ func TestR_REPO_078_TheSignalOfATakeOverSaysThatItsClientIsHeld(t *testing.T) {
 	f := kv.NewFlightKey(w.rem.id, "file", "")
 
 	sig := &raised{}
-	clients := &Engine{o: Options{Signals: sig, Flights: heldFlights{}, Now: w.clk.now}, throttled: map[string]time.Time{}}
+	clients := &Engine{o: Options{Signals: sig, Flights: heldFlights{}, Now: w.clk.now}, slots: newSlots(64, nil), throttled: map[string]time.Time{}}
 	clients.raiseTakeover(t.Context(), f, w.artifact("file"), &reqState{})
 	rq := w.artifact("file")
 	rq.Arriving = &ArrivingAnswer{}

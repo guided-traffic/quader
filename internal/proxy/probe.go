@@ -53,8 +53,7 @@ func (e *Engine) Probe(ctx context.Context, rem Remote, path string, a Adapter) 
 		return ProbeResult{Outcome: Undetermined}, nil //nolint:nilerr // an unusable credential is an upstream failure for the check
 	}
 	f.cl = cl
-	hold, wait, err := e.slots.acquire(ctx, rem.id, rem.Settings.Limits.MaxConcurrentFetches, e.o.Config.QueueTimeout())
-	e.m.queueWait.WithLabelValues(rem.Repo.Name.String()).Observe(wait.Seconds())
+	hold, err := e.clientSlot(ctx, rem, slotAsk{}) // the installation's own request counts on no caller
 	if err != nil {
 		if ee, ok := errs.As(err); ok && ee.Code == errs.CodeFetchQueueTimeout {
 			return ProbeResult{Outcome: Undetermined, RetryAfter: 5 * time.Second}, nil
@@ -62,7 +61,7 @@ func (e *Engine) Probe(ctx context.Context, rem Remote, path string, a Adapter) 
 		return ProbeResult{}, err
 	}
 	defer hold.release()
-	f.wait, f.hasWait = wait, true
+	f.wait, f.hasWait = hold.wait, true
 	return e.probeDocument(ctx, f, rem, reader, maxBody)
 }
 

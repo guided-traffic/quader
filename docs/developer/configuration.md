@@ -336,6 +336,7 @@ proxy:
   max_artifact_bytes: 10GiB          # default; at least 1KiB (R-REPO-040)
   max_metadata_bytes: 256MiB         # default; at least 1KiB; a repository only lowers it (R-REPO-040)
   max_concurrent_fetches: 256        # default; 1 to 100000, per replica (R-REPO-040)
+  max_caller_fetch_percent: 75       # default; 1 to 100, one caller's part of a repository's fetches and of the replica's (R-REPO-040)
   queue_timeout_seconds: 10          # default; 0 to 600, 0 refuses at once (R-REPO-040)
   global_offline: false              # default (R-REPO-031)
   blocked_content_types:             # default; lower-case type/subtype, no parameters (R-REPO-042)

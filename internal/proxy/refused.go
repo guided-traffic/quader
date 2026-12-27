@@ -110,6 +110,9 @@ func (d Digests) equal(o Digests) bool {
 // refuse ends a fetch whose bytes Quader read and refused with err: a client's failed download (R-CUR-011), and what the replica
 // remembers. got is the SHA-256 of the bytes, zero where the body was not read whole.
 func (f *fetcher) refuse(ctx context.Context, err error, got [32]byte, status int) flightResult {
+	if ownShare(err) {
+		return f.shareHeld(err) // a request the format's reading made for the leader met the leader's share: the bytes are not refused
+	}
 	f.clientFailure(ctx, err)
 	f.noteRefusal(ctx, err, got)
 	return flightResult{err: err, status: status}

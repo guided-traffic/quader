@@ -215,9 +215,9 @@ func (e *Engine) listenSignals() {
 // for one (R-REPO-055).
 
 // preemptFlight is rule 1 on this replica: a client's request that joins the flight of a background request pre-empts that request's
-// fetch while its exchange runs.
+// fetch while its exchange runs. One whose own fetch would find its caller's part held waits for that fetch ([Engine.mayTakeOver]).
 func (e *Engine) preemptFlight(rq Request, st *reqState, fl *flight) {
-	if rq.background() || fl.bg == nil {
+	if fl.bg == nil || !e.mayTakeOver(rq) {
 		return
 	}
 	e.takeOver(fl, clientOf(rq, st))
@@ -267,7 +267,7 @@ func (e *Engine) acquireFlight(ctx context.Context, f kv.FlightKey, rq Request) 
 // unless it is past its exchange, and releases the flight failed, which ends the wait. A lock that cannot be read raises nothing: the
 // request waits as R-REPO-026 says.
 func (e *Engine) raiseTakeover(ctx context.Context, f kv.FlightKey, rq Request, st *reqState) {
-	if rq.background() || e.o.Signals == nil {
+	if e.o.Signals == nil || !e.mayTakeOver(rq) {
 		return
 	}
 	payload := takeoverPayload(f, clientOf(rq, st))

@@ -90,6 +90,8 @@ type flight struct {
 	arriving atomic.Pointer[arriving]
 	arrived  chan struct{}
 	lead     leadReader
+	// contest is whose request leads the flight, and whether another caller waits for it; nil for a fetch nobody joins.
+	contest *contest
 
 	// The fetch's place while it waits (R-REPO-026): until the fetch holds its slot, it is cancelled with errAbandoned when the
 	// last request that waits for it has lost its client, so that a fetch nobody waits for does not queue outside
@@ -193,8 +195,8 @@ type reqState struct {
 	// budget is the refusal of step 9a of this request's own fetch (R-LIM-022), written by the fetch before the flight's
 	// result: the flight ends with an outcome of its own, so a request that waited fetches for itself under its own budget.
 	budget error
-	// share is the refusal of this request's own fetch because its caller's bodies hold their share of the spool (storage.md
-	// R-STOR-004), written as budget is: whoever waited for the flight has a share of its own and fetches for itself.
+	// share is the refusal of this request's own fetch because its caller's other requests hold a share of the caller's own
+	// ([ownShare]), written as budget is: whoever waited for the flight has a share of its own and fetches for itself.
 	share error
 	// holdsStale says that the client's request has a stored document it may be served when the refresh finds no turn of the remote's pace
 	// (pace.go): the refresh does not wait for one.
@@ -217,15 +219,15 @@ const (
 	endAnswered
 )
 
-// joinOrLead returns the flight of key on this replica, or makes one that the caller leads; bg is the leader's background slot, nil
-// for a client's request.
-func (e *Engine) joinOrLead(key string, bg *bgSlot) (*flight, bool) {
+// joinOrLead returns the flight of key on this replica, or makes one that a request of caller leads; bg is the leader's background slot,
+// nil for a client's request.
+func (e *Engine) joinOrLead(key string, bg *bgSlot, caller string) (*flight, bool) {
 	e.fmu.Lock()
 	defer e.fmu.Unlock()
 	if fl, ok := e.flights[key]; ok {
 		return fl, false
 	}
-	fl := &flight{done: make(chan struct{}), arrived: make(chan struct{}), bg: bg}
+	fl := &flight{done: make(chan struct{}), arrived: make(chan struct{}), bg: bg, contest: newContest(caller)}
 	e.flights[key] = fl
 	return fl, true
 }
@@ -290,7 +292,7 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 		deadline = time.Now().Add(st.refresh)
 	}
 	for round := 0; ; round++ {
-		fl, leader := e.joinOrLead(key, slotLeader(rq))
+		fl, leader := e.joinOrLead(key, slotLeader(rq), rq.spoolKey())
 		fl.enter()
 		if leader {
 			fl.lead.waits = readsOwn(rq, st) // before the fetch begins
@@ -302,12 +304,19 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 			return flightResult{}, end
 		}
 		st.collapsed = true
+		if !rq.background() {
+			fl.contest.join(rq.Caller.SpoolKey)
+		}
 		e.preemptFlight(rq, st, fl)
 		fl.joined.Add(1)
 		if end := e.awaitReading(ctx, fl, deadline, rq, st, false); end != endDone {
 			return flightResult{}, end
 		}
 		if fl.res.usable() {
+			return fl.res, endDone
+		}
+		if !rq.background() && fl.contest.answers(fl.res.own, rq.Caller.SpoolKey) {
+			st.share = fl.res.own
 			return fl.res, endDone
 		}
 		// The flight served its own client only (pass-through) or stored nothing: look

@@ -435,14 +435,13 @@ func (e *Engine) head(ctx context.Context, rq Request, w http.ResponseWriter) er
 		return withStatus(err, CacheStatus{})
 	}
 	f.admitted = fetch
-	hold, wait, err := e.slots.acquire(ctx, rem.id, rem.Settings.Limits.MaxConcurrentFetches, e.o.Config.QueueTimeout())
-	e.m.queueWait.WithLabelValues(rem.Repo.Name.String()).Observe(wait.Seconds())
+	hold, err := e.clientSlot(ctx, rem, slotAsk{caller: rq.Caller.SpoolKey})
 	if err != nil {
 		fetch.NotSent(ctx) // nothing was sent: the upstream request is given back (R-LIM-022)
 		return err
 	}
 	defer hold.release()
-	f.wait, f.hasWait = wait, true
+	f.wait, f.hasWait = hold.wait, true
 	adm, err := e.circuitAdmit(ctx, rem)
 	if err != nil {
 		fetch.NotSent(ctx)
@@ -738,7 +737,9 @@ func (e *Engine) IntegrityMismatch(ctx context.Context, rq Request, sha256 []byt
 // replay hands the spooled body to the leader's client: the artifact could not be stored
 // because the object store is unavailable and the client waited for the stored entry: for the fill hook,
 // which has accepted the body, because the body fits in the withheld tail, or because only a stored file answers its request.
+// The client is written to without a fetch slot: the file lies whole in the spool (R-REPO-040).
 func (f *fetcher) replay(sp *items.Spooled, resp *http.Response) *stream {
+	f.hold.release()
 	tee := f.begin(resp)
 	_, _ = io.Copy(tee, sp.Reader()) // the stream drops a client that went away and never fails
 	return tee

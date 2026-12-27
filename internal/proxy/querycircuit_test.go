@@ -90,7 +90,7 @@ func (w *queryWorld) query(t *testing.T, q string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = w.e.queryFetch(context.Background(), QueryRequest{Remote: w.rem, Path: "search"}, cl, req, 0)
+	_, err = w.e.queryFetch(context.Background(), QueryRequest{Remote: w.rem, Path: "search"}, cl, req, 0, nil)
 	if ee, ok := errs.As(err); ok {
 		return ee.Code
 	}
@@ -232,11 +232,11 @@ func TestR_REPO_040_QueriesHoldAtMostAQuarterOfTheRepositorysShare(t *testing.T)
 	}
 	ctx := context.Background()
 	s := newSlots(16, nil) // a share of 4, a query share of 1
-	q, _, err := s.acquireQuery(ctx, 1, 64, time.Second)
+	q, _, err := s.acquireFor(ctx, slotAsk{repo: 1, budget: 64, query: true}, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := s.acquireQuery(ctx, 1, 64, 50*time.Millisecond); err == nil || err.(*errs.Error).Code != errs.CodeFetchQueueTimeout { //nolint:errorlint // acquire returns the error itself
+	if _, _, err := s.acquireFor(ctx, slotAsk{repo: 1, budget: 64, query: true}, 50*time.Millisecond); err == nil || err.(*errs.Error).Code != errs.CodeFetchQueueTimeout { //nolint:errorlint // acquire returns the error itself
 		t.Fatalf("a second query: %v", err)
 	}
 	if s.waiting[1] != 0 {
@@ -254,7 +254,7 @@ func TestR_REPO_040_QueriesHoldAtMostAQuarterOfTheRepositorysShare(t *testing.T)
 	for _, h := range holds {
 		h.release()
 	}
-	if q2, _, err := s.acquireQuery(ctx, 1, 64, 10*time.Millisecond); err != nil {
+	if q2, _, err := s.acquireFor(ctx, slotAsk{repo: 1, budget: 64, query: true}, 10*time.Millisecond); err != nil {
 		t.Fatalf("the query's share did not come back with its exchange: %v", err)
 	} else {
 		q2.release()

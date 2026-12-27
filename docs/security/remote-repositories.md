@@ -23,7 +23,7 @@ passes of the mirror mode on [mirror.md](mirror.md), and the gate that evaluates
 | Party | What it can make the engine do | What bounds it |
 |---|---|---|
 | A caller with `read` on the remote | be served what the cache holds, an expired document included | nothing reaches the upstream for it unless it also passes the populate check |
-| A caller who may populate (`read` plus the action of `cacheFillAction`) | make Quader ask the upstream for any path the patterns and claims admit, and store the answer | the fetch slots, the circuit, the negative cache, the size limits; nothing per caller (below) |
+| A caller who may populate (`read` plus the action of `cacheFillAction`) | make Quader ask the upstream for any path the patterns and claims admit, and store the answer | the fetch slots and the caller's part of them (below), the circuit, the negative cache, the size limits |
 | The upstream | decide which bytes and documents Quader stores, which paths are missing, which hosts its documents name, how fast it answers | the digest check, the content-type block, the size limits, the format's checks, the host rules of the client, the stall bound |
 | A writer under Quader's Valkey prefix | write negative entries and hold flight locks | a negative entry can only refuse, and a held lock only delays, by at most `proxy.fetch_wait_timeout_seconds` ([H-49](../spec/architecture.md#h-49--write-access-to-valkey-denies-service)) |
 | A holder of `repositories:write-config`, or the role `owner` of the repository's project (R-AUTHZ-026) | choose the upstream, its timeouts, its limits and its fetch budget | the address policy; an Owner cannot move a stored credential, the outbound path or the mirror mode ([delegated.go](../../internal/repository/delegated.go)); whatever budget it sets, its repository takes at most a quarter of a replica's fetch slots ([the fetch slots](#the-fetch-slots)) |
@@ -463,11 +463,16 @@ Every upstream request of a fetch, a `HEAD`, a probe or a pass-through query tak
   ([Q-REPO-235](../spec/repositories-and-proxy.md#q-repo-235--the-repositorys-share-of-a-fetch-slot-ends-with-the-upstream-exchange-the-replicas-slot-with-the-fetch),
   `slotHold.exchanged`). The installation-wide total of a repository's upstream exchanges therefore stays within
   `maxConcurrentFetches + n − 1`, with or without Valkey. For a spooled file both end with what the upstream and Quader need, however slowly
-  a client reads; the first client of a staged file paces its fetch and so holds them
+  a client reads, also where the remote passes the file through; the first client of a staged file paces its fetch and so holds them
   ([H-5145](../spec/repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-paces-it)). Each copy, move or restore that runs as a job on a `worker` adds at most one
   ([Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)).
+- **One caller's part** of both, `proxy.max_caller_fetch_percent` (75 by default, 100 sets none), at least one slot
+  ([caller_slots.go](../../internal/proxy/caller_slots.go),
+  [Q-REPO-38290](../spec/repositories-and-proxy.md#q-repo-38290--the-client-fetches-of-one-caller-hold-a-part-of-a-repositorys-fetches-and-of-the-replicas-slots)).
+  The caller is the one of the spool's share; background fetches and the installation's own requests count on nobody.
 - **Waiting.** A request that joined a flight takes none. One that finds no free slot waits up to `proxy.queue_timeout_seconds` (10 s by default)
-  and then answers `503 fetch_queue_timeout` with `Retry-After: 5`.
+  and then answers `503 fetch_queue_timeout` with `Retry-After: 5`. One that waits for its caller's part alone pre-empts no background fetch,
+  raises no signal, and gives way at once when another caller waits for the same file.
 - **The mirror's background share** is `min(mirror.concurrency, max(1, floor(maxConcurrentFetches ÷ 4)))` of the repository
   (`BackgroundShare`, R-REPO-055, Q-REPO-140), returned with the share when its exchange ends. A client fetch that finds no free slot pre-empts
   the youngest background fetch of the repository that is still in its exchange (one that is storing is not pre-empted, Q-REPO-235), or of any
@@ -482,12 +487,16 @@ Every upstream request of a fetch, a `HEAD`, a probe or a pass-through query tak
   start in a minute, shared with the paced remotes of its upstream host ([R-REPO-3270](../spec/repositories-and-proxy.md#r-repo-3270--the-pace-of-a-remotes-upstream-requests)):
   a request beyond it is served from what is stored, waits within the same `proxy.queue_timeout_seconds`, or answers `503 upstream_paced`.
 
-What one party can take: one caller who may populate can take a repository's whole share with requests for distinct uncached paths, since
-nothing counts per caller. That share is at most a quarter of the replica's slots, whoever set the budget, so a slow upstream behind one remote
-leaves three quarters of every replica to the others
-(`TestR_REPO_040_ARepositorysShareIsCappedAtAQuarterOfTheReplicasLimit`); four remotes at their cap still hold every slot. Pass-through queries
-hold at most a quarter of the repository's share (`queryLimit`, 16 with the defaults), so a stalling search host leaves the downloads the rest
-(`TestR_REPO_040_QueriesHoldAtMostAQuarterOfTheRepositorysShare`).
+What one party can take on a replica:
+
+| Party | At most | With the defaults | Test |
+|---|---|---|---|
+| one caller who may populate | its part of a repository's share, and of the replica's slots | 48 of 64, 192 of 256 | `TestR_REPO_040_OneCallersFetchesHoldAPartOfTheSlots` |
+| one remote, whoever set its budget and however slow its upstream | a quarter of the replica's slots | 64 of 256 | `TestR_REPO_040_ARepositorysShareIsCappedAtAQuarterOfTheReplicasLimit` |
+| the pass-through queries of a remote | a quarter of its share | 16 of 64 | `TestR_REPO_040_QueriesHoldAtMostAQuarterOfTheRepositorysShare` |
+
+Several callers together still fill a repository's share ([H-5150](../spec/repositories-and-proxy.md#h-5150--a-callers-part-of-the-fetch-slots-is-each-replicas-own)), and four
+remotes at their cap every slot. `quader_remote_fetch_slot_refusals_total` counts the refused fetches by what was short.
 
 ## The token handshake and the credential hosts
 
@@ -592,7 +601,9 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 - [H-5111](#h-5111--parts-of-a-refused-fetch-and-of-a-later-one-can-meet-in-one-client): a client that joins parts of a refused fetch
   with parts of a later one holds bytes of both.
 - [H-5145](../spec/repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-paces-it): the first client of a staged file paces its fetch and holds a fetch
-  slot and the upstream connection until it has its answer.
+  slot and the upstream connection until it has its answer, within its caller's part of the slots.
+- [H-5150](../spec/repositories-and-proxy.md#h-5150--a-callers-part-of-the-fetch-slots-is-each-replicas-own): a caller's part of the fetch slots is each
+  replica's own, and several callers together fill a repository's share.
 
 ### H-610 · A hostile upstream can direct the credential to every `sendCredentials` host
 

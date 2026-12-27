@@ -22827,10 +22827,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-404 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+409 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 404 questions</summary>
+<summary>Q-REPO: 409 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23238,6 +23238,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-31360](spec/repositories-and-proxy.md#q-repo-31360--a-spooled-fill-writes-to-no-client-whatever-its-first-client-asked-with) | A spooled fill writes to no client, whatever its first client asked with | Decided by the development agent on 2026-12-27 | (a) It waits for the stored file, as a follower with the same request does | — |
 | [Q-REPO-31370](spec/repositories-and-proxy.md#q-repo-31370--a-transfer-its-own-client-slowed-does-not-count-toward-the-circuit) | A transfer its own client slowed does not count toward the circuit | Decided by the development agent on 2026-12-27 | (a) Not counted when the fetch waited for its client for more than half of the time since the body began | — |
 | [Q-REPO-31380](spec/repositories-and-proxy.md#q-repo-31380--the-first-client-of-a-staged-fill-keeps-pacing-it-as-an-open-gap) | The first client of a staged fill keeps pacing it, as an open gap | Decided by the development agent on 2026-12-27 | (a) State it, with what bounds it and what would end it | — |
+| [Q-REPO-38290](spec/repositories-and-proxy.md#q-repo-38290--the-client-fetches-of-one-caller-hold-a-part-of-a-repositorys-fetches-and-of-the-replicas-slots) | The client fetches of one caller hold a part of a repository's fetches and of the replica's slots | Decided by the development agent on 2026-12-27 | (A), per replica and in memory as the slots themselves, so it holds while Valkey is unavailable. | — |
+| [Q-REPO-38300](spec/repositories-and-proxy.md#q-repo-38300--one-callers-part-is-three-quarters-and-a-setting) | One caller's part is three quarters, and a setting | Decided by the development agent on 2026-12-27 | (a) 75 %, a setting | — |
+| [Q-REPO-38310](spec/repositories-and-proxy.md#q-repo-38310--a-callers-part-counts-under-the-key-of-its-spool-share) | A caller's part counts under the key of its spool share | Decided by the development agent on 2026-12-27 | (a) The spool's key: a user, a service account, a CI job, an anonymous client's address prefix | — |
+| [Q-REPO-38320](spec/repositories-and-proxy.md#q-repo-38320--a-fetch-beyond-its-callers-part-ends-as-503-fetch_queue_timeout-with-its-own-sentence) | A fetch beyond its caller's part ends as `503 fetch_queue_timeout` with its own sentence | Decided by the development agent on 2026-12-27 | (a) The queue's code; the sentence names the caller's own share, the metric's label tells the causes apart | — |
+| [Q-REPO-38330](spec/repositories-and-proxy.md#q-repo-38330--a-fetch-that-waits-for-its-callers-part-gives-way-to-another-caller) | A fetch that waits for its caller's part gives way to another caller | Decided by the development agent on 2026-12-27 | (a) It ends at once when another caller waits for the file, who then fetches it | — |
 
 </details>
 

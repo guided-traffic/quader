@@ -746,7 +746,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `proxy`
 
 <details>
-<summary>45 keys</summary>
+<summary>46 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -776,6 +776,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `proxy.global_offline` `QUADER_PROXY_GLOBAL_OFFLINE` | boolean; default `false` | No remote repository contacts its upstream; the runtime switch cannot lift it. |
 | `proxy.lock_poll_interval_ms` `QUADER_PROXY_LOCK_POLL_INTERVAL_MS` | integer, 50 to 60000; default `1000` | How long a waiter for a flight lock waits for the outcome message before it checks the lock key again. |
 | `proxy.max_artifact_bytes` `QUADER_PROXY_MAX_ARTIFACT_BYTES` | size, at least 1KiB; default `10GiB` | System value of limits.maxArtifactBytes, which applies where a repository sets none: a larger upstream artifact is refused with 502 upstream\_item\_too\_large. |
+| `proxy.max_caller_fetch_percent` `QUADER_PROXY_MAX_CALLER_FETCH_PERCENT` | integer, 1 to 100; default `75` | Share of the fetches a remote repository runs at its upstream on a replica, and of the replica's max\_concurrent\_fetches, that the requests of one caller hold (a user, a service account, a CI job, an anonymous client's address), at least one; a further one waits as at a full share; 100 sets no share. |
 | `proxy.max_concurrent_fetches` `QUADER_PROXY_MAX_CONCURRENT_FETCHES` | integer, 1 to 100000; default `256` | Per replica: upstream fetches in flight over all remote repositories; one repository takes at most a quarter of them. |
 | `proxy.max_metadata_bytes` `QUADER_PROXY_MAX_METADATA_BYTES` | size, at least 1KiB; default `256MiB` | The most of a metadata document of an upstream a remote takes: a repository's limits.maxMetadataBytes and the format's own bound apply where they are smaller, never above it; a larger document is refused with 502 upstream\_item\_too\_large. |
 | `proxy.max_redirects` `QUADER_PROXY_MAX_REDIRECTS` | integer, 0 to 20; default `5` | Redirect hops followed per upstream request; one more answers 502 too\_many\_redirects. |

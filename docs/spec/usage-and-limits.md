@@ -1201,7 +1201,8 @@ Priority: **MVP** · Covers: BEYOND-030
   (now + `limits.parallel.lease`, 60 s), in one `MULTI` with `ZREMRANGEBYSCORE <key> -inf <now>` and `ZCARD`. The lease is admitted
   when the count including it is at most `parallelTransfers`; otherwise it is removed again (`ZREM`) and the download waits. The
   figure counts transfers (R-LIM-007): a pull or an install of one client holds several leases at once, one per transfer in
-  progress (R-LIM-041).
+  progress (R-LIM-041). A transfer that fetches through a remote also takes its turn among its caller's fetches on the replica
+  ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040), whatever the figure.
 - **Waiting** ([Q-LIM-14](#q-lim-14--a-further-download-waits-up-to-10-seconds-then-429)): the download asks again once per second,
   up to `limits.parallel.wait` (10 s), holding its request slot of step 4; then 429 `too_many_parallel_transfers`. A client that
   leaves stops waiting.
@@ -4522,7 +4523,9 @@ of the restore) and `ctr images pull` (one per layer). Subject: a caller whose r
 figure. Live in `enforce`. What makes it real: the transfers beyond the figure wait up to `limits.parallel.wait` (10 s); with cached
 packages the places free within milliseconds and the restore completes, but over a slow link, with large packages or with a low figure a
 transfer waits 10 s and gets 429, and NuGet retries about once a second without reading `Retry-After`. The numbers of R-LIM-041 were
-measured once against a stub, not against Quader; ansible-galaxy, helm and a Kubernetes node were not measured.
+measured once against a stub, not against Quader; ansible-galaxy, helm and a Kubernetes node were not measured. What a remote has not
+cached waits a second time, for its caller's part of the fetch slots ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040),
+up to `proxy.queue_timeout_seconds`.
 
 ### H-2263 · An anonymous caller can spend the pulls of a remote of Docker Hub for every caller of the remote
 

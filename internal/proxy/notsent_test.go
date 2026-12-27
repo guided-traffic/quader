@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/netip"
 	"testing"
@@ -16,8 +17,9 @@ import (
 )
 
 // R-LIM-022: an upstream request step 9a admitted is given back when the remote engine then sends nothing, because the open
-// circuit answers or the slot queue times out. The caller's figure allows one upstream request an hour; three requests that send
-// nothing leave it, and the fourth is still admitted. In-memory counters, no upstream; milliseconds.
+// circuit answers, the slot queue times out or the caller's own fetches hold its part of the slots. The caller's figure allows one
+// upstream request an hour; requests that send nothing leave it, and the last is still admitted. In-memory counters, no upstream;
+// milliseconds.
 func TestR_LIM_022_AnUpstreamRequestTheRemoteEngineDoesNotSendIsGivenBack(t *testing.T) {
 	reg, err := cache.NewRegistry(nil, nil)
 	if err != nil {
@@ -51,7 +53,7 @@ func TestR_LIM_022_AnUpstreamRequestTheRemoteEngineDoesNotSendIsGivenBack(t *tes
 		defer le.Finish(c)
 		ctx := limits.WithCharge(context.Background(), c)
 		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://upstream.invalid/q", nil)
-		_, err := e.queryFetch(ctx, QueryRequest{Remote: rem, Path: "q"}, nil, req, 0)
+		_, err := e.queryFetch(ctx, QueryRequest{Remote: rem, Path: "q", Caller: CallerFacts{SpoolKey: "anonymous"}}, nil, req, 0, nil)
 		return err
 	}
 	codeOf := func(err error) string {
@@ -76,8 +78,16 @@ func TestR_LIM_022_AnUpstreamRequestTheRemoteEngineDoesNotSendIsGivenBack(t *tes
 		t.Fatalf("the busy slot: %v", err)
 	}
 	hold.release()
+	rem.Settings.Limits.MaxConcurrentFetches, e.slots.callerPercent = 8, 25 // two fetches of a caller, and two queries
+	mine := slotAsk{repo: rem.id, budget: 8, caller: "anonymous"}
+	first, second := e.slots.takes(t, mine), e.slots.takes(t, mine)
+	if err := query(); !errors.Is(err, errCallerSlots) {
+		t.Fatalf("the caller's part is held: %v", err)
+	}
+	first.release()
+	second.release()
 	e.state.Set(rem.id, &repoState{gone: map[string]string{}, hasOpen: true, openUntil: time.Now().Add(time.Hour)})
 	if err := query(); codeOf(err) != errs.CodeUpstreamAssumedOffline {
-		t.Fatalf("after three requests that sent nothing the upstream request is refused: %v", err)
+		t.Fatalf("after requests that sent nothing the upstream request is refused: %v", err)
 	}
 }

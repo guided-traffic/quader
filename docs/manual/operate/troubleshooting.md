@@ -52,18 +52,19 @@ client that shows the server's message shows the ID.
 
 | Code | Means | Do |
 |---|---|---|
-| `database_unavailable`, `database_timeout`, `authz_stale` | PostgreSQL did not answer, a statement ran out of time, or the permission index could not be confirmed current | Retry; an administrator: [Runbook](runbook.md#replicas-jobs-and-postgresql) |
+| `database_unavailable`, `database_timeout`, `authz_stale` | PostgreSQL did not answer, a statement ran out of time, or the permission index may be stale | Retry; an administrator: [Runbook](runbook.md#replicas-jobs-and-postgresql) |
 | `object_store_unavailable` | The object store cannot be reached | [Runbook](runbook.md#object-store-and-storage) |
-| `content_unavailable` | No stored copy of the file is there just now, or a remote could not fetch a damaged or missing copy again; the message says which and whose failure it was, with the request ID. A mirror's pass or a download that fetched such a copy again says so first in its failure | [Lost objects](maintenance.md#when-a-dependency-is-unavailable) |
+| `content_unavailable` | The file has no stored copy just now, or a remote could not fetch a damaged or missing copy again; the message says which and whose failure it was, with the request ID. A mirror's pass or a download that fetched such a copy again says so first in its failure | [Lost objects](maintenance.md#when-a-dependency-is-unavailable) |
 | `server_busy`, `shutting_down` | The replica is at its limit, or draining | Retry; [scale](maintenance.md#scale-the-roles) if it stays |
-| `unavailable` | Maintenance mode (the sentence is its message), a full spool or your share of it held by your uploads and downloads, a write colliding with another, or the wrong role for the path. After a restore: an APT, RPM or Alpine index being rebuilt | Wait for the maintenance or one of your transfers to end, or retry; an index that stays refused: the repository's **Indexes** section says why |
-| `upstream_assumed_offline`, `upstream_rate_limited`, `fetch_queue_timeout` | The upstream is down, limits Quader, or every fetch slot stayed busy | Wait `Retry-After`; raise the remote's `limits.maxConcurrentFetches` if the upstream allows (a replica gives one remote at most a quarter of `proxy.max_concurrent_fetches`) |
-| `upstream_paced` | The remote sends its upstream only so many requests a minute, and this one's turn came too late; nothing was fetched | Wait `Retry-After`. If it stays, whoever writes the remote's settings raises **Requests to the upstream per minute, at most** as far as the upstream allows |
+| `unavailable` | Maintenance mode (the sentence is its message), a full spool or your share of it in use, a write colliding with another, or the wrong role for the path. After a restore: an APT, RPM or Alpine index being rebuilt | Wait for the maintenance or one of your transfers to end, or retry; an index that stays refused: the repository's **Indexes** section says why |
+| `upstream_assumed_offline`, `upstream_rate_limited` | The upstream is down, or limits Quader | Wait `Retry-After` |
+| `fetch_queue_timeout` | Every fetch slot stayed busy, or your requests hold your share of them, as the message says | Wait `Retry-After`; if it stays, raise the remote's `limits.maxConcurrentFetches` if the upstream allows (a remote gets at most a quarter of `proxy.max_concurrent_fetches` per replica) or, for your share, `proxy.max_caller_fetch_percent` |
+| `upstream_paced` | The remote's requests per minute to its upstream are used up; nothing was fetched | Wait `Retry-After`. If it stays, raise the remote's **Requests to the upstream per minute, at most** as far as the upstream allows |
 | `shadow_check_unavailable` | Whether a remote serves the name could not be learned; nothing was stored | Retry later |
 | `vulnerability_data_unavailable` | The advisory data of the ecosystem is not imported yet | Wait for the first import |
-| `malware_check_pending`, `signature_check_pending` | Only checked artifacts are served, and the check runs | [Below](#a-download-is-refused) |
+| `malware_check_pending`, `signature_check_pending` | The artifact is still being checked | [Below](#a-download-is-refused) |
 | `provider_unavailable` | Browser sign-in cannot start now; tokens keep working | Retry; check the identity provider |
-| `break_glass_rotating` | The server that answered still holds a replaced local administrator password | Retry after `Retry-After`; if it stays, restart that pod |
+| `break_glass_rotating` | The replica still holds a replaced local administrator password | Wait `Retry-After`; if it stays, restart that pod |
 | `temporarily_unavailable` | The CI token exchange could not finish; `reason` says why | [Refused exchanges](../administer/ci-systems.md#troubleshoot-refused-exchanges) |
 | `busy` | A Bastion's budget of requests to the main installation is used up | [Run a Bastion](../bastion/run-a-bastion.md#alerts) |
 

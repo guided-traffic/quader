@@ -294,6 +294,7 @@ func newEngine(o Options, readOnly bool) (*Engine, error) {
 		throttled: map[string]time.Time{}, qcalls: map[queryKey]*queryCall{}, acalls: map[tokenKey]*tokenCall{}, afailed: map[tokenKey]heldTokenFailure{}, unrepaired: map[string]time.Time{},
 	}
 	e.slots.now = o.Now
+	e.slots.callerPercent = o.Config.MaxCallerFetchPercent
 	e.after = func(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }
 	e.pause = pause
 	e.slots.share = o.BackgroundShare

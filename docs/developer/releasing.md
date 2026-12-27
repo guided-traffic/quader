@@ -899,8 +899,9 @@ recorded answers of `gh`).
 `gh workflow run "HA and Performance (nightly)" --ref <branch> -f sets=<set>` runs the workflow file of the branch, and the run is in
 the concurrency group of its ref (`${{ github.workflow }}-${{ github.ref }}`, [Q-ARCH-433](../spec/architecture.md#q-arch-433--is-the-concurrency-of-the-nightly-run-per-workflow-or-per-ref)),
 so it runs beside main's run instead of replacing main's pending run. Each run bounds its own large legs to three ([Q-ARCH-431](../spec/architecture.md#q-arch-431--how-many-large-legs-of-the-nightly-run-start-at-once-and-in-what-order)):
-a branch dispatch adds its own large legs to those of a run on main, and the development agent coordinates the dispatches it starts. Not verified on GitHub yet
-that a branch run starts beside a run on main.
+a branch dispatch adds its own large legs to those of a run on main, and the development agent coordinates the dispatches it starts. Seen on GitHub on
+2026-12-27: run 52100094756, a dispatch of `sets=npm` on a package's branch, ran from 12:14 to 12:44 while the scheduled run 52084691232 on main had
+jobs in progress.
 
 #### Dispatching one leg
 

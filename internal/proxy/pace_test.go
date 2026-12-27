@@ -181,7 +181,7 @@ func TestR_REPO_3270_NoMinuteOfTheUpstreamHoldsMoreThanTheValue(t *testing.T) {
 			if cerr != nil {
 				t.Fatal(cerr)
 			}
-			_, err = w.e.queryFetch(context.Background(), QueryRequest{Remote: rq.Remote, Path: "q"}, cl, req, 0)
+			_, err = w.e.queryFetch(context.Background(), QueryRequest{Remote: rq.Remote, Path: "q"}, cl, req, 0, nil)
 		case 4:
 			req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, base.JoinPath("x", strconv.Itoa(i)).String(), nil)
 			resp, xerr := w.e.Exchange(context.Background(), rq.Remote, req, CallerFacts{})

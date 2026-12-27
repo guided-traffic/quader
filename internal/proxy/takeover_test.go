@@ -163,7 +163,7 @@ func TestR_REPO_055_AClientsTakeOverOfABackgroundFetchOpensNoYieldWindow(t *test
 		waitFor(t, func() bool { return gets("trickle-a") == 1 && gets("trickle-b") == 1 })
 
 		clk := newFakeClock()
-		clients := &Engine{o: Options{Signals: bus, Flights: heldFlights{}, Now: clk.now}, throttled: map[string]time.Time{}}
+		clients := &Engine{o: Options{Signals: bus, Flights: heldFlights{}, Now: clk.now}, slots: newSlots(64, nil), throttled: map[string]time.Time{}}
 		f, st := kv.NewFlightKey(w.rem.id, "trickle-a", ""), &reqState{stream: &stream{}, reader: &taker{}}
 		rq := w.artifact("trickle-a")
 		rq.Arriving = &ArrivingAnswer{}
