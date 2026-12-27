@@ -17,7 +17,7 @@ func TestR_UI_293_TheFirstPaintTakesTheReadersThemeElseTheInstallations(t *testi
 	stored := map[string]string{"u1": "cold"}
 	own := func(_ context.Context, id string) (string, error) { return stored[id], nil }
 	installation := func(context.Context) string { return "warm" }
-	theme := uiThemeOf(fakeSessions{valid: "good"}, own, installation)
+	theme := uiThemeOf(fakeSessions{valid: "good"}, unthrottled, own, installation)
 	req := func(cookie string) string {
 		r := httptest.NewRequest("GET", "/ui/en/", nil)
 		if cookie != "" {
@@ -37,7 +37,7 @@ func TestR_UI_293_TheFirstPaintTakesTheReadersThemeElseTheInstallations(t *testi
 	if got := req("good"); got != "warm" {
 		t.Errorf("a reader without a choice: %q", got)
 	}
-	failing := uiThemeOf(fakeSessions{valid: "good"}, func(context.Context, string) (string, error) { return "cold", errors.New("down") }, installation)
+	failing := uiThemeOf(fakeSessions{valid: "good"}, unthrottled, func(context.Context, string) (string, error) { return "cold", errors.New("down") }, installation)
 	r := httptest.NewRequest("GET", "/ui/en/", nil)
 	r.AddCookie(&http.Cookie{Name: auth.SessionCookie, Value: "good"})
 	if got := failing(r); got != "warm" {

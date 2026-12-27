@@ -39,7 +39,7 @@ lock or a rotation reaches every replica.
 | The IdP | the identity (`iss`, `sub`), the mapped claims, through group rules possibly administrator rights | the redirect target (Quader derives every URL from `server.base_url`), the algorithm (`allowed_signing_algs`, never `none` or `HS*`) |
 | The browser | holding the three `__Host-` cookies and, for 10 minutes, the sealed flow cookie of each sign-in it started; for 2 minutes the sealed challenge cookie of a local sign-in | the `Host` header, `return_to` (only `/ui/…` paths), the origin of an unsafe request (checked) |
 | PostgreSQL | every login state but the browser flow: sessions, lockout, the order of the local administrator's passwords | — |
-| A declared security key or passkey | the second factor of the local administrator: its signature over the challenge, for the RP ID (the host of `server.base_url`) | user verification (a PIN or a biometric is not required, the password is the knowledge factor), its signature counter (not read, [H-2588](#h-2588--a-cloned-security-key-is-not-detected)), its attestation (never parsed: the operator declares the public key) |
+| A declared security key or passkey | the second factor of the local administrator: its signature over the challenge, for the RP ID (the host of `server.base_url`) | user verification (a PIN or a biometric is not required, the password is the knowledge factor), its signature counter (one that does not grow is reported, not refused, Q-AUTH-20124), its attestation (never parsed: the operator declares the public key) |
 | Valkey | nothing of the login: it carries the change messages of the area `auth` as early evictions | sessions, flows, locks; a lost or forged message neither hides nor delays an end |
 | A sibling subdomain | nothing | planting or shadowing a cookie: the `__Host-` prefix refuses `Domain` and a path other than `/` (Q-AUTH-2) |
 
@@ -147,16 +147,21 @@ Tested by `TestR_AUTH_014_NoLoginProviderReachesTheLocalAdministrator`, which pl
 - **Creation** ([store.go](../../internal/auth/session/store.go), `Create`): one transaction that locks the principal row, ends
   the session the browser presented (fixation) or the one a re-authentication replaces, ends the oldest over `max_per_user`, and
   inserts the new row. Concurrent logins of one user on several replicas cannot exceed the limit.
-- **Validation** (`Validate`): a malformed cookie is refused without a query. The replica answers from its `auth_sessions` cache
+- **Validation** (`Check`): a malformed cookie is refused without a query. The replica answers from its `auth_sessions` cache
   only while its last change-log poll started less than `auth.revocation_bound` ago; otherwise it reads PostgreSQL, sharing one
   query per credential, and a database that does not answer gives 503, never an acceptance (Q-AUTH-10). The idle and absolute
   deadlines are decided from the row: a replica whose own view has passed a deadline reads the row again and ends the session
   only if the row says so (Q-AUTH-13).
+- **Cookies nobody was given** (R-AUTH-038, Q-AUTH-20122): a well-formed cookie that names no session counts as a rejected credential
+  of its address, in the budget the tokens have. A throttled address gets 429 without a lookup, and below `/ui/` the page of a reader
+  without a session; a session validated a short time ago, on any replica, and a new one pass. The cookie of an ended session does not count.
+- **Only a person keeps a session alive** (R-AUTH-010, Q-AUTH-20121): a tab nobody has used for 60 s marks its reads with
+  `Quader-Background`, and a marked `GET` or `HEAD` resolves the session and writes nothing. The header can only shorten the sender's own
+  session, so nothing depends on who sends it; on another method it is ignored.
 - **The end the UI warns of** (R-UI-002, Q-AUTH-686): `whoami` states the earlier deadline, counted from the replica's kept
   `last_seen_at`, a lower bound of the row's, so it is never later than the real end. The tab reads it again before it warns and at the
-  end, and only while it is seen ([session-expiry.ts](../../web/src/app/core/session-expiry.ts)): a read of a hidden tab would itself
-  move the idle deadline. What the shell's other reads of a seen tab do to that deadline is
-  [H-3593](#h-3593--a-tab-left-open-and-seen-keeps-its-session-until-the-absolute-deadline).
+  end, as a background request ([session-expiry.ts](../../web/src/app/core/session-expiry.ts)); the first act of a person who comes back
+  while the warning stands reads it as theirs and moves the idle deadline.
 - **Ends** (`Logout`, `EndForPrincipal`, `EndBreakGlass`, `EndAll`): the end and its change message of the area `auth` commit
   together, so every replica drops the session within the revocation bound whatever Valkey does.
 - **A removed login provider** (R-AUTH-009): a replica that does not list the provider refuses its sessions (`unlisted` in
@@ -164,8 +169,8 @@ Tested by `TestR_AUTH_014_NoLoginProviderReachesTheLocalAdministrator`, which pl
   `oidc:<provider>` memberships in one transaction with the change of the area `auth` (`endRemovedLoginProviders` in
   [migrate_declared.go](../../internal/app/migrate_declared.go)). Its personal tokens lose those groups' rights with it. A replica
   refuses but never ends, so the older replicas of a rolling update that adds a provider cannot end its sessions. What an older
-  replica syncs during the rollout that removes a provider stays until the next migration
-  ([H-2521](#h-2521--a-sign-in-through-an-older-replica-during-the-rollout-that-removes-a-provider-keeps-its-synchronized-groups)).
+  replica syncs during the rollout that removes a provider is ended by the `worker` ([removed_providers.go](../../internal/app/removed_providers.go)),
+  which repeats the end once after its start, as soon as no live replica lists the provider (Q-AUTH-20123).
 - **The cookie of an ended session** ([stage.go](../../internal/auth/stage.go), `endedSessionAnswer`, Q-AUTH-410 to Q-AUTH-414):
   the browser keeps the `HttpOnly` cookie after a session ends without a sign-out, and every route that accepts it answers
   `401 session_expired`, never as a request without a credential (the sign-in screen's reads and the browser's start of Terraform's login
@@ -263,7 +268,10 @@ declared, a security key ([breakglass.go](../../internal/auth/oidc/breakglass.go
   authenticator data and the SHA-256 of the client data. Then the challenge's SHA-256 is claimed in `break_glass_challenge_used` in one
   statement, so an assertion signs in once, on whichever replica it reaches; a replayed one is refused. Only then is the attempt reserved
   and the password verified. User verification is not required: the password is the knowledge factor (Q-AUTH-617). The signature counter
-  is not read ([H-2588](#h-2588--a-cloned-security-key-is-not-detected)). An RSA key of at least 2048 bits is admitted as an exception, for
+  of an accepted assertion is compared with the highest one stored for the key (`break_glass_key_counter`); one that did not grow is let
+  in, named in the audit event (`signatureCounter: not_grown`) and reported by the critical alert `QuaderSecurityKeyCounterStalled`,
+  because a refusal would close the recovery path on a reset key (Q-AUTH-20124). A passkey that keeps no counter reports 0 and never shows
+  this. An RSA key of at least 2048 bits is admitted as an exception, for
   an authenticator that offers neither ES256 nor EdDSA
   ([Q-AUTH-750](../spec/identity-and-authentication.md#q-auth-750--an-rsa-security-key-stays-admitted-as-a-stated-exception)). It is dormant
   until an operator declares such a key; declaring ES256 or EdDSA keys only avoids it.
@@ -349,35 +357,6 @@ force without a session. The memberships are those the IdP vouched for at that m
 abandoned after the callback; no user is half-created. What makes it real: an administrator who relies on "group changes reach
 Quader only with a completed login" (R-AUTH-008) to time a membership change.
 
-### H-93 · An enabled local administrator without a password file starts silently
-
-Stage: the start of an `api` replica ([breakglass.go](../../internal/auth/oidc/breakglass.go), `newBreakGlass`). Subject: the
-recovery path. Live whenever `auth.break_glass.enabled` is true and `password_file` is empty. `enabled: true` is the binary's default; the
-chart renders `enabled: false` without `secrets.breakGlass.existingSecret` and sets `password_file` with it
-([_helpers.tpl](../../deploy/helm/quader/templates/_helpers.tpl)), so a chart installation does not meet this gap, and a configuration file
-written by hand does.
-
-R-AUTH-014 asks the replica to refuse to start without a readable password file; it starts instead, logs a warning, and refuses
-every local login with 403 `local_login_disabled` (Q-AUTH-33). A configured file that cannot be read, a weak plaintext and a
-weak hash still stop the replica. What makes it real: an operator who believes the local administrator works because the
-binary's default says enabled and finds out during the outage that needs it. The replica still starts; what changed is that the settings
-status names the cause for an administrator who looks (`status.breakGlass.passwordStatus` is `not_configured`, `unusable` after a
-rotated file that holds no usable password, or `superseded` on a replica that still holds a replaced one, Q-AUTH-179), and the member carries no part of the password.
-
-### H-328 · Well-formed random session cookies each cost an indexed query and are not counted as failed credentials
-
-Stage: the session lookup of the authentication stage (`bySession`, [stage.go](../../internal/auth/stage.go)) and of the redirect of `/ui/`
-([ui_locale.go](../../internal/app/ui_locale.go)); [store.go](../../internal/auth/session/store.go) `Store.lookup`, `WellFormed` in
-[cookie.go](../../internal/auth/session/cookie.go). Subject: the database. Live on every client listener, from any address.
-
-A cookie of the right length and alphabet passes `WellFormed`, so it is looked up: a cache miss reads `ui_session` by the hash of the secret (one
-indexed query), and a lookup that finds no live session is not cached (`errGone`). The session path of the stage does not count the failure
-toward the credential-failure throttle of R-AUTH-038, which counts rejected tokens only. A flood of random cookies from one or many addresses
-therefore costs one indexed query each. The listener's request limits do not bound it: since the shared lookup runs in its own goroutine under its own 10 s bound (Q-AUTH-181), a lookup can keep running up to 10 s after the request that started it gave up, so the number of queries in flight is bounded by the database pool, which the lookups queue for, and not by the requests that are still waiting. Since the redirect of `/ui/` (Q-API-184)
-looks the cookie up too, and that path is open to every request, it is a second way in. The query is cheap and the pool is bounded, so this is
-load and not exposure: no cookie can be guessed (256 bits), and a refused cookie answers the same `401 session_expired` whatever it was. What makes
-it real is a deployment without an edge rate limit in front of the client listener.
-
 ### H-210 · Anyone who reaches the local login can keep the local administrator locked
 
 Stage: `POST /auth/local/login` ([login.go](../../internal/api/login/login.go), [breakglass.go](../../internal/auth/oidc/breakglass.go)). Subject: the recovery path. Live
@@ -392,28 +371,6 @@ unbounded, so the lock stays as specified. What makes it real: a local login rea
 Keep the local administrator disabled outside recovery, or restrict `/auth/local/` at the edge. With a security key declared the gap is
 dormant: an attempt without a valid assertion is refused before it is counted (`checkKey` runs before `reserveAttempt`), so only the
 holder of a declared key can add failures; it is live while no key is declared.
-
-### H-3593 · A tab left open and seen keeps its session until the absolute deadline
-
-Stage: the session's touch in `Validate` ([store.go](../../internal/auth/session/store.go), at most every 60 s). Subject: a UI session
-whose tab stays open and in view. The shell reads the banner and the maintenance mode every 30 s while the tab is seen
-([banner-store.ts](../../web/src/app/core/banner-store.ts), R-UI-033), and a live view reads its data again (R-UI-213); each read
-touches the session, so `idle_timeout` (default 1 h) never ends it, and only `absolute_timeout` (default 12 h, the local administrator's
-1 h) does. A hidden or closed tab reads nothing and its session ends idle as specified; the warning before the end
-reads only while the tab is seen (Q-UI-2104). The polls are the owner's rule that no view needs a reload. What makes it real: an
-unlocked, unattended screen with Quader in view, which the screen lock of the workstation closes.
-
-### H-2521 · A sign-in through an older replica during the rollout that removes a provider keeps its synchronized groups
-
-Stage: `endRemovedLoginProviders` in [migrate_declared.go](../../internal/app/migrate_declared.go) runs in `quader migrate`, the chart's
-`pre-install,pre-upgrade` hook ([migrate.yaml](../../deploy/helm/quader/templates/migrate.yaml)), before the replicas roll. Subject: the
-older replicas of that rollout, which still list the provider. Who can use it: a user of the removed provider who signs in while an older
-replica still serves; that replica syncs the user's `oidc:<provider>` group memberships again after the migration deleted them. The
-session itself ends at the rollout (a newer replica refuses a session of an unlisted provider, `unlisted` in
-[store.go](../../internal/auth/session/store.go)), but the memberships stay until the next `quader migrate`, and the user's personal
-tokens keep those groups' rights. Live only in the minutes of a rollout that removes a provider, and only for a user the provider still
-signs in; nothing of it reaches an installation that disables the provider at the provider first. A repair has to make the replicas'
-sync refuse a provider the stored configuration no longer lists, or run the removal again once the last older replica is gone.
 
 ### H-2587 · A security key signs in only at the hosts under the relying party ID
 
@@ -430,24 +387,6 @@ refuses the ceremony. With a key declared the password alone is refused too, so 
 at all; the recovery path is the address of `server.base_url`. What makes it real: an outage in which only the other domain's address is
 reachable (its own ingress, DNS or certificate) and the local administrator is needed. A repair has to decide whether a key may name
 further relying party IDs (one credential per ID, registered at each) or whether the sign-in stays at the main address by design.
-
-### H-2588 · A cloned security key is not detected
-
-Stage: `keyVerifier.verify` in [securitykey.go](../../internal/auth/oidc/securitykey.go), which does not read the signature counter of
-the authenticator data (Q-AUTH-618); no table stores one. Subject: a declared key whose private key was copied. Who can use it: someone
-who holds the copy and knows the password, from an address that reaches `/auth/local/`.
-
-- **A synced passkey** (in a password manager or a platform account) reports the counter 0 on every assertion, and its copies on the
-  account's devices are by design. A counter would show nothing here; the exposure is the sync account. Dormant as far as this gap goes.
-- **A hardware security key** counts its signatures. A clone reports counters the original's later sign-ins repeat or overtake, which
-  WebAuthn lets a relying party treat as a sign of cloning; Quader keeps no counter, so it goes unnoticed. Live wherever a hardware key
-  is declared, and real only after the private key was extracted from the key, which most keys keep in a secure element.
-
-What makes it real: a key that was out of its owners' hands (lost and found, shipped, kept where others reach it) together with a known
-password. Every sign-in fires `QuaderLocalAdministratorSignedIn`, and `auth.breakglass.login` names the key (`details.securityKey`), so a
-sign-in nobody expected shows; take such a key out of `auth.break_glass.security_keys` and register a new one. A repair has to store the
-counter per key in PostgreSQL, on every replica's sign-in, and decide what a counter that does not grow does (refuse or alert) without
-refusing a passkey whose counter stays 0.
 
 ### H-2680 · A key registered at another host than the relying party ID is found only at its first sign-in
 

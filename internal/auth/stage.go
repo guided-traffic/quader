@@ -590,16 +590,21 @@ func (s *Stage) countFailure(ctx context.Context, r *http.Request) {
 	}
 }
 
+// throttled refuses a credential of an address in throttled mode (R-AUTH-038).
+func (s *Stage) throttled(method Method, retry time.Duration) (Result, error) {
+	s.o.Metrics.RateLimited("credential_failures")
+	return s.fail(method, "throttled", errs.E(errs.RateLimited, errs.CodeRateLimited, "Too many rejected credentials from this address.", errs.WithRetryAfter(retry)))
+}
+
 func (s *Stage) mapTokenErr(r *http.Request, path string, method Method, err error) (Result, error) {
 	var throttled *token.ThrottledError
 	switch {
 	case errors.As(err, &throttled):
-		s.o.Metrics.RateLimited("credential_failures")
 		retry := throttled.RetryAfter
 		if retry <= 0 {
 			retry = failureWindow
 		}
-		return s.fail(method, "throttled", errs.E(errs.RateLimited, errs.CodeRateLimited, "Too many rejected credentials from this address.", errs.WithRetryAfter(retry)))
+		return s.throttled(method, retry)
 	case errors.Is(err, token.ErrOwnerDormant):
 		// The dormancy hint of R-AUTH-021: the problem detail, which npm prints from its error and message fields.
 		where := "in the web interface"
@@ -670,10 +675,23 @@ func (s *Stage) external(ctx context.Context, id string) (bool, error) {
 	return false, errs.E(errs.Unavailable, errs.CodeDatabaseUnavailable, "The principal cannot be resolved right now.", errs.WithCause(err))
 }
 
+// BackgroundHeader marks a request the UI makes by itself while nobody acts on the page: its views read what the server changes again
+// (R-UI-213), and such a read must not keep the session of a person who has left alive (R-AUTH-010, Q-AUTH-20121).
+const BackgroundHeader = "Quader-Background"
+
+// background reports whether the request says that no person made it. Only a read may say so; a client that sets the header shortens
+// its own session and nothing else.
+func background(r *http.Request) bool {
+	return (r.Method == http.MethodGet || r.Method == http.MethodHead) && r.Header.Get(BackgroundHeader) == "true"
+}
+
 func (s *Stage) bySession(r *http.Request, path, cookie string) (Result, error) {
 	ctx := r.Context()
-	info, err := s.o.Sessions.Validate(ctx, cookie)
+	info, err := s.o.Sessions.Check(ctx, cookie, session.Request{Background: background(r), Throttle: s.throttle(r)})
 	if err != nil {
+		if errors.Is(err, session.ErrThrottled) {
+			return s.throttled(MethodSession, failureWindow)
+		}
 		if errors.Is(err, session.ErrInvalid) {
 			return s.fail(MethodSession, "invalid", s.unauthenticated(r, path, errs.CodeSessionExpired, "The session has ended. Sign in again.", false,
 				endedSessionAnswer(r, path)...))

@@ -68,7 +68,7 @@ describe('SessionExpiry (R-UI-002, WCAG 2.2.1)', () => {
     expect(expiry.warning()).not.toBeNull();
   });
 
-  it('R-UI-002 a read that comes due in a hidden tab waits until the tab is seen, so it never keeps an idle session alive', async () => {
+  it('R-UI-002 a read that comes due in a hidden tab waits until the tab is seen', async () => {
     const { expiry, whoami, visible, pass } = await setup(20 * MINUTE);
     visible.set(false);
     await pass(16 * MINUTE);
@@ -77,6 +77,18 @@ describe('SessionExpiry (R-UI-002, WCAG 2.2.1)', () => {
     await pass(0);
     expect(whoami).toHaveBeenCalledTimes(1);
     expect(expiry.warning()).not.toBeNull();
+  });
+
+  it('R-AUTH-010 the first act of a person who comes back while the warning stands goes on with the session', async () => {
+    const { expiry, whoami, ends, pass } = await setup(20 * MINUTE);
+    await pass(15 * MINUTE);
+    expect(expiry.warning()).not.toBeNull();
+    ends(20 * MINUTE);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b' }));
+    await pass(0);
+    expect(whoami).toHaveBeenCalledTimes(2);
+    expect(expiry.warning()).toBeNull();
   });
 
   it('R-UI-004 at the end the session is read again: an ended one ends the tab\'s session and the warning goes', async () => {

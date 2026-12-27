@@ -98,8 +98,10 @@ type fakeSessions struct {
 	csrfErr error
 }
 
-func (f fakeSessions) Validate(context.Context, string) (session.Info, error) { return f.info, f.err }
-func (f fakeSessions) CheckCSRF(*http.Request, session.Info) error            { return f.csrfErr }
+func (f fakeSessions) Check(context.Context, string, session.Request) (session.Info, error) {
+	return f.info, f.err
+}
+func (f fakeSessions) CheckCSRF(*http.Request, session.Info) error { return f.csrfErr }
 
 func newToken(t *testing.T, typ token.Type) string {
 	t.Helper()

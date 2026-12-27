@@ -975,12 +975,14 @@ Priority: **MVP** · Covers: AUTHN-007, AUTHN-037
 | What | When | Recorded |
 |---|---|---|
 | Its sessions are refused | at once, by every replica that does not list the provider | — |
-| Its sessions end and are withdrawn (Q-AUTHZ-262) | `quader migrate` with that configuration | `auth.session.ended`, reason `revoked`, `provider`, actor `system:configuration` |
+| Its sessions end and are withdrawn (Q-AUTHZ-262) | `quader migrate` with that configuration, and once more after the start of each `worker` replica ([Q-AUTH-20123](#q-auth-20123--a-worker-repeats-the-end-of-a-removed-provider-once-no-replica-lists-it-any-more)) | `auth.session.ended`, reason `revoked`, `provider`, actor `system:configuration` |
 | The memberships its group synchronization wrote (`oidc:<provider>`, R-AUTH-008) are deleted | the same transaction | one `user.groups.synced` per member, with the journal entry of a synchronization's removal |
 
 Linked identities and pending links stay, so a provider added back links its users again; their groups follow at the next login.
 A replica only refuses and never ends: during a rolling update that adds a provider, a replica of the older configuration must not
-end the newer one's sessions. The migration runs once per configuration, before the replicas roll.
+end the newer one's sessions. The migration runs once per configuration, before the replicas roll; what an older replica writes for a
+removed provider until it is gone (a sign-in's session and group memberships) is ended by the `worker`'s repeat, which waits until no
+live replica lists a provider the worker does not (`replica.login_providers`).
 
 Configuration:
 
@@ -1046,7 +1048,11 @@ moment, whichever replica the request reaches:
   the request gets 401 `session_expired`. A replica that has not seen the session for an hour
   therefore never ends it while the user works through other replicas.
 
-**Activity.** A request with a valid session counts as activity. The touch is this statement:
+**Activity.** A person's request with a valid session counts as activity; what the UI reads by itself does not
+([Q-AUTH-20121](#q-auth-20121--a-background-mark-of-the-ui-keeps-its-own-reads-from-counting-as-activity)). The UI marks a `GET` or
+`HEAD` with `Quader-Background: true` when nobody has used the page for 60 s; the authentication stage then resolves the session and
+changes nothing: no touch, and no end of a session whose deadline has passed (the answer is the same 401). On any other method the
+header is ignored. The touch is this statement:
 `UPDATE ui_session SET last_seen_at = now() WHERE id = $1 AND ended_at IS NULL AND last_seen_at < now() - interval '60 seconds'`.
 - The condition keeps the row at one change per minute whatever the number of replicas.
 - The statement returns the row's `last_seen_at` whether or not it changed it (a data-modifying
@@ -1060,10 +1066,10 @@ moment, whichever replica the request reaches:
 - A failed write is counted in `quader_auth_session_touch_failures_total` and never fails the
   request; the kept value stays as it was, so the next request sends the touch again.
 
-After any request at time *L* whose touch did not fail, the row's `last_seen_at` is at least
+After any person's request at time *L* whose touch did not fail, the row's `last_seen_at` is at least
 *L* − 60 s. A session therefore
-ends between `idle_timeout` − 60 s and `idle_timeout` after its last request, on every replica
-alike.
+ends between `idle_timeout` − 60 s and `idle_timeout` after its last such request, on every replica
+alike. A tab's own reads count for up to 60 s after the person's last act, so an open tab adds at most that minute.
 
 **Concurrency.** A user may hold up to `max_per_user` concurrent sessions. Creating one more ends
 the oldest with reason `evicted`. The creating transaction locks the user's `principal` row
@@ -1382,10 +1388,17 @@ depend on any replica staying alive (Q-AUTH-14,
 `local_login_disabled`, and a replica rejects every local administrator session presented to it with 401
 `session_expired` and ends it. The rule is checked on every request, so a session that a replica
 still running with `enabled: true` opened during the rollout of the change is ended on its next
-request to an updated replica. Startup also ends any remaining local administrator sessions. With
-`enabled` true and a `password_file` that cannot be read, the replica refuses to start; with
-`enabled` true and no `password_file` configured, it starts, logs a warning and refuses every local
-login with 403 `local_login_disabled` (Q-AUTH-33).
+request to an updated replica. Startup also ends any remaining local administrator sessions.
+
+The account is off unless the configuration turns it on
+([Q-AUTH-20120](#q-auth-20120--the-local-administrator-is-off-unless-the-configuration-turns-it-on-and-on-needs-a-password-file)):
+
+| `enabled` | `password_file` | The replica |
+|---|---|---|
+| `false` (default) | not set | starts without a local administrator; with no login provider either it logs a warning that nobody can sign in to the UI |
+| `false` | set | the same, and logs that the file is not used |
+| `true` | not set | refuses the configuration (`quader admin config validate` too) |
+| `true` | set, not readable or not acceptable | an `api` replica refuses to start |
 
 **Login.** The local login is `POST /auth/local/login` with `{"username": "...", "password":
 "..."}`, and with a security key declared also `"securityKey": {…}`, the assertion of R-AUTH-048:
@@ -1437,7 +1450,7 @@ Configuration:
 ```yaml
 auth:
   break_glass:
-    enabled: true                                   # default (proposed); disable once an OIDC administrator exists
+    enabled: false                                  # default; true needs password_file; turn it off again once an OIDC administrator exists
     username: admin                                 # default (proposed)
     password_file: /var/run/secrets/quader/break-glass/password  # example
     show_on_login_page: false                       # default (proposed)
@@ -1472,6 +1485,8 @@ Acceptance criteria:
   memory.
 - A `worker` pod rendered by the chart has no local administrator Secret mounted and starts with
   `auth.break_glass.enabled: true`.
+- A configuration that names neither key has no local administrator; `enabled: true` without `password_file` is refused with both
+  keys named.
 - With a security key declared, the password alone gets 401 `security_key_required` (R-AUTH-048).
 - `PATCH /api/v1/users/admin` with an identity, by a token of `identities:write` alone or by an administrator, gets 409
   `break_glass_immutable`. With the row planted in `user_identity` past the database's guard, a login of that subject fails with
@@ -1603,8 +1618,12 @@ auth:
 5. A refused key answers 401 `invalid_credentials`, the same answer as a wrong password, so the answer tells a guesser nothing
    about the password; the audit event names the factor. A refused key is **not** counted toward the lockout and takes **no**
    Argon2id verification slot ([Q-AUTH-617](#q-auth-617--a-refused-key-costs-no-lockout-count-and-no-verification-and-is-answered-as-a-wrong-password)).
-   User verification (a PIN) is not required; the password is the knowledge factor. The signature counter is not read
-   (H-2588 of [login-and-sessions.md](../security/login-and-sessions.md#h-2588--a-cloned-security-key-is-not-detected)).
+   User verification (a PIN) is not required; the password is the knowledge factor.
+6. The key's signature counter is compared with the highest one stored for it (`break_glass_key_counter`, one row per credential ID)
+   and stored when it is higher. A counter that did not grow, unless both are 0, is not refused: the audit event carries
+   `signatureCounter: not_grown`, `quader_auth_security_key_counter_stalled_total` counts it and `QuaderSecurityKeyCounterStalled`
+   fires ([Q-AUTH-20124](#q-auth-20124--a-signature-counter-that-does-not-grow-is-reported-not-refused)). A passkey that keeps no
+   counter reports 0 each time and never shows this.
 
 **Sessions.** A local administrator session stores the name of the key it was opened with (`ui_session.break_glass_key`), or none
 for a session opened with the password alone. A replica refuses with 401 `session_expired` a session whose key it does not declare,
@@ -1618,7 +1637,8 @@ rollout. A password rotation (R-AUTH-014) ends every local administrator session
 that the password alone signs in ([api-and-ui.md](api-and-ui.md) R-UI-031). `GET /api/v1/auth/whoami` names the session's
 key in `credential.securityKey`. `auth.breakglass.login` names the key of a sign-in (`securityKey`) and, for a refusal, the factor
 (`factor`: `password` or `security_key`) with the check that refused a key (`check`) (R-AUTH-041). Every sign-in fires
-`QuaderLocalAdministratorSignedIn` ([ha-and-helm.md](ha-and-helm.md) R-HA-045).
+`QuaderLocalAdministratorSignedIn`, and a key whose signature counter did not grow `QuaderSecurityKeyCounterStalled`
+([ha-and-helm.md](ha-and-helm.md) R-HA-045).
 
 **Recovery.** A lost key is taken out of the values and a new one registered and declared; a rollout ends the lost key's sessions.
 With every key lost and the identity provider down, the registration page needs no sign-in: register a new key, declare it, roll
@@ -1643,6 +1663,8 @@ Acceptance criteria:
   ([Q-AUTH-700](#q-auth-700--a-shared-session-read-copies-the-rows-part-of-the-entry-whole)).
 - Without a declared key the local sign-in works with the password alone, the challenge answers 409
   `security_key_not_declared`, and `status.breakGlass.securityKeys` is empty.
+- A key that signs in with the counter of its last sign-in is let in, and the event of that sign-in carries
+  `signatureCounter: not_grown`; one that always reports 0 signs in twice without it.
 
 ## Principals
 
@@ -4149,14 +4171,20 @@ The per-node counting weakness of the catalog's suspension mechanism does not ap
 - More than `failures_per_address` rejected credentials from one client address within the
   limiter's one-minute window, counted on all replicas together, put that address into throttled
   mode until the windowed count falls below the limit.
+- A credential is a token or a session cookie. A well-formed cookie counts when it names no session at all; one whose session ended or
+  expired does not, since a browser keeps presenting it until the person signs in again, and a malformed one costs no lookup
+  ([Q-AUTH-20122](#q-auth-20122--a-session-cookie-that-names-no-session-counts-as-a-rejected-credential)). This holds for the
+  authentication stage and for the pages below `/ui/`, which read the cookie themselves: there a throttled address is answered as a
+  reader without a session, never with 429.
 - The throttle is consulted only for a credential that the replica cannot answer from its caches
   (R-AUTH-023 step 2). A cache hit costs no Valkey round trip.
 - In throttled mode, a request whose credential is neither in this replica's cache nor marked as
   recently validated gets 429 with `Retry-After` and is not validated. A successful validation
   from PostgreSQL marks the credential in Valkey for `recent_token_window`, under a key derived
-  from its secret hash ([architecture.md](architecture.md) R-ARCH-030). Tokens validated recently
+  from its secret hash ([architecture.md](architecture.md) R-ARCH-030). Tokens and sessions validated recently
   on any replica therefore keep working on every replica, so colleagues behind the same NAT are not
-  cut off, whichever replica their requests reach.
+  cut off, whichever replica their requests reach. A new session is marked when it is created, so a sign-in from a throttled address
+  works.
 - A marker only lets a credential be validated. Validation itself still reads PostgreSQL or the
   replica's own cache (R-AUTH-023), so a marker never authenticates anyone.
 - While Valkey is unavailable, only the replica's own cache exempts a credential, and the
@@ -4455,7 +4483,7 @@ YAML (INV-15).
 - the YAML ceilings they are bound by;
 - read-only status: providers with discovery state, local administrator enabled, its username, locked and the lockout rule of
   `auth.break_glass.lockout` (R-AUTH-038, [Q-AUTH-687](#q-auth-687--the-status-names-the-local-administrator-and-its-lockout-rule)),
-  and the state of its password on the replica that answers (`passwordStatus`: `ok`, `not_configured`, `unusable`,
+  and the state of its password on the replica that answers (`passwordStatus`: `ok`, `unusable`,
   `superseded` or `not_applicable`; Q-AUTH-179, Q-AUTH-610), session timeouts, the client switches, the default and maximum lifetime of a
   Bastion token (`bastionTokens`, `auth.tokens.bst`, [Q-AUTH-691](#q-auth-691--the-settings-status-carries-the-bastion-tokens-lifetime)),
   the command-line login poll binding mode (R-AUTH-034, with a
@@ -4543,7 +4571,7 @@ or authorization codes.
 | Event | Emitted by | Persisted |
 |---|---|---|
 | `auth.login.succeeded`, `auth.login.failed` | R-AUTH-006, R-AUTH-007; reasons from those pages | yes |
-| `auth.breakglass.login`, `auth.breakglass.locked`, `auth.breakglass.unlocked` | R-AUTH-014, R-AUTH-038, R-AUTH-015 (`unlocked`, Q-AUTH-37); never outcome `success`: `warning` for a sign-in, a lock and an unlock, `failure` for a refused sign-in ([Q-AUTH-423](#q-auth-423--the-local-administrator-events-are-warnings-the-audit-model-has-no-severity)); `auth.breakglass.login` carries `usernameMatched` and never the presented username; with security keys declared, `securityKey` (the key of a sign-in, R-AUTH-048) and for a refusal `factor` (`password` or `security_key`) with `check` | yes |
+| `auth.breakglass.login`, `auth.breakglass.locked`, `auth.breakglass.unlocked` | R-AUTH-014, R-AUTH-038, R-AUTH-015 (`unlocked`, Q-AUTH-37); never outcome `success`: `warning` for a sign-in, a lock and an unlock, `failure` for a refused sign-in ([Q-AUTH-423](#q-auth-423--the-local-administrator-events-are-warnings-the-audit-model-has-no-severity)); `auth.breakglass.login` carries `usernameMatched` and never the presented username; with security keys declared, `securityKey` (the key of a sign-in, R-AUTH-048), `signatureCounter: not_grown` when the key's counter did not grow (Q-AUTH-20124) and for a refusal `factor` (`password` or `security_key`) with `check` | yes |
 | `auth.logout`, `auth.session.ended` (admin, evicted, principal disabled, provider removed) | R-AUTH-009, R-AUTH-010, R-AUTH-013 | yes; idle and absolute expiry are not recorded |
 | `ci_account.connected`, `ci_account.disconnected`, `ci_account.used`, `ci_account.provider_revocation` | R-AUTH-047: provider, account, login, `how`, `by` (user, admin, configuration), the call and count of a use, the `outcome` of a revocation; never a token | yes; `.used` and `.provider_revocation` asynchronous |
 | `auth.csrf_failed` | R-AUTH-012 | yes, at most one per session and minute on each replica; a log-volume bound, not a count |
@@ -4692,6 +4720,7 @@ list of authentication state; a new kind needs a row here before it ships:
 | Challenge of a local sign-in with a security key (R-AUTH-048) | the browser: the sealed cookie `__Secure-qdr_local_challenge` (Q-AUTH-618) | nothing; the key ring opens the cookie | none | unaffected |
 | Challenges whose assertion was accepted (R-AUTH-048) | `break_glass_challenge_used` | nothing | none | unaffected |
 | The local administrator's security keys (R-AUTH-048) | the configuration: public keys | the parsed keys | none | unaffected |
+| The highest signature counter of each key (R-AUTH-048) | `break_glass_key_counter` | nothing | none | unaffected |
 | Failed-credential throttle, flow starts, wrong device codes (R-AUTH-038) | none: disposable counters | fallback buckets while Valkey is unavailable | the counters | per-replica shares of each limit |
 | Throttle exemption of recently validated credentials (R-AUTH-038) | none | its own cache | markers | only its own cache exempts |
 | Last-used times (R-AUTH-031) | `api_token` | a write-only buffer until the next flush | none | unaffected |
@@ -5752,9 +5781,11 @@ this if the identity area offers a variant of `SignIn` on a caller's transaction
 
 ### Q-AUTH-33 · An enabled local administrator without a password file
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Revised by
+[Q-AUTH-20120](#q-auth-20120--the-local-administrator-is-off-unless-the-configuration-turns-it-on-and-on-needs-a-password-file): the
+account is off by default, and (a) applies to a configuration that turns it on.
 
-`auth.break_glass.enabled` defaults to true, and R-AUTH-014 refused to start a `web` replica without a readable password file.
+`auth.break_glass.enabled` defaulted to true, and R-AUTH-014 refused to start a `web` replica without a readable password file.
 The chart mounts no local administrator Secret yet, and every replica started from the defaults (the server and smoke tests, the dev
 profile) would stop.
 
@@ -5762,7 +5793,7 @@ profile) would stop.
 |---|---|---|---|
 | (a) Refuse to start, as sketched | No password file, no `web` replica | The misconfiguration is loud | Every deployment that does not configure the account crash-loops, the chart included, until it mounts the Secret |
 | (b) Default `enabled: false` | The account exists only when configured | Secure by default; the refusal stays for a configured account | A fresh installation has no UI sign-in before an OIDC administrator exists; a change of the specified default |
-| (c) Enabled without a file means unusable | The replica starts, warns, and refuses every local login with 403 `local_login_disabled`; a configured file that cannot be read, a weak plaintext or a weak hash still stops it | Keeps the default and the refusal for every configured file; fails closed | The misconfiguration of "enabled but never mounted" is a warning, not a stop (H-93) |
+| (c) Enabled without a file means unusable | The replica starts, warns, and refuses every local login with 403 `local_login_disabled`; a configured file that cannot be read, a weak plaintext or a weak hash still stops it | Keeps the default and the refusal for every configured file; fails closed | The misconfiguration of "enabled but never mounted" is a warning, not a stop |
 
 **Choice:** (c).
 
@@ -5771,8 +5802,7 @@ product default the owner chose for the first sign-in. (c) keeps both decisions 
 login", which is the safe direction. Every configured path is still checked at start. The development agent would revisit this
 when the chart mounts the generated Secret by default: the empty path is then a misconfiguration, and (a) applies again.
 
-**Applied in the spec:** R-AUTH-014, disabled account. Security: H-93 in
-[security/login-and-sessions.md](../security/login-and-sessions.md#h-93--an-enabled-local-administrator-without-a-password-file-starts-silently).
+**Applied in the spec:** R-AUTH-014, disabled account.
 
 ### Q-AUTH-34 · The common-password list under a 20-character minimum
 
@@ -6335,7 +6365,9 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: `status.breakGlass` of `GET /api/v1/settings/auth` held `enabled` and `lockedUntil`. With the account enabled and no
 `auth.break_glass.password_file` (Q-AUTH-33), or a rotated file that does not hold a usable password (Q-AUTH-14), every local sign-in is
-refused with `403 local_login_disabled`, while the settings screen said "Enabled." (found on 2026-11-01).
+refused with `403 local_login_disabled`, while the settings screen said "Enabled." (found on 2026-11-01). Since
+[Q-AUTH-20120](#q-auth-20120--the-local-administrator-is-off-unless-the-configuration-turns-it-on-and-on-needs-a-password-file) the first
+case cannot start, and the value `not_configured` is gone.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6400,7 +6432,7 @@ any request, did not hold for the one that happened to start the lookup.
 | (b) Give the starter the request context | The query is cancelled with its starter | No goroutine | The joiners fail with the starter's cancellation, the case the detached context exists to prevent |
 
 **Choice:** (a). The query keeps running up to its own 10 s after the request that started it gave up, so the number of lookups in flight is bounded
-by the database pool and not by the requests still waiting (H-328). **Rationale:** the flight is shared state, so it must not belong to one request. The development agent would revisit this if
+by the database pool and not by the requests still waiting; a flood of cookies that name no session is held by the throttle of R-AUTH-038 (Q-AUTH-20122). **Rationale:** the flight is shared state, so it must not belong to one request. The development agent would revisit this if
 the goroutines showed up in a profile, then with a small worker. **Applied in the spec:** R-AUTH-023 (the shared lookup). Code:
 `Store.sharedFill` in `internal/auth/session/store.go`.
 
@@ -7306,7 +7338,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: the validator refuses a cookie of the wrong form without a lookup, and a well-formed one that names no session, an ended
 one, a revoked one or one of a disabled user after its lookup (`Store.Validate`); all of them are `session.ErrInvalid`, and the stage
-answers all of them with the same `401 session_expired` (R-AUTH-002, H-328).
+answers all of them with the same `401 session_expired` (R-AUTH-002).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7789,8 +7821,8 @@ Status: **Decided by the development agent** (W25 plan, 2026-12-06, and the buil
 
 **Choice:** (a). No WebAuthn library is added and no CBOR is parsed: the registration page hands the public key as
 SubjectPublicKeyInfo (`getPublicKey()`), so the verification is about 250 lines over the standard library's ECDSA, Ed25519 and RSA. The
-signature counter is not tracked: synced passkeys report 0, and a hardware key's private key does not leave it (H-2588 of
-[login-and-sessions.md](../security/login-and-sessions.md#h-2588--a-cloned-security-key-is-not-detected)).
+signature counter was not tracked at first; since
+[Q-AUTH-20124](#q-auth-20124--a-signature-counter-that-does-not-grow-is-reported-not-refused) one that does not grow is reported.
 
 **Applied in the spec:** R-AUTH-048, R-AUTH-042.
 
@@ -8866,6 +8898,110 @@ without a token gets.
 Q-TF-92; [api-and-ui.md](api-and-ui.md) R-API-087; [usage-and-limits.md](usage-and-limits.md) R-LIM-003. Code: `Authenticate` and
 `replacingLogin` of [stage.go](../../internal/auth/stage.go), `credentialStage` of
 [wire_identity.go](../../internal/app/wire_identity.go), `authorizeCode` of [openapi.yaml](../../api/openapi.yaml).
+
+### Q-AUTH-20120 · The local administrator is off unless the configuration turns it on, and on needs a password file
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It revises Q-AUTH-33.
+
+Context: the binary's default was `auth.break_glass.enabled: true`. A configuration written by hand that named no password file started
+with an account that could not sign in, and its operator learned that when the account was needed. The chart always set both keys.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Default `false`; `true` without `password_file` is refused by the configuration (chosen) | The account exists only where it was asked for and can be used | Nobody has an administrator account they did not ask for; "on" always means usable; one pass of `quader admin config validate` shows it | An existing hand-written configuration that sets only the file has to add `enabled: true` |
+| (b) Default `true`, refuse without a file | The start names the missing file | Loud | Every configuration without the account has to turn it off |
+| (c) The file alone turns the account on | One key less | Short | Two keys that contradict each other (`enabled: false` with a file) need a rule; the account comes on by a path, not by a decision |
+| (d) Keep the warning | Nothing changes | — | The failure is found in the outage |
+
+**Choice:** (a). The chart renders `enabled: true` with `secrets.breakGlass.existingSecret`, unless the values say `false`, and refuses
+`true` without the Secret. A replica that starts with the account off logs a warning when no login provider is configured either (nobody
+can sign in to the UI), and a note when a password file is configured that is not used. With "on without a file" impossible, the
+status value `not_configured` of Q-AUTH-179 is removed.
+
+**Applied in the spec:** R-AUTH-014, R-AUTH-040; [api-and-ui.md](api-and-ui.md) R-UI-031. Code: `AuthBreakGlass` of
+[login.go](../../internal/config/login.go), `logDisabled` of [breakglass.go](../../internal/auth/oidc/breakglass.go),
+[_helpers.tpl](../../deploy/helm/quader/templates/_helpers.tpl), [_validate.tpl](../../deploy/helm/quader/templates/_validate.tpl).
+
+### Q-AUTH-20121 · A background mark of the UI keeps its own reads from counting as activity
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: no view needs a reload (R-UI-213), so an open tab reads by itself, and each read moved the idle deadline. The idle timeout
+therefore never ended the session of a tab that stayed in view.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Each poll marks its own requests | `live()` and the banner's store set the mark | Says exactly which code asked | Every poll written later must remember it; the reads that follow a poll's answer (a version's report, `whoami`) are missed; a person who types for an hour in a form sends no request and is signed out |
+| (b) One place marks every read while nobody uses the page: the HTTP interceptor, by the time of the last click, key, wheel or touch, or of the tab coming into view (chosen) | A `GET` or `HEAD` sent 60 s or more after the last act carries `Quader-Background: true` | Covers every poll there is and will be; a person who types or scrolls stays signed in through the tab's own reads | A tab's reads count for up to a minute after the last act; whoever only looks for the whole idle timeout is signed out, with the warning before |
+| (c) The server knows the polled paths | A list of routes that never count | No client change | The same route is read by a person's click; the list grows with every view |
+
+**Choice:** (b). The mark only ever shortens the sender's own session, so the server believes it from any client; it is honoured on `GET`
+and `HEAD` alone, because a write is a person's act. A marked request resolves the session under the same lookup, deadlines and throttle
+and writes nothing. The pages below `/ui/`, which read the reader's language and theme from the cookie, go the same way (Q-API-184).
+
+**Applied in the spec:** R-AUTH-010; [api-and-ui.md](api-and-ui.md) R-UI-002, R-UI-213. Code: `BackgroundHeader` of
+[stage.go](../../internal/auth/stage.go), `Store.Check` of [store.go](../../internal/auth/session/store.go),
+[person-activity.ts](../../web/src/app/core/person-activity.ts), [interceptors.ts](../../web/src/app/core/http/interceptors.ts).
+
+### Q-AUTH-20122 · A session cookie that names no session counts as a rejected credential
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: a well-formed cookie costs one indexed query. The failed-credential throttle of R-AUTH-038 counted rejected tokens only.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every refused cookie counts | One rule | Simple | A browser keeps the cookie of an ended session and its open tabs repeat it; an office behind one address would throttle itself every morning |
+| (b) Only a cookie that names no row counts; the throttle is asked before a lookup, and a session validated a short time ago passes it (chosen) | The tokens' rule, with the tokens' counter and markers | What counts is what nobody was ever given, until the row of an ended session is deleted after 30 days | One Valkey write per lookup that finds a session |
+| (c) A limiter of its own for cookies | Apart from the tokens' budget | Neither can use up the other's | An address gets two budgets for the same database |
+
+**Choice:** (b). The marker is the tokens' (`auth.rate_limit.recent_token_window`), keyed by the cookie's hash; a new session is marked when it
+is created. A session the replica holds in its cache passes without a question to Valkey. The stage answers 429 with `Retry-After`; the
+pages below `/ui/` show the page of a reader without a session.
+
+**Applied in the spec:** R-AUTH-038. Code: `Store.admitted` of [store.go](../../internal/auth/session/store.go), `uiSession` of
+[ui_locale.go](../../internal/app/ui_locale.go).
+
+### Q-AUTH-20123 · A worker repeats the end of a removed provider once no replica lists it any more
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: `quader migrate` ends what a removed provider created before the pods roll. A sign-in through a replica of the older
+configuration in the minutes after wrote its group memberships again, and they stayed until the next migration.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Repeat at the worker's start, at once | One call | Smallest | The worker often starts before the last older `api` replica is gone, so the case it is for can pass it by; a worker of the older configuration that restarts while a rollout adds a provider would end the new provider's sessions |
+| (b) Repeat once after the worker's start, as soon as no live replica lists a provider this one does not (chosen) | Each replica writes its providers' IDs into its row of the replica registry; the worker looks once per heartbeat interval | Right for both directions of a rollout | One column; a small query per heartbeat until the rollout is over |
+| (c) Repeat on a schedule | A task | Also covers a lost start | Work for ever for a case that ends with the rollout |
+
+**Choice:** (b). A replica whose heartbeat has expired does not count as live. A replica of a release before this column lists no
+provider, so in the one rollout that brings the column the wait does not see it. With nothing to end the repeat writes nothing.
+
+**Applied in the spec:** R-AUTH-009. Code: [removed_providers.go](../../internal/app/removed_providers.go), `LoginProvidersElsewhere` of
+[replica_list.go](../../internal/cluster/replica_list.go).
+
+### Q-AUTH-20124 · A signature counter that does not grow is reported, not refused
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: a hardware key counts its signatures; WebAuthn lets a relying party take a counter that does not grow as a sign that the key
+exists twice. Quader did not read it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Refuse the sign-in | The key stops working until it is taken out of the values | Strict | The account is the recovery path, and a reset key, a vendor's fault or two sign-ins at the same moment would close it during an outage |
+| (b) Let it in, mark the audit event, count it and fire a critical alert (chosen) | Whoever answers the alert decides | The recovery path stays open; the event names the key and the address | The sign-in it reports has happened |
+| (c) A line in the log | — | Nothing to add | Nobody reads it |
+
+**Choice:** (b). The rule is WebAuthn's: with a counter or a stored one above 0, the new one must be higher; 0 after 0 is a key that
+keeps none. The highest counter is kept, so the original key that signs in after its copy shows as well. The counter is judged once the
+assertion is accepted, whatever the password then says, since the key's signature is what it is about. While PostgreSQL does
+not answer, the sign-in gets 503, as at the claim of its challenge just before. Two sign-ins with one key at the same moment may reach the table in the other order and be
+reported once.
+
+**Applied in the spec:** R-AUTH-048, R-AUTH-041; [ha-and-helm.md](ha-and-helm.md) R-HA-045. Code: `advanceCounter` of
+[breakglass.go](../../internal/auth/oidc/breakglass.go), `AdvanceBreakGlassKeyCounter` of the login queries.
 
 ## What this does not cover
 

@@ -14,6 +14,7 @@ import { ApiError } from '../../api/problem';
 import { FakeSessionApi, provideFakeApis } from '../../api/testing/fakes';
 import { SessionApi } from '../../api/session-api';
 import { AuthzEpoch } from '../authz-epoch';
+import { PERSON_ACT_MS } from '../person-activity';
 import { SessionStore } from '../session-store';
 import { conventionsInterceptor, problemInterceptor, resilienceInterceptor } from './interceptors';
 
@@ -64,6 +65,30 @@ describe('HTTP layer', () => {
     expect(req.request.headers.get(CSRF_HEADER)).toBe('csrf-token');
     req.flush(null);
     await post;
+  });
+
+  it('R-AUTH-010 a read of a tab nobody acted in for a minute carries Quader-Background; a write and a read after an act do not', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { client, http } = setup();
+    const marked = async (method: 'GET' | 'POST'): Promise<string | null> => {
+      const call = method === 'GET' ? client.getJson('/api/v1/system/banner') : client.post('/auth/logout');
+      const req = http.expectOne((r) => r.method === method);
+      const mark = req.request.headers.get('Quader-Background');
+      req.flush(method === 'GET' ? {} : null);
+      await call;
+      return mark;
+    };
+    expect(await marked('GET')).toBeNull(); // opening the page is an act
+    vi.setSystemTime(Date.now() + PERSON_ACT_MS);
+    expect(await marked('GET')).toBe('true');
+    expect(await marked('POST')).toBeNull();
+    document.dispatchEvent(new MouseEvent('pointermove'));
+    expect(await marked('GET')).toBe('true');
+    for (const act of ['pointerdown', 'keydown', 'input', 'wheel', 'touchstart']) {
+      vi.setSystemTime(Date.now() + PERSON_ACT_MS);
+      document.body.dispatchEvent(new Event(act, { bubbles: true }));
+      expect(await marked('GET'), act).toBeNull();
+    }
   });
 
   it('R-API-014 sends the idempotency key of the form on a create', async () => {

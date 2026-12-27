@@ -48,6 +48,11 @@ type freshGate struct{}
 
 func (freshGate) FreshWithin(time.Duration) bool { return true }
 
+// peek resolves a cookie as a background request does.
+func peek(s *Store, ctx context.Context, cookie string) (Info, error) {
+	return s.Check(ctx, cookie, Request{Background: true})
+}
+
 // TestR_AUTH_010_PeekChangesNothing: Peek answers from the cache like Validate but
 // never touches the session or ends one. The store has no database, so a touch or
 // an end would panic.
@@ -67,7 +72,7 @@ func TestR_AUTH_010_PeekChangesNothing(t *testing.T) {
 		}
 	}
 	s.cache.Set(string(Hash(secret)), live(false))
-	if info, err := s.Peek(context.Background(), secret); err != nil || info.ID != "s" {
+	if info, err := peek(s, context.Background(), secret); err != nil || info.ID != "s" {
 		t.Fatalf("a live session: %+v %v", info, err)
 	}
 	if got := s.cache.Len(); got != 1 {
@@ -75,10 +80,10 @@ func TestR_AUTH_010_PeekChangesNothing(t *testing.T) {
 	}
 	// A break-glass session on a replica with the account disabled is invalid, and nothing is ended.
 	s.cache.Set(string(Hash(secret)), live(true))
-	if _, err := s.Peek(context.Background(), secret); !errors.Is(err, ErrInvalid) {
+	if _, err := peek(s, context.Background(), secret); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("a break-glass session of a disabled account: %v", err)
 	}
-	if _, err := s.Peek(context.Background(), "not-a-secret"); !errors.Is(err, ErrInvalid) {
+	if _, err := peek(s, context.Background(), "not-a-secret"); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("a malformed cookie: %v", err)
 	}
 }
@@ -103,7 +108,7 @@ func TestR_AUTH_023_PeekLeavesTheCacheAsItFound(t *testing.T) {
 		return &entry{id: "s", principalID: "u", absDeadline: now.Add(time.Hour), idle: time.Hour, lastSeen: time.Now()}, nil
 	}
 	for i := 1; i <= 2; i++ {
-		if info, err := s.Peek(context.Background(), secret); err != nil || info.ID != "s" {
+		if info, err := peek(s, context.Background(), secret); err != nil || info.ID != "s" {
 			t.Fatalf("peek %d: %+v %v", i, info, err)
 		}
 		if n := s.cache.Len(); n != 0 {
@@ -115,7 +120,7 @@ func TestR_AUTH_023_PeekLeavesTheCacheAsItFound(t *testing.T) {
 	}
 	// An entry that validation cached is used by a peek without a read.
 	s.cache.Set(string(Hash(secret)), &entry{id: "cached", principalID: "u", absDeadline: now.Add(time.Hour), idle: time.Hour, lastSeen: time.Now()})
-	if info, err := s.Peek(context.Background(), secret); err != nil || info.ID != "cached" || reads != 2 {
+	if info, err := peek(s, context.Background(), secret); err != nil || info.ID != "cached" || reads != 2 {
 		t.Fatalf("a cached session: %+v %v after %d reads", info, err, reads)
 	}
 }
@@ -144,7 +149,7 @@ func TestR_AUTH_010_PeekAsksTheRowWhenTheReplicasViewSaysTheSessionEnded(t *test
 			reads++
 			return &entry{id: "s", principalID: "u", absDeadline: now.Add(time.Hour), idle: time.Minute, lastSeen: time.Now()}, nil
 		}
-		if info, err := s.Peek(context.Background(), secret); err != nil || info.ID != "s" || reads != 1 {
+		if info, err := peek(s, context.Background(), secret); err != nil || info.ID != "s" || reads != 1 {
 			t.Fatalf("%+v %v after %d reads", info, err, reads)
 		}
 	})
@@ -152,13 +157,13 @@ func TestR_AUTH_010_PeekAsksTheRowWhenTheReplicasViewSaysTheSessionEnded(t *test
 		s.fillHook = func(context.Context, string) (*entry, error) {
 			return &entry{id: "s", absDeadline: now.Add(time.Hour), idle: time.Minute, lastSeen: now.Add(-time.Hour)}, nil
 		}
-		if _, err := s.Peek(context.Background(), secret); !errors.Is(err, ErrInvalid) {
+		if _, err := peek(s, context.Background(), secret); !errors.Is(err, ErrInvalid) {
 			t.Fatalf("%v", err)
 		}
 	})
 	t.Run("R-AUTH-010 the row is gone: invalid", func(t *testing.T) {
 		s.fillHook = func(context.Context, string) (*entry, error) { return nil, errGone }
-		if _, err := s.Peek(context.Background(), secret); !errors.Is(err, ErrInvalid) {
+		if _, err := peek(s, context.Background(), secret); !errors.Is(err, ErrInvalid) {
 			t.Fatalf("%v", err)
 		}
 	})

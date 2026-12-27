@@ -75,10 +75,40 @@ var ErrOtherMethod = errors.New("session: the principal does not sign in with th
 // ErrCSRF is returned when the CSRF rules of R-AUTH-012 refuse a request.
 var ErrCSRF = errors.New("session: csrf check failed")
 
+// ErrThrottled is returned when the client address is throttled and the cookie is neither in the replica's cache nor marked as
+// validated a short time ago (R-AUTH-038). The cookie was not looked up. The stage answers 429.
+var ErrThrottled = errors.New("session: client address throttled")
+
+// Throttle is the failed-credential throttle of R-AUTH-038 for one request's client address (auth.NewAddressThrottle).
+type Throttle interface {
+	// Exceeded reports whether the address is in throttled mode.
+	Exceeded(ctx context.Context) bool
+	// Count records one rejected credential from the address.
+	Count(ctx context.Context)
+}
+
+// RecentSessions are the markers that let a throttled address present a session validated a short time ago (kv.TokenSeen, which the
+// tokens share). A marker never authenticates anyone.
+type RecentSessions interface {
+	// Mark records a session validated from PostgreSQL.
+	Mark(ctx context.Context, secretSHA256 []byte) error
+	// Seen reports whether a marker exists; any failure is false.
+	Seen(ctx context.Context, secretSHA256 []byte) bool
+}
+
+// Request is what a validation needs to know of the request that presents the cookie.
+type Request struct {
+	// Background marks a request no person made: the UI's own refreshes (R-AUTH-010) and the choice of a page's language and theme.
+	// It resolves the session and changes nothing.
+	Background bool
+	// Throttle is the throttle of the client address; nil for none.
+	Throttle Throttle
+}
+
 // Validator resolves the session cookie of a request.
 type Validator interface {
-	// Validate resolves the cookie value (cache auth_sessions, then ui_session).
-	Validate(ctx context.Context, cookie string) (Info, error)
+	// Check resolves the cookie value (cache auth_sessions, then ui_session).
+	Check(ctx context.Context, cookie string, req Request) (Info, error)
 	// CheckCSRF applies R-AUTH-012 to a request that carries the session: the
 	// rules depend on method and path family, so the validator sees the request.
 	CheckCSRF(r *http.Request, s Info) error

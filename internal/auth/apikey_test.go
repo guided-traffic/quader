@@ -384,9 +384,9 @@ type countingSessions struct {
 	n *atomic.Int64
 }
 
-func (c countingSessions) Validate(ctx context.Context, v string) (session.Info, error) {
+func (c countingSessions) Check(ctx context.Context, v string, r session.Request) (session.Info, error) {
 	c.n.Add(1)
-	return c.fakeSessions.Validate(ctx, v)
+	return c.fakeSessions.Check(ctx, v, r)
 }
 
 // TestR_AUTH_033_AnAPIKeyFollowsTheRulesOfABearerToken: the endpoint's token rules, the

@@ -4877,6 +4877,8 @@ Priority: **MVP** · Covers: UI-001, UI-004
   five minutes before the end that `whoami` states (`credential.expiresAt`, Q-AUTH-686), **Your session ends soon** with the end's time,
   **Not now** and **Sign in again**, at the top end under the top bar, announced, taking no focus
   ([session-expiry.ts](../../web/src/app/core/session-expiry.ts), [session-expiry-dialog.ts](../../web/src/app/shared/session-expiry-dialog.ts)).
+  The reads of a tab nobody uses extend nothing (R-AUTH-010), so an idle person meets it too: their first act on the page, wherever it
+  is, reads the session again, which moves the idle deadline and takes the warning away; the absolute deadline stands.
 
   ```mermaid
   sequenceDiagram
@@ -4891,6 +4893,10 @@ Priority: **MVP** · Covers: UI-001, UI-004
     else end within 5 min
       S-->>T: same expiresAt
       Note over T: warning: Not now / Sign in again
+      opt the person was idle and acts now
+        T->>S: whoami as their request
+        S-->>T: later expiresAt, the warning goes
+      end
       T->>S: whoami at the end
       S-->>T: 401, dialog "Your session has ended" (R-UI-004)
     end
@@ -6954,7 +6960,7 @@ YAML-pinned and ceiling-bounded values show their source. Hiding unauthorized re
 (`authz.hide_existence`) is shown read-only. Save sends `PATCH` with `If-Match`; recent
 authentication applies. The page is one column ([Q-UI-222](#q-ui-222--which-settings-pages-are-one-column-now-and-what-a-sections-save-button-is-called)):
 the token lifetimes are a section open from the start, the read-only status a section below it, which opens by itself while the
-local administrator cannot sign in on the replica that answered (`passwordStatus` `not_configured`, `unusable` or `superseded`), as the
+local administrator cannot sign in on the replica that answered (`passwordStatus` `unusable` or `superseded`), as the
 maintenance section does while the mode is on. Under **Local administrator** the status lists the declared security keys (name,
 algorithm, credential ID) read-only, as declared in `config.auth.break_glass.security_keys` of the Helm configuration, with **Register
 another security key**; without a key it warns that the password alone signs in, with **Register a security key**; it names the relying
@@ -12311,6 +12317,9 @@ shows state the server changes without the viewer's own act reads it again by it
   again. A list the person extended with **Load more** is read again as far as it is shown. An answer that arrives after the view's
   query changed is dropped. A view whose own first read failed shows its notice, which reads it again by itself while the window is
   seen (R-UI-216, [Q-UI-1184](#q-ui-1184--a-failed-read-is-offered-again-and-a-failure-that-may-pass-is-read-again-by-itself)). A version's page keeps the tab it opened on when a finished scan adds the tab Vulnerabilities in front.
+- **No session is kept alive.** While nobody has used the tab for 60 s, its reads carry `Quader-Background: true` and do not count as
+  activity ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-010); the interceptor sets the mark for every read,
+  so a view does nothing for it.
 - **No announcement storm.** A read again sets no live region; a region that already announces (a job's progress, R-UI-042) keeps its
   own limit, and text that did not change is not written again.
 - **After the person's own act** (a download started, an allow or a block, a release, a rescan, a run of a pass), the affected view
@@ -19214,11 +19223,11 @@ R-AUTH-001 item 3 and ignores it on `/ui/`, so the principal of a `/ui/` request
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The redirect peeks at the session itself (chosen) | `Preference` reads `__Host-qdr_session`, resolves it with the read-only `Store.Peek` (the lookup, the freshness gate and the deadline check of `Validate`, without its writes and without filling the session cache, Q-AUTH-185), reads the stored locale of that user | Nothing else changes: the stage still ignores the cookie on `/ui/`; the same lookup and deadlines as everywhere else, so an ended or forged cookie names nobody; a redirect writes nothing: it does not extend the idle deadline, end an expired session or end the local administrator sessions of a disabled account | One session validation and one read of `user_preferences` per request for a locale-less UI path, which is a redirect, not a page |
+| (a) The redirect peeks at the session itself (chosen) | `Preference` reads `__Host-qdr_session`, resolves it with `Store.Check` as a background request (the lookup, the freshness gate and the deadline check of a person's request, without its writes and without filling the session cache, Q-AUTH-185), reads the stored locale of that user | Nothing else changes: the stage still ignores the cookie on `/ui/`; the same lookup and deadlines as everywhere else, so an ended or forged cookie names nobody; a redirect writes nothing: it does not extend the idle deadline, end an expired session or end the local administrator sessions of a disabled account | One session validation and one read of `user_preferences` per request for a locale-less UI path, which is a redirect, not a page |
 | (b) Let the stage accept the session cookie on `GET /ui/` | `sessionAllowed` returns true for the UI shell | The principal is there for any later UI code | An invalid cookie would answer `401 session_expired` for the UI shell, the dead-cookie lock-out of Q-AUTH-177 |
 | (c) Keep a `locale` cookie the UI sets | The redirect reads a plain cookie | No lookup | A second source of truth next to the preference, and a cookie that stays after the user changes the preference elsewhere |
 
-**Choice:** (a). `Validate` touches `last_seen_at`, ends expired sessions and ends local administrator sessions where the account is disabled, and a redirect to a page must do none of that, so `Peek` exists for it. The function is bounded by two seconds, which holds for the request that starts a shared lookup too (Q-AUTH-181); a failing session store or database, an unreadable row, a user without a
+**Choice:** (a). `Validate` touches `last_seen_at`, ends expired sessions and ends local administrator sessions where the account is disabled, and a redirect to a page must do none of that, so it is a background request (Q-AUTH-20121) and is held by the failed-credential throttle as the stage's lookups are (R-AUTH-038). The function is bounded by two seconds, which holds for the request that starts a shared lookup too (Q-AUTH-181); a failing session store or database, an unreadable row, a user without a
 stored locale and a locale the build does not serve all fall back to `Accept-Language`. A replica without a session store (the
 shell profile) sets no preference function.
 
@@ -19226,7 +19235,7 @@ shell profile) sets no preference function.
 that Q-AUTH-177 removed. The development agent would revisit this if the redirect of `/ui/` showed up as a hot path, then with a short
 cache keyed by the session hash.
 
-**Applied in the spec:** R-UI-045 (locale choice and acceptance criteria). Code: `Store.Peek` in `internal/auth/session/store.go`, `internal/app/ui_locale.go`, `startClient` in
+**Applied in the spec:** R-UI-045 (locale choice and acceptance criteria). Code: `Store.Check` in `internal/auth/session/store.go`, `internal/app/ui_locale.go`, `startClient` in
 `internal/app/app.go`.
 
 ### Q-API-185 · The ETag of the authentication settings follows the status, and a write takes only the revision
@@ -42658,9 +42667,10 @@ objects. Built (R-UI-002): `SessionExpiry` of [session-expiry.ts](../../web/src/
 of [session-expiry-dialog.ts](../../web/src/app/shared/session-expiry-dialog.ts), loaded by the shell with `@defer` when it is first due.
 
 Context: WCAG 2.2.1 asks that a person be warned before a time limit and can extend it with a simple act, given at least 20 seconds.
-`whoami` states the session's end ([identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-686); while the tab is seen,
-the shell's own reads move the idle deadline every 30 seconds, so the warning a person meets is in practice the absolute one, which only
-a new sign-in extends.
+`whoami` states the session's end ([identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-686). When this was decided, the
+shell's own reads moved the idle deadline while the tab was seen, so the warning was in practice the absolute one, which only a new
+sign-in extends; since [Q-AUTH-20121](identity-and-authentication.md#q-auth-20121--a-background-mark-of-the-ui-keeps-its-own-reads-from-counting-as-activity)
+an idle person meets it as well, and their first act takes it away.
 
 | Option | For | Against |
 |---|---|---|

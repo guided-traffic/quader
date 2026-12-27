@@ -158,6 +158,8 @@ type identityArea struct {
 	provisioner principal.Provisioner
 	tokens      *token.Service
 	settings    *token.SettingsStore
+	// recent are the markers of credentials validated a short time ago (R-AUTH-038): the tokens', the links' and the sessions'.
+	recent *kv.TokenSeen
 	// links are the links to one stored file (storage.md R-STOR-112): the stage resolves a link from its route's path.
 	links *filelinks.Service
 	// scim serves the SCIM routes (R-AUTH-039), answering them as switched off while auth.scim.enabled is false.

@@ -10,6 +10,7 @@ import { Injector, inject } from '@angular/core';
 import { Observable, catchError, from, of, switchMap, tap, throwError, timer } from 'rxjs';
 import { IDEMPOTENCY_KEY, NO_AUTO_RETRY } from '../../api/client';
 import { AuthzEpoch } from '../authz-epoch';
+import { PersonActivity } from '../person-activity';
 import { ServedBuild } from '../served-build';
 import { SessionStore } from '../session-store';
 import { CallFailures, apiErrorOf, callOf, problemOf, retryAfterSeconds as retryAfterOf } from './failure';
@@ -45,7 +46,8 @@ function retryAfterSeconds(err: HttpErrorResponse): number | null {
 
 /**
  * Innermost: the headers of the conventions. `Quader-Authz-Min-Epoch` from the tab's epoch
- * (R-UI-042), `Idempotency-Key` from the request context (R-API-014), JSON accept; and the
+ * (R-UI-042), `Idempotency-Key` from the request context (R-API-014), `Quader-Background` on a read of a tab nobody acts in
+ * (`PersonActivity`, R-AUTH-010), JSON accept; and the
  * `Quader-Authz-Epoch` of a successful answer goes back into the epoch holder, the build every
  * answer names (`Quader-Build`, R-UI-213) into `ServedBuild`. CSRF is not here:
  * Angular's XSRF support adds `X-CSRF-Token` to unsafe same-origin requests
@@ -60,6 +62,7 @@ export const conventionsInterceptor: HttpInterceptorFn = (req, next) => {
   if (min !== null) headers = headers.set('Quader-Authz-Min-Epoch', String(min));
   const key = req.context.get(IDEMPOTENCY_KEY);
   if (key) headers = headers.set('Idempotency-Key', key);
+  if ((req.method === 'GET' || req.method === 'HEAD') && !inject(PersonActivity).recent()) headers = headers.set('Quader-Background', 'true');
   const build = inject(ServedBuild);
   return next(req.clone({ headers })).pipe(
     tap({

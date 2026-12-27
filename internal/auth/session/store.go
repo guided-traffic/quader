@@ -82,6 +82,9 @@ type Options struct {
 	Origin func(*http.Request) string
 	// MaxCacheEntries bounds the session cache.
 	MaxCacheEntries int
+	// Recent are the markers of sessions validated a short time ago, which a throttled address may still present (R-AUTH-038); nil
+	// keeps none.
+	Recent RecentSessions
 	// Source fills the source of the events this store writes; nil records the
 	// user agent only.
 	Source SourceFunc
@@ -239,6 +242,9 @@ func (e *entry) expiresAt() time.Time {
 // principal that is not an active user. The cache never stores it.
 var errGone = errors.New("session: not live")
 
+// errNoRow is the errGone of a cookie that names no row at all.
+var errNoRow = fmt.Errorf("%w: no such session", errGone)
+
 // A break-glass session opened with a password that is not the newest one any
 // replica has recorded does not authenticate either (Q-AUTH-610): the record of
 // the newer password ended it, and a row that escaped that end is refused here.
@@ -266,92 +272,128 @@ func entryFrom(r q.SessionBySecretRow, at time.Time) (*entry, error) {
 
 func seconds(s float64) time.Duration { return time.Duration(s * float64(time.Second)) }
 
-// Validate resolves a session cookie (R-AUTH-010, R-AUTH-023). It returns
-// ErrInvalid for every cookie that does not name a live session of an active
-// user, and a 503 error when PostgreSQL does not answer, never a stale
-// acceptance.
+// Validate is [Store.Check] for a person's request that the throttle does not hold: the login flows, which have limits of their own.
 func (s *Store) Validate(ctx context.Context, cookie string) (Info, error) {
+	return s.Check(ctx, cookie, Request{})
+}
+
+// Check resolves a session cookie (R-AUTH-010, R-AUTH-023). It returns
+// ErrInvalid for every cookie that does not name a live session of an active
+// user, ErrThrottled for a cookie a throttled address may not ask about, and a
+// 503 error when PostgreSQL does not answer, never a stale acceptance.
+//
+// A person's request moves the idle deadline and ends a session whose deadline
+// has passed. A background request changes nothing: no touch, no end, neither of
+// this session nor of the local administrator's while the account is off; it
+// reports such a session as ErrInvalid and leaves the row to the next request
+// that may write (Q-API-184, Q-AUTH-20121).
+func (s *Store) Check(ctx context.Context, cookie string, req Request) (Info, error) {
 	if !WellFormed(cookie) {
 		return Info{}, ErrInvalid
 	}
 	key := string(Hash(cookie))
-	e, err := s.lookup(ctx, key)
+	e, err := s.resolve(ctx, key, req)
 	if errors.Is(err, errGone) {
 		return Info{}, ErrInvalid
 	}
 	if err != nil {
 		return Info{}, err
 	}
-	if e, err = s.checkDeadlines(ctx, key, e); err != nil {
-		if errors.Is(err, errGone) {
-			return Info{}, ErrInvalid
-		}
-		return Info{}, err
-	}
 	if e.breakGlass && !s.o.BreakGlass.Enabled {
 		// R-AUTH-014: a replica that runs with the account disabled ends every
 		// break-glass session presented to it, whichever replica opened it.
-		if err := s.EndBreakGlass(ctx, EndRevoked, audit.Actor{Kind: "system"}); err != nil {
-			s.log.Warn("ending the sessions of a disabled local administrator failed", "error", err)
+		if !req.Background {
+			if err := s.EndBreakGlass(ctx, EndRevoked, audit.Actor{Kind: "system"}); err != nil {
+				s.log.Warn("ending the sessions of a disabled local administrator failed", "error", err)
+			}
 		}
 		return Info{}, ErrInvalid
 	}
 	if s.unlisted(e) || s.keyUndeclared(e) {
 		return Info{}, ErrInvalid
 	}
-	s.touch(ctx, e)
+	if !req.Background {
+		s.touch(ctx, e)
+	}
 	return e.info(), nil
 }
 
-// Peek resolves a session cookie like [Store.Validate] but changes nothing: it
-// does not move the idle deadline (no touch), does not end a session whose
-// deadline has passed, and does not end the break-glass sessions of a disabled
-// account; it reports such a session as ErrInvalid and leaves the row to the
-// next request that may write. It is for the reads that must not extend a
-// session, such as the choice of the UI language on a redirect (Q-API-184).
-func (s *Store) Peek(ctx context.Context, cookie string) (Info, error) {
-	if !WellFormed(cookie) {
-		return Info{}, ErrInvalid
-	}
-	key := string(Hash(cookie))
-	e, err := s.peekLookup(ctx, key)
-	if errors.Is(err, errGone) {
-		return Info{}, ErrInvalid
-	}
+// resolve finds the entry of a cookie and applies both deadlines.
+func (s *Store) resolve(ctx context.Context, key string, req Request) (*entry, error) {
+	e, err := s.admitted(ctx, key, req)
 	if err != nil {
-		return Info{}, err
+		return nil, err
+	}
+	if !req.Background {
+		return s.checkDeadlines(ctx, key, e)
+	}
+	if e.live(time.Now()) {
+		return e, nil
+	}
+	// The replica's view says the session ended; only the row can say it did not.
+	if e, err = s.readRow(ctx, key); err != nil {
+		return nil, err
 	}
 	if !e.live(time.Now()) {
-		// The replica's view says the session ended; only the row can say it did not.
-		fresh, err := s.readRow(ctx, key)
-		if errors.Is(err, errGone) {
-			return Info{}, ErrInvalid
-		}
-		if err != nil {
-			return Info{}, err
-		}
-		if !fresh.live(time.Now()) {
-			return Info{}, ErrInvalid
-		}
-		e = fresh
+		return nil, errGone
 	}
-	if (e.breakGlass && !s.o.BreakGlass.Enabled) || s.unlisted(e) || s.keyUndeclared(e) {
-		return Info{}, ErrInvalid
-	}
-	return e.info(), nil
+	return e, nil
 }
 
-// peekLookup is [Store.lookup] for a read that must leave no trace: it uses a
-// cached entry, but a miss is read from PostgreSQL (sharing the query of
-// concurrent requests) and not kept. An entry cached by a peek would hold its row
-// for the whole SafetyTTL although nothing validated the session since, and a
-// change of the row that sends no message (the time of the last authentication)
-// would reach this replica late.
-func (s *Store) peekLookup(ctx context.Context, key string) (*entry, error) {
-	if s.cache != nil && s.o.Fresh != nil && s.o.Fresh.FreshWithin(s.o.RevocationBound) {
+// admitted looks a cookie up under the failed-credential throttle of its address (R-AUTH-038, Q-AUTH-20122), as the token service
+// does a token: an entry of the replica's cache costs nothing and passes; a throttled address may look up only a session with a
+// marker; a cookie that names no row at all counts as a rejected credential. A cookie whose session ended does not count: a browser
+// keeps presenting it until the person signs in again, and nobody else can name such a row.
+func (s *Store) admitted(ctx context.Context, key string, req Request) (*entry, error) {
+	if s.cacheUsable() {
 		if e, ok := s.cache.Get(key); ok {
 			return e, nil
 		}
+	}
+	if req.Throttle != nil && req.Throttle.Exceeded(ctx) {
+		if s.o.Recent == nil || !s.o.Recent.Seen(ctx, []byte(key)) {
+			return nil, ErrThrottled
+		}
+		s.o.AuthMetrics.ThrottleExempt("marker")
+	}
+	look := s.lookup
+	if req.Background {
+		look = s.peekLookup
+	}
+	e, err := look(ctx, key)
+	if errors.Is(err, errNoRow) && req.Throttle != nil {
+		req.Throttle.Count(ctx)
+	}
+	if err != nil {
+		return nil, err
+	}
+	s.mark(ctx, key)
+	return e, nil
+}
+
+// mark lets the session's next lookup pass a throttled address; without Valkey there is no marker.
+func (s *Store) mark(ctx context.Context, key string) {
+	if s.o.Recent == nil {
+		return
+	}
+	if err := s.o.Recent.Mark(ctx, []byte(key)); err != nil {
+		s.log.Debug("session marker not written", "error", err)
+	}
+}
+
+// cacheUsable reports whether the replica's cache may answer (Q-AUTH-10).
+func (s *Store) cacheUsable() bool {
+	return s.cache != nil && s.o.Fresh != nil && s.o.Fresh.FreshWithin(s.o.RevocationBound)
+}
+
+// peekLookup is [Store.lookup] for a background request, which must leave no
+// trace: a session the cache does not hold is read from PostgreSQL (sharing the
+// query of concurrent requests) and not kept. An entry cached by such a read
+// would hold its row for the whole SafetyTTL although no person's request
+// validated the session since, and a change of the row that sends no message (the
+// time of the last authentication) would reach this replica late.
+func (s *Store) peekLookup(ctx context.Context, key string) (*entry, error) {
+	if s.cacheUsable() {
 		return s.shared(ctx, key)
 	}
 	return s.lookup(ctx, key)
@@ -360,7 +402,7 @@ func (s *Store) peekLookup(ctx context.Context, key string) (*entry, error) {
 // lookup answers from the cache while the change log is fresh (Q-AUTH-10) and
 // from PostgreSQL otherwise, sharing one query per credential.
 func (s *Store) lookup(ctx context.Context, key string) (*entry, error) {
-	if s.cache != nil && s.o.Fresh != nil && s.o.Fresh.FreshWithin(s.o.RevocationBound) {
+	if s.cacheUsable() {
 		return s.cache.Load(ctx, key, func(ctx context.Context) (*entry, error) { return s.fill(ctx, key) })
 	}
 	if s.cache != nil {
@@ -371,7 +413,7 @@ func (s *Store) lookup(ctx context.Context, key string) (*entry, error) {
 
 // live reports whether both deadlines of the entry still hold at now: the
 // absolute one, and the idle one counted from the newest last_seen_at read. It is
-// the one rule of [Store.Validate] and [Store.Peek].
+// the one rule of a person's and of a background request.
 func (e *entry) live(now time.Time) bool {
 	return now.Before(e.absDeadline) && now.Before(e.seen().Add(e.idle))
 }
@@ -398,7 +440,7 @@ func (s *Store) fill(ctx context.Context, key string) (*entry, error) {
 		return nil, err
 	}
 	if len(rows) == 0 {
-		return nil, errGone
+		return nil, errNoRow
 	}
 	return entryFrom(rows[0], time.Now())
 }
@@ -485,9 +527,6 @@ func (s *Store) checkDeadlines(ctx context.Context, key string, e *entry) (*entr
 		s.cache.Invalidate(key)
 	}
 	fresh, err := s.readRow(ctx, key)
-	if errors.Is(err, errGone) {
-		return nil, ErrInvalid
-	}
 	if err != nil {
 		return nil, err
 	}
@@ -495,10 +534,10 @@ func (s *Store) checkDeadlines(ctx context.Context, key string, e *entry) (*entr
 	switch {
 	case !now.Before(fresh.absDeadline):
 		s.endIf(ctx, fresh.id, true)
-		return nil, ErrInvalid
+		return nil, errGone
 	case !now.Before(fresh.seen().Add(fresh.idle)):
 		if s.endIf(ctx, fresh.id, false) {
-			return nil, ErrInvalid
+			return nil, errGone
 		}
 		// Another replica touched the row between the read and the end.
 		return s.fill(ctx, key)
@@ -679,6 +718,8 @@ func (s *Store) Create(ctx context.Context, n NewSession) (Created, error) {
 	if err != nil {
 		return Created{}, err
 	}
+	// The first request of the new session passes a throttled address: whoever shares it with an attacker can sign in and go on.
+	s.mark(ctx, string(Hash(c.Secret)))
 	return c, nil
 }
 

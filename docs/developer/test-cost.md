@@ -7554,3 +7554,20 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `goremote` | one `/files/` read more in the test of R-GO-012 and R-GO-014, through the virtual repository it has | milliseconds | one zip of a few hundred bytes | none measurable |
 
 No client or end-to-end case. With 25 formats nothing grows: the rule lies below the formats.
+
+## 370. What the sessions only a person keeps alive add (GAP-9, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/auth` | `TestR_AUTH_010_OnlyAPersonsRequestKeepsTheSessionAlive` (6 cases), `TestR_AUTH_038_TheStageThrottlesSessionCookiesByTheirAddress` | under 0.01 s | none | none measurable |
+| Unit, `internal/auth/session` | `TestR_AUTH_038_ACookieThatNamesNoSessionCountsTowardItsAddress` | under 0.01 s | none | none measurable |
+| Unit, `internal/auth/oidc`, `internal/config` | the counter's rule in the test of R-AUTH-048 there was; `TestR_AUTH_014_AReplicaWithoutTheAccountSaysWhatThatMeans` (3 cases); one refused configuration | under 0.01 s | none | none measurable |
+| Unit, `internal/app` | `TestR_AUTH_009_AWorkerRepeatsTheEndOfRemovedProviders` (4 cases, milliseconds of wait), `TestR_AUTH_038_APageAsksForItsSessionUnderTheThrottleAndChangesNothing` | under 0.01 s | none | none measurable |
+| Unit, `web/` | one case each in `interceptors.spec.ts` and `session-expiry.spec.ts` | 5 ms each | none | none measurable |
+| Chart | one case of the values, one alert with its promtool cases | within the noise of the suite | none | none measurable |
+| Integration, `login` | the counter's statement: seven sign-ins with a key more in the test of R-AUTH-048 there was | 0.4 s | none | the same in the area's shard |
+| Integration, `coordination` | the providers other replicas list: a few rows more in the registry's test | 0.06 s | five rows | the same in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: a sign-in and a session know no format.

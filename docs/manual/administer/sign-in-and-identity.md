@@ -150,10 +150,10 @@ config:
 
 ## Sessions
 
-A session ends after `auth.sessions.idle_timeout` (1 hour) idle or `absolute_timeout` (12 hours), with a warning
-five minutes ahead. Sensitive changes need a sign-in within `recent_auth_window` (1 hour); **Confirm it is
-you** keeps what you entered. An ended session holds on all replicas within `auth.revocation_bound` (2 seconds). A provider removed from
-`auth.oidc.providers` loses its sessions at once and its synchronized memberships at the upgrade's `quader migrate`.
+A session ends after `auth.sessions.idle_timeout` (1 hour) without a click or key, or `absolute_timeout` (12 hours),
+warned five minutes ahead. Sensitive changes need a sign-in within `recent_auth_window` (1 hour); **Confirm it is
+you** keeps what you entered. An end holds on all replicas within `auth.revocation_bound` (2 seconds). A provider removed from
+`auth.oidc.providers` loses its sessions at once and its synchronized memberships with the upgrade.
 
 ## The local administrator
 
@@ -161,7 +161,7 @@ The local administrator (`admin` by default) signs in without OIDC, for setup an
 provider identity or group.
 
 1. Put a password of 20 characters or more, or an Argon2id hash, in a Kubernetes Secret and name it in `secrets.breakGlass.existingSecret`;
-   without it the account is disabled.
+   without it the account is off. A hand-written configuration sets `auth.break_glass.enabled: true` and `password_file`.
 2. Sign in at `https://quader.example.com/ui/login?auto_sign_in=false`.
 3. Remove the Secret once a provider administrator signs in.
 
@@ -170,14 +170,14 @@ Without an administrator or project Owner, sign in here and bind `admin` (**Syst
 - Five failed attempts in 15 minutes from any address lock it for 15 minutes; **Unlock** (**Authentication settings**, user page) or
   `quader admin break-glass unlock` ends that.
 - Every sign-in, lock and unlock is a **warning** in the audit log (`auth.breakglass.*`); a sign-in fires
-  `QuaderLocalAdministratorSignedIn`.
+  `QuaderLocalAdministratorSignedIn`, one with a possibly copied key `QuaderSecurityKeyCounterStalled`.
 - A rotation ends its sessions; a replaced password never works again. **Authentication settings** says why a replica
-  refuses: no file, an unusable one, or one the rotated Secret has not reached.
+  refuses it.
 
 ### A security key
 
 Register a key and a spare (**Register another key**) at `https://quader.example.com/ui/login/security-key`, the host of
-`server.base_url`, then paste the entries into the values:
+`server.base_url`, then paste the entries:
 
 ```yaml
 config:
@@ -186,8 +186,7 @@ config:
       # Security keys or passkeys, public keys only. With one declared, the
       # password alone no longer signs in. Any key signs in, only at the host
       # of server.base_url and below. Declare a second key or a passkey your
-      # team shares; a key taken out ends its sessions. Without a key the
-      # password alone signs in.
+      # team shares; a key taken out ends its sessions.
       security_keys:
         - name: safe-a                          # example; unique
           credential_id: Xk3vQ2bN8sWm1pLr7tYc0A # example

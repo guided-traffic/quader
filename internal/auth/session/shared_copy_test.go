@@ -58,8 +58,8 @@ type staleGate struct{}
 func (staleGate) FreshWithin(time.Duration) bool { return false }
 
 // TestR_AUTH_048_ASessionOfASecurityKeyIsJudgedAlikeOnEveryPath: a replica gives a local administrator session the same answer from its
-// cache and from the shared read of the row, which serves every request while the change log is not fresh and a [Store.Peek] that
-// misses the cache. Unit, microseconds, no database.
+// cache and from the shared read of the row, which serves every request while the change log is not fresh and a background request
+// that misses the cache. Unit, microseconds, no database.
 func TestR_AUTH_048_ASessionOfASecurityKeyIsJudgedAlikeOnEveryPath(t *testing.T) {
 	paths := []struct {
 		name   string
@@ -69,8 +69,8 @@ func TestR_AUTH_048_ASessionOfASecurityKeyIsJudgedAlikeOnEveryPath(t *testing.T)
 	}{
 		{"validate from the cache", freshGate{}, true, (*Store).Validate},
 		{"validate while the change log is not fresh", staleGate{}, false, (*Store).Validate},
-		{"peek from the cache", freshGate{}, true, (*Store).Peek},
-		{"peek that misses the cache", freshGate{}, false, (*Store).Peek},
+		{"peek from the cache", freshGate{}, true, peek},
+		{"peek that misses the cache", freshGate{}, false, peek},
 	}
 	for _, c := range []struct {
 		name     string

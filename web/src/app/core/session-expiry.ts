@@ -1,5 +1,6 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { PageVisibility } from './page-visibility';
+import { PersonActivity } from './person-activity';
 import { SessionStore } from './session-store';
 
 /** How long before its end the session's warning stands (R-UI-002, Q-UI-2104): time to save, well over WCAG 2.2.1's 20 seconds. */
@@ -10,18 +11,21 @@ export const EXPIRY_RECHECK_MS = 30_000;
 
 /**
  * When the session of this tab ends and whether its warning stands (R-UI-002, WCAG 2.2.1, Q-UI-2104). `whoami` states the session's end
- * without another request (`credential.expiresAt`, Q-AUTH-686), which every request moves while the idle deadline comes first. So the
+ * without another request (`credential.expiresAt`, Q-AUTH-686), which every request of a person moves while the idle deadline comes first. So the
  * warning is never shown from an old answer: when it is due, `whoami` is read again, and only an end within `EXPIRY_WARNING_MS` shows it;
  * a later end plans the next read. At the end it is read once more, so a session renewed in another tab takes the warning away, and an
  * ended one opens the dialog "Your session has ended" (R-UI-004).
  *
- * A read is made only while the tab is seen: one in a hidden tab would itself keep an idle session alive, which the shell's other
- * reads never do (R-UI-213). A read that came due while hidden goes out when the tab is seen again.
+ * The read itself keeps no session alive: nobody acted in the tab for a minute, so it is a background request (`PersonActivity`,
+ * R-AUTH-010). It is made only while the tab is seen, where the warning can be read; one that came due while hidden goes out when the
+ * tab is seen again. A person who comes back while the warning stands goes on by acting anywhere: their first act reads `whoami` as
+ * theirs, which moves the idle deadline and takes the warning away; the absolute deadline does not move, and the warning stays.
  */
 @Injectable({ providedIn: 'root' })
 export class SessionExpiry {
   private readonly session = inject(SessionStore);
   private readonly visibility = inject(PageVisibility);
+  private readonly person = inject(PersonActivity);
 
   /** The end the warning names; null while none is due. */
   private readonly endsAt = signal<number | null>(null);
@@ -64,8 +68,15 @@ export class SessionExpiry {
     }
     const left = end - Date.now();
     this.endsAt.set(left <= EXPIRY_WARNING_MS ? end : null);
+    if (left <= EXPIRY_WARNING_MS && !this.person.recent()) void this.goOn(end);
     const wait = left <= EXPIRY_WARNING_MS ? left : left - EXPIRY_WARNING_MS;
     this.timer = setTimeout(() => this.due.set(true), Math.max(wait, EXPIRY_RECHECK_MS));
+  }
+
+  /** Reads the session again at the person's next act, unless the warning of `end` has gone by then. */
+  private async goOn(end: number): Promise<void> {
+    await this.person.next();
+    if (this.endsAt() === end) await this.check();
   }
 
   private async check(): Promise<void> {

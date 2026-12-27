@@ -117,7 +117,7 @@ func (a *App) wireIdentity(ctx context.Context, in infra) (identityArea, error) 
 	}
 	return identityArea{
 		metrics: metrics, principals: principals, manager: manager, provisioner: provisioner, tokens: tokens, settings: settings,
-		links: links, scim: scimSvc,
+		recent: recent, links: links, scim: scimSvc,
 	}, nil
 }
 

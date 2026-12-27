@@ -18432,10 +18432,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-171 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+176 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 171 questions</summary>
+<summary>Q-AUTH: 176 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18610,6 +18610,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-8170](spec/identity-and-authentication.md#q-auth-8170--on-a-route-of-npms-login-the-authorization-header-is-no-credential) | On a route of npm's login the Authorization header is no credential | Decided by the development agent on 2026-12-26 | (b) The start, the poll, the legacy login and the logout are decided as requests without a credential; each acts on the credential it carries itself | — |
 | [Q-AUTH-8180](spec/identity-and-authentication.md#q-auth-8180--the-approval-of-npms-web-login-checks-the-address-the-start-does-not) | The approval of npm's web login checks the address, the start does not | Decided by the development agent on 2026-12-26 | (c) The record and the approval check it for the approver | [ADR-334](#adr-334--the-format-contract-gains-identity-routes-and-the-hosts-command-line-login) |
 | [Q-AUTH-13850](spec/identity-and-authentication.md#q-auth-13850--a-login-is-not-stopped-by-the-credential-it-replaces) | A login is not stopped by the credential it replaces | Decided by the development agent on 2026-12-26 | (b) for the document and (a) for the browser's start: a refused token buys nothing, since the answer is the one any caller without a token gets. | — |
+| [Q-AUTH-20120](spec/identity-and-authentication.md#q-auth-20120--the-local-administrator-is-off-unless-the-configuration-turns-it-on-and-on-needs-a-password-file) | The local administrator is off unless the configuration turns it on, and on needs a password file | Decided by the development agent | (a) Default `false`; `true` without `password_file` is refused by the configuration | — |
+| [Q-AUTH-20121](spec/identity-and-authentication.md#q-auth-20121--a-background-mark-of-the-ui-keeps-its-own-reads-from-counting-as-activity) | A background mark of the UI keeps its own reads from counting as activity | Decided by the development agent | (b) One place marks every read while nobody uses the page: the HTTP interceptor, by the time of the last click, key, wheel or touch, or of the tab coming into view | — |
+| [Q-AUTH-20122](spec/identity-and-authentication.md#q-auth-20122--a-session-cookie-that-names-no-session-counts-as-a-rejected-credential) | A session cookie that names no session counts as a rejected credential | Decided by the development agent | (b) Only a cookie that names no row counts; the throttle is asked before a lookup, and a session validated a short time ago passes it | — |
+| [Q-AUTH-20123](spec/identity-and-authentication.md#q-auth-20123--a-worker-repeats-the-end-of-a-removed-provider-once-no-replica-lists-it-any-more) | A worker repeats the end of a removed provider once no replica lists it any more | Decided by the development agent | (b) Repeat once after the worker's start, as soon as no live replica lists a provider this one does not | — |
+| [Q-AUTH-20124](spec/identity-and-authentication.md#q-auth-20124--a-signature-counter-that-does-not-grow-is-reported-not-refused) | A signature counter that does not grow is reported, not refused | Decided by the development agent | (b) Let it in, mark the audit event, count it and fire a critical alert | — |
 
 </details>
 

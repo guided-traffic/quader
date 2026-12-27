@@ -14,11 +14,11 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
-// refusingSessions refuses a cookie the way the store does (Store.Validate): a cookie of the wrong form without a lookup, a
+// refusingSessions refuses a cookie the way the store does (Store.Check): a cookie of the wrong form without a lookup, a
 // well-formed one that names no live session after it; both are session.ErrInvalid. looked counts the lookups.
 type refusingSessions struct{ looked *int }
 
-func (f refusingSessions) Validate(_ context.Context, cookie string) (session.Info, error) {
+func (f refusingSessions) Check(_ context.Context, cookie string, _ session.Request) (session.Info, error) {
 	if !session.WellFormed(cookie) {
 		return session.Info{}, session.ErrInvalid
 	}

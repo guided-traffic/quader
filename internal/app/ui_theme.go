@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
-	"github.com/guided-traffic/quader/internal/auth"
+	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -31,28 +31,31 @@ func (a *App) installationTheme(ctx context.Context) string {
 }
 
 // uiThemeOf is webui.Options.Theme (R-UI-293): the theme the signed-in reader chose, else the installation's. Like the locale
-// (uiLocalePreference) it peeks at the session cookie itself, since the authentication stage ignores it on /ui/, and writes
-// nothing; a request without a valid session, a reader without a choice and any failure get the installation's theme.
-func uiThemeOf(sessions localeSessions, own func(ctx context.Context, userID string) (string, error), installation func(context.Context) string) func(*http.Request) string {
+// (uiLocalePreference) it reads the session cookie itself and changes nothing ([uiSession]); a request without a valid session, a reader without a choice and any failure get the installation's theme.
+func uiThemeOf(sessions localeSessions, throttle func(*http.Request) session.Throttle, own func(ctx context.Context, userID string) (string, error), installation func(context.Context) string) func(*http.Request) string {
 	return func(r *http.Request) string {
 		if sessions != nil && own != nil {
-			if c, err := r.Cookie(auth.SessionCookie); err == nil && c.Value != "" {
-				ctx, cancel := context.WithTimeout(r.Context(), uiPreferenceTimeout)
-				info, err := sessions.Peek(ctx, c.Value)
-				var t string
-				if err == nil {
-					if t, err = own(ctx, info.Principal.ID); err != nil {
-						t = ""
-					}
-				}
-				cancel()
-				if t != "" {
-					return t
-				}
+			if t := readersTheme(r, sessions, throttle, own); t != "" {
+				return t
 			}
 		}
 		return installation(r.Context())
 	}
+}
+
+// readersTheme is the theme the signed-in reader chose, "" for none.
+func readersTheme(r *http.Request, sessions localeSessions, throttle func(*http.Request) session.Throttle, own func(ctx context.Context, userID string) (string, error)) string {
+	ctx, cancel := context.WithTimeout(r.Context(), uiPreferenceTimeout)
+	defer cancel()
+	reader := uiSession(ctx, r, sessions, throttle)
+	if reader == "" {
+		return ""
+	}
+	t, err := own(ctx, reader)
+	if err != nil {
+		return ""
+	}
+	return t
 }
 
 // uiTheme builds webui.Options.Theme from the session store, the preferences table and the system state; a replica without
@@ -75,5 +78,5 @@ func (a *App) uiTheme() func(*http.Request) string {
 	if store != nil {
 		sessions = store
 	}
-	return uiThemeOf(sessions, own, a.installationTheme)
+	return uiThemeOf(sessions, a.failureThrottle, own, a.installationTheme)
 }

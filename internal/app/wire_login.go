@@ -35,7 +35,7 @@ func (a *App) wireSessions(_ context.Context, in infra, id identityArea) (sessio
 		Log: a.log, Metrics: a.tele.metrics.Registry(), AuthMetrics: id.metrics,
 		Sessions: cfg.Auth.Sessions, BreakGlass: cfg.Auth.BreakGlass, Providers: slices.Collect(maps.Keys(cfg.Auth.OIDC.Providers)),
 		RevocationBound: cfg.Auth.RevocationBound, CacheTTL: cfg.Auth.Tokens.CacheTTL,
-		Origin: requestOrigin, Source: eventSource,
+		Origin: requestOrigin, Recent: id.recent, Source: eventSource,
 	})
 	if err != nil {
 		return sessionsArea{}, err
