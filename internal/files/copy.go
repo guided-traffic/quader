@@ -751,12 +751,18 @@ func (s *Service) enqueueCopy(ctx context.Context, c Caller, store CopyStore, op
 // composition root binds the entry points' (edge.Begin).
 type CopyJobAccess func(ctx context.Context, sub authz.Subject, names ...qname.Repo) (Access, error)
 
+// CopyJobCharge gives the [Caller.Upstream] of a copy's job (Q-STOR-15190): what the job fetches through a remote is charged to sub, the
+// subject the job carries, on its standing now and on the index the job decides on, as the request's own fetches are. The composition
+// root binds the download limits.
+type CopyJobCharge func(sub authz.Subject, now authz.Standing, idx *authz.Index) func(ctx context.Context, repo repository.Repository) (context.Context, func())
+
 // CopyJob returns the handler of the jobs `items-copy` and `items-move` (R-STOR-019): every attempt finds both repositories by their
 // ids, reads what the subject that asked holds now, plans the units again and runs them in batches of storage.delete.batch_size items,
 // each decided again on that standing in a transaction of its own that holds the subject's credential. A copy that ran before is found
 // unchanged and a moved source is gone, so a repeated attempt continues where the last one stopped. A refusal of the whole request or a
-// withdrawn credential ends the job without a further attempt; a repository that is gone ends it as done.
-func (s *Service) CopyJob(begin CopyJobAccess, st Standings) jobs.Handler {
+// withdrawn credential ends the job without a further attempt; a repository that is gone ends it as done. charge charges what the job
+// fetches through a remote to that subject; nil charges nobody (a replica without the limits).
+func (s *Service) CopyJob(begin CopyJobAccess, st Standings, charge CopyJobCharge) jobs.Handler {
 	return func(ctx context.Context, run *jobs.Run) error {
 		var a CopyJobArgs
 		if err := json.Unmarshal(run.Args, &a); err != nil {
@@ -766,7 +772,7 @@ func (s *Service) CopyJob(begin CopyJobAccess, st Standings) jobs.Handler {
 		if len(a.Subject) == 0 || json.Unmarshal(a.Subject, &j) != nil {
 			return jobs.Permanent(errors.New("items-copy: the job names no subject that asked for it; it copies nothing"))
 		}
-		res, err := s.runCopyJob(ctx, run, a, j, begin, st)
+		res, err := s.runCopyJob(ctx, run, a, j, begin, st, charge)
 		switch {
 		case errors.Is(err, items.ErrRepositoryGone):
 			return nil
@@ -781,7 +787,7 @@ func (s *Service) CopyJob(begin CopyJobAccess, st Standings) jobs.Handler {
 }
 
 // runCopyJob is one attempt of the job.
-func (s *Service) runCopyJob(ctx context.Context, run *jobs.Run, a CopyJobArgs, j authz.JobSubject, begin CopyJobAccess, st Standings) (items.CopyResult, error) {
+func (s *Service) runCopyJob(ctx context.Context, run *jobs.Run, a CopyJobArgs, j authz.JobSubject, begin CopyJobAccess, st Standings, charge CopyJobCharge) (items.CopyResult, error) {
 	store, ok := s.items.(CopyStore)
 	if !ok {
 		return items.CopyResult{}, jobs.Permanent(errors.New("items-copy: the item store does not copy"))
@@ -809,6 +815,9 @@ func (s *Service) runCopyJob(ctx context.Context, run *jobs.Run, a CopyJobArgs, 
 		return items.CopyResult{}, err
 	}
 	c := Caller{Access: acc, Subject: sub, Actor: a.Actor}
+	if charge != nil {
+		c.Upstream = charge(sub, now, acc.Index())
+	}
 	op, err := s.prepareCopy(ctx, c, a.Request)
 	if err != nil {
 		return items.CopyResult{}, err

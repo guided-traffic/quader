@@ -7,13 +7,11 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
-	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
-	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/limits/httplimit"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -86,7 +84,7 @@ func (s *Server) runCopy(w http.ResponseWriter, r *http.Request, req files.CopyR
 	if err == nil {
 		var c files.Caller
 		if c, err = s.filesCallerFor(r, req.Source, req.Target); err == nil {
-			c.Upstream = s.copyUpstream(r)
+			c.Upstream = s.copyUpstream(r, c)
 			out, err = svc.Copy(r.Context(), c, req)
 		}
 	}
@@ -121,17 +119,16 @@ func (s *Server) filesCallerFor(r *http.Request, keys ...qname.Repo) (files.Call
 // copyUpstream charges the reads a copy out of a remote repository makes through it before its transaction to the caller (storage.md
 // Q-STOR-808), as the caller's read of the files would be charged: one charge of the caller's budget key at the source, in whose context
 // the remote engine's step 9a decides each upstream request against the caller's and the remote's figures and counts its uncached bytes.
-// The management API's request is no request of the protocol paths and carries no charge of its own (R-LIM-005). nil without the limits.
-func (s *Server) copyUpstream(r *http.Request) func(ctx context.Context, repo repository.Repository) (context.Context, func()) {
+// The management API's request is no request of the protocol paths and carries no charge of its own (R-LIM-005). An administrator is one
+// whatever the token's scope (Q-LIM-18), as for a download. nil without the limits.
+func (s *Server) copyUpstream(r *http.Request, c files.Caller) func(ctx context.Context, repo repository.Repository) (context.Context, func()) {
 	eng := s.o.Limits.Engine
 	if eng == nil {
 		return nil
 	}
 	return func(ctx context.Context, repo repository.Repository) (context.Context, func()) {
-		admin, _ := s.holds(ctx, string(authz.ContentBypass))
-		charge := eng.Begin(httplimit.CallerOf(r, httpcaller.PrincipalFrom(ctx), admin), repo.Name)
-		charge.Served(repo.NumericID())
-		return limits.WithCharge(ctx, charge), func() { eng.Finish(charge) }
+		who := httplimit.CallerOf(r, httpcaller.PrincipalFrom(ctx), c.Access.Index().HoldsAdmin(c.Subject))
+		return httplimit.BeginRead(ctx, eng, who, repo.Name, repo.NumericID())
 	}
 }
 

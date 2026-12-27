@@ -141,6 +141,10 @@ func TestR_AUTH_046_RepositoryAccountsAndTheirTokens(t *testing.T) {
 		if err != nil || res.Credential.TechnicalTokenID != technicalID {
 			t.Fatalf("the stage names the technical token: %+v %v", res.Credential, err)
 		}
+		// R-LIM-001: so does the standing a job reads by the secret's ID, whose fetches are charged to it.
+		if info, err := a.tokens.Standing(context.Background(), secretID); err != nil || info.TechnicalTokenID != technicalID {
+			t.Fatalf("the standing names the technical token: %+v %v", info, err)
+		}
 		// R-AUTHZ-039: read and deploy on npm-a; nothing on the other repository of the project or on another project's.
 		waitFor(t, "the account grant reaches the index", 15*time.Second, func() bool {
 			return s.allowed(t, secret, "read", "web/npm-a") == "[true]"

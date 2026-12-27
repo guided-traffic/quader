@@ -668,7 +668,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	copyJob := func(ctx context.Context, run *jobs.Run) error {
 		return r.files.CopyJob(func(ctx context.Context, sub authz.Subject, names ...qname.Repo) (files.Access, error) {
 			return edge.Begin(ctx, r.engine, sub, names...)
-		}, e)(ctx, run)
+		}, e, nil)(ctx, run)
 	}
 	reg.RegisterKind(items.CopyJobKind, items.CopyJobSpec(copyJob))
 	reg.RegisterKind(items.MoveJobKind, items.CopyJobSpec(copyJob))

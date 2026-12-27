@@ -2,6 +2,7 @@ package files
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +10,9 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/malware"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -283,5 +287,57 @@ func TestR_STOR_019_ACopyOutOfARemoteFetchesWhatItsFormatNamesBeforeItsTransacti
 	local.source.Class = repository.Local
 	if _, next, msgs, _ := s.fetchUnits(t.Context(), c, planStore{}, local, units); len(next) != 5 || msgs != nil || seam.fetched != nil {
 		t.Errorf("out of a local repository: %d units, %v, fetched %v", len(next), msgs, seam.fetched)
+	}
+}
+
+// remoteFetches is the copier format of the copy tests with the fetches of fetchSeam; charged are the subjects its fetches ran for, as
+// the context of each carries them.
+type remoteFetches struct {
+	fetchSeam
+	charged []string
+}
+
+type chargedTo struct{}
+
+func (s *remoteFetches) CopyFetch(ctx context.Context, repo repository.Repository, idx *authz.Index, sub authz.Subject, path string) (bool, error) {
+	who, _ := ctx.Value(chargedTo{}).(string)
+	s.charged = append(s.charged, who)
+	return s.fetchSeam.CopyFetch(ctx, repo, idx, sub, path)
+}
+
+// brokenStore ends a copy at its transaction, after its fetches.
+type brokenStore struct{ sourceStore }
+
+var errBroken = errors.New("the transaction failed")
+
+func (*brokenStore) Copy(context.Context, items.CopySpec) (items.CopyResult, error) {
+	return items.CopyResult{}, errBroken
+}
+
+// TestR_STOR_019_ACopyJobsFetchesAreChargedToWhoAskedForTheCopy: what a copy's job fetches through a remote before its transaction runs
+// in the charge of the subject the job carries, on the standing read for the attempt (Q-STOR-15190), and the charge ends with the batch's
+// fetches. Unit tier, a store of two rows whose transaction fails, microseconds.
+func TestR_STOR_019_ACopyJobsFetchesAreChargedToWhoAskedForTheCopy(t *testing.T) {
+	seam := &remoteFetches{}
+	st := &brokenStore{}
+	svc, src := heldSource(t, items.Item{ID: 1, Size: 1, Malware: malware.Verdict{Known: true, State: malware.StateClean}},
+		func(r *repository.Repository) { r.Class = repository.Remote }, func(r *repository.Repository) { r.Format = "copier" }, false,
+		func(o *Options) { o.Items, o.Formats = st, seam })
+	st.sourceStore = *src
+	st.version = &items.CopyVersion{Package: "ui", Version: "1.0.0", TargetPackage: "ui", TargetVersion: "1.0.0"}
+	begin := func(context.Context, authz.Subject, ...qname.Repo) (Access, error) { return &access{allow: true}, nil }
+	ended := 0
+	charge := func(sub authz.Subject, now authz.Standing, _ *authz.Index) func(context.Context, repository.Repository) (context.Context, func()) {
+		return func(ctx context.Context, repo repository.Repository) (context.Context, func()) {
+			return context.WithValue(ctx, chargedTo{}, sub.ID+" "+now.TechnicalTokenID+" at "+repo.Name.Key), func() { ended++ }
+		}
+	}
+	a := CopyJobArgs{Request: CopyRequest{Source: qr("held"), SourcePath: "ui", Target: qr("open"), TargetPath: "ui"}, SourceID: 1, TargetID: 2}
+	_, err := svc.runCopyJob(t.Context(), &jobs.Run{}, a, anna, begin, &standings{now: authz.Standing{TechnicalTokenID: "tt-1"}}, charge)
+	if !errors.Is(err, errBroken) {
+		t.Fatalf("the job: %v", err)
+	}
+	if want := []string{"u-1 tt-1 at held", "u-1 tt-1 at held"}; !slices.Equal(seam.charged, want) || ended != 1 {
+		t.Errorf("the fetches of %v were charged to %q, %d charges ended; want %q and one", seam.fetched, seam.charged, ended, want)
 	}
 }

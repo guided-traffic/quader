@@ -10,7 +10,8 @@ See what every caller downloads, set how much each may take at the instance, a p
 **Where:** **Admin area › Identity › Download limits** and **Usage**; the project's **Usage** and **Settings**
 
 Every request to a repository's address is charged to a caller: a user (sessions and personal tokens together), a technical token, a CI
-project, a ClamAV installation's client certificate, or an anonymous address (an IPv4 address, or an IPv6 `/64`).
+project, a ClamAV installation's client certificate, or an anonymous address (an IPv4 address, or an IPv6 `/64`). What a copy out of a
+remote repository still has to fetch from its upstream is charged to who started the copy, a large one that runs as a job included.
 
 | Figure | At the limit |
 |---|---|

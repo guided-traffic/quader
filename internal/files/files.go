@@ -234,7 +234,7 @@ type Caller struct {
 	Refused func()
 	// Upstream charges the caller's reads through a remote repository that a copy out of it makes before its transaction (R-STOR-019,
 	// Q-STOR-808): the context the reads run in, which carries the caller's charge at the repository, and the function that ends it. Nil
-	// charges them to nobody (a copy's job, which no request carries).
+	// charges them to nobody (a replica without the limits). A copy's job gets it from its CopyJobCharge.
 	Upstream func(ctx context.Context, repo repository.Repository) (context.Context, func())
 }
 

@@ -68,16 +68,16 @@ func TestJobStanding(t *testing.T) {
 	}
 
 	// R-AUTHZ-002, R-AUTHZ-013: the groups, kind and name now; the scope and bundle of the row.
-	t.Run("R-STOR-018 a token's standing is the principal's kind, name and groups now and the scope and bundle of its row", func(t *testing.T) {
+	t.Run("R-STOR-018 a token's standing is the principal's kind, name and groups now and the scope, bundle and technical token of its row", func(t *testing.T) {
 		ci := &claims.Frozen{Mappings: []string{"ci:gitlab/acme"}}
 		renamed := active
 		renamed.Name = "deleter-renamed"
-		got, err := read(standingPrincipals{p: renamed, groups: devs}, standingTokens{info: token.Info{Owner: active, Scope: narrow, CI: ci}}, noSession, viaToken)
+		got, err := read(standingPrincipals{p: renamed, groups: devs}, standingTokens{info: token.Info{Owner: active, Scope: narrow, CI: ci, TechnicalTokenID: "tt-1"}}, noSession, viaToken)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if got.Kind != principal.KindUser || got.Name != "deleter-renamed" || len(got.Groups) != 1 || got.Groups[0].ID != "g1" ||
-			got.Scope == nil || len(got.Scope.Repositories) != 1 || got.CI != ci {
+			got.Scope == nil || len(got.Scope.Repositories) != 1 || got.CI != ci || got.TechnicalTokenID != "tt-1" {
 			t.Fatalf("standing = %+v", got)
 		}
 	})

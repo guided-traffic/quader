@@ -55,6 +55,9 @@ type Standing struct {
 	External bool
 	Scope    *scope.Scope
 	CI       *claims.Frozen
+	// TechnicalTokenID is the technical token a service account's token is a secret of (R-AUTH-045): the subject the download limits
+	// charge what the job fetches to (usage-and-limits.md R-LIM-001). Empty for every other credential. No decision reads it.
+	TechnicalTokenID string
 	// CIPrincipals are the triggering users and service accounts a CI token's bundle names, as the principal cache holds them now
 	// (Q-AUTH-666): a user disabled after the job was queued bounds its contributions to nothing.
 	CIPrincipals []CIPrincipal

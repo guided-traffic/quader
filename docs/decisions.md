@@ -8620,8 +8620,8 @@ those the copy fetches first, and turns a failed fetch into the unit's refusal. 
 as a GET of the caller through the format's own route of the remote, and plans a unit that gained a file again from the rows. The
 upstream's 404 is no refusal. The addition keeps `ContractVersion`.
 
-**Consequences.** A copy may make upstream requests, decided, limited and charged as the caller's reads; a copy's job fetches charged to
-nobody (H-3742). Only a format whose remote caches part of a version on demand implements it; Helm is the first.
+**Consequences.** A copy may make upstream requests, decided, limited and charged as the caller's reads, a copy's job
+included (Q-STOR-15190). Only a format whose remote caches part of a version on demand implements it; Helm is the first.
 
 **Alternatives considered.** A copier that fetches in the transaction: a network request holds it open. A remote that fetches every
 `.prov` with its archive: an upstream request per archive whether anyone verifies or not.
@@ -23596,10 +23596,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-408 questions on [spec/storage.md](spec/storage.md).
+409 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 408 questions</summary>
+<summary>Q-STOR: 409 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24011,6 +24011,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-9110](spec/storage.md#q-stor-9110--a-post-restore-switches-the-links-off-unless-it-found-every-copy) | A post-restore switches the links off unless it found every copy | Decided by the development agent on 2026-12-26 | (a). "Found every copy" is no missing copy, none of another size and none not checked; a check that failed counts as not found, also a missing copy of a blob that another connection still serves, since the link may name either. | — |
 | [Q-STOR-9230](spec/storage.md#q-stor-9230--a-trash-request-asks-whether-the-caller-sees-the-repository-not-the-path) | A trash request asks whether the caller sees the repository, not the path | Decided by the development agent on 2026-12-26 | (a) Ask for the repository as a whole; each entry is decided on its own path and package as before | — |
 | [Q-STOR-15180](spec/storage.md#q-stor-15180--a-read-quader-does-not-check-takes-a-verified-copy-first) | A read Quader does not check takes a verified copy first | Decided by the development agent on 2026-12-27 | (a) Every read Quader does not check takes the verified copies first, the list order within each group | — |
+| [Q-STOR-15190](spec/storage.md#q-stor-15190--what-a-copys-job-fetches-is-charged-to-who-asked-for-the-copy) | What a copy's job fetches is charged to who asked for the copy | Decided by the development agent on 2026-12-27 | (a) The job begins the request's charge for the subject it carries, on the standing read for the attempt | [ADR-628](#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction) |
 
 </details>
 

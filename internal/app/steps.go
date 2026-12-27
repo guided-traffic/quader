@@ -221,8 +221,8 @@ func wiringSteps() []step {
 		newStep(AreaMirror, everyRole, (*App).wireMirror),
 		newStep(AreaDeliveryRules, everyRole, (*App).wireDeliveryRules),
 		newStep(AreaFormats, everyRole, (*App).wireFormats),
-		newStep(AreaFiles, everyRole, (*App).wireFiles),
 		newStep(AreaDownloadLimits, everyRole, (*App).wireDownloadLimits),
+		newStep(AreaFiles, everyRole, (*App).wireFiles),
 		newStep(AreaUpstreamDownloads, everyRole, (*App).wireUpstreamDownloads),
 		// The support bundles: the store, this replica's collector and the trigger on every role; the job's runtime where jobs are claimed
 		// (R-OPS-027).

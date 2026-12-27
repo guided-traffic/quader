@@ -18,6 +18,8 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/limits"
+	"github.com/guided-traffic/quader/internal/limits/httplimit"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/signatures/job"
@@ -88,7 +90,7 @@ func (c *filesComponent) Sync(ctx context.Context) error {
 // The files service names its decision point through the entry points that
 // serve it, so the area takes the authz area: a role that serves /files/ without
 // a decision point is refused at start-up instead of answering 503 on the route.
-func (a *App) wireFiles(ctx context.Context, in infra, ex exposureArea, repo repositoryArea, vr virtualArea, id identityArea, az authzArea, fm formatsArea, vz vulnArea, mw malwareArea, sg signaturesArea) (filesArea, error) {
+func (a *App) wireFiles(ctx context.Context, in infra, ex exposureArea, repo repositoryArea, vr virtualArea, id identityArea, az authzArea, fm formatsArea, vz vulnArea, mw malwareArea, sg signaturesArea, dl downloadLimitsArea) (filesArea, error) {
 	if err := requireInputs(AreaFiles, given("exposure ceiling", ex.ceiling), given("repository reader", repo.reader), given("claim routing", vr.routing), given("principal store", id.principals), given("token service", id.tokens),
 		given("authorizer", az.engine), given("format hooks", fm.hooks), given("format seam", fm.seam)); err != nil {
 		return filesArea{}, err
@@ -136,7 +138,7 @@ func (a *App) wireFiles(ctx context.Context, in infra, ex exposureArea, repo rep
 	begin := func(ctx context.Context, sub authz.Subject, names ...qname.Repo) (files.Access, error) {
 		return edge.Begin(ctx, az.engine, sub, names...)
 	}
-	a.copyJob.set(svc.CopyJob(begin, standing))
+	a.copyJob.set(svc.CopyJob(begin, standing, copyJobCharge(dl.engine)))
 	// A restore too large for its request plans and decides every batch again the same way (R-STOR-023).
 	a.restoreJob.set(svc.RestoreJob(begin, standing))
 	if gc, ok := a.gc.get(); ok {
@@ -151,6 +153,20 @@ func (a *App) wireFiles(ctx context.Context, in infra, ex exposureArea, repo rep
 	}
 	a.itemStore.set(store)
 	return filesArea{items: store, service: svc, decider: az.engine, standing: standing}, nil
+}
+
+// copyJobCharge charges what a copy's job fetches through a remote to the subject the job carries (storage.md Q-STOR-15190), as the
+// management API charges the fetches of a copy that runs in its request; nil without the limits.
+func copyJobCharge(eng *limits.Engine) files.CopyJobCharge {
+	if eng == nil {
+		return nil
+	}
+	return func(sub authz.Subject, now authz.Standing, idx *authz.Index) func(context.Context, repository.Repository) (context.Context, func()) {
+		who := httplimit.CallerOfJob(sub, now, idx.HoldsAdmin(sub))
+		return func(ctx context.Context, repo repository.Repository) (context.Context, func()) {
+			return httplimit.BeginRead(ctx, eng, who, repo.Name, repo.NumericID())
+		}
+	}
 }
 
 // exposureReader reads what the endpoint of a request exposes of a repository, as the dispatcher hands it to a format (edge.ExposureOf).

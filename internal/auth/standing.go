@@ -84,7 +84,7 @@ func (s *JobStanding) Standing(ctx context.Context, j authz.JobSubject) (authz.S
 			return authz.Standing{}, err
 		}
 		sc, ci := info.Scope, info.CI
-		out.Scope, out.CI = &sc, ci
+		out.Scope, out.CI, out.TechnicalTokenID = &sc, ci, info.TechnicalTokenID
 		// A technical token reads as external while the user who issued it is (Q-AUTHZ-430).
 		if out.External, err = tokenExternal(ctx, s.principals, out.External, info); err != nil {
 			return authz.Standing{}, err

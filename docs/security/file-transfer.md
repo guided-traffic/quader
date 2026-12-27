@@ -407,8 +407,8 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-14](../spec/storage.md#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole): one caller's bodies in flight hold at most its share of a replica's spool (50 %, at least one upload of `storage.upload.max_size`), but that share on every replica at once, and several callers together the whole.
 - [H-131](../spec/formats/generic.md#h-131--generic-content-is-served-as-stored-to-whoever-can-read-it): generic content is served as stored, to whoever can read it.
 - [H-2820](../spec/storage.md#h-2820--a-checksum-file-read-through-a-bastion-reaches-the-main-installation-every-time): a checksum file read through a Bastion reaches the main installation every time.
-- [H-3742](../spec/storage.md#h-3742--a-copy-jobs-fetches-through-a-remote-are-charged-to-nobody): a copy job's fetches through a remote are charged to no budget key.
 - [H-4704](../spec/storage.md#h-4704--a-file-stored-again-after-its-deletion-stays-in-the-trash-can-after-a-restore): a file stored again after its deletion stays in the trash can after a restore.
+- [H-5129](../spec/storage.md#h-5129--a-large-copy-or-move-does-nothing-where-the-worker-is-a-replica-of-its-own): a large copy or move does nothing where the worker is a replica of its own.
 
 ### H-659 · A delete job outlives the expiry of the credential that queued it
 

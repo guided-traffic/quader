@@ -7422,3 +7422,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Renders | the screen `new-deb-remote-test` in two states, one state more of a Debian remote's settings | 8 s and about 5 s | none | the same in one of the six parts of `ui-renders` |
 
 No client and no end-to-end case. With 25 formats nothing grows: the setting is Debian's own.
+
+## 360. What the order of unchecked reads and the charge of a copy's job add (GAP-6, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/blob` | `TestR_STOR_055_AReadNobodyChecksTakesAVerifiedCopyFirst` (7 reads, a link) | 0.03 s | 1 KiB in two in-memory stores | none measurable |
+| Unit, `internal/files` | `TestR_STOR_019_ACopyJobsFetchesAreChargedToWhoAskedForTheCopy` | under 0.01 s | none | none measurable |
+| Unit, `internal/limits/httplimit` | `TestR_LIM_001_AJobIsChargedToTheSubjectOfTheRequestItContinues` (7 credentials) | under 0.01 s | none | none measurable |
+| Unit, `internal/app` | `TestR_LIM_001_ACopyJobSpendsTheBudgetOfWhoAskedForIt` | under 0.01 s | in-memory counters | none measurable |
+| Integration, `identity` | one read of a token's row in the test of R-AUTH-045 there was | one statement | none | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the rules are the same for every format.

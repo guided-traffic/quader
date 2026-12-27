@@ -4,11 +4,16 @@ import (
 	"context"
 	"net/http"
 	"net/netip"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/limits/httplimit"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -138,5 +143,76 @@ func TestR_LIM_005_ADeployWithMatrixParametersCountsAgainstItsRepository(t *test
 		if got := httplimit.Repo(r, maven); got != tc.want {
 			t.Errorf("%s %s: %v, want %v", tc.method, tc.path, got, tc.want)
 		}
+	}
+}
+
+// R-LIM-001: a job that continues a request is charged to the subject, the groups and the administrator status its request is charged
+// to, for every credential a request that queues a job carries. Only a CI token without a CI project differs: a request falls back to its
+// client address, which a job does not carry.
+func TestR_LIM_001_AJobIsChargedToTheSubjectOfTheRequestItContinues(t *testing.T) {
+	ci := &claims.Frozen{IssuerID: "iss-1", RepositoryID: "42"}
+	groups := []principal.GroupRef{{ID: "g1", Name: "developers"}}
+	for _, tc := range []struct {
+		name string
+		p    caller.Principal
+		sub  authz.Subject
+		now  authz.Standing
+		want string
+	}{
+		{
+			"a session",
+			caller.Principal{Kind: caller.KindUser, ID: "u1", Credential: caller.Credential{SessionID: "s1"}},
+			authz.Subject{Kind: principal.KindUser, ID: "u1", SessionID: "s1"},
+			authz.Standing{},
+			"user:u1",
+		},
+		{
+			"a personal token",
+			caller.Principal{Kind: caller.KindUser, ID: "u1", Credential: caller.Credential{TokenID: "t1"}},
+			authz.Subject{Kind: principal.KindUser, ID: "u1", TokenID: "t1"},
+			authz.Standing{},
+			"user:u1",
+		},
+		{
+			"a break-glass session",
+			caller.Principal{Kind: caller.KindBreakGlass, ID: "b1", Credential: caller.Credential{SessionID: "s1"}},
+			authz.Subject{Kind: principal.KindBreakGlass, ID: "b1", SessionID: "s1"},
+			authz.Standing{},
+			"user:b1",
+		},
+		{
+			"a technical token",
+			caller.Principal{Kind: caller.KindServiceAccount, ID: "a1", Credential: caller.Credential{TokenID: "t1", TechnicalTokenID: "tt1"}},
+			authz.Subject{Kind: principal.KindServiceAccount, ID: "a1", TokenID: "t1"},
+			authz.Standing{TechnicalTokenID: "tt1"},
+			"technical_token:tt1",
+		},
+		{
+			"a CI token",
+			caller.Principal{Kind: caller.KindCI, ID: "c1", CI: ci, Credential: caller.Credential{TokenID: "t1"}},
+			authz.Subject{Kind: principal.KindCI, ID: "c1", CI: ci, TokenID: "t1"},
+			authz.Standing{CI: ci},
+			"ci:iss-1:42",
+		},
+		{
+			"a CI token without a CI project",
+			caller.Principal{Kind: caller.KindCI, ID: "c1", CI: &claims.Frozen{}},
+			authz.Subject{Kind: principal.KindCI, ID: "c1", CI: &claims.Frozen{}, TokenID: "t1"},
+			authz.Standing{},
+			"anonymous:" + limits.UnknownAddress,
+		},
+		{"the anonymous caller", caller.AnonymousPrincipal(), authz.Subject{Anonymous: true}, authz.Standing{}, "anonymous:" + limits.UnknownAddress},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.p.Groups, tc.sub.Groups = []caller.GroupRef{{ID: "g1", Name: "developers"}}, groups
+			for _, admin := range []bool{false, true} {
+				job, _ := limits.SubjectOf(httplimit.CallerOfJob(tc.sub, tc.now, admin))
+				// The request has no client address here either, so the two fallbacks are the same subject.
+				request, _ := limits.SubjectOf(httplimit.CallerOfPrincipal(t.Context(), tc.p, admin))
+				if job.String() != tc.want || !reflect.DeepEqual(job, request) {
+					t.Errorf("admin %t: the job is charged to %+v, its request to %+v, want %s", admin, job, request, tc.want)
+				}
+			}
+		})
 	}
 }

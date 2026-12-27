@@ -2973,7 +2973,8 @@ Content-Type: application/json
   through the remote, as a GET of the caller through the format's route: the caller's `read` on the path first, then the populate
   decision, the delivery rules and the remote's engine with its limits, charged to the caller's budget key at the source. The upstream's
   404 copies the unit as it is; any other failure refuses the unit with the format's code. A dry run fetches as well; a job fetches before
-  each batch ([Q-STOR-808](#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction)).
+  each batch, charged to the same budget key ([Q-STOR-808](#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction),
+  [Q-STOR-15190](#q-stor-15190--what-a-copys-job-fetches-is-charged-to-who-asked-for-the-copy)).
 - **A file an upload would refuse is not copied out of a remote.** A remote serves a file as its upstream sent it, also one whose upload
   Quader refuses: an archive its reader does not take, metadata of another package or version. Where the remote reads the file it marks
   it with `<format's property prefix>unread` and the code of the upload's refusal (`npm.unread` = `npm_bad_publish`). A copy or a promotion
@@ -15435,7 +15436,7 @@ unsigned ([formats/helm.md](formats/helm.md) Q-HELM-41). A fetch must not hold t
 | Point | Rule |
 |---|---|
 | Who may | The caller's `read` on each path, decided before any fetch: a path it may not read refuses its unit as `forbidden`. The route decides `read` again, and the engine the populate check (R-AUTHZ-008) |
-| Who pays | The synchronous copy begins one charge of the caller's budget key at the source (`copyUpstream` of [copy_api.go](../../internal/api/v1/copy_api.go)), in which the engine's step 9a decides each upstream request and counts its uncached bytes, and the remote's own limits apply. A copy's job carries no request and fetches charged to nobody ([H-3742](#h-3742--a-copy-jobs-fetches-through-a-remote-are-charged-to-nobody)) |
+| Who pays | The synchronous copy begins one charge of the caller's budget key at the source (`copyUpstream` of [copy_api.go](../../internal/api/v1/copy_api.go)), in which the engine's step 9a decides each upstream request and counts its uncached bytes, and the remote's own limits apply. A copy's job begins the same charge for the subject it carries ([Q-STOR-15190](#q-stor-15190--what-a-copys-job-fetches-is-charged-to-who-asked-for-the-copy)) |
 | What tells "none" | The upstream's 404 copies the unit as it is; an offline remote's `not_cached_offline`, which asked no upstream, is a failure |
 | A failure | Refuses the unit with the format's code (`formats.CopyFetcher.CopyFetchFailed`); under `stopOnError` the units after it are not run |
 | A dry run | Fetches as well, so that it predicts the copy, refusals included; the fetched file stays in the remote's cache |
@@ -16512,6 +16513,35 @@ verified.
 
 **Applied in the spec:** R-STOR-050, R-STOR-055, R-STOR-062, R-STOR-074.
 
+### Q-STOR-15190 · What a copy's job fetches is charged to who asked for the copy
+
+Status: **Decided by the development agent on 2026-12-27** (GAP-6) — selected from the options below; it stands until the owner objects.
+
+**Built:** `copyJobCharge` of [wire_files.go](../../internal/app/wire_files.go), `CallerOfJob` and `BeginRead` of
+[httplimit.go](../../internal/limits/httplimit/httplimit.go); unit
+`TestR_STOR_019_ACopyJobsFetchesAreChargedToWhoAskedForTheCopy`, `TestR_LIM_001_ACopyJobSpendsTheBudgetOfWhoAskedForIt`,
+`TestR_LIM_001_AJobIsChargedToTheSubjectOfTheRequestItContinues`.
+
+Context: the fetches of a copy that runs in its request are charged to the caller (Q-STOR-808). A large copy runs as a job, which carries
+the caller's subject and no request, and its fetches were charged to nobody.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The job begins the request's charge for the subject it carries, on the standing read for the attempt (chosen) | One rule for a small and a large copy; groups, administrator status and limits are those of now | The job knows no client address |
+| (b) A ticket taken at the request, as a background download's (R-LIM-037) | The address is known | What the job will fetch is not known at the request, and the limits of then would hold hours later |
+| (c) Charged to nobody | No work | A large copy passes a spent budget |
+
+**Choice:** (a).
+
+| Point | Rule |
+|---|---|
+| Whose budget | The user's, the technical token's or the CI project's (R-LIM-001). A CI token that names no project, which a request charges to its address, is charged to the address `unknown` |
+| An administrator | Decided at the instance whatever the token's scope (Q-LIM-18), for the copy in its request too |
+| A spent budget | Refuses the units that need the upstream, with the reason in the job's result; the others are copied |
+| A repeated attempt | Finds what was fetched in the remote's cache and pays nothing for it |
+
+**Applied in the spec:** R-STOR-019.
+
 ## What this does not cover
 
 ### Q-STOR-3800 · A copy or a move whose target no request could name is refused whole
@@ -16706,14 +16736,15 @@ answers `503 shadow_check_unavailable` with `Retry-After` for the whole transact
 version whose name moved. It fails closed: nothing is stored, and the retried copy is checked on the new configuration. What makes it
 worse: a large synchronous copy into a repository whose virtual repositories change often.
 
-### H-3742 · A copy job's fetches through a remote are charged to nobody
+### H-5129 · A large copy or move does nothing where the worker is a replica of its own
 
-Component: the fetch before a copy's transaction (R-STOR-019, Q-STOR-808), in the jobs `items-copy`. Subject: a copy out of a remote of
-more than `storage.delete.max_sync_items` items whose versions lack a file the format fetches (a Helm chart's `.prov`). Live since LO-111.
-The job carries the caller's subject, not a request, so its fetches run without a charge: the remote's own limits (its concurrent fetches,
-its circuit) bound them, and no budget key or ceiling of the download limits counts them. What makes it real: a caller over its upstream
-budget who copies many unsigned versions of a remote at once, each asking the upstream for a `.prov` once (a 404 is remembered for the
-remote's `notFoundTtlSeconds`).
+Component: the jobs `items-copy` and `items-move` (R-STOR-019) on a replica of the role `worker`, which builds no format host. Subject:
+every copy and move of more than `storage.delete.max_sync_items` items, of every format. **Live** in an installation that runs the role
+`worker` on its own, as the chart does; measured on 2026-12-27 with a replica `web` and a replica `worker`. The job asks the format host
+what a download of each file would answer and, out of a remote, has it fetch what a version lacks; on this replica both fail with
+`formats: this replica has no host`. The job ends as failed after its attempts, or refuses the version, and copies nothing. It fails closed:
+nothing is stored, a move keeps its source, and the request was answered `202`. On the role `all` the jobs run. Until it closes, a tree is
+copied in parts of at most `max_sync_items` items.
 
 ### H-4704 · A file stored again after its deletion stays in the trash can after a restore
 

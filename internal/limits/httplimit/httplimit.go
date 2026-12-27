@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
@@ -158,6 +159,32 @@ func CallerOfPrincipal(ctx context.Context, p caller.Principal, admin bool) limi
 		}
 	}
 	return c
+}
+
+// CallerOfJob is the caller of a job that continues a request (authz.JobSubject), on the standing read for the job: the budget it
+// spends is the one its request would (R-LIM-001). admin is as in [CallerOf]. The job carries no client address, so a CI token that names
+// no CI project, which a request charges to its address, is charged to limits.UnknownAddress.
+func CallerOfJob(sub authz.Subject, now authz.Standing, admin bool) limits.Caller {
+	c := limits.Caller{
+		Kind: limits.CallerKind(sub.Kind), Anonymous: sub.Anonymous, PrincipalID: sub.ID, SessionID: sub.SessionID, TokenID: sub.TokenID,
+		TechnicalTokenID: now.TechnicalTokenID, Admin: admin,
+	}
+	if sub.CI != nil {
+		c.CIIssuerID, c.CIProjectID = sub.CI.IssuerID, sub.CI.RepositoryID
+	}
+	for _, g := range sub.Groups {
+		c.Groups = append(c.Groups, g.ID)
+	}
+	return c
+}
+
+// BeginRead charges the reads Quader makes for caller at the repository repo (its ID repoID) where no request of a protocol path carries
+// a charge, a copy's fetches through a remote (storage.md Q-STOR-808, Q-STOR-15190): one charge of the caller's budget key, in whose
+// context the remote engine's step 9a decides each upstream request and counts its uncached bytes. The function it returns ends it.
+func BeginRead(ctx context.Context, e *limits.Engine, caller limits.Caller, repo qname.Repo, repoID int64) (context.Context, func()) {
+	charge := e.Begin(caller, repo)
+	charge.Served(repoID)
+	return limits.WithCharge(ctx, charge), func() { e.Finish(charge) }
 }
 
 // Writer counts the bytes of a response body as cached bytes of the request's charge (R-LIM-006) and paces the body of an
