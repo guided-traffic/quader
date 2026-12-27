@@ -378,6 +378,14 @@ them in member order (`deb.memberReleases`) for a configuration reader only (H-7
 published generation's `files` (`DebSuiteStates` in [deb_build.sql](../../internal/meta/postgres/queries/deb_build.sql)); the pattern leaves out
 `_cached/`, the directory of a virtual suite's cached-only index.
 
+A remote has no such units: `debIndex.Upstream` lists the suites it stores a release document of (`StoredReleases` of
+[remote_store.go](../../internal/formatdata/deb/remote_store.go), `DebRemoteStoredReleases` in
+[deb_remote.sql](../../internal/meta/postgres/queries/deb_remote.sql); at most 1,000) in the member `upstream`
+([Q-DEB-30090](../spec/formats/debian.md#q-deb-30090--a-debian-remote-names-the-suites-it-holds-with-the-end-of-life-of-their-releases)).
+`debIndex.releases` judges the suites of all three readers against the end-of-life lines, read once per answer: the units, `upstream`, and a
+version's `distributionReleases` (`SuiteReleases`,
+[Q-VULN-16610](../spec/vulnerability-scanning.md#q-vuln-16610--a-debian-version-names-the-releases-of-its-suites-in-its-package-details)).
+
 ## The remote class
 
 A remote repository is a pull-through cache of an APT archive (R-DEB-019 to R-DEB-023). The routes are the shared ones plus the three of a flat

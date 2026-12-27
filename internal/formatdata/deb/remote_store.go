@@ -320,6 +320,27 @@ func (s remoteStore) Releases(ctx context.Context, repoID int64, dirs []string) 
 	return out, nil
 }
 
+// StoredReleases lists the release directories the remote holds a release document of now, by name, at most limit.
+func (s remoteStore) StoredReleases(ctx context.Context, repoID int64, limit int) ([]rows.Release, error) {
+	var list []q.DebRemoteStoredReleasesRow
+	err := s.g().read(ctx, nil, func(qs *q.Queries) (err error) {
+		list, err = qs.DebRemoteStoredReleases(ctx, q.DebRemoteStoredReleasesParams{
+			RepoID: repoID, Lim: int32(max(min(limit, 10000), 1)), //nolint:gosec // bounded here
+		})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]rows.Release, 0, len(list))
+	for _, r := range list {
+		out = append(out, releaseOf(repoID, r.Dir, q.DebRemoteReleasesRow{
+			Document: r.Document, HasDate: r.HasDate, ReleaseDate: r.ReleaseDate, StoredAt: r.StoredAt, DocStored: true,
+		}))
+	}
+	return out, nil
+}
+
 func (g *group) g() *group { return g }
 
 // ListedFile reads what the current release of the directory lists for a path relative to it; found is false when it lists none. A

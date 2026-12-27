@@ -3,6 +3,7 @@
 package debremote
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -10,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/bastionmain/catalogue"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/test/debstub/debgen"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -77,6 +80,34 @@ func TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph(t *testing
 	})
 	if v := e.st.Do(apiRep, "GET", "/api/v1/packages/"+id+"/versions/"+url.PathEscape(version), e.admin, nil).JSON(t); jsonText(t, v["metadata"].(map[string]any)["maintainerScripts"]) != `["postinst"]` {
 		t.Errorf("the version's scripts: %v", v["metadata"])
+	}
+	// The version names the release its suite is the codename of, from the data the source eol stored (Q-VULN-16610).
+	e.st.Exec(`INSERT INTO runtime_eol_line (product, line, release_date, eol_from, latest, codename) VALUES
+		('debian', '11', '2021-08-14', '2026-08-31', '11.11', 'Stable')`)
+	if v := e.st.Do(apiRep, "GET", "/api/v1/packages/"+id+"/versions/"+url.PathEscape(version), e.admin, nil).JSON(t); jsonText(t, v["distributionReleases"]) !=
+		`[{"declared":"stable","name":"Debian 11","product":"debian","since":"2026-08-31","state":"end_of_life"}]` {
+		t.Errorf("the releases of the version's suites: %s", jsonText(t, v["distributionReleases"]))
+	}
+	// A release that ends changes the version's document with no other write, so the Bastion's catalogue renders the package again (R-BAS-105).
+	db, err := postgres.Open(context.Background(), e.st.DatabaseConfig(), "debremote", "worker", testenv.Quiet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	catalogued := func() string {
+		t.Helper()
+		facts, err := catalogue.NewDB(db).PackageFacts(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return facts[catalogue.PackageKey{Format: "deb", Name: "quader-hello"}].Content
+	}
+	e.st.Exec(`INSERT INTO vuln_source_state (source, ecosystem, state, ended_digest) VALUES ('eol', '', 'complete', '\x01')
+		ON CONFLICT (source, ecosystem) DO UPDATE SET ended_digest = EXCLUDED.ended_digest`)
+	unended := catalogued()
+	e.st.Exec(`UPDATE vuln_source_state SET ended_digest = '\x02' WHERE source = 'eol' AND ecosystem = ''`)
+	if ended := catalogued(); unended == "" || ended == unended {
+		t.Errorf("the catalogue's fingerprint of the package %q, after a release ended %q", unended, ended)
 	}
 	if arch, _ := md["architectures"].([]any); len(arch) != 1 || arch[0] != "amd64" {
 		t.Errorf("architectures %v, want [amd64]", md["architectures"])

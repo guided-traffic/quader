@@ -77,6 +77,19 @@ describe('The facts of a version, per format (R-UI-221)', () => {
     expect(Object.fromEntries(debFacts({ installedSize: 'many' }))['Installed size']).toBeUndefined();
   });
 
+  it('R-VULN-056 a Debian version names the releases of its suites with their end of life, beside its suites; suites of own names add nothing', () => {
+    const facts = debFacts({ coordinates: ['bullseye/main', 'bookworm/main'], section: 'utils' }, [
+      { product: 'debian', name: 'Debian 11', declared: 'bullseye', state: 'end_of_life', since: '2026-08-31' },
+      { product: 'debian', name: 'Debian 12', declared: 'bookworm', state: 'supported', since: null },
+    ]);
+    expect(facts).toEqual([
+      ['Suites and components', 'bullseye/main, bookworm/main'],
+      ['End of life of the suites', 'Debian 11: end of life since 31.08.2026 (Mon.), Debian 12: supported'],
+      ['Section', 'utils'],
+    ]);
+    expect(debFacts({ coordinates: ['stable/main'] })).toEqual([['Suites and components', 'stable/main']]);
+  });
+
   it('R-DEB-3980 a Debian version says when its scripts run as root by which it has, and "none" only once they are read', () => {
     expect(debRuns({ maintainerScripts: ['config', 'postinst'] })).toEqual({
       text: 'Runs scripts of the package as root when it is installed or upgraded:',

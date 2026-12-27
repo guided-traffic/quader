@@ -500,6 +500,39 @@ export async function* debianIndex(page: Page): AsyncGenerator<string> {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
+/**
+ * What a Debian remote holds of its upstream (R-UI-291, R-API-090), answered in the browser: a supported suite with its security updates,
+ * one whose release has ended, a rolling one that names no release, and a suite of Ubuntu; then a remote that has fetched nothing yet.
+ */
+export async function* debianRemoteIndex(page: Page): AsyncGenerator<string> {
+  const index = '**/api/v1/projects/*/repositories/debian/index';
+  const at = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
+  const state: Schema<'IndexState'> = {
+    units: [],
+    upstream: [
+      { unit: 'bookworm', publishedAt: at(43), storedAt: at(42.8), release: { product: 'debian', name: 'Debian 12', declared: 'bookworm', state: 'supported', since: null } },
+      { unit: 'bookworm-security', publishedAt: at(1.2), storedAt: at(1), release: { product: 'debian', name: 'Debian 12', declared: 'bookworm-security', state: 'supported', since: null } },
+      { unit: 'bullseye', publishedAt: at(118), storedAt: at(97), release: { product: 'debian', name: 'Debian 11', declared: 'bullseye', state: 'end_of_life', since: '2026-08-31' } },
+      { unit: 'sid', publishedAt: at(0.3), storedAt: at(0.2) },
+    ],
+  };
+  const open = async (answered: Schema<'IndexState'>): Promise<Locator> => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.route(index, (route) => answer<'IndexState'>(route, answered));
+    await page.reload();
+    const toggle = page.locator('main quader-disclosure button.toggle').filter({ hasText: ui('repo.settings.index-state', locale) });
+    await toggle.click();
+    return toggle.locator('xpath=ancestor::quader-disclosure[1]').locator('[data-testid="upstream-index-table"]');
+  };
+  await expect((await open(state)).locator('tbody tr')).toHaveCount(4);
+  await still(page);
+  yield 'index';
+  await expect(await open({ units: [], upstream: [] })).toBeVisible();
+  await still(page);
+  yield 'index-none';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
 // ---- Pages of their own ----
 
 /**

@@ -14990,7 +14990,9 @@ Context: Debian's route answered a remote with `400 unsupported_class`; a route 
 | (a) `400 not_applicable` for a remote and for a format without an index state, as the shared signing keys answer (R-API-089) (chosen) | One code for "this repository has no such thing", the same on both shared routes | Debian's remote answers another code than before |
 | (b) `400 unsupported_class` for a remote, `404` for a format without an index | Closer to Debian's | A client tells three answers apart for one fact; a `404` reads as a repository that does not exist |
 
-**Choice:** (a). A virtual repository with `waitFor` keeps `400 validation_failed`: it has no change number of its own.
+**Choice:** (a). A virtual repository with `waitFor` keeps `400 validation_failed`: it has no change number of its own. Since
+[Q-DEB-30090](formats/debian.md#q-deb-30090--a-debian-remote-names-the-suites-it-holds-with-the-end-of-life-of-their-releases) a Debian
+remote answers the suites it holds of its upstream; every other remote keeps this answer.
 
 **Applied in the spec:** [api-and-ui.md](api-and-ui.md) R-API-090.
 

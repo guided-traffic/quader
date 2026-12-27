@@ -45,7 +45,7 @@ sudo apt-get update && sudo apt-get install hello=2.10-3
 - Name, version and architecture come from the control file; Quader names the pool path.
 - `201` stores a new file, `200` finds the same bytes and only adds the suites. Other bytes for the same name, version and architecture answer `409 deb_version_exists`.
 - An index holds at most 500,000 packages and 1 GiB. A full one answers `409 deb_index_full`: remove packages for good (the trash counts), or publish into another suite or component.
-- A job builds the index seconds after the answer. A script waits with `GET …/index?waitFor=<suite>:<changeSeq>`, the upload's number ([API](../reference/api.md#repositories)).
+- The index follows seconds later; a script waits with `GET …/index?waitFor=<suite>:<changeSeq>`, the upload's number ([API](../reference/api.md#repositories)).
 - Uploading needs deploy, deleting (`DELETE` of the pool path) delete, both the package's ownership, which its first upload gives.
 
 **Upload package** on a local repository, or a virtual one with a deployment target, uploads one `.deb`, checked alike:
@@ -117,7 +117,11 @@ Quader cannot tell which clients replaced their key file: announce promotions. A
 
 **Who:** the project's Owner, and holders of `repositories:write-config`; **Signing keys** and **Indexes** need manage on the repository, also without reading its configuration
 
-A local or virtual repository gets its first key at its creation. Its sections **Signing keys** and **Indexes** show the keys and each suite's state: **current**, **pending** or **failed** with a reason, such as `no_signing_key` after a restore. **End of life** says whether the release of a suite such as `bookworm` is supported. **Rebuild all indexes** rebuilds every suite. In **Debian (APT) settings**:
+A local or virtual repository gets its first key at its creation. Its sections **Signing keys** and **Indexes** show the keys and each suite's state: **current**, **pending** or **failed** with a reason, such as `no_signing_key` after a restore. **End of life** says whether a suite's release is supported. **Rebuild all indexes** rebuilds every suite.
+
+A remote's **Indexes** list the suites it fetched, each with its **End of life**; a version's **Package details** name it too.
+
+In **Debian (APT) settings**:
 
 | Class | Setting | Default | What it does |
 |---|---|---|---|
@@ -149,11 +153,10 @@ After a restore, files deleted since lie in the trash can, their suites answer `
 Quader checks every package file against Debian's advisories by its source package and version, in the release its suite names:
 `libssl3` with `Source: openssl (3.0.11-1)` in `bookworm-security` is checked as `openssl` `3.0.11-1` of Debian 12. A suite names a
 release when its name before a `-` or `/` is a Debian codename (`bookworm`, `trixie-security`). A version only in `stable`, `testing`,
-`sid`, an Ubuntu suite or a name of your own reads **No release** and is not checked.
+`sid`, an Ubuntu suite or an own name reads **No release**, unchecked.
 
-A local repository's names are your own, so public advisories do not apply; one with copies of Debian's packages sets
-`vulnerabilities.matchPublicAdvisories` to `always` ([Management API](../reference/api.md#repositories)). Findings, grades, download
-block: [Vulnerabilities](../security/vulnerabilities.md).
+Public advisories do not apply to a local repository; one with copies of Debian's packages sets
+`vulnerabilities.matchPublicAdvisories` to `always` ([Management API](../reference/api.md#repositories)). See [Vulnerabilities](../security/vulnerabilities.md).
 
 ## Not available
 

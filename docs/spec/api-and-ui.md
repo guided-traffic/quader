@@ -3572,7 +3572,10 @@ sequenceDiagram
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index` (`getIndexState`) | each unit of the index (a suite, a root, a directory) with `changeSeq`, `publishedSeq`, `generation`, `publishedAt`, `state`, a failure's `reason` and the fingerprints that signed it, plus the format's own members of the unit (Debian's components, release and members' releases; RPM's package count; apk's package count, Q-REPO-673) | `read` on the repository |
 | The same with `?waitFor=<unit>:<changeSeq>[,…]` | waits until each named unit's `publishedSeq` reaches its value or the format's `index_wait_max` passed, at most nine tenths of the handler's time (Q-DEB-167); a unit whose `changeSeq` is still below the number asked for is not waited for ([Q-API-628](#q-api-628--a-wait-for-a-number-the-unit-has-not-been-given-ends-at-once)); answers the state either way | `read` |
 
-- A remote, a repository of a format without a built index and one its format keeps no index of its own for (a virtual apk repository,
+- A Debian remote answers no unit and, in `upstream`, the suites it holds, each with the end of life of its release
+  ([Q-DEB-30090](formats/debian.md#q-deb-30090--a-debian-remote-names-the-suites-it-holds-with-the-end-of-life-of-their-releases)); it has
+  no change number to wait for.
+- Any other remote, a repository of a format without a built index and one its format keeps no index of its own for (a virtual apk repository,
   which merges at each request), answer `422 not_applicable`, by the rule the reindex answers with
   ([Q-REPO-647](repositories-and-proxy.md#q-repo-647--a-remote-and-a-format-without-an-index-answer-400-not_applicable),
   [Q-REPO-682](repositories-and-proxy.md#q-repo-682--the-index-state-is-read-where-the-reindex-rebuilds)). An upload of a format with an
@@ -16165,7 +16168,12 @@ Built (2026-12-22, package INDEX-WAIT-2): `member_withheld` has its sentence, wi
 the index of the member m is built again first, then this one follows by itself. If it stays this way, that member's settings say why under
 Indexes." Test: the case of the member reasons in `repository-index-state.spec.ts`. Rendered: `repository-settings-deb-virtual`, state `index`.
 
-The page asks, as it opens, `GET …/index` of a local or virtual repository whose format has `indexState` in the catalog, and, for whoever
+Built (2026-12-27, package GAP-30): a Debian remote's list is
+[repository-upstream-index.ts](../../web/src/app/features/repositories/repository-upstream-index.ts), read again every 30 s. Tests:
+`repository-upstream-index.spec.ts` (web unit, 4 cases, about 0.3 s), one case "Indexes" of `repository-detail.spec.ts`. Rendered:
+`repository-settings-deb-remote-index`.
+
+The page asks, as it opens, `GET …/index` of a local, virtual or Debian remote repository whose format has `indexState` in the catalog, and, for whoever
 it offers the acts of `manage`, `GET …/reindex` of a repository whose format has `reindex`; a refusal is the answer, not an error:
 
 | `GET …/index` | `GET …/reindex` | The section **Indexes** |
@@ -16173,12 +16181,14 @@ it offers the acts of `manage`, `GET …/reindex` of a repository whose format h
 | `200` | `200` | the units, and the rebuild below them (Debian, RPM, a local apk repository) |
 | `200` | refused, or not asked of a reader | the units |
 | not asked (no `indexState`) | `200` | the rebuild alone (Conda, RubyGems, Ansible Galaxy, Terraform) |
-| `422` | `422` | none (a virtual apk repository, which merges at each request; a remote) |
+| `200` with `upstream` | `422` | the suites a Debian remote holds, each with the end of life of its release (Q-DEB-30090) |
+| `422`, or not asked of another format's remote | `422` | none (a virtual apk repository, which merges at each request; a remote) |
 
 An npm or NuGet repository's reindex stands under **Package metadata** instead (R-NPM-035, R-NUGET-025), shown by the same `GET …/reindex`.
 
 The section's hint names what it holds: "The state of the repository's indexes, and a rebuild.", "The state of the repository's
-indexes." or "A rebuild of the repository's indexes.".
+indexes." or "A rebuild of the repository's indexes."; a Debian remote's says "The suites fetched from the upstream, and the end of life
+of their releases.".
 
 - One row per unit (a suite, a root, a directory): published or pending, when, the generation, the keys that signed it (their fingerprints behind a
   button, R-UI-283), a failure's reason in words (`no_signing_key`: "The repository has no primary signing key, so nothing can be signed.

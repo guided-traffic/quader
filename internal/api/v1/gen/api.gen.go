@@ -19954,7 +19954,7 @@ type DebIndexUnit struct {
 		Member string `json:"member"`
 	} `json:"memberReleases,omitempty"`
 
-	// Release A runtime a version declares, judged against the end-of-life data (R-VULN-038); also the release a Debian repository's suite names (Q-VULN-340).
+	// Release A runtime a version declares, judged against the end-of-life data (R-VULN-038); also the release a suite of a Debian repository or version names (Q-VULN-340).
 	Release *VulnerabilityRuntime `json:"release,omitempty"`
 }
 
@@ -22062,6 +22062,11 @@ type HuggingfaceSettings struct {
 // IndexState The state of each unit of a repository's index (R-API-090), in the format's order of its units.
 type IndexState struct {
 	Units []IndexUnit `json:"units"`
+
+	// Upstream A remote repository whose format says what it holds of its upstream's index (Q-DEB-30090): a Debian remote's suites, by name, of
+	// which it stores the release document now. `units` is empty then, since the index is the upstream's. Absent for a local or
+	// virtual repository.
+	Upstream *[]IndexUpstreamUnit `json:"upstream,omitempty"`
 }
 
 // IndexUnit One unit of an index (R-REPO-081): a Debian suite, an RPM root, an apk architecture directory. `state` is `current` while
@@ -22093,6 +22098,21 @@ type IndexUnit struct {
 
 // IndexUnitState defines model for IndexUnit.State.
 type IndexUnitState string
+
+// IndexUpstreamUnit What a remote repository holds of one unit of its upstream's index (R-API-090).
+type IndexUpstreamUnit struct {
+	// PublishedAt The time the upstream dated the stored state with (a Debian `Release`'s `Date`).
+	PublishedAt *time.Time `json:"publishedAt,omitempty"`
+
+	// Release A runtime a version declares, judged against the end-of-life data (R-VULN-038); also the release a suite of a Debian repository or version names (Q-VULN-340).
+	Release *VulnerabilityRuntime `json:"release,omitempty"`
+
+	// StoredAt When Quader stored that state; an upstream asked since then answered with the same.
+	StoredAt time.Time `json:"storedAt"`
+
+	// Unit The unit's name, a Debian suite (`bookworm-security`); a flat repository's directory, empty at the address itself.
+	Unit string `json:"unit"`
+}
 
 // Item The description of a file or folder (R-STOR-016, R-STOR-007).
 type Item struct {
@@ -25474,6 +25494,11 @@ type PackageVersion struct {
 	// Deprecation The version's deprecation, its own or its package's, in the repository its metadata was read from (R-API-085); absent when it
 	// is not deprecated. `alternatePackage.packageId` names the alternate package where the caller may read it.
 	Deprecation *PackageDeprecation `json:"deprecation,omitempty"`
+
+	// DistributionReleases A Debian version whose suites name releases of Debian or Ubuntu by their codenames (`bookworm`, `jammy-updates`): each release
+	// once, in the order of the suites, judged against the end-of-life data (Q-VULN-16610): `name` is the release (Debian 12),
+	// `declared` the first suite that names it. A fact of the version, which changes no grade. Absent for every other version.
+	DistributionReleases *[]VulnerabilityRuntime `json:"distributionReleases,omitempty"`
 
 	// DownloadCount How often clients fetched the version, as in the version list (R-API-079).
 	DownloadCount int64         `json:"downloadCount"`
@@ -28896,7 +28921,7 @@ type ScannerReplica struct {
 	// StateSince When the replica's state or its reason last changed, by the database's clock.
 	StateSince time.Time `json:"stateSince"`
 
-	// ToolVersion The version of the tool (Trivy's, clamd's, freshclam's; of the tool `grype` Grype's with the Syft that makes the analysis, `0.124.0+syft.1.58.0`, Q-VULN-396); `null` while the scanner does not know it.
+	// ToolVersion The version of the tool (Trivy's, clamd's, freshclam's; of the tool `grype` Grype's with the libraries that make the analysis and the revision of Quader's settings, `0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.settings.1`, Q-VULN-396, Q-VULN-16600); `null` while the scanner does not know it.
 	ToolVersion *string `json:"toolVersion"`
 
 	// Version The scanner's build of Quader.
@@ -34413,7 +34438,7 @@ type VulnerabilityGrade struct {
 	// Scanner An image: the unit that scanned the manifest whose scan is `checkedAt`, the one scanned longest ago, `vuln-scanner-grype` or `vuln-scanner-trivy` (R-VULN-051, Q-VULN-290, R-VULN-057). Absent for every other format, whose grade the worker matches against the advisory data of `checkedAt`, which is no scanner, and for N/A.
 	Scanner *string `json:"scanner,omitempty"`
 
-	// ScannerVersion An image: the analyser's version (Trivy's, or Grype's with the Syft that made the analysis, `0.124.0+syft.1.58.0`, Q-VULN-396) the scanner stated for that scan, shown for information only (H-2406); absent otherwise and for a scan recorded before the version was.
+	// ScannerVersion An image: the analyser's version (Trivy's, or Grype's with the libraries that made the analysis and the revision of Quader's settings, `0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.settings.1`, Q-VULN-396, Q-VULN-16600) the scanner stated for that scan, shown for information only (H-2406); absent otherwise and for a scan recorded before the version was.
 	ScannerVersion *string `json:"scannerVersion,omitempty"`
 
 	// State Whether a version is checked for vulnerabilities and, when it is not, why and what comes (R-VULN-039, Q-VULN-274): the one state
@@ -34558,7 +34583,7 @@ type VulnerabilityImageState struct {
 	Platform  *string    `json:"platform,omitempty"`
 	ScannedAt *time.Time `json:"scannedAt,omitempty"`
 
-	// ScannerVersion The analyser's version (Trivy's, or Grype's with the Syft that made the analysis, `0.124.0+syft.1.58.0`, Q-VULN-396) the scanner's answer stated for the last detection (R-VULN-051); the scanner's own statement, shown for information only (H-2406). Absent before the first detection and for one recorded before the version was.
+	// ScannerVersion The analyser's version (Trivy's, or Grype's with the libraries that made the analysis and the revision of Quader's settings, `0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.settings.1`, Q-VULN-396, Q-VULN-16600) the scanner's answer stated for the last detection (R-VULN-051); the scanner's own statement, shown for information only (H-2406). Absent before the first detection and for one recorded before the version was.
 	ScannerVersion *string                      `json:"scannerVersion,omitempty"`
 	State          VulnerabilityImageStateState `json:"state"`
 }
@@ -34595,7 +34620,7 @@ type VulnerabilityPackageReport struct {
 // VulnerabilityResolvedReason defines model for VulnerabilityResolvedReason.
 type VulnerabilityResolvedReason string
 
-// VulnerabilityRuntime A runtime a version declares, judged against the end-of-life data (R-VULN-038); also the release a Debian repository's suite names (Q-VULN-340).
+// VulnerabilityRuntime A runtime a version declares, judged against the end-of-life data (R-VULN-038); also the release a suite of a Debian repository or version names (Q-VULN-340).
 type VulnerabilityRuntime struct {
 	// Declared The declaration as the version writes it: a range (`^14`, `>=2.9,<2.11`, a Helm chart's kubeVersion `>=1.19.0-0`, a Terraform module's required_version `~> 1.5.0`), a target framework (`net6.0`, `net462`) or a Java line (`21`); for a suite its name (`bookworm-security`).
 	Declared string `json:"declared"`

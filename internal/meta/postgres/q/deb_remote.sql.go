@@ -1821,6 +1821,61 @@ func (q *Queries) DebRemoteStoredCopies(ctx context.Context, arg DebRemoteStored
 	return items, nil
 }
 
+const debRemoteStoredReleases = `-- name: DebRemoteStoredReleases :many
+SELECT DISTINCT ON (r.dir) r.dir, r.document,
+       (r.release_date IS NOT NULL)::boolean AS has_date, to_char(COALESCE(r.release_date, 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS release_date,
+       to_char(r.stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at
+  FROM deb_remote_releases r
+ WHERE r.repo_id = $1::bigint AND r.document <> 'absent'
+   AND EXISTS (SELECT 1 FROM remote_cache_entries e
+                WHERE e.repo_id = r.repo_id AND e.kind = 'metadata'
+                  AND e.path = CASE WHEN r.dir = '' THEN r.document ELSE r.dir || '/' || r.document END)
+ ORDER BY r.dir, r.document
+ LIMIT $2::int
+`
+
+type DebRemoteStoredReleasesParams struct {
+	RepoID int64
+	Lim    int32
+}
+
+type DebRemoteStoredReleasesRow struct {
+	Dir         string
+	Document    string
+	HasDate     bool
+	ReleaseDate string
+	StoredAt    string
+}
+
+// The release directories of which a remote holds a release document now, each with the document that names its index files (the
+// InRelease before the Release), its Date and when it was stored (R-DEB-014). A record whose document the cache cleanup removed, and an
+// 'absent' one, is none.
+func (q *Queries) DebRemoteStoredReleases(ctx context.Context, arg DebRemoteStoredReleasesParams) ([]DebRemoteStoredReleasesRow, error) {
+	rows, err := q.db.Query(ctx, debRemoteStoredReleases, arg.RepoID, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebRemoteStoredReleasesRow{}
+	for rows.Next() {
+		var i DebRemoteStoredReleasesRow
+		if err := rows.Scan(
+			&i.Dir,
+			&i.Document,
+			&i.HasDate,
+			&i.ReleaseDate,
+			&i.StoredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debRemoteSupersedeFiles = `-- name: DebRemoteSupersedeFiles :exec
 UPDATE deb_remote_files SET current = false, superseded_at = now()
  WHERE repo_id = $1::bigint AND dir = $2::text AND current

@@ -30,6 +30,9 @@ type RemoteStore interface {
 	Release(ctx context.Context, repoID int64, dir string) (r rows.Release, found bool, err error)
 	// Releases reads every stored document of the directories, 'absent' records included.
 	Releases(ctx context.Context, repoID int64, dirs []string) ([]rows.Release, error)
+	// StoredReleases lists the release directories the remote holds a release document of now, by name, each with the document that names its
+	// index files (R-DEB-014): at most limit. A directory whose document the cache cleanup removed is none.
+	StoredReleases(ctx context.Context, repoID int64, limit int) ([]rows.Release, error)
 	// ListedFile reads what the current release of a directory lists for a path relative to it (R-DEB-021); found is false when it
 	// lists none. tx is the fill's transaction, or nil.
 	ListedFile(ctx context.Context, tx formats.Tx, repoID int64, dir, path string) (f rows.ReleaseFile, found bool, err error)

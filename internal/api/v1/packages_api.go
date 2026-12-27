@@ -744,7 +744,38 @@ func (s *Server) GetPackageVersion(w http.ResponseWriter, r *http.Request, id ge
 		// remote read has no documentation of a collection: its README is its own (formats/ansible.md R-ANS-056).
 		out.Metadata.Docs = s.docsAnnouncement(r, id, version)
 	}
+	if format == "deb" {
+		if err := s.addSuiteReleases(ctx, d.Metadata, &out); err != nil {
+			httpserver.Problem(w, r, err)
+			return
+		}
+	}
 	writeTagged(w, r, out)
+}
+
+// addSuiteReleases names the releases of Debian or Ubuntu the suites of a Debian version name by their codenames, each with its end of
+// life (Q-VULN-16610). The suites are those of the version's coordinates, which the view read for the caller.
+func (s *Server) addSuiteReleases(ctx context.Context, metadata map[string]any, out *gen.PackageVersion) error {
+	coords, _ := metadata["coordinates"].([]string)
+	if s.o.Deb.Releases == nil || len(coords) == 0 {
+		return nil
+	}
+	var suites []string
+	for _, c := range coords { // "<suite>/<component>", and a suite may hold a slash
+		if suite := c[:max(strings.LastIndexByte(c, '/'), 0)]; suite != "" && !slices.Contains(suites, suite) {
+			suites = append(suites, suite)
+		}
+	}
+	list, err := s.o.Deb.Releases.SuiteReleases(ctx, suites)
+	if err != nil || len(list) == 0 {
+		return err
+	}
+	rs := make([]gen.VulnerabilityRuntime, len(list))
+	for i, v := range list {
+		rs[i] = toRuntime(v)
+	}
+	out.DistributionReleases = &rs
+	return nil
 }
 
 // withContentHold gives the scope of a version's page the question of the serve point of stored content (view.Scope.WithHold,

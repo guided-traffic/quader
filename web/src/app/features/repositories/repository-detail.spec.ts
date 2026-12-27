@@ -884,6 +884,11 @@ describe('Repository edit form', () => {
         },
       });
     const calls = (r: Awaited<ReturnType<typeof openIndex>>) => (r.get(IndexStateApi) as FakeIndexStateApi).calls;
+    /** The hint below the heading of the section Indexes. */
+    const indexHint = (root: HTMLElement) => {
+      const toggle = [...root.querySelectorAll<HTMLElement>('quader-disclosure .toggle')].find((b) => text(b).endsWith('Indexes'))!;
+      return text(toggle.closest('quader-disclosure')!.querySelector(':scope > .disclosure > .hint')!);
+    };
 
     it('R-UI-291 R-APK-018 a virtual apk repository, whose index state and rebuild the server refuses, has no section Indexes; a local one has both', async () => {
       const virtual = await openIndex(APK, 'virtual', { refused: { state: true, reindex: true } });
@@ -917,6 +922,19 @@ describe('Repository edit form', () => {
       expect(sectionHeadings(plain.root)).not.toContain('Indexes');
     });
 
+    it('R-UI-291 R-DEB-014 a Debian remote shows the suites it holds in the section Indexes; a remote of another format is not asked', async () => {
+      const deb = await openIndex(DEB_FORMAT, 'remote', { refused: { reindex: true } });
+      expect(sectionHeadings(deb.root)).toContain('Indexes');
+      expect(indexHint(deb.root)).toBe('The suites fetched from the upstream, and the end of life of their releases.');
+      await openSection(deb.fixture, deb.root, 'Indexes');
+      expect(deb.root.querySelector('[data-testid="upstream-index-table"]')).not.toBeNull();
+      expect(deb.root.querySelector('[data-testid="index-state-table"]')).toBeNull();
+      expect(deb.root.querySelector('[data-testid="index-state-reindex"]')).toBeNull();
+      const apk = await openIndex(APK, 'remote', { refused: { reindex: true } });
+      expect(sectionHeadings(apk.root)).not.toContain('Indexes');
+      expect(calls(apk)).not.toContain('state');
+    });
+
     it('R-UI-291 R-REPO-016 the rebuild is asked of the server only for whoever may manage the repository; a reader of the configuration is offered none', async () => {
       const reader = await openIndex(CONDA_FORMAT, 'virtual', { manage: false, capabilities: ['repositories:read-config'] });
       expect(sectionHeadings(reader.root)).not.toContain('Indexes');
@@ -931,12 +949,6 @@ describe('Repository edit form', () => {
       expect(sectionHeadings(virtual.root)).not.toContain('Package metadata');
       expect(sectionHeadings(virtual.root)).not.toContain('Indexes');
     });
-
-    /** The hint below the heading of the section Indexes. */
-    const indexHint = (root: HTMLElement) => {
-      const toggle = [...root.querySelectorAll<HTMLElement>('quader-disclosure .toggle')].find((b) => text(b).endsWith('Indexes'))!;
-      return text(toggle.closest('quader-disclosure')!.querySelector(':scope > .disclosure > .hint')!);
-    };
 
     it('R-UI-291 the section\'s hint says what it shows: the state and the rebuild, the rebuild alone, or the state alone', async () => {
       expect(indexHint((await openIndex(APK, 'local')).root)).toBe("The state of the repository's indexes, and a rebuild.");

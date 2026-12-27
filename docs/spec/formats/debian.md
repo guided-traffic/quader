@@ -797,6 +797,9 @@ unit, and what only a suite has stands in its member `deb`. The screen is the sh
   (`deb_suites.inputs`), `[{"member": "debian", "date": "2026-11-19T08:00:00Z"}]`. A member frozen on an old release shows there, since a
   build that cannot ask its upstream merges the stored copy and fails nothing. The member list is configuration (R-REPO-010): the field goes
   to a caller who may read it and is absent for anyone else and for a local repository.
+- **A remote repository** answers no unit and, in `upstream`, the suites it holds
+  ([Q-DEB-30090](#q-deb-30090--a-debian-remote-names-the-suites-it-holds-with-the-end-of-life-of-their-releases)):
+  `{"units": [], "upstream": [{"unit": "bullseye", "publishedAt": "2026-08-31T10:00:00Z", "storedAt": "2026-12-27T06:11:00Z", "release": {…}}]}`.
 - **The release a suite names** ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-056,
   [Q-VULN-340](../vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename)).
   A suite whose name before `-` or `/` is the codename of a release of Debian or Ubuntu in the end-of-life data (`bookworm`,
@@ -1780,7 +1783,9 @@ Priority: **P2** · Covers: PKG-DEB-010
 - **The repository screen** ([api-and-ui.md](../api-and-ui.md) R-UI-021, Q-DEB-100 to Q-DEB-102): a local or virtual Debian repository
   has the tabs **Signing keys** (R-DEB-015, R-DEB-017, R-DEB-032: the list, the next key generated or imported, the promotion, the
   removal of the next key, the confirmation or reinstatement of a withheld key; a private key is never shown) and **Index**
-  (R-DEB-014: each suite's state with the reason of a failed build in words, and the full rebuild). A remote repository has neither;
+  (R-DEB-014: each suite's state with the reason of a failed build in words, and the full rebuild). A remote repository has no keys of its
+  own and builds nothing; its **Indexes** list the suites it holds, each with the end of life of its release
+  ([Q-DEB-30090](#q-deb-30090--a-debian-remote-names-the-suites-it-holds-with-the-end-of-life-of-their-releases)), and
   its format tab shows the keys of `upstreamKeys` by user ID and creation date, each fingerprint behind its button, with **Replace the
   keys** for a new block, never the block itself (Q-UI-2064). The settings of R-DEB-008 and
   R-DEB-024 are the format tab: each list as one entry per line, `compression` as a checkbox.
@@ -4280,8 +4285,9 @@ member is read-only; the form's patch carries only what changed). Since
 `upstreamKeyList`, each key named by its user ID and creation date with its fingerprint behind a button, and the armored block is
 replaced through **Replace the keys** instead of edited in place.
 
-**Rationale:** R-DEB-020 gives the fingerprints for exactly this comparison. The development agent revisits this when the
-remote's index state (the releases it holds and their verification, R-DEB-023) is exposed by an API.
+**Rationale:** R-DEB-020 gives the fingerprints for exactly this comparison. Since
+[Q-DEB-30090](#q-deb-30090--a-debian-remote-names-the-suites-it-holds-with-the-end-of-life-of-their-releases) a remote has the section
+**Indexes** with the suites it holds.
 
 **Applied in the spec:** R-DEB-030.
 
@@ -5244,7 +5250,7 @@ package and version it is matched as.
 |---|---|---|---|
 | (a) A suite stands for a release when its name, lower-cased and cut at its first `-` or `/`, is the codename of a release of Debian (woody 3.0 to duke 15); a file is matched under `<codename>/<source>` of each such suite with its source version; a version none of whose suites stands for a release says `no_release` (chosen) | `bookworm`, `bookworm-security`, `Bookworm-Updates`, `buster/updates` stand for their release; `stable`, `testing`, `sid`, an Ubuntu codename and an own name stand for none | The rule by which a suite's end of life is judged ([Q-VULN-340](../vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename)), so one suite names one release everywhere; a suite name is a fact every stored file has, local, remote and virtual alike; the unmatched case is said, never a silent zero | A repository whose suites carry own names is not matched until it publishes into a suite named after a release |
 | (b) Also read `stable`, `oldstable` and `testing` as the release they name on the day | More repositories matched | Matches a mirror of Debian's archive that publishes `stable` | In a repository of Quader `stable` is the owner's own name, and on Debian's archive it moves to the next release on a release day, so a finding would change with the calendar, not with the package |
-| (c) Read the release from the `Codename` field of the suite's `Release` file | The archive's own statement | Exact for a mirror of Debian's archive | A local repository's `Release` is Quader's own, whose `Codename` is the suite's name; a remote's index state keeps no release (H-2840 of [vulnerability-scanning.md](../vulnerability-scanning.md)) |
+| (c) Read the release from the `Codename` field of the suite's `Release` file | The archive's own statement | Exact for a mirror of Debian's archive | A local repository's `Release` is Quader's own, whose `Codename` is the suite's name; a remote may hold no `Release` of a suite whose files it stores |
 | (d) Match a file against the entries of every release | Nothing to map | Every file is matched | A source version is judged against another release's fixed version: `1.0-1+deb12u1` is fixed in bookworm and would be called affected by trixie's `1.0-3` |
 
 **Choice:** (a).
@@ -6116,6 +6122,39 @@ Context: the stage Signature passed on a release the first fetch refuses for its
 **Choice:** (a). The date is read only where the test asks a suite's `Release`, today Ubuntu's presets; a test of the archive's address knows
 no suite (Q-DEB-1321), and the first fetch's refusal then names the setting. **Applied in the spec:** R-DEB-020,
 [api-and-ui.md](../api-and-ui.md) R-UI-288, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-024.
+
+### Q-DEB-30090 · A Debian remote names the suites it holds with the end of life of their releases
+
+Status: **Decided by the development agent** on 2026-12-27 (package GAP-30) — selected from the options below; it stands until the owner
+objects. Built: `UpstreamIndexService` of [index_state.go](../../../internal/api/v1/index_state.go), `debIndex.Upstream` of
+[wire_deb_api.go](../../../internal/app/wire_deb_api.go), `DebRemoteStoredReleases` of
+[deb_remote.sql](../../../internal/meta/postgres/queries/deb_remote.sql),
+[repository-upstream-index.ts](../../../web/src/app/features/repositories/repository-upstream-index.ts). Tests:
+`TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState` (unit), `TestR_DEB_014_ARemoteNamesTheSuitesItHoldsWithTheirReleases`
+(integration `debremote`), `repository-upstream-index.spec.ts` (web unit).
+
+Context: the end of life of a suite's release stood in the index state, which a remote did not have. Its page never said that the release
+of a suite it caches has ended.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `GET …/index` of a Debian remote answers an own list `upstream`: suite, the upstream's `Date`, when it was stored, the release (chosen) | One read and one section, **Indexes**, for every class; no value a remote does not have | The answer has a second list |
+| (b) The suites as `units` | One list | A change number, a generation and a build state would be invented; a client could wait for them |
+| (c) An operation of its own below `/deb/` | `GET …/index` unchanged | A second read and a second section for the same question |
+
+**Choice:** (a).
+
+| Question | Answer |
+|---|---|
+| Which suites | those whose release document (`InRelease`, or `Release` with its signature) the remote stores now, at most 1,000, by name; a suite removed from the cache leaves the list |
+| Which release | the codename rule of [Q-VULN-340](../vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename); `stable`, `sid` and an own name have none and show a dash |
+| Who reads it | `read` on the repository, as every index state |
+| `waitFor` | `422 validation_failed`: a remote has no change number |
+| Other formats | unchanged: the remote of RPM, Alpine and every other format answers `422 not_applicable` |
+| The screen | the section **Indexes** of the settings: **Suite**, **End of life**, **Published**, **Stored**, read again by itself (R-UI-213); no rebuild |
+
+**Applied in the spec:** R-DEB-014, R-DEB-030, Q-DEB-101; [api-and-ui.md](../api-and-ui.md) R-API-090, R-UI-291;
+[repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-647.
 
 ## What this does not cover
 

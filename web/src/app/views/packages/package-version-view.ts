@@ -887,7 +887,7 @@ export class PackageVersionView {
       case 'nuget':
         return nugetFacts(d.metadata);
       case 'deb':
-        return debFacts(d.metadata);
+        return debFacts(d.metadata, d.distributionReleases);
       case 'ansible':
         return ansibleFacts(d);
       case 'oci':

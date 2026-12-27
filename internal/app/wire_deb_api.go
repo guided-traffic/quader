@@ -26,7 +26,16 @@ func (a *App) debAPI() v1.DebServices {
 	if !ok {
 		return v1.DebServices{}
 	}
-	return v1.DebServices{Coordinates: debCoordinates{st: st, run: db}}
+	return v1.DebServices{Coordinates: debCoordinates{st: st, run: db}, Releases: a.debIndex(st, db)}
+}
+
+// debIndex is the reader of a Debian repository's suites and their releases.
+func (a *App) debIndex(st debformat.Store, db *postgres.DB) debIndex {
+	vs := vulnstore.NewAPI(db)
+	lines := func(ctx context.Context) (map[string][]runtimeeol.Line, error) {
+		return vs.RuntimeLines(ctx, []string{runtimeeol.ProductDebian, runtimeeol.ProductUbuntu})
+	}
+	return debIndex{st: st, max: a.cfg.Deb.IndexWaitMax, lines: lines, now: time.Now}
 }
 
 // debStore is the Debian data port and the database, false on a replica without either.
@@ -48,11 +57,7 @@ func (a *App) debStore() (debformat.Store, *postgres.DB, bool) {
 func (a *App) indexStates() map[string]v1.IndexStateService {
 	out := map[string]v1.IndexStateService{}
 	if st, db, ok := a.debStore(); ok {
-		vs := vulnstore.NewAPI(db)
-		lines := func(ctx context.Context) (map[string][]runtimeeol.Line, error) {
-			return vs.RuntimeLines(ctx, []string{runtimeeol.ProductDebian, runtimeeol.ProductUbuntu})
-		}
-		out[string(debformat.ID)] = debIndex{st: st, max: a.cfg.Deb.IndexWaitMax, lines: lines, now: time.Now}
+		out[string(debformat.ID)] = a.debIndex(st, db)
 	}
 	if st, ok := a.apkStore(); ok {
 		out[string(apkformat.ID)] = apkIndex{st: st, max: a.cfg.Apk.IndexWaitMax}
@@ -76,7 +81,14 @@ type debIndex struct {
 	now   func() time.Time
 }
 
-var _ v1.IndexStateService = debIndex{}
+var (
+	_ v1.IndexStateService    = debIndex{}
+	_ v1.UpstreamIndexService = debIndex{}
+	_ v1.DebReleaseService    = debIndex{}
+)
+
+// maxUpstreamSuites bounds the suites a remote's index state names.
+const maxUpstreamSuites = 1000
 
 func stateOf(s rows.Suite) v1.IndexUnitState {
 	return v1.IndexUnitState{
@@ -86,28 +98,84 @@ func stateOf(s rows.Suite) v1.IndexUnitState {
 	}
 }
 
-// State lists the suites of the repository, each with the release its codename names, judged on the server's day (Q-VULN-340). The lines
-// are read only when a suite's name can be a codename.
+// State lists the suites of the repository, each with the release its codename names, judged on the server's day (Q-VULN-340).
 func (d debIndex) State(ctx context.Context, repoID int64) ([]v1.IndexUnitState, error) {
 	list, err := d.st.Suites(ctx, repoID)
 	if err != nil {
 		return nil, err
 	}
-	var lines map[string][]runtimeeol.Line
-	if d.lines != nil && slices.ContainsFunc(list, func(s rows.Suite) bool { return runtimeeol.SuiteCodename(s.Suite) != "" }) {
-		if lines, err = d.lines(ctx); err != nil {
-			return nil, err
-		}
+	names := make([]string, len(list))
+	for i, s := range list {
+		names[i] = s.Suite
+	}
+	release, err := d.releases(ctx, names)
+	if err != nil {
+		return nil, err
 	}
 	out := make([]v1.IndexUnitState, 0, len(list))
 	for _, s := range list {
 		st := stateOf(s)
-		if v, ok := runtimeeol.SuiteVerdict(s.Suite, lines, d.now()); ok {
-			st.Deb.Release = &v
-		}
+		st.Deb.Release = release(s.Suite)
 		out = append(out, st)
 	}
 	return out, nil
+}
+
+// Upstream lists the suites a remote repository holds a release of, each with the release its codename names (Q-DEB-30090).
+func (d debIndex) Upstream(ctx context.Context, repoID int64) ([]v1.UpstreamUnit, error) {
+	list, err := d.st.StoredReleases(ctx, repoID, maxUpstreamSuites)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]v1.UpstreamUnit, len(list))
+	names := make([]string, len(list))
+	for i, r := range list {
+		names[i] = debformat.SuiteOfDir(r.Dir)
+		out[i] = v1.UpstreamUnit{Unit: names[i], PublishedAt: r.ReleaseDate, StoredAt: r.StoredAt}
+	}
+	release, err := d.releases(ctx, names)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Release = release(names[i])
+	}
+	return out, nil
+}
+
+// SuiteReleases lists the releases the suites' codenames name, each release once, in the order of the suites.
+func (d debIndex) SuiteReleases(ctx context.Context, suites []string) ([]runtimeeol.Verdict, error) {
+	release, err := d.releases(ctx, suites)
+	if err != nil {
+		return nil, err
+	}
+	var out []runtimeeol.Verdict
+	for _, s := range suites {
+		v := release(s)
+		if v != nil && !slices.ContainsFunc(out, func(o runtimeeol.Verdict) bool { return o.Product == v.Product && o.Release == v.Release }) {
+			out = append(out, *v)
+		}
+	}
+	return out, nil
+}
+
+// releases answers the release a suite's codename names, nil for a suite that names none. The lines are read once, and only when one of
+// the names can be a codename.
+func (d debIndex) releases(ctx context.Context, suites []string) (func(suite string) *runtimeeol.Verdict, error) {
+	var lines map[string][]runtimeeol.Line
+	if d.lines != nil && slices.ContainsFunc(suites, func(s string) bool { return runtimeeol.SuiteCodename(s) != "" }) {
+		var err error
+		if lines, err = d.lines(ctx); err != nil {
+			return nil, err
+		}
+	}
+	today := d.now()
+	return func(suite string) *runtimeeol.Verdict {
+		if v, ok := runtimeeol.SuiteVerdict(suite, lines, today); ok {
+			return &v
+		}
+		return nil
+	}, nil
 }
 
 // Wait waits for the suite's published number without holding a transaction.

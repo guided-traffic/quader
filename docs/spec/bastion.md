@@ -7418,7 +7418,7 @@ Priority: **P1** · Covers: quader-only
   files' verdicts and releases, the Debian contents' state, its signatures with their trust, the Ansible documentation built for it, its
   image scans' outcome, the runtimes its versions declare with the digest of the lines of the end-of-life data that have ended
   ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-056: a line's end renders the packages that declare a runtime again on its
-  day, with no other write), and a Hugging Face model's stored documents that name its commits and declare their sizes
+  day, with no other write, and every Debian package, whose versions name the releases of their suites), and a Hugging Face model's stored documents that name its commits and declare their sizes
   ([Q-BAS-566](#q-bas-566--a-hugging-face-models-stored-documents-that-name-its-commits-are-part-of-its-fingerprint)), never a time of a check; a generic repository's: its files with their blobs, verdicts and releases and the
   signatures of each with their trust (H-2328); with the package's index entry and a salt of what changes every document at once (the
   public set, `docs`, the base URL, the README renderer's policy, the builder's revision). Apart from it the same statement reads the

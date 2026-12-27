@@ -261,6 +261,7 @@ import { loadingWalk, pageLoadExpected, pageLoadNotices, pageLoadWalk, pullPanel
 import {
   adminLists,
   debianIndex,
+  debianRemoteIndex,
   debianKeys,
   editorPaths,
   everySection,
@@ -7845,6 +7846,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-nuget-licence-expression-packed', path: ver(O, nugetPackedLicence, nugetPackedLicence.versions[1]), kinds: ['plain'] },
   { id: 'package-version-oci-details', path: `${ver(P, factsImage, factsImage.tags[0])}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-deb-details', path: `${ver(O, docsDeb, docsDeb.version)}?tab=details`, kinds: ['plain'], walk: debScripts, de: true, expected: debRelationLookups },
+  // A version in three suites: the releases two of them name, one of which has ended (R-VULN-056).
+  { id: 'package-version-deb-releases', path: `${ver(O, debPackage, debPackage.versions[1])}?tab=details`, kinds: ['plain'], walk: asOpened, de: true, expected: debRelationLookups },
   // The scripts no seeded file shows (R-DEB-3980): not read yet, not readable, no regular file and an empty one.
   { id: 'package-version-deb-scripts', path: `${ver(O, docsDeb, docsDeb.version)}?tab=details`, kinds: ['plain'], walk: debScriptStates, only: [1440, 390], de: true, expected: debRelationLookups },
   // A relation links only where a repository of the version holds the package (R-UI-221): a mixed group and a name held elsewhere.
@@ -9029,6 +9032,8 @@ export const screens: readonly Screen[] = [
   // A Debian repository's index with a current, a pending and a failed suite (R-UI-291), answered in the browser: with its rebuild to the
   // administrator, the state alone to the auditor, who reads the configuration and may not manage it.
   { id: 'repository-settings-deb-index', path: `${O}/repositories/${longDebKey}/settings`, kinds: ['admin', 'auditor'], walk: debianIndex, de: true },
+  // The suites a Debian remote holds with the end of life of their releases, and one that holds none yet (R-UI-291), answered in the browser.
+  { id: 'repository-settings-deb-remote-index', path: `${O}/repositories/debian/settings`, kinds: ['admin'], walk: debianRemoteIndex, de: true },
   // An apk repository's keys, one key file per served key and the key id in the details (R-APK-011), and its index of two architecture
   // directories with their package counts (R-APK-022).
   { id: 'repository-settings-apk-keys', path: `${O}/repositories/${apkRepos.local}/settings`, kinds: ['admin'], walk: apkKeys, de: true },

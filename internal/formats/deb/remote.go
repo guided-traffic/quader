@@ -137,6 +137,10 @@ func isHex(s string) bool {
 // suiteOf is the name of the suite a release directory below dists/ is; "" for a flat directory, which has no name to compare.
 func suiteOf(dir string) string { return strings.TrimPrefix(dir, dirDists+"/") }
 
+// SuiteOfDir names a release directory of a remote as a screen does: the suite below dists/, a flat directory by its path, "" for a flat
+// repository at the address itself.
+func SuiteOfDir(dir string) string { return suiteOf(dir) }
+
 // joinDir is a path below a release directory.
 func joinDir(dir, rel string) string {
 	if dir == "" {

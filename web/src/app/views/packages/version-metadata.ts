@@ -3,6 +3,7 @@ import { formatSize } from '../../features/packages/format-size';
 import { safeHttpUrl } from '../../features/packages/package-links';
 import { FormatName, perFormat } from '../../shared/per-format';
 import { formatTime } from '../../shared/time-format';
+import { VulnerabilityRuntime, runtimeVerdict } from '../../shared/vulnerability/runtime-words';
 
 /** The words of a NuGet reason of a deprecation, as Visual Studio says them (R-API-085). */
 export function deprecationReasonText(reason: string): string {
@@ -433,13 +434,15 @@ export function installScriptText(): string {
 /**
  * The facts of a Debian version (R-DEB-030, R-DEB-038): the architectures of its files, its coordinates (suite and component, shown as
  * `stable/main`) and the control fields the view adapter sends; Installed-Size, which the field gives in KiB, in the unit a person reads. The relations
- * are lists of their own ({@link debRelations}); the source package is a link of its own (Q-UI-1271).
+ * are lists of their own ({@link debRelations}); the source package is a link of its own (Q-UI-1271). `releases` are the releases of Debian
+ * or Ubuntu its suites name, each with the server's verdict on its end of life (Q-VULN-16610): "Debian 11: end of life since 31.08.2026".
  */
-export function debFacts(m: Record<string, unknown>): [string, string][] {
+export function debFacts(m: Record<string, unknown>, releases: readonly VulnerabilityRuntime[] = []): [string, string][] {
   const kib = Number(text(m['installedSize']));
   const entries: [string, string][] = [
     [$localize`:@@pkg.meta.deb-architectures:Architectures`, strings(m['architectures']).join(', ')],
     [$localize`:@@pkg.meta.deb-coordinates:Suites and components`, strings(m['coordinates']).join(', ')],
+    [$localize`:@@pkg.meta.deb-releases:End of life of the suites`, releases.map((r) => `${r.name}: ${runtimeVerdict(r)}`).join(', ')],
     [$localize`:@@pkg.meta.deb-maintainer:Maintainer`, text(m['maintainer'])],
     [$localize`:@@pkg.meta.deb-section:Section`, text(m['section'])],
     [$localize`:@@pkg.meta.deb-priority:Priority`, text(m['priority'])],

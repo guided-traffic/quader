@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -17,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/vuln/runtimeeol"
 )
 
 // stalledIndex is an index state whose build never publishes: each wait lasts its whole maximum.
@@ -101,8 +103,9 @@ func TestR_API_090_AWaitForWithoutABoundWaitsItsMaximum(t *testing.T) {
 
 // TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState: the read answers by the rule the reindex answers with (keepsIndex,
 // Q-REPO-682), with the formats' real data ports: a local or virtual Debian or RPM repository and a local apk one answer their units; a
-// virtual apk repository, which merges its members at each request (R-APK-018), a remote and a repository of a format that builds no
-// index answer 422 not_applicable. Unit, microseconds, no data.
+// virtual apk repository, which merges its members at each request (R-APK-018), a remote of a format that does not say what it holds of
+// its upstream's index and a repository of a format that builds no index answer 422 not_applicable. A Debian remote answers no unit and
+// the suites it holds with their releases, and has no change number to wait for (Q-DEB-30090). Unit, microseconds, no data.
 func TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState(t *testing.T) {
 	repos := map[string]repository.Repository{}
 	add := func(id, key string, class repository.Class, format string) {
@@ -112,6 +115,7 @@ func TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState(t *testing.T) {
 	add("12", "deb-remote", repository.Remote, "deb")
 	add("13", "deb-virtual", repository.Virtual, "deb")
 	add("14", "rpm-local", repository.Local, "rpm")
+	add("20", "rpm-remote", repository.Remote, "rpm")
 	add("15", "rpm-virtual", repository.Virtual, "rpm")
 	add("16", "apk-local", repository.Local, "apk")
 	add("17", "apk-virtual", repository.Virtual, "apk")
@@ -119,19 +123,31 @@ func TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState(t *testing.T) {
 	add("19", "npm-local", repository.Local, "npm")
 	idx := &stalledIndex{maxWait: time.Second}
 	s := &Server{o: Options{
-		IndexStates: map[string]IndexStateService{"deb": idx, "rpm": idx, "apk": idx},
+		IndexStates: map[string]IndexStateService{"deb": heldSuites{idx}, "rpm": idx, "apk": idx},
 		Reindexers: map[string]Reindexer{
 			"deb": asPort(&debdata.Store{}, &fakeReindexer{kind: "deb-index"}), "rpm": asPort(&rpmdata.Store{}, &fakeReindexer{kind: "rpm-index"}),
 			"apk": asPort(&apkdata.Store{}, &fakeReindexer{kind: "apk-index"}), "npm": &fakeReindexer{kind: "npm-reindex"},
 		},
 		Packages: PackageServices{Reader: packagesReader{repos: repos}},
 	}}
-	read := func(key string) *httptest.ResponseRecorder {
+	ask := func(key string, params gen.GetIndexStateParams) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
-		s.GetIndexState(rec, httptest.NewRequest(http.MethodGet, "/api/v1/projects/web/repositories/"+key+"/index", nil), "web", key, gen.GetIndexStateParams{})
+		s.GetIndexState(rec, httptest.NewRequest(http.MethodGet, "/api/v1/projects/web/repositories/"+key+"/index", nil), "web", key, params)
 		return rec
 	}
-	for _, key := range []string{"deb-remote", "apk-virtual", "apk-remote", "npm-local"} {
+	read := func(key string) *httptest.ResponseRecorder { return ask(key, gen.GetIndexStateParams{}) }
+	const held = `{"units":[],"upstream":[` +
+		`{"unit":"buster/updates","publishedAt":"2024-06-30T10:00:00Z","storedAt":"2026-12-14T20:34:00Z",` +
+		`"release":{"declared":"buster/updates","name":"Debian 10","product":"debian","since":"2024-06-30","state":"end_of_life"}},` +
+		`{"unit":"internal","storedAt":"2026-12-14T20:34:00Z"}]}`
+	if rec := read("deb-remote"); rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != held {
+		t.Errorf("deb-remote: %d %s, want 200 with %s", rec.Code, rec.Body, held)
+	}
+	waitFor := "buster/updates:1"
+	if rec := ask("deb-remote", gen.GetIndexStateParams{WaitFor: &waitFor}); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "not supported for a remote repository") {
+		t.Errorf("deb-remote with waitFor: %d %s, want 422 at waitFor", rec.Code, rec.Body)
+	}
+	for _, key := range []string{"rpm-remote", "apk-virtual", "apk-remote", "npm-local"} {
 		if rec := read(key); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), `"not_applicable"`) {
 			t.Errorf("%s: %d %s, want 422 not_applicable", key, rec.Code, rec.Body)
 		}
@@ -148,4 +164,53 @@ func TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState(t *testing.T) {
 			t.Errorf("%s: unit = %v", key, u)
 		}
 	}
+}
+
+// heldSuites is an index state service whose remotes hold two suites of their upstream: one names a release that ended, one names none.
+type heldSuites struct{ *stalledIndex }
+
+func (heldSuites) Upstream(context.Context, int64) ([]UpstreamUnit, error) {
+	stored, dated := time.Date(2026, 12, 14, 20, 34, 0, 0, time.UTC), time.Date(2024, 6, 30, 10, 0, 0, 0, time.UTC)
+	return []UpstreamUnit{
+		{Unit: "buster/updates", PublishedAt: &dated, StoredAt: stored, Release: &runtimeeol.Verdict{
+			Product: "debian", Label: "Debian", Declared: "buster/updates", Release: "10",
+			State: runtimeeol.StateEndOfLife, Since: time.Date(2024, 6, 30, 0, 0, 0, 0, time.UTC),
+		}},
+		{Unit: "internal", StoredAt: stored},
+	}, nil
+}
+
+// TestR_VULN_056_ADebianVersionNamesTheReleasesOfItsSuites: a version's answer asks for each suite of its coordinates once, a suite with a
+// slash whole, and names the releases they name; a version without coordinates and a replica without the service ask nothing and name
+// none. Unit, microseconds, no data.
+func TestR_VULN_056_ADebianVersionNamesTheReleasesOfItsSuites(t *testing.T) {
+	of := func(coords ...string) map[string]any { return map[string]any{"coordinates": coords} }
+	svc := &suiteReleases{}
+	s := &Server{o: Options{Deb: DebServices{Releases: svc}}}
+	var out gen.PackageVersion
+	if err := s.addSuiteReleases(t.Context(), of("bookworm/main", "bookworm/contrib", "buster/updates/main"), &out); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"bookworm", "buster/updates"}; !slices.Equal(svc.asked, want) {
+		t.Errorf("asked for the suites %q, want %q", svc.asked, want)
+	}
+	if r := out.DistributionReleases; r == nil || len(*r) != 1 || (*r)[0].Name != "Debian 12" || (*r)[0].State != gen.VulnerabilityRuntimeStateSupported {
+		t.Errorf("releases = %+v, want Debian 12, supported", r)
+	}
+	svc.asked = nil
+	out = gen.PackageVersion{}
+	if err := s.addSuiteReleases(t.Context(), of(), &out); err != nil || out.DistributionReleases != nil || svc.asked != nil {
+		t.Errorf("without coordinates: %v %+v, asked %q", err, out.DistributionReleases, svc.asked)
+	}
+	if err := (&Server{}).addSuiteReleases(t.Context(), of("bookworm/main"), &out); err != nil || out.DistributionReleases != nil {
+		t.Errorf("without the service: %v %+v", err, out.DistributionReleases)
+	}
+}
+
+// suiteReleases answers Debian 12 and keeps what it was asked.
+type suiteReleases struct{ asked []string }
+
+func (s *suiteReleases) SuiteReleases(_ context.Context, suites []string) ([]runtimeeol.Verdict, error) {
+	s.asked = suites
+	return []runtimeeol.Verdict{{Product: "debian", Label: "Debian", Declared: "bookworm", Release: "12", State: runtimeeol.StateSupported}}, nil
 }

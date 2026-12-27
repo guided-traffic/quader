@@ -7879,3 +7879,20 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `rubygemsvirtual` | three subtests more in the one installation of the area: a new virtual repository built without a request (0.4 s), each change built without a request (0.8 s), a read keeps the interval and a push does not (0.7 s); the yank of one platform in the subtest of the yank (0.7 s) | 2.6 s | five more gems of 4 KB | the same in the area's shard |
 
 No client and no new end-to-end case. With 25 formats nothing grows: the job, its table and its hooks are the format's own.
+
+## 392. What the image's block, the analyser's version and the releases of Debian suites add (GAP-30, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/files`, `internal/formats/oci` | `TestR_VULN_015_ABlockedImagesManifestIsRefusedOnFiles`, `TestR_VULN_015_TheManifestPathsNameTheirImage` | under 0.01 s each | none | none measurable |
+| Unit, `cmd/quader-grype`, `internal/vuln/imagescan`, `internal/scanreport` | `TestR_VULN_057_TheProgramNamesTheLibrariesItWasLinkedWith`, `TestR_VULN_057_AnotherAnalysisHasAnotherRevision`; cases more in tests there were | under 0.01 s each | none | none measurable |
+| Unit, `internal/api/v1` | `TestR_VULN_056_ADebianVersionNamesTheReleasesOfItsSuites`; steps more in the index state's test | under 0.01 s | none | none measurable |
+| Unit, `web/` | `repository-upstream-index.spec.ts` (4 cases), one case each in `repository-detail.spec.ts` and `version-metadata.spec.ts` | 0.2 s, 0.4 s, under 0.01 s | none | about 1 s in the job `web` |
+| Integration, `vulnimage` | three requests more in `TestR_VULN_015_ABlockedImageIsRefusedInTheRegistrysShape` | the test takes 2.1 s | the image there was | none measurable |
+| Integration, `debremote` | `TestR_DEB_014_ARemoteNamesTheSuitesItHoldsWithTheirReleases`; two steps more in the case R-DEB-037 (the version's releases, the Bastion's fingerprint of the package) | 1.0 s | suites of a few hundred bytes from the stub archive | the same in the area's shard |
+| Renders | the screens `repository-settings-deb-remote-index` (two states) and `package-version-deb-releases` | 13 s together (3 s and 10 s), English; the same in the German pass | answered in the browser; the package the seed has | about 13 s in the legs of `ui-layout`, both colour schemes and three widths included |
+
+No client and no end-to-end case. With 25 formats nothing grows: the block is decided once on a manifest's digest, and only a Debian suite
+names a release.

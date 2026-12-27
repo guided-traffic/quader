@@ -11603,7 +11603,9 @@ export interface paths {
          *     `waitFor` (`<unit>:<changeSeq>[,…]`) the answer waits until every named unit's `publishedSeq` reaches its value or the format's
          *     `index_wait_max` has passed, at most nine tenths of `api.handler_timeout`, and reports the state either way; a number above
          *     the unit's `changeSeq`, which no build publishes, is not waited for (Q-API-628). A virtual
-         *     repository has no change number to wait for. The wait holds no transaction. A remote repository and a repository of a format
+         *     repository has no change number to wait for. The wait holds no transaction. A remote Debian repository, whose index is its
+         *     upstream's, answers no unit and in `upstream` the suites it holds a release of, each with its end of life (Q-DEB-30090); it has no
+         *     change number to wait for either. Any other remote repository and a repository of a format
          *     that builds no index answer `422 not_applicable`, and so does a repository that keeps no index of its own by the rule
          *     `getRepositoryReindex` answers with: a virtual apk repository, which merges its members at each request (Q-REPO-682). Needs
          *     `read` on the repository.
@@ -15133,7 +15135,7 @@ export interface components {
              * @description The last report, by the database's clock.
              */
             heartbeatAt: string;
-            /** @description The version of the tool (Trivy's, clamd's, freshclam's; of the tool `grype` Grype's with the Syft that makes the analysis, `0.124.0+syft.1.58.0`, Q-VULN-396); `null` while the scanner does not know it. */
+            /** @description The version of the tool (Trivy's, clamd's, freshclam's; of the tool `grype` Grype's with the libraries that make the analysis and the revision of Quader's settings, `0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.settings.1`, Q-VULN-396, Q-VULN-16600); `null` while the scanner does not know it. */
             toolVersion: string | null;
             slots: {
                 /** @description Calls the replica runs now. */
@@ -22414,6 +22416,12 @@ export interface components {
             unlisted?: boolean;
             /** @description As in the version list (R-API-085); absent for a version that is not yanked. */
             yanked?: components["schemas"]["PackageYank"];
+            /**
+             * @description A Debian version whose suites name releases of Debian or Ubuntu by their codenames (`bookworm`, `jammy-updates`): each release
+             *     once, in the order of the suites, judged against the end-of-life data (Q-VULN-16610): `name` is the release (Debian 12),
+             *     `declared` the first suite that names it. A fact of the version, which changes no grade. Absent for every other version.
+             */
+            distributionReleases?: components["schemas"]["VulnerabilityRuntime"][];
         };
         PackageReadme: {
             /**
@@ -27274,7 +27282,7 @@ export interface components {
             javaArchives?: boolean;
             /** @description The packages the analysis found. None for an image without a known distribution and language packages. */
             packages?: number;
-            /** @description The analyser's version (Trivy's, or Grype's with the Syft that made the analysis, `0.124.0+syft.1.58.0`, Q-VULN-396) the scanner's answer stated for the last detection (R-VULN-051); the scanner's own statement, shown for information only (H-2406). Absent before the first detection and for one recorded before the version was. */
+            /** @description The analyser's version (Trivy's, or Grype's with the libraries that made the analysis and the revision of Quader's settings, `0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.settings.1`, Q-VULN-396, Q-VULN-16600) the scanner's answer stated for the last detection (R-VULN-051); the scanner's own statement, shown for information only (H-2406). Absent before the first detection and for one recorded before the version was. */
             scannerVersion?: string;
             /** @description The vulnerability database of the last detection (R-VULN-051); absent before the first detection. */
             database?: components["schemas"]["VulnerabilityDatabaseRef"];
@@ -27608,7 +27616,7 @@ export interface components {
             repository: string;
             /** @description An image: the unit that scanned the manifest whose scan is `checkedAt`, the one scanned longest ago, `vuln-scanner-grype` or `vuln-scanner-trivy` (R-VULN-051, Q-VULN-290, R-VULN-057). Absent for every other format, whose grade the worker matches against the advisory data of `checkedAt`, which is no scanner, and for N/A. */
             scanner?: string;
-            /** @description An image: the analyser's version (Trivy's, or Grype's with the Syft that made the analysis, `0.124.0+syft.1.58.0`, Q-VULN-396) the scanner stated for that scan, shown for information only (H-2406); absent otherwise and for a scan recorded before the version was. */
+            /** @description An image: the analyser's version (Trivy's, or Grype's with the libraries that made the analysis and the revision of Quader's settings, `0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.settings.1`, Q-VULN-396, Q-VULN-16600) the scanner stated for that scan, shown for information only (H-2406); absent otherwise and for a scan recorded before the version was. */
             scannerVersion?: string;
             /** @description An image: the database that scan ran with (R-VULN-051), the database then; `GET /api/v1/vulnerabilities/database` answers today's. Absent for every other format, whose grade is computed from today's advisory data at every read, and for N/A. */
             database?: components["schemas"]["VulnerabilityDatabaseRef"];
@@ -27628,7 +27636,7 @@ export interface components {
              */
             since: string | null;
         };
-        /** @description A runtime a version declares, judged against the end-of-life data (R-VULN-038); also the release a Debian repository's suite names (Q-VULN-340). */
+        /** @description A runtime a version declares, judged against the end-of-life data (R-VULN-038); also the release a suite of a Debian repository or version names (Q-VULN-340). */
         VulnerabilityRuntime: {
             /** @description The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes, python, eclipse-temurin, terraform, opentofu, ruby, php; debian or ubuntu for a suite. */
             product: string;
@@ -29439,6 +29447,28 @@ export interface components {
         /** @description The state of each unit of a repository's index (R-API-090), in the format's order of its units. */
         IndexState: {
             units: components["schemas"]["IndexUnit"][];
+            /**
+             * @description A remote repository whose format says what it holds of its upstream's index (Q-DEB-30090): a Debian remote's suites, by name, of
+             *     which it stores the release document now. `units` is empty then, since the index is the upstream's. Absent for a local or
+             *     virtual repository.
+             */
+            upstream?: components["schemas"]["IndexUpstreamUnit"][];
+        };
+        /** @description What a remote repository holds of one unit of its upstream's index (R-API-090). */
+        IndexUpstreamUnit: {
+            /** @description The unit's name, a Debian suite (`bookworm-security`); a flat repository's directory, empty at the address itself. */
+            unit: string;
+            /**
+             * Format: date-time
+             * @description The time the upstream dated the stored state with (a Debian `Release`'s `Date`).
+             */
+            publishedAt?: string;
+            /**
+             * Format: date-time
+             * @description When Quader stored that state; an upstream asked since then answered with the same.
+             */
+            storedAt: string;
+            release?: components["schemas"]["VulnerabilityRuntime"];
         };
         /**
          * @description One unit of an index (R-REPO-081): a Debian suite, an RPM root, an apk architecture directory. `state` is `current` while

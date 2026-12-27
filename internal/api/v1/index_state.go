@@ -57,6 +57,46 @@ type IndexStateService interface {
 	MaxWait() time.Duration
 }
 
+// UpstreamUnit is what a remote repository holds of one unit of its upstream's index (R-API-090): a Debian suite whose release document it
+// stores.
+type UpstreamUnit struct {
+	Unit string
+	// PublishedAt is the time the upstream dated the stored state with (a Release's Date); nil when it names none.
+	PublishedAt *time.Time
+	// StoredAt is when Quader stored it.
+	StoredAt time.Time
+	// Release is the release of Debian or Ubuntu the unit's name names (Q-VULN-340); nil for a unit whose name names none.
+	Release *runtimeeol.Verdict
+}
+
+// UpstreamIndexService is the optional part of an [IndexStateService] whose format's remote repositories say what they hold of their
+// upstream's index (Q-DEB-30090). A remote of a format without it answers 422 not_applicable.
+type UpstreamIndexService interface {
+	// Upstream lists the units the remote holds, by name.
+	Upstream(ctx context.Context, repoID int64) ([]UpstreamUnit, error)
+}
+
+type upstreamUnitJSON struct {
+	Unit        string                    `json:"unit"`
+	PublishedAt *time.Time                `json:"publishedAt,omitempty"`
+	StoredAt    time.Time                 `json:"storedAt"`
+	Release     *gen.VulnerabilityRuntime `json:"release,omitempty"`
+}
+
+// upstreamBody is the answer of the units a remote holds of its upstream's index.
+func upstreamBody(list []UpstreamUnit) *[]upstreamUnitJSON {
+	out := make([]upstreamUnitJSON, 0, len(list))
+	for _, u := range list {
+		j := upstreamUnitJSON{Unit: u.Unit, PublishedAt: u.PublishedAt, StoredAt: u.StoredAt.UTC()}
+		if u.Release != nil {
+			r := toRuntime(*u.Release)
+			j.Release = &r
+		}
+		out = append(out, j)
+	}
+	return &out
+}
+
 type indexUnitJSON struct {
 	Unit         string       `json:"unit"`
 	ChangeSeq    int64        `json:"changeSeq"`
@@ -146,8 +186,8 @@ func waitForError(err error) error {
 
 // indexStateOf resolves the repository of an index state read and its format's service (R-API-090): 422 not_applicable for a format that
 // builds no index and for a repository that keeps none of its own, by the rule the reindex answers with (keepsIndex, Q-REPO-682): a
-// remote serves the upstream's index, and a virtual apk repository merges its members at each request (R-APK-018), so neither has a
-// unit to report.
+// virtual apk repository merges its members at each request (R-APK-018), so it has no unit to report. A remote serves the upstream's
+// index: it answers what it holds of it where the format says so ([UpstreamIndexService]).
 func (s *Server) indexStateOf(ctx context.Context, projectKey, repoKey string) (repository.Repository, int64, IndexStateService, error) {
 	if s.o.Packages.Reader == nil {
 		return repository.Repository{}, 0, nil, unavailable("The index state")
@@ -161,6 +201,9 @@ func (s *Server) indexStateOf(ctx context.Context, projectKey, repoKey string) (
 		return repository.Repository{}, 0, nil, err
 	}
 	svc := s.o.IndexStates[repo.Format]
+	if _, ok := svc.(UpstreamIndexService); ok && repo.Class == repository.Remote {
+		return repo, repoID, svc, nil
+	}
 	if svc == nil || !keepsIndex(s.o.Reindexers[repo.Format], &repo) {
 		return repository.Repository{}, 0, nil, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
 			"The repository "+repo.Name.String()+" keeps no index of its own, so it has no index state to read.")
@@ -185,10 +228,15 @@ func (s *Server) GetIndexState(w http.ResponseWriter, r *http.Request, projectKe
 	if err == nil {
 		repo, repoID, svc, err = s.indexStateOf(r.Context(), projectKey, repoKey)
 	}
-	if err == nil && repo.Class == repository.Virtual && len(targets) > 0 {
-		// A virtual repository has no change number of its own to wait for: its index follows the members (R-DEB-026).
-		err = errs.E(errs.Invalid, errs.CodeValidation, "A virtual repository has no change number to wait for.",
-			errs.WithFields(errs.InvalidValue("waitFor", errs.ReasonNotForKind, "not supported for a virtual repository")))
+	if err == nil && repo.Class != repository.Local && len(targets) > 0 {
+		// A virtual repository has no change number of its own to wait for: its index follows the members (R-DEB-026); a remote's is the
+		// upstream's.
+		err = errs.E(errs.Invalid, errs.CodeValidation, "A "+string(repo.Class)+" repository has no change number to wait for.",
+			errs.WithFields(errs.InvalidValue("waitFor", errs.ReasonNotForKind, "not supported for a "+string(repo.Class)+" repository")))
+	}
+	if err == nil && repo.Class == repository.Remote {
+		s.writeUpstreamIndex(w, r, repoID, svc)
+		return
 	}
 	if err == nil {
 		deadline := indexWaitEnd(r.Context(), time.Now(), svc.MaxWait())
@@ -225,6 +273,23 @@ func (s *Server) GetIndexState(w http.ResponseWriter, r *http.Request, projectKe
 		body.Units = append(body.Units, unitBody(st, members))
 	}
 	writeJSON(w, r, http.StatusOK, body)
+}
+
+// writeUpstreamIndex answers the index state of a remote repository (Q-DEB-30090): no unit of its own, and what it holds of the upstream's.
+func (s *Server) writeUpstreamIndex(w http.ResponseWriter, r *http.Request, repoID int64, svc IndexStateService) {
+	var list []UpstreamUnit
+	var err error
+	if up, ok := svc.(UpstreamIndexService); ok {
+		list, err = up.Upstream(r.Context(), repoID)
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	writeJSON(w, r, http.StatusOK, struct {
+		Units    []indexUnitJSON     `json:"units"`
+		Upstream *[]upstreamUnitJSON `json:"upstream"`
+	}{Units: []indexUnitJSON{}, Upstream: upstreamBody(list)})
 }
 
 // indexWaitEnd is when the waits of one index state read end (R-API-090, Q-DEB-167): the format's index_wait_max after now, and at the

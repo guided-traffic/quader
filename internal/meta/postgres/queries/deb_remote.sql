@@ -28,6 +28,21 @@ SELECT dir, document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = ANY(sqlc.arg(dirs)::text[])
  ORDER BY dir, document;
 
+-- name: DebRemoteStoredReleases :many
+-- The release directories of which a remote holds a release document now, each with the document that names its index files (the
+-- InRelease before the Release), its Date and when it was stored (R-DEB-014). A record whose document the cache cleanup removed, and an
+-- 'absent' one, is none.
+SELECT DISTINCT ON (r.dir) r.dir, r.document,
+       (r.release_date IS NOT NULL)::boolean AS has_date, to_char(COALESCE(r.release_date, 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS release_date,
+       to_char(r.stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at
+  FROM deb_remote_releases r
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.document <> 'absent'
+   AND EXISTS (SELECT 1 FROM remote_cache_entries e
+                WHERE e.repo_id = r.repo_id AND e.kind = 'metadata'
+                  AND e.path = CASE WHEN r.dir = '' THEN r.document ELSE r.dir || '/' || r.document END)
+ ORDER BY r.dir, r.document
+ LIMIT sqlc.arg(lim)::int;
+
 -- name: DebRemoteUpstreamKeysShared :one
 -- deb.upstreamKeys and deb.acceptExpiredKeys of a remote repository under a share lock of its row (R-DEB-020, Q-DEB-133): a fill or a re-verification that is
 -- about to record a verification waits for a change of the keys that is not committed yet and reads the keys it committed; a change

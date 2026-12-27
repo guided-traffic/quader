@@ -70,7 +70,11 @@
     @if (isOpened('index-state')) {
       <!-- The index state where GET …/index answers, the rebuild where GET …/reindex does (Q-REPO-682, Q-UI-2407). -->
       @if (indexShown()) {
-        <quader-repository-index-state [key]="ref()" [format]="format" />
+        @if (repositoryClass() === 'remote') {
+          <quader-repository-upstream-index [key]="ref()" [format]="format" />
+        } @else {
+          <quader-repository-index-state [key]="ref()" [format]="format" />
+        }
       }
       @if (rebuildOffered()) {
         <quader-index-rebuild [key]="ref()" [source]="repositoryClass()" [reindex]="reindex" />

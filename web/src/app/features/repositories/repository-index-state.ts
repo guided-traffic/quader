@@ -69,7 +69,7 @@ export function unitWords(format: string | undefined): UnitWords {
 }
 
 /** The name of a unit; an RPM repository's root at depth 0 has none and is the top level. */
-export function unitName(unit: IndexUnit): string {
+export function unitName(unit: { readonly unit: string }): string {
   return unit.unit === '' ? $localize`:@@index-state.top-level:Top level` : unit.unit;
 }
 
@@ -107,6 +107,15 @@ export function failureReasonText(reason: string): string {
     default:
       return reason;
   }
+}
+
+/** The column of a Debian suite's release and its end of life (Q-VULN-340), the same for a repository's own suites and a remote's. */
+export function endOfLifeColumn(): TableColumn {
+  return {
+    id: 'end-of-life',
+    label: $localize`:@@index-state.deb.col.end-of-life:End of life`,
+    help: $localize`:@@index-state.deb.help.end-of-life:The release of Debian or Ubuntu whose codename the suite's name is, and whether it is still supported, by the data of endoflife.date. A dash: the name is no codename of a release.`,
+  };
 }
 
 /** The changes a unit's published generation is behind by. */
@@ -238,15 +247,7 @@ export class RepositoryIndexState {
   protected readonly columns = computed((): readonly TableColumn[] => [
     { id: 'unit', label: this.words().column },
     { id: 'state', label: $localize`:@@index-state.col.state:State` },
-    ...(this.debian()
-      ? [
-          {
-            id: 'end-of-life',
-            label: $localize`:@@index-state.deb.col.end-of-life:End of life`,
-            help: $localize`:@@index-state.deb.help.end-of-life:The release of Debian or Ubuntu whose codename the suite's name is, and whether it is still supported, by the data of endoflife.date. A dash: the name is no codename of a release.`,
-          },
-        ]
-      : []),
+    ...(this.debian() ? [endOfLifeColumn()] : []),
     // The packages a unit holds, where the format counts them: apk's architecture directories (R-APK-022, Q-UI-2366).
     ...(this.counted() ? [{ id: 'packages', label: $localize`:@@index-state.col.packages:Packages`, numeric: true }] : []),
     {

@@ -57,6 +57,7 @@ import { VisibilityIcon, VisibilityLevel } from '../../shared/ui/visibility-leve
 import { AnsibleImportTasks } from './ansible-import-tasks';
 import { AnsibleTombstones } from './ansible-tombstones';
 import { RepositoryIndexState } from './repository-index-state';
+import { RepositoryUpstreamIndex, upstreamWords } from './repository-upstream-index';
 import { RepositoryIndexRebuild } from './repository-index-rebuild';
 import { IndexStateApi } from '../../api/index-state-api';
 import { PackageReindexPanel, ReindexFormat } from './package-reindex';
@@ -170,6 +171,7 @@ const OTHER_SECTION: Readonly<Record<string, string>> = {
     TimePipe,
     TechnicalDetails,
     RepositoryIndexState,
+    RepositoryUpstreamIndex,
     RepositoryIndexRebuild,
     PackageReindexPanel,
     RepositorySigningKeys,
@@ -427,11 +429,12 @@ export class RepositoryDetail implements HasUnsavedChanges {
   protected readonly repositoryClass = computed(() => (this.stored() ?? this.consumer())?.class ?? 'local');
   /**
    * A repository whose index state the page asks for: a local or virtual one of a format with `indexState` in the catalog (R-API-090), in
-   * the settings or, for a holder of `manage`, the consumer view. Whether it has one is the read's answer (`indexRead`).
+   * the settings or, for a holder of `manage`, the consumer view, and a remote one of a format whose remotes name what they hold of their
+   * upstream (`upstreamWords`, Q-DEB-30090). Whether it has one is the read's answer (`indexRead`).
    */
   private readonly indexCandidate = computed(() => {
     const format = this.formatEntry();
-    return format?.indexState && this.repositoryClass() !== 'remote' ? format : null;
+    return format?.indexState && (this.repositoryClass() !== 'remote' || upstreamWords(format.name) !== null) ? format : null;
   });
   /**
    * Whether `GET …/index` answers (Q-REPO-682): a repository that keeps no index of its own, a virtual apk repository, answers
@@ -467,6 +470,8 @@ export class RepositoryDetail implements HasUnsavedChanges {
   protected readonly indexesOpen = signal(false);
   /** The section's hint says what it shows: the state, the rebuild, or both. */
   protected readonly indexHint = computed(() => {
+    const upstream = this.repositoryClass() === 'remote' ? upstreamWords(this.formatEntry()?.name) : null;
+    if (upstream && !this.rebuildOffered()) return upstream.hint;
     if (!this.rebuildOffered()) return $localize`:@@repo.settings.index-hint-state:The state of the repository's indexes.`;
     return this.indexShown()
       ? $localize`:@@repo.settings.index-hint-both:The state of the repository's indexes, and a rebuild.`

@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/vuln/runtimeeol"
 )
 
 // DebServices are the services of the operations of the Debian (APT) format that the management API serves (T-17's plan).
@@ -19,6 +20,15 @@ import (
 type DebServices struct {
 	// Coordinates changes the coordinates of a stored package file.
 	Coordinates DebCoordinateService
+	// Releases names the releases of a version's suites; nil leaves them out of the version's answer.
+	Releases DebReleaseService
+}
+
+// DebReleaseService names the releases of Debian or Ubuntu that suites name by their codenames, judged against the end-of-life data
+// (Q-VULN-340, Q-VULN-16610).
+type DebReleaseService interface {
+	// SuiteReleases lists the releases, each once, in the order of the suites; none for suites of the operator's own names.
+	SuiteReleases(ctx context.Context, suites []string) ([]runtimeeol.Verdict, error)
 }
 
 // DebCoordinateChange is one replacement of the coordinates of a stored package file (R-DEB-009). The handler has resolved the
