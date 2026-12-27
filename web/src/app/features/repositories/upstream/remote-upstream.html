@@ -157,6 +157,9 @@
             }
           </ul>
         }
+        @if (otherLevel(); as kind) {
+          <quader-other-level [kind]="kind" [reading]="indexReading()" (started)="indexRead.set($event)" />
+        }
         @if (level().length === 0 && p.levels.length === 0 && p.hits.length === 0) {
           <form data-agent-form="none" class="enter-level" (submit)="enterLevel($event)" novalidate>
             <label class="field-label" for="upstream-level">{{ kindText(kindAt(0)) }}</label>

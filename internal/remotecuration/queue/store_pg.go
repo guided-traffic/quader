@@ -485,6 +485,19 @@ func (s *PGStore) Failed(ctx context.Context, repoID int64, name string, version
 	return out, err
 }
 
+// FailedIndexes implements [Reader].
+func (s *PGStore) FailedIndexes(ctx context.Context, repoID int64, levels []string, since time.Time) (out []Row, err error) {
+	err = s.read(ctx, func(qs *q.Queries) error {
+		docs, e := qs.RemoteDownloadFailedIndexes(ctx, q.RemoteDownloadFailedIndexesParams{RepoID: repoID, Levels: nonNil(levels), SinceUs: us(since)})
+		if e != nil {
+			return e
+		}
+		out, e = decodeRows(docs)
+		return e
+	})
+	return out, err
+}
+
 // Active implements [Reader].
 func (s *PGStore) Active(ctx context.Context, repoID int64, name string, versions []string) (out []Row, err error) {
 	err = s.read(ctx, func(qs *q.Queries) error {

@@ -15,9 +15,9 @@ On the tab **Upstream** ([Curating a remote repository](../security/remote-curat
 | **Download for examination**, the same for a version not delivered | Stored and scanned, not served; **Discard** removes it |
 | **Download every version…** of a package | The versions of a range: **From version**, **Up to version** (**included** or **below it**), **Include pre-releases**, **At most this many versions** |
 | **Download this sub-section…** of a level | The packages of a Debian architecture, an npm scope of the public registry, or an image or Galaxy namespace |
-| **Read the index** of a Debian suite, component or architecture, an RPM root or an Alpine directory | No package: the level's signed index, so the lookup and the search find its packages. Charged to you, as an `apt update`, `dnf makecache` or `apk update`; the tab shows its progress ([Debian (APT)](../formats/apt-packages.md#search-the-upstream)) and marks an RPM root or Alpine directory Quader has not read **not read yet** |
-| A lookup on a Debian, RPM or Alpine remote | No package: the unread indexes the remote names, one after the other until one lists the package; at once for a lookup you type, after **Read the package index of …** for one opened from a link. Charged to you |
-| **Try again** at a read that failed | A failed read waits an hour, for a lookup and anyone else; **Try again** starts it now. Charged to you |
+| **Read the index** of a Debian suite, component or architecture, an RPM root or an Alpine directory; **Read another root** or **Read another directory** for one not listed | No package: the level's signed index, so lookup and search find its packages. Charged to you, as an `apt update`, `dnf makecache` or `apk update`; the tab shows its progress ([Debian (APT)](../formats/apt-packages.md#search-the-upstream)) and marks an unread root or directory **not read yet** |
+| A lookup on a Debian, RPM or Alpine remote | No package: the unread indexes the remote names, one after the other, past one that fails, until one lists the package; at once for a lookup you type, after **Read the package index of …** for one opened from a link. Charged to you |
+| **Try again** at a read that failed | A failed read waits an hour; **Try again** starts it now. Charged to you |
 
 **Cache** says for a day why a download failed; **Details** opens its row on the tab **Downloads**. **Size** says "about" for a rounded size.
 

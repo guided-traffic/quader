@@ -279,7 +279,10 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
   as a button and starts nothing, so a link, a prefetch or an image never makes a browser fill what the remote does not store
   (Q-REPO-626 of [repositories-and-proxy.md](../spec/repositories-and-proxy.md)). A reader without the right is told how an index is
   read and offered no button; the server decides the right again at the start. A read that failed holds its level for an hour: a start
-  answers `409 index_read_failed` with the failed row, and only `"again": true`, the person's **Try again**, starts it sooner
+  answers `409 index_read_failed` with the failed row, and only `"again": true`, the person's **Try again**, starts it sooner; a lookup goes
+  on to the next level the remote names, so a failure makes no lookup read a level twice. A root or directory the remote does not name is
+  read only when a person enters its path in the tab's field or an API client names it: the format accepts a path below the upstream's
+  address alone
   ([H-4265](#h-4265--a-failed-read-of-the-index-is-fetched-again-by-try-again-or-by-a-lookup-after-an-hour)).
 
 ```mermaid

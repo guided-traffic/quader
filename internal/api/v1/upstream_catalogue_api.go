@@ -300,9 +300,9 @@ func (s *Server) catalogueUpstream(c catalogueCall) any {
 	return upstreamName(c.repo.Format, c.t.Upstream)
 }
 
-// versionFailed is a version's failed download as its row answers it (Q-CUR-306): the row, when it failed, and its failure in the queue's
-// list form, drawn by the queue's line for the caller (R-CUR-036, Q-CUR-325, Q-CUR-331), so that the version's row says the sentence the
-// tab Downloads says of it.
+// versionFailed is a failed download of a version, or a failed read of a level's index (Q-CUR-9860), as its row answers it (Q-CUR-306):
+// the row, when it failed, and its failure in the queue's list form, drawn by the queue's line for the caller (R-CUR-036, Q-CUR-325,
+// Q-CUR-331), so that the version's row says the sentence the tab Downloads says of it.
 func (s *Server) versionFailed(c catalogueCall, f rc.FailedDownload) map[string]any {
 	t := downloadTarget{Key: c.key, Format: c.repo.Format, Upstream: c.t.Upstream}
 	upstream := c.manager || (f.StartedBy != "" && f.StartedBy == callerID(c.ctx))
@@ -397,7 +397,7 @@ func (s *Server) upstreamPackage(c catalogueCall, text string, rq discover.Versi
 	}
 	page, err := s.o.UpstreamCatalogue.Engine.Package(c.ctx, c.t, text, rq)
 	if err != nil {
-		return nil, err
+		return nil, s.withFailedIndexes(c, page.FailedIndexes, err)
 	}
 	if page.Name != typed.Name {
 		if !c.reads.name(c.ctx, page.Name) {
@@ -408,6 +408,23 @@ func (s *Server) upstreamPackage(c catalogueCall, text string, rq discover.Versi
 		}
 	}
 	return s.packageRow(c, page)
+}
+
+// withFailedIndexes adds to a catalogue_not_indexed the levels the lookup passed over (remote-curation.md Q-CUR-9860), each as the queue
+// answers its failed row to the caller: the level as a read of the index takes it, when a start reads it again (retryAt), and the
+// failure.
+func (s *Server) withFailedIndexes(c catalogueCall, failed []rc.FailedIndex, err error) error {
+	e, ok := errs.As(err)
+	if !ok || len(failed) == 0 {
+		return err
+	}
+	rows := make([]map[string]any, len(failed))
+	for i, f := range failed {
+		rows[i] = s.versionFailed(c, f.FailedDownload)
+		rows[i]["level"], rows[i]["retryAt"] = f.Level, f.RetryAt.UTC()
+	}
+	errs.WithExtension("failedIndexes", rows)(e)
+	return err
 }
 
 // verdictsRefused refuses a request that names no package, or not 1 to 50 versions.

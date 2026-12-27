@@ -12,14 +12,14 @@ import (
 )
 
 // A read of the index of an apk remote (remote-curation.md Q-CUR-297, R-APK-017): an Alpine or OpenWrt tree looks no name up, so the
-// catalogue answers from the rows of the indexes the remote stored (Q-APK-43); a lookup that finds nothing names the next directory the
-// remote names whose index is not stored (nextIndex, Q-CUR-301), whose read the screen starts and asks again when it is done. The read is
+// catalogue answers from the rows of the indexes the remote stored (Q-APK-43); a lookup that finds nothing names the directories the
+// remote names whose index is not stored (unreadIndexes, Q-CUR-301), whose reads the screen starts one after the other. The read is
 // a row of the download queue whose subject is the directory's path and whose version is empty; its run reads the directory's index
 // through the row's upstream, as a client's apk update reads it, and the fill writes its rows.
 //
 //	IndexLevel(["latest-stable","main","x86_64"]) or (["latest-stable/main/x86_64"]) ─▶ "latest-stable/main/x86_64"
 //	ReadIndex(subject) ─▶ APKINDEX.tar.gz, else Packages.adb, else packages.adb: the first the upstream has, verified and parsed by the fill
-//	nextIndex ─▶ Alpine: latest-stable/main/x86_64 ─▶ latest-stable/community/x86_64 ─▶ none
+//	unreadIndexes ─▶ Alpine: latest-stable/main/x86_64, latest-stable/community/x86_64, each until it is stored
 
 var _ formats.IndexReader = remoteAdapter{}
 
@@ -145,9 +145,9 @@ func (a remoteAdapter) indexDirs(ctx context.Context, u discover.Upstream) (dirs
 	return dirs, unread, nil
 }
 
-// nextIndex is what a lookup that found nothing says of the indexes (remote-curation.md Q-CUR-297, Q-CUR-301): whether the remote stored
-// any index, and the first directory it names whose index it has not stored, nil once every one is.
-func (a remoteAdapter) nextIndex(ctx context.Context, u discover.Upstream) (read bool, next []string, err error) {
+// unreadIndexes is what a lookup that found nothing says of the indexes (remote-curation.md Q-CUR-297, Q-CUR-301): whether the remote
+// stored any index, and the directories it names whose index it has not stored, in their order, nil once every one is.
+func (a remoteAdapter) unreadIndexes(ctx context.Context, u discover.Upstream) (read bool, levels [][]string, err error) {
 	dirs, unread, err := a.indexDirs(ctx, u)
 	if err != nil {
 		return false, nil, err
@@ -155,8 +155,8 @@ func (a remoteAdapter) nextIndex(ctx context.Context, u discover.Upstream) (read
 	read = len(unread) < len(dirs)
 	for _, d := range dirs {
 		if unread[d] {
-			return read, strings.Split(d, "/"), nil
+			levels = append(levels, strings.Split(d, "/"))
 		}
 	}
-	return read, nil, nil
+	return read, levels, nil
 }

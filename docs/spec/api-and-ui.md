@@ -45937,7 +45937,7 @@ asked for a package, not for an index.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The lookup's place shows the spinner with the sentence of what loads ("Reading the package index of stable from the upstream. It is read once; later lookups answer from it."), the row is read every 3 s, and the lookup is asked again in place when it is done; a failed or cancelled read says so with the failure's sentence and its technical details above the sentences of Q-UI-2389; a refused start is the failure's notice with **Try again**; a lookup opened from an address, and one whose read ended without the index, offer the read as the button "Read the package index of stable" under the sentences (chosen) | R-UI-217 and R-UI-213: the person sees what loads and the package without a reload; the act that waits says why; the button is where the answer is missing | A sentence and a button more per state |
+| (a) The lookup's place shows the spinner with the sentence of what loads ("Reading the package index of stable from the upstream. It is read once; later lookups answer from it."), the row is read every 3 s, and the lookup is asked again in place when it is done; a failed or cancelled read says so with the failure's sentence and its technical details above the sentences of Q-UI-2389 (a failed one beside a package found too, Q-UI-20610); a refused start is the failure's notice with **Try again**; a lookup opened from an address, and one whose read ended without the index, offer the read as the button "Read the package index of stable" under the sentences (chosen) | R-UI-217 and R-UI-213: the person sees what loads and the package without a reload; the act that waits says why; the button is where the answer is missing | A sentence and a button more per state |
 | (b) A toast "Reading the index…" and the sentences of Q-UI-2389 | No new block | The package does not appear by itself; a toast is not the place of the answer |
 
 **Choice:** (a). A read of the same level that already waits or runs (`409 already_queued`) is followed as if started here, without a
@@ -45969,10 +45969,11 @@ next call reads on ([remote-curation.md](remote-curation.md) Q-CUR-299).
 Status: **Decided by the development agent on 2026-12-19** (package LOOKUP-ROOTS) — it stands until the owner objects. Built:
 `childText` and `levelsOnly` of [remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts) and the button
 `upstream-index-read-again` of its template; `levelKindText` of
-[upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts); `readsDone`, `offersAgain` and `heldText` of
-[upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts); `readIndex` and `readFirstIndex` of
+[upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts); `readsDone` of
+[upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts), `heldText` of
+[failed-indexes.ts](../../web/src/app/features/repositories/upstream/failed-indexes.ts); `readIndex` and `readFirstIndex` of
 [upstream-actions.ts](../../web/src/app/features/repositories/upstream/upstream-actions.ts). Tests: the cases "R-CUR-007 R-UI-217 a
-lookup asked in the field reads the next level the miss names …", "R-CUR-007 a read that failed within the hour is shown …" and "R-CUR-018
+lookup asked in the field reads the next level the miss names …", "R-CUR-007 a level whose read failed within the hour is named …" and "R-CUR-018
 an RPM remote lists its roots …" of `remote-upstream.spec.ts`; the renders `repository-rpm-upstream-roots` and
 `repository-apk-upstream-directories`.
 
@@ -45987,8 +45988,8 @@ an RPM or apk remote had no levels, so a root or directory could be read only by
 
 **Choice:** (a). A lookup that read more than one level says which, "Quader has read the package indexes of 10 / BaseOS / x86_64 / os,
 10 / AppStream / x86_64 / os for this lookup."; while the next level's read runs, the loading names that level. A read that failed within
-the hour, answered `409 index_read_failed`, shows the failure as Q-UI-2391 does, then "A lookup starts this read again after 14:32; Try
-again starts it now." and the button **Try again**, which sends `again`; the tab's banner of a failed **Read the index** has its own
+the hour shows its failure, then "A lookup starts this read again after 14:32; Try again starts it now." and the button **Try again**,
+which sends `again`, while the lookup goes on to the next level (Q-UI-20610); the tab's banner of a failed **Read the index** has its own
 **Try again**. A level that lists levels and no package (the top of every format with levels) shows no empty table under them
 (`levelsOnly`): "This level lists no package." stood under the roots, each of which lists packages. **Applied in the spec:**
 [remote-curation.md](remote-curation.md) R-CUR-007, R-CUR-018.
@@ -49424,3 +49425,28 @@ text its name does not hold.
 **Repositories**, **Packages**, **Projects** and **Documentation** of the results page do not carry the mark; the tab **Files** does.
 
 **Applied in the spec:** R-UI-097, R-API-062.
+
+### Q-UI-20610 · A lookup names the levels it left out, and the tab reads a root or directory it does not list
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-44) — selected from the options below; it stands until the
+owner objects. Built: [failed-indexes.ts](../../web/src/app/features/repositories/upstream/failed-indexes.ts), `passed` of
+[upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts),
+[other-level.ts](../../web/src/app/features/repositories/upstream/other-level.ts). Tests: the cases R-CUR-007 and R-CUR-018 of
+`remote-upstream.spec.ts`; the renders `repository-rpm-upstream-roots` and `repository-apk-upstream-directories`.
+
+Context: a lookup goes on past a level whose read failed ([remote-curation.md](remote-curation.md) Q-CUR-9860), so its answer may miss
+what that level lists. And a root no preset names, such as Rocky's HighAvailability, could be read by a client or the API alone.
+
+| Question | Options | Choice |
+|---|---|---|
+| Where a level left out is named | **(a) one notice above the answer, a miss or a package, with each level's failure, when a lookup reads it again, and its own Try again**; (b) in the sentences of the miss alone, so a package found would hide that a newer build may stand in the level; (c) a toast, gone before it is read | (a) |
+| How a level the tab does not list is read | **(a) a disclosure under the levels, "Read another root" or "Read another directory", with one field and Read the index**; (b) the field open beside the levels, which few need; (c) a setting of the repository for further levels, a change of the configuration for one read | (a) |
+
+- The notice stands while the lookup reads on, beside a miss and beside the package found. A package opened from an address shows none:
+  the server names no levels beside a package.
+- **Try again** is offered to whoever may fill the repository, for one level at a time.
+- The field takes the path below the upstream's address; spaces and slashes around it are passed over. A path that is no root or directory
+  is refused at the field. The read is followed under the levels as any **Read the index**, and the level is listed once it is held.
+- Debian's levels are reached by their names already (Q-CUR-272), so its tab has no such field.
+
+**Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-007, R-CUR-018.

@@ -63,6 +63,14 @@ func (a *App) buildCatalogue() (*catalogue.Engine, error) {
 		},
 		Log: a.log.With("component", "upstream-catalogue"),
 	}
+	// The queue plans its bulks through this engine, so it is asked for at the call, not here.
+	o.FailedIndexes = func(ctx context.Context, repoID int64, levels []string) (map[string]remotecuration.FailedIndex, error) {
+		svc, err := a.downloads()
+		if err != nil || svc == nil {
+			return nil, err
+		}
+		return svc.FailedIndexes(ctx, repoID, levels)
+	}
 	if ls := part[limitsArea](a.parts).set; ls != nil {
 		o.RepoBudget = limiterBudget{ls.NewLimiter(LimiterCatalogueRepository, kv.ScopeCluster, float64(c.RequestsPerMinute)/60, c.RequestsPerMinute)}
 		o.PersonBudget = limiterBudget{ls.NewLimiter(LimiterCataloguePerson, kv.ScopeCluster, float64(c.RequestsPerMinutePerPerson)/60, c.RequestsPerMinutePerPerson)}

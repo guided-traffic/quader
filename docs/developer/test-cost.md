@@ -7918,3 +7918,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/uploads` | `TestR_STOR_118_AFillOfUnknownLengthAsksForRoomPartByPart` | 0.05 s | bodies of up to 48 bytes, parts of 16 | none measurable |
 
 No client, no integration and no end-to-end case. With 25 formats nothing grows: the engine knows no format.
+
+## 395. What a lookup that passes over a failed level adds (GAP-44, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/remotecuration/catalogue`, `internal/api/v1` | `TestR_CUR_007_ALookupPassesOverALevelWhoseReadFailedLately`, `TestR_CUR_007_AMissNamesTheLevelsItPassedOver` | under 10 ms each | a fake format of three levels | none measurable |
+| Unit, `internal/remotecuration/queue` | assertions in `TestR_CUR_011_AReadOfTheIndexThatFailedAnswersTheNextStartForAnHour` | none more | rows in memory | none measurable |
+| Unit, `web/` | two cases more in `remote-upstream.spec.ts` (a lookup past a failed level, a root read by its path), one rewritten | 0.13 s, 0.05 s and 0.08 s | canned answers | none measurable |
+| Integration, `rpmremote` | one lookup more in the subtest R-CUR-007 | milliseconds | the stub's index, under 2 KB | none measurable |
+| Renders | one picture more of each of the screens `repository-rpm-upstream-roots` and `repository-apk-upstream-directories` | about 1 s each | canned answers | none: the renders run in the lander's gate |
+
+No client and no end-to-end case. With 25 formats nothing grows: the rule is the engine's, and a format adds its levels to kit check 22.

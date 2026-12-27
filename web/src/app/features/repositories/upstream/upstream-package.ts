@@ -24,9 +24,9 @@ import { DistTags, tagsByVersion } from '../../../views/packages/dist-tags';
 import { Busy } from '../../../shared/ui/busy';
 import { Tooltip } from '../../../shared/ui/tooltip';
 import { formatWords, modelFacts, sizeCell } from './version-facts';
-import { formatTime } from '../../../shared/time-format';
 import { versionCommands } from '../../packages/package-links';
 import { downloadStateText, failureSentence } from '../downloads/download-words';
+import { FailedIndex, FailedIndexes, failedIndexesOf, firstReadLevel } from './failed-indexes';
 import { UpstreamActions } from './upstream-actions';
 import { UpstreamDocs } from './upstream-docs';
 import { LIVE_FAST_MS, LIVE_IDLE_MS, live } from '../../../core/live-refresh';
@@ -49,27 +49,15 @@ import { ValueTextView } from '../../../shared/value-list';
 import { NameGuide, SiteSearch, UpstreamNameShapes, UpstreamSiteLinks } from './name-guide';
 
 /**
- * The read of the index a lookup started (remote-curation.md Q-CUR-297, Q-CUR-301): the level the lookup named, its row once the server
- * answered the start, the end of the hour until which a lookup does not start a read that failed (`409 index_read_failed`), and the
- * refusal of the start.
+ * The read of the index a lookup started (remote-curation.md Q-CUR-297, Q-CUR-301): the name looked up, the level read, whether it is the
+ * person's **Try again**, its row once the server answered the start, and the refusal of the start.
  */
 export interface FirstRead {
+  readonly name: string;
   readonly level: string;
+  readonly again: boolean;
   readonly row: RemoteDownload | null;
-  readonly retryAt: string | null;
   readonly refused: ApiError | null;
-}
-
-/**
- * The level of a first read as a sentence names it: its parts joined by a slash with spaces (`10 / BaseOS / x86_64 / os`); null for the
- * top of an RPM tree (`.`), which is the upstream itself.
- */
-export function firstReadLevel(level: string): string | null {
-  if (level === '.') return null;
-  return level
-    .split('/')
-    .map((p) => decodeURIComponent(p))
-    .join(' / ');
 }
 
 /** The one act of a version's cache cell (R-CUR-024): it changes what the cell shows. */
@@ -101,6 +89,7 @@ export function groupedCount(n: number): string {
     DeprecationMark,
     DistTags,
     ErrorNotice,
+    FailedIndexes,
     MalwareMark,
     NoValue,
     RouterLink,
@@ -263,34 +252,42 @@ export class UpstreamPackageView {
   protected readonly readsDone = computed(() => (this.done().name === this.name() ? this.done().levels : []));
   /** Whoever may fill the repository as a client would, or manages it, may start the read (the server decides again). */
   protected readonly mayReadFirst = computed(() => this.actions.known() && (this.actions.mayFill() || this.actions.manager()));
+  /**
+   * The levels the lookup left out because their read failed (Q-CUR-9860), and the names it holds for: as the server named them with the
+   * miss, or as a read this view started ended. They stay beside the package found, whose answer names none, under its stored name too.
+   */
+  private readonly passed = signal<{ readonly names: readonly string[]; readonly levels: readonly FailedIndex[] }>({ names: [], levels: [] });
+  /** Those levels as the notice above the answer names them (Q-UI-20610): all but the one read again now. */
+  protected readonly failedIndexes = computed(() => {
+    const { names, levels } = this.passed();
+    if (!names.includes(this.name())) return [];
+    const reading = this.firstReading() ? this.firstRead()?.level : undefined;
+    return levels.filter((l) => l.level !== reading);
+  });
   /** The read is offered as a button: the lookup names a level, the caller may start it, and no start is on its way or was refused. */
-  protected readonly offerFirstRead = computed(() => {
-    const r = this.firstRead();
-    return this.firstIndex() !== null && this.mayReadFirst() && !this.firstReading() && !r?.refused;
-  });
-  /** The read offered is of the level whose last read failed: the button tries it again. */
-  protected readonly offersAgain = computed(() => {
-    const r = this.firstRead();
-    return r?.row?.state === 'failed' && r.level === this.firstIndex();
-  });
+  protected readonly offerFirstRead = computed(
+    () => this.firstIndex() !== null && this.mayReadFirst() && !this.firstReading() && !this.firstReadRefused(),
+  );
   protected readonly offerFirstReadText = computed(() => {
-    if (this.offersAgain()) return $localize`:@@upstream.lookup.first-read.again:Try again`;
     const level = firstReadLevel(this.firstIndex() ?? '.');
     return level === null
       ? $localize`:@@upstream.lookup.first-read.start-top:Read the upstream's package index`
       : $localize`:@@upstream.lookup.first-read.start:Read the package index of ${level}:level:`;
   });
-  /** The read this view started, followed in place until it ends (R-UI-213). */
-  protected readonly firstRead = signal<FirstRead | null>(null);
+  /** The last read this view started, for whichever name; `firstRead` is the one of the name shown. */
+  private readonly startedRead = signal<FirstRead | null>(null);
+  /** The read this view started for the name looked up, followed in place until it ends (R-UI-213). */
+  protected readonly firstRead = computed(() => (this.startedRead()?.name === this.name() ? this.startedRead() : null));
+  protected readonly firstReadRefused = computed(() => this.firstRead()?.refused ?? null);
   /** The lookups whose read this view started, as [name, level]: a lookup starts it once, and a read that failed is not started again by itself. */
   private readonly firstReadsStarted = new Set<string>();
   /**
-   * The start is on its way, the read waits or runs, or it is done and the lookup is asked again: the view says what loads (R-UI-217)
+   * The start is on its way, the read waits or runs, or it has ended and the lookup is asked again: the view says what loads (R-UI-217)
    * and reads the row fast.
    */
   protected readonly firstReading = computed(() => {
     const r = this.firstRead();
-    return !!r && r.refused === null && (r.row === null || downloadActive(r.row.state) || (r.row.state === 'done' && this.loading()));
+    return !!r && r.refused === null && r.row?.state !== 'cancelled';
   });
   protected readonly firstReadingText = computed(() => {
     const level = firstReadLevel(this.firstRead()?.level ?? '.');
@@ -298,85 +295,86 @@ export class UpstreamPackageView {
       ? $localize`:@@upstream.lookup.first-read.reading-top:Reading the upstream's package index. It is read once; later lookups answer from it.`
       : $localize`:@@upstream.lookup.first-read.reading:Reading the package index of ${level}:level: from the upstream. It is read once; later lookups answer from it.`;
   });
-  /** A read that ended without the index: the sentence, and the failure's facts where the row carries them. */
-  protected readonly firstReadEnd = computed(() => {
+  /** A read that was cancelled ended without the index; one that failed is among the levels left out. */
+  protected readonly firstReadCancelled = computed(() => {
     const r = this.firstRead();
-    if (!r?.row || (r.row.state !== 'failed' && r.row.state !== 'cancelled')) return null;
+    if (r?.row?.state !== 'cancelled') return null;
     const level = firstReadLevel(r.level);
-    if (r.row.state === 'cancelled') {
-      return {
-        text:
-          level === null
-            ? $localize`:@@upstream.lookup.first-read.cancelled-top:The read of the upstream's package index was cancelled.`
-            : $localize`:@@upstream.lookup.first-read.cancelled:The read of the package index of ${level}:level: was cancelled.`,
-        failure: null,
-      };
-    }
-    return {
-      text:
-        level === null
-          ? $localize`:@@upstream.lookup.first-read.failed-top:Reading the upstream's package index failed.`
-          : $localize`:@@upstream.lookup.first-read.failed:Reading the package index of ${level}:level: failed.`,
-      failure: r.row.failure ?? null,
-      // A read that failed within the hour is not started again by a lookup, here or in another view (Q-CUR-301): the time it is.
-      held: r.retryAt === null ? null : heldText(r.retryAt),
-    };
+    return level === null
+      ? $localize`:@@upstream.lookup.first-read.cancelled-top:The read of the upstream's package index was cancelled.`
+      : $localize`:@@upstream.lookup.first-read.cancelled:The read of the package index of ${level}:level: was cancelled.`;
   });
-  /** Why a read failed, in the screen's language from the failure's code (R-CUR-011); the server's own text is a technical detail. */
+  /** Why a version's download failed, in the screen's language from the failure's code (R-CUR-011). */
   protected readonly sentence = failureSentence;
 
   /**
-   * The read of the level the lookup named, started by the person's lookup or click for whoever may fill the repository as a client
-   * would or manages it (the server decides again): a row of the download queue charged to the caller, or the row of a read of that
-   * level that waits or runs.
+   * The read of a level, started by the person's lookup or click for whoever may fill the repository as a client would or manages it
+   * (the server decides again): a row of the download queue charged to the caller, or the row the server names instead, of a read of
+   * that level that waits or runs, or that failed within the hour.
    */
   private async startFirstRead(level: string, again = false): Promise<void> {
-    const key = JSON.stringify([this.name(), level]);
+    const name = this.name();
+    const key = JSON.stringify([name, level]);
     if (this.firstReadsStarted.has(key)) return;
     this.firstReadsStarted.add(key);
-    this.firstRead.set({ level, row: null, retryAt: null, refused: null });
+    const read: FirstRead = { name, level, again, row: null, refused: null };
+    this.startedRead.set(read);
     try {
-      const { row, retryAt } = await this.actions.readFirstIndex(level, again);
-      if (this.firstRead()?.level !== level) return;
-      this.firstRead.set({ level, row, retryAt, refused: null });
-      if (row.state === 'done') await this.firstReadDone();
+      const row = await this.actions.readFirstIndex(level, again);
+      if (this.startedRead() === read) await this.firstReadIs({ ...read, row });
     } catch (e) {
-      if (this.firstRead()?.level === level) this.firstRead.set({ level, row: null, retryAt: null, refused: asApiError(e) });
+      if (this.startedRead() === read) this.startedRead.set({ ...read, refused: asApiError(e) });
     }
   }
 
-  /** The row of a read that waits or runs, read again; once it is done, the lookup is asked again. */
+  /** The row of a read that waits or runs, read again. */
   private async followFirstRead(): Promise<void> {
     const before = this.firstRead();
     if (!before?.row || !downloadActive(before.row.state)) return;
     const row = await this.actions.readRow(before.row.id);
-    if (this.firstRead()?.row?.id !== row.id) return;
-    this.firstRead.set({ ...before, row });
-    if (row.state === 'done') await this.firstReadDone();
+    if (this.startedRead() === before) await this.firstReadIs({ ...before, row });
   }
 
   /**
-   * The index is read: the lookup is asked again and finds the package from it, names the next level not read, whose read the effect
-   * starts for a lookup the person asked (Q-CUR-301), or says that the indexes read do not list it.
+   * The read's row as last read. Once it has ended done or failed, the lookup is asked again: it finds the package, or names the next
+   * level not read, whose read the effect starts for a lookup the person asked (Q-CUR-301), with the levels it left out (Q-CUR-9860).
    */
-  private async firstReadDone(): Promise<void> {
-    const level = this.firstRead()?.level;
-    const name = this.name();
-    if (level !== undefined) {
-      const before = this.done().name === name ? this.done().levels : [];
+  private async firstReadIs(read: FirstRead & { readonly row: RemoteDownload }): Promise<void> {
+    this.startedRead.set(read);
+    const { name, level, row } = read;
+    if (row.state !== 'done' && row.state !== 'failed') return;
+    if (name !== this.name()) {
+      // Another name is looked up meanwhile: its own lookup answers from what was read.
+      this.startedRead.set(null);
+      return;
+    }
+    if (row.state === 'done') {
+      const before = this.readsDone();
       if (!before.includes(level)) this.done.set({ name, levels: [...before, level] });
     }
+    const failed = row.state === 'failed' ? [{ level, retryAt: null, failure: row.failure ?? null }] : [];
+    this.passed.update((p) => ({
+      names: p.names.includes(name) ? p.names : [name],
+      levels: [...(p.names.includes(name) ? p.levels.filter((l) => l.level !== level) : []), ...failed],
+    }));
     await this.load(name, this.appliedFilter(), true);
+    if (this.startedRead() === read) this.startedRead.set(null);
   }
 
-  /**
-   * The offered button, and **Try again** after a refused start or a failed read: the read of the level the lookup names, started by the
-   * person; a try again of a read that failed within the hour says so (`again`), which a lookup's own start never does (Q-CUR-301).
-   */
+  /** The offered button: the read of the level the lookup names, started by the person. */
   protected readFirstIndex(): void {
     const level = this.firstIndex();
-    if (level === null) return;
-    const again = this.offersAgain();
+    if (level !== null) this.readAgain(level, false);
+  }
+
+  /** **Try again** after a refused start: the same read. */
+  protected retryRefusedRead(): void {
+    const r = this.firstRead();
+    if (r) this.readAgain(r.level, r.again);
+  }
+
+  /** A read the person starts; **Try again** of a level left out says `again`, which a lookup's own start never does (Q-CUR-301). */
+  protected readAgain(level: string, again = true): void {
     this.firstReadsStarted.delete(JSON.stringify([this.name(), level]));
     void this.startFirstRead(level, again);
   }
@@ -453,7 +451,9 @@ export class UpstreamPackageView {
     // opened from an address offers it as a button, and a reader is told how an index is read.
     effect(() => {
       const level = this.firstIndex();
-      if (level !== null && this.asked() && this.mayReadFirst()) untracked(() => void this.startFirstRead(level));
+      // The miss shown is of the name looked up: a second name whose miss names the same level starts its own read of it.
+      const missed = this.passed().names.includes(this.name());
+      if (level !== null && missed && this.asked() && this.mayReadFirst()) untracked(() => void this.startFirstRead(level));
     });
     live({
       reload: async () => {
@@ -520,9 +520,15 @@ export class UpstreamPackageView {
       this.versions.update((vs) => (fresh ? page.versions : [...vs, ...page.versions.filter((v) => !vs.some((x) => x.version === v.version))]));
       this.next.set(page.done ? null : page.nextCursor);
       this.failure.set(null);
+      // The package found is named as stored: the levels its lookup left out stand beside it under that name too (Q-UI-20610).
+      this.passed.update((p) => (p.names.includes(name) && !p.names.includes(page.name) ? { ...p, names: [...p.names, page.name] } : p));
       void this.readVerdicts(name, page.versions, generation);
     } catch (e) {
-      if (generation === this.generation) this.failure.set(asApiError(e));
+      if (generation === this.generation) {
+        const failure = asApiError(e);
+        if (failure.problem?.code === 'catalogue_not_indexed') this.passed.set({ names: [name], levels: failedIndexesOf(failure.problem['failedIndexes']) });
+        this.failure.set(failure);
+      }
     } finally {
       if (generation === this.generation) this.loading.set(false);
     }
@@ -798,12 +804,6 @@ function firstReadDoneText(levels: readonly string[]): string {
     : $localize`:@@upstream.lookup.first-read.done:Quader has read the package index of ${name}:level: for this lookup.`;
 }
 
-/** When a lookup starts a read that failed again by itself (Q-CUR-301): the end of its hour, in the viewer's language. */
-function heldText(retryAt: string): string {
-  const at = formatTime(retryAt, { part: 'minutes' });
-  return $localize`:@@upstream.lookup.first-read.held:A lookup starts this read again after ${at}:time:; Try again starts it now.`;
-}
-
 /**
  * The sentence of a lookup's note, in the screen's language (R-UI-214, Q-UI-2142): `guarded`, the name is one the repository keeps away
  * from its upstream, so what it shows is what the repository holds (Q-CUR-280); `notAllowed`, a reader is not shown a package the rules
@@ -826,9 +826,9 @@ function notIndexedHowText(format: string): string {
     case 'deb':
       return $localize`:@@upstream.lookup.not-indexed.how-deb:An index is read when a client installs through this repository, or with Read the index beside a suite once this package is closed.`;
     case 'rpm':
-      return $localize`:@@upstream.lookup.not-indexed.how-rpm:An index is read when a client installs through this repository, or with Read the index beside a root once this package is closed.`;
+      return $localize`:@@upstream.lookup.not-indexed.how-rpm:An index is read when a client installs through this repository, or with Read the index beside a root once this package is closed; Read another root there takes one the tab does not list.`;
     case 'apk':
-      return $localize`:@@upstream.lookup.not-indexed.how-apk:An index is read when a client installs through this repository, or with Read the index beside a directory once this package is closed.`;
+      return $localize`:@@upstream.lookup.not-indexed.how-apk:An index is read when a client installs through this repository, or with Read the index beside a directory once this package is closed; Read another directory there takes one the tab does not list.`;
     default:
       return $localize`:@@upstream.lookup.not-indexed.how:An index is read when a client installs through this repository.`;
   }

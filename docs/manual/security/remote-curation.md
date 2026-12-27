@@ -69,7 +69,7 @@ Back to **Everything except what is blocked**, the allow rules stay.
 
 | Part | What it does |
 |---|---|
-| The line at the top | Names the mode; **Change** opens **Delivery**, **Rules** with their number opens the rules |
+| The line at the top | Names the mode; **Change** opens **Delivery**, **Rules** the rules |
 | **Search the upstream** | Asks the registry (npm, NuGet, Ansible Galaxy, Hugging Face, Cargo, Composer, RubyGems, pub, Conan, Docker Hub, Quay); Debian, RPM, Alpine, Helm, Conda and CRAN search their indexes, Debian's **Names only** names alone |
 | **Look up by exact name** | Opens one package by name, a pasted install command or its page: the only way on ghcr.io and GitLab and for a package a search withholds |
 | Levels | A Debian remote's suites and components; type an npm scope or a Docker Hub namespace to open it |
@@ -96,6 +96,7 @@ Terraform, Go, Maven, PyPI, Ollama, ghcr.io and GitLab answer no search, so the 
 | "The upstream has no package named …" | The registry lacks it: check the name on the site |
 | "The lookup does not read this name" | The name has none of the forms listed under it |
 | "Quader has not read a package index …" | Debian, RPM, Alpine: click **Read the package index of …**, or a client's install reads one |
+| "Reading the package index of … failed" | The lookup left that index out: **Try again** reads it |
 
 ### npm tags
 
@@ -116,14 +117,14 @@ Quader usually fetches and scans it at once, on your download budget; you see it
 
 | Control | What it does |
 |---|---|
-| **Requests** | Every open request with its notes, its refusals of clients and what the examination found; **Allow…** writes a rule if the upstream has the package; **Decline…** takes a reason and discards what was fetched |
+| **Requests** | Every open request with its notes, refused clients and examination; **Allow…** writes a rule if the upstream has the package; **Decline…** takes a reason and discards what was fetched |
 | A version's switch | On delivers the version. Quader writes a rule only where your choice differs from the package's, and removes it when you switch back |
 | The package's switch | Decides every version without a setting of its own, future ones included; asks before it resets those |
 | **Limit versions…** | Delivers a range: from a version on, up to one (**included** or **below it**), or between two |
 | **Rules** | The repository's rules and notes; adds a name-pattern rule, removes rules |
 
-Versions compare in the format's own order. A tag that names no version, such as an image's `latest`, lies outside every range:
-switch it on in its row if your clients pull it. Downloading ahead and keeping a package in sync are on
+Versions compare in the format's own order. A tag such as an image's `latest` lies outside every range:
+switch it on in its row if clients pull it. Downloading ahead and keeping in sync:
 [Downloads into a remote's cache](../administer/remote-downloads.md).
 
 ## What your client shows when the rules refuse

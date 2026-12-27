@@ -82,7 +82,8 @@ reads them one after the other until one lists the package, charged to you; one 
 | Alpine Linux, another address | `latest-stable/main/x86_64`, `latest-stable/community/x86_64` |
 | OpenWrt | the feeds `base`, `luci`, `packages`, `routing`, `telephony`, `video` of `releases/25.12.6/packages/x86_64`, then `releases/25.12.6/targets/x86/64/packages` |
 
-Another directory is read by a client's `apk update` through the remote; the tab lists it then.
+A directory that cannot be read is left out and named with the reason; **Try again** reads it. **Read another directory** reads one the
+tab does not list, such as `edge/testing/x86_64`, as a client's `apk update` through the remote does; the tab lists it then.
 
 ## The repository's settings
 

@@ -2,6 +2,7 @@ import { Injectable, computed, inject, resource, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { newIdempotencyKey } from '../../../api/client';
+import { ApiError } from '../../../api/problem';
 import { DeliveryRequestsApi } from '../../../api/delivery-requests-api';
 import { DeliveryRuleCounts, DeliveryRulesApi, DeliverySwitchResult } from '../../../api/delivery-rules-api';
 import { DeliveryDecision } from '../../../api/upstream-catalogue-api';
@@ -144,9 +145,9 @@ export class UpstreamActions {
   /**
    * **Read the index** of a level (formats/debian.md R-DEB-036, Q-CUR-270): one row of the queue, charged to the caller, that reads the
    * upstream's index of the level so that the search finds its packages. The row is returned, so the tab follows it in place; null
-   * when refused (said through the failure's toast).
+   * when refused: said through the failure's toast, or by `invalid` where the caller has a field to say a level that has no index at.
    */
-  async readIndex(path: readonly string[], again = false): Promise<RemoteDownload | null> {
+  async readIndex(path: readonly string[], again = false, invalid?: (e: ApiError) => void): Promise<RemoteDownload | null> {
     const section = path.map((p) => encodeURIComponent(p)).join('/');
     // A read of the level that waits or runs, or failed within the hour, is followed and shown as its own row (Q-CUR-301), not toasted.
     return this.run(`index ${section}`, async () => {
@@ -154,9 +155,12 @@ export class UpstreamActions {
         const body = { level: 'index' as const, section, ...(again ? { again } : {}) };
         return (await this.downloads.start(this.repository(), body, newIdempotencyKey())).download ?? null;
       } catch (e) {
-        const named = namedRow(e);
-        if (named) return named.row;
-        throw e;
+        const row = namedRow(e);
+        if (row) return row;
+        const refusal = asApiError(e);
+        if (!invalid || !refusal.fieldErrors.has('/section')) throw e;
+        invalid(refusal);
+        return null;
       }
     });
   }
@@ -164,20 +168,19 @@ export class UpstreamActions {
   /**
    * The read of the index a lookup starts (remote-curation.md Q-CUR-297, Q-CUR-301): one row of the queue, as **Read the index** starts
    * it, or the row the refusal names: a read of the same level that waits or runs (`409 already_queued`), or one that failed within the
-   * hour (`409 index_read_failed`, with the time a lookup starts it again). `again` is the person's **Try again** of such a failed read.
+   * hour (`409 index_read_failed`). `again` is the person's **Try again** of such a failed read.
    * Any other refusal is thrown, not toasted: the lookup says it in its place.
    */
-  async readFirstIndex(section: string, again = false): Promise<{ readonly row: RemoteDownload; readonly retryAt: string | null }> {
-    let started;
+  async readFirstIndex(section: string, again = false): Promise<RemoteDownload> {
     try {
-      started = await this.downloads.start(this.repository(), { level: 'index', section, ...(again ? { again } : {}) }, newIdempotencyKey());
+      const started = await this.downloads.start(this.repository(), { level: 'index', section, ...(again ? { again } : {}) }, newIdempotencyKey());
+      if (started.download) return started.download;
     } catch (e) {
-      const named = namedRow(e);
-      if (named) return named;
+      const row = namedRow(e);
+      if (row) return row;
       throw e;
     }
-    if (!started.download) throw new Error('The read of the index started no row.');
-    return { row: started.download, retryAt: null };
+    throw new Error('The read of the index started no row.');
   }
 
   /** The row of a read of the index again, as the tab follows it (R-UI-213). */
@@ -370,10 +373,10 @@ function ownSettingsText(own: number, allow: number, block: number): string {
 
 /**
  * The row a refusal of a read of the index names (Q-CUR-297, Q-CUR-301): `409 already_queued`, a read of the level that waits or runs,
- * and `409 index_read_failed`, one that failed within the hour, with the time a lookup starts it again; null for any other refusal.
+ * and `409 index_read_failed`, one that failed within the hour; null for any other refusal.
  */
-function namedRow(e: unknown): { readonly row: RemoteDownload; readonly retryAt: string | null } | null {
+function namedRow(e: unknown): RemoteDownload | null {
   const p = asApiError(e).problem;
   if ((p?.code !== 'already_queued' && p?.code !== 'index_read_failed') || typeof p['download'] !== 'object' || p['download'] === null) return null;
-  return { row: p['download'] as RemoteDownload, retryAt: p.code === 'index_read_failed' && typeof p['retryAt'] === 'string' ? p['retryAt'] : null };
+  return p['download'] as RemoteDownload;
 }

@@ -508,9 +508,12 @@ func (r *run) catalogueAbsent(ctx context.Context, cat formats.Catalogue, u *fak
 		failf("Package %s answers indexed %v and indexes read %v after %s was found, want both or neither", c.Absent, p.Indexed, p.IndexesRead,
 			c.Package)
 	default:
-		// The next level a miss names is one a read of the index takes (Q-CUR-297, Q-CUR-301).
-		if ir := formats.CapabilitiesOf(r.f).Remote.Index; len(p.NextIndex) > 0 && (ir == nil || !indexLevelOK(ir, p.NextIndex)) {
-			failf("Package %s names the next index %v, which is no level the format reads an index of", c.Absent, p.NextIndex)
+		// Every level a miss names is one a read of the index takes (Q-CUR-297, Q-CUR-301).
+		ir := formats.CapabilitiesOf(r.f).Remote.Index
+		for _, level := range p.UnreadIndexes {
+			if ir == nil || !indexLevelOK(ir, level) {
+				failf("Package %s names the unread index %v, which is no level the format reads an index of", c.Absent, level)
+			}
 		}
 	}
 }
@@ -611,8 +614,9 @@ func (r *run) catalogueTooLarge(ctx context.Context, cat formats.Catalogue, c Ca
 	}
 }
 
-// indexLevelOK says that the format reads an index of the level a miss names (Q-CUR-301).
+// indexLevelOK says that the format reads an index of the level a miss names (Q-CUR-301), under the name the levels API spells it by: a
+// lookup finds the failed read of a level by that name (Q-CUR-9860).
 func indexLevelOK(ir formats.IndexReader, level []string) bool {
-	_, ok := ir.IndexLevel(level)
-	return ok
+	subject, ok := ir.IndexLevel(level)
+	return ok && subject == discover.FormatLevel(discover.LevelRef{Path: level})
 }

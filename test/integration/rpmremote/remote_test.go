@@ -594,8 +594,9 @@ func (e *env) offlineNames(libfoo, libbar rpmstub.Package) {
 // read of the top finds no repomd.xml in the stub's tree and fails; the read of the stub's root takes its snapshot and parses its primary
 // in its run, one request each, and the lookup finds the package from the rows, again without a request; a second read asks for
 // repomd.xml again, as dnf makecache does (the stub knows no validators, so it sends it whole), and fetches and parses no primary anew.
-// A start of the failed top within the hour answers 409 index_read_failed with the failed row and starts nothing; with again it starts
-// a row (remote-curation.md Q-CUR-301). About 1 s, the stub's tree (repomd.xml and a primary of under 2 KB).
+// A start of the failed top within the hour answers 409 index_read_failed with the failed row and starts nothing, and a lookup passes over
+// it and names it; with again a start queues a row (remote-curation.md Q-CUR-301, Q-CUR-9860). About 1 s, the stub's tree (repomd.xml
+// and a primary of under 2 KB).
 func (e *env) readIndex(name string) {
 	t := e.t
 	t.Helper()
@@ -653,6 +654,19 @@ func (e *env) readIndex(name string) {
 	}
 	if n := e.stub.Counts().Total() - before; n != 0 {
 		t.Errorf("the refused read sent %d requests to the upstream, want none", n)
+	}
+	// The lookup passes over the failed top and names it: no other level is left to read (Q-CUR-9860).
+	if a := lookup(); a.Status != http.StatusNotFound {
+		t.Errorf("the lookup after the failed read: %d %s, want 404", a.Status, a.Body)
+	} else {
+		p := a.JSON(t)
+		levels, _ := p["failedIndexes"].([]any)
+		if p["index"] != nil || len(levels) != 1 {
+			t.Fatalf("the lookup after the failed read: %s, want no index and the failed top alone", a.Body)
+		}
+		if f, _ := levels[0].(map[string]any); f["level"] != "." || f["id"] != failed["id"] || f["retryAt"] == nil || f["failure"] == nil {
+			t.Errorf("the lookup after the failed read names %v, want the top with its row, its failure and retryAt", f)
+		}
 	}
 	if row := readAgain(".", true); row["state"] != "failed" || row["id"] == failed["id"] {
 		t.Errorf("Try again of the top: %v, want a row of its own that fails again", row)

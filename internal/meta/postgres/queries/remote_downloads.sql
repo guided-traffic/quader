@@ -59,6 +59,17 @@ SELECT to_jsonb(d.*)::text AS doc
  ORDER BY d.finished_at DESC
  LIMIT 1;
 
+-- name: RemoteDownloadFailedIndexes :many
+-- The newest failed read of the index of each level that finished after since, without the files of its probe: a lookup passes over such a
+-- level (remote-curation.md Q-CUR-9860). A level whose read waits or runs again is not failed: the lookup follows that read.
+SELECT DISTINCT ON (d.name) (to_jsonb(d.*) #- '{probe,files}')::text AS doc
+  FROM remote_download d
+ WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.state = 'failed' AND d.name = ANY(sqlc.arg(levels)::text[]) AND d.version = ''
+   AND (d.probe ->> 'index')::boolean AND d.finished_at > to_timestamp(sqlc.arg(since_us)::bigint / 1000000.0)
+   AND NOT EXISTS (SELECT 1 FROM remote_download a
+                    WHERE a.repo_id = d.repo_id AND a.name = d.name AND a.version = '' AND a.state IN ('waiting', 'running'))
+ ORDER BY d.name, d.finished_at DESC;
+
 -- name: RemoteDownloadDue :many
 -- The waiting rows of a repository whose next attempt came, in the order they run (R-CUR-011): a person's and a request's (and an
 -- allow's) before a bulk's and a probe's, then by creation. Locked, so that a concurrent start skips them.

@@ -59,7 +59,7 @@ The stage **Signature** of **Test connection**, for any other remote:
 
 | The upstream | **Upstream keys** (in **Advanced settings**) | The stage |
 |---|---|---|
-| signs its `repomd.xml` | empty | fails: the metadata would be checked by TLS alone. Where the upstream publishes its key, the stage shows it with fingerprint and date; compare the fingerprint with the vendor's, then **Use this key** puts it in the field and tests again. **Enter the keys yourself** opens the field |
+| signs its `repomd.xml` | empty | fails: the metadata would be checked by TLS alone. Where the upstream publishes its key, the stage shows it; compare its fingerprint with the vendor's, then **Use this key** puts it in the field and tests again. **Enter the keys yourself** opens the field |
 | signs its `repomd.xml` | a key that verifies it | passes and names the key |
 | signs nothing | empty | passes |
 
@@ -76,7 +76,7 @@ SQLite databases pass unread; the yum of Enterprise Linux 7 and older is not sup
 Beside packages it serves what `repomd.xml` names, key files, `.treeinfo` and `.discinfo`. Fetch others (boot images) through
 a [generic](files-remote-and-virtual.md) remote.
 
-A saved remote without **Upstream keys** whose upstream signs says so in its settings under **Upstream** once it fetched a folder's
+A saved remote without **Upstream keys** whose upstream signs says so in its settings under **Upstream** once it fetched
 metadata: **Test the connection** offers the key.
 Paste the vendor's key file as published: one valid key is enough, expired ones are passed over. Weak keys (RSA, DSA below 2048 bits)
 are refused.
@@ -84,18 +84,19 @@ are refused.
 Have all its keys expired, look for a newer file. Only for an archive that no longer changes, switch on
 **Accept signatures of expired keys**: they verify what they signed while valid.
 
-The tab **Upstream** lists the folders a lookup reads (a preset's, such as Rocky's BaseOS, AppStream, CRB and extras, else the address),
-**Read the index** beside each unread one. A typed lookup reads them in turn until one lists the package, charged to you.
+The tab **Upstream** lists the folders a lookup reads (a preset's, else the address), **Read the index** beside each unread one. A
+typed lookup reads them in turn until one lists the package, charged to you, and names a folder that failed; **Try again** reads it.
+**Read another root** takes a path such as `10/HighAvailability/x86_64/os`.
 
 **Upload package** on a local repository's page asks for the file and the folder, offers the known ones and refuses one above the
-depth before sending. **Indexes** in the settings lists each folder's state and offers **Rebuild all indexes**.
+depth. **Indexes** in the settings lists each folder's state and offers **Rebuild all indexes**.
 
 ## A version's page
 
 | Tab | What it shows |
 |---|---|
 | **Files** | each `.rpm` with its folder; source packages too |
-| **Details** | the description; **Dependencies**, the requirements and provides of the package it is described by, named with its architecture; the five newest changelog entries; **Package details** with the architectures, the build time, the source package, the installed size, vendor, packager and group |
+| **Details** | the description; **Dependencies**, the requirements and provides of the package it is described by, named with its architecture; the five newest changelog entries; **Package details** with architectures, build time, source package, installed size, vendor, packager and group |
 | **Signatures** | the package's header signature and the key that made it: **Verified · public** for a package of Rocky Linux, AlmaLinux 9 and 10, CentOS Stream, openSUSE Tumbleweed and Leap; a remote's own **Upstream keys** match a signature and trust no signer |
 
 A remote's version shows name and files, not details. A package Quader cannot read is listed by its file name, with the

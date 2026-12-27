@@ -657,7 +657,7 @@ Priority: **P1** · Covers: ART-044
       Readme                  *Readme // a README the lookup read anyway (npm), handed to the README call
       Indexed                 bool    // answered from the indexes Quader read, as the upstream looks no name up (Q-CUR-287)
       IndexesRead             bool    // with Indexed: Quader holds an index of the upstream at all
-      NextIndex               []string // with Indexed and not Found: the next level the remote names whose index is not read (Q-CUR-301)
+      UnreadIndexes           [][]string // with Indexed and not Found: the levels the remote names whose index is not read, in its order (Q-CUR-301, Q-CUR-9860)
   }
   var ErrDocumentRefused error // a document the upstream refused with 401 or 403 (a gated model's refs, Q-CUR-294)
 
@@ -689,9 +689,9 @@ Priority: **P1** · Covers: ART-044
     P -- found --> K["the package; the version<br/>asked filters (Q-CUR-288)"]
     P -- "not found" --> N["404 catalogue_not_found"]
     P -- "not in the indexes read" --> I["404 catalogue_not_indexed<br/>(Q-CUR-287)"]
-    I -- "index names the next unread level" --> F["the person's lookup reads that index,<br/>one from an address offers it:<br/>a queue row (Q-CUR-297, Q-CUR-301)"]
+    I -- "index names the next unread level,<br/>failedIndexes those passed over" --> F["the person's lookup reads that index,<br/>one from an address offers it:<br/>a queue row (Q-CUR-297, Q-CUR-301)"]
     F -- done --> P
-    F -- "failed within the hour" --> X["409 index_read_failed:<br/>the failure and Try again"]
+    F -- "failed: the level is passed over<br/>and named beside the answer (Q-CUR-9860)" --> P
   ```
 
   | What failed | The rule | Decision |
@@ -699,7 +699,7 @@ Priority: **P1** · Covers: ART-044
   | A copied install command, a provider page's address, a build file's line, `name@version` | the format reads the name it holds, and the version it names, before the guard and before any request | [Q-CUR-286](#q-cur-286--a-lookup-reads-what-a-person-copies-as-the-name-it-holds) |
   | The version in the text was dropped | the first page shows the versions it matches, as a filter typed in the field | [Q-CUR-288](#q-cur-288--the-version-a-lookups-text-names-filters-its-first-page) |
   | A name in another case (`React`, `Prometheus`, `qwen/qwen2.5-0.5b-instruct`) | the package of the case the ecosystem gives names in, and the upstream's own spelling | [Q-CUR-295](#q-cur-295--a-name-typed-in-another-case-finds-the-package-of-the-case-the-ecosystem-uses) |
-  | Debian, RPM and apk said "no package named" for every package before a client read an index | `404 catalogue_not_indexed`, which says whether an index was read and names the next level the remote names whose index is not read; a lookup the person asks with the tab's field reads it at once for whoever may fill the repository, one opened from an address offers it as a button, and the screen asks the lookup again, level after level, until one lists the name | [Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read), [Q-CUR-297](#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs), [Q-CUR-298](#q-cur-298--a-first-read-takes-the-level-the-remote-names-first), [Q-CUR-301](#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name) |
+  | Debian, RPM and apk said "no package named" for every package before a client read an index | `404 catalogue_not_indexed`, which says whether an index was read and names the next level the remote names whose index is not read; a lookup the person asks with the tab's field reads it at once for whoever may fill the repository, one opened from an address offers it as a button, and the screen asks the lookup again, level after level, until one lists the name; a level whose read failed within the hour is passed over and named with its failure | [Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read), [Q-CUR-297](#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs), [Q-CUR-298](#q-cur-298--a-first-read-takes-the-level-the-remote-names-first), [Q-CUR-301](#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name), [Q-CUR-9860](#q-cur-9860--a-lookup-passes-over-a-level-whose-read-failed-lately-and-names-it) |
   | A format read only what a client had stored (Helm), a reader refused a valid answer (the Gradle Plugin Portal), a gated model's refs answered `401` (Hugging Face) | the format reads the upstream's answer itself | [Q-CUR-289](#q-cur-289--helm-reads-a-charts-part-of-an-index-no-client-has-read) and [Q-CUR-296](#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed), [Q-CUR-290](#q-cur-290--an-xml-document-declared-us-ascii-is-read-when-its-bytes-are-ascii), [Q-CUR-294](#q-cur-294--a-gated-model-is-shown-by-its-head-where-its-refs-are-refused) |
   | A name the ecosystem completes (a Go package's path, a provider type without a namespace, a Galaxy role) | the format completes it as its client does | [Q-CUR-291](#q-cur-291--a-go-packages-path-finds-its-module), [Q-CUR-292](#q-cur-292--a-terraform-provider-type-alone-is-hashicorps), [Q-CUR-293](#q-cur-293--a-galaxy-role-is-found-by-its-name) |
 
@@ -751,7 +751,10 @@ Acceptance criteria:
   the next level a miss names after a read, and the levels the tab lists with which are read,
   `TestR_CUR_007_AnRPMMissNamesTheNextRootNotRead`, `TestR_CUR_007_AnRPMRemoteListsItsRootsAndWhichAreRead`,
   `TestR_CUR_007_AnApkMissNamesTheNextDirectoryNotRead`; kit check 22 holds `Indexed` and `IndexesRead` together once the case's package
-  was found, and a `NextIndex` to a level the format's `IndexReader` takes); npm's case
+  was found, and each of `UnreadIndexes` to a level the format's `IndexReader` takes under the name the lookup gives it); a level whose
+  read failed is passed over and named, the answer names no next level once every other is read, and without a failure nothing is named
+  (`TestR_CUR_007_ALookupPassesOverALevelWhoseReadFailedLately`; with the failure in the caller's words
+  `TestR_CUR_007_AMissNamesTheLevelsItPassedOver` in `internal/api/v1`); npm's case
   (`TestR_CUR_007_AnNpmLookupOfANameInUpperCaseFindsTheLowerCasePackage`); Helm's chart on a fresh remote
   (`TestR_CUR_007_AFirstLookupOfAHelmRemoteReadsTheChartFromTheUpstreamsIndex`, `TestR_CUR_008_AHelmRemoteThatStoresNoIndexKeepsTheUpstreamsIndex`); the
   Gradle Plugin Portal's document (`TestR_CUR_007_AGradlePluginsDocumentDeclaredUSASCIIIsRead`); Go's package path
@@ -762,20 +765,23 @@ Acceptance criteria:
   wired with is the registered view adapter's for Maven, PyPI, Cargo, Composer, Helm, Go and Terraform as their upstreams spell versions
   (`TestR_CUR_007_APreReleaseIsFlaggedByTheFormatsOwnRule` in `internal/app`). Web unit (`upstream-prerelease.spec.ts`, about 0.1 s): a
   version flagged so carries the badge **Pre-release**.
-- Web unit (`remote-upstream.spec.ts`, six cases, about 5 s): the sentence of a name no index lists, for Debian with Read the index and
+- Web unit (`remote-upstream.spec.ts`, eight cases, about 5 s): the sentence of a name no index lists, for Debian with Read the index and
   for RPM; a first lookup asked with the field that names a level starts its read once, shows what loads and finds the package when the
   row is done; one opened from an address starts nothing and offers the read, a read of that level already queued is followed without a
   toast, a failed one says why beside the lookup and is offered again as **Try again**, and a reader is offered none; a lookup reads the
-  next level its miss names until the package is found and says which it read; a read that failed within the hour is shown with its
-  failure and **Try again**, which sends `again`; an RPM remote lists its roots with which are read (Q-CUR-301, Q-UI-2394).
+  next level its miss names until the package is found and says which it read; a read that fails on the way does not end the lookup, and
+  the level stands with its failure and **Try again**, which sends `again`, beside the package found and beside a miss (Q-CUR-9860); an
+  RPM remote lists its roots with which are read (Q-CUR-301, Q-UI-2394), and reads one it does not list, entered by its path, whose
+  refusal stands at the field (Q-UI-20610).
 - Integration (`test/integration/debremote`, `rpmremote`, `apkremote`, each against its counting stub in process, about 1 s past the
   stack, indexes of under 2 KB): the lookup before a read asks the upstream nothing and names the level, the read of that level fetches
   its index once and the lookup then finds the package without a request
   (`TestR_DEB_036_R_CUR_007_ReadTheIndexMakesTheLongDescriptionsSearchableAndALookupFindsThePackage`, the subtests R-CUR-007 of
   `TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRowsVouchFor` and
   `TestR_APK_015_R_APK_016_ARemoteStoresWhatItsKeysAndIndexesVouchFor`); an RPM read of a level that holds no `repomd.xml` fails, a start
-  of it within the hour answers `409 index_read_failed` with that row and asks the upstream nothing, `again` starts a row of its own
-  (Q-CUR-301, the query `RemoteDownloadLastFailed` against PostgreSQL), and a second read parses nothing anew.
+  of it within the hour answers `409 index_read_failed` with that row and asks the upstream nothing, the lookup passes the level over and
+  names it with that row (Q-CUR-9860), `again` starts a row of its own (Q-CUR-301; the queries `RemoteDownloadLastFailed` and
+  `RemoteDownloadFailedIndexes` against PostgreSQL), and a second read parses nothing anew.
 
 ### R-CUR-008 · The catalogue's calls: no cache fill, a budget of their own, short caching, bounds
 Priority: **P1** · Covers: ART-044
@@ -912,7 +918,7 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
 | `upstream` | the capabilities (R-CUR-007, with `guide` and `sites` of R-CUR-029) for this repository, the mode, the counts of rules, open requests (for those who may see them) and of the queue by state, and `"hosts"`; a remote of a format without package names answers `search: none` and no levels without asking its upstream ([api-and-ui.md](api-and-ui.md) Q-UI-2014) |
 | `upstream/search?q=&namesOnly=&level=&cursor=&limit=` | a page of hits; `400 catalogue_not_offered` where the capability is `none` |
 | `upstream/levels?level=&cursor=&limit=` | a page of a level (`level` is the path joined by `/`, each part URL-encoded); `unknown` when the upstream does not have it: `upstream` (the preset's display name; else the URL's host to who manages the repository or reads its configuration, `null` to any other reader, [Q-CUR-332](#q-cur-332--the-tab-upstream-names-an-upstream-that-is-no-preset-as-a-failure-does)), `rule`, `forbidden`, `suggestion` (Q-CUR-165); `note: guarded` where the guard withheld the level (R-CUR-008) |
-| `upstream/package?name=&cursor=&limit=&filter=` | the package and a page of its versions; `name` is the name the rules, the requests and the downloads use, `displayName` the name a person knows where it differs, else `null` (a Galaxy role's `<owner>.<name>` beside `role/<id>`, [Q-ANS-169](formats/ansible.md#q-ans-169--the-tab-upstream-names-a-role-by-its-owner-and-name-and-the-rules-keep-its-id)); `filter` keeps the versions whose text or whose tag's name holds it, over the whole list ([Q-CUR-182](#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag)); `note`: `guarded` (R-CUR-008), `notAllowed` (a reader's lookup of a package mode `onlyAllowed` does not deliver: its name and state, no version, nothing asked of the upstream), else `null`; `404 catalogue_not_found` when the upstream does not have it; `404 catalogue_not_indexed` with `indexesRead` when no index Quader read of an upstream that looks no name up lists it ([Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read)), and while none is read `index`, the level a first read of the index takes ([Q-CUR-297](#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs)); `422 validation_failed` on `/name` for a name of no shape the format reads ([R-CUR-029](#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)); `name` may be a copied command or a page's address, read as the package it names, and `askedVersion` is the version it named, which filters a first page asked without `filter` or `cursor` ([Q-CUR-288](#q-cur-288--the-version-a-lookups-text-names-filters-its-first-page)) |
+| `upstream/package?name=&cursor=&limit=&filter=` | the package and a page of its versions; `name` is the name the rules, the requests and the downloads use, `displayName` the name a person knows where it differs, else `null` (a Galaxy role's `<owner>.<name>` beside `role/<id>`, [Q-ANS-169](formats/ansible.md#q-ans-169--the-tab-upstream-names-a-role-by-its-owner-and-name-and-the-rules-keep-its-id)); `filter` keeps the versions whose text or whose tag's name holds it, over the whole list ([Q-CUR-182](#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag)); `note`: `guarded` (R-CUR-008), `notAllowed` (a reader's lookup of a package mode `onlyAllowed` does not deliver: its name and state, no version, nothing asked of the upstream), else `null`; `404 catalogue_not_found` when the upstream does not have it; `404 catalogue_not_indexed` with `indexesRead` when no index Quader read of an upstream that looks no name up lists it ([Q-CUR-287](#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read)), `index`, the next level whose index is not read ([Q-CUR-301](#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name)), and `failedIndexes`, the levels passed over because their read failed within the hour, each with `level`, `retryAt`, the row's `id`, `at` and `failure` ([Q-CUR-9860](#q-cur-9860--a-lookup-passes-over-a-level-whose-read-failed-lately-and-names-it)); `422 validation_failed` on `/name` for a name of no shape the format reads ([R-CUR-029](#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)); `name` may be a copied command or a page's address, read as the package it names, and `askedVersion` is the version it named, which filters a first page asked without `filter` or `cursor` ([Q-CUR-288](#q-cur-288--the-version-a-lookups-text-names-filters-its-first-page)) |
 | `upstream/readme?name=&version=` | the README of a version of the package, read through and not stored, rendered and sanitized, or why there is none (`none`, `unreachable` with the host, `limited` with `until`); asked after the wiki check, `404` for a reader who may not read the wiki; `422 not_applicable` for a format whose packages carry none ([R-CUR-028](#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored)) |
 | `upstream/vulnerabilities` (`POST`, `{"name", "versions": [≤ 50]}`) | the vulnerability verdict of each version that is not stored, computed as the miss gate computes it (`Evaluator.EvaluateMiss`, nothing written, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-015); a format the vulnerability scanning does not cover answers `"notCovered": true` (R-CUR-014) |
 
@@ -988,7 +994,8 @@ Priority: **P1** · Covers: RMT-027
   a suite, its component or an architecture of it; RPM's a repository's root (`.` the top of the tree); apk's a directory of an
   architecture ([Q-CUR-298](#q-cur-298--a-first-read-takes-the-level-the-remote-names-first)). A lookup the person asks that no read
   index answers starts the read of the next level the remote names at once on the screen; one opened from an address offers it
-  ([Q-CUR-297](#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs), [Q-CUR-301](#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name)). A read of a
+  ([Q-CUR-297](#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs), [Q-CUR-301](#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name)). A level whose
+  read failed holds no later one: the lookup passes it over and names it ([Q-CUR-9860](#q-cur-9860--a-lookup-passes-over-a-level-whose-read-failed-lately-and-names-it)). A read of a
   level that failed within the hour answers `409 index_read_failed` with that row and `retryAt`, unless the body says `"again": true`. A package's bulk is expanded through the catalogue's `Package`, a section's through its
   `Children` and `Package`, on the hosts the tab Upstream's catalogue reaches (a preset's catalogue hosts among them,
   [Q-CUR-167](#q-cur-167--a-bulks-expansion-reaches-the-hosts-the-catalogue-reaches-a-rows-fetch-reaches-no-more)), with the bulk's bounds ([Q-CUR-65](#q-cur-65--a-bulk-and-a-preview-read-the-catalogue-a-preview-is-one-page-of-the-bulks-bound),
@@ -5582,8 +5589,8 @@ every package (`curl`, `bash`, `htop`) answered "The upstream has no package nam
 **Choice:** (a). **Applied in the spec:** R-CUR-007, R-CUR-009, R-CUR-029; [api-and-ui.md](api-and-ui.md) Q-UI-2389. Option (b) is
 taken in part by [Q-CUR-297](#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs) (the owner's
 "… dass sie einfach funktioniert", 2026-12-18): not by the lookup, but by a row of the download queue the screen starts, charged to the
-person, of the next level the remote names (Q-CUR-301). What a lookup still does not read of an RPM or apk remote:
-[H-4260](#h-4260--a-lookup-on-an-rpm-or-apk-remote-reads-only-the-roots-or-directories-the-remote-names).
+person, of the next level the remote names (Q-CUR-301). A root or directory of an RPM or apk remote that the remote does not name is read
+from the tab, by its path (Q-UI-20610).
 
 ### Q-CUR-288 · The version a lookup's text names filters its first page
 
@@ -5743,7 +5750,7 @@ spec:** R-CUR-007, R-CUR-008; [formats/helm.md](formats/helm.md) R-HELM-014.
 ### Q-CUR-297 · A first lookup on a remote whose indexes Quader reads reads the index it needs
 
 Status: **Decided by the development agent on 2026-12-19** (package INDEX-ON-DEMAND) — it stands until the owner objects. Built:
-`PackageInfo.NextIndex` ([catalogue.go](../../internal/mirror/discover/catalogue.go); it was `FirstIndex` until Q-CUR-301), the extension `index` of `notIndexed` and the
+`PackageInfo.UnreadIndexes` ([catalogue.go](../../internal/mirror/discover/catalogue.go); one level until Q-CUR-9860), the extension `index` of `notIndexed` and the
 miss that is never kept (`readsSoon`) in the engine ([catalogue.go](../../internal/remotecuration/catalogue/catalogue.go)),
 `formats.IndexReader` of RPM ([read_index.go](../../internal/formats/rpm/read_index.go), `ReadRemoteRoot` of
 [remote_parse.go](../../internal/formatdata/rpm/remote_parse.go)) and apk ([read_index.go](../../internal/formats/apk/read_index.go)),
@@ -5785,7 +5792,7 @@ lookup now makes Quader fetch is on the security page
 **Applied in the spec:** R-CUR-007, R-CUR-008, R-CUR-009, R-CUR-010; [formats/debian.md](formats/debian.md) R-DEB-036,
 [formats/rpm.md](formats/rpm.md) R-RPM-016, [formats/alpine.md](formats/alpine.md) R-APK-017; [api-and-ui.md](api-and-ui.md) Q-UI-2391;
 [decisions.md](../decisions.md) ADR-755 (the contract's new field). **Revised by** [Q-CUR-301](#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name): the miss names the next unread level
-also once an index is read (`NextIndex` replaces `FirstIndex`, ADR-760), and a failed read answers `409` within the hour.
+also once an index is read, and a failed read answers `409` within the hour.
 
 ### Q-CUR-298 · A first read takes the level the remote names first
 
@@ -5808,18 +5815,18 @@ would fetch an index per level, each up to megabytes; the person has not said wh
 | Format | The first level | Others |
 |---|---|---|
 | Debian | the first of `deb.mirror.suites`; else Debian's `stable`, its security archive's `stable-security`, Ubuntu's LTS release (`noble`, `noble-security`, the ports `noble`); an archive of no preset without mirror suites names none, as its suites are not listed. The suite's read takes `deb.mirror`'s components and architectures (by default `main`, `amd64`, with `all` and `Translation-en`) | **Read the index** of the tab at any suite, component or architecture (Q-CUR-270), a client's `apt update` |
-| RPM | the root of the preset's probe (Rocky and Alma `10/BaseOS/x86_64/os`, CentOS Stream `10-stream/BaseOS/x86_64/os`, Fedora `development/rawhide/Everything/x86_64/os`, EPEL `10/Everything/x86_64`, openSUSE `tumbleweed/repo/oss`); a URL of no preset is a root itself, the level `.` ([Q-CUR-302](#q-cur-302--a-url-of-no-preset-names-its-top-as-a-root)) | the preset's other roots, one after the other ([Q-CUR-301](#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name), [formats/rpm.md](formats/rpm.md) Q-RPM-101); **Read the index** beside a root of the tab; a client's `dnf makecache` |
-| apk | the first of `apk.mirror.directories`; else the directory of the preset's probe (OpenWrt `releases/25.12.6/packages/x86_64/base`), else Alpine's `latest-stable/main/x86_64` | the other directories so named, one after the other (Q-CUR-301, [formats/alpine.md](formats/alpine.md) Q-APK-77); **Read the index** beside a directory of the tab; a client's `apk update` |
+| RPM | the root of the preset's probe (Rocky and Alma `10/BaseOS/x86_64/os`, CentOS Stream `10-stream/BaseOS/x86_64/os`, Fedora `development/rawhide/Everything/x86_64/os`, EPEL `10/Everything/x86_64`, openSUSE `tumbleweed/repo/oss`); a URL of no preset is a root itself, the level `.` ([Q-CUR-302](#q-cur-302--a-url-of-no-preset-names-its-top-as-a-root)) | the preset's other roots, one after the other ([Q-CUR-301](#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name), [formats/rpm.md](formats/rpm.md) Q-RPM-101); **Read the index** beside a root of the tab, or of any other root by its path (Q-UI-20610); a client's `dnf makecache` |
+| apk | the first of `apk.mirror.directories`; else the directory of the preset's probe (OpenWrt `releases/25.12.6/packages/x86_64/base`), else Alpine's `latest-stable/main/x86_64` | the other directories so named, one after the other (Q-CUR-301, [formats/alpine.md](formats/alpine.md) Q-APK-77); **Read the index** beside a directory of the tab, or of any other directory by its path (Q-UI-20610); a client's `apk update` |
 
 A lookup after a read that did not list the name says which index was read for it and that another level may list it
 (Q-UI-2391). **Applied in the spec:** R-CUR-007, R-CUR-010; the format pages of Q-CUR-297. The levels after the first: [Q-CUR-301](#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name);
-what a lookup still does not read: [H-4260](#h-4260--a-lookup-on-an-rpm-or-apk-remote-reads-only-the-roots-or-directories-the-remote-names).
+a level the remote does not name: Q-UI-20610 of [api-and-ui.md](api-and-ui.md).
 
 ### Q-CUR-301 · A lookup reads the remote's levels one after the other until one lists the name
 
 Status: **Decided by the development agent on 2026-12-19** (package LOOKUP-ROOTS) — it stands until the owner objects. Built:
-`PackageInfo.NextIndex` ([catalogue.go](../../internal/mirror/discover/catalogue.go)); `nextIndex`, `indexRoots` and `presetIndexRoots` of
-RPM ([read_index.go](../../internal/formats/rpm/read_index.go)), `nextIndex`, `indexDirs` and `presetIndexDirs` of apk
+`PackageInfo.UnreadIndexes` ([catalogue.go](../../internal/mirror/discover/catalogue.go)); `unreadIndexes`, `indexRoots` and `presetIndexRoots` of
+RPM ([read_index.go](../../internal/formats/rpm/read_index.go)), `unreadIndexes`, `indexDirs` and `presetIndexDirs` of apk
 ([read_index.go](../../internal/formats/apk/read_index.go)); `IndexFailureHold` and `IndexFailedError` of the queue
 ([queue.go](../../internal/remotecuration/queue/queue.go), `add` of [service.go](../../internal/remotecuration/queue/service.go)); the
 body's `again` ([remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go)). Tests:
@@ -5858,7 +5865,7 @@ one, so neither a lookup nor a reload fetches it again. `"again": true` in the b
 person's own act, allowed to whoever may start the read and charged as a start; a lookup never sends it. One hour is the period after
 which an upstream that answered `404` or a key that did not verify is worth asking again without anyone's act; a shorter one brings back
 H-4265's repeated fetches, a longer one leaves an upstream fixed meanwhile unread for longer than a person waits for a lookup. The
-level that failed holds the levels after it as long ([H-4273](#h-4273--a-level-whose-read-failed-holds-a-lookups-later-levels-for-an-hour)).
+levels after it are not held: a lookup passes the failed one over and names it ([Q-CUR-9860](#q-cur-9860--a-lookup-passes-over-a-level-whose-read-failed-lately-and-names-it)).
 
 ```mermaid
 sequenceDiagram
@@ -7389,6 +7396,45 @@ Code: `KeepsPackage` of [searchguard.go](../../internal/formats/searchguard/sear
 Conda and RubyGems by the areas `condavirtual` and `rubygemsvirtual` (integration), where the local member claims a prefix beside a name
 the remote serves.
 
+### Q-CUR-9860 · A lookup passes over a level whose read failed lately and names it
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-44) — selected from the options below; it stands until the owner
+objects.
+
+Context: a miss named the first level whose index is not read (Q-CUR-301). While that level's read had failed within the hour, every
+lookup named it again, so a package of a later level was not found: where an upstream serves `CRB` with an error, `extras` was not read. Which
+level failed is known to the queue alone, the format knows what is read.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The format names every unread level in the remote's order; the engine leaves out those whose read failed within the hour, answers the next one as `index` and the ones left out as `failedIndexes` (chosen)** | One rule for every format; an API client gets the same answer as the screen; one query per miss, none for a package found | The contract's field changes its form |
+| (b) The view goes on by itself to the level after the failed one | No change of the server | The view does not know the later levels; each client would need the rule |
+| (c) A failed level counts as read for the hour | Small | The answer would say that no index lists the name, and not that one is missing |
+
+**Choice:** (a).
+
+```mermaid
+flowchart LR
+  F["the format: unread levels<br/>in the remote's order"] --> E{"the engine: did its read<br/>fail within the hour?"}
+  Q["the queue: the newest failed row<br/>of each level"] --> E
+  E -- no --> I["index: the first of these"]
+  E -- yes --> X["failedIndexes: level, retryAt,<br/>the row and its failure"]
+```
+
+- A level with a row that waits or runs is not passed over: `index` names it, and the start answers `409 already_queued` with the row.
+- The hour is `IndexFailureHold`, the same as a start's `409 index_read_failed`; after it the level is `index` again.
+- The failure is drawn by the caller's rights as in the queue: who may not read an address or the upstream's words does not get them here.
+- A package found carries no `failedIndexes`: the answer does not say what other levels hold. The view that ran the reads keeps the levels
+  its lookup left out and names them beside the package ([api-and-ui.md](api-and-ui.md) Q-UI-20610).
+- Debian names one suite (Q-CUR-298): when its read failed, the answer names it in `failedIndexes` and no next level.
+
+**Applied in the spec:** R-CUR-007, R-CUR-009, R-CUR-010; [decisions.md](../decisions.md) ADR-931.
+Code: `passOver` of [catalogue.go](../../internal/remotecuration/catalogue/catalogue.go), `FailedIndexes` of
+[service.go](../../internal/remotecuration/queue/service.go), `withFailedIndexes` of
+[upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go). Tests:
+`TestR_CUR_007_ALookupPassesOverALevelWhoseReadFailedLately`, `TestR_CUR_007_AMissNamesTheLevelsItPassedOver`,
+`TestR_CUR_011_AReadOfTheIndexThatFailedAnswersTheNextStartForAnHour` (unit), the subtest R-CUR-007 of the area `rpmremote` (integration).
+
 ## What this does not cover
 
 - [H-1720](../security/remote-curation.md#h-1720--a-search-tells-the-upstreams-operator-what-people-look-for) to
@@ -7422,30 +7468,9 @@ the remote serves.
 - The conditions of a curation policy and their wizard (SEC-009 to SEC-011), curation across sites (SEC-040, REPL-061).
 - Rules of a local or a virtual repository.
 - PyPI and every other format that does not exist (R-CUR-023).
-- [H-4260](#h-4260--a-lookup-on-an-rpm-or-apk-remote-reads-only-the-roots-or-directories-the-remote-names) and [H-4273](#h-4273--a-level-whose-read-failed-holds-a-lookups-later-levels-for-an-hour): what a lookup still does not read
-  (R-CUR-007);
-  [H-4261](../security/remote-curation.md#h-4261--a-helm-index-the-catalogue-cannot-keep-is-read-whole-at-each-call) and
+- [H-4261](../security/remote-curation.md#h-4261--a-helm-index-the-catalogue-cannot-keep-is-read-whole-at-each-call) and
   [H-4265](../security/remote-curation.md#h-4265--a-failed-read-of-the-index-is-fetched-again-by-try-again-or-by-a-lookup-after-an-hour) on the
   security page.
-
-### H-4260 · A lookup on an RPM or apk remote reads only the roots or directories the remote names
-
-Component: the catalogues of RPM and apk (R-CUR-007, [Q-CUR-301](#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name),
-[Q-CUR-302](#q-cur-302--a-url-of-no-preset-names-its-top-as-a-root)). Subject: a person who looks a package up on an RPM or Alpine remote. Live. A lookup reads the levels
-the remote names, one after the other, and the tab lists them with **Read the index** beside each. A root no preset names (Rocky's
-HighAvailability, RT, SAP, NFV and plus; another release or architecture) and a directory no setting names are read only by a client,
-or by `POST …/downloads` with its path as the `section`; the tab lists it once held, with **Read the index** beside it, but offers no field
-to enter one. A URL of no preset that is no root itself names `.`, whose read fails with the
-upstream's `404`. A reader without the right to populate is told how an index is read and waits for a client. What makes it real: a
-package of such a root, or a remote over a tree's top with no preset.
-
-### H-4273 · A level whose read failed holds a lookup's later levels for an hour
-
-Component: the lookup's reads of the index ([Q-CUR-301](#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name)). Subject: a person who looks up a
-package of a later level while an earlier one fails. Live. The miss names the first unread level, and while its read failed within the
-hour, every lookup answers that failure with **Try again** and reads no level after it: on Alma, a CRB that fails holds `extras`. The
-tab's **Read the index** beside a later root or directory reads it. What makes it real: an upstream that serves some named levels and not
-others (a mirror without `extras`, a key that verifies one repository only).
 
 ### H-2022 · A switch's row shows the server's answer for at most 30 s while the catalogue lags
 

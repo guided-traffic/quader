@@ -206,9 +206,9 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 	}
 	if len(rs) == 0 {
 		// A repository looks no name up: the answer is what the parsed primaries list, says whether they list anything (Q-CUR-287), and
-		// names the next root whose primary is not parsed (Q-CUR-297, Q-CUR-301).
-		read, next, err := a.nextIndex(ctx, u)
-		return discover.PackageInfo{Indexed: true, IndexesRead: read, NextIndex: next}, err
+		// names the roots whose primary is not parsed (Q-CUR-297, Q-CUR-301).
+		read, unread, err := a.unreadIndexes(ctx, u)
+		return discover.PackageInfo{Indexed: true, IndexesRead: read, UnreadIndexes: unread}, err
 	}
 	var versions []discover.VersionFacts
 	for i, r := range rs {

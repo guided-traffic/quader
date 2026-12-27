@@ -319,6 +319,20 @@ func (m *memStore) Failed(ctx context.Context, repoID int64, name string, versio
 	return out, nil
 }
 
+func (m *memStore) FailedIndexes(ctx context.Context, repoID int64, levels []string, since time.Time) ([]Row, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Row
+	for _, l := range levels {
+		r, ok, _ := (memTx{m}).LastFailed(ctx, repoID, l, "", since)
+		active, _ := (memTx{m}).Active(ctx, repoID, l, []string{""})
+		if ok && len(active) == 0 && r.Probe != nil && r.Probe.Index {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
 func (m *memStore) GetRow(_ context.Context, id string, _ int64) (Row, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

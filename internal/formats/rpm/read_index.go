@@ -11,14 +11,14 @@ import (
 )
 
 // A read of the index of an RPM remote (remote-curation.md Q-CUR-297, R-RPM-016): a repository looks no name up, so the catalogue answers
-// from the rows the parse read of the primaries of the roots the remote holds (Q-RPM-60); a lookup that finds nothing names the next
-// root the remote names whose primary is not parsed (nextIndex, Q-CUR-301), whose read the screen starts and asks again when it is done.
+// from the rows the parse read of the primaries of the roots the remote holds (Q-RPM-60); a lookup that finds nothing names the roots
+// the remote names whose primary is not parsed (unreadIndexes, Q-CUR-301), whose reads the screen starts one after the other.
 // The read is a row of the download queue whose subject is the root's path and whose version is empty; its run takes the root's snapshot
 // and parses its primary through the row's upstream, as a client's dnf makecache reads them.
 //
 //	IndexLevel(["10","BaseOS","x86_64","os"]) or (["10/BaseOS/x86_64/os"]) ─▶ "10/BaseOS/x86_64/os"; ["."] ─▶ "." (the top, root "")
 //	ReadIndex(subject) ─▶ FetchRoot (repomd.xml, its .asc, verified) ─▶ the data port parses the primary in the run
-//	nextIndex ─▶ Rocky: 10/BaseOS/x86_64/os ─▶ 10/AppStream/x86_64/os ─▶ 10/CRB/x86_64/os ─▶ 10/extras/x86_64/os ─▶ none
+//	unreadIndexes ─▶ Rocky: 10/BaseOS/x86_64/os, 10/AppStream/x86_64/os, 10/CRB/x86_64/os, 10/extras/x86_64/os, each until it is parsed
 
 var _ formats.IndexReader = remoteAdapter{}
 
@@ -170,9 +170,9 @@ func (a remoteAdapter) indexRoots(ctx context.Context, u discover.Upstream) (roo
 	return roots, unread, nil
 }
 
-// nextIndex is what a lookup that found nothing says of the indexes (remote-curation.md Q-CUR-297, Q-CUR-301): whether Quader parsed the
-// primary of any root, and the first root the remote names whose primary it has not parsed, nil once every one is.
-func (a remoteAdapter) nextIndex(ctx context.Context, u discover.Upstream) (read bool, next []string, err error) {
+// unreadIndexes is what a lookup that found nothing says of the indexes (remote-curation.md Q-CUR-297, Q-CUR-301): whether Quader parsed
+// the primary of any root, and the roots the remote names whose primary it has not parsed, in their order, nil once every one is.
+func (a remoteAdapter) unreadIndexes(ctx context.Context, u discover.Upstream) (read bool, levels [][]string, err error) {
 	roots, unread, err := a.indexRoots(ctx, u)
 	if err != nil {
 		return false, nil, err
@@ -193,8 +193,8 @@ func (a remoteAdapter) nextIndex(ctx context.Context, u discover.Upstream) (read
 	}
 	for _, r := range namedRoots(u) {
 		if unread[r] {
-			return read, rootLevel(r), nil
+			levels = append(levels, rootLevel(r))
 		}
 	}
-	return read, nil, nil
+	return read, levels, nil
 }

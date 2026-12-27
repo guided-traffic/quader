@@ -571,7 +571,7 @@ func TestR_CUR_010_ABulkTakesARangeOfVersionsInTheFormatsOrder(t *testing.T) {
 // TestR_CUR_011_AReadOfTheIndexThatFailedAnswersTheNextStartForAnHour: a start of a level whose read of the index failed within
 // IndexFailureHold answers the failed row instead of a new one (remote-curation.md Q-CUR-301), so a lookup asked again in another view
 // starts no other read; the person's explicit try again (Again) starts one at once, a version's row is not held by it, and after the
-// hour a start queues a row again.
+// hour a start queues a row again. FailedIndexes names a level for exactly as long, so that a lookup passes over it (Q-CUR-9860).
 func TestR_CUR_011_AReadOfTheIndexThatFailedAnswersTheNextStartForAnHour(t *testing.T) {
 	f := newFixture(t, Settings{PerRepository: 4, MaxWaiting: 100, MaxAttempts: 1})
 	ctx := context.Background()
@@ -590,14 +590,36 @@ func TestR_CUR_011_AReadOfTheIndexThatFailedAnswersTheNextStartForAnHour(t *test
 	if _, err := f.svc.Add(ctx, nil, NewRow{RepoID: 1, Name: "10/CRB/x86_64/os", Version: "1.0", Origin: remotecuration.OriginPerson}); err != nil {
 		t.Errorf("a version's row of the same name: %v; want queued, the hold is a read of the index's", err)
 	}
+	// A lookup passes over the levels a start answers with their failure, and no others (Q-CUR-9860).
+	failed := func() map[string]remotecuration.FailedIndex {
+		t.Helper()
+		got, err := f.svc.FailedIndexes(ctx, 1, []string{"10/CRB/x86_64/os", "10/extras/x86_64/os"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := failed(); len(got) != 1 || got["10/CRB/x86_64/os"].ID != r.ID || !got["10/CRB/x86_64/os"].RetryAt.Equal(f.now.Add(time.Minute)) ||
+		got["10/CRB/x86_64/os"].Failure.Status != 404 {
+		t.Errorf("the failed levels 59 minutes after the failure: %+v; want CRB alone, with its row, its failure and a minute from now", got)
+	}
 	again := read
 	again.Again = true
 	a, err := f.svc.Add(ctx, nil, again)
 	if err != nil || a.ID == r.ID {
 		t.Fatalf("the try again within the hour: %+v, %v; want a new row", a, err)
 	}
+	if got := failed(); len(got) != 0 {
+		t.Errorf("the failed levels while the try again waits or runs: %+v; want none, a lookup follows that read", got)
+	}
 	f.finish(a, Result{Failed: true, Failure: &remotecuration.Failure{Class: remotecuration.ClassNetwork}})
+	if got := failed(); got["10/CRB/x86_64/os"].ID != a.ID {
+		t.Errorf("the failed levels after the try again failed: %+v; want its row", got)
+	}
 	f.now = f.now.Add(IndexFailureHold + time.Second)
+	if got := failed(); len(got) != 0 {
+		t.Errorf("the failed levels after the hour: %+v; want none", got)
+	}
 	if n, err := f.svc.Add(ctx, nil, read); err != nil || n.ID == r.ID || n.ID == a.ID {
 		t.Errorf("a start after the hour: %+v, %v; want a new row", n, err)
 	}

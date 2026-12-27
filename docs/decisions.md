@@ -17351,6 +17351,29 @@ registry's routes would ask twice. The join by the digest in the item lookup: th
 
 **Spec:** [vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-015, Q-VULN-16590; [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-931 · A miss names every level whose index is not read, and the format contract rises to 38
+
+**Status:** Decided by the development agent on 2026-12-27, building package GAP-44
+([Q-CUR-9860](spec/remote-curation.md#q-cur-9860--a-lookup-passes-over-a-level-whose-read-failed-lately-and-names-it)); it stands until
+the owner objects. A replaced field: `ContractVersion` rises to 38.
+
+**Context.** `discover.PackageInfo.NextIndex` (ADR-760) named one level, the first whose index is not read. While its read failed, no
+lookup reached the levels after it, and the engine could not know them.
+
+**Decision.** `UnreadIndexes` replaces `NextIndex`: with `Indexed` and not `Found`, every level the remote names whose index is not read, in
+the remote's order. The engine asks the download queue which of them failed within `IndexFailureHold`, answers the first of the others as
+`index` and the failed ones as `failedIndexes`. Kit check 22 holds each level to one the format's `IndexReader` takes, under the subject
+the queue's row has.
+
+**Consequences.** RPM and apk answer all their unread levels, Debian its first suite as before. A miss costs one query more; a lookup
+that finds the package none. `internal/formats/testdata/contract.txt` records the field and the version.
+
+**Alternatives considered.** The format asks the queue itself: every such format would repeat the rule and hold a port for it. The format
+is asked again without the failed level: a call per failed level.
+
+**Spec:** [spec/remote-curation.md](spec/remote-curation.md) R-CUR-007, R-CUR-010, Q-CUR-9860; [spec/api-and-ui.md](spec/api-and-ui.md)
+Q-UI-20610.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -20187,10 +20210,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-200 questions on [spec/remote-curation.md](spec/remote-curation.md).
+201 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 200 questions</summary>
+<summary>Q-CUR: 201 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20359,7 +20382,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-294](spec/remote-curation.md#q-cur-294--a-gated-model-is-shown-by-its-head-where-its-refs-are-refused) | A gated model is shown by its head where its refs are refused | Decided by the development agent on 2026-12-18 | (a) The model is answered with the head commit its info names, as its one version, where the refs are refused | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
 | [Q-CUR-295](spec/remote-curation.md#q-cur-295--a-name-typed-in-another-case-finds-the-package-of-the-case-the-ecosystem-uses) | A name typed in another case finds the package of the case the ecosystem uses | Decided by the development agent on 2026-12-18 | (a) A name not found is asked once more in lower case where the ecosystem names packages so (npm since 2017, Helm's charts); the Hub's answer names the model in its own case | — |
 | [Q-CUR-296](spec/remote-curation.md#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed) | A Helm remote that stores no index reads the upstream's index once and keeps it parsed | Decided by the development agent on 2026-12-19 | (b) The catalogue keeps an upstream's document parsed per replica, revalidated with its `ETag` and `Last-Modified` after the period, shared by the lookup and the search, storing nothing | [ADR-754](#adr-754--the-catalogues-upstream-keeps-a-document-a-format-parses-for-every-call) |
-| [Q-CUR-297](spec/remote-curation.md#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs) | A first lookup on a remote whose indexes Quader reads reads the index it needs | Decided by the development agent on 2026-12-19 | (c) The lookup names the level (`index`). A lookup the person asks with the tab's field starts **Read the index** of that level at once; one opened from an address offers it as a button; the screen follows the row in place and asks the lookup again when it is done | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does), [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
+| [Q-CUR-297](spec/remote-curation.md#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs) | A first lookup on a remote whose indexes Quader reads reads the index it needs | Decided by the development agent on 2026-12-19 | (c) The lookup names the level (`index`). A lookup the person asks with the tab's field starts **Read the index** of that level at once; one opened from an address offers it as a button; the screen follows the row in place and asks the lookup again when it is done | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
 | [Q-CUR-298](spec/remote-curation.md#q-cur-298--a-first-read-takes-the-level-the-remote-names-first) | A first read takes the level the remote names first | Decided by the development agent on 2026-12-19 | (a), per format: | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
 | [Q-CUR-299](spec/remote-curation.md#q-cur-299--a-list-the-budget-stops-is-answered-in-part-and-read-on-where-it-stopped) | A list the budget stops is answered in part and read on where it stopped | Decided by the development agent on 2026-12-19 | (c). | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
 | [Q-CUR-301](spec/remote-curation.md#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name) | A lookup reads the remote's levels one after the other until one lists the name | Decided by the development agent on 2026-12-19 | (a) A miss names the next level the remote names whose index is not read; the view reads it and asks again, until a level lists the name or every one is read | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
@@ -20394,6 +20417,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-440](spec/remote-curation.md#q-cur-440--the-digest-of-a-stored-file-is-told-only-where-the-rules-deliver-the-file) | The digest of a stored file is told only where the rules deliver the file | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-CUR-1350](spec/remote-curation.md#q-cur-1350--a-query-names-no-package-the-remote-keeps-from-its-upstream-and-a-search-text-is-read-word-by-word) | A query names no package the remote keeps from its upstream, and a search text is read word by word | Decided by the development agent on 2026-12-25 | (a), the host withholds a query about a package and the format asks for each word of a text. | — |
 | [Q-CUR-2660](spec/remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself) | An exact name is kept from a member only where it is protected itself | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-CUR-9860](spec/remote-curation.md#q-cur-9860--a-lookup-passes-over-a-level-whose-read-failed-lately-and-names-it) | A lookup passes over a level whose read failed lately and names it | Decided by the development agent on 2026-12-27 | (a). | [ADR-931](#adr-931--a-miss-names-every-level-whose-index-is-not-read-and-the-format-contract-rises-to-38) |
 
 </details>
 
@@ -24382,10 +24406,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1290 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1291 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1290 questions</summary>
+<summary>Q-UI: 1291 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25553,7 +25577,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2388](spec/api-and-ui.md#q-ui-2388--a-cloud-models-page-says-where-it-runs-in-place-of-its-size) | A cloud model's page says where it runs in place of its size | Decided by the development agent on 2026-12-18 (package OLL-LOOKUP) | (a) A note under the facts line, "Cloud model: runs at ollama.com, nothing to download.", and no size in the facts line | [ADR-750](#adr-750--the-ollama-presets-catalogue-reads-a-models-tags-from-ollamacoms-page) |
 | [Q-UI-2389](spec/api-and-ui.md#q-ui-2389--a-name-no-index-lists-says-what-quader-read-and-how-an-index-is-read) | A name no index lists says what Quader read and how an index is read | Decided by the development agent on 2026-12-18 | (a) Two sentences in the place of the not-found one: what was read (none yet, or none that lists the name), then how an index is read, naming **Read the index** on a Debian remote, which has it beside each suite once **Close** shows the suites again | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
 | [Q-UI-2390](spec/api-and-ui.md#q-ui-2390--the-version-a-looked-up-text-names-stands-in-the-filters-field) | The version a looked-up text names stands in the filter's field | Decided by the development agent on 2026-12-18 | (a) The version stands in the field **Filter versions** as if typed, and the address names the stored name; the answer is not asked for again | [ADR-751](#adr-751--a-formats-catalogue-reads-the-text-of-a-lookup-and-says-when-it-answers-from-the-indexes-it-read) |
-| [Q-UI-2391](spec/api-and-ui.md#q-ui-2391--a-first-lookup-loads-the-index-it-reads-in-place-and-answers-when-it-is-in) | A first lookup loads the index it reads in place and answers when it is in | Decided by the development agent on 2026-12-19 | (a) The lookup's place shows the spinner with the sentence of what loads ("Reading the package index of stable from the upstream. It is read once; later lookups answer from it."), the row is read every 3 s, and the lookup is asked again in place when it is done; a failed or cancelled read says so with the failure's sentence and its technical details above the sentences of Q-UI-2389; a refused start is the failure's notice with **Try again**; a lookup opened from an address, and one whose read ended without the index, offer the read as the button "Read the package index of stable" under the sentences | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
+| [Q-UI-2391](spec/api-and-ui.md#q-ui-2391--a-first-lookup-loads-the-index-it-reads-in-place-and-answers-when-it-is-in) | A first lookup loads the index it reads in place and answers when it is in | Decided by the development agent on 2026-12-19 | (a) The lookup's place shows the spinner with the sentence of what loads ("Reading the package index of stable from the upstream. It is read once; later lookups answer from it."), the row is read every 3 s, and the lookup is asked again in place when it is done; a failed or cancelled read says so with the failure's sentence and its technical details above the sentences of Q-UI-2389 (a failed one beside a package found too, Q-UI-20610); a refused start is the failure's notice with **Try again**; a lookup opened from an address, and one whose read ended without the index, offer the read as the button "Read the package index of stable" under the sentences | [ADR-755](#adr-755--a-lookup-that-answers-from-no-index-names-the-level-a-first-read-takes-and-rpm-and-apk-read-an-index-as-debian-does) |
 | [Q-UI-2392](spec/api-and-ui.md#q-ui-2392--a-list-read-in-part-says-what-is-read-so-far-and-is-read-on-in-place) | A list read in part says what is read so far and is read on in place | Decided by the development agent on 2026-12-19 | (a). | [ADR-759](#adr-759--the-catalogue-gathers-a-list-read-page-by-page-and-reads-on-where-a-stopped-read-ended) |
 | [Q-UI-2394](spec/api-and-ui.md#q-ui-2394--the-roots-and-directories-of-an-rpm-or-apk-remote-are-its-levels-each-with-whether-its-index-is-read) | The roots and directories of an RPM or apk remote are its levels, each with whether its index is read | Decided by the development agent on 2026-12-19 | (a) The tab's levels as Debian's: the kind **Root** or **Directory**, the levels the remote names in their order and those it holds, each unread one marked **not read yet** with **Read the index** beside it for whoever may populate; a level opened lists its packages; RPM's `.` reads "The top of the tree" | [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28) |
 | [Q-UI-2395](spec/api-and-ui.md#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag) | An image's commit tags stand behind a button or a disclosure, and a thing they alone name reads "Commit tag" | Decided by the development agent on 2026-12-19 | (a), a card or a disclosure; on the package's page, by the owner's option (b), the images a name names stand first. | [ADR-764](#adr-764--the-format-contract-gains-the-count-of-an-images-commit-tags) |
@@ -25679,6 +25703,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-3550](spec/api-and-ui.md#q-ui-3550--explain-a-path-says-when-a-members-delivery-rules-refuse) | Explain a path says when a member's delivery rules refuse | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-UI-7500](spec/api-and-ui.md#q-ui-7500--a-debian-packages-scripts-are-one-note-and-a-closed-row-each) | A Debian package's scripts are one note and a closed row each | Decided by the development agent on 2026-12-26 | (a) Its first 40 lines (4,000 characters), then **Show the whole script (212 lines)** in place | — |
 | [Q-UI-13410](spec/api-and-ui.md#q-ui-13410--every-suggestion-that-only-resembles-the-text-says-similar-name) | Every suggestion that only resembles the text says Similar name | Decided by the development agent on 2026-12-27 | (a). | — |
+| [Q-UI-20610](spec/api-and-ui.md#q-ui-20610--a-lookup-names-the-levels-it-left-out-and-the-tab-reads-a-root-or-directory-it-does-not-list) | A lookup names the levels it left out, and the tab reads a root or directory it does not list | Decided by the development agent on 2026-12-27 | — | [ADR-931](#adr-931--a-miss-names-every-level-whose-index-is-not-read-and-the-format-contract-rises-to-38) |
 
 </details>
 

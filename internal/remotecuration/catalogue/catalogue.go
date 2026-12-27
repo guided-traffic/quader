@@ -27,6 +27,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 )
 
 // The calls, the label call of the metrics.
@@ -129,9 +130,12 @@ type Options struct {
 	// Prerelease is the format's one rule of a pre-release (formats.PrereleaseRuleOf), by which the engine flags a lookup's versions as
 	// the mirror's engine marks a plan's items (architecture.md Q-ARCH-1508); nil calls no version a pre-release.
 	Prerelease func(format string) discover.PrereleaseRule
-	Metrics    *Metrics
-	Now        func() time.Time
-	Log        *slog.Logger
+	// FailedIndexes answers, of the levels of a repository, those whose read of the index failed lately, by the level as a read's row names
+	// it (queue.Service.FailedIndexes): a lookup that found nothing passes over them (Q-CUR-9860); nil knows of none.
+	FailedIndexes func(ctx context.Context, repoID int64, levels []string) (map[string]remotecuration.FailedIndex, error)
+	Metrics       *Metrics
+	Now           func() time.Time
+	Log           *slog.Logger
 }
 
 // Engine is the catalogue's engine of one process. It is safe for concurrent use.
@@ -442,6 +446,9 @@ type PackagePage struct {
 	// Asked is the version the lookup's text named beside the name (Q-CUR-288): the versions answered are those it matches, as a filter
 	// the person typed. "" for none, and for a page asked with a filter or a cursor of its own.
 	Asked string
+	// FailedIndexes are, beside a catalogue_not_indexed, the levels the lookup passed over because their read of the index failed lately,
+	// in the remote's order (Q-CUR-9860).
+	FailedIndexes []remotecuration.FailedIndex
 }
 
 // Package looks a package up by its exact name and answers one page of its versions (R-CUR-007): 404 catalogue_not_found when the
@@ -580,7 +587,11 @@ func (e *Engine) pkg(ctx context.Context, t Target, name string, rq discover.Ver
 	}
 	switch {
 	case !info.Found && info.Indexed:
-		return PackagePage{PackageInfo: info}, notIndexed(t, name, info)
+		next, failed, err := e.passOver(ctx, t, info.UnreadIndexes)
+		if err != nil {
+			return PackagePage{}, err
+		}
+		return PackagePage{PackageInfo: info, FailedIndexes: failed}, notIndexed(t, name, info.IndexesRead, next, failed)
 	case !info.Found:
 		return PackagePage{PackageInfo: info}, NotFound(t, name)
 	}
@@ -594,11 +605,11 @@ func NotFound(t Target, name string) error {
 
 // notIndexed is the answer of a lookup a format answers from the indexes Quader holds of the upstream, whose upstream looks no name up
 // (Q-CUR-287): 404 catalogue_not_indexed, with indexesRead false while Quader holds no index of the upstream, and never a word that
-// the upstream does not have the package. index names the next level whose index Quader has not read, in the remote's order, as a read
-// of the index takes it (POST …/downloads with the level index), where the format names one (Q-CUR-297, Q-CUR-301): the screen reads it
-// and asks again, until the package is found or every level the remote names is read.
-func notIndexed(t Target, name string, info discover.PackageInfo) error {
-	read := info.IndexesRead
+// the upstream does not have the package. index names next, the next level whose index Quader has not read, as a read of the index takes
+// it (POST …/downloads with the level index), where there is one (Q-CUR-297, Q-CUR-301): the screen reads it and asks again, until the
+// package is found or no level is left to read. The levels passed over because their read failed are named in the detail; the API adds
+// their failures as the caller reads them (Q-CUR-9860).
+func notIndexed(t Target, name string, read bool, next string, failed []remotecuration.FailedIndex) error {
 	detail := "Quader has read no package index of the upstream of " + t.Repo + " yet, so it cannot look up " + name +
 		"; an index is read when a client reads it through the repository, or by a read of the index."
 	if read {
@@ -606,15 +617,44 @@ func notIndexed(t Target, name string, info discover.PackageInfo) error {
 			"; the upstream may list it in an index no client has read through the repository yet."
 	}
 	opts := []errs.Option{errs.WithExtension("indexesRead", read)}
-	if len(info.NextIndex) > 0 {
-		level := discover.FormatLevel(discover.LevelRef{Path: info.NextIndex})
-		opts = append(opts, errs.WithExtension("index", level))
+	if next != "" {
+		opts = append(opts, errs.WithExtension("index", next))
 		if read {
 			detail = "None of the package indexes Quader has read of the upstream of " + t.Repo + " lists " + name +
-				"; the index of " + level + " is not read yet."
+				"; the index of " + next + " is not read yet."
 		}
 	}
+	if len(failed) > 0 {
+		levels := make([]string, len(failed))
+		for i, f := range failed {
+			levels[i] = f.Level
+		}
+		detail += " Not read, because their last read failed: " + strings.Join(levels, ", ") + "."
+	}
 	return errs.E(errs.NotFound, errs.CodeCatalogueNotIndexed, detail, opts...)
+}
+
+// passOver parts the levels whose index is not read, in the remote's order, into the next one a lookup reads, as a read of the index names
+// it, and those whose read failed lately: one level that fails holds no level after it (Q-CUR-9860).
+func (e *Engine) passOver(ctx context.Context, t Target, unread [][]string) (next string, failed []remotecuration.FailedIndex, err error) {
+	levels := make([]string, len(unread))
+	for i, path := range unread {
+		levels[i] = discover.FormatLevel(discover.LevelRef{Path: path})
+	}
+	lately := map[string]remotecuration.FailedIndex{}
+	if len(levels) > 0 && e.o.FailedIndexes != nil {
+		if lately, err = e.o.FailedIndexes(ctx, t.RepoID, levels); err != nil {
+			return "", nil, err
+		}
+	}
+	for _, l := range levels {
+		if f, ok := lately[l]; ok {
+			failed = append(failed, f)
+		} else if next == "" {
+			next = l
+		}
+	}
+	return next, failed, nil
 }
 
 // bound holds a package to the bounds of a lookup's answer: its texts cut, at most the page's versions, no attestation among a version's

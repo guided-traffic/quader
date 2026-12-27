@@ -516,6 +516,14 @@ type FailedDownload struct {
 	At        time.Time
 }
 
+// FailedIndex is a level whose read of the index failed lately (Q-CUR-9860): a lookup passes over it and names it, and a start of its read
+// answers that failure until RetryAt.
+type FailedIndex struct {
+	Level   string
+	RetryAt time.Time
+	FailedDownload
+}
+
 // Queue answers which versions of a package have a row that waits or runs in a repository's queue (R-CUR-011), and which failed lately.
 // versions are canonical (R-CUR-006); an answer holds an entry per version that has such a row, keyed by the version ("" for a file of
 // no version). The queue package implements it (R4); until then [NoQueue] answers.

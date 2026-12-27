@@ -356,9 +356,35 @@ func (s *Service) Failed(ctx context.Context, repoID, name string, versions []st
 	out := make(map[string]remotecuration.FailedDownload, len(rows))
 	for _, r := range rows {
 		if r.Failure != nil && r.FinishedAt != nil {
-			out[r.Version] = remotecuration.FailedDownload{
-				ID: r.ID, Origin: r.Origin, StartedBy: r.StartedBy, Failure: r.Failure.Brief(""), At: *r.FinishedAt,
-			}
+			out[r.Version] = failedDownload(r)
+		}
+	}
+	return out, nil
+}
+
+// failedDownload is what a failed row tells beside a version or a level.
+func failedDownload(r Row) remotecuration.FailedDownload {
+	out := remotecuration.FailedDownload{ID: r.ID, Origin: r.Origin, StartedBy: r.StartedBy, At: *r.FinishedAt}
+	if r.Failure != nil {
+		out.Failure = r.Failure.Brief("")
+	}
+	return out
+}
+
+// FailedIndexes answers, of the levels, those whose read of the index a start answers with [IndexFailedError] now, each with its failure
+// and the time a start reads it again (remote-curation.md Q-CUR-9860).
+func (s *Service) FailedIndexes(ctx context.Context, repoID int64, levels []string) (map[string]remotecuration.FailedIndex, error) {
+	if len(levels) == 0 {
+		return map[string]remotecuration.FailedIndex{}, nil
+	}
+	rows, err := s.o.Store.FailedIndexes(ctx, repoID, levels, s.o.Now().Add(-IndexFailureHold))
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]remotecuration.FailedIndex, len(rows))
+	for _, r := range rows {
+		if r.FinishedAt != nil {
+			out[r.Name] = remotecuration.FailedIndex{Level: r.Name, RetryAt: r.FinishedAt.Add(IndexFailureHold), FailedDownload: failedDownload(r)}
 		}
 	}
 	return out, nil

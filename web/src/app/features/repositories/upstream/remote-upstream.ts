@@ -22,6 +22,7 @@ import { Switch } from '../../../shared/ui/switch';
 import { ContentShape } from '../../../views/repositories/content-shape';
 import { DeliveryRequestsPanel } from './delivery-requests-panel';
 import { DeliveryRulesData, DeliveryRulesDialog } from './delivery-rules-dialog';
+import { OtherLevel, OtherLevelKind } from './other-level';
 import { UpstreamActions } from './upstream-actions';
 import { UpstreamPackageView, groupedCount } from './upstream-package';
 import {
@@ -102,6 +103,7 @@ function levelOf(param: string | null): readonly string[] {
     Disclosure,
     ErrorNotice,
     NoValue,
+    OtherLevel,
     RowDescription,
     RouterLink,
     Switch,
@@ -511,6 +513,14 @@ export class RemoteUpstream {
    * would or manages it; the server decides again.
    */
   protected readonly mayReadIndex = computed(() => this.caps()?.search === 'index' && (this.actions.mayFill() || this.actions.manager()));
+  /**
+   * The kind of level the field **Read another root** or directory reads (Q-UI-20610): at the top of an RPM or apk remote, whose
+   * upstream lists none, so the tab may lack one. Debian's levels are reached by their names (Q-CUR-272).
+   */
+  protected readonly otherLevel = computed<OtherLevelKind | null>(() => {
+    const kind = this.levelKinds()[0];
+    return this.level().length === 0 && this.mayReadIndex() && (kind === 'root' || kind === 'directory') ? kind : null;
+  });
   /** A start of the read of a level listed below the one shown is on its way to the server (R-UI-217). */
   protected childBusy(child: string): boolean {
     return this.actions.isBusy(`index ${this.childPath(child).map((p) => encodeURIComponent(p)).join('/')}`);

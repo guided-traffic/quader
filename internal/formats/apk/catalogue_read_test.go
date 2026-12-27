@@ -64,8 +64,8 @@ func TestR_CUR_007_AnApkLookupBeforeAnyIndexIsReadSaysSo(t *testing.T) {
 		}
 		p, err := f.Remote().(formats.Catalogue).Package(context.Background(), u, "curl", discover.VersionsRequest{})
 		// A remote with mirror directories asks the upstream for their indexes, which a catalogue's upstream does not store (Q-APK-43).
-		if err != nil || p.Found || !p.Indexed || p.IndexesRead || !slices.Equal(p.NextIndex, c.want) || (reads() != 0) == (c.settings == "") {
-			t.Errorf("Package(curl) of %s %s = %+v, %v after %d reads; want not found, indexed, no index read, the next index %v",
+		if err != nil || p.Found || !p.Indexed || p.IndexesRead || len(p.UnreadIndexes) == 0 || !slices.Equal(p.UnreadIndexes[0], c.want) || (reads() != 0) == (c.settings == "") {
+			t.Errorf("Package(curl) of %s %s = %+v, %v after %d reads; want not found, indexed, no index read, %v the first unread",
 				c.base, c.settings, p, err, reads(), c.want)
 		}
 	}
@@ -117,8 +117,8 @@ func TestR_CUR_007_AnApkMissNamesTheNextDirectoryNotRead(t *testing.T) {
 	storedIndex(tw, mainDir, "curl", "musl")
 	storedIndex(tw, edge, "hx")
 	if p, err := cat.Package(ctx, u, "neovim", discover.VersionsRequest{}); err != nil || p.Found || !p.IndexesRead ||
-		!slices.Equal(p.NextIndex, strings.Split(community, "/")) {
-		t.Errorf("Package(neovim) after main = %+v, %v; want not found, an index read and the next index community", p, err)
+		len(p.UnreadIndexes) != 1 || !slices.Equal(p.UnreadIndexes[0], strings.Split(community, "/")) {
+		t.Errorf("Package(neovim) after main = %+v, %v; want not found, an index read and community unread", p, err)
 	}
 	top, err := cat.Children(ctx, u, discover.LevelRequest{})
 	if err != nil || !slices.Equal(top.Levels, []string{mainDir, community, edge}) || !slices.Equal(top.Unread, []string{community}) {
@@ -128,8 +128,8 @@ func TestR_CUR_007_AnApkMissNamesTheNextDirectoryNotRead(t *testing.T) {
 	if p, err := cat.Package(ctx, u, "neovim", discover.VersionsRequest{}); err != nil || !p.Found {
 		t.Errorf("Package(neovim) after community = %+v, %v; want found", p, err)
 	}
-	if p, err := cat.Package(ctx, u, "htop", discover.VersionsRequest{}); err != nil || p.Found || !p.IndexesRead || p.NextIndex != nil {
-		t.Errorf("Package(htop) after every directory = %+v, %v; want not found, indexes read and no next index", p, err)
+	if p, err := cat.Package(ctx, u, "htop", discover.VersionsRequest{}); err != nil || p.Found || !p.IndexesRead || p.UnreadIndexes != nil {
+		t.Errorf("Package(htop) after every directory = %+v, %v; want not found, indexes read and none unread", p, err)
 	}
 	d, err := cat.Children(ctx, u, discover.LevelRequest{Level: discover.LevelRef{Path: []string{community}}})
 	if err != nil || len(d.Packages) != 2 || d.Packages[0].Name != "neovim" || d.Packages[1].Name != "ripgrep" {

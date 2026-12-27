@@ -1,4 +1,4 @@
-import { Page, Route, expect } from '@playwright/test';
+import { Locator, Page, Route, expect } from '@playwright/test';
 import { Schema, amend, answer, problem } from './answer';
 import { leaveRoutes, replaceRoutes } from './routes';
 
@@ -1401,20 +1401,17 @@ export async function* upstreamNotIndexedWalk(p: Page): AsyncGenerator<string> {
   let row = debIndexRow({ name: 'stable', state: 'running', attempts: 1, startedAt: at(0) });
   let found = false;
   await p.route(downloadRowUrl, (r) => answer<'RemoteDownload'>(r, row));
-  await p.route(downloadsUrl, (r) => (r.request().method() === 'POST' ? answer<'RemoteDownloadStarted'>(r, { download: row }, { status: 202 }) : r.fallback()));
+  let started = false;
+  await p.route(downloadsUrl, (r) => {
+    if (r.request().method() !== 'POST') return r.fallback();
+    started = true;
+    return answer<'RemoteDownloadStarted'>(r, { download: row }, { status: 202 });
+  });
   await p.unroute(packageUrl);
   await p.route(packageUrl, (r) =>
     found
       ? answer<'UpstreamPackage'>(r, curlPackage())
-      : problem(r, {
-          type: '/api/v1/problems/catalogue_not_indexed',
-          code: 'catalogue_not_indexed',
-          title: 'Not in the indexes read',
-          status: 404,
-          detail: 'x',
-          indexesRead: false,
-          index: 'stable',
-        }),
+      : missedLevels(r, false, started && row.state === 'failed' ? null : 'stable', started && row.state === 'failed' ? [row] : []),
   );
   await open(p, '?name=curl');
   const offer = p.locator(`${tab} [data-testid="upstream-first-read-start"]`);
@@ -1428,6 +1425,7 @@ export async function* upstreamNotIndexedWalk(p: Page): AsyncGenerator<string> {
   await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible({ timeout: 15_000 });
   yield 'first-found';
   found = false;
+  started = false;
   row = debIndexRow({
     id: '0193a1b2-0000-7000-8000-0000000000f1',
     name: 'stable',
@@ -1447,6 +1445,20 @@ export async function* upstreamNotIndexedWalk(p: Page): AsyncGenerator<string> {
   await expect(p.locator(`${tab} [data-testid="upstream-first-read-failed"]`)).toBeVisible();
   yield 'first-failed';
   await leaveRoutes(p);
+}
+
+/** A lookup's miss: whether an index was read, the next level to read, and the levels left out because their read failed (Q-CUR-9860). */
+function missedLevels(r: Route, indexesRead: boolean, next: string | null, failed: readonly Schema<'RemoteDownload'>[]): Promise<void> {
+  return problem(r, {
+    type: '/api/v1/problems/catalogue_not_indexed',
+    code: 'catalogue_not_indexed',
+    title: 'Not in the indexes read',
+    status: 404,
+    detail: 'x',
+    indexesRead,
+    ...(next !== null && { index: next }),
+    ...(failed.length > 0 && { failedIndexes: failed.map((d) => ({ level: d.name, retryAt: at(40), id: d.id, at: d.finishedAt, failure: d.failure })) }),
+  });
 }
 
 /** curl as a lookup finds it once the index of stable is read: its versions of the suite. */
@@ -1779,9 +1791,13 @@ interface IndexLevels {
   readonly version: string;
   readonly size: number;
   readonly description: string;
-  /** The name looked up while the third level's read failed within the hour. */
+  /** The name looked up that no level lists, while the read of one failed within the hour. */
   readonly held: string;
-  /** The failure of the last level's read: its class, code, upstream status and detail. */
+  /** The level whose read fails: the lookup goes on to the one after it, where there is one (Q-CUR-9860). */
+  readonly fails: string;
+  /** The level entered by its path, which the tab does not list (Q-UI-20610). */
+  readonly other: string;
+  /** The failure of that read: its class, code, upstream status and detail. */
   readonly failure: Pick<Schema<'RemoteDownloadFailure'>, 'class' | 'step' | 'code' | 'status' | 'detail'>;
 }
 
@@ -1796,14 +1812,16 @@ const levelsCaps = (searchHint: Schema<'UpstreamCatalogue'>['searchHint'], kind:
 const rpmLevels: IndexLevels = {
   caps: levelsCaps('rpmIndex', 'root'),
   levels: ['10/BaseOS/x86_64/os', '10/AppStream/x86_64/os', '10/CRB/x86_64/os', '10/extras/x86_64/os'],
-  name: 'nginx',
-  version: '2:1.26.3-1.el10',
-  size: 33_861,
-  description: 'A high performance web server and reverse proxy server',
-  held: 'ninja-build',
+  name: 'ninja-build',
+  version: '1.11.1-8.el10',
+  size: 161_402,
+  description: 'Small build system with a focus on speed',
+  held: 'nginx',
+  fails: '10/AppStream/x86_64/os',
+  other: '10/HighAvailability/x86_64/os',
   failure: {
     class: 'integrity', step: 'verify', code: 'rpm_upstream_signature_invalid', status: null,
-    detail: 'No key of rpm.upstreamKeys verifies repodata/repomd.xml of 10/extras/x86_64/os; Quader reads no index of it.',
+    detail: 'No key of rpm.upstreamKeys verifies repodata/repomd.xml of 10/AppStream/x86_64/os; Quader reads no index of it.',
   },
 };
 
@@ -1814,29 +1832,25 @@ const apkLevels: IndexLevels = {
   version: '0.11.1-r0',
   size: 5_312_420,
   description: 'Vim-fork focused on extensibility and agility',
-  held: 'ripgrep',
+  held: 'curl',
+  fails: 'latest-stable/main/x86_64',
+  other: 'edge/testing/x86_64',
   failure: {
     class: 'upstream_not_found', step: 'status', code: 'not_found', status: 404,
-    detail: 'The upstream has no APKINDEX.tar.gz, Packages.adb or packages.adb in latest-stable/community/x86_64.',
+    detail: 'The upstream has no APKINDEX.tar.gz, Packages.adb or packages.adb in latest-stable/main/x86_64.',
   },
 };
 
-/** The answers of the walks below beside the lookups' misses: the read of a level that failed within the hour (Q-CUR-301). */
-export const upstreamIndexLevelsExpected = [
-  ...upstreamGuideExpected,
-  { match: /^POST \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/downloads answered 409$/, why: 'the walk answers a read of a level that failed within the hour' },
-];
-
 /**
- * An RPM or apk remote: its roots or directories listed with which are read, a lookup asked in the field that reads the next level its
- * miss names until the package is found, and a lookup whose next level failed within the hour (Q-CUR-301, Q-UI-2394).
+ * An RPM or apk remote: its roots or directories listed with which are read, the field of one it does not list, a lookup asked in the
+ * field that reads one level after the other until the package is found and passes over the one whose read fails, and a lookup no level
+ * read answers while that one is left out (Q-CUR-301, Q-CUR-9860, Q-UI-2394, Q-UI-20610).
  */
 function indexLevelsWalk(f: IndexLevels): (p: Page) => AsyncGenerator<string> {
   return async function* (p: Page): AsyncGenerator<string> {
     await p.unrouteAll({ behavior: 'ignoreErrors' });
     let read = new Set<string>([f.levels[0]!]);
     let found = false;
-    let refuse: Schema<'RemoteDownload'> | null = null;
     const rows = new Map<string, Schema<'RemoteDownload'>>();
     await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, f.caps));
     await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
@@ -1857,27 +1871,13 @@ function indexLevelsWalk(f: IndexLevels): (p: Page) => AsyncGenerator<string> {
     await p.route(packageUrl, (r) => {
       const name = new URL(r.request().url()).searchParams.get('name') ?? '';
       if (found && name === f.name) return answer<'UpstreamPackage'>(r, levelPackage(f));
-      const next = f.levels.find((l) => !read.has(l)) ?? null;
-      return problem(r, {
-        type: '/api/v1/problems/catalogue_not_indexed',
-        code: 'catalogue_not_indexed',
-        title: 'Not in the indexes read',
-        status: 404,
-        detail: 'x',
-        indexesRead: read.size > 0,
-        ...(next !== null && { index: next }),
-      });
+      const failed = [...rows.values()].filter((d) => d.state === 'failed');
+      const next = f.levels.find((l) => !read.has(l) && !failed.some((d) => d.name === l)) ?? null;
+      return missedLevels(r, read.size > 0, next, failed);
     });
     await p.route(downloadRowUrl, (r) => answer<'RemoteDownload'>(r, rows.get(new URL(r.request().url()).pathname.split('/').at(-1)!)!));
     await p.route(downloadsUrl, (r) => {
       if (r.request().method() !== 'POST') return r.fallback();
-      if (refuse !== null) {
-        return problem(
-          r,
-          { type: '/api/v1/problems/index_read_failed', code: 'index_read_failed', title: 'Index read failed', status: 409, detail: 'x', download: refuse, retryAt: at(40) },
-          { headers: { 'Retry-After': '2400' } },
-        );
-      }
       const section = decodeURIComponent((r.request().postDataJSON() as { section: string }).section);
       const row = debIndexRow({ id: `0193a1b2-0000-7000-8000-0000000001${String(rows.size).padStart(2, '0')}`, name: section, state: 'running', attempts: 1, startedAt: at(0) });
       rows.set(row.id, row);
@@ -1885,53 +1885,63 @@ function indexLevelsWalk(f: IndexLevels): (p: Page) => AsyncGenerator<string> {
     });
     const finish = (): void => {
       for (const [id, row] of rows) {
-        if (row.state === 'running') {
+        if (row.state !== 'running') continue;
+        if (row.name === f.fails) {
+          rows.set(id, { ...row, state: 'failed', finishedAt: at(-20), failure: levelFailure(f) });
+        } else {
           rows.set(id, { ...row, state: 'done', outcome: 'completed', files: 1, stored: 1, finishedAt: at(0) });
           read.add(row.name);
         }
       }
     };
+    /** Ends each read of the lookup as it starts, until `until` is shown. */
+    const finishUntil = async (until: Locator): Promise<void> => {
+      await expect(async () => {
+        finish();
+        await expect(until).toBeVisible({ timeout: 500 });
+      }).toPass({ timeout: 60_000 });
+    };
     await p.reload();
     await expect(p.locator(`${tab} [data-testid="upstream-levels"] .level-children li`).first()).toBeVisible();
     yield '';
-    // Nothing read: the lookup asked in the field reads the first level, then the next its miss names, until the package is found.
+    // A level the tab does not list, read by its path.
+    const other = p.locator(`${tab} [data-testid="upstream-other-level"]`);
+    await other.locator('button[aria-expanded]').click();
+    await other.locator('#upstream-other-level').fill(f.other);
+    yield 'other-level';
+    // Nothing read: the lookup asked in the field reads the levels one after the other and passes over the one whose read fails.
     read = new Set();
     await open(p, '');
     await p.locator(`${tab} #upstream-text`).fill(f.name);
     await p.locator(`${tab} form.search button.btn-default`).click();
     const loading = p.locator(`${tab} quader-loading[data-testid="upstream-first-read"]`);
+    const failed = p.locator(`${tab} [data-testid="upstream-first-read-failed"]`);
     await expect(loading).toBeVisible();
-    finish();
-    await expect(p.locator(`${tab} [data-testid="upstream-first-read-done"]`)).toBeVisible({ timeout: 15_000 });
+    await finishUntil(failed);
     await expect(loading).toBeVisible();
     yield 'chain-reading';
     found = true;
-    finish();
-    await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible({ timeout: 15_000 });
+    await finishUntil(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first());
+    await expect(failed).toBeVisible();
+    await expect(loading).toBeHidden();
     yield 'chain-found';
-    // Every level but the last is read, and the last one's read failed within the hour: the lookup shows that failure and Try again.
-    found = false;
-    read = new Set(f.levels.slice(0, -1));
-    const failed = f.levels.at(-1)!;
-    refuse = debIndexRow({
-      id: '0193a1b2-0000-7000-8000-0000000001f0',
-      name: failed,
-      state: 'failed',
-      attempts: 1,
-      startedAt: at(-20),
-      finishedAt: at(-20),
-      failure: {
-        ...f.failure, side: 'upstream', retry: null, bound: null, received: null, expected: null, trace: null, job: null, file: null, address: null,
-        target: null, excerpt: null, retryAfter: null, upstreamWithheld: false, addressWithheld: false, upstreamName: null, continuedFrom: null, restarted: null, attempt: 1, at: at(-20),
-      },
-    });
-    rows.set(refuse.id, refuse);
+    // No level read lists the name, and the one whose read failed is left out: the miss names it with its failure and Try again.
+    read = new Set(f.levels.filter((l) => l !== f.fails));
     await open(p, '');
     await p.locator(`${tab} #upstream-text`).fill(f.held);
     await p.locator(`${tab} form.search button.btn-default`).click();
     await expect(p.locator(`${tab} [data-testid="upstream-first-read-held"]`)).toBeVisible({ timeout: 15_000 });
+    await expect(p.locator(`${tab} [data-testid="upstream-not-indexed"]`)).toBeVisible();
     yield 'held';
     await leaveRoutes(p);
+  };
+}
+
+/** The failure of the level a walk's upstream does not serve as it should, 20 minutes ago. */
+function levelFailure(f: IndexLevels): Schema<'RemoteDownloadFailure'> {
+  return {
+    ...f.failure, side: 'upstream', retry: null, bound: null, received: null, expected: null, trace: null, job: null, file: null, address: null,
+    target: null, excerpt: null, retryAfter: null, upstreamWithheld: false, addressWithheld: false, upstreamName: null, continuedFrom: null, restarted: null, attempt: 1, at: at(-20),
   };
 }
 

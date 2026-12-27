@@ -318,7 +318,6 @@ import {
   answerPub,
   upstreamPubWalk,
   upstreamNotIndexedWalk,
-  upstreamIndexLevelsExpected,
   upstreamApkDirectoriesWalk,
   upstreamRpmRootsWalk,
   upstreamOwnWalk,
@@ -7030,8 +7029,8 @@ export const screens: readonly Screen[] = [
   { id: 'repository-oci-upstream-unknown-host', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['admin', 'plain'], walk: upstreamUnknownHostWalk, de: true },
   { id: 'repository-deb-upstream', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamDebWalk, tables: upstreamVersions, de: true },
   { id: 'repository-deb-upstream-not-indexed', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamNotIndexedWalk, expected: upstreamGuideExpected, de: true },
-  { id: 'repository-rpm-upstream-roots', path: `${O}/repositories/${rpmRepos.remote}/upstream`, kinds: ['power'], walk: upstreamRpmRootsWalk, expected: upstreamIndexLevelsExpected, de: true },
-  { id: 'repository-apk-upstream-directories', path: `${O}/repositories/${apkRepos.alpine}/upstream`, kinds: ['power'], walk: upstreamApkDirectoriesWalk, expected: upstreamIndexLevelsExpected, de: true },
+  { id: 'repository-rpm-upstream-roots', path: `${O}/repositories/${rpmRepos.remote}/upstream`, kinds: ['power'], walk: upstreamRpmRootsWalk, expected: upstreamGuideExpected, de: true },
+  { id: 'repository-apk-upstream-directories', path: `${O}/repositories/${apkRepos.alpine}/upstream`, kinds: ['power'], walk: upstreamApkDirectoriesWalk, expected: upstreamGuideExpected, de: true },
   { id: 'repository-oci-upstream-copied', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamCopiedWalk, expected: upstreamExpected, de: true, tables: upstreamVersions },
   { id: 'repository-deb-downloads', path: `${O}/repositories/debian/downloads`, kinds: ['power'], walk: debDownloadsWalk, de: true },
   // A Conda remote's tab Upstream as the server answers it (formats/conda.md R-CONDA-016, ADR-694): the search field with the hint

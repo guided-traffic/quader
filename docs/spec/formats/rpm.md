@@ -3205,7 +3205,7 @@ architecture [V-live, 2026-12-19]. The catalogue had no level (Q-RPM-60 lists pa
 | (c) The roots a client has read | No list to keep | A fresh remote names none: the gap Q-CUR-301 closes |
 
 **Choice:** (a). CRB is named though a default installation leaves it off, as EPEL's packages need it. A root not named is listed once
-a client read it ([H-4260](../remote-curation.md#h-4260--a-lookup-on-an-rpm-or-apk-remote-reads-only-the-roots-or-directories-the-remote-names)).
+it is held: a client read it, or a person from the tab, by its path ([api-and-ui.md](../api-and-ui.md) Q-UI-20610).
 **Applied in the spec:** R-RPM-016; [remote-curation.md](../remote-curation.md) Q-CUR-298.
 
 ### Q-RPM-102 · A virtual repository is reindexed by its own build

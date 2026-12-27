@@ -99,6 +99,31 @@ function button(root: Element, label: string): HTMLButtonElement {
   return [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => text(b).startsWith(label))!;
 }
 
+/** Looks `name` up with the tab's field, as a person does. */
+async function lookUp(root: HTMLElement, fixture: Parameters<typeof settle>[0], name: string): Promise<void> {
+  const field = root.querySelector<HTMLInputElement>('#upstream-text')!;
+  field.value = name;
+  field.dispatchEvent(new Event('input'));
+  await settle(fixture);
+  button(root.querySelector<HTMLElement>('form.search')!, 'Look up by exact name').click();
+  await settle(fixture);
+}
+
+/** The miss of an upstream answered from the indexes read, with the next level to read and the levels left out (Q-CUR-9860). */
+function notIndexed(members: { readonly index?: string; readonly indexesRead?: boolean; readonly failedIndexes?: readonly unknown[] }): ApiError {
+  return new ApiError(404, { code: 'catalogue_not_indexed', detail: 'x', indexesRead: true, ...members }, 'rid');
+}
+
+/** Why the read of a level failed: the upstream has no index there. */
+function levelFailure(level: string): RemoteDownload['failure'] {
+  return { class: 'upstream_not_found', step: 'status', status: 404, code: 'not_found', detail: `The upstream has no repodata/repomd.xml in ${level}.` } as RemoteDownload['failure'];
+}
+
+/** A level a miss left out, as `failedIndexes` names it. */
+function failedLevel(level: string): unknown {
+  return { level, retryAt: '2026-12-27T15:20:00Z', id: 'row-f', at: '2026-12-27T14:20:00Z', failure: levelFailure(level) };
+}
+
 /** The dialog over the page: the CDK renders it outside the component. */
 function dialog(): HTMLElement {
   return document.querySelector<HTMLElement>('.quader-dialog')!;
@@ -1058,7 +1083,7 @@ describe('The tab Upstream of a remote repository', () => {
     });
     expect([...read.root.querySelectorAll('[data-testid="upstream-not-indexed"] p')].map((p) => text(p))).toEqual([
       'None of the package indexes Quader has read of this upstream lists htop. The upstream does not look names up, so it may list it in an index no one has read yet.',
-      'An index is read when a client installs through this repository, or with Read the index beside a root once this package is closed.',
+      'An index is read when a client installs through this repository, or with Read the index beside a root once this package is closed; Read another root there takes one the tab does not list.',
     ]);
     await expectAccessible(read.root);
   });
@@ -1124,14 +1149,20 @@ describe('The tab Upstream of a remote repository', () => {
     expect(alerts!.mock.calls).toEqual([]);
     await expectAccessible(first.root);
     const detail = 'The upstream has no index in latest-stable/main/x86_64.';
+    // The lookup asked again names no level more: the failed one is left out, and no other is named (Q-CUR-9860).
+    first.catalogue.packageError = new ApiError(404, {
+      code: 'catalogue_not_indexed', detail: 'x', indexesRead: false,
+      failedIndexes: [{ level: 'latest-stable/main/x86_64', retryAt: '2026-12-27T15:00:00Z', id: 'row-q', at: '2026-12-27T14:00:00Z', failure: { class: 'upstream_not_found', code: 'not_found', detail } }],
+    }, 'rid');
     first.downloads.rows = [{ ...queued, state: 'failed', failure: { ...(queued.failure ?? {}), class: 'upstream_not_found', code: 'not_found', detail } as typeof queued.failure }];
     await waitUntil(first.fixture, () => !!first.root.querySelector('[data-testid="upstream-first-read-failed"]'), 'the failed read', 6_000);
     const banner = first.root.querySelector<HTMLElement>('[data-testid="upstream-first-read-failed"]')!;
-    expect(text(banner.querySelector('p')!)).toMatch(/^Reading the package index of latest-stable \/ main \/ x86_64 failed\./);
+    expect(text(banner.querySelector('p')!)).toMatch(/^Reading the package index of latest-stable \/ main \/ x86_64 failed, so this lookup leaves it out\./);
     expect(text(banner.querySelector('[data-testid="technical-details"]')!)).toBe(`${detail} not_found`);
     expect(first.root.querySelector('[data-testid="upstream-not-indexed"]')).toBeTruthy();
     // The read is offered again, as the person's act: Try again.
-    expect(text(offer()!)).toBe('Try again');
+    expect(offer()).toBeNull();
+    expect(text(banner.querySelector('[data-testid="upstream-first-read-again"]')!)).toBe('Try again latest-stable / main / x86_64');
     await expectAccessible(first.root);
 
     const reader = await open({
@@ -1147,15 +1178,14 @@ describe('The tab Upstream of a remote repository', () => {
     expect(reader.root.querySelector('[data-testid="upstream-first-read-start"]')).toBeNull();
     expect([...reader.root.querySelectorAll('[data-testid="upstream-not-indexed"] p')].map((p) => text(p))).toEqual([
       'Quader has not read a package index of this upstream yet. The upstream does not look names up, so curl is found once an index that lists it is read.',
-      'An index is read when a client installs through this repository, or with Read the index beside a directory once this package is closed.',
+      'An index is read when a client installs through this repository, or with Read the index beside a directory once this package is closed; Read another directory there takes one the tab does not list.',
     ]);
   });
 
   it('R-CUR-007 R-UI-217 a lookup asked in the field reads the next level the miss names until the package is found, and says which it read', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
-      const notIndexed = (index: string, indexesRead: boolean) => new ApiError(404, { code: 'catalogue_not_indexed', detail: 'x', indexesRead, index }, 'rid');
-      const { root, fixture, catalogue, downloads } = await open({ format: 'rpm', fake: (c) => (c.packageError = notIndexed('10/BaseOS/x86_64/os', false)) });
+      const { root, fixture, catalogue, downloads } = await open({ format: 'rpm', fake: (c) => (c.packageError = notIndexed({ index: '10/BaseOS/x86_64/os', indexesRead: false })) });
       const field = root.querySelector<HTMLInputElement>('#upstream-text')!;
       field.value = 'nginx';
       field.dispatchEvent(new Event('input'));
@@ -1164,7 +1194,7 @@ describe('The tab Upstream of a remote repository', () => {
       await settle(fixture);
       expect(downloads.starts).toEqual([{ level: 'index', section: '10/BaseOS/x86_64/os' }]);
       // BaseOS is read and does not list nginx: the lookup asked again names AppStream, whose read starts by itself (Q-CUR-301).
-      catalogue.packageError = notIndexed('10/AppStream/x86_64/os', true);
+      catalogue.packageError = notIndexed({ index: '10/AppStream/x86_64/os' });
       downloads.rows = downloads.rows.map((r) => ({ ...r, state: 'done', outcome: 'completed', files: 1, stored: 1 }));
       vi.advanceTimersByTime(3_000);
       await settle(fixture);
@@ -1191,44 +1221,86 @@ describe('The tab Upstream of a remote repository', () => {
     }
   });
 
-  it('R-CUR-007 a read that failed within the hour is shown with its failure and Try again, and a lookup starts no other', async () => {
-    const failed = downloadRow({
-      id: 'row-f', name: '10/CRB/x86_64/os', version: '', index: true, state: 'failed',
-      failure: { class: 'upstream_not_found', step: 'status', status: 404, code: 'not_found', detail: 'The upstream has no repodata/repomd.xml in 10/CRB/x86_64/os.' } as RemoteDownload['failure'],
-    });
-    const retryAt = new Date(Date.now() + 40 * 60_000).toISOString();
-    const { root, fixture, downloads } = await open({
+  it('R-CUR-007 R-UI-213 a lookup goes on past a level whose read fails and names it beside the package found, where Try again reads it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { root, fixture, catalogue, downloads } = await open({ format: 'rpm', fake: (c) => (c.packageError = notIndexed({ index: '10/AppStream/x86_64/os' })) });
+      const banner = () => root.querySelector<HTMLElement>('[data-testid="upstream-first-read-failed"]');
+      const loading = () => root.querySelector('[data-testid="upstream-first-read"]');
+      await lookUp(root, fixture, 'dnf install ninja-build');
+      expect(banner()).toBeNull();
+      // AppStream's read fails: the lookup asked again leaves it out and names CRB, whose read starts by itself (Q-CUR-9860).
+      const leftOut = [failedLevel('10/AppStream/x86_64/os')];
+      catalogue.packageError = notIndexed({ index: '10/CRB/x86_64/os', failedIndexes: leftOut });
+      downloads.rows = downloads.rows.map((r) => ({ ...r, state: 'failed', failure: levelFailure('10/AppStream/x86_64/os') }));
+      vi.advanceTimersByTime(3_000);
+      await settle(fixture);
+      expect(downloads.starts).toEqual([
+        { level: 'index', section: '10/AppStream/x86_64/os' },
+        { level: 'index', section: '10/CRB/x86_64/os' },
+      ]);
+      expect(text(loading()!)).toMatch(/^Reading the package index of 10 \/ CRB \/ x86_64 \/ os from the upstream\./);
+      expect(text(banner()!.querySelector('p')!)).toMatch(/^Reading the package index of 10 \/ AppStream \/ x86_64 \/ os failed, so this lookup leaves it out\. ./);
+      expect(text(root.querySelector('[data-testid="upstream-first-read-held"]')!)).toMatch(/^A lookup starts this read again after .+; Try again starts it now\.$/);
+      const again = () => banner()!.querySelector<HTMLButtonElement>('[data-testid="upstream-first-read-again"]')!;
+      expect(again().disabled).toBe(true);
+      // CRB lists the package: it is shown under its stored name, and the level left out still stands beside it.
+      catalogue.packageError = null;
+      const found = upstreamPackage({ name: 'ninja-build', versions: [upstreamVersion({ version: '1.11.1-8.el10' })] });
+      catalogue.packages['dnf install ninja-build'] = found;
+      catalogue.packages['ninja-build'] = found;
+      downloads.rows = downloads.rows.map((r) => (r.state === 'failed' ? r : { ...r, state: 'done', outcome: 'completed', files: 1, stored: 1 }));
+      vi.advanceTimersByTime(3_000);
+      await settle(fixture);
+      expect(versionRow(root, '1.11.1-8.el10')).toBeTruthy();
+      expect(loading()).toBeNull();
+      expect(text(again())).toBe('Try again 10 / AppStream / x86_64 / os');
+      // Try again beside the package: the read says so (Q-CUR-301), its spinner stands, and once it is done nothing is left out.
+      again().click();
+      await settle(fixture);
+      expect(downloads.starts.at(-1)).toEqual({ level: 'index', section: '10/AppStream/x86_64/os', again: true });
+      expect(loading()).toBeTruthy();
+      expect(banner()).toBeNull();
+      downloads.rows = downloads.rows.map((r) => ({ ...r, state: 'done', outcome: 'completed', files: 1, stored: 1 }));
+      vi.advanceTimersByTime(3_000);
+      await settle(fixture);
+      expect(loading()).toBeNull();
+      expect(banner()).toBeNull();
+      expect(versionRow(root, '1.11.1-8.el10')).toBeTruthy();
+      expect(downloads.starts.length).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('R-CUR-007 a level whose read failed within the hour is named beside the miss, a lookup starts no read of it, and a reader is offered none', async () => {
+    const miss = notIndexed({ failedIndexes: [failedLevel('10/CRB/x86_64/os'), failedLevel('.')] });
+    const { root, fixture, downloads } = await open({ format: 'rpm', fake: (c) => (c.packageError = miss) });
+    await lookUp(root, fixture, 'htop');
+    expect(downloads.starts).toEqual([]);
+    const lines = () => [...root.querySelectorAll('[data-testid="upstream-first-read-failed"] li')].map((li) => text(li.querySelector('p')!));
+    expect(lines()[0]).toMatch(/^Reading the package index of 10 \/ CRB \/ x86_64 \/ os failed, so this lookup leaves it out\./);
+    expect(lines()[1]).toMatch(/^Reading the upstream's package index failed, so this lookup leaves it out\./);
+    expect(root.querySelector('[data-testid="upstream-not-indexed"]')).toBeTruthy();
+    expect(root.querySelector('[data-testid="upstream-first-read-start"]')).toBeNull();
+    await expectAccessible(root);
+    root.querySelector<HTMLButtonElement>('[data-testid="upstream-first-read-again"]')!.click();
+    await settle(fixture);
+    expect(downloads.starts).toEqual([{ level: 'index', section: '10/CRB/x86_64/os', again: true }]);
+    expect(root.querySelector('[data-testid="upstream-first-read"]')).toBeTruthy();
+    expect(lines().length).toBe(1);
+
+    const reader = await open({
       format: 'rpm',
+      url: '/projects/web/repositories/npmjs/upstream?name=htop',
       fake: (c) => {
-        c.packageError = new ApiError(404, { code: 'catalogue_not_indexed', detail: 'x', indexesRead: true, index: '10/CRB/x86_64/os' }, 'rid');
-        const d = TestBed.inject(RemoteDownloadsApi) as FakeRemoteDownloadsApi;
-        d.rows = [failed];
-        d.startError = new ApiError(409, { code: 'index_read_failed', detail: 'x', download: failed, retryAt }, 'rid', 2400);
+        c.packageError = miss;
+        (TestBed.inject(SessionApi) as FakeSessionApi).allow = () => false;
       },
     });
-    const field = root.querySelector<HTMLInputElement>('#upstream-text')!;
-    field.value = 'htop';
-    field.dispatchEvent(new Event('input'));
-    await settle(fixture);
-    button(root.querySelector<HTMLElement>('form.search')!, 'Look up by exact name').click();
-    await settle(fixture);
-    // The lookup's start is answered with the failed row: no other row, its failure in the screen's words, when a lookup starts it again.
-    expect(downloads.starts).toEqual([{ level: 'index', section: '10/CRB/x86_64/os' }]);
-    const banner = root.querySelector<HTMLElement>('[data-testid="upstream-first-read-failed"]')!;
-    expect(text(banner.querySelector('p')!)).toMatch(/^Reading the package index of 10 \/ CRB \/ x86_64 \/ os failed\./);
-    expect(text(root.querySelector('[data-testid="upstream-first-read-held"]')!)).toMatch(/^A lookup starts this read again after .+; Try again starts it now\.$/);
-    await expectAccessible(root);
-    const again = root.querySelector<HTMLButtonElement>('[data-testid="upstream-first-read-start"]')!;
-    expect(text(again)).toBe('Try again');
-    downloads.startError = null;
-    again.click();
-    await settle(fixture);
-    // Try again is the person's act: it says so, and starts a row though the hour has not ended (Q-CUR-301).
-    expect(downloads.starts).toEqual([
-      { level: 'index', section: '10/CRB/x86_64/os' },
-      { level: 'index', section: '10/CRB/x86_64/os', again: true },
-    ]);
-    expect(root.querySelector('[data-testid="upstream-first-read"]')).toBeTruthy();
+    expect(reader.root.querySelectorAll('[data-testid="upstream-first-read-failed"] li').length).toBe(2);
+    expect(reader.root.querySelector('[data-testid="upstream-first-read-again"]')).toBeNull();
+    expect(reader.root.querySelector('[data-testid="upstream-first-read-held"]')).toBeNull();
   });
 
   it('R-CUR-018 an RPM remote lists its roots, each not read yet with Read the index beside it', async () => {
@@ -1254,6 +1326,49 @@ describe('The tab Upstream of a remote repository', () => {
     await settle(fixture);
     expect(downloads.starts).toEqual([{ level: 'index', section: '10%2FAppStream%2Fx86_64%2Fos' }]);
     expect(text(root.querySelector('[data-testid="upstream-index-read"]')!)).toBe('Reading the index of 10/AppStream/x86_64/os from the upstream.');
+  });
+
+  it('R-CUR-018 R-UI-067 a root the tab does not list is read by its path, and a path that is none is refused at the field', async () => {
+    let alerts: { mock: { calls: unknown[] } } | null = null;
+    const { root, fixture, downloads } = await open({
+      format: 'rpm',
+      fake: (c) => {
+        c.capsAnswer = catalogueCaps({ search: 'index', levels: ['root'], searchHint: 'rpmIndex' });
+        c.levels[''] = {
+          levels: ['10/BaseOS/x86_64/os'], unread: [], packages: [], total: 1, nextCursor: null, done: true, note: null, withheld: null, unknown: null,
+        };
+        alerts = vi.spyOn(TestBed.inject(FailureToasts), 'alert');
+      },
+    });
+    const other = root.querySelector<HTMLElement>('[data-testid="upstream-other-level"]')!;
+    const toggle = other.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    expect(text(toggle)).toContain('Read another root');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    toggle.click();
+    await settle(fixture);
+    const field = other.querySelector<HTMLInputElement>('#upstream-other-level')!;
+    const enter = async (path: string) => {
+      field.value = path;
+      field.dispatchEvent(new Event('input'));
+      button(other, 'Read the index').click();
+      await settle(fixture);
+    };
+    const refusal = { code: 'invalid_value' as const, detail: 'x', pointer: '/section' };
+    downloads.startError = new ApiError(422, { code: 'validation_failed', detail: 'x', errors: [refusal] }, 'rid');
+    await enter('https://mirror.example/pub');
+    expect(text(other.querySelector('.field-error')!)).toBe(
+      "This is not the path of a root. Enter the folder that holds repodata, without the upstream's address.",
+    );
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(alerts!.mock.calls).toEqual([]);
+    await expectAccessible(root);
+    downloads.startError = null;
+    downloads.starts.length = 0;
+    await enter(' /10/HighAvailability/x86_64/os/ ');
+    expect(downloads.starts).toEqual([{ level: 'index', section: '10%2FHighAvailability%2Fx86_64%2Fos' }]);
+    expect(other.querySelector('.field-error')).toBeNull();
+    expect(field.value).toBe('');
+    expect(text(root.querySelector('[data-testid="upstream-index-read"]')!)).toBe('Reading the index of 10/HighAvailability/x86_64/os from the upstream.');
   });
 
   it('R-CUR-029 a copied command is looked up as the package it names, and the version it names stands in the filter', async () => {

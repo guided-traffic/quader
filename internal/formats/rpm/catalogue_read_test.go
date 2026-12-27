@@ -3,6 +3,7 @@ package rpm
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -54,8 +55,8 @@ func TestR_CUR_007_AnRPMLookupBeforeAnyIndexIsReadSaysSo(t *testing.T) {
 			t.Fatal(err)
 		}
 		p, err := f.Remote().(formats.Catalogue).Package(context.Background(), u, "htop", discover.VersionsRequest{})
-		if err != nil || p.Found || !p.Indexed || p.IndexesRead || !slices.Equal(p.NextIndex, want) || reads() != 0 {
-			t.Errorf("Package(htop) of %s = %+v, %v after %d reads; want not found, indexed, no index read, the next index %v, no read",
+		if err != nil || p.Found || !p.Indexed || p.IndexesRead || len(p.UnreadIndexes) == 0 || !slices.Equal(p.UnreadIndexes[0], want) || reads() != 0 {
+			t.Errorf("Package(htop) of %s = %+v, %v after %d reads; want not found, indexed, no index read, %v the first unread, no read",
 				base, p, err, reads(), want)
 		}
 	}
@@ -131,20 +132,20 @@ func TestR_CUR_007_AnRPMMissNamesTheNextRootNotRead(t *testing.T) {
 	}
 	parsedRoot(tw, rockyRoots[0], "bash")
 	parsedRoot(tw, "9/BaseOS/x86_64/os", "bash")
-	if p := lookup("nginx"); p.Found || !p.IndexesRead || !slices.Equal(p.NextIndex, []string{"10", "AppStream", "x86_64", "os"}) {
-		t.Errorf("Package(nginx) after BaseOS = %+v; want not found, an index read and the next index AppStream", p)
+	if p := lookup("nginx"); p.Found || !p.IndexesRead || !slices.Equal(unreadRoots(p), rockyRoots[1:]) {
+		t.Errorf("Package(nginx) after BaseOS = %+v; want not found, an index read and every root after BaseOS unread, in order", p)
 	}
 	parsedRoot(tw, rockyRoots[1], "nginx")
 	if p := lookup("nginx"); !p.Found {
 		t.Errorf("Package(nginx) after AppStream = %+v; want found", p)
 	}
-	if p := lookup("htop"); p.Found || !slices.Equal(p.NextIndex, []string{"10", "CRB", "x86_64", "os"}) {
-		t.Errorf("Package(htop) after AppStream = %+v; want the next index CRB", p)
+	if p := lookup("htop"); p.Found || !slices.Equal(unreadRoots(p), rockyRoots[2:]) {
+		t.Errorf("Package(htop) after AppStream = %+v; want CRB and extras unread", p)
 	}
 	parsedRoot(tw, rockyRoots[2])
 	parsedRoot(tw, rockyRoots[3])
-	if p := lookup("htop"); p.Found || !p.IndexesRead || p.NextIndex != nil {
-		t.Errorf("Package(htop) after every root = %+v; want not found, indexes read and no next index", p)
+	if p := lookup("htop"); p.Found || !p.IndexesRead || p.UnreadIndexes != nil {
+		t.Errorf("Package(htop) after every root = %+v; want not found, indexes read and none unread", p)
 	}
 	if reads() != 0 {
 		t.Errorf("the lookups read the upstream %d times; want none", reads())
@@ -184,4 +185,13 @@ func TestR_CUR_007_AnRPMRemoteListsItsRootsAndWhichAreRead(t *testing.T) {
 	if _, err := cat.Children(ctx, u, discover.LevelRequest{Level: discover.LevelRef{Path: []string{"10", "repodata"}}}); err == nil {
 		t.Error("Children of a level that is no root answers; want the validation error")
 	}
+}
+
+// unreadRoots are the levels a miss names, as the levels API spells them.
+func unreadRoots(p discover.PackageInfo) []string {
+	out := make([]string, len(p.UnreadIndexes))
+	for i, l := range p.UnreadIndexes {
+		out[i] = strings.Join(l, "/")
+	}
+	return out
 }

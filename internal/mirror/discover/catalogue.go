@@ -516,10 +516,11 @@ type PackageInfo struct {
 	// holds any index of the upstream yet.
 	Indexed     bool
 	IndexesRead bool
-	// NextIndex is, with Indexed and not Found, the next level whose index Quader has not read, in the order the remote names its
-	// levels (remote-curation.md Q-CUR-297, Q-CUR-301): its path as the levels API names it, the subject of a queue row the format's
-	// IndexReader reads. nil once every level the remote names is read, and where the format knows no level of this upstream to read.
-	NextIndex []string
+	// UnreadIndexes are, with Indexed and not Found, the levels whose index Quader has not read, in the order the remote names its
+	// levels (remote-curation.md Q-CUR-297, Q-CUR-301): each its path as the levels API names it, the subject of a queue row the format's
+	// IndexReader reads. A lookup reads the first whose read did not fail lately (Q-CUR-9860). nil once every level the remote names is
+	// read, and where the format knows no level of this upstream to read.
+	UnreadIndexes [][]string
 	// Unlisted says that the versions are only those Quader knows without the list a format reads at a person's lookup alone
 	// (VersionsRequest.Lookup): nobody has looked the package up yet, so a run that plans from the answer is not complete
 	// (formats/ollama.md Q-OLL-75).

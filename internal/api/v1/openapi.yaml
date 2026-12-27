@@ -33664,12 +33664,15 @@ paths:
         the field `/name` for a name of no shape the format reads, its detail naming the shapes with an example; `404 catalogue_not_found`
         when the upstream does not have a well-formed name, or the caller may not read it (Q-CUR-343, without the upstream being asked);
         `404 catalogue_not_indexed` with `indexesRead` where the format answers from the indexes Quader has read of an upstream that looks
-        no name up (Debian, RPM, apk) and none of them lists it (Q-CUR-287). While Quader has read no index of the upstream, the answer's
-        `index` names the level a first read of the index takes (Q-CUR-297, Q-CUR-298): Debian's first suite, an RPM repository's root
-        (`.` the top of the tree), an apk directory of an architecture; it is absent where the format knows no level of that upstream. The
-        lookup itself reads nothing: a read is a `POST …/downloads` with the level `index` and that `section`, which the screen sends for
-        a caller who may populate the repository when the person asked the lookup, and offers as a button when it was opened from an
-        address. Needs `read`; a local or virtual repository answers `422 not_applicable`.
+        no name up (Debian, RPM, apk) and none of them lists it (Q-CUR-287). The answer's `index` names the next level whose index
+        Quader has not read (Q-CUR-297, Q-CUR-301): Debian's first suite, an RPM repository's root (`.` the top of the tree), an apk
+        directory of an architecture; it is absent once none is left, and where the format knows no level of that upstream. A level
+        whose read failed within the hour is passed over (Q-CUR-9860): `failedIndexes` lists each with its `level`, the failed row's
+        `id`, the time of the failure `at`, `retryAt`, from when a read starts again without `again`, and `failure`, as a version's
+        `failed` has it; it is absent where none failed. The lookup itself reads nothing: a read is a `POST …/downloads` with the level
+        `index` and that `section`, which the screen sends for a caller who may populate the repository when the person asked the
+        lookup, and offers as a button when it was opened from an address. Needs `read`; a local or virtual repository answers `422
+        not_applicable`.
       x-quader-permission:
         authenticated: true
       parameters:

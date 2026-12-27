@@ -701,6 +701,44 @@ func (q *Queries) RemoteDownloadFailed(ctx context.Context, arg RemoteDownloadFa
 	return items, nil
 }
 
+const remoteDownloadFailedIndexes = `-- name: RemoteDownloadFailedIndexes :many
+SELECT DISTINCT ON (d.name) (to_jsonb(d.*) #- '{probe,files}')::text AS doc
+  FROM remote_download d
+ WHERE d.repo_id = $1::bigint AND d.state = 'failed' AND d.name = ANY($2::text[]) AND d.version = ''
+   AND (d.probe ->> 'index')::boolean AND d.finished_at > to_timestamp($3::bigint / 1000000.0)
+   AND NOT EXISTS (SELECT 1 FROM remote_download a
+                    WHERE a.repo_id = d.repo_id AND a.name = d.name AND a.version = '' AND a.state IN ('waiting', 'running'))
+ ORDER BY d.name, d.finished_at DESC
+`
+
+type RemoteDownloadFailedIndexesParams struct {
+	RepoID  int64
+	Levels  []string
+	SinceUs int64
+}
+
+// The newest failed read of the index of each level that finished after since, without the files of its probe: a lookup passes over such a
+// level (remote-curation.md Q-CUR-9860). A level whose read waits or runs again is not failed: the lookup follows that read.
+func (q *Queries) RemoteDownloadFailedIndexes(ctx context.Context, arg RemoteDownloadFailedIndexesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, remoteDownloadFailedIndexes, arg.RepoID, arg.Levels, arg.SinceUs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var doc string
+		if err := rows.Scan(&doc); err != nil {
+			return nil, err
+		}
+		items = append(items, doc)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const remoteDownloadFixedVersions = `-- name: RemoteDownloadFixedVersions :many
 SELECT DISTINCT v.version
   FROM packages p

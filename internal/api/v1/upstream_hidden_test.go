@@ -268,3 +268,60 @@ func TestR_CUR_009_TheCatalogueTellsOnlyTheNamesTheCallerReads(t *testing.T) {
 		})
 	}
 }
+
+// unreadLevels is an upstream that looks no name up, whose remote names two levels no index was read of.
+type unreadLevels struct{ everyPackage }
+
+func (unreadLevels) Package(context.Context, discover.Upstream, string, discover.VersionsRequest) (discover.PackageInfo, error) {
+	return discover.PackageInfo{Indexed: true, UnreadIndexes: [][]string{{"10", "CRB"}, {"10", "extras"}}}, nil
+}
+
+// TestR_CUR_007_AMissNamesTheLevelsItPassedOver: a lookup that found nothing answers failedIndexes beside index: each level whose read
+// failed within the hour with its row, when a start reads it again and its failure as the queue shows it to the caller, so that a reader
+// is told that the upstream's address is kept from it (Q-CUR-9860, Q-CUR-325); without a failure the member is absent. A fake format and
+// engine in process; microseconds, no data.
+func TestR_CUR_007_AMissNamesTheLevelsItPassedOver(t *testing.T) {
+	at := time.Date(2026, 12, 27, 9, 0, 0, 0, time.UTC)
+	failed := map[string]rc.FailedIndex{"10/CRB": {Level: "10/CRB", RetryAt: at.Add(time.Hour), FailedDownload: rc.FailedDownload{
+		ID: "row", StartedBy: "someone", At: at,
+		Failure: rc.Failure{Class: rc.ClassUpstreamNotFound, Status: 404, Address: "https://rpm.internal.example/10/CRB/repodata/repomd.xml"},
+	}}}
+	eng, err := catalogue.New(catalogue.Options{
+		Catalogues: func(string) (discover.Catalogue, bool) { return unreadLevels{}, true },
+		Lender:     &countingLender{},
+		Settings:   func() catalogue.Settings { return catalogue.Settings{Timeout: time.Second} },
+		FailedIndexes: func(context.Context, int64, []string) (map[string]rc.FailedIndex, error) {
+			return failed, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{}
+	s.o.UpstreamCatalogue = UpstreamCatalogueServices{Engine: eng}
+	repo := repository.Repository{ID: "7", Name: qname.Repo{Project: "it", Key: "rpm-remote"}, Class: repository.Remote, Format: "rpm"}
+	miss := func() map[string]any {
+		t.Helper()
+		_, err := s.upstreamPackage(catalogueCall{
+			ctx: t.Context(), key: repo.Name, repo: repo, reads: everyName, rules: repo.Delivery(),
+			t: catalogue.Target{RepoID: 7, Repo: "it/rpm-remote", Format: "rpm", Upstream: "https://rpm.internal.example/"},
+		}, "ninja-build", discover.VersionsRequest{})
+		e, ok := errs.As(err)
+		if !ok || e.Code != errs.CodeCatalogueNotIndexed {
+			t.Fatalf("the lookup: %v, want catalogue_not_indexed", err)
+		}
+		return e.Extensions
+	}
+	x := miss()
+	rows, _ := x["failedIndexes"].([]map[string]any)
+	if x["index"] != "10/extras" || len(rows) != 1 || rows[0]["level"] != "10/CRB" || rows[0]["id"] != "row" || rows[0]["retryAt"] != at.Add(time.Hour) || rows[0]["at"] != at {
+		t.Fatalf("the miss answers %v; want the index 10/extras and the failed level 10/CRB with its row and retryAt", x)
+	}
+	if f, _ := rows[0]["failure"].(map[string]any); f["status"] != 404 || f["address"] != nil || f["addressWithheld"] != true {
+		t.Errorf("a reader is answered the failure %v; want its status and the address withheld", rows[0]["failure"])
+	}
+	failed = nil
+	if x := miss(); x["index"] != "10/CRB" || x["failedIndexes"] != nil {
+		t.Errorf("without a failure the miss answers %v; want the index 10/CRB and no failedIndexes", x)
+	}
+}

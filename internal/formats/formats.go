@@ -104,8 +104,10 @@ import (
 // what the copy lacks, and the host says why the fetch failed.
 // Version 37 is the block of an image on /files/ (vulnerability-scanning.md Q-VULN-16590, ADR-930): [ImageScanned] gains ImageManifest, which
 // a format whose images are scanned must answer.
+// Version 38 is the unread indexes a miss names (remote-curation.md Q-CUR-9860, ADR-931): discover.PackageInfo.UnreadIndexes replaces
+// NextIndex and names every level of the remote whose index Quader has not read, so that a lookup passes over one whose read failed.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 37
+const ContractVersion = 38
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

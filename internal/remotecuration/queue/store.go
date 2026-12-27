@@ -79,6 +79,9 @@ type Reader interface {
 	Active(ctx context.Context, repoID int64, name string, versions []string) ([]Row, error)
 	// Failed returns the newest failed row of each version of a package that finished after since.
 	Failed(ctx context.Context, repoID int64, name string, versions []string, since time.Time) ([]Row, error)
+	// FailedIndexes returns the newest failed read of the index of each level that finished after since, but for a level whose read waits
+	// or runs again.
+	FailedIndexes(ctx context.Context, repoID int64, levels []string, since time.Time) ([]Row, error)
 	// GetRow reads one row; repoID 0 reads it in any repository.
 	GetRow(ctx context.Context, id string, repoID int64) (Row, bool, error)
 	// GetBulk reads one bulk with its rows' counts by state.
