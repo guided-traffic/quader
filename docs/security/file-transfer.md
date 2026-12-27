@@ -348,7 +348,8 @@ flowchart LR
 ```
 
 Above `storage.delete.max_sync_items` items the jobs `items-copy` and `items-move` run it on the subject that asked, as the delete job
-does: each attempt finds both repositories by ID, plans and decides again on the subject's standing, and holds its credential in every
+does, and ask the format host of the replica that runs them for the same checks ([Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)):
+each attempt finds both repositories by ID, plans and decides again on the subject's standing, and holds its credential in every
 batch's transaction (`Standings.Hold`), so a withdrawal stops the next batch (Q-STOR-755). A request is answered with a running job only
 when it is the same request by the same caller with the same credential, so nobody's operation is taken for another's
 ([Q-STOR-867](../spec/storage.md#q-stor-867--a-queued-file-operation-is-one-job-per-request-and-caller)). The job outlives the credential's expiry as the
@@ -408,7 +409,6 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-131](../spec/formats/generic.md#h-131--generic-content-is-served-as-stored-to-whoever-can-read-it): generic content is served as stored, to whoever can read it.
 - [H-2820](../spec/storage.md#h-2820--a-checksum-file-read-through-a-bastion-reaches-the-main-installation-every-time): a checksum file read through a Bastion reaches the main installation every time.
 - [H-4704](../spec/storage.md#h-4704--a-file-stored-again-after-its-deletion-stays-in-the-trash-can-after-a-restore): a file stored again after its deletion stays in the trash can after a restore.
-- [H-5129](../spec/storage.md#h-5129--a-large-copy-or-move-does-nothing-where-the-worker-is-a-replica-of-its-own): a large copy or move does nothing where the worker is a replica of its own.
 
 ### H-659 · A delete job outlives the expiry of the credential that queued it
 

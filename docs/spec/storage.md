@@ -2890,6 +2890,9 @@ Built (package SRF-COPY-1): the source's side of a copy and a move, in [files/co
 ([Q-STOR-865](#q-stor-865--a-copy-takes-only-what-the-caller-could-download-from-the-source-at-that-moment),
 [Q-STOR-866](#q-stor-866--a-copy-counts-what-the-caller-may-not-read-and-names-none-of-it)).
 
+Built (package SRF-WORKERCOPYHOST-1): the jobs `items-copy` and `items-move` ask the format host of the replica that runs them, also where
+that is a `worker` alone ([Q-ARCH-26810](architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)).
+
 Built (package SRL-COPYMARK-1): the refusal of a file its remote marked, `refuseUnread` of
 [formathost/copy.go](../../internal/formathost/copy.go) ([Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
 
@@ -2973,7 +2976,7 @@ Content-Type: application/json
   through the remote, as a GET of the caller through the format's route: the caller's `read` on the path first, then the populate
   decision, the delivery rules and the remote's engine with its limits, charged to the caller's budget key at the source. The upstream's
   404 copies the unit as it is; any other failure refuses the unit with the format's code. A dry run fetches as well; a job fetches before
-  each batch, charged to the same budget key ([Q-STOR-808](#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction),
+  each batch, through the remote engine of the replica that runs it, charged to the same budget key ([Q-STOR-808](#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction),
   [Q-STOR-15190](#q-stor-15190--what-a-copys-job-fetches-is-charged-to-who-asked-for-the-copy)).
 - **A file an upload would refuse is not copied out of a remote.** A remote serves a file as its upstream sent it, also one whose upload
   Quader refuses: an archive its reader does not take, metadata of another package or version. Where the remote reads the file it marks
@@ -3468,7 +3471,8 @@ flowchart LR
   ([Q-STOR-9230](#q-stor-9230--a-trash-request-asks-whether-the-caller-sees-the-repository-not-the-path)).
   Above `storage.delete.max_sync_items` files the restore runs as the job `trash-restore`, one per request and caller
   ([Q-STOR-867](#q-stor-867--a-queued-file-operation-is-one-job-per-request-and-caller)), which plans the units again and decides every
-  batch on what the subject that asked holds then; a caller who sees none of it any more ends the job with that `404`. A unit that fails with an error that is no refusal does not keep the others in the trash can: the
+  batch on what the subject that asked holds then; the shadowing check asks the format host of the replica that runs the job
+  ([Q-ARCH-26810](architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)); a caller who sees none of it any more ends the job with that `404`. A unit that fails with an error that is no refusal does not keep the others in the trash can: the
   job restores the rest, fails with that unit's path, and its next attempt tries what is left (Q-STOR-859). `POST /api/v1/trash-can/purge`
   queues the job `trash-purge`, which purges every deletion as the
   expiry's purge does (Q-STOR-760), those whose pause is not over included, and records no per-file event; its result is
@@ -15437,6 +15441,7 @@ unsigned ([formats/helm.md](formats/helm.md) Q-HELM-41). A fetch must not hold t
 |---|---|
 | Who may | The caller's `read` on each path, decided before any fetch: a path it may not read refuses its unit as `forbidden`. The route decides `read` again, and the engine the populate check (R-AUTHZ-008) |
 | Who pays | The synchronous copy begins one charge of the caller's budget key at the source (`copyUpstream` of [copy_api.go](../../internal/api/v1/copy_api.go)), in which the engine's step 9a decides each upstream request and counts its uncached bytes, and the remote's own limits apply. A copy's job begins the same charge for the subject it carries ([Q-STOR-15190](#q-stor-15190--what-a-copys-job-fetches-is-charged-to-who-asked-for-the-copy)) |
+| Through which engine | The remote engine of the replica that runs the copy; for a job in a `worker` the worker's own ([Q-ARCH-26810](architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)) |
 | What tells "none" | The upstream's 404 copies the unit as it is; an offline remote's `not_cached_offline`, which asked no upstream, is a failure |
 | A failure | Refuses the unit with the format's code (`formats.CopyFetcher.CopyFetchFailed`); under `stopOnError` the units after it are not run |
 | A dry run | Fetches as well, so that it predicts the copy, refusals included; the fetched file stays in the remote's cache |
@@ -16735,16 +16740,6 @@ between the shadowing check and the commit, or a version of the name the check f
 answers `503 shadow_check_unavailable` with `Retry-After` for the whole transaction, every unit of the request included, not only the
 version whose name moved. It fails closed: nothing is stored, and the retried copy is checked on the new configuration. What makes it
 worse: a large synchronous copy into a repository whose virtual repositories change often.
-
-### H-5129 · A large copy or move does nothing where the worker is a replica of its own
-
-Component: the jobs `items-copy` and `items-move` (R-STOR-019) on a replica of the role `worker`, which builds no format host. Subject:
-every copy and move of more than `storage.delete.max_sync_items` items, of every format. **Live** in an installation that runs the role
-`worker` on its own, as the chart does; measured on 2026-12-27 with a replica `web` and a replica `worker`. The job asks the format host
-what a download of each file would answer and, out of a remote, has it fetch what a version lacks; on this replica both fail with
-`formats: this replica has no host`. The job ends as failed after its attempts, or refuses the version, and copies nothing. It fails closed:
-nothing is stored, a move keeps its source, and the request was answered `202`. On the role `all` the jobs run. Until it closes, a tree is
-copied in parts of at most `max_sync_items` items.
 
 ### H-4704 · A file stored again after its deletion stays in the trash can after a restore
 

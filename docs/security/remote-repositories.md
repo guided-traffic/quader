@@ -406,6 +406,7 @@ flowchart LR
 | Fill | Stored |
 |---|---|
 | A client's miss that passed the populate check | the artifact as an item, the document as a cache entry |
+| A copy out of the remote, for a file the version lacks: the caller's read through the format's route, with its populate check; in the `worker` where the copy runs as a job ([Q-STOR-808](../spec/storage.md#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction)) | the artifact as an item |
 | A pass of a remote in mode `mirror`, as the system ([mirror.md](mirror.md)) | the same, through the same fetch |
 | The background download a probe started (R-REPO-065): a caller that asked for one version without fetching it and may populate the repository | the content of that version, through a pass's fetch, charged to the caller's upstream budget and the remote's ceiling; at most 10,000 files and `limits.maxArtifactBytes` per version, one per version at a time, `limits.maxConcurrentFetches` per repository; the repository's patterns apply to every file; off with `remote.downloadOnProbe: false`. A probe through a virtual repository fills the member that serves the version, under the member's settings and the caller's populate permission on it (Q-REPO-367) |
 | A person's package or version screen of a remote that may populate it, every format with view pages (Q-REPO-625, Q-REPO-627) | a page of the package or the version the remote already stores, past its period, renewed as a background request recorded as the mirror's fill; nothing new |
@@ -457,7 +458,8 @@ Every upstream request of a fetch, a `HEAD`, a probe or a pass-through query tak
   when the body has been read into the spool, when the answer has no body the fetch reads, or when the request failed
   ([Q-REPO-235](../spec/repositories-and-proxy.md#q-repo-235--the-repositorys-share-of-a-fetch-slot-ends-with-the-upstream-exchange-the-replicas-slot-with-the-fetch),
   `slotHold.exchanged`). The installation-wide total of a repository's upstream exchanges therefore stays within
-  `maxConcurrentFetches + n − 1`, with or without Valkey.
+  `maxConcurrentFetches + n − 1`, with or without Valkey. Each copy, move or restore that runs as a job on a `worker` adds at most one
+  ([Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)).
 - **Waiting.** A request that joined a flight takes none. One that finds no free slot waits up to `proxy.queue_timeout_seconds` (10 s by default)
   and then answers `503 fetch_queue_timeout` with `Retry-After: 5`.
 - **The mirror's background share** is `min(mirror.concurrency, max(1, floor(maxConcurrentFetches ÷ 4)))` of the repository

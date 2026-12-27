@@ -44,7 +44,12 @@ func TestR_LIM_001_ACopyJobSpendsTheBudgetOfWhoAskedForIt(t *testing.T) {
 	job := func(id string) error {
 		j := authz.JobSubject{Kind: principal.KindUser, ID: id, TokenID: "tok-" + id}
 		now := authz.Standing{Kind: principal.KindUser}
-		return fetch(copyJobCharge(eng)(j.Subject(now), now, idx)(ctx, remote))
+		fctx, end := copyJobCharge(eng)(j.Subject(now), now, idx)(ctx, remote)
+		// The records of the fetch name who asked, as a request's do (R-OPS-049).
+		if p := caller.PrincipalFrom(fctx); p.Anonymous || p.Kind != caller.KindUser || p.ID != id || p.Credential.TokenID != "tok-"+id {
+			t.Errorf("the fetch of %s's job names %+v", id, p)
+		}
+		return fetch(fctx, end)
 	}
 
 	alice := httplimit.CallerOfPrincipal(ctx, caller.Principal{Kind: caller.KindUser, ID: "p-alice"}, false)

@@ -2047,7 +2047,8 @@ parse, which needs no upstream ([formats/debian.md](formats/debian.md) Q-DEB-300
 The probes of one publish run concurrently. They run after the format has read the declared
 identity and fine-grained authorization has passed (R-ARCH-014 steps 4 and 5), because the outcome
 depends on whether the caller holds `manage`, and before the commit (step 6); for item operations,
-before the operation's transaction. No database transaction is held open during a probe.
+before the operation's transaction. No database transaction is held open during a probe. The replica that runs the write probes:
+`packages` for a publish, the `worker` for an item operation that runs as a job ([Q-ARCH-26810](architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)).
 
 **Outcome.**
 
@@ -5033,6 +5034,9 @@ Priority: **MVP** · Covers: quader-only
     ([internal/cluster/replica_roles.go](../../internal/cluster/replica_roles.go)), a count of its own that the proxy's
     slots read (`proxy.Options.Replicas`); the limiters of the client listener count the replicas of their own role and
     pool instead (R-ARCH-034), so the two numbers differ by design (Q-OPS-165).
+  - A copy, a move or a restore that runs as a job on a `worker` takes its slots from the worker's own count: it fetches one file after
+    another and probes a remote for one name at a time, so each running job adds at most one exchange with a remote to the total below
+    ([Q-ARCH-26810](architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)).
   - The cluster-wide total therefore stays within `maxConcurrentFetches + n − 1` whatever the
     replica count, once every replica has read the current n, which after a scale event takes one
     heartbeat. A budget smaller than n admits one fetch per replica. Valkey plays no part, so the

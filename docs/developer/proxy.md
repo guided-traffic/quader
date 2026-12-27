@@ -822,7 +822,8 @@ The format host of a client listener also takes `Options.Downloads` (the downloa
 ### Binding to the virtual engine
 
 [formathost/virtual_remotes.go](../../internal/formathost/virtual_remotes.go) implements `virtual.Remotes` over the engine (`NewVirtualRemotes`),
-and the area `virtual-engine` takes it ([wire_virtual_engine.go](../../internal/app/wire_virtual_engine.go)). Per call it builds the engine's
+and the area `virtual-engine` takes it ([wire_virtual_engine.go](../../internal/app/wire_virtual_engine.go)), as does the virtual engine a
+`worker` has over its own engine for the shadowing check of its jobs ([Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)). Per call it builds the engine's
 request for the member (the format's adapter, the kind from the format's classification of the path) with a populate check that answers the
 `MayFill` the virtual engine decided; `Engine.Peek` supplies `Negative`, `Offline` and `CircuitOpenFor` of the explanation. A fill made for a
 virtual request records its allowed populate event with the grant reason of the caller (the call carries no grant index to name sources).

@@ -177,7 +177,7 @@ worker:
       memory: 512Mi
       ephemeral-storage: 1Gi
     limits:
-      memory: 1536Mi                    # includes the remote engine a worker builds for mirror passes (16 MiB of metadata bytes, 10,000 negative entries and no query cache, Q-ARCH-317) and the image scanning's analyses on their way into the database: a call holds the gzip of its analysis, at most 64 MiB and up to three times that for the moment it is stored, times the calls in flight (config.vulnerabilities.images.concurrency, 2); the analysers run in the scanner pods
+      memory: 1536Mi                    # includes the remote engine a worker builds for mirror passes and for what a large copy asks an upstream (16 MiB of metadata bytes, 10,000 negative entries and no query cache, Q-ARCH-317) and the image scanning's analyses on their way into the database: a call holds the gzip of its analysis, at most 64 MiB and up to three times that for the moment it is stored, times the calls in flight (config.vulnerabilities.images.concurrency, 2); the analysers run in the scanner pods
   autoscaling:
     enabled: false
     minReplicas: 2

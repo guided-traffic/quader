@@ -7474,3 +7474,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `apkremote` | the subtest of the key change, with a fetch and without | 0.3 s of its 4.1 s | indexes under 1 KiB | the same in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: both rules are apk's own.
+
+## 364. What a copy, a move and a restore on a worker of its own add (SRF-WORKERCOPYHOST-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/app` | `TestR_ARCH_001_EveryRoleThatClaimsJobsHasAHostForTheirCaller` (every role; a host that cannot be built); the caller of a fetch in `TestR_LIM_001_ACopyJobSpendsTheBudgetOfWhoAskedForIt` | under 0.01 s | none | none measurable |
+| Integration, `transfer` | `TestR_STOR_019_ALargeCopyAndMoveRunOnAWorkerOfItsOwn` | 11 s on a loaded host (one run), most of it the start of its stack | six files of one byte | the same in the area's shard |
+| Integration, `npm` | `TestR_STOR_019_ACopyJobOnAWorkerChecksANameAsTheRequestDoes` | 10 s on a loaded host (one run), most of it the start of its stack | two tarballs of a few hundred bytes | the same in the area's shard |
+| Integration, `helmremote` | `TestR_STOR_019_ACopyJobOnAWorkerFetchesWhatAVersionLacks` | 5.4 s on a loaded host (one run), most of it the start of its stack | two charts of about 300 bytes | the same in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: the host is the platform's, and Helm stands for the formats that name
+files to fetch.

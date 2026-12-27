@@ -312,7 +312,8 @@ recorded for a path of its own package, for an artifact and for a metadata path 
 discovery document, the addresses that document names (the format's adapter reads them from the parsed document the engine hands it,
 Q-ARCH-268). No client path chooses a host. A discovery document is a cache entry like any other: a caller who may not fill the cache never causes
 its fetch, and a probe of the shadowing check resolves it as the system, so a first publish can cause one request to the upstream's discovery
-document and store it.
+document and store it. The probe and the fetches of a copy that runs as a job leave from the `worker`, under the same rules and the same
+upstream clients ([Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)).
 
 ## The connection tests
 

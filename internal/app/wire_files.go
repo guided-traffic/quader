@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/limits"
@@ -156,7 +157,9 @@ func (a *App) wireFiles(ctx context.Context, in infra, ex exposureArea, repo rep
 }
 
 // copyJobCharge charges what a copy's job fetches through a remote to the subject the job carries (storage.md Q-STOR-15190), as the
-// management API charges the fetches of a copy that runs in its request; nil without the limits.
+// management API charges the fetches of a copy that runs in its request; nil without the limits. The context names that subject as the
+// caller, as a request's does: the list of the downloads from upstreams, the upstream records and the audit events of the read name who
+// asked for the copy (Q-ARCH-26810).
 func copyJobCharge(eng *limits.Engine) files.CopyJobCharge {
 	if eng == nil {
 		return nil
@@ -164,8 +167,20 @@ func copyJobCharge(eng *limits.Engine) files.CopyJobCharge {
 	return func(sub authz.Subject, now authz.Standing, idx *authz.Index) func(context.Context, repository.Repository) (context.Context, func()) {
 		who := httplimit.CallerOfJob(sub, now, idx.HoldsAdmin(sub))
 		return func(ctx context.Context, repo repository.Repository) (context.Context, func()) {
-			return httplimit.BeginRead(ctx, eng, who, repo.Name, repo.NumericID())
+			return httplimit.BeginRead(caller.WithPrincipal(ctx, jobPrincipal(sub)), eng, who, repo.Name, repo.NumericID())
 		}
+	}
+}
+
+// jobPrincipal is the subject of a job as the caller a request's context carries: who asked and with which credential. What decides a
+// request stays with the subject and its index.
+func jobPrincipal(sub authz.Subject) caller.Principal {
+	if sub.Anonymous {
+		return caller.AnonymousPrincipal()
+	}
+	return caller.Principal{
+		Kind: caller.PrincipalKind(sub.Kind), ID: sub.ID, Name: sub.Name, CI: sub.CI,
+		Credential: caller.Credential{Method: caller.AuthMethod(sub.AuthMethod), SessionID: sub.SessionID, TokenID: sub.TokenID},
 	}
 }
 
@@ -229,7 +244,7 @@ func (a *App) registerFilesJobs(r *jobs.Registry) {
 		a.itemStore.handler("item store", func(ctx context.Context, store *items.Store, run *jobs.Run) error {
 			return store.RunDeleteJob(ctx, run)
 		})))
-	copyJob := a.copyJob.handler("copy job", func(ctx context.Context, h jobs.Handler, run *jobs.Run) error { return h(ctx, run) })
+	copyJob := a.copyJob.handler("copy job", a.runCopyJob)
 	r.RegisterKind(items.CopyJobKind, items.CopyJobSpec(copyJob))
 	r.RegisterKind(items.MoveJobKind, items.CopyJobSpec(copyJob))
 	// The restore and the emptying of the trash can (R-STOR-023).
@@ -239,6 +254,15 @@ func (a *App) registerFilesJobs(r *jobs.Registry) {
 		a.itemStore.handler("item store", func(ctx context.Context, store *items.Store, run *jobs.Run) error {
 			return store.RunTrashPurgeJob(ctx, run)
 		})))
+}
+
+// runCopyJob runs a copy or a move with the process's format host in place: a worker whose host cannot be built fails the attempt with
+// the cause and tries again (Q-ARCH-312), where the copy would report the same error as the refusal of a version and end as done.
+func (a *App) runCopyJob(ctx context.Context, h jobs.Handler, run *jobs.Run) error {
+	if _, err := a.seamHost(); err != nil {
+		return err
+	}
+	return h(ctx, run)
 }
 
 // Items returns the item store of the files area, nil on a replica without it. The restore hands it to the remote-cache

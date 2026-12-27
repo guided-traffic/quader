@@ -17892,10 +17892,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-505 questions on [spec/architecture.md](spec/architecture.md).
+506 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 505 questions</summary>
+<summary>Q-ARCH: 506 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18404,6 +18404,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-10800](spec/architecture.md#q-arch-10800--a-hard-link-to-an-earlier-file-reads-as-that-file-for-a-format-that-asks) | A hard link to an earlier file reads as that file, for a format that asks | Decided by the development agent on 2026-12-26 | (a) An option of the shared tar reader, taken by the formats whose tool writes hard links | — |
 | [Q-ARCH-14990](spec/architecture.md#q-arch-14990--a-login-route-decides-the-repository-for-the-credential-the-login-presents) | A login route decides the repository for the credential the login presents | Decided by the development agent on 2026-12-26 | (c) Decide the name with the login's credential | [ADR-334](#adr-334--the-format-contract-gains-identity-routes-and-the-hosts-command-line-login) |
 | [Q-ARCH-20740](spec/architecture.md#q-arch-20740--the-shared-zip-reader-refuses-a-member-whose-headers-or-data-descriptor-disagree) | The shared zip reader refuses a member whose headers or data descriptor disagree | Decided by the development agent on 2026-12-26 | the three rules marked as taken, and (a). | — |
+| [Q-ARCH-26810](spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has) | A worker's jobs ask the one format host the worker has | Decided by the development agent on 2026-12-27 | (A) The host the worker's `mirror-engine` area builds, completed with the shadowing check, the malware and the signature gate; (a) The caller's read through the format's route, on the worker's engine | [ADR-153](#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries) |
 
 </details>
 

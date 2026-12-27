@@ -34,6 +34,8 @@ refused with 429 or slowed; it is never given a 403 or a 404 by a limit, so a li
 - A registry token spends the budget of the Quader token it was issued for.
 - A download through the UI (a `GET` or `HEAD` of the content route) spends the session user's budget, under the same figures, pacing,
   parallel transfers and block as the repository's `/files/` (R-LIM-005).
+- What a copy fetches out of a remote spends the budget of who asked for the copy, a large one that runs as a job on a `worker` included
+  ([Q-STOR-15190](../spec/storage.md#q-stor-15190--what-a-copys-job-fetches-is-charged-to-who-asked-for-the-copy)).
 - A request forwarded by a Bastion with a caller's credential spends that caller's budget; an anonymous one spends the forwarded
   client address, which the main installation reads only from the Bastions it trusts (R-BAS-017).
 - A download ahead of a client (specified on 2026-11-23, not built, [remote-curation.md](remote-curation.md)): one version that a person starts, and the

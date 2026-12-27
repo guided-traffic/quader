@@ -830,13 +830,7 @@ func (a *App) wireFormats(_ context.Context, in infra, fp formatPortsArea, vr vi
 		d.AutoClaim = autoClaimSeam{vr.routing}
 		d.Refusal = vr.routing
 	}
-	seam := formathost.NewFilesSeam(func() (formats.Host, error) {
-		h, ok := a.host.get()
-		if !ok {
-			return nil, fmt.Errorf("formats: this replica has no host")
-		}
-		return h, nil
-	}, d)
+	seam := formathost.NewFilesSeam(a.seamHost, d)
 	hooks := formathost.NewHooks(d)
 	a.formatHooks.set(hooks)
 	out := formatsArea{deps: d, hooks: mw.hooks(vz.hooks(hooks)), seam: seam}

@@ -286,6 +286,10 @@ lists the path, package, version, digest and reason of a release outside its rea
 members without a read of the virtual repository got its preview counted over them. Nothing of that was live (pre-alpha, no installation
 in use).
 
+**Where it classifies.** What an item is, an artifact, a signature file or an attachment, the item's format says through the format host of
+the process. In a `worker`, whose copy jobs ask the gate about their source, that is the worker's own host; while it cannot be built the gate
+refuses ([Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)).
+
 **What it does when it cannot decide: it refuses.** A signature not checked yet, a trust row not written yet, a remote whose signatures were
 not fetched yet make the request wait up to 25 s from its arrival while that work goes first, then answer `503` with `Retry-After`; nothing is
 served without a decision (R-SIG-067). A trust row older than a narrowing is narrowed at the gate by subtraction from the replica's snapshot,

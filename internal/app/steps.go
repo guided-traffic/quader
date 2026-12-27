@@ -235,6 +235,8 @@ func wiringSteps() []step {
 		// The Host of the management operations a format decides: the format host where the role builds one, else (api) a Host with the
 		// virtual engine as its Resolver (Q-ARCH-1070).
 		newStep(AreaManagementHost, onManagement, (*App).wireManagementHost, withOptional(formatHostArea{})),
+		// The engine and the host of a process's background requests; in a worker also the host its copies, moves and restores ask
+		// (Q-ARCH-316, Q-ARCH-26810).
 		newStep(AreaMirrorEngine, onWorker|onManagement, (*App).wireMirrorEngine, withOptional(proxyEngineArea{}, formatHostArea{})),
 		// The package and vulnerability services serve the management API and, on a replica that claims jobs, the renderer of the
 		// Bastions' public catalogue, which reads the management API in process (R-BAS-104).

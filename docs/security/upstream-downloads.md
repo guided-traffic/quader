@@ -9,7 +9,7 @@ a version's package, a queue row's run), not one of its files (W31). The perspec
 ## What it shows and to whom
 
 - The names, versions and paths of what every remote repository fills, and who caused each fill (a client's principal, the person who
-  started a queue row, its bulk or its request), to the holders of `content:metadata-read` only: the administrator and the auditor
+  started a queue row, its bulk or its request, who asked for a copy, also one that runs as a job), to the holders of `content:metadata-read` only: the administrator and the auditor
   (`GET /api/v1/system/upstream-downloads` and `…/summary`, declared with `x-quader-permission: {permission: content:metadata-read}` in
   [openapi.yaml](../../api/openapi.yaml) and enforced by the shared authorization step). Both read every repository's metadata already,
   and both hold `identities:read` and `usage:read`, so the overview gives them no fact they could not read before. It gathers those facts

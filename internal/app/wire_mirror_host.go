@@ -18,12 +18,15 @@ import (
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
 	"github.com/guided-traffic/quader/internal/repository"
+	sgate "github.com/guided-traffic/quader/internal/signatures/gate"
+	"github.com/guided-traffic/quader/internal/virtual"
 )
 
-// AreaMirrorEngine is the remote engine and the format host a process that runs the passes of a mirror stands on (Q-ARCH-316,
-// docs/developer/mirror.md): the roles worker and all. In role all it is the engine and the host the role has for its clients, so
-// a client fetch pre-empts a pass in the process (R-REPO-055); in role worker it is an engine of its own for background requests,
-// built with caches sized for them and a slot limit that does not divide by the replicas that fill client misses.
+// AreaMirrorEngine is the remote engine and the format host behind the background requests of a process (Q-ARCH-316,
+// docs/developer/mirror.md). In the roles all and web they are the ones the role has for its clients, so a client fetch pre-empts a
+// pass in the process (R-REPO-055). In the roles worker and api the area builds an engine of its own, with caches sized for background
+// requests and a slot limit that does not divide by the replicas that fill client misses. In the role worker its host is also the one
+// the jobs that carry a caller ask: a copy, a move and a restore are answered there as the client path answers (Q-ARCH-26810).
 const AreaMirrorEngine Area = "mirror-engine"
 
 // mirrorEngineArea is the result: the builder that makes the host on its first use. The step cannot fail; building can (the format
@@ -38,12 +41,34 @@ const (
 	backgroundNegativeL1Entries  = 10000
 )
 
-// wireMirrorEngine prepares the host's builder from the areas every role has and, in role all, the engine and the host of the
-// client path.
-func (a *App) wireMirrorEngine(_ context.Context, in infra, px proxyArea, inv invalidationArea, fa filesArea, vz vulnArea, fm formatsArea,
-	repo repositoryArea, eng proxyEngineArea, fh formatHostArea,
+// wireMirrorEngine prepares the host's builder from the areas every role has and, in the roles all and web, the engine and the host of
+// the client path. Where jobs are claimed and no format host is built (the role worker), the builder's host is the process's host, and
+// the signature gate classifies through it: the gate's classifier is bound here, before a job runs, and builds the host when it is
+// first asked; a host that cannot be built is the gate's error, so the gate refuses.
+func (a *App) wireMirrorEngine(_ context.Context, in infra, px proxyArea, inv invalidationArea, fa filesArea, vr virtualArea, vz vulnArea, mw malwareArea,
+	sg signaturesArea, fm formatsArea, repo repositoryArea, eng proxyEngineArea, fh formatHostArea,
 ) (mirrorEngineArea, error) {
-	return mirrorEngineArea{b: &mirrorHostBuilder{a: a, in: in, px: px, inv: inv, fa: fa, vz: vz, fm: fm, repo: repo, shared: eng, sharedHost: fh}}, nil
+	b := &mirrorHostBuilder{
+		a: a, in: in, px: px, inv: inv, fa: fa, vr: vr, vz: vz, mw: mw, sg: sg, fm: fm, repo: repo, shared: eng, sharedHost: fh,
+		forJobs: a.sub.JobLoops && !a.sub.Has(AreaFormatHost),
+	}
+	if b.forJobs {
+		sg.gate.SetClassifier(b.classify)
+	}
+	return mirrorEngineArea{b: b}, nil
+}
+
+// seamHost is the format host the files layer asks (formathost.NewFilesSeam): the one the role built for its clients or its management
+// API, else, in a worker, the builder's, built on the first question. A build that fails is the answer, and the next question builds
+// again (Q-ARCH-312).
+func (a *App) seamHost() (formats.Host, error) {
+	if h, ok := a.host.get(); ok {
+		return h, nil
+	}
+	if b := part[mirrorEngineArea](a.parts).b; b != nil && b.forJobs {
+		return b.jobHost()
+	}
+	return nil, errors.New("formats: this replica has no host")
 }
 
 // mirrorHost returns the host of this process's passes (mirror.Host, Q-ARCH-288). It builds on its first call.
@@ -116,19 +141,45 @@ type mirrorHostBuilder struct {
 	px         proxyArea
 	inv        invalidationArea
 	fa         filesArea
+	vr         virtualArea
 	vz         vulnArea
+	mw         malwareArea
+	sg         signaturesArea
 	fm         formatsArea
 	repo       repositoryArea
-	shared     proxyEngineArea // the engine of the client path, in role all
+	shared     proxyEngineArea // the engine of the client path, in the roles all and web
 	sharedHost formatHostArea
+	// forJobs: the process claims jobs and has no other format host (the role worker), so the host is built with what a job's caller is
+	// answered by, and is the process's host (App.host).
+	forJobs bool
 
 	mu      sync.Mutex
 	flights kv.FlightLock
 	set     *invalidation.Set // the worker's own set of cache invalidations (R-REPO-045), started once
 	engine  *proxy.Engine
 	started bool
+	virtual *virtual.Resolver // the engine of the shadowing check of a job's write, where forJobs
 	host    *formathost.Host
 	built   *formathost.MirrorHost
+}
+
+// jobHost builds the host, if it is not built yet, and returns it as the process's.
+func (b *mirrorHostBuilder) jobHost() (*formathost.Host, error) {
+	if _, err := b.get(); err != nil {
+		return nil, err
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.host, nil
+}
+
+// classify is the signature gate's classifier in a worker (sgate.Classifier).
+func (b *mirrorHostBuilder) classify(ctx context.Context, repo sgate.Repo, items []sgate.Item) ([]sgate.Subject, error) {
+	h, err := b.jobHost()
+	if err != nil {
+		return nil, err
+	}
+	return h.GateClassify(ctx, repo, items)
 }
 
 func (b *mirrorHostBuilder) get() (*formathost.MirrorHost, error) {
@@ -149,39 +200,14 @@ func (b *mirrorHostBuilder) get() (*formathost.MirrorHost, error) {
 		b.built = mh
 		return mh, nil
 	}
-	if b.in.db == nil || b.fa.items == nil || b.fa.decider == nil || b.px.clients == nil || b.in.changes == nil {
-		return nil, errs.E(errs.Internal, errs.CodeInternal, "The mirror host needs the database, the item store, the decision point, the upstream clients and the change log, which this process has not wired.")
+	if b.in.db == nil || b.fa.items == nil || b.fa.decider == nil || b.px.clients == nil || b.in.changes == nil || b.forJobs && b.vr.routing == nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "The format host of this process's background requests and jobs needs the database, the item store, the decision point, the routing of the virtual repositories, the upstream clients and the change log, which this process has not wired.")
 	}
 	if err := b.buildEngine(); err != nil {
 		return nil, err
 	}
-	if b.host == nil {
-		pkgs, err := packages.NewStore(b.in.db)
-		if err != nil {
-			return nil, err
-		}
-		markup, err := b.a.hostMarkup()
-		if err != nil {
-			return nil, err
-		}
-		h, err := formathost.New(formathost.Options{
-			Markup: markup,
-			Runner: b.in.db, Decider: b.fa.decider, Items: b.fa.items, Packages: pkgs, Deps: b.fm.deps, Engine: b.engine,
-			Vuln: b.vz.hostPorts(), Enforce: b.vz.enforcer, Repos: b.repo.reader, Log: b.a.log.With("component", "mirror-host"),
-		})
-		if err != nil {
-			return nil, err
-		}
-		var met *observability.Metrics
-		if b.a.tele != nil {
-			met = b.a.tele.metrics
-		}
-		for _, f := range formats.List() {
-			if bd, ok := f.(hostBinder); ok {
-				bd.Bind(h, b.a.cfg, met)
-			}
-		}
-		b.host = h
+	if err := b.buildHost(); err != nil {
+		return nil, err
 	}
 	mh, err := formathost.NewMirrorHost(b.host, b.engine)
 	if err != nil {
@@ -189,6 +215,79 @@ func (b *mirrorHostBuilder) get() (*formathost.MirrorHost, error) {
 	}
 	b.built = mh
 	return mh, nil
+}
+
+// buildHost builds the format host over the engine, once, and binds every format to it: a format registers its metrics when it is bound,
+// so a process binds one host.
+func (b *mirrorHostBuilder) buildHost() error {
+	if b.host != nil {
+		return nil
+	}
+	a := b.a
+	pkgs, err := packages.NewStore(b.in.db)
+	if err != nil {
+		return err
+	}
+	markup, err := a.hostMarkup()
+	if err != nil {
+		return err
+	}
+	o := formathost.Options{
+		Markup: markup,
+		Runner: b.in.db, Decider: b.fa.decider, Items: b.fa.items, Packages: pkgs, Deps: b.fm.deps, Engine: b.engine,
+		Vuln: b.vz.hostPorts(), Enforce: b.vz.enforcer, Repos: b.repo.reader, Log: a.log.With("component", "formats"),
+	}
+	if b.forJobs {
+		if err := b.answerCallers(&o); err != nil {
+			return err
+		}
+	}
+	h, err := formathost.New(o)
+	if err != nil {
+		return err
+	}
+	var met *observability.Metrics
+	if a.tele != nil {
+		met = a.tele.metrics
+	}
+	for _, f := range formats.List() {
+		if bd, ok := f.(hostBinder); ok {
+			bd.Bind(h, a.cfg, met)
+		}
+	}
+	b.host = h
+	if b.forJobs {
+		a.host.set(h)
+	}
+	return nil
+}
+
+// answerCallers adds what a job that carries a caller is answered by, as wireFormatHost sets it for the client path: the shadowing check
+// on a virtual engine over this process's remote engine, the malware and the signature gate, and the records of a refusal and of a probe
+// (Q-ARCH-26810). What stands behind a request alone stays out: a job holds its credential in its own transaction, and the worker has no
+// listener. The virtual engine merges no document here, so it has no cache and hears no signal; it is built once, whatever fails after it.
+func (b *mirrorHostBuilder) answerCallers(o *formathost.Options) error {
+	a := b.a
+	if b.virtual == nil {
+		eng, err := a.newVirtualEngine(virtualEngineParts{
+			in: b.in, routing: b.vr.routing, decider: b.fa.decider, repos: b.repo.reader, deps: b.fm.deps, items: b.fa.items, engine: b.engine,
+		})
+		if err != nil {
+			return err
+		}
+		b.virtual = eng
+	}
+	resolver, err := formathost.NewResolver(b.virtual, a.readScoper(), nil)
+	if err != nil {
+		return err
+	}
+	o.Resolver, o.Malware, o.SignatureGate = resolver, b.mw.gate, b.sg.gate
+	if v := a.signatureVerdicts(); v != nil {
+		o.Verdicts = v
+	}
+	o.Refusals, o.Downloads, o.ProbeMetrics = a.deliveryRecorder(), probeDownloads{a}, a.probeMetrics()
+	o.DownloadBuffer = int(a.cfg.Storage.Download.BufferSize)
+	return nil
 }
 
 // buildEngine builds the worker's own engine: the stages flight lock, engine and start are each done once.

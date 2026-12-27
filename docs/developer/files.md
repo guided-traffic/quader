@@ -305,8 +305,11 @@ flowchart TD
   of the remote (at `DownloadPather`'s path, where the format has one) with the caller's subject and index, its body discarded; a fetch that brought a file has the unit planned again by
   `PlanVersion` (Q-STOR-808). `Caller.Upstream` carries the caller's charge of the download limits into the fetches: `copyUpstream` of
   [api/v1/copy_api.go](../../internal/api/v1/copy_api.go) in a request, the `CopyJobCharge` handed to `CopyJob` in a job
-  (`copyJobCharge` of [app/wire_files.go](../../internal/app/wire_files.go), Q-STOR-15190). A replica of the role `worker` alone has no
-  format host, so the job fails there ([H-5129](../spec/storage.md#h-5129--a-large-copy-or-move-does-nothing-where-the-worker-is-a-replica-of-its-own)).
+  (`copyJobCharge` of [app/wire_files.go](../../internal/app/wire_files.go), Q-STOR-15190). The charge names the job's subject
+  as the caller in the context, so the records of the fetch say who asked.
+- A job asks the seam as a request does. In a replica of the role `worker` the seam gets the host of the area `mirror-engine`
+  (`App.seamHost` of [app/wire_mirror_host.go](../../internal/app/wire_mirror_host.go), [Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)); `runCopyJob` asks for
+  it before the copy, because `fetchUnit` and `asDownload` turn an error of the seam into the refusal of a version or a file.
 - Into a format with claims `shadowUnits` runs R-REPO-048's check once per target package name through `CopyShadowing.CopyShadowCheck`
   (the host's `FilesSeam`, the publish's own check) and refuses a name's units per item (Q-STOR-761). A `CopyBinding` (the caller's index,
   subject, actor, source and the check's basis per name) travels through `CopySpec.Binding` to the host, whose `copyWriter` decides

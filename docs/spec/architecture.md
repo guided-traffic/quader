@@ -160,7 +160,7 @@ routes read them. The areas of the client listener are split by route family:
 | `limits` | the cluster limiter set of the client listeners (R-ARCH-034) with the failure, flow-start, CI and Bastion-download limiters | yes | yes | no | yes |
 | `download_links` | the delivery by signed links of the object store ([storage.md](storage.md) R-STOR-014, R-STOR-074): the store of the switch, the replica's snapshot of it, each connection's state with its link check, the signing of a link | yes | yes | no | yes |
 | `proxy-engine` | the remote engine: fills, flights, the negative cache (R-REPO-025) | **no** | yes | no | yes |
-| `virtual-engine` | the virtual engine (R-REPO-019) | the explanation only, over a read-only view of the remote members (Q-ARCH-294) | yes | no | yes |
+| `virtual-engine` | the virtual engine (R-REPO-019) | the explanation only, over a read-only view of the remote members (Q-ARCH-294) | yes | no; the shadowing check of its jobs stands on one the area `mirror-engine` builds, without a cache | yes |
 | `formathost` | the format host and the protocol dispatcher of `/api/<format>/` | **no** | yes | no | yes |
 | `management-host` | the Host the management operations a format decides write through (a deprecation, R-API-085) and the files seam's serve check reads through (Q-ARCH-1070) | a Host of its own: item store, package store, decision point, the virtual engine as its Resolver; no remote engine, no dispatcher | **no** | no | the format host |
 | `packages-api` | the services of the package screens of the management API (R-API-029, R-API-030); in `worker` for the renderer of the Bastions' public catalogue ([bastion.md](bastion.md) R-BAS-104) | yes | **no** | yes | yes |
@@ -174,15 +174,17 @@ routes read them. The areas of the client listener are split by route family:
 | `ci_exchange` | the CI token exchange (`POST /api/v1/auth/oidc/token`, the npm exchange of R-NPM-022) | yes, npm's exchange below a registry URL excepted | npm's exchange below a registry URL only | no | yes |
 | `mirror` | the counters and the gauge source of R-REPO-057 (every role), the engine built at the first job of a process that claims one (R-REPO-053, Q-ARCH-312) | yes | yes | yes | yes |
 | `bastion-catalogue` | the builder of the Bastions' public catalogues and its trigger ([bastion.md](bastion.md) R-BAS-105): the job `bastion-catalogue` reads the management API in process through a router of its own (Q-BAS-355) | no | **no** | yes | `all` only |
-| `mirror-engine` | the remote engine and the format host behind `mirror.Host` and the upstream catalogue's lent upstream: in `web` and `all` the engine and host of the client path, in `worker` and `api` an engine of its own for background requests, built at its first use (Q-ARCH-316, Q-ARCH-317, [remote-curation.md](remote-curation.md) Q-CUR-60) | yes | **no** | yes | yes |
+| `mirror-engine` | the remote engine and the format host behind `mirror.Host` and the upstream catalogue's lent upstream: in `web` and `all` the engine and host of the client path, in `worker` and `api` an engine of its own for background requests, built at its first use (Q-ARCH-316, Q-ARCH-317, [remote-curation.md](remote-curation.md) Q-CUR-60); in `worker` its host also answers the jobs that carry a caller, a copy, a move and a restore (Q-ARCH-26810) | yes | **no** | yes | yes |
 
 - A `packages` replica MUST NOT build the areas `sessions`, `login`, `packages-api` and `vuln-api`, registers of `ci_exchange` only npm's exchange below a registry URL, MUST NOT
   read the OIDC client-secret or local administrator files (the chart does not mount them, [ha-and-helm.md](ha-and-helm.md) R-HA-030),
   and evaluates no session cookie on any endpoint ([endpoints.md](endpoints.md) R-EP-010). Its identity loops are the
   last-used flush of tokens only ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-031).
-- An `api` replica MUST NOT build the areas `proxy-engine` and `formathost`, so no route it serves can fill a cache or
-  forward to an upstream: the only upstream request it sends is the upstream test of
-  [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-024, which takes no fetch slot (Q-ARCH-297). The
+- An `api` replica MUST NOT build the areas `proxy-engine` and `formathost`, so it serves no client's fetch. The upstream requests it
+  sends are the upstream test of [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-024, which takes no fetch slot
+  (Q-ARCH-297), and, through the engine of its `mirror-engine` area, the reads of the upstream catalogue
+  ([remote-curation.md](remote-curation.md) Q-CUR-60) and the core metadata a PyPI copy lacks
+  ([formats/pypi.md](formats/pypi.md) Q-PYPI-62). The
   explanation of a virtual repository (R-REPO-019) asks the remote members only what the item store, the cache entries,
   the negative store and the circuit state answer (`Cached`, `EntryState`); a read-only view gives them and refuses
   `Metadata` and `Probe` with `Unavailable`. The UI's downloads and uploads reach `api` through the session-only content
@@ -12746,6 +12748,9 @@ owner's decision on the topology.
 reads an upstream through the host's lent upstream, which in `web` stands on the client path's engine and in `api` on an engine of its
 own built at the first call ([remote-curation.md](remote-curation.md) Q-CUR-60).
 
+**Extended with the jobs that carry a caller (2026-12-27).** In `worker` the area's host is the process's format host: a copy, a move and a
+restore ask it too, and it has the shadowing check and the gates for them (Q-ARCH-26810).
+
 **Applied in the spec:** R-ARCH-001 (the area table), [docs/developer/architecture.md](../developer/architecture.md). Code:
 [internal/app/wire_mirror_host.go](../../internal/app/wire_mirror_host.go), `steps.go`. Test: `TestR_ARCH_001_RoleTableIsData`,
 `TestMirrorEngineArea`, and the worker pass of `test/integration/mirror/worker_role_test.go`.
@@ -12767,6 +12772,9 @@ by the replicas that fill client misses (R-REPO-040). A worker is not one of the
 
 **Rationale:** a pass reads each document about once; the caches are for repeated hits. The development agent would revisit it if
 the pass's documents show hit rates that a larger cache would raise.
+
+**Extended with the jobs that carry a caller (2026-12-27).** The virtual engine a worker has for the shadowing check of a copy, a move and a
+restore keeps no merged document, so it has no cache; the engine's sizes stay (Q-ARCH-26810).
 
 **Applied in the spec:** R-REPO-055. Code: [internal/app/wire_mirror_host.go](../../internal/app/wire_mirror_host.go) (`backgroundProxyConfig`),
 [deploy/helm/quader/values.yaml](../../deploy/helm/quader/values.yaml) (the comment of the worker's resources). Test: `TestMirrorEngineArea`.
@@ -21328,6 +21336,63 @@ with two sizes and no other that was read before [V, 2026-12-25]. What a refusal
 the reader: Maven stores a JAR as it is and takes no facts from it.
 
 **Applied in the spec:** R-ARCH-028, [formats/conda.md](formats/conda.md) R-CONDA-004.
+
+### Q-ARCH-26810 · A worker's jobs ask the one format host the worker has
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-WORKERCOPYHOST-1) — selected from the options below; it stands until
+the owner objects. Built: `mirrorHostBuilder` and `App.seamHost` of [wire_mirror_host.go](../../internal/app/wire_mirror_host.go),
+`runCopyJob` and `copyJobCharge` of [wire_files.go](../../internal/app/wire_files.go), `newVirtualEngine` of
+[wire_virtual_engine.go](../../internal/app/wire_virtual_engine.go). Tests: unit
+`TestR_ARCH_001_EveryRoleThatClaimsJobsHasAHostForTheirCaller`; integration, a replica `web` and a replica `worker`,
+`TestR_STOR_019_ALargeCopyAndMoveRunOnAWorkerOfItsOwn` (`transfer`), `TestR_STOR_019_ACopyJobOnAWorkerChecksANameAsTheRequestDoes` (`npm`),
+`TestR_STOR_019_ACopyJobOnAWorkerFetchesWhatAVersionLacks` (`helmremote`).
+
+Context: a copy, a move and a restore above `storage.delete.max_sync_items` run as jobs and ask the process's format host what the request
+would: what a download of each file answers, whether a name shadows a remote's, and the files a version lacks. A `worker` had a host for its
+background requests only (Q-ARCH-316), which the files layer did not find and which had neither the shadowing check nor the gates.
+
+*Which host answers*
+
+| Option | For | Against |
+|---|---|---|
+| (A) The host the worker's `mirror-engine` area builds, completed with the shadowing check, the malware and the signature gate (chosen) | One host per process, so each format is bound once; no new area, cache, network path or setting; the copy's code and its decisions are those of the client path | The area builds more than its name says |
+| (B) The areas `proxy-engine`, `virtual-engine` and `formathost` on the worker | The client path as it is | Refused by Q-ARCH-316 (b) and Q-ARCH-317: a client's cache sizes, a divided budget, and the listener's parts in a process without one |
+| (C) The job hands its questions to a replica of `packages` | The worker stays as it is | Replicas do not talk to each other (ADR-153): a new seam with its own authentication, for a check every file needs |
+| (D) A host without a remote engine | Small | A name's first version and a version a remote holds in part stay refused |
+
+*Whose request a job's fetch is*
+
+| Option | For | Against |
+|---|---|---|
+| (a) The caller's read through the format's route, on the worker's engine (chosen) | The route's `read`, the populate check, the delivery rules and the caller's limits decide it, as in a request (Q-STOR-808) | The worker's engine does not divide a remote's budget (Q-ARCH-317): each running job holds at most one slot of a remote beside it (R-REPO-040) |
+| (b) A background request charged to the caller | Yields to clients | Asks no populate check: the second way to the upstream Q-STOR-808 (b) refused |
+| (c) The worker counts among the replicas that fill | An exact count | Every `packages` replica's share of every remote shrinks for a process that fetches little |
+
+**Choice:** (A) and (a).
+
+```mermaid
+flowchart LR
+  J["items-copy, items-move,<br/>trash-restore"] --> S["files seam"]
+  B["mirror pass, downloads,<br/>remote jobs"] --> H
+  G["signature gate:<br/>what is this item?"] --> H
+  S --> H["the worker's format host,<br/>built at the first question"]
+  H --> V["virtual engine without a cache:<br/>shadowing check"]
+  H --> E["the worker's remote engine"]
+  V --> E --> U["upstream"]
+```
+
+| Point | Rule |
+|---|---|
+| When it is built | At the first question of a job or a pass (Q-ARCH-312), in stages that are kept (Q-ARCH-319). A failed build fails the attempt with its cause, and the next attempt builds again; a copy's job asks for the host before its first unit, so that the cause is no refusal of a version |
+| The signature gate | Classifies through the same host, bound when the area is wired; it refuses while the host cannot be built |
+| Whose name the records carry | The job's subject is the caller of the fetch: the list of the downloads from upstreams (R-OPS-049), the upstream records and the audit events name who asked for the copy |
+| What the host does not have | What only a request needs: links, uploads, quota sessions, grants, the dispatcher. A job holds its credential in its own transaction (`Standings.Hold`) |
+
+**Rationale:** the worker had the engine already; completing its one host serves every job that asks the files seam. The development agent
+would revisit it if a job needs the merged documents of a virtual repository, which this virtual engine does not keep.
+
+**Applied in the spec:** R-ARCH-001 (the area table), Q-ARCH-316, Q-ARCH-317; [storage.md](storage.md) R-STOR-019, R-STOR-023, Q-STOR-808;
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040, R-REPO-048.
 
 ### Q-ARCH-20740 · The shared zip reader refuses a member whose headers or data descriptor disagree
 

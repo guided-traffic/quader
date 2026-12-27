@@ -1,12 +1,16 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/mirror"
+	sgate "github.com/guided-traffic/quader/internal/signatures/gate"
 )
 
 func TestMirrorEngineArea(t *testing.T) {
@@ -46,4 +50,65 @@ func TestMirrorEngineArea(t *testing.T) {
 			t.Fatalf("%v %v", e1, e2)
 		}
 	})
+}
+
+// gatedStore is the signature gate's store in a test whose decision ends before it is read.
+type gatedStore struct{ sgate.Store }
+
+// TestR_ARCH_001_EveryRoleThatClaimsJobsHasAHostForTheirCaller: a copy, a move and a restore run wherever jobs are claimed and ask the
+// process's format host as the request they continue would (Q-ARCH-26810). A role that claims jobs builds the client path's host, or
+// its mirror-engine area is the host; a host that cannot be built answers each question with its cause, so that the attempt fails and the
+// next one builds again (Q-ARCH-312), and the signature gate refuses with it. No infrastructure, milliseconds.
+func TestR_ARCH_001_EveryRoleThatClaimsJobsHasAHostForTheirCaller(t *testing.T) {
+	wire := func(t *testing.T, role string, sg signaturesArea) *App {
+		t.Helper()
+		a := appFor(t, role)
+		area, err := a.wireMirrorEngine(t.Context(), infra{}, proxyArea{}, invalidationArea{}, filesArea{}, virtualArea{}, vulnArea{}, malwareArea{}, sg,
+			formatsArea{}, repositoryArea{}, proxyEngineArea{}, formatHostArea{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.parts.put(reflect.ValueOf(area))
+		return a
+	}
+	for role := range roleTable() {
+		sub, err := SubsystemsFor(role)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !sub.Has(AreaMirrorEngine) {
+			if sub.JobLoops {
+				t.Errorf("%s claims jobs without the area of their host", role)
+			}
+			continue
+		}
+		own := part[mirrorEngineArea](wire(t, role, signaturesArea{}).parts).b.forJobs
+		if want := sub.JobLoops && !sub.Has(AreaFormatHost); own != want {
+			t.Errorf("%s: the builder's host is the process's: %v, want %v", role, own, want)
+		}
+	}
+
+	gate := sgate.New(sgate.Options{Store: gatedStore{}, Enabled: true})
+	a := wire(t, "worker", signaturesArea{gate: gate})
+	cause := func(what string, err error) {
+		t.Helper()
+		if err == nil || !strings.Contains(err.Error(), "which this process has not wired") {
+			t.Errorf("%s: %v, want the cause the host cannot be built for", what, err)
+		}
+	}
+	for range 2 {
+		_, err := a.seamHost()
+		cause("the files layer's question", err)
+	}
+	cause("the copy job", a.runCopyJob(t.Context(), func(context.Context, *jobs.Run) error {
+		t.Error("the copy ran without a host")
+		return nil
+	}, &jobs.Run{}))
+	gated := sgate.Repo{ID: 1, Format: "npm", Setting: sgate.Setting{OnlyVerified: true}}
+	_, err := gate.Decide(t.Context(), sgate.Download{Addressed: gated, Holder: gated, Path: "a/-/a-1.0.0.tgz"})
+	cause("the signature gate", err)
+
+	if _, err := appFor(t, "packages").seamHost(); err == nil || !strings.Contains(err.Error(), "no host") {
+		t.Errorf("a process with neither host: %v", err)
+	}
 }

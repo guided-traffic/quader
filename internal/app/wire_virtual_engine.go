@@ -4,10 +4,13 @@ import (
 	"context"
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/formathost"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/proxy"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
 )
 
@@ -59,41 +62,20 @@ func (a *App) wireVirtualEngine(ctx context.Context, in infra, v virtualArea, az
 	if err := requireInputs(AreaVirtualEngine, ins...); err != nil {
 		return virtualEngineArea{}, err
 	}
-	store := fa.items
-	pkgs, err := packages.NewStore(in.db)
-	if err != nil {
-		return virtualEngineArea{}, err
-	}
-	ro := formathost.VirtualRemotesOptions{Repos: repo.reader, Decider: az.engine, Deps: fm.deps}
-	var fillRefused func(string)
 	var view *proxy.View
-	if px.engine != nil {
-		ro.Engine, fillRefused = px.engine, px.engine.FillRefused
-	} else {
+	if px.engine == nil {
+		var err error
 		if view, err = a.remoteView(ctx, in, inv, vz, fa); err != nil {
 			return virtualEngineArea{}, err
 		}
-		ro.View = view
 	}
-	remotes, err := formathost.NewVirtualRemotes(ro)
+	eng, err := a.newVirtualEngine(virtualEngineParts{
+		in: in, routing: v.routing, decider: az.engine, repos: repo.reader, deps: fm.deps, items: fa.items,
+		engine: px.engine, view: view, cacheBytes: int64(a.cfg.Proxy.MergedMetadataCacheBytes),
+	})
 	if err != nil {
 		return virtualEngineArea{}, err
 	}
-	o := virtual.Options{
-		Router: v.routing, Decider: az.engine, Locals: formathost.NewVirtualLocals(pkgs, store),
-		Remotes: remotes, Names: formathost.NewNameServers(fm.deps.Bindings, a.offlineForMaintenance(in)), Documents: formathost.ShadowDocuments(nil),
-		Spellings: formathost.ShadowSpellings, Caches: in.caches, CacheBytes: int64(a.cfg.Proxy.MergedMetadataCacheBytes),
-		Metrics: a.tele.metrics.Registry(), Log: a.log.With("component", "virtual"),
-		FillRefused: fillRefused,
-	}
-	if in.signals != nil { // a nil *cluster.Signals in the interface would not be nil
-		o.Signals = in.signals
-	}
-	eng, err := virtual.New(o)
-	if err != nil {
-		return virtualEngineArea{}, err
-	}
-	a.tele.metrics.Repos().OnForget(eng.Forget)
 	// The repository service is wired before the engine: the shadowing check of a configuration change asks the engine
 	// (R-REPO-048, Q-REPO-502).
 	if repo.service != nil {
@@ -103,6 +85,57 @@ func (a *App) wireVirtualEngine(ctx context.Context, in infra, v virtualArea, az
 		return virtualEngineArea{}, err
 	}
 	return virtualEngineArea{engine: eng, view: view}, nil
+}
+
+// virtualEngineParts is what a virtual engine of this process stands on: the area's (wireVirtualEngine) and the one a worker's jobs ask
+// for the shadowing check (mirrorHostBuilder.answerCallers).
+type virtualEngineParts struct {
+	in      infra
+	routing *repository.Routing
+	decider authz.Decider
+	repos   repository.Reader
+	deps    formathost.Deps
+	items   *items.Store
+	// engine asks the remote members; where it is nil, view reads their stored state.
+	engine *proxy.Engine
+	view   *proxy.View
+	// cacheBytes sizes the cache of merged documents; 0 is an engine without one.
+	cacheBytes int64
+}
+
+// newVirtualEngine builds a virtual engine. It registers the engine's metrics, so a process builds one.
+func (a *App) newVirtualEngine(p virtualEngineParts) (*virtual.Resolver, error) {
+	pkgs, err := packages.NewStore(p.in.db)
+	if err != nil {
+		return nil, err
+	}
+	ro := formathost.VirtualRemotesOptions{Repos: p.repos, Decider: p.decider, Deps: p.deps}
+	var fillRefused func(string)
+	if p.engine != nil {
+		ro.Engine, fillRefused = p.engine, p.engine.FillRefused
+	} else if p.view != nil { // a nil *proxy.View in the interface would not be nil
+		ro.View = p.view
+	}
+	remotes, err := formathost.NewVirtualRemotes(ro)
+	if err != nil {
+		return nil, err
+	}
+	o := virtual.Options{
+		Router: p.routing, Decider: p.decider, Locals: formathost.NewVirtualLocals(pkgs, p.items),
+		Remotes: remotes, Names: formathost.NewNameServers(p.deps.Bindings, a.offlineForMaintenance(p.in)), Documents: formathost.ShadowDocuments(nil),
+		Spellings: formathost.ShadowSpellings, Caches: p.in.caches, CacheBytes: p.cacheBytes,
+		Metrics: a.tele.metrics.Registry(), Log: a.log.With("component", "virtual"),
+		FillRefused: fillRefused,
+	}
+	if p.in.signals != nil { // a nil *cluster.Signals in the interface would not be nil
+		o.Signals = p.in.signals
+	}
+	eng, err := virtual.New(o)
+	if err != nil {
+		return nil, err
+	}
+	a.tele.metrics.Repos().OnForget(eng.Forget)
+	return eng, nil
 }
 
 // remoteView builds the read-only view of the remote members for a role without the

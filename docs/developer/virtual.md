@@ -418,7 +418,7 @@ what it needs of its neighbours it declares as interfaces ([Q-REPO-111](../spec/
 | [virtualtest](../../internal/virtual/virtualtest/) | the fakes and fixtures: repositories with members, `Rows` (package rows), `Merger` (a test format), `Remote` (a programmable remote engine), `Artifacts` (tiers), `Router`, `NewDecider` (the real decision point over a few grants) |
 | [formathost/virtual.go](../../internal/formathost/virtual.go) | `NewResolver` (the `formats.Resolver` over the engine), `NewVirtualLocals` (`Locals` over the package rows and the item store) |
 | [api/v1/resolution_api.go](../../internal/api/v1/resolution_api.go) | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/resolution?path=` |
-| [app/wire_virtual_engine.go](../../internal/app/wire_virtual_engine.go) | the wiring step `virtual-engine` (inputs: `infra`, `virtualArea`, `authzArea`; the item store from the files area): builds the engine as a component; `resolutionExplainer` for the API |
+| [app/wire_virtual_engine.go](../../internal/app/wire_virtual_engine.go) | the wiring step `virtual-engine` (inputs: `infra`, `virtualArea`, `authzArea`; the item store from the files area): builds the engine as a component; `resolutionExplainer` for the API; `newVirtualEngine`, which the builder of a worker's format host calls too, with `CacheBytes: 0` (no cache, no component to start) (Q-ARCH-26810) |
 
 ### The request path
 

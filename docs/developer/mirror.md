@@ -167,7 +167,7 @@ PostgreSQL through `mirror.Store`.
 | [store.go](../../internal/mirror/store.go), [store_pg.go](../../internal/mirror/store_pg.go) | the port `Store` and its PostgreSQL implementation `PGStore` over [mirror.sql](../../internal/meta/postgres/queries/mirror.sql); `ClearAfterRestore` |
 | [metrics.go](../../internal/mirror/metrics.go) | the thirteen families of R-REPO-057, the per-pass handle that `Forget` invalidates, and the database gauge source (every role) |
 | [events_mirror.go](../../internal/audit/events_mirror.go) | the four asynchronous event types (`mirror.pass_requested` is the run operation's) |
-| [wire_mirror.go](../../internal/app/wire_mirror.go), [wire_mirror_host.go](../../internal/app/wire_mirror_host.go) | the area `mirror` (roles `worker`, `all`), the kinds and the task, `MirrorOverride`; the area `mirror-engine` (`worker`, `all`, and `api` and `web` for the upstream catalogue's lent upstream, Q-CUR-60) and the host's builder, which builds in stages and keeps what succeeded (Q-ARCH-316, Q-ARCH-319); on the role `api` its engine reads the state and the negative L1 through the caches of the read-only view of the virtual engine (`proxy.Options.View`, Q-CUR-163) |
+| [wire_mirror.go](../../internal/app/wire_mirror.go), [wire_mirror_host.go](../../internal/app/wire_mirror_host.go) | the area `mirror` (roles `worker`, `all`), the kinds and the task, `MirrorOverride`; the area `mirror-engine` (`worker`, `all`, and `api` and `web` for the upstream catalogue's lent upstream, Q-CUR-60) and the host's builder, which builds in stages and keeps what succeeded (Q-ARCH-316, Q-ARCH-319): the flight lock, the invalidation set, the engine and, in a `worker`, a virtual engine for the shadowing check of its jobs, then the host (Q-ARCH-26810); on the role `api` its engine reads the state and the negative L1 through the caches of the read-only view of the virtual engine (`proxy.Options.View`, Q-CUR-163) |
 
 ### How a pass runs
 
@@ -495,6 +495,7 @@ behind it. Specified in R-REPO-054, R-REPO-055 and R-REPO-057; the decisions are
   of 16 MiB of metadata bytes and 10,000 negative entries, no query cache, a set of cache invalidations of its own, and no division of the
   repository's budget by the replicas that fill client misses, so the share B is reachable (Q-ARCH-317). The engine subscribes to
   `mirror_yield`. A build error is the error of `Ready`; the next call builds what is missing (Q-ARCH-319).
+  In a `worker` the same host answers the jobs that carry a caller (`forJobs`, [Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)).
   [worker_role_test.go](../../test/integration/mirror/worker_role_test.go) runs a pass on a `worker` with no host override against the npm stub.
 - **The slot comes first.** A background request takes its slot before it enters a flight, so a request that may not run holds neither the
   flight nor the cross-replica lock, and a client never waits under background rules (Q-REPO-179). The slot's wait is the `slot_wait_ms` of
