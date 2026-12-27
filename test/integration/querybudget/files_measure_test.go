@@ -5,6 +5,7 @@ package querybudget
 import (
 	"net/url"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,7 +20,8 @@ import (
 )
 
 // TestMeasureTheFileSearch is a measurement, not a test (CLAUDE.md, "Tests stay runnable"; api-and-ui.md R-API-028, R-API-064): the
-// file search and the package searches on trigrams with 1,000,000 files in 100 generic repositories and 100,000 npm packages. It runs
+// file search and the package searches on trigrams with 1,000,000 files in 100 generic repositories, 100,000 npm packages and 50,000
+// users, and the similar words in a vocabulary of a million words more. It runs
 // only with QUADER_TEST_MEASURE_FILES set and writes the requests' medians, the statements' plans and the cost of writing a file row
 // to the log, which docs/developer/search.md keeps:
 //
@@ -93,7 +95,7 @@ func TestMeasureTheFileSearch(t *testing.T) {
 	var sizes []string
 	st.Query(`SELECT c.relname || ' ' || pg_size_pretty(pg_relation_size(c.oid)) FROM pg_class c
 	           WHERE c.relname IN ('items', 'items_name_fold', 'items_name_trgm', 'items_modified', 'items_live_path', 'blobs_sha512',
-	                               'search_words', 'search_words_trgm')
+	                               'search_words', 'search_words_trgm', 'search_words_reverse')
 	           ORDER BY c.relname`, func(rows pgx.Rows) error {
 		var s string
 		if err := rows.Scan(&s); err != nil {
@@ -116,6 +118,13 @@ func TestMeasureTheFileSearch(t *testing.T) {
 	st.Exec(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease)
 	         SELECT p.id, '1.0.0', '1.0.0', $1, $2 FROM packages p`, key, pre)
 	st.Exec(`ANALYZE packages, package_versions`)
+	st.Exec(`INSERT INTO principal (id, kind, name)
+	         SELECT gen_random_uuid(), 'user', (ARRAY['parker','miller','fischer','weber','novak','garcia','rossi','dubois'])[1 + n % 8] || '.' || n
+	           FROM generate_series(1, 50000) n`)
+	st.Exec(`ANALYZE principal`) // before the users, whose foreign key else reads every principal for each
+	st.Exec(`INSERT INTO app_user (principal_id, origin, display_name, display_fold)
+	         SELECT id, 'jit', initcap(replace(name, '.', ' ')), replace(name, '.', ' ') FROM principal WHERE kind = 'user' AND name ~ '\.[0-9]+$'`)
+	st.Exec(`ANALYZE principal, app_user`)
 
 	r := st.Start(t, testenv.ReplicaOptions{Name: "web-measure"})
 	median := func(path string) (time.Duration, int, int) {
@@ -127,7 +136,8 @@ func TestMeasureTheFileSearch(t *testing.T) {
 			t0 := time.Now()
 			a := st.Do(r, "GET", path, tok, nil)
 			d = append(d, time.Since(t0))
-			status, size = a.Status, strings.Count(string(a.Body), `"path"`)+strings.Count(string(a.Body), `"id":"pkg_`)
+			body := string(a.Body)
+			status, size = a.Status, strings.Count(body, `"path"`)+strings.Count(body, `"id":"pkg_`)+strings.Count(body, `"username"`)
 		}
 		slices.Sort(d)
 		return d[len(d)/2], status, size
@@ -145,6 +155,8 @@ func TestMeasureTheFileSearch(t *testing.T) {
 		{"name, a typo of a rare one (similar rung)", "/api/v1/search/items?name=quadrsetup"},
 		{"name, a word of a fifth of the files", "/api/v1/search/items?name=plugin"},
 		{"name, two letters of that word swapped", "/api/v1/search/items?name=pluign"},
+		{"name, two letters of a shorter word swapped", "/api/v1/search/items?name=setpu"},
+		{"name, two letters of a word of four swapped", "/api/v1/search/items?name=kbue"},
 		{"name, a letter of that word missing", "/api/v1/search/items?name=plugn"},
 		{"name, a letter of that word added", "/api/v1/search/items?name=pluginn"},
 		{"name, a word of a few percent (word start and part)", "/api/v1/search/items?name=setup"},
@@ -165,7 +177,11 @@ func TestMeasureTheFileSearch(t *testing.T) {
 		{"packages, list q=plugn (a letter missing)", "/api/v1/packages?q=plugn&sort=relevance&limit=50"},
 		{"packages, suggestions plugn", "/api/v1/search/suggestions?q=plugn&kind=package"},
 		{"packages, suggestions buton-like typo pluign", "/api/v1/search/suggestions?q=pluign&kind=package"},
+		{"packages, suggestions setpu", "/api/v1/search/suggestions?q=setpu&kind=package"},
 		{"packages, suggestions a part, uadersetu", "/api/v1/search/suggestions?q=uadersetu&kind=package"},
+		{"users of 50,000, a text they hold, parker", "/api/v1/search/suggestions?q=parker&kind=user"},
+		{"users of 50,000, two letters swapped, praker", "/api/v1/search/suggestions?q=praker&kind=user"},
+		{"users of 50,000, no name, zzzzzz", "/api/v1/search/suggestions?q=zzzzzz&kind=user"},
 	}
 	for _, rq := range requests {
 		d, status, n := median(rq.path)
@@ -184,19 +200,27 @@ func TestMeasureTheFileSearch(t *testing.T) {
 	})
 	repos := "'{" + strings.Join(ids, ",") + "}'"
 	lit := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+	similarArgs := func(text string) map[string]string {
+		n := textfold.NearOf(text)
+		return map[string]string{
+			"name_text": lit(text), "head_low": lit(n.HeadLow), "head_high": lit(n.HeadHigh), "tail_low": lit(n.TailLow), "tail_high": lit(n.TailHigh),
+			"swaps": "'{" + strings.Join(n.Swaps, ",") + "}'", "max_rows": strconv.Itoa(textfold.SimilarWords),
+		}
+	}
 	similarWords := func(text string) []string {
 		var words []string
 		if len([]rune(text)) < textfold.MinSimilar {
 			return nil
 		}
-		st.Query(`SELECT word FROM search_words WHERE word % $1 AND strpos(word, $1) = 0 ORDER BY similarity($1, word) DESC, word LIMIT $2`, func(rows pgx.Rows) error {
+		st.Query(testenv.QueryText(t, "search.sql", "SearchSimilarWords", similarArgs(text)), func(rows pgx.Rows) error {
 			var w string
-			if err := rows.Scan(&w); err != nil {
+			var score float32
+			if err := rows.Scan(&w, &score); err != nil {
 				return err
 			}
 			words = append(words, w)
 			return nil
-		}, text, textfold.SimilarWords)
+		})
 		return words
 	}
 	byName := func(tier int, text string) map[string]string {
@@ -220,7 +244,7 @@ func TestMeasureTheFileSearch(t *testing.T) {
 			"created_from": "''", "created_to": "''", "modified_from": "''", "modified_to": "''", "has_dl": "false", "dl_from": "''",
 			"dl_to": "''", "not_dl": "''", "tier": strconv.Itoa(tier), "low": lit(low), "has_high": strconv.FormatBool(ok), "high": lit(high),
 			"contains": lit(contains), "word": lit(textfold.WordStart(text)), "has_after": "false", "after_name": "''", "after_id": "0", "after_score": "0", "max_rows": "51",
-			"descending": "true", "after_time": "''",
+			"descending": "true", "after_time": "''", "prop_keys": "'{}'", "prop_values": "'{}'",
 		}
 	}
 	plan := func(label, sql string) {
@@ -246,6 +270,7 @@ func TestMeasureTheFileSearch(t *testing.T) {
 		{"tier 3 (part) quadersetup", "SearchFilesByName", 3, "quadersetup"},
 		{"similar quadrsetup", "SearchFilesSimilar", 0, "quadrsetup"},
 		{"similar pluign", "SearchFilesSimilar", 0, "pluign"},
+		{"similar setpu", "SearchFilesSimilar", 0, "setpu"},
 		{"similar pluginn", "SearchFilesSimilar", 0, "pluginn"},
 		{"similar plugn", "SearchFilesSimilar", 0, "plugn"},
 		{"tier 9 (sort=name) plugin", "SearchFilesByName", 9, "plugin"},
@@ -254,6 +279,31 @@ func TestMeasureTheFileSearch(t *testing.T) {
 	} {
 		plan(p.label, testenv.QueryText(t, "file_search.sql", p.stmt, byName(p.tier, p.text)))
 	}
+	// The words like a text (Q-API-13410), in the vocabulary of these names and in one of a million words more.
+	vocabulary := func(size string) {
+		for _, text := range []string{"pluign", "setpu", "plugn", "quadrsetup", "zzzzzz"} {
+			t.Logf("MEASURE words like %s: %s", text, strings.Join(similarWords(text), " "))
+			plan("words like "+text+", "+size, testenv.QueryText(t, "search.sql", "SearchSimilarWords", similarArgs(text)))
+		}
+	}
+	vocabulary("the names' vocabulary")
+	st.Exec(`INSERT INTO search_words
+	         SELECT DISTINCT string_agg(substr('eeeeaaaoooiiinnnrrrtttssslllcccdddmmpppuugghhbbffyywkvxzjq', 1 + floor(random() * 58)::int, 1), '')
+	           FROM generate_series(1, 1000000) n CROSS JOIN LATERAL generate_series(1, 4 + n % 8) i GROUP BY n ON CONFLICT DO NOTHING`)
+	st.Exec(`VACUUM ANALYZE search_words`)
+	t.Logf("MEASURE the large vocabulary: %s words; search_words_pkey %s, search_words_trgm %s, search_words_reverse %s",
+		st.Text(`SELECT count(*)::text FROM search_words`), st.Text(`SELECT pg_size_pretty(pg_relation_size('search_words_pkey'))`),
+		st.Text(`SELECT pg_size_pretty(pg_relation_size('search_words_trgm'))`), st.Text(`SELECT pg_size_pretty(pg_relation_size('search_words_reverse'))`))
+	vocabulary("a million words more")
+
+	// The 50,000 users against a text, with the edit distance and without it.
+	users := testenv.QueryText(t, "search.sql", "SearchUsers", map[string]string{
+		"text": "'praker'", "terms": "'{praker}'", "patterns": "ARRAY[" + lit(textfold.Pattern("praker")) + "]", "text_pattern": lit(textfold.Pattern("praker")),
+		"least": textfold.SimilarityThreshold, "swaps": "'{" + strings.Join(textfold.NearOf("praker").Swaps, ",") + "}'", "max_rows": "6",
+	})
+	plan("users like praker", users)
+	plan("users like praker by trigrams alone", regexp.MustCompile(`(?s)\+ CASE WHEN EXISTS \(SELECT 1 FROM search_words_near.*?ELSE 0 END`).ReplaceAllString(users, ""))
+
 	cs := byName(0, "")
 	cs["cs_kind"], cs["cs_hex"] = "'sha256'", lit(sha)
 	plan("checksum", testenv.QueryText(t, "file_search.sql", "SearchFilesByName", cs))

@@ -80,6 +80,9 @@ type candidate struct {
 	version string
 }
 
+// SimilarRank is the rank of a package whose name only holds a word like the text (R-API-062).
+const SimilarRank = int(textfold.MatchSimilar)
+
 // wikiSuggestRank is the rank of a package rung D found by a version's wiki text: below every match of its name (Q-API-569).
 const wikiSuggestRank = 5
 
@@ -243,18 +246,19 @@ func suggestStatements(ctx context.Context, qs *q.Queries, sq SuggestQuery, repo
 	if (sq.Contains == "" && !sq.Fuzzy) || found() > sq.Limit {
 		return nil
 	}
-	similar := ""
+	similar, near := "", ""
 	if sq.Fuzzy {
-		var err error
-		if similar, err = SimilarRe(ctx, qs, sq.Text); err != nil {
+		words, nearest, err := similarWords(ctx, qs, sq.Text)
+		if err != nil {
 			return err
 		}
+		similar, near = textfold.WholeWords(words), textfold.WholeWords(nearest)
 	}
 	if sq.Contains == "" && similar == "" {
 		return nil
 	}
 	rows, err := qs.SearchPackagesByTrigram(ctx, q.SearchPackagesByTrigramParams{
-		Repos: repos, NameText: sq.Text, Contains: sq.Contains, SimilarRe: similar, Skip: ids(skip), Withheld: withheld,
+		Repos: repos, NameText: sq.Text, Contains: sq.Contains, SimilarRe: similar, NearRe: near, Skip: ids(skip), Withheld: withheld,
 		MaxRows: SuggestCandidates,
 	})
 	if err != nil {
@@ -371,8 +375,8 @@ func suggestionRank(text, name string) int {
 // 1 prefix, 2 a word starts with the text, 3 holds it, 4 a word like it (the statement found it similar).
 func ladderRank(text, name, displayName string) int {
 	m := min(textfold.MatchOf(textfold.Fold(name), text), textfold.MatchOf(textfold.Fold(displayName), text))
-	if m >= textfold.MatchSimilar {
-		return int(textfold.MatchSimilar)
+	if int(m) >= SimilarRank {
+		return SimilarRank
 	}
 	return int(m)
 }

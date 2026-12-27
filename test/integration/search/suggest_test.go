@@ -271,6 +271,7 @@ func TestR_API_062_SuggestionsAreRankedByTheirNames(t *testing.T) {
 func TestR_API_062_AMisspelledNameIsFoundInEveryKind(t *testing.T) {
 	f := newFixture(t)
 	f.st.ServiceAccount("deploybot")
+	f.st.ServiceAccount("pusher")
 	t.Run("R-API-062 a repository: Frank finds npm-internal by intrnal, Erin, who may not read it, nothing", func(t *testing.T) {
 		f := f.at(t)
 		if got := f.suggest(f.tokFrank, "intrnal", "&kind=repository").repos(); !slices.Equal(got, []string{"web/npm-internal"}) {
@@ -303,6 +304,29 @@ func TestR_API_062_AMisspelledNameIsFoundInEveryKind(t *testing.T) {
 			t.Errorf("service accounts %+v", got.ServiceAccounts)
 		}
 		if got := f.suggest(f.tokAda, "carool", "&kind=token"); len(got.Tokens.Items) != 1 || got.Tokens.Items[0].Owner.Name != "carol" {
+			t.Errorf("tokens %+v", got.Tokens)
+		}
+	})
+	t.Run("R-API-062 two letters swapped in a short word, in every kind", func(t *testing.T) {
+		f := f.at(t)
+		if got := f.suggest(f.tokFrank, "aksed", "&kind=repository").repos(); !slices.Equal(got, []string{"web/asked"}) {
+			t.Errorf("repositories %v", got)
+		}
+		if got := f.suggest(f.tokAda, "mboile", "&kind=project"); len(got.Projects.Items) != 1 || got.Projects.Items[0].Key != "mobile" {
+			t.Errorf("projects %+v", got.Projects)
+		}
+		for q, want := range map[string]string{"carlo": "carol", "raeder": "frank"} {
+			if got := f.suggest(f.tokAda, q, "&kind=user"); len(got.Users.Items) != 1 || got.Users.Items[0].Username != want {
+				t.Errorf("q=%s: users %+v, want %s", q, got.Users, want)
+			}
+		}
+		if got := f.suggest(f.tokAda, "laeds", "&kind=group"); len(got.Groups.Items) != 1 || got.Groups.Items[0].Name != "web-leads" {
+			t.Errorf("groups %+v", got.Groups)
+		}
+		if got := f.suggest(f.tokAda, "pusehr", "&kind=service_account"); len(got.ServiceAccounts.Items) != 1 || got.ServiceAccounts.Items[0].Name != "pusher" {
+			t.Errorf("service accounts %+v", got.ServiceAccounts)
+		}
+		if got := f.suggest(f.tokAda, "carlo", "&kind=token"); len(got.Tokens.Items) != 1 || got.Tokens.Items[0].Owner.Name != "carol" {
 			t.Errorf("tokens %+v", got.Tokens)
 		}
 	})
@@ -347,8 +371,18 @@ func TestR_API_062_AMisspelledNameIsFoundInEveryKind(t *testing.T) {
 			{"lman", "Hans \u00d6lmann"},
 			{"team1", "team2/x"},
 			{"aaaa", "aaa-aaaaab"},
+			{"stup", "Setup guide"},
+			{"estup", "the setup"},
+			{"setyp", "setup"},
+			{"pulgni", "plugin"},
+			{"libs", "lib/x"},
+			{"\u00f6rebor", "\u00f6rebro"},
+			{strings.Repeat("ab", 21), strings.Repeat("ab", 20) + "ba"},
+			{"plugin", strings.Repeat("plugin", 50)},
 		} {
-			want := f.st.Text(`SELECT (CASE WHEN s >= $3::real THEN s ELSE 0 END)::text FROM (SELECT strict_word_similarity($1, $2) AS s) x`, c[0], c[1], textfold.SimilarityThreshold)
+			want := f.st.Text(`SELECT (CASE WHEN near THEN 1 + s WHEN s >= $3::real THEN s ELSE 0 END)::real::text
+				FROM (SELECT strict_word_similarity($1, $2) AS s, EXISTS (SELECT 1 FROM search_words_near($1, $4, $5)) AS near) x`,
+				c[0], c[1], textfold.SimilarityThreshold, textfold.NearOf(c[0]).Swaps, textfold.Fold(c[1]))
 			if got := strconv.FormatFloat(float64(textfold.NewLikeness(c[0]).Of(c[1])), 'g', -1, 32); got != want {
 				t.Errorf("%q and %q: %s, the database says %s", c[0], c[1], got, want)
 			}

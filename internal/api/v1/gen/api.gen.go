@@ -20549,8 +20549,11 @@ type DocumentationHit struct {
 	// Repository The key of the repository within `project`.
 	Repository       string `json:"repository"`
 	ShortDescription string `json:"shortDescription"`
-	Type             string `json:"type"`
-	Version          string `json:"version"`
+
+	// Similar `true` when the entry was found because a word of its name is only like the text (Q-ANS-20240); absent otherwise.
+	Similar *bool  `json:"similar,omitempty"`
+	Type    string `json:"type"`
+	Version string `json:"version"`
 }
 
 // DocumentationHitList defines model for DocumentationHitList.
@@ -21375,7 +21378,8 @@ type FileHit struct {
 	Malware *MalwareStatus `json:"malware,omitempty"`
 
 	// Match The rung of the ladder a name matched the text on (R-API-062, Q-API-500): equal; starts with it; a word starts with it; holds it
-	// elsewhere; it holds a word like it (pg_trgm's similarity of at least 0.4 to one of the 8 most similar words of all names). Absent where no name was asked.
+	// elsewhere; it holds a word like it: one of the 8 words of all names most like the text, at most one edit away (a letter missing, too many
+	// or another, or two neighbours swapped) or of a trigram similarity of at least 0.4. Absent where no name was asked.
 	Match *NameMatch `json:"match,omitempty"`
 
 	// MediaType `application/octet-stream` when none was recorded.
@@ -21470,7 +21474,8 @@ type FileSuggestion struct {
 	Label *string `json:"label,omitempty"`
 
 	// Match The rung of the ladder a name matched the text on (R-API-062, Q-API-500): equal; starts with it; a word starts with it; holds it
-	// elsewhere; it holds a word like it (pg_trgm's similarity of at least 0.4 to one of the 8 most similar words of all names). Absent where no name was asked.
+	// elsewhere; it holds a word like it: one of the 8 words of all names most like the text, at most one edit away (a letter missing, too many
+	// or another, or two neighbours swapped) or of a trigram similarity of at least 0.4. Absent where no name was asked.
 	Match *NameMatch `json:"match,omitempty"`
 
 	// Name The file's name, the last segment of `path`.
@@ -24050,7 +24055,8 @@ type MoveRepositoryRequest struct {
 }
 
 // NameMatch The rung of the ladder a name matched the text on (R-API-062, Q-API-500): equal; starts with it; a word starts with it; holds it
-// elsewhere; it holds a word like it (pg_trgm's similarity of at least 0.4 to one of the 8 most similar words of all names). Absent where no name was asked.
+// elsewhere; it holds a word like it: one of the 8 words of all names most like the text, at most one edit away (a letter missing, too many
+// or another, or two neighbours swapped) or of a trigram similarity of at least 0.4. Absent where no name was asked.
 type NameMatch string
 
 // NamespaceClaim defines model for NamespaceClaim.
@@ -25277,6 +25283,9 @@ type PackageSuggestion struct {
 	// Repository The key, within `project`, of the first repository by qualified name that holds the package and that the caller
 	// reads (R-API-062).
 	Repository string `json:"repository"`
+
+	// Similar `true` when the package was found because a word of its name is only like `q` (R-API-062); absent otherwise.
+	Similar *bool `json:"similar,omitempty"`
 }
 
 // PackageSuggestions defines model for PackageSuggestions.

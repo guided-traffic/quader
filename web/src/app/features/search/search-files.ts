@@ -326,7 +326,7 @@ export class SearchFiles {
   protected readonly disabledTip = $localize`:@@search.files.disabled-tip:The repository is disabled: nobody can download this file until it is enabled again.`;
   protected readonly similarText = $localize`:@@search.files.similar:Similar name`;
   protected readonly similarTip = computed(
-    () => $localize`:@@search.files.similar-tip:Found because a word of its name is spelled like “${this.term()}:text:”: a letter missing, one too many or another.`,
+    () => $localize`:@@search.files.similar-tip:Found because a word of its name is spelled like “${this.term()}:text:”: one letter missing, too many or another, or two letters swapped.`,
   );
 
   protected readonly malware = computed(() => malwareShown(this.malwareMarks, this.list.items()));

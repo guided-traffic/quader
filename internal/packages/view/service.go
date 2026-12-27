@@ -102,7 +102,7 @@ const readSettings = "SELECT set_config('jit', 'off', true), set_config('pg_trgm
 // textfold.WholeWords), "" for a text shorter than textfold.MinSimilar or without similar words. The similar rung of the package
 // searches reads it (Q-API-500).
 func SimilarRe(ctx context.Context, qs *q.Queries, text string) (string, error) {
-	words, err := similarWords(ctx, qs, text)
+	words, _, err := similarWords(ctx, qs, text)
 	return textfold.WholeWords(words), err
 }
 
@@ -113,23 +113,31 @@ func (s *Service) SimilarWords(ctx context.Context, text string) (words []string
 		return nil, nil
 	}
 	err = s.read(ctx, func(qs *q.Queries) (err error) {
-		words, err = similarWords(ctx, qs, text)
+		words, _, err = similarWords(ctx, qs, text)
 		return err
 	})
 	return words, err
 }
 
-// similarWords reads the similar words in a transaction with the service's settings (SearchSimilarWords).
-func similarWords(ctx context.Context, qs *q.Queries, text string) ([]string, error) {
+// similarWords reads the similar words in a transaction with the service's settings (SearchSimilarWords); near are those one edit away
+// from the text, the first of them (Q-API-13410).
+func similarWords(ctx context.Context, qs *q.Queries, text string) (words, near []string, err error) {
 	if !textfold.HasSimilar(text) {
-		return nil, nil
+		return nil, nil, nil
 	}
-	rows, err := qs.SearchSimilarWords(ctx, q.SearchSimilarWordsParams{NameText: text, MaxRows: textfold.SimilarWords})
-	words := make([]string, len(rows))
+	n := textfold.NearOf(text)
+	rows, err := qs.SearchSimilarWords(ctx, q.SearchSimilarWordsParams{
+		NameText: text, HeadLow: n.HeadLow, HeadHigh: n.HeadHigh, TailLow: n.TailLow, TailHigh: n.TailHigh, Swaps: n.Swaps,
+		MaxRows: textfold.SimilarWords,
+	})
+	words = make([]string, len(rows))
 	for i, r := range rows {
 		words[i] = r.Word
+		if r.Score >= 1 {
+			near = words[:i+1]
+		}
 	}
-	return words, err
+	return words, near, err
 }
 
 // tooBroad refuses a list whose parameter param matches more than one request decides.

@@ -405,6 +405,38 @@ describe('Live suggestions (R-UI-097)', () => {
     expect(options(root)).toHaveLength(3);
   });
 
+  it('R-UI-097 a suggestion of any kind whose name is only like the text says Similar name and has nothing bold; one that holds the text does not', async () => {
+    const { root, fixture } = await render('ada', {
+      setup: (get) => {
+        const s = get(SearchApi) as FakeSearchApi;
+        s.repositories = [
+          { project: 'web', key: 'npm-local', format: 'npm', class: 'local' },
+          { project: 'web', key: 'loacl', format: 'npm', class: 'local' },
+        ];
+        s.packages = [{ id: 'pkg_a', format: 'npm', name: '@web/local', project: 'web', repository: 'npm-local' }];
+        s.fileHits = [];
+        s.projects = [{ key: 'loc', displayName: 'Local tools' }];
+        s.documentationHits = [{ ...s.documentationHits[0]!, name: 'local_rule' }];
+        s.users = [{ ...s.users[0]!, username: 'lo', displayName: 'Lo Local' }];
+        s.groups = [{ name: 'local-admins', description: '' }];
+      },
+    });
+    await open(fixture, root);
+    typeText(root, 'loacl');
+    await answered(fixture, root);
+    const marked = options(root).filter((o) => spokenText(o).includes('Similar name'));
+    expect(said(marked)).toEqual([
+      'npm-local · web, Similar name',
+      '@web/local · web / npm-local, Similar name',
+      'Local tools · loc, Similar name',
+      'local_rule · module · acme.tools 1.2.0, Similar name',
+      'Lo Local · lo, Similar name, Admin area',
+      'local-admins, Similar name, Admin area',
+    ]);
+    expect(marked.every((o) => o.querySelector('b') === null)).toBe(true);
+    expect(said(options(root))[0]).toBe('loacl · web');
+  });
+
   it('R-UI-193 a system repository is suggested with the badge System, heard in its name; a team\'s repository of the same key is not marked', async () => {
     const { root, fixture } = await render('ada', {
       setup: (get) => {

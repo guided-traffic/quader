@@ -1156,7 +1156,7 @@ package whose latest version under the filters is visible:
   of the repository (`DISTINCT ON (lower_id) … ORDER BY lower_id, sort_key DESC` over
   `nuget_version_latest`), tests the terms against that row (`search_doc`, the metadata fields, the
   ID for the substring tests and the similar words) and ranks, counts and pages in SQL; no trigram index
-  on its rows (Q-NUGET-12): the words like a term are read before, from `search_words_trgm` (Q-NUGET-180). The
+  on its rows (Q-NUGET-12): the words like a term are read before, from the vocabulary's indexes (Q-NUGET-180). The
   cost is linear in the packages of the repository, not in the matches: a term in the middle of a
   word of a description matches nothing, a substring of the ID does (Q-NUGET-46). The `verified` flags of a page are one more
   read of the page's IDs (`Store.VerifiedIDs`: the owners with the reason `reserved`, then the reservations of the repository).
@@ -4577,8 +4577,8 @@ managed PostgreSQL may run the application's migrations with a role that is not 
 - Since migration 00214 Quader requires and creates `pg_trgm` (the owner's decision of 2026-12-06,
   [Q-API-274](../api-and-ui.md#q-api-274--names-are-matched-on-trigrams-pg_trgm-beside-the-name-prefix-and-the-word-prefixes)). The
   protocol's search keeps (b), the words the clients send; the UI's package list and suggestions find the middle of an ID through
-  `packages_name_trgm`. The protocol's search and autocomplete find a typo through the vocabulary's trigrams (`search_words_trgm`)
-  and still read no trigram index of NuGet's rows ([Q-NUGET-180](#q-nuget-180--a-word-of-an-id-like-the-text-is-the-last-rung-of-autocomplete-and-of-the-search)).
+  `packages_name_trgm`. The protocol's search and autocomplete find a typo through the vocabulary's indexes (`search_words_trgm`,
+  since 00376 `search_words_pkey` and `search_words_reverse`) and still read no trigram index of NuGet's rows ([Q-NUGET-180](#q-nuget-180--a-word-of-an-id-like-the-text-is-the-last-rung-of-autocomplete-and-of-the-search)).
 
 **Applied in the spec:** R-NUGET-005: the sketch drops `nuget_version_id_trgm`. R-NUGET-010: the
 implementation hint names `search_doc` and `nuget_version_latest` as the candidate sources.
@@ -7329,7 +7329,7 @@ latest row of every package of the repository (`DISTINCT ON` over `nuget_version
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The similar rung of every search of names: for a free-text term or an autocomplete word of one word of 4 characters or more (`textfold.HasSimilar`), the 8 words of the vocabulary most like it at pg_trgm's `similarity` of at least 0.4 (`SearchSimilarWords`, `textfold.SimilarityThreshold`, `textfold.SimilarWords`), and an ID that holds one of them as a whole word matches (`view.SimilarRe`, `textfold.WholeWords`); ranked last (chosen) | Two reads more per transaction for such a term (the threshold, the words, under a millisecond through `search_words_trgm`); the statements test one regular expression of escapes per latest row | One ladder and one threshold for every search; a typo is found and ranked below every exact, prefix, word-start, substring and other-field match; no new index and no migration: the statements read every latest row anyway, and the words come from an index that exists | The 8 words come from every name of the installation (H-2616); two letters swapped in a short word stay below the threshold (H-2614); a text of several words (`newtonsfot.json`) has no similar word |
+| (a) The similar rung of every search of names: for a free-text term or an autocomplete word of one word of 4 characters or more (`textfold.HasSimilar`), the 8 words of the vocabulary most like it at pg_trgm's `similarity` of at least 0.4 (`SearchSimilarWords`, `textfold.SimilarityThreshold`, `textfold.SimilarWords`), and an ID that holds one of them as a whole word matches (`view.SimilarRe`, `textfold.WholeWords`); ranked last (chosen) | Two reads more per transaction for such a term (the threshold, the words, under a millisecond through `search_words_trgm`); the statements test one regular expression of escapes per latest row | One ladder and one threshold for every search; a typo is found and ranked below every exact, prefix, word-start, substring and other-field match; no new index and no migration: the statements read every latest row anyway, and the words come from an index that exists | The 8 words come from every name of the installation (H-2616); two letters swapped in a short word stayed below the threshold until [Q-API-13410](../api-and-ui.md#q-api-13410--a-word-one-edit-away-is-found-by-an-edit-distance-beside-the-trigrams); a text of several words (`newtonsfot.json`) has no similar word |
 | (b) A trigram index on `nuget_version.lower_id` and `similarity(lower_id, term)` per row | A migration with `gin_trgm_ops` | The ID's own similarity | The index is never read: the statement picks the latest version per package before it tests a term, so the similarity is computed per row anyway; the similarity of a whole ID (`newtonsoft.json`) to one word is low, a second threshold would be needed |
 | (c) `word_similarity` of the term to the ID per row | No vocabulary | No table read | A second rule beside the ladder's; a common word's typo checks every row with no bound on what it finds |
 

@@ -29541,6 +29541,8 @@ export interface components {
             type: string;
             name: string;
             shortDescription: string;
+            /** @description `true` when the entry was found because a word of its name is only like the text (Q-ANS-20240); absent otherwise. */
+            similar?: boolean;
             /**
              * @description The deprecation of the collection in `repository` (R-ANS-060), which every version of it shares; absent when it is not
              *     deprecated.
@@ -29618,7 +29620,8 @@ export interface components {
         };
         /**
          * @description The rung of the ladder a name matched the text on (R-API-062, Q-API-500): equal; starts with it; a word starts with it; holds it
-         *     elsewhere; it holds a word like it (pg_trgm's similarity of at least 0.4 to one of the 8 most similar words of all names). Absent where no name was asked.
+         *     elsewhere; it holds a word like it: one of the 8 words of all names most like the text, at most one edit away (a letter missing, too many
+         *     or another, or two neighbours swapped) or of a trigram similarity of at least 0.4. Absent where no name was asked.
          * @enum {string}
          */
         NameMatch: "exact" | "prefix" | "word" | "part" | "similar";
@@ -29700,6 +29703,8 @@ export interface components {
              *     absent otherwise.
              */
             deprecated?: boolean;
+            /** @description `true` when the package was found because a word of its name is only like `q` (R-API-062); absent otherwise. */
+            similar?: boolean;
         };
         ProjectSuggestions: {
             items: components["schemas"]["ProjectSuggestion"][];

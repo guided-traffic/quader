@@ -139,7 +139,7 @@ export class SearchField {
   protected readonly disabledText = $localize`:@@search.user-disabled:Disabled`;
   /** The mark of a system repository of upstream (R-UI-193, Q-UI-902). */
   protected readonly systemText = systemBadge();
-  /** The mark of a file found by a similar spelling (Q-API-500), as the results page's tab Files says it. */
+  /** The mark of an entry found by a similar spelling (Q-API-500, Q-UI-13410), as the results page's tab Files says it. */
   protected readonly similarText = $localize`:@@search.files.similar:Similar name`;
   /** The suggestions take a shorter text than the results page behind Enter (Q-UI-2626). */
   private readonly tooLong = $localize`:@@search.long:No suggestions for a text this long. Press Enter to search.`;

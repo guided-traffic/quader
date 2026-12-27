@@ -185,7 +185,11 @@ func similarWords(ctx context.Context, qs *q.Queries, text string) ([]similarWor
 	if !textfold.HasSimilar(text) {
 		return nil, nil
 	}
-	rows, err := qs.SearchSimilarWords(ctx, q.SearchSimilarWordsParams{NameText: text, MaxRows: textfold.SimilarWords})
+	near := textfold.NearOf(text)
+	rows, err := qs.SearchSimilarWords(ctx, q.SearchSimilarWordsParams{
+		NameText: text, HeadLow: near.HeadLow, HeadHigh: near.HeadHigh, TailLow: near.TailLow, TailHigh: near.TailHigh, Swaps: near.Swaps,
+		MaxRows: textfold.SimilarWords,
+	})
 	out := make([]similarWord, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, similarWord{word: r.Word, score: r.Score})

@@ -2521,7 +2521,7 @@ The owner's decision d3 = b of W-30 (2026-11-25, [Q-ANS-125](#q-ans-125--the-doc
   every word of the text (a run of letters and digits) begins a word of its name, its short description, its options or its return values
   (the search vector of R-ANS-036, read through its index); a name that only holds the text inside a word is not found
   ([Q-ANS-127](#q-ans-127--the-search-starts-at-the-index-of-the-entries-no-new-storage)), and the name ranks the hits. Last come the entries whose
-  name holds, as a whole word, a word like a one-word text of 4 characters or more: `contaner` finds `container_info` ([Q-ANS-20240](#q-ans-20240--the-documentations-similar-names-come-from-the-vocabulary-which-its-writer-fills)).
+  name holds, as a whole word, a word like a one-word text of 4 characters or more: `contaner` and `cotnainer` find `container_info` ([Q-ANS-20240](#q-ans-20240--the-documentations-similar-names-come-from-the-vocabulary-which-its-writer-fills)).
 - **The wiki gate** holds per repository and version (R-ANS-037, R-AUTHZ-034): a collection whose documentation the reader may not read is
   left out before any entry is read, so its entries are no hit and are counted nowhere
   ([Q-ANS-126](#q-ans-126--the-wiki-gate-is-decided-per-version-before-an-entry-is-read)).

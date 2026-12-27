@@ -101,7 +101,7 @@
     <unit id="shell.documentation">
       <notes>
         <note category="location">src/app/app.html:56,57</note>
-        <note category="location">src/app/features/search/search-model.ts:128</note>
+        <note category="location">src/app/features/search/search-model.ts:129</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -357,7 +357,7 @@
       <notes>
         <note category="location">src/app/app.routes.ts:107</note>
         <note category="location">src/app/core/navigation.ts:103</note>
-        <note category="location">src/app/features/search/search-model.ts:116</note>
+        <note category="location">src/app/features/search/search-model.ts:117</note>
       </notes>
       <segment>
         <source>Guides</source>
@@ -3074,7 +3074,7 @@
     <unit id="nav.projects">
       <notes>
         <note category="location">src/app/core/navigation.ts:100</note>
-        <note category="location">src/app/features/search/search-model.ts:113</note>
+        <note category="location">src/app/features/search/search-model.ts:114</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -3084,7 +3084,7 @@
       <notes>
         <note category="location">src/app/core/navigation.ts:102</note>
         <note category="location">src/app/core/navigation.ts:350</note>
-        <note category="location">src/app/features/search/search-model.ts:115</note>
+        <note category="location">src/app/features/search/search-model.ts:116</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -60538,7 +60538,7 @@
     <unit id="search.group.files">
       <notes>
         <note category="location">src/app/features/search/search-files.ts:322</note>
-        <note category="location">src/app/features/search/search-model.ts:239</note>
+        <note category="location">src/app/features/search/search-model.ts:240</note>
         <note category="location">src/app/features/search/search-results.ts:482</note>
       </notes>
       <segment>
@@ -60558,7 +60558,7 @@
         <note category="location">src/app/features/search/search-files.ts:329</note>
       </notes>
       <segment>
-        <source>Found because a word of its name is spelled like “<ph id="0" equiv="text" disp="this.term()"/>”: a letter missing, one too many or another.</source>
+        <source>Found because a word of its name is spelled like “<ph id="0" equiv="text" disp="this.term()"/>”: one letter missing, too many or another, or two letters swapped.</source>
       </segment>
     </unit>
     <unit id="repo.content.col.name">
@@ -60682,7 +60682,7 @@
     </unit>
     <unit id="search.place.profile">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:117</note>
+        <note category="location">src/app/features/search/search-model.ts:118</note>
       </notes>
       <segment>
         <source>Profile</source>
@@ -60690,7 +60690,7 @@
     </unit>
     <unit id="search.place.tokens">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:118</note>
+        <note category="location">src/app/features/search/search-model.ts:119</note>
       </notes>
       <segment>
         <source>Personal tokens</source>
@@ -60698,7 +60698,7 @@
     </unit>
     <unit id="search.place.preferences">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:126</note>
+        <note category="location">src/app/features/search/search-model.ts:127</note>
       </notes>
       <segment>
         <source>Preferences</source>
@@ -60706,7 +60706,7 @@
     </unit>
     <unit id="search.place.sessions">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:127</note>
+        <note category="location">src/app/features/search/search-model.ts:128</note>
       </notes>
       <segment>
         <source>Sessions</source>
@@ -60714,7 +60714,7 @@
     </unit>
     <unit id="search.group.places">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:233</note>
+        <note category="location">src/app/features/search/search-model.ts:234</note>
       </notes>
       <segment>
         <source>Places</source>
@@ -60722,7 +60722,7 @@
     </unit>
     <unit id="search.group.frequent-repositories">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:234</note>
+        <note category="location">src/app/features/search/search-model.ts:235</note>
       </notes>
       <segment>
         <source>Frequently visited repositories</source>
@@ -60730,7 +60730,7 @@
     </unit>
     <unit id="search.group.frequent-projects">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:235</note>
+        <note category="location">src/app/features/search/search-model.ts:236</note>
       </notes>
       <segment>
         <source>Frequently visited projects</source>
@@ -60738,7 +60738,7 @@
     </unit>
     <unit id="search.group.admin-area">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:236</note>
+        <note category="location">src/app/features/search/search-model.ts:237</note>
       </notes>
       <segment>
         <source>Admin area</source>
@@ -60746,7 +60746,7 @@
     </unit>
     <unit id="search.group.repositories">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:237</note>
+        <note category="location">src/app/features/search/search-model.ts:238</note>
         <note category="location">src/app/features/search/search-results.ts:480</note>
       </notes>
       <segment>
@@ -60755,7 +60755,7 @@
     </unit>
     <unit id="search.group.packages">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:238</note>
+        <note category="location">src/app/features/search/search-model.ts:239</note>
         <note category="location">src/app/features/search/search-results.ts:481</note>
       </notes>
       <segment>
@@ -60764,7 +60764,7 @@
     </unit>
     <unit id="search.group.projects">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:240</note>
+        <note category="location">src/app/features/search/search-model.ts:241</note>
         <note category="location">src/app/features/search/search-results.ts:483</note>
       </notes>
       <segment>
@@ -60773,7 +60773,7 @@
     </unit>
     <unit id="search.group.documentation">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:241</note>
+        <note category="location">src/app/features/search/search-model.ts:242</note>
         <note category="location">src/app/features/search/search-results.ts:484</note>
       </notes>
       <segment>
@@ -60782,7 +60782,7 @@
     </unit>
     <unit id="search.group.pages">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:242</note>
+        <note category="location">src/app/features/search/search-model.ts:243</note>
       </notes>
       <segment>
         <source>Pages</source>
@@ -60790,7 +60790,7 @@
     </unit>
     <unit id="search.group.admin-pages">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:243</note>
+        <note category="location">src/app/features/search/search-model.ts:244</note>
       </notes>
       <segment>
         <source>Admin pages</source>
@@ -60798,7 +60798,7 @@
     </unit>
     <unit id="search.group.users">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:244</note>
+        <note category="location">src/app/features/search/search-model.ts:245</note>
       </notes>
       <segment>
         <source>Users</source>
@@ -60806,7 +60806,7 @@
     </unit>
     <unit id="search.group.groups">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:245</note>
+        <note category="location">src/app/features/search/search-model.ts:246</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -60814,7 +60814,7 @@
     </unit>
     <unit id="search.more.repositories">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:252</note>
+        <note category="location">src/app/features/search/search-model.ts:253</note>
       </notes>
       <segment>
         <source>All repositories for “<ph id="0" equiv="text" disp="q"/>”</source>
@@ -60822,7 +60822,7 @@
     </unit>
     <unit id="search.more.packages">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:253</note>
+        <note category="location">src/app/features/search/search-model.ts:254</note>
       </notes>
       <segment>
         <source>All packages for “<ph id="0" equiv="text" disp="q"/>”</source>
@@ -60830,7 +60830,7 @@
     </unit>
     <unit id="search.more.files">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:254</note>
+        <note category="location">src/app/features/search/search-model.ts:255</note>
       </notes>
       <segment>
         <source>All files for “<ph id="0" equiv="text" disp="q"/>”</source>
@@ -60838,7 +60838,7 @@
     </unit>
     <unit id="search.more.documentation">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:255</note>
+        <note category="location">src/app/features/search/search-model.ts:256</note>
       </notes>
       <segment>
         <source>All documentation for “<ph id="0" equiv="text" disp="q"/>”</source>
@@ -60846,7 +60846,7 @@
     </unit>
     <unit id="search.more.projects">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:256</note>
+        <note category="location">src/app/features/search/search-model.ts:257</note>
       </notes>
       <segment>
         <source>All projects for “<ph id="0" equiv="text" disp="q"/>”</source>

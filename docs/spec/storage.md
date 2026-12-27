@@ -337,6 +337,7 @@ CREATE INDEX items_name_fold_pending ON items (id) WHERE kind = 'file' AND name_
 -- Ansible documentation's entries, added by their writer (Q-ANS-20240); read first by the similar rung (Q-API-500).
 CREATE TABLE search_words (word text COLLATE "C" PRIMARY KEY);
 CREATE INDEX search_words_trgm ON search_words USING gin (word gin_trgm_ops);
+CREATE INDEX search_words_reverse ON search_words (reverse(word) COLLATE "C"); -- 00376: a word one edit away that keeps the text's second half (Q-API-13410)
 
 ALTER TABLE package_versions
     ADD FOREIGN KEY (lead_item_id) REFERENCES items (id) ON DELETE SET NULL;

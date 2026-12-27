@@ -684,7 +684,7 @@ of the trigram matching of the package searches (R-API-062, Q-API-274 as the own
 | `items_modified` | B-tree `(modified_at, id)` of the live files: the order of the last change |
 | `blobs_sha512` | A file found by an npm `sha512-` integrity, as `blobs_sha1` and `blobs_md5` find SHA-1 and MD5 |
 | `packages_name_trgm` | GIN of `name_fold` and `display_fold`: statement C of the suggestions and the package list's prefilter of `q` |
-| `search_words`, `search_words_trgm` | The vocabulary: every word of a file's or a package's folded names (`search_words_of`), added by the triggers `items_search_words` and `packages_search_words` (sorted, `ON CONFLICT DO NOTHING`), and of an Ansible documentation entry's name, added by `PutDocs` (`AnsibleDocsAddWords`, Q-ANS-20240); never removed; the migration adds the stored packages' words, the fill's update of `name_fold` the files'. Registered as data (`tables_search.go`): a restore loads it with the triggers off |
+| `search_words`, `search_words_trgm` | The vocabulary: every word of a file's or a package's folded names (`search_words_of`), added by the triggers `items_search_words` and `packages_search_words` (sorted, `ON CONFLICT DO NOTHING`), and of an Ansible documentation entry's name, added by `PutDocs` (`AnsibleDocsAddWords`, Q-ANS-20240); never removed; the migration adds the stored packages' words, the fill's update of `name_fold` the files'; since 00376 with a third index ([below](#the-words-one-edit-away-00376)). Registered as data (`tables_search.go`): a restore loads it with the triggers off |
 
 The statements are [file_search.sql](../../internal/meta/postgres/queries/file_search.sql); [search.md](search.md) has the request path
 and the measurement at 1,000,000 files.
@@ -2283,3 +2283,17 @@ package's file. The scan side is [q/live_item.go](../../internal/meta/postgres/q
 ([Q-MAL-26970](../spec/malware-scanning.md#q-mal-26970--a-find-stays-until-a-check-finds-nothing-or-a-release)). Checks allow them on an
 `infected` row only, `recheck_at` and `recheck_reason` together, `recheck_limit` with `limits_exceeded` alone. `MalwareKeepFind` writes them,
 `MalwareWriteVerdict` clears them with every verdict, `MalwareRequestRecent` passes over a row that has them. Expand phase only, nothing is filled.
+
+## The words one edit away (00376)
+
+[00376_search_one_edit](../../internal/meta/postgres/migrations/00376_search_one_edit.sql) serves the names with one slip that trigrams miss
+([Q-API-13410](../spec/api-and-ui.md#q-api-13410--a-word-one-edit-away-is-found-by-an-edit-distance-beside-the-trigrams)). Expand phase only, nothing is filled.
+
+| Object | What it is |
+|---|---|
+| the extension `fuzzystrmatch` | Created in Quader's schema, refused with a hint as `pg_trgm` is (00214) |
+| `search_one_edit(word, q, swaps)` | Whether `word` is at most one edit away from the folded text `q`: `levenshtein_less_equal`, or one of `swaps`, the texts with two neighbours swapped (`textfold.NearOf`), which it would count as two edits; no `swaps`, no match |
+| `search_words_near(q, swaps, names)` | The words of `names`, folded by the caller, one edit away: for the statements that read every row (users, groups, service accounts, tokens) |
+| `search_words_reverse` | B-tree of `search_words` over the word read backwards: a word that ends as the text does. One that starts as it does is read through the primary key |
+
+Both functions are plain SQL that the planner writes into the statement; neither folds case (`TestR_HA_013_NoIndexOrStoredColumnFoldsCase`).

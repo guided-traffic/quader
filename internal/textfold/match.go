@@ -22,9 +22,9 @@ const (
 	MatchWord
 	// MatchPart is a name that holds the text anywhere else; only a text of at least [MinPart] characters matches so.
 	MatchPart
-	// MatchSimilar is a name with a word like the text (pg_trgm's similarity of at least [SimilarityThreshold] to one of the
-	// [SimilarWords] most similar words of all names): a letter left out, one too many or another; only a text of at least
-	// [MinSimilar] characters matches so.
+	// MatchSimilar is a name with a word like the text (one of the [SimilarWords] most similar words of all names: at most one edit away,
+	// [NearOf], or of a pg_trgm similarity of at least [SimilarityThreshold]): a letter left out, one too many or another, or two
+	// neighbours swapped; only a text of at least [MinSimilar] characters matches so.
 	MatchSimilar
 	// MatchNone is no match of the first four rungs: a row the database found similar, or no row of a name search.
 	MatchNone
@@ -58,8 +58,8 @@ const MinSimilar = 4
 // value of pg_trgm.similarity_threshold that every transaction of a search sets. The text is matched against the words of all names
 // (the table search_words) and only then the names that hold the most similar words are read, so the threshold no longer decides
 // how many names are checked: 0.4 finds a letter left out, added or changed in a word of six letters (plugn, pluginn, plugen against
-// plugin: 0.44 to 0.67), which pg_trgm's default of 0.5 does not, and keeps libs from matching lib-words (0.33). Two letters swapped in a
-// short word stay below it (pluign: 0.27, H-2614).
+// plugin: 0.44 to 0.67), which pg_trgm's default of 0.5 does not, and keeps libs from matching libfoo (0.33). What it misses in a
+// shorter word, and two letters swapped (pluign: 0.27), the edit distance finds ([NearOf]).
 const SimilarityThreshold = "0.4"
 
 // similarityThreshold is [SimilarityThreshold] as the database compares it, a real.
@@ -74,8 +74,8 @@ func LeastSimilarity(text string) float32 {
 	return noSimilarity
 }
 
-// noSimilarity is above every similarity, whose greatest is 1, and equal to the score those statements give a name that holds the text.
-const noSimilarity float32 = 2
+// noSimilarity is above every similarity, whose greatest is 2 (one edit away, 1 more), and equal to the score those statements give a name that holds the text.
+const noSimilarity float32 = 3
 
 // HasSimilar reports whether the similar rung runs for a folded text: one word (no separator of [WordStart] in it) of at least
 // [MinSimilar] characters. A text of several words is no word to compare with the vocabulary's words: "team-a" would find every name

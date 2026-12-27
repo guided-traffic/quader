@@ -10,7 +10,7 @@ import (
 // The users, groups and service accounts of the search field's suggestions (R-API-060 to R-API-062) and of the fields of the
 // admin area that name a principal (R-UI-150): one statement each, ranked in the statement and cut at limit + 1, for a holder of
 // identities:read, which the API checks before it asks (Q-API-272). Below the names that hold the text each statement answers those
-// that are like it (textfold.LeastSimilarity, Q-API-7500).
+// that are like it (textfold.LeastSimilarity, textfold.NearOf, Q-API-7500).
 
 // UserSuggestion is a user as a suggestion names it.
 type UserSuggestion struct {
@@ -37,7 +37,7 @@ func (m *Manager) SuggestUsers(ctx context.Context, text string, terms []string,
 	}
 	err := m.db.Read(ctx, func(db q.DBTX) error {
 		rows, err := q.New(db).SearchUsers(ctx, q.SearchUsersParams{
-			Terms: terms, Patterns: patterns, Text: text, TextPattern: textfold.Pattern(text), Least: textfold.LeastSimilarity(text), MaxRows: int32(min(limit, 100) + 1), //nolint:gosec // bounded
+			Terms: terms, Patterns: patterns, Text: text, TextPattern: textfold.Pattern(text), Least: textfold.LeastSimilarity(text), Swaps: textfold.NearOf(text).Swaps, MaxRows: int32(min(limit, 100) + 1), //nolint:gosec // bounded
 		})
 		if err != nil {
 			return err
@@ -60,7 +60,7 @@ func (m *Manager) SuggestGroups(ctx context.Context, text string, terms []string
 	var out []GroupSuggestion
 	err := m.db.Read(ctx, func(db q.DBTX) error {
 		rows, err := q.New(db).SearchGroups(ctx, q.SearchGroupsParams{
-			Terms: terms, Text: text, Least: textfold.LeastSimilarity(text), MaxRows: int32(min(limit, 100) + 1), //nolint:gosec // bounded
+			Terms: terms, Text: text, Least: textfold.LeastSimilarity(text), Swaps: textfold.NearOf(text).Swaps, MaxRows: int32(min(limit, 100) + 1), //nolint:gosec // bounded
 		})
 		if err != nil {
 			return err
@@ -91,7 +91,7 @@ func (m *Manager) SuggestServiceAccounts(ctx context.Context, text string, terms
 	var out []ServiceAccountSuggestion
 	err := m.db.Read(ctx, func(db q.DBTX) error {
 		rows, err := q.New(db).SearchServiceAccounts(ctx, q.SearchServiceAccountsParams{
-			Terms: terms, Text: text, Least: textfold.LeastSimilarity(text), MaxRows: int32(min(limit, 100) + 1), //nolint:gosec // bounded
+			Terms: terms, Text: text, Least: textfold.LeastSimilarity(text), Swaps: textfold.NearOf(text).Swaps, MaxRows: int32(min(limit, 100) + 1), //nolint:gosec // bounded
 		})
 		if err != nil {
 			return err
@@ -132,7 +132,7 @@ func (m *Manager) SuggestTokens(ctx context.Context, value, text string, terms [
 	maxRows := int32(min(limit, 100) + 1) //nolint:gosec // at most 101
 	err := m.db.Read(ctx, func(db q.DBTX) error {
 		rows, err := q.New(db).SearchTokens(ctx, q.SearchTokensParams{
-			Value: value, Text: text, Terms: terms, Patterns: patterns, Least: textfold.LeastSimilarity(text), MaxRows: maxRows,
+			Value: value, Text: text, Terms: terms, Patterns: patterns, Least: textfold.LeastSimilarity(text), Swaps: textfold.NearOf(text).Swaps, MaxRows: maxRows,
 		})
 		if err != nil {
 			return err

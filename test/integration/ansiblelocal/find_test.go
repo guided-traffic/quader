@@ -239,9 +239,12 @@ func TestR_ANS_058_TheDocumentationIsSearchedAcrossCollections(t *testing.T) {
 	if items, _ := like.JSON(t)["items"].([]any); len(items) != 1 || items[0].(map[string]any)["name"] != "container_info" || like.JSON(t)["nextCursor"] != nil {
 		t.Errorf("the similar name follows on the second page, the last: %s", like.Body)
 	}
-	like = e.st.Do(apiRep, "GET", "/api/v1/search/suggestions?q=containr&kind=documentation", e.tokC, nil)
-	if docs, _ := like.JSON(t)["documentation"].(map[string]any); len(docs["items"].([]any)) != 1 || docs["more"] != false {
-		t.Errorf("the suggestions by a similar name: %s", like.Body)
+	for _, q := range []string{"containr", "inof"} {
+		like = e.st.Do(apiRep, "GET", "/api/v1/search/suggestions?q="+q+"&kind=documentation", e.tokC, nil)
+		if docs, _ := like.JSON(t)["documentation"].(map[string]any); len(docs["items"].([]any)) != 1 || docs["more"] != false ||
+			docs["items"].([]any)[0].(map[string]any)["similar"] != true {
+			t.Errorf("the suggestions by a similar name, %s: %s", q, like.Body)
+		}
 	}
 	sug := e.st.Do(apiRep, "GET", "/api/v1/search/suggestions?q=mod_3&kind=documentation", e.tokC, nil)
 	if docs, _ := sug.JSON(t)["documentation"].(map[string]any); sug.Status != http.StatusOK || len(docs["items"].([]any)) != 2 || docs["more"] != false {

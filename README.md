@@ -88,7 +88,7 @@ works with which format: [the manual's table](docs/manual/reference/formats.md).
 
 ## 🚀 Install with Helm
 
-You need Kubernetes 1.31 or later (tested on 1.34 and 1.37), PostgreSQL 16 or later with its contrib extension `pg_trgm` available (the migration installs it), Valkey 9 with Sentinel, an S3-compatible bucket, a cert-manager issuer and
+You need Kubernetes 1.31 or later (tested on 1.34 and 1.37), PostgreSQL 16 or later with its contrib extensions `pg_trgm` and `fuzzystrmatch` available (the migration installs them), Valkey 9 with Sentinel, an S3-compatible bucket, a cert-manager issuer and
 an OpenID Connect client. The chart creates no Secret: create them first. To try Quader on one Docker host instead, without high
 availability, run the [Docker Compose setup](deploy/compose/README.md).
 

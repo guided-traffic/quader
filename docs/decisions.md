@@ -17515,10 +17515,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-284 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+286 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 284 questions</summary>
+<summary>Q-API: 286 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17804,8 +17804,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-1402](spec/api-and-ui.md#q-api-1402--a-decision-about-one-artifact-asks-for-no-recent-sign-in) | A decision about one artifact asks for no recent sign-in | Decided by the development agent | (a) No question for a release or a triage status | — |
 | [Q-API-2110](spec/api-and-ui.md#q-api-2110--the-cursor-of-every-list-is-sealed-with-the-installations-key) | The cursor of every list is sealed with the installation's key | Decided by the development agent on 2026-12-25 | (a). | [ADR-084](#adr-084--uniform-api-conventions-problem-details-cursors-merge-patch-etags-idempotency-keys) |
 | [Q-API-7100](spec/api-and-ui.md#q-api-7100--a-decode-stopped-by-its-deadline-is-a-busy-server-not-a-refused-image) | A decode stopped by its deadline is a busy server, not a refused image | Decided by the development agent on 2026-12-26 | (a) `503 server_busy` with `Retry-After: 1`, as for a slot that did not come free | — |
-| [Q-API-7500](spec/api-and-ui.md#q-api-7500--the-kinds-read-row-by-row-compare-the-text-with-the-names-themselves) | The kinds read row by row compare the text with the names themselves | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-API-7500](spec/api-and-ui.md#q-api-7500--the-kinds-read-row-by-row-compare-the-text-with-the-names-themselves) | The kinds read row by row compare the text with the names themselves | Decided by the development agent on 2026-12-26 | (a), since [Q-API-13410](spec/api-and-ui.md#q-api-13410--a-word-one-edit-away-is-found-by-an-edit-distance-beside-the-trigrams) with the words one edit away. | — |
 | [Q-API-7501](spec/api-and-ui.md#q-api-7501--a-list-in-the-order-of-the-name-answers-similar-names-only-when-no-name-holds-the-text) | A list in the order of the name answers similar names only when no name holds the text | Decided by the development agent on 2026-12-26 | (a). "Nothing holds it" is decided over the rows the caller sees, so a hidden name changes nothing. | — |
+| [Q-API-13410](spec/api-and-ui.md#q-api-13410--a-word-one-edit-away-is-found-by-an-edit-distance-beside-the-trigrams) | A word one edit away is found by an edit distance beside the trigrams | Decided by the development agent on 2026-12-27 | (a). | — |
+| [Q-API-13411](spec/api-and-ui.md#q-api-13411--a-misspelled-word-is-found-only-when-it-is-the-whole-text) | A misspelled word is found only when it is the whole text | Decided by the development agent on 2026-12-27 | (a). | — |
 
 </details>
 
@@ -24221,10 +24223,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1289 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1290 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1289 questions</summary>
+<summary>Q-UI: 1290 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25517,6 +25519,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-3433](spec/api-and-ui.md#q-ui-3433--a-file-of-the-ui-or-the-documentation-opened-by-itself-runs-nothing) | A file of the UI or the documentation opened by itself runs nothing | Decided by the development agent on 2026-12-25 (package SRL-CSP-1, SR-193) | (a). | — |
 | [Q-UI-3550](spec/api-and-ui.md#q-ui-3550--explain-a-path-says-when-a-members-delivery-rules-refuse) | Explain a path says when a member's delivery rules refuse | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-UI-7500](spec/api-and-ui.md#q-ui-7500--a-debian-packages-scripts-are-one-note-and-a-closed-row-each) | A Debian package's scripts are one note and a closed row each | Decided by the development agent on 2026-12-26 | (a) Its first 40 lines (4,000 characters), then **Show the whole script (212 lines)** in place | — |
+| [Q-UI-13410](spec/api-and-ui.md#q-ui-13410--every-suggestion-that-only-resembles-the-text-says-similar-name) | Every suggestion that only resembles the text says Similar name | Decided by the development agent on 2026-12-27 | (a). | — |
 
 </details>
 

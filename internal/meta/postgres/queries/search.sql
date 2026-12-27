@@ -51,10 +51,13 @@ SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.fo
 -- Statement C of R-API-064, only when A and B leave room: the packages whose folded name or display name holds the text (contains,
 -- textfold.Contains; a text of 3 characters or more) or holds a similar word as a whole word (similar_re, textfold.WholeWords of the
 -- words SearchSimilarWords found; a text of 4 or more), through packages_name_trgm (00214), without the packages of A and B (skip). The
--- parts come before the similar names, the most similar first (score), then by name. Its check of a served version is A's.
+-- parts come before the similar names, the most similar first (score: pg_trgm's similarity, 1 more for a name that holds a word one edit
+-- away, near_re, the expression of those of the similar words), then by name. Its check of a served version is A's.
 SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.format,
-       GREATEST(strict_word_similarity(sqlc.arg(name_text)::text, COALESCE(p.name_fold, '')),
-                strict_word_similarity(sqlc.arg(name_text)::text, COALESCE(p.display_fold, '')))::real AS score
+       (GREATEST(strict_word_similarity(sqlc.arg(name_text)::text, COALESCE(p.name_fold, '')),
+                 strict_word_similarity(sqlc.arg(name_text)::text, COALESCE(p.display_fold, '')))
+        + CASE WHEN sqlc.arg(near_re)::text <> '' AND (p.name_fold ~ sqlc.arg(near_re)::text OR p.display_fold ~ sqlc.arg(near_re)::text)
+               THEN 1 ELSE 0 END)::real AS score
   FROM packages p
   JOIN repositories r ON r.id = p.repo_id
  WHERE p.repo_id = ANY(sqlc.arg(repos)::bigint[])
@@ -69,14 +72,35 @@ SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.fo
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: SearchSimilarWords :many
--- The words of the names of files and packages (search_words, 00214) like the text: pg_trgm's similarity of at least the transaction's
--- pg_trgm.similarity_threshold (textfold.SimilarityThreshold) through search_words_trgm, the most similar first, at most max_rows
--- (textfold.SimilarWords). The similar rung of every search reads the names that hold these words (Q-API-500). A word that holds the
--- text is left out: its names are on the rung of a part already.
-SELECT s.word, similarity(sqlc.arg(name_text)::text, s.word)::real AS score
-  FROM search_words s
- WHERE s.word % sqlc.arg(name_text)::text AND strpos(s.word, sqlc.arg(name_text)::text) = 0
- ORDER BY score DESC, s.word
+-- The words of the names of files and packages (search_words, 00214) like the text, the most similar first, at most max_rows
+-- (textfold.SimilarWords): those with two neighbours swapped with the score 2, which keep every letter of the text; the others one edit away
+-- (search_one_edit, 00376, Q-API-13410) with the score 1 and pg_trgm's similarity; then
+-- those of a similarity of at least the transaction's pg_trgm.similarity_threshold (textfold.SimilarityThreshold) through
+-- search_words_trgm. A word one edit away starts with the first half of the text ([head_low, head_high), the primary key), ends with the
+-- second ([tail_low, tail_high), search_words_reverse) or is one of the swaps (textfold.NearOf); empty bounds and no swaps find none. The
+-- similar rung of every search reads the names that hold these words (Q-API-500). A word that holds the text is left out: its names are
+-- on the rung of a part already.
+SELECT x.word, max(x.score)::real AS score
+  FROM (SELECT s.word, similarity(sqlc.arg(name_text)::text, s.word) AS score
+          FROM search_words s
+         WHERE s.word % sqlc.arg(name_text)::text
+        UNION ALL
+        SELECT s.word, 1 + similarity(sqlc.arg(name_text)::text, s.word)
+          FROM search_words s
+         WHERE s.word >= sqlc.arg(head_low)::text AND s.word < sqlc.arg(head_high)::text
+           AND search_one_edit(s.word, sqlc.arg(name_text)::text, sqlc.arg(swaps)::text[])
+        UNION ALL
+        SELECT s.word, 1 + similarity(sqlc.arg(name_text)::text, s.word)
+          FROM search_words s
+         WHERE reverse(s.word) COLLATE "C" >= sqlc.arg(tail_low)::text AND reverse(s.word) COLLATE "C" < sqlc.arg(tail_high)::text
+           AND search_one_edit(s.word, sqlc.arg(name_text)::text, sqlc.arg(swaps)::text[])
+        UNION ALL
+        SELECT s.word, 2
+          FROM search_words s
+         WHERE s.word = ANY(sqlc.arg(swaps)::text[])) x
+ WHERE strpos(x.word, sqlc.arg(name_text)::text) = 0
+ GROUP BY x.word
+ ORDER BY score DESC, x.word
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: SearchProjects :many
@@ -95,8 +119,9 @@ SELECT p.key, p.display_name, p.visibility
 -- person shows beside the name (R-UI-150).
 --
 -- Here and in the three statements after it, a name that does not hold the text but is like it comes last, the most similar first
--- (Q-API-7500): m.score is 2 for a name every term is part of, else pg_trgm's strict_word_similarity of the text and the name when it
--- reaches least (textfold.LeastSimilarity: 2 for a text without the similar rung), OFFSET 0 computes it once a row.
+-- (Q-API-7500, Q-API-13410): m.score is 3 for a name every term is part of, else pg_trgm's strict_word_similarity of the text and the name, 1
+-- more for a name with a word at most one edit away (search_words_near, 00376, with the swaps of textfold.NearOf); it counts when it
+-- reaches least (textfold.LeastSimilarity: 3 for a text without the similar rung). OFFSET 0 computes it once a row.
 SELECT p.id::text AS id, p.name AS username, u.display_name, (p.status = 'disabled')::boolean AS disabled,
        coalesce(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256, u.origin
   FROM principal p
@@ -105,9 +130,11 @@ SELECT p.id::text AS id, p.name AS username, u.display_name, (p.status = 'disabl
  CROSS JOIN LATERAL (
        SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM generate_series(1, cardinality(sqlc.arg(terms)::text[])) AS i
                                      WHERE strpos(p.name, (sqlc.arg(terms)::text[])[i]) = 0
-                                       AND coalesce(u.display_name, '') !~ (sqlc.arg(patterns)::text[])[i]) THEN 2
+                                       AND coalesce(u.display_name, '') !~ (sqlc.arg(patterns)::text[])[i]) THEN 3
                    WHEN sqlc.arg(least)::real <= 1 THEN GREATEST(strict_word_similarity(sqlc.arg(text)::text, p.name),
                                                                  strict_word_similarity(sqlc.arg(text)::text, coalesce(u.display_name, '')))
+                        + CASE WHEN EXISTS (SELECT 1 FROM search_words_near(sqlc.arg(text)::text, sqlc.arg(swaps)::text[],
+                                                                            p.name || ' ' || coalesce(u.display_fold, ''))) THEN 1 ELSE 0 END
                    ELSE 0 END AS score OFFSET 0) m
  WHERE p.kind = 'user' AND m.score >= sqlc.arg(least)::real
  ORDER BY CASE WHEN p.name = sqlc.arg(text)::text THEN 0
@@ -125,8 +152,10 @@ SELECT p.name, g.description
   FROM principal p
   JOIN user_group g ON g.principal_id = p.id
  CROSS JOIN LATERAL (
-       SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM unnest(sqlc.arg(terms)::text[]) t WHERE strpos(p.name, t) = 0) THEN 2
+       SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM unnest(sqlc.arg(terms)::text[]) t WHERE strpos(p.name, t) = 0) THEN 3
                    WHEN sqlc.arg(least)::real <= 1 THEN strict_word_similarity(sqlc.arg(text)::text, p.name)
+                        + CASE WHEN EXISTS (SELECT 1 FROM search_words_near(sqlc.arg(text)::text, sqlc.arg(swaps)::text[],
+                                                                            p.name)) THEN 1 ELSE 0 END
                    ELSE 0 END AS score OFFSET 0) m
  WHERE p.kind = 'group' AND m.score >= sqlc.arg(least)::real
  ORDER BY CASE WHEN p.name = sqlc.arg(text)::text THEN 0
@@ -145,8 +174,10 @@ SELECT p.name, s.description, coalesce(pr.key, '')::text AS project_key
   JOIN service_account s ON s.principal_id = p.id
   LEFT JOIN project pr ON pr.id = s.project_id
  CROSS JOIN LATERAL (
-       SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM unnest(sqlc.arg(terms)::text[]) t WHERE strpos(p.name, t) = 0) THEN 2
+       SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM unnest(sqlc.arg(terms)::text[]) t WHERE strpos(p.name, t) = 0) THEN 3
                    WHEN sqlc.arg(least)::real <= 1 THEN strict_word_similarity(sqlc.arg(text)::text, p.name)
+                        + CASE WHEN EXISTS (SELECT 1 FROM search_words_near(sqlc.arg(text)::text, sqlc.arg(swaps)::text[],
+                                                                            p.name)) THEN 1 ELSE 0 END
                    ELSE 0 END AS score OFFSET 0) m
  WHERE p.kind = 'service_account' AND p.status = 'active' AND m.score >= sqlc.arg(least)::real
  ORDER BY CASE WHEN p.name = sqlc.arg(text)::text THEN 0
@@ -161,8 +192,8 @@ SELECT p.name, s.description, coalesce(pr.key, '')::text AS project_key
 -- matched by the patterns of textfold, as a display name is, the names, which hold no capital letter, by the folded terms), or whose hint
 -- begins the text as typed (value, not folded: a token's value has capitals), so that a token pasted whole finds its token. A CI token (cit) is left out: a job's token lives minutes, and its events are found by the CI identity,
 -- the actor. Active tokens first, then the newest; revoked and expired ones are found too, their events stay in the log. A token whose
--- description or one of whose names is like the text (never its hint) comes last. At most
--- max_rows. The statement reads the table of tokens through no index of the text: its cost grows with the tokens of pat and sat kept.
+-- description or one of whose names is like the text (never its hint) comes last; the description is not stored folded, so its ASCII
+-- capitals are written small for the edit distance, as pg_trgm reads them. At most max_rows. The statement reads the table of tokens through no index of the text: its cost grows with the tokens of pat and sat kept.
 SELECT t.id::text AS id, t.type, t.description, t.hint, p.kind AS owner_kind, p.name AS owner_name,
        coalesce(tt.name, '')::text AS technical_token,
        CASE WHEN t.revoked_at IS NOT NULL THEN 'revoked'
@@ -177,10 +208,13 @@ SELECT t.id::text AS id, t.type, t.description, t.hint, p.kind AS owner_kind, p.
                                      WHERE t.hint !~ (sqlc.arg(patterns)::text[])[i]
                                        AND strpos(p.name, (sqlc.arg(terms)::text[])[i]) = 0
                                        AND strpos(coalesce(tt.name, ''), (sqlc.arg(terms)::text[])[i]) = 0
-                                       AND t.description !~ (sqlc.arg(patterns)::text[])[i]) THEN 2
+                                       AND t.description !~ (sqlc.arg(patterns)::text[])[i]) THEN 3
                    WHEN sqlc.arg(least)::real <= 1 THEN GREATEST(strict_word_similarity(sqlc.arg(text)::text, p.name),
                                                                  strict_word_similarity(sqlc.arg(text)::text, coalesce(tt.name, '')),
                                                                  strict_word_similarity(sqlc.arg(text)::text, t.description))
+                        + CASE WHEN EXISTS (SELECT 1 FROM search_words_near(sqlc.arg(text)::text, sqlc.arg(swaps)::text[],
+                                                                            p.name || ' ' || coalesce(tt.name, '') || ' ' || translate(t.description,
+                                                                              'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'))) THEN 1 ELSE 0 END
                    ELSE 0 END AS score OFFSET 0) m
  WHERE t.type IN ('pat', 'sat') AND m.score >= sqlc.arg(least)::real
  ORDER BY m.score DESC, (t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())) DESC, t.created_at DESC, t.id

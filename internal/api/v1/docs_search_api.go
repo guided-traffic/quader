@@ -103,6 +103,7 @@ func (s *Server) docSearch(r *http.Request, text, project string, after *rows.Do
 		}
 		hits = append(hits, similar...)
 	}
+	similarName := true
 	out := make([]gen.DocumentationHit, 0, len(hits))
 	topo := sc.Topology()
 	for _, h := range hits {
@@ -110,6 +111,9 @@ func (s *Server) docSearch(r *http.Request, text, project string, after *rows.Do
 		hit := gen.DocumentationHit{
 			Format: "ansible", PackageId: view.ID("ansible", h.Name), Package: h.Name, Version: h.Version,
 			Project: repo.Project, Repository: repo.Key, Type: h.Type, Name: h.Entry, ShortDescription: h.ShortDescription,
+		}
+		if h.Tier > rows.DocTierWords {
+			hit.Similar = &similarName
 		}
 		if h.Deprecated {
 			// The collection's deprecation in the hit's repository (R-ANS-060): every version of it shares it.

@@ -46,7 +46,7 @@ an update of the server's C library or ICU and silently corrupt the indexes buil
 | CloudNativePG | `bootstrap.initdb` with `encoding: UTF8`, `localeCollate: C`, `localeCType: C` (the operator's defaults) |
 | A managed service, or by hand | `CREATE DATABASE quader TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER libc LC_COLLATE 'C' LC_CTYPE 'C'` |
 
-The migration installs `pg_trgm` for the search.
+The migration installs `pg_trgm` and `fuzzystrmatch`.
 
 ## Get the chart
 

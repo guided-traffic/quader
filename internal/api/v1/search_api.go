@@ -381,6 +381,9 @@ func (s *Server) suggestPackages(ctx context.Context, acc *edge.Access, sr sugge
 		if p.Deprecated {
 			sg.Deprecated = &p.Deprecated
 		}
+		if similar := p.Rank == view.SimilarRank; similar {
+			sg.Similar = &similar
+		}
 		out.Items = append(out.Items, sg)
 	}
 	return out, nil

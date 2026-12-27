@@ -4,10 +4,12 @@ import "slices"
 
 // Likeness is a folded text the names of a small table or of a request's memory are compared with one by one: the similar rung of the
 // searches that read every name anyway and need no vocabulary (Q-API-7500). It is computed as the database computes
-// strict_word_similarity (pg_trgm) under the C character type (Q-HA-510), so a kind matched in Go and one matched by a statement find
-// the same names.
+// strict_word_similarity (pg_trgm) under the C character type (Q-HA-510) and search_words_near (00376), so a kind matched in Go and one
+// matched by a statement find the same names.
 type Likeness struct {
 	text []trigram
+	// near is the text whose words one edit away count ([NearOf]), nil for none.
+	near []rune
 }
 
 // NewLikeness is the likeness to a folded text; to a text without the similar rung ([HasSimilar]) no name is like it.
@@ -16,6 +18,9 @@ func NewLikeness(text string) Likeness {
 		return Likeness{}
 	}
 	var l Likeness
+	if r := []rune(text); len(r) <= MaxNear {
+		l.near = r
+	}
 	for _, w := range trigramWords(text) {
 		for _, t := range w {
 			if !slices.Contains(l.text, t) {
@@ -26,24 +31,29 @@ func NewLikeness(text string) Likeness {
 	return l
 }
 
-// Of is how like the text the most like of the names is, 0 when none reaches [SimilarityThreshold]: the greatest trigram similarity of
-// the text and a run of whole words of a name, in any case of an ASCII letter. A run of several words finds a name written without its
-// separator (npmlocal and npm-local).
+// Of is how like the text the most like of the names is: the greatest trigram similarity of the text and a run of whole words of a name,
+// in any case of an ASCII letter, and 1 more when a word of a name is at most one edit away ([NearOf]). It is 0 when no word is and no
+// similarity reaches [SimilarityThreshold]. A run of several words finds a name written without its separator (npmlocal and npm-local).
 func (l Likeness) Of(names ...string) float32 {
+	least, above := similarityThreshold, float32(0)
+	if slices.ContainsFunc(names, func(n string) bool { return nearWord(l.near, n) }) {
+		least, above = 0, 1
+	}
 	var best float32
+	for _, n := range names {
+		best = max(best, l.of(n, least))
+	}
+	if best < least {
+		return 0
+	}
+	return above + best
+}
+
+// of is the greatest trigram similarity of the text and a run of words of the name, 0 where it is below least.
+func (l Likeness) of(name string, least float32) float32 {
 	if len(l.text) == 0 {
 		return 0
 	}
-	for _, n := range names {
-		best = max(best, l.of(n))
-	}
-	if best < similarityThreshold {
-		return 0
-	}
-	return best
-}
-
-func (l Likeness) of(name string) float32 {
 	words := trigramWords(name)
 	// No run of words shares more of the text's trigrams than the whole name does, which decides most names at once.
 	all := 0
@@ -52,7 +62,7 @@ func (l Likeness) of(name string) float32 {
 			all++
 		}
 	}
-	if float32(all)/float32(len(l.text)) < similarityThreshold {
+	if float32(all)/float32(len(l.text)) < least {
 		return 0
 	}
 	var best float32

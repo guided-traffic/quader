@@ -2180,6 +2180,12 @@ async function* searchField(page: Page): AsyncGenerator<string> {
   await field.fill(anonymous ? 'coll' : 'web');
   await expect(heading(ui('search.group.repositories', locale))).toBeVisible();
   yield 'search-typing';
+  if (!anonymous) {
+    // Two letters of "frontend" swapped (Q-API-13410): every suggestion says why it is listed (Q-UI-13410).
+    await field.fill('frnotend');
+    await expect(heading(ui('search.group.repositories', locale)).locator('.badge').first()).toBeVisible();
+    yield 'search-similar';
+  }
   // The other states are a signed-in user's; an anonymous visitor's list differs only in what it may read.
   if (narrow || anonymous) return;
   await field.fill(longNpmKey.slice(0, 24));

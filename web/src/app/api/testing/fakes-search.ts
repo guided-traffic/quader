@@ -29,11 +29,12 @@ import {
 
 const DEFAULT_KINDS: readonly SuggestionKind[] = ['repository', 'package', 'project'];
 
-/** One edit apart: a letter missing, one too many or another (the fake's stand-in for pg_trgm's similar words, Q-API-500). */
+/** One edit apart: a letter missing, one too many or another, or two neighbours swapped (the fake's stand-in for the similar words, Q-API-13410). */
 function oneEdit(a: string, b: string): boolean {
   if (a === b || Math.abs(a.length - b.length) > 1) return false;
   let i = 0;
   while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length && a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2)) return true;
   return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
 }
 
@@ -216,25 +217,25 @@ export class FakeSearchApi extends SearchApi {
       more: rows.length > limit,
     });
     const out: SearchSuggestions = {};
-    if (kinds.includes('repository')) {
-      out.repositories = cut(this.repositories.filter((r) => matches(`${r.project}/${r.key}`)));
-    }
-    if (kinds.includes('package')) out.packages = cut(this.packages.filter((p) => matches(p.name)));
-    if (kinds.includes('project')) {
-      out.projects = cut(this.projects.filter((p) => matches(p.key) || matches(p.displayName)));
-    }
-    if (kinds.includes('user')) {
-      // A name only like the text comes last (Q-API-7500).
-      const like = (u: UserSuggestion): boolean => !matches(u.username) && !matches(u.displayName) && fakeMatch(u.username, request.q) === 'similar';
-      out.users = cut([...this.users.filter((u) => matches(u.username) || matches(u.displayName)), ...this.users.filter(like)]);
-    }
-    if (kinds.includes('group')) out.groups = cut(this.groups.filter((g) => matches(g.name)));
+    // The rows of which a name holds the text, then those with a name only like it (Q-API-7500).
+    const found = <T>(rows: readonly T[], names: (row: T) => readonly (string | null)[], over: Partial<T> = {}): { items: T[]; more: boolean } => {
+      const holds = (r: T): boolean => names(r).some((n) => matches(n));
+      const like = (r: T): boolean => names(r).some((n) => fakeMatch(n ?? '', request.q) === 'similar');
+      return cut([...rows.filter(holds), ...rows.filter((r) => !holds(r) && like(r)).map((r) => ({ ...r, ...over }))]);
+    };
+    if (kinds.includes('repository')) out.repositories = found(this.repositories, (r) => [`${r.project}/${r.key}`]);
+    if (kinds.includes('package')) out.packages = found(this.packages, (p) => [p.name], { similar: true });
+    if (kinds.includes('project')) out.projects = found(this.projects, (p) => [p.key, p.displayName]);
+    if (kinds.includes('user')) out.users = found(this.users, (u) => [u.username, u.displayName]);
+    if (kinds.includes('group')) out.groups = found(this.groups, (g) => [g.name]);
     if (kinds.includes('service_account')) out.serviceAccounts = cut(this.serviceAccounts.filter((a) => matches(a.name)));
     if (kinds.includes('token')) {
       out.tokens = cut(this.tokens.filter((t) => matches(t.description, t.hint, t.owner.name, t.technicalToken)));
     }
     if (kinds.includes('documentation')) {
-      out.documentation = cut(this.documentationHits.filter((d) => matches(d.name, d.shortDescription)));
+      const text = this.documentationHits.filter((d) => matches(d.name, d.shortDescription));
+      const like = this.documentationHits.filter((d) => !text.includes(d) && fakeMatch(d.name, request.q) === 'similar');
+      out.documentation = cut([...text, ...like.map((d) => ({ ...d, similar: true }))]);
     }
     if (kinds.includes('file')) {
       // Beside packages a file of a package format is suggested by its checksum only (Q-API-501).

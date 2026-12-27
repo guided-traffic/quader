@@ -17383,7 +17383,7 @@ the UI profile and the Compose setup; CloudNativePG's standard image for the dev
 | (c) Only one PostgreSQL image | — | One pin | CloudNativePG runs only its own images, the integration stack and Compose need no operator |
 
 **Choice:** (b). **Rationale:** the one-version rule asks for one pin, not two lines kept equal by hand. The minimal image is the one the
-owner's installation runs; it carries the C locale and the contrib extensions (`pg_trgm`, checked against the pinned image).
+owner's installation runs; it carries the C locale and the contrib extensions (`pg_trgm`, since 00376 `fuzzystrmatch`, checked against the pinned image).
 `TestServerPinsHoldOneVersion` holds the check. The installation's own manifests stay outside the repository: they follow the pins by
 hand until they are pinned by digest. **Applied:** [tools/versions.env](../../tools/versions.env),
 [check-server-pins.sh](../../tools/check-server-pins.sh), [up.sh](../../test/integration/up.sh), R-ARCH-031, R-HA-013,

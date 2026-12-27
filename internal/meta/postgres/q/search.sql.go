@@ -33,21 +33,24 @@ SELECT p.name, g.description
   FROM principal p
   JOIN user_group g ON g.principal_id = p.id
  CROSS JOIN LATERAL (
-       SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(p.name, t) = 0) THEN 2
+       SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(p.name, t) = 0) THEN 3
                    WHEN $2::real <= 1 THEN strict_word_similarity($3::text, p.name)
+                        + CASE WHEN EXISTS (SELECT 1 FROM search_words_near($3::text, $4::text[],
+                                                                            p.name)) THEN 1 ELSE 0 END
                    ELSE 0 END AS score OFFSET 0) m
  WHERE p.kind = 'group' AND m.score >= $2::real
  ORDER BY CASE WHEN p.name = $3::text THEN 0
                WHEN starts_with(p.name, $3::text) THEN 1
                ELSE 3 END,
           m.score DESC, p.name COLLATE "C"
- LIMIT $4::int
+ LIMIT $5::int
 `
 
 type SearchGroupsParams struct {
 	Terms   []string
 	Least   float32
 	Text    string
+	Swaps   []string
 	MaxRows int32
 }
 
@@ -64,6 +67,7 @@ func (q *Queries) SearchGroups(ctx context.Context, arg SearchGroupsParams) ([]S
 		arg.Terms,
 		arg.Least,
 		arg.Text,
+		arg.Swaps,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -154,24 +158,27 @@ func (q *Queries) SearchPackagesByPrefix(ctx context.Context, arg SearchPackages
 
 const searchPackagesByTrigram = `-- name: SearchPackagesByTrigram :many
 SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.format,
-       GREATEST(strict_word_similarity($1::text, COALESCE(p.name_fold, '')),
-                strict_word_similarity($1::text, COALESCE(p.display_fold, '')))::real AS score
+       (GREATEST(strict_word_similarity($1::text, COALESCE(p.name_fold, '')),
+                 strict_word_similarity($1::text, COALESCE(p.display_fold, '')))
+        + CASE WHEN $2::text <> '' AND (p.name_fold ~ $2::text OR p.display_fold ~ $2::text)
+               THEN 1 ELSE 0 END)::real AS score
   FROM packages p
   JOIN repositories r ON r.id = p.repo_id
- WHERE p.repo_id = ANY($2::bigint[])
-   AND (($3::text <> '' AND (p.name_fold LIKE $3::text OR p.display_fold LIKE $3::text))
-        OR ($4::text <> '' AND (p.name_fold ~ $4::text OR p.display_fold ~ $4::text)))
-   AND NOT (p.id = ANY($5::bigint[]))
+ WHERE p.repo_id = ANY($3::bigint[])
+   AND (($4::text <> '' AND (p.name_fold LIKE $4::text OR p.display_fold LIKE $4::text))
+        OR ($5::text <> '' AND (p.name_fold ~ $5::text OR p.display_fold ~ $5::text)))
+   AND NOT (p.id = ANY($6::bigint[]))
    AND EXISTS (SELECT 1 FROM package_version_listing pv
-                WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT (pv.id = ANY($6::bigint[])) OFFSET 0)
- ORDER BY (CASE WHEN $3::text <> '' AND (p.name_fold LIKE $3::text OR p.display_fold LIKE $3::text)
+                WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT (pv.id = ANY($7::bigint[])) OFFSET 0)
+ ORDER BY (CASE WHEN $4::text <> '' AND (p.name_fold LIKE $4::text OR p.display_fold LIKE $4::text)
                 THEN 0 ELSE 1 END),
           score DESC, p.name_fold, r.format, p.repo_id
- LIMIT $7::int
+ LIMIT $8::int
 `
 
 type SearchPackagesByTrigramParams struct {
 	NameText  string
+	NearRe    string
 	Repos     []int64
 	Contains  string
 	SimilarRe string
@@ -192,10 +199,12 @@ type SearchPackagesByTrigramRow struct {
 // Statement C of R-API-064, only when A and B leave room: the packages whose folded name or display name holds the text (contains,
 // textfold.Contains; a text of 3 characters or more) or holds a similar word as a whole word (similar_re, textfold.WholeWords of the
 // words SearchSimilarWords found; a text of 4 or more), through packages_name_trgm (00214), without the packages of A and B (skip). The
-// parts come before the similar names, the most similar first (score), then by name. Its check of a served version is A's.
+// parts come before the similar names, the most similar first (score: pg_trgm's similarity, 1 more for a name that holds a word one edit
+// away, near_re, the expression of those of the similar words), then by name. Its check of a served version is A's.
 func (q *Queries) SearchPackagesByTrigram(ctx context.Context, arg SearchPackagesByTrigramParams) ([]SearchPackagesByTrigramRow, error) {
 	rows, err := q.db.Query(ctx, searchPackagesByTrigram,
 		arg.NameText,
+		arg.NearRe,
 		arg.Repos,
 		arg.Contains,
 		arg.SimilarRe,
@@ -336,21 +345,24 @@ SELECT p.name, s.description, coalesce(pr.key, '')::text AS project_key
   JOIN service_account s ON s.principal_id = p.id
   LEFT JOIN project pr ON pr.id = s.project_id
  CROSS JOIN LATERAL (
-       SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(p.name, t) = 0) THEN 2
+       SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(p.name, t) = 0) THEN 3
                    WHEN $2::real <= 1 THEN strict_word_similarity($3::text, p.name)
+                        + CASE WHEN EXISTS (SELECT 1 FROM search_words_near($3::text, $4::text[],
+                                                                            p.name)) THEN 1 ELSE 0 END
                    ELSE 0 END AS score OFFSET 0) m
  WHERE p.kind = 'service_account' AND p.status = 'active' AND m.score >= $2::real
  ORDER BY CASE WHEN p.name = $3::text THEN 0
                WHEN starts_with(p.name, $3::text) THEN 1
                ELSE 3 END,
           m.score DESC, p.name COLLATE "C"
- LIMIT $4::int
+ LIMIT $5::int
 `
 
 type SearchServiceAccountsParams struct {
 	Terms   []string
 	Least   float32
 	Text    string
+	Swaps   []string
 	MaxRows int32
 }
 
@@ -369,6 +381,7 @@ func (q *Queries) SearchServiceAccounts(ctx context.Context, arg SearchServiceAc
 		arg.Terms,
 		arg.Least,
 		arg.Text,
+		arg.Swaps,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -390,15 +403,37 @@ func (q *Queries) SearchServiceAccounts(ctx context.Context, arg SearchServiceAc
 }
 
 const searchSimilarWords = `-- name: SearchSimilarWords :many
-SELECT s.word, similarity($1::text, s.word)::real AS score
-  FROM search_words s
- WHERE s.word % $1::text AND strpos(s.word, $1::text) = 0
- ORDER BY score DESC, s.word
- LIMIT $2::int
+SELECT x.word, max(x.score)::real AS score
+  FROM (SELECT s.word, similarity($1::text, s.word) AS score
+          FROM search_words s
+         WHERE s.word % $1::text
+        UNION ALL
+        SELECT s.word, 1 + similarity($1::text, s.word)
+          FROM search_words s
+         WHERE s.word >= $2::text AND s.word < $3::text
+           AND search_one_edit(s.word, $1::text, $4::text[])
+        UNION ALL
+        SELECT s.word, 1 + similarity($1::text, s.word)
+          FROM search_words s
+         WHERE reverse(s.word) COLLATE "C" >= $5::text AND reverse(s.word) COLLATE "C" < $6::text
+           AND search_one_edit(s.word, $1::text, $4::text[])
+        UNION ALL
+        SELECT s.word, 2
+          FROM search_words s
+         WHERE s.word = ANY($4::text[])) x
+ WHERE strpos(x.word, $1::text) = 0
+ GROUP BY x.word
+ ORDER BY score DESC, x.word
+ LIMIT $7::int
 `
 
 type SearchSimilarWordsParams struct {
 	NameText string
+	HeadLow  string
+	HeadHigh string
+	Swaps    []string
+	TailLow  string
+	TailHigh string
 	MaxRows  int32
 }
 
@@ -407,12 +442,24 @@ type SearchSimilarWordsRow struct {
 	Score float32
 }
 
-// The words of the names of files and packages (search_words, 00214) like the text: pg_trgm's similarity of at least the transaction's
-// pg_trgm.similarity_threshold (textfold.SimilarityThreshold) through search_words_trgm, the most similar first, at most max_rows
-// (textfold.SimilarWords). The similar rung of every search reads the names that hold these words (Q-API-500). A word that holds the
-// text is left out: its names are on the rung of a part already.
+// The words of the names of files and packages (search_words, 00214) like the text, the most similar first, at most max_rows
+// (textfold.SimilarWords): those with two neighbours swapped with the score 2, which keep every letter of the text; the others one edit away
+// (search_one_edit, 00376, Q-API-13410) with the score 1 and pg_trgm's similarity; then
+// those of a similarity of at least the transaction's pg_trgm.similarity_threshold (textfold.SimilarityThreshold) through
+// search_words_trgm. A word one edit away starts with the first half of the text ([head_low, head_high), the primary key), ends with the
+// second ([tail_low, tail_high), search_words_reverse) or is one of the swaps (textfold.NearOf); empty bounds and no swaps find none. The
+// similar rung of every search reads the names that hold these words (Q-API-500). A word that holds the text is left out: its names are
+// on the rung of a part already.
 func (q *Queries) SearchSimilarWords(ctx context.Context, arg SearchSimilarWordsParams) ([]SearchSimilarWordsRow, error) {
-	rows, err := q.db.Query(ctx, searchSimilarWords, arg.NameText, arg.MaxRows)
+	rows, err := q.db.Query(ctx, searchSimilarWords,
+		arg.NameText,
+		arg.HeadLow,
+		arg.HeadHigh,
+		arg.Swaps,
+		arg.TailLow,
+		arg.TailHigh,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -446,14 +493,17 @@ SELECT t.id::text AS id, t.type, t.description, t.hint, p.kind AS owner_kind, p.
                                      WHERE t.hint !~ ($3::text[])[i]
                                        AND strpos(p.name, ($2::text[])[i]) = 0
                                        AND strpos(coalesce(tt.name, ''), ($2::text[])[i]) = 0
-                                       AND t.description !~ ($3::text[])[i]) THEN 2
+                                       AND t.description !~ ($3::text[])[i]) THEN 3
                    WHEN $4::real <= 1 THEN GREATEST(strict_word_similarity($5::text, p.name),
                                                                  strict_word_similarity($5::text, coalesce(tt.name, '')),
                                                                  strict_word_similarity($5::text, t.description))
+                        + CASE WHEN EXISTS (SELECT 1 FROM search_words_near($5::text, $6::text[],
+                                                                            p.name || ' ' || coalesce(tt.name, '') || ' ' || translate(t.description,
+                                                                              'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'))) THEN 1 ELSE 0 END
                    ELSE 0 END AS score OFFSET 0) m
  WHERE t.type IN ('pat', 'sat') AND m.score >= $4::real
  ORDER BY m.score DESC, (t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())) DESC, t.created_at DESC, t.id
- LIMIT $6::int
+ LIMIT $7::int
 `
 
 type SearchTokensParams struct {
@@ -462,6 +512,7 @@ type SearchTokensParams struct {
 	Patterns []string
 	Least    float32
 	Text     string
+	Swaps    []string
 	MaxRows  int32
 }
 
@@ -481,8 +532,8 @@ type SearchTokensRow struct {
 // matched by the patterns of textfold, as a display name is, the names, which hold no capital letter, by the folded terms), or whose hint
 // begins the text as typed (value, not folded: a token's value has capitals), so that a token pasted whole finds its token. A CI token (cit) is left out: a job's token lives minutes, and its events are found by the CI identity,
 // the actor. Active tokens first, then the newest; revoked and expired ones are found too, their events stay in the log. A token whose
-// description or one of whose names is like the text (never its hint) comes last. At most
-// max_rows. The statement reads the table of tokens through no index of the text: its cost grows with the tokens of pat and sat kept.
+// description or one of whose names is like the text (never its hint) comes last; the description is not stored folded, so its ASCII
+// capitals are written small for the edit distance, as pg_trgm reads them. At most max_rows. The statement reads the table of tokens through no index of the text: its cost grows with the tokens of pat and sat kept.
 func (q *Queries) SearchTokens(ctx context.Context, arg SearchTokensParams) ([]SearchTokensRow, error) {
 	rows, err := q.db.Query(ctx, searchTokens,
 		arg.Value,
@@ -490,6 +541,7 @@ func (q *Queries) SearchTokens(ctx context.Context, arg SearchTokensParams) ([]S
 		arg.Patterns,
 		arg.Least,
 		arg.Text,
+		arg.Swaps,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -528,17 +580,19 @@ SELECT p.id::text AS id, p.name AS username, u.display_name, (p.status = 'disabl
  CROSS JOIN LATERAL (
        SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM generate_series(1, cardinality($1::text[])) AS i
                                      WHERE strpos(p.name, ($1::text[])[i]) = 0
-                                       AND coalesce(u.display_name, '') !~ ($2::text[])[i]) THEN 2
+                                       AND coalesce(u.display_name, '') !~ ($2::text[])[i]) THEN 3
                    WHEN $3::real <= 1 THEN GREATEST(strict_word_similarity($4::text, p.name),
                                                                  strict_word_similarity($4::text, coalesce(u.display_name, '')))
+                        + CASE WHEN EXISTS (SELECT 1 FROM search_words_near($4::text, $5::text[],
+                                                                            p.name || ' ' || coalesce(u.display_fold, ''))) THEN 1 ELSE 0 END
                    ELSE 0 END AS score OFFSET 0) m
  WHERE p.kind = 'user' AND m.score >= $3::real
  ORDER BY CASE WHEN p.name = $4::text THEN 0
                WHEN starts_with(p.name, $4::text) THEN 1
-               WHEN coalesce(u.display_name, '') ~ ('(^|[\u0020\u0009\u000a\u000d])' || $5::text) THEN 2
+               WHEN coalesce(u.display_name, '') ~ ('(^|[\u0020\u0009\u000a\u000d])' || $6::text) THEN 2
                ELSE 3 END,
           m.score DESC, u.list_key
- LIMIT $6::int
+ LIMIT $7::int
 `
 
 type SearchUsersParams struct {
@@ -546,6 +600,7 @@ type SearchUsersParams struct {
 	Patterns    []string
 	Least       float32
 	Text        string
+	Swaps       []string
 	TextPattern string
 	MaxRows     int32
 }
@@ -567,14 +622,16 @@ type SearchUsersRow struct {
 // person shows beside the name (R-UI-150).
 //
 // Here and in the three statements after it, a name that does not hold the text but is like it comes last, the most similar first
-// (Q-API-7500): m.score is 2 for a name every term is part of, else pg_trgm's strict_word_similarity of the text and the name when it
-// reaches least (textfold.LeastSimilarity: 2 for a text without the similar rung), OFFSET 0 computes it once a row.
+// (Q-API-7500, Q-API-13410): m.score is 3 for a name every term is part of, else pg_trgm's strict_word_similarity of the text and the name, 1
+// more for a name with a word at most one edit away (search_words_near, 00376, with the swaps of textfold.NearOf); it counts when it
+// reaches least (textfold.LeastSimilarity: 3 for a text without the similar rung). OFFSET 0 computes it once a row.
 func (q *Queries) SearchUsers(ctx context.Context, arg SearchUsersParams) ([]SearchUsersRow, error) {
 	rows, err := q.db.Query(ctx, searchUsers,
 		arg.Terms,
 		arg.Patterns,
 		arg.Least,
 		arg.Text,
+		arg.Swaps,
 		arg.TextPattern,
 		arg.MaxRows,
 	)

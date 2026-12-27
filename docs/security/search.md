@@ -98,7 +98,7 @@ format. Subject: the names, paths, sizes, digests and times of files, which the 
   so a hidden row's position cannot be carried into another search. It is not bound to the caller: passed on, it gives another caller
   only the place to continue its own list.
 - **The vocabulary is not answered.** The similar rung of files, packages and the documentation across collections picks its words from the words of every name (`search_words`, readable or
-  not) and answers only the caller's rows that hold them; no word is in the answer, and which 8 words are followed depends on names
+  not) and answers only the caller's rows that hold them, whether the word is like the text by its trigrams or one edit away; no word is in the answer, and which 8 words are followed depends on names
   outside the caller's reach ([H-2616](../spec/api-and-ui.md#h-2616--the-similar-rung-follows-the-8-words-of-all-names-most-like-the-text-readable-or-not)).
   NuGet's protocol search and autocomplete follow the same words into one repository's IDs (Q-NUGET-180 of
   [formats/nuget.md](../spec/formats/nuget.md)): the answer holds the packages the caller may read there, as without the rung.

@@ -87,8 +87,8 @@ func newFixture(t *testing.T) *fixture {
 	f.pkg("web/npm-private", "@other/button")
 
 	f.frank, f.erin, f.carol, f.ada = st.User("frank"), st.User("erin"), st.User("carol"), st.User("ada", "web-leads")
-	st.Exec(`UPDATE app_user SET external = true, display_name = 'Erin External' WHERE principal_id = $1::uuid`, f.erin.ID)
-	st.Exec(`UPDATE app_user SET display_name = 'Frank Reader' WHERE principal_id = $1::uuid`, f.frank.ID)
+	st.Exec(`UPDATE app_user SET external = true, display_name = 'Erin External', display_fold = 'erin external' WHERE principal_id = $1::uuid`, f.erin.ID)
+	st.Exec(`UPDATE app_user SET display_name = 'Frank Reader', display_fold = 'frank reader' WHERE principal_id = $1::uuid`, f.frank.ID)
 	st.Bind("admin", f.ada)
 	st.Policy("erin-private", []string{"read"}, []string{"web/npm-private"}, f.erin)
 	f.narrowed("carol-web", "npm-private", f.carol, "@web/*")

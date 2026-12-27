@@ -7501,3 +7501,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Render | the screen `copy-go-unverified` (power user, every width, both schemes, also in German), two states of one dialog | 6.1 s in the English pass, 9.5 s in the German one | the seed's cached module; no copy runs | the same in one of the six parts of `ui-renders` |
 
 No client and no end-to-end case. With 25 formats nothing grows: the seam is tested once, and a format that says a note adds its unit case.
+
+## 366. What the names one edit away add (GAP-67b, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/textfold` | `TestR_API_062_AWordOneEditAway`; the numbers of `TestR_API_062_ANameLikeAText` | under 0.01 s | about twenty words | none measurable |
+| Unit, `web/` | one case in `search-field.spec.ts` | under 0.3 s | one entry of each kind | under 1 s in the job `web` |
+| Integration, `search` | two subtests, and texts in three there were | 0.15 s for the subtests, about 0.2 s for the texts | the area's fixture | the same in the area's shard |
+| Integration, `ansiblelocal` | texts in the test of R-ANS-058 there was | a few requests, not measured apart | none more | none measurable |
+| Renders | the state `search-similar` of the screen `search-field` | not measured apart | the seed | a few seconds in the leg of the renders |
+
+`TestMeasureTheFileSearch` is a measurement and skipped without `QUADER_TEST_MEASURE_FILES` (2 to 3 minutes). No client and no end-to-end
+case. With 25 formats nothing grows: a format adds nothing to a search.

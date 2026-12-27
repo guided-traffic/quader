@@ -3734,7 +3734,7 @@ matches in either case; its **terms** are its parts between white space.
 |---|---|---|---|
 | repository | every term is part of `<project>/<key>`, or `<project>/<key>` is like `q` | 0 the key or `<project>/<key>` equals `q`; 1 the key starts with `q`; 2 `<project>/<key>` starts with `q`; 3 any other that holds `q`; 4 like `q` | `<project>/<key>`, byte order |
 | project | every term is part of the key or of the display name, or one of them is like `q` | 0 the key equals `q`; 1 the key starts with `q`; 2 the display name or one of its words starts with `q`; 3 any other that holds `q`; 4 like `q` | key |
-| package | the folded name starts with `q`; every **word** of `q` begins a word of the name (a word is a run of letters, marks and digits of the folded text, `textfold.Words`); the name or display name holds `q` (3 characters or more); or it holds, as a whole word, one of the 8 words of all names most like `q` (`q` one word of 4 characters or more, pg_trgm's similarity of at least 0.4) ([Q-API-274](#q-api-274--names-are-matched-on-trigrams-pg_trgm-beside-the-name-prefix-and-the-word-prefixes), [Q-API-500](#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar)); or a version's wiki text matches `q`, as its format decides, for a caller who may read that wiki ([Q-API-569](#q-api-569--a-suggestion-found-by-a-versions-wiki-text-ranks-below-every-match-of-a-name)) | 0 the name equals `q`; 1 the name starts with `q`; 2 by words; 3 holds `q`; 4 a word like `q`, the most similar first; 5 by wiki text | the name, byte order; then the format |
+| package | the folded name starts with `q`; every **word** of `q` begins a word of the name (a word is a run of letters, marks and digits of the folded text, `textfold.Words`); the name or display name holds `q` (3 characters or more); or it holds, as a whole word, one of the 8 words of all names most like `q` (`q` one word of 4 characters or more, at most one edit away or pg_trgm's similarity of at least 0.4) ([Q-API-274](#q-api-274--names-are-matched-on-trigrams-pg_trgm-beside-the-name-prefix-and-the-word-prefixes), [Q-API-500](#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar), [Q-API-13410](#q-api-13410--a-word-one-edit-away-is-found-by-an-edit-distance-beside-the-trigrams)); or a version's wiki text matches `q`, as its format decides, for a caller who may read that wiki ([Q-API-569](#q-api-569--a-suggestion-found-by-a-versions-wiki-text-ranks-below-every-match-of-a-name)) | 0 the name equals `q`; 1 the name starts with `q`; 2 by words; 3 holds `q`; 4 a word like `q`, the most similar first; 5 by wiki text | the name, byte order; then the format |
 | file | the ladder of R-API-028: equal, prefix, a word that starts with `q`, a part (3 characters or more), a word like `q` (one word of 4 or more); a checksum-shaped `q` the files with that content | the rung | the folded name, byte order (a similar one by its similarity first) |
 | user | every term is part of the username or of the display name, or one of them is like `q` | 0 the username equals `q`; 1 the username starts with `q`; 2 the display name or one of its words starts with `q`; 3 any other that holds `q`; 4 like `q` | the name shown: the display name, else the username, then the username ([Q-UI-2610](#q-ui-2610--the-users-are-in-the-order-of-the-names-the-list-shows)) |
 | group | every term is part of the name, or it is like `q` | 0 equal; 1 starts with `q`; 3 any other that holds `q`; 4 like `q` | name |
@@ -3742,11 +3742,15 @@ matches in either case; its **terms** are its parts between white space.
 | token | every term is part of the description, the hint, the owner's or the technical token's name, or the hint begins `q`; or the description or one of the names is like `q`, never the hint | those that hold `q`, then those like it | active first, then the newest |
 | documentation | the entries of R-ANS-058, last those whose name holds a word like `q` ([formats/ansible.md](formats/ansible.md) Q-ANS-20240) | the order of R-ANS-058 | — |
 
-- **Like `q`**, in every row but package, file and documentation: `q` is one word of 4 characters or more and pg_trgm's
-  `strict_word_similarity` of `q` and the name is at least 0.4 (in Go `textfold.Likeness`, the same number); within the rank the most
-  similar first ([Q-API-7500](#q-api-7500--the-kinds-read-row-by-row-compare-the-text-with-the-names-themselves)).
-  Such a match stands below every name that holds `q`, and no field takes it by a bare Enter (R-UI-037, R-UI-150).
+- **Like `q`**, in every row but package, file and documentation: `q` is one word of 4 characters or more, and a word of the name is at most
+  **one edit** away from it (a letter missing, one too many or another, or two neighbours swapped,
+  [Q-API-13410](#q-api-13410--a-word-one-edit-away-is-found-by-an-edit-distance-beside-the-trigrams)), or pg_trgm's `strict_word_similarity`
+  of `q` and the name is at least 0.4 (in Go `textfold.Likeness`, the same rule). Within the rank the names one edit away come first, then
+  the most similar ([Q-API-7500](#q-api-7500--the-kinds-read-row-by-row-compare-the-text-with-the-names-themselves)). Such a match stands
+  below every name that holds `q`, and no field takes it by a bare Enter (R-UI-037, R-UI-150).
 
+- A suggested package and documentation entry carries `similar: true` when only the similar rung found it: a wiki text or a description finds
+  them too, so a client cannot tell by the name ([Q-UI-13410](#q-ui-13410--every-suggestion-that-only-resembles-the-text-says-similar-name)).
 - A package matches on its stored name (`packages.name`, the format's normalized name), by a word also on its display name (an Ansible
   role `role/<id>` by the words of `<owner>.<name>`), and shows its display name. A package held by
   several repositories is one entry, placed in the first of them by qualified name that the caller reads; these are local and
@@ -3766,8 +3770,8 @@ Acceptance criteria:
   (two characters: no part).
 - `q=buton` and `q=utto` suggest `@web/button` (rank 4 and 3, statement C; integration area `search`).
 - `GET /api/v1/repositories?q=web/npm` lists `web/npm-local`.
-- A letter missing or added finds a repository, a project, a user, a group, a service account and a token, below every name that holds the
-  text, and only for a caller who may read it (integration area `search`, `TestR_API_062_AMisspelledNameIsFoundInEveryKind`).
+- A letter missing or added, or two letters swapped, finds a repository, a project, a user, a group, a service account and a token, below every
+  name that holds the text, and only for a caller who may read it (integration area `search`, `TestR_API_062_AMisspelledNameIsFoundInEveryKind`).
 
 ### R-API-063 · The repository list answers named repositories
 Priority: **MVP** · Covers: quader-only
@@ -3800,6 +3804,8 @@ CREATE INDEX packages_name_words ON packages USING gin (name_words);
 CREATE INDEX packages_name_fold ON packages (name_fold);
 -- 00214_file_search.sql: the extension pg_trgm in Quader's schema, and
 CREATE INDEX packages_name_trgm ON packages USING gin (name_fold gin_trgm_ops, display_fold gin_trgm_ops);
+-- 00376_search_one_edit.sql: the extension fuzzystrmatch in Quader's schema, search_one_edit, search_words_near, and
+CREATE INDEX search_words_reverse ON search_words (reverse(word) COLLATE "C");
 ```
 
 How each kind is read ([Q-API-273](#q-api-273--repositories-are-matched-over-the-requests-grant-index-and-projects-over-their-rows-without-an-index)):
@@ -3808,9 +3814,9 @@ How each kind is read ([Q-API-273](#q-api-273--repositories-are-matched-over-the
 |---|---|---|---|
 | repository | the repositories of the request's grant index, in memory; no statement | — | every active repository, 10,000 in the reference environment ([architecture.md](architecture.md) R-ARCH-027 P-15) |
 | project | one statement over `project`, as the project list | none | every project |
-| package | statement A: names that start with `q` in the repositories the caller reads whole or in part, as the range `low <= p.name_fold < high`, where `low` is the folded `q` and `high` the least string above every string that starts with `q`, ordered by the same expression, at most 200 rows; statement B, only when A found fewer than `limit + 1` readable packages: names or display names whose words begin with the words of `q` (`p.name_words @@ to_tsquery('simple', 'w1:* & w2:*')`), without A's rows, at most 200 rows. Every row needs a live, served version: `EXISTS` over `package_version_listing` (`package_versions_live`), without the withheld versions of the formats, read as `GET /api/v1/packages` reads them, a check per candidate row (`OFFSET 0` keeps the planner from turning it into a join over every version; measured on 2026-11-28, [packages.md](../developer/packages.md#the-package-list-and-the-suggestions-with-50000-packages-h-1683-measured)). Statement C, only when A and B found fewer than `limit + 1` readable packages and `q` holds 3 characters or more: names or display names that hold `q` (`LIKE`, a part) or, with 4 characters or more, hold a similar word of the vocabulary as a whole word (`SearchSimilarWords` over `search_words`, then `name_fold ~` the words), without A's and B's rows, the parts first, then the most similar, at most 200 rows. All run in one transaction after `SET LOCAL plan_cache_mode = force_custom_plan`. Rung D, only when A to C found fewer than `limit + 1` readable packages: each format with a wiki finder names at most 200 versions whose wiki text matches `q`, and one statement reads their repositories and names (`PackageViewVersionsByID`); a version counts while the caller may read its wiki (Q-API-569) | A: `packages_name_fold`; B: `packages_name_words`; C: `packages_name_trgm`; D: the format's (Terraform: `tf_doc_pages_names`) | 600 candidate rows, one served-version check each; D 200 versions per format with a wiki finder |
-| file | the file search of R-API-028 with `limit` rows: the similar words of the vocabulary, then one statement per rung, in order, until `limit + 1` readable files are found; a checksum one statement; beside `package` only repositories of formats without package names by name (Q-API-501) | `search_words_trgm`, `items_name_fold`, `items_name_trgm`, `items_blob`, `blobs_sha1`, `blobs_md5`, `blobs_sha512` | 10,000 rows read while files the caller may not list are skipped |
-| user, group, service account | one statement each over `principal` with `app_user` (and `avatars`, its part `icon`, for the avatar), `user_group` or `service_account`, `kind` fixed: a name (no capital letter by its rule) by `strpos` of the folded terms, a user's display name by `textfold.Pattern` of each term (Q-HA-511), a row that holds not every term by `strict_word_similarity` (Q-API-7500), ranked in the statement and cut at `limit + 1` | none (`principal` is unique on `kind, name`) | every user, group or service account |
+| package | statement A: names that start with `q` in the repositories the caller reads whole or in part, as the range `low <= p.name_fold < high`, where `low` is the folded `q` and `high` the least string above every string that starts with `q`, ordered by the same expression, at most 200 rows; statement B, only when A found fewer than `limit + 1` readable packages: names or display names whose words begin with the words of `q` (`p.name_words @@ to_tsquery('simple', 'w1:* & w2:*')`), without A's rows, at most 200 rows. Every row needs a live, served version: `EXISTS` over `package_version_listing` (`package_versions_live`), without the withheld versions of the formats, read as `GET /api/v1/packages` reads them, a check per candidate row (`OFFSET 0` keeps the planner from turning it into a join over every version; measured on 2026-11-28, [packages.md](../developer/packages.md#the-package-list-and-the-suggestions-with-50000-packages-h-1683-measured)). Statement C, only when A and B found fewer than `limit + 1` readable packages and `q` holds 3 characters or more: names or display names that hold `q` (`LIKE`, a part) or, with 4 characters or more, hold a similar word of the vocabulary as a whole word (`SearchSimilarWords` over `search_words`, then `name_fold ~` the words), without A's and B's rows, the parts first, then those one edit away, then the most similar, at most 200 rows. All run in one transaction after `SET LOCAL plan_cache_mode = force_custom_plan`. Rung D, only when A to C found fewer than `limit + 1` readable packages: each format with a wiki finder names at most 200 versions whose wiki text matches `q`, and one statement reads their repositories and names (`PackageViewVersionsByID`); a version counts while the caller may read its wiki (Q-API-569) | A: `packages_name_fold`; B: `packages_name_words`; C: `packages_name_trgm`; D: the format's (Terraform: `tf_doc_pages_names`) | 600 candidate rows, one served-version check each; D 200 versions per format with a wiki finder |
+| file | the file search of R-API-028 with `limit` rows: the similar words of the vocabulary, then one statement per rung, in order, until `limit + 1` readable files are found; a checksum one statement; beside `package` only repositories of formats without package names by name (Q-API-501) | `search_words_trgm`, `search_words_pkey`, `search_words_reverse`, `items_name_fold`, `items_name_trgm`, `items_blob`, `blobs_sha1`, `blobs_md5`, `blobs_sha512` | 10,000 rows read while files the caller may not list are skipped |
+| user, group, service account | one statement each over `principal` with `app_user` (and `avatars`, its part `icon`, for the avatar), `user_group` or `service_account`, `kind` fixed: a name (no capital letter by its rule) by `strpos` of the folded terms, a user's display name by `textfold.Pattern` of each term (Q-HA-511), a row that holds not every term by `strict_word_similarity` (Q-API-7500) and `search_words_near` (Q-API-13410), ranked in the statement and cut at `limit + 1` | none (`principal` is unique on `kind, name`) | every user, group or service account |
 
 - The words of a tsquery are the folded words of `q` (letters, marks and digits, `textfold.Words`), so no operator of the tsquery
   syntax reaches the database; the name prefix is two bound values, not a pattern, and a display name's pattern writes every code
@@ -9479,11 +9485,12 @@ Priority: **MVP** · Covers: quader-only
   Groups, each group heading and each entry marked **Admin area** (R-UI-099). Five per group, three for Pages and Admin pages; with a
   kind chosen, that group alone with ten. A group without a match is left out. A group of the main area whose answer says `more` ends
   with **All repositories for "<text>"** (packages, projects), which opens the results page on that tab (R-UI-098).
-- **An entry** shows: a repository the format's icon, the key and "· <project key>" muted; a package the format's icon, the name
-  and "· <project key> / <repository key>" muted; a file the file's icon, the name, "· <project key> / <repository key>" muted and
-  **Similar name** where it only resembles the text (R-UI-015); a project the letter mark, the display name and "· <key>" muted; a page its
-  side-bar icon and label; a user the avatar (R-UI-002), the display name or the username, "· <username>" muted and **Disabled**
-  where it is; a group the `group` icon and the name. Keys and names carry `translate="no"`.
+- **An entry** shows: a repository the format's icon, the key and "· <project key>" muted; a package the format's icon, the name and "·
+  <project key> / <repository key>" muted; a file the file's icon, the name, "· <project key> / <repository key>" muted; a project the
+  letter mark, the display name and "· <key>" muted; a page its side-bar icon and label; a user the avatar (R-UI-002), the display name or
+  the username, "· <username>" muted and **Disabled** where it is; a group the `group` icon and the name. An entry of any kind but the pages
+  that only resembles the text says **Similar name**, with the reason on hover
+  ([Q-UI-13410](#q-ui-13410--every-suggestion-that-only-resembles-the-text-says-similar-name)). Keys and names carry `translate="no"`.
 - **Where it leads**: a repository `/projects/<project>/repositories/<key>`; a package its page in the project of the answer's
   repository (`/projects/<project>/packages/<format>/<name>`); a file its page in its repository's files
   (`/projects/<project>/repositories/<key>/files/<path>`); an entry of the documentation its collection's page with
@@ -24900,13 +24907,14 @@ the owner objects.
 
 **Choice:** (a). **Rationale:** measured on 2026-12-06 at 1,000,000 files ([search.md](../developer/search.md#measured-at-1000000-files)):
 the vocabulary holds 9,894 words (2.8 MB with its index); the words like a text take under a millisecond, and each of the 8 most similar
-words is a branch of its own, planned for its word, so a rare word reads the trigram index and a common one walks the order of the name
-to the page. That makes the threshold a question of what is found, not of cost: 0.4 finds a letter left out, added or changed in a
-word of six letters (`plugn`, `pluginn`, `plugen` against `plugin`: 0.44 to 0.67), which pg_trgm's default of 0.5 does not, while
-`libs` stays apart from `libfoo` (0.33). Two letters swapped in a short word stay below it (`pluign`: 0.27, H-2614). The text must be
-one word: compared with single words, `team-a` is like `team` (0.71) and would find every name with that word. Below 4 characters
-a typo is another word, and two characters inside words match too much to rank (`re`), so a part starts at 3. The rung is each row's
-`match` in the file search, which the UI can show ("similar names").
+words is a branch of its own, planned for its word, so a rare word reads the trigram index and a common one walks the order of the name to
+the page. That makes the threshold a question of what is found, not of cost: 0.4 finds a letter left out, added or changed in a word of six
+letters (`plugn`, `pluginn`, `plugen` against `plugin`: 0.44 to 0.67), which pg_trgm's default of 0.5 does not, while `libs` stays apart
+from `libfoo` (0.33). Two letters swapped in a short word stay below it (`pluign`: 0.27); an edit distance beside it finds them
+([Q-API-13410](#q-api-13410--a-word-one-edit-away-is-found-by-an-edit-distance-beside-the-trigrams)). The text must be one word: compared
+with single words, `team-a` is like `team` (0.71) and would find every name with that word. Below 4 characters a typo is another word, and
+two characters inside words match too much to rank (`re`), so a part starts at 3. The rung is each row's `match` in the file search, which
+the UI can show ("similar names").
 
 The kinds read row by row and the documentation across collections joined the ladder later, each in its own way: [Q-API-7500](#q-api-7500--the-kinds-read-row-by-row-compare-the-text-with-the-names-themselves),
 [Q-ANS-20240](formats/ansible.md#q-ans-20240--the-documentations-similar-names-come-from-the-vocabulary-which-its-writer-fills).
@@ -46622,17 +46630,18 @@ reader who wants to know which images carry a layer with a known vulnerability, 
 
 ### H-2612 · A name of letters outside ASCII is matched as a part through a wider read
 
-Stage: the trigram index under the database's C character type (Q-HA-510): pg_trgm counts only ASCII letters and digits as word
-characters, so `ölmann` is indexed as the trigrams of `lmann`, and a name wholly outside ASCII has none. The answer stays right (every
-candidate is checked against the folded name), but such a part is found by a read the index does not narrow, and a similar name outside
-ASCII is not found. Live for such names; measured at 1,000,000 rows of ASCII names only ([search.md](../developer/search.md)).
+Stage: the trigram index under the database's C character type (Q-HA-510): pg_trgm counts only ASCII letters and digits as word characters,
+so `ölmann` is indexed as the trigrams of `lmann`, and a name wholly outside ASCII has none. The answer stays right (every candidate is
+checked against the folded name), but such a part is found by a read the index does not narrow, and of the similar names outside ASCII only
+those one edit away are found (Q-API-13410). Live for such names; measured at 1,000,000 rows of ASCII names only
+([search.md](../developer/search.md)).
 
-### H-2614 · Two letters swapped in a short word are not found as a similar name
+### H-5128 · A misspelled word in a text of several words finds nothing
 
-Stage: the similar rung of every search on the ladder (Q-API-500). Trigrams count the pieces of three letters two texts share; a
-swap of two neighbouring letters breaks three of them, so `pluign` scores 0.27 against `plugin` (measured at 1,000,000 files: nothing
-found), while a letter left out of a word of six letters is found (`plugn`: 0.44, above the threshold of 0.4). Live; an edit distance
-(the extension `fuzzystrmatch`) over the vocabulary's words would find a swap, at a cost not measured.
+Stage: every search on the ladder ([Q-API-13411](#q-api-13411--a-misspelled-word-is-found-only-when-it-is-the-whole-text)). The similar rung
+takes a text of one word: `frnotend` finds the repository `web/frontend-npm`, `web/frnotend` or `frnotend-npm` does not. Live for a reader
+who types a whole name with a slip in it; the misspelled word typed alone finds the name. What would end it: each word of 4 letters or more
+replaced in turn by the words most like it, and the corrected text looked up in the eight places the rung has.
 
 ### H-2616 · The similar rung follows the 8 words of all names most like the text, readable or not
 
@@ -49286,7 +49295,8 @@ projects are matched in memory, the others by one statement that reads every row
 | (b) The vocabulary of Q-API-500 | One way for all | A trigger on six tables, a migration, H-2616 for six kinds more; saves nothing where every row is read |
 | (c) Each word of a name for itself, by `similarity` | The exact rule of Q-API-500 | 346 to 636 ms over the same rows |
 
-**Choice:** (a). A name that holds the text ranks above every similar one. The hint of a token is never compared: it is random characters.
+**Choice:** (a), since [Q-API-13410](#q-api-13410--a-word-one-edit-away-is-found-by-an-edit-distance-beside-the-trigrams) with the words one edit
+away. A name that holds the text ranks above every similar one. The hint of a token is never compared: it is random characters.
 Where the only match is a similar name, Enter alone does not take it: a policy or a filter must not name somebody else than was typed. The
 principal fields leave the choice to ↓ or the pointer (R-UI-150), the audit log's search takes the actor by exactly the name typed
 (R-UI-037).
@@ -49312,3 +49322,77 @@ match (R-UI-098).
 filters of the admin area's lists (users, groups, service accounts) are unchanged: they narrow a list and do not search.
 
 **Applied in the spec:** R-API-062; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-012.
+
+### Q-API-13410 · A word one edit away is found by an edit distance beside the trigrams
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-67b) — selected from the options below; it stands until the
+owner objects. **Built:** [00376_search_one_edit.sql](../../internal/meta/postgres/migrations/00376_search_one_edit.sql), `SearchSimilarWords`
+and the statements of the kinds read row by row in [search.sql](../../internal/meta/postgres/queries/search.sql),
+[near.go](../../internal/textfold/near.go), [likeness.go](../../internal/textfold/likeness.go). Tests: `TestR_API_062_AWordOneEditAway`,
+`TestR_API_062_AMisspelledNameIsFoundInEveryKind`, `TestR_API_028_TheFileSearch`.
+
+Context: trigrams miss a slip in a short word: `pluign` is 0.27 like `plugin`, `setpu` 0.33 like `setup`, both below the 0.4 of Q-API-500. A lower
+threshold would answer unrelated words.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `fuzzystrmatch` beside pg_trgm: the words at most one edit away, found by the half of the text the edit left whole (chosen)** | Two ranges of an index and a lookup of the swaps, whatever the size of the vocabulary; every single slip from 4 letters on; the same rule for the kinds read row by row | A second extension the database must offer; one index more on the vocabulary; a word of four letters is one edit away from others that mean something else (`core`, `care`), listed last and marked |
+| (b) The edit distance over every word of the vocabulary | No index | Reads the vocabulary on each search: 77 to 100 ms at 965,959 words |
+| (c) A regular expression of every single edit, through the trigram index | No extension | 0.4 to 4 ms over the vocabulary, but up to 0.7 s over 50,000 rows of a kind read row by row, more with each letter |
+| (d) A lower threshold for short words | No extension, no index | `pluign` needs 0.27, below the 0.33 at which `libs` is like `libfoo` |
+
+**Choice:** (a). Two edits are not looked for: in a word of four or five letters they reach unrelated words, and in a longer one the
+trigrams mostly find them. PostgreSQL's `levenshtein` counts a swap as two edits, so the texts with two neighbours swapped are looked up
+beside it. The rung runs for a text of one word of 4 to 41 characters, one more than the vocabulary's longest word. A word one edit away
+ranks above one that is only similar, because a slip is the likelier meaning, and of the 8 words of the vocabulary a swap comes first, because it
+keeps every letter; all stay below every name that holds the text. The extension
+comes from PostgreSQL's contrib and is trusted, as pg_trgm: the database's owner installs it (tried with the pinned images of the official
+build and of CloudNativePG, and with PostgreSQL 16 and 17). The hidden names of
+[H-2616](#h-2616--the-similar-rung-follows-the-8-words-of-all-names-most-like-the-text-readable-or-not) stay as they were: the 8 words are
+chosen from the same vocabulary.
+
+Measured on 2026-12-27 on the development machine beside other work (load average 26 to 36 on 20 cores), numbers and way in
+[search.md](../developer/search.md#the-words-one-edit-away-measured): over the 9,894 words of 1,000,000 file names the ranges and the swaps
+take about 0.1 ms, over 983,357 words the whole lookup 0.6 to 1.6 ms; `pluign`, which found nothing, fills its page of files in 40 ms on the quieter of two
+runs. Reading 50,000 users row by row takes 387 ms, 147 of them for the edit distance. The index takes 34 MB at 983,357 words, 0.4 MB at
+9,894.
+
+**Applied in the spec:** R-API-062, R-API-064, Q-API-500; [ha-and-helm.md](ha-and-helm.md) R-HA-014 and its table of the server's settings;
+[storage.md](storage.md).
+
+### Q-API-13411 · A misspelled word is found only when it is the whole text
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-67b) — selected from the options below; it stands until the
+owner objects.
+
+Context: the similar rung takes a text of one word (Q-API-500). A text of several words, or with a separator, such as `web/frnotend`, has none.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) It stays one word (chosen)** | A right name of several parts answers nothing it did not mean | A slip in a whole name finds nothing ([H-5128](#h-5128--a-misspelled-word-in-a-text-of-several-words-finds-nothing)) |
+| (b) Every word of the text for itself, one like word is enough | Finds any slip | `team-a` finds every name with a word like `team`; `npm-1` and `npm-2` are one edit apart |
+| (c) One word at a time replaced by the words like it, the rest as typed | Finds the slip and little else | Up to 8 words for each word of the text through the eight places there are; which corrections are tried first is a rule of its own |
+
+**Choice:** (a). The misspelled word typed alone finds the name. (c) is the way when it is asked for; H-5128 names it.
+
+**Applied in the spec:** Q-API-500 (unchanged).
+
+### Q-UI-13410 · Every suggestion that only resembles the text says Similar name
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-67b) — selected from the options below; it stands until the
+owner objects. **Built:** [search-model.ts](../../web/src/app/features/search/search-model.ts), `similar` of `PackageSuggestion` and
+`DocumentationHit` in [openapi.yaml](../../api/openapi.yaml). Test: `R-UI-097 a suggestion of any kind whose name is only like the text`.
+
+Context: only a file said why it was listed (Q-UI-1761). Since every kind has the similar rung, a repository or a person stood unexplained under a
+text its name does not hold.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The mark of Q-UI-1761 at every kind: the browser decides it by the names it shows, for a package and a documentation entry the API says it (chosen)** | One mark for one meaning; no member where the client can tell | Two ways of deciding it |
+| (b) A member at every kind | One way | Four members that repeat what the answer's names say |
+| (c) A heading **Similar names** in each group | Said once | A heading more in up to seven groups of five entries |
+
+**Choice:** (a). A package is also found by its wiki's text and a documentation entry by its description, so their names do not tell. The tabs
+**Repositories**, **Packages**, **Projects** and **Documentation** of the results page do not carry the mark; the tab **Files** does.
+
+**Applied in the spec:** R-UI-097, R-API-062.

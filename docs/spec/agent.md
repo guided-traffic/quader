@@ -1037,7 +1037,7 @@ releasen und die auf Wunsch mitgestartet wird. Das wird nicht zu den Bewegungsda
 
 **Choice:** the index lives in a PostgreSQL of its own with pgvector, whose content each release ships, started on request, never in
 an installation's operational database; the search is hybrid, a `tsvector` beside the vectors. An installation's database keeps needing
-`pg_trgm` only (migration 00214); pgvector is no contrib module and lives in the pod's own image.
+`pg_trgm` and `fuzzystrmatch` only (migrations 00214 and 00376); pgvector is no contrib module and lives in the pod's own image.
 
 **Applied in the spec:** R-AGENT-016, R-AGENT-018, R-AGENT-019.
 

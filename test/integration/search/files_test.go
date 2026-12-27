@@ -194,6 +194,19 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 			t.Fatalf("%v", rungs)
 		}
 	})
+	t.Run("R-API-028 a word one edit away is found where trigrams miss it: swapped, or changed in either half", func(t *testing.T) {
+		f := f.at(t)
+		for _, q := range []string{"setpu", "estup", "stup", "xetup", "setxp"} {
+			hits, _ := f.search(f.tokFrank, "name="+q, 200)
+			if got := wheres(hits); !slices.Equal(got, []string{"generic-local:docs/readme-setup.txt", "generic-local:bin/setup", "generic-local:setup-guide.pdf"}) ||
+				hits[0].Match != "similar" {
+				t.Errorf("%s: %v", q, hits)
+			}
+		}
+		if hits, _ := f.search(f.tokFrank, "name=setutp", 200); len(hits) != 4 || wheres(hits)[0] != "generic-local:tools/settup.exe" {
+			t.Errorf("setutp: a swap stands before a letter too many: %v", hits)
+		}
+	})
 	t.Run("R-API-028 an unlisted repository's file is not listed to a reader of its level, nor a private one's", func(t *testing.T) {
 		f := f.at(t)
 		hits, _ := f.search(f.tokFrank, "name=setup&sort=name", 200)
@@ -452,8 +465,15 @@ func fileSuggestions(t *testing.T, f *fileFixture) {
 			t.Fatalf("R-API-062 the package suggestions for %s (statement C): %v", q, got)
 		}
 	}
-	a := f.st.Do(f.r, "GET", "/api/v1/packages?sort=relevance&q=buton", f.tokFrank, nil)
-	if a.Status != 200 || !strings.Contains(string(a.Body), `"@web/button"`) {
-		t.Fatalf("R-API-029 the package list finds a similar name: %d %s", a.Status, a.Body)
+	for q, similar := range map[string]any{"buttno": true, "utto": nil} {
+		if p := get("q=" + q + "&kind=package")["packages"].(map[string]any)["items"].([]any); len(p) != 1 || p[0].(map[string]any)["similar"] != similar {
+			t.Errorf("R-API-062 the suggested package says that its name is only like the text: %s, %v", q, p)
+		}
+	}
+	for _, q := range []string{"buton", "buttno"} {
+		a := f.st.Do(f.r, "GET", "/api/v1/packages?sort=relevance&q="+q, f.tokFrank, nil)
+		if a.Status != 200 || !strings.Contains(string(a.Body), `"@web/button"`) {
+			t.Fatalf("R-API-029 the package list finds a similar name: %d %s", a.Status, a.Body)
+		}
 	}
 }

@@ -18,9 +18,15 @@ Every search on the trigram indexes matches a folded name ([textfold](../../inte
 | `prefix` | starts with it | the same range, in the name's order | 2 |
 | `word` | has a word that starts with it: the text follows a character of ASCII that is no letter or digit (`WordStart`, a fixed bracket of separators, so pg_trgm reads the word's start from it) | trigram GIN (`~`) | 2 |
 | `part` | holds it anywhere else (`Contains`, `LIKE` with `%`, `_`, `\` escaped) | trigram GIN (`LIKE`) | 3 |
-| `similar` | holds as a whole word one of the 8 words of all names most like the text (`SearchSimilarWords`: pg_trgm's `similarity` ≥ 0.4, `SimilarityThreshold`, set in every search's transaction; words that hold the text are left out, their names are parts) | the vocabulary's trigram GIN (`%`), then per word the name's trigram GIN or the name's order (`WholeWords`) | one word of 4 |
+| `similar` | holds as a whole word one of the 8 words of all names most like the text (`SearchSimilarWords`: first those one edit away, `NearOf`, then those of pg_trgm's `similarity` ≥ 0.4, `SimilarityThreshold`, set in every search's transaction; words that hold the text are left out, their names are parts) | the vocabulary's trigram GIN (`%`), its primary key and `search_words_reverse`, then per word the name's trigram GIN or the name's order (`WholeWords`) | one word of 4 |
 
 `MatchOf` is the same ladder in Go, for the rung a row reports (`match`) and the rank of a package suggestion.
+
+**One edit away** ([near.go](../../internal/textfold/near.go), [Q-API-13410](../spec/api-and-ui.md#q-api-13410--a-word-one-edit-away-is-found-by-an-edit-distance-beside-the-trigrams)): a letter missing, one too many or another, or two
+neighbours swapped, in a text of one word of 4 to 41 characters. Such a word starts with the first half of the text (a range of the primary key)
+or ends with the second (a range of `search_words_reverse`), and `search_one_edit` checks what the ranges hold; the texts with two neighbours
+swapped are looked up as they are, because `levenshtein` counts a swap as two edits. Among the 8 words a swap comes first (score 2: it keeps
+every letter), then the other edits (1 + the similarity), then the words that are only similar.
 
 ## The file search
 
@@ -77,7 +83,7 @@ The top bar's field and the results page are the web UI's ([R-UI-095 to R-UI-099
   characters); with neither and no path it sends nothing and says what to type. A `422` with the field error `invalid_value` and the reason `at_least_one` (an
   unselective glob) is that same state, not an error notice (`filterRequired`).
 - **What matched.** A row's name is bold where it holds the text (`highlight`, the suggestions' function), except a row whose `match` is
-  `similar`, which carries **Similar name** instead. The field's file entries do the same (`SearchEntry.similar`).
+  `similar`, which carries **Similar name** instead. The field's entries do the same for every kind but the pages (`SearchEntry.similar`).
 - **Live.** Each tab reads its shown rows again in place every `LIVE_SLOW_MS` while seen (`PagedResource.refresh`); a tab not shown is
   not rendered (`<quader-tab-group>`), so it reads nothing.
 - **Tests.** `search-files.spec.ts` (the tab, the forms of a checksum, the days, the chips, the sort, live), the kind in
@@ -88,7 +94,7 @@ The top bar's field and the results page are the web UI's ([R-UI-095 to R-UI-099
 ## The package searches
 
 - **Suggestions** ([suggest.go](../../internal/packages/view/suggest.go) `suggestStatements`): statement A (prefix), B (words), and C
-  (`SearchPackagesByTrigram`: a part or a similar name over `packages_name_trgm`, the parts first, then the most similar), each only
+  (`SearchPackagesByTrigram`: a part or a similar name over `packages_name_trgm`, the parts first, then those one edit away, then the most similar), each only
   while the readable packages found leave room. A row of C is ranked by `ladderRank`, the better of its name and display name.
 - **The list's text** (`PackageViewList`): `vis` keeps the versions of the packages whose name or display name holds `q` or a similar
   word (`q_similar`, `view.SimilarRe`: one statement for the words before the list), and of the versions the format matched (`q_ids`), as
@@ -104,18 +110,20 @@ The top bar's field and the results page are the web UI's ([R-UI-095 to R-UI-099
 
 | Search | A name that holds the text | A name like it (one word of 4 characters or more) | Cost |
 |---|---|---|---|
-| Suggested repositories and projects ([search_match.go](../../internal/api/v1/search_match.go) `orSimilar`) | `repositoryRank`, `projectRank`: 0 to 3 | rank 4: `textfold.Likeness`, pg_trgm's `strict_word_similarity` in Go | every row, in memory |
-| Suggested users, groups, service accounts, tokens ([search.sql](../../internal/meta/postgres/queries/search.sql)) | `m.score` 2 | `m.score`: `strict_word_similarity` ≥ `least` (`textfold.LeastSimilarity`: 0.4, or 2 for a text without the rung) | every row of the kind, once (`OFFSET 0`) |
+| Suggested repositories and projects ([search_match.go](../../internal/api/v1/search_match.go) `orSimilar`) | `repositoryRank`, `projectRank`: 0 to 3 | rank 4: `textfold.Likeness`, pg_trgm's `strict_word_similarity` and one edit in Go | every row, in memory |
+| Suggested users, groups, service accounts, tokens ([search.sql](../../internal/meta/postgres/queries/search.sql)) | `m.score` 3 | `m.score`: `strict_word_similarity`, 1 more with a word one edit away (`search_words_near`), ≥ `least` (`textfold.LeastSimilarity`: 0.4, or 3 for a text without the rung) | every row of the kind, once (`OFFSET 0`) |
 | The lists `GET /api/v1/repositories?q=`, `GET /api/v1/projects?q=` | `queryMatches`, `projectMatches` | a second pass over the rows, only when the first found nothing the caller sees (Q-API-7501) | every row, in memory |
 | The documentation across collections ([docs_search_api.go](../../internal/api/v1/docs_search_api.go) `docSearch`) | tiers 0 to 3, through the index of the words | tiers 4 to 11, `3 +` the place of the similar word: `SearchSimilarWords`, then the same statements with any of the 8 words, only when the page has room (Q-ANS-20240) | the versions with such an entry |
 
 - **Two measures, one threshold.** `strict_word_similarity` compares the text with the closest run of whole words of a name, `similarity`
   with one word of the vocabulary. They agree where one word is meant; the first also finds `npmlocal` for `npm-local`. The integration test
-  `TestR_API_062_AMisspelledNameIsFoundInEveryKind` holds `Likeness` to PostgreSQL's number.
+  `TestR_API_062_AMisspelledNameIsFoundInEveryKind` holds `Likeness` to PostgreSQL's number, one edit included.
 - **Measured once** (2026-12-26, a throwaway PostgreSQL 18.7, 50,000 rows like users', the machine loaded): `strict_word_similarity` 206 ms,
   each word of the name by `similarity` 346 ms, by `search_words_of` 576 to 636 ms.
 - **Who takes a similar name.** `holdsText` of [search-text.ts](../../web/src/app/shared/ui/search-text.ts) marks a suggestion whose names do
-  not hold the text, so that Enter alone never takes it in the principal fields and the audit log's search.
+  not hold the text, so that Enter alone never takes it in the principal fields and the audit log's search. The top bar's field says **Similar
+  name** by the same rule for a repository, project, user and group; a package's and a documentation entry's answer carry `similar`
+  ([Q-UI-13410](../spec/api-and-ui.md#q-ui-13410--every-suggestion-that-only-resembles-the-text-says-similar-name)).
 
 ## Measured at 1,000,000 files
 
@@ -135,7 +143,7 @@ under `EXPLAIN ANALYZE` is the steadier figure.
 | `…?name=plugin` (a word of a fifth of the files: prefix and word start fill the page) | 26 ms | 52 ms |
 | `…?name=plugn` (a letter of `plugin` missing: similar at 0.4) | 891 ms, not found at 0.5 | 63 ms, 50 rows |
 | `…?name=pluginn` (a letter added: similar) | 923 ms | 64 ms |
-| `…?name=pluign` (two letters swapped: no similar word, H-2614) | 63 ms | 31 ms |
+| `…?name=pluign` (two letters swapped: no similar word before 00376) | 63 ms | 31 ms |
 | `…?name=setup` (word start, part) | 42 ms | 23 ms |
 | `…?name=re`, `…?name=qz` (two letters, common and absent) | 31 ms, 12 ms | 19 ms, 8 ms |
 | `…?name=zzzzzz` (nothing holds it: every rung runs) | 37 ms | 22 ms |
@@ -161,6 +169,31 @@ built in 26 s, a file row's write 48 % dearer; the vocabulary 0.1 to 30 ms for t
 (2.1 s and 3.8 s while one statement looked the names up per word through a lateral join, planned without its word). The vocabulary
 was built.
 
+### The words one edit away, measured
+
+The same measurement on 2026-12-27, with 50,000 users more, on PostgreSQL 18.7 and a machine with a load average of 26 to 36 on 20 cores. The
+requests were timed twice, because the first run stopped before the plans; both medians stand here; their distance shows
+how much the machine's load weighs. The plans are the second run's; a swap had the score of the other edits then.
+
+| Request (`GET`) | Medians of the two runs | Rows |
+|---|---|---|
+| `/api/v1/search/items?name=pluign` (a swap; nothing found before) | 40 ms, 267 ms | 50 |
+| `…?name=setpu`, `…?name=kbue` (swaps in words of five and four letters) | 40 and 53 ms, 221 and 97 ms | 50 |
+| `…?name=plugn`, `…?name=plugin` (for comparison) | 51 and 26 ms, 197 and 136 ms | 50 |
+| `/api/v1/packages?q=pluign&sort=relevance&limit=50` | 129 ms, 177 ms | 50 |
+| `/api/v1/search/suggestions?q=pluign&kind=package`, `q=setpu` | 90 and 73 ms, 102 and 97 ms | 5 |
+| `/api/v1/search/suggestions?q=praker&kind=user` (50,000 users), `q=parker` | 358 and 319 ms, 345 and 318 ms | 5 |
+
+| Statement (`EXPLAIN ANALYZE`) | Time |
+|---|---|
+| `SearchSimilarWords`, 9,894 words | 12 to 15 ms, of which the ranges and the swaps about 0.1 ms: with so few words the planner reads the table for the trigrams |
+| `SearchSimilarWords`, 983,357 words (random ones added) | 0.6 to 1.6 ms, every part through its index |
+| `SearchFilesSimilar` for `pluign`, `setpu` | 19 ms, 16 ms |
+| `SearchUsers` for `praker`, 50,000 users | 387 ms; 240 ms without the edit distance |
+
+`search_words_reverse` takes 0.4 MB with 9,894 words and 34 MB with 983,357 (the primary key 45 MB, the trigram index 27 MB). 10,000 file rows by
+one `INSERT` took 0.88 s, as before.
+
 Writing a file row: 10,000 rows by one `INSERT` took 0.84 s with the indexes and the vocabulary's trigger of 00214 and 0.37 s without
 them (84 and 37 µs a row); the trigger alone added about 12 % in the comparison of the alternatives. The sizes at 1,000,000 files:
 `items` 208 MB, `items_live_path` 92 MB, `items_name_trgm` 62 MB, `items_name_fold` 53 MB, `items_modified` 31 MB, `blobs_sha512` 12 MB
@@ -170,11 +203,11 @@ them (84 and 37 µs a row); the trigger alone added about 12 % in the comparison
 
 - The similar names of a Bastion's searches: its package search finds a part of a name, its documentation search the start of a word
   (R-BAS-125).
-- A mark **Similar name** on a suggested repository, project, person or documentation entry: only a file's and a package's answer carry
-  `match`.
-- A similar name for a text of several words, in any search.
-- A name wholly outside ASCII gets no trigrams under the C character type ([H-2612](../spec/api-and-ui.md#h-2612--a-name-of-letters-outside-ascii-is-matched-as-a-part-through-a-wider-read)),
-  and two swapped letters are no similar name ([H-2614](../spec/api-and-ui.md#h-2614--two-letters-swapped-in-a-short-word-are-not-found-as-a-similar-name)).
+- The mark **Similar name** in the results page's tabs **Repositories**, **Packages**, **Projects** and **Documentation**.
+- A similar name for a text of several words, in any search ([Q-API-13411](../spec/api-and-ui.md#q-api-13411--a-misspelled-word-is-found-only-when-it-is-the-whole-text),
+  [H-5128](../spec/api-and-ui.md#h-5128--a-misspelled-word-in-a-text-of-several-words-finds-nothing)).
+- A name wholly outside ASCII gets no trigrams under the C character type ([H-2612](../spec/api-and-ui.md#h-2612--a-name-of-letters-outside-ascii-is-matched-as-a-part-through-a-wider-read)):
+  of its similar names only those one edit away are found.
 - The similar rung follows the 8 words of all names most like the text, readable or not
   ([H-2616](../spec/api-and-ui.md#h-2616--the-similar-rung-follows-the-8-words-of-all-names-most-like-the-text-readable-or-not)).
 - The file search on a Bastion (Q-API-503).
