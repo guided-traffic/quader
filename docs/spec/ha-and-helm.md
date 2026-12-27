@@ -3316,11 +3316,11 @@ browser loops ([Q-HA-95](#q-ha-95--how-the-upgrade-tests-get-and-install-the-old
 step, skips it with the files named until the first stable release
 ([Q-HA-312](#q-ha-312--a-commit-that-cannot-be-upgraded-to-without-a-new-database-skips-the-upgrade-from-the-release-until-the-first-stable-release)).
 The verification reads `GET /api/v1/system/migrations` from a replica of the
-release under test, waits for the background migrations to succeed and checks it against `quader migrate status`
+release under test, asks that it lists exactly the background migrations the binary declares (none today, R-HA-022), each
+`succeeded`, and checks it against `quader migrate status`
 ([Q-HA-116](#q-ha-116--the-upgrade-tests-read-get-apiv1systemmigrations-from-the-release-under-test), which supersedes Q-HA-96).
-The test passed with that read in the dispatched nightly run 42230022283 (from v0.20.1 of the former name) and has not run
-since the rename to Quader ([ADR-199](../decisions.md#adr-199--the-product-is-renamed-from-trove-to-quader-with-the-token-prefix-qdr_-and-a-new-mark)):
-on 2026-11-18 it starts from `v0.62.0`, which already holds the schema steps 00077 and 00078, so the upgrade runs no schema step.
+The test passed with that comparison on 2026-12-27 in the dispatched nightly run 52079283158: the upgrade from the published
+v0.409.1 and the rollback to it.
 The gate on the cluster minimum version
 (the second acceptance criterion) has no feature to gate yet and is not tested. The UI's hashed files across the window are
 tested by `TestUpgrade_R_HA_020_AcrossTwoBundles` ([upgrade_bundles_test.go](../../test/e2e/upgrade_bundles_test.go), the set
@@ -3368,7 +3368,8 @@ the object store is away.
 - Upgrade verification:
   - `kubectl rollout status` of `deploy/quader-api`, `deploy/quader-packages` and `deploy/quader-worker` (and of each pool);
   - `GET /api/v1/system/replicas` lists only the new version;
-  - `GET /api/v1/system/migrations` shows no pending step and the expected background migrations.
+  - `GET /api/v1/system/migrations` shows no pending step and exactly the background migrations the release declares, each
+    `succeeded`.
 
 Acceptance criteria:
 
@@ -9787,10 +9788,11 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: the report of R-HA-018 (`GET /api/v1/system/migrations`, `quader migrate status`) has a member `background`, the rows of
 R-HA-022's table `background_migration`; R-HA-020's verification ("the expected background migrations") and step 4 of R-HA-021 read
-it. Neither the table nor its pause and resume operations are built. One background migration runs: the recomputation of NuGet's
-SemVer 2 flag (`data_migration_nuget_semver2`, Q-NUGET-93), which records its completion in the `system_state` key
-`nuget_semver2_recomputed` and its progress in its job rows. The table needs a migration step and moves the state of a migration
-that installations have already run (finding F-59 is the endpoint, not the table).
+it. Neither the table nor its pause and resume operations are built. When this was decided, one background migration ran: the
+recomputation of NuGet's SemVer 2 flag (`data_migration_nuget_semver2`, Q-NUGET-93), which recorded its completion in the
+`system_state` key `nuget_semver2_recomputed` and its progress in its job rows. It is gone, and since 2026-12-09 the binary declares
+no background migration (R-HA-022), so the report lists none. The table needed a migration step and would have moved the state of a
+migration that installations had already run (finding F-59 is the endpoint, not the table).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9861,12 +9863,16 @@ their pods answer `404`; right after a rolling upgrade the edge can still reach 
 **Choice:** (a).
 
 **Rationale:** only an answer that is provably not from the release under test is read again; every answer of that release is
-gated, and every other status fails the test. R-HA-020's "the expected background migrations" is read as every migration the
-binary declares reaching `succeeded` within 3 minutes, a `failed` one failing at once. The cut test runs the same check after
-its step 2. Revisited when every release an upgrade test starts from has the route (the `404` branch then never matches).
+gated, and every other status fails the test. The report must list exactly the background migrations the binary declares, each
+`succeeded` within 3 minutes; a missing, an undeclared and a `failed` one fail at once. The declared names come from
+`app.BackgroundMigrations()` through a command the test runs with `go run`: imported into `test/e2e`, one test binary for every
+set, `internal/app` would link the server into every e2e leg. Revisited when every release an upgrade test starts from has the
+route (the `404` branch then never matches).
 
-**Applied in the spec:** R-HA-020 (the status line), Q-HA-96 (superseded). Code: `upMigrations` and `requireMigrationsDone` in
-[upgrade_env_test.go](../../test/e2e/upgrade_env_test.go), [upgrade_test.go](../../test/e2e/upgrade_test.go),
+**Applied in the spec:** R-HA-020 (the status line, the verification), Q-HA-96 (superseded). Code: `upMigrations` and
+`requireMigrationsDone` in [upgrade_env_test.go](../../test/e2e/upgrade_env_test.go),
+[upgrade_test.go](../../test/e2e/upgrade_test.go), [backgroundlist](../../test/e2e/backgroundlist/backgroundlist.go) (`Check`),
+[cmd/backgroundmigrations](../../test/e2e/cmd/backgroundmigrations/main.go).
 
 ### Q-HA-120 · How a replica serves a hashed UI file of the other release
 

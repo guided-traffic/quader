@@ -33839,6 +33839,8 @@ formats.
 ### Q-API-435 · A remote's tag entries carry whether the tag is a pre-release, and the latest tag is read by two indexes
 
 Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
+**Revised on 2026-12-09** ([Q-ARCH-341](architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)):
+nothing fills the rows 00126 cleared; migration 00225 deletes them ([Q-API-430](#q-api-430--every-version-row-carries-its-sort-key)).
 
 Context: a remote OCI repository's tags are cache entries, not version rows (R-OCI-036); PostgreSQL derives their sort key from the tag
 (`oci_tag_sort_key`, migrations 00116 and 00123), and `PackageViewLatest` took a remote image's highest tag as its candidate, which is
@@ -33847,7 +33849,7 @@ Ansible collection version.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `oci_tag_prerelease(tag)`, the format's rule in SQL, a stored generated column `tag_prerelease` beside `tag_sort_key`, two partial indexes of the releases and the pre-releases of a name's tags, and `PackageViewLatest` reads the first entry of each; migration 00126 clears the key and the flag of the stored rows whose answer changes, and the background migration `version_sort_key` fills them again (chosen) | The remote's latest tag is two index probes, like a local package's | The latest of a remote image is right with one entry read per kind; the rows refill the way 00123 made them; a test holds the SQL equal to the Go code over one table of tags | The column writes the table once at the migration; the rule exists twice, in Go and in SQL |
+| (a) `oci_tag_prerelease(tag)`, the format's rule in SQL, a stored generated column `tag_prerelease` beside `tag_sort_key`, two partial indexes of the releases and the pre-releases of a name's tags, and `PackageViewLatest` reads the first entry of each; migration 00126 clears the key and the flag of the stored rows whose answer changes (chosen) | The remote's latest tag is two index probes, like a local package's | The latest of a remote image is right with one entry read per kind; a test holds the SQL equal to the Go code over one table of tags | The column writes the table once at the migration; the rule exists twice, in Go and in SQL |
 | (b) Read the highest tags in key order until one is no pre-release | No column | — | An image with many pre-releases above its last release reads them all on every package list |
 | (c) Compute the flag in the service for the candidates | No SQL rule | — | The highest tag is the only candidate; the release below it is never read |
 

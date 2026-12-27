@@ -34,6 +34,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/test/e2e/backgroundlist"
 	"github.com/guided-traffic/quader/test/e2e/priorrelease"
 )
 
@@ -499,22 +500,27 @@ type migrationReport struct {
 		Version int    `json:"version"`
 		Name    string `json:"name"`
 	} `json:"applied"`
-	Background []struct {
-		Name    string `json:"name"`
-		Release string `json:"release"`
-		State   string `json:"state"`
-	} `json:"background"`
+	Background []backgroundlist.Entry `json:"background"`
 }
 
-// unfinished lists the background migrations that have not succeeded, "name (state)".
-func (r migrationReport) unfinished() []string {
-	var out []string
-	for _, b := range r.Background {
-		if b.State != "succeeded" {
-			out = append(out, b.Name+" ("+b.State+")")
-		}
+// declaredBackgroundMigrations reads the names of the background migrations the image under test declares from the tree it was
+// built from (test/e2e/cmd/backgroundmigrations). It compiles the server's packages, so it runs before the loops start.
+func declaredBackgroundMigrations(t testing.TB) []string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "go", "run", "./test/e2e/cmd/backgroundmigrations")
+	cmd.Dir = cfg.repo
+	var out, errb bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errb
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("go run ./test/e2e/cmd/backgroundmigrations: %v\n%s", err, tail(errb.String(), 1500))
 	}
-	return out
+	var names []string
+	if err := json.Unmarshal(out.Bytes(), &names); err != nil {
+		t.Fatalf("the declared background migrations: %v\n%s", err, tail(out.String(), 600))
+	}
+	return names
 }
 
 // upMigrations reads GET /api/v1/system/migrations with the administrator's token through the edge, from a replica of the
@@ -554,32 +560,32 @@ func upMigrations(t testing.TB, version string) migrationReport {
 }
 
 // requireMigrationsDone is R-HA-020's third verification step for the release version: GET /api/v1/system/migrations shows
-// no pending step, the schema the binary requires is applied, and the expected background migrations, every one the binary
-// declares, reach `succeeded` (a failed one fails at once). `quader migrate status` in the worker of that release, which runs
-// the same code, must agree on the schema, the binary and the pending steps (Q-HA-116).
-func requireMigrationsDone(t testing.TB, version string) {
+// no pending step, the schema the binary requires is applied, and the background migrations listed are exactly the declared
+// ones, each of which reaches `succeeded` (a missing, an undeclared and a failed one fail at once). `quader migrate status` in
+// the worker of that release, which runs the same code, must agree on the schema, the binary and the pending steps (Q-HA-116).
+func requireMigrationsDone(t testing.TB, version string, declared []string) {
 	t.Helper()
 	rep := upMigrations(t, version)
 	if len(rep.Pending) != 0 || rep.Schema.Applied < rep.Binary.RequiredSchema || rep.Binary.RequiredSchema == 0 {
 		t.Errorf("migrations after the upgrade to %s: pending %+v, applied %d, required %d", version, rep.Pending, rep.Schema.Applied, rep.Binary.RequiredSchema)
 	}
-	if len(rep.Background) == 0 {
-		t.Errorf("the report of %s lists no background migration; the binary declares version_sort_key (Q-HA-114)", version)
-	}
 	deadline := time.Now().Add(3 * time.Minute)
-	for len(rep.unfinished()) > 0 {
-		for _, b := range rep.Background {
-			if b.State == "failed" {
-				t.Fatalf("the background migration %s failed after the upgrade to %s", b.Name, version)
-			}
+	for {
+		waiting, err := backgroundlist.Check(declared, rep.Background)
+		if err != nil {
+			t.Errorf("the background migrations after the upgrade to %s (declared: %v): %v", version, declared, err)
+			break
+		}
+		if len(waiting) == 0 {
+			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("background migrations not succeeded 3 minutes after the upgrade to %s: %v", version, rep.unfinished())
+			t.Fatalf("background migrations not succeeded 3 minutes after the upgrade to %s: %v", version, waiting)
 		}
 		time.Sleep(5 * time.Second)
 		rep = upMigrations(t, version)
 	}
-	t.Logf("migrations of %s: schema %d (floor %s), %d applied, none pending, background %+v", version, rep.Schema.Applied, rep.Schema.CompatFloor, len(rep.Applied), rep.Background)
+	t.Logf("migrations of %s: schema %d (floor %s), %d applied, none pending, background %+v, declared %v", version, rep.Schema.Applied, rep.Schema.CompatFloor, len(rep.Applied), rep.Background, declared)
 	cli := upMigrateStatus(t)
 	if cli.Binary.Version != version || cli.Binary.RequiredSchema != rep.Binary.RequiredSchema || cli.Schema.Applied != rep.Schema.Applied ||
 		cli.Schema.CompatFloor != rep.Schema.CompatFloor || len(cli.Pending) != len(rep.Pending) || !cli.Servable {

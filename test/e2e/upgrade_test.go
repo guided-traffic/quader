@@ -120,6 +120,7 @@ func TestUpgrade_R_HA_020_RollingFromThePreviousRelease(t *testing.T) {
 	prior := previousRelease(t)
 	requireUpgradable(t, prior)
 	version := underTestVersion(t)
+	declared := declaredBackgroundMigrations(t)
 	t.Logf("the upgrade starts from %s (chart quader %s); image under test %s", prior.tag, prior.version, version)
 	t.Cleanup(func() { restoreCurrentRelease(t) })
 	upKindLoad(t)
@@ -144,13 +145,13 @@ func TestUpgrade_R_HA_020_RollingFromThePreviousRelease(t *testing.T) {
 	}
 
 	// R-HA-020's verification
-	t.Run("R-HA-020 verification: rollout status, the replicas list only the new version, GET /api/v1/system/migrations shows no pending step and the background migrations succeeded", func(t *testing.T) {
+	t.Run("R-HA-020 verification: rollout status, the replicas list only the new version, GET /api/v1/system/migrations shows no pending step and exactly the declared background migrations, each succeeded", func(t *testing.T) {
 		rolloutComplete(t, deploymentNames(upDeployments(t)))
 		rs := waitReplicas(t, "the registry lists only the new version", 3*time.Minute, func(rs []upReplica) bool {
 			return slices.Equal(upVersions(rs), []string{version})
 		})
 		t.Logf("the registry lists: %s", describeReplicas(rs))
-		requireMigrationsDone(t, version)
+		requireMigrationsDone(t, version, declared)
 	})
 	time.Sleep(upgradeHold)
 
