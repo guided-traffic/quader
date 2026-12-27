@@ -401,8 +401,9 @@ sequenceDiagram
 - **A source's access travels on the request's context.** The engine clones a request with its own context, so the format cannot hand
   it a value there: `withAccess` puts a `formats.SourceAccess` on the request (cleartext, the location's credential, which signer, the
   region, a note for the answer), formathost turns it into `proxy.SourceAccess`, `buildRequest` checks the address with `AllowedSource`
-  (an SSH host by its pinned key, `http://` only when marked) and `sendOnce` sets the source credential with `SourceContext`
-  ([source.go](../../internal/proxy/upstream/source.go)). `outbound.CredentialPolicy.Decorate` applies a source credential on the first
+  (an SSH host by its pinned key and its repository by the key's allow-list, `http://` only when marked) and `sendOnce` sets the source
+  credential with `SourceContext`, which leaves the S3 key and the Google token out for an object their allow-list does not name
+  ([source.go](../../internal/proxy/upstream/source.go), Q-TF-22290; the refusal that follows says so, `KeyWithheld`). `outbound.CredentialPolicy.Decorate` applies a source credential on the first
   hop to its origin over HTTPS and then sends none of the remote's; an `ssh://` request goes to the transport of
   [ssh.go](../../internal/outbound/ssh.go), registered for the purpose `remote`. The answer's request carries the access back, so
   `acceptModuleArchive` reads the packing note from it.

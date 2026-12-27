@@ -3746,6 +3746,8 @@ async function* terraformSourcesForm(page: Page): AsyncGenerator<string> {
   );
   await page.locator('main #f-remote-sources-s3-accessKeyId').fill('AKID' + 'EXAMPLE');
   await page.locator('main #f-remote-sources-s3-secretAccessKey').fill('render-example-secret');
+  await page.locator('main #f-remote-sources-ssh-allowedRepositories').fill('git.example.com/platform');
+  await page.locator('main #f-remote-sources-s3-allowedBuckets').fill('acme-modules\nacme-shared/terraform');
   yield 'source-access-filled';
   // The well-known module sources under the further hosts (R-TF-017, Q-TF-119): GitHub's come with the preset; GitLab and Amazon S3
   // clicked add their hosts after them.

@@ -7731,3 +7731,18 @@ No client and no end-to-end case. With 25 formats nothing grows: the three rules
 
 The hash was measured once, on an Apple M1 Ultra over 64 MiB, the most a pack may hold: `sha1cd` 73 ms, `crypto/sha1` 29 ms, `sha1cd`
 without its assembly 224 ms.
+
+## 382. What the allow-lists of a Terraform remote's source keys add (GAP-17b, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_TF_017_WhatASourceKeyMayRead` (25 cases), `TestR_TF_017_AWiderListAsksForItsKeyAgain` (8 cases) | under 0.01 s | none | none measurable |
+| Unit, `internal/repository` | `TestR_TF_017_TheListsOfASourceKeyAreChecked` (10 cases) | 0.19 s, most of it two RSA keys | none | none measurable |
+| Unit, `internal/tfprovider` | one case more and three rows extended in the tests there are | under 0.01 s | none | none measurable |
+| Unit, `internal/proxy/upstream` | `TestR_TF_017_AKeyReadsOnlyWhatItsListNames` (16 addresses) | under 0.01 s | none | none measurable |
+| Unit, `web/` | one case more and three extended in `upstream-settings.spec.ts` | a few ms each | none | none measurable |
+| Integration, `terraformremote` | one case more in `TestR_TF_017_ARemoteFetchesModulesFromEverySource`, on the installation it has | 0.4 s | one archive of a few hundred bytes | the same in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: only Terraform has source keys.

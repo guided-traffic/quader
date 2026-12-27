@@ -100,9 +100,13 @@ export interface UpstreamSources {
   readonly sshKey: SourceSecret;
   /** `ssh.knownHosts`: the host keys Quader pins, in the form of OpenSSH's known_hosts. */
   readonly knownHosts: string;
+  /** `ssh.allowedRepositories`, `s3.allowedBuckets`, `gcs.allowedBuckets`: what each key may read, one entry per line; '' for no limit. */
+  readonly sshRepositories: string;
   readonly s3AccessKeyId: string;
   readonly s3Secret: SourceSecret;
+  readonly s3Buckets: string;
   readonly gcsKey: SourceSecret;
+  readonly gcsBuckets: string;
 }
 
 /** A secret of `remote.sources`: what was typed, whether the document holds one, and whether to remove it. */
@@ -117,26 +121,32 @@ const NO_SECRET: SourceSecret = { typed: '', stored: false, clear: false };
 export const EMPTY_SOURCES: UpstreamSources = {
   sshKey: NO_SECRET,
   knownHosts: '',
+  sshRepositories: '',
   s3AccessKeyId: '',
   s3Secret: NO_SECRET,
+  s3Buckets: '',
   gcsKey: NO_SECRET,
+  gcsBuckets: '',
 };
 
 /** The form of a stored `remote.sources`: a secret is `{"set": true}` or null. */
 export function sourcesFormOf(v: unknown): UpstreamSources | null {
   if (typeof v !== 'object' || v === null) return null;
   const s = v as {
-    ssh?: { privateKey?: unknown; knownHosts?: string };
-    s3?: { accessKeyId?: string; secretAccessKey?: unknown };
-    gcs?: { serviceAccountKey?: unknown };
+    ssh?: { privateKey?: unknown; knownHosts?: string; allowedRepositories?: readonly string[] };
+    s3?: { accessKeyId?: string; secretAccessKey?: unknown; allowedBuckets?: readonly string[] };
+    gcs?: { serviceAccountKey?: unknown; allowedBuckets?: readonly string[] };
   };
   const secret = (x: unknown): SourceSecret => ({ ...NO_SECRET, stored: typeof x === 'object' && x !== null });
   return {
     sshKey: secret(s.ssh?.privateKey),
     knownHosts: s.ssh?.knownHosts ?? '',
+    sshRepositories: (s.ssh?.allowedRepositories ?? []).join('\n'),
     s3AccessKeyId: s.s3?.accessKeyId ?? '',
     s3Secret: secret(s.s3?.secretAccessKey),
+    s3Buckets: (s.s3?.allowedBuckets ?? []).join('\n'),
     gcsKey: secret(s.gcs?.serviceAccountKey),
+    gcsBuckets: (s.gcs?.allowedBuckets ?? []).join('\n'),
   };
 }
 
@@ -145,18 +155,26 @@ function secretJson(s: SourceSecret): JsonObject | null {
   return s.stored && !s.clear ? { set: true } : null;
 }
 
+/** The entries of an allow-list: its lines that are not empty. */
+function entries(text: string): string[] {
+  return text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l !== '');
+}
+
 /**
  * The member `remote.sources` the form writes (R-UI-021): on a create only when something is set, on the settings page always and whole,
  * so that its merge patch names every member and removes a key with `null`.
  */
 export function sourcesJson(s: UpstreamSources, write: RemoteWrite): JsonObject | null {
   const out: JsonObject = {
-    ssh: { privateKey: secretJson(s.sshKey), knownHosts: s.knownHosts.trim() },
-    s3: { accessKeyId: s.s3AccessKeyId.trim(), secretAccessKey: secretJson(s.s3Secret) },
-    gcs: { serviceAccountKey: secretJson(s.gcsKey) },
+    ssh: { privateKey: secretJson(s.sshKey), knownHosts: s.knownHosts.trim(), allowedRepositories: entries(s.sshRepositories) },
+    s3: { accessKeyId: s.s3AccessKeyId.trim(), secretAccessKey: secretJson(s.s3Secret), allowedBuckets: entries(s.s3Buckets) },
+    gcs: { serviceAccountKey: secretJson(s.gcsKey), allowedBuckets: entries(s.gcsBuckets) },
   };
-  const empty = s.sshKey.typed.trim() === '' && s.knownHosts.trim() === '' && s.s3AccessKeyId.trim() === '' &&
-    s.s3Secret.typed.trim() === '' && s.gcsKey.typed.trim() === '';
+  const texts = [s.sshKey.typed, s.knownHosts, s.sshRepositories, s.s3AccessKeyId, s.s3Secret.typed, s.s3Buckets, s.gcsKey.typed, s.gcsBuckets];
+  const empty = texts.every((t) => t.trim() === '');
   return write === 'structural' || !empty ? out : null;
 }
 

@@ -319,9 +319,10 @@ export async function* storedSourceKeys(page: Page): AsyncGenerator<string> {
               ssh: {
                 privateKey: { set: true },
                 knownHosts: 'git.nordwind-logistik.de ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl',
+                allowedRepositories: ['git.nordwind-logistik.de/plattform', 'git.nordwind-logistik.de/netz/module-vpc'],
               },
-              s3: { accessKeyId: 'AKID' + 'EXAMPLE', secretAccessKey: { set: true } },
-              gcs: { serviceAccountKey: { set: true } },
+              s3: { accessKeyId: 'AKID' + 'EXAMPLE', secretAccessKey: { set: true }, allowedBuckets: ['nordwind-terraform-module'] },
+              gcs: { serviceAccountKey: { set: true }, allowedBuckets: [] },
             },
           },
         }));

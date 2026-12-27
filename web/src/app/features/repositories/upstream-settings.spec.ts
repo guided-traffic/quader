@@ -573,11 +573,12 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       type(control(r.root, 'f-remote-sources-ssh-knownHosts'), 'git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE');
       type(control(r.root, 'f-remote-sources-s3-accessKeyId'), 'AKID' + 'EXAMPLE');
       type(control(r.root, 'f-remote-sources-s3-secretAccessKey'), SECRET);
+      type(control(r.root, 'f-remote-sources-s3-allowedBuckets'), 'acme-modules\n\n shared/network ');
       await settle(r.fixture);
       expect(created(r, TERRAFORM_FORMAT)['sources']).toEqual({
-        ssh: { privateKey: null, knownHosts: 'git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE' },
-        s3: { accessKeyId: 'AKIDEXAMPLE', secretAccessKey: { value: SECRET } },
-        gcs: { serviceAccountKey: null },
+        ssh: { privateKey: null, knownHosts: 'git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE', allowedRepositories: [] },
+        s3: { accessKeyId: 'AKIDEXAMPLE', secretAccessKey: { value: SECRET }, allowedBuckets: ['acme-modules', 'shared/network'] },
+        gcs: { serviceAccountKey: null, allowedBuckets: [] },
       });
       expect(upstreamTestBody(upstreamOfSection(r), TERRAFORM_FORMAT).remote['sources']).toBeUndefined();
       await expectAccessible(r.root);
@@ -633,11 +634,12 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
     it('R-TF-017 a stored source key is kept unseen, replaced when typed and removed on request', async () => {
       const stored = { ...initialUpstream(TERRAFORM_FORMAT), sources: { ...initialUpstream(TERRAFORM_FORMAT).sources!, gcsKey: { typed: '', stored: true, clear: false } } };
       const write = (u: UpstreamForm) => upstreamOf(u, upstreamDefaultsOf(TERRAFORM_FORMAT), 'structural')['sources'] as { gcs: unknown };
-      expect(write(stored).gcs).toEqual({ serviceAccountKey: { set: true } });
+      expect(write(stored).gcs).toEqual({ serviceAccountKey: { set: true }, allowedBuckets: [] });
       expect(write({ ...stored, sources: { ...stored.sources, gcsKey: { typed: '{"type":"service_account"}', stored: true, clear: false } } }).gcs).toEqual({
         serviceAccountKey: { value: '{"type":"service_account"}' },
+        allowedBuckets: [],
       });
-      expect(write({ ...stored, sources: { ...stored.sources, gcsKey: { typed: '', stored: true, clear: true } } }).gcs).toEqual({ serviceAccountKey: null });
+      expect(write({ ...stored, sources: { ...stored.sources, gcsKey: { typed: '', stored: true, clear: true } } }).gcs).toEqual({ serviceAccountKey: null, allowedBuckets: [] });
     });
 
     it('R-UI-082 pressing GitLab sets its URL and shows gitlab.com receiving the credential; the create names the URL only', async () => {
@@ -1163,6 +1165,37 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       await settle(refused.r.fixture);
       expect(placeholders(refused.r.root)).toEqual([true, false, true]);
       expect(control(refused.r.root, 'f-remote-sources-s3-secretAccessKey').getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('R-TF-017 the stored lists of what the source keys may read stand one entry per line, and a refused entry marks its list', async () => {
+      const { r, fake } = await open(
+        stored({
+          sources: {
+            ssh: { privateKey: null, knownHosts: 'git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE', allowedRepositories: ['git.example.com/net'] },
+            s3: { accessKeyId: 'AKID' + 'EXAMPLE', secretAccessKey: { set: true }, allowedBuckets: ['acme-modules', 'shared/network'] },
+            gcs: { serviceAccountKey: null, allowedBuckets: [] },
+          },
+        }),
+      );
+      const list = (id: string) => control(r.root, `f-remote-sources-${id}`);
+      expect(['ssh-allowedRepositories', 's3-allowedBuckets', 'gcs-allowedBuckets'].map((id) => list(id).value)).toEqual([
+        'git.example.com/net',
+        'acme-modules\nshared/network',
+        '',
+      ]);
+      const pointer = '/remote/sources/s3/allowedBuckets/1';
+      const patch = vi.fn(async () => {
+        throw new ApiError(422, { code: 'validation_failed', errors: [{ pointer, code: 'invalid_value', reason: 'syntax', detail: 'a wildcard' }] }, null);
+      });
+      fake.patch = patch;
+      type(list('s3-allowedBuckets'), 'acme-modules\nshared/*');
+      await settle(r.fixture);
+      saveButton(r.root).click();
+      await settle(r.fixture);
+      expect(patch).toHaveBeenCalledOnce();
+      expect(list('s3-allowedBuckets').getAttribute('aria-invalid')).toBe('true');
+      expect(list('ssh-allowedRepositories').getAttribute('aria-invalid')).toBeNull();
+      await expectAccessible(r.root);
     });
 
     it('R-UI-021 R-REPO-033 changing the URL patches the URL only; leaving the password empty keeps it', async () => {

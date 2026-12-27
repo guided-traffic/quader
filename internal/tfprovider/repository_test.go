@@ -91,9 +91,11 @@ func blockRows() map[string]string {
 				"concurrency": 2, "maxVersionsPerPackage": 5, "includePrereleases": false, "maxBytes": 1073741824, "include": ["@acme/*"]},
 			"delivery": {"mode": "onlyAllowed", "examineOnRequest": false, "examinedRetentionDays": 7},
 			"syncs": {"intervalSeconds": 600, "paused": true, "maxBytes": 2147483648}, "downloadOnProbe": false,
-			"sources": {"ssh": {"privateKey": {"secretRef": {"file": "git.example.com/key"}}, "knownHosts": "git.example.com ssh-ed25519 AAAA"},
-				"s3": {"accessKeyId": "AKIDEXAMPLE", "secretAccessKey": {"secretRef": {"file": "amazonaws.com/secret"}}},
-				"gcs": {"serviceAccountKey": {"secretRef": {"file": "googleapis.com/account"}}}}}`,
+			"sources": {"ssh": {"privateKey": {"secretRef": {"file": "git.example.com/key"}}, "knownHosts": "git.example.com ssh-ed25519 AAAA",
+					"allowedRepositories": ["git.example.com/platform"]},
+				"s3": {"accessKeyId": "AKIDEXAMPLE", "secretAccessKey": {"secretRef": {"file": "amazonaws.com/secret"}},
+					"allowedBuckets": ["acme-modules"]},
+				"gcs": {"serviceAccountKey": {"secretRef": {"file": "googleapis.com/account"}}, "allowedBuckets": ["acme-modules/net"]}}}`,
 		"virtual": `{"members": ["npm-local", "npm-remote"], "deployTarget": "npm-local", "mergedMetadataTtlSeconds": 300,
 			"pinning": {"rules": [{"packages": ["@acme/*"], "members": ["npm-local"]}]}}`,
 		"storage":         `{"maxUploadSize": 1048576, "quota": 1073741824, "downloadLinks": false}`,
@@ -452,6 +454,14 @@ func TestR_TFP_008_TheWriteOnlyPasswordIsSentOnlyWhenItMust(t *testing.T) {
 				r["sources"].(map[string]any)["ssh"].(map[string]any)["knownHosts"] = "git.example.net ssh-ed25519 AAAA"
 			}), state,
 			`{"remote":{"sources":{"ssh":{"knownHosts":"git.example.net ssh-ed25519 AAAA","privateKey":{"value":"key-of-the-test"}}}}}`,
+		},
+		{
+			"another list of what the SSH key may read",
+			map[string]attr.Value{"remote_sources_ssh_private_key_wo": types.StringValue("key-of-the-test")},
+			change(func(r map[string]any, _ map[string]attr.Value) {
+				r["sources"].(map[string]any)["ssh"].(map[string]any)["allowedRepositories"] = []any{"git.example.com/platform"}
+			}), state,
+			`{"remote":{"sources":{"ssh":{"allowedRepositories":["git.example.com/platform"],"privateKey":{"value":"key-of-the-test"}}}}}`,
 		},
 		{
 			"removed in the screen", given, change(func(map[string]any, map[string]attr.Value) {}),

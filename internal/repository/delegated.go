@@ -14,9 +14,10 @@ import (
 // Every writer (Q-REPO-503): a stored sealed credential stays only while everything that decides where it goes stays. A
 // write that changes the url, adds a host that receives credentials, turns forwardAuthOnRedirect on or changes
 // ansible.authUrl (Q-REPO-504) gives the value again or removes it; {"set": true} is refused. The keys of remote.sources
-// follow the url as well, because the upstream's answers name what they fetch (Q-REPO-740), and the hosts each can reach
-// (Q-TF-120). A mounted reference stays bound to its domain (Q-REPO-493). The writes of the product in the project
-// upstream keep their own rule of the hosts (Q-REPO-377, writeAddress).
+// follow the url as well, because the upstream's answers name what they fetch (Q-REPO-740), the hosts each can reach
+// (Q-TF-120) and its allow-list, which may get narrower and not wider (Q-TF-22300). A mounted reference stays bound to its
+// domain (Q-REPO-493). The writes of the product in the project upstream keep their own rule of the hosts (Q-REPO-377,
+// writeAddress).
 //
 // An Owner (Q-REPO-127, Q-REPO-128) configures the upstream of its project's remote repositories, but three things are
 // not its to send to a host it picks: the secrets of the installation (the files of config_as_code.secrets_dir a
@@ -68,9 +69,9 @@ func remoteWriteRules(v *validation, c Caller, cur, nd *Document) {
 	}
 }
 
-// credentialMoves says, per credential, what of a write sends it to a host it did not go to or lets another upstream direct it; ""
-// for a credential that stays: the upstream's own (password and sensitive headers), and the SSH, the S3 and the service account's
-// key of remote.sources.
+// credentialMoves says, per credential, what of a write sends it to a host it did not go to, lets another upstream direct
+// it or lets it read more; "" for a credential that stays: the upstream's own (password and sensitive headers), and the SSH, the
+// S3 and the service account's key of remote.sources.
 type credentialMoves struct{ upstream, ssh, s3, gcs string }
 
 // movesOf compares the stored settings with the next ones. A stored section that does not load (nil) compares with nothing, so every
@@ -100,7 +101,28 @@ func movesOf(stored *RemoteSettings, next RemoteSettings, realmChanged bool) cre
 	if m.s3 == "" {
 		m.s3 = newHost("an extra host that can be Amazon S3", stored.ExtraHosts, next.ExtraHosts, reachesS3)
 	}
+	m.widerLists(stored.Sources, next.Sources)
 	return m
+}
+
+// widerLists adds to m the keys of remote.sources whose allow-list names more than the stored one (Q-TF-22300).
+func (m *credentialMoves) widerLists(stored, next *RemoteSources) {
+	if stored == nil || next == nil {
+		return
+	}
+	for _, l := range []struct {
+		move         *string
+		name         string
+		stored, next []string
+	}{
+		{&m.ssh, "remote.sources.ssh.allowedRepositories", stored.SSH.AllowedRepositories, next.SSH.AllowedRepositories},
+		{&m.s3, "remote.sources.s3.allowedBuckets", stored.S3.AllowedBuckets, next.S3.AllowedBuckets},
+		{&m.gcs, "remote.sources.gcs.allowedBuckets", stored.GCS.AllowedBuckets, next.GCS.AllowedBuckets},
+	} {
+		if w := widened(l.stored, l.next); *l.move == "" && w != "" {
+			*l.move = "a wider " + l.name + ", " + w
+		}
+	}
 }
 
 func (m credentialMoves) of(field string) string {

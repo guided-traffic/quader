@@ -121,6 +121,7 @@ when the update changes where the value goes, so a writer who never reads it can
 | a new `extraHosts` pattern with `sendCredentials` | the password, the headers, the S3 key |
 | a new `extraHosts` pattern that can match a host of Amazon S3, or of Google's storage ([Q-TF-120](../spec/formats/terraform.md#q-tf-120--a-new-further-host-asks-for-the-s3-or-the-google-key-again-only-where-the-key-can-go-to-it)) | the S3 key, or the Google key |
 | another host in `sources.ssh.knownHosts` | the SSH key |
+| more in the allow-list of a key of `remote.sources`, or that list emptied ([Q-TF-22300](../spec/formats/terraform.md#q-tf-22300--a-wider-allow-list-asks-for-its-key-again)) | that key |
 | `forwardAuthOnRedirect` switched on | the password, the headers |
 | `ansible.authUrl` set, moved or removed: the realm the refresh token goes to ([Q-REPO-504](../spec/repositories-and-proxy.md#q-repo-504--a-change-of-ansibleauthurl-is-a-change-of-where-the-credential-goes)) | the password, the headers |
 | none of these | nothing |

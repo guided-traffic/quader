@@ -40947,7 +40947,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:126</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:167</note>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:133,134</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:168,169</note>
       </notes>
       <segment>
         <source>Access to module sources</source>
@@ -64723,7 +64723,7 @@
     </unit>
     <unit id="upstream.source-hosts">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:65,67</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:75,77</note>
       </notes>
       <segment>
         <source>Well-known module sources</source>
@@ -64732,7 +64732,7 @@
     </unit>
     <unit id="upstream.source-hosts.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:84,88</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:94,98</note>
       </notes>
       <segment>
         <source>Adds the hosts a module&apos;s download may name for that source.</source>
@@ -64741,7 +64741,7 @@
     </unit>
     <unit id="upstream.source-hosts.added">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:111</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:121</note>
       </notes>
       <segment>
         <source>Added</source>
@@ -64750,7 +64750,7 @@
     </unit>
     <unit id="upstream.sources.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:135,139</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:170,174</note>
       </notes>
       <segment>
         <source> A module&apos;s download may name a source on another host: a Git repository over SSH, an S3 bucket or a Cloud Storage bucket. Quader fetches it with these keys and serves it from its own store; without a key a source is fetched anonymously. </source>
@@ -64759,7 +64759,7 @@
     </unit>
     <unit id="upstream.sources.ssh-key">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:140,142</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:175,177</note>
       </notes>
       <segment>
         <source>SSH private key</source>
@@ -64768,7 +64768,7 @@
     </unit>
     <unit id="upstream.sources.ssh-key.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:155,157</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:190,192</note>
       </notes>
       <segment>
         <source> A key without a passphrase. It is used only for the hosts below. </source>
@@ -64777,7 +64777,7 @@
     </unit>
     <unit id="upstream.sources.ssh-key.clear">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:168,171</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:203,206</note>
       </notes>
       <segment>
         <source>Remove the stored SSH key</source>
@@ -64786,7 +64786,7 @@
     </unit>
     <unit id="upstream.sources.known-hosts">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:177,179</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:212,214</note>
       </notes>
       <segment>
         <source>SSH host keys</source>
@@ -64795,7 +64795,7 @@
     </unit>
     <unit id="upstream.sources.known-hosts.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:192,195</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:227,230</note>
       </notes>
       <segment>
         <source> One line per host in the form of known_hosts, such as the output of ssh-keyscan. Quader connects only to a host listed here and only while it shows this key. </source>
@@ -64804,7 +64804,7 @@
     </unit>
     <unit id="upstream.sources.s3-id">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:202,204</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:238,240</note>
       </notes>
       <segment>
         <source>S3 access key ID</source>
@@ -64813,7 +64813,7 @@
     </unit>
     <unit id="upstream.sources.s3-secret">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:219,221</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:255,257</note>
       </notes>
       <segment>
         <source>S3 secret access key</source>
@@ -64822,7 +64822,7 @@
     </unit>
     <unit id="upstream.sources.s3-secret.clear">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:243,246</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:279,282</note>
       </notes>
       <segment>
         <source>Remove the stored S3 key</source>
@@ -64831,7 +64831,7 @@
     </unit>
     <unit id="upstream.sources.s3.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:252,255</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:288,290</note>
       </notes>
       <segment>
         <source> Signs the requests to Amazon S3 and to the further hosts that receive the credential, such as an S3-compatible store. </source>
@@ -64840,7 +64840,7 @@
     </unit>
     <unit id="upstream.sources.gcs-key">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:257,260</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:294,297</note>
       </notes>
       <segment>
         <source>Google service account key</source>
@@ -64849,7 +64849,7 @@
     </unit>
     <unit id="upstream.sources.gcs-key.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:273,275</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:310,312</note>
       </notes>
       <segment>
         <source> The JSON key of a service account that may read the buckets. Its tokens go to Google&apos;s storage alone. </source>
@@ -64858,16 +64858,70 @@
     </unit>
     <unit id="upstream.sources.gcs-key.clear">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:286,289</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:323,326</note>
       </notes>
       <segment>
         <source>Remove the stored service account key</source>
         <target>Gespeicherten Schlüssel des Servicekontos entfernen</target>
       </segment>
     </unit>
+    <unit id="upstream.sources.ssh-allowed">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:381</note>
+      </notes>
+      <segment>
+        <source>Repositories the SSH key may read</source>
+        <target>Repositorys, die der SSH-Schlüssel lesen darf</target>
+      </segment>
+    </unit>
+    <unit id="upstream.sources.ssh-allowed.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:382</note>
+      </notes>
+      <segment>
+        <source>One per line: a host, a folder or a repository, such as git.example.com/platform, with everything below it. Any other repository is refused. Empty: every repository the key can read.</source>
+        <target>Pro Zeile ein Eintrag: ein Host, ein Ordner oder ein Repository, etwa git.example.com/platform, jeweils mit allem darunter. Jedes andere Repository wird abgelehnt. Leer: jedes Repository, das der Schlüssel lesen kann.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.sources.s3-allowed">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:387</note>
+      </notes>
+      <segment>
+        <source>Buckets the S3 key may read</source>
+        <target>Buckets, die der S3-Schlüssel lesen darf</target>
+      </segment>
+    </unit>
+    <unit id="upstream.sources.s3-allowed.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:388</note>
+      </notes>
+      <segment>
+        <source>One per line: a bucket or a folder in it, such as acme-modules/network, with everything below it. Anything else is fetched without the key. Empty: every bucket the key can read.</source>
+        <target>Pro Zeile ein Eintrag: ein Bucket oder ein Ordner darin, etwa acme-modules/network, jeweils mit allem darunter. Alles andere wird ohne den Schlüssel geholt. Leer: jeder Bucket, den der Schlüssel lesen kann.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.sources.gcs-allowed">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:393</note>
+      </notes>
+      <segment>
+        <source>Buckets the service account may read</source>
+        <target>Buckets, die das Servicekonto lesen darf</target>
+      </segment>
+    </unit>
+    <unit id="upstream.sources.gcs-allowed.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:394</note>
+      </notes>
+      <segment>
+        <source>One per line: a bucket or a folder in it, such as acme-modules/network, with everything below it. Anything else is fetched without the key. Empty: every bucket the account can read.</source>
+        <target>Pro Zeile ein Eintrag: ein Bucket oder ein Ordner darin, etwa acme-modules/network, jeweils mit allem darunter. Alles andere wird ohne den Schlüssel geholt. Leer: jeder Bucket, den das Konto lesen kann.</target>
+      </segment>
+    </unit>
     <unit id="upstream.sources.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:335</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:397</note>
       </notes>
       <segment>
         <source>Stored. Leave empty to keep it.</source>
@@ -64876,7 +64930,7 @@
     </unit>
     <unit id="upstream.sources.address-changed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/source-access.ts:336</note>
+        <note category="location">src/app/features/repositories/upstream/source-access.ts:398</note>
       </notes>
       <segment>
         <source>The address differs from the stored one, so the stored key is not kept for it: type it again to save, or remove it.</source>
@@ -99950,8 +100004,8 @@
         <note category="location">src/app/shared/field-words.ts:70</note>
       </notes>
       <segment>
-        <source>Enter the secret itself: it is not kept for another address or a new host, and a reference does not serve here.</source>
-        <target>Geben Sie das Geheimnis selbst ein: Es wird für eine andere Adresse oder einen neuen Host nicht behalten, und eine Referenz genügt hier nicht.</target>
+        <source>Enter the secret itself: it is not kept when it would be used for more than before, such as another address or a new host, and a reference does not serve here.</source>
+        <target>Geben Sie das Geheimnis selbst ein: Es wird nicht behalten, wenn es für mehr als bisher verwendet würde, etwa für eine andere Adresse oder einen neuen Host, und eine Referenz genügt hier nicht.</target>
       </segment>
     </unit>
     <unit id="field.reason.no-stored-value">

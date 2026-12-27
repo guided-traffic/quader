@@ -14055,7 +14055,7 @@ outside the remote's policies. `cloud.google.com/go/storage` with `golang.org/x/
 the same HTTP client problem.
 
 **Spec:** [formats/terraform.md](spec/formats/terraform.md) R-TF-017, Q-TF-105, Q-TF-106, Q-TF-107;
-[architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-025; [security/terraform.md](security/terraform.md) H-3738.
+[architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-025; [security/terraform.md](security/terraform.md).
 
 ### ADR-636 · A format records the integrity mismatch of a stored artifact through its remote fetcher
 
@@ -24130,10 +24130,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-97 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+99 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 97 questions</summary>
+<summary>Q-TF: 99 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24234,6 +24234,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-15400](spec/formats/terraform.md#q-tf-15400--an-object-made-for-a-sha-1-collision-refuses-the-commit) | An object made for a SHA-1 collision refuses the commit | Decided by the development agent on 2026-12-27 | (a), version 0.7.0. | [ADR-623](#adr-623--quader-fetches-a-git-repository-with-a-client-of-its-own-not-a-git-library-or-binary) |
 | [Q-TF-15410](spec/formats/terraform.md#q-tf-15410--a-location-that-refuses-the-fetch-is-asked-for-once-more) | A location that refuses the fetch is asked for once more | Decided by the development agent on 2026-12-27 | (a), bounded so that no loop is possible: | — |
 | [Q-TF-15420](spec/formats/terraform.md#q-tf-15420--a-remotes-zip-is-covered-only-while-the-stored-sha256sums-names-it) | A remote's zip is covered only while the stored SHA256SUMS names it | Decided by the development agent on 2026-12-27 | (a). | — |
+| [Q-TF-22290](spec/formats/terraform.md#q-tf-22290--a-source-key-reads-only-what-its-allow-list-names) | A source key reads only what its allow-list names | Decided by the development agent on 2026-12-27 | (a) and (a). | — |
+| [Q-TF-22300](spec/formats/terraform.md#q-tf-22300--a-wider-allow-list-asks-for-its-key-again) | A wider allow-list asks for its key again | Decided by the development agent on 2026-12-27 | (a), for that key alone. | — |
 
 </details>
 

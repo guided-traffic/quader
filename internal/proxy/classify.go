@@ -88,6 +88,14 @@ func (f *fetcher) readRefusal(resp *http.Response) (missing bool, refusal *errs.
 		return false, nil, false
 	}
 	missing, refusal = rr.ReadRefusal(f.rq.Path, s, resp.Header)
+	if refusal != nil && f.access != nil {
+		// A key its allow-list held back is the likely reason of the refusal (formats/terraform.md Q-TF-22290).
+		if why := f.cl.KeyWithheld(f.target, *f.access); why != "" {
+			c := *refusal
+			c.Detail += why
+			refusal = &c
+		}
+	}
 	return missing, refusal, missing || refusal != nil
 }
 

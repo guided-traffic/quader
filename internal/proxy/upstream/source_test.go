@@ -241,3 +241,67 @@ func TestR_TF_017_AServiceAccountMintsItsOwnToken(t *testing.T) {
 		t.Errorf("a host that is not Google's: Authorization %q", got)
 	}
 }
+
+// TestR_TF_017_AKeyReadsOnlyWhatItsListNames: with an allow-list the remote's S3 key and its Google token go only with a request for an
+// object the list names, whichever way the address writes the bucket; any other object is asked for anonymous and the refusal says so; an
+// SSH repository the list does not name is refused before a connection, unless the location brings its own key (formats/terraform.md
+// Q-TF-22290).
+func TestR_TF_017_AKeyReadsOnlyWhatItsListNames(t *testing.T) {
+	c := sourceClient(t)
+	c.policy.SendCredentials = []string{"sources.example.org"}
+	c.src.s3 = &AWSKey{ID: "AKID" + "REMOTE", Secret: "remote-secret"}
+	c.src.gcs = &serviceAccount{token: "ya29.kept", expires: time.Now().Add(time.Hour)}
+	c.src.s3Buckets, c.src.gcsBuckets = []string{"acme-modules/net", "acme.dotted"}, []string{"acme-modules/net"}
+	c.src.sshRepositories = []string{"git.example.org:2222/acme"}
+	own := AWSKey{ID: "AKID" + "LOCATION", Secret: "location-secret"}
+	s3, gcs := SourceAccess{Sign: SignS3, Region: "eu-central-1"}, SourceAccess{Sign: SignGCS}
+	for _, tc := range []struct {
+		target   string
+		access   SourceAccess
+		want     string // a prefix of the Authorization header; empty: none
+		withheld bool
+	}{
+		{"https://acme-modules.s3.eu-central-1.amazonaws.com/net/m.tgz", s3, "AWS4-HMAC-SHA256 Credential=AKIDREMOTE/", false},
+		{"https://acme-modules.s3.eu-central-1.amazonaws.com/state/m.tgz", s3, "", true},
+		{"https://payroll.s3.eu-central-1.amazonaws.com/acme-modules/net/m.tgz", s3, "", true},
+		{"https://acme.dotted.s3.payroll.s3.eu-central-1.amazonaws.com/m.tgz", s3, "", true},
+		{"https://s3.eu-central-1.amazonaws.com/acme.dotted/m.tgz", s3, "AWS4-HMAC-SHA256 Credential=AKIDREMOTE/", false},
+		{"https://s3.eu-central-1.amazonaws.com/pay.roll/m.tgz", s3, "", true},
+		{"https://s3-eu-west-1.amazonaws.com/acme-modules/net/m.tgz", s3, "", true},
+		{"https://sources.example.org/acme-modules/net/m.tgz", s3, "AWS4-HMAC-SHA256 Credential=AKIDREMOTE/", false},
+		{"https://sources.example.org/acme-modules/net/../../payroll/m.tgz", s3, "", true},
+		{"https://payroll.s3.eu-central-1.amazonaws.com/m.tgz", SourceAccess{Sign: SignS3, Region: "eu-central-1", AWS: own}, "AWS4-HMAC-SHA256 Credential=AKIDLOCATION/", false},
+		{"https://cdn.example.net/payroll/m.tgz", s3, "", false},
+		{"https://www.googleapis.com/storage/v1/b/acme-modules/o/net%2Fm.zip?alt=media", gcs, "Bearer ya29.kept", false},
+		{"https://www.googleapis.com/storage/v1/b/payroll/o/net%2Fm.zip?alt=media", gcs, "", true},
+	} {
+		u, _ := url.Parse(tc.target)
+		ctx, err := c.SourceContext(context.Background(), u, tc.access)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := authorizationOf(t, ctx, c, tc.target); tc.want == "" && got != "" || !strings.HasPrefix(got, tc.want) {
+			t.Errorf("%s: Authorization %q, want %q", tc.target, got, tc.want)
+		}
+		if why := c.KeyWithheld(u, tc.access); (why != "") != tc.withheld {
+			t.Errorf("%s: withheld %q, want one: %t", tc.target, why, tc.withheld)
+		}
+	}
+	for target, want := range map[string]string{
+		"ssh://git@git.example.org:2222/acme/net.git":     "",
+		"ssh://git@git.example.org:2222/payroll/net.git":  errs.CodeTerraformModuleSourceRefused,
+		"ssh://git@git.example.org:2222/acme-old/net.git": errs.CodeTerraformModuleSourceRefused,
+	} {
+		u, _ := url.Parse(target)
+		got := ""
+		if e, ok := errs.As(c.AllowedSource(u, SourceAccess{})); ok {
+			got = e.Code
+		}
+		if got != want {
+			t.Errorf("%s: %q, want %q", target, got, want)
+		}
+		if err := c.AllowedSource(u, SourceAccess{SSHKey: []byte("the location's own")}); err != nil {
+			t.Errorf("%s with the location's own key: %v", target, err)
+		}
+	}
+}

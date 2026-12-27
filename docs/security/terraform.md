@@ -392,9 +392,10 @@ ring at the write like the remote's password and shown again only as `{"set": tr
 The client of the remote opens them when it is built and keeps them in the replica's memory, the minted Google token with them for at
 most an hour; a key that does not open fails the remote as its password would (`502 upstream_secret_unavailable`), never into an
 anonymous request. A write with another `url` asks for every kept key again, because the upstream's answers name what a key fetches; a
-new pinned SSH host asks for the SSH key, a new extra host the S3 key or the Google token can go to for that key
+new pinned SSH host asks for the SSH key, a new extra host the S3 key or the Google token can go to for that key, a wider allow-list for its key
 ([Q-REPO-740](../spec/repositories-and-proxy.md#q-repo-740--a-changed-address-asks-for-the-keys-of-the-module-sources-again),
-[Q-TF-120](../spec/formats/terraform.md#q-tf-120--a-new-further-host-asks-for-the-s3-or-the-google-key-again-only-where-the-key-can-go-to-it)). A location's own credential is never stored
+[Q-TF-120](../spec/formats/terraform.md#q-tf-120--a-new-further-host-asks-for-the-s3-or-the-google-key-again-only-where-the-key-can-go-to-it),
+[Q-TF-22300](../spec/formats/terraform.md#q-tf-22300--a-wider-allow-list-asks-for-its-key-again)). A location's own credential is never stored
 ([Q-TF-108](../spec/formats/terraform.md#q-tf-108--a-credential-in-the-location-is-used-for-its-one-fetch-and-never-stored)):
 
 ```mermaid
@@ -412,6 +413,22 @@ the location from the upstream again, and while the upstream cannot answer it is
 the refs document, the refusal's detail and the request log carry no credential: the log's addresses lose every query value and the
 user information, a refusal names the location without its query and user information.
 
+**What a source key reads.** The upstream's answer names the repository, bucket or object, and Quader stores what the key fetched and
+serves it to every reader of the remote. So each key takes an allow-list, checked where the key is added to a request
+([source.go](../../internal/proxy/upstream/source.go), [source_lists.go](../../internal/repository/source_lists.go),
+[Q-TF-22290](../spec/formats/terraform.md#q-tf-22290--a-source-key-reads-only-what-its-allow-list-names)):
+
+```mermaid
+flowchart LR
+  L[location of S3, Google or SSH] --> K{on the key's allow-list, or the list empty?}
+  K -->|yes| S[fetched with the remote's key]
+  K -->|no: an S3 or Google object| N[asked for without the key]
+  K -->|no: an SSH repository| R[502, no connection]
+```
+
+The lists are empty by default: such a key reads whatever its own rights allow on its hosts. Fill the list in, or give the remote a key
+that reads only the buckets and repositories of its modules; best both.
+
 **A location that has ended.** The stored download answer is asked for again after the remote's metadata period (600 s by default for
 Terraform). A location can stop working sooner. When its host answers Quader's fetch with `401` or `403`, the same request asks the
 upstream for the download answer once more and fetches from the location it names now, once
@@ -422,8 +439,8 @@ client gets the refusal.
 **What a location can make Quader do.** It is the upstream's word. A hostile upstream can name any repository or archive on a host the
 remote's egress reaches, as it could for a client without Quader; it cannot name a host outside the upstream, the extra hosts and the
 pinned SSH hosts, a getter other than Git, S3, GCS and Mercurial, a subdirectory outside the archive, or a credential of its own making
-that Quader keeps. It can name any object or repository the remote's own source keys read on those hosts (H-3738), and an `http://`
-source, which Quader fetches as the owner decided (H-3739). The GitHub
+that Quader keeps, and an object or a repository outside the allow-list of the remote's source key is not read with that key. It can name
+an `http://` source, which Quader fetches as the owner decided (H-3739). The GitHub
 form's `ref` is a name codeload's path carries as it is (no `..`, no leading `-`, no escaped segment), so its address is built from
 validated parts only. A subdirectory never reaches a fetch: it goes into Quader's answer, after the archive's path, and the client
 resolves it inside the archive it unpacked; its grammar (plain segments, none `.` or `..`, no glob, no escape) keeps it inside that
@@ -620,16 +637,6 @@ not hold is left out of what Quader stores (Q-TF-121); in the modules read on 20
 client that clones the repository directly has both. Quader refuses the module only when the missing link has the name of a configuration
 file; a configuration that needs another file of a submodule, or a submodule as a module source, fails at the client, which names the
 path. The number of links left out and the first of them are in Quader's log, not on the version's page.
-
-### H-3738 · A remote's source keys read whatever its upstream names on their hosts
-
-Live with R-TF-017 (LO-112), real for a remote whose `remote.sources` holds a key. The upstream's download answer decides which object,
-bucket or repository is fetched; the remote's SSH key reads any repository its pinned hosts let it read, its S3 key any object of an AWS
-S3 host or an extra host with `sendCredentials`, its service account any object of Google's storage. A hostile or compromised upstream
-can therefore name a private object the key reads, and Quader stores it as a module version and serves it to every reader of the remote,
-provided it passes as a module archive. Give a remote a key that reads only the buckets and repositories of its modules. Quader does not
-narrow a key to a bucket or a path. Only the upstream the keys were given for can do this: a write that names another one keeps no key
-(Q-REPO-740).
 
 ### H-3739 · An HTTP source without a checksum can be changed on its way, once, for good
 

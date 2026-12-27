@@ -34,6 +34,8 @@ type RemoteSources struct {
 type RemoteSSH struct {
 	PrivateKey *SecretField `json:"privateKey"`
 	KnownHosts string       `json:"knownHosts"`
+	// AllowedRepositories are the repositories the key may read (source_lists.go); empty for every one it can.
+	AllowedRepositories []string `json:"allowedRepositories"`
 }
 
 // RemoteS3 is remote.sources.s3 (Q-TF-106): an access key that signs the requests to S3's hosts (amazonaws.com) and to the extra hosts
@@ -41,12 +43,16 @@ type RemoteSSH struct {
 type RemoteS3 struct {
 	AccessKeyID     string       `json:"accessKeyId"`
 	SecretAccessKey *SecretField `json:"secretAccessKey"`
+	// AllowedBuckets are the buckets and folders the key may read (source_lists.go); empty for every one it can.
+	AllowedBuckets []string `json:"allowedBuckets"`
 }
 
 // RemoteGCS is remote.sources.gcs (Q-TF-107): the JSON key of a Google service account, whose tokens go to storage.googleapis.com and
 // www.googleapis.com alone.
 type RemoteGCS struct {
 	ServiceAccountKey *SecretField `json:"serviceAccountKey"`
+	// AllowedBuckets are the buckets and folders the account's tokens may read (source_lists.go); empty for every one they can.
+	AllowedBuckets []string `json:"allowedBuckets"`
 }
 
 // The secret fields of remote.sources: the JSON pointers that key their repository_secrets rows.
@@ -108,15 +114,18 @@ func canEndIn(pattern, suffix string) bool {
 
 type sourcesInput struct {
 	SSH *struct {
-		PrivateKey *SecretField `json:"privateKey"`
-		KnownHosts *string      `json:"knownHosts"`
+		PrivateKey          *SecretField `json:"privateKey"`
+		KnownHosts          *string      `json:"knownHosts"`
+		AllowedRepositories []string     `json:"allowedRepositories"`
 	} `json:"ssh"`
 	S3 *struct {
 		AccessKeyID     *string      `json:"accessKeyId"`
 		SecretAccessKey *SecretField `json:"secretAccessKey"`
+		AllowedBuckets  []string     `json:"allowedBuckets"`
 	} `json:"s3"`
 	GCS *struct {
 		ServiceAccountKey *SecretField `json:"serviceAccountKey"`
+		AllowedBuckets    []string     `json:"allowedBuckets"`
 	} `json:"gcs"`
 }
 
@@ -128,7 +137,9 @@ func (r *remoteResolver) sources(s *RemoteSettings, in remoteInput) {
 		}
 		return
 	}
-	out := RemoteSources{}
+	out := RemoteSources{
+		SSH: RemoteSSH{AllowedRepositories: []string{}}, S3: RemoteS3{AllowedBuckets: []string{}}, GCS: RemoteGCS{AllowedBuckets: []string{}},
+	}
 	if in.Sources != nil {
 		if x := in.Sources.SSH; x != nil {
 			out.SSH.KnownHosts = r.knownHosts(stringOr(x.KnownHosts, ""))
@@ -136,6 +147,7 @@ func (r *remoteResolver) sources(s *RemoteSettings, in remoteInput) {
 			if out.SSH.PrivateKey != nil && out.SSH.KnownHosts == "" {
 				r.v.put(errs.Required("/remote/sources/ssh/knownHosts", "an SSH key needs the host keys of the hosts it is used for"))
 			}
+			out.SSH.AllowedRepositories = r.sourceList(fieldAllowedRepositories, x.AllowedRepositories, repositoryEntry(out.SSH.KnownHosts))
 		}
 		if x := in.Sources.S3; x != nil {
 			out.S3.AccessKeyID = strings.TrimSpace(stringOr(x.AccessKeyID, ""))
@@ -148,9 +160,11 @@ func (r *remoteResolver) sources(s *RemoteSettings, in remoteInput) {
 			case out.S3.AccessKeyID != "" && out.S3.SecretAccessKey == nil:
 				r.v.add(FieldSourcesS3Secret, errs.ReasonNeedsOther, "an access key ID needs its secret access key")
 			}
+			out.S3.AllowedBuckets = r.sourceList(fieldAllowedS3Buckets, x.AllowedBuckets, bucketEntry)
 		}
 		if x := in.Sources.GCS; x != nil {
 			out.GCS.ServiceAccountKey = r.sourceSecret(FieldSourcesGCSKey, x.ServiceAccountKey, checkServiceAccountKey)
+			out.GCS.AllowedBuckets = r.sourceList(fieldAllowedGCSBuckets, x.AllowedBuckets, bucketEntry)
 		}
 	}
 	s.Sources = &out

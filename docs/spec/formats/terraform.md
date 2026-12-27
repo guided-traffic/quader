@@ -977,7 +977,8 @@ Priority: **P2** · Covers: PKG-TF-005, PKG-TF-006, PKG-TF-011
 
 Status: **Built** (TF-7; a location with a subdirectory FC-27; HTTPS archives, Git over HTTPS and no location handed to a client
 LO-110; SSH, S3, GCS, Mercurial, HTTP, credentials in the location, `tar.xz` and `tar.bz2` LO-112; the well-known source hosts
-LO-127; the mark of an unencrypted source LO-128; repositories with symbolic links SRF-TFSYMLINK-1).
+LO-127; the mark of an unencrypted source LO-128; repositories with symbolic links SRF-TFSYMLINK-1; the allow-lists of the source keys
+GAP-17).
 
 - A remote answers the module protocol of R-TF-005 for its upstream's modules, on a host bound to it as a local repository does; its
   discovery document names `modules.v1` alone (its providers go through the network mirror, R-TF-015).
@@ -1054,8 +1055,18 @@ LO-127; the mark of an unencrypted source LO-128; repositories with symbolic lin
   | the location's user information, its `aws_access_key_*` | the location's own host and port, over HTTPS, on the first hop | a redirect target; over HTTP the location is refused |
   | the remote's password and headers | the upstream's host and the extra hosts with `sendCredentials` | the request of a source that carries its own credential |
 
+  **Each key can be limited to what it may read** ([Q-TF-22290](#q-tf-22290--a-source-key-reads-only-what-its-allow-list-names)):
+  `ssh.allowedRepositories`, `s3.allowedBuckets` and `gcs.allowedBuckets`, each empty by default, which leaves the key everything its own
+  rights allow. An entry names one thing with everything below it.
+
+  | List | An entry | A location outside the list |
+  |---|---|---|
+  | `ssh.allowedRepositories` | `<host>[:<port>][/<path>]`, a host `knownHosts` pins | refused before a connection, `502 terraform_module_source_refused` |
+  | `s3.allowedBuckets`, `gcs.allowedBuckets` | `<bucket>[/<folder>]` | asked for without the key, as a public object; when the store refuses, `502 terraform_module_source_refused` names the list |
+
   A stored key of `remote.sources` stays only while the remote's `url`, whose answers name what the key fetches, and the hosts the key can
-  reach stay; otherwise the write gives it again or removes it (422 `secret_value_required`, the table of
+  reach stay, and while its allow-list names no more than before
+  ([Q-TF-22300](#q-tf-22300--a-wider-allow-list-asks-for-its-key-again)); otherwise the write gives it again or removes it (422 `secret_value_required`, the table of
   [R-REPO-033](../repositories-and-proxy.md), [Q-REPO-740](../repositories-and-proxy.md#q-repo-740--a-changed-address-asks-for-the-keys-of-the-module-sources-again),
   [Q-TF-120](#q-tf-120--a-new-further-host-asks-for-the-s3-or-the-google-key-again-only-where-the-key-can-go-to-it)).
 - **The well-known source hosts are one click each** ([Q-TF-119](#q-tf-119--the-well-known-source-hosts-are-offered-as-one-click-further-hosts)):
@@ -3572,10 +3583,62 @@ does not read the lines: a signature of the role `registry` passes nothing, whet
 
 **Applied in the spec:** R-TF-016. Code: `Covering` of [signatures.go](../../../internal/formats/terraform/signatures.go).
 
+### Q-TF-22290 · A source key reads only what its allow-list names
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-17) — selected from the options below; it stands until the owner
+objects.
+
+Context: the upstream's download answer decides which repository, bucket or object a remote's source key fetches, so the key read
+whatever its own rights allowed. The plan gives each key an optional list; two points were open.
+
+| What an entry matches | For | Against |
+|---|---|---|
+| **(a) One thing and everything below it, at whole path segments (chosen)** | `acme` never names `acme-private`; no pattern to learn | Buckets that share the beginning of a name are listed one by one |
+| (b) The beginning of the text | One entry for `acme-modules-eu` and `-us` | `acme` names `acme-private` as well, and nobody sees it |
+| (c) Patterns with `*` | Every case | Whether `*` passes a `/` has to be explained |
+
+| An S3 or Google object outside the list | For | Against |
+|---|---|---|
+| **(a) Asked for without the key (chosen)** | A public module in somebody else's bucket installs as before; it is what every host the key does not go to gets already | The store, not Quader, refuses a private one, so Quader's refusal adds that the list held the key back |
+| (b) Refused | One rule with SSH | A list for the own bucket would stop every public one |
+
+**Choice:** (a) and (a). SSH has no anonymous sign-in: a repository outside the list is refused before a connection. The rules:
+
+- The object is read from the address that is sent, whichever way it writes the bucket, so what is compared is what is asked for.
+- A name with an empty, a `.` or a `..` segment or a backslash is on no list, because a store may read it as another object's.
+- A repository is the same with and without `.git`; a host is compared without case, a path and a bucket as written.
+- An entry of `ssh.allowedRepositories` whose host and port `knownHosts` does not pin is refused at the write: it could never match.
+- A credential the location brings itself is not the remote's key and asks no list, and neither does GitHub, GitLab or Bitbucket, whose
+  SSH addresses are fetched over HTTPS without the key (Q-TF-104).
+- A version already stored stays: the list decides what is fetched, not what Quader serves.
+
+**Applied in the spec:** R-TF-017. Code: `AllowsBucket` and `AllowsRepository` of
+[source_lists.go](../../../internal/repository/source_lists.go), asked by `AllowedSource`, `SourceContext` and `KeyWithheld` of
+[source.go](../../../internal/proxy/upstream/source.go), where the key is added to a request.
+
+### Q-TF-22300 · A wider allow-list asks for its key again
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-17) — selected from the options below; it stands until the owner
+objects.
+
+Context: a write may keep a stored key it cannot read (`{"set": true}`) while where the key goes stays (Q-REPO-503, Q-REPO-740,
+Q-TF-120). An allow-list is one more thing that decides it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) An entry the stored list does not name, or a list emptied, asks for that key again (chosen)** | Whoever limited the key keeps the limit; the rule of a new host | Whoever adds a bucket types the key |
+| (b) Every change of the list | No comparison | A narrower list asks for a key nothing new is read with |
+| (c) The list changes freely | Less typing | A project's Owner lifts the limit an administrator set for a key the Owner never saw |
+
+**Choice:** (a), for that key alone. The first list on a key without one, a folder of a listed bucket and an entry less keep the key.
+
+**Applied in the spec:** R-TF-017, [R-REPO-033](../repositories-and-proxy.md). Code: `widerLists` of
+[delegated.go](../../../internal/repository/delegated.go).
+
 ## What this does not cover
 
 The gaps of what is built are on the security page [terraform.md](../../security/terraform.md#what-this-does-not-cover), the remote
-modules' H-2965, H-3738 and H-3739 among them. Below are H-2962 and H-2964, gaps of the design that are live since TF-4 built
+modules' H-2965 and H-3739 among them. Below are H-2962 and H-2964, gaps of the design that are live since TF-4 built
 the provider publish, and the gaps of mechanisms that are not built.
 
 ### H-2962 · A deploy permission on a Terraform repository runs code in every pipeline that installs from it

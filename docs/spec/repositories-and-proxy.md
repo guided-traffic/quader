@@ -2933,7 +2933,7 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
 | `password` | Password or token; secret field | unset | ≤ 8 KiB | RMT-005 | R-REPO-033 |
 | `clientCertificate` | Name of a stored client certificate whose hosts hold the upstream's host | `null` | | RMT-007 | R-REPO-034 |
 | `headers` | Extra request headers | `[]` | ≤ 32 | RMT-009 | R-REPO-036 |
-| `sources` | The access to the sources the upstream's documents name on other hosts, for a format with `sourceAccess` (Terraform): `ssh.privateKey`, `ssh.knownHosts`, `s3.accessKeyId`, `s3.secretAccessKey`, `gcs.serviceAccountKey`; each key a secret field given as a value; `null` and 422 with the reason `not_for_kind` for every other format | every member empty: a source is fetched anonymously, an SSH host not at all | keys ≤ 8 KiB, `knownHosts` ≤ 64 KiB and 100 lines | — | [formats/terraform.md](formats/terraform.md) Q-TF-105 to Q-TF-107 |
+| `sources` | The access to the sources the upstream's documents name on other hosts, for a format with `sourceAccess` (Terraform): `ssh.privateKey`, `ssh.knownHosts`, `ssh.allowedRepositories`, `s3.accessKeyId`, `s3.secretAccessKey`, `s3.allowedBuckets`, `gcs.serviceAccountKey`, `gcs.allowedBuckets`; each key a secret field given as a value, each list what its key may read; `null` and 422 with the reason `not_for_kind` for every other format | every member empty: a source is fetched anonymously, an SSH host not at all | keys ≤ 8 KiB, `knownHosts` ≤ 64 KiB and 100 lines, a list ≤ 100 entries of 1 KiB | — | [formats/terraform.md](formats/terraform.md) Q-TF-105 to Q-TF-107, Q-TF-22290 |
 | `forwardAuthOnRedirect` | Send credentials to other origins on redirects | `false` | | RMT-012 | R-REPO-039 |
 | `outboundProxy` | `{"mode": "default"\|"named"\|"direct", "name": …}` | `{"mode": "default"}` | | RMT-016 | R-REPO-037 |
 | `connectTimeoutMs` | TCP and TLS connection establishment | `10000` | 1000–120000 | RMT-015 | here |
@@ -4498,7 +4498,8 @@ Priority: **MVP** · Covers: RMT-005, RMT-006, IAM-045
   `secret_value_required` at the secret, the detail naming what changed) when the update changes that. The upstream's own are the
   password and the sensitive headers; the keys are those of `remote.sources`
   ([Q-REPO-740](#q-repo-740--a-changed-address-asks-for-the-keys-of-the-module-sources-again),
-  [Q-TF-120](formats/terraform.md#q-tf-120--a-new-further-host-asks-for-the-s3-or-the-google-key-again-only-where-the-key-can-go-to-it)); every row that applies counts:
+  [Q-TF-120](formats/terraform.md#q-tf-120--a-new-further-host-asks-for-the-s3-or-the-google-key-again-only-where-the-key-can-go-to-it),
+  [Q-TF-22300](formats/terraform.md#q-tf-22300--a-wider-allow-list-asks-for-its-key-again)); every row that applies counts:
 
   | The update | Password, headers | SSH key | S3 key | Google key |
   |---|---|---|---|---|
@@ -4507,6 +4508,7 @@ Priority: **MVP** · Covers: RMT-005, RMT-006, IAM-045
   | adds an `extraHosts` pattern that can match a host of Amazon S3 | kept | kept | refused | kept |
   | adds an `extraHosts` pattern that matches a host of Google's storage | kept | kept | kept | refused |
   | pins another host in `sources.ssh.knownHosts` | kept | refused | kept | kept |
+  | names more in a key's allow-list (`sources.ssh.allowedRepositories`, `sources.s3.allowedBuckets`, `sources.gcs.allowedBuckets`), or empties it | kept | refused for its list | refused for its list | refused for its list |
   | turns `forwardAuthOnRedirect` on | refused | kept | kept | kept |
   | sets, changes or removes `ansible.authUrl` ([Q-REPO-504](#q-repo-504--a-change-of-ansibleauthurl-is-a-change-of-where-the-credential-goes)) | refused | kept | kept | kept |
   | narrows (a host removed, forwarding off) or changes nothing of these | kept | kept | kept | kept |
@@ -16007,14 +16009,14 @@ Built: `movesOf` of [delegated.go](../../internal/repository/delegated.go). Test
 `TestR_TF_017_AKeptSourceKeyThatWouldGoElsewhereIsGivenAgain` (unit, 0.2 s, most of it an RSA key).
 
 Context: a kept SSH, S3 or Google key of a remote stayed when a write changed `url`, because its hosts stay. But the upstream's download
-answer names the repository, bucket or object the key fetches (H-3738 of [terraform.md](../security/terraform.md)), so whoever sets the
+answer names the repository, bucket or object the key fetches ([terraform.md](../security/terraform.md)), so whoever sets the
 address directs the key: a writer who never reads a key could point the remote at a registry of its own and read everything the key reads.
 
 | Option | For | Against |
 |---|---|---|
 | (a) Any change of `url` asks for every stored source key again, as for the password (chosen) | One rule for every kept secret; another path of the same host can be another tenant's registry | An administrator who corrects a path types up to three keys |
 | (b) Only another origin | Less typing | Two rules side by side, and the line Q-REPO-504 already rejected: the upstream of another path still directs the key |
-| (c) Leave it and document it with H-3738 | No work | The writer, not only a hostile upstream, picks what a key it cannot read fetches |
+| (c) Leave it and document it as a gap | No work | The writer, not only a hostile upstream, picks what a key it cannot read fetches |
 
 **Choice:** (a). The cost is the one Q-REPO-503 accepted for the password, and the address of a remote with source keys rarely changes. A
 stored section that does not load compares with nothing and asks for every kept value: "cannot compare" is not "nothing changed".

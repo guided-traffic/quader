@@ -67,12 +67,16 @@ func SourceAccessOf(ctx context.Context) (SourceAccess, bool) {
 	return a, ok
 }
 
-// sources is the remote's own access to the sources (remote.sources), resolved when the client is built.
+// sources is the remote's own access to the sources (remote.sources), resolved when the client is built: each key and the allow-list of
+// what it may read, which is empty for everything the key can (Q-TF-22290).
 type sources struct {
-	knownHosts string
-	sshSigner  ssh.Signer
-	s3         *AWSKey
-	gcs        *serviceAccount
+	knownHosts      string
+	sshSigner       ssh.Signer
+	sshRepositories []string
+	s3              *AWSKey
+	s3Buckets       []string
+	gcs             *serviceAccount
+	gcsBuckets      []string
 }
 
 // serviceAccount is a Google service account's key and the token last minted with it.
@@ -92,7 +96,8 @@ func (c *Clients) resolveSources(id int64, key string, s repository.RemoteSettin
 	if s.Sources == nil {
 		return out, nil
 	}
-	out.knownHosts = s.Sources.SSH.KnownHosts
+	out.knownHosts, out.sshRepositories = s.Sources.SSH.KnownHosts, s.Sources.SSH.AllowedRepositories
+	out.s3Buckets, out.gcsBuckets = s.Sources.S3.AllowedBuckets, s.Sources.GCS.AllowedBuckets
 	if s.Sources.SSH.PrivateKey != nil {
 		v, err := c.secretOf(id, key, rows, repository.FieldSourcesSSHKey)
 		if err != nil {
@@ -142,13 +147,19 @@ func hasSources(s repository.RemoteSettings) bool {
 // AllowedSource is [Client.Allowed] for the request of a source (formats/terraform.md R-TF-017): an ssh:// address is allowed for a
 // host and port remote.sources.ssh.knownHosts pins, which is the list of the SSH hosts the remote fetches from; an http:// address the
 // format marked Cleartext is allowed on the hosts of [Client.Allowed] although the upstream is reached over https. Every other address
-// is [Client.Allowed]'s.
+// is [Client.Allowed]'s. A repository the SSH key's allow-list does not name is refused here, before a connection: there is no anonymous
+// SSH (Q-TF-22290). A location's own sshkey is not the remote's key and asks no list.
 func (c *Client) AllowedSource(u *url.URL, a SourceAccess) error {
 	switch {
 	case strings.EqualFold(u.Scheme, "ssh"):
 		if len(c.pinned(u)) == 0 {
 			return errs.E(errs.UpstreamFailed, errs.CodeForeignHostDenied, "The upstream document points to the SSH host "+sshAddr(u)+
 				", for which the repository "+c.key+" pins no host key (remote.sources.ssh.knownHosts).", refusedTarget(u))
+		}
+		if len(a.SSHKey) == 0 && !repository.AllowsRepository(c.src.sshRepositories, u.Hostname(), sshPort(u), u.Path) {
+			return errs.E(errs.UpstreamFailed, errs.CodeTerraformModuleSourceRefused, "Quader did not sign in to "+sshAddr(u)+": the repository "+
+				strconv.Quote(strings.TrimPrefix(u.Path, "/"))+" is not among those the SSH key of "+c.key+
+				" may read (remote.sources.ssh.allowedRepositories).")
 		}
 		return nil
 	case a.Cleartext && strings.EqualFold(u.Scheme, "http"):
@@ -157,25 +168,24 @@ func (c *Client) AllowedSource(u *url.URL, a SourceAccess) error {
 	return c.Allowed(u)
 }
 
-func sshAddr(u *url.URL) string {
-	port := u.Port()
-	if port == "" {
-		port = "22"
+func sshAddr(u *url.URL) string { return u.Hostname() + ":" + strconv.Itoa(sshPort(u)) }
+
+// sshPort is the port of an ssh:// address: 22 without one, 0, which nothing pins, for one that is no number.
+func sshPort(u *url.URL) int {
+	p := u.Port()
+	if p == "" {
+		return 22
 	}
-	return u.Hostname() + ":" + port
+	n, err := strconv.Atoi(p)
+	if err != nil {
+		return 0
+	}
+	return n
 }
 
 // pinned are the host keys the remote pins for the host and port of u.
 func (c *Client) pinned(u *url.URL) []ssh.PublicKey {
-	port := 22
-	if p := u.Port(); p != "" {
-		n, err := strconv.Atoi(p)
-		if err != nil {
-			return nil
-		}
-		port = n
-	}
-	return repository.PinnedKeys(c.src.knownHosts, u.Hostname(), port)
+	return repository.PinnedKeys(c.src.knownHosts, u.Hostname(), sshPort(u))
 }
 
 // SourceContext is the context a source's request is sent with: a, read back from the answer's request (the format's note), and the
@@ -186,6 +196,9 @@ func (c *Client) pinned(u *url.URL) []ssh.PublicKey {
 //   - s3: the location's AWS key, else the key of remote.sources.s3 for an S3 host of AWS or an extra host with sendCredentials, over
 //     https; anonymous otherwise;
 //   - gcs: a token of the service account of remote.sources.gcs for Google's storage hosts, over https; anonymous without one.
+//
+// The remote's S3 key and its token go only with a request for an object their allow-list names; any other object is asked for anonymous,
+// as a public one is (Q-TF-22290, [Client.KeyWithheld]).
 func (c *Client) SourceContext(ctx context.Context, u *url.URL, a SourceAccess) (context.Context, error) {
 	ctx = WithSourceAccess(ctx, a)
 	https := strings.EqualFold(u.Scheme, "https")
@@ -211,14 +224,14 @@ func (c *Client) SourceContext(ctx context.Context, u *url.URL, a SourceAccess) 
 	case a.Sign == SignS3 && https:
 		key := a.AWS
 		if key.ID == "" {
-			if c.src.s3 == nil || !c.s3Host(u) {
+			if c.src.s3 == nil || !c.s3Host(u) || !repository.AllowsBucket(c.src.s3Buckets, s3Object(u)) {
 				return ctx, nil
 			}
 			key = *c.src.s3
 		}
 		region := a.Region
 		return withSource(ctx, u, func(r *http.Request) { signS3(r, key, region, time.Now()) }), nil
-	case a.Sign == SignGCS && https && c.src.gcs != nil && googleStorageHost(u.Hostname()):
+	case a.Sign == SignGCS && https && c.src.gcs != nil && googleStorageHost(u.Hostname()) && repository.AllowsBucket(c.src.gcsBuckets, gcsObject(u)):
 		token, err := c.gcsToken(ctx)
 		if err != nil {
 			return ctx, err
@@ -231,6 +244,51 @@ func (c *Client) SourceContext(ctx context.Context, u *url.URL, a SourceAccess) 
 func withSource(ctx context.Context, u *url.URL, apply func(*http.Request)) context.Context {
 	o := *u
 	return outbound.WithSourceCredential(ctx, outbound.SourceCredential{Origin: &o, Apply: apply})
+}
+
+// KeyWithheld says, for the refusal of a source's request to u, that the remote's key would have gone with it but for its allow-list; ""
+// when no list held a key back.
+func (c *Client) KeyWithheld(u *url.URL, a SourceAccess) string {
+	if !strings.EqualFold(u.Scheme, "https") {
+		return ""
+	}
+	const why = " Quader asked for it without the remote's "
+	switch {
+	case a.Sign == SignS3 && a.AWS.ID == "" && c.src.s3 != nil && c.s3Host(u) && !repository.AllowsBucket(c.src.s3Buckets, s3Object(u)):
+		return why + "S3 key, whose allowed buckets (remote.sources.s3.allowedBuckets) do not name it."
+	case a.Sign == SignGCS && c.src.gcs != nil && googleStorageHost(u.Hostname()) && !repository.AllowsBucket(c.src.gcsBuckets, gcsObject(u)):
+		return why + "service account, whose allowed buckets (remote.sources.gcs.allowedBuckets) do not name it."
+	}
+	return ""
+}
+
+// s3Object is the object of an S3 request as <bucket>/<key>, read from the address that is sent: <bucket>.s3.<region>.<partition> names
+// the bucket in its host, s3.<region>.<partition> and an S3-compatible endpoint in its path (formats/terraform.md Q-TF-106). "" for
+// another host of AWS, which no allow-list names.
+func s3Object(u *url.URL) string {
+	h := strings.ToLower(u.Hostname())
+	path := strings.TrimPrefix(u.Path, "/")
+	if !slices.ContainsFunc(repository.S3Domains(), func(d string) bool { return strings.HasSuffix(h, d) }) {
+		return path
+	}
+	// The last ".s3." ends the bucket: a bucket's own name may hold one.
+	if i := strings.LastIndex(h, ".s3."); i >= 0 {
+		return h[:i] + "/" + path
+	}
+	if strings.HasPrefix(h, "s3.") {
+		return path
+	}
+	return ""
+}
+
+// gcsObject is the object of a request of the JSON API, /storage/v1/b/<bucket>/o/<object>, as <bucket>/<object>; "" for another address.
+func gcsObject(u *url.URL) string {
+	rest, ok := strings.CutPrefix(u.Path, "/storage/v1/b/")
+	bucket, object, named := strings.Cut(rest, "/o/")
+	if !ok || !named || strings.Contains(bucket, "/") {
+		return ""
+	}
+	return bucket + "/" + object
 }
 
 // s3Host reports whether the remote's S3 key may go to u: an S3 host of AWS, or an extra host with sendCredentials (an S3-compatible

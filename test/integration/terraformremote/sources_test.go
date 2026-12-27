@@ -203,7 +203,7 @@ func (e *srcEnv) knownHosts(key ssh.PublicKey) string {
 // repository's entry in the version's details says so while another remote's copy fetched over TLS does not, though the details describe
 // that remote's row (Q-TF-109, Q-TF-110); and an archive whose address carries Basic credentials, sent to that host alone and over
 // TLS, whose details do not (Q-TF-108); and an address that answers 401, asked of the upstream again
-// (Q-TF-15410). Each archive is a few hundred bytes; the cases run on one installation.
+// (Q-TF-15410); and a key whose allow-list names something else, which is not used (Q-TF-22290). Each archive is a few hundred bytes; the cases run on one installation.
 func TestR_TF_017_ARemoteFetchesModulesFromEverySource(t *testing.T) {
 	e := newSrcEnv(t)
 	tlsHost := sourcestub.Host + ":" + e.tls.Port
@@ -313,6 +313,49 @@ func TestR_TF_017_ARemoteFetchesModulesFromEverySource(t *testing.T) {
 		a = e.st.Do(e.r, http.MethodGet, "/api/terraform/"+modProject+"/tf-moved/v1/modules/"+terraformstub.ArchiveModule+"/3.0.0/archive.tar.gz", e.admin, nil)
 		if names := gzipTarNames(a.Body); a.Status != http.StatusOK || !slices.Contains(names, "main.tf") {
 			t.Fatalf("archive %d %v %.300s, want it from the new location", a.Status, names, a.Body)
+		}
+	})
+	t.Run("a key reads only what its allow-list names", func(t *testing.T) {
+		e := e.at(t)
+		sources := func(repository, bucket string, s3Key map[string]any) map[string]any {
+			return map[string]any{
+				"ssh": map[string]any{
+					"privateKey": map[string]any{"value": e.sshKey}, "knownHosts": e.knownHosts(e.src.HostKey()),
+					"allowedRepositories": []string{sourcestub.SSHHost + ":" + e.ssh.Port + repository},
+				},
+				"s3": map[string]any{"accessKeyId": e.awsKey[0], "secretAccessKey": s3Key, "allowedBuckets": []string{bucket}},
+			}
+		}
+		key := map[string]any{"value": e.awsKey[1]}
+		e.create("tf-limited", []any{map[string]any{"pattern": sourcestub.Host, "sendCredentials": true}}, sources("/other", "private/other", key))
+		sessions := e.src.SSHSessions()
+		gitLoc := "git::ssh://git@" + sourcestub.SSHHost + ":" + e.ssh.Port + sourcestub.SSHRepo + "?ref=" + sourcestub.SSHTag
+		s3Loc := "s3::https://" + tlsHost + "/private/net/v3.tar.xz?region=eu-test-1"
+		for loc, list := range map[string]string{gitLoc: "remote.sources.ssh.allowedRepositories", s3Loc: "remote.sources.s3.allowedBuckets"} {
+			module := map[string]string{gitLoc: terraformstub.GitModule, s3Loc: terraformstub.ArchiveModule}[loc]
+			ver := map[string]string{gitLoc: "4.0.0", s3Loc: "3.0.0"}[loc]
+			a := e.fetchModule("tf-limited", module, ver, loc, "archive.tar.gz")
+			if a.Status != http.StatusBadGateway || a.Code(t) != "terraform_module_source_refused" || !strings.Contains(string(a.Body), list) {
+				t.Errorf("%s: %d %.400s, want 502 terraform_module_source_refused that names %s", loc, a.Status, a.Body, list)
+			}
+		}
+		if n := e.src.SSHSessions(); n != sessions {
+			t.Errorf("%d SSH sessions after the refusal, want the %d before it", n, sessions)
+		}
+		patch := func(bucket string, s3Key map[string]any) testenv.Answer {
+			return e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+modProject+"/repositories/tf-limited", e.admin,
+				map[string]any{"remote": map[string]any{"sources": map[string]any{"s3": map[string]any{"secretAccessKey": s3Key, "allowedBuckets": []string{bucket}}}}},
+				"Content-Type", "application/merge-patch+json", "If-Match", "*")
+		}
+		if a := patch("private/net", map[string]any{"set": true}); a.Status != http.StatusUnprocessableEntity || a.Code(t) != "secret_value_required" {
+			t.Errorf("a wider list with the kept key: %d %.300s, want 422 secret_value_required", a.Status, a.Body)
+		}
+		if a := patch("private/net", key); a.Status != http.StatusOK {
+			t.Fatalf("a wider list with the key: %d %.300s", a.Status, a.Body)
+		}
+		a := e.fetch("tf-limited", s3Loc, "archive.tar.gz")
+		if names := gzipTarNames(a.Body); a.Status != http.StatusOK || !slices.Contains(names, "main.tf") {
+			t.Fatalf("archive %d %v %.300s, want it once the list names its folder", a.Status, names, a.Body)
 		}
 	})
 }

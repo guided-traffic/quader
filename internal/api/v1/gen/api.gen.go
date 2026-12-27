@@ -27599,10 +27599,14 @@ type RemoteSettings struct {
 	// key is not fetched. `{"set": true}` keeps a key only while `url` stays, because the upstream's answers name what the key
 	// fetches (Q-REPO-740), and while the hosts it goes to stay: the SSH key while `knownHosts` names no new host, the S3 key
 	// while no extra host with `sendCredentials` and none that can match a host of Amazon S3 is added, the service account's key
-	// while no extra host that matches `www.googleapis.com` or `storage.googleapis.com` is added (Q-TF-120); otherwise 422
-	// `secret_value_required` at the key, for every writer.
+	// while no extra host that matches `www.googleapis.com` or `storage.googleapis.com` is added (Q-TF-120), and while its
+	// allow-list names no more than the stored one (Q-TF-22300); otherwise 422 `secret_value_required` at the key, for every
+	// writer.
 	Sources *struct {
 		Gcs *struct {
+			// AllowedBuckets What the service account's tokens may read, in the form and with the rules of `s3.allowedBuckets`.
+			AllowedBuckets *[]string `json:"allowedBuckets,omitempty"`
+
 			// ServiceAccountKey The JSON key of a Google service account (type `service_account`, an RSA key, `token_uri`
 			// `https://oauth2.googleapis.com/token` or none), at most 8 KiB. Its tokens, of the scope `devstorage.read_only`, go to
 			// `www.googleapis.com` and `storage.googleapis.com` alone, for `gcs::` locations (Q-TF-107).
@@ -27611,12 +27615,23 @@ type RemoteSettings struct {
 		S3 *struct {
 			AccessKeyId *string `json:"accessKeyId,omitempty"`
 
+			// AllowedBuckets What the key may read: `<bucket>` or `<bucket>/<folder>`, each with everything below it; empty: every object the key can
+			// read. Any other object is asked for without the key, as a public one is (Q-TF-22290). A kept key asks for its value again
+			// when the list names more than the stored one (Q-TF-22300).
+			AllowedBuckets *[]string `json:"allowedBuckets,omitempty"`
+
 			// SecretAccessKey Signs the requests of `s3::` locations (AWS Signature Version 4) to S3's hosts of AWS and to the extra hosts with
 			// `sendCredentials`, over https only (Q-TF-106); every other host gets the request anonymous. Given with
 			// `accessKeyId` or not at all.
 			SecretAccessKey *SecretField `json:"secretAccessKey,omitempty"`
 		} `json:"s3,omitempty"`
 		Ssh *struct {
+			// AllowedRepositories What `privateKey` may read: `<host>[:<port>][/<path>]`, a host `knownHosts` pins (port 22 without one), a folder of it or one
+			// repository, each with everything below it; empty: every repository the key can read. A location elsewhere is refused (502
+			// `terraform_module_source_refused`) unless it brings its own `sshkey` (Q-TF-22290). A kept key asks for its value again when
+			// the list names more than the stored one (Q-TF-22300).
+			AllowedRepositories *[]string `json:"allowedRepositories,omitempty"`
+
 			// KnownHosts The host keys Quader pins, in OpenSSH's known_hosts form: one `<host>[,<host>…] <type> <base64 key>` per line, a host
 			// as a name, an address or `[host]:port`. Hashed names, wildcards, negations, `@cert-authority` and `@revoked` are refused;
 			// at most 100 entries. An SSH host it does not name is not fetched (502 `foreign_host_denied`), and one that shows another

@@ -1,6 +1,8 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, output } from '@angular/core';
 import { FieldProblem } from '../../../api/problem';
 import { fieldMessage, problemsAt } from '../../../shared/field-errors';
+import { GrowArea } from '../../../shared/ui/grow-area';
 import { controlIdOf } from '../settings-schema';
 import { SourceSecret, UpstreamHost, UpstreamSources } from '../upstream-model';
 
@@ -14,6 +16,14 @@ const SECRET_POINTERS: Readonly<Record<SecretName, string>> = {
   s3Secret: '/remote/sources/s3/secretAccessKey',
   gcsKey: '/remote/sources/gcs/serviceAccountKey',
 };
+
+/** The allow-list of a source key (Q-TF-22290): its member of the form, its pointer, and its words. */
+interface AllowList {
+  readonly member: 'sshRepositories' | 's3Buckets' | 'gcsBuckets';
+  readonly pointer: string;
+  readonly label: string;
+  readonly hint: string;
+}
 
 /** A well-known host of module sources: its name, as the product calls itself, and the further hosts a fetch from it goes to. */
 export interface SourceHostChoice {
@@ -124,11 +134,36 @@ export class SourceHosts {
  * Q-TF-107), a detail of Upstream details: the SSH key with the host keys Quader pins, the S3 access key, the Google service account's
  * key. Every key is write-only, as the password is: a stored one is said to be there and is never shown, kept while nothing is typed and
  * removed on request; with another address of the remote each stored one says that it is asked for again (Q-REPO-740). Without any of
- * them a source is fetched anonymously, and an SSH host without a pinned key is not fetched.
+ * them a source is fetched anonymously, and an SSH host without a pinned key is not fetched. Each key has the list of what it may read
+ * below it, empty for no limit (Q-TF-22290).
  */
 @Component({
   selector: 'quader-source-access',
+  imports: [GrowArea, NgTemplateOutlet],
   template: `
+    <ng-template #allowed let-list>
+      @let id = controlId(list.pointer);
+      <div class="field">
+        <label class="field-label" [attr.for]="id">{{ list.label }}</label>
+        <textarea
+          class="area-input key-input list-input"
+          quaderGrow
+          rows="2"
+          spellcheck="false"
+          autocomplete="off"
+          translate="no"
+          [id]="id"
+          [value]="textOf(list)"
+          [attr.aria-invalid]="invalid(list.pointer)"
+          [attr.aria-describedby]="id + '-hint'"
+          (input)="setList(list, $any($event.target).value)"
+        ></textarea>
+        <p class="hint" [id]="id + '-hint'">{{ list.hint }}</p>
+        @for (e of problems(list.pointer); track $index) {
+          <p class="field-error">{{ message(e) }}</p>
+        }
+      </div>
+    </ng-template>
     <div class="field sources" role="group" aria-labelledby="upstream-sources-label" [id]="groupId">
       <span id="upstream-sources-label" class="field-label" i18n="@@upstream.sources">Access to module sources</span>
       <p class="hint" i18n="@@upstream.sources.hint">
@@ -196,6 +231,7 @@ export class SourceHosts {
           <p class="field-error">{{ message(e) }}</p>
         }
       </div>
+      <ng-container [ngTemplateOutlet]="allowed" [ngTemplateOutletContext]="{ $implicit: lists.ssh }" />
 
       <div class="inline-fields s3">
         <div class="field">
@@ -251,6 +287,7 @@ export class SourceHosts {
       <p class="hint" i18n="@@upstream.sources.s3.hint">
         Signs the requests to Amazon S3 and to the further hosts that receive the credential, such as an S3-compatible store.
       </p>
+      <ng-container [ngTemplateOutlet]="allowed" [ngTemplateOutletContext]="{ $implicit: lists.s3 }" />
 
       <div class="field">
         <label class="field-label" for="f-remote-sources-gcs-serviceAccountKey" i18n="@@upstream.sources.gcs-key"
@@ -290,6 +327,7 @@ export class SourceHosts {
           <p class="field-error">{{ message(e) }}</p>
         }
       </div>
+      <ng-container [ngTemplateOutlet]="allowed" [ngTemplateOutletContext]="{ $implicit: lists.gcs }" />
       @for (e of ownProblems(); track $index) {
         <p class="field-error">{{ message(e) }}</p>
       }
@@ -309,6 +347,9 @@ export class SourceHosts {
       font-family: var(--quader-font-mono);
       inline-size: 100%;
       max-inline-size: 40rem;
+    }
+    .list-input {
+      max-inline-size: 28rem;
     }
     .s3 {
       display: flex;
@@ -332,6 +373,27 @@ export class SourceAccess {
   readonly sourcesChange = output<Partial<UpstreamSources>>();
 
   protected readonly groupId = controlIdOf(SOURCES_POINTER);
+  protected readonly controlId = controlIdOf;
+  protected readonly lists: Readonly<Record<'ssh' | 's3' | 'gcs', AllowList>> = {
+    ssh: {
+      member: 'sshRepositories',
+      pointer: '/remote/sources/ssh/allowedRepositories',
+      label: $localize`:@@upstream.sources.ssh-allowed:Repositories the SSH key may read`,
+      hint: $localize`:@@upstream.sources.ssh-allowed.hint:One per line: a host, a folder or a repository, such as git.example.com/platform, with everything below it. Any other repository is refused. Empty: every repository the key can read.`,
+    },
+    s3: {
+      member: 's3Buckets',
+      pointer: '/remote/sources/s3/allowedBuckets',
+      label: $localize`:@@upstream.sources.s3-allowed:Buckets the S3 key may read`,
+      hint: $localize`:@@upstream.sources.s3-allowed.hint:One per line: a bucket or a folder in it, such as acme-modules/network, with everything below it. Anything else is fetched without the key. Empty: every bucket the key can read.`,
+    },
+    gcs: {
+      member: 'gcsBuckets',
+      pointer: '/remote/sources/gcs/allowedBuckets',
+      label: $localize`:@@upstream.sources.gcs-allowed:Buckets the service account may read`,
+      hint: $localize`:@@upstream.sources.gcs-allowed.hint:One per line: a bucket or a folder in it, such as acme-modules/network, with everything below it. Anything else is fetched without the key. Empty: every bucket the account can read.`,
+    },
+  };
   private readonly storedPlaceholder = $localize`:@@upstream.sources.stored:Stored. Leave empty to keep it.`;
   protected readonly askedAgainText = $localize`:@@upstream.sources.address-changed:The address differs from the stored one, so the stored key is not kept for it: type it again to save, or remove it.`;
   protected readonly knownHostsPlaceholder = 'git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA…';
@@ -353,6 +415,14 @@ export class SourceAccess {
 
   protected set(change: Partial<UpstreamSources>): void {
     this.sourcesChange.emit(change);
+  }
+
+  protected textOf(list: AllowList): string {
+    return this.sources()[list.member];
+  }
+
+  protected setList(list: AllowList, text: string): void {
+    this.set({ [list.member]: text });
   }
 
   protected type(name: SecretName, typed: string): void {
