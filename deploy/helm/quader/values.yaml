@@ -399,7 +399,7 @@ malwareScannerClamav:
       memory: 256Mi
       ephemeral-storage: 256Mi
     limits:
-      memory: 1Gi                       # measured: 31 MiB at rest; the unpacking's decoders hold at most about 400 MiB per slot (R-MAL-007)
+      memory: 1536Mi                    # checked: 64 MiB and 576 MiB for each of config.malware.scanner.slots, the most the unpacking of one artifact holds (R-MAL-007), must fit config.runtime.memory_limit_ratio × this: 1216 of 1305 MiB with two slots; the other 231 MiB are above the Go limit
   clamd:
     resources:
       requests:

@@ -1,10 +1,12 @@
 package app
 
 import (
+	"log/slog"
 	"math"
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -90,6 +92,45 @@ func TestMemoryLimit(t *testing.T) {
 		}
 		if left, short, _ := ownMemoryLeft(int64(ratio * (384 << 20))); short || left != 68451041 {
 			t.Errorf("384 MiB: %d left, short %t", left, short)
+		}
+	})
+	t.Run("R-HA-068 a malware scanner whose limit does not hold its slots says so at its start", func(t *testing.T) {
+		for name, c := range map[string]struct {
+			limit, ratio string
+			slots        int
+			kind         string
+			want         bool
+		}{
+			"the chart's defaults":  {"1536MiB", "0.85", 2, config.ScannerKindClamav, false},
+			"a slot more":           {"1536MiB", "0.85", 3, config.ScannerKindClamav, true},
+			"a lower limit":         {"1GiB", "0.85", 2, config.ScannerKindClamav, true},
+			"the least for two":     {"1431MiB", "0.85", 2, config.ScannerKindClamav, false},
+			"another ratio":         {"1536MiB", "0.7", 2, config.ScannerKindClamav, true},
+			"no known limit":        {"0", "0.85", 2, config.ScannerKindClamav, false},
+			"another kind's limits": {"256MiB", "0.85", 2, config.ScannerKindFreshclam, false},
+		} {
+			debug.SetMemoryLimit(math.MaxInt64)
+			var log strings.Builder
+			a := &App{cfg: &config.Config{}, log: slog.New(slog.NewJSONHandler(&log, nil))}
+			a.id.Role, a.cfg.Process.ScannerKind, a.cfg.Malware.Scanner.Slots = config.RoleScanner, c.kind, c.slots
+			var size config.ByteSize
+			if err := size.UnmarshalText([]byte(c.limit)); err != nil {
+				t.Fatal(err)
+			}
+			ratio, err := strconv.ParseFloat(c.ratio, 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			a.cfg.Runtime = config.Runtime{MemoryLimitRatio: ratio, MemoryLimitBytes: size}
+			if g := a.startMemoryGuard(t.Context()); g != nil {
+				t.Fatalf("%s: a scanner has a memory guard", name)
+			}
+			if got := strings.Contains(log.String(), `"level":"ERROR"`); got != c.want {
+				t.Errorf("%s: the log %s", name, log.String())
+			}
+			if name == "a lower limit" && (!strings.Contains(log.String(), `"need_bytes":1275068416`) || !strings.Contains(log.String(), `"least_memory_limit_bytes":1500080490`)) {
+				t.Errorf("%s: the log %s", name, log.String())
+			}
 		}
 	})
 	t.Run("R-ARCH-005 a request may hold the download buffer, the object store's receive window and the overhead", func(t *testing.T) {

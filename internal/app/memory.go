@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/malware/unpack"
 )
 
 // requestOverhead is what a request holds besides a download's buffer and the
@@ -152,6 +153,23 @@ func (a *App) kernelReadFailed() func(error) {
 	}
 }
 
+// scannerMemory is what a malware scanner needs of the Go limit: its own memory and, for each slot, what the walk of one artifact may hold
+// at its bounds (R-HA-068, Q-HA-19320). The chart refuses a limit below it (deploy/helm/quader/templates/_malware.tpl).
+func scannerMemory(slots int) int64 { return replicaOwnBytes + int64(slots)*unpack.MaxMemory }
+
+// checkScannerMemory says at the start of a malware scanner that its limit does not hold its slots, where no chart refused it. The scanner
+// starts all the same: only content near the walk's bounds needs that much.
+func (a *App) checkScannerMemory(limit int64) {
+	slots := a.cfg.Malware.Scanner.Slots
+	need := scannerMemory(slots)
+	if !a.isMalwareScanner() || limit <= 0 || limit >= need {
+		return
+	}
+	a.log.Error("the memory limit does not hold what the malware scanner's slots may use at the bounds of the unpacking; raise the container's memory limit and runtime.memory_limit_bytes with it, or lower malware.scanner.slots",
+		"component", unitMalwareScannerClamav, "need_bytes", need, "go_memory_limit_bytes", limit, "slots", slots, "slot_bytes", int64(unpack.MaxMemory),
+		"least_memory_limit_bytes", int64(math.Ceil(float64(need)/a.cfg.Runtime.MemoryLimitRatio)))
+}
+
 // startMemoryGuard sets the Go memory limit and, on a process with client
 // listeners, starts the guard of R-ARCH-005 step 4 that every endpoint's chain
 // shares. Without a known limit the guard is nil and admits everything.
@@ -161,6 +179,7 @@ func (a *App) startMemoryGuard(ctx context.Context) *httpserver.MemoryGuard {
 		if limit > 0 {
 			a.log.Info("memory limit", "go_memory_limit_bytes", limit, "source", source)
 		}
+		a.checkScannerMemory(limit)
 		return nil
 	}
 	per, budgets := requestMemory(a.cfg), cacheBudgets(a.cfg)

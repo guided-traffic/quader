@@ -4,10 +4,12 @@ package chart_test
 
 import (
 	"bufio"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -34,6 +36,39 @@ func TestR_HA_068_TheComposeSetupRunsTheChartsClamdConf(t *testing.T) {
 	chart := confLines(str(find(docs, "ConfigMap", "quader-clamd"), "data", "clamd.conf"))
 	if got := composeConf(t, "clamd.conf"); !slices.Equal(got, chart) {
 		t.Fatalf("deploy/compose/clamd.conf is not the chart's clamd.conf:\ncompose: %q\nchart:   %q", got, chart)
+	}
+}
+
+// TestR_HA_068_TheOtherSetupsGiveTheMalwareScannerTheChartsMemory: where no chart checks it, the malware scanner's own container runs with
+// the limit the chart gives it by default, and is told the same number: in the Compose setup and in the UI profile.
+func TestR_HA_068_TheOtherSetupsGiveTheMalwareScannerTheChartsMemory(t *testing.T) {
+	t.Parallel()
+	_, docs := render(t, required())
+	limit := str(container(malwarePod(t, docs), "quader"), "resources", "limits", "memory")
+	mib, err := strconv.Atoi(strings.TrimSuffix(limit, "Mi"))
+	if err != nil {
+		t.Fatalf("the chart's limit %q", limit)
+	}
+	var compose map[string]any
+	b, err := os.ReadFile(filepath.Join(repoRoot, "deploy", "compose", "compose.yaml"))
+	if err == nil {
+		err = yaml.Unmarshal(b, &compose)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := at(compose, "services", "malware-scanner-clamav")
+	if got := []string{str(svc, "mem_limit"), str(svc, "environment", "QUADER_RUNTIME_MEMORY_LIMIT_BYTES")}; got[0] != fmt.Sprintf("%dm", mib) || got[1] != strconv.Itoa(mib<<20) {
+		t.Errorf("deploy/compose/compose.yaml gives the malware scanner %v, the chart %s", got, limit)
+	}
+	b, err = os.ReadFile(filepath.Join(repoRoot, "deploy", "ui-dev", "malware.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{fmt.Sprintf(`"$scanner-quader" "${secure[@]}" --memory %dm `, mib), fmt.Sprintf("QUADER_RUNTIME_MEMORY_LIMIT_BYTES=%d ", mib<<20)} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("deploy/ui-dev/malware.sh lacks %q, the chart's %s", want, limit)
+		}
 	}
 }
 

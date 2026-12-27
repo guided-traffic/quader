@@ -1600,8 +1600,8 @@ its signature database in memory and answers many scans.
   (R-MAL-007, R-MAL-008).
 - The scanner loads the database in use from a route of the scan listener that admits its certificate name, before it is ready.
 
-**Consequences.** The image scanning's role and links are reused; a fourth image is pinned; about 5 GiB of memory limits by default (6 GiB since
-[Q-ARCH-7330](spec/architecture.md#q-arch-7330--a-conda-package-and-the-malware-walk-are-read-with-a-window-of-up-to-128-mib)). A
+**Consequences.** The image scanning's role and links are reused; a fourth image is pinned; about 5 GiB of memory limits by default (7 GiB since
+[Q-HA-19320](spec/ha-and-helm.md#q-ha-19320--the-malware-scanners-memory-limit-holds-its-slots-at-the-bounds-of-the-walk)). A
 taken-over `clamd` reaches the artifacts its pod scans at the same time (H-1105).
 
 **Alternatives considered.** `clamd` beside the image analysis; `clamscan` per call; `libclamav` through cgo; each format's route with a
@@ -18417,7 +18417,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-2670](spec/architecture.md#q-arch-2670--one-writer-keeps-terminal-controls-out-of-what-the-administration-and-backup-commands-print) | One writer keeps terminal controls out of what the administration and backup commands print | Decided by the development agent on 2026-12-25 (package SRL-TERMINAL-1, finding SR-160) | (a), and (b) as well where a foreign name is printed, because a newline in it would forge a line ([Q-BAK-900](spec/backup-and-restore.md#q-bak-900--a-foreign-name-is-quoted-where-it-is-printed-and-a-manifest-names-only-the-files-a-backup-writes)). | — |
 | [Q-ARCH-4300](spec/architecture.md#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format) | What a tar reader streams is held to the ratio of the archive, in every format | Decided by the development agent on 2026-12-25 (package SRF-RATIO-2) | (a) The reader's rule: `Stream` holds the archive's ratio for every format, `PassBounds` sets bounds only | — |
 | [Q-ARCH-5540](spec/architecture.md#q-arch-5540--the-images-web-stage-builds-the-bundle-as-the-job-that-gates-the-release) | The image's web stage builds the bundle as the job that gates the release | Decided by the development agent on 2026-12-25 | (e). | — |
-| [Q-ARCH-7330](spec/architecture.md#q-arch-7330--a-conda-package-and-the-malware-walk-are-read-with-a-window-of-up-to-128-mib) | A conda package and the malware walk are read with a window of up to 128 MiB | Decided by the development agent on 2026-12-25 | (a) Conda's package reader and the malware walk together, at 128 MiB; (a) Conda's package reader and the malware walk together, at 128 MiB | [ADR-221](#adr-221--the-malware-scanner-is-a-kind-of-the-role-scanner-with-clamd-beside-it-and-reads-one-blob-by-its-digest) |
+| [Q-ARCH-7330](spec/architecture.md#q-arch-7330--a-conda-package-and-the-malware-walk-are-read-with-a-window-of-up-to-128-mib) | A conda package and the malware walk are read with a window of up to 128 MiB | Decided by the development agent on 2026-12-25 | (a) Conda's package reader and the malware walk together, at 128 MiB; (a) Conda's package reader and the malware walk together, at 128 MiB | — |
 | [Q-ARCH-7331](spec/architecture.md#q-arch-7331--the-shared-zip-reader-refuses-a-member-with-two-sizes) | The shared zip reader refuses a member with two sizes | Decided by the development agent on 2026-12-25 | (a) The shared zip reader compares the sizes | — |
 | [Q-ARCH-10760](spec/architecture.md#q-arch-10760--a-listener-admits-client-certificates-by-host-patterns-on-their-dns-names) | A listener admits client certificates by host patterns on their DNS names | Decided by the development agent on 2026-12-26 | (a) Host patterns on the certificate's DNS names, a key of the listener's TLS block beside the CA | — |
 | [Q-ARCH-10761](spec/architecture.md#q-arch-10761--a-loaded-revocation-list-stays-in-use-until-a-newer-one-loads) | A loaded revocation list stays in use until a newer one loads | Decided by the development agent on 2026-12-26 | (a) Keep it, with a gauge and an alert | — |
@@ -20785,10 +20785,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-321 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+322 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 321 questions</summary>
+<summary>Q-HA: 322 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21113,6 +21113,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-4960](spec/ha-and-helm.md#q-ha-4960--a-replica-leaves-its-service-after-two-failed-readiness-probes-in-a-row) | A replica leaves its Service after two failed readiness probes in a row | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-HA-8270](spec/ha-and-helm.md#q-ha-8270--the-two-largest-model-checks-count-in-a-workers-memory) | The two largest model checks count in a worker's memory | Decided by the development agent on 2026-12-25 in building package SRF-MODELHEAVYCOUNT-1 | (b). | — |
 | [Q-HA-12860](spec/ha-and-helm.md#q-ha-12860--a-call-under-a-slow-valkey-is-held-to-command_timeout-by-the-time-the-process-ran) | A call under a slow Valkey is held to `command_timeout` by the time the process ran | Decided by the development agent on 2026-12-26 | (b). | — |
+| [Q-HA-19320](spec/ha-and-helm.md#q-ha-19320--the-malware-scanners-memory-limit-holds-its-slots-at-the-bounds-of-the-walk) | The malware scanner's memory limit holds its slots at the bounds of the walk | Decided by the development agent on 2026-12-27 in building package SRF-SCANMEMPEAK-1 | (a) One figure per slot from the walk's bounds, a default limit that holds the default slots, and a chart that refuses a limit its slots do not fit; (b) Two windows instead of three | [ADR-221](#adr-221--the-malware-scanner-is-a-kind-of-the-role-scanner-with-clamd-beside-it-and-reads-one-blob-by-its-digest) |
 
 </details>
 
@@ -21559,10 +21560,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-167 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+168 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 167 questions</summary>
+<summary>Q-MAL: 168 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21733,6 +21734,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-32970](spec/malware-scanning.md#q-mal-32970--the-first-headers-checksum-tells-a-tar) | The first header's checksum tells a tar | Decided by the development agent on 2026-12-27 in building package GAP-24 | (b) By the letters and the header's checksum | — |
 | [Q-MAL-39080](spec/malware-scanning.md#q-mal-39080--a-zips-member-is-opened-where-clamav-cannot-read-it) | A zip's member is opened where ClamAV cannot read it | Decided by the development agent on 2026-12-27 in building package GAP-25 | (b) What ClamAV cannot read: `ar`, zstd, lz4, lzip and `compress`, stored or deflated; (d) Handed on as it is, as any file inside the artifact ([Q-MAL-26930](spec/malware-scanning.md#q-mal-26930--a-broken-file-inside-an-artifact-is-checked-as-the-file-it-is)); but a stored zstd stream of the zip the blob is ends the check | — |
 | [Q-MAL-39090](spec/malware-scanning.md#q-mal-39090--cpio-archives-and-lz4-lzip-and-compress-streams-are-opened) | Cpio archives and lz4, lzip and compress streams are opened | Decided by the development agent on 2026-12-27 in building package GAP-25 | (a) in all three. | — |
+| [Q-MAL-45550](spec/malware-scanning.md#q-mal-45550--what-is-noted-for-a-further-read-is-bounded) | What is noted for a further read is bounded | Decided by the development agent on 2026-12-27 in building package SRF-SCANMEMPEAK-1 | (a) At most 65,536 parts, each part around a noted one counted too; more are `max_entries` | — |
 
 </details>
 

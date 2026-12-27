@@ -632,7 +632,9 @@ leaves their text to them.
   no TLS pair, no CA and no configuration file of Quader. None of the shared `extraVolumes`, `extraEnv`, `sidecars` and the like reach the
   pod; `malwareScannerClamav.extraEnv` is its own.
 - **Resources** ([Q-HA-361](#q-ha-361--the-malware-scanners-default-size)): the quader container requests 250m CPU and 256 MiB with a memory
-  limit of 1 GiB ([Q-ARCH-7330](architecture.md#q-arch-7330--a-conda-package-and-the-malware-walk-are-read-with-a-window-of-up-to-128-mib)); `clamd` requests 500m CPU and 1280 MiB with a memory limit of 2 GiB (measured: 1.0 GiB resident with ClamAV's whole
+  limit of 1536 MiB, which holds every slot at the bounds of the unpacking
+  ([Q-HA-19320](#q-ha-19320--the-malware-scanners-memory-limit-holds-its-slots-at-the-bounds-of-the-walk)): 85 % of it is the Go limit, 1,305 MiB,
+  194 MiB above the 1,111 MiB that two slots at 540 MiB and the replica at rest (31 MiB) hold, and 231 MiB lie between the Go limit and the container's. `clamd` requests 500m CPU and 1280 MiB with a memory limit of 2 GiB (measured: 1.0 GiB resident with ClamAV's whole
   database, no second copy during a reload, since `ConcurrentDatabaseReload` is off); an installation that raises `slots` or `scan_timeout` gives it more. No CPU limit. The sizing profiles of R-HA-050 size
   the pods and their count.
 - **Replicas and placement**: 2 replicas (at least 2 with `highAvailability.enforce`), a PodDisruptionBudget with `maxUnavailable: 1`, the
@@ -669,7 +671,9 @@ leaves their text to them.
   `signatures.anchors` (R-SIG-018) render into `config.signatures.anchors`; material from a `<member>From.configMapKeyRef` is mounted
   read-only into the migration Job alone ([Q-SIG-122](signatures.md#q-sig-122--anchors-of-the-configuration-are-a-map-and-their-material-a-mounted-file)).
 - **Chart checks** (R-HA-029): `clamd-tmp`'s size at least `slots × (max_file_size + max_scan_size)`, the failure naming the three values;
-  `clamd`'s memory limit at least 1.5 GiB; `malwareScannerClamav.replicaCount` at least 1.
+  `clamd`'s memory limit at least 1.5 GiB; the quader container's, where one is set, such that `config.runtime.memory_limit_ratio` × the limit
+  holds 64 MiB and 576 MiB for each of `config.malware.scanner.slots`, the failure naming both values and the least limit, without a switch
+  (Q-HA-19320; without the chart the malware scanner logs an error at its start and runs); `malwareScannerClamav.replicaCount` at least 1.
 
 Acceptance criteria:
 
@@ -678,6 +682,8 @@ Acceptance criteria:
   `quader`, none in `clamd`; `clamd.conf` holds `LocalSocket`, no `TCPSocket`, `AlertExceedsMax yes`, `ConcurrentDatabaseReload no` and a `ReadTimeout` a minute above `MaxScanTime`; the
   policy admits `:8080` from the worker pool that claims `malware` only; the Service `quader-malware-scanner-clamav-pods` is headless and publishes no address of a
   pod that is not ready, and no Service `quader-malware-scanner-clamav` renders; with `config.malware.enabled: false` nothing of it renders.
+- Chart test: three slots at the default limit and two at 1430Mi do not render, and do at the limit the failure names; the Compose setup and
+  the UI profile give the container the chart's default (`TestR_HA_068_TheOtherSetupsGiveTheMalwareScannerTheChartsMemory`).
 
 ### R-HA-069 · The updater Deployment `malware-updater-freshclam`
 Priority: **P1** · Covers: quader-only
@@ -5114,7 +5120,7 @@ malwareScannerClamav:
       memory: 256Mi
       ephemeral-storage: 256Mi
     limits:
-      memory: 1Gi                       # measured: 31 MiB at rest; the unpacking's decoders hold at most about 400 MiB per slot (R-MAL-007)
+      memory: 1536Mi                    # checked: 64 MiB and 576 MiB for each of config.malware.scanner.slots, the most the unpacking of one artifact holds (R-MAL-007), must fit config.runtime.memory_limit_ratio × this: 1216 of 1305 MiB with two slots; the other 231 MiB are above the Go limit
   clamd:
     resources:
       requests:
@@ -13099,7 +13105,7 @@ measured on 2026-11-21 (below) and the request of `clamd` lowered to them.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) 2 replicas of 2 slots; `clamd` 1.5 GiB requested, 2 GiB limit, no concurrent reload; 8 GiB of temporary space (chosen) | About 5 GiB of memory limits (6 GiB since [Q-ARCH-7330](architecture.md#q-arch-7330--a-conda-package-and-the-malware-walk-are-read-with-a-window-of-up-to-128-mib)) | Survives a drain and a node; four calls at a time, one kept for a waiting download | Memory that a small installation pays even when it stores little |
+| (a) 2 replicas of 2 slots; `clamd` 1.5 GiB requested, 2 GiB limit, no concurrent reload; 8 GiB of temporary space (chosen) | About 5 GiB of memory limits (7 GiB since [Q-HA-19320](#q-ha-19320--the-malware-scanners-memory-limit-holds-its-slots-at-the-bounds-of-the-walk)) | Survives a drain and a node; four calls at a time, one kept for a waiting download | Memory that a small installation pays even when it stores little |
 | (b) 1 replica | Half | Cheaper | A drain stops every scan, and under the switch every new download |
 | (c) Concurrent reload on | Scans go on during a reload | No pause | Twice the memory at each reload |
 
@@ -15908,3 +15914,42 @@ held without a cluster by
 [architecture.md](architecture.md#q-arch-1394--a-tail-or-a-median-of-an-integration-test-is-enforced-with-the-switch-and-a-push-checks-the-mechanism)
 Q-ARCH-1394. Code: [testenv/latency.go](../../test/integration/testenv/latency.go). Tests: `TestR_HA_057_SlowValkeyBoundsEachRequest`,
 `TestR_ARCH_027_AStallIsNoTimeOfACall` (unit).
+
+### Q-HA-19320 · The malware scanner's memory limit holds its slots at the bounds of the walk
+
+Status: **Decided by the development agent on 2026-12-27** in building package SRF-SCANMEMPEAK-1 — selected from the options below; it stands
+until the owner objects. It amends the limit of
+[Q-ARCH-7330](architecture.md#q-arch-7330--a-conda-package-and-the-malware-walk-are-read-with-a-window-of-up-to-128-mib).
+
+Context: the malware scanner's own container had a limit of 1 GiB for two slots, sized by the windows of the open streams. The other things a
+walk holds at its bounds were not counted, and nothing tied `config.malware.scanner.slots` to the limit.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One figure per slot from the walk's bounds, a default limit that holds the default slots, and a chart that refuses a limit its slots do not fit (chosen) | Every artifact within the bounds is read whatever the pod's size; the limit reserves nothing, the request stays | 512 MiB more of limit per replica, which a quota on limits counts |
+| (b) Two windows instead of three | No pod grows | A compressed file in a compressed package in a compressed layer is not checkable |
+| (c) The bounds follow the limit and the slots | Any size of pod | The same artifact is `clean` in one installation and not checkable in another |
+| (d) The walks take turns by a budget of the process | Any number of slots in a small pod | A walk that waits out its time spends an attempt; at the default never used |
+
+| The default | For | Against |
+|---|---|---|
+| (a) 1280Mi | 256 MiB less | Holds 512 MiB per slot; the bounds add up to 540 |
+| (b) 1536Mi (chosen) | Holds two slots at 576 MiB, 1,216 of 1,305 MiB of heap | 512 MiB more than before |
+
+**No switch.** The worker's check has one ([Q-HA-584](#q-ha-584--the-chart-refuses-more-slots-than-a-workers-memory-holds)) because its figures
+are measured peaks of ordinary work. This one is a bound of the code: whoever is short of memory lowers the slots or adds replicas. **The
+binary says it and starts**, one line at level error with the need and the least limit, for an installation no chart rendered.
+
+**Choice:** (a) and (b). What was missing is the link more than the memory: `unpack.MaxMemory` stands beside the bounds, a test holds it to
+them and to the template, and the chart, the binary, the Compose setup and the UI profile follow it. Measured on 2026-12-27 in a container on
+Docker (`linux/arm64`), both slots at every bound of the table of R-MAL-007 at once [V]:
+
+| Limit | Go limit | Live heap, peak | The container's peak (the cgroup's `memory.peak`, page cache included) | Resident set, peak |
+|---|---|---|---|---|
+| 1536Mi, the default | 1,305 MiB | 1,053 MiB | 1,324 MiB | 1,312 MiB |
+| 1431Mi, the least the check allows for two slots | 1,216 MiB | 1,053 MiB | 1,236 MiB | 1,224 MiB |
+
+Neither was ended. One slot alone, without a limit that presses, held 519 MiB of live heap.
+
+**Applied in the spec:** R-HA-068, [malware-scanning.md](malware-scanning.md) R-MAL-007 and R-MAL-027. Tests:
+`TestR_MAL_007_OneFigureHoldsWhatAWalkMayHold`, `TestR_HA_068_TheMalwareScannerAndClamd`, `TestMemoryLimit`.

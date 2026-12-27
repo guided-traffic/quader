@@ -7632,3 +7632,19 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: the rule is the files layer's; Helm stands for the formats that fetch and npm
 for those whose names are checked.
+
+## 376. What the memory of the malware scanner's slots adds (SRF-SCANMEMPEAK-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/unpack` | `TestR_MAL_007_OneFigureHoldsWhatAWalkMayHold` | under 0.01 s | none: a sum of constants, one template read | none measurable |
+| Unit, `internal/malware/unpack` | `TestR_MAL_008_ThePartsNotedForAFurtherReadAreBounded` (six cases) | under 0.01 s | archives of up to 65 KiB, built by the test | none measurable |
+| Unit, `internal/app` | one subtest of `TestMemoryLimit` (seven cases) | under 0.01 s | none | none measurable |
+| Chart, `test/chart` | five renders in the checks of `TestR_HA_068_TheMalwareScannerAndClamd`, one in `TestR_HA_068_TheOtherSetupsGiveTheMalwareScannerTheChartsMemory` | 0.5 s together | none | the same in the job that runs `test/chart` |
+
+No client, no integration and no end-to-end case. With 25 formats nothing grows: the walk is the same for every format. The runs for memory
+(two slots at the bounds of the walk in a container, about 3 and 4 minutes) were measurements, run once
+([Q-HA-19320](../spec/ha-and-helm.md#q-ha-19320--the-malware-scanners-memory-limit-holds-its-slots-at-the-bounds-of-the-walk)), as was the
+survey of real files ([Q-MAL-45550](../spec/malware-scanning.md#q-mal-45550--what-is-noted-for-a-further-read-is-bounded)).

@@ -21287,7 +21287,8 @@ whose three info files is a hard link has it.
 ### Q-ARCH-7330 · A conda package and the malware walk are read with a window of up to 128 MiB
 
 Status: **Decided by the development agent on 2026-12-25** (package SRF-CONDAWINDOW-1) — selected from the options below; it stands until
-the owner objects. It amends the bound of Q-ARCH-1598 for two of its readers. Built: `untrusted.MaxNeededWindow`, taken by `infoMember` of
+the owner objects. It amends the bound of Q-ARCH-1598 for two of its readers; the pod's limit is
+[Q-HA-19320](ha-and-helm.md#q-ha-19320--the-malware-scanners-memory-limit-holds-its-slots-at-the-bounds-of-the-walk)'s since 2026-12-27. Built: `untrusted.MaxNeededWindow`, taken by `infoMember` of
 [package.go](../../internal/formats/conda/condapkg/package.go) and by [unpack.go](../../internal/malware/unpack/unpack.go); the memory limit
 of the chart's `malwareScannerClamav`. Tests: `TestR_CONDA_004_ALargeInfoIsRead`,
 `TestR_MAL_008_ContentThatNeedsMoreThanMaxWindowIsUnreadable`, `TestR_HA_068_*`.

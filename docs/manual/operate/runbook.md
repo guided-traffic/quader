@@ -128,7 +128,7 @@ The backup alerts exist only with `backup.enabled: true`.
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
 | `QuaderMalwareFound` | W | A stored file holds malware; its downloads are refused | **Security audit › Malware** ([the finds](../security/malware-scanning.md#the-finds)) |
-| `QuaderMalwareBacklog` | W | A file has waited over an hour for its scan | More replicas of `malware-scanner-clamav` or `config.malware.scanner.slots` |
+| `QuaderMalwareBacklog` | W | A file waits over an hour for scanning | More `malware-scanner-clamav` replicas, or more `config.malware.scanner.slots` and memory |
 | `QuaderMalwareScannerUnavailable` | C | The scan controller reached no scanner for 15 minutes | The scanner pods and their `/readyz?verbose=1` |
 | `QuaderMalwareChecksOverdue` | W | Checks have been overdue for six hours | The capacity on **Settings › Malware scanning** |
 | `QuaderMalwareDatabaseStale` | W | The signature database is older than `malware.database.stale_after` | `malware-updater-freshclam` and its egress ([Signature updates](../security/malware-scanning.md#signature-updates)) |

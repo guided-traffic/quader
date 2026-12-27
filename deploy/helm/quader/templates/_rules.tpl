@@ -309,7 +309,7 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
     severity: warning
   annotations:
     summary: Malware checks have been due longer than the rescan settings allow; the scanning falls behind.
-    description: Verdicts whose scan pressure reached the cycle stay unscanned past overdue_after for six hours (R-MAL-037, R-MAL-038). The scanners do not keep up with what presses; compare the scan controller's capacity and the seconds its slots were held within the hour on Admin area, Settings, Malware scanning, then raise malwareScannerClamav's replicas or config.malware.scanner.slots, or stretch the rescan settings.
+    description: Verdicts whose scan pressure reached the cycle stay unscanned past overdue_after for six hours (R-MAL-037, R-MAL-038). The scanners do not keep up with what presses; compare the scan controller's capacity and the seconds its slots were held within the hour on Admin area, Settings, Malware scanning, then raise malwareScannerClamav's replicas, or config.malware.scanner.slots with malwareScannerClamav.resources.limits.memory, which has to hold them, or stretch the rescan settings.
 - alert: QuaderMalwareBacklog
   expr: max(quader_malware_oldest_pending_seconds{ {{ $ns }} }) > 3600
   for: 15m
@@ -317,7 +317,7 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
     severity: warning
   annotations:
     summary: A stored file has waited more than an hour for its malware scan.
-    description: The malware scanners do not keep up with what is stored, or calls are put off (R-MAL-004, R-MAL-026). quader_malware_backlog shows the due rows by lane; raise malwareScannerClamav.replicaCount or config.malware.scanner.slots, or look at the codes of quader_malware_scans_total.
+    description: The malware scanners do not keep up with what is stored, or calls are put off (R-MAL-004, R-MAL-026). quader_malware_backlog shows the due rows by lane; raise malwareScannerClamav.replicaCount, or config.malware.scanner.slots with malwareScannerClamav.resources.limits.memory, which has to hold them, or look at the codes of quader_malware_scans_total.
 {{- end }}
 {{- if include "quader.signaturesOn" . }}
 - alert: QuaderSignatureInvalid
