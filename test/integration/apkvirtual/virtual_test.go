@@ -7,6 +7,7 @@ import (
 	"crypto"
 	"crypto/rsa"
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"net/http"
 	"slices"
@@ -19,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/apktest"
 	"github.com/guided-traffic/quader/test/apkstub"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // indexes reads both indexes of a directory of a repository; verify reports whether the key verifies both.
@@ -79,8 +81,8 @@ func (e *env) stubKey() *rsa.PublicKey {
 // reach the local member; both indexes of v3.25/main/x86_64 list the local's packages and the remote's, verify with the virtual
 // repository's key and with no member's, list libfoo 1.0-r0 of both members once with the local's identity, and leave out the remote's
 // libbar 1.0-r0, whose name the local claims, though it is higher than the local's 0.9-r0; each package is served from the member whose
-// entry won, also to a caller whose grants name the package and no index; the remote's directory the local lacks is its index signed again, its index member byte for byte; on an endpoint whose rule
-// exposes libfoo, tool and tool-doc and that fills no cache, the merge lists libfoo 1.0-r0 and the remote's stored tool 2.0-r0, not
+// entry won, to a caller whose grants name packages from a member they may read it in, without a request for an index; the remote's directory
+// the local lacks is its index signed again, its index member byte for byte; on an endpoint whose rule exposes libfoo, tool and tool-doc and that fills no cache, the merge lists libfoo 1.0-r0 and the remote's stored tool 2.0-r0, not
 // tool-doc 2.0-r0, which its index lists but it never stored, signed with the virtual repository's key (R-APK-025); the virtual
 // repository's index state and reindex answer 422 not_applicable (Q-REPO-682). One installation,
 // the stub's four packages and three of about 600 bytes built here, two keys of 2048 bits.
@@ -157,13 +159,48 @@ func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t 
 
 	t.Run("R-APK-019 a caller whose grants name packages reads those packages' files", func(t *testing.T) {
 		e := e.at(t)
-		for p, want := range map[string]int{
-			dir + "/libfoo-1.0-r0.apk": http.StatusOK, apkstub.CommunityDir + "/tool-2.0-r0.apk": http.StatusOK,
-			dir + "/mine-1.0-r0.apk": http.StatusNotFound, dir + "/APKINDEX.tar.gz": http.StatusNotFound,
-		} {
-			if a := e.st.Do(e.r, http.MethodGet, "/api/apk/"+project+"/"+virtual+"/"+p, e.packages, nil); a.Status != want {
+		read := func(token, repo, p string) testenv.Answer {
+			return e.st.Do(e.r, http.MethodGet, "/api/apk/"+project+"/"+repo+"/"+p, token, nil)
+		}
+		for p, want := range map[string]int{dir + "/libfoo-1.0-r0.apk": http.StatusOK, dir + "/APKINDEX.tar.gz": http.StatusNotFound} {
+			if a := read(e.packages, virtual, p); a.Status != want {
 				t.Errorf("%s = %d %s, want %d", p, a.Status, a.Body, want)
 			}
+		}
+		// A package the caller may not read answers as one no member holds (R-AUTHZ-009 rule 8).
+		sentence := func(version string) (int, string) {
+			t.Helper()
+			a := read(e.packages, virtual, dir+"/mine-"+version+".apk")
+			var body struct{ Code, Detail string }
+			if err := json.Unmarshal(a.Body, &body); err != nil {
+				t.Fatalf("%s: %v", a.Body, err)
+			}
+			return a.Status, body.Code + ": " + body.Detail
+		}
+		held, heldSays := sentence("1.0-r0")
+		if missing, says := sentence("9.0-r0"); held != http.StatusNotFound || missing != held || says != heldSays {
+			t.Errorf("a held package = %d %q, a missing one = %d %q, want one 404", held, heldSays, missing, says)
+		}
+		// Both members hold libfoo; the caller may read it in the second alone (R-REPO-019 step 4).
+		if a := read(e.perMember, virtual, dir+"/libfoo-1.0-r0.apk"); a.Status != http.StatusOK || a.Header.Get("Quader-Resolved-From") != project+"/"+remote {
+			t.Errorf("libfoo for a caller who reads it in the remote alone = %d from %q", a.Status, a.Header.Get("Quader-Resolved-From"))
+		}
+		// The directory's index is not stored yet: this caller makes the remote fetch it neither directly nor through the virtual repository
+		// (Q-APK-29940). Once a caller who reads the index did, the package is fetched alone.
+		tool, index := apkstub.CommunityDir+"/tool-2.0-r0.apk", apkstub.CommunityDir+"/APKINDEX.tar.gz"
+		e.stub.ResetCounts()
+		direct, through := read(e.packages, remote, tool), read(e.packages, virtual, tool)
+		if n := e.stub.Counts().Total(); n != 0 || direct.Status == http.StatusOK || through.Status != http.StatusNotFound {
+			t.Errorf("with no stored index: %d at the remote, %d through the virtual repository after %d requests to the upstream, want 404 after none",
+				direct.Status, through.Status, n)
+		}
+		if a := e.get(virtual, index); a.Status != http.StatusOK {
+			t.Fatalf("%s = %d %s", index, a.Status, a.Body)
+		}
+		e.stub.ResetCounts()
+		a := read(e.packages, virtual, tool)
+		if n := e.stub.Counts(); a.Status != http.StatusOK || n.Total() != 1 || n.Requests(http.MethodGet, "/"+tool) != 1 {
+			t.Errorf("with the index stored: %d after %+v, want the package after one request for it", a.Status, n.Entries)
 		}
 	})
 

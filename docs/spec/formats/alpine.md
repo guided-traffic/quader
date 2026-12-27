@@ -843,9 +843,14 @@ Built (2026-12-17, package APK-5): `serveVirtualPackage` of [virtual.go](../../.
 
 - **A package** `<path>/<arch>/<file>` is served from the member whose entry the merge of its directory kept (R-APK-018), so its identity
   is the one the client checks, and only when the package's own plan admits that member for the caller; the answer names the member in
-  `Quader-Resolved-From`. A package no merged entry names answers `404`. A caller whose grants name packages reads no index: for a package
-  the merge of the members whose index they may read does not name, the merge over the members they may read anywhere names the member, and
-  the package's own plan decides as before (`widerMerge`). A HEAD of a remote member's package is its probe (R-REPO-065).
+  `Quader-Resolved-From`. A HEAD of a remote member's package is its probe (R-REPO-065).
+- **A caller whose grants name packages** reads no index. Where the merge of the indexes the caller may read names no member of the package's
+  plan, a second merge over that plan's members does (`packageMember`): a member the caller may not read the package in is passed over, and
+  the next one that holds it serves it (R-REPO-019 step 4). A remote member's index is then read as it is stored
+  ([Q-APK-29940](#q-apk-29940--a-remote-member-fetches-its-index-only-for-a-caller-who-may-read-the-index)).
+- **Not found:** a package no member of its plan lists answers `404` with the plan's sentence, the same whether a member the caller may not
+  read it in holds it or none does (R-AUTHZ-009 rule 8), and so does a listed version the member has not stored and the caller may not fill.
+  For a caller who may not read the index, a remote member lists no package of a directory whose index nobody has read yet.
 - **Claims** (R-REPO-023): a local member's package name keeps every remote member's packages of that name out of the merge, so an
   upstream cannot shadow an internal package by a higher version (the dependency-confusion rule).
 - **Uploads** go to the deploy target (R-REPO-021), as R-APK-013. A name's first version is checked against the remote members
@@ -857,9 +862,13 @@ Built (2026-12-17, package APK-5): `serveVirtualPackage` of [virtual.go](../../.
 Acceptance criteria:
 
 - Integration (`apkvirtual`, in R-APK-018's case): three uploads through the virtual reach the local member; a remote's higher version of a
-  claimed local name is not listed and its file answers `404`; each package is served from the member whose entry won, to a token that names
-  the package alone too, which gets `404` for the index and for another package.
-- Unit (`internal/formats/apk`, milliseconds): `TestR_APK_019_TheShadowingCheckReadsWhatARemoteMemberHolds`,
+  claimed local name is not listed and its file answers `404`; each package is served from the member whose entry won. A token that names
+  packages gets them, `404` for the index, and one answer for another package that is held and for a missing one; a package both members hold
+  comes from the one the token may read it in. While a directory's index is not stored, that token gets `404` for its package through the
+  virtual and no request reaches the upstream; once a caller who reads the index has fetched it, one request does, for the package.
+- Unit (`internal/formats/apk`, milliseconds): `TestR_APK_019_APackageIsServedFromAMemberTheCallerMayReadItIn`,
+  `TestR_APK_019_APackageTheCallerMayNotReadAnswersAsOneThatIsMissing`, `TestR_APK_019_AVersionTheCallerMayNotFetchAnswersAsMissing`,
+  `TestR_APK_019_ACallerWhoMayNotReadTheIndexMakesNoMemberFetchIt`, `TestR_APK_019_TheShadowingCheckReadsWhatARemoteMemberHolds`,
   `TestR_REPO_065_WhatAProbeOfApkIsThroughAVirtualRepository`.
 
 ## Clients and screens
@@ -2699,6 +2708,24 @@ its period (600 s by default) held the new one back.
 **Choice:** (a). The time of the change is the repository's last update, whichever setting it changed, plus 10 seconds, in which another
 replica may still check a fetch with the keys before it; until they are over, each request of an index the keys do not verify may ask the
 upstream. An answer the keys refuse is not stored and is asked for again as any refused answer is ([Q-REPO-744](../repositories-and-proxy.md#q-repo-744--a-replica-remembers-for-five-minutes-that-it-refused-a-file)). A caller who may not fill the remote, and an offline remote, cause no fetch.
+
+### Q-APK-29940 · A remote member fetches its index only for a caller who may read the index
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-63) — selected from the options below; it stands until the owner
+objects. **Built:** `packageMember` and `vmember.fetches` of [virtual.go](../../../internal/formats/apk/virtual.go). R-APK-019, R-AUTHZ-008.
+
+Context: a package file of a virtual repository is served from the member whose index entry the merge keeps. A caller whose grants name
+packages reads no index (Q-AUTHZ-457), and an index lists every package of its directory.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The member's stored index, never a fetch (chosen)** | What is fetched follows the rule of the remote addressed directly: its index only for a caller who may read and fill the index's path, and the package where a stored entry lists it. The upstream gets one request, for the package the grant names | A package of a directory whose index nobody read yet is `404`, the answer of a package that does not exist |
+| (b) Fetch it for a caller who may fill the package | The first request finds the package | A grant on one package makes the remote fetch and store the index of any directory the request names; the same request at the remote does not |
+| (c) Ask the remote members for the file, without an index | No index needed | The entry that won is unknown, so another member's package of the same version could be served |
+
+**Choice:** (a). An apk client reads the index before a package, so a caller who installs is one who reads the index; the grant by name serves
+direct downloads. A stored index counts whatever its age, as at the remote, and the package is held to its entry (Q-APK-51). The comparison
+is about what is fetched: the answer is the virtual repository's own `404`, and the remote addressed directly words its answer itself.
 
 ## What this does not cover
 

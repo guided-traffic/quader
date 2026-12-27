@@ -17974,10 +17974,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-89 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+90 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 89 questions</summary>
+<summary>Q-APK: 90 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18070,6 +18070,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-16631](spec/formats/alpine.md#q-apk-16631--a-fetched-package-an-upload-would-refuse-for-its-entry-is-served-and-marked-and-its-texts-are-not-kept) | A fetched package an upload would refuse for its entry is served and marked, and its texts are not kept | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-APK-22660](spec/formats/alpine.md#q-apk-22660--a-v3-packages-data-are-held-to-the-file-list-of-its-adb-block) | A v3 package's data are held to the file list of its ADB block | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-APK-22661](spec/formats/alpine.md#q-apk-22661--a-stored-index-the-new-keys-do-not-verify-is-fetched-again-before-the-answer) | A stored index the new keys do not verify is fetched again before the answer | Decided by the development agent on 2026-12-26 | (a). | [ADR-925](#adr-925--a-format-asks-for-a-document-the-upstream-was-asked-for-after-a-given-time) |
+| [Q-APK-29940](spec/formats/alpine.md#q-apk-29940--a-remote-member-fetches-its-index-only-for-a-caller-who-may-read-the-index) | A remote member fetches its index only for a caller who may read the index | Decided by the development agent on 2026-12-27 | (a). | — |
 
 </details>
 

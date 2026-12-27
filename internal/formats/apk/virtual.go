@@ -38,7 +38,8 @@ import (
 //	                 a local's generated items (503 while one is withheld after a restore), a remote's stored indexes (fresh 600 s for a caller who may fill it, held to its keys)
 //	                 ─▶ key: the members, their files' sums, settings, delivery rules, stored rows; the virtual's keys
 //	                 ─▶ kept and its claim decisions unchanged: served; else merged, signed, kept unless a member was left out
-//	GET <dir>/<name>-<version>.apk ─▶ the same merge ─▶ the member that won the name and version, if the package's plan admits it
+//	GET <dir>/<name>-<version>.apk ─▶ the package's plan ─▶ the same merge ─▶ the member that won the name and version, if the plan has it
+//	                 ─▶ else the merge over the plan's members, a remote's index as it is stored unless the caller may make it fetch the index
 
 // virtualFacts are the descriptor's rows of the class virtual (R-APK-001, R-APK-018).
 func virtualFacts(d *formats.Descriptor) { d.Classes = append(d.Classes, formats.Virtual) }
@@ -99,6 +100,8 @@ type vmember struct {
 	// set is a remote member's delivery rules, nil for none (R-CUR-003).
 	set   *rules.Set
 	files []vfile
+	// fetches is whether the caller may make a remote member fetch its index; else the stored one is read.
+	fetches bool
 	// stored are the packages a remote member a caller may not fill stored in the directory, by name and version, with their identity:
 	// its part lists them alone (R-AUTHZ-008); nil for every other member.
 	stored map[string][]byte
@@ -114,7 +117,9 @@ type vmerge struct {
 	dir    string
 	family []string
 	plan   *formats.VirtualPlan
-	ms     []*vmember
+	// indexes is the plan of the directory's index, whose fill right decides whether a remote member fetches its index.
+	indexes *formats.VirtualPlan
+	ms      []*vmember
 	// exposed is what an endpoint with exposure rules lets into the merge from every member (exposedKeep, Q-APK-74); nil elsewhere.
 	exposed func(apkfile.Info) bool
 	keys    []string // the virtual repository's key files, the primary first
@@ -188,56 +193,82 @@ func (f *Format) handleVirtualIndex(ctx context.Context, rq *formats.Request, w 
 }
 
 // serveVirtualPackage answers GET and HEAD of a package file through a virtual repository (R-APK-019): from the member whose entry the
-// merge of its directory kept, so that its identity is the one the client checks, and only when the package's own plan (its claims and
-// the caller's read on that member) admits the member. A package no merged entry names is 404. A caller whose grants name packages reads
-// no index and has no merge of their own: the merge planned anywhere in each member names the member then (widerMerge). A local member
-// serves its item, a remote one through its engine for a caller who may fill it (a HEAD a probe), else from its cache.
+// merge of its directory kept (packageMember), so that its identity is the one the client checks. A package no member the caller may read
+// it in lists is the one 404 of the package's own plan. A local member serves its item, a remote one through its engine for a caller who may
+// fill it with the package (a HEAD a probe), else from its cache.
 func (f *Format) serveVirtualPackage(ctx context.Context, rq *formats.Request, w http.ResponseWriter, ap apkPath) error {
-	gone := errs.NotFoundBecause("the repository holds no package file " + rq.Path.Path)
+	none := errs.NotFoundBecause("the repository holds no package file " + rq.Path.Path)
 	if ap.name == "" {
-		return gone
+		return none
 	}
-	res, err := f.virtualMerge(ctx, rq, ap.dir, indexFamily(IndexV2))
-	if err != nil {
-		return err
-	}
-	at, ok := res.winners[entryKey(ap.name, ap.version)]
-	if !ok {
-		if res, err = f.widerMerge(ctx, rq, ap.dir, res); err != nil {
-			return err
-		}
-		at, ok = res.winners[entryKey(ap.name, ap.version)]
-	}
-	if !ok {
-		rq.Host.Resolver().Resolved(rq, formats.ResolvedNone)
-		return res.m.plan.Unknown(gone)
-	}
-	m := res.m.ms[at]
 	plan, err := rq.Host.Resolver().Plan(ctx, rq, rq.Path, f.Classify(rq.Path))
 	if err != nil {
 		return err
 	}
-	if !plan.Admitted || !slices.ContainsFunc(plan.Members, func(pm formats.PlannedMember) bool { return pm.Member.ID == m.pm.Member.ID }) {
+	gone := plan.Unknown(none)
+	m, err := f.packageMember(ctx, rq, plan, ap)
+	if err != nil {
+		return err
+	}
+	if m == nil {
 		rq.Host.Resolver().Resolved(rq, formats.ResolvedNone)
-		return plan.Unknown(gone)
+		return gone
 	}
 	return serveMember(ctx, rq, w, m, ap, gone)
 }
 
-// widerMerge is the merge of the directory over the members the caller may read or fill anywhere (formats.PathInfo.NameFiltered), for a
-// package res, the merge of the members whose index the caller may read, does not name; res itself when the two have the same members. The
-// result tells the caller nothing but the member of a package their grants name, which that package's own plan decides.
-func (f *Format) widerMerge(ctx context.Context, rq *formats.Request, dir string, res *vresult) (*vresult, error) {
-	rq = rq.WithRepositoryFill()
-	family := indexFamily(IndexV2)
-	p := formats.Path{Path: dir + "/" + family[0]}
-	info := f.Classify(p)
-	info.NameFiltered = true
-	plan, err := rq.Host.Resolver().Plan(ctx, rq, p, info)
-	if err != nil || slices.Equal(plan.Members, res.m.plan.Members) {
-		return res, err
+// packageMember is the member that serves the package file of plan, the package's own plan, nil when none does: the one whose entry the
+// directory's index keeps, the merge over the members whose index the caller may read. Where that merge names no member of the plan (a
+// caller whose grants name packages reads no index), it is the one a second merge over the plan's members keeps (R-REPO-019 step 4). A
+// remote member fetches its index for neither unless the caller may make it fetch the index itself, as at the remote (Q-APK-29940).
+func (f *Format) packageMember(ctx context.Context, rq *formats.Request, plan *formats.VirtualPlan, ap apkPath) (*vmember, error) {
+	if !plan.Admitted || len(plan.Members) == 0 {
+		return nil, nil
 	}
-	return f.mergeOf(ctx, rq, plan, dir, family)
+	family := indexFamily(IndexV2)
+	indexes, err := f.indexPlan(ctx, rq, ap.dir, family)
+	if err != nil {
+		return nil, err
+	}
+	res, err := f.mergeOf(ctx, rq, indexes, indexes, ap.dir, family)
+	if err != nil {
+		return nil, err
+	}
+	m, listed := res.member(ap, plan)
+	if m != nil || (!listed && covers(indexes, plan)) {
+		return m, nil
+	}
+	if res, err = f.mergeOf(ctx, rq, plan, indexes, ap.dir, family); err != nil {
+		return nil, err
+	}
+	m, _ = res.member(ap, plan)
+	return m, nil
+}
+
+// member is the member whose entry the merge kept for the package file, with its place and fill right in plan; nil when no member of the
+// plan is it. listed is whether the merge names the file at all.
+func (r *vresult) member(ap apkPath, plan *formats.VirtualPlan) (m *vmember, listed bool) {
+	at, ok := r.winners[entryKey(ap.name, ap.version)]
+	if !ok {
+		return nil, false
+	}
+	won := *r.m.ms[at]
+	i := slices.IndexFunc(plan.Members, func(pm formats.PlannedMember) bool { return pm.Member.ID == won.pm.Member.ID })
+	if i < 0 {
+		return nil, true
+	}
+	won.pm = plan.Members[i]
+	return &won, true
+}
+
+// covers reports whether every member of plan takes part in indexes with at least its fill right, so that a merge over plan names no
+// package the merge over indexes does not name.
+func covers(indexes, plan *formats.VirtualPlan) bool {
+	return !slices.ContainsFunc(plan.Members, func(pm formats.PlannedMember) bool {
+		return !slices.ContainsFunc(indexes.Members, func(ix formats.PlannedMember) bool {
+			return ix.Member.ID == pm.Member.ID && (ix.MayFill || !pm.MayFill)
+		})
+	})
 }
 
 // serveMember serves a package file of the member whose entry the merge kept.
@@ -297,23 +328,29 @@ func serveMember(ctx context.Context, rq *formats.Request, w http.ResponseWriter
 
 // virtualMerge is the merge of the family's files of the directory dir over the members whose index the request's caller may read.
 func (f *Format) virtualMerge(ctx context.Context, rq *formats.Request, dir string, family []string) (*vresult, error) {
-	p := formats.Path{Path: dir + "/" + family[0]}
-	plan, err := rq.Host.Resolver().Plan(ctx, rq, p, f.Classify(p))
+	plan, err := f.indexPlan(ctx, rq, dir, family)
 	if err != nil {
 		return nil, err
 	}
-	return f.mergeOf(ctx, rq, plan, dir, family)
+	return f.mergeOf(ctx, rq, plan, plan, dir, family)
+}
+
+// indexPlan is the plan of the directory's index: the members whose index the caller may read, and which of them it may make fetch it.
+func (f *Format) indexPlan(ctx context.Context, rq *formats.Request, dir string, family []string) (*formats.VirtualPlan, error) {
+	p := formats.Path{Path: dir + "/" + family[0]}
+	return rq.Host.Resolver().Plan(ctx, rq, p, f.Classify(p))
 }
 
 // mergeOf is the merge of the family's files of the directory dir over the members of the plan: kept when its key and its decisions
 // are unchanged, made and kept otherwise; a merge a member was left out of is made on every request and never kept (R-REPO-020). When
-// every member was left out and none holds a file, the first failure answers.
-func (f *Format) mergeOf(ctx context.Context, rq *formats.Request, plan *formats.VirtualPlan, dir string, family []string) (*vresult, error) {
+// every member was left out and none holds a file, the first failure answers. indexes is the plan of the directory's index: a remote member
+// it does not let the caller fill is read as it is stored.
+func (f *Format) mergeOf(ctx context.Context, rq *formats.Request, plan, indexes *formats.VirtualPlan, dir string, family []string) (*vresult, error) {
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return nil, err
 	}
-	vm := &vmerge{f: f, rq: rq, st: st, dir: dir, family: family, plan: plan, asked: map[decisionKey]bool{}, exposed: exposedKeep(rq.Endpoint)}
+	vm := &vmerge{f: f, rq: rq, st: st, dir: dir, family: family, plan: plan, indexes: indexes, asked: map[decisionKey]bool{}, exposed: exposedKeep(rq.Endpoint)}
 	if !plan.Admitted {
 		return &vresult{files: make([][]byte, len(family)), tooLarge: make([]bool, len(family)), m: vm}, nil
 	}
@@ -352,7 +389,7 @@ func (f *Format) mergeOf(ctx context.Context, rq *formats.Request, plan *formats
 
 // collect reads the plan's members in the resolution order, local before remote and each in its position, with what identifies their
 // files of the directory: a local member's generated items; a remote member's stored indexes, through its engine (fresh, revalidated or
-// fetched) for a caller who may fill it and from its cache otherwise. A remote member that cannot be asked is left out with the failure.
+// fetched) for a caller who may make it fetch them and from its cache otherwise. A remote member that cannot be asked is left out with the failure.
 func (vm *vmerge) collect(ctx context.Context) error {
 	pms := slices.Clone(vm.plan.Members)
 	slices.SortStableFunc(pms, func(a, b formats.PlannedMember) int {
@@ -369,6 +406,7 @@ func (vm *vmerge) collect(ctx context.Context) error {
 		m := &vmember{pm: pm, mrq: mrq}
 		if pm.Tier != formats.TierLocal {
 			m.set = formats.Delivery(mrq)
+			m.fetches = slices.ContainsFunc(vm.indexes.Members, func(ix formats.PlannedMember) bool { return ix.Member.ID == pm.Member.ID && ix.MayFill })
 		}
 		for _, name := range vm.family {
 			vf, err := vm.file(ctx, m, vm.dir+"/"+name)
@@ -426,10 +464,10 @@ func (vm *vmerge) file(ctx context.Context, m *vmember, path string) (vfile, err
 		vf.id = strconv.FormatInt(it.Ref.ID, 10) + "@" + strconv.FormatInt(it.Modified.UnixNano(), 10)
 		return vf, nil
 	}
-	// A caller who may not fill the remote member reads its stored index through the cache view, which never contacts the upstream and
+	// A caller who may not make the remote member fetch its index reads the stored one through the cache view, which never contacts the upstream and
 	// never refuses (Q-APK-49): the index is a document of the remote's cache, not an artifact.
 	mrq := m.mrq
-	if !m.pm.MayFill {
+	if !m.fetches {
 		cv := *m.mrq
 		cv.CacheView = true
 		mrq = &cv
@@ -655,7 +693,7 @@ func (vf *vfile) charged(ctx context.Context, charge func(int64) error) ([]byte,
 
 // readMember reads a file of a member: a local member's as Quader's own (readOwn); a remote member's stored index is held to the keys now in
 // force before an entry of it is decoded (Q-APK-37, Q-APK-81). One they do not verify is fetched again (indexAgain) for a caller who may
-// fill the member; vf is then the fetched one.
+// make the member fetch it; vf is then the fetched one.
 func readMember(ctx context.Context, m *vmember, vf *vfile, v3 bool, charge func(int64) error) (*indexFile, error) {
 	if m.pm.Tier == formats.TierLocal {
 		doc, err := vf.charged(ctx, charge)
@@ -665,7 +703,7 @@ func readMember(ctx context.Context, m *vmember, vf *vfile, v3 bool, charge func
 		return readOwn(doc, v3, charge)
 	}
 	frame, err := heldMember(ctx, m, vf, v3, charge)
-	if notVerified(err) && m.pm.MayFill {
+	if notVerified(err) && m.fetches {
 		doc, aerr := indexAgain(ctx, m.mrq, vf.path, vf.sum)
 		if aerr != nil {
 			return nil, aerr
