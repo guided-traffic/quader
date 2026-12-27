@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
+	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -56,6 +59,8 @@ type fakeAPI struct {
 	unlisted bool
 	// long is a file of the generic repository beside tool.bin, at its root's listing.
 	long string
+	// copies lists the package that many times, each under an ID of its own that answers as the package does; 0 lists it once.
+	copies int
 	// disabled marks the npm repository disabled, as the management API still lists it (R-REPO-004).
 	disabled bool
 }
@@ -76,6 +81,7 @@ func (f *fakeAPI) Get(_ context.Context, bastion, base, target string) (catalogu
 		return catalogue.Answer{}, err
 	}
 	f.reads[u.Path]++
+	u.Path = copyOf.ReplaceAllString(u.Path, pkgID+"$1")
 	body, ok := f.body(base, u)
 	switch {
 	case (u.Path == "/api/v1/malware/signatures" || u.Path == "/api/v1/vulnerabilities/database") && f.daily == 0:
@@ -130,7 +136,7 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 			"vulnerabilityGrade":{"grade":"B","checkedAt":"` + f.now + `"},
 			"malware":{"state":"clean","scannedAt":"` + f.now + `","database":"27001","databaseBuiltAt":"2026-11-26T07:58:00Z","files":1,
 				"currentFiles":1,"decidedBy":{"sha256":"aa","path":"left-pad/-/left-pad-1.0.0.tgz"},"engine":"1.5.5","age":"current",
-				"pressure":3,"due":false}}],"nextCursor":null}`, true
+				"pressure":3,"due":false}}` + f.more() + `],"nextCursor":null}`, true
 	case "/api/v1/packages/" + pkgID:
 		return `{"id":"` + pkgID + `","name":"left-pad","downloadCount":51,"latestVersion":"` + f.latest + `"}`, true
 	case "/api/v1/packages/" + pkgID + "/vulnerabilities":
@@ -212,6 +218,18 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 	return "", false
 }
 
+// copyOf matches the path of a copy of the package (copies).
+var copyOf = regexp.MustCompile("(?:" + pkgID + ")[0-9]+(/|$)")
+
+// more are the entries of the package's copies in the index.
+func (f *fakeAPI) more() string {
+	var out strings.Builder
+	for i := 1; i < f.copies; i++ {
+		out.WriteString(`,{"id":"` + pkgID + strconv.Itoa(i) + `","format":"npm","name":"left-pad","latestVersion":"` + f.latest + `"}`)
+	}
+	return out.String()
+}
+
 func (f *fakeAPI) set(fn func(*fakeAPI)) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -221,7 +239,8 @@ func (f *fakeAPI) set(fn func(*fakeAPI)) {
 func builder(store catalogue.Store, api catalogue.Renderer) *catalogue.Builder {
 	return catalogue.New(catalogue.Options{
 		Store: store, Renderer: api, Main: []string{mainOrigin, otherBase, bastionURL}, PolicyHash: "policy-1", Workers: 2,
-		Now: func() time.Time { return time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC) },
+		Ecosystems: map[string][]string{"npm": {"npm"}},
+		Now:        func() time.Time { return time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC) },
 	})
 }
 
@@ -596,6 +615,133 @@ func TestR_BAS_105_ARescanWritesWhatCarriesTheMovedChecks(t *testing.T) {
 	api.set(func(f *fakeAPI) { f.daily = 28202 })
 	if rep := run(t, b, reg(true, true)); rep.Rendered != 0 || rep.Listed != 0 || rep.Documents != 1 {
 		t.Fatalf("a new set: %+v (want the catalogue's state alone written)", rep)
+	}
+}
+
+// TestR_BAS_105_ANewerCheckForVulnerabilitiesMovesTheVersionsState: a check of a package's versions for vulnerabilities that finds the
+// same, a sync of the advisory data for a package matched by its name and a scan for an image, writes the versions' states with the
+// time and the database of the check and no other document, and leaves the catalogue's own time; a sync within the hour of the one the
+// states carry writes nothing, and so does a run after either. Bytes, milliseconds.
+func TestR_BAS_105_ANewerCheckForVulnerabilitiesMovesTheVersionsState(t *testing.T) {
+	const statePath = "packages/" + pkgID + "/versions/1.0.0/state"
+	at := func(s string) time.Time {
+		v, err := time.Parse(time.RFC3339, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	for name, c := range map[string]struct {
+		oci bool
+		// check moves the facts to a check at a time.
+		check func(*cataloguetest.Memory, string)
+		// within is a check the states do not follow, "" for none.
+		within string
+	}{
+		"advisories": {check: func(m *cataloguetest.Memory, s string) { m.Syncs["npm"] = at(s) }, within: "2026-11-26T10:50:00Z"},
+		"image": {oci: true, check: func(m *cataloguetest.Memory, s string) {
+			f := m.Packages[catalogue.PackageKey{Format: "oci", Name: "left-pad"}]
+			f.Scans = "scanned " + s
+			m.Packages[catalogue.PackageKey{Format: "oci", Name: "left-pad"}] = f
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store, api := cataloguetest.New(), newFake()
+			api.oci = c.oci
+			for _, f := range []string{"npm", "oci"} {
+				store.Packages[catalogue.PackageKey{Format: f, Name: "left-pad"}] = catalogue.Facts{Content: "f1", Checks: "c1"}
+			}
+			c.check(store, api.now)
+			b := builder(store, api)
+			run(t, b, reg(true, true))
+			// settle takes the pages of the lists of packages, whose rows follow every run, out of what the next run counts.
+			settle := func(now string) map[string][]byte {
+				api.set(func(f *fakeAPI) { f.now = now })
+				run(t, b, reg(true, true))
+				return store.Raw(regID)
+			}
+			if c.within != "" {
+				was := settle(c.within)
+				c.check(store, c.within)
+				if rep := run(t, b, reg(true, true)); rep.Checked != 0 || rep.Documents != 0 || !bytes.Equal(was[statePath], store.Raw(regID)[statePath]) {
+					t.Fatalf("a check within the hour: %+v", rep)
+				}
+			}
+			const now = "2026-11-26T11:05:00Z"
+			was := settle(now)
+			c.check(store, now)
+			rep := run(t, b, reg(true, true))
+			docs := store.Raw(regID)
+			if rep.Rendered != 0 || rep.Listed != 0 || rep.Checked != 1 || rep.Documents != 1 || rep.Deleted != 0 || rep.Failed != 0 {
+				t.Fatalf("a newer check: %+v (want the version's state written and nothing else)", rep)
+			}
+			for p, d := range docs {
+				if p != statePath && !bytes.Equal(d, was[p]) {
+					t.Errorf("a newer check wrote %s", p)
+				}
+			}
+			var before, after struct {
+				Times map[string]map[string]any `json:"times"`
+			}
+			if err := errors.Join(json.Unmarshal(was[statePath], &before), json.Unmarshal(docs[statePath], &after)); err != nil {
+				t.Fatal(err)
+			}
+			for ptr, v := range after.Times["vulnerabilities"] {
+				if strings.HasSuffix(ptr, "At") && v != now {
+					t.Errorf("the state's %s is %v, want the newer check's %s", ptr, v, now)
+				}
+			}
+			if after.Times["vulnerabilities"]["/grade/checkedAt"] != now || after.Times["vulnerabilities"]["/syncedAt"] != now {
+				t.Errorf("the state after a newer check: %s", docs[statePath])
+			}
+			if !reflect.DeepEqual(before.Times["version"], after.Times["version"]) || !reflect.DeepEqual(before.Times["signatures"], after.Times["signatures"]) {
+				t.Errorf("a check for vulnerabilities moved another kind's times: %s (was %s)", docs[statePath], was[statePath])
+			}
+			seq := store.Seq(regID)
+			if rep := run(t, b, reg(true, true)); rep.Checked != 0 || rep.Documents != 0 || store.Seq(regID) != seq {
+				t.Errorf("the run after it: %+v", rep)
+			}
+		})
+	}
+}
+
+// TestR_BAS_105_ARunThatWaitsEndsTheStatesOfNewerChecks: the states that only take the time of a newer check are left to the next run once
+// a run waits and theirs lasted statesFor, so a change that hides something does not wait for all of them; the next run takes the rest,
+// and without a run that waits one takes all. Bytes, milliseconds.
+func TestR_BAS_105_ARunThatWaitsEndsTheStatesOfNewerChecks(t *testing.T) {
+	const packages = 10 // three rounds of the four workers
+	for _, waits := range []bool{true, false} {
+		store, api := cataloguetest.New(), newFake()
+		api.copies = packages
+		store.Packages[catalogue.PackageKey{Format: "npm", Name: "left-pad"}] = catalogue.Facts{Content: "f1"}
+		now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
+		store.Syncs["npm"] = now.Add(-2 * time.Hour)
+		b := catalogue.New(catalogue.Options{
+			Store: store, Renderer: api, Main: []string{mainOrigin}, Ecosystems: map[string][]string{"npm": {"npm"}}, Workers: 4,
+			Waiting: func(context.Context) bool { return waits },
+			// Every look at the clock is 3 s after the last, so the second round ends after statesFor.
+			Now: func() time.Time { now = now.Add(3 * time.Second); return now },
+		})
+		run(t, b, reg(true, false))
+		store.Syncs["npm"] = now
+		var checked []int
+		for {
+			rep := run(t, b, reg(true, false))
+			checked = append(checked, rep.Checked)
+			if rep.Rendered != 0 || rep.Failed != 0 {
+				t.Fatalf("%+v", rep)
+			}
+			if rep.Unchecked == 0 {
+				break
+			}
+		}
+		want := []int{packages}
+		if waits {
+			want = []int{8, 2}
+		}
+		if !slices.Equal(checked, want) {
+			t.Errorf("a run waits %v: the runs took the states of %v packages, want %v", waits, checked, want)
+		}
 	}
 }
 

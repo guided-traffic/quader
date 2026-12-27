@@ -12,6 +12,40 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const bastionCatalogueAdvisorySyncs = `-- name: BastionCatalogueAdvisorySyncs :many
+SELECT ecosystem, (extract(epoch FROM synced_at) * 1000000)::bigint AS synced_us
+  FROM vuln_source_state
+ WHERE source = 'osv' AND synced_at IS NOT NULL
+ ORDER BY ecosystem
+`
+
+type BastionCatalogueAdvisorySyncsRow struct {
+	Ecosystem string
+	SyncedUs  int64
+}
+
+// When the advisory data of every ecosystem was synchronised last (vulnerability-scanning.md R-VULN-004), in microseconds since the
+// epoch: the time of the check of every version matched by name (R-VULN-039).
+func (q *Queries) BastionCatalogueAdvisorySyncs(ctx context.Context) ([]BastionCatalogueAdvisorySyncsRow, error) {
+	rows, err := q.db.Query(ctx, bastionCatalogueAdvisorySyncs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BastionCatalogueAdvisorySyncsRow{}
+	for rows.Next() {
+		var i BastionCatalogueAdvisorySyncsRow
+		if err := rows.Scan(&i.Ecosystem, &i.SyncedUs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const bastionCatalogueBatch = `-- name: BastionCatalogueBatch :many
 SELECT b.place::integer AS place, b.sha256, b.size,
        (CASE WHEN b.bytes_through <= $1::bigint OR b.bytes_through = octet_length(b.gzip) THEN b.gzip END)::bytea AS gzip
@@ -316,7 +350,8 @@ SELECT r.format, p.name,
                      JOIN signatures s ON s.subject_sha256 = i.blob_sha256
                      LEFT JOIN signature_trust st ON st.signature_id = s.id
                     WHERE pv.package_id = p.id), '') || '/' ||
-         COALESCE((SELECT string_agg(vd.version || ' ' || vd.generator::text || ' ' || vd.entry_count::text || ' ' || vd.total_bytes::text,
+         COALESCE((SELECT string_agg(vd.version || ' ' || vd.generator::text || ' ' || vd.entry_count::text || ' ' || vd.total_bytes::text
+                                     || ' ' || extract(epoch FROM vd.built_at)::text,
                                      ',' ORDER BY vd.version)
                      FROM ansible_version_docs vd WHERE vd.repo_id = p.repo_id AND vd.name = p.name), '') || '/' ||
          COALESCE((SELECT string_agg(af.version || ' ' || af.state, ',' ORDER BY af.version)
@@ -327,7 +362,7 @@ SELECT r.format, p.name,
                                      ',' ORDER BY ds.version)
                      FROM tf_doc_sets ds WHERE r.format = 'terraform' AND ds.repo_id = p.repo_id AND ds.name = p.name), '') || '/' ||
          COALESCE((SELECT string_agg(encode(vs.digest, 'hex') || ' ' || vs.state || ' ' || vs.os_eosl::text || ' ' || vs.packages::text
-                                     || ' ' || vs.java_archives::text, ','
+                                     || ' ' || vs.java_archives::text || ' ' || vs.tool, ','
                                      ORDER BY vs.digest)
                      FROM vuln_image_scan vs WHERE vs.repo_id = p.repo_id AND vs.name = p.name), '') || '/' ||
          -- The runtimes the versions declare and the lines of the end-of-life data that have ended (R-VULN-056): a line's end renders
@@ -355,7 +390,11 @@ SELECT r.format, p.name,
                            OR (e.path >= ('api/models/' || p.name || '/revision/') COLLATE "C" AND e.path < ('api/models/' || p.name || '/revision0') COLLATE "C")
                            OR (e.path >= ('api/models/' || p.name || '/tree/') COLLATE "C" AND e.path < ('api/models/' || p.name || '/tree0') COLLATE "C"))), ''),
          '|' ORDER BY p.id)) AS fingerprint,
-       md5(string_agg(COALESCE(fl.checks, ''), '|' ORDER BY p.id)) AS checks
+       md5(string_agg(COALESCE(fl.checks, ''), '|' ORDER BY p.id)) AS checks,
+       md5(string_agg(COALESCE((SELECT string_agg(encode(vs.digest, 'hex') || ' ' || COALESCE(extract(epoch FROM vs.scanned_at)::text, '')
+                                                  || ' ' || COALESCE(vs.db_digest, ''), ',' ORDER BY vs.digest)
+                                  FROM vuln_image_scan vs WHERE vs.repo_id = p.repo_id AND vs.name = p.name), ''),
+                      '|' ORDER BY p.id)) AS scans
   FROM packages p JOIN repositories r ON r.id = p.repo_id
   -- The files of the package's versions in one pass: their verdicts and releases for the fingerprint, their checks apart.
   LEFT JOIN LATERAL (
@@ -378,13 +417,14 @@ type BastionCataloguePackageFactsRow struct {
 	Name        string
 	Fingerprint string
 	Checks      string
+	Scans       string
 }
 
 // The fingerprint of every package by its format and name, over every repository that holds it (R-BAS-105): what changes a document
 // of the package and is not a time. The versions and their trash, the package's revision (a change of its metadata), the findings
 // with their status and what the page shows of them, the files' verdicts and releases, the Debian contents' state, the signatures with
-// their trust, the Ansible documentation built for the versions (its generator, its entries and its bytes, so a rebuild that changes
-// the search words changes it too) and the state of a role's documentation, a Terraform provider version's documentation set, the
+// their trust, the Ansible documentation built for the versions (its generator, its entries, its bytes and when it was built, which
+// moves only with a build and which its page shows) and the state of a role's documentation, a Terraform provider version's documentation set, the
 // image scans' outcome, the runtimes the versions declare
 // with the lines of the end-of-life data that have ended (R-VULN-056), and those lines for an OCI package with a chart that declares a
 // kubeVersion (Q-VULN-340) and for every Debian package (Q-VULN-16610); for a Hugging Face model the stored metadata documents that name its commits and declare their sizes (the model
@@ -393,6 +433,8 @@ type BastionCataloguePackageFactsRow struct {
 // No time of a check (scanned_at, checked_at, synced_at, computed_at) enters it: a rescan that finds the same renders no package whole.
 // checks is apart from it: the malware checks of the package's files (when, under which set and its date), which the lists of versions
 // and the versions' states carry (malware-scanning.md Q-MAL-133): a change of checks alone renders those again, nothing else.
+// scans is apart from both: when each image of the package was scanned and against which database, which only the versions' states carry
+// (Q-BAS-44950). A package matched by name has none: its check is as old as its ecosystem's advisory data (vuln_source_state).
 func (q *Queries) BastionCataloguePackageFacts(ctx context.Context) ([]BastionCataloguePackageFactsRow, error) {
 	rows, err := q.db.Query(ctx, bastionCataloguePackageFacts)
 	if err != nil {
@@ -407,6 +449,7 @@ func (q *Queries) BastionCataloguePackageFacts(ctx context.Context) ([]BastionCa
 			&i.Name,
 			&i.Fingerprint,
 			&i.Checks,
+			&i.Scans,
 		); err != nil {
 			return nil, err
 		}
@@ -609,7 +652,8 @@ type BastionCatalogueStateSetParams struct {
 }
 
 // What a run leaves: the salt and the base URL it rendered with, why it stopped (empty when it did not), the public set, and its
-// times. built_at moves only with a run that changed a row.
+// times. built_at moves only with a run that changed a document other than the versions' states a newer check for vulnerabilities moved
+// (Q-BAS-44950).
 func (q *Queries) BastionCatalogueStateSet(ctx context.Context, arg BastionCatalogueStateSetParams) error {
 	_, err := q.db.Exec(ctx, bastionCatalogueStateSet,
 		arg.Salt,

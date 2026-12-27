@@ -7281,7 +7281,7 @@ A document of the catalogue is named by a path of this grammar (`iface.Catalogue
   ([H-5048](../security/bastion.md#h-5048--a-public-file-with-a-very-long-path-has-no-page-on-a-bastion)).
 - **Times are not content** (a duty of the builder, P6; [Q-BAS-348](#q-bas-348--a-document-path-is-canonical-segment-by-segment-and-names-packages-by-their-catalogue-id)): a document carries no time of its building or checking
   (`builtAt`, `checkedAt`, `syncedAt`, `scannedAt` and the like). Those times go into the version's `state` document or the catalogue's
-  `state`, so that a document changes only with its content: measured on 2026-11-26, every npm vulnerabilities document changed every 15
+  `state`, so that a document changes only with its content (when a state follows a newer check: R-BAS-105): measured on 2026-11-26, every npm vulnerabilities document changed every 15
   minutes with nothing published, and 14,200 Ansible entries were 14,200 distinct documents where 1,264 were left without the time
   fields.
 - **Nor what a new signature set or a download changes of a malware state** ([malware-scanning.md](malware-scanning.md) R-MAL-039,
@@ -7332,6 +7332,9 @@ The priority is the one of R-BAS-101 to R-BAS-103.
 - **What it reads.** The builder reads the management API's own reads through its router and handlers, with the declarations of R-API-058
   and the decision point, as the anonymous caller of the default endpoint, outside the edge chain: no limit, no request log, no usage record
   (the renderer of `internal/app/wire_bastion_catalogue.go`, [Q-BAS-355](#q-bas-355--the-builder-is-the-workers-job-and-reads-the-management-api-through-a-router-of-its-own)).
+  Every read is computed now, never from an answer kept for visitors (`caller.WithKeptAnswer`,
+  [Q-VULN-302](vulnerability-scanning.md#q-vuln-302--the-version-report-of-a-caller-without-a-credential-is-kept-ten-seconds-per-version-and-holders)):
+  the catalogue keeps what it reads until the next change.
   What an anonymous visitor reads through the default endpoint is what the catalogue shows, and nothing else: every public repository of
   every class, public remotes included, the open findings of P3's anonymous answer. *Amended on 2026-11-27 (W-41's B2,
   [Q-BAS-523](#q-bas-523--the-catalogue-shows-the-public-repositories-its-bastion-distributes)):* every read of a registration's run is
@@ -7460,6 +7463,13 @@ Priority: **P1** · Covers: quader-only
   own document are read again; a generic repository's folders and the description of each file whose row's check moved against the kept
   folder's ([Q-MAL-133](malware-scanning.md#q-mal-133--the-bastions-catalogue-keeps-none-of-what-a-new-set-or-a-download-changes)).
   Only the documents whose bytes changed are written.
+- **A newer check for vulnerabilities.** The fingerprint's third part is when a package's versions were last checked: the scans of an
+  image's manifests, or the last sync of the format's advisory data, by the hour. A change of it alone writes the times (and an image
+  scan's database) into the versions' states and nothing else
+  ([Q-BAS-44950](#q-bas-44950--a-newer-check-for-vulnerabilities-writes-the-versions-states-once-an-hour-after-everything-else)). These
+  states come last, after every registration's documents and deletions. While another run waits they end after about 5 s, and the
+  next run goes on with the rest. They do not move the catalogue's `builtAt`.
+- **The registration's own documents.**
   The documents of the registration as a whole
   (the index, the set-up per repository, the anchors, the signature objects, the state) are rendered in every run and written only where
   their bytes changed ([Q-BAS-360](#q-bas-360--a-unit-is-rendered-again-only-when-its-fingerprint-of-database-facts-changed)).
@@ -7470,9 +7480,10 @@ Priority: **P1** · Covers: quader-only
 
 ```mermaid
 flowchart LR
-  F["one statement per run:<br/>content and checks per unit"] --> C{"against the fingerprint<br/>the unit was rendered at"}
-  C -- "both the same" --> N["nothing"]
-  C -- "the checks alone differ<br/>(a rescan)" --> L["its lists, its versions' states,<br/>the files whose check moved"]
+  F["the statements of a run:<br/>content, malware checks and<br/>vulnerability checks per unit"] --> C{"against the fingerprint<br/>the unit was rendered at"}
+  C -- "all the same" --> N["nothing"]
+  C -- "the vulnerability checks alone differ" --> S["its versions' states, last"]
+  C -- "the malware checks differ<br/>(a rescan)" --> L["its lists, its versions' states,<br/>the files whose check moved"]
   C -- "the content differs" --> A["the unit rendered whole"]
 ```
 
@@ -7494,7 +7505,9 @@ search words of a documentation entry hold the words of its search text beside t
 the documents (Q-BAS-584; revision `catalogue/7`). *Built on 2026-12-15 (LO-51 rework):* a Terraform version's documentation is a unit of
 its own, `tfdocs/<package>/<version>`, by the statement `BastionCatalogueTerraformDocFacts`, rendered after the packages (`versionDocs`,
 `runUnits` of builder.go; Q-BAS-586; revision `catalogue/8`); unit `TestR_BAS_105_ATerraformVersionsDocumentationIsAUnitOfItsOwn`
-(milliseconds, two packages with three pages of a few bytes).
+(milliseconds, two packages with three pages of a few bytes). *Built on 2026-12-27 (BASTION-CATALOGUE):* the third part of the
+fingerprint (`Facts.Scans`, `AdvisorySyncs`, `checked`), `renderStates` and `checkStates` of builder.go; the job's result counts the
+packages whose states took a newer check (`checked`) and those left to the next run (`unchecked`).
 
 Acceptance criteria:
 
@@ -7502,13 +7515,19 @@ Acceptance criteria:
   alone; a rescan writes the two units' lists, the version's state with its own document's times and the file's description, keeps their
   other documents and signature objects; a changed fingerprint renders the package and writes only what changed; a package gone is
   deleted whole), `TestR_BAS_105_ARescanWritesWhatCarriesTheMovedChecks` (of two files in two folders a rescan of one reads that file's
-  description again and writes its folder, not the other's; a new set alone writes the catalogue's state alone), milliseconds;
+  description again and writes its folder, not the other's; a new set alone writes the catalogue's state alone),
+  `TestR_BAS_105_ANewerCheckForVulnerabilitiesMovesTheVersionsState` (a newer sync or scan writes the version's state alone; a sync
+  within the same hour writes nothing), `TestR_BAS_105_ARunThatWaitsEndsTheStatesOfNewerChecks` (the rest is the next run's),
+  milliseconds;
   ([wire_bastion_catalogue_test.go](../../internal/app/wire_bastion_catalogue_test.go))
   `TestR_BAS_105_AReplicaThatStartsWithAChangedConfigurationStartsARun` (a start with a drift starts one run, one without none),
   `TestR_BAS_102_SwitchingTheWebInterfaceOnStartsTheBuilder` (a change of `bastion_configuration` right after an answer that no web
   interface is on starts a run), `TestR_BAS_105_AContactWithANewBaseURLStartsTheBuilder` (the signal `bastion_base_url` starts a run,
   0.01 s, no data), `TestR_BAS_105_AFindingChangeStartsTheBuilder` (the signal `vuln_findings` starts a run, 0.01 s, no data), and
   `Drift` in `TestR_BAS_104_NothingIsBuiltWhileTheDefaultEndpointRefusesAnonymousRequests`, milliseconds.
+- Integration (area `bastion`, inside `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`,
+  [catalogue_sync_test.go](../../test/integration/bastion/catalogue_sync_test.go)): a later sync of npm's advisory data moves the time of
+  a version's check on the Bastion, about 1 s, no data more.
 - Integration (area `bastion`, [models_test.go](../../test/integration/bastion/models_test.go), a public Hugging Face remote over the
   stub of the Hub, two files of a few hundred bytes and three metadata documents, about 6 s beside the world's start with two runs of the
   builder): `TestR_HF_014_R_BAS_105_TheBastionsListOfAModelNamesAndDatesEachCommit` (two commits named main and "formerly main", each
@@ -15331,7 +15350,7 @@ Context: R-BAS-103 requires that a document carries no time of its building or c
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Every member named `builtAt`, `checkedAt`, `syncedAt`, `scannedAt`, `computedAt`, and `database` with `databaseBuiltAt` beside `scannedAt`, wherever it stands, into `packages/<id>/versions/<v>/state` as `{"times": {<kind>: {<JSON pointer>: <value>}}}` (chosen) | A page puts each time back where it was | Format-independent; nothing is lost; the measured cause of churn is gone | ClamAV's `builtAt` fact of its definitions moves into the state too; a state is only as fresh as its package's last render, its malware check as its last rescan (H-2310) |
+| (a) Every member named `builtAt`, `checkedAt`, `syncedAt`, `scannedAt`, `computedAt`, and `database` with `databaseBuiltAt` beside `scannedAt`, wherever it stands, into `packages/<id>/versions/<v>/state` as `{"times": {<kind>: {<JSON pointer>: <value>}}}` (chosen) | A page puts each time back where it was | Format-independent; nothing is lost; the measured cause of churn is gone | ClamAV's `builtAt` fact of its definitions moves into the state too; a newer check that finds the same has to write the state (Q-MAL-133, Q-BAS-44950) |
 | (b) A list of members per document kind | Exact | — | Every format's shape known to the builder |
 
 **Choice:** (a). **Applied in the spec:** R-BAS-103, R-BAS-106.
@@ -15349,7 +15368,7 @@ over HTTP.
 | (b) The version documents as the fingerprint | Render one document per version | Sees everything a version page shows | A reconciliation renders a third of the catalogue |
 
 **Choice:** (a). Since 2026-11-29 the statement reads the files' malware checks beside it, and a change of them alone renders what of the
-unit carries them (Q-MAL-133). **Applied in the spec:** R-BAS-105.
+unit carries them (Q-MAL-133); since 2026-12-27 a newer check for vulnerabilities alone writes the versions' states (Q-BAS-44950). **Applied in the spec:** R-BAS-105.
 
 ### Q-BAS-361 · Every change starts the same run after 5 s, and the hourly run is the reconciliation
 
@@ -20155,6 +20174,37 @@ first run unchanged.
 
 **Applied in the spec:** R-BAS-013, R-BAS-058, Q-BAS-72, Q-BAS-86, Q-BAS-592. Code:
 [checks_forms.go](../../internal/formats/formattest/checks_forms.go).
+
+### Q-BAS-44950 · A newer check for vulnerabilities writes the versions' states, once an hour, after everything else
+
+Status: **Decided by the development agent on 2026-12-27** (package BASTION-CATALOGUE) — selected from the options below; it stands until
+the owner objects. It adds to [Q-BAS-359](#q-bas-359--the-times-of-a-check-go-into-the-versions-state-by-json-pointer) and
+[Q-BAS-360](#q-bas-360--a-unit-is-rendered-again-only-when-its-fingerprint-of-database-facts-changed).
+
+Context: a check that finds the same changed no fingerprint, so a Bastion showed the time of the check before the package's last render.
+A format matched by name is checked by the sync of its advisory data, every 15 minutes and for every version at once; an image by its scan.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The time of the check is a part of the fingerprint of its own; a change of it alone writes the versions' states; a sync counts by the hour (chosen) | The state is the place a page already reads; images and packages go the same way; no change of the interface | The states of every version of a format are written once an hour |
+| (b) The same at every sync | The time is at most 15 minutes behind | Four times the writes, for a time a page shows as "x hours ago" |
+| (c) The last sync per ecosystem once in the catalogue's `state` | One small document per sync | The browser has to know which ecosystem checks which format, and an image still needs (a); a new version of the interface |
+| (d) Render the package whole | No new part | Every document of every package, every hour |
+
+**Choice:** (a).
+
+| Question | Answer |
+|---|---|
+| What waits for the states? | Nothing: they come after every registration's documents and deletions. While another run waits they end after 5 s and the packages in hand; the rest keeps its fingerprint and is the next run's |
+| How old can the shown time be? | The hour of the sync, and up to an hour until the next run; longer only while changes keep runs waiting |
+| Does the catalogue's `builtAt` move? | No: nothing of its content changed |
+| Which times still follow the package's render? | A signature's `computedAt` and `checkedAt` and a documentation's `builtAt`, which no page of a Bastion shows |
+
+Measured once on 2026-12-27 on a loaded development machine, 20 packages with 25 versions each: a run that writes all 500 states takes
+2.9 to 3.2 s, one without a change 0.5 to 0.65 s, so about 5 ms a version; a state is about 280 bytes. *Derived:* 10,000 versions take a
+worker about 50 s and each Bastion about 2.8 MB an hour, before compression.
+
+**Applied in the spec:** R-BAS-103, R-BAS-105, Q-BAS-359, Q-BAS-360.
 
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 

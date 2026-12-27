@@ -65,9 +65,11 @@ type Registered struct {
 // PackageKey names a package by its format and its normalized name.
 type PackageKey struct{ Format, Name string }
 
-// Facts are what a unit is fingerprinted with (R-BAS-105): Content, what changes its documents and is no time, and Checks, the malware
-// checks of its files (when, under which set and its date), which only its lists carry (malware-scanning.md Q-MAL-133 as revised).
-type Facts struct{ Content, Checks string }
+// Facts are what a unit is fingerprinted with (R-BAS-105): Content, what changes its documents and is no time, Checks, the malware
+// checks of its files (when, under which set and its date), which its lists and its versions' states carry (malware-scanning.md Q-MAL-133
+// as revised), and Scans, the scans of an image's manifests (when and against which database), which only its versions' states carry
+// (Q-BAS-44950).
+type Facts struct{ Content, Checks, Scans string }
 
 // Stored is a kept document: the SHA-256 and the size of its raw bytes and its compressed bytes.
 type Stored struct {
@@ -102,6 +104,9 @@ type Store interface {
 	Sweep(ctx context.Context) (int64, error)
 	// PackageFacts answers the facts of every package by its format and name, over every repository that holds it.
 	PackageFacts(ctx context.Context) (map[PackageKey]Facts, error)
+	// AdvisorySyncs answers when the advisory data of each OSV ecosystem was synchronised last: the time of the check of every version
+	// matched by name (vulnerability-scanning.md R-VULN-039).
+	AdvisorySyncs(ctx context.Context) (map[string]time.Time, error)
 	// RepositoryFacts answers the facts of every repository of the formats by its qualified name.
 	RepositoryFacts(ctx context.Context, formats []string) (map[string]Facts, error)
 	// TerraformDocFacts answers the fingerprint of every Terraform version's documentation (a provider's set, a module's views) by
@@ -312,7 +317,20 @@ func (s *DB) PackageFacts(ctx context.Context) (map[PackageKey]Facts, error) {
 	err := s.read(ctx, func(qs *q.Queries) error {
 		rows, err := qs.BastionCataloguePackageFacts(ctx)
 		for _, r := range rows {
-			out[PackageKey{Format: r.Format, Name: r.Name}] = Facts{Content: r.Fingerprint, Checks: r.Checks}
+			out[PackageKey{Format: r.Format, Name: r.Name}] = Facts{Content: r.Fingerprint, Checks: r.Checks, Scans: r.Scans}
+		}
+		return err
+	})
+	return out, err
+}
+
+// AdvisorySyncs implements [Store].
+func (s *DB) AdvisorySyncs(ctx context.Context) (map[string]time.Time, error) {
+	out := map[string]time.Time{}
+	err := s.read(ctx, func(qs *q.Queries) error {
+		rows, err := qs.BastionCatalogueAdvisorySyncs(ctx)
+		for _, r := range rows {
+			out[r.Ecosystem] = time.UnixMicro(r.SyncedUs).UTC()
 		}
 		return err
 	})

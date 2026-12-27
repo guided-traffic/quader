@@ -8077,3 +8077,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/workmem` | `TestR_ARCH_005_AChargeMayNameItsHolder` | under 0.01 s | numbers only | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the catalogue's reads know no format.
+
+## 940. What the check times of a Bastion add (BASTION-CATALOGUE, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain/catalogue` | `TestR_BAS_105_ANewerCheckForVulnerabilitiesMovesTheVersionsState`, `TestR_BAS_105_ARunThatWaitsEndsTheStatesOfNewerChecks` | 0.1 s together | bytes | none measurable |
+| Unit, `internal/app` | `TestR_BAS_104_TheBuildersReadsAreComputedNow`, `TestR_BAS_105_TheBuilderKnowsTheEcosystemsOfAFormat` | 0.01 s | none | none measurable |
+| Integration, area `bastion` | one step in `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`: a later sync moves the time of a version's check | 1.0 s | none more | `integration` about 1 s |
+
+No client and no end-to-end case. With 25 formats nothing grows: the time of a check knows no format.

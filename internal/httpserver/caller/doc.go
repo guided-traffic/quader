@@ -1,5 +1,5 @@
 // Package caller is who sent a request: the [Principal] the authentication stage establishes, the context
-// that carries it ([PrincipalFrom], [WithPrincipal], [WithBastion], [WithPrincipalNote]), [Stage], which is
+// that carries it ([PrincipalFrom], [WithPrincipal], [WithBastion], [WithKeptAnswer], [WithPrincipalNote]), [Stage], which is
 // stage 6 of httpserver.Chain (R-ARCH-005), the source of an audit event ([SourceFrom]) and the content
 // headers that depend on how the caller authenticated ([ContentWriterFor]).
 //

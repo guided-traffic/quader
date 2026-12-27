@@ -57,6 +57,14 @@ func TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut(t *
 	volume := w.newBastion(t, bastionOptions{CutsLink: true, Settings: gui}).wait()
 	b, v := bucket.reps[0], volume.reps[0]
 
+	// What checkOfAVersion moves: the check of the version for vulnerabilities at its publish. The repository claims the names it holds,
+	// which are internal and matched with no advisory unless its settings say otherwise (R-VULN-010).
+	synced := time.Now().UTC().Truncate(time.Second).Add(-3 * time.Hour)
+	syncedNPM(w, synced)
+	w.mustAPI("PATCH", "/api/v1/projects/"+strings.Replace(npmLocal, "/", "/repositories/", 1), http.StatusOK,
+		map[string]any{"vulnerabilities": map[string]any{"matchPublicAdvisories": "always"}},
+		"If-Match", "*", "Content-Type", "application/merge-patch+json")
+
 	// A publish reaches both within the builder's debounce (5 s), its run and a poll.
 	start := time.Now()
 	w.publishNPM("plain-lib", "1.0.0")
@@ -76,6 +84,7 @@ func TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut(t *
 		walkWebInterface(t, b, entry.ID)
 	})
 	markOfAVersion(t, w, b, entry.ID)
+	checkOfAVersion(t, w, b, entry.ID, synced)
 	crawlWebInterface(t, w, b)
 	t.Run("R-BAS-125 a provider is found by a resource of its documentation", func(t *testing.T) {
 		w := w.at(t)
@@ -290,6 +299,66 @@ func markOfAVersion(t *testing.T, w *world, r *replica, id string) {
 	})
 	if got.Header.Get("Cross-Origin-Resource-Policy") != "cross-origin" || got.Header.Get("Cache-Control") != "public, max-age=300" {
 		t.Errorf("the badge's headers at the Bastion: %v", got.Header)
+	}
+}
+
+// syncedNPM makes at the time of the last sync of npm's advisory data, which holds no advisory (written by SQL, as the sync writes it; the
+// sync is not part of this suite).
+func syncedNPM(w *world, at time.Time) {
+	w.st.Exec(`INSERT INTO vuln_source_state (source, ecosystem, state, synced_at) VALUES ('osv', 'npm', 'complete', $1)
+		ON CONFLICT (source, ecosystem) DO UPDATE SET state = 'complete', synced_at = EXCLUDED.synced_at`, at)
+}
+
+// checkOfAVersion moves the last sync of npm's advisory data, which found the same, by two hours: the next run of the builder writes the
+// public version's state with the time of the newer check, though it read the report it now reads again a moment ago, the Bastion answers
+// it, and its open findings are the document they were (R-BAS-105, Q-BAS-44950). Bytes.
+func checkOfAVersion(t *testing.T, w *world, r *replica, id string, synced time.Time) {
+	t.Helper()
+	start := time.Now()
+	defer func() {
+		t.Logf("the check for vulnerabilities at the Bastion took %s", time.Since(start).Round(100*time.Millisecond))
+	}()
+	path := func(k iface.CatalogueKind) string {
+		return iface.CataloguePath{Kind: k, Package: id, Version: "1.0.0"}.String()
+	}
+	checked := func(at time.Time) {
+		want := at.UTC().Format(time.RFC3339)
+		// The wait reads the replica's catalogue, since the web interface limits a visitor's requests; one request then reads the answer.
+		says := func(body []byte) bool {
+			var state struct {
+				Times map[string]map[string]any `json:"times"`
+			}
+			return json.Unmarshal(body, &state) == nil && state.Times["vulnerabilities"]["/repositories/0/grade/checkedAt"] == want
+		}
+		var last []byte
+		defer func() {
+			if t.Failed() {
+				t.Logf("the version's state at the Bastion: %s", last)
+			}
+		}()
+		testenv.WaitFor(t, "the check of "+want+" in the version's state", 30*time.Second, func() bool {
+			d, ok, err := r.srv.Catalogue().Document(context.Background(), path(iface.CatalogueVersionState))
+			last = d.Raw
+			return err == nil && ok && says(d.Raw)
+		})
+		if a := r.get(t, "/ui/data/v1/"+path(iface.CatalogueVersionState), ""); a.Status != http.StatusOK || !says(a.Body) {
+			t.Errorf("the version's state at the Bastion: %d %s, want the check of %s", a.Status, a.Body, want)
+		}
+	}
+	findings := func() string {
+		d, ok, err := r.srv.Catalogue().Document(context.Background(), path(iface.CatalogueVulnerabilities))
+		if err != nil || !ok {
+			t.Fatalf("the version's open findings: %v %v", ok, err)
+		}
+		return d.SHA256
+	}
+	checked(synced)
+	was := findings()
+	syncedNPM(w, synced.Add(2*time.Hour))
+	w.runBuilder()
+	checked(synced.Add(2 * time.Hour))
+	if got := findings(); got != was {
+		t.Errorf("a check that found the same wrote the version's open findings again: %s, was %s", got, was)
 	}
 }
 

@@ -44,6 +44,11 @@ const indexPage = 100
 // listPage is the page size the builder reads the management API's lists with.
 const listPage = 100
 
+// statesFor is how long the versions' states take the times of newer checks for vulnerabilities before a run that waits ends it: a
+// change that hides something waits that long and for the packages in hand, and a catalogue that changes all the time still gets every
+// time (Q-BAS-44950).
+const statesFor = 5 * time.Second
+
 // Registration is one registration as the builder builds it.
 type Registration struct {
 	ID, Name string
@@ -106,8 +111,15 @@ type Options struct {
 	// AnonymousRefused is set while the default endpoint admits no request without a credential (its auth.anonymous is false): every
 	// registration's catalogue is then empty, with CodeAnonymousRefused (R-BAS-104).
 	AnonymousRefused bool
+	// Ecosystems are the OSV ecosystems whose advisory data matches the packages of a format by their name, by the format: the last sync of
+	// them is the time of the check of every version of the format (R-BAS-105, vulnerability-scanning.md R-VULN-039). A format without one
+	// has no such time; an image's is its scan's (Facts.Scans).
+	Ecosystems map[string][]string
 	// Workers render packages in parallel (R-BAS-105); at least one.
 	Workers int
+	// Waiting reports whether another run waits for the end of this one, a change that came meanwhile; nil: none ever does. The part of a
+	// run that brings the versions' states up to the newest check for vulnerabilities then ends early (statesFor), and the next run goes on.
+	Waiting func(context.Context) bool
 	Now     func() time.Time
 	Log     *slog.Logger
 }
@@ -136,9 +148,10 @@ type Report struct {
 	// Built are the registrations built, Dropped those whose catalogue was deleted, Stopped those the builder stopped for.
 	Built, Dropped, Stopped []string
 	// Rendered counts the units rendered whole, Listed those of which only what carries a malware check was rendered again (only their
-	// checks changed, Q-MAL-133), Documents the documents written, Deleted the paths deleted, Failed the units whose rendering failed (kept as
-	// they were, rendered again at the next run).
-	Rendered, Listed, Documents, Deleted, Failed int
+	// checks changed, Q-MAL-133), Checked those of which only the versions' states took the time of a newer check for vulnerabilities
+	// (Q-BAS-44950), Unchecked those left to the next run, which waited, Documents the documents written, Deleted the paths deleted, Failed
+	// the units whose rendering failed (kept as they were, rendered again at the next run).
+	Rendered, Listed, Checked, Unchecked, Documents, Deleted, Failed int
 	// Swept counts the documents no row names any more.
 	Swept int64
 }
@@ -153,6 +166,7 @@ func (b *Builder) Run(ctx context.Context, regs []Registration) (Report, error) 
 	}
 	on := map[string]bool{}
 	var errs []error
+	var checks []statesLeft
 	for _, reg := range regs {
 		if !reg.GUI {
 			continue
@@ -165,10 +179,12 @@ func (b *Builder) Run(ctx context.Context, regs []Registration) (Report, error) 
 			rep.Stopped = append(rep.Stopped, reg.Name)
 			continue
 		}
-		if err := b.build(ctx, reg, &rep); err != nil {
+		later, err := b.build(ctx, reg, &rep)
+		if err != nil {
 			errs = append(errs, err)
 			continue
 		}
+		checks = append(checks, later)
 		rep.Built = append(rep.Built, reg.Name)
 	}
 	for _, id := range held {
@@ -182,12 +198,43 @@ func (b *Builder) Run(ctx context.Context, regs []Registration) (Report, error) 
 		}
 		rep.Dropped = append(rep.Dropped, id)
 	}
+	// The times of newer checks come last, after every registration's documents, public set and drop: there are many of them, and what a
+	// visitor may no longer read waits for none (Q-BAS-44950).
+	if err := b.checkStates(ctx, checks, &rep); err != nil {
+		errs = append(errs, err)
+	}
 	n, err := b.o.Store.Sweep(ctx)
 	if err != nil {
 		errs = append(errs, err)
 	}
 	rep.Swept = n
 	return rep, errors.Join(errs...)
+}
+
+// statesLeft are the packages of a registration whose versions' states only take the time of a newer check for vulnerabilities
+// (renderStates): run renders some of them.
+type statesLeft struct {
+	tasks []task
+	run   func(context.Context, []task) error
+}
+
+// checkStates renders what is left of every registration, one package per worker at a time, until a run that waits ends it after
+// statesFor. A package not reached keeps its fingerprint, so the next run takes it.
+func (b *Builder) checkStates(ctx context.Context, left []statesLeft, rep *Report) error {
+	began, ended := b.o.Now(), false
+	var errs []error
+	for _, l := range left {
+		for len(l.tasks) > 0 && !ended && ctx.Err() == nil {
+			n := min(len(l.tasks), b.o.Workers)
+			if err := l.run(ctx, l.tasks[:n]); err != nil {
+				errs = append(errs, err)
+			}
+			l.tasks = l.tasks[n:]
+			ended = b.o.Waiting != nil && b.o.Now().Sub(began) >= statesFor && b.o.Waiting(ctx)
+		}
+		rep.Unchecked += len(l.tasks)
+	}
+	return errors.Join(errs...)
 }
 
 // stopReason is why the builder builds nothing for a registration whose web interface is on, empty when it builds: the default
@@ -281,14 +328,16 @@ type run struct {
 	changed    bool
 }
 
-func (b *Builder) build(ctx context.Context, reg Registration, rep *Report) error {
+// build renders what changed of a registration's catalogue and keeps its state. It answers what is left to do after it: the versions'
+// states that only take the time of a newer check for vulnerabilities (renderStates), which is no change of the catalogue's own time.
+func (b *Builder) build(ctx context.Context, reg Registration, rep *Report) (statesLeft, error) {
 	st, ok, err := b.o.Store.State(ctx, reg.ID)
 	if err != nil {
-		return err
+		return statesLeft{}, err
 	}
 	if !ok {
 		if err := b.o.Store.Begin(ctx, reg.ID, b.o.Now().UnixMicro()); err != nil {
-			return err
+			return statesLeft{}, err
 		}
 	}
 	r := &run{b: b, reg: reg, rd: reader{r: b.o.Renderer, bastion: reg.ID, base: reg.BaseURL}, rep: rep}
@@ -298,13 +347,13 @@ func (b *Builder) build(ctx context.Context, reg Registration, rep *Report) erro
 	}
 	answer, ok, err := r.rd.json(ctx, "/api/v1/formats", &fl)
 	if err != nil {
-		return err
+		return statesLeft{}, err
 	}
 	if !ok {
 		answer.Body = nil
 	}
 	if r.formatsDoc, err = FormatsDocument(answer.Body); err != nil {
-		return err
+		return statesLeft{}, err
 	}
 	r.formats = map[string]format{}
 	for _, f := range fl.Formats {
@@ -322,25 +371,26 @@ func (b *Builder) build(ctx context.Context, reg Registration, rep *Report) erro
 	}
 	public, repos, err := r.publicSet(ctx)
 	if err != nil {
-		return err
+		return statesLeft{}, err
 	}
 	pub, err := json.Marshal(public)
 	if err != nil {
-		return err
+		return statesLeft{}, err
 	}
 	formatFacts, err := json.Marshal(fl)
 	if err != nil {
-		return err
+		return statesLeft{}, err
 	}
 	r.salt = digest(revision, string(pub), boolText(reg.Docs), boolText(reg.HideRepositories), reg.BaseURL, b.o.PolicyHash, b.o.DocsPolicy,
 		string(formatFacts))
 	if !bytes.Equal(st.Salt, r.salt) {
 		b.o.Log.Info("the public catalogue of a Bastion is rendered whole", "bastion", reg.Name)
 	}
-	if err := r.units(ctx, repos); err != nil {
-		return err
+	later, err := r.units(ctx, repos)
+	if err != nil {
+		return statesLeft{}, err
 	}
-	return b.o.Store.Finish(ctx, reg.ID, r.salt, reg.BaseURL, public, r.changed)
+	return later, b.o.Store.Finish(ctx, reg.ID, r.salt, reg.BaseURL, public, r.changed)
 }
 
 // repo is a public repository as the builder reads it.
@@ -440,13 +490,13 @@ type entry struct {
 }
 
 // units renders every unit whose fingerprint changed, the documents of the registration as a whole, and deletes the units that
-// are gone.
-func (r *run) units(ctx context.Context, repos []repo) error {
+// are gone. It answers what is left of the run: the versions' states that take the time of a newer check alone (renderStates).
+func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 	store := r.b.o.Store
 	id := r.reg.ID
 	facts, err := store.PackageFacts(ctx)
 	if err != nil {
-		return err
+		return statesLeft{}, err
 	}
 	var pathFormats []string
 	for name, f := range r.formats {
@@ -457,31 +507,41 @@ func (r *run) units(ctx context.Context, repos []repo) error {
 	sort.Strings(pathFormats)
 	repoFacts, err := store.RepositoryFacts(ctx, pathFormats)
 	if err != nil {
-		return err
+		return statesLeft{}, err
+	}
+	syncs, err := store.AdvisorySyncs(ctx)
+	if err != nil {
+		return statesLeft{}, err
 	}
 	tfDocs, err := store.TerraformDocFacts(ctx)
 	if err != nil {
-		return err
+		return statesLeft{}, err
 	}
 	kept, err := store.Units(ctx, id)
 	if err != nil {
-		return err
+		return statesLeft{}, err
 	}
 	global, entries, err := r.index(ctx)
 	if err != nil {
-		return err
+		return statesLeft{}, err
 	}
 	want := map[string]bool{"": true}
-	var tasks, docTasks []task
+	var tasks, docTasks, stateTasks []task
 	for _, e := range entries {
 		want[e.ID] = true
 		f := facts[PackageKey{Format: e.Format, Name: e.Name}]
-		fp := r.unitPrint(digest(hex.EncodeToString(r.salt), f.Content, string(e.raw)), f.Checks)
+		fp := r.unitPrint(digest(hex.EncodeToString(r.salt), f.Content, string(e.raw)), f.Checks, r.b.checked(e.Format, f, syncs))
 		switch renderOf(kept, e.ID, fp) {
 		case renderLists:
-			tasks = append(tasks, task{unit: e.ID, fp: fp, lists: true, do: func(ctx context.Context) ([]rendered, error) { return r.lists(ctx, e) }})
+			kinds := []iface.CatalogueKind{iface.CatalogueVersion}
+			if !samePart(kept[e.ID].Fingerprint, fp, partTimes) {
+				kinds = append(kinds, iface.CatalogueVulnerabilities)
+			}
+			tasks = append(tasks, task{unit: e.ID, fp: fp, what: renderLists, do: func(ctx context.Context) ([]rendered, error) { return r.lists(ctx, e, kinds) }})
+		case renderStates:
+			stateTasks = append(stateTasks, task{unit: e.ID, fp: fp, what: renderStates, do: func(ctx context.Context) ([]rendered, error) { return r.checkTimes(ctx, e) }})
 		case renderAll:
-			tasks = append(tasks, task{unit: e.ID, fp: fp, do: func(ctx context.Context) ([]rendered, error) { return r.pkg(ctx, e, repos) }})
+			tasks = append(tasks, task{unit: e.ID, fp: fp, what: renderAll, do: func(ctx context.Context) ([]rendered, error) { return r.pkg(ctx, e, repos) }})
 		}
 		// A Terraform version's documentation is a unit of its own (Q-BAS-586): its set is rendered when its fingerprint changes, and
 		// the package's render reads nothing of it. Only while docs is on; a wiki that is not public renders it empty.
@@ -491,9 +551,9 @@ func (r *run) units(ctx context.Context, repos []repo) error {
 		for version, content := range tfDocs[e.Name] {
 			unit := "tfdocs/" + e.ID + "/" + version
 			want[unit] = true
-			fp := r.unitPrint(digest(hex.EncodeToString(r.salt), string(e.raw), content), "")
+			fp := r.unitPrint(digest(hex.EncodeToString(r.salt), string(e.raw), content), "", "")
 			if renderOf(kept, unit, fp) != renderNone {
-				docTasks = append(docTasks, task{unit: unit, fp: fp, do: func(ctx context.Context) ([]rendered, error) {
+				docTasks = append(docTasks, task{unit: unit, fp: fp, what: renderAll, do: func(ctx context.Context) ([]rendered, error) {
 					return r.versionDocs(ctx, e, version, repos)
 				}})
 			}
@@ -506,12 +566,12 @@ func (r *run) units(ctx context.Context, repos []repo) error {
 		unit := "files/" + rp.name()
 		want[unit] = true
 		f := repoFacts[rp.name()]
-		fp := r.unitPrint(digest(hex.EncodeToString(r.salt), f.Content), f.Checks)
+		fp := r.unitPrint(digest(hex.EncodeToString(r.salt), f.Content), f.Checks, "")
 		switch renderOf(kept, unit, fp) {
 		case renderLists:
-			tasks = append(tasks, task{unit: unit, fp: fp, lists: true, do: func(ctx context.Context) ([]rendered, error) { return r.files(ctx, rp, false) }})
+			tasks = append(tasks, task{unit: unit, fp: fp, what: renderLists, do: func(ctx context.Context) ([]rendered, error) { return r.files(ctx, rp, false) }})
 		case renderAll:
-			tasks = append(tasks, task{unit: unit, fp: fp, do: func(ctx context.Context) ([]rendered, error) { return r.files(ctx, rp, true) }})
+			tasks = append(tasks, task{unit: unit, fp: fp, what: renderAll, do: func(ctx context.Context) ([]rendered, error) { return r.files(ctx, rp, true) }})
 		}
 	}
 
@@ -523,14 +583,14 @@ func (r *run) units(ctx context.Context, repos []repo) error {
 	}
 	for _, batch := range [][]task{tasks, docTasks} {
 		if err := r.runUnits(ctx, batch, kept, refs); err != nil {
-			return err
+			return statesLeft{}, err
 		}
 	}
 
 	// The units that are gone: every row deleted.
 	live, err := store.LiveUnits(ctx, id)
 	if err != nil {
-		return err
+		return statesLeft{}, err
 	}
 	for u := range kept {
 		if !slices.Contains(live, u) {
@@ -542,7 +602,7 @@ func (r *run) units(ctx context.Context, repos []repo) error {
 			continue
 		}
 		if _, err := r.write(ctx, u, nil, nil); err != nil {
-			return err
+			return statesLeft{}, err
 		}
 		delete(refs, u)
 	}
@@ -551,18 +611,19 @@ func (r *run) units(ctx context.Context, repos []repo) error {
 	// the units name, and the state.
 	more, err := r.wholeRegistration(ctx, repos, refs)
 	if err != nil {
-		return err
+		return statesLeft{}, err
 	}
-	return r.writeGlobal(ctx, append(global, more...))
+	return statesLeft{tasks: stateTasks, run: func(ctx context.Context, some []task) error { return r.runUnits(ctx, some, kept, refs) }},
+		r.writeGlobal(ctx, append(global, more...))
 }
 
 // task is a unit to render at a run.
 type task struct {
 	unit string
 	fp   []byte
-	// lists: what of the unit carries a check is rendered (renderLists), and the rest of what it holds is kept.
-	lists bool
-	do    func(context.Context) ([]rendered, error)
+	// what the unit needs: of renderLists and renderStates do answers some of its documents, and the rest of what it holds is kept.
+	what render
+	do   func(context.Context) ([]rendered, error)
 }
 
 // runUnits renders the tasks with the builder's workers and records each unit's signature objects in refs. A unit that fails stays as
@@ -582,17 +643,20 @@ func (r *run) runUnits(ctx context.Context, tasks []task, kept map[string]Unit, 
 				docs, err := t.do(ctx)
 				if err == nil {
 					var ur []string
-					if t.lists {
-						ur, err = r.writeSome(ctx, t.unit, docs, t.fp, kept[t.unit].Refs)
-					} else {
+					if t.what == renderAll {
 						ur, err = r.write(ctx, t.unit, docs, t.fp)
+					} else {
+						ur, err = r.writeSome(ctx, t.unit, docs, t.fp, kept[t.unit].Refs)
 					}
 					if err == nil {
 						r.mu.Lock()
 						refs[t.unit] = ur
-						if t.lists {
+						switch t.what {
+						case renderLists:
 							r.rep.Listed++
-						} else {
+						case renderStates:
+							r.rep.Checked++
+						default:
 							r.rep.Rendered++
 						}
 						r.mu.Unlock()
@@ -630,10 +694,38 @@ type rendered struct {
 	refs []string
 }
 
-// unitPrint is a unit's fingerprint (R-BAS-105): the digest of what changes its documents and is no time, then the digest of its files'
-// malware checks, which its lists, its versions' states and a generic file's description carry (malware-scanning.md Q-MAL-133).
-func (r *run) unitPrint(content []byte, checks string) []byte {
-	return append(content, digest(hex.EncodeToString(r.salt), checks)...)
+// unitPrint is a unit's fingerprint (R-BAS-105), three digests: what changes its documents and is no time (content), the malware checks of
+// its files, which its lists, its versions' states and a generic file's description carry (checks, malware-scanning.md Q-MAL-133), and
+// when its versions were checked for vulnerabilities, which only its versions' states carry (times, Q-BAS-44950).
+func (r *run) unitPrint(content []byte, checks, times string) []byte {
+	salt := hex.EncodeToString(r.salt)
+	return slices.Concat(content, digest(salt, checks), digest(salt, times))
+}
+
+// The parts of a unit's fingerprint (unitPrint).
+const (
+	partContent = iota
+	partChecks
+	partTimes
+)
+
+// samePart reports whether a part of two fingerprints of one length is the same.
+func samePart(a, b []byte, part int) bool {
+	from, to := part*sha256.Size, (part+1)*sha256.Size
+	return len(a) == len(b) && len(a) >= to && bytes.Equal(a[from:to], b[from:to])
+}
+
+// checked is when a package's versions were checked for vulnerabilities last, as text for its fingerprint: the scans of an image's
+// manifests, and the last sync of the ecosystems that match its format by name, by the hour. The sync runs every few minutes and moves the
+// time of every version of the format, so the states follow it once an hour, not at every sync (Q-BAS-44950).
+func (b *Builder) checked(format string, f Facts, syncs map[string]time.Time) string {
+	parts := []string{f.Scans}
+	for _, e := range b.o.Ecosystems[format] {
+		if at, ok := syncs[e]; ok {
+			parts = append(parts, e+" "+at.UTC().Truncate(time.Hour).Format(time.RFC3339))
+		}
+	}
+	return strings.Join(parts, "\n")
 }
 
 // render is what a unit needs at a run.
@@ -642,7 +734,9 @@ type render int
 const (
 	// renderNone: its fingerprint is the one it was rendered at.
 	renderNone render = iota
-	// renderLists: only its malware checks changed, so what carries them is rendered again (a package's versions, an image's list by
+	// renderStates: only the check of its versions for vulnerabilities is newer, so its versions' states take its time and its database.
+	renderStates
+	// renderLists: its malware checks changed, so what carries them is rendered again (a package's versions, an image's list by
 	// content and every version's state; a generic repository's folders and the description of each file whose check moved); its other
 	// documents stay as they are.
 	renderLists
@@ -654,12 +748,14 @@ const (
 func renderOf(kept map[string]Unit, unit string, fp []byte) render {
 	u, ok := kept[unit]
 	switch {
-	case ok && bytes.Equal(u.Fingerprint, fp):
-		return renderNone
-	case ok && len(u.Fingerprint) == len(fp) && bytes.Equal(u.Fingerprint[:sha256.Size], fp[:sha256.Size]):
+	case !ok || !samePart(u.Fingerprint, fp, partContent):
+		return renderAll
+	case !samePart(u.Fingerprint, fp, partChecks):
 		return renderLists
+	case !samePart(u.Fingerprint, fp, partTimes):
+		return renderStates
 	}
-	return renderAll
+	return renderNone
 }
 
 // index reads the index of public packages in pages of indexPage (index/<n>) and answers them with the packages they list.
@@ -867,9 +963,9 @@ func (r *run) versions(ctx context.Context, e entry) (*rendered, []json.RawMessa
 }
 
 // lists renders what of a package carries its files' checks (renderLists): its versions, for an image its list by content, and every
-// version's state with the times its own document has now, so that a version's page says the check its row says. Only the states whose
-// times moved are written (keep).
-func (r *run) lists(ctx context.Context, e entry) ([]rendered, error) {
+// version's state with the times its documents of kinds have now, so that a version's page says the check its row says. Only the states
+// whose times moved are written (keep).
+func (r *run) lists(ctx context.Context, e entry, kinds []iface.CatalogueKind) ([]rendered, error) {
 	versions, items, err := r.versions(ctx, e)
 	if err != nil || versions == nil {
 		return nil, err
@@ -882,26 +978,48 @@ func (r *run) lists(ctx context.Context, e entry) ([]rendered, error) {
 		}
 		out = append(out, images...)
 	}
-	states, err := r.versionStates(ctx, e, items)
+	names := make([]string, 0, len(items))
+	for _, raw := range items {
+		var v struct {
+			Version string `json:"version"`
+		}
+		if json.Unmarshal(raw, &v) == nil && v.Version != "" {
+			names = append(names, v.Version)
+		}
+	}
+	states, err := r.versionStates(ctx, e, names, kinds)
 	if err != nil {
 		return nil, err
 	}
 	return append(out, states...), nil
 }
 
-// versionStates renders the state of every version of items that holds one: the kept state with the times of the version's own
-// document (kind version) read again, the other kinds' times as kept. A version without a kept state has no document kept either.
-func (r *run) versionStates(ctx context.Context, e entry, items []json.RawMessage) ([]rendered, error) {
-	var versions, paths []string
-	for _, raw := range items {
-		var v struct {
-			Version string `json:"version"`
-		}
-		if json.Unmarshal(raw, &v) != nil || v.Version == "" {
+// checkTimes renders the states of a package's versions with the time and the database of their newest check for vulnerabilities
+// (renderStates, Q-BAS-44950). The versions are those the catalogue keeps a state of.
+func (r *run) checkTimes(ctx context.Context, e entry) ([]rendered, error) {
+	rows, err := r.b.o.Store.UnitRows(ctx, r.reg.ID, e.ID)
+	if err != nil {
+		return nil, err
+	}
+	var versions []string
+	for path, sha := range rows {
+		if sha == "" {
 			continue
 		}
-		versions = append(versions, v.Version)
-		paths = append(paths, iface.CataloguePath{Kind: iface.CatalogueVersionState, Package: e.ID, Version: v.Version}.String())
+		if p, err := iface.ParseCataloguePath(path); err == nil && p.Kind == iface.CatalogueVersionState {
+			versions = append(versions, p.Version)
+		}
+	}
+	sort.Strings(versions)
+	return r.versionStates(ctx, e, versions, []iface.CatalogueKind{iface.CatalogueVulnerabilities})
+}
+
+// versionStates renders the state of each of the versions that holds one: the kept state with the times of the version's documents of
+// kinds read again (retime), the other kinds' times as kept. A version without a kept state has no document kept either.
+func (r *run) versionStates(ctx context.Context, e entry, versions []string, kinds []iface.CatalogueKind) ([]rendered, error) {
+	paths := make([]string, 0, len(versions))
+	for _, v := range versions {
+		paths = append(paths, iface.CataloguePath{Kind: iface.CatalogueVersionState, Package: e.ID, Version: v}.String())
 	}
 	kept, err := r.kept(ctx, paths)
 	if err != nil {
@@ -912,29 +1030,17 @@ func (r *run) versionStates(ctx context.Context, e entry, items []json.RawMessag
 		var state map[string]any
 		dec := json.NewDecoder(bytes.NewReader(kept[paths[i]]))
 		dec.UseNumber()
-		if dec.Decode(&state) != nil {
+		if dec.Decode(&state) != nil || state == nil {
 			continue // none kept, or none that reads: the version's next whole render writes it
-		}
-		target := "/api/v1/packages/" + esc(e.ID) + "/versions/" + esc(version)
-		a, ok, err := r.rd.get(ctx, target)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			continue
-		}
-		p, err := Prepare(a.Body, a.ContentType, r.rw)
-		if err != nil {
-			return nil, errRender{target: target, status: a.Status, detail: err.Error()}
 		}
 		times, _ := state["times"].(map[string]any)
 		if times == nil {
 			times = map[string]any{}
 		}
-		if len(p.Times) > 0 {
-			times[string(iface.CatalogueVersion)] = p.Times
-		} else {
-			delete(times, string(iface.CatalogueVersion))
+		for _, k := range kinds {
+			if err := r.retime(ctx, e, version, k, times); err != nil {
+				return nil, err
+			}
 		}
 		state["times"] = times
 		b, err := json.Marshal(state)
@@ -944,6 +1050,34 @@ func (r *run) versionStates(ctx context.Context, e entry, items []json.RawMessag
 		out = append(out, rendered{path: paths[i], body: b})
 	}
 	return out, nil
+}
+
+// retime reads a version's document of a kind, the version itself (iface.CatalogueVersion) or its open findings
+// (iface.CatalogueVulnerabilities), and puts the times it has now into times, the times of the version's state. The findings are read
+// only where the state has times of them: without any the catalogue keeps no such document or one that was never checked, and the version's
+// whole render writes both. An answer without the document leaves the times as they are.
+func (r *run) retime(ctx context.Context, e entry, version string, kind iface.CatalogueKind, times map[string]any) error {
+	target := "/api/v1/packages/" + esc(e.ID) + "/versions/" + esc(version)
+	if kind == iface.CatalogueVulnerabilities {
+		if _, ok := times[string(kind)]; !ok {
+			return nil
+		}
+		target += "/vulnerabilities"
+	}
+	a, ok, err := r.rd.get(ctx, target)
+	if err != nil || !ok {
+		return err
+	}
+	p, err := Prepare(a.Body, a.ContentType, r.rw)
+	if err != nil {
+		return errRender{target: target, status: a.Status, detail: err.Error()}
+	}
+	if len(p.Times) > 0 {
+		times[string(kind)] = p.Times
+	} else {
+		delete(times, string(kind))
+	}
+	return nil
 }
 
 // kept reads the documents of paths as the catalogue keeps them, raw; a path it holds none of, or none that reads, is absent.

@@ -237,6 +237,12 @@ func (qu *Queue) Active(ctx context.Context, key string) (bool, error) {
 	return len(rows) > 0, err
 }
 
+// Waiting reports whether a job with the dedup key is queued: a run of a Coalesce kind learns that another run waits for its end.
+func (qu *Queue) Waiting(ctx context.Context, key string) (bool, error) {
+	rows, err := q.New(qu.db).FindWaitingJobByKey(ctx, key)
+	return len(rows) > 0, err
+}
+
 // CountActive counts the jobs of a kind for a target that are queued or running.
 func (qu *Queue) CountActive(ctx context.Context, kind, targetKey string) (int, error) {
 	n, err := q.New(qu.db).CountActiveJobsOfKindForTarget(ctx, q.CountActiveJobsOfKindForTargetParams{Kind: kind, TargetKey: targetKey})

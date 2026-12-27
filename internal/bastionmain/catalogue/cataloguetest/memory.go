@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"maps"
 	"sort"
 	"sync"
 	"time"
@@ -39,6 +40,8 @@ type Memory struct {
 	// database.
 	Packages     map[catalogue.PackageKey]catalogue.Facts
 	Repositories map[string]catalogue.Facts
+	// Syncs are the times of the last sync of the advisory data by ecosystem (AdvisorySyncs).
+	Syncs map[string]time.Time
 	// TerraformDocs are the fingerprints of the Terraform versions' documentation by the package's name and the version
 	// (TerraformDocFacts).
 	TerraformDocs map[string]map[string]string
@@ -54,6 +57,7 @@ func New(regs ...catalogue.Registered) *Memory {
 	return &Memory{
 		regs: regs, by: map[string]*registration{}, docs: map[string][]byte{},
 		Packages: map[catalogue.PackageKey]catalogue.Facts{}, Repositories: map[string]catalogue.Facts{},
+		Syncs:         map[string]time.Time{},
 		TerraformDocs: map[string]map[string]string{}, SearchWords: map[string]map[string][]string{},
 	}
 }
@@ -235,6 +239,13 @@ func (m *Memory) PackageFacts(context.Context) (map[catalogue.PackageKey]catalog
 		out[k] = v
 	}
 	return out, nil
+}
+
+// AdvisorySyncs implements catalogue.Store.
+func (m *Memory) AdvisorySyncs(context.Context) (map[string]time.Time, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return maps.Clone(m.Syncs), nil
 }
 
 // RepositoryFacts implements catalogue.Store.

@@ -212,7 +212,7 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 }
 
 // VersionNow is [Service.Version] computed now, never from the anonymous answer cache: the read of an answer that is kept elsewhere
-// (a status badge's pictures, R-API-087), which would otherwise keep an answer up to [AnonymousVersionsTTL] old beyond the change
+// (a status badge's pictures, R-API-087; a Bastion's catalogue, bastion.md R-BAS-104), which would otherwise keep an answer up to [AnonymousVersionsTTL] old beyond the change
 // that started the read.
 func (s *Service) VersionNow(ctx context.Context, sc Scope, format, name, version string) ([]RepositoryVersion, bool, error) {
 	return s.versionVia(ctx, sc, format, name, version, false, s.version)

@@ -780,7 +780,7 @@ that no mechanism of the Bastion holds, because the chart leaves it to the clust
 [H-522](#h-522--the-chart-restricts-no-egress-of-the-bastion-pods). The gaps of the owner's decisions of 2026-11-26 (W-34)
 are recorded on this page as well, each with the package whose mechanism has it: H-2280 to H-2283, H-2285, H-2289 to H-2297,
 H-2349 to H-2351, H-2355 (H-2291 and H-2349 are E13's, built; H-2281 to H-2283 and H-2355 E8's, live); so are the gaps of the public catalogue's wire (W-35, interface version 8),
-H-2305 to H-2307 and H-4886, of its builder (W-35's P6), H-2308 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315 and H-2317 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
+H-2305 to H-2307 and H-4886, of its builder (W-35's P6), H-2308, H-2309 and H-2311 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315 and H-2317 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
 (E9a), H-2360 and H-2361 (E10), H-2362 (E11), H-2323 (W-35's P8 with E17), H-2370 (E19), H-2582 (W82-E);
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
 P11), H-2338 and H-2339; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
@@ -1285,21 +1285,12 @@ Dormant: no answer the builder reads carries one today (the unit and the integra
 What makes it real: a new member in a package, version or signatures answer. What holds: a principal's reference is removed wherever it
 stands, whatever the member's name; the review of a change to these answers is the strip's other half.
 
-### H-2310 · A version's state keeps the times of its findings' check from its package's last render
-
-Stage: the reconciliation (R-BAS-105, Q-BAS-359). Subject: the times in `packages/<id>/versions/<v>/state` other than the malware check:
-when a version's findings were checked and synced, its signatures computed, its documentation built. The fingerprint holds no time, so a
-vulnerability rescan or a sync that finds the same renders no version's documents, and those times stay as the render before left them.
-Live: a visitor reads "checked at" of a grade older than the last check, up to the package's next change or a malware rescan of its files.
-What holds: what was found is current; only its date is older. The malware check is not affected: a rescan writes each version's state
-with the times of the version's own document (narrowed on 2026-11-29, Q-MAL-133), so its page and its row say the same check and turn
-amber together. The time of the catalogue's own runs is the Bastion's age of P7.
-
 ### H-2311 · A narrowing stays in the catalogue until the next run
 
 Stage: the trigger and the job (R-BAS-105). Subject: a document of a package whose repository's level was lowered, whose grant was removed
 or whose version was blocked. The catalogue still holds it from the change's commit until the run that the change starts 5 s later has
-written its deletion; a run that is already rendering a large registration takes the change only when it ends. Live with every narrowing;
+written its deletion; a run that is already rendering a large registration takes the change only when it ends (the times of newer checks, which come last,
+add about 5 s, Q-BAS-44950). Live with every narrowing;
 the window is the debounce plus a run (measured 0.9 to 1.7 s for three packages in the integration suite). A signal missed (Valkey
 unavailable) leaves a change to the hourly reconciliation, but a level, a grant and a block arrive through change areas (`repo_config`,
 `authz`), whose poll does not lose one. What holds: the package API of a Bastion decides every download at the main installation (R-BAS-011);

@@ -142,9 +142,16 @@ func TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob(t *testing.T) {
 			t.Fatal(err)
 		}
 		e.waitState(web, running.Job.ID, jobs.StateRunning, 10*time.Second)
+		// A run asks whether another waits for its end (Queue.Waiting): its own job is not one.
+		if waits, err := web.queue.Waiting(ctx, "index:4"); err != nil || waits {
+			t.Errorf("before a second enqueue a job waits: %v, %v", waits, err)
+		}
 		behind, err := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: "it.long", DedupKey: "index:4", Args: map[string]any{"n": 2}, MergeArgs: upgrade})
 		if err != nil || !behind.Created || behind.Job.ID == running.Job.ID || behind.Merged || behind.Moved {
 			t.Fatalf("behind: %+v, %v", behind, err)
+		}
+		if waits, err := web.queue.Waiting(ctx, "index:4"); err != nil || !waits {
+			t.Errorf("behind the running job none waits: %v, %v", waits, err)
 		}
 		if got := e.job(web, running.Job.ID).Args; string(got) == "" || e.scalar(`SELECT count(*) FROM job WHERE dedup_key = 'index:4' AND state IN ('queued','running')`) != 2 {
 			t.Errorf("running args %s", got)

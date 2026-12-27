@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -14,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
@@ -44,6 +47,31 @@ func TestR_BAS_104_TheBuilderTakesTheDefaultEndpointsAnonymousSetting(t *testing
 	cfg.Server.Endpoints = map[string]config.Endpoint{config.DefaultEndpoint: {Auth: config.EndpointAuth{Anonymous: &no}}}
 	if !anonymousRefused(cfg) {
 		t.Fatal("auth.anonymous false on the default endpoint, but the builder builds")
+	}
+}
+
+// TestR_BAS_104_TheBuildersReadsAreComputedNow: a read of the builder carries its registration and the mark of an answer that is kept, so
+// no handler answers it from a cache that keeps answers for a time (Q-VULN-302). Microseconds, no data.
+func TestR_BAS_104_TheBuildersReadsAreComputedNow(t *testing.T) {
+	var bastion string
+	var kept bool
+	c := chainRenderer{h: http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		bastion, kept = caller.BastionFrom(r.Context()), caller.KeptAnswer(r.Context())
+	})}
+	if _, err := c.Get(context.Background(), "b1", "https://packages.example.com", "/api/v1/formats"); err != nil || bastion != "b1" || !kept {
+		t.Fatalf("a read of the builder: registration %q, kept %v, %v", bastion, kept, err)
+	}
+	if caller.KeptAnswer(context.Background()) {
+		t.Fatal("a request without the mark is computed now")
+	}
+}
+
+// TestR_BAS_105_TheBuilderKnowsTheEcosystemsOfAFormat: the builder learns by the format which advisory data dates the check of its
+// versions: one ecosystem for npm, every one of a remote's upstream for RPM, none for images, which their scans date. Microseconds.
+func TestR_BAS_105_TheBuilderKnowsTheEcosystemsOfAFormat(t *testing.T) {
+	by := advisoryEcosystems()
+	if !slices.Equal(by["npm"], []string{"npm"}) || !slices.Contains(by["rpm"], "AlmaLinux") || !slices.Contains(by["rpm"], "Rocky Linux") || by["oci"] != nil {
+		t.Fatalf("the ecosystems by format: %v", by)
 	}
 }
 

@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/packages/view"
@@ -430,8 +431,12 @@ func (s *Server) GetPackageVersionVulnerabilities(w http.ResponseWriter, r *http
 	}
 	var repos []report.RepositoryVersion
 	if err == nil {
+		read := rep.Version
+		if httpcaller.KeptAnswer(ctx) {
+			read = rep.VersionNow // a Bastion's catalogue keeps the answer until the next change (Q-VULN-302)
+		}
 		var found bool
-		if repos, found, err = rep.Version(ctx, sc, format, name, version); err == nil && !found {
+		if repos, found, err = read(ctx, sc, format, name, version); err == nil && !found {
 			err = errs.E(errs.NotFound, errs.CodeNotFound, "The version does not exist.")
 		}
 	}

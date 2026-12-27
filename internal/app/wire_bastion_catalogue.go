@@ -76,7 +76,11 @@ func (a *App) wireBastionCatalogue(_ context.Context, in infra, co coordArea, id
 	render := sync.OnceValues(a.catalogueRenderer)
 	b := catalogue.New(catalogue.Options{
 		Store: store, Renderer: lateRenderer{render}, Main: a.mainOrigins(), PolicyHash: a.readmePolicy(), DocsPolicy: docsPolicy(),
-		AnonymousRefused: anonymousRefused(a.cfg), Workers: catalogueWorkers, Log: a.log.With("component", "bastion-catalogue"),
+		AnonymousRefused: anonymousRefused(a.cfg), Ecosystems: advisoryEcosystems(), Workers: catalogueWorkers, Log: a.log.With("component", "bastion-catalogue"),
+		Waiting: func(ctx context.Context) bool {
+			waits, err := co.queue.Waiting(ctx, KindBastionCatalogue)
+			return err == nil && waits
+		},
 	})
 	registrations := a.catalogueRegistrations(in, id)
 	a.catalogue.set(catalogueRuntime{builder: b, regs: registrations})
@@ -107,6 +111,17 @@ func (a *App) wireBastionCatalogue(_ context.Context, in infra, co coordArea, id
 	return bastionCatalogueArea{trigger: t}, a.startComponent(context.Background(), t)
 }
 
+// advisoryEcosystems are the names of the ecosystems by the format whose packages they match, for the builder (catalogue.Options).
+func advisoryEcosystems() map[string][]string {
+	out := map[string][]string{}
+	for _, e := range vulnEcosystems() {
+		for _, f := range e.Formats {
+			out[f] = append(out[f], e.Name)
+		}
+	}
+	return out
+}
+
 // anonymousRefused reports whether the default endpoint admits no request without a credential (its auth.anonymous, R-EP-010), so
 // that an anonymous visitor reads nothing and the builder builds every catalogue empty (R-BAS-104). It is the same word the
 // handshake's anonymousReads takes from the endpoint (R-BAS-019).
@@ -132,7 +147,7 @@ func (a *App) registerBastionCatalogueJobs(r *jobs.Registry) {
 			rep, err := c.builder.Run(ctx, regs)
 			if rerr := run.SetResult(map[string]any{
 				"built": rep.Built, "dropped": rep.Dropped, "stopped": rep.Stopped, "rendered": rep.Rendered,
-				"listed": rep.Listed, "documents": rep.Documents, "deleted": rep.Deleted, "failed": rep.Failed, "swept": rep.Swept,
+				"listed": rep.Listed, "checked": rep.Checked, "unchecked": rep.Unchecked, "documents": rep.Documents, "deleted": rep.Deleted, "failed": rep.Failed, "swept": rep.Swept,
 			}); rerr != nil && err == nil {
 				err = rerr
 			}
@@ -267,7 +282,7 @@ type chainRenderer struct{ h http.Handler }
 
 // Get implements catalogue.Renderer. The request carries the registration, so that every decision of the render is bounded by what
 // it distributes (authorization.md R-AUTHZ-043, bastion.md Q-BAS-523): the anonymous subject of the render is the one of a forward
-// through that Bastion.
+// through that Bastion. The catalogue keeps the answer until the next change, so it is computed now (caller.WithKeptAnswer).
 func (c chainRenderer) Get(ctx context.Context, bastion, base, target string) (catalogue.Answer, error) {
 	u, err := url.Parse(base)
 	if err != nil || u.Host == "" {
@@ -276,7 +291,7 @@ func (c chainRenderer) Get(ctx context.Context, bastion, base, target string) (c
 	if bastion == "" {
 		return catalogue.Answer{}, errors.New("the public catalogue: a render without its Bastion")
 	}
-	req, err := http.NewRequestWithContext(caller.WithBastion(ctx, bastion), http.MethodGet, target, nil)
+	req, err := http.NewRequestWithContext(caller.WithKeptAnswer(caller.WithBastion(ctx, bastion)), http.MethodGet, target, nil)
 	if err != nil {
 		return catalogue.Answer{}, err
 	}

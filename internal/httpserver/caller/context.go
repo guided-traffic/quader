@@ -13,6 +13,7 @@ const (
 	keyPrincipal ctxKey = iota
 	keyPrincipalNote
 	keyBastion
+	keyKeptAnswer
 )
 
 // Stage is stage 6 of httpserver.Chain (R-ARCH-005), its Authenticate: it runs authenticate on every request and stores
@@ -65,6 +66,19 @@ func WithBastion(ctx context.Context, bastionID string) context.Context {
 func BastionFrom(ctx context.Context) string {
 	id, _ := ctx.Value(keyBastion).(string)
 	return id
+}
+
+// WithKeptAnswer returns ctx marked as the context of a request whose answer the reader keeps until the next change, as the renderer of a
+// Bastion's catalogue does (bastion.md R-BAS-104): a handler computes its answer now and takes none from a cache that keeps answers for a
+// time, whose age would stay in the kept one (vulnerability-scanning.md Q-VULN-302).
+func WithKeptAnswer(ctx context.Context) context.Context {
+	return context.WithValue(ctx, keyKeptAnswer, true)
+}
+
+// KeptAnswer reports whether ctx carries the mark of WithKeptAnswer.
+func KeptAnswer(ctx context.Context) bool {
+	kept, _ := ctx.Value(keyKeptAnswer).(bool)
+	return kept
 }
 
 // WithPrincipalNote returns ctx carrying f, which the authentication stage calls with the caller it accepted
