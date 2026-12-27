@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -117,60 +119,99 @@ func TestR_BAS_101_TheBatchReadsNoMoreThanItAnswers(t *testing.T) {
 	}
 }
 
-// guardStub stands in for the request's ticket of the memory guard: it keeps the charges and refuses the one numbered refuse (from 1).
+// Changes notes the limit as "limit <n>" beside the paths the other reads ask for.
+func (s *askedStore) Changes(ctx context.Context, id string, after int64, limit int) (iface.CatalogueChanges, error) {
+	s.asked = append(s.asked, "limit "+strconv.Itoa(limit))
+	return s.Memory.Changes(ctx, id, after, limit)
+}
+
+// guardStub stands in for the request's ticket of the memory guard: it keeps the charges and their holders and refuses the one numbered
+// refuse (from 1).
 type guardStub struct {
 	charged []int64
+	holders []string
 	refuse  int
 	held    int64
 }
 
-func (g *guardStub) ChargeWork(_ context.Context, n int64) (func(), error) {
-	g.charged = append(g.charged, n)
+func (g *guardStub) ChargeWork(ctx context.Context, n int64) (func(), error) {
+	return g.ChargeWorkFor(ctx, "", n)
+}
+
+func (g *guardStub) ChargeWorkFor(_ context.Context, holder string, n int64) (func(), error) {
+	g.charged, g.holders = append(g.charged, n), append(g.holders, holder)
 	if len(g.charged) == g.refuse {
 		return nil, errs.E(errs.Unavailable, errs.CodeServerBusy, "The replica is at the limit of what its memory holds; retry.", errs.WithRetryAfter(time.Second))
 	}
 	g.held += n
-	return func() { g.held -= n }, nil
+	return sync.OnceFunc(func() { g.held -= n }), nil
 }
 
-// TestR_BAS_101_AReadOfDocumentsIsChargedBeforeItReads: a batch charges its body by the declared length, by the bound where none is
-// declared, and then the documents, as the single read does; a refused charge answers 503 server_busy with Retry-After and nothing
-// behind it is read; every charge is given back.
-func TestR_BAS_101_AReadOfDocumentsIsChargedBeforeItReads(t *testing.T) {
-	const batch = `{"paths":["packages/a"]}`
-	body := int64(batchBodyCost * len(batch))
+// heldWriter notes the most the guard's charges hold while a byte of the answer is written: what a reader that takes its time keeps held.
+type heldWriter struct {
+	*httptest.ResponseRecorder
+	guard  *guardStub
+	atMost int64
+}
+
+func (w *heldWriter) Write(b []byte) (int, error) {
+	w.atMost = max(w.atMost, w.guard.held)
+	return w.ResponseRecorder.Write(b)
+}
+
+// TestR_BAS_101_ACatalogueReadIsChargedInItsRegistrationsName: the change list charges its page, a batch its body by the declared length, by
+// the bound where none is declared, and then the documents, as the single read does, each in the name of the registration; a refused charge
+// answers 503 server_busy with Retry-After and nothing behind it is read. While the answer is written, a batch holds of its body what the
+// paths take and nothing of what decoding took; every charge is given back.
+func TestR_BAS_101_ACatalogueReadIsChargedInItsRegistrationsName(t *testing.T) {
+	const batch, documents = `{"paths":["packages/a"]}`, 16 << 20
+	const body, bound = int64(len(batch)), int64(batchBodyMax)
 	for _, c := range []struct {
 		name            string
-		single, chunked bool
+		get             string // the target of a GET; "" for the batch
+		chunked         bool
 		refuse          int
 		charged         []int64
+		writing         int64 // held while the answer is written
 		status          int
 		bodyRead, asked bool
 	}{
-		{"a batch", false, false, 0, []int64{body, 16 << 20}, 200, true, true},
-		{"a batch of no declared length", false, true, 0, []int64{batchBodyCost * batchBodyMax, 16 << 20}, 200, true, true},
-		{"the body refused", false, false, 1, []int64{body}, 503, false, false},
-		{"the documents refused", false, false, 2, []int64{body, 16 << 20}, 503, true, false},
-		{"a single read", true, false, 0, []int64{16 << 20}, 200, false, true},
-		{"a single read refused", true, false, 1, []int64{16 << 20}, 503, false, false},
+		{"a batch", "", false, 0, []int64{body, 4 * body, documents}, body + documents, 200, true, true},
+		{"a batch of no declared length", "", true, 0, []int64{bound, 4 * bound, documents}, bound + documents, 200, true, true},
+		{"the paths refused", "", false, 1, []int64{body}, 0, 503, false, false},
+		{"the decoding refused", "", false, 2, []int64{body, 4 * body}, 0, 503, false, false},
+		{"the documents refused", "", false, 3, []int64{body, 4 * body, documents}, body, 503, true, false},
+		{"a single read", iface.PathCatalogueDocument + "?path=packages/a", false, 0, []int64{documents}, documents, 200, false, true},
+		{"a single read refused", iface.PathCatalogueDocument + "?path=packages/a", false, 1, []int64{documents}, 0, 503, false, false},
+		{"the change list", iface.PathCatalogue + "?after=0&limit=3", false, 0, []int64{3 * changeCost}, 3 * changeCost, 200, false, true},
+		{"the change list above its page", iface.PathCatalogue + "?after=0&limit=1000000", false, 0, []int64{cataloguebounds.ChangesPageMax * changeCost}, cataloguebounds.ChangesPageMax * changeCost, 200, false, true},
+		{"the change list refused", iface.PathCatalogue + "?after=0", false, 1, []int64{cataloguebounds.ChangesPage * changeCost}, 0, 503, false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			store, guard, in := newAskedStore(t, 100), &guardStub{refuse: c.refuse}, strings.NewReader(batch)
 			r := httptest.NewRequest(http.MethodPost, iface.PathCatalogueDocuments, in)
 			r.Header.Set("Content-Type", "application/json")
-			if c.single {
-				r = httptest.NewRequest(http.MethodGet, iface.PathCatalogueDocument+"?path=packages/a", nil)
+			if c.get != "" {
+				r = httptest.NewRequest(http.MethodGet, c.get, nil)
 			}
 			if c.chunked {
 				r.ContentLength = -1
 			}
-			w := httptest.NewRecorder()
+			w := &heldWriter{ResponseRecorder: httptest.NewRecorder(), guard: guard}
 			catalogueSetupWith(t, iface.Switches{GUI: true}, store).handler.ServeHTTP(w, r.WithContext(workmem.With(
 				bastionmain.WithRecognition(r.Context(), bastionmain.Recognition{
 					Bastion: "partners", BastionID: partnersID, TokenID: bastionTokenID, Route: true, Interface: iface.InterfaceVersion,
 				}), guard)))
 			if w.Code != c.status || !slices.Equal(guard.charged, c.charged) || guard.held != 0 {
 				t.Errorf("%d %s: charged %v, want %v; %d bytes still held", w.Code, w.Body, guard.charged, c.charged, guard.held)
+			}
+			if w.atMost != c.writing {
+				t.Errorf("%d bytes held while the answer is written, want %d", w.atMost, c.writing)
+			}
+			for i, holder := range guard.holders {
+				if holder != "bastion:"+partnersID {
+					t.Errorf("charge %d is made in the name %q", i+1, holder)
+				}
 			}
 			if c.status == http.StatusServiceUnavailable && (w.Header().Get("Retry-After") != "1" || !strings.Contains(w.Body.String(), errs.CodeServerBusy)) {
 				t.Errorf("the refusal: %v %s", w.Header(), w.Body)

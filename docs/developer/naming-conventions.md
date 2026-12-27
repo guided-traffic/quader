@@ -462,7 +462,7 @@ Built families, all with the `quader_` prefix:
 | `quader_build_info` | build information, with the role |
 | `quader_http_requests_total`, `quader_http_request_duration_seconds` | `listener`, `endpoint`, `handler`, `method`, `code` (and `le` for the histogram) |
 | `quader_http_requests_in_flight` | `listener`, `endpoint` |
-| `quader_http_requests_shed_total` | `endpoint`, `reason` (`in_flight`, `memory_slots`, `heap`, `kernel`): requests answered `503 server_busy` by the replica's load protection |
+| `quader_http_requests_shed_total` | `endpoint`, `reason` (`in_flight`, `memory_slots`, `work_share`, `heap`, `kernel`): requests answered `503 server_busy` by the replica's load protection |
 | `quader_http_memory_slots` | none; the downloads of a large object the replica's memory admits beside the bytes its caches hold, `0` without a known memory limit |
 | `quader_endpoint_listener_up`, `quader_endpoint_misdirected_total`, `quader_endpoint_forwarded_host_ignored_total` | `endpoint` |
 | `quader_ready` | none; 1 while `/readyz` answers 200 |

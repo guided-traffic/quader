@@ -19118,10 +19118,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-524 questions on [spec/bastion.md](spec/bastion.md).
+525 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 524 questions</summary>
+<summary>Q-BAS: 525 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19649,6 +19649,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-30161](spec/bastion.md#q-bas-30161--a-usage-report-is-numbered-and-the-main-installation-takes-each-number-once) | A usage report is numbered, and the main installation takes each number once | Decided by the development agent on 2026-12-27 | (a) Each start of a replica is a stream, its reports are numbered and sent strictly in order; the main installation keeps the last number per stream | — |
 | [Q-BAS-37520](spec/bastion.md#q-bas-37520--an-outage-keeps-the-refusal-of-a-credential-that-was-rejected-before-it) | An outage keeps the refusal of a credential that was rejected before it | Decided by the development agent on 2026-12-27 | (a) The kept `401` through the grace period, on every read and the registry's sign-in routes (chosen; what the code does) | — |
 | [Q-BAS-37530](spec/bastion.md#q-bas-37530--check-12-asks-for-a-document-again-with-other-values-of-the-forwarded-headers) | Check 12 asks for a document again with other values of the forwarded headers | Decided by the development agent on 2026-12-27 | (b) The first caller asks again, one header changed at a time: general values, and those the fixture names in `Forms` | — |
+| [Q-BAS-37540](spec/bastion.md#q-bas-37540--what-the-catalogue-reads-of-one-registration-hold-is-a-share-of-the-replicas-work-memory) | What the catalogue reads of one registration hold is a share of the replica's work memory | Decided by the development agent on 2026-12-27 | (a), without (d): what a slow reader holds is bounded however long it reads. | — |
 
 </details>
 

@@ -12,6 +12,14 @@ type Charger interface {
 	ChargeWork(ctx context.Context, n int64) (release func(), err error)
 }
 
+// HolderCharger is a Charger that also bounds what all charges made in one holder's name hold together, whichever request makes them
+// (httpserver.Ticket, Q-BAS-37540).
+type HolderCharger interface {
+	Charger
+	// ChargeWorkFor is ChargeWork in the name of holder.
+	ChargeWorkFor(ctx context.Context, holder string, n int64) (release func(), err error)
+}
+
 type key struct{}
 
 // With returns ctx carrying c.
@@ -30,6 +38,15 @@ func Charge(ctx context.Context, n int64) (release func(), err error) {
 		return c.ChargeWork(ctx, n)
 	}
 	return func() {}, nil
+}
+
+// ChargeFor is Charge in the name of holder, whose charges hold at most a share of the replica's work memory together: for reads one
+// caller may have many of open. A charger that knows no holders charges as Charge does.
+func ChargeFor(ctx context.Context, holder string, n int64) (release func(), err error) {
+	if c, ok := From(ctx).(HolderCharger); ok {
+		return c.ChargeWorkFor(ctx, holder, n)
+	}
+	return Charge(ctx, n)
 }
 
 // Meter charges what a reader builds while it reads, for a reader that does not know beforehand how much that will be: the reader adds

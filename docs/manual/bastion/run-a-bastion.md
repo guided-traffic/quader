@@ -92,6 +92,7 @@ thresholds come from the Bastion's gauges, not from chart values.
 |---|---|---|
 | `quader_bastion_forwarded_bytes_total{bastion, class}` | Main installation | Bytes sent to the Bastion, by anonymous or authenticated client |
 | `quader_bastion_forwarded_requests_total{bastion, class, egress}` | Main installation | Its requests by answer, and from a `listed` or `unlisted` address |
+| `quader_http_requests_shed_total{reason="work_share"}` | Main installation | Catalogue reads refused above the share of a replica's memory one Bastion may hold; the Bastion retries. If it stays, look at who uses its token |
 | `quader_bastion_fill_bytes_total{source, class}` | Bastion | Bytes of the cache's fills from `main` or the `store` |
 | `quader_bastion_bytes_served_total{source}` | Bastion | Bytes sent to clients from the `cache` or the `main` installation |
 | `quader_bastion_throughput_wait_seconds_total{class}` | Bastion | Seconds downloads waited for the cap: rising by one a second per download means the cap sets the pace |

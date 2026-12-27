@@ -21,8 +21,9 @@ import (
 // off. What they serve is the catalogue the builder keeps (R-BAS-104 to R-BAS-108, internal/bastionmain/catalogue): a read renders
 // nothing, it reads the change list and the compressed documents the builder wrote.
 //
-// What a read of documents holds is charged to the replica's memory guard before it is read (Q-BAS-597): the body of a batch, and
-// documentsCharge for the documents, which covers a batch's bound as well as one document of the largest size.
+// What a read holds is charged to the replica's memory guard before it is read (Q-BAS-597), in the registration's name, so that all reads
+// of one registration hold at most its share of the replica's work memory (Q-BAS-37540): the page of the change list, the body of a batch,
+// and documentsCharge for the documents, which covers a batch's bound as well as one document of the largest size.
 
 const (
 	// documentsCharge is what a read of documents is charged.
@@ -32,15 +33,55 @@ const (
 	// batchBodyCost is what a batch's body is charged per byte: the body, its strict decoding and the paths, measured at 4 to 5
 	// times its length.
 	batchBodyCost = 5
+	// batchPathsCost is the part of batchBodyCost that is held until the answer ends: the paths, measured at 1.03 times the body for the
+	// longest and 1.2 to 1.5 times for real ones, where the difference is the 16 bytes of a string's header, 100 KiB for a whole batch.
+	batchPathsCost = 1
+	// changeCost is what an entry of the change list is charged: its row, the answer's entry and the copies of its JSON until the answer
+	// is written. Measured on 10,000 entries (2026-12-27): rows and answer hold 350 bytes per entry with paths of 120 bytes and the JSON is
+	// 250, of which the encoder holds up to three copies; charged at about twice their sum.
+	changeCost = 2 << 10
 )
 
-// chargeBatchBody charges what reading the body of a batch holds, by its declared length; one that declares none is charged the bound.
-func chargeBatchBody(r *http.Request) (release func(), err error) {
+// chargeCatalogue charges n bytes of a read in the name of the registration that asks.
+func chargeCatalogue(r *http.Request, n int64) (release func(), err error) {
+	rec, _ := bastionmain.RecognitionFrom(r.Context())
+	return workmem.ChargeFor(r.Context(), "bastion:"+rec.BastionID, n)
+}
+
+// readCatalogueBatch reads the body of a batch. What it holds is charged by its declared length, by the bound where none is declared: what
+// decoding holds until it returns, what the paths hold until release, which the caller calls when the answer has ended.
+func readCatalogueBatch(w http.ResponseWriter, r *http.Request) (req iface.CatalogueBatch, release func(), err error) {
 	n := r.ContentLength
 	if n < 0 || n > batchBodyMax {
 		n = batchBodyMax
 	}
-	return workmem.Charge(r.Context(), batchBodyCost*n)
+	paths, err := chargeCatalogue(r, batchPathsCost*n)
+	if err != nil {
+		return req, nil, errs.Wrap(err, "api.readCatalogueBatch")
+	}
+	defer func() {
+		if err != nil {
+			paths()
+		}
+	}()
+	decoded, err := chargeCatalogue(r, (batchBodyCost-batchPathsCost)*n)
+	if err != nil {
+		return req, nil, errs.Wrap(err, "api.readCatalogueBatch")
+	}
+	defer decoded()
+	body, err := ReadBody(w, r, MediaJSON, batchBodyMax)
+	if err != nil {
+		return req, nil, err
+	}
+	if err := StrictUnmarshal(body, &req); err != nil {
+		return req, nil, err
+	}
+	if err := req.Validate(cataloguebounds.BatchMaxPaths); err != nil {
+		return req, nil, errs.E(errs.Invalid, errs.CodeValidation, "paths names 1 to "+strconv.Itoa(cataloguebounds.BatchMaxPaths)+
+			" document paths of the catalogue, none twice (R-BAS-103).", errs.WithCause(err),
+			errs.WithFields(errs.Between("/paths", 1, cataloguebounds.BatchMaxPaths, errs.UnitEntries).Saying("names 1 to "+strconv.Itoa(cataloguebounds.BatchMaxPaths)+" document paths of the catalogue, none twice")))
+	}
+	return req, paths, nil
 }
 
 // catalogueSwitches answers the recognized registration and its switches, or writes the refusal and reports false: 503 without the
@@ -79,7 +120,14 @@ func (s *Server) BastionCatalogue(w http.ResponseWriter, r *http.Request, p gen.
 	if !ok {
 		return
 	}
-	ans, err := s.o.Bastion.Catalogue.Changes(r.Context(), rec.BastionID, p.After, catalogue.ClampLimit(p.Limit))
+	limit := catalogue.ClampLimit(p.Limit)
+	release, err := chargeCatalogue(r, int64(limit)*changeCost)
+	if err != nil {
+		httpserver.Problem(w, r, errs.Wrap(err, "api.BastionCatalogue"))
+		return
+	}
+	defer release()
+	ans, err := s.o.Bastion.Catalogue.Changes(r.Context(), rec.BastionID, p.After, limit)
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.BastionCatalogue"))
 		return
@@ -105,7 +153,7 @@ func (s *Server) BastionCatalogueDocument(w http.ResponseWriter, r *http.Request
 		httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "The documentation of this Bastion's web interface is off."))
 		return
 	}
-	release, err := workmem.Charge(r.Context(), documentsCharge)
+	release, err := chargeCatalogue(r, documentsCharge)
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.BastionCatalogueDocument"))
 		return
@@ -136,33 +184,17 @@ func (s *Server) BastionCatalogueDocument(w http.ResponseWriter, r *http.Request
 // documentation path while docs is off, and a path the catalogue does not hold, is a missing frame. The frames are written as they
 // are made, so the answer has no Content-Length.
 func (s *Server) BastionCatalogueDocuments(w http.ResponseWriter, r *http.Request, _ gen.BastionCatalogueDocumentsParams) {
-	releaseBody, err := chargeBatchBody(r)
-	if err != nil {
-		httpserver.Problem(w, r, errs.Wrap(err, "api.BastionCatalogueDocuments"))
-		return
-	}
-	defer releaseBody()
-	body, err := ReadBody(w, r, MediaJSON, batchBodyMax)
+	req, releasePaths, err := readCatalogueBatch(w, r)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	var req iface.CatalogueBatch
-	if err := StrictUnmarshal(body, &req); err != nil {
-		httpserver.Problem(w, r, err)
-		return
-	}
-	if err := req.Validate(cataloguebounds.BatchMaxPaths); err != nil {
-		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeValidation, "paths names 1 to "+strconv.Itoa(cataloguebounds.BatchMaxPaths)+
-			" document paths of the catalogue, none twice (R-BAS-103).", errs.WithCause(err),
-			errs.WithFields(errs.Between("/paths", 1, cataloguebounds.BatchMaxPaths, errs.UnitEntries).Saying("names 1 to "+strconv.Itoa(cataloguebounds.BatchMaxPaths)+" document paths of the catalogue, none twice"))))
-		return
-	}
+	defer releasePaths()
 	rec, sw, ok := s.catalogueSwitches(w, r)
 	if !ok {
 		return
 	}
-	releaseDocs, err := workmem.Charge(r.Context(), documentsCharge)
+	releaseDocs, err := chargeCatalogue(r, documentsCharge)
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.BastionCatalogueDocuments"))
 		return

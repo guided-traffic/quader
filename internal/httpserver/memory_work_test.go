@@ -219,3 +219,126 @@ func TestR_ARCH_005_WorkMemoryIsChargedToTheGuard(t *testing.T) {
 		}
 	})
 }
+
+// The work charges made in one holder's name hold a quarter of the guard's budget together at most, 20 of 80 MiB here, whichever of its
+// requests make them (Q-BAS-37540).
+func TestR_ARCH_005_TheChargesOfOneHolderAreAShareOfTheGuard(t *testing.T) {
+	const share = 20 << 20
+	type result struct {
+		release func()
+		err     error
+	}
+	// inWait asks for a charge on a goroutine of its own and returns once it waits for room.
+	inWait := func(t *testing.T, g *MemoryGuard, k *Ticket, holder string, n int64) <-chan result {
+		t.Helper()
+		got := make(chan result, 1)
+		go func() {
+			r, err := k.ChargeWorkFor(t.Context(), holder, n)
+			got <- result{r, err}
+		}()
+		waitFor(t, "the charge to wait", func() bool { return g.waiting.Load() == 1 })
+		return got
+	}
+	admit := func(t *testing.T, g *MemoryGuard) (*Ticket, func()) {
+		t.Helper()
+		k, release, reason := g.Admit()
+		if reason != "" {
+			t.Fatalf("a request is refused at the door: %s", reason)
+		}
+		return k, release
+	}
+	charge := func(t *testing.T, k *Ticket, holder string, n int64) func() {
+		t.Helper()
+		release, err := k.ChargeWorkFor(t.Context(), holder, n)
+		if err != nil {
+			t.Fatalf("%d bytes for %q: %v", n, holder, err)
+		}
+		return release
+	}
+	empty := func(t *testing.T, g *MemoryGuard) {
+		t.Helper()
+		if g.used.Load() != 0 || len(g.holders) != 0 {
+			t.Errorf("after the requests %d bytes are charged and the holders hold %v", g.used.Load(), g.holders)
+		}
+	}
+
+	t.Run("a holder at its share waits, every other caller is served, and a charge given back wakes it", func(t *testing.T) {
+		var heap atomic.Uint64
+		g := workGuard(&heap, time.Hour)
+		a, endA := admit(t, g)
+		b, endB := admit(t, g)
+		first := charge(t, a, "a", share/2)
+		charge(t, b, "a", share/2)
+		c, endC := admit(t, g)
+		got := inWait(t, g, c, "a", 1<<20)
+
+		other, endOther := admit(t, g) // the door is open
+		charge(t, other, "b", share)
+		charge(t, other, "", 30<<20) // a charge in no name knows no share
+
+		first()
+		first() // once
+		if r := <-got; r.err != nil {
+			t.Fatalf("the charge was refused after the holder gave one back: %v", r.err)
+		}
+		for _, end := range []func(){endA, endB, endC, endOther} {
+			end() // the end of a request gives back what its work did not
+		}
+		empty(t, g)
+	})
+
+	t.Run("a charge beyond the share is refused as one without room, and counted as the share's", func(t *testing.T) {
+		var heap atomic.Uint64
+		g := workGuard(&heap, 20*time.Millisecond)
+		a, endA := admit(t, g)
+		b, endB := admit(t, g)
+		var reasons []string
+		b.onShed = func(r string) { reasons = append(reasons, r) }
+		charge(t, a, "a", share)
+		_, err := b.ChargeWorkFor(t.Context(), "a", 1)
+		if e, ok := errs.As(err); !ok || e.Kind != errs.Unavailable || e.Code != CodeServerBusy || e.RetryAfter != time.Second {
+			t.Errorf("err = %v, want 503 server_busy with Retry-After: 1", err)
+		}
+		if len(reasons) != 1 || reasons[0] != ShedWorkShare {
+			t.Errorf("shed reasons %v, want [%s]", reasons, ShedWorkShare)
+		}
+		endA()
+		endB()
+		empty(t, g)
+	})
+
+	t.Run("one request of a holder always gets its charges, a second one waits for its end", func(t *testing.T) {
+		var heap atomic.Uint64
+		g := workGuard(&heap, time.Hour)
+		a, endA := admit(t, g)
+		charge(t, a, "a", share+1)
+		charge(t, a, "a", share)
+		b, endB := admit(t, g)
+		got := inWait(t, g, b, "a", 1)
+		endA()
+		if r := <-got; r.err != nil {
+			t.Fatalf("the charge was refused after the other request ended: %v", r.err)
+		}
+		endB()
+		empty(t, g)
+	})
+
+	t.Run("a charge that fits the share and not the replica leaves nothing in the holder's name", func(t *testing.T) {
+		var heap atomic.Uint64
+		g := workGuard(&heap, 20*time.Millisecond)
+		a, endA := admit(t, g)
+		charge(t, a, "", 70<<20)
+		b, endB := admit(t, g)
+		var reasons []string
+		b.onShed = func(r string) { reasons = append(reasons, r) }
+		if _, err := b.ChargeWorkFor(t.Context(), "a", share); err == nil {
+			t.Error("20 MiB were charged beside 72 of 80")
+		}
+		if len(reasons) != 1 || reasons[0] != ShedMemorySlots || len(g.holders) != 0 {
+			t.Errorf("shed reasons %v, the holders hold %v", reasons, g.holders)
+		}
+		endA()
+		endB()
+		empty(t, g)
+	})
+}

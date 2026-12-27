@@ -7153,10 +7153,18 @@ The priority is the one of R-BAS-100, the other requirement of W-35's web interf
   `cataloguebounds.BatchMaxBytes`, but never before the first document; the Bastion asks again for the paths the answer did not reach.
   The frames are written as they are made, so the answer names no `Content-Length`.
 - **What a read costs the main installation** ([Q-BAS-597](#q-bas-597--a-read-of-documents-takes-from-the-database-what-it-answers-and-is-charged-to-the-memory-guard)). The database hands over the compressed bytes of the documents an answer sends and of
-  no other, and is not asked for a documentation path while `docs` is off. Before a replica reads them, it charges the read to its memory
-  guard (R-ARCH-005 step 4): five times the declared length of a batch's body, and 16 MiB for the documents of a batch or of the
-  single read. A read that finds no room within 2 s answers `503 server_busy` with `Retry-After: 1`; the Bastion's round ends and
-  runs again at its next poll.
+  no other, and is not asked for a documentation path while `docs` is off. Before a replica reads, it charges the read to its memory
+  guard (R-ARCH-005 step 4), in the name of the registration ([Q-BAS-37540](#q-bas-37540--what-the-catalogue-reads-of-one-registration-hold-is-a-share-of-the-replicas-work-memory)):
+
+  | Read | Charge | Held |
+  |---|---|---|
+  | The change list | 2 KiB for each entry of its limit | until the answer is written |
+  | A batch's body | five times its declared length | four fifths until it is decoded, one fifth, the paths, until the answer is written |
+  | The documents of a batch, or the single read's | 16 MiB | until the answer is written |
+
+  All reads of one registration hold at most a quarter of the replica's work memory together; one read alone always passes. A read
+  that finds no room within 2 s, in that share or on the replica, answers `503 server_busy` with `Retry-After: 1`; the Bastion's round
+  ends and runs again at its next poll.
 - **The feed** ([Q-BAS-349](#q-bas-349--a-catalogue-entry-of-the-feed-names-no-registration-and-neither-does-a-configuration-change)). A change of the catalogue writes a feed entry of the kind `catalogue` (R-BAS-015), which names no
   registration: every Bastion whose web interface is on reads its change list at once instead of at its next poll. A change of `gui`,
   `docs` or `hideRepositories` is a change of the configuration and travels as `settings` (R-BAS-093).
@@ -15112,9 +15120,38 @@ document of up to 16 MiB; the question left is what bounds several at the same t
 **Choice:** (c). A read alone on a replica always gets its charge, so one Bastion's round is never starved; a `503` ends the round and does
 not make the main installation count as unreachable. The body is charged five times its declared length, because its strict decoding was
 measured at 4 to 5 times (bodies of 0.6 and 2.4 MB, 5,000 paths); one without a length is charged the bound. Measured once on PostgreSQL, a
-batch of 5,000 paths over 67 MiB of compressed documents: 72 MiB allocated in 1.0 s before the cut, 11 MiB in 0.13 s after. What stays:
-[H-4886](../security/bastion.md#h-4886--a-bastion-token-can-hold-a-replicas-work-memory-with-slow-reads-of-its-catalogue). **Applied in the
-spec:** R-BAS-101.
+batch of 5,000 paths over 67 MiB of compressed documents: 72 MiB allocated in 1.0 s before the cut, 11 MiB in 0.13 s after. What one
+registration's reads may hold together is [Q-BAS-37540](#q-bas-37540--what-the-catalogue-reads-of-one-registration-hold-is-a-share-of-the-replicas-work-memory)'s.
+**Applied in the spec:** R-BAS-101.
+
+### Q-BAS-37540 · What the catalogue reads of one registration hold is a share of the replica's work memory
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-CATSLOW-1) — selected from the options below; it stands until the
+owner objects. It adds to [Q-BAS-597](#q-bas-597--a-read-of-documents-takes-from-the-database-what-it-answers-and-is-charged-to-the-memory-guard).
+
+Context: a read holds its charge until its answer is written, and an answer lasts as long as its reader takes. A Bastion behind a slow link
+reads slowly by design; nothing tied what the holder of one Bastion token has open to a bound.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A share of the work memory per registration and replica (chosen) | Bounds what is held, in bytes, and grows with the replica; a real Bastion, one batch at a time and replica, does not meet it | A state in the guard; the shares of several registrations add up |
+| (b) A number of open reads per registration | The fewest lines | Too many on a small replica or too few for a registration with many replicas; does not see that one batch holds twice another |
+| (c) The charge given back frame by frame | Less held on average | A reader that reads nothing holds as much |
+| (d) A deadline for an answer | Cuts no real Bastion, which gives up after 2 minutes itself | Bounds a time, not the memory: the token's holder asks again |
+
+**Choice:** (a), without (d): what a slow reader holds is bounded however long it reads.
+
+- **The share** is a quarter of the guard's budget (`httpserver.WorkShare`). A charge names its holder, `bastion:<registration ID>`
+  (`workmem.ChargeFor`); one beyond the share waits as any charge does and is refused as `503 server_busy`, counted under the reason
+  `work_share`. A request that alone holds something in the name always gets its charge.
+- **The body's charge is two.** Decoding holds most of it and ends before the documents are read; only the paths live as long as the answer.
+- **The change list is charged** by its limit, 2 KiB an entry. Measured once on 10,000 entries with paths of 120 bytes (2026-12-27): row
+  and answer hold 350 bytes an entry, its JSON is 250 and is held up to three times while it is encoded; charged at about twice the sum. The
+  public set stays uncharged: its size is the installation's, not the request's.
+
+What stays: [H-4886](../security/bastion.md#h-4886--the-bastion-tokens-of-several-registrations-add-up-in-a-replicas-work-memory). **Applied in the
+spec:** R-BAS-101, [architecture.md](architecture.md) R-ARCH-005 and Q-ARCH-1080,
+[operations-and-observability.md](operations-and-observability.md) R-OPS-008.
 
 ### Q-BAS-348 · A document path is canonical segment by segment and names packages by their catalogue ID
 

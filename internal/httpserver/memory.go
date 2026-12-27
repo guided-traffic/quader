@@ -17,6 +17,7 @@ import (
 const (
 	ShedInFlight    = "in_flight"    // the endpoint's max_in_flight
 	ShedMemorySlots = "memory_slots" // the replica's memory charges
+	ShedWorkShare   = "work_share"   // one holder's share of the replica's memory charges
 	ShedHeap        = "heap"         // the live heap at the high-water mark
 	ShedKernel      = "kernel"       // the kernel's memory of the replica at its high-water mark
 )
@@ -37,6 +38,10 @@ const MemorySampleInterval = 50 * time.Millisecond
 // before the request is refused (Ticket.ChargeWork, Q-ARCH-1080): as long as an
 // avatar waits for a decoding slot.
 const WorkWait = 2 * time.Second
+
+// WorkShare is the part of the guard's budget the work charges made in one holder's name hold together at most (Ticket.ChargeWorkFor,
+// Q-BAS-37540): a quarter, so that three quarters stay for every other caller of the replica.
+const WorkShare = 4
 
 // FlightWait is how long a charge of a remote's fetch waits for room before the
 // fetch ends with the same refusal (Flight, Q-ARCH-1566): below the wait of
@@ -70,7 +75,9 @@ const memoryRecheck = time.Second
 //     a manifest or the decode of an image, is charged before the work starts
 //     and given back when it ends (Ticket.ChargeWork, Q-ARCH-1080). A charge
 //     that does not fit, or meets a closed heap gate, waits up to WorkWait for
-//     room and then refuses the request as the door does.
+//     room and then refuses the request as the door does. Charges made in a
+//     holder's name (Ticket.ChargeWorkFor, Q-BAS-37540) hold at most a share
+//     of the budget together; a charge beyond it waits and is refused alike.
 //   - Flights: a remote's fetch outlives the request that started it and holds
 //     a ticket of its own (Flight, Q-ARCH-1566), which charges its work alone.
 //     It waits up to FlightWait, and one flight at a time may pass the free
@@ -110,6 +117,9 @@ type MemoryGuard struct {
 	workRoom  chan struct{} // closed when room for a work charge may have come free
 	waiting   atomic.Int32  // work charges waiting for room
 	workWait  time.Duration // WorkWait; a test shortens it
+	workShare int64         // what the charges of one holder hold together at most
+	holdersMu sync.Mutex
+	holders   map[string]int64 // what each holder's charges hold now; no entry for one that holds nothing
 	// flightWait is FlightWait; a test shortens it. pass is the flight whose charges may exceed the free share, until it holds none.
 	flightWait time.Duration
 	pass       atomic.Pointer[Ticket]
@@ -177,7 +187,7 @@ func NewMemoryGuard(c MemoryGuardConfig) *MemoryGuard {
 		budget: int64(high), perSlot: c.RequestBytes, overhead: c.Overhead,
 		high: uint64(high), low: uint64(MemoryLowWater * float64(c.Limit)),
 		read: c.Read, readHeld: c.Held, onSlots: c.OnSlots, onChange: c.OnChange, onError: c.OnError, collect: runtime.GC, now: time.Now,
-		workWait: WorkWait, flightWait: FlightWait,
+		workWait: WorkWait, workShare: int64(high) / WorkShare, holders: map[string]int64{}, flightWait: FlightWait,
 	}
 	if c.Kernel != nil && c.KernelBudget > 0 {
 		g.readKern = c.Kernel
@@ -278,6 +288,32 @@ func (g *MemoryGuard) chargeWork(n, own int64) bool {
 	}
 }
 
+// hold takes a charge of n bytes in the name of holder if it fits into the holder's share and take gets it of the replica; short is the
+// reason it did not. own is what the charging request holds in that name already, so the only request of a holder is never refused for
+// the share, as one alone on the replica is not. Both are one step: a charge that finds no room on the replica never stands in the way of
+// another one of its holder, which nothing would wake.
+func (g *MemoryGuard) hold(holder string, n, own int64, take func(int64) bool) (short string) {
+	g.holdersMu.Lock()
+	defer g.holdersMu.Unlock()
+	if sum := g.holders[holder]; sum+n > g.workShare && sum > own {
+		return ShedWorkShare
+	}
+	if !take(n) {
+		return ShedMemorySlots
+	}
+	g.holders[holder] += n
+	return ""
+}
+
+// unhold takes n off what the holder's charges hold.
+func (g *MemoryGuard) unhold(holder string, n int64) {
+	g.holdersMu.Lock()
+	defer g.holdersMu.Unlock()
+	if g.holders[holder] -= n; g.holders[holder] <= 0 {
+		delete(g.holders, holder)
+	}
+}
+
 // chargeFlight adds n to what is held for the work of the flight t: where it
 // fits, else past the free share if no other flight does so (Q-ARCH-1566).
 func (g *MemoryGuard) chargeFlight(t *Ticket, n int64) bool {
@@ -351,10 +387,11 @@ type Ticket struct {
 	flight   bool                // a flight's: no admission charge, chargeFlight for its work
 	onShed   func(reason string) // the chain's count of a refused request
 	mu       sync.Mutex
-	held     int64 // what the request is charged now
-	work     int64 // what the request's own work is charged now (ChargeWork)
-	kern     int64 // what the request is charged of the kernel's share
-	open     int64 // the costs of the readers open now
+	held     int64            // what the request is charged now
+	work     int64            // what the request's own work is charged now (ChargeWork)
+	named    map[string]int64 // the part of work charged in a holder's name (ChargeWorkFor)
+	kern     int64            // what the request is charged of the kernel's share
+	open     int64            // the costs of the readers open now
 	readers  int
 	settled  bool
 	released bool
@@ -421,7 +458,10 @@ func (t *Ticket) release() {
 	t.g.used.Add(-t.held - t.work)
 	kern := t.kern
 	t.g.kernUsed.Add(-kern)
-	t.held, t.work, t.kern, t.released = 0, 0, 0, true
+	for holder, n := range t.named {
+		t.g.unhold(holder, n)
+	}
+	t.held, t.work, t.named, t.kern, t.released = 0, 0, nil, 0, true
 	t.g.pass.CompareAndSwap(t, nil)
 	t.g.wakeWork()
 	if kern > 0 {
@@ -440,11 +480,19 @@ func (t *Ticket) release() {
 // nothing and a request that has ended charge nothing; ctx's error is returned
 // when the request ends while it waits.
 func (t *Ticket) ChargeWork(ctx context.Context, n int64) (release func(), err error) {
+	return t.ChargeWorkFor(ctx, "", n)
+}
+
+// ChargeWorkFor is ChargeWork in the name of holder, "" for none (Q-BAS-37540). What the charges of one holder hold together, over all
+// its requests, is at most the guard's budget divided by WorkShare; a charge beyond it waits and is refused as one that finds no room,
+// and is counted as ShedWorkShare. A request that alone holds something in the holder's name always gets its charge.
+func (t *Ticket) ChargeWorkFor(ctx context.Context, holder string, n int64) (release func(), err error) {
 	if t == nil || n <= 0 {
 		return func() {}, nil
 	}
-	if charged, ended := t.tryWork(n); charged || ended {
-		return t.workRelease(n, charged), nil
+	charged, short := t.tryWork(holder, n)
+	if short == "" {
+		return t.workRelease(holder, n, charged), nil
 	}
 	g, wait := t.g, t.g.workWait
 	if t.flight {
@@ -456,42 +504,55 @@ func (t *Ticket) ChargeWork(ctx context.Context, n int64) (release func(), err e
 	defer timer.Stop()
 	for {
 		room := g.workRoomCh()
-		if charged, ended := t.tryWork(n); charged || ended {
-			return t.workRelease(n, charged), nil
+		if charged, short = t.tryWork(holder, n); short == "" {
+			return t.workRelease(holder, n, charged), nil
 		}
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		case <-room:
 		case <-timer.C:
-			reason := ShedMemorySlots
 			if g.heapShut.Load() {
-				reason = ShedHeap
+				short = ShedHeap
 			}
 			if t.onShed != nil {
-				t.onShed(reason)
+				t.onShed(short)
 			}
-			return nil, errs.E(errs.Unavailable, CodeServerBusy, "The replica is at the limit of what its memory holds; retry.",
-				errs.WithRetryAfter(time.Second))
+			detail := "The replica is at the limit of what its memory holds; retry."
+			if short == ShedWorkShare {
+				detail = "The caller's other reads hold its share of the replica's memory; retry when one of them has ended."
+			}
+			return nil, errs.E(errs.Unavailable, CodeServerBusy, detail, errs.WithRetryAfter(time.Second))
 		}
 	}
 }
 
-// tryWork takes a work charge of n bytes if the heap gate is open and the charge
-// fits; ended is a request that has ended, which is charged nothing.
-func (t *Ticket) tryWork(n int64) (charged, ended bool) {
+// tryWork takes a work charge of n bytes in the name of holder if the heap
+// gate is open and the charge fits; short is the reason it was not taken, a
+// Shed constant. A request that has ended is charged nothing, for no reason.
+func (t *Ticket) tryWork(holder string, n int64) (charged bool, short string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	switch {
 	case t.released:
-		return false, true
+		return false, ""
 	case t.g.heapShut.Load():
-		return false, false
-	case !t.take(n):
-		return false, false
+		return false, ShedHeap
+	case holder == "":
+		if !t.take(n) {
+			return false, ShedMemorySlots
+		}
+	default:
+		if short = t.g.hold(holder, n, t.named[holder], t.take); short != "" {
+			return false, short
+		}
+		if t.named == nil {
+			t.named = map[string]int64{}
+		}
+		t.named[holder] += n
 	}
 	t.work += n
-	return true, false
+	return true, ""
 }
 
 // take is the guard's charge of n bytes by the ticket's rule. mu is held.
@@ -504,7 +565,7 @@ func (t *Ticket) take(n int64) bool {
 
 // workRelease returns the function that gives a work charge back: once, and
 // nothing after the request has ended, whose release gave everything back.
-func (t *Ticket) workRelease(n int64, charged bool) func() {
+func (t *Ticket) workRelease(holder string, n int64, charged bool) func() {
 	if !charged {
 		return func() {}
 	}
@@ -518,6 +579,10 @@ func (t *Ticket) workRelease(n int64, charged bool) func() {
 			}
 			t.work -= n
 			t.g.used.Add(-n)
+			if holder != "" {
+				t.named[holder] -= n
+				t.g.unhold(holder, n)
+			}
 			if t.work == 0 {
 				t.g.pass.CompareAndSwap(t, nil)
 			}
@@ -560,7 +625,7 @@ func (t *Ticket) waitKernel(ctx context.Context) error {
 
 // The ticket rides in the request's context as its workmem.Charger, so that the
 // formats and the avatar processor charge their work through that leaf.
-var _ workmem.Charger = (*Ticket)(nil)
+var _ workmem.HolderCharger = (*Ticket)(nil)
 
 // SettleMemory is Ticket.Settle for the request of ctx; it does nothing for a
 // context outside a request, one without a ticket, a flight's (Flight) or on a

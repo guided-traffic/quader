@@ -1238,7 +1238,9 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
     32 MiB ([formats/oci.md](formats/oci.md) R-OCI-020), the decode of an avatar its estimate from
     the header, at most 40 MiB ([api-and-ui.md](api-and-ui.md) R-API-055). A charge that does not
     fit, or meets a closed heap gate, waits up to 2 s for room, then the request is refused as at
-    the door and counted with its reason. A request alone always gets its charge.
+    the door and counted with its reason. A request alone always gets its charge. A charge may name its
+    holder: the charges of one holder hold at most a quarter of 0.8 × `L` together, and one beyond it
+    waits and is refused alike, with the reason `work_share` ([bastion.md](bastion.md#q-bas-37540--what-the-catalogue-reads-of-one-registration-hold-is-a-share-of-the-replicas-work-memory) Q-BAS-37540).
   - **A remote's fetch has a ticket of its own** ([Q-ARCH-1566](#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory)).
     It outlives the request that started it, so what a format reads while it fills the repository is
     charged to the fetch and given back when it ends. The charge waits up to 30 s for room. One fetch
@@ -1274,7 +1276,7 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
   With `server.send_buffer: 0` the kernel autotunes the buffer and the charge is the most it grows to,
   the third value of `net.ipv4.tcp_wmem` (4 MiB by default).
 - **Visibility.** Every refusal of step 4 counts in `quader_http_requests_shed_total{endpoint,reason}`
-  (`in_flight`, `memory_slots`, `heap`, `kernel`); `quader_http_memory_slots` is the number of slots in downloads
+  (`in_flight`, `memory_slots`, `work_share`, `heap`, `kernel`); `quader_http_memory_slots` is the number of slots in downloads
   of a large object ([operations-and-observability.md](operations-and-observability.md) R-OPS-008), and the
   start's log line names the responses the kernel's share writes at once (`kernel_writers`). The heap
   gate and the kernel gate log when they close and when they open, with their reading.
@@ -16149,6 +16151,7 @@ method of `Host` would change the frozen contract (R-ARCH-025) for a value the c
 | OCI push, and a manifest a virtual repository links from a member (`chargeParse` of [handlers_manifest.go](../../internal/formats/oci/handlers_manifest.go)) | 25 times the body, at most 32 MiB | while the parse runs |
 | Ollama push, and each model a pushed list names (`chargeParse` of [references.go](../../internal/formats/ollama/references.go), Q-OLL-82) | the same per manifest; a list's models twice their bytes besides | while the parse runs; the models until the push ends |
 | Avatar upload (`Process` of [process.go](../../internal/avatar/process.go)) | `decodeCost`, the header's estimate, at most 40 MiB, after the decoding slot; a changed cut the same for the stored source | from before the decode until both PNGs are written |
+| The catalogue reads of a Bastion ([bastion_catalogue_api.go](../../internal/api/v1/bastion_catalogue_api.go), [bastion.md](bastion.md#q-bas-37540--what-the-catalogue-reads-of-one-registration-hold-is-a-share-of-the-replicas-work-memory) Q-BAS-37540) | by the kind of read, in the name of the registration, whose charges hold a quarter of the guard's budget at most (`Ticket.ChargeWorkFor`) | until the answer is written, the decoding of a batch's body until it ends |
 
 **Measured once** (2026-12-03, macOS arm64, Go 1.27.4; `runtime.MemStats.TotalAlloc` around `manifest.Parse` with the GC off, three
 runs each, identical): the parse builds a node for every JSON value, so its cost follows the values more than the bytes, and the

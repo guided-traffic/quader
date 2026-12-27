@@ -81,3 +81,38 @@ func TestR_ARCH_005_AMeterChargesAReadersWorkInSteps(t *testing.T) {
 		m.Release()
 	})
 }
+
+// named is a ledger that knows holders.
+type named struct {
+	ledger
+	holders []string
+}
+
+func (n *named) ChargeWorkFor(ctx context.Context, holder string, b int64) (func(), error) {
+	n.holders = append(n.holders, holder)
+	return n.ChargeWork(ctx, b)
+}
+
+// R-ARCH-005: a charge in a holder's name reaches a charger that knows holders with the name, one that knows none as any other charge, and
+// charges nothing outside a request. Unit tier, numbers only.
+func TestR_ARCH_005_AChargeMayNameItsHolder(t *testing.T) {
+	plain, knows := &ledger{limit: 10}, &named{ledger: ledger{limit: 10}}
+	for _, ctx := range []context.Context{With(t.Context(), plain), With(t.Context(), knows), t.Context()} {
+		release, err := ChargeFor(ctx, "a", 7)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if From(ctx) != nil {
+			if _, err := ChargeFor(ctx, "a", 7); !errors.Is(err, errFull) {
+				t.Errorf("a charge without room: %v, want the charger's refusal", err)
+			}
+		}
+		release()
+	}
+	if want := []int64{7}; !slices.Equal(plain.charges, want) || !slices.Equal(knows.charges, want) || plain.held+knows.held != 0 {
+		t.Errorf("charged %v and %v, want %v and nothing held", plain.charges, knows.charges, want)
+	}
+	if want := []string{"a", "a"}; !slices.Equal(knows.holders, want) {
+		t.Errorf("the names %v, want %v", knows.holders, want)
+	}
+}

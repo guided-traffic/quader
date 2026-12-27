@@ -8064,3 +8064,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `formattest` | `TestR_BAS_013_EveryForwardedHeaderIsVariedAskedWithOrListed` | under 0.01 s | none | none measurable |
 
 No client and no end-to-end case. A format adds the milliseconds of its own cases and nothing to another format's.
+
+## 406. What the share of one Bastion's catalogue reads adds (SRF-CATSLOW-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/httpserver` | `TestR_ARCH_005_TheChargesOfOneHolderAreAShareOfTheGuard` (four cases) | 0.05 s, 0.04 of them two shortened waits | numbers only | none measurable |
+| Unit, `internal/api/v1` | `TestR_BAS_101_ACatalogueReadIsChargedInItsRegistrationsName` (ten cases, in place of a test with six) | 0.12 s | documents of ten bytes | none measurable |
+| Unit, `internal/workmem` | `TestR_ARCH_005_AChargeMayNameItsHolder` | under 0.01 s | numbers only | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the catalogue's reads know no format.

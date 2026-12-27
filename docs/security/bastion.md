@@ -626,7 +626,7 @@ What it changes in the trust boundary:
 | Change | What it means for trust | Held by |
 |---|---|---|
 | The Bastion token reads the public catalogue | The catalogue routes admit the Bastion token alone and take the registration from its recognition: a token reads its own registration's catalogue, nothing while the registration's `gui` is off (`404 not_found`), no documentation while `docs` is off. What it reads is what an anonymous visitor reads, stripped of internal identities (W-35's B.10), in bulk ([H-2305](#h-2305--the-bastion-token-reads-its-registrations-public-catalogue-in-bulk)) | R-BAS-101, R-BAS-102, Q-BAS-350 |
-| A read of documents costs what it answers | The database hands over the compressed bytes of the documents an answer sends, at most 8 MiB or one document, whatever a batch names, and the replica charges each read to its memory guard before it reads: a flood of reads with a stolen token waits and is refused with `503 server_busy`, and does not end the process ([H-4886](#h-4886--a-bastion-token-can-hold-a-replicas-work-memory-with-slow-reads-of-its-catalogue)) | R-BAS-101, Q-BAS-597 |
+| A read of documents costs what it answers | The database hands over the compressed bytes of the documents an answer sends, at most 8 MiB or one document, whatever a batch names, and the replica charges each read to its memory guard before it reads. All reads of one registration hold at most a quarter of the replica's work memory, however slowly they are read: a flood with a stolen token waits and is refused with `503 server_busy`, and the other callers keep the rest ([H-4886](#h-4886--the-bastion-tokens-of-several-registrations-add-up-in-a-replicas-work-memory)) | R-BAS-101, Q-BAS-597, Q-BAS-37540 |
 | A document's address is checked by the Bastion | A document's SHA-256 is of its raw bytes; a Bastion decompresses what it receives, at most to the size it was told, and verifies the SHA-256 before it keeps it. A path has one spelling, no dot segment and no encoded slash, so a path cannot name a file outside the catalogue's tree of the store (W-35's P7 keeps the documents by their address) | R-BAS-101, R-BAS-103, Q-BAS-346, Q-BAS-348 |
 | The feed's catalogue entries and configuration changes name no registration | Every Bastion learns that some registration's catalogue or configuration changed, and when ([H-2306](#h-2306--every-bastion-learns-when-some-catalogue-or-some-configuration-changed)) | R-BAS-015, Q-BAS-349 |
 | A configuration in the handshake | A Bastion learns the figures, the rule IDs, the address rules and the exempt networks of its place; whoever holds its token or takes over a pod learns them too ([H-2307](#h-2307--a-bastions-configuration-tells-its-holder-the-rules-and-networks-of-its-place)). Since E8 the main installation sends each registration's own configuration | R-BAS-093, Q-BAS-440 |
@@ -1232,14 +1232,22 @@ completeness, and, with public remotes in the catalogue, the company's dependenc
 leaked token Secret or a taken-over Bastion pod. What holds: the token reads no other registration's catalogue and nothing while `gui` is
 off; revoking the token ends it.
 
-### H-4886 · A Bastion token can hold a replica's work memory with slow reads of its catalogue
+### H-4886 · The Bastion tokens of several registrations add up in a replica's work memory
 
-Stage: the document reads of the catalogue routes (R-BAS-101, Q-BAS-597). Subject: the availability of the main installation's replicas that
-serve the Bastion interface, not what a caller may read. Live wherever a registration's `gui` is on. A read holds its charge of 16 MiB until
-its answer is sent, and `server.transfer_stall_timeout` ends only a transfer that moves nothing: a token's holder who reads some forty large
-batches slowly fills the work memory of a replica of 1 GiB, which then answers `503 server_busy` to other requests too. What makes it real:
-a leaked token Secret or a taken-over Bastion pod; a Bastion itself reads one batch at a time. What holds: the replica does not run out of
-memory, and revoking the token or disabling the registration ends new reads.
+Stage: the reads of the catalogue routes (R-BAS-101). Subject: the availability of the main installation's replicas that serve the Bastion
+interface, not what a caller may read. Live wherever a registration's `gui` is on.
+
+*Narrowed on 2026-12-27 by [Q-BAS-37540](../spec/bastion.md#q-bas-37540--what-the-catalogue-reads-of-one-registration-hold-is-a-share-of-the-replicas-work-memory):*
+the reads of one registration hold at most a quarter of a replica's work memory together. What is left, per case:
+
+- **The shares add up.** Each registration has its own, so whoever holds the tokens of several can hold as many quarters.
+- **The registration itself.** Whoever reads with its token can keep its share taken; the Bastion's own rounds are then refused and its
+  catalogue ages, which its metrics and alerts show.
+- **An answer has no deadline.** `server.transfer_stall_timeout` ends only a transfer that moves nothing, so the share stays taken as long
+  as the reads go on.
+
+What makes it real: a leaked token Secret or a taken-over Bastion pod. What holds: the replica does not run out of memory, the refused reads
+are counted under `reason="work_share"`, and revoking the token or disabling the registration ends new reads.
 
 ### H-2306 · Every Bastion learns when some catalogue or some configuration changed
 
