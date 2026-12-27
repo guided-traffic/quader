@@ -139,7 +139,8 @@ func (s *Store) PutVersion(ctx context.Context, tx meta.Tx, v rows.Version) erro
 	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.GomodPutVersion(ctx, p) })
 }
 
-// CopyVersion implements the port: the version's row, and the source's verified record of the checksum database (Q-GO-42).
+// CopyVersion implements the port: the version's row, and the source's verified record of the checksum database where it is of the version's hashes (Q-GO-42,
+// Q-GO-23371).
 func (s *Store) CopyVersion(ctx context.Context, tx meta.Tx, fromRepoID, toRepoID int64, module, version string) (bool, error) {
 	var n int64
 	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {

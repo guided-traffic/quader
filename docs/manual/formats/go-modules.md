@@ -58,7 +58,7 @@ database, whatever `GOSUMDB` and `GONOSUMDB` say. A local repository passes no d
 | Tab | What it shows |
 |---|---|
 | **README** | the module's README, read from its zip |
-| **Details** | the module path, the go and toolchain lines of its `go.mod`, the state against the checksum database (a remote's version), the two `go.sum` lines with a copy button, and its requirements, the indirect ones marked |
+| **Details** | the module path, the go and toolchain lines of its `go.mod`, the state against the checksum database (a remote's version, and a copy of a **Verified** one), the two `go.sum` lines with a copy button, and its requirements, the indirect ones marked |
 | **Files** | the zip and its `go.mod` |
 
 A module's page names its other major versions the project holds (`…/v2`, `…/v3`). A version a later `go.mod` retracts carries
@@ -67,7 +67,7 @@ A module's page names its other major versions the project holds (`…/v2`, `…
 
 | Checksum database | Means |
 |---|---|
-| **Verified** | the zip's and the `go.mod`'s hashes are those the database's signed log records |
+| **Verified** | the zip's and the `go.mod`'s hashes are those the signed log of the remote's **Checksum database** records; in a local repository, that of the remote the version was copied from. A database named by its key is one the remote's managers chose |
 | **Not in the checksum database** | the database does not know the version; the remote stored it as the upstream sent it |
 | **Not checked** | the remote checks no database for this module (**Private module paths**, or no database set) |
 
@@ -78,6 +78,10 @@ repositories with the target then treat the module as private: the go command ne
 |---|---|
 | your organization's own, in no public database | nothing: its prefix belongs in `GONOSUMDB` |
 | public | set the remote's **Checksum database**, take the module out of **Private module paths**, download the version once with the go command through the remote until it shows **Verified**, then copy it again into the same repository |
+| already in the target, and you are no owner of it there | ask an owner of the module, or who manages the target, to copy the version again: for you it stays unchanged |
+
+A virtual repository sends a module's checks to the database its remote names. A copy verified by another database (another key is
+another database) stays private there; copy the version again out of a remote that names the same one.
 
 When the **Checksum database** or the remote's checksum policy changes, the remote looks each stored version up again the next time it
 is fetched; a version the database contradicts is then refused. A version **Not in the checksum database** is asked again once the

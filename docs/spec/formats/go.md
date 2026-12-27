@@ -370,7 +370,9 @@ Status: **Built** (GO-3, GO-7, M8-8): the delete, its cascade, the tombstone and
 [copy.go](../../../internal/formats/go/copy.go) and the query `GomodCopyVersion` of
 [gomod.sql](../../../internal/meta/postgres/queries/gomod.sql); unit `TestR_GO_009_ACopyIsDecidedAsAPublishOfTheSameFiles`, the kit's
 check 31, integration `TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRelaysNoChecksumDatabase`; the note of a version no database
-verified (Q-GO-16940), unit `TestR_GO_009_ACopySaysWhatNoDatabaseVerifiedAndASecondOneBringsTheRecord` and a step of `govirtual`.
+verified (Q-GO-16940), unit `TestR_GO_009_ACopySaysWhatNoDatabaseVerifiedAndASecondOneBringsTheRecord` and a step of `govirtual`; which
+record a copy brings, and for whom (Q-GO-23371, Q-GO-23372), unit
+`TestR_GO_009_ACopyBringsARecordOnlyWhereItIsTheTargetVersionsAndTheCallerMayChangeTheModule` and the same step.
 
 | Removal (items API, `/files/`, a cleanup rule, a move) | The `.zip` | The `.mod` | The version's row (`gomod_versions`) |
 |---|---|---|---|
@@ -399,12 +401,13 @@ verified (Q-GO-16940), unit `TestR_GO_009_ACopySaysWhatNoDatabaseVerifiedAndASec
   local repository brings the `.zip` and the `.mod`; the target's row holds the source's two `h1:` hashes, facts and README, so every
   `go.sum` line for the version holds for the target too. `.info` names the time the target took the version, as a publish's does.
   `package.published` names the source as `copiedFrom`. The target relays no checksum database; it keeps the source's `verified` record
-  of the version, so a virtual's relay still sends a lookup of the public module
+  of the version where the record's two hashes are the version's own ([Q-GO-23371](#q-go-23371--a-copy-brings-a-record-only-of-the-target-versions-own-hashes-and-replaces-the-one-held)),
+  so a virtual's relay still sends a lookup of the public module
   ([Q-GO-42](#q-go-42--a-copy-carries-the-sources-verified-record-and-a-virtuals-relay-counts-it)).
 
   | Target holds | Outcome |
   |---|---|
-  | the version, same files | `unchanged`; only a `verified` record the source has gained since is brought ([Q-GO-16941](#q-go-16941--the-note-stands-at-the-version-and-the-same-copy-again-brings-the-record)) |
+  | the version, same files | `unchanged`; only a `verified` record the target lacks is brought, over another one it holds ([Q-GO-16941](#q-go-16941--the-note-stands-at-the-version-and-the-same-copy-again-brings-the-record)), and only for an owner of the module or who manages the target ([Q-GO-23372](#q-go-23372--a-copy-again-brings-a-record-for-who-may-change-the-module)) |
   | the version, a `.zip` of the same hash and other bytes | `go_version_exists`, also with `overwrite` ([storage.md](../storage.md) Q-STOR-862) |
   | the version, other files, or its tombstone of other hashes | `go_version_exists`, also with `overwrite` |
   | a module path that differs only by case | `go_path_confused` (Q-GO-2) |
@@ -589,7 +592,9 @@ flowchart LR
   `sumdb.Client` whose operations read the database by `RemoteFetcher.Query`
   under the remote's egress rules, keep the newest verified tree head per database in one row of the format's store (compare and swap),
   and keep tiles in a cache of 16 MiB per replica. The lines found are recorded with the version; a `404` or `410` of the database records
-  its absence. A background download's lookup is the system's, as the download's own fetches are.
+  its absence, each with the database's identity: the known name, or the whole key of a database named by its key
+  ([Q-GO-23370](#q-go-23370--a-record-carries-the-identity-of-the-database-that-made-it)). A background
+  download's lookup is the system's, as the download's own fetches are.
 - **Every key of a known name** must have signed the note of the lookup's answer
   ([Q-GO-860](#q-go-860--a-lookup-in-sumgolangorg-needs-the-signature-of-both-its-keys)): for `sum.golang.org` the ML-DSA-44 and the
   Ed25519 key. A missing or wrong signature answers `502 upstream_integrity_mismatch`, and neither a record nor a tree head is kept. A
@@ -597,7 +602,7 @@ flowchart LR
 - **A record stands for the plan it was taken under**
   ([Q-GO-45](#q-go-45--a-record-stands-for-the-plan-it-was-taken-under-and-a-stored-version-is-looked-up-again)): one the remote's
   database gave, `verified`, or `notInDatabase` for the remote's `cache.notFoundTtlSeconds` (`600`). A `notChecked` record under a plan
-  that looks up, a record of another database and an older absence are looked up again at the version's next fetch, stored or not, and
+  that looks up, a record of another database (another key of the same name is another database) and an older absence are looked up again at the version's next fetch, stored or not, and
   the answer replaces the record. A stored file whose `h1:` the database contradicts is refused with `502 upstream_integrity_mismatch`,
   writes the security event `proxy.integrity_mismatch` with the stored bytes' SHA-256, as a contradicted fill does, and keeps its
   record, so every fetch of it asks again (from the replica's cache of lookups for an hour). Under `verify-if-available` a stored
@@ -713,7 +718,8 @@ module through a virtual's relay, its database's own name unreachable, e2e `Test
 refused with `403` where nothing is relayed (`notRelayed`, Q-GO-44, LO-122); on an endpoint with exposure rules `supported`, `latest` and
 the tiles decided on the repository (`ofRepository`, [endpoints.md](../endpoints.md) Q-EP-118, EP-FIX), by the grants too
 ([authorization.md](../authorization.md) Q-AUTHZ-460, EP-FIX), unit `TestR_GO_014_OnAnEndpointWithRulesTheRelayAnswersAsOnAnyEndpoint`,
-`TestR_GO_014_ACallerWhoMayReadSomeModulesIsRelayedTheDatabase`.
+`TestR_GO_014_ACallerWhoMayReadSomeModulesIsRelayedTheDatabase`; a local member's record counted by the database's identity (`relayedBy`,
+Q-GO-23370), unit `TestR_GO_014_ARelayCountsARecordOfItsOwnDatabaseAlone`.
 
 A go command never connects to a checksum database past Quader (the owner's rule of 2026-12-15): it reads the database at the repository,
 which relays it, or its check fails. proxy.golang.org relays none [V-live] (Q-GO-14). `supported`, `latest` and the tiles name no
@@ -748,8 +754,10 @@ flowchart LR
 - **A lookup of a private path is not sent**: a path the remote's `privatePaths` match, a module a local member of the virtual holds,
   or one a claim keeps from the relaying member (that very path, not the stem of a claimed prefix, [Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)), answers `404`, and the database never sees it. The check covers every member, whatever
   the caller may read in it (Q-GO-35); a module that a local member holds is private for every version, the remote member's included,
-  unless every live version the member holds carries a `verified` record of that database with the version's own two hashes: a version
-  copied from a remote that verified it (Q-GO-42), whose path the database's log holds already.
+  unless every live version the member holds carries a `verified` record of the relayed database, told by its identity
+  ([Q-GO-23370](#q-go-23370--a-record-carries-the-identity-of-the-database-that-made-it)), with the version's own two
+  hashes: a version copied from a remote that verified it (Q-GO-42), whose path the database's log holds already. Where two remote members
+  relay two databases of one name, a version needs a record of each.
   The `404` carries the line `<module> is private to this repository: add its prefix to GONOSUMDB` only for a caller who may read the
   module in a local member that holds it (or in any local member, where none holds it); every other caller reads the answer of a missing
   module (Q-GO-39).
@@ -1656,7 +1664,7 @@ source, and the path is in the public log already: a lookup tells the database n
 flowchart LR
   L["lookup m@v through a virtual"] --> H{"a local member holds m?"}
   H -- no --> R["the first relaying remote asks the database"]
-  H -- yes --> V{"every live version it holds has a verified<br/>record of this database with its own hashes?"}
+  H -- yes --> V{"every live version it holds has a verified<br/>record of the relayed database, by its identity<br/>(Q-GO-23370), with its own hashes?"}
   V -- yes --> R
   V -- no --> P["404: private"]
 ```
@@ -1669,7 +1677,9 @@ flowchart LR
 
 **Choice:** (b). **Applied in the spec:** R-GO-009, R-GO-014. It holds with `local.autoClaim` on, the default, since a copy of a fetched
 version claims no name ([Q-REPO-5380](../repositories-and-proxy.md#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name)); before, the
-claim kept the relaying remote from the module.
+claim kept the relaying remote from the module. Which database a record is of, and which record a copy brings:
+[Q-GO-23370](#q-go-23370--a-record-carries-the-identity-of-the-database-that-made-it),
+[Q-GO-23371](#q-go-23371--a-copy-brings-a-record-only-of-the-target-versions-own-hashes-and-replaces-the-one-held).
 
 ### Q-GO-43 · The setup names the checksum database at the repository
 
@@ -1736,6 +1746,8 @@ file served, as the plan of its fill admitted it, but under `require`, where the
 ([Q-GO-5320](#q-go-5320--under-require-the-gate-refuses-a-stored-version-without-a-verified-record)); `require` refuses
 an absence whether the version is stored or not. A fill compares with
 a record of the remote's database whatever its age, so that a fill that started within an absence's period is not refused at its end.
+The remote's database is told by its identity ([Q-GO-23370](#q-go-23370--a-record-carries-the-identity-of-the-database-that-made-it)): after a change of
+its key the stored versions are looked up again.
 **Applied:** `sumPlan.holds`, `sumPlan.stands`, `sumGate.lookUp` and `storedHash` of [verify.go](../../../internal/formats/go/verify.go);
 `GomodPutSumRecord` replaces, `GomodAddSumRecord` writes a fill's `notChecked` where none is
 ([gomod_sumdb.sql](../../../internal/meta/postgres/queries/gomod_sumdb.sql)). Tests: `TestR_GO_012_TheChecksumDatabasesPolicies` and
@@ -2115,7 +2127,9 @@ the owner objects.
 | (b) A message of level `info` | No new field | `info` names what a copy left out; the copy would read as incomplete |
 | (c) A refusal the caller may override | Forces a look | A second step in a flow of one |
 
-**Choice:** (a). The note is no dead end: the same copy again reads the source's record, also where the target holds the version already.
+**Choice:** (a). The note is no dead end: the same copy again, by who may change the module
+([Q-GO-23372](#q-go-23372--a-copy-again-brings-a-record-for-who-may-change-the-module)), reads the source's record, also where the target holds
+the version already.
 
 ```mermaid
 flowchart LR
@@ -2147,6 +2161,87 @@ Context: on Go's addresses a virtual repository passes a remote whose stored ver
 **Applied in the spec:** R-GO-012, [storage.md](../storage.md) Q-STOR-21500. Code: `errs.WithHeldBack`, `errs.IsHeldBack`, `notVerified` of
 [servecheck.go](../../../internal/formats/go/servecheck.go). Tested by `TestR_GO_012_RequireServesNoStoredFileWithoutAVerifiedRecord`,
 `TestR_REPO_019_AnItemHeldBackIsAnsweredByTheCodeOrTheMark`, `TestR_REPO_019_NotFoundAndFailure` and a step of `goremote`.
+
+### Q-GO-23370 · A record carries the identity of the database that made it
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-GOCOPYRECORD-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: a `verified` record is the statement of one database about the two hashes of a version's files. The record held the database's
+name; what makes a database the same one is its keys, by which its tree heads are kept already (H-3388).
+
+| `go.checksumDatabase` | Identity in the record |
+|---|---|
+| `sum.golang.org`, with or without a mirror's URL | `sum.golang.org` |
+| `<name>+<hash>+<key>`, with or without a URL | the whole key |
+
+A key holds a `+` and a known name none, so neither is ever the other. Sentences name a database by its name.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The known name, else the whole key (chosen)** | No new column; the records of `sum.golang.org` by its name keep their meaning | A known database's key written out is another database than its name: by name both its keys must have signed (Q-GO-860) |
+| (b) The name and the key's eight-digit hash | Short | A part of the key, where the tree heads are kept by the whole one |
+| (c) A column with a digest of the keys | One form for all | A migration for what (a) gives |
+| (d) The name, and the relay asks its own database again before it counts a record | No record is relied on | The question itself is what the relay decides on |
+
+**Choice:** (a). It is what a remote's plan compares (Q-GO-45) and what a virtual's relay counts (Q-GO-42): the identities of the
+databases its active remote members relay under the asked name, ordinarily one, and a version needs a record of each. A record made
+under a key's name alone answers for nothing: its remote looks the version up at the next fetch, and a copy is made again.
+**Applied in the spec:** R-GO-012, R-GO-014. Code: `databaseOf` of [settings.go](../../../internal/formats/go/settings.go), `relayedBy` of
+[relay.go](../../../internal/formats/go/relay.go).
+
+### Q-GO-23371 · A copy brings a record only of the target version's own hashes, and replaces the one held
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-GOCOPYRECORD-1) — selected from the options below; it stands until
+the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Only a `verified` record with the two hashes of the target's live version, over any record held (chosen)** | A local repository's record is true of its files; the note's remedy, the same copy again, also works over a record of another database | The last copy's source decides which database's record the target holds |
+| (b) A held record stays | The first copy decides | A record that proves nothing would keep the right one out |
+| (c) Only a record of a database a virtual over the target relays | Nothing unneeded is stored | The members change after the copy, and the copier may not be allowed to know them; the relay makes that comparison at the lookup |
+
+**Choice:** (a), for the first copy and for the copy again. **Applied in the spec:** R-GO-009. Code: `GomodCopySumRecord` of
+[gomod_sumdb.sql](../../../internal/meta/postgres/queries/gomod_sumdb.sql).
+
+### Q-GO-23372 · A copy again brings a record for who may change the module
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-GOCOPYRECORD-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: the first copy of a version asks the module's ownership (Q-GO-40). The copy again changes what the version says of itself, which
+is its owners' to change (R-AUTHZ-018).
+
+```mermaid
+flowchart LR
+  A["the same copy again"] --> P{"the source's record proves the<br/>version, and the target lacks it?"}
+  P -- no --> U["unchanged"]
+  P -- yes --> O{"an owner of the module,<br/>or who manages the target?"}
+  O -- yes --> B["unchanged, the record brought"]
+  O -- no --> N["unchanged, nothing written;<br/>the note says who brings it"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `unchanged`, nothing written, the note says who brings the record (chosen)** | The version is in the target and nothing was taken from it | Without a note, where the target holds another database's record |
+| (b) `refused` with `package_owned_by_other_owner` | The code of the first copy | Reads as a failed copy of a version the target holds |
+| (c) No question | Nothing to build | A module's state would not be its owners' alone |
+
+**Choice:** (a), asked as a change that publishes and claims nothing. A target with `packageOwnership` `off` asks nothing. **Applied in the
+spec:** R-GO-009. Code: `bringRecord` of [copy.go](../../../internal/formats/go/copy.go).
+
+### Q-GO-23373 · The note asks for any database's record, the relay for its own
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-GOCOPYRECORD-1) — selected from the options below; it stands until
+the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Both ask for a `verified` record of the version's own two hashes; the relay adds the database it relays (chosen)** | "No checksum database has verified it" is true as it reads | A record of another database than the one a virtual relays leaves the module private there without a note; the manual says it |
+| (b) The note asks the databases of the virtuals over the target | It would say that too | Sentences about repositories the caller may not see; which database a client's `GOSUMDB` names the copy does not know |
+
+**Choice:** (a). Code: `proves` of [copy.go](../../../internal/formats/go/copy.go), `GomodHoldsUnverified`; the step of `govirtual` holds the
+two to the same cases.
 
 ## What this does not cover
 

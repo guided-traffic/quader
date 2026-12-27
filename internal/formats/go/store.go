@@ -24,11 +24,11 @@ type Store interface {
 	PutVersion(ctx context.Context, tx formats.Tx, v rows.Version) error
 	// CopyVersion records in tx, under the repository toRepoID, the live row of a version the repository fromRepoID holds, its two h1:
 	// hashes, facts and README (R-GO-009, Q-GO-40): a copy's row; a tombstone of the version in the target becomes live with it. The
-	// source's verified record of the checksum database goes along (Q-GO-42). found is false when the source holds no live row of the
-	// version, and then nothing is written.
+	// source's verified record of the checksum database goes along where it is of these hashes (Q-GO-42, Q-GO-23371). found is false when
+	// the source holds no live row of the version, and then nothing is written.
 	CopyVersion(ctx context.Context, tx formats.Tx, fromRepoID, toRepoID int64, module, version string) (found bool, err error)
-	// CopySumRecord copies in tx the source's verified record alone, for a version the target holds already (Q-GO-16941); a version the target
-	// has a record of keeps it, and a source without a verified one writes nothing.
+	// CopySumRecord copies in tx the source's verified record alone, for a version the target holds already (Q-GO-16941), over the record the
+	// target has; a record of other hashes than the target's version, and a source without a verified one, write nothing (Q-GO-23371).
 	CopySumRecord(ctx context.Context, tx formats.Tx, fromRepoID, toRepoID int64, module, version string) error
 	// RemoveVersion moves a version's row in tx to state, rows.StateTrashed or rows.StateDeleted (R-GO-009): a tombstone keeps the
 	// version's hashes, and a row that is one already stays one. found is false for a version without a row or one deleted before.
@@ -59,8 +59,8 @@ type SumDB interface {
 	// AddSumRecord records a version's state where it has no record, in tx when there is one: a fill's notChecked, which leaves a
 	// lookup's record of the same fill standing.
 	AddSumRecord(ctx context.Context, tx formats.Tx, repoID int64, module, version string, r rows.SumRecord) error
-	// HoldsUnverified reports whether the repository holds a live version of module that no verified record of database proves with
-	// the version's own hashes: one that keeps the module private to a virtual's relay (R-GO-014, Q-GO-42).
+	// HoldsUnverified reports whether the repository holds a live version of module that no verified record of database, by its
+	// identity (Q-GO-23370), proves with the version's own hashes: one that keeps the module private to a virtual's relay (R-GO-014, Q-GO-42).
 	HoldsUnverified(ctx context.Context, repoID int64, module, database string) (bool, error)
 	// SumHead reads the newest verified tree head (a signed note) of the database of the verifier key; empty for none.
 	SumHead(ctx context.Context, key string) ([]byte, error)

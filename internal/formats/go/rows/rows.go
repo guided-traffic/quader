@@ -138,7 +138,8 @@ type SumRecord struct {
 	State string
 	// ZipHash and ModHash are the log's h1: lines of the version's files and of its go.mod; empty unless State is SumVerified.
 	ZipHash, ModHash string
-	// Database is the verifier key's name of the database asked, "" for SumUnchecked.
+	// Database is the identity of the database asked (Q-GO-23370): the known name the remote named it by, or its whole verifier key; ""
+	// for SumUnchecked.
 	Database string
 	// RecordedAt is when it was recorded, as the store read it; a record to write leaves it zero.
 	RecordedAt time.Time

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -203,7 +204,10 @@ func (f *Format) virtualSumDB(ctx context.Context, rq *formats.Request, w http.R
 		return err
 	}
 	for _, m := range ms {
-		if m.pm.Tier != formats.TierLocal && relays(m.rq.Repo.Config, name) {
+		if m.pm.Tier == formats.TierLocal {
+			continue
+		}
+		if _, ok := relayed(m.rq.Repo.Config, name); ok {
 			return f.handleSumDB(ctx, m.rq, w)
 		}
 	}
@@ -222,22 +226,25 @@ func notRelayed(sub, detail string) error {
 		errs.WithHeader("Cache-Control", "no-store"))
 }
 
-// relays reports whether a remote's go.checksumDatabase names the database.
-func relays(config json.RawMessage, name string) bool {
+// relayed is the identity of the database a remote relays under name; ok is false where its go.checksumDatabase names no such one.
+func relayed(config json.RawMessage, name string) (id string, ok bool) {
 	db, ok, err := databaseOf(goSettingsOf(config))
-	return err == nil && ok && db.Name == name
+	return db.ID, err == nil && ok && db.Name == name
 }
 
 // virtualPrivate reports whether a module is the virtual repository's own to the database name: a local member holds a version of it
-// that no verified record of name proves, or a claim, a pin rule or a pattern keeps it from a remote member that relays name
-// (R-REPO-023). A version copied from a remote that verified it carries the record (Q-GO-42): name's log holds its path already, so
-// a local member holding only such versions keeps nothing private. Every member counts, not only those the caller reads: the database
-// must never see a private path, whoever asks.
+// that no verified record of the relayed database proves, or a claim, a pin rule or a pattern keeps it from a remote member that relays
+// name (R-REPO-023). The relayed database is the one a remote member's setting identifies, not its name alone (Q-GO-23370): of two
+// members that relay two databases of one name, which one answers depends on the caller, so a version needs a record of each. A version
+// copied from a remote that verified it carries the record (Q-GO-42): the database's log holds its path already, so a local member
+// holding only such versions keeps nothing private. Every member counts, not only those the caller reads: the database must never see a
+// private path, whoever asks.
 func virtualPrivate(ctx context.Context, rq *formats.Request, module, name string) (bool, error) {
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return false, err
 	}
+	databases := relayedBy(rq, name)
 	for _, m := range rq.Repo.Members() {
 		if m.Disabled || string(m.Lifecycle) != "active" || (m.Class != formats.Local && m.Class != formats.Remote) {
 			continue
@@ -247,25 +254,49 @@ func virtualPrivate(ctx context.Context, rq *formats.Request, module, name strin
 			return false, err
 		}
 		if m.Class == formats.Local {
-			held, _, err := rq.Host.Packages().Versions(ctx, mrq.RepoRef(), module)
-			if err != nil {
-				return false, err
-			}
-			if len(held) == 0 {
-				continue
-			}
-			unverified, err := st.HoldsUnverified(ctx, mrq.RepoRef().ID, module, name)
-			if err != nil || unverified {
-				return unverified, err
+			if private, err := holdsPrivate(ctx, st, rq.Host, mrq.RepoRef(), module, databases); err != nil || private {
+				return private, err
 			}
 			continue
 		}
-		if !relays(m.Config, name) {
+		if _, ok := relayed(m.Config, name); !ok {
 			continue
 		}
 		away, err := searchguard.KeepsPackage(ctx, rq, mrq.RepoRef(), module)
 		if err != nil || away {
 			return away, err
+		}
+	}
+	return false, nil
+}
+
+// relayedBy is the identities of the databases the remote members of a virtual repository relay under name, ordinarily one; the name
+// itself where none does.
+func relayedBy(rq *formats.Request, name string) []string {
+	var ids []string
+	for _, m := range rq.Repo.Members() {
+		if m.Disabled || string(m.Lifecycle) != "active" || m.Class != formats.Remote {
+			continue
+		}
+		if id, ok := relayed(m.Config, name); ok && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return []string{name}
+	}
+	return ids
+}
+
+// holdsPrivate reports whether a local member holds a version of a module that no verified record proves for each of the databases.
+func holdsPrivate(ctx context.Context, st Store, h formats.Host, repo formats.RepoRef, module string, databases []string) (bool, error) {
+	held, _, err := h.Packages().Versions(ctx, repo, module)
+	if err != nil || len(held) == 0 {
+		return false, err
+	}
+	for _, id := range databases {
+		if unverified, err := st.HoldsUnverified(ctx, repo.ID, module, id); err != nil || unverified {
+			return unverified, err
 		}
 	}
 	return false, nil

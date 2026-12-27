@@ -307,7 +307,7 @@ func TestR_GO_012_ALookupProvesTheRecordAgainstTheLog(t *testing.T) {
 	}
 	rec, ok, _ := tw.SumRecord(t.Context(), nil, 1, lib, "v1.0.0")
 	if !ok || rec.State != rows.SumVerified || rec.ZipHash != "h1:"+strings.Repeat("A", 43)+"=" || rec.ModHash != "h1:"+strings.Repeat("B", 43)+"=" ||
-		rec.Database != l.name {
+		rec.Database != l.vkey {
 		t.Fatalf("the record is %+v, %v", rec, ok)
 	}
 	if n := l.lookups.Load(); n != 1 {
@@ -350,8 +350,9 @@ func TestR_GO_012_ALookupProvesTheRecordAgainstTheLog(t *testing.T) {
 	if err := checkRecorded(t.Context(), rc, zip, "h1:"+strings.Repeat("A", 43)+"="); err != nil {
 		t.Errorf("the bytes the log announces: %v", err)
 	}
-	if err := checkRecorded(t.Context(), rc, zip, "h1:"+strings.Repeat("Z", 43)+"="); codeOf(err) != errs.CodeUpstreamIntegrityMismatch {
-		t.Errorf("other bytes than the log announces: %v, want upstream_integrity_mismatch", err)
+	if err := checkRecorded(t.Context(), rc, zip, "h1:"+strings.Repeat("Z", 43)+"="); codeOf(err) != errs.CodeUpstreamIntegrityMismatch ||
+		!strings.Contains(err.Error(), "the checksum database "+l.name+" announces") {
+		t.Errorf("other bytes than the log announces: %v, want upstream_integrity_mismatch that names the database", err)
 	}
 	if err := checkRecorded(t.Context(), rc, coord{module: lib, version: "v9.0.0", kind: kindZip}, "h1:x"); codeOf(err) != errs.CodeUpstreamError {
 		t.Errorf("a version the remote did not look up: %v, want upstream_error", err)
@@ -434,11 +435,11 @@ func TestR_GO_012_ALookupNeedsTheSignatureOfEveryKeyOfAKnownName(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			rec, err := lookup(t.Context(), rq, tw, database{Key: l.vkey, Further: []note.Verifier{verifier}, Name: l.name}, lib, "v1.0.0")
+			rec, err := lookup(t.Context(), rq, tw, database{ID: l.vkey, Key: l.vkey, Further: []note.Verifier{verifier}, Name: l.name}, lib, "v1.0.0")
 			if codeOf(err) != c.code {
 				t.Fatalf("the lookup: %v, want the code %q", err, c.code)
 			}
-			if want := (rows.SumRecord{State: rows.SumVerified, ZipHash: zipHash, ModHash: modHash, Database: l.name}); c.code == "" && rec != want {
+			if want := (rows.SumRecord{State: rows.SumVerified, ZipHash: zipHash, ModHash: modHash, Database: l.vkey}); c.code == "" && rec != want {
 				t.Errorf("the record is %+v, want %+v", rec, want)
 			}
 			if c.code != "" && rec != (rows.SumRecord{}) {
@@ -469,8 +470,8 @@ func TestR_GO_012_ALookupNeedsTheSignatureOfEveryKeyOfAKnownName(t *testing.T) {
 }
 
 // TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder: over a fake log and the remote's own settings, a version recorded notChecked
-// before the remote named its database is looked up at its next fetch and recorded verified, a record of another database is looked up
-// in the remote's, and an absence is asked again once the remote's negative period (600 s) has passed; a fill that finds no record of the
+// before the remote named its database is looked up at its next fetch and recorded verified, a record of another database, of another key
+// of the same name or of the name alone is looked up in the remote's, once, and an absence is asked again once the remote's negative period (600 s) has passed; a fill that finds no record of the
 // remote's database is refused (R-GO-012). The plan's rule is Q-GO-45's. Milliseconds; no file stored.
 func TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder(t *testing.T) {
 	const lib = "git.example.com/acme/lib"
@@ -499,7 +500,7 @@ func TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder(t *testing.T) {
 	if err := gate(t, h, lib, "v1.0.0"); err != nil {
 		t.Fatal(err)
 	}
-	if r := record(); r.State != rows.SumVerified || r.ZipHash != zipHash || r.Database != l.name || l.lookups.Load() != 1 {
+	if r := record(); r.State != rows.SumVerified || r.ZipHash != zipHash || r.Database != l.vkey || l.lookups.Load() != 1 {
 		t.Fatalf("after the database was set: the record %+v after %d lookups, want verified after one", r, l.lookups.Load())
 	}
 	if err := checkRecorded(t.Context(), rc, zip, zipHash); err != nil {
@@ -507,18 +508,23 @@ func TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder(t *testing.T) {
 	}
 
 	// A record another database gave.
-	if err := tw.PutSumRecord(t.Context(), nil, 1, lib, "v1.0.0", rows.SumRecord{State: rows.SumAbsent, Database: "sum.other.test"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := gate(t, h, lib, "v1.0.0"); err != nil || record().Database != l.name || l.lookups.Load() != 2 {
-		t.Fatalf("a record of another database: %v, the record %+v after %d lookups, want the remote's after two", err, record(), l.lookups.Load())
+	for i, other := range []string{"sum.other.test", sumKey(t, l.name), l.name} {
+		r := rows.SumRecord{State: rows.SumVerified, ZipHash: zipHash, ModHash: modHash, Database: other}
+		if err := tw.PutSumRecord(t.Context(), nil, 1, lib, "v1.0.0", r); err != nil {
+			t.Fatal(err)
+		}
+		for range 2 {
+			if err := gate(t, h, lib, "v1.0.0"); err != nil || record().Database != l.vkey || l.lookups.Load() != int32(2+i) {
+				t.Fatalf("a record of %s: %v, the record %+v after %d lookups, want the remote's after %d", other, err, record(), l.lookups.Load(), 2+i)
+			}
+		}
 	}
 
 	// An absence: it stands for the negative period, then the database is asked whether it learned the version.
-	if err := gate(t, h, lib, "v1.5.0"); err != nil || l.lookups.Load() != 3 {
+	if err := gate(t, h, lib, "v1.5.0"); err != nil || l.lookups.Load() != 5 {
 		t.Fatalf("a version the log lacks: %v after %d lookups", err, l.lookups.Load())
 	}
-	if err := gate(t, h, lib, "v1.5.0"); err != nil || l.lookups.Load() != 3 {
+	if err := gate(t, h, lib, "v1.5.0"); err != nil || l.lookups.Load() != 5 {
 		t.Fatalf("the absence within its period: %v after %d lookups, want none more", err, l.lookups.Load())
 	}
 	tw.mu.Lock()
@@ -530,7 +536,7 @@ func TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder(t *testing.T) {
 		t.Errorf("a fill that started within the absence's period: %v", err)
 	}
 	l.hold(lib, "v1.5.0", "h1:"+strings.Repeat("C", 43)+"=", "h1:"+strings.Repeat("D", 43)+"=")
-	if err := gate(t, h, lib, "v1.5.0"); err != nil || l.lookups.Load() != 4 {
+	if err := gate(t, h, lib, "v1.5.0"); err != nil || l.lookups.Load() != 6 {
 		t.Fatalf("the absence past its period: %v after %d lookups, want one more", err, l.lookups.Load())
 	}
 	if r, _, _ := tw.SumRecord(t.Context(), nil, 1, lib, "v1.5.0"); r.State != rows.SumVerified {
@@ -641,7 +647,7 @@ func TestR_GO_012_ALookupVerifiesTheVersionAsAWhole(t *testing.T) {
 			asked := mod
 			if c.zip {
 				asked = zip
-				r := rows.SumRecord{State: rows.SumVerified, ZipHash: announced, ModHash: "h1:" + strings.Repeat("B", 43) + "=", Database: l.name}
+				r := rows.SumRecord{State: rows.SumVerified, ZipHash: announced, ModHash: "h1:" + strings.Repeat("B", 43) + "=", Database: l.vkey}
 				if err := tw.PutSumRecord(t.Context(), nil, 1, lib, "v1.0.0", r); err != nil {
 					t.Fatal(err)
 				}

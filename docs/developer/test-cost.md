@@ -7607,3 +7607,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 With 25 formats, and with 50, the night costs the same: a format adds about four targets, which lengthen the round of eight nights by a
 quarter of a night.
+
+## 374. What the identity of a Go checksum record adds (SRF-GOCOPYRECORD-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/go` | `TestR_GO_014_ARelayCountsARecordOfItsOwnDatabaseAlone` (9 cases), `TestR_GO_009_ACopyBringsARecordOnlyWhereItIsTheTargetVersionsAndTheCallerMayChangeTheModule` (11 cases), cases in three tests there were | 0.02 s together | one module zip of a few hundred bytes | none measurable |
+| Integration, `govirtual` | a second stub in the test process, a second remote, and copies in the step of the unverified copy | the step takes 3 s of the test's 13.5 s on a loaded host, 0.5 s before | one module of a few hundred bytes | about 2.5 s in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: the record is Go's alone.

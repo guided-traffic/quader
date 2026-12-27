@@ -7,7 +7,8 @@
 // @latest and a version's .info from the first member that has it, a caller who may not fill the remote seeing what it stored, a publish
 // through the virtual repository landing in its deploy target and refused without one, the shadowing check of a first publish to the
 // local member (R-GO-013, R-REPO-048), the checksum database relayed through the remote member with the local member's modules kept from
-// it, and a copy of a version no database verified, which says so and which the same copy mends once it is (Q-GO-16940). The merge's rule, the
+// it, and a copy of a version no database verified, which says so and which the same copy by an owner mends once the relayed database has
+// (Q-GO-16940, Q-GO-23370 to Q-GO-23372). The merge's rule, the
 // claims' decision and the fallback of @latest are the unit tests' and the kit's (internal/formats/go). The stub runs in the test process
 // on TLS; the replica reaches it through app.Options.DialOverride. Modules of one file, zips of about 200 bytes.
 //
@@ -18,6 +19,7 @@ package govirtual
 import (
 	"crypto/rand"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -51,12 +53,14 @@ const (
 	keptAll = "go-kept-all"
 	// late is a remote of the stub without a checksum database, which a test sets later.
 	late = "go-late"
+	// second is a remote of a second stub, whose database has the first one's name and a key of its own.
+	second = "go-second"
 	// lib is the local member's module, which it claims by a pattern of its prefix; the stub serves a version v9.9.9 of the same path.
 	lib = "gostub.example/acme/lib"
 	// untagged is a module of the stub without a release: its list is empty, its one pseudo-version only @latest names.
 	untagged = "gostub.example/pub/untagged"
 	pseudo   = "v0.0.0-20261201100000-0123456789ab"
-	// checkedLate is a module of the stub's database that only late serves here.
+	// checkedLate is a module of both stubs' databases that only late and second serve here.
 	checkedLate = "gostub.example/pub/checked-late"
 	// toolchain is the module of the Go toolchains, of which the stub serves two versions.
 	toolchain                       = "golang.org/toolchain"
@@ -64,8 +68,8 @@ const (
 )
 
 // tenv is one installation with one replica, the stub with its checksum database, an administrator's token, carol's, who reads every
-// repository and may not fill the remote (its cacheFillAction is deploy), and dave's, who reads and deploys to the local member and may
-// not manage it, and erin's, who reads the virtual repository and reads and fills its remote member and may not read the local one.
+// repository and may not fill the remote (its cacheFillAction is deploy), and dave's, who reads and deploys to the local member, may not
+// manage it and reads late and second, and erin's, who reads the virtual repository and reads and fills its remote member and may not read the local one.
 type tenv struct {
 	t     *testing.T
 	st    *testenv.Stack
@@ -114,19 +118,31 @@ func newEnv(t *testing.T) *tenv {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = run.Close() })
+	other := gostub.New()
+	other.Set(gostub.Module{Path: checkedLate, Versions: []gostub.Version{{Version: "v1.0.0"}}})
+	otherKey, err := other.GenerateSumDB(gostub.SumHost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherRun, err := other.Start("127.0.0.1:0", ss.ServerConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = otherRun.Close() })
 	ca := testenv.WriteFile(t, t.TempDir(), "stub-ca.pem", string(ss.CAPEM))
 	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "govirtual", Env: []string{
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(filepath.ToSlash(ca)) + "]",
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
 	}})
-	// The local member claims no path by itself, so that Hello is merged from both members; it claims its organization's prefix by hand
-	// (R-REPO-023, H-3383).
-	e.st.Repository(local, "local", "go", `{"local":{"autoClaim":false}}`)
+	// The local member asks who owns a module, as one made through the API does. It claims no path by itself, so that Hello is merged from
+	// both members; it claims its organization's prefix by hand (R-REPO-023, H-3383).
+	e.st.Repository(local, "local", "go", `{"local":{"autoClaim":false,"packageOwnership":"enforce"}}`)
 	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, 'gostub.example/acme/**', 'manual', 'members'
 		FROM repositories WHERE key = $1`, local)
 	e.st.Repository(remote, "remote", "go", remoteConfig(t, run.URL(), vkey+" "+run.SumURL()))
 	e.st.Repository(late, "remote", "go", remoteConfig(t, run.URL(), ""))
+	e.st.Repository(second, "remote", "go", remoteConfig(t, otherRun.URL(), otherKey+" "+otherRun.SumURL()))
 	e.database = vkey + " " + run.SumURL()
 	ops, carol, dave, erin := e.st.User("ops"), e.st.User("carol"), e.st.User("dave"), e.st.User("erin")
 	e.st.Bind("admin", ops)
@@ -149,11 +165,14 @@ func newEnv(t *testing.T) *tenv {
 	e.st.Policy("go-readers", []string{"read"}, []string{local, remote, all, readOnly}, carol)
 	e.carol = e.st.Token(carol, scope.Default())
 	e.st.Policy("go-deployers", []string{"read", "deploy"}, []string{local}, dave)
+	e.st.Policy("go-copiers", []string{"read"}, []string{late, second}, dave)
 	e.dave = e.st.Token(dave, scope.Default())
 	e.st.Policy("go-fillers", []string{"read", "deploy"}, []string{remote}, erin)
 	e.st.Policy("go-virtual-readers", []string{"read"}, []string{all}, erin)
 	e.erin = e.st.Token(erin, scope.Default())
-	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: run.DialOverride()})
+	dial := run.DialOverride()
+	maps.Copy(dial, otherRun.DialOverride())
+	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: dial})
 	return e
 }
 
@@ -199,12 +218,12 @@ func (e *tenv) get(repo, p string) testenv.Answer {
 	return e.do(http.MethodGet, repo, p, e.admin, nil)
 }
 
-// copied is the outcome and the note's code of a copy of a version of a module into the repository to through the version route, or of its
-// dry run: "done go_copied_unverified", "unchanged" without a note.
-func (e *tenv) copied(from, module, v, to string, dryRun bool) string {
+// copied is the outcome and the note's code of a copy of a version of a module into the repository to through the version route as the
+// token's holder, or of its dry run: "done go_copied_unverified", "unchanged" without a note.
+func (e *tenv) copied(token, from, module, v, to string, dryRun bool) string {
 	e.t.Helper()
 	a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/"+from+"/packages/"+strings.ReplaceAll(module, "/", "%2F")+"/versions/"+v+"/copy",
-		e.admin, map[string]any{"target": project + "/" + to, "dryRun": dryRun})
+		token, map[string]any{"target": project + "/" + to, "dryRun": dryRun})
 	var res struct {
 		Versions []struct {
 			Outcome string
@@ -252,6 +271,18 @@ func (e *tenv) record(repo, module, v string) string {
 	e.t.Helper()
 	return e.st.Text(`SELECT coalesce((SELECT s.state || ' ' || s.zip_hash || ' ' || s.mod_hash FROM gomod_sumdb_records s
 		JOIN repositories r ON r.id = s.repo_id WHERE r.key = $1 AND s.module = $2 AND s.version = $3), '')`, repo, module, v)
+}
+
+// setRecord makes a repository's record of a version the one given, a verified one of the stub's database; no zip hash leaves it none.
+func (e *tenv) setRecord(repo, module, v, zipHash, modHash string) {
+	e.t.Helper()
+	e.st.Exec(`DELETE FROM gomod_sumdb_records WHERE module = $2 AND version = $3 AND repo_id = (SELECT id FROM repositories WHERE key = $1)`, repo, module, v)
+	if zipHash == "" {
+		return
+	}
+	key, _, _ := strings.Cut(e.database, " ")
+	e.st.Exec(`INSERT INTO gomod_sumdb_records (repo_id, module, version, state, zip_hash, mod_hash, database)
+		SELECT id, $2, $3, 'verified', $4, $5, $6 FROM repositories WHERE key = $1`, repo, module, v, zipHash, modHash, key)
 }
 
 // want checks an answer's status and its one line of text/plain with the words of its detail (formats/go.md Q-GO-8).

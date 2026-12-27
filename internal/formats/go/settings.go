@@ -69,6 +69,9 @@ func (s settings) private(module string) bool {
 
 // database is a checksum database a remote checks its fills against and relays (R-GO-012, R-GO-014).
 type database struct {
+	// ID is the database's identity, which its records carry (Q-GO-23370): the setting's known name, or its whole verifier key. A key
+	// holds a "+" and a known name none, so neither is ever the other.
+	ID string
 	// Key is the verifier key, `<name>+<hash>+<key>`, the oldest of a known name's; it also keys the database's tree head and tiles.
 	Key string
 	// Further verify the signatures a known name's note carries besides Key's; none for a database named by its key.
@@ -118,7 +121,13 @@ func databaseOf(s settings) (database, bool, error) {
 	if !strings.HasSuffix(u.Path, "/") {
 		u.Path += "/"
 	}
-	return database{Key: keys[oldest], Further: verifiers[:oldest], Name: name, Base: u}, true, nil
+	return database{ID: f[0], Key: keys[oldest], Further: verifiers[:oldest], Name: name, Base: u}, true, nil
+}
+
+// databaseName is the name in a database's identity, for a sentence: the text before the first "+" of a key, a known name whole.
+func databaseName(id string) string {
+	name, _, _ := strings.Cut(id, "+")
+	return name
 }
 
 // quoteSetting quotes a setting's value for a sentence, cut at 128 bytes.

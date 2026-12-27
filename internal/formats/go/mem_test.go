@@ -200,12 +200,12 @@ func (t *twin) CopySumRecord(_ context.Context, _ formats.Tx, fromRepoID, toRepo
 	return nil
 }
 
-// copySum copies a verified record where the target has none, as GomodCopySumRecord does.
+// copySum copies a verified record with the two hashes of the target's live version over the target's, as GomodCopySumRecord does.
 func (t *twin) copySum(from, to vkey) {
-	if r, ok := t.sums[from]; ok && r.State == rows.SumVerified {
-		if _, held := t.sums[to]; !held {
-			t.sums[to] = r
-		}
+	r, ok := t.sums[from]
+	v, held := t.versions[to]
+	if ok && held && v.State == rows.StateLive && r.State == rows.SumVerified && r.ZipHash == v.ZipHash && r.ModHash == v.ModHash {
+		t.sums[to] = r
 	}
 }
 

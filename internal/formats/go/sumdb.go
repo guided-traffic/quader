@@ -68,7 +68,7 @@ func lookup(ctx context.Context, rq *formats.Request, st SumDB, db database, mod
 		return rows.SumRecord{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The checksum database "+db.Name+"'s record of "+module+" "+v+
 			" holds no h1: line of the version's files and of its go.mod.")
 	}
-	return rows.SumRecord{State: rows.SumVerified, ZipHash: zipHash, ModHash: modHash, Database: db.Name}, nil
+	return rows.SumRecord{State: rows.SumVerified, ZipHash: zipHash, ModHash: modHash, Database: db.ID}, nil
 }
 
 // sumLine reads the one go.sum line `<module> <version> h1:<hash>` among lines and returns its hash.

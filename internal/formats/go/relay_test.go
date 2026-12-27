@@ -2,38 +2,47 @@ package gomod
 
 import (
 	"context"
+	"crypto/rand"
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"golang.org/x/mod/sumdb/note"
+
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/go/rows"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // TestR_GO_012_TheSettingNamesTheDatabaseAsGOSUMDBDoes: go.checksumDatabase is read as the go command reads GOSUMDB: a known name with
-// its key and URL, a key with a URL, and anything else no database (R-GO-012).
+// its key and URL, a key with a URL, and anything else no database (R-GO-012). Its identity is the known name, at whatever URL, or the
+// whole key, so two keys of one name are two databases, and a sentence names each by its name (Q-GO-23370).
 func TestR_GO_012_TheSettingNamesTheDatabaseAsGOSUMDBDoes(t *testing.T) {
+	known, first, second := knownKeys("sum.golang.org")[1], sumKey(t, "sum.example.com"), sumKey(t, "sum.example.com")
 	for _, c := range []struct {
-		in, name, base string
-		ok, invalid    bool
+		in, id, name, base string
+		ok, invalid        bool
 	}{
 		{in: ""},
-		{in: "sum.golang.org", name: "sum.golang.org", base: "https://sum.golang.org/", ok: true},
-		{in: "sum.golang.org https://sum.example.com/mirror", name: "sum.golang.org", base: "https://sum.example.com/mirror/", ok: true},
-		{in: knownKeys("sum.golang.org")[1] + " http://127.0.0.1:8080", name: "sum.golang.org", base: "http://127.0.0.1:8080/", ok: true},
+		{in: "sum.golang.org", id: "sum.golang.org", name: "sum.golang.org", base: "https://sum.golang.org/", ok: true},
+		{in: "sum.golang.org https://sum.example.com/mirror", id: "sum.golang.org", name: "sum.golang.org", base: "https://sum.example.com/mirror/", ok: true},
+		{in: known + " http://127.0.0.1:8080", id: known, name: "sum.golang.org", base: "http://127.0.0.1:8080/", ok: true},
+		{in: first, id: first, name: "sum.example.com", base: "https://sum.example.com/", ok: true},
+		{in: second + " https://sum.example.com/", id: second, name: "sum.example.com", base: "https://sum.example.com/", ok: true},
 		{in: "sum.example.com", invalid: true},
 		{in: "sum.golang.org ftp://sum.example.com/", invalid: true},
 		{in: "sum.golang.org https://sum.example.com/ extra", invalid: true},
 	} {
 		db, ok, err := databaseOf(settings{Database: c.in})
-		if ok != c.ok || (err != nil) != c.invalid || (ok && (db.Name != c.name || db.Base.String() != c.base)) {
+		if ok != c.ok || (err != nil) != c.invalid || (ok && (db.ID != c.id || db.Name != c.name || databaseName(db.ID) != c.name || db.Base.String() != c.base)) {
 			t.Errorf("%q: %+v %v %v", c.in, db, ok, err)
 		}
 	}
@@ -267,4 +276,86 @@ func TestR_GO_014_AModuleTheRulesRefuseIsNoQuery(t *testing.T) {
 			t.Errorf("%s asked %q, want %q", c.path, got, c.asked)
 		}
 	}
+}
+
+// TestR_GO_014_ARelayCountsARecordOfItsOwnDatabaseAlone: a virtual repository's relay sends a lookup of a module its local member holds
+// only where the held version's verified record is of the database a remote member relays under the asked name: the known name, whatever
+// URL it is read at, or the same key. A record of a database of the same name under another key, one that holds the name alone and one of
+// other hashes keep the module private, as two relaying members of one name and two keys do; the database is then not asked
+// (Q-GO-23370). Unit, one version row; milliseconds.
+func TestR_GO_014_ARelayCountsARecordOfItsOwnDatabaseAlone(t *testing.T) {
+	const known, own = "sum.golang.org", "sum.kit.test"
+	key, other := sumKey(t, own), sumKey(t, own)
+	for _, c := range []struct {
+		name      string
+		sumdb     string   // the database's name in the request
+		databases []string // go.checksumDatabase of the remote members
+		record    string   // the database of the record
+		zipHash   string   // the record's, "" for the version's
+		relayed   bool
+	}{
+		{name: "the known name", sumdb: known, databases: []string{known}, record: known, relayed: true},
+		{name: "the known name read at a mirror", sumdb: known, databases: []string{known + " https://sum.example.com/"}, record: known, relayed: true},
+		{name: "the same key", sumdb: own, databases: []string{key + " https://sum.kit.test/"}, record: key, relayed: true},
+		{name: "another key of the name", sumdb: own, databases: []string{key}, record: other},
+		{name: "the name alone, relayed by a key", sumdb: own, databases: []string{key}, record: own},
+		{name: "a key of the known name, relayed by the name", sumdb: known, databases: []string{known}, record: knownKeys(known)[1]},
+		{name: "the relayed database, other hashes", sumdb: own, databases: []string{key}, record: key, zipHash: "h1:other"},
+		{name: "two members of one key", sumdb: own, databases: []string{key, key + " https://sum.example.com/"}, record: key, relayed: true},
+		{name: "two members of one name and two keys", sumdb: own, databases: []string{key, other}, record: key},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			up := &formattest.MemRemote{Queries: func(context.Context, *formats.Request, formats.Query) (*formats.QueryResult, error) {
+				return &formats.QueryResult{Body: []byte("record")}, nil
+			}}
+			o := hostOptions()
+			o.Class, o.RepoKey, o.RepoID, o.Remote = formats.Virtual, "go-all", 10, up
+			planned, members := []formats.PlannedMember{{Member: vLocal, Tier: formats.TierLocal}}, []formats.RepoRef{vLocal, vRemote, vMirror}[:1+len(c.databases)]
+			for i, m := range members {
+				config := []byte(`{}`)
+				if i > 0 {
+					config = []byte(`{"go":{"checksumDatabase":"` + c.databases[i-1] + `"}}`)
+					planned = append(planned, formats.PlannedMember{Member: m, Tier: formats.TierRemote, MayFill: true})
+				}
+				o.Members = append(o.Members, repository.Repository{
+					ID: strconv.FormatInt(m.ID, 10), Name: m.Name, Class: m.Class, Format: string(ID), Lifecycle: repository.Active, Version: 1, Config: config,
+				})
+			}
+			o.Resolver = formattest.Claimed{Prefix: "git.example.com/claimed/", Planned: planned}
+			h := formattest.NewHost(New(), o)
+			tw := twinOf(h)
+			if err := holdRows(h, "v1.0.0"); err != nil {
+				t.Fatal(err)
+			}
+			held := rows.Version{RepoID: vLocal.ID, Module: mergeModule, Folded: mergeModule, Version: "v1.0.0", ZipHash: "h1:zip", ModHash: "h1:mod"}
+			r := rows.SumRecord{State: rows.SumVerified, ZipHash: held.ZipHash, ModHash: held.ModHash, Database: c.record}
+			if c.zipHash != "" {
+				r.ZipHash = c.zipHash
+			}
+			if err := errors.Join(tw.PutVersion(t.Context(), nil, held), tw.PutSumRecord(t.Context(), nil, vLocal.ID, mergeModule, "v1.0.0", r)); err != nil {
+				t.Fatal(err)
+			}
+			want, asked := http.StatusNotFound, 0
+			if c.relayed {
+				want, asked = http.StatusOK, 1
+			}
+			res, err := h.Serve(t.Context(), http.MethodGet, "sumdb/"+c.sumdb+"/lookup/"+mergeModule+"@v1.0.0", nil, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.Code != want || len(up.Asked()) != asked {
+				t.Errorf("the lookup answers %d %q after the queries %q, want %d after %d", res.Code, res.Body, up.Asked(), want, asked)
+			}
+		})
+	}
+}
+
+// sumKey is a new verifier key of a database's name.
+func sumKey(t *testing.T, name string) string {
+	t.Helper()
+	_, vkey, err := note.GenerateKey(rand.Reader, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return vkey
 }

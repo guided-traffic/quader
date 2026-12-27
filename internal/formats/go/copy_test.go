@@ -3,6 +3,7 @@ package gomod
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -324,6 +325,86 @@ func TestR_GO_009_ACopySaysWhatNoDatabaseVerifiedAndASecondOneBringsTheRecord(t 
 			}
 			if private, _ := tw.HoldsUnverified(ctx, 2, mod, db); private {
 				t.Error("the target still holds the version without the verified record")
+			}
+		})
+	}
+}
+
+// TestR_GO_009_ACopyBringsARecordOnlyWhereItIsTheTargetVersionsAndTheCallerMayChangeTheModule: a copy brings the source's verified record
+// only where its two hashes are the target version's own, the first copy as the copy again; it replaces a record the target holds of
+// another database or of other hashes. The copy again brings one only for a caller who may change the module, asked as a write that
+// claims nothing: for any other the version stays as it is, and the note says who brings the record; a failure of the question ends the
+// copy, and a copy with nothing to bring asks nothing (Q-GO-23371, Q-GO-23372). Milliseconds; one module zip of a few hundred bytes.
+func TestR_GO_009_ACopyBringsARecordOnlyWhereItIsTheTargetVersionsAndTheCallerMayChangeTheModule(t *testing.T) {
+	const mod, v, db, otherDB = "git.example.com/acme/lib", "v1.0.0", "sum.golang.org", "sum.example.com"
+	ctx := t.Context()
+	owned := errs.E(errs.Forbidden, errs.CodePackageOwnedByOtherOwner, "owned")
+	down := errs.E(errs.Unavailable, errs.CodeDatabaseUnavailable, "down")
+	src := remoteHost(kitRemote())
+	fillModule(t, src, mod, v, moduleZip(mod, v, "lib", nil))
+	tw := twinOf(src)
+	row, _, _ := tw.Version(ctx, nil, 1, mod, v)
+	verified := func(database string) *rows.SumRecord {
+		return &rows.SumRecord{State: rows.SumVerified, ZipHash: row.ZipHash, ModHash: row.ModHash, Database: database}
+	}
+	untrue := &rows.SumRecord{State: rows.SumVerified, ZipHash: "h1:other", ModHash: row.ModHash, Database: db}
+	const bringer = "To change that, an owner of the module in it/go-release, or who manages it/go-release, copies the version again from it/main."
+	for i, c := range []struct {
+		name  string
+		first bool // the target does not hold the version yet
+		src   rows.SumRecord
+		held  *rows.SumRecord // the target's record before the copy
+		claim error
+		err   error
+		asked bool
+		after *rows.SumRecord // the target's record after it
+		note  string          // words of the note, "" for none
+	}{
+		{name: "the first copy of a verified version", first: true, src: *verified(db), asked: true, after: verified(db)},
+		{name: "the first copy of a record of other hashes", first: true, src: *untrue, asked: true, note: "download the version"},
+		{name: "again, by an owner", src: *verified(db), asked: true, after: verified(db)},
+		{name: "again, by a caller who is none", src: *verified(db), claim: owned, asked: true, note: bringer},
+		{name: "again, by a caller who is none, over a record of another database", src: *verified(db), held: verified(otherDB), claim: owned, asked: true, after: verified(otherDB)},
+		{name: "again, over a record of another database", src: *verified(db), held: verified(otherDB), asked: true, after: verified(db)},
+		{name: "again, over a record of other hashes", src: *verified(db), held: untrue, asked: true, after: verified(db)},
+		{name: "again, the record it holds", src: *verified(db), held: verified(db), claim: owned, after: verified(db)},
+		{name: "again, a record of other hashes", src: *untrue, claim: owned, note: "download the version"},
+		{name: "again, a version the source did not check", src: rows.SumRecord{State: rows.SumUnchecked}, held: verified(otherDB), claim: owned, after: verified(otherDB)},
+		{name: "again, while ownership cannot be read", src: *verified(db), claim: down, err: down, asked: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			// A target of its own per case, all over the source's data port.
+			var refused error
+			o := formattest.HostOptions{Data: tw, Resolver: proceedResolver{}, RepoKey: "go-release", RepoID: int64(100 + i), FirstID: 1 << 20}
+			o.Claim = func(formats.Target, formats.OwnershipWrite) error { return refused }
+			dst := formattest.NewHost(New(), o)
+			if !c.first {
+				_ = tw.PutSumRecord(ctx, nil, 1, mod, v, rows.SumRecord{State: rows.SumUnchecked})
+				if err := copyModule(t, src, dst, mod, v, false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.held != nil {
+				_ = tw.PutSumRecord(ctx, nil, o.RepoID, mod, v, *c.held)
+			}
+			_ = tw.PutSumRecord(ctx, nil, 1, mod, v, c.src)
+			before := len(dst.Claims())
+			refused = c.claim
+			said, err := copyNoted(t, src, dst, mod, v, false, false)
+			if !errors.Is(err, c.err) {
+				t.Fatalf("the copy: %v, want %v", err, c.err)
+			}
+			claims := dst.Claims()[before:]
+			if len(claims) > 0 != c.asked || !c.first && c.asked && (len(claims) != 1 || claims[0].Write != (formats.OwnershipWrite{}) || claims[0].Target.Package != mod) {
+				t.Errorf("the copy asked the ownership %+v, want asked: %v", claims, c.asked)
+			}
+			got, found, _ := tw.SumRecord(ctx, nil, o.RepoID, mod, v)
+			got.RecordedAt = time.Time{}
+			if found != (c.after != nil) || found && got != *c.after {
+				t.Errorf("the target's record is %+v (held: %v), want %+v", got, found, c.after)
+			}
+			if (said.Text != "") != (c.note != "") || !strings.Contains(said.Text, c.note) {
+				t.Errorf("the copy says %q, want %q", said.Text, c.note)
 			}
 		})
 	}

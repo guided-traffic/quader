@@ -21,6 +21,7 @@ func TestR_GO_012_RequireServesNoStoredFileWithoutAVerifiedRecord(t *testing.T) 
 		db    = "sum.golang.org"
 		other = "sum.example.com"
 	)
+	key := knownKeys(db)[1]
 	verified := rows.SumRecord{State: rows.SumVerified, ZipHash: "h1:zip", ModHash: "h1:mod", Database: db}
 	zip, _ := ZipPath(lib, "v1.0.0")
 	mod, _ := ModPath(lib, "v1.0.0")
@@ -49,6 +50,10 @@ func TestR_GO_012_RequireServesNoStoredFileWithoutAVerifiedRecord(t *testing.T) 
 		{
 			name: "verified by another database", settings: rows.SumServed{Policy: repository.ChecksumRequire, Database: db},
 			record: rows.SumRecord{State: rows.SumVerified, ZipHash: "h1:zip", Database: other}, zipHash: "h1:zip", refusal: notYet,
+		},
+		{
+			name: "verified by the name, checked by a key", settings: rows.SumServed{Policy: repository.ChecksumRequire, Database: key},
+			record: verified, zipHash: "h1:zip", refusal: notYet,
 		},
 		{
 			name: "a stored zip of another hash", path: zip, settings: rows.SumServed{Policy: repository.ChecksumRequire, Database: db},

@@ -81,9 +81,9 @@ func (pl sumPlan) looksUp() bool {
 }
 
 // holds reports whether a record answers for the plan (Q-GO-45): one the plan's database gave, verified or absent. A record of another
-// database, and a notChecked one, which no lookup gave, do not.
+// database, one of the same name under another key included (Q-GO-23370), and a notChecked one, which no lookup gave, do not.
 func (pl sumPlan) holds(r rows.SumRecord) bool {
-	return (r.State == rows.SumVerified || r.State == rows.SumAbsent) && r.Database == pl.db.Name
+	return (r.State == rows.SumVerified || r.State == rows.SumAbsent) && r.Database == pl.db.ID
 }
 
 // stands reports whether the gate takes a record without asking the database again: one that holds, and of an absence one younger
@@ -150,7 +150,7 @@ func (g sumGate) lookUp() error {
 	rec, err := g.lookup()
 	switch {
 	case errors.Is(err, errSumAbsent):
-		rec = rows.SumRecord{State: rows.SumAbsent, Database: g.plan.db.Name}
+		rec = rows.SumRecord{State: rows.SumAbsent, Database: g.plan.db.ID}
 	case err != nil && stored && g.plan.policy != checksumRequire:
 		return nil
 	case errors.Is(err, formats.ErrOffline) && stored:
@@ -197,7 +197,7 @@ func (g sumGate) agrees(c coord, rec rows.SumRecord, have string, stored bool) e
 	}
 	g.contradicted(c)
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The stored "+c.what()+" of "+c.module+" "+c.version+
-		" has the hash "+have+", not "+want+" that the checksum database "+rec.Database+" announces; the version is not served.")
+		" has the hash "+have+", not "+want+" that the checksum database "+g.plan.db.Name+" announces; the version is not served.")
 }
 
 // digestMissing is require's refusal of a module the database does not hold (R-REPO-041).
@@ -324,7 +324,7 @@ func checkRecorded(ctx context.Context, rc formats.RemoteContext, c coord, sum s
 	}
 	switch {
 	case found && rec.State == rows.SumVerified && pl.checks() && c.hashIn(rec) != sum:
-		return mismatch(c, sum, c.hashIn(rec), "the checksum database "+rec.Database+" announces")
+		return mismatch(c, sum, c.hashIn(rec), "the checksum database "+databaseName(rec.Database)+" announces")
 	case pl.looksUp() && (!found || !pl.holds(rec)):
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The remote did not look "+c.module+" "+c.version+" up in its checksum database; nothing is stored.")
 	}

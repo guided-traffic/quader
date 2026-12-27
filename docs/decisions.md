@@ -20712,10 +20712,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-56 questions on [spec/formats/go.md](spec/formats/go.md).
+60 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 56 questions</summary>
+<summary>Q-GO: 60 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20775,6 +20775,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-16940](spec/formats/go.md#q-go-16940--a-copy-of-a-version-no-checksum-database-verified-is-done-and-says-so) | A copy of a version no checksum database verified is done and says so | Decided by the development agent on 2026-12-26 | (a). | [ADR-926](#adr-926--a-formats-copier-may-say-a-note-on-a-version-it-takes) |
 | [Q-GO-16941](spec/formats/go.md#q-go-16941--the-note-stands-at-the-version-and-the-same-copy-again-brings-the-record) | The note stands at the version, and the same copy again brings the record | Decided by the development agent on 2026-12-26 | (a). | [ADR-926](#adr-926--a-formats-copier-may-say-a-note-on-a-version-it-takes) |
 | [Q-GO-17100](spec/formats/go.md#q-go-17100--a-version-not-verified-is-held-back-so-a-virtual-repository-goes-on) | A version not verified is held back, so a virtual repository goes on | Decided by the development agent on 2026-12-27 | (a). | — |
+| [Q-GO-23370](spec/formats/go.md#q-go-23370--a-record-carries-the-identity-of-the-database-that-made-it) | A record carries the identity of the database that made it | Decided by the development agent on 2026-12-27 | (a). | — |
+| [Q-GO-23371](spec/formats/go.md#q-go-23371--a-copy-brings-a-record-only-of-the-target-versions-own-hashes-and-replaces-the-one-held) | A copy brings a record only of the target version's own hashes, and replaces the one held | Decided by the development agent on 2026-12-27 | (a), for the first copy and for the copy again. | — |
+| [Q-GO-23372](spec/formats/go.md#q-go-23372--a-copy-again-brings-a-record-for-who-may-change-the-module) | A copy again brings a record for who may change the module | Decided by the development agent on 2026-12-27 | (a), asked as a change that publishes and claims nothing. | — |
+| [Q-GO-23373](spec/formats/go.md#q-go-23373--the-note-asks-for-any-databases-record-the-relay-for-its-own) | The note asks for any database's record, the relay for its own | Decided by the development agent on 2026-12-27 | (a). | — |
 
 </details>
 

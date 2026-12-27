@@ -59,17 +59,21 @@ DELETE FROM gomod_sumdb_records WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
 -- name: GomodCopySumRecord :exec
 -- The record of a version a copy stored in the target repository, now or before (R-GO-009, Q-GO-42, Q-GO-16941): the source's verified
--- record, under the target. A record of another state, and a version the target recorded before, write nothing.
+-- record, under the target, where its two hashes are those of the target's live version. It replaces the record the target holds
+-- (Q-GO-23371); any other record of the source writes nothing.
 INSERT INTO gomod_sumdb_records (repo_id, module, version, state, zip_hash, mod_hash, database)
-SELECT sqlc.arg(to_repo_id)::bigint, s.module, s.version, s.state, s.zip_hash, s.mod_hash, s.database
+SELECT v.repo_id, s.module, s.version, s.state, s.zip_hash, s.mod_hash, s.database
 FROM gomod_sumdb_records s
+JOIN gomod_versions v ON v.repo_id = sqlc.arg(to_repo_id)::bigint AND v.module = s.module AND v.version = s.version AND v.state = 'live'
+  AND v.zip_hash = s.zip_hash AND v.mod_hash = s.mod_hash
 WHERE s.repo_id = sqlc.arg(from_repo_id)::bigint AND s.module = sqlc.arg(module)::text AND s.version = sqlc.arg(version)::text
   AND s.state = 'verified'
-ON CONFLICT (repo_id, module, version) DO NOTHING;
+ON CONFLICT (repo_id, module, version) DO UPDATE
+SET state = EXCLUDED.state, zip_hash = EXCLUDED.zip_hash, mod_hash = EXCLUDED.mod_hash, database = EXCLUDED.database, recorded_at = now();
 
 -- name: GomodHoldsUnverified :one
--- Whether a repository holds a live version of a module that no verified record of the database proves with the version's own two
--- hashes (R-GO-014, Q-GO-42): such a version keeps the module private to a virtual's relay.
+-- Whether a repository holds a live version of a module that no verified record of the database, by its identity (Q-GO-23370), proves
+-- with the version's own two hashes (R-GO-014, Q-GO-42): such a version keeps the module private to a virtual's relay.
 SELECT EXISTS (
     SELECT 1 FROM gomod_versions v
     WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.module = sqlc.arg(module)::text AND v.state = 'live'

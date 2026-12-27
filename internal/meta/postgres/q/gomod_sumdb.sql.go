@@ -57,11 +57,14 @@ func (q *Queries) GomodAddSumRecord(ctx context.Context, arg GomodAddSumRecordPa
 
 const gomodCopySumRecord = `-- name: GomodCopySumRecord :exec
 INSERT INTO gomod_sumdb_records (repo_id, module, version, state, zip_hash, mod_hash, database)
-SELECT $1::bigint, s.module, s.version, s.state, s.zip_hash, s.mod_hash, s.database
+SELECT v.repo_id, s.module, s.version, s.state, s.zip_hash, s.mod_hash, s.database
 FROM gomod_sumdb_records s
+JOIN gomod_versions v ON v.repo_id = $1::bigint AND v.module = s.module AND v.version = s.version AND v.state = 'live'
+  AND v.zip_hash = s.zip_hash AND v.mod_hash = s.mod_hash
 WHERE s.repo_id = $2::bigint AND s.module = $3::text AND s.version = $4::text
   AND s.state = 'verified'
-ON CONFLICT (repo_id, module, version) DO NOTHING
+ON CONFLICT (repo_id, module, version) DO UPDATE
+SET state = EXCLUDED.state, zip_hash = EXCLUDED.zip_hash, mod_hash = EXCLUDED.mod_hash, database = EXCLUDED.database, recorded_at = now()
 `
 
 type GomodCopySumRecordParams struct {
@@ -72,7 +75,8 @@ type GomodCopySumRecordParams struct {
 }
 
 // The record of a version a copy stored in the target repository, now or before (R-GO-009, Q-GO-42, Q-GO-16941): the source's verified
-// record, under the target. A record of another state, and a version the target recorded before, write nothing.
+// record, under the target, where its two hashes are those of the target's live version. It replaces the record the target holds
+// (Q-GO-23371); any other record of the source writes nothing.
 func (q *Queries) GomodCopySumRecord(ctx context.Context, arg GomodCopySumRecordParams) error {
 	_, err := q.db.Exec(ctx, gomodCopySumRecord,
 		arg.ToRepoID,
@@ -98,8 +102,8 @@ type GomodHoldsUnverifiedParams struct {
 	Database string
 }
 
-// Whether a repository holds a live version of a module that no verified record of the database proves with the version's own two
-// hashes (R-GO-014, Q-GO-42): such a version keeps the module private to a virtual's relay.
+// Whether a repository holds a live version of a module that no verified record of the database, by its identity (Q-GO-23370), proves
+// with the version's own two hashes (R-GO-014, Q-GO-42): such a version keeps the module private to a virtual's relay.
 func (q *Queries) GomodHoldsUnverified(ctx context.Context, arg GomodHoldsUnverifiedParams) (bool, error) {
 	row := q.db.QueryRow(ctx, gomodHoldsUnverified, arg.RepoID, arg.Module, arg.Database)
 	var column_1 bool
