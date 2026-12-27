@@ -133,7 +133,11 @@ func TestR_ANS_048_AReferenceToAnotherCollectionLinksToItsPageOrToThePublicDocum
 		}
 		return "", false
 	}
+	longest := strings.Repeat("x", 256) // the longest name of an entry (R-ANS-033)
 	for in, want := range map[string]string{
+		"M(community.general." + longest + ")":              `<a href="` + page + `?doc=module/` + longest + `"><code>community.general.` + longest + `</code></a>`,
+		"M(community.general." + longest + "x)":             "<code>community.general." + longest + "x</code>",
+		"M(ansible.builtin." + longest + "x)":               "<code>ansible.builtin." + longest + "x</code>",
 		"M(community.general.nmcli)":                        `<a href="` + page + `?doc=module/nmcli"><code>community.general.nmcli</code></a>`,
 		"P(community.general.dig#lookup)":                   `<a href="` + page + `?doc=lookup/dig"><code>community.general.dig</code></a>`,
 		"O(community.general.nmcli#module:conn_name)":       `<a href="` + page + `?doc=module/nmcli#parameter-conn_name"><code>conn_name</code></a>`,

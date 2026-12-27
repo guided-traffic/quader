@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 )
 
 // The converter of the Ansible markup of a documentation string to HTML (R-ANS-039, Q-ANS-59). Every character of the text is escaped before it
@@ -24,7 +26,7 @@ import (
 // MarkupVersion is the version of what the converter makes of a text. It is raised with every change of its output or of [PageLink]: the
 // documentation is converted on every read, so nothing stored changes with it; the sanitized prose is cached under a key that names it, and
 // the public catalogue of a Bastion, which keeps the converted pages, renders them again when it changes (bastion.md R-BAS-124).
-const MarkupVersion = 2
+const MarkupVersion = 3
 
 // MaxMarkupInput is the longest text one conversion reads; more is cut (R-ANS-039).
 const MaxMarkupInput = 64 << 10
@@ -91,7 +93,7 @@ func (l *Links) Target(full, typ string) string {
 		return EntryDoc(typ, name)
 	}
 	coll, name, ok := SplitCollection(full)
-	if !ok || coll == l.Collection || !entryName.MatchString(name) || !entryType.MatchString(typ) {
+	if !ok || coll == l.Collection || len(name) > rows.MaxDocNameLength || !entryName.MatchString(name) || !entryType.MatchString(typ) {
 		return ""
 	}
 	if coll == BuiltinCollection {
