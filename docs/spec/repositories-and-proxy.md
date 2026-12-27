@@ -5267,7 +5267,9 @@ Priority: **MVP** · Covers: RMT-022
   binds: only a body of that digest completes, and a Bastion keeps the answer by it
   ([bastion.md](bastion.md#q-bas-588--the-first-answer-of-a-miss-carries-the-content-address-its-verification-binds) Q-BAS-588). Nothing is stored;
   followers that have no byte yet get 502 `upstream_integrity_mismatch`; a security event is logged; the refusal is
-  remembered once the same bytes were refused twice (R-REPO-040), so a transfer damaged once heals at the next request. A format's
+  remembered once the same bytes were refused twice (R-REPO-040), so a transfer damaged once heals at the next request. That request
+  starts a new fetch: the connection is aborted when the refused fetch has ended
+  ([Q-REPO-31350](#q-repo-31350--a-spooled-file-is-fetched-at-the-upstreams-pace-and-every-client-reads-it-from-the-spool)). A format's
   fill check that refuses an artifact as `upstream_integrity_mismatch` (its
   bytes are not those its own record names: a Go version against its checksum database, a Hugging Face file
   against its commit's listing) gets the same event and counter.
@@ -5291,6 +5293,8 @@ Acceptance criteria:
   `upstream_digest_missing`.
 - The stub changes the `integrity` of an already cached version: the cached tarball keeps being served
   unchanged, `npm ci` fails with `EINTEGRITY`, and a `proxy.upstream_digest_changed` event exists.
+- Unit (`internal/proxy`, `TestR_REPO_041_ACutClientsNextRequestFetchesAnew`): a transfer is damaged once and its client is cut; the
+  client's next request, sent at once, asks the upstream again and gets the whole file.
 
 ### R-REPO-078 · What a remote of large files needs of the engine
 Priority: **P2** · Covers: quader-only
@@ -16804,6 +16808,9 @@ and the upstream connection for its whole download, and everyone who waited for 
 | (e) State it as a gap | Nothing to build | It would be open for every format, where the way out exists |
 
 **Choice:** (a). The answer stays what it was: its first byte leaves when it arrives, its end after the checks, its bytes counted once.
+An answer that has to be cut is cut when its fetch has ended, not before (`Engine.holdCut`): a client asks again as soon as it is cut, and
+its next request would otherwise join the fetch that failed and get the old failure. The spooled file is let go before that wait, and a
+client that leaves ends it.
 
 **Applied in the spec:** R-REPO-026, R-REPO-041, Q-REPO-94; [usage-and-limits.md](usage-and-limits.md) R-LIM-006, R-LIM-023;
 [storage.md](storage.md) R-STOR-004.

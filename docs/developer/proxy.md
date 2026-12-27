@@ -640,16 +640,21 @@ sequenceDiagram
     A-->>R: the last 64 KiB
   else refused, failed, lost
     F->>A: end without release
-    A-->>R: errWithheld: cut, or the flight's result when nothing was written
+    A-->>R: errWithheld
   end
   R->>A: Release: the last one lets the spool file go
+  opt withheld or refused by the gate
+    F-->>R: the flight ends (holdCut)
+    R->>R: cut, or the flight's result when nothing was written
+  end
 ```
 
 `offer` hands over nothing for a background fetch, a held fill and the refill of a lost item; a staged fill has no spool to offer. A
 reader that has written nothing falls back to the flight's result, so a short fill shows no change; so does one whose share of the spool
 the file would pass (Q-STOR-21380). A fetch refused for its caller's share ends as step 9a's refusal does: `reqState.share` for its
 leader, an outcome of the leader's own for the flight, so whoever joined fetches for itself (`fetcher.shareHeld`). `release` and `end` are the only two
-ends: a new way out of `fetcher.artifact` needs neither, since `end` is deferred.
+ends: a new way out of `fetcher.artifact` needs neither, since `end` is deferred. A reader learns of a refusal before the flight has left the
+engine's table, so `holdCut` waits for the flight before the handler cuts: the client's next request leads a flight of its own.
 
 A new place that refuses what the upstream sent ends with `fetcher.refuse`; before a byte of the body was read, with `clientFailure`
 alone (`admitBody`). A format whose `AcceptResponse` finds that the upstream has the document under another name returns an error that wraps
@@ -866,7 +871,7 @@ virtual request records its allowed populate event with the grant reason of the 
 | unit | [fill_memory_test.go](../../internal/proxy/fill_memory_test.go) | R-ARCH-005 ([Q-ARCH-1566](../spec/architecture.md#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory)): a format's read refused by the memory guard is 503 `server_busy` for a client, or the stale copy, a wait of 5 s for a background request, and no failed download; nor is a shutdown during its wait. Milliseconds, two bytes |
 | unit | [verified_test.go](../../internal/proxy/verified_test.go) | R-REPO-041, Q-ARCH-1381: a fill's commit carries the digests the body was held to (`heldTo`): the announced ones where they bind, none where the policy ignores them or none were announced |
 | unit | [held_test.go](../../internal/proxy/held_test.go) | R-REPO-041, Q-NUGET-86: `fillHeld`, a body within the withheld tail is answered from the stored entry and not streamed, a longer one streams unless the format inspects it or the host holds the fill |
-| unit | [arriving_test.go](../../internal/proxy/arriving_test.go) | R-REPO-026, R-REPO-041, R-REPO-078, R-MAL-013, R-LIM-006, R-STOR-036: readers of a file whose second half the upstream holds back: parts and wholes, the tail, a refusal, a lost race, the gate, a stalled reader, the bytes charged, what waits, an object store that is down; a first client that takes nothing, leaves, or asks for what only the stored file answers. 256 KiB bodies, 0.5 s |
+| unit | [arriving_test.go](../../internal/proxy/arriving_test.go) | R-REPO-026, R-REPO-041, R-REPO-078, R-MAL-013, R-LIM-006, R-STOR-036: readers of a file whose second half the upstream holds back: parts and wholes, the tail, a refusal, a lost race, the gate, a stalled reader, the bytes charged, what waits, an object store that is down; a first client that takes nothing, leaves, or asks for what only the stored file answers; the next request of a client that was cut. 256 KiB bodies, 0.7 s |
 | unit | [slowclient_test.go](../../internal/proxy/slowclient_test.go) | R-REPO-025, R-REPO-029: a staged transfer that breaks off after it waited for its client is not counted, one its client did not slow is, on a clock of the test. 256 KiB bodies, 0.05 s |
 | unit | [spool_share_test.go](../../internal/proxy/spool_share_test.go) | R-STOR-004: a fetch beyond its caller's share is refused and who joined it fetches on its own; a reader beyond its share is answered from the store; a background fetch counts on nobody; a document falls back to its stored copy. 256 KiB bodies, 0.1 s |
 | unit | [edge/arriving_test.go](../../internal/api/edge/arriving_test.go) | R-REPO-026: which requests an arriving file answers, and that it answers them as a stored one |

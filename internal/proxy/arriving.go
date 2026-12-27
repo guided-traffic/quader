@@ -262,8 +262,8 @@ func (fl *flight) claimOrJoin(rq Request, leads bool) *arriving {
 // written and the flight's result is to answer: the file was refused, failed or lost before the first byte.
 func (e *Engine) readArriving(ctx context.Context, a *arriving, fl *flight, rq Request, st *reqState) bool {
 	r := &arrivingReader{ctx: ctx, a: a, rq: rq, ctl: http.NewResponseController(st.reader)}
-	defer func() { e.noteCut(ctx, fl, r.broke) }() // [ArrivingAnswer.Serve] ends a body that fails with a panic
-	defer r.release()
+	defer func() { e.holdCut(ctx, fl, r.broke) }() // [ArrivingAnswer.Serve] ends a body that fails with a panic
+	defer r.release()                              // before the wait of holdCut: the spool is free meanwhile
 	cs := CacheStatus{Forwarded: "uri-miss", FwdStatus: http.StatusOK, Stored: true}
 	counted := false
 	if st.fromOthers() {
@@ -294,15 +294,20 @@ func (e *Engine) readArriving(ctx context.Context, a *arriving, fl *flight, rq R
 	return true
 }
 
-// noteCut names why the body of an answer that has begun ended with broke, in the attempt log of a caller inside the process
-// ([AttemptLog.Cut]); a client's own request has no log. It is what the fetch ended with, which is known soon after, or the gate's refusal
-// of a file the fetch stored.
-func (e *Engine) noteCut(ctx context.Context, fl *flight, broke error) {
-	l := AttemptLogOf(ctx)
-	if l == nil || broke == nil {
+// holdCut keeps the cut of an answer that has begun and ended with broke until the fetch has ended: a client asks again as soon as it is
+// cut, and a flight that has failed but is not over would give that request the old failure (R-REPO-041). What is left of the fetch is its
+// own end, or the commit where the gate refused this client alone; a client that has gone waits for nothing. A caller inside the process
+// then reads the reason in its attempt log ([AttemptLog.Cut]): what the fetch ended with, or the gate's refusal of a file the fetch stored.
+func (e *Engine) holdCut(ctx context.Context, fl *flight, broke error) {
+	if broke == nil {
 		return
 	}
-	if e.await(ctx, fl, time.Time{}) == endDone {
+	ended := e.await(ctx, fl, time.Time{}) == endDone
+	l := AttemptLogOf(ctx)
+	if l == nil {
+		return
+	}
+	if ended {
 		if fl.res.err != nil {
 			broke = fl.res.err
 		} else if _, gate := errs.As(broke); !gate {

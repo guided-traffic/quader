@@ -493,6 +493,68 @@ func TestR_REPO_041_ARefusedFileIsCompletedByNoReader(t *testing.T) {
 	w.idle(t)
 }
 
+// The cut of an answer reaches its client once the fetch has ended: a transfer damaged once heals at the client's next request, however
+// soon it comes, and the spooled file is let go before. A client that leaves waits for nothing. The flight's release takes its time here,
+// as a slow Valkey's would; 256 KiB a request, 0.1 s.
+func TestR_REPO_041_ACutClientsNextRequestFetchesAnew(t *testing.T) {
+	damaged := func(t *testing.T, release func(w *arrivingWorld)) (w *arrivingWorld, announced func(*Request)) {
+		w = newArrivingWorld(t)
+		w.rem.Settings.Integrity.ChecksumPolicy = repository.ChecksumVerifyIfAvailable
+		w.e.o.Flights = &grantingFlights{hold: new(kv.FlightHold)}
+		w.e.releaseHold = func(*kv.FlightHold, kv.Outcome) { release(w) }
+		close(w.items.gate)
+		sum := sha256.Sum256(w.body)
+		w.body[7] ^= 1
+		return w, func(rq *Request) { rq.Expected = Digests{SHA256: sum[:]} }
+	}
+	t.Run("R-REPO-041 the next request", func(t *testing.T) {
+		var asked atomic.Int64
+		w, announced := damaged(t, func(w *arrivingWorld) {
+			for end := time.Now().Add(3 * time.Second); w.items.spool.Reserved() != 0; time.Sleep(time.Millisecond) {
+				if time.Now().After(end) {
+					t.Error("the client's request holds the spooled file while it waits for the end of the fetch")
+					break
+				}
+			}
+			time.Sleep(50 * time.Millisecond)
+		})
+		w.asked = func(string) { asked.Add(1) }
+		first := w.get(announced)
+		first.holds(t, "the first request", arrivingHalf)
+		close(w.rest)
+		if out := within(t, "the first request", 5*time.Second, first.done); !out.cut {
+			t.Fatalf("the first request was not cut: %+v", out)
+		}
+		w.body[7] ^= 1
+		second := w.get(announced)
+		out := within(t, "the second request", 5*time.Second, second.done)
+		if n, stored := asked.Load(), w.items.commits.Load(); out.err != nil || out.cut || n != 2 || stored != 1 {
+			t.Fatalf("the second request ended with %v, cut %v; the upstream was asked %d times and %d files were stored, want 2 and 1", out.err, out.cut, n, stored)
+		}
+		if !bytes.Equal(second.written.Bytes(), w.body) {
+			t.Fatalf("the second request got %d bytes, want the file's %d", second.written.Len(), arrivingSize)
+		}
+		w.idle(t)
+	})
+	t.Run("R-REPO-041 a client that leaves", func(t *testing.T) {
+		releasing, released := make(chan struct{}), make(chan struct{})
+		w, announced := damaged(t, func(*arrivingWorld) { close(releasing); <-released })
+		ctx, leave := context.WithCancel(context.Background())
+		defer leave()
+		r := w.ask(ctx, &taker{}, announced)
+		r.holds(t, "the client", arrivingHalf)
+		close(w.rest)
+		within(t, "the refusal", 3*time.Second, releasing)
+		leave()
+		within(t, "the end of the client that left", 3*time.Second, r.done)
+		if w.flightOf("pkg/a.bin") == nil {
+			t.Fatal("the fetch ended before the client that left")
+		}
+		close(released)
+		w.idle(t)
+	})
+}
+
 // The gate of a body without a verdict of its own is asked for every reader (R-MAL-013).
 func TestR_MAL_013_AReaderOfAnArrivingFilePassesTheGateOfItsBody(t *testing.T) {
 	w := newArrivingWorld(t)

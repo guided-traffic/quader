@@ -7842,3 +7842,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: the rule of the internal names and the date of a withdrawal are the
 host's, and a format that uses one has its own unit case.
+
+## 389. What the next request of a client that was cut adds (SRF-CUTREJOIN-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it, with the race detector [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_REPO_041_ACutClientsNextRequestFetchesAnew` (2 cases) | 0.16 s | two transfers of 256 KiB, one more in the second case | about 0.2 s in the job "unit tests" |
+
+No client and no end-to-end case. With 25 formats nothing grows: the engine knows no format.
