@@ -15875,8 +15875,8 @@ peak rounded up to ten:
 | (e) Count a place at 132 MiB, the figure of Q-MAL-168's measurement | A lower limit | Measured on one shape of file, not at the bounds |
 
 **Choice:** (b). A limit reserves nothing, so the requests stay. The limits are the smallest multiples of 256Mi that hold the sum. The count
-holds because of three bounds in the model check: no dictionary is opened without a place
-([Q-MAL-5150](malware-scanning.md#q-mal-5150--what-an-lzma-or-xz-file-holds-is-told-in-the-smallest-dictionary)); the memo of a pickle
+holds because of three bounds in the model check: no dictionary is opened without a place, but one of at most 8 MiB for an archive's files
+([Q-MAL-5150](malware-scanning.md#q-mal-5150--what-an-lzma-or-xz-file-holds-is-told-in-the-smallest-dictionary), R-MAL-047); the memo of a pickle
 counts, at what its values were measured to hold, while the pickle of an array inside it is walked; and what follows an LZ4 frame is
 another frame or `malformed`, as `joblib.load` reads it. `TestR_MAL_047_TheChartCountsTheHeavyChecks` fails when the number of the places or
 their bounds change and the template's figures do not.

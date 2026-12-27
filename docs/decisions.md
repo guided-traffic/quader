@@ -21587,10 +21587,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-171 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+173 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 171 questions</summary>
+<summary>Q-MAL: 173 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21765,6 +21765,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-45600](spec/malware-scanning.md#q-mal-45600--a-chat-template-is-malicious-by-the-names-its-code-uses) | A chat template is malicious by the names its code uses | Decided by the development agent on 2026-12-27 in building package GAP-26 | (a) The names in the template's code and in its strings that are paths of names, against a list | — |
 | [Q-MAL-45610](spec/malware-scanning.md#q-mal-45610--a-zip-with-arrays-or-a-configuration-beside-other-members-counts-only-where-it-is-malicious) | A zip with arrays or a configuration beside other members counts only where it is malicious | Decided by the development agent on 2026-12-27 in building package GAP-26 | (a) An `.npz` is a zip of `*.npy` members alone, a Keras file one with `config.json` and `model.weights.*`; in any other zip the same members are read and count only where they are malicious; (d) Every member, 1,024 entries of the directory at a time, each member counted as 64 of the check's opcodes | — |
 | [Q-MAL-45620](spec/malware-scanning.md#q-mal-45620--a-keras-file-is-malicious-by-a-layer-that-carries-code) | A Keras file is malicious by a layer that carries code | Decided by the development agent on 2026-12-27 in building package GAP-26 | (a) Either class name makes the file malicious; (d) Clean and never whole | — |
+| [Q-MAL-52450](spec/malware-scanning.md#q-mal-52450--a-file-in-an-archive-is-checked-as-one-that-lies-open-and-counts-only-where-it-is-malicious) | A file in an archive is checked as one that lies open, and counts only where it is malicious | Decided by the development agent on 2026-12-27 in building package GAP-27 | (a) Only a malicious one decides; anything else leaves the blob to ClamAV; (c) Two archives, one in the other; (f) The settings of the scanner (`max_uncompressed_size`, `max_entries`), an opcode bound of the archives' own and three quarters of the deadline; past one ClamAV's verdict stands; (h) In the worker's model check | — |
+| [Q-MAL-52460](spec/malware-scanning.md#q-mal-52460--a-zip-of-stored-members-is-split-as-a-tar-is) | A zip of stored members is split as a tar is | Decided by the development agent on 2026-12-27 in building package GAP-27 | (a) The split of R-MAL-046, by the zip's directory, with a word in the call that the ranges are a zip's; (d) Only one that every reader reads the same way: one directory, one name a member, no overlap, local headers that agree | — |
 
 </details>
 

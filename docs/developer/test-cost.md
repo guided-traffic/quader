@@ -7746,3 +7746,28 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `terraformremote` | one case more in `TestR_TF_017_ARemoteFetchesModulesFromEverySource`, on the installation it has | 0.4 s | one archive of a few hundred bytes | the same in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: only Terraform has source keys.
+
+## 383. What the files of archives and the split of a stored zip add (GAP-27, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/modelcheck` | the four tests of [archive_test.go](../../internal/malware/modelcheck/archive_test.go), two cases of a failed read, two seeds of the fuzz target | 0.1 s together | archives of bytes to 20 KiB, built by the test | none measurable |
+| Unit, `internal/malware/scanner` | `TestR_MAL_046_TheScannerReadsAroundTheLargeMembersOfAZip`, two malformed calls | 0.04 s | zips of about 10 KiB | none measurable |
+| Unit, `internal/malware/job` | one blob more in the test of a split tar | under 0.01 s | its size alone | none measurable |
+
+No client, no integration and no end-to-end case: which file of an archive is malicious is a function of its bytes, and the way of a verdict
+to the row is tested with a tar. With 25 formats nothing grows.
+
+What a check of an archive holds was a measurement, run once: the live heap above the one before the check.
+
+| Check | Held at most | The chart counts |
+|---|---|---|
+| Without one of the two places: a tar in xz with a window of 8 MiB | 25.5 MiB | 30 MiB |
+| Without one, the other archives (gzip, zstd, LZ4, zips) | 14 to 22 MiB | 30 MiB |
+| With one: a tar in xz with a dictionary of 64 MiB, in it a pickle at the bound of the stack, a zip and an LZ4 file | 118.4 MiB | 160 MiB |
+
+What it costs a worker was measured over 67,716 files of the machine, 33 GB of wheels, jars, module and Conda packages, compressed tars and
+arrays: 126 MB of an archive's size a second for each check, at a load of about 50 on 20 cores. Of a file in an archive that is no model the check
+decompresses 512 bytes where it can leave the rest; before that rule the same files took 2.7 times as long.

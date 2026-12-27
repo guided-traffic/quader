@@ -3630,14 +3630,14 @@
             },
             "max_entries": {
               "default": 5000000,
-              "description": "Entries the malware scanner's own unpacking reads from one blob; content past it is unscannable limits_exceeded (R-MAL-007).",
+              "description": "Entries the malware scanner's own unpacking reads from one blob; content past it is unscannable limits_exceeded (R-MAL-007). It also bounds the files the model check reads in one blob's archives (R-MAL-044).",
               "minimum": 1,
               "type": "integer",
               "x-quader-env": "QUADER_MALWARE_SCANNER_MAX_ENTRIES"
             },
             "max_file_size": {
               "default": "1GiB",
-              "description": "Largest part handed to clamd whole, and clamd's MaxFileSize and StreamMaxLength; the scanner unpacks every tar, cpio and ar archive and every compressed stream it reads whatever its size, and a larger part it does not open is unscannable limits_exceeded (R-MAL-007, R-MAL-008), except a model file, bare or in an uncompressed tar, which the model check reads in its place (R-MAL-044, R-MAL-046). At most 2GiB less one byte: ClamAV scans nothing larger.",
+              "description": "Largest part handed to clamd whole, and clamd's MaxFileSize and StreamMaxLength; the scanner unpacks every tar, cpio and ar archive and every compressed stream it reads whatever its size, and a larger part it does not open is unscannable limits_exceeded (R-MAL-007, R-MAL-008), except a model file, bare, in an uncompressed tar or stored in a zip, which the model check reads in its place (R-MAL-044, R-MAL-046). At most 2GiB less one byte: ClamAV scans nothing larger.",
               "type": [
                 "string",
                 "integer"
@@ -3667,7 +3667,7 @@
             },
             "max_uncompressed_size": {
               "default": "32GiB",
-              "description": "Bytes the malware scanner's own unpacking produces from one blob: what its compressed streams and the members of its zips unpack to, and the holes of sparse files in its tars; content past it is unscannable limits_exceeded (R-MAL-007). It also bounds what the model check decompresses of one compressed joblib file (R-MAL-044).",
+              "description": "Bytes the malware scanner's own unpacking produces from one blob: what its compressed streams and the members of its zips unpack to, and the holes of sparse files in its tars; content past it is unscannable limits_exceeded (R-MAL-007). It also bounds what the model check decompresses of one compressed joblib file, and what it reads of the files in one blob's archives (R-MAL-044).",
               "type": [
                 "string",
                 "integer"

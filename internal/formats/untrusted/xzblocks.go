@@ -41,9 +41,9 @@ func NewXZStreamsReader(r io.Reader, max, maxDict int64) (io.Reader, error) {
 }
 
 // xzHeadBytes is what [NewXZHeadReader] reads of a stream.
-const xzHeadBytes = 256
+const xzHeadBytes = 512
 
-// NewXZHeadReader is [NewXZStreamsReader] of the first 256 decompressed bytes, for a caller that tells content by them: it decodes them in
+// NewXZHeadReader is [NewXZStreamsReader] of the first 512 decompressed bytes, for a caller that tells content by them: it decodes them in
 // a dictionary of 4 KiB, whatever a block declares, and refuses what that reader refuses, a dictionary past maxDict among it. No match is
 // lost: until the caller has those bytes, the decoder reads ahead no further than the 4 KiB.
 func NewXZHeadReader(r io.Reader, max, maxDict int64) (io.Reader, error) {
