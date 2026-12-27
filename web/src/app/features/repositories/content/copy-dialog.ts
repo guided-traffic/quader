@@ -30,6 +30,7 @@ import {
   VersionLine,
   clean,
   cleanFolder,
+  copyNotes,
   groupTargets,
   joinPath,
   outcomeOf,
@@ -39,6 +40,7 @@ import {
   refusedAll,
   refusedGroups,
   reportOf,
+  shownResults,
   targetCandidates,
   versionLine,
 } from './copy-model';
@@ -52,7 +54,7 @@ export interface CopyDialogData {
 
 /**
  * What the dialog did: `changed` once a copy or a move took something, with where it went; `pending` when it was closed while the
- * operation's job still runs; `reported` when it showed what a run refused, so the page need not say more.
+ * operation's job still runs; `reported` when it showed what a run refused or noted, so the page need not say more.
  */
 export interface CopyDialogResult {
   readonly changed: boolean;
@@ -245,6 +247,9 @@ export const BROWSE_FOLDERS = 8;
                   @if (v.outcome === 'refused') {
                     <span class="report-why">{{ refusalText(v.code) }}</span>
                     <quader-technical-details class="report-details" [text]="v.text ?? null" [code]="v.code ?? null" />
+                  } @else if (v.note; as note) {
+                    <span class="report-why" data-testid="copy-note">{{ notes[note.code] }}</span>
+                    <quader-technical-details class="report-details" [text]="note.text" [code]="note.code" />
                   }
                 </li>
               }
@@ -460,6 +465,7 @@ export class CopyDialog {
   protected readonly joinPath = joinPath;
   protected readonly cleanFolder = cleanFolder;
   protected readonly refusalText = refusalText;
+  protected readonly notes = copyNotes();
   protected readonly outcomeOf = outcomeOf;
   protected readonly outcomeText = outcomeText;
   protected readonly commitTagsOf = commitTagsOf;
@@ -570,7 +576,7 @@ export class CopyDialog {
   protected readonly job = signal<{ readonly id: string; readonly dry: boolean } | null>(null);
   protected readonly jobFailure = signal<string | null>(null);
   protected readonly report = signal<{ readonly dry: boolean; readonly report: CopyReport } | null>(null);
-  /** A real run ended with something refused: the dialog stays to show it, and closes with Close. */
+  /** A real run ended with something refused or noted: the dialog stays to show it, and closes with Close. */
   protected readonly ended = signal(false);
   /**
    * A real run refused something the same run passes in a moment (`passesInAMoment`, Q-UI-2414): the dialog keeps the run's choices and
@@ -611,7 +617,7 @@ export class CopyDialog {
     return !!r && r.dry && refusedAll(r.report, this.move);
   });
   protected readonly shownVersions = computed<readonly VersionLine[]>(() =>
-    (this.report()?.report.versions ?? []).slice(0, REPORT_LINES).map((v) => versionLine(this.source, v)),
+    shownResults(this.report()?.report.versions ?? []).map((v) => versionLine(this.source, v)),
   );
   private readonly refusedByReason = computed<RefusedGroup[]>(() =>
     refusedGroups(this.report()?.report.refused ?? [], this.source.kind === 'path' ? this.source.path : ''),
@@ -771,7 +777,7 @@ export class CopyDialog {
     );
   }
 
-  /** A real run with nothing refused closes the dialog; a dry run, or a run that refused something, shows its report. */
+  /** A real run with nothing refused and nothing noted closes the dialog; any other run, and a dry run, shows its report. */
   private show(result: CopyResult, dry: boolean): void {
     if (!dry && clean(result)) {
       this.ref.close({ changed: true, pending: false, reported: false, target: this.chosen()?.ref ?? '', targetPath: this.targetPath() });

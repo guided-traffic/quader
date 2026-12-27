@@ -170,6 +170,7 @@ formats.CopiedItem: field Version VersionID
 formats.CopyEvent: field Actor string
 formats.CopyEvent: field Data any
 formats.CopyEvent: field Items []CopiedItem
+formats.CopyEvent: field Note func(CopyNote)
 formats.CopyEvent: field Package string
 formats.CopyEvent: field Packages PackageWriter
 formats.CopyEvent: field Source RepoRef
@@ -180,8 +181,11 @@ formats.CopyEvent: field TargetConfig []byte
 formats.CopyEvent: field TargetPackage string
 formats.CopyEvent: field TargetVersion string
 formats.CopyEvent: field Version string
+formats.CopyEvent: method Say(CopyNote)
 formats.CopyFetcher: method CopyFetchFailed(string, error) error
 formats.CopyFetcher: method CopyFetches([]string) []string
+formats.CopyNote: field Code string
+formats.CopyNote: field Text string
 formats.CopyVersion: field Package string
 formats.CopyVersion: field Path string
 formats.CopyVersion: field Target RepoRef

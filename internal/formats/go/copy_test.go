@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,19 +24,51 @@ func copyPair() (src, dst *formattest.Host) {
 	return src, formattest.NewHost(New(), o)
 }
 
+// remotePair is a remote repository and a local one over one data port.
+func remotePair() (src, dst *formattest.Host) {
+	src = remoteHost(kitRemote())
+	return src, formattest.NewHost(New(), formattest.HostOptions{Data: twinOf(src), Resolver: proceedResolver{}, RepoKey: "go-release", RepoID: 2, FirstID: 1 << 20})
+}
+
+// fillModule stores the zip and the .mod of a module version in the remote h as a download through it does, looked up in no database.
+func fillModule(t *testing.T, h *formattest.Host, module, v string, zip []byte) {
+	t.Helper()
+	zp, _ := ZipPath(module, v)
+	mp, _ := ModPath(module, v)
+	for p, b := range map[string][]byte{zp: zip, mp: []byte("module " + module + "\n\ngo 1.24\n")} {
+		ins, err := inspectFill(h, p, b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.Fill(t.Context(), formats.Path{Path: p}, mediaZip, b, ins); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // copyModule copies the version v of module from src into dst as the platform does: the zip and, unless zipOnly, the .mod are linked at
 // their own paths in dst on the same bytes (Unchanged where dst holds those bytes there, Replaced where it held others), then
 // OnItemsCopied runs in dst's transaction for the copy's caller.
 func copyModule(t *testing.T, src, dst *formattest.Host, module, v string, zipOnly bool) error {
+	t.Helper()
+	_, err := copyNoted(t, src, dst, module, v, zipOnly, false)
+	return err
+}
+
+// copyNoted is copyModule with the note the copier said, zero for none; upstream marks the source's version as one a copy brought there
+// out of a remote repository.
+func copyNoted(t *testing.T, src, dst *formattest.Host, module, v string, zipOnly, upstream bool) (said formats.CopyNote, err error) {
 	t.Helper()
 	ctx := context.Background()
 	sp, sv, ok := src.VersionRows(module, v)
 	if !ok {
 		t.Fatalf("the source holds no %s %s", module, v)
 	}
+	sv.Upstream = upstream
 	ev := formats.CopyEvent{
 		Source: src.Ref(), Target: dst.Ref(), Package: module, Version: v, TargetPackage: module, TargetVersion: v,
 		SourcePackage: sp, SourceVersion: sv, Actor: "alice", Data: dst.FormatData(ID),
+		Note: func(n formats.CopyNote) { said = n },
 	}
 	zp, _ := ZipPath(module, v)
 	mp, _ := ModPath(module, v)
@@ -75,10 +108,11 @@ func copyModule(t *testing.T, src, dst *formattest.Host, module, v string, zipOn
 	if err != nil {
 		t.Fatal(err)
 	}
-	return dst.WriteCopy(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+	err = dst.WriteCopy(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
 		ev.Packages = w
 		return New().OnItemsCopied(ctx, tx, ev)
 	})
+	return said, err
 }
 
 // TestR_GO_009_ACopyIsDecidedAsAPublishOfTheSameFiles: a module version copied into another repository is listed and served there with
@@ -177,28 +211,12 @@ func TestR_STOR_019_ACopyKeepsAHeldZipOfTheSameHash(t *testing.T) {
 func TestR_GO_009_AToolchainIsCopiedOnlyWithItsVerifiedRecord(t *testing.T) {
 	const v, lib = "v0.0.1-go1.27.4.linux-amd64", "git.example.com/acme/lib"
 	ctx := t.Context()
-	src := remoteHost(kitRemote())
+	src, dst := remotePair()
 	tw := twinOf(src)
-	dst := formattest.NewHost(New(), formattest.HostOptions{Data: tw, Resolver: proceedResolver{}, RepoKey: "go-release", RepoID: 2, FirstID: 1 << 20})
 	zp, _ := ZipPath(modpath.Toolchain, v)
-	lp, _ := ZipPath(lib, "v1.0.0")
-	zips := map[string][]byte{
-		zp: moduleZip(modpath.Toolchain, v, "go", map[string]string{"src/vendor/example.org/dep/dep.go": "package dep\n"}),
-		lp: moduleZip(lib, "v1.0.0", "lib", nil),
-	}
-	for p, data := range zips {
-		c, _ := parse(p)
-		mp, _ := ModPath(c.module, c.version)
-		for f, b := range map[string][]byte{p: data, mp: []byte("module " + c.module + "\n\ngo 1.24\n")} {
-			ins, err := inspectFill(src, f, b)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := src.Fill(ctx, formats.Path{Path: f}, mediaZip, b, ins); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
+	tool := moduleZip(modpath.Toolchain, v, "go", map[string]string{"src/vendor/example.org/dep/dep.go": "package dep\n"})
+	fillModule(t, src, modpath.Toolchain, v, tool)
+	fillModule(t, src, lib, "v1.0.0", moduleZip(lib, "v1.0.0", "lib", nil))
 	row, _, _ := tw.Version(ctx, nil, 1, modpath.Toolchain, v)
 	record := func(state, zipHash, modHash string) rows.SumRecord {
 		return rows.SumRecord{State: state, ZipHash: zipHash, ModHash: modHash, Database: "sum.golang.org"}
@@ -233,10 +251,80 @@ func TestR_GO_009_AToolchainIsCopiedOnlyWithItsVerifiedRecord(t *testing.T) {
 	if r, _, _ := tw.SumRecord(ctx, nil, 2, modpath.Toolchain, v); r.State != rows.SumVerified || r.ZipHash != row.ZipHash || r.ModHash != row.ModHash {
 		t.Errorf("the target's record is %+v, want the source's", r)
 	}
-	if r, err := dst.Serve(ctx, http.MethodGet, zp, nil, false); err != nil || r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), zips[zp]) {
+	if r, err := dst.Serve(ctx, http.MethodGet, zp, nil, false); err != nil || r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), tool) {
 		t.Errorf("the target's zip: %v %d, want the remote's bytes", err, r.Code)
 	}
 	if err := copyModule(t, src, dst, lib, "v1.0.0", false); err != nil {
 		t.Errorf("another module's version the remote did not check: %v", err)
+	}
+}
+
+// TestR_GO_009_ACopySaysWhatNoDatabaseVerifiedAndASecondOneBringsTheRecord: an upstream's version, out of a remote or out of a local
+// repository that holds it with the upstream mark, that arrives without a verified record is taken and noted (go_copied_unverified), the
+// copy again as well; once the source's record proves the version's two hashes, the copy again brings it and says nothing. A verified
+// version and one the source's own team published are copied without a note (Q-GO-16940, Q-GO-16941). Milliseconds; module zips of a few
+// hundred bytes.
+func TestR_GO_009_ACopySaysWhatNoDatabaseVerifiedAndASecondOneBringsTheRecord(t *testing.T) {
+	const mod, v, db = "git.example.com/acme/lib", "v1.0.0", "sum.golang.org"
+	ctx := t.Context()
+	remote := func(t *testing.T) (src, dst *formattest.Host) {
+		src, dst = remotePair()
+		fillModule(t, src, mod, v, moduleZip(mod, v, "lib", nil))
+		return src, dst
+	}
+	local := func(t *testing.T) (src, dst *formattest.Host) {
+		src, dst = copyPair()
+		if err := publish(mod, v)(src); err != nil {
+			t.Fatal(err)
+		}
+		return src, dst
+	}
+	for _, c := range []struct {
+		name     string
+		pair     func(*testing.T) (src, dst *formattest.Host)
+		upstream bool
+		record   string
+		noted    bool
+		remedy   string
+	}{
+		{"a remote's, looked up in no database", remote, false, rows.SumUnchecked, true, "through it/main, with a checksum database"},
+		{"a remote's, absent from the database", remote, false, rows.SumAbsent, true, "copy it again"},
+		{"a remote's, verified", remote, false, rows.SumVerified, false, ""},
+		{"an upstream's out of a local repository", local, true, "", true, "through a remote repository"},
+		{"an upstream's out of a local repository, verified", local, true, rows.SumVerified, false, ""},
+		{"a version the source published", local, false, "", false, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			src, dst := c.pair(t)
+			tw := twinOf(src)
+			row, _, _ := tw.Version(ctx, nil, 1, mod, v)
+			verified := rows.SumRecord{State: rows.SumVerified, ZipHash: row.ZipHash, ModHash: row.ModHash, Database: db}
+			record := rows.SumRecord{State: c.record}
+			if c.record == rows.SumVerified {
+				record = verified
+			}
+			if c.record != "" {
+				_ = tw.PutSumRecord(ctx, nil, 1, mod, v, record)
+			}
+			for _, when := range []string{"the copy", "the copy again"} {
+				said, err := copyNoted(t, src, dst, mod, v, false, c.upstream)
+				if err != nil {
+					t.Fatalf("%s: %v", when, err)
+				}
+				if noted := said.Code == "go_copied_unverified"; noted != c.noted || (said.Text != "") != c.noted || !strings.Contains(said.Text, c.remedy) {
+					t.Errorf("%s says %+v, want a note: %v with %q", when, said, c.noted, c.remedy)
+				}
+			}
+			if !c.noted {
+				return
+			}
+			_ = tw.PutSumRecord(ctx, nil, 1, mod, v, verified)
+			if said, err := copyNoted(t, src, dst, mod, v, false, c.upstream); err != nil || said.Code != "" {
+				t.Errorf("the copy after the source verified the version: %v, %+v", err, said)
+			}
+			if private, _ := tw.HoldsUnverified(ctx, 2, mod, db); private {
+				t.Error("the target still holds the version without the verified record")
+			}
+		})
 	}
 }

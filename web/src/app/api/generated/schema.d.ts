@@ -15622,7 +15622,25 @@ export interface components {
             text?: string;
             /** @description The number of the version's files, its closure's where the format names one. */
             files: number;
+            note?: components["schemas"]["CopyVersionNote"];
         };
+        /**
+         * @description What the target's format says of a version that is `done` or `unchanged` and that whoever copies should know; no refusal. A dry
+         *     run says it as the copy does (formats/go.md Q-GO-16941).
+         */
+        CopyVersionNote: {
+            code: components["schemas"]["CopyNoteCode"];
+            /** @description The server's sentence, in English, with the names of the repositories. */
+            text: string;
+        };
+        /**
+         * @description `go_copied_unverified`: the version is an upstream's, and the target holds it without a checksum database's verification, so a
+         *     virtual repository that contains the target answers checksum lookups of its module as for a private module (formats/go.md
+         *     R-GO-009). The list is closed: `TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList` holds the copiers to it, and the copy dialog
+         *     has a sentence for each (`copyNotes` of copy-model.ts).
+         * @enum {string}
+         */
+        CopyNoteCode: "go_copied_unverified";
         TrashOperationList: {
             items: components["schemas"]["TrashOperation"][];
             nextCursor: string | null;

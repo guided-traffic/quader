@@ -22,7 +22,7 @@ import (
 // the kind internal ends the copy with a 500 and is no item's. A code another package returns (an npm name's npm_invalid_name) is
 // listed by hand. Source files only, milliseconds.
 func TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList(t *testing.T) {
-	listed := copyCodeEnum(t)
+	listed := schemaEnum(t, "CopyCode")
 	values := errsCodeValues(t)
 	var want []string
 	add := func(code, where string) {
@@ -76,8 +76,27 @@ func TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList(t *testing.T) {
 	}
 }
 
-// copyCodeEnum is the enum of the schema CopyCode of the embedded document.
-func copyCodeEnum(t *testing.T) []string {
+// TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList holds the API's list of what a format says of a version it took (CopyNoteCode,
+// formats/go.md Q-GO-16941) to the constants note… of the formats' copy.go, in both directions. Source files only, milliseconds.
+func TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList(t *testing.T) {
+	copiers, err := filepath.Glob(filepath.Join("..", "..", "formats", "*", "copy.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var said []string
+	for _, file := range copiers {
+		said = append(said, stringConstants(t, file, "note")...)
+	}
+	listed := schemaEnum(t, "CopyNoteCode")
+	slices.Sort(said)
+	slices.Sort(listed)
+	if !slices.Equal(said, listed) {
+		t.Errorf("the copiers say %q, CopyNoteCode of api/openapi.yaml lists %q", said, listed)
+	}
+}
+
+// schemaEnum is the enum of a schema of the embedded document.
+func schemaEnum(t *testing.T, name string) []string {
 	t.Helper()
 	var doc struct {
 		Components struct {
@@ -89,9 +108,9 @@ func copyCodeEnum(t *testing.T) []string {
 	if err := yaml.Unmarshal(EmbeddedYAML(), &doc); err != nil {
 		t.Fatal(err)
 	}
-	enum := doc.Components.Schemas["CopyCode"].Enum
+	enum := doc.Components.Schemas[name].Enum
 	if len(enum) == 0 {
-		t.Fatal("api/openapi.yaml has no enum CopyCode")
+		t.Fatalf("api/openapi.yaml has no enum %s", name)
 	}
 	return enum
 }
@@ -236,8 +255,14 @@ func fileCodes(t *testing.T, file string) []string {
 // itemsCopyCodes are the values of the item store's code constants of a copy (CopyExists and its neighbours).
 func itemsCopyCodes(t *testing.T) []string {
 	t.Helper()
+	return slices.DeleteFunc(stringConstants(t, filepath.Join("..", "..", "items", "copy.go"), "Copy"), func(v string) bool { return strings.Contains(v, "-") })
+}
+
+// stringConstants are the values of the file's string constants whose name starts with prefix.
+func stringConstants(t *testing.T, file, prefix string) []string {
+	t.Helper()
 	var out []string
-	for _, d := range parseGo(t, filepath.Join("..", "..", "items", "copy.go")).Decls {
+	for _, d := range parseGo(t, file).Decls {
 		g, ok := d.(*ast.GenDecl)
 		if !ok || g.Tok != token.CONST {
 			continue
@@ -245,10 +270,10 @@ func itemsCopyCodes(t *testing.T) []string {
 		for _, sp := range g.Specs {
 			vs := sp.(*ast.ValueSpec)
 			for i, n := range vs.Names {
-				if !strings.HasPrefix(n.Name, "Copy") || i >= len(vs.Values) {
+				if !strings.HasPrefix(n.Name, prefix) || i >= len(vs.Values) {
 					continue
 				}
-				if lit, ok := vs.Values[i].(*ast.BasicLit); ok && lit.Kind == token.STRING && !strings.Contains(lit.Value, "-") {
+				if lit, ok := vs.Values[i].(*ast.BasicLit); ok && lit.Kind == token.STRING {
 					v, _ := strconv.Unquote(lit.Value)
 					out = append(out, v)
 				}

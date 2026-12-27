@@ -1,7 +1,7 @@
 import { CopyCode, CopyVersionResult } from '../../../api/copy-api';
 import { copyResult } from '../../../api/testing/fakes-copy';
 import {
-  CopyReport, CopySource, clean, copyRefusals, outcomeOf, outcomeText, passesInAMoment, refusalText, refusedAll, reportOf, versionLine,
+  CopyReport, CopySource, clean, copyNotes, copyRefusals, outcomeOf, outcomeText, passesInAMoment, refusalText, refusedAll, reportOf, shownResults, versionLine,
 } from './copy-model';
 
 // The copy dialog's sentences of a refused item (storage.md R-STOR-019, Q-UI-2090): the record is typed over the API's list CopyCode
@@ -85,6 +85,20 @@ describe('A report that takes nothing (R-UI-013)', () => {
     expect(refusedAll(report({ files: 1, unreadable: 2 }), false)).toBe(false);
     expect(clean(copyResult({ unreadable: 1 }))).toBe(false);
     expect(clean(copyResult())).toBe(true);
+  });
+
+  it('R-UI-013 R-GO-009 a version taken with a note has its sentence, is neither refused nor left out, and the run stays open to say it', () => {
+    const noted = { ...version('done'), note: { code: 'go_copied_unverified', text: 'x' } } as const;
+    expect(copyNotes()[noted.note.code]).toContain('treat its module as private (GONOSUMDB). To change that, download the version');
+    const r = reportOf(copyResult({ versions: [noted] }));
+    expect([r.leftOut, r.refused.length, refusedAll(r, false)]).toEqual([0, 0, false]);
+    expect(outcomeOf(noted)).toBe('done');
+    expect(clean(copyResult({ versions: [noted] }))).toBe(false);
+    expect(clean(copyResult({ versions: [version('unchanged')] }))).toBe(true);
+    // Of more versions than the report has lines for, a noted and a refused one are shown before those that are only done.
+    const many = [...Array.from({ length: 6 }, () => version('done')), noted, version('refused')];
+    expect(shownResults(many).map((v) => v.note?.code ?? v.outcome)).toEqual(['go_copied_unverified', 'refused', 'done', 'done', 'done']);
+    expect(shownResults([version('done'), noted])).toEqual([version('done'), noted]);
   });
 
   it('R-UI-013 anything taken, or nothing refused, is not refused all of it', () => {

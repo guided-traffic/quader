@@ -1,6 +1,7 @@
 import { Page, expect } from '@playwright/test';
-import { amend, answer } from './answer';
+import { Schema, amend, answer } from './answer';
 import { cachedNpm } from './cached';
+import { goPrefix, goRepos } from './go';
 import { pypiProject, pypiRepos } from './pypi';
 import { cachedSources, mainProject, otherProject, remoteSource } from './seed';
 
@@ -212,6 +213,50 @@ export async function* notDescribedCopy(page: Page): AsyncGenerator<string> {
   await dialog(page).locator('[data-testid="copy-run"]').click();
   await expect(dialog(page).locator('[data-testid="copy-again"]')).toBeEnabled();
   yield 'not-yet';
+  await page.keyboard.press('Escape');
+  await page.unroute(copy);
+}
+
+/**
+ * Module versions copied out of the Go remote, one of which no checksum database verified (formats/go.md Q-GO-16940), as a power user meets
+ * it: the folder's Copy to… into the local repository, the dry run's note under the version, and the report of the copy, which stays open to
+ * say it again. The note is the server's own of the version the seed's remote holds, whose module its private paths name; the target holds that
+ * version already, so its line is given in the browser as a first copy's. A second version joins it there, and the copy's answer is the dry
+ * run's, so no copy runs and the seed stays as the other screens expect it.
+ */
+export async function* goUnverifiedCopy(page: Page): AsyncGenerator<string> {
+  let copied: Schema<'CopyResult'> | undefined;
+  const copy = '**/api/v1/content/copy';
+  await page.route(copy, (r) => {
+    if (copied !== undefined && r.request().postDataJSON().dryRun !== true) return answer<'CopyResult'>(r, copied);
+    return amend<'CopyResult'>(r, (b) => {
+      const money = `${goPrefix}/money`;
+      copied = {
+        ...b,
+        files: 4,
+        unchanged: 0,
+        bytes: 5_120,
+        versions: [
+          ...b.versions.map((v) => ({ ...v, outcome: 'done' as const })),
+          { package: money, version: 'v0.9.0', targetPackage: money, targetVersion: 'v0.9.0', outcome: 'done', files: 2 },
+        ],
+      };
+      return copied;
+    });
+  });
+  const acts = page.locator('main [data-testid="folder-acts"]');
+  await expect(acts).toBeVisible();
+  await acts.click();
+  await page.locator('.cdk-overlay-container [data-testid="folder-copy"]').click();
+  await dialogReady(page);
+  await dialog(page).locator('#copy-target').selectOption(`${otherProject}/${goRepos.local}`);
+  await dryRun(page);
+  await expect(dialog(page).locator('[data-testid="copy-report"] li')).toHaveCount(2);
+  await expect(dialog(page).locator('[data-testid="copy-note"]')).toHaveCount(1);
+  yield 'dry-run';
+  await dialog(page).locator('[data-testid="copy-run"]').click();
+  await expect(dialog(page).locator('[data-testid="copy-note"]')).toBeVisible();
+  yield 'report';
   await page.keyboard.press('Escape');
   await page.unroute(copy);
 }

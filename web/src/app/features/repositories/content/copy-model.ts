@@ -1,4 +1,4 @@
-import { CopyCode, CopyMessage, CopyResult, CopyVersionResult } from '../../../api/copy-api';
+import { CopyCode, CopyMessage, CopyNoteCode, CopyResult, CopyVersionResult } from '../../../api/copy-api';
 import { isFilesAddress } from '../../../api/refs';
 import { FormatDescriptor, RepositorySummary, refOf } from '../../../api/repositories-api';
 import { isSystemRepositoryName } from '../../../core/upstream-project';
@@ -232,6 +232,16 @@ export function refusedAll(r: CopyReport, move: boolean): boolean {
 /** The report shows at most this many versions, groups of refusals or paths of one group; the rest is a count (R-UI-215: nothing scrolls in the dialog). */
 export const REPORT_LINES = 5;
 
+/**
+ * The versions the report shows, in their order; of more than it has lines for, those it says more of than their outcome (a refusal, a
+ * note) first, so that none of them is only counted.
+ */
+export function shownResults(versions: readonly CopyVersionResult[]): readonly CopyVersionResult[] {
+  if (versions.length <= REPORT_LINES) return versions;
+  const says = (v: CopyVersionResult) => v.outcome === 'refused' || !!v.note;
+  return [...versions.filter(says), ...versions.filter((v) => !says(v))].slice(0, REPORT_LINES);
+}
+
 /** Refused files of one reason: the server's text, the paths shown (relative to the source) and how many more there are. */
 export interface RefusedGroup {
   /** The code the files were refused with, which the report says in the reader's language (refusalText). */
@@ -363,7 +373,17 @@ export function refusalText(code: string | undefined): string {
   return code !== undefined && Object.hasOwn(said, code) ? said[code]! : $localize`:@@copy.refusal.other:The target refused it.`;
 }
 
-/** A result that needs nothing more said than "done": nothing refused, and nothing left behind that the reader may not read. */
+/**
+ * What the target's format says of a version it took, or found there already, in the reader's language (formats/go.md Q-GO-16940): one
+ * sentence for every entry of the API's list `CopyNoteCode`, held as `copyRefusals` is. A note is no refusal and counts nowhere.
+ */
+export function copyNotes(): Record<CopyNoteCode, string> {
+  return {
+    go_copied_unverified: $localize`:@@copy.note.go-unverified:No checksum database has verified it, so virtual repositories with this target treat its module as private (GONOSUMDB). To change that, download the version with the go command through a remote whose checksum database holds it, then copy it from there.`,
+  };
+}
+
+/** A result that needs nothing more said than "done": nothing refused, nothing noted, and nothing left behind that the reader may not read. */
 export function clean(result: CopyResult): boolean {
-  return !(result.unreadable > 0) && result.messages.every((m) => m.level !== 'error');
+  return !(result.unreadable > 0) && result.messages.every((m) => m.level !== 'error') && result.versions.every((v) => !v.note);
 }

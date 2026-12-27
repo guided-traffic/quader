@@ -57,6 +57,20 @@ type CopyEvent struct {
 	TargetConfig []byte
 	Packages     PackageWriter
 	Data         any
+	// Note takes what the copier says of the version it took ([CopyEvent.Say]); nil where nobody reads it.
+	Note func(CopyNote)
+}
+
+// CopyNote is what a copier says of a version it took, or found unchanged: something the person who copies should know that is no refusal
+// (a Go version no checksum database verified, formats/go.md Q-GO-16940). The copy's result carries it at the version, a dry run's as well.
+// Code is an entry of the API's list CopyNoteCode, for which the copy dialog has a sentence; Text says it in English with the names.
+type CopyNote struct{ Code, Text string }
+
+// Say hands a note of the unit's version to the copy; the last one said stands, and a refused unit's is dropped.
+func (e CopyEvent) Say(n CopyNote) {
+	if e.Note != nil {
+		e.Note(n)
+	}
 }
 
 // CopiedItem is one file of a unit: the source item, the target item linked to the same blob, and whether the target held those bytes

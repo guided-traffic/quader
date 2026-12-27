@@ -55,11 +55,12 @@ releases the last. They also open **Who may publish the next version**: everyone
 
 ![An npm version's page: the head with its facts and links, the tabs, the README](../shots/package-version.light.webp)
 
-The head holds the version switch and **Install** or **Pull**; where no client can install it, a sentence says why. Under the name
-stand the facts (grade, published, size, last download, licences) and the declared links. It also says
+The head holds the version switch and **Install** or **Pull**; where no client can, a sentence says why. Below stand
+the facts (grade, published, size, last download, licences) and declared links. It also says
 **Runs a script of the package when it is installed** (npm), **Deprecated.**, **Blocked in** a repository, or **Malware found in** a
-file, each with its reason. Its menu offers **Copy to…**: the version, if you could download it, into another repository you may
-deploy to, for [formats with **Copy and move**](../reference/formats.md#packages-and-versions). Copying out of a remote
+file, each with its reason. Its menu offers **Copy to…**: a version you could download, into another repository you may
+deploy to ([formats with **Copy and move**](../reference/formats.md#packages-and-versions)). A copied Go module may carry
+[a note](../formats/go-modules.md#a-versions-page). Copying out of a remote
 hides none of the package's other versions; [publishing your own](#your-own-version-of-a-copied-package) does.
 
 | Tab | Shows |

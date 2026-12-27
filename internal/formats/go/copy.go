@@ -11,6 +11,9 @@ import (
 
 var _ formats.ItemsCopier = (*Format)(nil)
 
+// noteCopiedUnverified is the note of an upstream's version the target holds without a verified record (Q-GO-16940).
+const noteCopiedUnverified = "go_copied_unverified"
+
 // OnItemsCopied implements formats.ItemsCopier (R-GO-009, storage.md R-STOR-019, Q-GO-40): a module version copied into a local Go
 // repository is stored there as a publish of the same files stores it, in the copy's transaction. The platform has linked the zip and
 // the .mod to the source's blobs at their own paths; the copier writes the target's rows and decides what a publish decides:
@@ -26,8 +29,9 @@ var _ formats.ItemsCopier = (*Format)(nil)
 // The bytes do not change, so every go.sum line a consumer holds for the version names the target's files too. The .info names the time
 // the target took the version, as a publish's does (R-GO-008); the target, a local repository, relays no checksum database, and keeps the
 // source's verified record of one, so that a virtual's relay still sends a lookup of the public module (Q-GO-42); a toolchain's version is
-// copied with such a record only (Q-GO-3600). A remote's version whose .mod or .zip its cache lacks is refused (go_not_cached). A move
-// leaves the source the version's tombstone (OnItemsRemoved, reason move).
+// copied with such a record only (Q-GO-3600). Any other version of an upstream's that arrives without one is taken with a note
+// (noteUnverified), and the same copy again brings the record the source has gained since (Q-GO-16941). A remote's version whose .mod or
+// .zip its cache lacks is refused (go_not_cached). A move leaves the source the version's tombstone (OnItemsRemoved, reason move).
 func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.CopyEvent) error {
 	if e.Version == "" {
 		return nil
@@ -69,13 +73,45 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 		// The h1: hash names the files in a zip, not the zip's bytes: an overwrite may bring another zip of the same files.
 		return versionExists(module, ver)
 	case repeat:
-		// The target holds the version with the same h1: hashes: the same copy again changes nothing.
-		return nil
+		// The target holds the version with the same h1: hashes: the same copy again changes nothing but the record it lacks.
+		if err := st.CopySumRecord(ctx, tx, e.Source.ID, e.Target.ID, module, ver); err != nil {
+			return err
+		}
+		return noteUnverified(ctx, tx, st, e, src)
 	}
 	if err := toolchainProven(ctx, tx, st, e, src); err != nil {
 		return err
 	}
-	return storeCopied(ctx, tx, st, e, pkg, src, zip, mod)
+	if err := storeCopied(ctx, tx, st, e, pkg, src, zip, mod); err != nil {
+		return err
+	}
+	return noteUnverified(ctx, tx, st, e, src)
+}
+
+// noteUnverified says of an upstream's version (one of a remote, or one with the upstream mark) that the target now holds it without a
+// verified record of its own two hashes, what a virtual repository's relay makes of that (virtualPrivate), and what changes it
+// (Q-GO-16940). A version its own team published, which no checksum database holds, is copied without a word.
+func noteUnverified(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, src rows.Version) error {
+	if e.Source.Class != formats.Remote && !e.SourceVersion.Upstream {
+		return nil
+	}
+	held, found, err := st.SumRecord(ctx, tx, e.Target.ID, e.TargetPackage, e.TargetVersion)
+	if err != nil || found && proves(held, src) {
+		return err
+	}
+	remedy := "through " + e.Source.Name.String() + ", with a checksum database set there that holds the module, and copy it again."
+	if e.Source.Class != formats.Remote {
+		remedy = "through a remote repository with a checksum database that holds the module, and copy it from there."
+	}
+	e.Say(formats.CopyNote{Code: noteCopiedUnverified, Text: "No checksum database has verified " + e.TargetPackage + " " + e.TargetVersion +
+		": virtual repositories that contain " + e.Target.Name.String() + " answer checksum lookups of the module as for a private module (GONOSUMDB)." +
+		" To change that, download the version with the go command " + remedy})
+	return nil
+}
+
+// proves reports whether r is a verified record of a checksum database with the version's own two hashes.
+func proves(r rows.SumRecord, v rows.Version) bool {
+	return r.State == rows.SumVerified && r.ZipHash == v.ZipHash && r.ModHash == v.ModHash
 }
 
 // toolchainProven refuses the copy of a version of modpath.Toolchain whose source holds no verified record of a checksum database with
@@ -88,7 +124,7 @@ func toolchainProven(ctx context.Context, tx formats.Tx, st Store, e formats.Cop
 	if err != nil {
 		return err
 	}
-	if !found || r.State != rows.SumVerified || r.ZipHash != src.ZipHash || r.ModHash != src.ModHash {
+	if !found || !proves(r, src) {
 		return errs.E(errs.Conflict, errs.CodeConflict, e.Package+" "+e.Version+
 			" is copied only as a remote has checked it against the checksum database: download it through a remote that checks one first.")
 	}

@@ -7488,3 +7488,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: the host is the platform's, and Helm stands for the formats that name
 files to fetch.
+
+## 365. What the note of an unverified Go copy adds (SRF-GOCOPYLOOKUP-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/go`, `internal/items`, `internal/api/v1` | `TestR_GO_009_ACopySaysWhatNoDatabaseVerifiedAndASecondOneBringsTheRecord` (6 cases), `TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList`, cases in `TestR_UI_013_ACopyReportsEachVersionItTook` | 0.1 s together | zips of a few hundred bytes | none measurable |
+| Unit, `web/` | one case each in `copy-dialog.spec.ts` and `copy-model.spec.ts` | 0.1 s together | none | none measurable |
+| Integration, `govirtual` | one step in its test, on the installation it has | 0.5 s of its 5.6 s | one module of a few hundred bytes | the same in the area's shard |
+| Render | the screen `copy-go-unverified` (power user, every width, both schemes, also in German), two states of one dialog | 6.1 s in the English pass, 9.5 s in the German one | the seed's cached module; no copy runs | the same in one of the six parts of `ui-renders` |
+
+No client and no end-to-end case. With 25 formats nothing grows: the seam is tested once, and a format that says a note adds its unit case.

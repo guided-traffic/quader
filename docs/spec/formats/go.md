@@ -369,7 +369,8 @@ Status: **Built** (GO-3, GO-7, M8-8): the delete, its cascade, the tombstone and
 `TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits/R_GO_009_…`. The copy and the move are built (M8-8): `OnItemsCopied` of
 [copy.go](../../../internal/formats/go/copy.go) and the query `GomodCopyVersion` of
 [gomod.sql](../../../internal/meta/postgres/queries/gomod.sql); unit `TestR_GO_009_ACopyIsDecidedAsAPublishOfTheSameFiles`, the kit's
-check 31, integration `TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRelaysNoChecksumDatabase`.
+check 31, integration `TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRelaysNoChecksumDatabase`; the note of a version no database
+verified (Q-GO-16940), unit `TestR_GO_009_ACopySaysWhatNoDatabaseVerifiedAndASecondOneBringsTheRecord` and a step of `govirtual`.
 
 | Removal (items API, `/files/`, a cleanup rule, a move) | The `.zip` | The `.mod` | The version's row (`gomod_versions`) |
 |---|---|---|---|
@@ -403,7 +404,7 @@ check 31, integration `TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRela
 
   | Target holds | Outcome |
   |---|---|
-  | the version, same files | `unchanged`, nothing written |
+  | the version, same files | `unchanged`; only a `verified` record the source has gained since is brought ([Q-GO-16941](#q-go-16941--the-note-stands-at-the-version-and-the-same-copy-again-brings-the-record)) |
   | the version, a `.zip` of the same hash and other bytes | `go_version_exists`, also with `overwrite` ([storage.md](../storage.md) Q-STOR-862) |
   | the version, other files, or its tombstone of other hashes | `go_version_exists`, also with `overwrite` |
   | a module path that differs only by case | `go_path_confused` (Q-GO-2) |
@@ -412,6 +413,10 @@ check 31, integration `TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRela
   | — (the source is a remote that cached only the `.zip` or only the `.mod`) | `go_not_cached` |
   | — (the source is a remote whose policy is `require`, and its database has not verified the version) | `go_not_verified` (Q-GO-10791) |
   | — (a version of `golang.org/toolchain` without the source's `verified` record of its own two hashes) | `conflict` (Q-GO-3600) |
+
+  A version of an upstream's (out of a remote, or a copy of one) that the target then holds without a `verified` record of its own hashes
+  carries the note `go_copied_unverified`, in the dry run too
+  ([Q-GO-16940](#q-go-16940--a-copy-of-a-version-no-checksum-database-verified-is-done-and-says-so)).
 
   A **move** is the copy and the source's permanent removal: the source keeps the version's tombstone, which takes back only the same
   files (R-GO-007).
@@ -423,6 +428,9 @@ Acceptance criteria:
   marks `v1.0.0` in the package API (GO-7).
 - Unit (`go`, `TestR_GO_009_AToolchainIsCopiedOnlyWithItsVerifiedRecord`): a toolchain a remote did not check, one the database does not
   hold and one with a record of other hashes refused; a verified one stored byte for byte with its record.
+- Unit (`go`, `TestR_GO_009_ACopySaysWhatNoDatabaseVerifiedAndASecondOneBringsTheRecord`) and integration (`govirtual`): the note on a
+  version without a `verified` record, in the dry run and in the copy, and none on a verified version or a team's own; after the source
+  verified the version, the same copy brings the record, carries no note, and the virtual relays the version's lookup.
 - Unit (`go`, the in-memory host until the platform's trash exists): the trash takes the `.mod` and moves the row, the restore brings both
   back.
 - Integration (`golocal`): a version copied into a second local repository is listed there, serves the source's `.mod` and `.zip` byte for
@@ -2068,6 +2076,56 @@ is fetched again, and the fill is compared.
 
 **Applied in the spec:** R-GO-012. Code: `sumGate.compare`, `recordedIn` and `storedHash` of
 [verify.go](../../../internal/formats/go/verify.go). Tested by `TestR_GO_012_ALookupVerifiesTheVersionAsAWhole` and a step of `goremote`.
+
+### Q-GO-16940 · A copy of a version no checksum database verified is done and says so
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-GOCOPYLOOKUP-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: the copy carries the source's `verified` record, which a virtual's relay reads (Q-GO-42). Where the source had none, the report
+said nothing of it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The copy is done and says it at the version (chosen)** | A private module out of a remote without a database is the ordinary copy and keeps working; whoever copies knows | A note can be read past |
+| (b) Refuse the version | Nothing unverified becomes a local version | A private module is in no database, ever; `require` refuses already (Q-GO-10791) |
+| (c) The relay counts such a version as public | No note needed | The relay would send a lookup of a module nobody proved to be public |
+| (d) The manual alone | Nothing to build | Nobody reads it while they copy |
+
+**Choice:** (a). The note, code `go_copied_unverified`:
+
+| The version | Note |
+|---|---|
+| out of a remote, or a copy of a fetched version, without a `verified` record of its own two hashes in the target after the copy | yes |
+| with such a record | no |
+| published by a team into the local source | no: it is private by nature |
+| refused | no: the refusal says why |
+
+**Applied in the spec:** R-GO-009. Code: `noteUnverified` of [copy.go](../../../internal/formats/go/copy.go).
+
+### Q-GO-16941 · The note stands at the version, and the same copy again brings the record
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-GOCOPYLOOKUP-1) — selected from the options below; it stands until
+the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A field `note` of the version's result (chosen)** | It stands at the version it is about; `done` stays `done` | One field in the API, one line in the dialog |
+| (b) A message of level `info` | No new field | `info` names what a copy left out; the copy would read as incomplete |
+| (c) A refusal the caller may override | Forces a look | A second step in a flow of one |
+
+**Choice:** (a). The note is no dead end: the same copy again reads the source's record, also where the target holds the version already.
+
+```mermaid
+flowchart LR
+  A["copy: done, note"] --> B["the remote names a database<br/>that holds the module"]
+  B --> C["one download with the go command:<br/>verified at the source"]
+  C --> D["the same copy again:<br/>unchanged, the record arrives, no note"]
+```
+
+**Applied in the spec:** R-GO-009, [storage.md](../storage.md) R-STOR-019, [api-and-ui.md](../api-and-ui.md) R-UI-013; the seam is
+[ADR-926](../../decisions.md#adr-926--a-formats-copier-may-say-a-note-on-a-version-it-takes). Code: `CopySumRecord` of
+[store.go](../../../internal/formats/go/store.go).
 
 ## What this does not cover
 

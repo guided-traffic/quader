@@ -152,6 +152,13 @@ func (s *Store) CopyVersion(ctx context.Context, tx meta.Tx, fromRepoID, toRepoI
 	return n > 0, err
 }
 
+// CopySumRecord implements the port.
+func (s *Store) CopySumRecord(ctx context.Context, tx meta.Tx, fromRepoID, toRepoID int64, module, version string) error {
+	return s.run(ctx, tx, func(qs *q.Queries) error {
+		return qs.GomodCopySumRecord(ctx, q.GomodCopySumRecordParams{ToRepoID: toRepoID, FromRepoID: fromRepoID, Module: module, Version: version})
+	})
+}
+
 // RemoveVersion implements the port.
 func (s *Store) RemoveVersion(ctx context.Context, tx meta.Tx, repoID int64, module, version, state string) (bool, error) {
 	if state != rows.StateTrashed && state != rows.StateDeleted {

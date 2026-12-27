@@ -2732,6 +2732,15 @@ type CopyEvent struct {
 	TargetConfig                 []byte // the target's configuration document: the settings a publish into it applies (Q-NPM-101)
 	Packages                     PackageWriter
 	Data                         any
+	Note                         func(CopyNote) // the host's sink of Say
+}
+
+// Say puts a note on a version the hook takes, in a dry run too: the last one stands at the version's result and changes no outcome. Code
+// is of the API's closed list CopyNoteCode, Text a sentence of Quader's own (storage.md R-STOR-019, ADR-926).
+func (e CopyEvent) Say(n CopyNote)
+
+type CopyNote struct {
+	Code, Text string
 }
 
 // CopiedItem is one file of a unit; Unchanged says the target held the same bytes at the path already, Replaced is the SHA-256 an

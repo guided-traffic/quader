@@ -23,11 +23,19 @@ type CopyVersionResult struct {
 	Code          string `json:"code,omitempty"`
 	Text          string `json:"text,omitempty"`
 	Files         int    `json:"files"`
-	Unit          string `json:"-"`
+	// Note is what the target's format says of a version that is done or unchanged (Q-GO-16941); nil for none.
+	Note *CopyNote `json:"note,omitempty"`
+	Unit string    `json:"-"`
+}
+
+// CopyNote is what the target's copier says of a version it took, which is no refusal (formats.CopyNote).
+type CopyNote struct {
+	Code string `json:"code"`
+	Text string `json:"text"`
 }
 
 // VersionResult is the result of a version unit that ran: refused when it was reported refused, else done, or unchanged for a copy that
-// linked nothing new. ok is false for a unit that is no version's.
+// linked nothing new, with the note its format made of it. ok is false for a unit that is no version's.
 func VersionResult(u CopyUnit, out CopyResult, move bool) (CopyVersionResult, bool) {
 	if u.Version == nil {
 		return CopyVersionResult{}, false
@@ -39,6 +47,7 @@ func VersionResult(u CopyUnit, out CopyResult, move bool) (CopyVersionResult, bo
 			return r, true
 		}
 	}
+	r.Note = out.Note
 	if out.Files == 0 && out.Unchanged > 0 && !move {
 		r.Outcome = VersionUnchanged
 	}

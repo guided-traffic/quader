@@ -2638,6 +2638,21 @@ func (e CopyMessageLevel) Valid() bool {
 	}
 }
 
+// Defines values for CopyNoteCode.
+const (
+	GoCopiedUnverified CopyNoteCode = "go_copied_unverified"
+)
+
+// Valid indicates whether the value is a known member of the CopyNoteCode enum.
+func (e CopyNoteCode) Valid() bool {
+	switch e {
+	case GoCopiedUnverified:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CopyVersionResultOutcome.
 const (
 	CopyVersionResultOutcomeDone      CopyVersionResultOutcome = "done"
@@ -19667,6 +19682,12 @@ type CopyMessage struct {
 // CopyMessageLevel defines model for CopyMessage.Level.
 type CopyMessageLevel string
 
+// CopyNoteCode `go_copied_unverified`: the version is an upstream's, and the target holds it without a checksum database's verification, so a
+// virtual repository that contains the target answers checksum lookups of its module as for a private module (formats/go.md
+// R-GO-009). The list is closed: `TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList` holds the copiers to it, and the copy dialog
+// has a sentence for each (`copyNotes` of copy-model.ts).
+type CopyNoteCode string
+
 // CopyResult What a copy or a move did (R-STOR-019).
 type CopyResult struct {
 	// Bytes The bytes of the files linked.
@@ -19691,6 +19712,19 @@ type CopyResult struct {
 	Versions []CopyVersionResult `json:"versions"`
 }
 
+// CopyVersionNote What the target's format says of a version that is `done` or `unchanged` and that whoever copies should know; no refusal. A dry
+// run says it as the copy does (formats/go.md Q-GO-16941).
+type CopyVersionNote struct {
+	// Code `go_copied_unverified`: the version is an upstream's, and the target holds it without a checksum database's verification, so a
+	// virtual repository that contains the target answers checksum lookups of its module as for a private module (formats/go.md
+	// R-GO-009). The list is closed: `TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList` holds the copiers to it, and the copy dialog
+	// has a sentence for each (`copyNotes` of copy-model.ts).
+	Code CopyNoteCode `json:"code"`
+
+	// Text The server's sentence, in English, with the names of the repositories.
+	Text string `json:"text"`
+}
+
 // CopyVersionResult The outcome of one version of a copy or a move (R-STOR-019, R-STOR-119).
 type CopyVersionResult struct {
 	// Code The code of the refusal, as its messages carry it; absent unless `refused`.
@@ -19698,6 +19732,10 @@ type CopyVersionResult struct {
 
 	// Files The number of the version's files, its closure's where the format names one.
 	Files int `json:"files"`
+
+	// Note What the target's format says of a version that is `done` or `unchanged` and that whoever copies should know; no refusal. A dry
+	// run says it as the copy does (formats/go.md Q-GO-16941).
+	Note *CopyVersionNote `json:"note,omitempty"`
 
 	// Outcome `done`: copied (or moved); `unchanged`: a copy whose target held every file with the same bytes already; `refused`: nothing of
 	// the version was taken, `code` and `text` say why (the per-item messages name its files).

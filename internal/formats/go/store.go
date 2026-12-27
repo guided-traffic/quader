@@ -27,6 +27,9 @@ type Store interface {
 	// source's verified record of the checksum database goes along (Q-GO-42). found is false when the source holds no live row of the
 	// version, and then nothing is written.
 	CopyVersion(ctx context.Context, tx formats.Tx, fromRepoID, toRepoID int64, module, version string) (found bool, err error)
+	// CopySumRecord copies in tx the source's verified record alone, for a version the target holds already (Q-GO-16941); a version the target
+	// has a record of keeps it, and a source without a verified one writes nothing.
+	CopySumRecord(ctx context.Context, tx formats.Tx, fromRepoID, toRepoID int64, module, version string) error
 	// RemoveVersion moves a version's row in tx to state, rows.StateTrashed or rows.StateDeleted (R-GO-009): a tombstone keeps the
 	// version's hashes, and a row that is one already stays one. found is false for a version without a row or one deleted before.
 	RemoveVersion(ctx context.Context, tx formats.Tx, repoID int64, module, version, state string) (found bool, err error)

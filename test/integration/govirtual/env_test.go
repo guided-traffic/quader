@@ -6,7 +6,8 @@
 // with the stub's higher version hidden and never asked, a module without a release listed empty and its @latest from the remote member,
 // @latest and a version's .info from the first member that has it, a caller who may not fill the remote seeing what it stored, a publish
 // through the virtual repository landing in its deploy target and refused without one, the shadowing check of a first publish to the
-// local member (R-GO-013, R-REPO-048), and the checksum database relayed through the remote member with the local member's modules kept from it. The merge's rule, the
+// local member (R-GO-013, R-REPO-048), the checksum database relayed through the remote member with the local member's modules kept from
+// it, and a copy of a version no database verified, which says so and which the same copy mends once it is (Q-GO-16940). The merge's rule, the
 // claims' decision and the fallback of @latest are the unit tests' and the kit's (internal/formats/go). The stub runs in the test process
 // on TLS; the replica reaches it through app.Options.DialOverride. Modules of one file, zips of about 200 bytes.
 //
@@ -48,11 +49,15 @@ const (
 	kept    = "go-kept"
 	release = "go-release"
 	keptAll = "go-kept-all"
+	// late is a remote of the stub without a checksum database, which a test sets later.
+	late = "go-late"
 	// lib is the local member's module, which it claims by a pattern of its prefix; the stub serves a version v9.9.9 of the same path.
 	lib = "gostub.example/acme/lib"
 	// untagged is a module of the stub without a release: its list is empty, its one pseudo-version only @latest names.
 	untagged = "gostub.example/pub/untagged"
 	pseudo   = "v0.0.0-20261201100000-0123456789ab"
+	// checkedLate is a module of the stub's database that only late serves here.
+	checkedLate = "gostub.example/pub/checked-late"
 	// toolchain is the module of the Go toolchains, of which the stub serves two versions.
 	toolchain                       = "golang.org/toolchain"
 	toolchainCopied, toolchainOther = "v0.0.1-go1.27.4.linux-amd64", "v0.0.1-go1.27.3.linux-amd64"
@@ -70,6 +75,8 @@ type tenv struct {
 	carol string
 	dave  string
 	erin  string
+	// database is the stub's checksum database in the form of GOSUMDB.
+	database string
 }
 
 // at is the tenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
@@ -95,6 +102,7 @@ func newEnv(t *testing.T) *tenv {
 	e.stub.Set(gostub.Corpus()...)
 	e.stub.Set(gostub.Module{Path: lib, Versions: []gostub.Version{{Version: "v9.9.9"}}},
 		gostub.Module{Path: untagged, Versions: []gostub.Version{{Version: pseudo, Unlisted: true}}},
+		gostub.Module{Path: checkedLate, Versions: []gostub.Version{{Version: "v1.0.0"}}},
 		gostub.Module{Path: toolchain, Versions: []gostub.Version{{Version: toolchainOther}, {Version: toolchainCopied}}})
 	skey, vkey, err := note.GenerateKey(rand.Reader, gostub.SumHost)
 	if err != nil {
@@ -118,6 +126,8 @@ func newEnv(t *testing.T) *tenv {
 	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, 'gostub.example/acme/**', 'manual', 'members'
 		FROM repositories WHERE key = $1`, local)
 	e.st.Repository(remote, "remote", "go", remoteConfig(t, run.URL(), vkey+" "+run.SumURL()))
+	e.st.Repository(late, "remote", "go", remoteConfig(t, run.URL(), ""))
+	e.database = vkey + " " + run.SumURL()
 	ops, carol, dave, erin := e.st.User("ops"), e.st.User("carol"), e.st.User("dave"), e.st.User("erin")
 	e.st.Bind("admin", ops)
 	e.admin = e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})
@@ -187,6 +197,24 @@ func (e *tenv) do(method, repo, p, token string, body []byte) testenv.Answer {
 func (e *tenv) get(repo, p string) testenv.Answer {
 	e.t.Helper()
 	return e.do(http.MethodGet, repo, p, e.admin, nil)
+}
+
+// copied is the outcome and the note's code of a copy of a version of a module into the repository to through the version route, or of its
+// dry run: "done go_copied_unverified", "unchanged" without a note.
+func (e *tenv) copied(from, module, v, to string, dryRun bool) string {
+	e.t.Helper()
+	a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/"+from+"/packages/"+strings.ReplaceAll(module, "/", "%2F")+"/versions/"+v+"/copy",
+		e.admin, map[string]any{"target": project + "/" + to, "dryRun": dryRun})
+	var res struct {
+		Versions []struct {
+			Outcome string
+			Note    struct{ Code string }
+		}
+	}
+	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &res) != nil || len(res.Versions) != 1 {
+		e.t.Fatalf("the copy of %s %s from %s (dry run %t): %d %s", module, v, from, dryRun, a.Status, a.Body)
+	}
+	return strings.TrimSpace(res.Versions[0].Outcome + " " + res.Versions[0].Note.Code)
 }
 
 // copy copies a version of a module into a local repository through the version route, as the administrator (R-STOR-119).

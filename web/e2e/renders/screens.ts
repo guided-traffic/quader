@@ -132,12 +132,12 @@ import { assistantSavesIssuer, assistantSavesServiceAccount } from './assistant-
 import { badgeHead, clientHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { abandonedSuggestion, deprecatedCollection, deprecatedHit, deprecatedNpm, deprecationActs, deprecationRefused } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
-import { commitTagCopy, fileMove, folderCopy, imageCopy, notDescribedCopy, pypiStaleCopy, versionCopy } from './copies';
+import { commitTagCopy, fileMove, folderCopy, goUnverifiedCopy, imageCopy, notDescribedCopy, pypiStaleCopy, versionCopy } from './copies';
 import { adminTrash, deletionFiles, imageTrash, repositoryTrash } from './trash';
 import { pypiProject, pypiRepos } from './pypi';
 import { rpmFinding, rpmKeysAndIndex, rpmPackage, rpmRemoteForm, rpmRemoteTest, rpmRemoteUnchecked, rpmRepos, rpmSetupFolder, rpmUpload, rpmVirtualForm } from './rpm';
 import { helmChart, helmRepos, helmSigned } from './helm';
-import { goDeprecated, goModule, goRepos, moduleZip } from './go';
+import { goDeprecated, goModule, goPrefix, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenRepos } from './maven';
 import { cargoCrate, cargoRepos } from './cargo';
 import { gemFile, rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem, rubygemsUpload } from './rubygems';
@@ -7341,6 +7341,11 @@ export const screens: readonly Screen[] = [
   // A version copied out of the npm remote before the remote has read it (formats/npm.md Q-NPM-133, Q-UI-2414, copies.ts): the dry run's
   // report says so plainly and leaves Copy on, the copy offers Copy again; at every width, in both schemes.
   { id: 'copy-npm-not-described', path: ver(P, cachedNpm, cachedNpm.version), kinds: ['power'], walk: notDescribedCopy, de: true },
+  // Module versions copied out of the Go remote, one of which no checksum database verified (formats/go.md Q-GO-16940, copies.ts): the note
+  // under its line in the dry run's report and in the copy's, at every width, in both schemes.
+  { id: 'copy-go-unverified', path: `${P}/repositories/${goRepos.cache}/files/${goPrefix}`, kinds: ['power'], walk: goUnverifiedCopy, de: true, expected: [
+    { match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/children\?.* answered 404$/, why: 'the target the dialog opens on does not hold the folder yet, which it offers to create' },
+  ] },
   // The trash can (R-UI-014, Q-UI-2076, trash.ts): a repository's with a folder and a taken path, a row's details and the restore that
   // meets the taken path; the images' with an image named by its tag and its checksums; the admin area's with Empty trash can.
   { id: 'trash-repository', path: `${P}/repositories/assets/trash`, kinds: ['power'], walk: repositoryTrash, de: true, tables: 'quader-trash-list' },

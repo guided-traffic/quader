@@ -71,8 +71,8 @@ type GomodCopySumRecordParams struct {
 	Version    string
 }
 
-// The record of a version a copy stored in the target repository (R-GO-009, Q-GO-42): the source's verified record, under the target. A
-// record of another state, and a version the target recorded before, write nothing.
+// The record of a version a copy stored in the target repository, now or before (R-GO-009, Q-GO-42, Q-GO-16941): the source's verified
+// record, under the target. A record of another state, and a version the target recorded before, write nothing.
 func (q *Queries) GomodCopySumRecord(ctx context.Context, arg GomodCopySumRecordParams) error {
 	_, err := q.db.Exec(ctx, gomodCopySumRecord,
 		arg.ToRepoID,

@@ -3059,7 +3059,9 @@ Content-Type: application/json
   `targetPackage`, `targetVersion`, `outcome` (`done`, `unchanged` for a version the target held with the same content, `refused` with the
   `code` and `text` of its first error) and `files`, the number of the version's files (its closure's). It is empty where the units are
   files (a generic target). A unit `stopOnError` did not run is not named
-  ([Q-STOR-766](#q-stor-766--a-copys-result-names-each-version-it-took-or-refused)).
+  ([Q-STOR-766](#q-stor-766--a-copys-result-names-each-version-it-took-or-refused)). A version that was taken may carry a `note` (`code`,
+  `text`), what the target's format says of it ([formats/go.md](formats/go.md#q-go-16940--a-copy-of-a-version-no-checksum-database-verified-is-done-and-says-so)
+  Q-GO-16940, `go_copied_unverified`); it changes no outcome.
 
 Acceptance criteria:
 

@@ -58,8 +58,8 @@ WHERE key = sqlc.arg(key)::text AND note = sqlc.arg(old)::bytea;
 DELETE FROM gomod_sumdb_records WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
 -- name: GomodCopySumRecord :exec
--- The record of a version a copy stored in the target repository (R-GO-009, Q-GO-42): the source's verified record, under the target. A
--- record of another state, and a version the target recorded before, write nothing.
+-- The record of a version a copy stored in the target repository, now or before (R-GO-009, Q-GO-42, Q-GO-16941): the source's verified
+-- record, under the target. A record of another state, and a version the target recorded before, write nothing.
 INSERT INTO gomod_sumdb_records (repo_id, module, version, state, zip_hash, mod_hash, database)
 SELECT sqlc.arg(to_repo_id)::bigint, s.module, s.version, s.state, s.zip_hash, s.mod_hash, s.database
 FROM gomod_sumdb_records s

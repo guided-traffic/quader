@@ -189,12 +189,24 @@ func (t *twin) CopyVersion(_ context.Context, _ formats.Tx, fromRepoID, toRepoID
 	v.RepoID, v.PublishedAt = toRepoID, time.Date(2026, 12, 1, 0, 0, len(t.order), 0, time.UTC)
 	t.versions[k] = v
 	t.order = append(t.order, k)
-	if r, ok := t.sums[vkey{fromRepoID, module, version}]; ok && r.State == rows.SumVerified {
-		if _, held := t.sums[k]; !held {
-			t.sums[k] = r
+	t.copySum(vkey{fromRepoID, module, version}, k)
+	return true, nil
+}
+
+func (t *twin) CopySumRecord(_ context.Context, _ formats.Tx, fromRepoID, toRepoID int64, module, version string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.copySum(vkey{fromRepoID, module, version}, vkey{toRepoID, module, version})
+	return nil
+}
+
+// copySum copies a verified record where the target has none, as GomodCopySumRecord does.
+func (t *twin) copySum(from, to vkey) {
+	if r, ok := t.sums[from]; ok && r.State == rows.SumVerified {
+		if _, held := t.sums[to]; !held {
+			t.sums[to] = r
 		}
 	}
-	return true, nil
 }
 
 func (t *twin) RemoveVersion(_ context.Context, _ formats.Tx, repoID int64, module, version, state string) (bool, error) {

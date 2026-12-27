@@ -5826,8 +5826,11 @@ menu ([package-version.ts](../../web/src/app/features/packages/package-version.t
   change of a choice drops the report and offers it again. A refusal the same run passes in a moment (`not_described_yet`) leaves it on,
   and a real run that met one offers **Copy again** (**Move again**) beside a quiet **Close**
   ([Q-UI-2414](#q-ui-2414--a-copy-refused-for-a-moment-is-offered-again)); its line says **not yet** in the text's colour, where any
-  other refusal says **refused** in the error's ([Q-UI-2415](#q-ui-2415--a-version-refused-for-a-moment-is-not-yet-not-refused)). A real run without a refusal closes the dialog and names
-  where the content went; one with refusals shows what was done. Above `storage.delete.max_sync_items` items the operation runs as a job,
+  other refusal says **refused** in the error's ([Q-UI-2415](#q-ui-2415--a-version-refused-for-a-moment-is-not-yet-not-refused)). A note on
+  a version that is taken (`CopyNoteCode`, [formats/go.md](formats/go.md#q-go-16941--the-note-stands-at-the-version-and-the-same-copy-again-brings-the-record)
+  Q-GO-16941) stands under its line in the text's colour, one sentence for each code, and counts as nothing left out; of more than five
+  versions the refused and the noted come first. A real run without a refusal and without a note closes the dialog and names
+  where the content went; any other shows what was done. Above `storage.delete.max_sync_items` items the operation runs as a job,
   whose progress the dialog follows by itself (R-UI-042, R-UI-213) and whose report it shows when it ends.
 
 Acceptance criteria:
@@ -5837,17 +5840,19 @@ Acceptance criteria:
 Tests: web unit `copy-dialog.spec.ts` (the targets, the folder's preview and its own place refused, also through a virtual target, the
 browse's folders read alone, the dry run by file, a dry run that refused all of it leaving **Copy** off, a path's whole versions, a version's rename only where its format renames and its
 targets without one writing into the source, the job, a refusal of the whole request, a version the remote has not described yet offered
-again, an image's commit tag named in the title and the line, its hash behind the button), `copy-model.spec.ts` (a version's name and line; every `CopyCode` its own sentence; a key missing from the map fails the build's type check; when a report
+again, a version taken with a note, an image's commit tag named in the title and the line, its hash behind the button), `copy-model.spec.ts` (a version's name and line; a note's sentence, and its line among the first five; every `CopyCode` its own sentence; a key missing from the map fails the build's type check; when a report
 takes nothing and refused something; a refusal that passes in a moment; the word of each outcome, **not yet** for a refusal that passes in a moment), Go unit `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList`
-(`internal/api/v1`: every code a format's copier or `internal/items/copy.go` refuses with is in `CopyCode`), `repository-files.spec.ts` (the folder's menu by permission) and `package-version.spec.ts`
+(`internal/api/v1`: every code a format's copier or `internal/items/copy.go` refuses with is in `CopyCode`) and
+`TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList` (the same of a note and `CopyNoteCode`), `repository-files.spec.ts` (the folder's menu by permission) and `package-version.spec.ts`
 (**Copy to…** by format and sign-in); the dialog states `copy-dialog-file-report`, `copy-dialog-version-report` and `copy-dialog-refused`
 of `copy.states.spec.ts`; Go unit `TestR_UI_013_ACopyReportsEachVersionItTook` (`internal/items`) and
 `TestR_UI_013_TheFormatListSaysWhichFormatsCopyAndRename` (`internal/api/v1`); the integration `TestR_STOR_119_*` of the area `npm` reads
 the versions of the result; the renders `copy-folder`, `copy-file-move`, `copy-npm-version`, `copy-oci-image` (an image's rename under **Advanced**),
 `copy-oci-commit-tag` (an image's build named by its commit alone, its title and its line by name),
 `copy-pypi-page-stale` (a release out of a PyPI remote refused with `pypi_page_stale`, the dry run's answer given in the browser,
-**Copy** left off) and `copy-npm-not-described` (a version out of an npm remote refused with `not_described_yet`: **Copy** on after the dry
-run, **Copy again** after the run, both answers given in the browser)
+**Copy** left off), `copy-npm-not-described` (a version out of an npm remote refused with `not_described_yet`: **Copy** on after the dry
+run, **Copy again** after the run, both answers given in the browser) and `copy-go-unverified` (two module versions out of a Go remote, one
+with the note, in the dry run and after the copy, whose answer is given in the browser)
 ([copies.ts](../../web/e2e/renders/copies.ts)).
 
 ### R-UI-014 · Trash can

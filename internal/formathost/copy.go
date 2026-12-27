@@ -110,6 +110,9 @@ func (h *Hooks) formatCopied(ctx context.Context, tx meta.Tx, f formats.Format, 
 	ev := formats.CopyEvent{
 		Source: refOf(e.Source), Target: refOf(e.Target), Actor: e.Actor, TargetConfig: config, Data: h.d.Bindings.Get(f.Descriptor().ID),
 	}
+	if e.Note != nil {
+		ev.Note = func(n formats.CopyNote) { e.Note(items.CopyNote(n)) }
+	}
 	if v := e.Version; v != nil {
 		ev.Package, ev.Version, ev.TargetPackage, ev.TargetVersion = v.Package, v.Version, v.TargetPackage, v.TargetVersion
 	}

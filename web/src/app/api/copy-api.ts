@@ -13,6 +13,8 @@ export type CopyResult = Schema<'CopyResult'>;
 export type CopyMessage = Schema<'CopyMessage'>;
 /** Why an item of a copy was refused or left out: the API's closed list (Q-UI-2090), every entry of which the dialog says. */
 export type CopyCode = Schema<'CopyCode'>;
+/** What a format says of a version it took, which is no refusal: the API's closed list (formats/go.md Q-GO-16941). */
+export type CopyNoteCode = Schema<'CopyNoteCode'>;
 export type CopyVersionResult = Schema<'CopyVersionResult'>;
 
 /** A copy answers its result (200), or the job that runs it above the synchronous bound (202, R-API-015). */

@@ -210,6 +210,8 @@ type CopiedEvent struct {
 	Actor         string
 	// Binding is CopySpec.Binding: the generic layer's binding of the target's writer to the caller, untouched here.
 	Binding any
+	// Note takes what the target's copier says of the version it took (formats.CopyEvent.Note).
+	Note func(CopyNote)
 }
 
 // CopiedItem is one file of a copied unit. Replaced is the SHA-256 the target held at the path before an overwrite replaced it.
@@ -663,6 +665,8 @@ type CopyResult struct {
 	// Unreadable counts the source's files and folders that were not taken because the caller may not read them; no message names them.
 	Unreadable int  `json:"unreadable"`
 	Stopped    bool `json:"-"`
+	// Note is what the target's copier said of the one unit the result is of, which VersionResult puts at its version.
+	Note *CopyNote `json:"-"`
 }
 
 // Add adds the counts and messages of o.
@@ -835,6 +839,7 @@ func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 		return CopyResult{}, err
 	}
 	ev := CopiedEvent{Source: spec.From, Target: spec.To, Version: u.Version, Actor: actor, Binding: spec.Binding}
+	ev.Note = func(n CopyNote) { out.Note = &n }
 	var recs []copiedRecord
 	for _, f := range u.Files {
 		src := sources[f.ID]

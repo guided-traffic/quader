@@ -181,6 +181,53 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 		}
 	})
 
+	// A version its remote never checked is copied with a note, in the dry run as in the copy, and the relay takes its module for a private
+	// one, as the note says; once the source has a database and verified it, the same copy brings the record alone (Q-GO-16940, Q-GO-16941).
+	t.Run("R_GO_009 R_GO_014 a copy says what no database verified and the same copy again brings the verification", func(t *testing.T) {
+		e := e.at(t)
+		fill := func() {
+			t.Helper()
+			for _, f := range []string{".mod", ".zip"} {
+				if a := e.get(late, checkedLate+"/@v/v1.0.0"+f); a.Status != http.StatusOK {
+					t.Fatalf("the download of %s: %d %q", f, a.Status, a.Body)
+				}
+			}
+		}
+		outcome := func(dryRun bool, want string) {
+			t.Helper()
+			if got := e.copied(late, checkedLate, "v1.0.0", local, dryRun); got != want {
+				t.Errorf("the copy (dry run %t) answers %q, want %q", dryRun, got, want)
+			}
+		}
+		lookup := sumdb + "lookup/" + checkedLate + "@v1.0.0"
+		fill()
+		outcome(true, "done go_copied_unverified")
+		if got := e.versions(local, checkedLate); got != "" {
+			t.Errorf("the dry run left %q in the target", got)
+		}
+		outcome(false, "done go_copied_unverified")
+		want(t, e.get(all, lookup), http.StatusNotFound, checkedLate+" is private to this repository")
+
+		a := e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/"+late, e.admin,
+			map[string]any{"go": map[string]any{"checksumDatabase": e.database}}, "Content-Type", "application/merge-patch+json", "If-Match", "*")
+		if a.Status != http.StatusOK {
+			t.Fatalf("the change of the database: %d %s", a.Status, a.Body)
+		}
+		fill()
+		outcome(true, "unchanged")
+		if got := e.record(local, checkedLate, "v1.0.0"); got != "" {
+			t.Errorf("the dry run left the record %q in the target", got)
+		}
+		outcome(false, "unchanged")
+		zipHash, modHash := gostub.SumHashes(checkedLate, "v1.0.0")
+		if got, want := e.record(local, checkedLate, "v1.0.0"), "verified "+zipHash+" "+modHash; got != want {
+			t.Errorf("the target's record after the second copy is %q, want %q", got, want)
+		}
+		if a := e.get(all, lookup); a.Status != http.StatusOK || !strings.Contains(string(a.Body), checkedLate+" v1.0.0 "+zipHash) {
+			t.Errorf("the lookup after the second copy: %d %q, want the database's record", a.Status, a.Body)
+		}
+	})
+
 	// The members claim by themselves here, as a repository does at its defaults: a Go toolchain the remote member fetched and verified is
 	// copied into the first and from there into the second, and neither claims its name, so the virtual repository still answers its other
 	// versions and every lookup from the remote member.

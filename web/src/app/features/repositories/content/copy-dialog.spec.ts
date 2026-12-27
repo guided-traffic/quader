@@ -324,6 +324,26 @@ describe('The copy and move dialog (R-UI-013)', () => {
     expect(d.closed).toEqual([{ changed: true, pending: false, reported: true, target: 'web/npm-release', targetPath: '@team-a/ui/-/ui-1.4.0.tgz' }]);
   });
 
+  it('R-UI-013 R-GO-009 a version taken with a note says it under its line, in the dry run and after the copy, and is neither refused nor left out', async () => {
+    const note = { code: 'go_copied_unverified', text: 'No checksum database has verified git.example.com/acme/lib v1.0.0.' } as const;
+    const mod = (version: string) => ({ package: 'git.example.com/acme/lib', version, targetPackage: 'git.example.com/acme/lib', targetVersion: version, outcome: 'done' as const, files: 2 });
+    const d = await open({ source: { kind: 'path', repository: 'web/npm-local', format: 'npm', path: 'git.example.com/acme/lib' } }, (f) => {
+      f.copy.answer = () => ({ done: true, result: copyResult({ files: 4, versions: [{ ...mod('v1.0.0'), note }, mod('v1.1.0')] }) });
+    });
+    await d.choose('#copy-target', 'web/npm-release');
+    const lines = () => [...d.root.querySelectorAll('[data-testid="copy-report"] li')];
+    await d.press('copy-dry-run');
+    expect(text(lines()[0]!)).toMatch(/^git\.example\.com\/acme\/lib v1\.0\.0will be copiedNo checksum database has verified it, .* go_copied_unverified$/);
+    expect(text(lines()[1]!)).toBe('git.example.com/acme/lib v1.1.0will be copied');
+    expect(d.root.querySelectorAll('.refused, .not-yet').length).toBe(0);
+    expect(text(d.button('copy-report'))).not.toContain('left out');
+    // The run stays open to say it, and is not offered again: nothing was refused.
+    await d.press('copy-run');
+    expect(d.closed).toEqual([]);
+    expect(text(lines()[0]!)).toMatch(/^git\.example\.com\/acme\/lib v1\.0\.0copiedNo checksum database has verified it, /);
+    expect(d.button('copy-again')).toBeNull();
+  });
+
   it('R-STOR-119 a version is copied to a repository of its format, its name and version under Advanced only where the format renames', async () => {
     const version: CopyDialogData = {
       source: { kind: 'version', repositories: ['web/npm-local'], format: 'npm', name: '@team-a/ui', version: '1.4.0', versionName: '1.4.0' },

@@ -141,6 +141,14 @@ func optCopyCode(code string) *gen.CopyCode {
 	return &c
 }
 
+// copyNoteRep is what the format says of a version it took, absent for none.
+func copyNoteRep(n *items.CopyNote) *gen.CopyVersionNote {
+	if n == nil {
+		return nil
+	}
+	return &gen.CopyVersionNote{Code: gen.CopyNoteCode(n.Code), Text: n.Text}
+}
+
 func copyResultRep(res items.CopyResult) gen.CopyResult {
 	out := gen.CopyResult{
 		Files: res.Files, Folders: res.Folders, Unchanged: res.Unchanged, Bytes: res.Bytes, Messages: []gen.CopyMessage{},
@@ -153,6 +161,7 @@ func copyResultRep(res items.CopyResult) gen.CopyResult {
 		out.Versions = append(out.Versions, gen.CopyVersionResult{
 			Package: v.Package, Version: v.Version, TargetPackage: v.TargetPackage, TargetVersion: v.TargetVersion,
 			Outcome: gen.CopyVersionResultOutcome(v.Outcome), Code: optCopyCode(v.Code), Text: optString(v.Text), Files: v.Files,
+			Note: copyNoteRep(v.Note),
 		})
 	}
 	return out

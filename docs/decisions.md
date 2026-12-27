@@ -17237,6 +17237,26 @@ pass calls the same method in place of an own one. The engine does not change.
 
 **Spec:** [formats/alpine.md](spec/formats/alpine.md) R-APK-016; [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-926 · A format's copier may say a note on a version it takes
+
+**Status:** Decided by the development agent on 2026-12-27, building package SRF-GOCOPYLOOKUP-1
+([Q-GO-16941](spec/formats/go.md#q-go-16941--the-note-stands-at-the-version-and-the-same-copy-again-brings-the-record)); it stands until the
+owner objects. An addition: `ContractVersion` stays 35.
+
+**Context.** `OnItemsCopied` takes a version or refuses it. A Go version that no checksum database verified is taken, with an effect the
+caller should know.
+
+**Decision.** `formats.CopyEvent` gains `Say(CopyNote)`. The note (`Code`, `Text`) stands as `note` at the version's result, in the dry run
+as in the copy, and changes no outcome. The codes are the closed list `CopyNoteCode` of the API; the UI has a sentence for each.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records it. Go alone uses it. A refused version carries its refusal and no note.
+
+**Alternatives considered.** An error of a kind that does not refuse (every caller of the hook would have to tell the two apart). A message
+of level `info` (it names what a copy left out).
+
+**Spec:** [formats/go.md](spec/formats/go.md) R-GO-009, Q-GO-16940, Q-GO-16941; [storage.md](spec/storage.md) R-STOR-019;
+[architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -20681,10 +20701,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-53 questions on [spec/formats/go.md](spec/formats/go.md).
+55 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 53 questions</summary>
+<summary>Q-GO: 55 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20741,6 +20761,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-10790](spec/formats/go.md#q-go-10790--the-formats-serve-check-holds-every-route-to-require) | The format's serve check holds every route to `require` | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-GO-10791](spec/formats/go.md#q-go-10791--a-stored-file-the-database-has-not-verified-is-403-go_not_verified) | A stored file the database has not verified is `403 go_not_verified` | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-GO-10792](spec/formats/go.md#q-go-10792--a-lookup-verifies-every-stored-file-of-the-version) | A lookup verifies every stored file of the version | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-GO-16940](spec/formats/go.md#q-go-16940--a-copy-of-a-version-no-checksum-database-verified-is-done-and-says-so) | A copy of a version no checksum database verified is done and says so | Decided by the development agent on 2026-12-26 | (a). | [ADR-926](#adr-926--a-formats-copier-may-say-a-note-on-a-version-it-takes) |
+| [Q-GO-16941](spec/formats/go.md#q-go-16941--the-note-stands-at-the-version-and-the-same-copy-again-brings-the-record) | The note stands at the version, and the same copy again brings the record | Decided by the development agent on 2026-12-26 | (a). | [ADR-926](#adr-926--a-formats-copier-may-say-a-note-on-a-version-it-takes) |
 
 </details>
 

@@ -128,6 +128,9 @@ export async function seedGo(ctx: APIRequestContext, project: string, cacheProje
     );
     await expectStatus(res, [200, 201, 409], `upload ${path}@${version}`);
   }
-  const zip = `/api/go/${cacheProject}/${goRepos.cache}/${goModule.name}/@v/${goModule.version}.zip`;
-  await expectStatus(await patient(() => ctx.get(zip, { headers: auth })), [200], `${goModule.name}@${goModule.version} through the remote`);
+  // The .mod before the zip, as the go command asks for them: a cached zip alone is copied nowhere.
+  for (const file of ['mod', 'zip']) {
+    const path = `/api/go/${cacheProject}/${goRepos.cache}/${goModule.name}/@v/${goModule.version}.${file}`;
+    await expectStatus(await patient(() => ctx.get(path, { headers: auth })), [200], `${goModule.name}@${goModule.version}'s ${file} through the remote`);
+  }
 }
