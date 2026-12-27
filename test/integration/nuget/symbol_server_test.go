@@ -260,6 +260,7 @@ func TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers(t
 		}}})
 	}
 	ofPackage, ofAnother := narrow("acme.symbols"), narrow("acme.other")
+	e.st.Exec(`UPDATE repositories SET config = config || '{"hideExistence":"false"}' WHERE key = $1`, rLocal) // it answers a refused read 403
 	a := e.start(1)[0]
 	get := func(repo, key string, hdr ...string) testenv.Answer {
 		return e.st.Do(a, "GET", "/api/nuget/it/"+repo+"/v3/symbols/"+key, e.tokAdmin, nil, hdr...)
@@ -305,14 +306,27 @@ func TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers(t
 	if got := ans.Header.Get("Quader-Resolved-From"); got != rLocal || !bytes.Equal(ans.Body, up.pdb) {
 		t.Errorf("resolved from %q, %d bytes", got, len(ans.Body))
 	}
-	// A caller who may read the package of the file gets it, as from the local member; one who may read another package gets none, and the
-	// symbol server is not asked for them.
-	for tok, want := range map[string]int{ofPackage: 200, ofAnother: 404} {
-		for _, repo := range []string{rLocal, "nuget-symall"} {
-			got := e.st.Do(a, "GET", "/api/nuget/it/"+repo+"/v3/symbols/"+symKey, tok, nil, "SymbolChecksum", symChecksum)
-			if got.Status != want || up.asked.Load() != 3 {
-				t.Errorf("%s for a reader of one package: %d after %d requests to the symbol server, want %d after 3: %s", repo, got.Status, up.asked.Load(), want, got.Body)
-			}
+	// A caller who may read the package of the file gets it, as from the local member; one who may read another package gets the member's 403
+	// there and, through the virtual repository, the answer of a key no member holds (R-REPO-019 step 4). The symbol server is not asked.
+	missing := strings.ReplaceAll(symKey, "acme.symbols", "acme.nowhere")
+	answers := map[string]string{}
+	for _, c := range []struct {
+		name, tok, repo, key string
+		want                 int
+	}{
+		{"the package's reader, directly", ofPackage, rLocal, symKey, 200},
+		{"the package's reader", ofPackage, "nuget-symall", symKey, 200},
+		{"another's reader, directly", ofAnother, rLocal, symKey, 403},
+		{"another's reader", ofAnother, "nuget-symall", symKey, 404},
+		{"another's reader, a missing key", ofAnother, "nuget-symall", missing, 404},
+	} {
+		got := e.st.Do(a, "GET", "/api/nuget/it/"+c.repo+"/v3/symbols/"+c.key, c.tok, nil, "SymbolChecksum", symChecksum)
+		if got.Status != c.want || up.asked.Load() != 3 {
+			t.Errorf("%s: %d after %d requests to the symbol server, want %d after 3: %s", c.name, got.Status, up.asked.Load(), c.want, got.Body)
 		}
+		answers[c.name] = string(got.Body)
+	}
+	if held, none := answers["another's reader"], answers["another's reader, a missing key"]; held != none {
+		t.Errorf("a key a member refuses says %q, a missing one %q", held, none)
 	}
 }

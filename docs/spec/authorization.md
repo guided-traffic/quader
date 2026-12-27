@@ -1324,6 +1324,8 @@ Priority: **MVP** · Covers: IAM-024, PKG-NPM-042, PKG-NPM-045, PKG-NUGET-027
    path in no package decided anywhere in the member (R-AUTHZ-005), in the request's plan and in the resolution explanation alike: a
    grant by name matches no such path, and the format shows of each member the names the caller reads there, as the member does
    directly ([Q-AUTHZ-456](#q-authz-456--a-virtuals-member-is-decided-anywhere-in-it-for-a-document-the-format-filters-by-name)).
+   A NuGet symbol key names no package either, but each local file it leads to does: the request plans the local members anywhere and
+   decides each file on its version, while the explanation decides the key's path ([formats/nuget.md](formats/nuget.md) R-NUGET-022).
 3. **Fetching through a virtual repository** is checked on the remote member with that member's
    `cacheFillAction` (R-AUTHZ-008).
 4. **Merged metadata** (npm package documents, NuGet registrations, search results) MUST be built

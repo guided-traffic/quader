@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -280,5 +281,83 @@ func TestR_NUGET_022_ASymbolServerThatRefusesARequestWithoutChecksumsIsAMiss(t *
 	other := errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "500")
 	if err := symbolMiss(other, nil); codeOfErr(err) != errs.CodeUpstreamError || symbolMiss(nil, nil) != nil {
 		t.Errorf("another answer: %v", err)
+	}
+}
+
+// symbolPlan is the resolver of a virtual repository over the local member it names, for a caller whose grants name packages: the member
+// takes part where it is decided anywhere in it (PathInfo.NameFiltered) and not at a path of no package. Each plan names its own
+// placeholder in its 404, and the walk of the remote members finds nothing.
+type symbolPlan struct {
+	formattest.Resolver
+	member formats.RepoRef
+}
+
+const (
+	waitingAnywhere = "upstream/one is not switched on."
+	waitingAtPath   = "upstream/two is not switched on."
+)
+
+func (r symbolPlan) Plan(_ context.Context, _ *formats.Request, _ formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
+	if !info.NameFiltered {
+		return &formats.VirtualPlan{Admitted: true, NotFound: waitingAtPath}, nil
+	}
+	return &formats.VirtualPlan{
+		Admitted: true, NotFound: waitingAnywhere, Members: []formats.PlannedMember{{Member: r.member, Tier: formats.TierLocal}},
+	}, nil
+}
+
+// TestR_NUGET_022_AMembersRefusalIsAMissThroughAVirtualRepository: a key a local member holds of a package the caller may not read there
+// gets the status, code and sentence of a key no member holds, whether the member hides what it refuses (404) or not (403), and names the
+// placeholder of the key's own path (R-REPO-019 step 4, R-AUTHZ-009 rule 8, R-AUTHZ-017). The member is passed over silently: no refused
+// decision is made of it (R-AUTHZ-009 rule 2). A challenge stays one. In-memory host, no file.
+func TestR_NUGET_022_AMembersRefusalIsAMissThroughAVirtualRepository(t *testing.T) {
+	const held = "acme.widgets.pdb/0123456789abcdef0123456789abcdefffffffff/acme.widgets.pdb"
+	missing := strings.ReplaceAll(held, "0123", "4567")
+	member := formats.RepoRef{ID: 7, Name: qr("local"), Class: formats.Local, Format: ID}
+	for _, c := range []struct {
+		name    string
+		refusal error
+		subject authz.Subject
+		status  int
+		refused int
+	}{
+		{"a member that hides what it refuses", authz.NotFound(), kitSubject, http.StatusNotFound, 0},
+		{"a member that does not", errs.E(errs.Forbidden, errs.CodeForbidden, "The caller may not read here."), kitSubject, http.StatusNotFound, 0},
+		{"a caller without a credential", authz.Unauthenticated(), authz.Subject{Name: "anonymous", Anonymous: true}, http.StatusUnauthorized, 1},
+	} {
+		h := newWriteHost(t, formattest.HostOptions{
+			Class: formats.Virtual, RepoKey: "all", Resolver: symbolPlan{member: member}, Subject: c.subject,
+			Allow: func(tg formats.Target) error {
+				if tg.Package == "acme.widgets" {
+					return c.refusal
+				}
+				return nil
+			},
+		})
+		*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{{ID: "7", Name: member.Name, Class: repository.Local, Format: string(ID)}}, nil, 0)
+		h.st.AddSymbolFile(member.ID, held, rows.SymbolFile{
+			LowerID: "acme.widgets", LowerVersion: "1.0.0", Path: "acme.widgets/1.0.0/.symbols/lib/net8.0/Acme.Widgets.pdb", Kind: "windows",
+		})
+		answer := func(key string) (int, string) {
+			t.Helper()
+			r := get(t, h.Host, http.MethodGet, "v3/symbols/"+key)
+			return r.Code, strings.TrimSpace(r.Body.String()) // "<code>: <sentence>"
+		}
+		status, body := answer(held)
+		refused := 0
+		for _, d := range h.Decisions() {
+			if d.Via == "Authorize" && !d.Allowed {
+				refused++
+			}
+		}
+		if status != c.status || refused != c.refused {
+			t.Errorf("%s: %d after %d refused decisions, want %d after %d", c.name, status, refused, c.status, c.refused)
+		}
+		if c.status != http.StatusNotFound {
+			continue
+		}
+		if s, b := answer(missing); s != status || b != body || b != "not_found: "+waitingAtPath {
+			t.Errorf("%s: a held key answers %d %q, a missing one %d %q, want one 404 with the sentence of the key's path", c.name, status, body, s, b)
+		}
 	}
 }

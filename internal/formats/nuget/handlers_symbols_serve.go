@@ -272,7 +272,8 @@ func serveSymbol(ctx context.Context, rq *formats.Request, w http.ResponseWriter
 // (R-NUGET-034, Q-NUGET-177): of several the one whose symbol package was pushed first, so that a later push replaces none
 // (Q-NUGET-267). The read is decided on the file's version as for a package download (R-NUGET-013).
 // found is false when no file answers; the refusal of the first file the caller may not read is returned when no other
-// does, so that an anonymous caller is challenged as on a download (R-NUGET-012).
+// does, so that an anonymous caller is challenged as on a download (R-NUGET-012). In a member of a virtual repository a file
+// the caller may not read is passed over silently (R-AUTHZ-009 rule 2): no refusal is returned, audited or counted.
 func (f *Format) localSymbol(ctx context.Context, rq *formats.Request, key string, sums symbolChecksums) (it formats.Item, found bool, err error) {
 	port, err := symbolPortOf(rq.Host)
 	if err != nil {
@@ -284,9 +285,19 @@ func (f *Format) localSymbol(ctx context.Context, rq *formats.Request, key strin
 		return formats.Item{}, false, err
 	}
 	var refused error
+	silent := rq.Addressed() != rq.Repo.Name && !rq.Subject.Anonymous
 	for _, sf := range files {
 		if !sums.admits(sf.Kind, sf.Checksum) {
 			continue
+		}
+		if silent {
+			allowed, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, []string{sf.Path})
+			if err != nil {
+				return formats.Item{}, false, err
+			}
+			if len(allowed) != 1 || !allowed[0] {
+				continue
+			}
 		}
 		if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: sf.LowerID, Version: sf.LowerVersion, Path: sf.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 			if !errs.IsMemberMiss(err) && errs.KindOf(err) != errs.Unauthenticated {
@@ -333,7 +344,8 @@ func (f *Format) remoteSymbols(ctx context.Context, rq *formats.Request, w http.
 // plan of the key's routing name leads, so that a claim or a pin rule keeps a protected assembly name from every remote
 // member. The key names no package, so the plan decides a member's read anywhere in it: a local member's file is decided on its
 // version (localSymbol), which a caller whose grants name packages may read. A remote's file belongs to no package, and the walk
-// decides the read and the fill at its path (R-NUGET-013).
+// decides the read and the fill at its path (R-NUGET-013). A member that refuses counts as not found (R-REPO-019 step 4): but for
+// a challenge, every miss is the one 404 of the plan at the key's path, so that it names no placeholder the caller could not read.
 func (f *Format) virtualSymbols(ctx context.Context, rq *formats.Request, w http.ResponseWriter, key string, sums symbolChecksums) error {
 	p := formats.Path{Path: SymbolCachePath(key, sums)}
 	info := f.Classify(p)
@@ -367,7 +379,7 @@ func (f *Format) virtualSymbols(ctx context.Context, rq *formats.Request, w http
 			return serveSymbol(ctx, mrq, w, it)
 		case err != nil && !errs.IsMemberMiss(err) && errs.KindOf(err) != errs.Unauthenticated:
 			return err
-		case err != nil && refused == nil:
+		case errs.KindOf(err) == errs.Unauthenticated && refused == nil:
 			refused = err
 		}
 	}
@@ -379,6 +391,9 @@ func (f *Format) virtualSymbols(ctx context.Context, rq *formats.Request, w http
 	}
 	if refused != nil {
 		return refused
+	}
+	if plan, err = rq.Host.Resolver().Plan(ctx, rq, p, info); err != nil {
+		return err
 	}
 	return plan.Unknown(errNoSymbolFile())
 }

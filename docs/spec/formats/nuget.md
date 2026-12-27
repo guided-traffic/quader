@@ -2130,7 +2130,11 @@ Priority: **P1** · Covers: PKG-NUGET-031, PKG-NUGET-032
 - A virtual repository answers symbol requests from its members in tier order: local symbol
   files first, then remote caches, then remote upstreams, and names the member that answered in `Quader-Resolved-From`
   (R-REPO-019). A local member's file is decided on its version (R-NUGET-013), so a caller who may read its package alone gets it as from the
-  member itself; a remote's stays decided at its path. On an endpoint with `exposure: rules` its remote members' symbol files are not found
+  member itself; a remote's stays decided at its path. A member that refuses the file to a signed-in caller is passed over silently, whatever
+  its `hideExistence` says: the answer is the `404` of a key no member holds, with the sentence of the plan at the key's path (R-REPO-019
+  step 4, R-AUTHZ-009 rules 2 and 8). For an anonymous caller the challenge is kept: where no other member serves the key, the answer is the
+  `401` of the member that asks for a sign-in (R-NUGET-012). The resolution explanation explains that path, a remote's cache entry: a local member stores nothing
+  there, so for a caller whose grants name packages it counts the member as one the caller cannot read, though the request asks it. On an endpoint with `exposure: rules` its remote members' symbol files are not found
   ([Q-NUGET-177](#q-nuget-177--a-symbol-file-is-exposed-by-its-version-and-a-remotes-not-at-all-on-an-endpoint-with-rules)).
 
 Acceptance criteria:
@@ -7268,7 +7272,8 @@ there stays the refused credential it says.
 [remote.go](../../../internal/formats/nuget/remote.go), `inspectSymbolFill` of
 [remote_fill.go](../../../internal/formats/nuget/remote_fill.go). Tests: `TestR_NUGET_022_TheCachePathOfASymbolRequestNamesItsChecksums`,
 `TestR_NUGET_022_AFileFetchedForChecksumsIsHeldToThem`, `TestR_NUGET_022_ASymbolServerThatRefusesARequestWithoutChecksumsIsAMiss`,
-`TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers`.
+`TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers`,
+`TestR_NUGET_022_AMembersRefusalIsAMissThroughAVirtualRepository`.
 
 ### Q-NUGET-177 · A symbol file is exposed by its version, and a remote's not at all, on an endpoint with rules
 
