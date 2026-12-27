@@ -7,12 +7,16 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/formats/vsx/rows"
+	"github.com/guided-traffic/quader/internal/formats/vsx/vsix"
 )
 
 // Store is the data port of the format (Q-ARCH-193, R-VSX-013): the rows of vsx_extensions, vsx_versions and vsx_files, and the documents
 // a remote stores. internal/formatdata/vsx implements it; the format runs no SQL. Every call takes the transaction it runs in, nil for a
 // short one of its own.
 type Store interface {
+	// Directories keeps on the replica the zip directories of the stored .vsix files its reads open (Q-VSX-16920).
+	vsix.Directories
+
 	// MirrorExtension writes what an extension's document says of the extension: its spelling, display name and facts. A remote holds
 	// one row per folded ID.
 	MirrorExtension(ctx context.Context, tx formats.Tx, repoID int64, e rows.Extension) error

@@ -33,6 +33,8 @@ func TestR_VSX_002_EveryPathOfTheTableIsOneRoute(t *testing.T) {
 		{http.MethodGet, "api/redhat/vscode-yaml/pre-release", routeExtensionVersion, formats.Params{paramVersion: "pre-release"}},
 		{http.MethodGet, "api/redhat/vscode-yaml/alpine-arm64", routeExtensionTarget, formats.Params{paramPlatform: "alpine-arm64"}},
 		{http.MethodGet, "api/redhat/vscode-yaml/web/1.15.0", routeTargetVersion, formats.Params{paramPlatform: "web", paramVersion: "1.15.0"}},
+		{http.MethodGet, "api/redhat/vscode-yaml/versions", "vsx.extension.versions", formats.Params{paramID: "redhat.vscode-yaml", paramPlatform: ""}},
+		{http.MethodGet, "api/redhat/vscode-yaml/web/versions", "vsx.extension.platform.versions", formats.Params{paramPlatform: "web", paramVersion: ""}},
 		{http.MethodGet, "api/redhat/vscode-yaml/1.15.0/file/Redhat.vscode-yaml-1.15.0.VSIX", routeFile, nil},
 		{http.MethodGet, "api/redhat/vscode-yaml/1.15.0/file/redhat.vscode-yaml-1.15.0.sha256", routeFileDocument, nil},
 		{http.MethodGet, "api/redhat/vscode-yaml/1.15.0/file/resources/icon.png", routeFileDocument, formats.Params{paramName: "resources/icon.png"}},
@@ -69,6 +71,7 @@ func TestR_VSX_002_EveryPathOfTheTableIsOneRoute(t *testing.T) {
 		"api/re$dhat!/vscode-yaml":                                errs.CodeVSXInvalidName,
 		"api/redhat/vscode-yaml/1.x":                              errs.CodeVSXInvalidVersion,
 		"api/redhat/vscode-yaml/linux-x65/1.15.0":                 errs.CodeVSXInvalidPlatform,
+		"api/redhat/vscode-yaml/linux-x65/versions":               errs.CodeVSXInvalidPlatform,
 		"api/redhat/vscode-yaml/1.x/file/redhat.vscode-yaml.vsix": errs.CodeVSXInvalidVersion,
 		"vscode/asset/redhat/vscode-yaml/1.x/" + assetVSIX:        errs.CodeVSXInvalidVersion,
 	} {

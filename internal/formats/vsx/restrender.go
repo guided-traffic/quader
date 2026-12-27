@@ -157,6 +157,13 @@ type restPage[T any] struct {
 	Extensions []T `json:"extensions"`
 }
 
+// restVersions is the list of an extension's versions as Open VSX's VersionsJson writes it: the offset asked, the count of all, and the page.
+type restVersions struct {
+	Offset    int       `json:"offset"`
+	TotalSize int       `json:"totalSize"`
+	Versions  restLinks `json:"versions"`
+}
+
 // restRenderer renders the rows of extensions in Open VSX's REST shapes for one request.
 type restRenderer struct {
 	// repo is the repository's base URL, "<base>/api/vsx/<project>/<key>/".
@@ -292,6 +299,13 @@ func (r restRenderer) allVersions(ns, name, tp string, vs []rows.Version) restLi
 	if pre != "" {
 		out = append(out, restLink{aliasPreRelease, base + aliasPreRelease})
 	}
+	return append(out, r.versionLinks(ns, name, tp, vs)...)
+}
+
+// versionLinks are the versions given, each once and in their order, with the URL of each one's document below that of the platform given.
+func (r restRenderer) versionLinks(ns, name, tp string, vs []rows.Version) restLinks {
+	base := r.apiBase(ns, name, tp)
+	var out restLinks
 	seen := map[string]bool{}
 	for _, v := range vs {
 		if !seen[v.Version] {

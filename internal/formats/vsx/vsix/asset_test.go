@@ -20,6 +20,15 @@ const assetManifest = `<?xml version="1.0" encoding="utf-8"?>
 	</Assets>
 </PackageManifest>`
 
+// readAssets reads the assets out of an archive nothing is kept of.
+func readAssets(ra *bytes.Reader, want map[string]int64) (map[string]Asset, error) {
+	z, err := untrusted.NewZip(context.Background(), ra, ra.Size(), untrusted.DefaultLimits())
+	if err != nil {
+		return nil, err
+	}
+	return ReadAssets(z, untrusted.DefaultLimits(), want)
+}
+
 // R-VSX-025: the page reads the readme and the icon the manifest names, each up to its bound and cut beyond it, a bound of 0 only the
 // member's name; a type the manifest does not name, or whose member is missing, is absent.
 func TestR_VSX_025_ReadsTheAssetsTheManifestNames(t *testing.T) {
@@ -32,7 +41,7 @@ func TestR_VSX_025_ReadsTheAssetsTheManifestNames(t *testing.T) {
 	})
 	read := func(want map[string]int64) map[string]Asset {
 		t.Helper()
-		got, err := ReadAssets(context.Background(), bytes.NewReader(data), int64(len(data)), untrusted.DefaultLimits(), want)
+		got, err := readAssets(bytes.NewReader(data), want)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -51,12 +60,12 @@ func TestR_VSX_025_ReadsTheAssetsTheManifestNames(t *testing.T) {
 	}
 
 	plain := fixture(t, "acme.hello-1.0.0.vsix")
-	none, err := ReadAssets(context.Background(), bytes.NewReader(plain), int64(len(plain)), untrusted.DefaultLimits(), map[string]int64{AssetDetails: 1 << 10})
+	none, err := readAssets(bytes.NewReader(plain), map[string]int64{AssetDetails: 1 << 10})
 	if err != nil || len(none) != 0 {
 		t.Errorf("a manifest without a readme: %v, %v", none, err)
 	}
 	missing := pack(t, []entry{{name: ManifestMember, body: assetManifest}, {name: "extension/package.json", body: "{}"}})
-	none, err = ReadAssets(context.Background(), bytes.NewReader(missing), int64(len(missing)), untrusted.DefaultLimits(), map[string]int64{AssetDetails: 1 << 10, AssetIcon: 0})
+	none, err = readAssets(bytes.NewReader(missing), map[string]int64{AssetDetails: 1 << 10, AssetIcon: 0})
 	if err != nil || len(none) != 0 {
 		t.Errorf("members missing: %v, %v", none, err)
 	}

@@ -25712,10 +25712,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-115 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+117 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 115 questions</summary>
+<summary>Q-VSX: 117 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25834,6 +25834,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-9661](spec/formats/vsx.md#q-vsx-9661--a-redirect-leads-only-to-the-upstreams-host-and-its-extra-hosts) | A redirect leads only to the upstream's host and its extra hosts | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-VSX-9662](spec/formats/vsx.md#q-vsx-9662--the-release-age-has-exceptions-by-exact-extension-id) | The release age has exceptions by exact extension ID | Decided by the development agent on 2026-12-26 | (a), at most 256 IDs, compared folded as every ID is (Q-VSX-21). | — |
 | [Q-VSX-9663](spec/formats/vsx.md#q-vsx-9663--the-connection-test-reads-the-signing-key-and-offers-it) | The connection test reads the signing key and offers it | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-VSX-16920](spec/formats/vsx.md#q-vsx-16920--a-replica-keeps-the-zip-directories-of-the-vsix-files-read-last) | A replica keeps the zip directories of the `.vsix` files read last | Decided by the development agent on 2026-12-27 | (a): at most 16 MiB on a replica, each directory for at most an hour after it was read. | — |
+| [Q-VSX-16930](spec/formats/vsx.md#q-vsx-16930--the-list-of-an-extensions-versions-is-a-page-of-the-kept-versions-without-aliases) | The list of an extension's versions is a page of the kept versions, without aliases | Decided by the development agent on 2026-12-27 | (a). | — |
 
 </details>
 

@@ -59,13 +59,17 @@ func (s *Store) StoredVersions(ctx context.Context, repoID int64, folded string,
 }
 
 // ViewAssets implements the port: the members the .vsix's manifest names for the asset types, read by ranged reads of the stored blob
-// (vsix.ReadAssets reads its directory, its manifest and those members). A .vsix the reader refuses has none; a store that fails is an
+// (vsix.ReadAssets: its manifest and those members; the replica keeps its directory, Q-VSX-16920). A .vsix the reader refuses has none; a store that fails is an
 // error, so that a failure is never shown as a missing readme. Without ranged reads (no blob store bound) there is none.
 func (s *Store) ViewAssets(ctx context.Context, f rows.ViewFile, lim untrusted.Limits, want map[string]int64) (map[string]rows.Asset, error) {
 	if s.o.Ranges == nil || len(f.SHA256) != 32 || f.Size <= 0 {
 		return nil, nil
 	}
-	as, err := vsix.ReadAssets(ctx, s.o.Ranges.ReaderAt(ctx, f.SHA256, f.Size), f.Size, lim, want)
+	z, err := vsix.OpenStored(ctx, s.o.Ranges.ReaderAt(ctx, f.SHA256, f.Size), f.Size, f.SHA256, lim, s)
+	var as map[string]vsix.Asset
+	if err == nil {
+		as, err = vsix.ReadAssets(z, lim, want)
+	}
 	switch {
 	case err != nil && (untrusted.IsRefused(err) || untrusted.IsTooLarge(err)):
 		return nil, nil

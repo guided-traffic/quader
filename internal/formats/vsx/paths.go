@@ -24,14 +24,15 @@ import (
 
 // The literal segments of the layout and of the routes.
 const (
-	segAPI    = "api"
-	segFile   = "file"
-	segDash   = "-"
-	segV2     = "v2"
-	segQuery  = "query"
-	segSearch = "search"
-	segKey    = "public-key"
-	segDelete = "delete"
+	segAPI      = "api"
+	segFile     = "file"
+	segDash     = "-"
+	segV2       = "v2"
+	segQuery    = "query"
+	segSearch   = "search"
+	segKey      = "public-key"
+	segDelete   = "delete"
+	segVersions = "versions"
 
 	pathVersion   = "api/version"
 	pathSearch    = "api/-/search"

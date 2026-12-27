@@ -27,6 +27,8 @@ func TestR_VSX_002_And_R_VSX_011_TheRoutesAnswerThroughTheEndpoint(t *testing.T)
 		{http.MethodGet, "api/acme/co!re/1.0.0/file/acme.co!re-1.0.0.vsix", http.StatusBadRequest, "vsx_invalid_name"},
 		{http.MethodGet, "api/acme/core/v1/file/acme.core-v1.vsix", http.StatusBadRequest, "vsx_invalid_version"},
 		{http.MethodGet, "api/acme/core/plan9-x64/1.0.0/file/acme.core-1.0.0@plan9-x64.vsix", http.StatusBadRequest, "vsx_invalid_platform"},
+		{http.MethodGet, "api/acme/core/plan9-x64/versions", http.StatusBadRequest, "vsx_invalid_platform"},
+		{http.MethodGet, "api/acme/core/versions?size=many", http.StatusBadRequest, "malformed_request"},
 		{http.MethodGet, "no/such/path", http.StatusNotFound, "not_found"},
 		{http.MethodDelete, "api/acme/core/1.0.0/file/acme.core-1.0.0.vsix", http.StatusMethodNotAllowed, "method_not_allowed"},
 	} {

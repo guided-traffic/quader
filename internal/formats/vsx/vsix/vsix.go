@@ -137,23 +137,28 @@ func Read(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) (
 // members are the names Read finds a member by; each has one spelling in the archive.
 var members = untrusted.Reserve(PackageMember, ManifestMember)
 
-// open opens the .vsix and refuses one in which an entry could take the place of one of the two members when an editor unpacks it.
+// open opens the .vsix and refuses one unpacksAlike refuses.
 func open(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) (*untrusted.ZipReader, error) {
 	z, err := untrusted.NewZip(ctx, ra, size, l)
 	if err != nil {
 		return nil, err
 	}
+	return z, unpacksAlike(z)
+}
+
+// unpacksAlike refuses an archive in which an entry could take the place of one of the two members when an editor unpacks it.
+func unpacksAlike(z *untrusted.ZipReader) error {
 	if err := z.CheckNames(members); err != nil {
-		return nil, err
+		return err
 	}
 	for _, e := range z.Entries() {
 		for _, name := range e.Names() {
 			if !unpacksAsNamed(name, e.Dir) {
-				return nil, untrusted.Refused(fmt.Sprintf("an editor unpacks the entry %q to a place its name does not say", name))
+				return untrusted.Refused(fmt.Sprintf("an editor unpacks the entry %q to a place its name does not say", name))
 			}
 		}
 	}
-	return z, nil
+	return nil
 }
 
 // unpacksAsNamed reports whether an entry lands where its name says. VS Code and its relatives drop the text "extension" from the front

@@ -30,7 +30,8 @@ import (
 //	                                     the upstream does not list is read from the .vsix
 //	WebResources/<member>, unpkg/<member>
 //	                                  ─▶ the member of the stored .vsix below extension/, read through the untrusted zip reader after
-//	                                     the checks of a download of the .vsix; a .vsix not yet stored is filled first (Q-VSX-53)
+//	                                     the checks of a download of the .vsix; a .vsix not yet stored is filled first (Q-VSX-53). The
+//	                                     replica keeps the directory of a .vsix it read a member of (Q-VSX-16920)
 //
 // VsixSignature and PublicKey are not answered here (Q-VSX-13): Open VSX's REST answers carry them (R-VSX-010).
 
@@ -258,7 +259,7 @@ func (f *Format) readMember(ctx context.Context, rq *formats.Request, it formats
 		return nil, err
 	}
 	defer release()
-	z, err := untrusted.NewZip(ctx, itemReader(ctx, rq, it), it.Size, f.limits())
+	z, err := f.openHeld(ctx, rq, it)
 	if err != nil {
 		return nil, err
 	}
@@ -270,11 +271,17 @@ func (f *Format) readMember(ctx context.Context, rq *formats.Request, it formats
 	return nil, nil
 }
 
-// itemReader reads a stored .vsix by ranges.
-func itemReader(ctx context.Context, rq *formats.Request, it formats.Item) *blockReader {
-	return &blockReader{ctx: ctx, size: it.Size, blocks: map[int64][]byte{}, open: func(ctx context.Context, off, n int64) (io.ReadCloser, error) {
+// openHeld opens a stored .vsix, which it reads by ranges, through the untrusted zip reader within the format's bounds. The replica keeps
+// its directory (Q-VSX-16920), so the next member read of it costs the blocks the member lies in.
+func (f *Format) openHeld(ctx context.Context, rq *formats.Request, it formats.Item) (*untrusted.ZipReader, error) {
+	st, err := portOf(rq.Host.FormatData(ID))
+	if err != nil {
+		return nil, err
+	}
+	ra := &blockReader{ctx: ctx, size: it.Size, blocks: map[int64][]byte{}, open: func(ctx context.Context, off, n int64) (io.ReadCloser, error) {
 		return rq.Host.Items().OpenRange(ctx, it, off, n)
 	}}
+	return vsix.OpenStored(ctx, ra, it.Size, it.Digests.SHA256, f.limits(), st)
 }
 
 // storedVSIX is the stored .vsix of a version and platform, filled first by a remote that has none: the listing, the .sha256 and the
@@ -372,8 +379,8 @@ func writeFile(rq *formats.Request, w http.ResponseWriter, body []byte, etag, me
 	return err
 }
 
-// The blocks a member's read keeps of a stored .vsix: the zip reader reads the directory and every local header in small pieces, each of
-// which would otherwise be a ranged read of the object store.
+// The blocks a read keeps of a stored .vsix while it runs: the zip reader reads the directory, every local header and a member in small
+// pieces, each of which would otherwise be a ranged read of the object store.
 const (
 	readBlock = 256 << 10
 	maxBlocks = 32

@@ -23,6 +23,7 @@ import (
 // and names what the caller may read of it: the versions the delivery rules, the endpoint's view and the minimum release age keep (filter.go).
 //
 //	api/<ns>/<ext>[/<tp>][/<v>]   one version: the newest, the newest pre-release, or the one named
+//	api/<ns>/<ext>[/<tp>]/versions  each version once with the URL of its document, a page of them (Q-VSX-16930)
 //	api/-/query, api/v2/-/query   the versions of one extension the parameters name, a page of them (Q-VSX-55)
 //	api/version                   the version of Open VSX's API the repository answers as
 
@@ -48,38 +49,19 @@ const (
 // the newest marked as a pre-release for pre-release, else the version named. allVersions and versionAlias are of the platform named.
 // A version the delivery rules refuse is refused before the upstream is asked; one the view hides is not there.
 func (f *Format) handleExtension(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	e, ok := extensionOf(rq.Params.Get(paramNS), rq.Params.Get(paramExt))
-	if !ok {
-		return notFound("extension " + short(rq.Params.Get(paramID)))
-	}
 	tp, want := rq.Params.Get(paramPlatform), rq.Params.Get(paramVersion)
 	exact := ""
 	if want != "" && want != aliasLatest && want != aliasPreRelease {
 		exact = want
 	}
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{
-		Package: e.id(), Version: exact, Path: e.document(), Actions: []formats.Action{formats.ActionRead},
-	}); err != nil {
-		return err
-	}
-	if err := formats.Undelivered(rq, e.id(), exact, rules.KindDocument); err != nil {
-		return err
-	}
-	if view := formats.DocumentView(rq); view != nil && !view.Package(e.id()) {
-		return notFound("extension " + e.id())
-	}
-	st, err := portOf(rq.Host.FormatData(ID))
-	if err != nil {
-		return err
-	}
-	l, err := readListed(ctx, rq, st, e)
+	st, l, err := namedExtension(ctx, rq, exact)
 	if err != nil {
 		return err
 	}
 	kept := keptVersions(rq, l.Listed)
 	v, ok := pick(scope(kept, tp), want)
 	if !ok {
-		return l.missing(rq, exact, rules.KindDocument, "version "+short(cmp.Or(want, aliasLatest))+" of "+e.id())
+		return l.missing(rq, exact, rules.KindDocument, "version "+short(cmp.Or(want, aliasLatest))+" of "+l.Folded)
 	}
 	r, err := newRESTRenderer(ctx, rq, st, l, []rows.Version{v})
 	if err != nil {
@@ -87,6 +69,61 @@ func (f *Format) handleExtension(ctx context.Context, rq *formats.Request, w htt
 	}
 	markStatus(w, l)
 	return writeJSON(rq, w, r.object(l.Listed, kept, v, objectOptions{tp: tp, links: true, downloads: true}))
+}
+
+// namedExtension reads the rows of the extension a path names, after its gates: the caller's right to read it, the delivery rules' decision
+// of it and of the version named, "" for none (a refusal), and the endpoint's view (hidden is not there).
+func namedExtension(ctx context.Context, rq *formats.Request, exact string) (Store, listing, error) {
+	e, ok := extensionOf(rq.Params.Get(paramNS), rq.Params.Get(paramExt))
+	if !ok {
+		return nil, listing{}, notFound("extension " + short(rq.Params.Get(paramID)))
+	}
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{
+		Package: e.id(), Version: exact, Path: e.document(), Actions: []formats.Action{formats.ActionRead},
+	}); err != nil {
+		return nil, listing{}, err
+	}
+	if err := formats.Undelivered(rq, e.id(), exact, rules.KindDocument); err != nil {
+		return nil, listing{}, err
+	}
+	if view := formats.DocumentView(rq); view != nil && !view.Package(e.id()) {
+		return nil, listing{}, notFound("extension " + e.id())
+	}
+	st, err := portOf(rq.Host.FormatData(ID))
+	if err != nil {
+		return nil, listing{}, err
+	}
+	l, err := readListed(ctx, rq, st, e)
+	return st, l, err
+}
+
+// handleVersions is GET api/<ns>/<ext>[/<tp>]/versions: the versions the caller's view keeps, of the platform named or of any, each once
+// and newest first, with the URL of its document (R-VSX-010, Q-VSX-16930): a page of size versions from offset, of which totalSize counts
+// all. A platform the extension has no version for has an empty list; an extension of which the view keeps none is not there.
+func (f *Format) handleVersions(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	size, err := bounded(rq.URL.Query(), "size", searchSize, maxQuerySize)
+	if err != nil {
+		return err
+	}
+	offset, err := bounded(rq.URL.Query(), "offset", 0, maxOffset)
+	if err != nil {
+		return err
+	}
+	_, l, err := namedExtension(ctx, rq, "")
+	if err != nil {
+		return err
+	}
+	kept := keptVersions(rq, l.Listed)
+	if len(kept) == 0 {
+		return l.missing(rq, "", rules.KindDocument, "versions of "+l.Folded)
+	}
+	ns, name := spelled(l.Listed)
+	tp := rq.Params.Get(paramPlatform)
+	all := restRenderer{repo: rq.Host.Links(rq).Repository()}.versionLinks(ns, name, tp, scope(kept, tp))
+	markStatus(w, l)
+	return writeJSON(rq, w, restVersions{
+		Offset: offset, TotalSize: len(all), Versions: all[min(offset, len(all)):min(offset+min(size, queryPage), len(all))],
+	})
 }
 
 // pick is the version a path names among versions ordered newest first: the first for none and latest, the first marked as a

@@ -137,7 +137,7 @@ Status: **Built** (VSX-3: every route of the remote declared in [routes.go](../.
 VS Code's form of `latest` (Q-VSX-59); integration `vsxremote` (`routes_test.go`);
 VSX-7: `vscode/control` (R-VSX-023) and the asset route split into a download and a metadata route (Q-VSX-64); VSX-11: the last four of
 the table, `405` with `Allow` at a remote, and every read of the table at a local; integration `vsxlocal`; VSX-12: every route of the
-table at a virtual, `api/-/size-limit` of the kind Admin (Q-VSX-98); integration `vsxvirtual`).
+table at a virtual, `api/-/size-limit` of the kind Admin (Q-VSX-98); integration `vsxvirtual`; GAP-62: the lists of versions).
 
 The routes are Open VSX's own paths below the repository URL (Q-VSX-3), so every tool that takes an Open VSX URL takes `<repo>` as it is:
 
@@ -151,6 +151,7 @@ The routes are Open VSX's own paths below the repository URL (Q-VSX-3), so every
 | `vscode/unpkg/{ns}/{ext}/{v}/{path...}` | `GET` | Metadata | A file inside the `.vsix`, the editor's web resources (R-VSX-008, Q-VSX-64) |
 | `vscode/control` | `GET` | Computed | The control manifest (R-VSX-023) |
 | `api/{ns}/{ext}`, `api/{ns}/{ext}/{v}`, `api/{ns}/{ext}/{tp}`, `api/{ns}/{ext}/{tp}/{v}` | `GET` | Metadata | Open VSX's extension document (R-VSX-010) |
+| `api/{ns}/{ext}/versions`, `api/{ns}/{ext}/{tp}/versions` | `GET` | Metadata | The versions of the extension, each with the URL of its document (R-VSX-010, Q-VSX-16930) |
 | `api/{ns}/{ext}/{v}/file/{name}`, `api/{ns}/{ext}/{tp}/{v}/file/{name}` | `GET` | Download or Metadata | A file of the version (R-VSX-010) |
 | `api/-/search`, `api/-/query`, `api/v2/-/query` | `GET` | Volatile or Metadata | Open VSX's search and query (R-VSX-010) |
 | `api/-/public-key/{id}` | `GET` | Metadata | The upstream's public key, as stored (R-VSX-015) |
@@ -338,7 +339,8 @@ Code's form of `latest`, unit `TestR_VSX_008_VSCodesFormOfTheLatestPathAnswersAs
 [releaseage.go](../../../internal/formats/vsx/releaseage.go), and the route `vsx.gallery.asset` split in two (Q-VSX-64), kit
 `TestR_VSX_001_Conformance` with a content case of each metadata route; VSX-11: a local's answers out of its stored `.vsix`, `serveHeld*` of
 [local.go](../../../internal/formats/vsx/local.go), and the wiki level at every route that hands out a readme, unit
-`TestR_VSX_008_TheReadmeIsReadByWhoReadsTheWiki`, integration `vsxlocal` (`reads_test.go`) and `vsxremote` (`gallery_test.go`)). The
+`TestR_VSX_008_TheReadmeIsReadByWhoReadsTheWiki`, integration `vsxlocal` (`reads_test.go`) and `vsxremote` (`gallery_test.go`); GAP-62: the
+kept zip directory, [stored.go](../../../internal/formats/vsx/vsix/stored.go), unit `TestR_VSX_008_AStoredVSIXsDirectoryIsReadOnce`). The
 malware gate and the vulnerability block of the `.vsix` asset
 and of a web resource are the file route's (VSX-6, integration `vsxremote`, `advisory_test.go` and `malware_test.go`).
 
@@ -361,7 +363,8 @@ and of a web resource are the file route's (VSX-6, integration `vsxremote`, `adv
 - `vscode/unpkg/{ns}/{ext}/{v}/{path...}` answers the member `{path}` of the stored `.vsix`, which begins with `extension/` as the paths of
   VS Code's web extensions do (Q-VSX-53), read through the untrusted zip reader, at most 16 MiB, with the type of its extension; a member
   that is not there or lies outside `extension/` is `404`; a version not yet stored is filled first, and a member is read only from a
-  `.vsix` whose stored check holds.
+  `.vsix` whose stored check holds. Each replica keeps the zip directories of the archives read last, so the next member of a `.vsix` costs
+  the reading of that member alone (Q-VSX-16920).
 - **A version's readme is the repository's wiki** (R-AUTHZ-034, Q-VSX-73, Q-VSX-86). A caller who reads the artifacts and not the wiki
   gets no readme anywhere: no answer of the gallery or of Open VSX's API lists it, `Content.Details` and the `readme` below `file/` are
   `404`, and so is the readme's member through `unpkg` and `WebResources`. The changelog, the licence and the icon stay artifacts, and the
@@ -407,7 +410,8 @@ Status: **Built** (VSX-5: the extension's documents and the queries of [restquer
 search of [restsearch.go](../../../internal/formats/vsx/restsearch.go), the shapes of [restrender.go](../../../internal/formats/vsx/restrender.go),
 the version's documents below `file/` of [restapi.go](../../../internal/formats/vsx/restapi.go); unit `TestR_VSX_010_*`, kit
 `TestR_VSX_001_Conformance`, integration `vsxremote` (`rest_test.go`); ovsx 1.5.0 run once against the stack, 2026-12-21 [V-run]; VSX-7:
-the release age in every answer, `versionFilter` of [filter.go](../../../internal/formats/vsx/filter.go)).
+the release age in every answer, `versionFilter` of [filter.go](../../../internal/formats/vsx/filter.go); GAP-62: the list of versions,
+`handleVersions` of restquery.go).
 
 The REST reads Theia and `ovsx get` send [V-doc, V-run], and that a remote of another Quader reads (R-VSX-012), each answered from the rows
 after the remote read the extension through its engine, through the caller's view (delivery, exposure, VSX-7's filter):
@@ -433,6 +437,9 @@ flowchart LR
 - `files`: `download` and `manifest` always (the manifest read from the `.vsix` where the upstream lists none, R-VSX-008), `sha256` and
   `signature` with `publicKey` where the upstream lists them, `readme`, `changelog`, `license`, `icon` and `vsixmanifest` where the
   upstream lists them (Q-VSX-52), each below `file/` under Quader's name of it (Q-VSX-57).
+- `api/{ns}/{ext}[/{tp}]/versions`: `offset`, `totalSize` and `versions`, each version the view keeps once, newest first, to the URL of its
+  document (of the platform named, or of any); `size` (default 18, at most 1,000, a page of at most 100) and `offset` as in the queries. An
+  extension without a kept version answers as its document does; a platform it has no version for is an empty list (Q-VSX-16930).
 - `api/v2/-/query` and `api/-/query` with `extensionId` or `namespaceName` and `extensionName` (which `extensionId` must not contradict),
   `extensionUuid` (resolved as R-VSX-009 resolves one), `namespaceUuid`, `extensionVersion`, `targetPlatform`, `includeAllVersions`
   (`true`, `false`, `links` of v2, `links` its default; a boolean of v1, `false` its default), `size` (default 100, at most 1,000, a page
@@ -453,8 +460,8 @@ flowchart LR
   `v1.5.0-ef.1` with its size bounds and its trusted-publishing audience [V-live]). It is a constant answer (`Route.Constant`,
   [repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-723): the same bytes for every repository name and every caller,
   before any lookup and with no credential read, so it names no size bound and no audience (Q-VSX-110).
-- Not served: `api/{ns}/{ext}/versions`, `api/{ns}/{ext}/version-references`, `api/{ns}` and the other routes of Open VSX's API outside
-  R-VSX-002's table (H-4547).
+- Not served: `api/{ns}/{ext}/version-references`, `api/{ns}` and the other routes of Open VSX's API outside R-VSX-002's table; no client
+  of R-VSX-004 is known to ask them.
 
 Acceptance criteria:
 
@@ -1233,7 +1240,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-AI-018
 
 Status: **Built in part** (2026-12-21, package VSX-9): the view of [view.go](../../../internal/formats/vsx/view.go) with the readme and
-the icon read out of the stored `.vsix` (Q-VSX-72), the block of
+the icon read out of the stored `.vsix` (Q-VSX-72, its directory kept, Q-VSX-16920), the block of
 [vsx-extension.ts](../../../web/src/app/views/packages/vsx-extension.ts) with each platform's signature (Q-VSX-78), the members'
 decisions and the acts of [vsx-block-act.ts](../../../web/src/app/features/packages/vsx-block-act.ts) (Q-VSX-77), the deprecation's
 banner (Q-VSX-74), the title by the format's singular (Q-UI-2513 of [api-and-ui.md](../api-and-ui.md)); unit
@@ -2180,7 +2187,7 @@ serves them from the `.vsix`.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The member at the path asked, which begins with `extension/`, read from the stored `.vsix` through the untrusted zip reader, at most 16 MiB; a version not stored is filled first (chosen) | The bytes are those the fill checked; no second copy | The zip's directory is read at each request (H-4541) |
+| (a) The member at the path asked, which begins with `extension/`, read from the stored `.vsix` through the untrusted zip reader, at most 16 MiB; a version not stored is filled first (chosen) | The bytes are those the fill checked; no second copy | The zip's directory is read before the member; Q-VSX-16920 keeps it |
 | (b) The members unpacked at the fill and stored as items | One read per file | A copy of every web extension; many small items |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-008. Built: `serveMember` and `readMember` of
@@ -2732,7 +2739,7 @@ Context: a remote passes on the files its upstream made of a `.vsix`; a local ha
 
 | Option | For | Against |
 |---|---|---|
-| (a) `Content.Details` and its like answer the member `extension.vsixmanifest` names for the type, the two manifests by their fixed names, read from the stored `.vsix` once its item's checks hold (chosen) | What vsce packed is what the editor shows; a file the malware gate refuses gives no document; nothing stored twice | A zip directory read per document (H-4541) |
+| (a) `Content.Details` and its like answer the member `extension.vsixmanifest` names for the type, the two manifests by their fixed names, read from the stored `.vsix` once its item's checks hold (chosen) | What vsce packed is what the editor shows; a file the malware gate refuses gives no document; nothing stored twice | A member read per document; the zip directory is kept (Q-VSX-16920) |
 | (b) Unpack the documents at the publish into items of their own | A plain read | Items no client asked for, in the quota, the trash and every copy |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-008, R-VSX-030. Built: `serveHeldDocument` of
@@ -3362,6 +3369,48 @@ Context: a remote whose keys do not fit its registry passes a test that asks onl
 [probe_hint.go](../../../internal/formats/vsx/probe_hint.go). Tested by
 `TestR_VSX_017_TheSigningKeyStageHoldsTheRegistrysKeyToTheUpstreamKeys` (unit).
 
+### Q-VSX-16920 · A replica keeps the zip directories of the `.vsix` files read last
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-62) — selected from the options below; it stands until the owner
+objects.
+
+Context: a web resource, a local version's document and an extension's page each read members of a stored `.vsix`. Each read the zip
+directory and the header of every file again, for an archive of many small files almost the whole archive.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The checked directory in a registered cache of the replica, by the SHA-256 of the `.vsix` (chosen)** | The next member costs one ranged read; a digest's directory never changes, so nothing is invalidated; the memory guard counts it | Each replica reads it once; requests that open an archive at the same time each read it |
+| (b) The directory in PostgreSQL, written at the fill | One reading for all replicas | A row of up to megabytes per `.vsix`, most of which no browser asks for |
+| (c) The members unpacked at the fill | Plain reads | Refused in Q-VSX-53 |
+
+**Choice:** (a): at most 16 MiB on a replica, each directory for at most an hour after it was read. Every request still passes the item's
+checks and the delivery rules; the cache decides nothing. A member's bytes are held to the checksum the directory names.
+
+**Applied in the spec:** R-VSX-008, R-VSX-025, [architecture.md](../architecture.md) R-ARCH-018's list. Code: `ZipDirectory` of
+[zipkept.go](../../../internal/formats/untrusted/zipkept.go), `OpenStored` of [stored.go](../../../internal/formats/vsx/vsix/stored.go),
+`vsx_zip_directories` of [directories.go](../../../internal/formatdata/vsx/directories.go). Tested by
+`TestR_VSX_008_AStoredVSIXsDirectoryIsReadOnce` (unit).
+
+### Q-VSX-16930 · The list of an extension's versions is a page of the kept versions, without aliases
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-62) — selected from the options below; it stands until the owner
+objects.
+
+Context: `ovsx get -v <range>` asks `api/{ns}/{ext}/versions` where no key of `allVersions` satisfies the range [V-doc]. The shape is Open
+VSX's `VersionsJson` as known when this was built [I]; it was not compared with an answer of open-vsx.org.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) From the rows, through the caller's view, each version once with its document's URL, in pages (chosen)** | No request of its own to the upstream; hides what every other answer hides | A caller that wants all of a long list asks for several pages |
+| (b) Passed through to the upstream | The upstream's own answer | Names versions the rules hold back, with the upstream's URLs; a local has no upstream |
+| (c) With `latest` and `pre-release`, as `allVersions` has them | One shape for both | `totalSize` would count names that are no versions |
+
+**Choice:** (a). An extension of which the view keeps nothing answers as its document does, with the refusal's reason.
+
+**Applied in the spec:** R-VSX-002, R-VSX-010. Code: `handleVersions` of [restquery.go](../../../internal/formats/vsx/restquery.go),
+`restVersions` of [restrender.go](../../../internal/formats/vsx/restrender.go). Tested by
+`TestR_VSX_010_TheVersionsOfAnExtensionAreListedFromTheRows` (unit), the kit, `vsxremote` and `vsxlocal`.
+
 ## What this does not cover
 
 ### H-4430 · VS Code itself is not served
@@ -3491,20 +3540,6 @@ Component: the IDs (R-VSX-009). Subject: an editor that installed an extension f
 another that never read it. **Live** there: the UUID is no row, so it is asked the upstream as a foreign one, which knows no Quader UUID;
 the empty answer is kept for the metadata period and the UUID left out. VS Code then asks by name for the extensions its UUIDs did not
 find [V-doc] (`extensionGalleryService.ts` of 1.151.1), so the update is found; an editor that does not would miss it.
-
-### H-4541 · A web resource reads the stored `.vsix`'s directory each time
-
-Component: `unpkg` (R-VSX-008, Q-VSX-53). Subject: a web extension's files, read by VS Code for the Web one request each. **Live**: each
-request opens the stored `.vsix`, reads its zip directory in ranged reads of 256 KiB and then the member; nothing of the directory is kept
-between requests, so a web extension of many files reads its directory as often.
-
-### H-4547 · Open VSX's API beyond the read routes is not served
-
-Component: R-VSX-010. Subject: `api/{ns}/{ext}/versions`, `api/{ns}/{ext}/version-references`, `api/{ns}` (a namespace's document) and
-the other routes of Open VSX 1.5.0 outside R-VSX-002's table. **Live**, and reached by one client: `ovsx get -v <range>` asks
-`api/{ns}/{ext}/versions` when no key of `allVersions` satisfies the range [V-doc] (`registry.ts`); the answer is `404` and ovsx says
-"The resource does not exist." where Open VSX would say that no version matches. `allVersions` lists every version the view keeps, so a
-range that names a kept version never reaches the route.
 
 ### H-4548 · A REST query of a namespace is refused
 

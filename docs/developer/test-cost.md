@@ -7944,3 +7944,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/bastion/server` | a second Bastion in the test of its connection cap | 0.02 s | none | none measurable |
 
 No integration, client or end-to-end case. With 25 formats nothing grows: no format has a part in it.
+
+## 397. What the kept zip directories, the list of versions and the paced mirror pass add (GAP-62, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted`, `internal/formats/vsx`, `internal/formatdata/vsx` | six cases of the kept directory: the ranged reads of a second member, the checksum, the bounds, the page | 0.03 s | archives built in the test, a few KB | none measurable |
+| Unit, `internal/formats/vsx`, `internal/formats/all` | the list of versions over rows, its cases in the kit and the route tables | under 0.01 s | rows in memory | none measurable |
+| Unit, `internal/mirror`, `internal/mirror/quota`, `internal/proxy`, `internal/proxy/upstream`, `test/stubkit` | ten cases of the pacing at a fixed clock and of the headers | 0.01 s | none; one document of two bytes | none measurable |
+| Integration, `mirror` | `TestR_REPO_054_APassWaitsUntilALimitThatIsAlmostUsedUpIsRenewed`; a row of the fenced writes | 4.8 s, 3 of them the wait | 10 tarballs of a few hundred bytes | 5 s in the leg `integration` |
+| Integration, `vsxremote`, `vsxlocal` | three lists of versions and two refused requests in cases that stood | under 0.1 s | none more | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the pacing and the kept directory are tested once.

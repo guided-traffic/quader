@@ -26,6 +26,8 @@ const (
 	routeExtensionVersion = "vsx.extension.version"
 	routeExtensionTarget  = "vsx.extension.platform"
 	routeTargetVersion    = "vsx.extension.platform.version"
+	routeVersions         = "vsx.extension.versions"
+	routeTargetVersions   = "vsx.extension.platform.versions"
 	routeFile             = "vsx.file.get"
 	routeTargetFile       = "vsx.file.platform.get"
 	routeFileDocument     = "vsx.file.document"
@@ -102,6 +104,8 @@ const (
 	resExtensionVersion
 	resExtensionTarget
 	resTargetVersion
+	resVersions
+	resTargetVersions
 	resFile
 	resTargetFile
 	resFileDocument
@@ -182,13 +186,16 @@ func refuse(p formats.Params, part string, holds bool) {
 }
 
 // parseExtension reads what follows api/: <ns>/<ext>, then a version or a platform, then file/<name>. A segment alone is a platform where
-// Open VSX knows it and a version otherwise; before file/ it is a version; of two, the first is a platform.
+// Open VSX knows it, the list of the versions for versions and a version otherwise; before file/ it is a version; of two, the first is a
+// platform.
 func parseExtension(tail []string) (resource, formats.Params) {
 	p := extensionParams(tail[0], tail[1])
 	tail = tail[2:]
 	switch {
 	case len(tail) == 0:
 		return resExtension, p
+	case len(tail) == 1 && tail[0] == segVersions:
+		return resVersions, p
 	case len(tail) == 1 && platform.Known(tail[0]):
 		p[paramPlatform] = tail[0]
 		return resExtensionTarget, p
@@ -197,8 +204,12 @@ func parseExtension(tail []string) (resource, formats.Params) {
 		refuse(p, refusedVersion, versionSegment(tail[0]))
 		return fileOrDocument(tail[1:], p, resExtensionVersion, resFile, resFileDocument)
 	}
-	p[paramPlatform], p[paramVersion] = tail[0], tail[1]
+	p[paramPlatform] = tail[0]
 	refuse(p, refusedPlatform, platform.Known(tail[0]))
+	if len(tail) == 2 && tail[1] == segVersions {
+		return resTargetVersions, p
+	}
+	p[paramVersion] = tail[1]
 	refuse(p, refusedVersion, versionSegment(tail[1]))
 	return fileOrDocument(tail[2:], p, resTargetVersion, resTargetFile, resTargetDocument)
 }
@@ -351,6 +362,9 @@ func (f *Format) buildRoutes() []formats.Route {
 			exBase+"/"+exTP),
 		route(routeTargetVersion, http.MethodGet, ext+"/{platform}/{version}", formats.Metadata, resTargetVersion, f.handleExtension,
 			exBase+"/"+exTP+"/"+exV),
+		route(routeVersions, http.MethodGet, ext+"/"+segVersions, formats.Metadata, resVersions, f.handleVersions, exBase+"/"+segVersions),
+		route(routeTargetVersions, http.MethodGet, ext+"/{platform}/"+segVersions, formats.Metadata, resTargetVersions, f.handleVersions,
+			exBase+"/"+exTP+"/"+segVersions),
 		route(routeFile, http.MethodGet, ext+"/{version}/file/{name...}", formats.Download, resFile, f.handleFile,
 			exBase+"/"+exV+"/file/"+exNS+"."+exExt+"-"+exV+".vsix"),
 		route(routeTargetFile, http.MethodGet, ext+"/{platform}/{version}/file/{name...}", formats.Download, resTargetFile, f.handleFile,

@@ -445,7 +445,7 @@ func TestR_VSX_014_AMemberHasOneSpellingInTheArchive(t *testing.T) {
 		case !c.refused && (err != nil || info.Package.Publisher != "acme"):
 			t.Errorf("%s: %v (publisher %q), want read", c.name, err, info.Package.Publisher)
 		}
-		if _, err := ReadAssets(context.Background(), archive, archive.Size(), untrusted.DefaultLimits(), nil); untrusted.IsRefused(err) != c.refused {
+		if _, err := readAssets(archive, nil); untrusted.IsRefused(err) != c.refused {
 			t.Errorf("%s: ReadAssets answers %v", c.name, err)
 		}
 	}

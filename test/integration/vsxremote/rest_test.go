@@ -5,6 +5,7 @@ package vsxremote
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -166,6 +167,39 @@ func TestR_VSX_010_TheRESTAPIAnswersAsTheiaAndOvsxAsk(t *testing.T) {
 		e.rest(remote, "api/version", &version)
 		if version.Version != "1.5.0" {
 			t.Errorf("api/version %+v", version)
+		}
+	})
+
+	t.Run("the list of the versions: each once, of a platform, a page, and its links open", func(t *testing.T) {
+		e := e.at(t)
+		type list struct {
+			Offset    int               `json:"offset"`
+			TotalSize int               `json:"totalSize"`
+			Versions  map[string]string `json:"versions"`
+		}
+		before := e.stub.Counts().Total()
+		for p, want := range map[string]struct {
+			total    int
+			versions []string
+		}{
+			"api/acme/hello/versions":                 {2, []string{"1.0.0", "1.1.0"}},
+			"api/acme/hello/linux-x64/versions":       {1, []string{"1.1.0"}},
+			"api/acme/hello/versions?size=1&offset=1": {2, []string{"1.0.0"}},
+		} {
+			var l list
+			e.rest(remote, p, &l)
+			if got := slices.Sorted(maps.Keys(l.Versions)); l.TotalSize != want.total || !slices.Equal(got, want.versions) {
+				t.Errorf("%s: %+v, want %+v", p, l, want)
+			}
+			for v, link := range l.Versions {
+				var o restObject
+				if e.rest(remote, e.below(remote, link), &o); o.Version != v {
+					t.Errorf("%s: the link of %s opens %s", p, v, o.Version)
+				}
+			}
+		}
+		if n := e.stub.Counts().Total() - before; n != 0 {
+			t.Errorf("the lists asked the upstream %d times, want none: the rows answer them", n)
 		}
 	})
 

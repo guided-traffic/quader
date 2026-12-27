@@ -160,7 +160,11 @@ func (f *Format) readAsset(ctx context.Context, rq *formats.Request, it formats.
 		return nil, err
 	}
 	defer release()
-	as, err := vsix.ReadAssets(ctx, itemReader(ctx, rq, it), it.Size, f.limits(), map[string]int64{asset: vsix.MaxMember})
+	z, err := f.openHeld(ctx, rq, it)
+	if err != nil {
+		return nil, err
+	}
+	as, err := vsix.ReadAssets(z, f.limits(), map[string]int64{asset: vsix.MaxMember})
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +182,11 @@ func (f *Format) readmeMember(ctx context.Context, rq *formats.Request, it forma
 	if inRoot && (name == "readme" || strings.HasPrefix(name, "readme.")) {
 		return true, nil
 	}
-	as, err := vsix.ReadAssets(ctx, itemReader(ctx, rq, it), it.Size, f.limits(), map[string]int64{vsix.AssetDetails: 0})
+	z, err := f.openHeld(ctx, rq, it)
+	var as map[string]vsix.Asset
+	if err == nil {
+		as, err = vsix.ReadAssets(z, f.limits(), map[string]int64{vsix.AssetDetails: 0})
+	}
 	switch {
 	case err != nil && (untrusted.IsRefused(err) || untrusted.IsTooLarge(err)):
 		return true, nil // which member is the readme cannot be told, so none is answered

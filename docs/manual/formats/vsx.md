@@ -161,14 +161,15 @@ ovsx get redhat.vscode-yaml -v 1.18.0 -r "$R/"        # a pinned one
 ovsx get redhat.vscode-yaml -t linux-x64 -r "$R/"     # one target platform
 ```
 
-Neither `ovsx get` nor Theia sends a token.
+`ovsx get` and Theia send no token.
 
 | Request | Answer |
 |---|---|
 | `api/<namespace>/<name>` | the newest version |
 | `api/<namespace>/<name>/<version>`, `…/latest`, `…/pre-release` | that version |
-| `api/v2/-/query?extensionId=<namespace>.<name>` | the extension's versions, at most 100 a page |
-| `api/-/search?query=<text>` | a remote asks Open VSX; a local searches its own |
+| `api/<namespace>/<name>/versions` | its versions' addresses |
+| `api/v2/-/query?extensionId=<namespace>.<name>` | its versions, at most 100 a page |
+| `api/-/search?query=<text>` | a remote asks Open VSX, a local itself |
 
 ## Block a publisher or an extension
 

@@ -285,6 +285,59 @@ func TestR_VSX_010_TheDocumentsAndQueriesAnswerFromTheRows(t *testing.T) {
 	}
 }
 
+// restVersionsWire is a list of versions as a client decodes it.
+type restVersionsWire struct {
+	Offset, TotalSize int
+	Versions          json.RawMessage
+}
+
+// TestR_VSX_010_TheVersionsOfAnExtensionAreListedFromTheRows: api/<ns>/<ext>/versions lists each version once, newest first, with the URL
+// of its document, and no alias; of a platform, those the platform has, below it; a page of size versions from offset; it reads
+// no other document of the upstream than the extension's document reads. Unit, in memory, four versions.
+func TestR_VSX_010_TheVersionsOfAnExtensionAreListedFromTheRows(t *testing.T) {
+	up := kitSearching(kitKept, kitRefused)
+	h := galleryHost(t, up)
+	restDecode(t, h, "api/kit/core", &restWire{})
+	document := up.Asked()
+	list := func(path string, offset, total int, want ...string) {
+		t.Helper()
+		var p restVersionsWire
+		restDecode(t, h, path, &p)
+		if got := keysOf(t, p.Versions); p.Offset != offset || p.TotalSize != total || !slices.Equal(got, want) {
+			t.Errorf("%s: offset %d, totalSize %d, versions %v, want %d, %d, %v", path, p.Offset, p.TotalSize, got, offset, total, want)
+		}
+	}
+	list("api/Kit/Core/versions", 0, 2, kitRefused, kitKept)
+	list("api/kit/core/linux-x64/versions", 0, 2, kitRefused, kitKept)
+	list("api/kit/core/versions?size=1", 0, 2, kitRefused)
+	list("api/kit/core/versions?size=1&offset=1", 1, 2, kitKept)
+	list("api/kit/core/versions?offset=2147483647", math.MaxInt32, 2)
+	list("api/kit/core/versions?size=0", 0, 2)
+	list("api/kit/core/win32-x64/versions", 0, 0) // a platform the extension has no version for lists none
+	var p struct{ Versions map[string]string }
+	restDecode(t, h, "api/kit/core/linux-x64/versions", &p)
+	if got := p.Versions[kitKept]; !strings.HasSuffix(got, "/api/kit/core/linux-x64/"+kitKept) {
+		t.Errorf("the URL of the platform's version is %q", got)
+	}
+	for _, asked := range up.Asked() {
+		if !slices.Contains(document, asked) {
+			t.Errorf("a list reads %q, which the extension's document does not", asked)
+		}
+	}
+	if resp := restGet(t, h, "api/kit/absent/versions"); resp.Code != http.StatusNotFound {
+		t.Errorf("an extension the upstream does not have: %d", resp.Code)
+	}
+	for _, q := range []string{"size=-1", "offset=-1", "size=x", "offset=2147483648"} {
+		if resp := restGet(t, h, "api/kit/core/versions?"+q); resp.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d, want 400", q, resp.Code)
+		}
+	}
+	resp := restGet(t, h, "api/kit/core/versions")
+	if again := restGet(t, h, "api/kit/core/versions", "If-None-Match", resp.Header().Get("ETag")); again.Code != http.StatusNotModified {
+		t.Errorf("If-None-Match answered %d", again.Code)
+	}
+}
+
 // TestR_VSX_010_ASearchIsPassedToTheUpstreamAndRenderedFromTheRows passes a search's text, category, platform, page and sort to the
 // upstream without asking it for versions, renders its hits from the rows and leaves out a hit the upstream does not have; a remote
 // that may not ask finds nothing, and a parameter Open VSX refuses is refused before the upstream is asked.

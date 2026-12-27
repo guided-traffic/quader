@@ -615,7 +615,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: go data port: %w", err)
 	}
-	recorded, err := recordedPorts(db, rec, blobs, queue, sig)
+	recorded, err := recordedPorts(db, rec, blobs, queue, sig, caches)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -676,7 +676,7 @@ func keyedPorts(db meta.Runner, rec audit.Recorder, queue nugetdata.Jobs, custod
 
 // recordedPorts are the data ports that need the database and the audit recorder, the blob store for what a remote stored, and the
 // signature store's bounds and wake-ups for a key a remote stores.
-func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, sig signaturePorts) (map[formats.ID]any, error) {
+func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, sig signaturePorts, caches *cache.Registry) (map[formats.ID]any, error) {
 	actor := func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) }
 	// A deployed file is recorded as package.published in its transaction (formats/maven.md R-MVN-006).
 	maven, err := mavendata.New(mavendata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor})
@@ -731,7 +731,7 @@ func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue 
 	// signatures that waited for it due again (Q-VSX-70). A publish is recorded as package.published in its transaction (R-VSX-028).
 	vsx, err := vsxdata.New(vsxdata.Options{
 		DB: db, Blobs: vsxBlobs(blobs), Ranges: vsxRanges(blobs), Signatures: sigstore.New(sig.storeOptions(db)), Recorder: rec,
-		Source: caller.SourceFrom, Actor: actor,
+		Source: caller.SourceFrom, Actor: actor, Caches: caches,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("formats: vsx data port: %w", err)

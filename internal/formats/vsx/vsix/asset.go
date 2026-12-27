@@ -1,7 +1,6 @@
 package vsix
 
 import (
-	"context"
 	"io"
 	"strings"
 
@@ -30,15 +29,14 @@ type Asset struct {
 	Cut bool
 }
 
-// ReadAssets opens the .vsix in ra, size bytes long, within l and reads, for each asset type of want, the member its manifest names: the
-// first want[type] bytes of it, Cut where it is longer, and only its name for a bound of 0. A type is absent from the answer where the
+// ReadAssets reads out of the .vsix that z opened (OpenStored), for each asset type of want, the member its manifest names: the first
+// want[type] bytes of it, Cut where it is longer, and only its name for a bound of 0. A type is absent from the answer where the
 // manifest names no such asset, and where the member it names is absent, a folder, or larger than MaxMember. An archive Read
-// refuses and a manifest that does not read are untrusted's TooLarge or Refused, as Read answers them; the end of ctx and a failure of the
-// source pass through. Nothing but the directory, the manifest and those members is read, so that a page reads a readme by a few ranged
+// refuses and a manifest that does not read are untrusted's TooLarge or Refused, as Read answers them; the end of the reader's context and
+// a failure of its source pass through. Nothing but the manifest and those members is read, so that a page reads a readme by a few ranged
 // reads of a large .vsix.
-func ReadAssets(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits, want map[string]int64) (map[string]Asset, error) {
-	z, err := open(ctx, ra, size, l)
-	if err != nil {
+func ReadAssets(z *untrusted.ZipReader, l untrusted.Limits, want map[string]int64) (map[string]Asset, error) {
+	if err := unpacksAlike(z); err != nil {
 		return nil, err
 	}
 	man, err := member(z, ManifestMember, MaxMember)

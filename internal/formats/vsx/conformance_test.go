@@ -238,6 +238,8 @@ func localContent() []formattest.ContentCase {
 		serves("control manifest", "vscode/control"),
 		serves("document", e.document()),
 		serves("version's document", e.document()+"/"+kitKept),
+		serves("list of versions", e.document()+"/versions"),
+		serves("list of a platform's versions", e.document()+"/linux-x64/versions"),
 		serves("search", "api/-/search?query=kit"),
 		serves("query", "api/v2/-/query?extensionId=kit.core&includeAllVersions=true"),
 		whole(".vsix", universal.VSIXPath()),
@@ -325,9 +327,9 @@ func assetPath(s vsxtest.Spec, asset string) string {
 	return "vscode/asset/" + s.Namespace + "/" + s.Name + "/" + s.Version + "/" + asset
 }
 
-// kitLists are the documents that list the kit's extension's versions: the gallery's latest, the extension's document and the query.
+// kitLists are the documents that list the kit's extension's versions: the gallery's latest, the extension's document, its versions and the query.
 var kitLists = []string{
-	"vscode/gallery/kit/core/latest", "api/kit/core", "api/-/query?extensionId=kit.core",
+	"vscode/gallery/kit/core/latest", "api/kit/core", "api/kit/core/versions", "api/-/query?extensionId=kit.core",
 	"api/v2/-/query?extensionId=kit.core&includeAllVersions=true",
 }
 
@@ -392,7 +394,10 @@ func conformance() formattest.Fixture {
 			{Name: "the latest version's document", Path: e.document() + "/latest", Remote: remote, Seed: storedUpstream(up)},
 			{Name: "a platform's document", Path: e.document() + "/linux-x64", Remote: remote, Seed: storedUpstream(up)},
 			{Name: "a platform's version document", Path: e.document() + "/linux-x64/" + kitKept, Remote: remote, Seed: storedUpstream(up)},
+			{Name: "an extension's versions", Path: e.document() + "/versions", Remote: remote, Seed: storedUpstream(up)},
+			{Name: "a platform's versions", Path: e.document() + "/linux-x64/versions", Remote: remote, Seed: storedUpstream(up)},
 			refuses("the document of an extension the upstream does not have", "api/kit/absent"),
+			refuses("the versions of an extension the upstream does not have", "api/kit/absent/versions"),
 			refuses("the document of a version the upstream does not have", e.document()+"/9.9.9"),
 			refuses("the pre-release of an extension that has none", e.document()+"/pre-release"),
 			{Name: "a remote's stored .vsix", Path: universal.VSIXPath(), Remote: remote, Seed: filledVSIX(universal)},

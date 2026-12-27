@@ -15,7 +15,9 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/tables"
+	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/formats/vsx/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -61,6 +63,8 @@ type Options struct {
 	// its principal's ID.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
+	// Caches is the replica's cache registry, which the zip directories of stored .vsix files are kept in; nil keeps none.
+	Caches *cache.Registry
 }
 
 // KeyRechecker makes due again, in tx, the no_key signatures of openvsx-ed25519 a remote attaches whose .vsix names the key, and wakes
@@ -70,14 +74,17 @@ type KeyRechecker interface {
 }
 
 // Store implements the data port of the format.
-type Store struct{ o Options }
+type Store struct {
+	o           Options
+	directories *cache.Cache[string, *untrusted.ZipDirectory] // nil without a registry
+}
 
 // New creates the store.
 func New(o Options) (*Store, error) {
 	if o.DB == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "vsx: the data port needs a database")
 	}
-	return &Store{o: o}, nil
+	return &Store{o: o, directories: newDirectories(o.Caches)}, nil
 }
 
 var errForeignTx = errors.New("vsx: the transaction is not one of internal/meta/postgres")

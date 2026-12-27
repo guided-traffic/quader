@@ -43,6 +43,8 @@ type twin struct {
 	// published are the publishes and copies recorded in the audit log, malicious the extensions a scan found malicious.
 	published []rows.Published
 	malicious []string
+	// directories are the zip directories kept of stored .vsix files, by digest.
+	directories map[string]*untrusted.ZipDirectory
 }
 
 var _ Store = (*twin)(nil)
@@ -51,8 +53,21 @@ func newTwin() *twin {
 	return &twin{
 		extensions: map[string]rows.Extension{}, versions: map[string]rows.Version{}, files: map[string]rows.File{},
 		documents: map[string][]byte{}, mapped: map[string]bool{}, stored: map[string][]string{}, assets: map[string]map[string]rows.Asset{},
-		trashed: map[string]bool{}, sums: map[string][32]byte{},
+		trashed: map[string]bool{}, sums: map[string][32]byte{}, directories: map[string]*untrusted.ZipDirectory{},
 	}
+}
+
+func (t *twin) Directory(sha256 []byte) (*untrusted.ZipDirectory, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	d, ok := t.directories[string(sha256)]
+	return d, ok
+}
+
+func (t *twin) KeepDirectory(sha256 []byte, d *untrusted.ZipDirectory) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.directories[string(sha256)] = d
 }
 
 func repoKey(repoID int64, parts ...string) string {

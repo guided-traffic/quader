@@ -51,6 +51,7 @@ type ZipEntry struct {
 	Dir bool
 
 	index   int
+	local   int64  // where its local header begins
 	unicode string // the name of its Info-ZIP Unicode Path field, "" where it has none or Name
 }
 
@@ -74,7 +75,8 @@ func (e ZipEntry) Names() []string {
 type ZipReader struct {
 	ctx     context.Context
 	l       Limits
-	zr      *zip.Reader
+	zr      *zip.Reader   // nil for a reader over a kept directory
+	kept    *ZipDirectory // the directory the reader was opened from (ZipDirectory.Open), nil where it read the archive's own
 	src     *sourceAt
 	entries []ZipEntry
 	read    int64
@@ -184,7 +186,7 @@ func openZip(ctx context.Context, src *sourceAt, size int64, l Limits) (*ZipRead
 		}
 		e := ZipEntry{
 			Name: f.Name, Size: int64(f.UncompressedSize64), CompressedSize: int64(f.CompressedSize64),
-			Dir: strings.HasSuffix(f.Name, "/"), index: i, unicode: recs[i].unicode,
+			Dir: strings.HasSuffix(f.Name, "/"), index: i, local: recs[i].local, unicode: recs[i].unicode,
 		}
 		if !e.Dir {
 			contribution := e.Size
@@ -241,7 +243,7 @@ func (z *ZipReader) CheckEntry(e ZipEntry, max int64) error {
 
 // declared resolves e against the archive's own declaration and the bound that applies to it.
 func (z *ZipReader) declared(e ZipEntry, max int64) (ZipEntry, int64, error) {
-	if e.index < 0 || e.index >= len(z.zr.File) || z.entries[e.index].Name != e.Name {
+	if e.index < 0 || e.index >= len(z.entries) || z.entries[e.index].Name != e.Name {
 		return e, 0, Refused("the entry is not one of this archive")
 	}
 	e = z.entries[e.index] // the declaration of the archive, not the caller's copy
@@ -252,6 +254,14 @@ func (z *ZipReader) declared(e ZipEntry, max int64) (ZipEntry, int64, error) {
 		max = z.l.ManifestEntryBytes
 	}
 	return e, max, nil
+}
+
+// open opens the content of an entry of the archive.
+func (z *ZipReader) open(e ZipEntry) (io.ReadCloser, error) {
+	if z.kept != nil {
+		return z.kept.open(z.src, e)
+	}
+	return z.zr.File[e.index].Open()
 }
 
 func checkSize(e ZipEntry, max int64) error {
@@ -301,7 +311,7 @@ func (z *ZipReader) ReadEntry(e ZipEntry, max int64) ([]byte, error) {
 	if err := z.ctx.Err(); err != nil {
 		return nil, err
 	}
-	rc, err := z.zr.File[e.index].Open()
+	rc, err := z.open(e)
 	if err != nil {
 		return nil, z.src.failure(Refused("the entry cannot be opened", errs.WithCause(err)))
 	}
@@ -342,7 +352,7 @@ func (z *ZipReader) StreamEntry(e ZipEntry, max int64, dst io.Writer) (int64, er
 	if err := z.ctx.Err(); err != nil {
 		return 0, err
 	}
-	rc, err := z.zr.File[e.index].Open()
+	rc, err := z.open(e)
 	if err != nil {
 		return 0, z.src.failure(Refused("the entry cannot be opened", errs.WithCause(err)))
 	}
@@ -386,7 +396,7 @@ func (z *ZipReader) OpenEntry(e ZipEntry, max int64) (io.ReadCloser, error) {
 	if err := z.ctx.Err(); err != nil {
 		return nil, err
 	}
-	rc, err := z.zr.File[e.index].Open()
+	rc, err := z.open(e)
 	if err != nil {
 		return nil, z.src.failure(Refused("the entry cannot be opened", errs.WithCause(err)))
 	}

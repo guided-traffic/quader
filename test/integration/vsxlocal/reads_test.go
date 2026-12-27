@@ -152,6 +152,14 @@ func TestR_VSX_030_R_AUTHZ_034_WhatALocalRepositoryServes(t *testing.T) {
 		if a := e.get(repo, "api/acme/hello", e.carol); a.Status != http.StatusOK || json.Unmarshal(a.Body, &doc) != nil || !strings.HasSuffix(doc.Files.Download, "/file/acme.hello-1.1.0.vsix") {
 			t.Fatalf("ovsx get's document: %d %s", a.Status, a.Body)
 		}
+		var list struct {
+			TotalSize int
+			Versions  map[string]string
+		}
+		if a := e.get(repo, "api/acme/hello/versions", e.carol); a.Status != http.StatusOK || json.Unmarshal(a.Body, &list) != nil || list.TotalSize != 2 ||
+			!strings.HasSuffix(list.Versions["1.0.0"], at(repo, "api/acme/hello/1.0.0")) || !strings.HasSuffix(list.Versions["1.1.0"], at(repo, "api/acme/hello/1.1.0")) {
+			t.Errorf("the list of the versions: %d %s", a.Status, a.Body)
+		}
 		if a := e.get(repo, hello("1.1.0", "").Dir()+"acme.hello-1.1.0.sha256", e.carol); a.Status != http.StatusOK || !bytes.Equal(a.Body, vsxtest.SHA256(vsxtest.VSIX(hello("1.1.0", "")))) {
 			t.Errorf("the .sha256: %d %s", a.Status, a.Body)
 		}
