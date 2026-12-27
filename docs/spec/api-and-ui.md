@@ -567,6 +567,7 @@ one violation. The pages name an entry by its rule: the `reason` of an `invalid_
 | 502 | `upstream_error` | A synchronous action that calls an upstream or issuer failed |
 | 503 | `unavailable` | A dependency is unreachable or maintenance mode refuses the write; `Retry-After` set. An unavailable Valkey never causes it: every use of Valkey has a fallback ([architecture.md](architecture.md) R-ARCH-031) |
 | 503 | `handler_timeout` | A synchronous handler did not answer within `api.handler_timeout` (R-API-017) |
+| 503 | `repository_busy` | A save or a delete of a repository waited too long for the writes open in it; nothing was changed; `Retry-After` set (R-REPO-011, [Q-ARCH-41250](architecture.md#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out)) |
 | 503 | `authz_stale` | The replica could not confirm a grant index that is current, or at least as new as `Quader-Authz-Min-Epoch`, within the wait of [authorization.md](authorization.md) R-AUTHZ-028; the request was refused and changed nothing; `Retry-After` set (R-AUTHZ-016, R-AUTHZ-032) |
 
 Success statuses used: 200, 201 (with `Location`), 202 (with `Location` of the job), 204, 304.

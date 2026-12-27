@@ -81,6 +81,13 @@ describe('describeProblem', () => {
     });
   });
 
+  it('R-REPO-011 a save or a delete that could not take its repository in time says whose wait it was, that nothing was changed and what helps', () => {
+    expect(describeProblem(new ApiError(503, { code: 'repository_busy', detail: 'The repository web/npm-local is being written to' }, 'rid-1', 1))).toEqual({
+      text: 'The repository is being written to, so the change could not be made in time. Nothing was changed. Try again in a moment.',
+      known: true,
+    });
+  });
+
   it('R-UI-042 a lost connection and a rate limit with a wait time are described', () => {
     expect(describeProblem(new ApiError(0, null, null)).text).toContain('could not be reached');
     expect(describeProblem(new ApiError(429, { code: 'rate_limited' }, null, 7)).text).toContain('7');

@@ -31,7 +31,10 @@ SELECT r.*
  WHERE p.key = sqlc.arg(project)::text AND r.key = sqlc.arg(key)::text;
 
 -- name: LockRepositoryByName :many
--- The row lock serialises the writers of one repository; a reader needs none.
+-- The row lock serialises the writers of one repository; a reader needs none. It is also the exclusive side of the key share that a
+-- first publish (HoldRepositoryForPublish, HoldExposureRowsForPublish; Q-ARCH-1118, Q-REPO-624) and a fill (ProxyRepositoryKeyShare,
+-- Q-REPO-720) hold to their commit on the settings they decided by. FOR NO KEY UPDATE would let a save pass both, so the lock is not
+-- weakened without another order for them (Q-ARCH-41250). A caller takes it through takeRepository, which words a wait that ran out.
 SELECT r.*
   FROM repositories r
   JOIN project p ON p.id = r.project_id

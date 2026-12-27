@@ -635,7 +635,9 @@ func lockUpstreamRows(ctx context.Context, tx meta.Tx, keys []string) error {
 	if _, err := qs.RepositoryProjectShare(ctx, wellknown.ProjectKey); err != nil {
 		return err
 	}
-	return qs.LockRepositoriesForWrite(ctx, q.LockRepositoriesForWriteParams{Project: wellknown.ProjectKey, Keys: keys})
+	return takeRepository(ctx, "A repository of the project "+wellknown.ProjectKey, func() error {
+		return qs.LockRepositoriesForWrite(ctx, q.LockRepositoriesForWriteParams{Project: wellknown.ProjectKey, Keys: keys})
+	})
 }
 
 // upstreamPresets lists the keys of the preset repositories whose facts keep, in key order.

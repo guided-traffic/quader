@@ -5518,6 +5518,8 @@ type ClientInterface interface {
 	// that removes them would. The delete of a virtual repository that others list asks the same way, since the claims of its
 	// members reach them through it. The confirmed delete is a request of its own: its query differs, so the
 	// `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+	// The delete waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
+	// `503 repository_busy` with `Retry-After`, and nothing is deleted (R-REPO-013, Q-ARCH-41250).
 	//
 	// Corresponds with DELETE /api/v1/projects/{projectKey}/repositories/{repoKey} (the `DeleteRepository` operationId).
 	DeleteRepository(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *DeleteRepositoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5554,6 +5556,8 @@ type ClientInterface interface {
 	// read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
 	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
 	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
+	// The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
+	// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5579,6 +5583,8 @@ type ClientInterface interface {
 	// read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
 	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
 	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
+	// The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
+	// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
@@ -6542,6 +6548,8 @@ func (c *Client) CreateProjectRepository(ctx context.Context, projectKey Project
 // that removes them would. The delete of a virtual repository that others list asks the same way, since the claims of its
 // members reach them through it. The confirmed delete is a request of its own: its query differs, so the
 // `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+// The delete waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
+// `503 repository_busy` with `Retry-After`, and nothing is deleted (R-REPO-013, Q-ARCH-41250).
 //
 // Corresponds with DELETE /api/v1/projects/{projectKey}/repositories/{repoKey} (the `DeleteRepository` operationId).
 func (c *Client) DeleteRepository(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *DeleteRepositoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -6598,6 +6606,8 @@ func (c *Client) GetRepository(ctx context.Context, projectKey ProjectKey, repoK
 // read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
 // the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
 // counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
+// The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
+// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
 //
 // Takes any type of body and a specified content type.
 //
@@ -6633,6 +6643,8 @@ func (c *Client) UpdateRepositoryWithBody(ctx context.Context, projectKey Projec
 // read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
 // the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
 // counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
+// The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
+// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
@@ -9311,6 +9323,8 @@ type ClientWithResponsesInterface interface {
 	// that removes them would. The delete of a virtual repository that others list asks the same way, since the claims of its
 	// members reach them through it. The confirmed delete is a request of its own: its query differs, so the
 	// `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+	// The delete waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
+	// `503 repository_busy` with `Retry-After`, and nothing is deleted (R-REPO-013, Q-ARCH-41250).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -9351,6 +9365,8 @@ type ClientWithResponsesInterface interface {
 	// read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
 	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
 	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
+	// The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
+	// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -9376,6 +9392,8 @@ type ClientWithResponsesInterface interface {
 	// read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
 	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
 	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
+	// The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
+	// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14656,6 +14674,8 @@ func (c *ClientWithResponses) CreateProjectRepositoryWithResponse(ctx context.Co
 // that removes them would. The delete of a virtual repository that others list asks the same way, since the claims of its
 // members reach them through it. The confirmed delete is a request of its own: its query differs, so the
 // `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+// The delete waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
+// `503 repository_busy` with `Retry-After`, and nothing is deleted (R-REPO-013, Q-ARCH-41250).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14708,6 +14728,8 @@ func (c *ClientWithResponses) GetRepositoryWithResponse(ctx context.Context, pro
 // read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
 // the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
 // counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
+// The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
+// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14739,6 +14761,8 @@ func (c *ClientWithResponses) UpdateRepositoryWithBodyWithResponse(ctx context.C
 // read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
 // the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
 // counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
+// The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
+// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //

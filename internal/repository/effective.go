@@ -300,7 +300,11 @@ func lockForDelete(ctx context.Context, tx meta.Tx, qs *q.Queries, name qname.Re
 	if err := lockMembership(ctx, tx); err != nil {
 		return nil, err
 	}
-	taken, err := lockVirtualSaves(ctx, tx, qs, ids)
+	var taken []int64
+	err = takeRepository(ctx, servedTogether(name), func() (err error) {
+		taken, err = lockVirtualSaves(ctx, tx, qs, ids)
+		return err
+	})
 	return lockedDelete(taken), err
 }
 
@@ -340,12 +344,15 @@ func lockForWrite(ctx context.Context, tx meta.Tx, qs *q.Queries, name qname.Rep
 	if err != nil {
 		return q.Repository{}, "", err
 	}
+	save := func(id int64) error {
+		return takeRepository(ctx, servedTogether(name), func() error { return lockVirtualSave(ctx, tx, qs, id) })
+	}
 	virtual := len(ids) > 0
 	if virtual {
 		if err := lockMembership(ctx, tx); err != nil {
 			return q.Repository{}, "", err
 		}
-		if err := lockVirtualSave(ctx, tx, qs, ids[0]); err != nil {
+		if err := save(ids[0]); err != nil {
 			return q.Repository{}, "", err
 		}
 	}
@@ -356,5 +363,5 @@ func lockForWrite(ctx context.Context, tx meta.Tx, qs *q.Queries, name qname.Rep
 	if err := lockMembership(ctx, tx); err != nil {
 		return q.Repository{}, "", err
 	}
-	return row, level, lockVirtualSave(ctx, tx, qs, row.ID)
+	return row, level, save(row.ID)
 }

@@ -660,6 +660,9 @@ const (
 	// CodeVirtualCycle and CodeVirtualTooDeep refuse a member list of nested virtual repositories (R-REPO-018).
 	CodeVirtualCycle   = "virtual_cycle"
 	CodeVirtualTooDeep = "virtual_too_deep"
+	// CodeRepositoryBusy: a save or a delete could not take the repository within the request's bound, because writes in it were open
+	// (Q-ARCH-41250).
+	CodeRepositoryBusy = "repository_busy"
 	// The signing keys of a repository whose format signs its index (R-REPO-080, R-API-089).
 	CodeSigningKeyUnsupported = "signing_key_unsupported"
 	CodeSigningKeyState       = "signing_key_state"
@@ -1811,6 +1814,7 @@ var registry = []CodeInfo{
 	//
 	// >>> M1 repository
 	{CodeRepositoryDisabled, NotFound, "Repository disabled", "The repository is disabled and takes no part in resolution, download or deploy; the management API still works."},
+	{CodeRepositoryBusy, Unavailable, "Repository busy", "Writes in the repository, or in one served together with it, were still open when the request's time for them ran out, so its settings were not changed or it was not deleted. Nothing was stored and nothing is wrong with the request; send it again after the Retry-After period."},
 	{CodeRepositoryReferenced, Conflict, "Repository referenced", "Virtual repositories list this repository as a member or deployment target; delete with detach=true or remove the references first."},
 	{CodeVirtualCycle, Unprocessable, "Virtual repository cycle", "The virtual repository at the pointer contains, directly or through its own virtual members, the virtual repository being saved; a virtual repository never contains itself."},
 	{CodeVirtualTooDeep, Unprocessable, "Virtual repositories nested too deep", "Through the virtual member at the pointer, more virtual repositories would stand inside each other than repositories.max_virtual_depth allows."},

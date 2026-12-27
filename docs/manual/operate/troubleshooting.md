@@ -43,7 +43,7 @@ client that shows the server's message shows the ID.
 | `421` | The host is not one the endpoint answers for | Use the address of **Set up client** |
 | `422` | A value is refused, or the operation does not apply to a repository of this class or format | `errors` names each refused field or parameter; correct it; a retry does not help |
 | `429` | Too many requests, too many rejected credentials from your address, or your unfinished uploads hold too many bytes (`upload_staging_limit`) or are too many | Wait `Retry-After`; fix a wrong token first; finish or cancel uploads |
-| `500` | A fault in Quader. `blob_unreadable`: every stored copy of the file is damaged; a file up to `storage.download.hold_back` (64 KiB) gets this answer at once, a larger one a cut transfer first | Give the request ID to an administrator; retrying does not help. An administrator finds the copies in its log line and uploads the file again or restores it |
+| `500` | A fault in Quader. `blob_unreadable`: every stored copy of the file is damaged; a file up to `storage.download.hold_back` (64 KiB) gets this answer at once, a larger one a cut transfer first | Retrying does not help. Give the request ID to an administrator, who finds the copies in its log line and uploads the file again or restores it |
 | `502`, `504` | A remote repository's upstream failed for content that is not cached, or Quader [refused what it sent](#a-remotes-file-is-refused) | Retry later; tell an administrator if it stays |
 | `503` | Temporarily unavailable, always with `Retry-After` | Retry; [below](#requests-answered-503) by code |
 | `507` | Storage is full: a quota, or the object store itself (`quota_exceeded`; `scope` says which, `connection` and `storeCode` name a full store). Nothing was stored | Retry after an administrator has freed space or raised the limit |
@@ -53,15 +53,16 @@ client that shows the server's message shows the ID.
 | Code | Means | Do |
 |---|---|---|
 | `database_unavailable`, `database_timeout`, `authz_stale` | PostgreSQL did not answer, a statement ran out of time, or the permission index may be stale | Retry; an administrator: [Runbook](runbook.md#replicas-jobs-and-postgresql) |
+| `repository_busy` | Writes open in the repository outlasted `database.request_statement_timeout`; nothing was changed | Retry; if it stays, later |
 | `object_store_unavailable` | The object store cannot be reached | [Runbook](runbook.md#object-store-and-storage) |
-| `content_unavailable` | The file has no stored copy just now, or a remote could not fetch a damaged or missing copy again; the message says which and whose failure it was, with the request ID. A mirror's pass or a download that fetched such a copy again says so first in its failure | [Lost objects](maintenance.md#when-a-dependency-is-unavailable) |
+| `content_unavailable` | No stored copy just now, or a remote could not fetch a damaged or missing copy again; the message says which and whose failure it was. A mirror's pass or a download that fetched such a copy again says so first | [Lost objects](maintenance.md#when-a-dependency-is-unavailable) |
 | `server_busy`, `shutting_down` | The replica is at its limit, or draining | Retry; [scale](maintenance.md#scale-the-roles) if it stays |
 | `unavailable` | Maintenance mode (the sentence is its message), a full spool, many large downloads, or your share of either in use, a write colliding with another, or the wrong role for the path. After a restore: an APT, RPM or Alpine index being rebuilt | Wait for the maintenance or one of your transfers to end, or retry; an index that stays refused: the repository's **Indexes** section says why |
 | `upstream_assumed_offline`, `upstream_rate_limited` | The upstream is down, or limits Quader | Wait `Retry-After` |
-| `fetch_queue_timeout` | Every fetch slot stayed busy, or your requests hold your share of them, as the message says | Wait `Retry-After`; if it stays, raise the remote's `limits.maxConcurrentFetches` if the upstream allows (a remote gets at most a quarter of `proxy.max_concurrent_fetches` per replica) or, for your share, `proxy.max_caller_fetch_percent` |
+| `fetch_queue_timeout` | Every fetch slot, or your share of them, stayed busy, as the message says | Wait `Retry-After`; if it stays, raise the remote's `limits.maxConcurrentFetches` if the upstream allows (a remote gets at most a quarter of `proxy.max_concurrent_fetches` per replica) or, for your share, `proxy.max_caller_fetch_percent` |
 | `upstream_paced` | The remote's requests per minute to its upstream are used up; nothing was fetched | Wait `Retry-After`. If it stays, raise the remote's **Requests to the upstream per minute, at most** as far as the upstream allows |
 | `shadow_check_unavailable` | Whether a remote serves the name could not be learned; nothing was stored | Retry later |
-| `vulnerability_data_unavailable` | The advisory data of the ecosystem is not imported yet | Wait for the first import |
+| `vulnerability_data_unavailable` | The ecosystem's advisory data is not imported yet | Wait for the first import |
 | `malware_check_pending`, `signature_check_pending` | The artifact is still being checked | [Below](#a-download-is-refused) |
 | `provider_unavailable` | Browser sign-in cannot start now; tokens keep working | Retry; check the identity provider |
 | `break_glass_rotating` | The replica still holds a replaced local administrator password | Wait `Retry-After`; if it stays, restart that pod |

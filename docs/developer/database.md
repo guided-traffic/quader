@@ -617,6 +617,39 @@ A package that finds that it needs another column or constraint asks for a follo
 edits a migration of another work package. Query files by owner: `proxy.sql`, `invalidation.sql`, `remote_settings.sql`,
 `virtual.sql`, `claims.sql`, `ownership.sql`, `packages.sql`, `npm_local.sql`, `npm_remote.sql`.
 
+## What a save of a repository waits for
+
+A save of a repository's settings and its deletion take the row of `repositories` `FOR UPDATE` and so wait for the writes open in the
+repository, on purpose ([Q-ARCH-41250](../spec/architecture.md#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out)):
+
+| Lock on the row | Taken by | Waits for |
+|---|---|---|
+| `FOR KEY SHARE`, by the foreign key | every transaction that stores a row naming the repository: a publish, a fill, an index build, a job | the holders of the last line only |
+| `FOR KEY SHARE`, on purpose | a first publish's pre-commit step (`HoldRepositoryForPublish`, `HoldExposureRowsForPublish`), a fill of a format with checked settings (`ProxyRepositoryKeyShare`), RPM's index depth (`RpmLockDepth`), an addressed upload (`UploadLockAddressed`), the usage fold (`FoldUpsertRepositoryUsage`) | the holders of the last line only |
+| `FOR SHARE` | a binding (`AuthzBindRepository`), an identity's repository (`IdentityRepositoryShare`), the members of a virtual save (`LockRepositoriesByKeys`), the remote cache's cleanup (`RemoteCacheDeletable`), Debian's upstream keys (`DebRemoteUpstreamKeysShared`) | every update of the row |
+| `FOR NO KEY UPDATE` | claims, their replay, a remote download, the repository's keys, an upload, the cascade of a lowered project | every update and share, no key share |
+| `FOR UPDATE` | the update, the delete, the writes of the well-known repositories (`LockRepositoryByName`, `LockRepositoriesForWrite`), the replay, a move, RPM's change of depth, a single lowered repository, the virtual repositories a delete detaches, an endpoint's rules | all of them |
+
+- `takeRepository` ([busy.go](../../internal/repository/busy.go)) takes the rows of an update, a delete and the well-known repositories,
+  and the repository locks a virtual save takes before them. On a request the wait ends at `database.request_statement_timeout` (5 s by
+  default), or earlier when the wait for one holder reaches `database.session.lock_timeout`, and answers `503 repository_busy`. A job
+  keeps the session's bounds and the database's error.
+- `FOR NO KEY UPDATE` is all the update's own columns need, and it would let the save pass the deliberate key shares:
+  `TestR_REPO_048_FirstPublishMeetsAConfigurationChange` fails with it.
+
+Measured once on 2026-12-27, on the development machine (`darwin/arm64`) with other work beside it (load 24 to 54), through two replicas:
+50 saves of a repository's description per row, 0.6 s apart, the bound at its default of 5 s [V].
+
+| Beside the saves | Save, median | Save, 90th percentile | What it says |
+|---|---|---|---|
+| nothing | 54 ms | 406 ms | the save itself; its row alone takes 2 ms |
+| fills of a remote, light to heavy load | 36 to 236 ms | 62 to 743 ms | a fill holds the row briefly: one save of 150 met the bound |
+| first publishes into a local repository, light load | 151 ms | 436 ms | one save of 50 met the bound |
+| first publishes into a local repository, heavy load | the bound | the bound | a save can reach its bound and answer `repository_busy` |
+
+So a save rarely notices the wait; beside a heavy load of first publishes it may have to be sent again in a quieter moment. A gate for
+the deliberate sharers alone would end that (option (d) of Q-ARCH-41250).
+
 ## Table registry
 
 `tables.Register(name, class, Options{CycleBreak})` with classes `Data`, `Blobs`, `Transient`, `Schema`.

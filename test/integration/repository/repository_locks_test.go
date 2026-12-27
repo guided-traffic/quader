@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -197,6 +198,131 @@ func TestR_REPO_013_ADeleteWaitsForTheFirstPublishesBelowWhatItChanges(t *testin
 		a.mustCreate("dd-v", "virtual", "pkgfmt", `"virtual":{"members":["dd-gone","dd-stays"]}`)
 		held, commit := a.stepHeld(t, "dd-stays", "dd-pkg")
 		deleteBeside(t, held, commit, "dd-gone", true)
+	})
+}
+
+// writeOpen opens a transaction on a connection of its own that stores a package row in the repository and leaves it uncommitted, as a
+// publish holds its repository's row until its commit. The function it returns commits it; the cleanup does when a failure left it open.
+func (e *env) writeOpen(t *testing.T, repoKey string) (commit func()) {
+	t.Helper()
+	ctx := context.Background()
+	tx, err := admin(t, e.db).Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var once sync.Once
+	commit = func() {
+		once.Do(func() {
+			if err := tx.Commit(ctx); err != nil {
+				t.Errorf("the open write: %v", err)
+			}
+		})
+	}
+	t.Cleanup(commit)
+	if _, err := tx.Exec(ctx, `INSERT INTO quader.packages (repo_id, name, display_name) SELECT id, $2, $2 FROM quader.repositories WHERE key = $1`, repoKey, "open-"+testenv.RandHex(6)); err != nil {
+		t.Fatal(err)
+	}
+	return commit
+}
+
+// TestR_REPO_011_AChangeThatCannotTakeItsRepositoryInTimeSaysSo: the save and the delete of a repository wait for the writes open in it
+// (Q-ARCH-41250), and one that cannot take the repository within the request's statement bound answers 503 repository_busy with
+// Retry-After, never database_timeout, and stores nothing. The bound is 500 ms where the wait is to end; no pause decides an order.
+// Integration tier, about 2 s, a few rows.
+func TestR_REPO_011_AChangeThatCannotTakeItsRepositoryInTimeSaysSo(t *testing.T) {
+	e := newEnv(t)
+	a := e.newReplica("busy-repository", replicaOpts{poll: 300 * time.Millisecond, catalog: pkgCatalog()})
+	bounded := meta.WithStatementTimeout(context.Background(), 500*time.Millisecond)
+	describe := func(ctx context.Context, key, text string) error {
+		_, err := a.svc.Patch(ctx, caller, qr(key), repository.MatchAny(), mergePatch(`{"description":"`+text+`"}`))
+		return err
+	}
+	stored := func(e *env, key, where string) int64 {
+		return e.scalar(`SELECT count(*) FROM repositories WHERE key = $1 AND `+where, key)
+	}
+	wantBusy := func(t *testing.T, err error) {
+		t.Helper()
+		ee, ok := errs.As(err)
+		if !ok || ee.Code != errs.CodeRepositoryBusy || ee.Status() != 503 || ee.RetryAfter <= 0 {
+			t.Fatalf("answered %v: want 503 repository_busy with Retry-After", err)
+		}
+		if postgres.IsLockTimeout(err) {
+			t.Fatal("the refusal reads as a lock timeout, which a request with an Idempotency-Key answers 409 idempotency_in_progress for")
+		}
+	}
+
+	t.Run("R-REPO-011 a save waits for a write that is open in the repository and is stored once the write ends", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
+		a.mustCreate("busy-wait", "local", "pkgfmt", "")
+		commit := e.writeOpen(t, "busy-wait")
+		save := make(chan error, 1)
+		go func() {
+			save <- describe(meta.WithStatementTimeout(context.Background(), 5*time.Second), "busy-wait", "saved")
+		}()
+		waitFor(t, "the save waiting for the repository's row", 4*time.Second, func() bool {
+			return e.scalar(`SELECT count(*) FROM pg_locks l JOIN pg_stat_activity s USING (pid) WHERE s.datname = current_database() AND NOT l.granted`) > 0
+		})
+		commit()
+		if err := <-save; err != nil {
+			t.Fatalf("the save after the write ended: %v", err)
+		}
+		if stored(e, "busy-wait", `config->>'description' = 'saved'`) != 1 {
+			t.Fatal("the save answered without an error and the description is not stored")
+		}
+	})
+
+	t.Run("R-REPO-011 a save whose repository stays held, by one write after another, answers repository_busy and stores nothing", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
+		a.mustCreate("busy-save", "local", "pkgfmt", "")
+		first := e.writeOpen(t, "busy-save")
+		e.writeOpen(t, "busy-save")
+		save := make(chan error, 1)
+		go func() { save <- describe(bounded, "busy-save", "lost") }()
+		// The save waits for the open writes one after the other, each a wait of its own for the database: the bound is of them all.
+		waitFor(t, "the save waiting for the first write", 4*time.Second, func() bool { return e.lockWaits() > 0 || len(save) > 0 })
+		first()
+		wantBusy(t, <-save)
+		if stored(e, "busy-save", `config_version = 1 AND config->>'description' IS DISTINCT FROM 'lost'`) != 1 {
+			t.Fatal("the refused save changed the repository")
+		}
+	})
+
+	t.Run("R-REPO-013 a delete whose repository stays held answers repository_busy after one attempt and deletes nothing", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
+		a.mustCreate("busy-delete", "local", "pkgfmt", "")
+		commit := e.writeOpen(t, "busy-delete")
+		attempts := 0
+		remove := func() error {
+			return a.db.InTx(bounded, func(tx meta.Tx) error {
+				attempts++
+				_, err := a.svc.DeleteTx(bounded, tx, caller, qr("busy-delete"), false, nil)
+				return err
+			})
+		}
+		wantBusy(t, remove())
+		if attempts != 1 || stored(e, "busy-delete", `lifecycle = 'active'`) != 1 {
+			t.Fatalf("%d attempts: want one, and the repository active", attempts)
+		}
+		commit()
+		if err := remove(); err != nil {
+			t.Fatalf("the delete after the write ended: %v", err)
+		}
+	})
+
+	t.Run("R-REPO-018 a save of a virtual repository that a first publish into its member holds back answers repository_busy", func(t *testing.T) {
+		a := a.at(t)
+		a.mustCreate("busy-member", "local", "pkgfmt", "")
+		a.mustCreate("busy-virtual", "virtual", "pkgfmt", `"virtual":{"members":["busy-member"]}`)
+		held, commit := a.stepHeld(t, "busy-member", "busy-pkg")
+		wantBusy(t, describe(bounded, "busy-virtual", "lost"))
+		commit()
+		<-held.done
+		if held.err != nil {
+			t.Fatalf("the held publish: %v", held.err)
+		}
 	})
 }
 

@@ -108,6 +108,9 @@ export function describeProblem(error: ApiError): ProblemText {
       return known($localize`:@@problem.repository_disabled:This repository is disabled.`);
     case 'repository_enabled':
       return known($localize`:@@problem.repository_enabled:This repository serves again, so its cache is kept: a client would fetch the files anew.`);
+    case 'repository_busy':
+      // Quader's own order of a save and the writes in the repository, not the database's failure (Q-ARCH-41250).
+      return known($localize`:@@problem.repository_busy:The repository is being written to, so the change could not be made in time. Nothing was changed. Try again in a moment.`);
     case 'repository_referenced':
       return known($localize`:@@problem.repository_referenced:Other repositories still include this one.`);
     case 'invalid_certificate':

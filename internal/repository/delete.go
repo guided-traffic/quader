@@ -103,7 +103,7 @@ func (s *Service) DeleteTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 	if err != nil {
 		return DeleteResult{}, err
 	}
-	rows, err := qs.LockRepositoryByName(ctx, q.LockRepositoryByNameParams{Project: name.Project, Key: name.Key})
+	rows, err := lockRow(ctx, qs, name)
 	if err != nil {
 		return DeleteResult{}, err
 	}

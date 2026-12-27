@@ -698,7 +698,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 503 Service Unavailable
 
 <details>
-<summary>25 codes</summary>
+<summary>26 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -715,6 +715,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `not_ready` | **Not ready.** A Bastion's web interface has nothing to show yet: the replica started without a kept state and has not read one. Retry after the Retry-After. |
 | `object_store_unavailable` | **Object store unavailable.** The S3-compatible object store cannot be reached. |
 | `provider_unavailable` | **Login provider unavailable.** The identity provider's discovery document could not be loaded yet; retry after the Retry-After period. |
+| `repository_busy` | **Repository busy.** Writes in the repository, or in one served together with it, were still open when the request's time for them ran out, so its settings were not changed or it was not deleted. Nothing was stored and nothing is wrong with the request; send it again after the Retry-After period. |
 | `server_busy` | **Server busy.** The replica is at server.max\_in\_flight or another concurrency bound; retry after the Retry-After period, the request can succeed on another replica. |
 | `shadow_check_unavailable` | **Shadowing check unavailable.** Whether a remote repository serves this package name could not be determined, for example because its upstream is unreachable or its circuit is open, and the caller does not hold manage. Retry after the Retry-After period; nothing was stored. |
 | `shutting_down` | **Shutting down.** The replica is draining; retry on another replica. |

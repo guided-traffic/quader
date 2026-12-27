@@ -18098,10 +18098,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-512 questions on [spec/architecture.md](spec/architecture.md).
+513 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 512 questions</summary>
+<summary>Q-ARCH: 513 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18617,6 +18617,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-40690](spec/architecture.md#q-arch-40690--the-connections-of-a-process-share-a-tenth-of-its-go-memory-limit) | The connections of a process share a tenth of its Go memory limit | Decided by the development agent on 2026-12-27 | (c), with 0.1 × `L` ÷ 33 KiB connections. 33 KiB is the most a connection held when Q-ARCH-1081 measured it, rounded up from 32.8; HTTP/2 connections were not measured. | — |
 | [Q-ARCH-40700](spec/architecture.md#q-arch-40700--a-replica-whose-heap-gate-stays-closed-on-retained-memory-reports-itself-not-live) | A replica whose heap gate stays closed on retained memory reports itself not live | Decided by the development agent on 2026-12-27 | (b), with a bound of 5 minutes, no setting. | — |
 | [Q-ARCH-41240](spec/architecture.md#q-arch-41240--the-shared-tar-reader-asks-its-context-before-every-read-of-decompressed-bytes) | The shared tar reader asks its context before every read of decompressed bytes | Decided by the development agent on 2026-12-27 | (a), for every compression in one place. | — |
+| [Q-ARCH-41250](spec/architecture.md#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out) | A save or a delete keeps waiting for the writes open in its repository, and says so when the wait runs out | Decided by the development agent on 2026-12-27 | (a) Keep `FOR UPDATE`; a wait that runs out answers a code of its own | — |
 
 </details>
 

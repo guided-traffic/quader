@@ -717,7 +717,7 @@ func lockForUpdate(ctx context.Context, qs *q.Queries, name qname.Repo, pre Prec
 	if err != nil {
 		return q.Repository{}, "", err
 	}
-	rows, err := qs.LockRepositoryByName(ctx, q.LockRepositoryByNameParams{Project: name.Project, Key: name.Key})
+	rows, err := lockRow(ctx, qs, name)
 	if err != nil {
 		return q.Repository{}, "", err
 	}

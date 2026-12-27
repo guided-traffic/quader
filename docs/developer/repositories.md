@@ -104,7 +104,8 @@ change back, R-OPS-015) and the change-log row (`Changes.Notify` on `repo_config
 
 Errors are `*errs.Error`: `malformed_request` (400, `invalid_value` with the reason `syntax` when no pointer is known), `validation_failed` (422, the codes of R-REPO-008 in `Fields`), `already_exists`
 (409), `repository_not_found` (404), `precondition_failed` (412, with `*StaleVersion` as the cause carrying the current
-version for `currentEtag`). An update that changes nothing writes nothing: same version, no event, no change row.
+version for `currentEtag`), `repository_busy` (503: `takeRepository` in [busy.go](../../internal/repository/busy.go) words the lock wait
+of an update or a delete that ran out, [database.md](database.md)). An update that changes nothing writes nothing: same version, no event, no change row.
 `Hooks.OnDelete` runs in the transaction that removes the row, just before the row goes (the job's `finishDelete`, and
 `deleteNow` for a virtual repository): `authz.ExposureHook` ([exposure_hook.go](../../internal/authz/exposure_hook.go))
 records the exposure rules the foreign key takes with it (`endpoint.exposure.deleted`, cause `repository_deleted`, Q-EP-25);

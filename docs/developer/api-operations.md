@@ -919,4 +919,5 @@ Errors are `application/problem+json` (RFC 9457): `type` is `/api/v1/problems/<c
 `requestId` equals `X-Request-Id`, and `errors` lists the fields of a `422`. A request that cannot be read answers
 `400 malformed_request`, a value that is read and refused `422 validation_failed` with its entry in `errors`
 (Q-ARCH-1518). A replica at its concurrency bound answers `503 server_busy`, and a statement over its time limit
-`503 database_timeout`. A foreign host on an endpoint answers `421 misdirected_request`. See [Q-API-13](../spec/api-and-ui.md).
+`503 database_timeout`; a save or a delete of a repository that waited too long for the writes open in it answers `503 repository_busy`
+([database.md](database.md)). A foreign host on an endpoint answers `421 misdirected_request`. See [Q-API-13](../spec/api-and-ui.md).

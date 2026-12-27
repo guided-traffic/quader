@@ -8225,3 +8225,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: the end date, the roots and the anchors know no format, and the validator is
 npm's own.
+
+## 418. What a save that waits for its repository adds (SRF-REPOSAVELOCK-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `repository` | `TestR_REPO_011_AChangeThatCannotTakeItsRepositoryInTimeSaysSo` (four cases: the wait and its end, and the bound of a save, a delete and a virtual repository's save, 500 ms each) | 2.1 s | a few rows, no payload | about 2 s in the `integration` job |
+| Unit, `internal/repository` | `TestR_REPO_011_OnlyALockWaitThatRanOutIsRepositoryBusy` | under 0.01 s | none | none measurable |
+| Unit, `web/` | one case more in `problem-messages.spec.ts` | under 0.01 s | none | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the lock is the repository's, whatever its format. The measurement of
+[database.md](database.md#what-a-save-of-a-repository-waits-for) was run once and is no test.

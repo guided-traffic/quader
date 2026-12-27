@@ -6316,6 +6316,8 @@ Priority: **MVP** · Covers: HA-062
     not answer is an outage (a pooler's queue during a switchover), and the read runs again within `database.retry.max_elapsed`
     ([Q-ARCH-1082](#q-arch-1082--a-read-past-its-statement-bound-asks-the-database-whether-it-answers-before-it-ends)). A transaction that sets its own `SET LOCAL statement_timeout` afterwards (the
     grant-index build) has that one. A request whose requirement names a longer bound sets it on its own context; none does today.
+    A repository's save or delete whose wait for the writes open in it meets the bound answers `503` `repository_busy`
+    ([Q-ARCH-41250](#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out)).
     Jobs and the replica's own loops carry no bound and run under `database.session.statement_timeout` (30 s by default).
 - **Connection count** (INV-12). A `web` replica opens `main` only. A `worker` replica opens `main`
   and `lease`. There is no listener session and no lock pool (Q-ARCH-14, Q-ARCH-6).
@@ -16994,6 +16996,45 @@ name, each order where the step takes a lock of its own; the lock order of the b
 `internal/cluster`; `TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` runs with the session's statement timeout of 30 s, as it
 holds the index of the uploads, not how fast a starved host commits fifty of them in a row
 ([Q-ARCH-702](#q-arch-702--a-test-waits-for-the-state-it-stands-for-and-does-not-depend-on-the-hosts-speed)).
+
+### Q-ARCH-41250 · A save or a delete keeps waiting for the writes open in its repository, and says so when the wait runs out
+
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner objects.
+
+Context: a save of a repository's settings and its deletion take the repository's row `FOR UPDATE`, which waits for every transaction
+that holds the row `FOR KEY SHARE`: by a foreign key (each row a publish, a fill or a job stores in the repository), and on purpose, by
+the pre-commit step of a first publish ([Q-ARCH-1118](#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there),
+[Q-REPO-624](repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last))
+and a fill of a format with checked settings ([Q-REPO-720](repositories-and-proxy.md#q-repo-720--a-format-declares-the-settings-its-remotes-documents-are-checked-with-their-change-drops-the-documents)).
+The update writes no key column, so PostgreSQL would let it take the weaker `FOR NO KEY UPDATE`. A wait that ran out answered `503
+database_timeout`, "the database did not answer in time", for what is Quader's own order; with an `Idempotency-Key`, which a delete may
+carry, a wait that ended as a lock's read as the first request still running.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Keep `FOR UPDATE`; a wait that runs out answers a code of its own (chosen) | `repository_busy`, 503 with `Retry-After` | The order of a first publish, or of a fill, and a change of the settings it was checked by stays as it is; the answer names the cause and what helps | A save still waits for open writes, up to its bound |
+| (b) `FOR NO KEY UPDATE` for the update | The save passes every key share | It never waits for a foreign key | It passes the deliberate key shares too: a first publish and a change of patterns commit side by side, each checked without the other, and nobody is asked about the name (R-REPO-048). `TestR_REPO_048_FirstPublishMeetsAConfigurationChange` fails with it (run on 2026-12-27) |
+| (c) The weak lock for a change that moves no routing, the strong one otherwise | A description never waits | The harmless save is fast | What the change is, is known only under the lock, and raising the lock inside the transaction closes a cycle with a publish that raises the claims version |
+| (d) A gate of its own for the deliberate sharers, the row then `FOR NO KEY UPDATE` | An advisory lock per repository | Ends the incidental wait and keeps the order | Six takers and every lock order proven again: a change of its own, which the measurement speaks for |
+
+**Choice:** (a). The code is a 503, not a 409: nothing is wrong with the request and nothing has to be confirmed, so a client that
+repeats a 503 keeps working.
+
+**Rationale:** PostgreSQL has one key share, so the wait nobody asked for and the one three decisions rest on are the same lock, and
+that order is worth more than a save that never waits. The measurement
+([database.md](../developer/database.md#what-a-save-of-a-repository-waits-for)) shows what is left: beside fills a save hardly waits,
+beside a heavy load of first publishes it can reach its bound. (d) is the remedy for that, and until it is built the answer says what is
+going on and what helps.
+
+**Built:** on a request, a lock of the write that the database ends by `lock_timeout` or by the request's statement bound
+(`database.request_statement_timeout`) is `repository_busy`. Both ends count: PostgreSQL waits for the holders of a row one after the
+other and `lock_timeout` bounds each of these waits alone, so the wait for several ends at the statement's bound. A job keeps the
+session's bounds and the database's error. It holds for the row of an update, a delete and the writes of the well-known repositories
+(`LockRepositoryByName`, `LockRepositoriesForWrite`), and for the repository locks a virtual repository's save and a delete take before
+it (`lockVirtualSaves`), where such a write meets a first publish into a member. Code: `takeRepository` in
+[busy.go](../../internal/repository/busy.go). **Applied in the spec:** R-ARCH-019, R-REPO-011, R-REPO-013,
+R-API-009. Tests: `TestR_REPO_011_AChangeThatCannotTakeItsRepositoryInTimeSaysSo` (area `repository`),
+`TestR_REPO_011_OnlyALockWaitThatRanOutIsRepositoryBusy` (unit).
 
 ### Q-ARCH-1129 · The Terraform provider builds its own HTTP client
 
