@@ -426,15 +426,17 @@ func TestR_LIM_024_ParallelTransfers(t *testing.T) {
 		}
 	})
 	t.Run("R-LIM-024 with the endpoint's share of waiting downloads held, the next is refused at once and another caller is served", func(t *testing.T) {
+		f := f
+		f[ParallelTransfers] = 2
 		r := newRig(t, ModeEnforce, f)
 		r.e.o.ParallelWait = 10 * time.Second
-		gate := NewWaitGate(4) // four request slots: one may wait
+		gate := NewSlotGate(4) // four request slots: one may wait
 		begin := func(addr string) *Charge {
 			c := r.e.Begin(anonCaller(addr), qname.Repo{})
-			c.SetWaitGate(gate)
+			c.SetSlotGate(gate)
 			return c
 		}
-		for range 4 {
+		for range 2 {
 			if err := r.e.Admit(ctx, begin("198.51.100.10")); err != nil {
 				t.Fatal(err)
 			}
@@ -444,15 +446,15 @@ func TestR_LIM_024_ParallelTransfers(t *testing.T) {
 		go func() { waited <- r.e.Admit(waitCtx, begin("198.51.100.10")) }()
 		for deadline := time.Now().Add(5 * time.Second); gate.Waiting() != 1; time.Sleep(5 * time.Millisecond) {
 			if time.Now().After(deadline) {
-				t.Fatal("the fifth download does not wait")
+				t.Fatal("the third download does not wait")
 			}
 		}
 		// The engine's clock stands, so a download that waits for limits.parallel.wait is never refused: a refusal is one that did
 		// not wait. The context's 10 s only end such a wait, where a bound of 500 ms measured the host's load.
-		sixth, cancel := context.WithTimeout(ctx, 10*time.Second)
+		fourth, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
-		if err := r.e.Admit(sixth, begin("198.51.100.10")); codeOf(err) != CodeTooManyParallelTransfers {
-			t.Fatalf("the sixth download with the share held: %v, want too_many_parallel_transfers at once", err)
+		if err := r.e.Admit(fourth, begin("198.51.100.10")); codeOf(err) != CodeTooManyParallelTransfers {
+			t.Fatalf("the fourth download with the share held: %v, want too_many_parallel_transfers at once", err)
 		}
 		if err := r.e.Admit(ctx, begin("198.51.100.11")); err != nil {
 			t.Fatalf("another caller's download beside the held share: %v", err)

@@ -160,7 +160,7 @@ func NewRateLimit(o RateLimitOptions) (func(http.Handler) http.Handler, error) {
 		if o.Limits == nil {
 			return func(next http.Handler) http.Handler { return next }, nil
 		}
-		st := protocolStage{o: o, classesOff: true, gates: &waitGates{}}
+		st := protocolStage{o: o, classesOff: true, gates: &slotGates{}}
 		return func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if httplimit.ProtocolRequest(r) && familyServed(r) {
@@ -196,7 +196,7 @@ func NewRateLimit(o RateLimitOptions) (func(http.Handler) http.Handler, error) {
 
 		LimiterPackageWrite: mk(LimiterPackageWrite, o.Config.PackageWrite.RequestsPerSecond, o.Config.PackageWrite.Burst),
 	}
-	st := protocolStage{o: o, classes: classes, gates: &waitGates{}}
+	st := protocolStage{o: o, classes: classes, gates: &slotGates{}}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if !limitedPath(r.URL.Path) || !familyServed(r) {
@@ -238,23 +238,23 @@ type protocolStage struct {
 	classes map[string]classLimiter
 	// classesOff: api.rate_limits.enabled is false, so no class of R-API-016 applies.
 	classesOff bool
-	gates      *waitGates
+	gates      *slotGates
 }
 
-// waitGates are the gates of the downloads that wait for a parallel slot, one per endpoint of the replica, each a share of the
-// endpoint's request slots (R-LIM-024, Q-LIM-60).
-type waitGates struct{ m sync.Map }
+// slotGates are the gates of the endpoints of the replica, each with the shares of the endpoint's request slots that waiting
+// downloads and one subject's transfers may hold (R-LIM-024, Q-LIM-60, Q-LIM-17250).
+type slotGates struct{ m sync.Map }
 
 // of is the gate of an endpoint; nil outside a chain bound to one.
-func (g *waitGates) of(ep *httpserver.Endpoint) *limits.WaitGate {
+func (g *slotGates) of(ep *httpserver.Endpoint) *limits.SlotGate {
 	if g == nil || ep == nil || ep.MaxInFlight() <= 0 {
 		return nil
 	}
 	if v, ok := g.m.Load(ep); ok {
-		return v.(*limits.WaitGate)
+		return v.(*limits.SlotGate)
 	}
-	v, _ := g.m.LoadOrStore(ep, limits.NewWaitGate(ep.MaxInFlight()))
-	return v.(*limits.WaitGate)
+	v, _ := g.m.LoadOrStore(ep, limits.NewSlotGate(ep.MaxInFlight()))
+	return v.(*limits.SlotGate)
 }
 
 func (s protocolStage) serve(w http.ResponseWriter, r *http.Request, next http.Handler) {
@@ -282,7 +282,7 @@ func (s protocolStage) serve(w http.ResponseWriter, r *http.Request, next http.H
 		repo = s.o.Repo
 	}
 	charge := s.o.Limits.Begin(caller, repo(r))
-	charge.SetWaitGate(s.gates.of(httpserver.EndpointFrom(ctx)))
+	charge.SetSlotGate(s.gates.of(httpserver.EndpointFrom(ctx)))
 	if bastionmain.StatesForHead(ctx) {
 		// The GET a Bastion sends for a caller's HEAD of a document is charged as that HEAD (R-BAS-059, Q-BAS-481); whether the route
 		// is a document's is known only behind this stage (Q-BAS-482).

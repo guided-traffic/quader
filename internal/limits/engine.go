@@ -654,10 +654,15 @@ func (e *Engine) Admit(ctx context.Context, c *Charge) error {
 			}, lim)
 		}
 	}
-	if parOp >= 0 {
-		return e.parallel(ctx, c, res[parOp].Count, local)
+	return e.parallel(ctx, c, leases(res, parOp), local)
+}
+
+// leases is the number of leases in the key's set after the lease taken at op, 0 without one (no parallelTransfers figure).
+func leases(res []kv.LimitResult, op int) int64 {
+	if op < 0 {
+		return 0
 	}
-	return nil
+	return res[op].Count
 }
 
 // addLease adds the request's lease to a batch.
@@ -674,28 +679,45 @@ func (e *Engine) addLease(b *kv.LimitBatch, c *Charge, now time.Time) int {
 	})
 }
 
-// parallel decides a lease that was taken with count leases in the key's set (R-LIM-024): admitted at most
-// parallelTransfers; otherwise the download waits, asking once per second up to limits.parallel.wait, then 429. While the
-// downloads that wait on the endpoint hold its share of the request slots (WaitingShare), the download does not wait and is
-// refused at once (Q-LIM-60). In audit the lease is kept and a would-limit recorded.
+// parallel decides a transfer whose lease was taken with count leases in the key's set, 0 for a key without the figure
+// (R-LIM-024): admitted at most parallelTransfers, and within its subject's share of the endpoint's request slots (SubjectShare,
+// Q-LIM-17250); otherwise the download waits, asking once per second up to limits.parallel.wait, then 429. While the downloads
+// that wait on the endpoint hold their share of the slots (WaitingShare), the download does not wait and is refused at once
+// (Q-LIM-60). In audit the lease and the slot are kept and a would-limit recorded.
 func (e *Engine) parallel(ctx context.Context, c *Charge, count int64, local bool) error {
-	f := c.Figures()
-	lim := e.scaledUp(f[ParallelTransfers], local)
-	if count <= lim {
-		e.m.decision(ParallelTransfers.String(), c.Mode, "admitted")
-		return nil
-	}
+	figure := c.Figures()[ParallelTransfers]
 	if c.Mode != ModeEnforce {
-		e.decided(c, ParallelTransfers.String(), false)
+		over := figure > 0 && count > e.scaledUp(figure, local)
+		if !c.takeSlot(true) || over {
+			e.decided(c, ParallelTransfers.String(), false)
+		} else if figure > 0 {
+			e.m.decision(ParallelTransfers.String(), c.Mode, "admitted")
+		}
 		return nil
 	}
 	c.mu.Lock()
 	gate := c.gate
 	c.mu.Unlock()
+	// bound is what the transfer does not fit, 0 when it goes on.
+	bound := func(count int64, local bool) int64 {
+		switch {
+		case figure > 0 && count > e.scaledUp(figure, local):
+			return figure
+		case !c.takeSlot(false):
+			return gate.subjectMax
+		case figure > 0:
+			e.m.decision(ParallelTransfers.String(), c.Mode, "admitted")
+		}
+		return 0
+	}
+	over := bound(count, local)
+	if over == 0 {
+		return nil
+	}
 	if e.o.ParallelWait > 0 {
 		if !gate.enter() {
 			e.dropLease(ctx, c)
-			return e.refuseParallel(ctx, c)
+			return e.refuseParallel(ctx, c, over)
 		}
 		defer gate.leave()
 	}
@@ -713,28 +735,30 @@ func (e *Engine) parallel(ctx context.Context, c *Charge, count int64, local boo
 		case <-t.C:
 		}
 		var b kv.LimitBatch
-		op := e.addLease(&b, c, e.now())
+		op := -1
+		if figure > 0 {
+			op = e.addLease(&b, c, e.now())
+		}
 		res, local, err := e.run(ctx, &b)
 		if err != nil {
 			e.dropLease(context.WithoutCancel(ctx), c)
 			return err
 		}
-		if res[op].Count <= e.scaledUp(f[ParallelTransfers], local) {
-			e.m.decision(ParallelTransfers.String(), c.Mode, "admitted")
+		if over = bound(leases(res, op), local); over == 0 {
 			return nil
 		}
 	}
-	return e.refuseParallel(ctx, c)
+	return e.refuseParallel(ctx, c, over)
 }
 
-// refuseParallel is the 429 too_many_parallel_transfers with a Retry-After of one second (R-LIM-020).
-func (e *Engine) refuseParallel(ctx context.Context, c *Charge) error {
-	f := c.Figures()
+// refuseParallel is the 429 too_many_parallel_transfers with a Retry-After of one second (R-LIM-020). limit is the bound that
+// refused: the figure, or the subject's share of the endpoint's request slots.
+func (e *Engine) refuseParallel(ctx context.Context, c *Charge, limit int64) error {
 	e.decided(c, ParallelTransfers.String(), true)
 	return e.refuse(c, refusal{
-		code: CodeTooManyParallelTransfers, figure: ParallelTransfers.String(), limit: f[ParallelTransfers],
+		code: CodeTooManyParallelTransfers, figure: ParallelTransfers.String(), limit: limit,
 		place: c.Resolution.Place, retry: time.Second, signed: c.Subject.Kind != KindAnonymous, usage: e.usagePage(ctx), forward: errs.BastionForward(ctx),
-	}, e.scaledUp(f[ParallelTransfers], false))
+	}, limit)
 }
 
 // dropLease gives a lease up at once (ZREM): a refused or waiting download does not hold a slot.
@@ -964,13 +988,16 @@ func (e *Engine) mayFetch(ctx context.Context, c *Charge, repoID int64, artifact
 	if len(take.Windows) > 0 {
 		takeOp = b.Add(take)
 	}
-	if artifactGet && !c.bg && !c.isNoDownload() && f[ParallelTransfers] > 0 {
-		c.download.Store(true)
+	transfer := false // the request begins its transfer here
+	if artifactGet && !c.bg && !c.isNoDownload() {
 		c.mu.Lock()
-		held := c.lease != nil
+		transfer = c.lease == nil
 		c.mu.Unlock()
-		if !held {
-			parOp = e.addLease(&b, c, now)
+		if f[ParallelTransfers] > 0 {
+			c.download.Store(true)
+			if transfer {
+				parOp = e.addLease(&b, c, now)
+			}
 		}
 	}
 	res, local, err := e.run(ctx, &b)
@@ -983,8 +1010,8 @@ func (e *Engine) mayFetch(ctx context.Context, c *Charge, repoID int64, artifact
 		}
 	}
 	taken := takeOp >= 0 && res[takeOp].Admitted
-	if parOp >= 0 {
-		if err := e.parallel(ctx, c, res[parOp].Count, local); err != nil {
+	if transfer {
+		if err := e.parallel(ctx, c, leases(res, parOp), local); err != nil {
 			if taken {
 				e.giveBack(ctx, b.Ops[takeOp], local)
 			}
@@ -1075,10 +1102,9 @@ func (b *BudgetError) Unwrap() error { return b.Err }
 // Finish ends a request: its lease is given up at the next flush, its deltas are flushed, and the request log learns the
 // subject, the place, the rule and the outcome (R-LIM-030).
 func (e *Engine) Finish(c *Charge) {
-	if c == nil {
-		return
+	if c != nil {
+		c.finish()
 	}
-	c.finished.Store(true)
 }
 
 // FailedCredential records a request whose credential the authentication stage refused (R-LIM-003): one request and one

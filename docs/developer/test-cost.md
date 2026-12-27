@@ -7896,3 +7896,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: the block is decided once on a manifest's digest, and only a Debian suite
 names a release.
+
+## 393. What the shared limits add (GAP-46, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/limits` | `TestR_LIM_024_OneSubjectsTransfersHoldAtMostHalfOfAnEndpointsRequestSlots` (its wait runs on a test clock) | under 0.01 s | none | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the limits know no format.

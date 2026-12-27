@@ -1213,6 +1213,11 @@ Priority: **MVP** · Covers: BEYOND-030
   that share is held is refused at once with 429 `too_many_parallel_transfers` and a `Retry-After` of 1 s; its lease is given up. The
   other three quarters stay for requests that are served, so a burst of callers at their figure cannot make the replica shed another
   caller's requests. The share is a constant (`limits.WaitingShare`), not a setting: it follows the endpoint's `max_in_flight`.
+- **The share of one subject** ([Q-LIM-17250](#q-lim-17250--one-subjects-transfers-hold-at-most-half-of-an-endpoints-request-slots-on-a-replica)):
+  on each replica, the transfers of one subject hold at most half of the request slots of the endpoint they came through: 2,048 of the
+  default 4,096, 512 of a further endpoint's 1,024. It counts the subject's transfers whatever rule applies to each, and a subject
+  without a figure too. A transfer beyond it waits as one beyond `parallelTransfers` does, and the refusal names the share as its
+  `limit`. System work is not counted. The share is a constant (`limits.SubjectShare`), and it needs no round trip.
 - The replica renews the leases of its downloads older than 20 s in the flush and removes ended ones there.
 - **A lease is given up in both places it may be held** ([Q-LIM-95](#q-lim-95--a-lease-is-given-up-in-both-places-it-may-be-held-and-a-drop-valkey-did-not-take-is-sent-again-until-the-leases-end)):
   on the replica's share at once, and in Valkey by the drop of the flush or of a refusal. A drop that did not reach Valkey (the batch
@@ -1226,6 +1231,9 @@ Acceptance criteria:
 - An endpoint with 8 request slots, a subject at `parallelTransfers` 1 whose one transfer is paced: two further transfers of the
   subject wait; the next is refused at once (well within a second) with `too_many_parallel_transfers`, and another caller's request is
   served beside them.
+- An endpoint with 8 request slots, a subject at `parallelTransfers` 1,000 or without the figure: its fifth transfer waits and is then
+  refused with `limit` 4; another subject's is served, and so is the subject's next once one ended. In `audit` the fifth goes on and is
+  recorded as `would_limit:parallelTransfers`.
 - The capacity test of R-ARCH-027 (`TestNPMPerf`, twenty technical tokens of the profile Technical in `enforce`, without a rule of
   their own) answers every request with 200 or the replica's own 503 `server_busy`.
 
@@ -3369,8 +3377,8 @@ agent would revisit the share if installs on one replica are refused at once in 
 "parallelTransfers",outcome="limited"}` without overload), or if an endpoint with few slots (below 40) makes the share smaller than
 one install's surplus.
 
-**Applied in the spec:** R-LIM-024, Q-LIM-14 (its revisit note). Code: [waitgate.go](../../internal/limits/waitgate.go),
-`Engine.parallel` in [engine.go](../../internal/limits/engine.go), `waitGates` in [ratelimit.go](../../internal/api/v1/ratelimit.go).
+**Applied in the spec:** R-LIM-024, Q-LIM-14 (its revisit note). Code: [slotgate.go](../../internal/limits/slotgate.go),
+`Engine.parallel` in [engine.go](../../internal/limits/engine.go), `slotGates` in [ratelimit.go](../../internal/api/v1/ratelimit.go).
 Tests: `TestR_LIM_024_ParallelTransfers` in [engine_test.go](../../internal/limits/engine_test.go),
 `TestR_LIM_024_WaitingDownloadsHoldAtMostTheirShareOfTheRequestSlots` in [figures_test.go](../../test/integration/limits/figures_test.go);
 `TestNPMPerf` without its tokens' exemption ([npm_perf_test.go](../../test/e2e/npm_perf_test.go)).
@@ -3865,7 +3873,8 @@ slots (`server.max_in_flight`, 4,096 by default) for as long as it runs, and the
 ([Q-LIM-60](#q-lim-60--waiting-downloads-hold-at-most-a-quarter-of-an-endpoints-request-slots)). The largest built-in figure, 1,000, is
 less than a quarter of the default endpoint's slots: one token whose transfers all land on one replica holds at most 1,000 running and,
 with every other caller's waiting transfers, 1,024 waiting, so at least half of the replica's slots serve others; across n replicas
-behind the ingress its transfers spread to about 1,000 ÷ n each. A further endpoint's 1,024 slots are not held that way (H-2260). The
+behind the ingress its transfers spread to about 1,000 ÷ n each. On an endpoint with
+fewer slots, such as a further endpoint's 1,024, the share of one subject (R-LIM-024) keeps half of them for the others. The
 bandwidth stays the byte figures': `cachedBytesPerSecond` is the subject's, whatever its number of transfers, and the floor of 64 KiB/s
 per transfer (R-LIM-023) passes no built-in profile's rate (Technical: 1,250 MB/s since [Q-LIM-296](#q-lim-296--the-built-in-byte-upstream-and-refused-figures-hold-the-uses-each-profile-promises) over 1,000 transfers is
 1.25 MB/s each). Valkey holds a
@@ -4473,6 +4482,34 @@ the count in Valkey stays above the limit, so the next refused request finds the
 
 **Applied in the spec:** R-LIM-025. Code: `addMarkers`, `settleMarkers`, `keepDue` in [flush.go](../../internal/limits/flush.go).
 
+### Q-LIM-17250 · One subject's transfers hold at most half of an endpoint's request slots on a replica
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-46) — selected from the options below; it stands until the
+owner objects.
+
+Context: `parallelTransfers` counts a subject's transfers in the whole installation and knows no endpoint. The built-in Technical figure
+of 1,000 (Q-LIM-294) is a quarter of the default endpoint's slots and nearly all of a further endpoint's 1,024, so one token's CI jobs
+could leave that endpoint's other callers 503 `server_busy` on a replica.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Half of the endpoint's slots per subject and replica, a constant (chosen)** | Half stays for the others on every endpoint, whatever its `max_in_flight` and whatever a rule says; a count in the replica's memory, no round trip | On a further endpoint with its default slots and one replica, a token's transfers beyond 512 at once wait, and beyond the waiting share get 429 |
+| (b) A quarter, as the waiting downloads | More room for the others | 256 of a further endpoint's slots: fewer than one token's CI jobs hold in normal use (R-LIM-041) |
+| (c) A smaller figure in the profile Technical | No second bound | The figure is the installation's: it would hold back the default endpoint and every replica for the smallest endpoint |
+| (d) A setting per endpoint | Tunable | A number nobody can choose without the measurement; `max_in_flight` already moves the share |
+
+**Choice:** (a), the constant `limits.SubjectShare` (2).
+
+**Rationale:** what has to hold is that one subject cannot take an endpoint from the others, and the endpoint's own slots are the only
+measure of that. The share is per subject and not per budget key, since a subject has a key per place and holds the same slots with each.
+A subject without a figure (an administrator, the profile Unlimited) is held too: the profile lifts a budget, not the replica's bound.
+A transfer beyond the share waits up to `limits.parallel.wait` (10 s), and a cached package frees a place long before that. On the
+default endpoint no built-in figure reaches the share. An installation that wants more for one token on a further endpoint raises the
+endpoint's `max_in_flight`. In `audit` nothing is refused (Q-LIM-4), so the share is only recorded there.
+
+**Applied in the spec:** R-LIM-024, Q-LIM-294. Code: `SlotGate` in
+[slotgate.go](../../internal/limits/slotgate.go), `Engine.parallel` in [engine.go](../../internal/limits/engine.go).
+
 ## What this does not cover
 
 - The protocol gaps for the owner: [Gaps of the protocols](#gaps-of-the-protocols).
@@ -4505,16 +4542,6 @@ Component: the key family `lim` (R-LIM-017). Subject: every mechanism in Valkey 
 Live in both modes, since Audit counts too. What makes it real: requests from very many anonymous prefixes create keys of up to 48
 hours' life; with `maxmemory-policy allkeys-lru` Valkey evicts the least recently used keys of every family, which costs duplicate
 upstream fetches (INV-11), not correctness.
-
-### H-2260 · A technical token's transfers can hold most of a further endpoint's request slots on one replica
-
-Component: the parallel transfers (R-LIM-024) with the built-in Technical figure of 1,000 (Q-LIM-294), and the request slots of a
-further endpoint (its own `max_in_flight`, 1,024 by default, [endpoints.md](endpoints.md) R-EP-015). Subject: the other callers of a
-further endpoint whose requests land on the same replica. Dormant until a further endpoint exists; live in `enforce` and `audit` when a
-technical token runs many CI jobs through it. What makes it real: up to 1,000 transfers of one token through one replica's further
-endpoint hold 1,000 of its 1,024 slots, and the replica sheds the endpoint's other requests with 503 `server_busy` until they end. On the
-default endpoint (4,096 slots) the same token holds at most a quarter. A rule with a smaller figure for that token, or a larger
-`max_in_flight` of the endpoint, closes it for an installation; the figure is not bounded by the endpoint's slots.
 
 ### H-2261 · A client without a bound of its own opens one transfer per package or layer
 

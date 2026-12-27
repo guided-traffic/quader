@@ -80,17 +80,47 @@ type Charge struct {
 	pacedWould [2]bool
 	// refusal is the RateLimit policy of the figure that refused the request in enforce, beside the request figures' (R-LIM-020).
 	refusal *Policy
-	// gate bounds the waiting downloads of the endpoint the request came through (R-LIM-024); nil lets the download wait.
-	gate *WaitGate
+	// gate holds the shares of the request slots of the endpoint the request came through (R-LIM-024); nil bounds nothing.
+	gate *SlotGate
+	// slot is the subject the request's transfer is counted for in the gate, "" while it is not counted.
+	slot string
 }
 
-// SetWaitGate names the gate of the endpoint whose request slot the request holds: a download that would wait for a parallel
-// slot while the gate's share is held is refused at once (R-LIM-024, Q-LIM-60). Stage 7 sets it.
-func (c *Charge) SetWaitGate(g *WaitGate) {
+// SetSlotGate names the gate of the endpoint whose request slot the request holds: a transfer beyond its subject's share of the
+// slots waits as one beyond parallelTransfers does (Q-LIM-17250), and a download that would wait while the share of the waiting ones
+// is held is refused at once (R-LIM-024, Q-LIM-60). Stage 7 sets it.
+func (c *Charge) SetSlotGate(g *SlotGate) {
 	if c != nil {
 		c.mu.Lock()
 		c.gate = g
 		c.mu.Unlock()
+	}
+}
+
+// takeSlot counts the request's transfer in its subject's share of the endpoint's slots, once, and reports whether it is within
+// the share; with keep it is counted beyond it too. A request that has ended holds no slot and is not counted.
+func (c *Charge) takeSlot(keep bool) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.gate == nil || c.slot != "" || c.finished.Load() {
+		return true
+	}
+	subject := c.Subject.String()
+	fits := c.gate.take(subject, keep)
+	if fits || keep {
+		c.slot = subject
+	}
+	return fits
+}
+
+// finish marks the request as ended and gives its transfer back to the subject's share.
+func (c *Charge) finish() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.finished.Store(true)
+	if c.slot != "" {
+		c.gate.give(c.slot)
+		c.slot = ""
 	}
 }
 

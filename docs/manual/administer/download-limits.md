@@ -19,7 +19,7 @@ remote repository still has to fetch from its upstream is charged to who started
 | From the cache, MB per second; from the upstream, MB per second | The transfer is slowed |
 | From the cache, GB per hour; GB per day | `429` before the next download starts |
 | From the upstream, GB per hour; upstream requests per hour | What is cached is still served, what needs the upstream is refused |
-| Parallel transfers | A further one waits up to 10 seconds, then `429`. Each layer of an image or package of an install is one transfer |
+| Parallel transfers | A further one waits up to 10 seconds, then `429`. Each layer or package is one. Per replica, a caller gets at most half of an endpoint's `max_in_flight` |
 | Refused requests per hour | Blocked for the block time. Refusals of access, failed credentials and unknown repositories count; a `429` does not |
 
 A **profile** is a named set of these figures; an empty figure is unlimited. A **rule** gives a profile to a caller at a place,
