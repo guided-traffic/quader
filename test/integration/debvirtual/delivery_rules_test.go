@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/guided-traffic/quader/test/debstub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -22,7 +21,7 @@ import (
 // the stub's archive, a few kilobytes.
 func TestR_CUR_003_ADebianRemotePassesItsSignedIndexesAndItsVirtualRepositoryDropsTheRefusedRows(t *testing.T) {
 	e := newEnv(t, options{})
-	testenv.WaitFor(t, "the virtual index to list quader-hello", 90*time.Second, func() bool {
+	testenv.WaitFor(t, "the virtual index to list quader-hello", hung, func() bool {
 		if s, ok := e.suite(rApt, "stable"); !ok || s.Generation == 0 {
 			return false
 		}
@@ -84,7 +83,7 @@ func TestR_CUR_003_ADebianRemotePassesItsSignedIndexesAndItsVirtualRepositoryDro
 	})
 	t.Run("R-CUR-003 R-DEB-036 the virtual repository's Packages lacks the refused row and keeps the others", func(t *testing.T) {
 		e := e.at(t)
-		testenv.WaitFor(t, "the virtual index without quader-hello", 30*time.Second, func() bool {
+		testenv.WaitFor(t, "the virtual index without quader-hello", hung, func() bool {
 			_, found := find(e.packages(rApt, "stable", e.admin), "quader-hello", "")
 			return !found
 		})

@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/guided-traffic/quader/test/debstub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -19,7 +18,7 @@ import (
 // and the held paragraph leaves it once the cache loses the file. Data: the stub's archive, a few kilobytes; three builds.
 func TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHoldsAfterTheUpstreamDroppedIt(t *testing.T) {
 	e := newEnv(t, options{remoteTTL: 1, mergeTTL: 1})
-	testenv.WaitFor(t, "the virtual index to list quader-hello and quader-tools", 90*time.Second, func() bool {
+	testenv.WaitFor(t, "the virtual index to list quader-hello and quader-tools", hung, func() bool {
 		if s, ok := e.suite(rNoDeploy, "stable"); !ok || s.Generation == 0 {
 			return false
 		}
@@ -37,15 +36,7 @@ func TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHoldsAfterTh
 			t.Fatal(err)
 		}
 	}
-	first := mustSuite(t, e, rNoDeploy)
-	e.rebuild()
-	testenv.WaitFor(t, "the virtual index without quader-tools", 90*time.Second, func() bool {
-		if s, ok := e.suite(rNoDeploy, "stable"); !ok || s.Generation <= first.Generation {
-			return false
-		}
-		_, tools := find(e.packages(rNoDeploy, "stable", e.admin), "quader-tools", "")
-		return !tools
-	})
+	e.withoutTools()
 
 	t.Run("the held paragraph is the upstream's and the signed index names it", func(t *testing.T) {
 		e := e.at(t)
@@ -79,18 +70,25 @@ func TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHoldsAfterTh
 	})
 	t.Run("a held paragraph leaves the index with its file", func(t *testing.T) {
 		e := e.at(t)
-		held := mustSuite(t, e, rNoDeploy)
 		file := strings.TrimPrefix(before.Value("Filename"), "members/"+rRemote+"/")
 		// The file leaves the cache as an eviction takes it (R-REPO-032).
 		e.st.Exec(`UPDATE items i SET trashed_at = now() FROM repositories r WHERE r.id = i.repo_id AND r.key = $1 AND i.path = $2`, rRemote, file)
-		e.rebuild()
-		testenv.WaitFor(t, "the virtual index without the paragraph whose file is gone", 90*time.Second, func() bool {
-			if s, ok := e.suite(rNoDeploy, "stable"); !ok || s.Generation <= held.Generation {
-				return false
-			}
+		e.rebuild(rNoDeploy)
+		testenv.WaitFor(t, "the virtual index without the paragraph whose file is gone", hung, func() bool {
 			_, found := find(e.packages(rNoDeploy, "stable", e.admin), "quader-hello", "1.0-1")
 			return !found
 		})
+	})
+}
+
+// withoutTools builds the virtual repository of the remote member alone until its index lacks quader-tools, which the upstream dropped
+// last: the remote member then holds the release that lacks both packages.
+func (e *venv) withoutTools() {
+	e.t.Helper()
+	e.rebuild(rNoDeploy)
+	testenv.WaitFor(e.t, "the virtual index without quader-tools", hung, func() bool {
+		_, tools := find(e.packages(rNoDeploy, "stable", e.admin), "quader-tools", "")
+		return !tools
 	})
 }
 
@@ -100,7 +98,7 @@ func TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHoldsAfterTh
 // stays out. Data: the stub's archive, a few kilobytes; one build of the new repository.
 func TestR_DEB_025_AVirtualRepositoryCreatedAfterTheUpstreamDroppedAPackageListsWhatItsRemoteMemberHolds(t *testing.T) {
 	e := newEnv(t, options{remoteTTL: 1, mergeTTL: 1})
-	testenv.WaitFor(t, "the virtual index to list quader-hello", 90*time.Second, func() bool {
+	testenv.WaitFor(t, "the virtual index to list quader-hello", hung, func() bool {
 		if s, ok := e.suite(rNoDeploy, "stable"); !ok || s.Generation == 0 {
 			return false
 		}
@@ -113,7 +111,7 @@ func TestR_DEB_025_AVirtualRepositoryCreatedAfterTheUpstreamDroppedAPackageLists
 	}
 	// The fill records the suite and component when the member's index is parsed already, the parse when it ends after the fill; the
 	// paragraph of a cached file is its row, which the description job writes seconds after the fill (R-DEB-037).
-	testenv.WaitFor(t, "the cached file's suite and component and its row", 30*time.Second, func() bool {
+	testenv.WaitFor(t, "the cached file's suite and component and its row", hung, func() bool {
 		return e.st.Number(`SELECT count(*) FROM deb_remote_coordinates c JOIN repositories r ON r.id = c.repo_id
 		                    WHERE r.key = $1 AND c.suite = 'stable' AND c.component = 'main'`, rRemote) == 1 &&
 			e.st.Number(`SELECT count(*) FROM deb_binaries b JOIN repositories r ON r.id = b.repo_id
@@ -124,6 +122,8 @@ func TestR_DEB_025_AVirtualRepositoryCreatedAfterTheUpstreamDroppedAPackageLists
 			t.Fatal(err)
 		}
 	}
+	// The first generation of the new repository merges the release its member holds, so that is the new one before it is created.
+	e.withoutTools()
 	const late = "apt-late"
 	if a := e.st.Do(e.r, "POST", "/api/v1/projects/"+project+"/repositories", e.admin, map[string]any{
 		"key": late, "class": "virtual", "format": "deb",
@@ -132,8 +132,8 @@ func TestR_DEB_025_AVirtualRepositoryCreatedAfterTheUpstreamDroppedAPackageLists
 	}); a.Status != 201 {
 		t.Fatalf("create %s: %d %s", late, a.Status, a.Body)
 	}
-	e.rebuild()
-	testenv.WaitFor(t, "the new virtual repository's first generation", 90*time.Second, func() bool {
+	testenv.WaitFor(t, "the new virtual repository's first generation", hung, func() bool {
+		e.enqueueDue()
 		s, ok := e.suite(late, "stable")
 		return ok && s.Generation > 0
 	})

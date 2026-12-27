@@ -43,6 +43,10 @@ const (
 	rBulk     = "apt-bulk"  // virtual: deb-local, debian; the suite bulk with xz
 )
 
+// hung is the bound of a wait for a state the test needs: it only ends a test whose state never comes. A loaded machine makes a build
+// late, never wrong, so no test of the area guesses how long one takes; the test whose subject is the delay (bound_test.go) has its own.
+const hung = 5 * time.Minute
+
 const debMedia = "application/vnd.debian.binary-package"
 
 // venv is one installation.
@@ -73,7 +77,9 @@ type options struct {
 	remoteTTL int
 	// mergeTTL is virtual.mergedMetadataTtlSeconds of the virtual repositories.
 	mergeTTL int
-	// bulk is the number of paragraphs of the stub's large index.
+	// bulk is the number of paragraphs of the stub's index of the suite bulk; 0 means a hundred. The stub builds that index under its
+	// lock when apt-bulk's first build asks for it, and answers nothing else until it has it: only the test of the delay over a large
+	// index asks for a large one.
 	bulk int
 	// remoteCfg changes the remote member's document.
 	fillAction string
@@ -89,6 +95,9 @@ func newEnv(t *testing.T, o options) *venv {
 	}
 	if o.fillAction == "" {
 		o.fillAction = "read"
+	}
+	if o.bulk == 0 {
+		o.bulk = 100
 	}
 	stub, err := debstub.New(debstub.Config{BulkParagraphs: o.bulk})
 	if err != nil {
@@ -321,6 +330,7 @@ func (e *venv) verifies(repo, suite string) control.Paragraph {
 }
 
 // verifiesAs checks InRelease and Release.gpg of a suite, as the caller of token reads them, against the signing key of the repository.
+// The three documents are of one generation: a build that publishes between two of the reads has them read again.
 func (e *venv) verifiesAs(repo, suite, token string) control.Paragraph {
 	e.t.Helper()
 	key := e.get(repo, "signing-key.asc", e.admin)
@@ -328,7 +338,13 @@ func (e *venv) verifiesAs(repo, suite, token string) control.Paragraph {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	in, rel, gpg := e.get(repo, "dists/"+suite+"/InRelease", token), e.get(repo, "dists/"+suite+"/Release", token), e.get(repo, "dists/"+suite+"/Release.gpg", token)
+	var in, rel, gpg testenv.Answer
+	testenv.WaitFor(e.t, "the release documents of one generation of "+repo, hung, func() bool {
+		before, _ := e.suite(repo, suite)
+		in, rel, gpg = e.get(repo, "dists/"+suite+"/InRelease", token), e.get(repo, "dists/"+suite+"/Release", token), e.get(repo, "dists/"+suite+"/Release.gpg", token)
+		after, _ := e.suite(repo, suite)
+		return before.Generation == after.Generation
+	})
 	for _, a := range []testenv.Answer{in, rel, gpg} {
 		if a.Status != 200 {
 			e.t.Fatalf("a release document of %s = %d %s", repo, a.Status, a.Body)

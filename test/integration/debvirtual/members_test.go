@@ -11,6 +11,7 @@ import (
 	"time"
 
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/test/debstub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -25,7 +26,7 @@ func (e *venv) ready(name string) {
 		e.t.Fatalf("upload = %d %s", a.Status, a.Body)
 	}
 	reindexed := false
-	testenv.WaitFor(e.t, "the virtual index to list "+name, 90*time.Second, func() bool {
+	testenv.WaitFor(e.t, "the virtual index to list "+name, hung, func() bool {
 		if s, ok := e.suite(rApt, "stable"); ok && s.Generation > 0 {
 			if _, found := find(e.packages(rApt, "stable", e.admin), name, "1.0-1"); found {
 				return true
@@ -43,14 +44,49 @@ func (e *venv) ready(name string) {
 	e.buildsEnded(rApt, e.mark())
 }
 
-// rebuild lets the merge TTL pass and enqueues the builds of the virtual repositories that are due, which the task deb-index-refresh does
-// every minute.
-func (e *venv) rebuild() {
+// rebuild lets the period of one second pass, of the merged metadata and of the remote member's cache, and then has a build of the
+// virtual repository that starts after it. It enqueues the builds that are due, which the task deb-index-refresh does every minute, until
+// the queue shows that build: a repository another build checked in the meantime is not due yet, and nothing is enqueued for it.
+func (e *venv) rebuild(repo string) {
 	e.t.Helper()
-	time.Sleep(1300 * time.Millisecond)
+	time.Sleep(1300 * time.Millisecond) // the period itself, a lower bound: a slow machine only lengthens it
+	mark := e.mark()
+	testenv.WaitForExplained(e.t, "a build of "+repo+" after the period", hung, func() bool {
+		e.enqueueDue()
+		return e.st.Number(`SELECT count(*) FROM job
+			WHERE kind = $1 AND dedup_key = 'index:' || (SELECT id::text FROM repositories WHERE key = $2)
+			  AND (state = 'queued' OR started_at >= $3::timestamptz)`, debdata.IndexJobKind, repo, mark) > 0
+	}, func() string { return e.builds(repo) })
+}
+
+// enqueueDue enqueues the builds of the virtual repositories that are due.
+func (e *venv) enqueueDue() {
+	e.t.Helper()
 	if err := e.r.App.DebIndexer().EnqueueVirtualsDue(context.Background()); err != nil {
 		e.t.Fatal(err)
 	}
+}
+
+// indexRead waits until a remote repository has read its indexes in the scope of the virtual repositories. A change that adds a remote
+// member asks it, inside the request, for every name of the local members (R-REPO-048), and waits there for an index the remote has not
+// read yet, which on a loaded machine is longer than the handler may take.
+func (e *venv) indexRead(remote string) {
+	e.t.Helper()
+	ctx, store := context.Background(), e.r.App.DebIndexer().Store
+	scope := rows.NameScope{
+		RepoID: e.st.Number(`SELECT id FROM repositories WHERE key = $1`, remote), Name: "local-tool",
+		Suites: []string{"stable"}, Components: []string{"main"}, Architectures: []string{"amd64"},
+	}
+	testenv.WaitFor(e.t, remote+" to read its indexes", hung, func() bool {
+		_, known, err := store.ServesName(ctx, scope)
+		if err == nil && !known {
+			_, err = store.EnsureParsed(ctx, scope)
+		}
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		return known
+	})
 }
 
 // R-DEB-027, Q-DEB-19: the generated files of a virtual repository need read on it and on every member; the package files follow the
@@ -163,7 +199,7 @@ func TestR_DEB_025_AClaimKeepsTheNameOfTheOtherMembersOut(t *testing.T) {
 	if a.Status/100 != 2 {
 		t.Fatalf("claim = %d %s", a.Status, a.Body)
 	}
-	e.published(rApt, "stable", 90*time.Second, func(s suiteState) bool { return s.Generation > gen })
+	e.published(rApt, "stable", hung, func(s suiteState) bool { return s.Generation > gen })
 	list := e.packages(rApt, "stable", e.admin)
 	if _, ok := find(list, "quader-hello", ""); ok {
 		t.Error("quader-hello is still listed although deb-local claims it")
@@ -192,7 +228,7 @@ func TestR_DEB_029_ALocalMemberCannotShadowTheNamesOfItsRemoteMember(t *testing.
 		t.Fatalf("the remote member's index = %d", a.Status)
 	}
 	var last testenv.Answer
-	testenv.WaitFor(t, "the shadowing check to answer", 90*time.Second, func() bool {
+	testenv.WaitFor(t, "the shadowing check to answer", hung, func() bool {
 		last = e.upload(rLocal, e.alice, "quader-hello", "9.9-1", "stable")
 		return codeOf(last) != "shadow_check_unavailable"
 	})
@@ -281,17 +317,17 @@ func TestR_DEB_025_AReleaseNoCurrentKeyVerifiesIsNotMerged(t *testing.T) {
 func TestR_DEB_025_AReleaseOlderThanTheRecordedDateIsNotMerged(t *testing.T) {
 	e := newEnv(t, options{remoteTTL: 1, mergeTTL: 1})
 	e.ready("local-tool")
+	first := mustSuite(t, e, rApt) // before the upstream's change: a build of the periodic task may merge it at once
 	if _, err := e.stub.NewGeneration("stable"); err != nil {
 		t.Fatal(err)
 	}
-	first := mustSuite(t, e, rApt)
-	e.rebuild()
-	before := e.published(rApt, "stable", 90*time.Second, func(s suiteState) bool { return s.Generation > first.Generation })
+	e.rebuild(rApt)
+	before := e.published(rApt, "stable", hung, func(s suiteState) bool { return s.Generation > first.Generation })
 	if err := e.stub.SetMode(debstub.Mode{Date: debstub.DateOlder}); err != nil {
 		t.Fatal(err)
 	}
 	e.st.Exec(`DELETE FROM deb_remote_releases WHERE repo_id = (SELECT id FROM repositories WHERE key = $1)`, rRemote)
-	e.rebuild()
+	e.rebuild(rApt)
 	e.failedWith("member_rollback", before, e.mark())
 
 	// Q-DEB-43: the recorded Date goes with the member. Taken out of the virtual repository, the member is in no record; put back, the
@@ -301,6 +337,7 @@ func TestR_DEB_025_AReleaseOlderThanTheRecordedDateIsNotMerged(t *testing.T) {
 	if s := mustSuite(t, e, rApt); s.State != "current" {
 		t.Fatalf("without the remote member the suite is %s %q; the builds:\n%s", s.State, s.Reason, e.builds(rApt))
 	}
+	e.indexRead(rRemote)
 	e.members(rApt, rLocal, rRemote)
 	e.buildsEnded(rApt, e.mark())
 	if s := mustSuite(t, e, rApt); s.State != "current" || s.Generation <= before.Generation {
@@ -333,8 +370,8 @@ func TestR_DEB_025_TheEarliestValidUntilIsCarriedOver(t *testing.T) {
 	if _, err := e.stub.NewGeneration("stable"); err != nil {
 		t.Fatal(err)
 	}
-	e.rebuild()
-	e.published(rApt, "stable", 90*time.Second, func(s suiteState) bool { return s.Generation > before.Generation })
+	e.rebuild(rApt)
+	e.published(rApt, "stable", hung, func(s suiteState) bool { return s.Generation > before.Generation })
 	rel := e.verifies(rApt, "stable")
 	v, ok := rel.Get("Valid-Until")
 	if !ok {
@@ -351,6 +388,7 @@ func TestR_DEB_025_TheEarliestValidUntilIsCarriedOver(t *testing.T) {
 	// R-DEB-025: a member's release whose Valid-Until has passed is not merged (member_expired), and the last generation stays served. While
 	// the remote holds a verified copy, a refused refresh leaves that copy the member's release (Q-DEB-64), so the copy goes the way an
 	// eviction takes it (R-REPO-032): the next build asks the upstream, whose release has expired.
+	e.buildsEnded(rApt, e.mark()) // the generation is the last one: no build that read the change is left to publish another
 	carried := mustSuite(t, e, rApt)
 	if err := e.stub.SetMode(debstub.Mode{ValidUntil: debstub.ValidUntilPassed}); err != nil {
 		t.Fatal(err)
@@ -359,7 +397,7 @@ func TestR_DEB_025_TheEarliestValidUntilIsCarriedOver(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.st.Exec(`DELETE FROM remote_cache_entries c USING repositories r WHERE r.id = c.repo_id AND r.key = $1 AND c.path LIKE 'dists/stable/%Release%'`, rRemote)
-	e.rebuild()
+	e.rebuild(rApt)
 	e.failedWith("member_expired", carried, e.mark())
 
 	// R-DEB-025, Q-DEB-23061: told that its upstream is an archive, the same member is merged, and the merged release has no Valid-Until: the
@@ -368,20 +406,24 @@ func TestR_DEB_025_TheEarliestValidUntilIsCarriedOver(t *testing.T) {
 		map[string]any{"deb": map[string]any{"acceptExpiredReleases": true}}, "Content-Type", "application/merge-patch+json", "If-Match", "*"); a.Status != 200 {
 		t.Fatalf("acceptExpiredReleases = %d %s", a.Status, a.Body)
 	}
-	e.rebuild()
-	merged := e.published(rApt, "stable", 90*time.Second, func(s suiteState) bool { return s.Generation > carried.Generation })
+	e.rebuild(rApt)
+	e.published(rApt, "stable", hung, func(s suiteState) bool { return s.Generation > carried.Generation })
 	if v, ok := e.verifies(rApt, "stable").Get("Valid-Until"); ok {
 		t.Errorf("the merged release carries the Valid-Until %s of a member whose date does not apply", v)
 	}
 
-	// Another member's date still bounds the merged release.
+	// Another member's date still bounds the merged release. The builds enqueued before the member joined may publish a generation without
+	// it, so the test waits for the one whose recorded releases name the member.
 	if err := e.stub.SetMode(debstub.Mode{ValidUntil: debstub.ValidUntilSixDays}); err != nil {
 		t.Fatal(err)
 	}
 	e.st.Repository("deb-second", "remote", "deb", e.remoteDoc(1, ""))
+	e.indexRead("deb-second")
 	e.members(rApt, rLocal, rRemote, "deb-second")
-	e.rebuild()
-	e.published(rApt, "stable", 90*time.Second, func(s suiteState) bool { return s.Generation > merged.Generation })
+	e.published(rApt, "stable", hung, func(suiteState) bool {
+		rels, _ := e.memberReleases(rApt, "stable", e.admin)
+		return slices.ContainsFunc(rels, func(r memberRelease) bool { return r.Member == "deb-second" })
+	})
 	if _, ok := e.verifies(rApt, "stable").Get("Valid-Until"); !ok {
 		t.Error("the merged release does not carry the Valid-Until of the member that has one")
 	}
@@ -393,7 +435,7 @@ func TestR_DEB_025_UnchangedInputsPublishNothingNew(t *testing.T) {
 	e.ready("local-tool")
 	first := mustSuite(t, e, rApt)
 	before := e.mark()
-	e.rebuild()
+	e.rebuild(rApt)
 	// the build the refresh enqueued has ended, and it is the check of the unchanged inputs
 	e.buildsEnded(rApt, e.mark())
 	if e.st.Number(`SELECT count(*) FROM job WHERE kind = $1 AND dedup_key = 'index:' || (SELECT id::text FROM repositories WHERE key = $2)

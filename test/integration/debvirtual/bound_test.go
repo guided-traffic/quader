@@ -27,7 +27,9 @@ func TestR_DEB_026_TheDelayOfAVirtualBuildOverALargeIndexStaysWithinItsBound(t *
 	const interval, slack = 10 * time.Second, 60 * time.Second
 
 	// The first publication: the virtual repository merges the 70,000 paragraphs of the remote member.
-	first := e.published(rBulk, "bulk", 4*time.Minute, nil)
+	e.published(rBulk, "bulk", hung, nil)
+	e.buildsEnded(rBulk, e.mark()) // the next generation is the upload's
+	first, _ := e.suite(rBulk, "bulk")
 	listed := e.xzPackages(rBulk, "bulk")
 	if n := len(listed); n < debstub.DefaultBulkParagraphs {
 		t.Fatalf("the merged index lists %d paragraphs, want at least %d", n, debstub.DefaultBulkParagraphs)

@@ -19,7 +19,7 @@ func TestR_DEB_025_TheIndexMergesTheMembersAndIsSignedWithItsOwnKey(t *testing.T
 	if a := e.upload(rLocal, e.admin, "local-tool", "1.0-1", "stable"); a.Status != 201 {
 		t.Fatalf("upload = %d %s", a.Status, a.Body)
 	}
-	testenv.WaitFor(t, "the virtual index to list the local package", 90*time.Second, func() bool {
+	testenv.WaitFor(t, "the virtual index to list the local package", hung, func() bool {
 		s, ok := e.suite(rApt, "stable")
 		if !ok || s.Generation == 0 {
 			return false
@@ -115,7 +115,7 @@ func (e *venv) memberReleases(repo, suite, token string) (list []memberRelease, 
 // as the archives of Debian do, so a client of one architecture finds the dependencies of its packages that are architecture all.
 func TestR_DEB_025_ThePackagesOfArchitectureAllOfARemoteMemberAreInEveryArchitectureIndex(t *testing.T) {
 	e := newEnv(t, options{})
-	testenv.WaitFor(t, "the virtual index to list the stub's packages", 90*time.Second, func() bool {
+	testenv.WaitFor(t, "the virtual index to list the stub's packages", hung, func() bool {
 		s, ok := e.suite(rApt, "stable")
 		if !ok || s.Generation == 0 {
 			return false

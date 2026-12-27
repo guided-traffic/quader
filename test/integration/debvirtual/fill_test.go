@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/guided-traffic/quader/test/debstub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -55,12 +54,8 @@ func TestR_DEB_027_AReaderWhoMayNotFillReadsTheCachedOnlyIndexAndGetsEveryFileIt
 	if a := e.get(rApt, path, e.alice); a.Status != 200 {
 		t.Errorf("a reader, file stored: %d", a.Status)
 	}
-	before := mustSuite(t, e, rApt)
-	e.rebuild()
-	testenv.WaitFor(t, "the reader's index to list the stored file", 90*time.Second, func() bool {
-		if s, ok := e.suite(rApt, "stable"); !ok || s.Generation <= before.Generation {
-			return false
-		}
+	e.rebuild(rApt)
+	testenv.WaitFor(t, "the reader's index to list the stored file", hung, func() bool {
 		p, found := find(e.packages(rApt, "stable", e.alice), "quader-hello", hello.Value("Version"))
 		return found && p.Value("Filename") == path
 	})
@@ -94,8 +89,8 @@ func TestR_DEB_025_AnIndexTheBuildReadsLeavesTheCacheStateOfTheRemoteMember(t *t
 	if _, err := e.stub.NewGeneration(debstub.SuiteStable); err != nil {
 		t.Fatal(err)
 	}
-	e.rebuild()
-	testenv.WaitFor(t, "the virtual index to list the upstream's new package", 90*time.Second, func() bool {
+	e.rebuild(rApt)
+	testenv.WaitFor(t, "the virtual index to list the upstream's new package", hung, func() bool {
 		_, found := find(e.packages(rApt, "stable", e.admin), "quader-zz-g001", "1.0-1")
 		return found
 	})
