@@ -57,6 +57,9 @@ func (s *packageSeam) ChecksumSidecars(repo repository.Repository) bool {
 	return repo.Format != "pkgfmt"
 }
 
+// ImageManifest: the seam's formats hold no images.
+func (s *packageSeam) ImageManifest(repository.Repository, string) (string, bool) { return "", false }
+
 func (s *packageSeam) RawDeploy(repo repository.Repository) error {
 	if repo.Format == "pkgfmt" {
 		return errs.E(errs.Conflict, errs.CodeConflict, "The repository takes content only through its own protocol.")

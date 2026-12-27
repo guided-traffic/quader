@@ -196,7 +196,10 @@ func (s *Service) resolve(ctx context.Context, c Caller, repoKey qname.Repo, add
 	// stays a 404 and a tombstoned one the format's: the malware gate (R-MAL-013; every file of /files/ is a download), the block of the
 	// vulnerability scanning (R-VULN-015), the delivery rules (R-CUR-003) and the gate of signatures (R-SIG-064), decided together before
 	// one wait (R-SIG-069).
-	srv := s.serveOf(ctx, c, repoKey, addressed, holder, it, sv.class)
+	srv, err := s.serveOf(ctx, c, repoKey, addressed, holder, it, sv.class)
+	if err != nil {
+		return Resolved{}, err
+	}
 	decided, err := srv.RunDecided(ctx)
 	if err != nil {
 		return Resolved{}, err
@@ -255,15 +258,13 @@ func (s *Service) noFile(ctx context.Context, c Caller, repoKey qname.Repo, p re
 // stores the item: the same, or a member of a virtual addressed. The holder's policy of the vulnerability scanning and its delivery
 // rules decide (R-VULN-015, R-CUR-003); the malware gate is strict when either repository says so (Q-MAL-32), and the signature gate
 // of either applies (R-SIG-065).
-func (s *Service) serveOf(ctx context.Context, c Caller, repoKey qname.Repo, addressed, holder repository.Repository, it items.Item, class PathClass) sgate.Serve {
-	srv := sgate.Serve{
-		Enforce: s.enforce,
-		VulnOf: enforce.Download{
-			Addressed: repoKey.String(), Store: holder.Name.String(), RepoID: holder.ID, Format: holder.Format, Path: it.Path, VersionID: it.VersionID,
-			Stored: true, Block: s.enforce.Decide(ctx, it.Policy, it.Block, it.VersionID), Actor: c.Actor, Source: c.Source,
-			Endpoint: c.Subject.Endpoint, Ecosystem: it.Policy.Ecosystem,
-		},
+func (s *Service) serveOf(ctx context.Context, c Caller, repoKey qname.Repo, addressed, holder repository.Repository, it items.Item, class PathClass) (sgate.Serve, error) {
+	of, err := s.vulnOf(ctx, holder, it)
+	if err != nil {
+		return sgate.Serve{}, err
 	}
+	of.Addressed, of.Actor, of.Source, of.Endpoint = repoKey.String(), c.Actor, c.Source, c.Subject.Endpoint
+	srv := sgate.Serve{Enforce: s.enforce, VulnOf: of}
 	if s.malware.Enabled() {
 		srv.Malware = s.malware
 		srv.MalwareOf = gate.Download{
@@ -284,7 +285,26 @@ func (s *Service) serveOf(ctx context.Context, c Caller, repoKey qname.Repo, add
 		}
 	}
 	srv.Rules = s.rulesRefusal(c, holder, it, class)
-	return srv
+	return srv, nil
+}
+
+// vulnOf is the block of the vulnerability scanning on a stored file (R-VULN-015): the one the item lookup read with the file's version,
+// and for an image's manifest, under its digest or a tag, the one of the image, which its registry route asks by the digest too: an
+// image's findings name no version row (Q-VULN-16590). A layer asks nothing.
+func (s *Service) vulnOf(ctx context.Context, holder repository.Repository, it items.Item) (enforce.Download, error) {
+	d := enforce.Download{
+		Store: holder.Name.String(), RepoID: holder.ID, Format: holder.Format, Path: it.Path, VersionID: it.VersionID, Stored: true,
+		Ecosystem: it.Policy.Ecosystem,
+	}
+	if s.formats != nil {
+		if name, ok := s.formats.ImageManifest(holder, it.Path); ok {
+			b, version, err := s.enforce.DecideImage(ctx, it.Policy, holder, name, it.Digest)
+			d.Package, d.Version, d.Block = name, version, b
+			return d, err
+		}
+	}
+	d.Block = s.enforce.Decide(ctx, it.Policy, it.Block, it.VersionID)
+	return d, nil
 }
 
 // gateMembers are the members of the virtual repository v whose attachments its own signature gate reads for a file at the path: those
@@ -337,7 +357,11 @@ func (s *Service) Hold(ctx context.Context, c Caller, repoKey qname.Repo, path s
 			return "", err
 		}
 	}
-	return s.serveOf(ctx, c, repoKey, repo, repo, it, t.class).Hold(ctx)
+	srv, err := s.serveOf(ctx, c, repoKey, repo, repo, it, t.class)
+	if err != nil {
+		return "", err
+	}
+	return srv.Hold(ctx)
 }
 
 // rulesRefusal is the fourth check of a file of /files/ (remote-curation.md R-CUR-003 point 2): the refusal of a remote repository's

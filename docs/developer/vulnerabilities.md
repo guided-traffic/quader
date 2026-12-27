@@ -957,7 +957,9 @@ failure** names what judged it (`vuln_image_scan.judged`, [judged.go](../../inte
 for a code of a bound, the release for a code of reading; `VulnImageDue` and `VulnImageUnanalysed` take it again when it is none of the
 worker's `Judges` (wired from `vulnerabilities.images` and `buildinfo`), with no back-off and whatever its attempts. The result enters the lifecycle of findings
 through `evaluate.Service.ApplyImage`, so an image's finding differs from a package's only in its version (the manifest digest) and its
-`components`. A pull is gated by `enforce.GateImage` through the Host port `RefuseImage` (Q-VULN-138), on what `VulnImageVerdict` reads
+`components`. A pull is gated by `enforce.GateImage` through the Host port `RefuseImage` (Q-VULN-138), and a manifest item of `/files/`, a copy
+or a move by `files.Service.vulnOf`, which asks the format for the image of the path (`ImageScanned.ImageManifest`, Q-VULN-16590). Both
+decide in `enforce.DecideImage`, on what `VulnImageVerdict` reads
 in one statement: the blocking finding, whether a detection has finished, the row's state, `error_code` and `judged`, and `image`, the
 discovery's selection applied to the manifest's row (Q-VULN-271). A manifest that is no image to scan (an index, an attestation, a signature)
 is never held by `onMissingData: block`, nor is an image of a repository that is not covered, so `docker pull` gets the index and is gated at

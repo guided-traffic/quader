@@ -98,7 +98,7 @@ uncapped; its card says so.
 An image's details name the scanner and its version, the scan's database and today's, and **How current** it is; of a multi-platform
 image, the platform scanned longest ago decides. A package's grade is computed from today's advisories when shown.
 A version in several repositories shows the worst grade; a package in a list shows its latest version's: check the table
-before pinning an old one.
+before pinning.
 
 ## A version's tab Vulnerabilities
 
@@ -108,7 +108,7 @@ One card per repository you may read that holds it: grade and rule, severity bar
 synchronisation, each declared runtime's end of life (endoflife.date). **Findings in** opens the report for the version. Below: the
 block, its reason, the open findings, worst first.
 
-A repository can refuse what it cannot check; client and page say why:
+A repository can refuse what is unchecked, and says why:
 
 | Reason | What happens next |
 |---|---|
@@ -119,11 +119,13 @@ A repository can refuse what it cannot check; client and page say why:
 | Image unreadable: an encrypted or EROFS layer, or layers its configuration does not name | Build it again with tar layers |
 | No vulnerability database for images | An administrator imports one |
 
+A blocked image is refused everywhere: pull, **Files**, copy, move.
+
 ## Without signing in
 
 **Who:** visitors who have not signed in, on what is **Public**
 
 A visitor sees every grade and, on a version's tab, its open findings (severity, identifier, aliases, summary, affected packages
-inside an image, fixed versions), at most the worst 1,000 per repository. A visitor never sees dismissed or resolved findings,
-statuses, triage, comments, history, why the installation has not checked a version, or anything not **Public**
+inside an image, fixed versions), at most the worst 1,000 per repository. Never shown: dismissed or resolved findings,
+statuses, triage, comments, history, why a version is unchecked, anything not **Public**
 ([Visibility levels](../administer/permissions.md#visibility-levels)).

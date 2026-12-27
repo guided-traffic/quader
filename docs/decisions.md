@@ -17330,6 +17330,27 @@ report them). A claims lookup of NuGet's own (a second rule of what is internal)
 **Spec:** [formats/pub.md](spec/formats/pub.md) R-PUB-020; [formats/nuget.md](spec/formats/nuget.md) R-NUGET-023;
 [vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-010; [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-930 · A format says which stored paths hold an image's manifest, and the format contract rises to 37
+
+**Status:** Decided by the development agent on 2026-12-27, building package GAP-30
+([Q-VULN-16590](spec/vulnerability-scanning.md#q-vuln-16590--an-images-manifest-is-asked-for-by-its-digest-on-files-too)); it stands until the
+owner objects. `ContractVersion` rises to 37: a format that declares `ImageScanned` must answer one question more.
+
+**Context.** The block of an image stands on the digest of its manifest and on no version row. The registry's routes ask by the digest; the
+raw view of a repository (`/files/`) and what shares its decision (a copy, a move, a screen's question) read the block with the item, which
+never carries it. Only the format knows which of its stored paths hold a manifest.
+
+**Decision.** `formats.ImageScanned` gains `ImageManifest(p Path) (name string, ok bool)`. The file layer asks it through its seam and hands
+the name and the item's digest to the enforcer's one decision (`enforce.DecideImage`), which the registry's routes use too.
+
+**Consequences.** OCI answers for `<name>/_manifests/<digest>` and `<name>/_tags/<tag>`. A download of a manifest item costs one indexed
+statement more, any other item none. `internal/formats/testdata/contract.txt` records the method.
+
+**Alternatives considered.** The refusal in the format's `ServeCheck`: it knows neither the caller nor the addressed repository, and the
+registry's routes would ask twice. The join by the digest in the item lookup: the statement of every download of every format grows.
+
+**Spec:** [vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-015, Q-VULN-16590; [architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -25783,10 +25804,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-269 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+270 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 269 questions</summary>
+<summary>Q-VULN: 270 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26059,6 +26080,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-9560](spec/vulnerability-scanning.md#q-vuln-9560--a-version-copied-out-of-a-remote-is-matched-whatever-the-claims-say) | A version copied out of a remote is matched whatever the claims say | Decided by the development agent on 2026-12-26 | (b), with these bounds: | — |
 | [Q-VULN-16500](spec/vulnerability-scanning.md#q-vuln-16500--a-record-above-max_record_size-is-read-as-a-stream-and-applied-with-its-names-and-ranges) | A record above `max_record_size` is read as a stream and applied with its names and ranges | Decided by the development agent | (d), with these bounds: | — |
 | [Q-VULN-16510](spec/vulnerability-scanning.md#q-vuln-16510--the-reapers-verdict-on-a-sync-records-worker_lost-on-the-first-ecosystem-that-is-not-done) | The reaper's verdict on a sync records `worker_lost` on the first ecosystem that is not done | Decided by the development agent | (c), with these bounds: | — |
+| [Q-VULN-16590](spec/vulnerability-scanning.md#q-vuln-16590--an-images-manifest-is-asked-for-by-its-digest-on-files-too) | An image's manifest is asked for by its digest on /files/ too | Decided by the development agent on 2026-12-27 | (c) The file layer asks the format whether the path holds an image's manifest, and then the enforcer's one decision | [ADR-930](#adr-930--a-format-says-which-stored-paths-hold-an-images-manifest-and-the-format-contract-rises-to-37) |
 
 </details>
 <!-- coverage-gen:end decisions -->

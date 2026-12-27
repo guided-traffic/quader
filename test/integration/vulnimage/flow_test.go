@@ -675,9 +675,19 @@ func TestR_VULN_015_ABlockedImageIsRefusedInTheRegistrysShape(t *testing.T) {
 			t.Fatalf("Cache-Control of the refusal: %q", got)
 		}
 	}
-	// A blob of the blocked image is not an image: a layer is shared and is not refused (H-811 records it).
-	if a := f.do("GET", v2("app")+"/blobs/"+digestOf(img.layer), nil); a.Status != http.StatusOK {
-		t.Fatalf("a layer of the blocked image: %d", a.Status)
+	// /files/ refuses the same manifest, as the item of the digest and of the tag, in its own shape.
+	files := "/files/" + testenv.DefaultProject + "/" + repoKey + "/app/"
+	for _, path := range []string{"_manifests/" + digestOf(img.manifest), "_tags/1.0"} {
+		a := f.do("GET", files+path, nil)
+		if a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), `"code":"vulnerability_blocked"`) || !strings.Contains(string(a.Body), cve) {
+			t.Fatalf("the blocked manifest at /files/ %s: %d %s", path, a.Status, a.Body)
+		}
+	}
+	// A blob of the blocked image is not an image: a layer is shared and is not refused, on either route.
+	for _, path := range []string{v2("app") + "/blobs/" + digestOf(img.layer), files + "_blobs/" + digestOf(img.layer)} {
+		if a := f.do("GET", path, nil); a.Status != http.StatusOK {
+			t.Fatalf("a layer of the blocked image at %s: %d", path, a.Status)
+		}
 	}
 }
 

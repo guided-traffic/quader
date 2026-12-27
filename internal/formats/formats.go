@@ -102,8 +102,10 @@ import (
 // the platform's journal. [OwnVersions] and the mark of an upstream's version ([VersionRow].Upstream) are additions.
 // Version 36 is the copy's failed fetch (storage.md Q-STOR-21860, ADR-927): [CopyFetcher.CopyFetchFailed] takes the path alone and says
 // what the copy lacks, and the host says why the fetch failed.
+// Version 37 is the block of an image on /files/ (vulnerability-scanning.md Q-VULN-16590, ADR-930): [ImageScanned] gains ImageManifest, which
+// a format whose images are scanned must answer.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 36
+const ContractVersion = 37
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

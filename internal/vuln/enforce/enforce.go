@@ -379,25 +379,9 @@ func (e *Enforcer) GateImage(ctx context.Context, im ImagePull) error {
 
 // gateImage is GateImage for a resolved policy.
 func (e *Enforcer) gateImage(ctx context.Context, p vuln.Policy, im ImagePull) error {
-	if !p.Enabled {
-		return nil
-	}
-	repoID, err := strconv.ParseInt(im.Repo.ID, 10, 64)
+	block, version, err := e.DecideImage(ctx, p, im.Repo, im.Name, im.Digest)
 	if err != nil {
 		return err
-	}
-	version := "sha256:" + hex.EncodeToString(im.Digest[:])
-	v, err := e.o.Images.Verdict(ctx, repoID, im.Name, im.Digest, version, p.QueryBlockMalicious())
-	if err != nil {
-		return err
-	}
-	block := vuln.Verdict(p, v.Row, advisory.DataState{Complete: v.Detected || !v.Image || !p.Covered})
-	if block.Reason == vuln.BlockMissingData {
-		failed := v.ScanState == store.ImageScanFailed
-		block.Missing = vuln.ImageMissingCause(e.o.States.State(advisory.EcosystemOCI).Complete, failed, v.Judged)
-		if failed {
-			block.ScanError = v.ErrorCode
-		}
 	}
 	addressed := im.Addressed
 	if addressed == "" {
@@ -407,6 +391,33 @@ func (e *Enforcer) gateImage(ctx context.Context, p vuln.Policy, im ImagePull) e
 		Addressed: addressed, Store: im.Repo.Name.String(), RepoID: im.Repo.ID, Format: im.Repo.Format, Path: im.Path,
 		Package: im.Name, Version: version, Ecosystem: p.Ecosystem, Stored: true, Block: block, Actor: im.Actor, Source: im.Source, Endpoint: im.Endpoint,
 	})
+}
+
+// DecideImage is the verdict on a download of a stored image manifest under the repository's policy, and the version its findings are
+// filed under, by which a refusal names it. It is the one decision of the registry's routes (GateImage) and of the raw view of the
+// repository (/files/, R-VULN-015). It costs one read of the manifest's findings, none for a repository without a policy.
+func (e *Enforcer) DecideImage(ctx context.Context, p vuln.Policy, r repository.Repository, name string, digest [32]byte) (b vuln.Block, version string, err error) {
+	version = "sha256:" + hex.EncodeToString(digest[:])
+	if e == nil || e.o.States == nil || e.o.Images == nil || !p.Enabled {
+		return vuln.Block{}, version, nil
+	}
+	repoID, err := strconv.ParseInt(r.ID, 10, 64)
+	if err != nil {
+		return vuln.Block{}, version, err
+	}
+	v, err := e.o.Images.Verdict(ctx, repoID, name, digest, version, p.QueryBlockMalicious())
+	if err != nil {
+		return vuln.Block{}, version, err
+	}
+	b = vuln.Verdict(p, v.Row, advisory.DataState{Complete: v.Detected || !v.Image || !p.Covered})
+	if b.Reason == vuln.BlockMissingData {
+		failed := v.ScanState == store.ImageScanFailed
+		b.Missing = vuln.ImageMissingCause(e.o.States.State(advisory.EcosystemOCI).Complete, failed, v.Judged)
+		if failed {
+			b.ScanError = v.ErrorCode
+		}
+	}
+	return b, version, nil
 }
 
 // Miss is a remote artifact that is about to be fetched.

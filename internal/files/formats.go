@@ -81,6 +81,9 @@ type Formats interface {
 	// DeliverySubject is what the delivery rules decide a stored file of a remote repository by (R-CUR-003): the package pkg the file was
 	// classified in and its version, or for a format whose file names do not carry them what the facts read with the item name (R-DEB-036).
 	DeliverySubject(repo repository.Repository, path, pkg string, facts servefacts.Facts) servefacts.Subject
+	// ImageManifest names the image whose manifest the stored path holds, for a format whose images are scanned: its block stands on the
+	// manifest's digest and not on the item (R-VULN-015, Q-VULN-16590). ok is false for any other path, a layer's included.
+	ImageManifest(repo repository.Repository, path string) (name string, ok bool)
 	// RawDeploy says whether /files/ deploys a file or a folder into a repository
 	// of the format: nil for a format whose protocol is /files/ itself (the generic
 	// format), else the refusal, 409 with the format's own way in (R-STOR-007,

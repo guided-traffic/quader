@@ -209,6 +209,8 @@ func (s *ownershipSeam) DeliverySubject(_ repository.Repository, _, pkg string, 
 	return servefacts.Subject{Package: pkg, Known: true, Read: true}
 }
 
+func (s *ownershipSeam) ImageManifest(repository.Repository, string) (string, bool) { return "", false }
+
 func (s *ownershipSeam) RawDeploy(repository.Repository) error { return nil }
 
 func (s *ownershipSeam) ChecksumSidecars(repository.Repository) bool { return true }

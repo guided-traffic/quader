@@ -78,6 +78,7 @@ func (gateFormat) DeliverySubject(_ repository.Repository, _, pkg string, _ serv
 	return servefacts.Subject{Package: pkg}
 }
 func (gateFormat) RawDeploy(repository.Repository) error                      { return nil }
+func (gateFormat) ImageManifest(repository.Repository, string) (string, bool) { return "", false }
 func (gateFormat) ChecksumSidecars(repository.Repository) bool                { return true }
 func (gateFormat) CheckRemoval(context.Context, meta.Tx, files.Removal) error { return nil }
 func (gateFormat) Unexposed(context.Context, repository.Repository, files.Exposure, []string) ([]bool, error) {

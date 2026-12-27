@@ -563,6 +563,20 @@ func (s *FilesSeam) ServeCheck(ctx context.Context, repo repository.Repository, 
 	return f.ServeCheck(ctx, h, ref, formats.ItemRef{ID: it.ID, Repo: ref, Path: it.Path, Facts: it.Facts}, formats.ServeStored)
 }
 
+// ImageManifest implements [files.Formats]: the format's own answer (formats.ImageScanned); no path of another format holds an image's
+// manifest.
+func (s *FilesSeam) ImageManifest(repo repository.Repository, path string) (string, bool) {
+	f, ok := s.d.lookup(repo.Format)
+	if !ok {
+		return "", false
+	}
+	i := formats.CapabilitiesOf(f).ImageScanned
+	if i == nil {
+		return "", false
+	}
+	return i.ImageManifest(formats.Path{Path: path})
+}
+
 // Unexposed implements [files.Formats]: what the format's layout holds under a digest and no exposed version reaches (formats.PathExposer,
 // Q-EP-119); nil for a format whose paths name what the rules decide.
 func (s *FilesSeam) Unexposed(ctx context.Context, repo repository.Repository, x files.Exposure, paths []string) ([]bool, error) {

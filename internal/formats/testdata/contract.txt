@@ -1,4 +1,4 @@
-contract version 36
+contract version 37
 formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
@@ -399,6 +399,7 @@ formats.Host: method Write(context.Context, *Request, func(Tx, PackageWriter) er
 formats.Host: method XetTokens() XetTokens
 formats.ID: alias catalog.ID
 formats.ImageScanned: method ImageEcosystem() string
+formats.ImageScanned: method ImageManifest(Path) (string, bool)
 formats.IndexReader: method IndexLevel([]string) (string, bool)
 formats.IndexReader: method ReadIndex(context.Context, discover.Upstream, string) (int, int, int64, error)
 formats.IngestOptions: field Expect Digests
@@ -1196,7 +1197,7 @@ formats.AuthSchemeNone: value AuthScheme = ""
 formats.AuthSchemeToken: value AuthScheme = "token"
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 36
+formats.ContractVersion: value = 37
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"

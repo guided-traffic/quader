@@ -550,7 +550,7 @@ choice while project anchors are allowed.
 
 Component: OCI's classification (R-SIG-063, Q-SIG-82). Subject: gated OCI repositories. Live where a gate is on. The gate judges
 manifests by tag and by digest; layers, configs and the content of an attachment are blobs and pass, as at the vulnerability block
-([image-scanning.md](image-scanning.md#h-811--the-block-of-an-image-is-the-block-of-its-manifest)). A client that knows the digest of a layer
+([image-scanning.md](image-scanning.md#where-the-block-of-an-image-holds)). A client that knows the digest of a layer
 of an unsigned image, or pulls the layer of an SBOM or signature artifact with a tool such as `oras`, gets the bytes; no image runtime runs an
 image without its manifest. What makes it real: a consumer that fetches blobs by digest from a list it got elsewhere.
 

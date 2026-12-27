@@ -237,6 +237,19 @@ A model's `artifactType` did the same until 2026-12-23
 ([Q-OCI-364](../spec/formats/oci.md#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs)), and so
 did an EROFS layer under a config Quader does not know; the empty and the cache config exempted by their type until 2026-12-25. A manifest stored before keeps its recorded flag until it is deleted and stored again.
 
+## Where the block of an image holds
+
+A blocked image is refused at its manifest, on every way that hands the manifest out, by one decision on the manifest's digest
+([R-VULN-015](../spec/vulnerability-scanning.md#r-vuln-015--download-blocking),
+[Q-VULN-16590](../spec/vulnerability-scanning.md#q-vuln-16590--an-images-manifest-is-asked-for-by-its-digest-on-files-too)):
+
+| Way | Answer |
+|---|---|
+| a pull by tag or by digest, of a local, a remote or a virtual repository | `403` in the registry's shape |
+| `/files/` of the manifest, under its digest or a tag | `403 vulnerability_blocked` |
+| a copy or a move of the image out of the repository | refused with the same code |
+| a layer, by its digest or through `/files/` | served: images share layers, and a layer is itself neither vulnerable nor not |
+
 ## What this does not cover
 
 ### H-810 · Java archives are not analysed
@@ -247,12 +260,6 @@ not reported. This holds for Trivy only: Grype's analysis catalogues Java archiv
 of the default tool reads them (R-VULN-057). Narrowed on 2026-12-03: an image whose layers hold such a file says so on its version's tab, in the details of its grade and in the version report
 (`javaArchives`, Q-VULN-303), so "no findings" no longer reads as clean there; its grade still counts only what was read, and the
 statement is the scanner's own (H-2406). Keeping the Java database in a repository as the main database is kept would close this.
-
-### H-811 · The block of an image is the block of its manifest
-
-A pull is refused at the manifest. The layers of a blocked image are not refused, by their digest or through `/files/`, because a layer is
-shared between images and is not itself vulnerable or not. A client that already knows the digests can still fetch them. `/files/` of the
-manifest item itself is not gated by the pull's check either.
 
 ### H-813 · The integrity of the database is that of its repository
 

@@ -206,7 +206,10 @@ func (s *Service) asDownload(ctx context.Context, c Caller, k *kept, path string
 			return items.Item{}, false, "", err
 		}
 	}
-	srv := s.serveOf(ctx, c, repo.Name, repo, repo, it, class)
+	srv, err := s.serveOf(ctx, c, repo.Name, repo, repo, it, class)
+	if err != nil {
+		return items.Item{}, false, "", err
+	}
 	srv.SignaturesOf.MayWrite = mayWrite
 	code, err = srv.Hold(ctx)
 	return it, true, code, err
