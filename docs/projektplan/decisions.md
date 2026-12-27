@@ -5,6 +5,22 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-27 · Every view is released until 2027-01-04
+
+The renders of two packages waited for his look (GAP-100 and SRF-ANCHOREXPIRY-1). The owner: "Alle UI-Ansichten freigeben bis
+4.1. Bitte selbstständig arbeiten." Until 2027-01-04 no view waits for him, whatever package it belongs to. It is still rendered
+and looked at by the development agent before it lands (hard rule 11 of [rules.md](rules.md#2--hard-rules)). After that day the
+rule before holds again ([rules.md](rules.md#5--decisions-and-the-owners-answers)).
+
+## 2026-12-27 · A Docker Hub remote without an account starts with a limit for callers who are not signed in
+
+The second part of GAP-46 was built and held back, since he had decided on 2026-11-19 that a remote's ceilings are unset by
+default. The options put to him: (a) it lands as built; (b) his earlier decision stands for this remote too; (c) no default, and
+the form offers the value as a one-click choice. The owner: "Option a". The value stands in the field, can be changed or
+emptied, and goes when the remote gets an account
+([Q-LIM-17251](../spec/usage-and-limits.md#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling)).
+It landed with chain 50.
+
 ## 2026-12-26 · The expiry of a trust anchor shows the state of its set
 
 He asked whether the shipped trust anchors on his installation are right, since two of them read as expired. They are: the
@@ -12,8 +28,8 @@ column **Expires** showed the first expiry of a set of several keys or certifica
 ones are kept to judge older signatures. The owner: "Spalte zeigt den Zustand des Satzes, bitte bauen". While one member is
 valid, the column shows the next expiry among the valid ones without the warning colour, and a small line says how many have
 expired and that they are kept for older signatures. The warning stands only where every member has expired. Not taken: also
-each member with its own date behind the row, and an explanation in the manual alone. It is built as SRF-ANCHOREXPIRY-1 of [the
-fix run](plans/security-fixes-plan.md), and its renders go to him before it lands.
+each member with its own date behind the row, and an explanation in the manual alone. It landed with chain 50 as
+SRF-ANCHOREXPIRY-1 of [the fix run](plans/security-fixes-plan.md).
 
 ## 2026-12-26 · The option of a state backend in Quader leaves the specification
 
@@ -97,7 +113,7 @@ put to him one item at a time. It is answered whole.
   installation holds are merged and the others named; no text of `ansible.builtin` is shipped in Quader. GAP-99, landed with
   chain 37.
 - **H-2120 and H-2141, the facts of an Ansible role:** "option a", against the recommendation to leave them parked. The page of
-  a role shows its minimum Ansible version, its platforms, its licence and its entry points. GAP-100; renders go to him first.
+  a role shows its minimum Ansible version, its platforms, its licence and its entry points. GAP-100, landed with chain 50.
 - **H-2183, the checks of Galaxy's own import:** "option c". They are not built, and it stays parked.
 - **H-35, a cached NuGet package against a digest of its upstream's catalogue:** "option b". The repository signature Quader
   verifies (R-SIG-029) and the signature gate stand for it, and it stays parked.

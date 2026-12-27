@@ -250,7 +250,9 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   preview is shown in the morning. **The security fixes are the exception** (the owner, 2026-12-24: "Alles freigegeben, jetzt
   und in Zukunft für das Security Audit. Bitte alle was du unterwegs findest bearbeiten aber auch präsentieren."): a UI change
   of a package of [their plan](plans/security-fixes-plan.md) lands after the agent has rendered it and looked at it, and what is
-  found on the way is worked on and shown to him.
+  found on the way is worked on and shown to him. **Until 2027-01-04 this holds for every view** (the owner, 2026-12-27: "Alle
+  UI-Ansichten freigeben bis 4.1. Bitte selbstständig arbeiten.",
+  [decisions.md](decisions.md#2026-12-27--every-view-is-released-until-2027-01-04)).
 
 ## 6 · The owner's installation and repositories
 

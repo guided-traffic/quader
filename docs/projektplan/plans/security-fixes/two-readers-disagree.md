@@ -310,7 +310,7 @@ section "What the builder proves with the real tool" of each package names the r
 - **Gate:** `pypilocal`, `pypiremote`, `cargolocal`, `cargoremote`, `publocal`, `pubremote`, `cranlocal`, `cranremote`, `composerlocal`, `composerremote`, `helmlocal`, `helmremote`, `ocilocal`
   (charts in OCI use the same reader), `ansiblelocal`, `ansibleremote`, `condalocal`, `condaremote`, `signatures`, `conventions`
 - **Docs:** R-ARCH-028 (its sentence on entries two readers could resolve differently names the rule once for all formats); one row in each format page's list of refusals; R-ANS-010.
-  **H-4051** (conda.md: an entry after the `info/` run of a `.tar.bz2` is not seen) stays and covers a twin that lies there.
+  **H-4051** (conda.md: the content of a conda package beside `info/` is not read) stays and covers a twin that lies there.
 - **Depends on / collides with:** after SRF-VSX-1 (the guard) and SRF-CONDA-1 (the JSON reader, `condapkg/package.go`). SRF-CONANLINK-1 changes `admit` in `tar.go`: two hunks, whoever
   lands second rebases. SRF-GEMSIDX-1, SRF-LISTS-1 and SRF-ANSDOC-1 touch other files of these formats. None with the builders at work or KEY-LIST.
 - **For the owner:** none
