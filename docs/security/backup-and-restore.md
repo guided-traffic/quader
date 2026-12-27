@@ -221,6 +221,10 @@ one that is signed and does not say what the source did: only a holder of the ke
   `TestR_NPM_047_AnUnpublishWithoutItsFilesIsServedOnNoRoute`), until an administrator deletes its tarball and restores it from the trash
   can. A wrong `npm.version.restored` removes a tombstone only of exactly the integrity it names, so it admits no other bytes to a taken
   number that is still stored; it frees the number of a version that is gone. The actor an entry names is stored only when it is a UUID.
+- **npm repeats tags and deprecations, NuGet the listing and deprecations** ([Q-NPM-14280](../spec/formats/npm.md#q-npm-14280--a-restore-repeats-npms-dist-tags-and-deprecations-act-by-act),
+  [Q-NUGET-20170](../spec/formats/nuget.md#q-nuget-20170--a-restore-repeats-nugets-listing-and-deprecations-in-their-order)), in the order of the acts and only on a
+  served version whose digest the entry names. A wrong entry points a tag, `latest` included, to another version the repository serves,
+  removes a tag, lists or unlists a version, or changes a deprecation; it adds no byte, and the same act by a person puts it right.
 - **NuGet reserves and keeps removed numbers removed** ([R-NUGET-033](../spec/formats/nuget.md#r-nuget-033--nuget-data-in-backups-and-restores)).
   Its files follow the item store's entries below; its own act only on a version number that no version of the restored database has, live or
   in the trash can ([Q-NUGET-259](../spec/formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file),
@@ -426,6 +430,8 @@ the event name and the subject quoted, because both come from the object; the su
 | `token.*`, `user.*`, `serviceaccount.*`, `bastion.*`, `ci.*`, `authz.*`, `endpoint.exposure.*`, `repository.disabled`, `repository.deleted` | Revokes, disables, deletes or narrows the object the entry names, if the restored database holds it | Create the token again, enable the object, restore the grant |
 | `npm.unpublish` | Takes a version number of a local npm repository, whether the restored database holds it or not | A stored version: delete its tarball and restore it from the trash can. A number no version holds: none, the package takes the next one |
 | `npm.version.restored` | Frees a taken version number of a local npm repository when it names the integrity of its tombstone: who may publish the package can store other bytes under it | Publish the number once and unpublish it, which takes it again |
+| `npm.dist_tag.set`, `npm.dist_tag.delete`, `npm.deprecate` | Points a tag of a local npm package at another version the repository serves, `latest` included, also at one the tag was moved off because it was bad; removes another tag; sets or clears a version's deprecation | Set the tag or the deprecation again |
+| `package.metadata_changed` of a local NuGet repository | Lists, unlists, deprecates or undeprecates a version the repository serves | Unlist, relist or deprecate it again |
 | `deb.coordinates.changed` | Lists a stored package file of a local Debian repository in other suites and components of its signed index, for example a package of `testing` in `stable`, or takes it out of one | Set the coordinates again (`PUT …/deb/coordinates`) |
 | `artifact.deployed` of an OCI or Ollama tag | Points a tag of a local repository at another manifest the restored database holds under its name, live or in the trash can, also at one that was deleted because it was malicious. No byte comes in that the repository never held | Push the tag again; delete the image or model that came back |
 | `artifact.deleted` | Moves the files it names of a local repository of any format to the trash can: the version, image or model answers 404 | Restore it from the trash can within its retention |
@@ -582,7 +588,7 @@ The mechanisms of this page add:
 
 - [H-37](../spec/ha-and-helm.md#h-37--a-database-restore-revives-revoked-credentials-and-removed-grants): a database restore revives revoked credentials and removed grants where the journal does not reach.
 - [H-50](../spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers): a restore that misses the journal's entry serves a deleted NuGet version again and frees a lost version number.
-- [H-51](../spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot): a restore reverts npm metadata changes made after the backup's snapshot.
+- [H-51](../spec/formats/npm.md#h-51--a-restore-loses-the-npm-versions-newer-than-the-backup-and-the-acts-its-journal-does-not-hold): a restore loses the npm versions newer than the backup and the acts its journal does not hold.
 - [H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential): a journal object can be overwritten or deleted with the runtime credential; a forged one is never replayed.
 - [H-4749](../spec/ha-and-helm.md#h-4749--an-entry-of-a-copy-with-the-same-installation-id-is-replayed): an entry of a copy with the same installation ID is replayed.
 - [H-4750](../spec/ha-and-helm.md#h-4750--after-a-restore-the-status-of-a-key-does-not-know-the-entries-signed-after-the-restore-point): after a restore the status of a key does not know the entries signed after the restore point.
@@ -636,6 +642,24 @@ name a time after the intrusion ended. **Dormant until a restore replays such an
 Mitigation after an intrusion: rotate the key ring. From then on every replica signs with the new key, so an object that names the old key
 (`keyId`, readable in every object) and lies under a later day is the intruder's: delete it. Compare the entries of the intrusion's own days with the
 `log: audit` stream before the next restore.
+
+### H-5142 · A restore forgets the yanks and deprecations of eight formats made after the backup
+
+Stage: a restore with its replay (R-HA-054). Subject: a version of a local repository that was yanked, retired, retracted or deprecated
+after the backup, or one of these undone. **Live** at every restore. These formats record the act as `package.metadata_changed` without a
+journal entry, so the version is after the restore what it was at the backup:
+
+| Format | What comes back as at the backup |
+|---|---|
+| Cargo, PyPI, RubyGems | the yank |
+| Hex | the retirement |
+| pub | the retraction, the discontinued mark |
+| Ansible Galaxy, Composer, Helm | the deprecation |
+
+What makes it real: a version yanked because it is broken is offered to new resolutions again. npm and NuGet repeat theirs
+([Q-NPM-14280](../spec/formats/npm.md#q-npm-14280--a-restore-repeats-npms-dist-tags-and-deprecations-act-by-act),
+[Q-NUGET-20170](../spec/formats/nuget.md#q-nuget-20170--a-restore-repeats-nugets-listing-and-deprecations-in-their-order)). After a restore, repeat the
+`package.metadata_changed` events of the audit log stream between the backup and the restore.
 
 ### H-569 · Upstream, storage and format settings of a repository come back with a restore
 

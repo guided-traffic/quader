@@ -354,6 +354,6 @@ func (f *Format) restoreLatest(ctx context.Context, tx formats.Tx, st Store, e f
 	}
 	tags["latest"] = best
 	return st.SetTag(ctx, tx, rows.SetTagInput{
-		RepoID: e.Repo.ID, PackageID: int64(pkg.ID), Name: pkg.Name, Tag: "latest", Version: best, Tags: tags, At: at, Audit: audit,
+		RepoID: e.Repo.ID, PackageID: int64(pkg.ID), Name: pkg.Name, Tag: "latest", Version: best, Tags: tags, ByRestore: true, At: at, Audit: audit,
 	})
 }

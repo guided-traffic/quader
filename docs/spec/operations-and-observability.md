@@ -2365,7 +2365,7 @@ minor release, and the release notes MUST list it. Other spec pages add their ev
 registry under these rules; [storage.md](storage.md), for example, adds `retention_policy.*`,
 [repositories-and-proxy.md](repositories-and-proxy.md) adds the security event
 `repository.remote_package_shadowed` (R-REPO-048), and [formats/npm.md](formats/npm.md) R-NPM-044
-adds the npm events, among them `npm.unpublish` with the journal flag. The MVP ones among these are listed in R-OPS-016.
+adds the npm events, among them `npm.unpublish` and the dist-tag changes with the journal flag. The MVP ones among these are listed in R-OPS-016.
 
 **Bounded arrays.** Every array in a data schema declares `maxItems` of at most 1,000, and the
 producer of an event keeps to it. Templated webhooks rely on that bound (R-OPS-041). A change whose lists the data bounds higher is cut
@@ -2379,7 +2379,8 @@ R-NUGET-033). An entry declares `journal: revocation` when its event does one of
 
 - removes access or updates an access-bearing object (R-HA-054);
 - withdraws published content that a restore would otherwise bring back (npm: `npm.unpublish`,
-  [formats/npm.md](formats/npm.md) Q-NPM-134);
+  [formats/npm.md](formats/npm.md) Q-NPM-134), or steers clients away from it (npm's dist-tag changes and `npm.deprecate`, Q-NPM-14280;
+  `package.metadata_changed` of local NuGet repositories, [formats/nuget.md](formats/nuget.md) Q-NUGET-20170);
 - reserves or withdraws version numbers beside the files' own entries (NuGet: `package.published` and `package.deleted` of local
   repositories, [formats/nuget.md](formats/nuget.md) Q-NUGET-10, R-NUGET-033).
 
@@ -2401,7 +2402,8 @@ code.
   silently. `optional` is reserved for event types that several producers share and not all of
   them journal: `package.published` and `package.deleted` carry `journal: revocation` with
   `journal_entry: optional`, because npm journals neither (it journals `npm.unpublish` instead,
-  Q-NPM-134) and NuGet supplies the entry of R-NUGET-033 for its local repositories, but none for a deletion its replay repeats; `artifact.deleted` and `artifact.restored` carry the
+  Q-NPM-134) and NuGet supplies the entry of R-NUGET-033 for its local repositories, but none for a deletion its replay repeats; `package.metadata_changed` carries NuGet's entry and no other format's; `npm.dist_tag.set`
+  carries none for the `latest` a restore from the trash can gives (Q-NPM-14280); `artifact.deleted` and `artifact.restored` carry the
   item store's entry of a person's removal and restore and none for a cascade or a system removal
   ([storage.md](storage.md) Q-STOR-792); `artifact.deployed`, `artifact.copied` and `artifact.moved` carry it for a person's overwrite,
   naming the content it replaced (Q-STOR-800), and for each stored file of a format that asks for it ([Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)), and none for any other write;
@@ -2411,7 +2413,7 @@ code.
 share a name, or when an array in a data schema has no `maxItems` or one above 1,000. It also
 fails when an entry declares `journal` with a value other than `revocation` or with an audit mode
 other than `transactional`, when an entry declares `journal_entry` without `journal`, when an
-entry outside the list of shared types in the registry code (`package.published`, `package.deleted`, `artifact.deleted`, `artifact.restored`, `artifact.deployed`, `artifact.copied`, `artifact.moved` and the two finding events of the vulnerability scanning) declares `journal_entry: optional`, or when an event listed in
+entry outside the list of shared types in the registry code (`package.published`, `package.deleted`, `package.metadata_changed`, `npm.dist_tag.set`, `artifact.deleted`, `artifact.restored`, `artifact.deployed`, `artifact.copied`, `artifact.moved` and the two finding events of the vulnerability scanning) declares `journal_entry: optional`, or when an event listed in
 R-HA-054 lacks the flag, is optional or is missing from the registry. An integration test writes
 `token.revoked` without an entry through a test hook and finds the revocation rolled back; an npm
 publish writes `package.published` and no `revocation_outbox` row, and a NuGet push to a local

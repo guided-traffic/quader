@@ -27,9 +27,6 @@ var (
 	_ formats.Deprecator        = (*Format)(nil)
 )
 
-// deprecationReasons are the reasons of the catalog entry, in the spelling nuget.org writes; a client compares them without case.
-func deprecationReasons() []string { return []string{"Legacy", "CriticalBugs", "Other"} }
-
 // DeprecationSubject is the version.
 func (*Format) DeprecationSubject() formats.DeprecationSubject { return formats.DeprecateVersion }
 
@@ -60,15 +57,15 @@ func deprecationRow(d *formats.Deprecation) (*rows.Deprecation, error) {
 	out := &rows.Deprecation{Message: strings.TrimSpace(d.Message)}
 	for n, r := range d.Reasons {
 		at := "/reasons/" + strconv.Itoa(n)
-		i := slices.IndexFunc(deprecationReasons(), func(k string) bool { return strings.EqualFold(k, strings.TrimSpace(r)) })
+		i := slices.IndexFunc(rows.DeprecationReasons(), func(k string) bool { return strings.EqualFold(k, strings.TrimSpace(r)) })
 		switch {
 		case i < 0:
-			return nil, errs.RefusedField(errs.NotOneOf(at, deprecationReasons()...).Saying(
+			return nil, errs.RefusedField(errs.NotOneOf(at, rows.DeprecationReasons()...).Saying(
 				"NuGet knows the reasons Legacy, CriticalBugs and Other; " + strings.TrimSpace(r) + " is none of them."))
-		case slices.Contains(out.Reasons, deprecationReasons()[i]):
-			return nil, errs.RefusedField(errs.Duplicate(at, "The reason "+deprecationReasons()[i]+" is named twice."))
+		case slices.Contains(out.Reasons, rows.DeprecationReasons()[i]):
+			return nil, errs.RefusedField(errs.Duplicate(at, "The reason "+rows.DeprecationReasons()[i]+" is named twice."))
 		}
-		out.Reasons = append(out.Reasons, deprecationReasons()[i])
+		out.Reasons = append(out.Reasons, rows.DeprecationReasons()[i])
 	}
 	if utf8.RuneCountInString(out.Message) > formats.MaxDeprecationMessage {
 		return nil, errs.RefusedField(errs.AtMost("/message", formats.MaxDeprecationMessage, errs.UnitCharacters).Saying(
@@ -159,7 +156,7 @@ func (f *Format) Deprecate(ctx context.Context, rq *formats.Request, c formats.D
 			return errNoSuchResource()
 		}
 		if changed, err = st.SetDeprecation(ctx, tx, rows.DeprecationInput{
-			VersionID: ref.VersionID, LowerID: lowerID, LowerVersion: lowerVersion, Deprecation: dep, Audit: audit,
+			RepoID: repo.ID, VersionID: ref.VersionID, LowerID: lowerID, LowerVersion: lowerVersion, Deprecation: dep, Audit: audit,
 		}); err != nil || !changed {
 			return err
 		}

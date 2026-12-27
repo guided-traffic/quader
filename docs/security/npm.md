@@ -417,7 +417,7 @@ The state changes are written in the transaction of the change ([R-NPM-044](../s
 | `npm.publish.manifest_mismatch` (asynchronous; outcome `failure` in `reject` mode) | step 7 of a publish | no |
 | `npm.unpublish` | the removal of a version by any road | yes: `{"repositoryId", "package", "version", "integrity", "source", "actorId"}`, identifiers and a digest, no secret |
 | `npm.version.restored` | a restore from the trash can | yes: the same without `source` |
-| `npm.dist_tag.set`, `npm.dist_tag.delete` (with the previous version) | a tag write | no |
+| `npm.dist_tag.set`, `npm.dist_tag.delete` (with the previous version) | a tag write | yes: `{"repositoryId", "package", "tag"}`, a set with `version` and `integrity`; none for the `latest` a restore from the trash can gives |
 | `npm.remote.version_removed` | a fill that unlists versions: one event each, or one with `count` and the first 100 names (`versions`) for more than 100 ([Q-NPM-138](../spec/formats/npm.md#q-npm-138--more-than-100-versions-gone-at-once-are-one-audit-event)) | no |
 
 A restore's replay applies only signed entries
@@ -429,9 +429,12 @@ A restore's replay applies only signed entries
 |---|---|---|
 | `npm.unpublish` | a local npm repository; takes the number, unless it is stored with other bytes than the entry names | the number, for good where no version holds it; a stored version until an administrator deletes its tarball and restores it from the trash can |
 | `npm.version.restored` | the tombstone of exactly the integrity it names | a number that is free, or the bytes stored below it served again; never other bytes |
+| `npm.dist_tag.set` | a version the package's document holds with the bytes the entry names | a tag, `latest` included, on another version the repository serves, until somebody sets it again |
+| `npm.dist_tag.delete` | a tag other than `latest` | the tag, until somebody sets it again |
+| `npm.deprecate` | a version as for a tag | a message set, changed or cleared |
 
 The files follow the platform's entries ([backup-and-restore.md](backup-and-restore.md#what-the-format-handlers-of-the-journal-do-with-an-entry)).
-Dist-tag moves are not journaled; what a restore reverts is H-51.
+What a restore still loses is H-51.
 
 ## What this does not cover
 
@@ -439,7 +442,7 @@ Dist-tag moves are not journaled; what a restore reverts is H-51.
 - [H-32](../spec/formats/npm.md#h-32--locally-published-npm-packages-carry-no-registry-signature): locally published packages carry no registry signature in an installation without a signing identity; with one, only in the moments before the job signs a version ([signatures.md](../spec/signatures.md) H-1183).
 - [H-33](../spec/formats/npm.md#h-33--takedown-delay-and-earlier-downloads): with the default, an upstream's takedown never reaches the cache and a malicious version none of the gates knows stays served; with `serveRemovedVersions` false a takedown takes effect after the metadata period; earlier downloads stay.
 - [H-34](../spec/formats/npm.md#h-34--audit-forwarding-discloses-the-dependency-set): audit forwarding discloses the dependency set.
-- [H-51](../spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot): a restore reverts npm metadata changes made after the backup's snapshot.
+- [H-51](../spec/formats/npm.md#h-51--a-restore-loses-the-npm-versions-newer-than-the-backup-and-the-acts-its-journal-does-not-hold): a restore loses the npm versions newer than the backup and the acts its journal does not hold.
 - [H-4751](backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies): whoever holds the key ring can sign a journal entry that takes or frees a version number at the next restore.
 - [H-3531](../spec/formats/npm.md#h-3531--a-search-whose-hits-are-decided-name-by-name-reads-at-most-50000-matches): a search whose hits are decided name by name reads at most 50,000 matches.
 - [H-3571](../spec/formats/npm.md#h-3571--a-tarball-whose-bytes-lack-their-integrity-is-reported-only-in-the-reindexs-result): a tarball whose bytes lack their integrity is reported only in the reindex's result.

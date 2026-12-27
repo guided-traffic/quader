@@ -45,7 +45,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 | Not done | Instead |
 |---|---|
 | A journal of how a repository talks to its upstream and what it accepts (hosts that get the credential, checksum and content-type policies, offline mode, upload limits, npm and NuGet member settings) | They return as at the restore point: review them after a restore |
-| A journal of a version's marks: NuGet's unlistings and deprecations, npm's dist-tags and deprecations | They return as at the restore point: repeat what was changed since |
+| A journal of yanked, retired, retracted, discontinued or deprecated versions of Ansible, Cargo, Composer, Helm, Hex, pub, PyPI and RubyGems | They return as at the restore point: repeat what was changed since |
 | A journal of Terraform's key rotations; Debian's covers only keys the backup holds | Repeat the promotions after a restore ([Backup and restore](backup-and-restore.md#after-the-restore)) |
 | Verifying on a schedule, restoring one repository, restoring onto a prefix that holds objects, a target other than S3 | [Backup and restore](backup-and-restore.md#check-that-a-backup-restores) by hand |
 | Proving a backup authentic without a [signing key](protect-backups.md#sign-the-backups); noticing that somebody deleted the newest backups before a restore | Set the key; Object Lock, few writers, and compare with the runs |

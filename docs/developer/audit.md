@@ -56,7 +56,7 @@ transaction's `now()` for a transactional event and the producer's time for an a
 
 `Register` is called from the `init` of `events_<area>.go` and panics on: an invalid name, unknown category or mode, a duplicate, a
 journal flag on a type that is not transactional, an entry rule without the flag, an `optional` entry outside the shared types
-(`package.published`, `package.deleted`), a schema that is not a JSON object or has an array without `maxItems` of at most 1,000, or a
+(`sharedTypes` in [registry.go](../../internal/audit/registry.go)), a schema that is not a JSON object or has an array without `maxItems` of at most 1,000, or a
 registration after `Freeze`. `Freeze` runs in `freezeRegistries` of the composition root. Names are a public contract (R-OPS-014): never
 reuse or rename one without the alias rule.
 

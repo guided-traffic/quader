@@ -71,7 +71,7 @@ The read-only tab shows the last success (**Overdue** past 1.5 expected interval
 
 The CronJob `quader-backup-verify` checks the newest backup daily at 07:00, without a key, recording where
 the backup's login cannot write. Give it a read-only key with `secrets.backupTargetReader`. Alerts report its findings
-([runbook](runbook.md)). A deep check by hand:
+([runbook](runbook.md)). Deep, by hand:
 
 ```shell
 # example: verify the newest backup, deep
@@ -85,7 +85,7 @@ kubectl -n quader logs -f job/quader-verify-deep
 
 `--deep` hashes every blob object, `--key-ring <dir>` decrypts encrypted ones. Findings exit `5`; the next backup copies each damaged
 blob again, or names it. Only a restore into a
-second namespace proves the installation comes back. `backup list` and `backup delete <id>` run as Jobs from `quader-backup`. A
+second namespace proves the backup. `backup list` and `backup delete <id>` run as Jobs from `quader-backup`. A
 backup is complete when `<prefix>/backups/<id>/manifest.json` exists.
 
 ## Restore a backup
@@ -102,7 +102,7 @@ itself. It checks first and exits `6` naming the first check that fails:
 | Object store | Every connection's prefix is empty and reachable; the blobs go to the first connection without `drain: true` |
 | Journal | A source connection's journal can be listed, [no key of it is missing](key-ring.md#a-restore-stops-for-a-missing-key), or `restore.skipRevocationJournal: true` |
 
-Suspend a still running old installation's backup (`backup.suspend: true`) and stop it before the switch.
+Suspend the old installation's backup (`backup.suspend: true`) and stop it before the switch.
 
 ```shell
 # example: the backup ID; every role at zero; the identity only for an encrypted backup
@@ -141,7 +141,8 @@ After an exit that is not retried, fix the cause, delete the Job and repeat the 
   ([Tokens](../administer/tokens.md#the-tokens-screen), Bastion cards); packages published after it are gone; everyone signs in again.
 - Read the [journal replay's output](#access-removed-after-the-restore-point). Upstream, storage, format settings and signing keys are
   the snapshot's ([Known limitations](limitations.md#backup-and-restore)): repeat every `*.signing_key.promoted` audited since.
-- NuGet numbers published since stay reserved; files deleted since, container images and Ollama models too, are in the
+- npm tags, npm deprecations and NuGet's unlisted and deprecated versions are as last set.
+- NuGet numbers published since stay reserved; files, container images and Ollama models deleted since are in the
   [trash can](../use/trash-can.md).
 
 ### Only the database was lost
@@ -176,7 +177,7 @@ kubectl -n quader exec deploy/quader-worker -- \
 Both restores replay the **revocation journal** (`_journal/revocations/` in the buckets): revoked tokens, disabled accounts, removed
 memberships, bindings, narrowed policies and removed files stay removed. The replay never grants access or deletes.
 The last upgrade applies the Helm values again: restore with them in force.
-Each line names its subject; a part of a name that looks like a credential reads `[REDACTED]` there, never in what is restored.
+Only in these lines, a part of a name that looks like a credential reads `[REDACTED]`.
 
 | Line | Means | Do |
 |---|---|---|

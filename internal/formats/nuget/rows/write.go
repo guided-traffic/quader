@@ -47,6 +47,7 @@ type VersionRef struct {
 
 // ListingInput is an unlist or a relist (R-NUGET-007).
 type ListingInput struct {
+	RepoID                int64
 	VersionID             int64
 	LowerID, LowerVersion string
 	Listed                bool
@@ -55,6 +56,7 @@ type ListingInput struct {
 
 // DeprecationInput is a change of a local version's deprecation (R-NUGET-036): Deprecation is the member to store, nil to clear it.
 type DeprecationInput struct {
+	RepoID                int64
 	VersionID             int64
 	LowerID, LowerVersion string
 	Deprecation           *Deprecation

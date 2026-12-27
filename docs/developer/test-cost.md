@@ -7672,3 +7672,16 @@ What the new readers hold was a measurement, run once: the live heap above the o
 | Keras, a `config.json` of 60 MiB | not measurable: read as a stream | 30 MiB |
 
 An array of objects is walked within the bounds of every pickle and takes one of the two places for a check that holds much (Q-MAL-168).
+
+## 378. What npm's tags and NuGet's listing after a restore add (GAP-3, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/npm` | `TestR_NPM_047_ATagAndADeprecationAreRepeatedOnlyOnTheEntrysBytes`, `TestR_NPM_047_AnEntryOfNoTagAndNoMessageIsSkipped` | under 0.01 s | entries of at most 2 KB | none measurable |
+| Unit, `internal/formatdata/nuget` | `TestR_NUGET_033_AnEntryOfNoChangeOfAVersionIsSkipped` | under 0.01 s | the same | none measurable |
+| Integration, `npm` | eleven rows more in `TestR_NPM_047_APostRestoreShowsEveryVersionAsTheSourceDid`, on its installation | the test takes 19 s to 34 s (three runs) where it took 15 s (one run), under changing load | 24 tarballs of a few hundred bytes | the same in the area's shard |
+| Integration, `nuget` | six rows more in `TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid`, on its installation | the test takes 28 s where it took 25 s (one run each) | seven versions of a few hundred bytes | the same in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: a format that journals such an act adds its rows to its own restore test.

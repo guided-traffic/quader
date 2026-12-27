@@ -131,9 +131,9 @@ outcome of the namespace claim, `package.deleted`, `package.metadata_changed` wi
 version's `.nupkg` and the ownership of the ID; its message, at most 1,024 characters, and its reasons and alternate package are in the
 event and in the registration, and the screens show the message as text), the security event
 `repository.remote_package_shadowed` for a first version published on the strength of `manage` over a package a remote member serves, and, from the item
-store, `artifact.deployed` for the `.nupkg` and for the generated `.nuspec` and `artifact.deleted` for each removed file. The two package events
-carry the journal entry of R-NUGET-033, `{"repository": <id>, "id": <lower id>, "version": <URL form>, "sha512": <hex>}`: identifiers and a digest, no token, no
-principal name. A deletion that a restore's replay repeats names the restore as its actor and carries no entry. The cache fill of a remote repository is no push and records none of these events.
+store, `artifact.deployed` for the `.nupkg` and for the generated `.nuspec` and `artifact.deleted` for each removed file. The three package events
+carry the journal entry of R-NUGET-033, `{"repository": <id>, "id": <lower id>, "version": <URL form>, "sha512": <hex>}`, `package.metadata_changed` with `change`
+and the deprecation it set: identifiers, a digest and what the registration shows, no token, no principal name. A deletion that a restore's replay repeats names the restore as its actor and carries no entry. The cache fill of a remote repository is no push and records none of these events.
 
 ## What this does not cover
 
@@ -141,7 +141,7 @@ The gaps of the spec pages whose mechanism this page describes:
 
 - [H-36](../spec/formats/nuget.md#h-36--a-packages-signature-does-not-decide-whether-it-is-stored-or-served): a package's signature does not decide whether it is stored or served: it is verified and shown ([signatures.md](../spec/signatures.md) R-SIG-029), and only a repository whose signature gate is on refuses by it.
 - [H-50](../spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers): a restore that misses the journal's entry serves a deleted NuGet version again and frees a lost version number.
-- [H-4725](../spec/formats/nuget.md#h-4725--a-restore-forgets-what-no-journal-entry-says-of-a-nuget-version): a restore lists a version again that was unlisted after the backup.
+- [H-4725](../spec/formats/nuget.md#h-4725--a-restore-forgets-what-no-journal-entry-says-of-a-nuget-version): a restore loses a symbol package pushed after the backup, and the number of a version pushed, deleted and restored after it.
 
 ### H-333 · Unlisting is not a withdrawal: a holder of `deploy` relists
 

@@ -317,8 +317,27 @@ func (s *Store) SetTag(ctx context.Context, tx meta.Tx, in rows.SetTagInput) err
 	if err := setTags(ctx, qs, in.PackageID, in.Tags, in.At); err != nil {
 		return err
 	}
+	var journal []byte
+	if !in.ByRestore {
+		if journal, err = versionEntry(ctx, qs, packageEntry{RepositoryID: in.RepoID, Package: in.Name, Version: in.Version, Tag: in.Tag}); err != nil {
+			return err
+		}
+	}
 	return s.record(ctx, tx, audit.EventNPMDistTagSet, in.Audit, in.Name,
-		map[string]any{"package": in.Name, "tag": in.Tag, "version": in.Version, "previous": in.Previous}, "", nil)
+		map[string]any{"package": in.Name, "tag": in.Tag, "version": in.Version, "previous": in.Previous}, "", journal)
+}
+
+// versionEntry is the journal entry of an act on a live version: e with the integrity of the version's bytes (R-NPM-047).
+func versionEntry(ctx context.Context, qs *q.Queries, e packageEntry) ([]byte, error) {
+	facts, err := qs.NPMVersionFacts(ctx, q.NPMVersionFactsParams{RepoID: e.RepositoryID, Name: e.Package, Version: e.Version})
+	if err != nil {
+		return nil, err
+	}
+	if len(facts) == 0 {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "The npm row of the version is missing.")
+	}
+	e.Integrity = facts[0].Integrity
+	return json.Marshal(e)
 }
 
 // Deprecated reads the deprecation message of a version of a locked package.
@@ -347,8 +366,12 @@ func (s *Store) SetDeprecated(ctx context.Context, tx meta.Tx, in rows.Deprecate
 	if n != 1 {
 		return errs.E(errs.Internal, errs.CodeInternal, "The npm row of the version or of its package is missing.")
 	}
+	journal, err := versionEntry(ctx, qs, packageEntry{RepositoryID: in.RepoID, Package: in.Name, Version: in.Version, Message: &in.Message})
+	if err != nil {
+		return err
+	}
 	return s.record(ctx, tx, audit.EventNPMDeprecate, in.Audit, in.Name,
-		map[string]any{"package": in.Name, "version": in.Version, "message": in.Message}, "", nil)
+		map[string]any{"package": in.Name, "version": in.Version, "message": in.Message}, "", journal)
 }
 
 // DeleteTag stores the dist-tags a removal of a tag produced.
@@ -360,8 +383,12 @@ func (s *Store) DeleteTag(ctx context.Context, tx meta.Tx, in rows.DeleteTagInpu
 	if err := setTags(ctx, qs, in.PackageID, in.Tags, in.At); err != nil {
 		return err
 	}
+	journal, err := json.Marshal(packageEntry{RepositoryID: in.RepoID, Package: in.Name, Tag: in.Tag})
+	if err != nil {
+		return err
+	}
 	return s.record(ctx, tx, audit.EventNPMDistTagDelete, in.Audit, in.Name,
-		map[string]any{"package": in.Name, "tag": in.Tag, "previous": in.Previous}, "", nil)
+		map[string]any{"package": in.Name, "tag": in.Tag, "previous": in.Previous}, "", journal)
 }
 
 // Tombstone writes the tombstone of a live version and stores the tags without it.
@@ -379,7 +406,7 @@ func (s *Store) Tombstone(ctx context.Context, tx meta.Tx, in rows.TombstoneInpu
 	if err := setTags(ctx, qs, in.PackageID, in.Tags, in.At); err != nil {
 		return "", err
 	}
-	journal, err := json.Marshal(numberEntry{
+	journal, err := json.Marshal(packageEntry{
 		RepositoryID: in.RepoID, Package: in.Name, Version: in.Version, Integrity: integrity, Source: in.Source, ActorID: in.By,
 	})
 	if err != nil {

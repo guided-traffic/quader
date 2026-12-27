@@ -13,7 +13,8 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// The replay of package.published and package.deleted entries of local NuGet repositories after a restore (R-NUGET-033, Q-NUGET-10).
+// The replay of package.published and package.deleted entries of local NuGet repositories after a restore (R-NUGET-033, Q-NUGET-10); the
+// listing and the deprecation of a version are in journal_replay_metadata.go.
 // The two mirror what the platform does not know: what became of a version number the restored database never held. A version published
 // after the backup is lost with it, and the replay reserves its number for the journaled bytes; one published and deleted after it left a
 // number that stays refused. The files themselves, with their version rows, follow the platform's journal of files
@@ -36,6 +37,7 @@ func init() {
 		Events: []string{audit.EventPackagePublished, audit.EventPackageDeleted},
 		Apply:  replayPackage,
 	})
+	journal.Register(journal.Handler{Domain: "nuget", Events: []string{audit.EventPackageMetadataChanged}, Apply: replayMetadata})
 }
 
 // packageEntry is the entry of both events (journalEntry): the repository, the lower-cased ID, the URL form of the
@@ -58,12 +60,18 @@ func decodePackage(raw json.RawMessage) (packageEntry, []byte, string) {
 	if err := json.Unmarshal(raw, &e); err != nil {
 		return e, nil, "the entry is not a package entry"
 	}
+	sum, why := e.check()
+	return e, sum, why
+}
+
+// check decodes the digest of an entry and says why the entry is none the replay can act on.
+func (e packageEntry) check() ([]byte, string) {
 	if e.Repository <= 0 || e.ID == "" || len(e.ID) > maxEntryText || e.Version == "" || len(e.Version) > maxEntryText || !sha512Hex.MatchString(e.SHA512) {
-		return e, nil, "the entry is incomplete"
+		return nil, "the entry is incomplete"
 	}
 	sum := make([]byte, hex.DecodedLen(len(e.SHA512)))
 	hex.Decode(sum, []byte(e.SHA512)) //nolint:errcheck // sha512Hex admits only hexadecimal digits
-	return e, sum, ""
+	return sum, ""
 }
 
 // replayPackage applies one entry.

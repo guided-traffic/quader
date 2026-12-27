@@ -127,6 +127,9 @@ type SetTagInput struct {
 	Version   string
 	Previous  string
 	Tags      map[string]string
+	// ByRestore is true for the latest a restore from the trash can gives a package that has none: the change carries no journal entry,
+	// because the replay of the restore gives it again (R-NPM-047).
+	ByRestore bool
 	// At is PostgreSQL's clock read after the row lock.
 	At    time.Time
 	Audit Audit

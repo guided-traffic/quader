@@ -381,7 +381,8 @@ The authentication stage reads `Authorization` on a push, and `X-NuGet-ApiKey` o
 
 The replay of a restore moves a deleted package into the trash can and back through the same hooks, by the platform's journal, with
 `ItemsEvent.Replay` set, and decides the numbers of versions it does not hold in
-[journal_replay.go](../../internal/formatdata/nuget/journal_replay.go) (R-NUGET-033, Q-NUGET-259); `post_restore_test.go` compares what a
+[journal_replay.go](../../internal/formatdata/nuget/journal_replay.go) (R-NUGET-033, Q-NUGET-259). Unlists, relists and deprecations it repeats in
+[journal_replay_metadata.go](../../internal/formatdata/nuget/journal_replay_metadata.go) (Q-NUGET-20170). `post_restore_test.go` compares what a
 client sees at the source and after `quader admin post-restore`, forged entries included.
 
 Tests: `go test ./internal/formats/nuget/ ./internal/formats/nuget/nugettest/ ./internal/formatdata/nuget/` (push, unlist, delete, hooks and the kit's checks 6 and 9 with the twin),

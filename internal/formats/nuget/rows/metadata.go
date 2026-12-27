@@ -122,6 +122,9 @@ type Deprecation struct {
 	AlternatePackage *AlternatePackage `json:"alternatePackage,omitempty"`
 }
 
+// DeprecationReasons are the reasons of the catalog entry, in the spelling nuget.org writes; a client compares them without case.
+func DeprecationReasons() []string { return []string{"Legacy", "CriticalBugs", "Other"} }
+
 // AlternatePackage is the package a deprecation names in its place.
 type AlternatePackage struct {
 	ID    string `json:"id"`

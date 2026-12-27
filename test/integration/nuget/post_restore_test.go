@@ -21,20 +21,21 @@ import (
 )
 
 // past is one package of the restore test. before and after are its steps around the restore point: P<n> pushes 1.<n>.0, Y<n> its
-// symbol package, Z<n> that of another build, S<n> deletes the symbol package alone, L<n> unlists the version, D<n> deletes its .nupkg,
+// symbol package, Z<n> that of another build, S<n> deletes the symbol package alone, L<n> unlists the version, K<n> relists it, W<n>
+// deprecates it, C<n> clears that, D<n> deletes its .nupkg,
 // R restores the package's last deletion, O also where that replaces what is there now. forged are entries somebody else wrote into the
 // journal, with the time of the restore point, so before every genuine one of the same number: a letter, the number and the bytes named,
-// a the package's own, b another build: A package.published, X package.deleted, D artifact.deleted, S artifact.deployed with a stored
-// file, R artifact.restored of the last deletion. source is what a client sees at the end, restored what it sees after the restore, ""
+// a the package's own, b another build: A package.published, X package.deleted, U package.metadata_changed that unlists, D
+// artifact.deleted, S artifact.deployed with a stored file, R artifact.restored of the last deletion. source is what a client sees at the end, restored what it sees after the restore, ""
 // for the same.
 type past struct{ name, before, after, forged, source, restored string }
 
 // TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid: `quader admin post-restore` replays the journal into the database of a
-// restore point, and every version is there what it was at the source: listed and served with its own bytes and its symbol package, or
-// gone with its number refused; also a version the backup held in the trash can and the source restored. A version pushed after the
+// restore point, and every version is there what it was at the source: listed or not, deprecated or not, and served with its own bytes and
+// its symbol package, or gone with its number refused; also a version the backup held in the trash can and the source restored. A version pushed after the
 // backup is lost with it, its number reserved for its bytes. No forged entry gives a number to bytes the source did not serve under it,
 // whichever comes first (Q-NUGET-112, Q-NUGET-259). The restore point is a copy of the installation's database, the command the binary,
-// the view a replica's on the copy. One installation, 27 versions of a few hundred bytes, with symbols of 8 KB.
+// the view a replica's on the copy. One installation, 34 versions of a few hundred bytes, with symbols of 8 KB.
 func TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid(t *testing.T) {
 	e := &pastEnv{wenv: newWriteEnv(t), builds: map[string][]byte{}, deletions: map[string]*string{}}
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "web-a", Role: "all", Env: []string{
@@ -51,6 +52,13 @@ func TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid(t *testing.T) {
 		{"lost", "P1", "P2", "", "1.1.0 1.2.0", "1.1.0 1.2.0=reserved"},
 		{"lost-after-the-trash", "", "P1 D1 R", "", "1.1.0", "1.1.0=refused"}, // Q-NUGET-260, H-4725
 
+		{"unlisted", "P1 P2", "L2", "", "1.1.0 1.2.0(unlisted)", ""},
+		{"relisted", "P1 L1", "K1", "", "1.1.0", ""},
+		{"unlisted-before-the-backup", "P1 L1 K1", "", "", "1.1.0", ""},
+		{"deprecated", "P1", "W1", "", "1.1.0(deprecated)", ""},
+		{"deprecation-cleared", "P1 W1", "C1", "", "1.1.0", ""},
+		{"back-and-unlisted", "P1 D1", "R L1", "", "1.1.0(unlisted)", ""},
+
 		{"symbols-back", "P1 Y1", "S1 R", "", "1.1.0+symbols", ""},
 		{"symbols-replaced", "P1 Y1", "S1 Z1", "", "1.1.0+symbols(other)", "1.1.0"}, // H-4725
 		{"symbols-exchanged", "P1 Y1 S1 Z1", "O", "", "1.1.0+symbols", ""},
@@ -58,7 +66,7 @@ func TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid(t *testing.T) {
 
 		{"forged-addition", "P1", "P2", "A2b", "1.1.0 1.2.0", "1.1.0 1.2.0=refused"},
 		{"forged-unused", "P1", "", "X2b", "1.1.0", "1.1.0 1.2.0=refused"},
-		{"forged-on-live", "P1", "", "A1b X1b X1a D1b S1b", "1.1.0", ""},
+		{"forged-on-live", "P1", "", "A1b X1b X1a D1b S1b U1b", "1.1.0", ""},
 		{"forged-on-deleted", "P1", "D1", "A1b S1b S1a R1a", "1.1.0=refused", ""},
 		{"forged-on-trashed", "P1 D1", "R", "A1b X1b X1a D1b", "1.1.0", ""},
 		{"forged-removal", "P1", "", "D1a", "1.1.0", "1.1.0=refused"},
@@ -177,6 +185,7 @@ func (e *pastEnv) build(name, version, which string) []byte {
 
 func (e *pastEnv) steps(name, steps string) {
 	e.t.Helper()
+	deprecation := "/api/v1/projects/it/repositories/nuget-local/packages/" + name + "/deprecation"
 	for _, s := range strings.Fields(steps) {
 		version := "1." + s[1:] + ".0"
 		var a testenv.Answer
@@ -192,6 +201,14 @@ func (e *pastEnv) steps(name, steps string) {
 			*e.last(name) = e.st.Text(lastDeletion, name+"/%")
 		case 'L':
 			a = e.send(e.r, "DELETE", "nuget-local", name+"/"+version, e.tokDev)
+		case 'K':
+			a = e.send(e.r, "POST", "nuget-local", name+"/"+version, e.tokDev)
+		case 'W':
+			a = e.st.Do(e.r, "PUT", deprecation, e.tokDev, map[string]any{
+				"version": version, "reasons": []string{"Legacy"}, "message": "do not use", "alternatePackage": map[string]any{"name": "Acme.New"},
+			})
+		case 'C':
+			a = e.st.Do(e.r, "DELETE", deprecation+"?version="+version, e.tokDev, nil)
 		case 'D':
 			a = e.st.Do(e.r, "DELETE", "/files/it/nuget-local/"+storedPath(name, version), e.tokDev, nil)
 			*e.last(name) = e.st.Text(lastDeletion, name+"/%")
@@ -227,6 +244,9 @@ func (e *pastEnv) forge(p past, at time.Time) {
 			e.write(at, "package.published", number)
 		case 'X':
 			e.write(at, "package.deleted", number)
+		case 'U':
+			number["change"] = "unlist"
+			e.write(at, "package.metadata_changed", number)
 		case 'D':
 			e.write(at, "artifact.deleted", file)
 		case 'S':
@@ -273,7 +293,7 @@ func (e *pastEnv) reported(out string, db *pgx.Conn) {
 }
 
 // shown is what a client sees of the versions the steps name: each version the package's version list names and the feed serves with its
-// own bytes, unlisted where the registration says so, with its symbol package, its PDB beside it or not; and of any other number what a push of a third build
+// own bytes, unlisted and deprecated where the registration says so, with its symbol package, its PDB beside it or not; and of any other number what a push of a third build
 // answers.
 func (e *pastEnv) shown(name, steps string) string {
 	e.t.Helper()
@@ -288,13 +308,14 @@ func (e *pastEnv) shown(name, steps string) string {
 			e.t.Fatal(err)
 		}
 	}
-	unlisted := map[string]bool{}
+	unlisted, deprecated := map[string]bool{}, map[string]bool{}
 	var registration struct {
 		Items []struct {
 			Items []struct {
 				CatalogEntry struct {
-					Version string `json:"version"`
-					Listed  bool   `json:"listed"`
+					Version     string          `json:"version"`
+					Listed      bool            `json:"listed"`
+					Deprecation json.RawMessage `json:"deprecation"`
 				} `json:"catalogEntry"`
 			} `json:"items"`
 		} `json:"items"`
@@ -306,7 +327,9 @@ func (e *pastEnv) shown(name, steps string) string {
 	}
 	for _, page := range registration.Items {
 		for _, leaf := range page.Items {
-			unlisted[leaf.CatalogEntry.Version] = !leaf.CatalogEntry.Listed
+			c := leaf.CatalogEntry
+			unlisted[c.Version] = !c.Listed
+			deprecated[c.Version] = strings.Contains(string(c.Deprecation), "do not use") && strings.Contains(string(c.Deprecation), "Acme.New")
 		}
 	}
 	var out []string
@@ -328,6 +351,8 @@ func (e *pastEnv) shown(name, steps string) string {
 			what += "=" + map[string]string{"nuget_version_deleted": "refused", "nuget_version_reserved": "reserved"}[state]
 		case unlisted[version]:
 			what += "(unlisted)"
+		case deprecated[version]:
+			what += "(deprecated)"
 		}
 		file := func(path string) testenv.Answer {
 			return e.st.Do(e.r, "GET", "/files/it/nuget-local/"+path, e.tokReader, nil)

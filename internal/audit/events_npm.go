@@ -13,7 +13,11 @@ package audit
 // with the dist-tags. Their entries name the repository ID, the package, the version,
 // its integrity, the actor's ID and, for an unpublish, the source of the tombstone,
 // and no secret. The files follow the entries of artifact.deleted and
-// artifact.restored (Q-NPM-134).
+// artifact.restored (Q-NPM-134). The dist-tag changes and the deprecation carry the
+// flag too, so that the replay repeats them: their entries name the repository ID, the
+// package, the tag, the version with its integrity and the message. The latest a
+// restore from the trash can gives a package carries no entry, because the replay of
+// that restore gives it again.
 //
 // A publish that a client repeats after its answer was lost (R-NPM-007 step 4) is an npm.publish event
 // with outcome success and the reason retry_acknowledged: the retry changes
@@ -77,12 +81,15 @@ func init() {
 	distTag := `{"type":"object","properties":{` +
 		`"package":{"type":"string"},"tag":{"type":"string"},"version":{"type":"string"},"previous":{"type":"string"}},` +
 		`"required":["package","tag"],"additionalProperties":false}`
-	Register(EventType{Name: EventNPMDistTagSet, Category: CategoryContent, Mode: Transactional, Schema: distTag})
-	Register(EventType{Name: EventNPMDistTagDelete, Category: CategoryContent, Mode: Transactional, Schema: distTag})
+	Register(EventType{
+		Name: EventNPMDistTagSet, Category: CategoryContent, Mode: Transactional,
+		Journal: JournalRevocation, Entry: EntryOptional, Schema: distTag,
+	})
+	Register(EventType{Name: EventNPMDistTagDelete, Category: CategoryContent, Mode: Transactional, Journal: JournalRevocation, Schema: distTag})
 	// One event per version whose deprecation message changed; message is empty
 	// when the deprecation was cleared.
 	Register(EventType{
-		Name: EventNPMDeprecate, Category: CategoryContent, Mode: Transactional,
+		Name: EventNPMDeprecate, Category: CategoryContent, Mode: Transactional, Journal: JournalRevocation,
 		Schema: `{"type":"object","properties":{` +
 			`"package":{"type":"string"},"version":{"type":"string"},"message":{"type":"string","maxLength":1024}},` +
 			`"required":["package","version"],"additionalProperties":false}`,

@@ -87,7 +87,7 @@ func (f *Format) handleDelete(ctx context.Context, rq *formats.Request, w http.R
 		}
 		if !hard {
 			changed, err := st.SetListed(ctx, tx, rows.ListingInput{
-				VersionID: ref.VersionID, LowerID: lowerID, LowerVersion: lowerVersion, Listed: false, Audit: audit,
+				RepoID: repo.ID, VersionID: ref.VersionID, LowerID: lowerID, LowerVersion: lowerVersion, Listed: false, Audit: audit,
 			})
 			if err != nil || !changed {
 				return err
@@ -178,7 +178,7 @@ func (f *Format) handleRelist(ctx context.Context, rq *formats.Request, w http.R
 			return errNoSuchResource()
 		}
 		changed, err := st.SetListed(ctx, tx, rows.ListingInput{
-			VersionID: ref.VersionID, LowerID: lowerID, LowerVersion: lowerVersion, Listed: true, Audit: audit,
+			RepoID: repo.ID, VersionID: ref.VersionID, LowerID: lowerID, LowerVersion: lowerVersion, Listed: true, Audit: audit,
 		})
 		if err != nil || !changed {
 			return err

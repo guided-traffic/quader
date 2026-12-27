@@ -6217,7 +6217,7 @@ Valkey.
   revocation journal ([ADR-078](#adr-078--restores-keep-metadata-and-blobs-consistent-by-ordering-not-by-coordination)), withholds npm versions unpublished since the snapshot
   ([ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot)), reserves lost NuGet version numbers ([ADR-122](#adr-122--a-restore-replays-nuget-publishes-and-deletes-into-tombstones)), and makes single-use CI issuers
   refuse earlier subject tokens ([ADR-064](#adr-064--subject-token-reuse-is-recorded-single-use-depends-on-the-issuer-kind)). What remains is recorded in [H-37](spec/ha-and-helm.md#h-37--a-database-restore-revives-revoked-credentials-and-removed-grants),
-  [H-50](spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers) and the npm page's [H-51](spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot).
+  [H-50](spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers) and the npm page's [H-51](spec/formats/npm.md#h-51--a-restore-loses-the-npm-versions-newer-than-the-backup-and-the-acts-its-journal-does-not-hold).
 - **Platform layer.** Point-in-time recovery stays the complementary path with a shorter recovery
   point ([Q-HA-19](spec/ha-and-helm.md#q-ha-19--priority-of-the-platform-backup-layer-and-the-point-in-time-restore)).
 
@@ -9466,7 +9466,7 @@ results only from a hard delete ([ADR-090](#adr-090--a-nuget-protocol-delete-unl
 Restores, revisited on 2026-10-28 ([Q-NPM-8](spec/formats/npm.md#q-npm-8--purging-tombstones), choice unchanged): a restore returns `npm_tombstones` to
 the backup's snapshot and would remove every tombstone written since, which is the purge this entry
 rules out. The journal's replay sets each of them again, also for a number the backup never held
-([Q-NPM-134](spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)). What a restore still reverts on npm is the npm page's [H-51](spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot); [H-50](spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers)
+([Q-NPM-134](spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)). What a restore still loses on npm is the npm page's [H-51](spec/formats/npm.md#h-51--a-restore-loses-the-npm-versions-newer-than-the-backup-and-the-acts-its-journal-does-not-hold); [H-50](spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers)
 is NuGet's residual.
 
 **Consequences.** `overwrite` has no effect on npm or NuGet repositories (R-AUTHZ-006 lets formats
@@ -9737,9 +9737,9 @@ A version the restored database does not hold is left alone.
 **Consequences.** A withdrawn version stops installing at once after the replay, on both restore
 paths, without a manual step. A mistaken entry costs availability until an administrator
 reinstates the version, never data. A withheld version occupies storage until it is deleted, and
-its bytes stay readable to object-store principals meanwhile. Dist-tag moves, deprecations and
-versions published after the snapshot stay reverted or lost; the npm page records them as
-[H-51](spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot). NuGet's files follow the same rule since 2026-12-22 ([ADR-122](#adr-122--a-restore-replays-nuget-publishes-and-deletes-into-tombstones)); it also reserves lost
+its bytes stay readable to object-store principals meanwhile. Dist-tag moves and
+deprecations are repeated since 2026-12-27 ([Q-NPM-14280](spec/formats/npm.md#q-npm-14280--a-restore-repeats-npms-dist-tags-and-deprecations-act-by-act)); versions published after the snapshot stay lost, which the npm page records as
+[H-51](spec/formats/npm.md#h-51--a-restore-loses-the-npm-versions-newer-than-the-backup-and-the-acts-its-journal-does-not-hold). NuGet's files follow the same rule since 2026-12-22 ([ADR-122](#adr-122--a-restore-replays-nuget-publishes-and-deletes-into-tombstones)); it also reserves lost
 numbers.
 
 **Alternatives considered.** Documenting a manual replay: a step easy to miss after a disaster.
@@ -9769,7 +9769,7 @@ document first, in one flight ([Q-NPM-13](spec/formats/npm.md#q-npm-13--removal-
 lockfile installs alike, from values on PostgreSQL's clock (INV-18). Lockfile-only traffic costs
 one conditional upstream request per package and metadata period, collapsed across replicas. While
 the upstream is unreachable, the stored or restored marks decide, so stale serving survives an
-upstream outage; that residual is in the npm page's [H-51](spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot).
+upstream outage; that residual is in the npm page's [H-51](spec/formats/npm.md#h-51--a-restore-loses-the-npm-versions-newer-than-the-backup-and-the-acts-its-journal-does-not-hold).
 
 **Alternatives considered.** Leaving it to document requests: a lockfile-only workload keeps
 installing a withdrawn version indefinitely. Journaling upstream removals: covers restores only,
@@ -21819,10 +21819,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-132 questions on [spec/formats/npm.md](spec/formats/npm.md).
+133 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 132 questions</summary>
+<summary>Q-NPM: 133 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21958,15 +21958,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-1832](spec/formats/npm.md#q-npm-1832--the-merged-document-notes-which-of-its-publishers-are-the-installations) | The merged document notes which of its publishers are the installation's | Decided by the development agent on 2026-12-25 | (a) The merge writes a private member that names the versions a local member supplied and whether `maintainers` is a local one's; every answer takes it out, and the names with it where the caller is not told them | — |
 | [Q-NPM-3460](spec/formats/npm.md#q-npm-3460--the-allowance-beside-the-ratio-of-a-tarball-is-64-mib) | The allowance beside the ratio of a tarball is 64 MiB | Decided by the development agent on 2026-12-25 | (a) 64 MiB | — |
 | [Q-NPM-7690](spec/formats/npm.md#q-npm-7690--a-folder-entry-that-comes-again-and-a-plain-tar-have-one-reading-and-are-read) | A folder entry that comes again and a plain tar have one reading and are read | Decided by the development agent on 2026-12-26 | (a) Read the two shapes with one reading, name the others with their reason | — |
+| [Q-NPM-14280](spec/formats/npm.md#q-npm-14280--a-restore-repeats-npms-dist-tags-and-deprecations-act-by-act) | A restore repeats npm's dist-tags and deprecations act by act | Decided by the development agent on 2026-12-27 | (a) Each act is journaled with the version's integrity and repeated in the order of the acts | [ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot) |
 
 </details>
 
 ### Q-NUGET
 
-208 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+209 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 208 questions</summary>
+<summary>Q-NUGET: 209 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22178,6 +22179,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-3840](spec/formats/nuget.md#q-nuget-3840--the-answers-a-v2-search-page-is-filled-from-are-read-within-64-mib-together) | The answers a v2 search page is filled from are read within 64 MiB together | Decided by the development agent on 2026-12-25 | (a) 64 MiB for a page over all its answers, charged to the memory guard | — |
 | [Q-NUGET-8150](spec/formats/nuget.md#q-nuget-8150--the-total-of-a-search-through-a-virtual-repository-stays-an-estimate-and-says-what-it-counts) | The total of a search through a virtual repository stays an estimate and says what it counts | Decided by the development agent on 2026-12-26 | (a) Keep the estimate and say what it counts | — |
 | [Q-NUGET-13580](spec/formats/nuget.md#q-nuget-13580--files-through-a-virtual-repository-routes-a-symbol-file-by-its-routing-name) | /files/ through a virtual repository routes a symbol file by its routing name | Decided by the development agent on 2026-12-26 | (a) Route by the package, else by the routing name | — |
+| [Q-NUGET-20170](spec/formats/nuget.md#q-nuget-20170--a-restore-repeats-nugets-listing-and-deprecations-in-their-order) | A restore repeats NuGet's listing and deprecations in their order | Decided by the development agent on 2026-12-27 | (a) An entry per act with the version's SHA-512, repeated in order, on a live version alone | — |
 
 </details>
 

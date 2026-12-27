@@ -2783,7 +2783,12 @@ flowchart LR
   symbols, also when the backup held it in the trash can. The storage hooks write and drop the tombstone
   as they did for the person (R-NUGET-006).
 
-  The entry of NuGet's two events is `{"repository": <id>, "id": <lower_id>, "version": <URL form>,
+  An unlist, a relist, a deprecation and its clearing are in a third event, `package.metadata_changed`, whose entry adds `change` and,
+  for a deprecation, `deprecation` to the entry below. The replay repeats them in the order of the acts on a live version with the
+  entry's SHA-512, so listing and deprecation end as the last act on them left them; any other version is `subject unknown`, and no number
+  is reserved or refused by it ([Q-NUGET-20170](#q-nuget-20170--a-restore-repeats-nugets-listing-and-deprecations-in-their-order)).
+
+  The entry of the first two events is `{"repository": <id>, "id": <lower_id>, "version": <URL form>,
   "sha512": <hex of the .nupkg>}`:
 
 | Journaled after the snapshot | State in the restored database | Replay outcome |
@@ -2831,7 +2836,7 @@ R-BAK-029:
   A push of the original 3.0.0 file answers 201, and the version restores through `nuget-all`. 2.0.0
   is not served, a push of its own file answers 409 `nuget_version_deleted`, and it lies in the trash can.
 - A restore after B shows each version of the backup as the source showed it at the end: deleted, restored
-  from the trash can (also one B held there), unlisted before, with its symbol package
+  from the trash can (also one B held there), unlisted, relisted, deprecated or its deprecation cleared, with its symbol package
   (`TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid`, integration, through
   `quader admin post-restore`).
 - After B, `Acme.Widgets` 3.1.0 is pushed and then hard-deleted. After B is restored, a push of the
@@ -8555,7 +8560,7 @@ and what a push of the number answers), alike with a replay margin of 1 s and of
 | a symbol package deleted for good and pushed again with its bytes | served, or left in the backup's trash can (2; 1) | in the trash can ([Q-NUGET-261](#q-nuget-261--nuget-journals-no-stored-file)) |
 | pushed, copied or moved in after the backup | lost, the number reserved for its bytes (6; 5) | the same: the backup holds no file |
 | pushed, deleted and restored after the backup | lost, the number refused (1) | the same ([Q-NUGET-260](#q-nuget-260--a-number-pushed-deleted-and-restored-after-the-backup-stays-refused)) |
-| unlisted, relisted, deprecated, or a symbol package pushed after the backup | as at the backup (5; 5) | the same (H-4725) |
+| unlisted, relisted, deprecated, or a symbol package pushed after the backup | as at the backup (5; 5) | the same; the symbol package alone since [Q-NUGET-20170](#q-nuget-20170--a-restore-repeats-nugets-listing-and-deprecations-in-their-order) (H-4725) |
 
 | Option | For | Against |
 |---|---|---|
@@ -8614,7 +8619,7 @@ the source served it at the end (measured: 1 of 69 sequences).
 | (b) An event for the restore; the number is reserved again when the last entry is one | The number comes back for its bytes | The last entry is the one with the latest time, which its writer chooses: a deletion of a leaked or malicious package can be undone by whoever forges one, and for the number of two digests the order decides again (F-75) |
 | (c) As (b), counting: reserved while as many restores as deletions name one digest and no entry another | Free of the order | A counter per number in the database (a migration), and an entry per restored version, for a number that costs a version bump |
 
-**Choice:** (a). It is H-4725's third row.
+**Choice:** (a). It is H-4725's second row.
 
 ### Q-NUGET-261 · NuGet journals no stored file
 
@@ -8875,6 +8880,27 @@ for the count alone is such a case. Two local members share one package, and a c
 R-NUGET-018 step 6. What stays open is
 [H-5105](../../security/nuget-virtual.md#h-5105--a-virtuals-search-can-count-more-packages-than-its-pages-show).
 
+### Q-NUGET-20170 · A restore repeats NuGet's listing and deprecations in their order
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-3) — selected from the options below; it stands until the owner
+objects. **Built:** the entries of `SetListed` and `SetDeprecation` in [store.go](../../../internal/formatdata/nuget/store.go); `replayMetadata`
+of [journal_replay_metadata.go](../../../internal/formatdata/nuget/journal_replay_metadata.go). Tests: unit
+`TestR_NUGET_033_AnEntryOfNoChangeOfAVersionIsSkipped`; integration `TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid`.
+
+Context: `package.metadata_changed` was in no journal. A version unlisted after the backup was listed again after the restore, and a
+deprecation was gone. NuGet's other entries decide a number as a set, free of their order (Q-NUGET-112); a listing that changes back and
+forth has only its last value.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An entry per act with the version's SHA-512, repeated in order, on a live version alone (chosen) | npm's rule for its tags ([Q-NPM-14280](npm.md#q-npm-14280--a-restore-repeats-npms-dist-tags-and-deprecations-act-by-act)); touches no number, so Q-NUGET-112 stays whole | One journal object per act; a signed entry with a later time decides the listing |
+| (b) Only the narrowing acts, unlist and deprecate | A made-up entry can only narrow | A version relisted after the backup ends unlisted wherever it was unlisted and relisted after it |
+| (c) Not journaled | Nothing to build | A version unlisted because it is broken is offered again |
+
+**Choice:** (a). The event is shared with formats that write no entry, so its entry is optional (R-OPS-014); what those formats lose is
+[H-5142](../../security/backup-and-restore.md#h-5142--a-restore-forgets-the-yanks-and-deprecations-of-eight-formats-made-after-the-backup).
+**Applied in the spec:** R-NUGET-033, R-OPS-014, R-HA-054, H-4725.
+
 ## What this does not cover
 
 ### H-2891 · A reader fix does not reach a remote's cached NuGet packages
@@ -8970,17 +8996,14 @@ machines whose global packages folder holds the old bytes, use different content
 ### H-4725 · A restore forgets what no journal entry says of a NuGet version
 
 Stage: a restore with its replay (R-NUGET-033). Subject: every local NuGet repository; what was done after the backup and is in no entry
-(measured on 2026-12-22). **Live** at every restore:
+(measured on 2026-12-22; listing and deprecation are repeated since 2026-12-27). **Live** at every restore:
 
 | Done after the backup | After the restore | What brings it back |
 |---|---|---|
-| unlisted, relisted, deprecated or its deprecation cleared | listed and marked as at the backup | the same act again |
 | a symbol package pushed for a version the backup holds | 404 | the push of the `.snupkg` again |
 | a version pushed, deleted and restored from the trash can | lost, its number refuses every package (Q-NUGET-260) | a new version number |
 
-What makes it real: a version unlisted because it was broken is resolved again by a client without an exact version. npm has the same for
-its tags and deprecations ([H-51](npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot)). The first row
-closes with an entry on `package.metadata_changed` and a rule for its replay, for both formats together.
+What makes it real: a debugger that asks for the symbols of such a build, or a build that pins such a version.
 
 ### H-4195 · A Chocolatey package's installer comes from its vendor, not through Quader
 

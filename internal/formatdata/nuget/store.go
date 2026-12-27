@@ -328,8 +328,12 @@ func (s *Store) SetListed(ctx context.Context, tx meta.Tx, in rows.ListingInput)
 	if in.Listed {
 		change = audit.ChangeRelist
 	}
+	entry, err := metadataJournalEntry(ctx, qs, in.RepoID, in.LowerID, in.LowerVersion, change, nil)
+	if err != nil {
+		return false, err
+	}
 	return true, s.record(ctx, tx, audit.EventPackageMetadataChanged, in.Audit, in.LowerID, in.LowerVersion,
-		map[string]any{"package": in.LowerID, "version": in.LowerVersion, "change": change}, nil)
+		map[string]any{"package": in.LowerID, "version": in.LowerVersion, "change": change}, entry)
 }
 
 // SetDeprecation sets or clears a local version's deprecation and records package.metadata_changed (R-NUGET-036).
@@ -338,15 +342,15 @@ func (s *Store) SetDeprecation(ctx context.Context, tx meta.Tx, in rows.Deprecat
 	if err != nil {
 		return false, err
 	}
-	raw := ""
-	details := map[string]any{"package": in.LowerID, "version": in.LowerVersion, "change": audit.ChangeUndeprecate}
+	raw, change := "", audit.ChangeUndeprecate
+	details := map[string]any{"package": in.LowerID, "version": in.LowerVersion}
 	if d := in.Deprecation; d != nil {
 		b, err := json.Marshal(d)
 		if err != nil {
 			return false, err
 		}
-		raw = string(b)
-		details["change"], details["reasons"] = audit.ChangeDeprecate, d.Reasons
+		raw, change = string(b), audit.ChangeDeprecate
+		details["reasons"] = d.Reasons
 		if d.Message != "" {
 			details["message"] = d.Message
 		}
@@ -358,7 +362,12 @@ func (s *Store) SetDeprecation(ctx context.Context, tx meta.Tx, in rows.Deprecat
 	if err != nil || n == 0 {
 		return false, err
 	}
-	return true, s.record(ctx, tx, audit.EventPackageMetadataChanged, in.Audit, in.LowerID, in.LowerVersion, details, nil)
+	details["change"] = change
+	entry, err := metadataJournalEntry(ctx, qs, in.RepoID, in.LowerID, in.LowerVersion, change, in.Deprecation)
+	if err != nil {
+		return false, err
+	}
+	return true, s.record(ctx, tx, audit.EventPackageMetadataChanged, in.Audit, in.LowerID, in.LowerVersion, details, entry)
 }
 
 // SetRemoteDeprecations writes the deprecations a remote's registration document states of its cached versions (R-NUGET-036), in tx

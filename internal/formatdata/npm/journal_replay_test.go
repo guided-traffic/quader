@@ -10,9 +10,12 @@ import (
 	"github.com/guided-traffic/quader/internal/journal"
 )
 
-// The two events that take and free a number are replayed by npm's handlers; the files follow the platform's (Q-NPM-134).
+// The events that take and free a number, move a tag and deprecate a version are replayed by npm's handlers; the files follow the
+// platform's (Q-NPM-134).
 func TestR_NPM_047_TheHandlersAreRegistered(t *testing.T) {
-	for _, ev := range []string{audit.EventNPMUnpublish, audit.EventNPMVersionRestored} {
+	for _, ev := range []string{
+		audit.EventNPMUnpublish, audit.EventNPMVersionRestored, audit.EventNPMDistTagSet, audit.EventNPMDistTagDelete, audit.EventNPMDeprecate,
+	} {
 		if h, ok := journal.HandlerFor(ev); !ok || h.Domain != "npm" {
 			t.Errorf("%s: handler = %+v, %v", ev, h, ok)
 		}

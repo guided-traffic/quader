@@ -208,7 +208,7 @@ func (s *Store) ClearTombstone(ctx context.Context, tx meta.Tx, in rows.ClearTom
 	if err != nil || len(gone) == 0 {
 		return err
 	}
-	journal, err := json.Marshal(numberEntry{
+	journal, err := json.Marshal(packageEntry{
 		RepositoryID: in.RepoID, Package: in.Name, Version: in.Version, Integrity: gone[0], ActorID: in.By,
 	})
 	if err != nil {

@@ -92,12 +92,15 @@ type EventType struct {
 
 // sharedTypes are the event types that several producers share and that may
 // therefore declare an optional journal entry (R-OPS-014): npm journals neither
-// of them, NuGet journals both for its local repositories. The two finding
+// package.published nor package.deleted, NuGet journals both for its local
+// repositories, and package.metadata_changed as well. The two finding
 // events of the vulnerability scanning journal the changes that set a download
 // block and no others (Q-VULN-48), and the switch of the malware scanning is
 // journaled when it is turned on and not when it is turned off (Q-MAL-35).
 var sharedTypes = map[string]bool{
-	"package.published": true, "package.deleted": true,
+	"package.published": true, "package.deleted": true, "package.metadata_changed": true,
+	// A dist-tag a person set is journaled; the latest a restore from the trash can gives a package is not (formats/npm.md R-NPM-047).
+	"npm.dist_tag.set":                     true,
 	"vulnerability.finding.status_changed": true, "vulnerability.finding.reopened": true,
 	"malware.settings.changed": true,
 	// Of signatures on artifacts, a change of an anchor is journaled when it narrows (switched off, material removed) and the

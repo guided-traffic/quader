@@ -12,7 +12,8 @@ package audit
 // versions that were published after the snapshot and refuse those of versions deleted since;
 // the files follow the platform's journal (Q-NUGET-259). An event written without an entry is
 // not journaled and the transaction goes on. package.metadata_changed
-// is not journaled: an unlist or a relist reserves and withdraws nothing.
+// carries the flag the same way: NuGet's unlist, relist, deprecation and its clearing are
+// repeated by the replay (R-NUGET-033), and the other formats write no entry.
 
 // Names of the package events, for the producers.
 const (
@@ -69,6 +70,7 @@ func init() {
 	// publisher's message, and a yank its reason, each bounded as the operation bounds it (R-API-085).
 	Register(EventType{
 		Name: EventPackageMetadataChanged, Category: CategoryContent, Mode: Transactional, Webhook: true,
+		Journal: JournalRevocation, Entry: EntryOptional,
 		Schema: `{"type":"object","properties":{` +
 			`"package":{"type":"string"},"version":{"type":"string"},` +
 			`"change":{"type":"string","enum":["unlist","relist","deprecate","undeprecate","yank","unyank"]},` +
