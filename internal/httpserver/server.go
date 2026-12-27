@@ -49,6 +49,9 @@ type ServerConfig struct {
 	// MaxConnections is the most connections the listener holds open at once (Q-ARCH-1081); at the cap Accept waits until
 	// one closes. A client listener gets ConnectionCap of its in-flight limit; zero is no cap (the ops listener, a scanner's).
 	MaxConnections int
+	// Budget bounds the connections of every client listener of the process together (Q-ARCH-40690); nil is no such bound. A listener
+	// without a cap does not draw on it.
+	Budget *ConnectionBudget
 	// SendBuffer is the SO_SNDBUF of every accepted connection
 	// (server.send_buffer); zero leaves the kernel's autotuning. It bounds what
 	// the kernel holds of a response its client does not read (Q-ARCH-500).
@@ -209,8 +212,8 @@ func (s *Server) Bind() error {
 	}
 	s.ln = &lingerListener{Listener: ln, s: s}
 	if n := s.cfg.MaxConnections; n > 0 {
-		cl := newCapListener(s.ln, n, s.cfg.Name, s.cfg.Log, s.closeOldestIdle)
-		s.capWake, s.ln = cl.wake, cl
+		cl := newCapListener(s.ln, n, s.cfg.Budget, s.cfg.Name, s.cfg.Log, s.closeOldestIdle)
+		s.capWake, s.ln = cl.turnedIdle, cl
 	}
 	return nil
 }

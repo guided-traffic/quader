@@ -1036,7 +1036,9 @@ Listeners (INV-6; Q-ARCH-11 keeps the layout and the ports as they are):
   pool, a `worker` process none.
 - An address without a host binds every interface on IPv4 and IPv6 (HA-020).
 - **A connection cap.** A client listener holds at most four connections open per request its in-flight limit admits: 16,384 for
-  the default endpoint with `server.max_in_flight` 4,096, four times its own for a further endpoint, 256 for the scan listener. A
+  the default endpoint with `server.max_in_flight` 4,096, four times its own for a further endpoint, 256 for the scan listener.
+  All client listeners of a process together hold no more than a tenth of its Go memory limit at 33 KiB each: 3,376 for the chart's
+  `api`, 5,401 for its `packages` ([Q-ARCH-40690](#q-arch-40690--the-connections-of-a-process-share-a-tenth-of-its-go-memory-limit)). A
   kept-alive connection holds its place between its requests. At the cap a new connection takes the place of the connection that
   has been idle longest, which is closed; a connection with a request in flight is never closed for it. Without an idle one the new
   connection waits unanswered until one closes or turns idle, and the ones after it wait in the kernel's accept queue (once that is
@@ -1250,6 +1252,8 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
   gate bounds requests that hold more than a download, such as a document held in memory
   (R-ARCH-028). A closed gate that sees no GC cycle for 1 s runs one, so it opens once the load is
   gone ([Q-ARCH-242](#q-arch-242--a-closed-heap-gate-runs-a-gc-cycle-when-none-came-for-a-second)).
+  A gate that memory no request holds keeps closed for 5 minutes fails liveness, and the platform restarts the replica
+  ([Q-ARCH-40700](#q-arch-40700--a-replica-whose-heap-gate-stays-closed-on-retained-memory-reports-itself-not-live)).
 - **The kernel's share** ([Q-ARCH-500](#q-arch-500--the-kernels-share-of-the-container-holds-the-send-buffers-of-the-requests-and-the-guard-charges-and-reads-it)).
   What the Go limit leaves of the container, `runtime.memory_limit_bytes` − `L` (154 MiB of 1 GiB at the
   default ratio), holds what the kernel charges to the replica's cgroup beside the Go runtime: the
@@ -1274,8 +1278,7 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
   of a large object ([operations-and-observability.md](operations-and-observability.md) R-OPS-008), and the
   start's log line names the responses the kernel's share writes at once (`kernel_writers`). The heap
   gate and the kernel gate log when they close and when they open, with their reading.
-- Not bounded by the guard: connections that send no request, which the connection cap bounds instead (Q-ARCH-1081), the growth of a cache after a request was admitted (H-539), memory a replica retains
-  beyond its cache budgets and its own 64 MiB (H-323), slots that slow requests hold (H-322), and the kernel's share where the cgroup is not the replica's own (H-988).
+- Not bounded by the guard: connections that send no request, which the connection cap bounds instead (Q-ARCH-1081), the growth of a cache after a request was admitted (H-539), slots that slow requests hold (H-322), and the kernel's share where the cgroup is not the replica's own (H-988).
 
 Transfer rules:
 - A handler MUST finish authentication and the coarse authorization of its route (R-ARCH-008)
@@ -16209,10 +16212,8 @@ row; a one-off program, not kept):
 
 A Bastion's cap of 4,096 holds at most 131 MiB. That memory is Go heap: the heap gate of step 4 sees it and refuses requests while it
 is high, but the memory slots do not charge it. The cap derives from `max_in_flight`, not from the memory: on the chart's 2 GiB
-container the worst row is about a third of the heap gate's mark (1,393 MiB). On 1 GiB with the default caches full (648 MiB), the
-TLS rows at the cap pass the Go limit (870 MiB) and can pass the container's; a client keeps them there only by opening about 1,600
-TLS connections a second per replica, since each that sends nothing is closed after 10 s. A cap from the memory would close that
-case; this decision does not build one ([H-2543](../security/api-edge.md#h-2543--the-connection-cap-derives-from-max_in_flight-not-from-memory)).
+container the worst row is about a third of the heap gate's mark (1,393 MiB). *Since 2026-12-27 the memory bounds the connections too*
+([Q-ARCH-40690](#q-arch-40690--the-connections-of-a-process-share-a-tenth-of-its-go-memory-limit)).
 
 ### Q-ARCH-1082 · A read past its statement bound asks the database whether it answers before it ends
 
@@ -22042,6 +22043,75 @@ a fixed budget is the only one that still holds with the next ten formats.
 
 **Applied in the spec:** R-ARCH-028.
 
+### Q-ARCH-40690 · The connections of a process share a tenth of its Go memory limit
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-45) — selected from the options below; it stands until the owner
+objects. Built: `ConnectionBudget` in [conncap.go](../../internal/httpserver/conncap.go). Test (unit):
+`TestR_ARCH_005_TheClientListenerCapsItsConnections`. Closes H-2543.
+
+Context: [Q-ARCH-1081](#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-the-oldest-idle-one-makes-room)
+caps a listener at four connections per request of its in-flight limit, whatever the container holds. The memory slots do not charge a
+connection, and a process may have several client listeners.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each listener takes the smaller of the two bounds for itself | No shared state | Every further endpoint adds its share again |
+| (b) The share divided among the listeners | A fixed sum | An endpoint nobody uses takes room from the busy one |
+| **(c) One budget for all client listeners of a process, beside each one's own cap (chosen)** | The sum holds with any number of endpoints | A new connection may close an idle one of another endpoint |
+| (d) A setting | Tunable | The memory limit sizes the replica already |
+
+**Choice:** (c), with 0.1 × `L` ÷ 33 KiB connections. 33 KiB is the most a connection held when Q-ARCH-1081 measured it, rounded up from
+32.8; HTTP/2 connections were not measured. **Rationale:** 0.1 is what lies between the heap gate's marks. The chart keeps the memory a replica retains below the
+low-water mark, so that memory and the connections alone never close the gate. It is also more than twice the downloads of large objects
+the memory slots admit at any size, so the slots bind first.
+
+| Container | Connections by the memory | By the default `max_in_flight` |
+|---|---|---|
+| 1 GiB | 2,700 | 16,384 |
+| 1,280 MiB (`api`) | 3,376 | 16,384 |
+| 2 GiB (`packages`) | 5,401 | 16,384 |
+| 2 GiB (a Bastion) | 5,401 | 4,096 |
+
+- At the budget a new connection takes the place of the oldest idle one of its own listener, else of another's, else it waits: as at a
+  listener's own cap, nothing is refused and no connection with a request in flight is closed.
+- Without a known memory limit the listener's own cap holds alone. The ops listener and a scanner's listener stay without a cap.
+- A Bastion takes its share from `runtime.memory_limit_ratio` × `runtime.memory_limit_bytes`.
+
+**Applied in the spec:** R-ARCH-005; [bastion.md](bastion.md) R-BAS-001.
+
+### Q-ARCH-40700 · A replica whose heap gate stays closed on retained memory reports itself not live
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-45) — selected from the options below; it stands until the owner
+objects. Built: `MemoryGuard.HeapGateProgress` in [memory.go](../../internal/httpserver/memory.go), `watchHeapGate` in
+[memory.go](../../internal/app/memory.go). Tests (unit): `TestMemoryGuard`,
+`TestR_OPS_001_AReplicaWhoseHeapGateStaysClosedOnRetainedMemoryIsNotLive`. Closes H-323.
+
+Context: the heap gate closes at 0.8 × `L` and opens below 0.7 × `L`. Memory the replica keeps by itself (state that grew, a leak, cache
+budgets set too large outside the chart) can hold it closed for good: every request answered `503` while both probes answered `200`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Not live once the gate has been closed for the bound | One clock | Slow transfers of large files can keep a gate closed for longer; the restart would cut them |
+| **(b) Not live once the gate has been closed for the bound on memory no request accounts for (chosen)** | Restarts only where nothing else helps | The charges of requests are estimates |
+| (c) Not ready instead | The replica leaves its Service | It never comes back, and nobody restarts it |
+| (d) The process ends itself | Needs no probe | Cuts every transfer without a drain (Q-OPS-1 (e)) |
+
+**Choice:** (b), with a bound of 5 minutes, no setting. The memory counts as retained while the live heap less the charges of the
+admitted requests and fetches is at or above the low-water mark: the gate would stay closed if all of them ended now.
+
+**Rationale:** a restart frees exactly this memory, so it belongs to liveness as Q-OPS-1 draws the line. The bound is above what passes by
+itself: an idle connection leaves after `server.idle_timeout` (2 minutes), a fetch waits 30 s for room. The chart's liveness probe adds
+its own minute (6 failures, 10 s apart), so a replica restarts about 6 minutes after the gate closed for good. It drains as at any stop, so the
+transfers it still holds get the usual grace.
+
+- Readiness does not change: the check is each replica's own, and `/readyz` leaves the Service only when the drain begins.
+- Several replicas can reach the state at the same time and restart together. They were refusing every request until then.
+- Where the cache budgets alone reach the mark (outside the chart, logged as an error at start), the replica restarts each time its caches
+  have filled and the gate has closed.
+- The kernel gate has no such bound: what it counts leaves with the connections.
+
+**Applied in the spec:** R-ARCH-005; [operations-and-observability.md](operations-and-observability.md) R-OPS-001.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation
@@ -22248,21 +22318,6 @@ for a connection that sends nothing; idle ones give their place). An
 enterprise's build agents often reach Quader through one proxy or NAT address, and a share would make their builds fail (the
 owner's rule D11 of 2026-12-02: internal processes must not fail). The main installation is internal; an internet-facing slow
 client is the Bastion's case, bounded at its edge ([bastion.md](bastion.md) R-BAS-038).
-
-### H-323 · A replica that retains memory above the low-water mark refuses every request
-
-Stage: the heap gate of R-ARCH-005 (Q-ARCH-240, Q-ARCH-242).
-
-Live where retained memory other than the cache budgets reaches 70 % of the Go limit, and for a replica outside the chart whose budgets do.
-Subject: the availability of that replica.
-
-The gate cannot tell memory that requests hold from memory the replica keeps. Once it closes at 80 %, a replica whose retained memory
-stays at or above 70 % never opens it again: it answers every request `503 server_busy` while `/readyz` stays `200`. The chart refuses
-cache budgets plus the replica's own 64 MiB at that mark, and a replica logs the same check at start
-([ha-and-helm.md](ha-and-helm.md) [Q-HA-508](ha-and-helm.md#q-ha-508--the-chart-refuses-cache-budgets-that-reach-the-heap-gates-low-water-mark)).
-What stays: memory the replica keeps beyond the measured 64 MiB and the budgets (state that grows with the installation, a leak), which
-no check sees, and a replica outside the chart, which only logs. The operator sees it in `quader_http_requests_shed_total{reason="heap"}`
-and the gate's log line.
 
 ### H-988 · Where the replica's cgroup is not its own, the kernel's memory is outside the guard
 

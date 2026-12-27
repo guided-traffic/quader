@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"testing"
@@ -139,7 +140,9 @@ func requestRecords(logs *syncBuffer) []map[string]any {
 }
 
 func TestEndpointsOnOneReplica(t *testing.T) {
-	h := startEndpoints(t, "web", map[string]string{"QUADER_SERVER_ENDPOINTS": endpointsJSON(anyPort, "")})
+	before := debug.SetMemoryLimit(-1)
+	t.Cleanup(func() { debug.SetMemoryLimit(before) })
+	h := startEndpoints(t, "web", map[string]string{"QUADER_SERVER_ENDPOINTS": endpointsJSON(anyPort, ""), "QUADER_RUNTIME_MEMORY_LIMIT_BYTES": "4GiB"})
 	def := h.app.EndpointAddr("default")
 	cust := h.app.EndpointAddr("customers")
 	if def == "" || cust == "" {
@@ -152,8 +155,8 @@ func TestEndpointsOnOneReplica(t *testing.T) {
 		}
 	})
 
-	t.Run("R-ARCH-005 each client listener holds at most four connections per request of its in-flight limit, the ops listener is uncapped", func(t *testing.T) {
-		want := map[string]int{"default": 4 * h.app.cfg.Server.MaxInFlight, "customers": 4 * 1024}
+	t.Run("R-ARCH-005 each client listener holds at most four connections per request of its in-flight limit and no more than the memory holds, the ops listener is uncapped", func(t *testing.T) {
+		want := map[string]int{"default": 10803, "customers": 4 * 1024} // a tenth of 0.85 × 4 GiB at 33 KiB each, below 4 × 4096
 		for _, rt := range h.app.eps {
 			if got := rt.srv.MaxConnections(); got != want[rt.cfg.Name] {
 				t.Errorf("endpoint %s: connection cap %d, want %d", rt.cfg.Name, got, want[rt.cfg.Name])

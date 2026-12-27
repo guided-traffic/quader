@@ -6225,7 +6225,7 @@ Priority: **MVP** · Covers: HA-052
   whose limit is that small, set outside the chart, logs a warning at start with the bytes left, its own and the least Go limit
   ([architecture.md](architecture.md) [Q-ARCH-1074](architecture.md#q-arch-1074--a-memory-limit-that-leaves-the-replica-less-than-it-holds-itself-is-refused-by-the-chart-and-named-at-start)).
   It also refuses a pod whose cache budgets plus the replica's own 64 MiB reach the heap gate's low-water mark, 0.7 of the Go limit:
-  with full caches a closed gate would never open again. The defaults need 1,197 MiB, so `api` has 1280Mi; a replica set outside the
+  with full caches a closed gate would open again only after a restart. The defaults need 1,197 MiB, so `api` has 1280Mi; a replica set outside the
   chart logs the same check as an error at start ([Q-HA-508](#q-ha-508--the-chart-refuses-cache-budgets-that-reach-the-heap-gates-low-water-mark)).
 - Buffers are bounded so that memory does not scale with transfer size: streaming bodies, spool
   instead of memory above `storage.spool.memory_threshold`, bounded metadata documents (format pages
@@ -14926,8 +14926,8 @@ environment sets the budget to 2 s; PostgreSQL detects a deadlock after its `dea
 Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the owner objects.
 
 Context: the heap gate of R-ARCH-005 closes at 0.8 and opens below 0.7 of the Go limit `L`. A replica whose full caches and own memory
-stay at or above 0.7 × `L` never opens it again and answers every request `503` while `/readyz` stays `200`
-([architecture.md](architecture.md) H-323). The chart's defaults reached it on `api`: 648 MiB of cache budgets plus the replica's own 64 MiB
+stay at or above 0.7 × `L` never opens it again and answers every request `503` while `/readyz` stays `200` (since 2026-12-27 it is
+restarted, [Q-ARCH-40700](architecture.md#q-arch-40700--a-replica-whose-heap-gate-stays-closed-on-retained-memory-reports-itself-not-live)). The chart's defaults reached it on `api`: 648 MiB of cache budgets plus the replica's own 64 MiB
 (746,586,112 bytes) against 0.7 × 0.85 × 1 GiB = 638,876,385 bytes. A refusal at that threshold would have refused the defaults.
 
 | Option | What it means | For | Against |

@@ -254,6 +254,10 @@ func TestR_ARCH_005_TheBastionsClientListenerHoldsAtMostFourConnectionsPerReques
 	if got := h.srv.ops.MaxConnections(); got != 0 {
 		t.Errorf("ops listener: connection cap %d, want none", got)
 	}
+	small := start(t, minimal(writeTokenFile(t, t.TempDir()), "")+"runtime:\n  memory_limit_bytes: 256MiB\n")
+	if got := small.srv.client.MaxConnections(); got != 675 {
+		t.Errorf("client listener with 256 MiB: connection cap %d, want the 675 its memory holds", got)
+	}
 }
 
 func TestR_BAS_001_TheOpsListenerExportsTheBastionMetricsFromTheStart(t *testing.T) {

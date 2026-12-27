@@ -624,14 +624,14 @@ func (s *Server) addTLSReadiness() {
 }
 
 // newServer builds one listener. The client listener holds at most httpserver.ConnectionCap of server.max_in_flight connections
-// open (Q-ARCH-1081), 4,096 with the role's default; the ops listener is uncapped.
+// open, 4,096 with the role's default, and no more than its memory holds (Q-ARCH-1081, Q-ARCH-40690); the ops listener is uncapped.
 func (s *Server) newServer(name, addr string, h http.Handler, tls *httpserver.ListenerTLS) (*httpserver.Server, error) {
 	sec := s.cfg.ServerSection()
 	lg := s.log.With("component", "http", "listener", name)
 	conns := 0
 	var errLog *log.Logger // the ops listener: net/http's lines at WARN
 	if name == "client" {
-		conns = httpserver.ConnectionCap(sec.MaxInFlight)
+		conns = httpserver.ConnectionCap(sec.MaxInFlight, httpserver.NewConnectionBudget(s.cfg.Runtime.GoMemoryLimit()))
 		errLog = log.New(connLines{log: lg}, "", 0)
 	}
 	return httpserver.NewServer(httpserver.ServerConfig{

@@ -1,6 +1,6 @@
 # Monitor
 
-Watch Quader through its probes, metrics, logs and the System status screen, and follow one request through all of them.
+Watch Quader through its probes, metrics, logs and the System status screen.
 
 ```mermaid
 flowchart TD
@@ -25,7 +25,7 @@ defaults. It has no sign-in; the chart's NetworkPolicy admits it only from the n
 
 | Path | Answer |
 |---|---|
-| `GET /healthz` | `200 {"status":"alive"}` while the replica's loops make progress; `503` names the stuck ones. The startup and liveness probe |
+| `GET /healthz` | `200 {"status":"alive"}` while the replica's loops make progress; `503` names the stuck ones; `memory.heap_gate`: no memory for requests for 5 minutes. The startup and liveness probe |
 | `GET /readyz` | `200 {"status":"ready"}`, with `"degraded":[…]` when a reported check fails; `503 {"status":"unready","failing":[…]}`. The readiness probe; two failures in a row take the replica out |
 | `GET /readyz?verbose=1` | Also the replica, its role and each check with its status, fixed reason code and latency; never addresses or error texts |
 | `GET /metrics` | Prometheus text; off with `metrics.enabled: false`; with `metrics.auth: static` it needs the `Bearer` token of `secrets.metricsToken`, read on every scrape |

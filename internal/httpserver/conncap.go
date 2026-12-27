@@ -3,6 +3,7 @@ package httpserver
 import (
 	"container/list"
 	"log/slog"
+	"math"
 	"net"
 	"sync"
 	"sync/atomic"
@@ -14,8 +15,87 @@ import (
 // connections carry no request at a given moment. 16,384 with the default server.max_in_flight.
 const ConnectionsPerRequest = 4
 
-// ConnectionCap is the most connections a client listener whose in-flight limit is maxInFlight holds open at once.
-func ConnectionCap(maxInFlight int) int { return ConnectionsPerRequest * maxInFlight }
+// connectionBytes is what an open connection holds of the Go heap at most: 32.8 KiB measured for a TLS connection after its handshake
+// (Q-ARCH-1081), rounded up.
+const connectionBytes = 33 << 10
+
+// connectionShare is the share of the Go memory limit that open connections may hold: what lies between the heap gate's marks, so
+// connections beside a replica's retained memory, which stays below the low-water mark (Q-HA-508), do not close the gate
+// (Q-ARCH-40690).
+const connectionShare = memoryHighWater - MemoryLowWater
+
+// ConnectionBudget bounds the connections all client listeners of a process hold open together by its memory (Q-ARCH-40690). At the
+// bound a new connection takes the place of the oldest idle one of its own listener, else of another's, else it waits.
+type ConnectionBudget struct {
+	sem chan struct{}
+	// turn is held by the listener that takes a place, so the place of a connection it closed goes to its own new one.
+	turn chan struct{}
+	mu   sync.Mutex
+	from []*capListener // the listeners that draw on the budget
+}
+
+// NewConnectionBudget returns the budget of a process whose Go memory limit is goLimit; nil when none is known, which bounds nothing.
+func NewConnectionBudget(goLimit int64) *ConnectionBudget {
+	if goLimit <= 0 || goLimit == math.MaxInt64 {
+		return nil
+	}
+	n := max(1, int(connectionShare*float64(goLimit)/connectionBytes))
+	return &ConnectionBudget{sem: make(chan struct{}, n), turn: make(chan struct{}, 1)}
+}
+
+// Connections is the most connections the budget holds open; 0 for a nil budget.
+func (b *ConnectionBudget) Connections() int {
+	if b == nil {
+		return 0
+	}
+	return cap(b.sem)
+}
+
+// ConnectionCap is the most connections a client listener whose in-flight limit is maxInFlight holds open at once: four for each
+// request, and no more than the process's memory holds (b, nil without a known limit).
+func ConnectionCap(maxInFlight int, b *ConnectionBudget) int {
+	n := ConnectionsPerRequest * maxInFlight
+	if b != nil {
+		n = min(n, b.Connections())
+	}
+	return n
+}
+
+// take takes a place for a connection l has accepted.
+func (b *ConnectionBudget) take(l *capListener) error {
+	select {
+	case b.turn <- struct{}{}:
+		defer func() { <-b.turn }()
+	case <-l.done:
+		return net.ErrClosed
+	}
+	return l.take(b.sem, func() bool { return b.evictFor(l) })
+}
+
+// evictFor closes the oldest idle connection of l, else of another listener, and reports whether there was one.
+func (b *ConnectionBudget) evictFor(l *capListener) bool {
+	if l.evict() {
+		return true
+	}
+	for _, o := range b.listeners() {
+		if o != l && o.evict() {
+			return true
+		}
+	}
+	return false
+}
+
+func (b *ConnectionBudget) join(l *capListener) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.from = append(b.from, l)
+}
+
+func (b *ConnectionBudget) listeners() []*capListener {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.from // only ever appended to
+}
 
 // capListener accepts at most cap connections that are open at once (Q-ARCH-1081). At the cap a new connection takes the place
 // of the connection that has been idle longest: an idle kept-alive connection costs its client a reconnect, a waiting client up to
@@ -24,9 +104,10 @@ func ConnectionCap(maxInFlight int) int { return ConnectionsPerRequest * maxInFl
 // handshake completes there, and once that queue is full too the kernel drops their SYN and the client retries it.
 type capListener struct {
 	net.Listener
-	sem  chan struct{}
-	done chan struct{}
-	once sync.Once
+	sem    chan struct{}
+	budget *ConnectionBudget // nil: the listener's own cap alone
+	done   chan struct{}
+	once   sync.Once
 	// evict closes the connection that has been idle longest and reports whether there was one (Server.closeOldestIdle);
 	// idle is signalled when a connection turns idle, so a waiting Accept tries again.
 	evict func() bool
@@ -39,10 +120,26 @@ type capListener struct {
 	fullSince time.Time
 }
 
-func newCapListener(l net.Listener, n int, name string, log *slog.Logger, evict func() bool) *capListener {
-	return &capListener{
-		Listener: l, sem: make(chan struct{}, n), done: make(chan struct{}), evict: evict, idle: make(chan struct{}, 1),
+func newCapListener(l net.Listener, n int, b *ConnectionBudget, name string, log *slog.Logger, evict func() bool) *capListener {
+	c := &capListener{
+		Listener: l, sem: make(chan struct{}, n), budget: b, done: make(chan struct{}), evict: evict, idle: make(chan struct{}, 1),
 		log: log, name: name,
+	}
+	if b != nil {
+		b.join(c)
+	}
+	return c
+}
+
+// turnedIdle wakes the Accept that may take the place of a connection of this listener that turned idle: its own, or that of any
+// listener of the same budget.
+func (l *capListener) turnedIdle() {
+	if l.budget == nil {
+		l.wake()
+		return
+	}
+	for _, o := range l.budget.listeners() {
+		o.wake()
 	}
 }
 
@@ -66,13 +163,33 @@ func (l *capListener) Accept() (net.Conn, error) {
 		_ = c.Close()
 		return nil, err
 	}
-	return &capConn{Conn: c, release: func() { <-l.sem }}, nil
+	return &capConn{Conn: c, release: l.release}, nil
 }
 
-// place takes a free place, at the cap the place of the oldest idle connection, or waits for one.
+// place takes a place of the listener's own cap and one of the process's budget.
 func (l *capListener) place() error {
+	if err := l.take(l.sem, l.evict); err != nil || l.budget == nil {
+		return err
+	}
+	if err := l.budget.take(l); err != nil {
+		<-l.sem
+		return err
+	}
+	return nil
+}
+
+// release gives the places of a closed connection back.
+func (l *capListener) release() {
+	if l.budget != nil {
+		<-l.budget.sem
+	}
+	<-l.sem
+}
+
+// take takes a free place of sem, at its cap the place of the idle connection that evict closes, or waits for one.
+func (l *capListener) take(sem chan struct{}, evict func() bool) error {
 	select {
-	case l.sem <- struct{}{}:
+	case sem <- struct{}{}:
 		l.endFull()
 		return nil
 	default:
@@ -82,13 +199,13 @@ func (l *capListener) place() error {
 		case <-l.idle:
 		default:
 		}
-		if !l.evict() && l.full.CompareAndSwap(false, true) {
+		if !evict() && l.full.CompareAndSwap(false, true) {
 			l.fullSince = time.Now()
 			l.log.Warn("client listener at its connection cap without an idle connection: new connections wait until one closes or turns idle",
-				"listener", l.name, "cap", cap(l.sem))
+				"listener", l.name, "cap", cap(sem))
 		}
 		select {
-		case l.sem <- struct{}{}: // the evicted connection's place, or one that closed
+		case sem <- struct{}{}: // the evicted connection's place, or one that closed
 			l.endFull()
 			return nil
 		case <-l.idle:

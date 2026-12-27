@@ -103,6 +103,39 @@ func TestMemoryGuard(t *testing.T) {
 		}
 	})
 
+	t.Run("R-OPS-001 the heap gate makes no progress while memory that no request holds keeps it closed", func(t *testing.T) {
+		clock, heap, cycles := time.Unix(0, 0), uint64(0), uint64(0)
+		g := NewMemoryGuard(MemoryGuardConfig{
+			Limit: 1000, RequestBytes: 100, Now: func() time.Time { return clock },
+			Read: func() (uint64, uint64) { cycles++; return heap, cycles },
+		})
+		silent := func(at time.Duration, h uint64) time.Duration {
+			clock, heap = time.Unix(0, 0).Add(at), h
+			g.Sample()
+			return clock.Sub(g.HeapGateProgress())
+		}
+		step := func(at time.Duration, h uint64, want time.Duration, what string) {
+			t.Helper()
+			if got := silent(at, h); got != want {
+				t.Fatalf("%s: silent for %s, want %s", what, got, want)
+			}
+		}
+		_, release, reason := g.Admit()
+		if reason != "" {
+			t.Fatal(reason)
+		}
+		step(0, 790, 0, "an open gate")
+		step(time.Minute, 800, 0, "closed at 800, 700 without the request's 100: the first sample")
+		step(3*time.Minute, 799, 0, "closed, 699 without the request's 100: it opens once the request ends")
+		release()
+		step(4*time.Minute, 750, 0, "closed, nothing admitted: the first sample")
+		step(9*time.Minute, 700, 5*time.Minute, "still closed at the low-water mark")
+		step(10*time.Minute, 699, 0, "open again")
+		step(11*time.Minute, 790, 0, "open below the high-water mark")
+		step(12*time.Minute, 900, 0, "closed again: the time counts from here")
+		step(13*time.Minute, 900, time.Minute, "closed for a minute")
+	})
+
 	t.Run("R-ARCH-005 the memory slots bound the requests of every endpoint together: beyond them a request gets 503 server_busy with Retry-After 1 and the reason is counted", func(t *testing.T) {
 		g := NewMemoryGuard(MemoryGuardConfig{Limit: 10 << 20, RequestBytes: 4 << 20, Read: func() (uint64, uint64) { return 0, 0 }})
 		if g.Slots() != 2 {

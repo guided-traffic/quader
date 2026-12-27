@@ -7932,3 +7932,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Renders | one picture more of each of the screens `repository-rpm-upstream-roots` and `repository-apk-upstream-directories` | about 1 s each | canned answers | none: the renders run in the lander's gate |
 
 No client and no end-to-end case. With 25 formats nothing grows: the rule is the engine's, and a format adds its levels to kit check 22.
+
+## 396. What a replica that protects itself adds (GAP-45, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/httpserver` | two cases of `TestR_ARCH_005_TheClientListenerCapsItsConnections`, one of `TestMemoryGuard` with a fake clock and heap | 0.01 s | five connections on the loopback | none measurable |
+| Unit, `internal/app` | `TestR_OPS_001_AReplicaWhoseHeapGateStaysClosedOnRetainedMemoryIsNotLive`, with a fake clock and heap; the cap of a replica with a memory limit in `TestEndpointsOnOneReplica` | under 0.01 s | none | none measurable |
+| Unit, `internal/bastion/server` | a second Bastion in the test of its connection cap | 0.02 s | none | none measurable |
+
+No integration, client or end-to-end case. With 25 formats nothing grows: no format has a part in it.

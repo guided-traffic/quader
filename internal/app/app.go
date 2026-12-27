@@ -153,6 +153,8 @@ type App struct {
 	clientTLS *httpserver.ListenerTLS
 	// memGuard is the memory guard every endpoint's chain shares (memory.go).
 	memGuard *httpserver.MemoryGuard
+	// conns is what the client listeners hold open together (Q-ARCH-40690); nil without a known memory limit.
+	conns *httpserver.ConnectionBudget
 
 	started atomic.Bool
 	// awaitingValkey is set while step 10 waits for Valkey's first answer; the
@@ -925,7 +927,7 @@ func checkAPIRoutes(doc *v1.Document, router *httpserver.Router) error {
 }
 
 // newServer builds one listener. maxInFlight is the in-flight limit of a client listener's endpoint, from which its connection
-// cap derives (Q-ARCH-1081); zero leaves the listener uncapped: the ops listener and a scanner's, whose callers are the
+// cap derives beside the process's memory (Q-ARCH-1081, Q-ARCH-40690); zero leaves the listener uncapped: the ops listener and a scanner's, whose callers are the
 // installation's own.
 func (a *App) newServer(name, addr string, h httpHandler, tls *httpserver.ListenerTLS, maxInFlight int) (*httpserver.Server, error) {
 	s := a.cfg.Server
@@ -937,8 +939,8 @@ func (a *App) newServer(name, addr string, h httpHandler, tls *httpserver.Listen
 	return httpserver.NewServer(httpserver.ServerConfig{
 		Name: name, Addr: addr, Handler: h, TLS: tls, Log: a.log.With("component", "http", "listener", name),
 		ReadHeaderTimeout: s.ReadHeaderTimeout, IdleTimeout: s.IdleTimeout, MaxHeaderBytes: s.MaxHeaderBytes,
-		MaxConnections: httpserver.ConnectionCap(maxInFlight),
-		SendBuffer:     sendBuffer, StallTimeout: s.TransferStallTimeout, OnTransferCut: cut,
+		MaxConnections: httpserver.ConnectionCap(maxInFlight, a.conns), Budget: a.conns,
+		SendBuffer: sendBuffer, StallTimeout: s.TransferStallTimeout, OnTransferCut: cut,
 	})
 }
 

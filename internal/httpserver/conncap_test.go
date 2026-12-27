@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"strings"
@@ -119,6 +120,11 @@ func (m *idleMarks) idleOnServer(t *testing.T, k capClient) {
 
 // capServer serves "/" with 204 at once and "/hold" with 204 once release is closed, with a cap of two connections.
 func capServer(t *testing.T) (dial func() capClient, held chan struct{}, release chan struct{}, logs *syncBuffer, idle *idleMarks) {
+	return budgetServer(t, nil)
+}
+
+// budgetServer is a capServer that draws on b.
+func budgetServer(t *testing.T, b *ConnectionBudget) (dial func() capClient, held chan struct{}, release chan struct{}, logs *syncBuffer, idle *idleMarks) {
 	held, release, logs = make(chan struct{}, 4), make(chan struct{}), &syncBuffer{}
 	idle = &idleMarks{n: map[string]int{}, more: make(chan struct{})}
 	s, err := NewServer(ServerConfig{
@@ -130,7 +136,7 @@ func capServer(t *testing.T) (dial func() capClient, held chan struct{}, release
 			}
 			w.WriteHeader(http.StatusNoContent)
 		}),
-		ReadHeaderTimeout: time.Minute, IdleTimeout: time.Minute, MaxConnections: 2,
+		ReadHeaderTimeout: time.Minute, IdleTimeout: time.Minute, MaxConnections: 2, Budget: b,
 		Log: slog.New(slog.NewTextHandler(logs, nil)),
 	})
 	if err != nil {
@@ -161,9 +167,63 @@ func capServer(t *testing.T) (dial func() capClient, held chan struct{}, release
 }
 
 func TestR_ARCH_005_TheClientListenerCapsItsConnections(t *testing.T) {
-	if got := ConnectionCap(4096); got != 16384 {
-		t.Fatalf("ConnectionCap(4096) = %d, want 16384", got)
-	}
+	t.Run("the cap is four connections for each request, and no more than a tenth of the Go memory limit holds at 33 KiB each", func(t *testing.T) {
+		for _, c := range []struct {
+			limit             int64
+			maxInFlight, want int
+		}{
+			{0, 4096, 16384}, // no known limit
+			{math.MaxInt64, 4096, 16384},
+			{912680550, 4096, 2700},   // 0.85 of 1 GiB
+			{1140850688, 4096, 3376},  // 0.85 of 1280 MiB, the chart's api
+			{1825361100, 4096, 5401},  // 0.85 of 2 GiB, the chart's packages
+			{1825361100, 1024, 4096},  // a Bastion of the chart: its in-flight limit binds
+			{1825361100, 64, 256},     // the scan listener
+			{7301444403, 4096, 16384}, // 0.85 of 8 GiB
+			{1, 4096, 1},              // never none
+		} {
+			if got := ConnectionCap(c.maxInFlight, NewConnectionBudget(c.limit)); got != c.want {
+				t.Errorf("Go memory limit %d, max_in_flight %d: cap %d, want %d", c.limit, c.maxInFlight, got, c.want)
+			}
+		}
+	})
+
+	t.Run("the listeners of a process share what its memory holds: a new connection on one takes the place of an idle one on another, and waits while none is idle", func(t *testing.T) {
+		b := NewConnectionBudget(2 * connectionBytes * 10)
+		if b.Connections() != 2 {
+			t.Fatalf("budget of %d connections, want 2", b.Connections())
+		}
+		dialA, heldA, releaseA, _, idleA := budgetServer(t, b)
+		dialB, heldB, releaseB, logsB, _ := budgetServer(t, b)
+		defer close(releaseB)
+		quiet, busy := dialA(), dialA()
+		quiet.get(t, "/", atOnce, "the first listener's idle connection")
+		idleA.idleOnServer(t, quiet)
+		busy.send(t, "/hold")
+		<-heldA
+
+		second := dialB()
+		second.send(t, "/hold")
+		<-heldB // served: it took the idle connection's place
+		if !quiet.closedByServer() {
+			t.Error("the first listener's idle connection is still open")
+		}
+
+		third := dialB() // both places are held by requests, one on each listener
+		third.send(t, "/")
+		deadline := time.Now().Add(atOnce)
+		for !strings.Contains(logsB.String(), "client listener at its connection cap") {
+			if time.Now().After(deadline) {
+				t.Fatal("the second listener did not wait at the budget")
+			}
+			time.Sleep(time.Millisecond)
+		}
+		close(releaseA) // the first listener's request ends and its connection turns idle
+		_ = third.c.SetReadDeadline(time.Now().Add(atOnce))
+		if st, err := third.answer(); err != nil || st != http.StatusNoContent {
+			t.Fatalf("the waiting connection after one of the other listener turned idle: %d %v", st, err)
+		}
+	})
 
 	t.Run("at the cap a new connection takes the place of the oldest idle one at once", func(t *testing.T) {
 		dial, _, release, _, idle := capServer(t)

@@ -34,7 +34,7 @@ The default pods, with no CPU limit:
 
 The scanner pods run while their scanning is on (the defaults); each figure sums two containers. Their disk and network:
 [Advisory sources](../security/vulnerability-sources.md#container-images). The chart refuses a serving pod's memory limit that its cache budgets would fill past the
-low-water mark of its memory guard: such a replica would answer `503` for good once the guard closed.
+low-water mark of its memory guard: such a replica would answer `503` until it is restarted, once the guard closed.
 
 ### The database
 

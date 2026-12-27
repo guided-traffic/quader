@@ -219,7 +219,10 @@ net/http server ── track (stall deadlines, active-request registry for the s
 `track` ([server.go](../../internal/httpserver/server.go)) bounds a peer that stops moving bytes, never the server's own work (Q-ARCH-403): body chunks move the read and write deadline, both deadlines are released when the body ends (and none is set for a request without a body; over HTTP/2 each is a running stream timer), `stallWriter` arms the write deadline before and after every response write, and the handler's return arms it once more for what net/http still has buffered. A test of these deadlines must not depend on wall-clock gaps over a socket: `TestStallTimeout` records the deadlines set on the connection instead.
 
 `capListener` ([conncap.go](../../internal/httpserver/conncap.go)) takes a place for each connection it accepts, at most
-`httpserver.ConnectionCap` of the endpoint's in-flight limit. At the cap it calls `Server.closeOldestIdle`, which closes the
+`httpserver.ConnectionCap` of the endpoint's in-flight limit, and one of the process's `ConnectionBudget`, which every client listener
+shares and `startMemoryGuard` sizes from the Go memory limit
+([Q-ARCH-40690](../spec/architecture.md#q-arch-40690--the-connections-of-a-process-share-a-tenth-of-its-go-memory-limit)). One listener at a time takes a place of the budget (`turn`), so the place of a connection
+it closed goes to its own. At the cap it calls `Server.closeOldestIdle`, which closes the
 connection idle longest from `Server.idle`, the idle connections in the order `connState` saw them turn idle (net/http calls it
 after the answer is written, so a client's read of its answer does not settle that order); it evicts only after a
 connection has arrived, because net/http calls `Accept` again at once. Without an idle connection it waits for a place or for
@@ -275,7 +278,9 @@ in-flight limit and no memory guard, so a probe is never refused because the req
    `observability.NewMetrics` adds to the Go collector's series, and `go_memstats_stack_inuse_bytes`). At 80 % of the limit the gate closes
    (`Admit` refuses with `heap`) until the value is below 70 %. Why not the allocated heap: near the Go limit it is high by design.
    A closed gate that sees `/gc/cycles/total:gc-cycles` unchanged for a second calls `runtime.GC` (Q-ARCH-242): an idle replica
-   would otherwise keep the last cycle's high value for two minutes.
+   would otherwise keep the last cycle's high value for two minutes. While the closed gate's heap less the charges stays at the 70 %
+   mark, `HeapGateProgress` returns when that began, and the watchdog's entry `memory.heap_gate` (`watchHeapGate`) fails liveness after
+   `HeapGateStuck`, 5 minutes ([Q-ARCH-40700](../spec/architecture.md#q-arch-40700--a-replica-whose-heap-gate-stays-closed-on-retained-memory-reports-itself-not-live)).
 4. The kernel's share ([Q-ARCH-500](../spec/architecture.md#q-arch-500--the-kernels-share-of-the-container-holds-the-send-buffers-of-the-requests-and-the-guard-charges-and-reads-it)):
    `kernelGate` asks `httpserver.KernelMemory` ([cgroup.go](../../internal/httpserver/cgroup.go)) for a reader of `sock` + `kernel`
    of the replica's cgroup v2 (`/proc/self/cgroup`, then `/sys/fs/cgroup/<path>/memory.stat`), which it returns only when the

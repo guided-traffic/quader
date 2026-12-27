@@ -43,6 +43,11 @@ const WorkWait = 2 * time.Second
 // other replicas for its flight (proxy.fetch_wait_timeout_seconds, 120 s).
 const FlightWait = 30 * time.Second
 
+// HeapGateStuck is how long the heap gate may stay closed on retained memory before the replica reports itself not live
+// (MemoryGuard.HeapGateProgress, Q-ARCH-40700). It is above what passes by itself: an idle connection leaves after
+// server.idle_timeout (2 minutes), a fetch's wait for room ends after FlightWait.
+const HeapGateStuck = 5 * time.Minute
+
 // memoryRecheck is how long a closed gate waits for a GC cycle before it runs
 // one: once the load stops nothing allocates, and the live heap of the last
 // cycle would keep the gate closed until the runtime's forced GC two minutes on.
@@ -90,6 +95,8 @@ type MemoryGuard struct {
 	held      atomic.Int64 // bytes the caches held at the last sample
 	heapShut  atomic.Bool  // the heap gate is closed
 	kernShut  atomic.Bool  // the kernel gate is closed
+	// retained is since when the closed heap gate is held by memory no request accounts for; nil while it is not.
+	retained  atomic.Pointer[time.Time]
 	read      func() (heap, cycles uint64)
 	readHeld  func() int64
 	readKern  func() (int64, error)
@@ -155,6 +162,8 @@ type MemoryGuardConfig struct {
 	OnError func(error)
 	// OnSlots is called when Slots changes, which the caches' bytes cause.
 	OnSlots func(slots int)
+	// Now replaces time.Now; tests set it.
+	Now func() time.Time
 }
 
 // NewMemoryGuard returns the guard for a limit; nil when no limit is known
@@ -181,6 +190,9 @@ func NewMemoryGuard(c MemoryGuardConfig) *MemoryGuard {
 	}
 	if g.read == nil {
 		g.read = readHeap
+	}
+	if c.Now != nil {
+		g.now = c.Now
 	}
 	return g
 }
@@ -631,6 +643,7 @@ func (g *MemoryGuard) Sample() {
 		heap, g.cycles = g.read()
 	}
 	g.move(&g.heapShut, ShedHeap, heap, g.high, g.low)
+	g.sampleRetained(heap)
 	if room || shut && !g.heapShut.Load() {
 		g.wakeWork()
 	}
@@ -639,6 +652,28 @@ func (g *MemoryGuard) Sample() {
 		g.slots = n
 		g.onSlots(n)
 	}
+}
+
+// sampleRetained notes since when the closed heap gate is held by memory no request accounts for: heap less the charges of the admitted
+// requests and fetches reaches the low-water mark, so the gate stays closed when all of them have ended.
+func (g *MemoryGuard) sampleRetained(heap uint64) {
+	if !g.heapShut.Load() || heap < g.low+uint64(max(g.used.Load(), 0)) {
+		g.retained.Store(nil)
+		return
+	}
+	if g.retained.Load() == nil {
+		t := g.now()
+		g.retained.Store(&t)
+	}
+}
+
+// HeapGateProgress is what the liveness watchdog reads of the heap gate (R-OPS-001, Q-ARCH-40700): now, or since when the gate is closed
+// on retained memory, which only a restart frees. A gate that the admitted requests hold closed makes progress: they end.
+func (g *MemoryGuard) HeapGateProgress() time.Time {
+	if t := g.retained.Load(); t != nil {
+		return *t
+	}
+	return g.now()
 }
 
 // sampleKernel reads the kernel's bytes, keeps what it holds beyond the charges

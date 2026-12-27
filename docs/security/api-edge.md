@@ -50,17 +50,18 @@ buffers, which the heap does not show. What a format reads from an upstream whil
 the request that started it ([Q-ARCH-1566](../spec/architecture.md#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory)):
 one fetch at a time may take more than is free, and the replica refuses new requests while it does. What the guard does not stop: one client's
 slow requests holding every slot ([H-322](../spec/architecture.md#h-322--slow-requests-of-one-client-take-the-memory-slots-of-every-client)),
-retained memory beyond the cache budgets that the chart checks ([H-323](../spec/architecture.md#h-323--a-replica-that-retains-memory-above-the-low-water-mark-refuses-every-request)),
 a cache that grows after a request was admitted ([H-539](../spec/architecture.md#h-539--a-cache-that-grows-after-a-request-was-admitted-is-outside-the-memory-charges)),
 and the kernel's memory of a replica whose cgroup is not its own ([H-988](../spec/architecture.md#h-988--where-the-replicas-cgroup-is-not-its-own-the-kernels-memory-is-outside-the-guard)).
+A replica whose heap gate stays closed for 5 minutes on memory that no request holds reports itself not live and is restarted
+([Q-ARCH-40700](../spec/architecture.md#q-arch-40700--a-replica-whose-heap-gate-stays-closed-on-retained-memory-reports-itself-not-live)).
 
 Connections are bounded before the guard: a client listener holds at most four per request of its in-flight limit (16,384 with
-the defaults, a Bastion's 4,096), kept-alive ones included. At the cap the oldest idle connection is closed for the new one, and
+the defaults, a Bastion's 4,096), and all of a process no more than a tenth of its Go memory limit holds (5,401 on 2 GiB,
+[Q-ARCH-40690](../spec/architecture.md#q-arch-40690--the-connections-of-a-process-share-a-tenth-of-its-go-memory-limit)), kept-alive ones included. At the cap the oldest idle connection is closed for the new one, and
 without an idle one the new one waits until one closes or turns idle; none is refused ([Q-ARCH-1081](../spec/architecture.md#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-the-oldest-idle-one-makes-room),
 [conncap.go](../../internal/httpserver/conncap.go)). So a client that opens connections and sends nothing holds a bounded share (11 to 33 KiB a connection, measured) of
 the replica's memory and file descriptors, and at the cap it delays every other client's new connection until
-`server.read_header_timeout` closes its own; such connections are not idle and are never closed for a new one. The cap's memory
-is not the guard's ([H-2543](#h-2543--the-connection-cap-derives-from-max_in_flight-not-from-memory)).
+`server.read_header_timeout` closes its own; such connections are not idle and are never closed for a new one.
 
 ## Cross-origin access
 
@@ -159,7 +160,6 @@ The gaps of the spec pages whose mechanism this page describes:
 
 - [H-43](../spec/api-and-ui.md#h-43--general-api-rate-limits-are-per-replica): the general rate limits count per replica while Valkey is unavailable, and lose counters in a failover.
 - [H-322](../spec/architecture.md#h-322--slow-requests-of-one-client-take-the-memory-slots-of-every-client): slow requests of one client take the memory slots of every client; kept open by decision, because many build agents share one proxy address.
-- [H-323](../spec/architecture.md#h-323--a-replica-that-retains-memory-above-the-low-water-mark-refuses-every-request): a replica that retains memory above the low-water mark, beyond the cache budgets the chart checks, refuses every request.
 - [H-539](../spec/architecture.md#h-539--a-cache-that-grows-after-a-request-was-admitted-is-outside-the-memory-charges): a cache that grows after a request was admitted is outside the memory charges.
 - [H-988](../spec/architecture.md#h-988--where-the-replicas-cgroup-is-not-its-own-the-kernels-memory-is-outside-the-guard): where the replica's cgroup is not its own, the kernel's memory is outside the guard.
 
@@ -186,23 +186,6 @@ Quader issued only, and those in their own spelling (`qdr_`), not in the one of 
 management API carries that one was not checked. A secret of another shape in an answer of an operation whose schema does not mark it
 would be compressed. Dormant: the one such secret today, the device login's `device_code`, is marked. What makes it real: a new kind of
 secret in an answer without `x-quader-secret`.
-
-### H-2543 · The connection cap derives from `max_in_flight`, not from memory
-
-Component: the client listeners' connection cap ([conncap.go](../../internal/httpserver/conncap.go),
-[Q-ARCH-1081](../spec/architecture.md#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-the-oldest-idle-one-makes-room)). Subject: the memory of a replica.
-Live for every replica whose container is small for its `max_in_flight`; dormant on the chart's 2 GiB container with the defaults.
-
-The cap is four connections per request of `max_in_flight`, whatever the container holds, and the memory slots do not charge an
-open connection. Measured on Linux (Q-ARCH-1081), a connection holds 11.1 KiB (TLS, no byte sent) to 32.8 KiB (TLS, handshake done,
-no request); at the cap of 16,384 that is 178 to 525 MiB, at a Bastion's 4,096 at most 131 MiB. On the chart's 2 GiB container the
-worst case is about a third of the heap gate's mark (1,393 MiB). On 1 GiB with the default caches full (648 MiB) the TLS cases pass
-the Go limit (870 MiB) and can pass the container's.
-
-What makes it real: a client that opens about 1,600 TLS connections a second per replica and sends nothing on them (each is closed
-after `server.read_header_timeout`, 10 s), against a replica of about 1 GiB or less with the default `max_in_flight`. Idle kept-alive
-connections do not count here: the cap closes them for new ones. Mitigation today: a lower `server.max_in_flight` on a small
-container, the heap gate, which refuses requests while the connections hold the heap, and the edge's own connection limits.
 
 ### H-111 · The read and write budgets are per class, not per route
 

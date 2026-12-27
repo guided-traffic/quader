@@ -112,7 +112,7 @@ background loop runs every check every `health.check_interval`, each bounded by
 again, so `degraded` clears with the client ([ha-and-helm.md](ha-and-helm.md) R-HA-057 rule 6).
 
 **Liveness** reflects the process only (Q-OPS-1). It returns `200` while the HTTP server answers
-and every watched loop has finished an iteration within its bound; otherwise `503`. It never reads
+and every watched loop has finished an iteration within its bound, the heap gate included; otherwise `503`. It never reads
 a readiness check result and is never coupled to readiness, so no outage of PostgreSQL, Valkey,
 object storage, the OIDC provider or an upstream can fail it. Restarting replicas does not repair a
 dependency outage, and coupling liveness to one would restart every replica at the same moment.
@@ -131,6 +131,9 @@ dependency outage, and coupling liveness to one would restart every replica at t
   | `webhooks.dispatch`: the outbox dispatcher, while webhooks are enabled (R-OPS-035, P1) | — | yes |
 
   The development role `all` watches both columns.
+- **The heap gate.** A replica with client listeners and a known memory limit also watches `memory.heap_gate`: it fails liveness once
+  memory that no request holds has kept the heap gate of R-ARCH-005 closed for 5 minutes, since only a restart frees it
+  ([architecture.md](architecture.md) [Q-ARCH-40700](architecture.md#q-arch-40700--a-replica-whose-heap-gate-stays-closed-on-retained-memory-reports-itself-not-live)).
 - **Progress, not success.** A loop records progress at the end of every iteration, including
   iterations that did no work or failed against a dependency. A loop that keeps retrying an
   unreachable PostgreSQL is alive, and so is the Valkey subscriber while Valkey is unreachable.
@@ -373,6 +376,8 @@ health:
 - A fault-injection build that blocks the job claim loop makes `/healthz` answer `503` with
   `"stuck":["jobs.claim"]` within `health.watchdog_timeout`, and the log holds one `ERROR` record
   with a goroutine dump that names the loop.
+- A replica whose heap gate retained memory keeps closed answers `/healthz` with `503` and `"stuck":["memory.heap_gate"]` after 5 minutes,
+  while `/readyz` stays `200`; one whose gate the admitted requests hold closed stays alive.
 - With `jobs.workers.maintenance: 1`, a job that runs for three times `health.watchdog_timeout`
   leaves `/healthz` at `200` throughout.
 

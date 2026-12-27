@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/malware/unpack"
+	"github.com/guided-traffic/quader/internal/observability/health"
 )
 
 // requestOverhead is what a request holds besides a download's buffer and the
@@ -52,7 +53,7 @@ func applyMemoryLimit(rt config.Runtime, environ []string) (int64, string) {
 	if rt.MemoryLimitBytes <= 0 {
 		return 0, ""
 	}
-	l := int64(rt.MemoryLimitRatio * float64(rt.MemoryLimitBytes))
+	l := rt.GoMemoryLimit()
 	debug.SetMemoryLimit(l)
 	return l, "runtime.memory_limit_bytes"
 }
@@ -170,9 +171,19 @@ func (a *App) checkScannerMemory(limit int64) {
 		"least_memory_limit_bytes", int64(math.Ceil(float64(need)/a.cfg.Runtime.MemoryLimitRatio)))
 }
 
+// loopHeapGate is the watchdog's name of the heap gate (R-OPS-001).
+const loopHeapGate = "memory.heap_gate"
+
+// watchHeapGate makes the replica not live once memory that no request holds has kept the heap gate closed for HeapGateStuck, so the
+// platform restarts it (Q-ARCH-40700). Readiness does not change: the replica leaves its Service when it drains.
+func watchHeapGate(h *health.Health, g *httpserver.MemoryGuard) {
+	h.AddLiveness(loopHeapGate, g.HeapGateProgress, httpserver.HeapGateStuck)
+}
+
 // startMemoryGuard sets the Go memory limit and, on a process with client
-// listeners, starts the guard of R-ARCH-005 step 4 that every endpoint's chain
-// shares. Without a known limit the guard is nil and admits everything.
+// listeners, sizes their connection budget and starts the guard of R-ARCH-005
+// step 4 that every endpoint's chain shares. Without a known limit the budget
+// and the guard are nil: they bound nothing and admit everything.
 func (a *App) startMemoryGuard(ctx context.Context) *httpserver.MemoryGuard {
 	limit, source := applyMemoryLimit(a.cfg.Runtime, a.o.Environ)
 	if len(a.eps) == 0 {
@@ -182,6 +193,7 @@ func (a *App) startMemoryGuard(ctx context.Context) *httpserver.MemoryGuard {
 		a.checkScannerMemory(limit)
 		return nil
 	}
+	a.conns = httpserver.NewConnectionBudget(limit)
 	per, budgets := requestMemory(a.cfg), cacheBudgets(a.cfg)
 	kernel, kernelBudget, kernelOff := a.kernelGate(limit)
 	kernelPer := kernelRequestMemory(a.cfg, a.root())
@@ -209,8 +221,9 @@ func (a *App) startMemoryGuard(ctx context.Context) *httpserver.MemoryGuard {
 		return nil
 	}
 	a.tele.metrics.MemorySlotsInUse(g.InUse)
+	watchHeapGate(a.health, g)
 	if retained, low, over := retainedAtLowWater(budgets, limit); over {
-		a.log.Error("the caches' byte budgets and the replica's own memory reach the heap gate's low-water mark: once the caches are full and the gate closes, it never opens again and every request answers 503 server_busy while the replica stays ready; lower cache.rendition_bytes, proxy.metadata_cache_bytes, proxy.merged_metadata_cache_bytes and proxy.query_cache_bytes or raise the memory limit",
+		a.log.Error("the caches' byte budgets and the replica's own memory reach the heap gate's low-water mark: once the caches are full and the gate closes, every request answers 503 server_busy until the replica is restarted; lower cache.rendition_bytes, proxy.metadata_cache_bytes, proxy.merged_metadata_cache_bytes and proxy.query_cache_bytes or raise the memory limit",
 			"cache_budget_bytes", budgets, "replica_own_bytes", replicaOwnBytes, "retained_bytes", retained, "low_water_bytes", low, "go_memory_limit_bytes", limit)
 	}
 	if left, short, least := ownMemoryLeft(limit); short {
@@ -220,7 +233,7 @@ func (a *App) startMemoryGuard(ctx context.Context) *httpserver.MemoryGuard {
 			"left_bytes", left, "replica_own_bytes", replicaOwnBytes, "go_memory_limit_bytes", limit, "least_go_memory_limit_bytes", least, "source", source)
 	}
 	a.log.Info("memory limit", "go_memory_limit_bytes", limit, "source", source, "memory_slots", g.Slots(), "request_bytes", per, "cache_budget_bytes", budgets,
-		"kernel_budget_bytes", kernelBudget, "kernel_request_bytes", kernelPer, "kernel_writers", g.Writers())
+		"kernel_budget_bytes", kernelBudget, "kernel_request_bytes", kernelPer, "kernel_writers", g.Writers(), "connections", a.conns.Connections())
 	if kernelOff != "" {
 		a.log.Info("no kernel gate: the socket buffers of the replica's connections are not bounded by the memory guard", "reason", kernelOff)
 	}

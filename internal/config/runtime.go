@@ -9,3 +9,8 @@ type Runtime struct {
 	MemoryLimitBytes       ByteSize      `yaml:"memory_limit_bytes" default:"0" validate:"min=0" doc:"Container memory limit; 0 means none known."`
 	TerminationGracePeriod time.Duration `yaml:"termination_grace_period" default:"0s" validate:"min=0s" doc:"Pod grace period; 0 means unknown."`
 }
+
+// GoMemoryLimit is the Go runtime's share of the container memory limit in bytes; 0 when no limit is known.
+func (r Runtime) GoMemoryLimit() int64 {
+	return int64(r.MemoryLimitRatio * float64(r.MemoryLimitBytes))
+}
