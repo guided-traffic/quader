@@ -52,13 +52,13 @@ func unreadCases(t *testing.T, e *tenv) {
 		e.t.Helper()
 		id := e.repoID(repo)
 		text := func(q string, args ...any) string { return e.st.Text(q, args...) }
-		return "version " + text(`SELECT coalesce(string_agg(v.version || CASE WHEN v.trashed_at IS NULL THEN ' live' ELSE ' trashed' END, ', '), 'none')
+		return "version " + text(`SELECT coalesce(string_agg(v.version || CASE WHEN v.trashed_at IS NULL THEN ' live' ELSE ' trashed' END, ', ' ORDER BY v.id), 'none')
 				FROM package_versions v JOIN packages p ON p.id = v.package_id WHERE p.repo_id = $1`, id) +
 			"; items " + text(`SELECT coalesce(string_agg(CASE WHEN i.trashed_at IS NULL THEN 'live' ELSE 'trashed' END ||
-				CASE WHEN v.lead_item_id = i.id THEN ' lead' ELSE '' END, ', '), 'none')
+				CASE WHEN v.lead_item_id = i.id THEN ' lead' ELSE '' END, ', ' ORDER BY i.id), 'none')
 				FROM items i LEFT JOIN package_versions v ON v.id = i.version_id WHERE i.repo_id = $1 AND i.path LIKE 'gems/%.gem' AND i.version_id IS NOT NULL`, id) +
-			"; row " + text(`SELECT coalesce(string_agg(f.platform || ' ' || f.state || CASE WHEN f.unread THEN ' unread ' ELSE ' ' END || f.spec::text, ', '), 'none') FROM rubygems_files f WHERE f.repo_id = $1`, id) +
-			"; properties " + text(`SELECT coalesce(string_agg(ip.key || '=' || ip.value, ' ' ORDER BY ip.key), 'none')
+			"; row " + text(`SELECT coalesce(string_agg(f.platform || ' ' || f.state || CASE WHEN f.unread THEN ' unread ' ELSE ' ' END || f.spec::text, ', ' ORDER BY f.name_fold, f.version, f.platform), 'none') FROM rubygems_files f WHERE f.repo_id = $1`, id) +
+			"; properties " + text(`SELECT coalesce(string_agg(ip.key || '=' || ip.value, ' ' ORDER BY ip.key, i.id), 'none')
 				FROM item_properties ip JOIN items i ON i.id = ip.item_id WHERE i.repo_id = $1 AND ip.key LIKE 'gem.%'`, id)
 	}
 	const (
