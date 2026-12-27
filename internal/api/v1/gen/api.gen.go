@@ -10962,9 +10962,10 @@ func (e TrashEntryKind) Valid() bool {
 
 // Defines values for TrashOperationCause.
 const (
-	TrashOperationCauseCleanup   TrashOperationCause = "cleanup"
-	TrashOperationCauseDelete    TrashOperationCause = "delete"
-	TrashOperationCauseOverwrite TrashOperationCause = "overwrite"
+	TrashOperationCauseCleanup    TrashOperationCause = "cleanup"
+	TrashOperationCauseDelete     TrashOperationCause = "delete"
+	TrashOperationCauseOverwrite  TrashOperationCause = "overwrite"
+	TrashOperationCauseUnfinished TrashOperationCause = "unfinished"
 )
 
 // Valid indicates whether the value is a known member of the TrashOperationCause enum.
@@ -10975,6 +10976,8 @@ func (e TrashOperationCause) Valid() bool {
 	case TrashOperationCauseDelete:
 		return true
 	case TrashOperationCauseOverwrite:
+		return true
+	case TrashOperationCauseUnfinished:
 		return true
 	default:
 		return false
@@ -32162,7 +32165,7 @@ type TrashEntryList struct {
 type TrashOperation struct {
 	Bytes int64 `json:"bytes"`
 
-	// Cause A person's delete, the content an overwrite replaced, or a cleanup rule's removal.
+	// Cause A person's delete, the content an overwrite replaced, a cleanup rule's removal, or an unfinished upload the sweep took (`conan-sweep`).
 	Cause TrashOperationCause `json:"cause"`
 
 	// ExpiresAt When a collection run removes the deletion for good under the retention in force.
@@ -32198,7 +32201,7 @@ type TrashOperation struct {
 	Version *string `json:"version"`
 }
 
-// TrashOperationCause A person's delete, the content an overwrite replaced, or a cleanup rule's removal.
+// TrashOperationCause A person's delete, the content an overwrite replaced, a cleanup rule's removal, or an unfinished upload the sweep took (`conan-sweep`).
 type TrashOperationCause string
 
 // TrashOperationList defines model for TrashOperationList.

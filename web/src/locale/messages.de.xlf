@@ -61377,9 +61377,18 @@
         <target>Von einer Bereinigungsregel entfernt</target>
       </segment>
     </unit>
-    <unit id="trash.cause.delete">
+    <unit id="trash.cause.unfinished">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-model.ts:135</note>
+      </notes>
+      <segment>
+        <source>Unfinished upload, removed automatically</source>
+        <target>Unvollständiger Upload, automatisch entfernt</target>
+      </segment>
+    </unit>
+    <unit id="trash.cause.delete">
+      <notes>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:137</note>
       </notes>
       <segment>
         <source>Deleted by <ph id="0" equiv="person" disp="person(op.trashedBy)"/></source>
@@ -61388,7 +61397,7 @@
     </unit>
     <unit id="trash.refusal.exists">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:181</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:183</note>
       </notes>
       <segment>
         <source>Another file is at this path now.</source>
@@ -61397,7 +61406,7 @@
     </unit>
     <unit id="trash.refusal.type-conflict">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:183</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:185</note>
       </notes>
       <segment>
         <source>A folder is at this path now.</source>
@@ -61406,7 +61415,7 @@
     </unit>
     <unit id="trash.refusal.republished">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:185</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:187</note>
       </notes>
       <segment>
         <source>This version was published again after it was deleted.</source>
@@ -61415,7 +61424,7 @@
     </unit>
     <unit id="trash.refusal.gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:187</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:189</note>
       </notes>
       <segment>
         <source>It left the trash can meanwhile.</source>
@@ -61424,7 +61433,7 @@
     </unit>
     <unit id="trash.refusal.not-admitted">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:189</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:191</note>
       </notes>
       <segment>
         <source>The repository&apos;s include and exclude patterns no longer admit this path.</source>
@@ -61433,7 +61442,7 @@
     </unit>
     <unit id="trash.refusal.quota">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:191</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:193</note>
       </notes>
       <segment>
         <source>The repository&apos;s storage quota would be exceeded.</source>
@@ -61442,7 +61451,7 @@
     </unit>
     <unit id="trash.refusal.shadows">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:193</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:195</note>
       </notes>
       <segment>
         <source>A remote repository beside it serves this package name now.</source>
@@ -61451,7 +61460,7 @@
     </unit>
     <unit id="trash.refusal.shadow-check">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:195</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:197</note>
       </notes>
       <segment>
         <source>Whether a remote repository serves this package name could not be checked; try again later.</source>
@@ -61460,7 +61469,7 @@
     </unit>
     <unit id="trash.refusal.conan-recipe">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:197</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:199</note>
       </notes>
       <segment>
         <source>The recipe revision of this binary is not in the repository: restore that first.</source>
@@ -61469,7 +61478,7 @@
     </unit>
     <unit id="trash.refusal.nuget-package">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:199</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:201</note>
       </notes>
       <segment>
         <source>The package of these symbols is not in the repository: restore that first.</source>
@@ -61478,7 +61487,7 @@
     </unit>
     <unit id="trash.refusal.huggingface-refs">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:201</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:203</note>
       </notes>
       <segment>
         <source>The model or dataset would then have more than 10,000 branches and tags: delete some of them first.</source>
@@ -61487,7 +61496,7 @@
     </unit>
     <unit id="trash.refusal.package-exists">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:203</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:205</note>
       </notes>
       <segment>
         <source>It was created again under the same name after the deletion: delete the new one first.</source>
@@ -61496,7 +61505,7 @@
     </unit>
     <unit id="trash.refusal.other">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:205</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:207</note>
       </notes>
       <segment>
         <source>The repository refused it.</source>
@@ -61505,7 +61514,7 @@
     </unit>
     <unit id="files.delete.fate.file-gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:228</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:230</note>
       </notes>
       <segment>
         <source>The file is deleted for good.</source>
@@ -61514,7 +61523,7 @@
     </unit>
     <unit id="files.delete.fate.item-gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:230</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:232</note>
       </notes>
       <segment>
         <source>It is deleted for good.</source>
@@ -61523,7 +61532,7 @@
     </unit>
     <unit id="files.delete.fate.items-gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:232</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:234</note>
       </notes>
       <segment>
         <source>They are deleted for good.</source>
@@ -61532,7 +61541,7 @@
     </unit>
     <unit id="files.delete.fate.file-next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:238</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:240</note>
       </notes>
       <segment>
         <source>The file goes to the trash can until the next cleanup.</source>
@@ -61541,7 +61550,7 @@
     </unit>
     <unit id="files.delete.fate.file-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:240</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:242</note>
       </notes>
       <segment>
         <source>The file goes to the trash can and can be restored for 1 day.</source>
@@ -61550,7 +61559,7 @@
     </unit>
     <unit id="files.delete.fate.file-days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:241</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:243</note>
       </notes>
       <segment>
         <source>The file goes to the trash can and can be restored for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -61559,7 +61568,7 @@
     </unit>
     <unit id="files.delete.fate.item-next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:243</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:245</note>
       </notes>
       <segment>
         <source>It goes to the trash can until the next cleanup.</source>
@@ -61568,7 +61577,7 @@
     </unit>
     <unit id="files.delete.fate.item-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:245</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:247</note>
       </notes>
       <segment>
         <source>It goes to the trash can and can be restored for 1 day.</source>
@@ -61577,7 +61586,7 @@
     </unit>
     <unit id="files.delete.fate.item-days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:246</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:248</note>
       </notes>
       <segment>
         <source>It goes to the trash can and can be restored for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -61586,7 +61595,7 @@
     </unit>
     <unit id="files.delete.fate.items-next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:248</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:250</note>
       </notes>
       <segment>
         <source>They go to the trash can until the next cleanup.</source>
@@ -61595,7 +61604,7 @@
     </unit>
     <unit id="files.delete.fate.items-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:250</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:252</note>
       </notes>
       <segment>
         <source>They go to the trash can and can be restored for 1 day.</source>
@@ -61604,7 +61613,7 @@
     </unit>
     <unit id="files.delete.fate.items-days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:251</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:253</note>
       </notes>
       <segment>
         <source>They go to the trash can and can be restored for <ph id="0" equiv="days" disp="days"/> days.</source>

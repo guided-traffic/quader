@@ -32,6 +32,8 @@ const (
 	CauseDelete    = "delete"    // a person's delete, through /files/, the items API or a format's protocol
 	CauseOverwrite = "overwrite" // the content an overwrite replaced (Q-STOR-746)
 	CauseCleanup   = "cleanup"   // a cleanup rule's removal (Q-STOR-745)
+	// CauseUnfinished is the removal of an upload that was never finished, by a format's sweep (formats/conan.md R-CONAN-014).
+	CauseUnfinished = "unfinished"
 )
 
 // The reasons of a removal's storage hooks (formats.ItemsEvent.Reason) that the item store raises.

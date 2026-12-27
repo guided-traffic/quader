@@ -154,6 +154,9 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 		if err := a.startMavenSweep(in, ports); err != nil {
 			return formatPortsArea{}, err
 		}
+		if err := a.startConanSweep(in, ports); err != nil {
+			return formatPortsArea{}, err
+		}
 		if err := a.startDebRemote(ports); err != nil {
 			return formatPortsArea{}, err
 		}
@@ -292,6 +295,32 @@ func (a *App) startMavenSweep(in infra, ports map[formats.ID]any) error {
 	return nil
 }
 
+// startConanSweep builds the sweeper of the task conan-sweep (formats/conan.md R-CONAN-014) on a replica that claims jobs. It removes
+// through the item store, which the files area builds later, so it asks for it when a run starts.
+func (a *App) startConanSweep(in infra, ports map[formats.ID]any) error {
+	st, ok := ports[conanformat.ID].(*conandata.Store)
+	if !ok {
+		return fmt.Errorf("formats: the Conan data port is not the PostgreSQL store")
+	}
+	removed := a.tele.metrics.NewCounterVec("quader_conan_sweep_uploads_removed_total",
+		"Unfinished uploads moved to the trash can by conan-sweep.").WithLabelValues()
+	sw, err := conandata.NewSweeper(conandata.SweepOptions{
+		Store: st, DB: in.db, Log: a.log.With("component", "conan-sweep"),
+		Removed: func(n int) { removed.Add(float64(n)) },
+		Items: func() conandata.Remover {
+			if s, ok := a.itemStore.get(); ok {
+				return s
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		return err
+	}
+	a.conanSweep.set(sw)
+	return nil
+}
+
 // registerFormatJobs registers the kinds of the format data ports that the composition root
 // binds. Their handlers find the replica's runner at run time; the start functions build it on a
 // replica that claims jobs.
@@ -315,6 +344,11 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 			return sw.Run(ctx, run)
 		})))
 	r.RegisterTask(ollamadata.SweepJobKind, jobs.TaskSpec{Schedule: ollamadata.SweepSchedule, Mutating: true})
+	r.RegisterKind(conandata.SweepJobKind, conandata.SweepJobSpec(
+		a.conanSweep.handler("Conan sweep", func(ctx context.Context, sw *conandata.Sweeper, run *jobs.Run) error {
+			return sw.Run(ctx, run)
+		})))
+	r.RegisterTask(conandata.SweepJobKind, jobs.TaskSpec{Schedule: conandata.SweepSchedule, Mutating: true})
 	debdata.RegisterJobs(r, a.debHandlers())
 	apkdata.RegisterJobs(r, a.ApkIndexer)
 	rpmdata.RegisterJobs(r, a.RPMIndexer)

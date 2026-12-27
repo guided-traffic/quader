@@ -208,6 +208,11 @@ func TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes(t *testing.T) {
 		e := e.at(t)
 		e.removals()
 	})
+
+	t.Run("unfinished uploads are swept", func(t *testing.T) {
+		e := e.at(t)
+		e.unfinishedUploads()
+	})
 }
 
 // lead is the path of the lead file of acme-core 1.0.0.

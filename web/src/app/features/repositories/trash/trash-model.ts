@@ -131,6 +131,8 @@ export function causeText(
       return $localize`:@@trash.cause.overwrite:Replaced by ${person(op.trashedBy)}:person:`;
     case 'cleanup':
       return $localize`:@@trash.cause.cleanup:Removed by a cleanup rule`;
+    case 'unfinished':
+      return $localize`:@@trash.cause.unfinished:Unfinished upload, removed automatically`;
     default:
       return $localize`:@@trash.cause.delete:Deleted by ${person(op.trashedBy)}:person:`;
   }

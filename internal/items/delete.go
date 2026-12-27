@@ -880,9 +880,10 @@ type RemoveSpec struct {
 	Check func(ctx context.Context, files []string) error
 	// Trash asks for the trash can (Q-STOR-745): the caller is a person's delete through a format's protocol or a cleanup rule. The files
 	// go to the trash in a new trash operation of Cause, named by the first path, when the repository is local and the trash can is
-	// enabled; otherwise they are removed for good. A format's own retention, a remote's cache and the system never ask.
+	// enabled; otherwise they are removed for good. A format's own retention and a remote's cache never ask; the system asks for an
+	// upload nobody finished alone.
 	Trash bool
-	// Cause is the cause of the operation Trash creates: CauseDelete ("" too) or CauseCleanup.
+	// Cause is the cause of the operation Trash creates: CauseDelete ("" too), CauseCleanup or CauseUnfinished.
 	Cause string
 	// Operation is the trash operation of the removal a storage hook's cascade follows (RemovedEvent.Operation): the files go to the
 	// trash in it, whatever Trash and the settings say (Q-STOR-744). With the reason "purge" it is the operation being purged.

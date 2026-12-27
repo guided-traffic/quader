@@ -14318,7 +14318,7 @@ shadowing check where the version would be the repository's first of its name ou
 ### Q-STOR-748 · A deletion is one trash operation, listed, restored and removed as one
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. The
-operation is built (M8-P1): `trash_operations` with a `cause` (`delete`, `overwrite`, `cleanup`), written with the first file it trashes, so
+operation is built (M8-P1): `trash_operations` with a `cause` (`delete`, `overwrite`, `cleanup`, and `unfinished` for an upload a format's sweep took, formats/conan.md Q-CONAN-10490), written with the first file it trashes, so
 a deletion that finds nothing leaves no row; `artifact.deleted` carries `trashed` and `operation`. The listing, the restore and the removal
 are built (M8-P2).
 
@@ -15925,6 +15925,7 @@ that walk entries of many repositories, by the same rule:
 | `cleanup-dispatch` | the other rules start; the run fails |
 | `oci-sweep`, `ollama-sweep` | the other names are swept, and both phases run; the run fails and names it |
 | `maven-sweep` | the other versions are swept; the run fails and names it |
+| `conan-sweep` | the other unfinished uploads go; the run fails and names it |
 
 **Applied in the spec:** R-STOR-022, R-STOR-023, R-STOR-025; [api-and-ui.md](api-and-ui.md) R-UI-014.
 

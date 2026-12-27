@@ -15690,10 +15690,10 @@ export interface components {
             /** @description As `PackageFile.label`; absent for a file that has a name of its own. */
             label?: string;
             /**
-             * @description A person's delete, the content an overwrite replaced, or a cleanup rule's removal.
+             * @description A person's delete, the content an overwrite replaced, a cleanup rule's removal, or an unfinished upload the sweep took (`conan-sweep`).
              * @enum {string}
              */
-            cause: "delete" | "overwrite" | "cleanup";
+            cause: "delete" | "overwrite" | "cleanup" | "unfinished";
             /** @description The package the deletion's files belong to, when they are all one package's (Q-API-540): an image's manifest and its tag are the image's. */
             package: string | null;
             /** @description The version the deletion's files are, when they are one version's (Q-API-540): a file that names no version, such as an image's manifest beside its tag, takes the version of the files beside it; two versions leave it empty. */

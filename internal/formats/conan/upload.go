@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -179,8 +180,14 @@ func (u *uploading) commit(ctx context.Context, payload any, mayOverwrite bool) 
 		Path: formats.Path{Path: u.target.Path}, MediaType: mediaType(u.l.file), MayOverwrite: mayOverwrite, Payload: payload,
 		Inspection: &formats.Inspection{Package: u.l.ref.Name, Version: u.l.ref.VersionText()},
 	})
-	if err != nil || !done.Identical || u.kind != fileManifest {
+	if err != nil || !done.Identical {
 		return err
+	}
+	if _, pending := payload.(*pendingFile); pending {
+		return u.arrived(ctx)
+	}
+	if u.kind != fileManifest {
+		return nil
 	}
 	// The path held this manifest, so no hook ran: another upload of the revision completed it since it was read, or a restore brought the
 	// revision back (Q-CONAN-53).
@@ -188,6 +195,29 @@ func (u *uploading) commit(ctx context.Context, payload any, mayOverwrite bool) 
 		return err
 	}
 	return errMoved // removed again since
+}
+
+// arrived notes the arrival of a pending file the path held already, for whose bytes no hook ran, so that the sweep of unfinished uploads
+// leaves an upload that goes on (R-CONAN-014); errMoved when the revision completed or lost the file since.
+func (u *uploading) arrived(ctx context.Context) error {
+	return u.rq.Host.Write(ctx, u.rq, func(tx formats.Tx, _ formats.PackageWriter) error {
+		r, err := u.st.TakeRevision(ctx, tx, u.key())
+		if err != nil {
+			return err
+		}
+		if r.Held {
+			return errMoved
+		}
+		files, err := u.st.Files(ctx, tx, r.ID)
+		if err != nil {
+			return err
+		}
+		sum := [32]byte(u.sp.Digests().SHA256)
+		if !slices.ContainsFunc(files, func(f rows.File) bool { return f.Path == u.l.file && f.SHA256 == sum }) {
+			return errMoved
+		}
+		return nil
+	})
 }
 
 // shadowing is what the shadowing check found of a first version, for the audit event of the completion.

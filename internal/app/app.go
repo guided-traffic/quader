@@ -34,6 +34,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/docserver"
 	apkdata "github.com/guided-traffic/quader/internal/formatdata/apk"
+	conandata "github.com/guided-traffic/quader/internal/formatdata/conan"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
@@ -234,6 +235,8 @@ type App struct {
 	ociSweep     late[*ocidata.Sweeper]
 	// mavenSweep is the sweeper of the task maven-sweep (wire_formats.go).
 	mavenSweep late[*mavendata.Sweeper]
+	// conanSweep is the sweeper of the task conan-sweep (wire_formats.go).
+	conanSweep late[*conandata.Sweeper]
 	// ollamaSweep is the sweeper of the task ollama-sweep (wire_formats.go).
 	ollamaSweep late[*ollamadata.Sweeper]
 	// remoteCache is the cleaner of the task remote-cache-cleanup (wire_remote_cache.go).

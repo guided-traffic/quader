@@ -77,6 +77,7 @@ describe('The trash model', () => {
     expect(causeText(trashOperation(), person)).toBe('Deleted by anna');
     expect(causeText(trashOperation({ cause: 'overwrite' }), person)).toBe('Replaced by anna');
     expect(causeText(trashOperation({ cause: 'cleanup', trashedBy: null }), person)).toBe('Removed by a cleanup rule');
+    expect(causeText(trashOperation({ cause: 'unfinished', trashedBy: null }), person)).toBe('Unfinished upload, removed automatically');
   });
 
   it('R-UI-014 a restore that left a file behind at a taken path offers Restore and replace; another reason does not', () => {

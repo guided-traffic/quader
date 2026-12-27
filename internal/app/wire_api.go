@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/filelinks"
+	conandata "github.com/guided-traffic/quader/internal/formatdata/conan"
 	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	ollamadata "github.com/guided-traffic/quader/internal/formatdata/ollama"
@@ -225,6 +226,8 @@ func (a *App) apiServices() v1.Services {
 			ocidata.SweepJobKind: func() any { return &ocidata.SweepArgs{} },
 			// {"dryRun": true} counts what maven-sweep would remove (formats/maven.md R-MVN-009).
 			mavendata.SweepJobKind: func() any { return &mavendata.SweepArgs{} },
+			// {"dryRun": true} counts what conan-sweep would remove (formats/conan.md R-CONAN-014).
+			conandata.SweepJobKind: func() any { return &conandata.SweepArgs{} },
 			// {"dryRun": true} counts what ollama-sweep would remove (formats/ollama.md R-OLL-020).
 			ollamadata.SweepJobKind: func() any { return &ollamadata.SweepArgs{} },
 			// The manual run of the OSV sync takes {"acceptShrink": true} (R-VULN-004).

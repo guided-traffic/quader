@@ -42,6 +42,7 @@ type twinRevision struct {
 	recipe    []byte      // the facts of a recipe revision's recipe
 	files     []rows.File // of live items and of items in the trash
 	goneAt    time.Time   // the mark of a revision the upstream no longer lists
+	arrivals  int         // how often TakeRevision noted the arrival of a file
 }
 
 var _ Store = (*twin)(nil)
@@ -96,6 +97,7 @@ func (t *twin) TakeRevision(_ context.Context, _ formats.Tx, k rows.Key) (rows.R
 		t.revisions = append(t.revisions, r)
 	}
 	r.goneAt = time.Time{}
+	r.arrivals++
 	return t.read(r), nil
 }
 

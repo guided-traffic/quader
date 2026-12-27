@@ -58,7 +58,7 @@ conan upload "hello/1.0.0" -r quader -c     # the recipe and its binaries
 ```
 
 Quader checks each revision against its manifest, which Conan sends last: the revision's hash, every file's MD5, a binary's package ID.
-Only then does the revision show; a stopped upload completes when run again. A complete revision never changes; files below `metadata/`
+Only then does the revision show; a stopped upload completes when run again, and goes to the trash can after seven days when it does not. A complete revision never changes; files below `metadata/`
 may be added later, and replaced with **overwrite**.
 
 ## Install
@@ -143,7 +143,7 @@ every recipe revision by its time, the newest marked **Latest**; **Show** picks 
 | Dependencies | `requires`, `build_requires`, `tool_requires` and `test_requires` with their ranges; a version another recipe requires lists it under **Used by** |
 | Recipe files | `conanfile.py`, `conanmanifest.txt` and the archives by their names, each a download |
 | Binaries | one row per binary, named by its configuration: `Linux · x86_64 · gcc 13 · Release · shared`, options only where they differ from the defaults, with its files' downloads. The package ID and every setting stand in its details |
-| Unfinished uploads | an upload that stopped before its manifest, with a link to its folder, where you delete it |
+| Unfinished uploads | an upload that stopped before its manifest, with a link to its folder, where you delete it. Seven days after its last file it goes to the trash can by itself |
 
 A binary a remote fetched too large to check is marked **Not checked**. A recipe Quader cannot read shows no facts and is still accepted.
 

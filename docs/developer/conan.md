@@ -216,6 +216,10 @@ flowchart TB
 | A copy out of a remote? | The revisions the remote holds complete. `CopyFetches` names the archives a revision has no file of, by their `.tgz` name; the remote fetches them as a client's request does, and `whole` refuses a revision that still lacks a file its manifest lists members of (`conan_not_cached`; for a failed fetch the host adds why, Q-STOR-21860) or has an unchecked archive (`upload_would_be_refused`). `metadata/` files are documents, not items, and stay behind (Q-CONAN-57, H-4395) |
 | A move that names less than it would delete? | `mayMove` refuses it: a move never deletes a complete file it did not copy |
 
+The task `conan-sweep` ([sweep.go](../../internal/formatdata/conan/sweep.go), R-CONAN-014) removes an unfinished upload through the item
+store. It locks as every removal does, the package's row, the files, the revision's row, and then reads the revision again. An upload whose
+file the repository already holds runs no hook, so `arrived` of [upload.go](../../internal/formats/conan/upload.go) notes it.
+
 ## The files
 
 | File | Responsibility |

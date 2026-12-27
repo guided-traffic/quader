@@ -541,21 +541,40 @@ Acceptance criteria:
 ### R-CONAN-014 · Unfinished revisions
 Priority: **P2** · Covers: PKG-CONAN-006
 
-Status: **Partly built** (CONAN-3: the pending state, its completion by a repeated upload, and `ServeCheck` of
+Status: **Built** (CONAN-3: the pending state, its completion by a repeated upload, and `ServeCheck` of
 [hooks.go](../../../internal/formats/conan/hooks.go), which serves no pending file on any path; unit
 `TestR_CONAN_014_APendingFileIsNotServed`, integration `conanlocal`; CONAN-4: no JSON answer names one, unit
 `TestR_CONAN_006_WhatIsNotHeldIs404`; CONAN-10: the version page, the member `pending` of [view.go](../../../internal/formats/conan/view.go),
-unit `TestR_CONAN_026_AVersionNamesItsUnfinishedUploads`, integration `conanlocal`).
+unit `TestR_CONAN_026_AVersionNamesItsUnfinishedUploads`, integration `conanlocal`; the task `conan-sweep`,
+[sweep.go](../../../internal/formatdata/conan/sweep.go), unit `TestR_CONAN_014_ARepeatedFileIsAnArrival`, integration `conanlocal`).
 
 - **A revision without an accepted manifest** is unfinished (Q-CONAN-10): it is in no JSON answer, its files are not downloadable, and a
   client that uploads it again replaces each pending file with `deploy` alone (an interrupted upload's retry).
 - **The version page** shows it below the revisions under **Unfinished uploads**, a recipe revision's or a binary's, with its files' count,
   the time of its last file and **Open its folder**, the folder among the repository's files whose **Delete** removes it (Q-CONAN-73,
-  R-CONAN-026). Its files count in the repository's quota (H-4343).
+  R-CONAN-026). Its files count in the repository's quota.
+- **It is removed by itself** (Q-CONAN-10490): the task `conan-sweep` moves its files to the trash can, one deletion per revision, seven
+  days after its last file arrived. A file sent again counts as an arrival, the same bytes too. A complete revision and a remote's files are
+  never touched.
+
+  ```mermaid
+  flowchart LR
+    T["conan-sweep, daily at 03:35 UTC"] --> F{"manifest accepted?"}
+    F -- yes --> K["kept"]
+    F -- no --> A{"a file arrived within 7 days?"}
+    A -- yes --> K
+    A -- no --> C["trash can, cause <code>unfinished</code>"]
+  ```
+
+  A run removes at most 10,000 files and waits while deletions are paused (R-HA-025). `POST /api/v1/system/tasks/conan-sweep/run` with
+  `{"dryRun": true}` counts only; the result holds `unfinished`, `uploadsRemoved`, `filesRemoved` and `bounded`.
+  `quader_conan_sweep_uploads_removed_total` counts what the runs removed; `maintenance.tasks.conan-sweep` sets the schedule.
 
 Acceptance criteria:
 
-- Integration (`conanlocal`): an upload stopped before its manifest is listed nowhere, its file `404`; the same upload completes later.
+- Integration (`conanlocal`): an upload stopped before its manifest is listed nowhere, its file `404`; the same upload completes later. The
+  sweep under a clock past the period: the upload in the trash can as one deletion; kept within the period, while deletions are paused and
+  when a file arrives while the run works; a complete revision kept; the upload sent again completes.
 
 ### R-CONAN-015 · Removing, restoring, copying and moving
 Priority: **P2** · Covers: PKG-CONAN-002
@@ -1319,7 +1338,7 @@ server moves "latest" when the manifest arrives [V-doc].
 
 | Option | For | Against |
 |---|---|---|
-| (a) Listed once the manifest is accepted; files before are pending (chosen) | A client never sees a revision without its files; the manifest is the moment its identity can be checked | Unfinished uploads stay (H-4343) |
+| (a) Listed once the manifest is accepted; files before are pending (chosen) | A client never sees a revision without its files; the manifest is the moment its identity can be checked | Unfinished uploads stay until a sweep takes them (Q-CONAN-10490) |
 | (b) Listed with its first file | Nothing pending | A concurrent install reads a revision half there |
 
 **Choice:** (a). **Applied in the spec:** R-CONAN-011, R-CONAN-014.
@@ -2263,7 +2282,7 @@ already (R-CONAN-015), with the folder's **Delete**, its permission check and th
 | (a) The upload's line names its files' count and its last file's time and links its folder, whose **Delete** removes it (chosen) | One delete, the one that exists; the version page gains no act for a rare case | One click more |
 | (b) A **Delete** on the line | One click | A second delete act with its own permission and confirmation for what the folder's does |
 
-**Choice:** (a). **Applied in the spec:** R-CONAN-014, H-4343.
+**Choice:** (a). **Applied in the spec:** R-CONAN-014.
 
 ### Q-CONAN-76 · Delete on the tab Revisions takes a recipe revision or a binary whole, through the files' delete
 
@@ -2472,6 +2491,26 @@ when the route runs: the route adds no way in. A token sent as Bearer stays a `4
 R-AUTH-035; [bastion.md](../bastion.md) Q-BAS-604. Code: `handleAuthenticate` of
 [login.go](../../../internal/formats/conan/login.go). Tested by `TestR_CONAN_008_Login` (unit) and `conanlocal` (integration).
 
+### Q-CONAN-10490 · An unfinished upload goes to the trash can seven days after its last file
+
+Status: **Decided by the development agent** on 2026-12-27 in building package GAP-58 — selected from the options below; it stands until
+the owner objects. Built: [sweep.go](../../../internal/formatdata/conan/sweep.go), `arrived` of
+[upload.go](../../../internal/formats/conan/upload.go).
+
+Context: an upload stopped before its manifest is served to nobody (R-CONAN-014), and its files counted in the quota until a person deleted
+them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A daily task, a fixed period of seven days since the last file, the files to the trash can (chosen) | Nothing to configure; what was taken by mistake is restored; a CI job's retry comes long before | A person who wants the space at once deletes the folder |
+| (b) The period as a setting | An installation with other habits | A setting nobody needs to find: the trash can already keeps the files for its own period |
+| (c) Removed for good | The space is free at once | No way back for an upload somebody meant to finish |
+| (d) A condition of the cleanup rules | One place for removals | Every repository needs a rule for what no repository wants to keep |
+
+**Choice:** (a). The trash can names the cause, **Unfinished upload, removed automatically**: nobody deleted it, and no rule did. The sweep locks the package,
+the files and the revision as every removal does and decides again, so an upload that goes on keeps its files. **Applied in the spec:**
+R-CONAN-014; [storage.md](../storage.md) Q-STOR-748; [operations-and-observability.md](../operations-and-observability.md) R-OPS-019.
+
 ## What this does not cover
 
 ### H-4340 · A recipe revision in scm mode is taken as written
@@ -2493,11 +2532,6 @@ The team uploads every binary it needs, or narrows the claim.
 Component: the deploy target (R-CONAN-022, Q-CONAN-28). Subject: a revision a remote member holds, uploaded through the virtual to copy
 it into the local. **Live** for that use: the client reports it as already on the server and sends nothing; a binary for it is then refused
 because its recipe is not in the target (R-CONAN-011). The team uploads to the local's own remote.
-
-### H-4343 · An unfinished upload keeps its files
-
-Component: unfinished revisions (R-CONAN-014). Subject: an upload stopped before its manifest. **Live**: its files count in the quota until
-the upload is repeated or someone deletes them in the folder the version page links (Q-CONAN-73); nothing removes them by age.
 
 ### H-4344 · No rule keeps the newest revisions of a version
 

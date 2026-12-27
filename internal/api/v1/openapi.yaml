@@ -38332,8 +38332,8 @@ components:
           description: As `PackageFile.label`; absent for a file that has a name of its own.
         cause:
           type: string
-          enum: [delete, overwrite, cleanup]
-          description: A person's delete, the content an overwrite replaced, or a cleanup rule's removal.
+          enum: [delete, overwrite, cleanup, unfinished]
+          description: A person's delete, the content an overwrite replaced, a cleanup rule's removal, or an unfinished upload the sweep took (`conan-sweep`).
         package:
           type: [string, "null"]
           description: >-

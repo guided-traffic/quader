@@ -3363,6 +3363,10 @@
               "Enabled": true,
               "Schedule": "* * * * *"
             },
+            "conan-sweep": {
+              "Enabled": true,
+              "Schedule": "35 3 * * *"
+            },
             "gc": {
               "Enabled": true,
               "Schedule": "*/30 * * * *"

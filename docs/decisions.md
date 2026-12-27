@@ -19957,10 +19957,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONAN
 
-79 questions on [spec/formats/conan.md](spec/formats/conan.md).
+80 questions on [spec/formats/conan.md](spec/formats/conan.md).
 
 <details>
-<summary>Q-CONAN: 79 questions</summary>
+<summary>Q-CONAN: 80 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20043,6 +20043,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-83](spec/formats/conan.md#q-conan-83--a-set-of-the-searchs-pattern-is-a-table-of-ascii) | A set of the search's pattern is a table of ASCII | Decided by the development agent on 2026-12-24 (package SRL-CONANPARSE-1) | (a) A set compiled once into 128 bits, case fold and negation included | — |
 | [Q-CONAN-1190](spec/formats/conan.md#q-conan-1190--a-search-for-one-name-is-withheld-for-that-name-alone) | A search for one name is withheld for that name alone | Decided by the development agent on 2026-12-25 | (a), one name is judged exactly. | — |
 | [Q-CONAN-3180](spec/formats/conan.md#q-conan-3180--every-token-the-endpoint-accepts-logs-conan-in-without-a-setting) | Every token the endpoint accepts logs Conan in, without a setting | Decided by the development agent on 2026-12-26 | (c): the route hands back the token the stage accepted. | — |
+| [Q-CONAN-10490](spec/formats/conan.md#q-conan-10490--an-unfinished-upload-goes-to-the-trash-can-seven-days-after-its-last-file) | An unfinished upload goes to the trash can seven days after its last file | Decided by the development agent on 2026-12-27 in building package GAP-58 | (a) A daily task, a fixed period of seven days since the last file, the files to the trash can | — |
 
 </details>
 

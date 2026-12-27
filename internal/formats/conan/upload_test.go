@@ -421,6 +421,24 @@ func TestR_CONAN_014_APendingFileIsNotServed(t *testing.T) {
 	}
 }
 
+// TestR_CONAN_014_ARepeatedFileIsAnArrival: the same bytes of a pending file sent again store nothing and still note the arrival of a file
+// on the revision, so that the sweep of unfinished uploads counts its time from the last request of an upload that goes on.
+func TestR_CONAN_014_ARepeatedFileIsAnArrival(t *testing.T) {
+	recipe := conantest.Recipe("acme-core/1.0.0", "one")
+	first := only(recipe, "conanfile.py")
+	h, st := newHost(t, hostOptions(), uploaded(first))
+	before := st.at(keyOf(1, recipe)).arrivals
+	if err := uploaded(first)(h); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.at(keyOf(1, recipe)).arrivals - before; got != 1 {
+		t.Fatalf("the repeated file noted %d arrivals, want one", got)
+	}
+	if files, err := st.Files(t.Context(), nil, row(t, st, recipe).ID); err != nil || len(files) != 1 {
+		t.Fatalf("files %+v, %v", files, err)
+	}
+}
+
 // TestR_CONAN_011_AFirstUploadAsksForShadowing: a name a remote serves is refused at the revision's first file, whose body is not stored.
 func TestR_CONAN_011_AFirstUploadAsksForShadowing(t *testing.T) {
 	recipe := conantest.Recipe("acme-core/1.0.0", "one")

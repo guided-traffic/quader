@@ -5,7 +5,7 @@
 // while npm's legacy login is off (R-CONAN-007, R-CONAN-008), the challenge (R-CONAN-009), an upload in Conan's order into PostgreSQL's
 // rows and the object store, its completion and its refusals (R-CONAN-010 to R-CONAN-014), the stored paths (R-CONAN-016), and what
 // conan search, conan list, conan install and conan download read of it (R-CONAN-005, R-CONAN-006, R-CONAN-024), what conan remove
-// takes, the trash can, a copy and a move (R-CONAN-015), and the mark of a signing plugin's file (R-CONAN-029). The sentence of every
+// takes, the trash can, a copy and a move (R-CONAN-015), the sweep of unfinished uploads (R-CONAN-014), and the mark of a signing plugin's file (R-CONAN-029). The sentence of every
 // refusal, the races of a completion, the bounds of the searches and the readers are the unit tests' and the kit's. Recipes and binaries
 // of a few hundred bytes built in the test.
 package conanlocal
@@ -35,6 +35,7 @@ const (
 	reads   = "conan-reads"
 	removed = "conan-removed"
 	release = "conan-release"
+	swept   = "conan-swept"
 	base    = "/api/conan/" + project + "/" + repo + "/"
 
 	// customers is an endpoint of the replica that exposes a part of the private repository (R-CONAN-028, R-EP-018) and accepts the
@@ -68,13 +69,13 @@ func newEnv(t *testing.T) *env {
 	st.Bind("admin", ops)
 	st.Repository(repo, "local", "conan", "")
 	st.Repository(public, "local", "conan", "")
-	for _, key := range []string{reads, removed, release} {
+	for _, key := range []string{reads, removed, release, swept} {
 		st.Repository(key, "local", "conan", "")
 	}
 	st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
 	st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = $1", public)
-	st.Policy("conan-maintainers", []string{"read", "deploy", "overwrite", "delete", "manage"}, []string{repo, public, reads, removed, release}, alice)
-	st.Policy("conan-readers", []string{"read"}, []string{repo, reads, removed, release}, carol)
+	st.Policy("conan-maintainers", []string{"read", "deploy", "overwrite", "delete", "manage"}, []string{repo, public, reads, removed, release, swept}, alice)
+	st.Policy("conan-readers", []string{"read"}, []string{repo, reads, removed, release, swept}, carol)
 	st.Policy("conan-uploaders", []string{"read", "deploy"}, []string{reads}, dave)
 	e.alice, e.carol = st.Token(alice, scope.Scope{Inherit: true}), st.Token(carol, scope.Default())
 	e.dave = st.Token(dave, scope.Scope{Inherit: true})
