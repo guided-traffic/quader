@@ -3744,7 +3744,7 @@ their forwarders), and the first test calls `basFx` ([bastion_env_test.go](../..
    the scatter profile, unless `QUADER_E2E_BASTION_KEEP=1`.
 2. `deploy/dev/bastion.sh infra`: the Bastion's own image (`QUADER_BASTION_IMAGE`, default `guidedtraffic/quader-bastion:<DEV_TAG>`, which
    `make image-bastion` builds when the local Docker lacks it) loaded into the kind nodes, the namespace `quader-bastion` (Pod Security `restricted`), the dev CA as an Issuer and as the trust bundle, the bucket credentials copied from
-   `quader-s3`, and [bastion.yaml](../../deploy/dev/bastion.yaml): the certificates of the two hosts, the signing key and Valkey password (internal-secrets-operator), the Valkey
+   `quader-s3-bastion`, and [bastion.yaml](../../deploy/dev/bastion.yaml): the certificates of the two hosts, the signing key and Valkey password (internal-secrets-operator), the Valkey
    `bastion-valkey` with its NetworkPolicy, and the Job that makes the bucket `quader-bastion-partners`.
 3. The registrations `partners` and `partners-bucket` through the management API, their old tokens revoked, one `bst` token each, written into the Secrets `bastion-token-volume`
    and `bastion-token-bucket` that the chart reads (R-BAS-004, R-BAS-006).
@@ -4465,11 +4465,12 @@ the backup target (the bucket `quader-backups` of the dev SeaweedFS, `backup.tar
 `quader-backup`.
 
 **The second installation** ([restore-ns.sh](../../deploy/dev/restore-ns.sh), [restore-ns.yaml](../../deploy/dev/restore-ns.yaml), [values-restore.yaml](../../deploy/dev/values-restore.yaml)). `infra` removes an earlier
-one and creates the namespace `quader-restore` (Pod Security restricted), a copy of the dev CA, of the S3 login, of the CA of the S3 certificate and of the **key ring** (a restore refuses a key ring that does not open
+one and creates the namespace `quader-restore` (Pod Security restricted), a copy of the dev CA, of the S3 logins of its roles, of the CA of the S3 certificate and of the **key ring** (a restore refuses a key ring that does not open
 the backup's canary rows, R-BAK-020 check 3), a CloudNativePG cluster with one instance whose `postInitApplicationSQL` creates the schema `quader` (R-BAK-020 check 4 needs the schema and no relation), a Valkey
 with three Sentinels, and an empty bucket `quader-restore-blobs` in the dev SeaweedFS (a Job in the main namespace). `install <backup id>` is `helm install` of the chart with the sequence of R-BAK-021: every role
 at zero, `restore.enabled`, `restore.backupId`. `serve` is the final `helm upgrade` with `restore.enabled` off, which renders the migration Job and starts one replica of each role. The target to read from is
-the bucket the source writes to; the Jobs of the second namespace use the dev SeaweedFS of the main namespace with the same login, which the suite does not separate (H-566). The source signs its
+the bucket the source writes to; the second namespace uses the dev SeaweedFS of the main one with logins of its own: its replicas write to `quader-restore-blobs` alone, and the restore Job reads the target and the
+source's journal with a reader each ([the logins](local-profile.md#the-logins-of-the-object-store)). The source signs its
 backups with the dev Secret `quader-backup-signing`; the second installation is given its public key alone (`backup_public_key` of [lib.sh](../../deploy/dev/lib.sh), R-BAK-034).
 
 | File | What it does |
@@ -4485,7 +4486,7 @@ backups with the dev Secret `quader-backup-signing`; the second installation is 
    (into the trash can and out of it again), trashes one every fourth, empties the trash can of its files every ninth round, each through the API, and posts `POST /api/v1/system/tasks/gc/run` every 10 s. A Job
    made from the CronJob runs with `QUADER_BACKUP_COPY_BYTES_PER_SECOND=2MiB` and one copy worker, so that it runs for a while beside the load; the test requires that the load published npm, NuGet and
    file items **during** the Job. The backup is restored with the commands of R-BAK-021. In the restored database every untrashed file item is fetched with `GET /files/…` and its bytes hash to the recorded digest; the
-   objects of **all** referenced blobs, trashed items included, are read from the restored bucket by a Job (`blob-check`, the AWS CLI image of the profile) and hashed; `npm view <name> versions` of a client pod lists
+   objects of **all** referenced blobs, trashed items included, are read from the restored bucket by a Job (`blob-check`, the AWS CLI image of the profile) and hashed; the same Job has each of the five S3 logins of the namespace refused a write to a bucket that is not its own; `npm view <name> versions` of a client pod lists
    exactly the versions of the restored database for every package; the version lists of the NuGet flat container equal the database's; `quader backup verify <id> --deep` as a Job exits 0.
 2. *Scenario 3.* Two Jobs from the CronJob created together: one is Complete, the other Failed with exit code 3 (the pod failure policy fails the Job without a retry).
 3. *Scenario 9.* `.out/e2e/backup-timings.json` (an artifact of the leg `e2e-backup`): the duration of the backup Job, the duration of the restore Job and its phases (`phasesSeconds` of the restore's JSON output), the
@@ -4567,7 +4568,7 @@ and [Q-HA-211](../spec/ha-and-helm.md#q-ha-211--the-point-in-time-drill-restores
 **The platform layer in the dev stack.** `QUADER_PITR=1 make dev-up` (the set `backup-pitr` exports it) installs the Barman Cloud plugin of CloudNativePG
 (`DEV_BARMAN_PLUGIN_*` in [versions.env](../../tools/versions.env): the release manifest by SHA-256, the operator and sidecar images by digest, fetched by
 `make dev-charts` in CI), applies the `ObjectStore` [pitr.yaml](../../deploy/dev/pitr.yaml) and adds `spec.plugins` to the Cluster `quader-db`. The WAL goes to
-`s3://quader-pg-archive/` on the dev SeaweedFS over TLS (the dev CA as `endpointCA`). It is off by default: it adds a Deployment, a sidecar to both PostgreSQL pods
+`s3://quader-pg-archive/` on the dev SeaweedFS over TLS (the dev CA as `endpointCA`), with the login `quader-s3-pg-archive`, which reaches no other bucket. It is off by default: it adds a Deployment, a sidecar to both PostgreSQL pods
 and a rolling restart of the cluster. The switch is sticky for a cluster that exists. [pitr.sh](../../deploy/dev/pitr.sh) is the PostgreSQL side: `backup` (a `Backup`
 of method `plugin`), `archive-wal` (`pg_switch_wal` and wait for the archiver), `restore <time>` (the Cluster `quader-db-pitr` from
 [pitr-restore.yaml](../../deploy/dev/pitr-restore.yaml): `bootstrap.recovery` from the plugin's external cluster with `recoveryTarget.targetTime`), `down`.

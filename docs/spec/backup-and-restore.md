@@ -3356,12 +3356,12 @@ R-BAK-021 and R-HA-060 name the drill: "restore the newest backup of the local p
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) A second kind cluster | A cluster of its own for the restored installation | Nothing is shared with the source | Two clusters on one runner; the target and the blob store would have to be reachable across the Docker network; the operators, the PKI and the images are installed twice |
-| (b) A second namespace of the dev cluster, with a database, a Valkey and a bucket of its own (chosen) | `deploy/dev/restore-ns.sh`: CloudNativePG cluster, Valkey with Sentinels, an empty bucket in the dev SeaweedFS, a copy of the dev CA, of the S3 login and of the key ring | The operators and the PKI exist once; the restore Job, the migration Job and the roles are the chart's, installed with the sequence of R-BAK-021; about 25 s to set up | The S3 login and the key ring are copies of the source's (the key ring has to be: R-BAK-020 check 3); the object store is shared, so credential separation is not exercised (H-566) |
+| (b) A second namespace of the dev cluster, with a database, a Valkey and a bucket of its own (chosen) | `deploy/dev/restore-ns.sh`: CloudNativePG cluster, Valkey with Sentinels, an empty bucket in the dev SeaweedFS, a copy of the dev CA, of the S3 logins of its roles and of the key ring | The operators and the PKI exist once; the restore Job, the migration Job and the roles are the chart's, installed with the sequence of R-BAK-021; about 25 s to set up | The key ring is a copy of the source's (it has to be: R-BAK-020 check 3); the object store is shared, and its logins separate the two installations (Q-BAK-8520) |
 | (c) The same namespace with a second release | `helm install quader2` beside `quader` | Least setup | Names collide (`quader-db`, `quader-tls`), the NetworkPolicies of the source admit the new pods, and "empty database" would be a second database of the same cluster |
 
 **Choice:** (b). The restored installation has one replica of each role, no edge and no identity provider; the test reaches it through port-forwards to its Services and a client pod runs `npm view` against its Service name.
 
-**Rationale:** (b) is the shortest path that still exercises everything R-BAK-021 lists: the empty database with the schema and no relation, the empty blob prefix, Secrets in place, the Job as an ordinary Job and the final `helm upgrade`. The development agent would revisit it if a production-like separation of the credentials becomes part of the drill (H-566).
+**Rationale:** (b) is the shortest path that still exercises everything R-BAK-021 lists: the empty database with the schema and no relation, the empty blob prefix, Secrets in place, the Job as an ordinary Job and the final `helm upgrade`.
 
 **Applied:** `deploy/dev/restore-ns.sh`, `restore-ns.yaml`, `values-restore.yaml`; [e2e.md](../developer/e2e.md#the-backup-tests).
 
@@ -4417,6 +4417,29 @@ none.
 **Choice:** (a). `--accept-unauthenticated` already hands the forger the users and tokens. The names are the manifest's, so the warning
 quotes them (Q-BAK-900). **Applied in the spec:** R-BAK-035.
 
+### Q-BAK-8520 · The dev object store has one login per role
+
+Status: **Decided by the development agent** on 2026-12-27 (package GAP-38) — selected from the options below; it stands until the owner
+objects.
+
+Context: the drills ran with one S3 login that could do everything, so they could not show that a backup or a restore completes with the
+narrow credentials of R-BAK-015, nor that the WAL archive has its own (R-HA-023).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Four logins: blob store, backup, restore, archive | Fewest Secrets | The backup's source reader and the target's writer stay one login, and so do the target's reader and the journal's |
+| (b) One login per principal of R-BAK-015, and one each for the archive, the restored installation, the Bastion and the Jobs that make and empty buckets (chosen) | The drills run with the split the chart offers, field by field; a restored replica cannot reach the source's bucket | Nine generated Secrets in the dev namespace |
+| (c) One login and a bucket policy per role | The form a cloud store uses | A policy tells logins apart, so it needs the same logins, and it is a second place to read |
+
+**Choice:** (b). SeaweedFS binds an action to a bucket or to keys in it, in the identity file the pod's init container writes. A write
+action on the whole bucket would also change its versioning and lifecycle rules, so each is bound to keys. **Limit:** the store has no
+action of its own for deleting an object version, so the dev store does not show that the replicas' credential may not (R-HA-023).
+
+**Built:** `deploy/dev/s3.yaml`, `secrets.yaml`, `values-dev.yaml`, `values-restore.yaml`, `pitr.yaml`, `restore-ns.sh`, `bastion.sh`; the
+table of the logins is in [local-profile.md](../developer/local-profile.md#the-logins-of-the-object-store). Tests:
+`TestR_BAK_015_EachRoleOfTheDevStoreHasALoginForItsOwnBucket`, and the drill, whose blob check also has each login of the restored
+namespace refused a write to a bucket that is not its own.
+
 ## What this does not cover
 
 ### H-46 · Backup integrity is not authenticated
@@ -4513,10 +4536,6 @@ Component: `backup_run`, the API of R-API-050 and the alerts of R-BAK-014. Subje
 ### H-557 · A replay writes no audit event per changed object
 
 Component: `quader admin post-restore` and the journal replay (R-HA-025 step 4, R-HA-054). Subject: the restored installation after a platform restore. Post-restore runs `quader admin storage verify` over every live blob and prints the count of referenced blobs whose objects are missing (Q-HA-213); a check that could not run is a line of the output, and the operator then runs the command before resuming deletions. A replay records its changes in its output lines and in one `system.restore.journal_replayed` event, not in one audit event per object (Q-AUTHZ-232), so the audit trail of a restored installation does not say which policy a replay suspended; the output of the run does. Entries naming `ownershipDomain` and the other settings that live in the configuration file are not replayed (R-AUTHZ-031). Live in the MVP in every platform restore. Mitigation: keep the output of the post-restore run, and read the suspended lines.
-
-### H-566 · The drill uses one S3 login for the blob store, the backup target and the restore
-
-Component: the end-to-end suite and the dev profile (R-BAK-015, R-BAK-029). Subject: the separation of credentials the backup role is built on. The dev SeaweedFS has one identity, which `values-dev.yaml` and `values-restore.yaml` give to the blob store, the target and the restore Job. The drill therefore cannot show that a backup role without write access to the blob bucket completes, nor that a restore role with read access to the target and write access to the new prefix only completes. Live today in the suite only. The client-level separation is `TestR_BAK_015_TargetOwnCredentials` (integration). Mitigation: a second identity with a bucket policy per role in the dev SeaweedFS, which its identity model does not offer for this today.
 
 ### H-567 · Hand-written journal objects are tried at replay level, not through the restore Job on a cluster
 

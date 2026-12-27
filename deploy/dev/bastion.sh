@@ -112,8 +112,8 @@ infra_oci() {
 infra() {
   require_cluster
   infra_base
-  # The bucket credentials: the identity of the dev SeaweedFS (secrets.yaml), copied.
-  copy_secret quader-s3 bastion-s3 Opaque access-key-id:access-key-id secret-access-key:secret-access-key
+  # The bucket credentials: the Bastion's login at the dev SeaweedFS (secrets.yaml), copied.
+  copy_secret quader-s3-bastion bastion-s3 Opaque access-key-id:access-key-id secret-access-key:secret-access-key
 
   kn delete job quader-s3-bastion-bucket --ignore-not-found >/dev/null
   log "applying bastion.yaml (Valkey, certificates, signing key, bucket)"

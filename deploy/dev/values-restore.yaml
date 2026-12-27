@@ -48,6 +48,8 @@ trustedCA:
   keys: [ca.crt]
 
 restore:
+  journalCredentials:
+    source: static                     # the journalReader below (R-BAK-024)
   resources:
     requests: {cpu: 100m, memory: 256Mi}
     limits: {memory: 1Gi}
@@ -145,14 +147,18 @@ secrets:
     key: ca.crt
   storageConnections:
     - connectionId: default
-      existingSecret: quader-s3
+      existingSecret: quader-s3                 # a copy of quader-s3-restore: reaches quader-restore-blobs alone
       ca:
         existingSecret: quader-s3-tls
         key: ca.crt
       backupSource:
-        existingSecret: quader-s3               # backup.enabled with static S3 keys needs the backup's own blob login (Q-BAK-49); the profile has one SeaweedFS login
+        existingSecret: quader-s3-backup-source # backup.enabled with static S3 keys needs the backup's own blob login (Q-BAK-49)
+      journalReader:
+        existingSecret: quader-s3-journal-reader   # the source's journal lies in quader-blobs, which quader-s3 of this namespace cannot read
   backupTarget:
-    existingSecret: quader-s3
+    existingSecret: quader-s3-backup-target     # the CronJob of the served installation; the restore Job reads with backupTargetReader
+  backupTargetReader:
+    existingSecret: quader-s3-backup-reader
   backupTargetCA:
     existingSecret: quader-s3-tls
     key: ca.crt

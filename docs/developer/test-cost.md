@@ -7583,3 +7583,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: the binding is the platform's, and each format's classification is tested
 in its kit.
+
+## 372. What a login per role of the dev object store adds (GAP-38, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/devprofile` | `TestR_BAK_015_EachRoleOfTheDevStoreHasALoginForItsOwnBucket` | 0.1 s | made-up keys of about 40 bytes | none measurable |
+| End to end, `backup` | five refused writes, in parallel, in the Job `blob-check` that is there | 0.5 s with the same CLI against the same store on the development machine; not measured in the Job | none: each write is refused | about a second in the nightly's leg [I] |
+
+No new set and no new Job. With 25 formats nothing grows: the store's roles are the platform's.

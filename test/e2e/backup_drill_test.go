@@ -72,7 +72,8 @@ func restoredNPMVersions(t testing.TB, token, name string) []string {
 
 // blobObjectsMatch runs a Job in the restored namespace that reads the object of every digest from the restored blob bucket
 // and compares its SHA-256 (the trash can serves no file's bytes, so its entries are checked here). It fails the test on a missing or
-// damaged object.
+// damaged object. Beside the reads, each login the restored namespace holds tries to write to a bucket that is not its own, which the
+// store must refuse (R-BAK-015): the drill completes with a login that may do more, so its success does not show the separation.
 func blobObjectsMatch(t testing.TB, digests []string) {
 	t.Helper()
 	image := readVersionPin(t, "DEV_AWSCLI_IMAGE")
@@ -85,6 +86,10 @@ func blobObjectsMatch(t testing.TB, digests []string) {
 	if b, err := apply.CombinedOutput(); err != nil {
 		t.Fatalf("configmap: %v: %s", err, b)
 	}
+	var logins []string
+	for _, s := range []string{"quader-s3", "quader-s3-backup-source", "quader-s3-backup-target", "quader-s3-backup-reader", "quader-s3-journal-reader"} {
+		logins = append(logins, fmt.Sprintf(`{"secret":{"name":%q,"items":[{"key":"access-key-id","path":"%[1]s/access-key-id"},{"key":"secret-access-key","path":"%[1]s/secret-access-key"}]}}`, s))
+	}
 	kr(t, "delete", "job", "blob-check", "--ignore-not-found")
 	manifest := fmt.Sprintf(`{"apiVersion":"batch/v1","kind":"Job","metadata":{"name":"blob-check"},"spec":{"backoffLimit":0,"template":{"spec":{
 "restartPolicy":"Never","automountServiceAccountToken":false,
@@ -92,10 +97,23 @@ func blobObjectsMatch(t testing.TB, digests []string) {
 "containers":[{"name":"check","image":%q,"env":[{"name":"HOME","value":"/tmp"}],
 "securityContext":{"allowPrivilegeEscalation":false,"readOnlyRootFilesystem":true,"capabilities":{"drop":["ALL"]}},
 "command":["sh","-c",%q],
-"volumeMounts":[{"name":"tmp","mountPath":"/tmp"},{"name":"s3","mountPath":"/secrets"},{"name":"tls","mountPath":"/tls"},{"name":"digests","mountPath":"/digests"}]}],
-"volumes":[{"name":"tmp","emptyDir":{}},{"name":"s3","secret":{"secretName":"quader-s3"}},{"name":"tls","secret":{"secretName":"quader-s3-tls"}},{"name":"digests","configMap":{"name":"blob-digests"}}]}}}}`,
+"volumeMounts":[{"name":"tmp","mountPath":"/tmp"},{"name":"logins","mountPath":"/logins"},{"name":"tls","mountPath":"/tls"},{"name":"digests","mountPath":"/digests"}]}],
+"volumes":[{"name":"tmp","emptyDir":{}},{"name":"logins","projected":{"sources":[%s]}},{"name":"tls","secret":{"secretName":"quader-s3-tls"}},{"name":"digests","configMap":{"name":"blob-digests"}}]}}}}`,
 		image, `set -eu
-export AWS_ACCESS_KEY_ID="$(cat /secrets/access-key-id)" AWS_SECRET_ACCESS_KEY="$(cat /secrets/secret-access-key)" AWS_DEFAULT_REGION=us-east-1 AWS_CA_BUNDLE=/tls/ca.crt
+export AWS_DEFAULT_REGION=us-east-1 AWS_CA_BUNDLE=/tls/ca.crt
+login() { AWS_ACCESS_KEY_ID="$(cat "/logins/$1/access-key-id")"; AWS_SECRET_ACCESS_KEY="$(cat "/logins/$1/secret-access-key")"; export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; }
+# foreign <Secret> <bucket>: the login must be refused a write to a bucket that is not its own
+foreign() {
+  login "$1"
+  got="$(aws --endpoint-url https://quader-s3.quader.svc:9000 s3api put-object --bucket "$2" --key "quader/_probe/foreign-$1" 2>&1 || true)"
+  case "$got" in *AccessDenied*) ;; *) echo "$1 was not refused a write to $2: $got" | tee -a /tmp/foreign ;; esac
+}
+foreign quader-s3 quader-blobs &
+foreign quader-s3-backup-source quader-blobs &
+foreign quader-s3-backup-target quader-blobs &
+foreign quader-s3-backup-reader quader-backups &
+foreign quader-s3-journal-reader quader-blobs &
+login quader-s3
 cat > /tmp/check.sh <<'EOS'
 #!/bin/sh
 # check.sh <file of digests>: reads each object of the restored bucket and compares its SHA-256 with its digest
@@ -113,7 +131,8 @@ chmod +x /tmp/check.sh
 cd /tmp && split -n l/8 /digests/digests part.
 for f in part.*; do /tmp/check.sh "/tmp/$f" & done
 wait
-cat /tmp/part.*.result | awk '{n+=$1; bad+=$2} END {print "checked " n " objects, " bad " bad"; exit bad > 0}'`)
+[ ! -e /tmp/foreign ]
+cat /tmp/part.*.result | awk '{n+=$1; bad+=$2} END {print "checked " n " objects, " bad " bad"; exit bad > 0}'`, strings.Join(logins, ","))
 	create := exec.Command("kubectl", "--context", cfg.kubeContext, "-n", restoreNS, "create", "-f", "-")
 	create.Stdin = strings.NewReader(manifest)
 	if b, err := create.CombinedOutput(); err != nil {
@@ -123,7 +142,7 @@ cat /tmp/part.*.result | awk '{n+=$1; bad+=$2} END {print "checked " n " objects
 	logs := bakJobLogs(restoreNS, "blob-check")
 	t.Logf("blob-check: %s\n%s", e.Condition, tail(logs, 600))
 	if e.Condition != "Complete" {
-		t.Fatalf("a restored object is missing or damaged:\n%s", tail(logs, 2000))
+		t.Fatalf("a restored object is missing or damaged, or a login may write to a bucket that is not its own:\n%s", tail(logs, 2000))
 	}
 }
 

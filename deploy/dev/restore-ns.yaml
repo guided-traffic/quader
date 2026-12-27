@@ -132,8 +132,8 @@ spec:
         - {port: 16379, protocol: TCP}
         - {port: 36379, protocol: TCP}
 ---
-# The blob bucket of the restored installation, in the SeaweedFS of the dev profile (quader-s3, namespace ${NS}). The identity is
-# the profile's; the bucket is made empty on every run, which R-BAK-020 check 5 requires.
+# The blob bucket of the restored installation, in the SeaweedFS of the dev profile (quader-s3, namespace ${NS}). The
+# administrator's login makes it empty on every run, which R-BAK-020 check 5 requires; the installation's own, quader-s3-restore, cannot.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -191,7 +191,7 @@ spec:
           emptyDir: {}
         - name: s3-secret
           secret:
-            secretName: quader-s3
+            secretName: quader-s3-admin
             defaultMode: 0440
             items:
               - {key: access-key-id, path: access-key-id}

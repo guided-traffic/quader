@@ -18841,10 +18841,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAK
 
-98 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
+99 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
 
 <details>
-<summary>Q-BAK: 98 questions</summary>
+<summary>Q-BAK: 99 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18946,6 +18946,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAK-900](spec/backup-and-restore.md#q-bak-900--a-foreign-name-is-quoted-where-it-is-printed-and-a-manifest-names-only-the-files-a-backup-writes) | A foreign name is quoted where it is printed, and a manifest names only the files a backup writes | Decided by the development agent on 2026-12-25 (package SRL-TERMINAL-1, finding SR-244) | (a) One function at the print, and the written names alone in a manifest | — |
 | [Q-BAK-1970](spec/backup-and-restore.md#q-bak-1970--with---json-standard-output-is-the-document-and-nothing-else) | With `--json`, standard output is the document and nothing else | Decided by the development agent on 2026-12-25 (package SRF-BAK-2) | (a) The document on standard output, the text on standard error | — |
 | [Q-BAK-1971](spec/backup-and-restore.md#q-bak-1971--an-unauthenticated-restore-names-the-stores-it-reads-the-journal-from) | An unauthenticated restore names the stores it reads the journal from | Decided by the development agent on 2026-12-25 (package SRF-BAK-2, finding SR-158) | (a) Name each store in the warning before it is asked, and in the report | — |
+| [Q-BAK-8520](spec/backup-and-restore.md#q-bak-8520--the-dev-object-store-has-one-login-per-role) | The dev object store has one login per role | Decided by the development agent on 2026-12-27 (package GAP-38) | (b) One login per principal of R-BAK-015, and one each for the archive, the restored installation, the Bastion and the Jobs that make and empty buckets | — |
 
 </details>
 

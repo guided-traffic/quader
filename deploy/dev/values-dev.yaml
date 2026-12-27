@@ -218,7 +218,7 @@ secrets:
         existingSecret: quader-s3-tls     # the SeaweedFS certificate Secret (cert-manager, dev CA); renders the connection's ca_file
         key: ca.crt
       backupSource:
-        existingSecret: quader-s3         # the profile has one SeaweedFS login; a production profile gives the backup a login that may only read quader-blobs
+        existingSecret: quader-s3-backup-source   # may only read the blobs of the bucket (s3.yaml, R-BAK-015)
   # Interim deviation from R-HA-056 / R-ARCH-031 (dev profile only): the Valkey operator has no ACL users and no
   # separate Sentinel password, so quader connects as the `default` user (empty usernameKey) with the cluster
   # password, and the same Secret authenticates against the Sentinels. See local-profile.md.
@@ -228,7 +228,9 @@ secrets:
   valkeySentinel:
     existingSecret: quader-valkey-auth
   backupTarget:
-    existingSecret: quader-s3             # the same SeaweedFS login as the blob store; a production target has keys of its own
+    existingSecret: quader-s3-backup-target   # writes to quader-backups alone; no replica holds it
+  backupTargetReader:
+    existingSecret: quader-s3-backup-reader   # the verify CronJob: may only read quader-backups
   backupTargetCA:
     existingSecret: quader-s3-tls         # the same certificate; renders backup.target.ca_file
     key: ca.crt

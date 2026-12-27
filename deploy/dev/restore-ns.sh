@@ -3,7 +3,7 @@
 # in the namespace quader-restore, next to the main installation of the dev cluster, with a database, a Valkey and a blob bucket
 # of its own. The backup it restores is the one the main installation wrote into the bucket quader-backups.
 #
-#   restore-ns.sh infra                  the namespace, the dev CA, the key ring and the S3 login copied into it, the certificate,
+#   restore-ns.sh infra                  the namespace, the dev CA, the key ring and the S3 logins copied into it, the certificate,
 #                                        a fresh CloudNativePG cluster (with the schema R-BAK-020 check 4 requires), the Valkey
 #                                        and an empty blob bucket; any earlier restore installation of the namespace is removed first
 #   restore-ns.sh install <backup-id> [helm args...]
@@ -119,7 +119,13 @@ NSYAML
   copy_secret quader-dev-ca quader-dev-ca kubernetes.io/tls tls.crt:tls.crt tls.key:tls.key ca.crt:ca.crt
   # The key ring of the source: a restore refuses a key ring that does not open the backup's canary rows (R-BAK-020 check 3).
   copy_secret quader-encryption-keys quader-encryption-keys Opaque dev.key:dev.key
-  copy_secret quader-s3 quader-s3 Opaque access-key-id:access-key-id secret-access-key:secret-access-key
+  # Its blob store's login reaches the bucket quader-restore-blobs alone, so the restore reads the backup and the source's journal with
+  # the readers' logins (R-BAK-015).
+  copy_secret quader-s3-restore quader-s3 Opaque access-key-id:access-key-id secret-access-key:secret-access-key
+  local role
+  for role in backup-source backup-target backup-reader journal-reader; do
+    copy_secret "quader-s3-$role" "quader-s3-$role" Opaque access-key-id:access-key-id secret-access-key:secret-access-key
+  done
   copy_secret quader-s3-tls quader-s3-tls Opaque ca.crt:ca.crt
 
   log "applying restore-ns.yaml (issuer, PostgreSQL, Valkey, empty bucket)"

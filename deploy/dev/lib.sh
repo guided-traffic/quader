@@ -498,6 +498,10 @@ secret_field() {
   kn get secret "$1" -o "go-template={{with index .data \"$2\"}}{{.}}{{end}}" 2>/dev/null || true
 }
 
+# The generated field of every login at the dev SeaweedFS (secrets.yaml): its pod starts once all of them are filled (s3.yaml).
+# shellcheck disable=SC2034 # read by up.sh and hack/dr-drill/site-up.sh
+S3_LOGIN_FIELDS=(quader-s3{,-admin,-backup-source,-backup-target,-backup-reader,-journal-reader,-pg-archive,-restore,-bastion}:secret-access-key)
+
 # wait_secret_fields <timeout-seconds> <secret:key>... waits until the internal-secrets-operator has filled
 # every field.
 wait_secret_fields() {

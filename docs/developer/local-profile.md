@@ -218,7 +218,7 @@ Generated or created in namespace `quader`; nothing in `up.sh` makes a random va
 | `quader-db-app`, `quader-db-ca` | `username`, `password`; `ca.crt` | CloudNativePG | chart: `secrets.database`, `secrets.databaseCA` |
 | `quader-valkey-auth` | `password` (32 characters) | internal-secrets-operator | the Valkey resource (`spec.auth`), and the chart as `secrets.valkey` **and** `secrets.valkeySentinel`, user `default` |
 | `quader-valkey-tls` | `tls.crt`, `tls.key`, `ca.crt` | the Valkey operator, through cert-manager (`unifiedCertificate: true`: one Secret for both tiers) | Valkey and Sentinels; chart: `secrets.valkeyCA` (`ca.crt`) |
-| `quader-s3` | `access-key-id` (`quader-dev`), `secret-access-key` (40 characters) | internal-secrets-operator | SeaweedFS and the bucket Job; chart: the entry `default` of `secrets.storageConnections` (`existingSecret`, and `backupSource` for the backup pods) |
+| `quader-s3` and eight more `quader-s3-<role>` | `access-key-id` (`quader-dev`, `quader-dev-<role>`), `secret-access-key` (40 characters) | internal-secrets-operator | SeaweedFS, and one role each: [the logins of the object store](#the-logins-of-the-object-store) |
 | `quader-encryption-keys` | `dev.key`: 32 random bytes, **raw** (`iso.gtrfc.com/type: bytes`) | internal-secrets-operator | chart: `secrets.encryption`; the file name without `.key`, `dev`, is the key ID. The key ring accepts a 32-byte file as it is and base64 text of 32 bytes |
 | `quader-backup-signing` | `signing.key`: 64 random bytes, raw (`iso.gtrfc.com/type: bytes`), never rotated | internal-secrets-operator | chart: `backup.signing.existingSecret`, the backup pods only. `backup_public_key` of [lib.sh](../../deploy/dev/lib.sh) pipes it through the image's `quader backup keygen --public -` for `config.backup.signing.trusted_keys` of this installation and of the restored one, which never holds the key |
 | `quader-break-glass` | `password` (32 characters, plaintext: at least 20 are required) | internal-secrets-operator, **rotated every 24 h** (`iso.gtrfc.com/rotate: 24h`) | chart: `secrets.breakGlass` (mounted into `api` pods, renders `auth.break_glass.password_file`); the e2e tests read it for E1.1 and R-AUTH-042 |
@@ -337,6 +337,27 @@ address on macOS and on systemd-resolved; otherwise add `127.0.0.1 packages.quad
 The chart gives the default endpoint a host check too (its `hosts` are the host of `base_url`), so a request to the
 default endpoint with another `Host` answers `421`.
 
+### The logins of the object store
+
+Each role has its own login ([Q-BAK-8520](../spec/backup-and-restore.md#q-bak-8520--the-dev-object-store-has-one-login-per-role)). The init
+container of [s3.yaml](../../deploy/dev/s3.yaml) writes them into the identity file of SeaweedFS, which reads it at start.
+
+| Secret | May | Used by |
+|---|---|---|
+| `quader-s3` | read `quader-blobs`, write its `quader/` | the replicas, and the post-restore Job of the point-in-time drill |
+| `quader-s3-backup-source` | read the blobs of `quader-blobs` and `quader-restore-blobs` | backup pods, for the source |
+| `quader-s3-backup-target` | read and write `quader-backups`; read the blobs of `quader-blobs` (a server-side copy) | backup pods, for the target |
+| `quader-s3-backup-reader` | read `quader-backups` | verify pods, the restore Job |
+| `quader-s3-journal-reader` | read the revocation journal in `quader-blobs` | the restore Job |
+| `quader-s3-restore` | read `quader-restore-blobs`, write its `quader/` | the restored installation; there it is the Secret `quader-s3` |
+| `quader-s3-pg-archive` | read `quader-pg-archive`, write its `quader-db/` | the WAL archive (`QUADER_PITR=1`) |
+| `quader-s3-bastion` | read `quader-bastion-partners`, write its `quader-bastion/` | the Bastion with a bucket |
+| `quader-s3-admin` | everything | the Jobs that make and empty buckets; no pod of Quader |
+
+A new consumer of the store gets a Secret in [secrets.yaml](../../deploy/dev/secrets.yaml), an `identity` line in s3.yaml and an entry in
+`S3_LOGIN_FIELDS` of [lib.sh](../../deploy/dev/lib.sh). On a cluster that is up, `make dev-up` applies them; keys changed by hand need a restart
+of the Deployment `quader-s3`.
+
 ### The backup target
 
 values-dev.yaml turns the backup on (`backup.enabled: true`; the chart's default is off) and so renders the backup CronJob (R-HA-060,
@@ -345,9 +366,8 @@ values-dev.yaml turns the backup on (`backup.enabled: true`; the chart's default
 the bucket `quader-backups` of the profile's SeaweedFS (created beside `quader-blobs` by the Job of [s3.yaml](../../deploy/dev/s3.yaml)),
 a bucket of its own on the same endpoint, so the rule that a target must not be the blob store's bucket (R-BAK-002) holds without
 `allow_same_bucket`. The link is HTTPS like every link of the profile: `secrets.backupTargetCA` is the SeaweedFS certificate Secret
-`quader-s3-tls`, which is also the `ca` of the connection `default`, and the keys are the blob store's (`secrets.backupTarget` names `quader-s3`), because the
-profile has one S3 login; a real target has credentials of its own that no replica holds. The Jobs mount these in the backup and restore
-pods only. A restore on the profile is the sequence of R-HA-060 with `restore.enabled`, `restore.backupId` and every replica count at zero;
+`quader-s3-tls`, which is also the `ca` of the connection `default`, and the target has a writer's and a reader's login of its own
+([the logins of the object store](#the-logins-of-the-object-store)), which no replica holds. A restore on the profile is the sequence of R-HA-060 with `restore.enabled`, `restore.backupId` and every replica count at zero;
 the `dev-backup` and `dev-restore` targets and their drill belong to the end-to-end suite and are not part of the chart. The backups are
 signed with the key of `quader-backup-signing` (R-BAK-033). Backups a cluster wrote before it had that Secret are refused by retention and
 verification: remove them with `quader backup delete`, or start with a new cluster.
@@ -434,7 +454,8 @@ kubectl --context kind-quader -n quader exec quader-valkey-0 -c valkey -- sh -c 
 
 PostgreSQL and S3 from the host: `kubectl --context kind-quader -n quader port-forward svc/quader-db-rw 5432`
 and `svc/quader-s3 9000` (https; trust `.dev/pki/ca.crt` and use the name `quader-s3.quader.svc`, for example with
-`curl --resolve quader-s3.quader.svc:9000:127.0.0.1`); the credentials are in `quader-db-app` and `quader-s3`.
+`curl --resolve quader-s3.quader.svc:9000:127.0.0.1`); the credentials are in `quader-db-app` and `quader-s3`
+(`quader-s3-admin` for a bucket that is not the blob store's).
 
 To renew the certificate of one kind of pod by hand, the way cert-manager's `cmctl renew` does (the e2e drill uses the same trigger on
 each kind's):

@@ -122,8 +122,8 @@ func pitrHelm(t testing.TB, label string, extra ...string) {
 	}
 }
 
-// devS3Job runs the script in the aws-cli image against the dev SeaweedFS with its login and CA, as a Job of the main namespace, and
-// returns the log. It fails the test when the Job fails.
+// devS3Job runs the script in the aws-cli image against the dev SeaweedFS with its administrator's login and its CA, as a Job of the main
+// namespace, and returns the log. It fails the test when the Job fails.
 func devS3Job(t testing.TB, name, script string) string {
 	t.Helper()
 	image := readVersionPin(t, "DEV_AWSCLI_IMAGE")
@@ -134,7 +134,7 @@ func devS3Job(t testing.TB, name, script string) string {
 "securityContext":{"allowPrivilegeEscalation":false,"readOnlyRootFilesystem":true,"capabilities":{"drop":["ALL"]}},
 "command":["sh","-c",%q],
 "volumeMounts":[{"name":"tmp","mountPath":"/tmp"},{"name":"s3","mountPath":"/secrets"},{"name":"tls","mountPath":"/tls"}]}],
-"volumes":[{"name":"tmp","emptyDir":{}},{"name":"s3","secret":{"secretName":"quader-s3"}},{"name":"tls","secret":{"secretName":"quader-s3-tls"}}]}}}}`,
+"volumes":[{"name":"tmp","emptyDir":{}},{"name":"s3","secret":{"secretName":"quader-s3-admin"}},{"name":"tls","secret":{"secretName":"quader-s3-tls"}}]}}}}`,
 		name, image, `set -eu
 export AWS_ACCESS_KEY_ID="$(cat /secrets/access-key-id)" AWS_SECRET_ACCESS_KEY="$(cat /secrets/secret-access-key)" AWS_DEFAULT_REGION=us-east-1 AWS_CA_BUNDLE=/tls/ca.crt
 s3api() { aws --endpoint-url https://quader-s3.`+cfg.namespace+`.svc:9000 s3api "$@"; }

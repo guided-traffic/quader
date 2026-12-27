@@ -53,7 +53,7 @@ helm --kube-context "$CTX" upgrade --install internal-secrets-operator \
   -n internal-secrets-operator-system --create-namespace --set image.tag="${DEV_ISO_IMAGE#*:}" \
   --set resources.limits.memory=512Mi --set resources.requests.memory=128Mi --wait --timeout 5m > "$LOGS/secrets.log" 2>&1
 kn apply -f "$DEV_DIR/secrets.yaml" >/dev/null
-wait_secret_fields 120 quader-valkey-auth:password quader-s3:secret-access-key quader-encryption-keys:dev.key
+wait_secret_fields 120 quader-valkey-auth:password "${S3_LOGIN_FIELDS[@]}" quader-encryption-keys:dev.key
 # values-dev.yaml's test IdP stays configured (its discovery fails and is retried, R-AUTH-004); its client secret is generated and
 # the CA it trusts is the dev CA, so the release's pods find the two Secrets they mount.
 kn apply -f - >/dev/null <<YAML

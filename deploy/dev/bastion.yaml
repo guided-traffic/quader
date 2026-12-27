@@ -133,7 +133,7 @@ spec:
         - {port: 36379, protocol: TCP}
 ---
 # The bucket of the Bastion with the bucket backend, in the SeaweedFS of the dev profile (quader-s3, namespace ${NS}). The
-# Bastion's identity is the profile's (a copy of Secret quader-s3 in the Bastion namespace); the bucket is its own.
+# Bastion's login (a copy of Secret quader-s3-bastion in the Bastion namespace) reaches this bucket alone (s3.yaml).
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -191,7 +191,7 @@ spec:
           emptyDir: {}
         - name: s3-secret
           secret:
-            secretName: quader-s3
+            secretName: quader-s3-admin
             defaultMode: 0440
             items:
               - {key: access-key-id, path: access-key-id}

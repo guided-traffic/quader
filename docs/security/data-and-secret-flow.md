@@ -540,16 +540,6 @@ allowance.
 - What makes it real: an administrator who stores a personal or organization account instead of an account that reads only public
   content. Use an account made for pulling public content, or keep the repository `private` and grant it through global policies.
 
-### H-768 · The dev stack archives PostgreSQL with the blob bucket's login
-
-Stage: the WAL archive and the base backups of `QUADER_PITR=1` ([pitr.yaml](../../deploy/dev/pitr.yaml)), which R-HA-023 asks to keep in a bucket
-other than the blob bucket and under different credentials.
-
-Live in the dev profile only: the `ObjectStore quader-pg-archive` reads the Secret `quader-s3`, the one SeaweedFS identity that also writes and
-deletes the blob bucket and the backup target, so a compromised Quader replica that holds that login could delete the archive. The bucket is
-separate, the link is TLS against the dev CA. A production installation gives the archive its own login; the dev SeaweedFS identity file
-(one identity) has no second one. Subject: the archive of the dev cluster, which holds nothing but test data.
-
 ### H-70 · The standard-output log carries every record in full
 
 Stage: every log record written to standard output, which the platform's log stack collects
