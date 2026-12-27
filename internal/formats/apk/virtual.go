@@ -189,8 +189,9 @@ func (f *Format) handleVirtualIndex(ctx context.Context, rq *formats.Request, w 
 
 // serveVirtualPackage answers GET and HEAD of a package file through a virtual repository (R-APK-019): from the member whose entry the
 // merge of its directory kept, so that its identity is the one the client checks, and only when the package's own plan (its claims and
-// the caller's read on that member) admits the member. A package no merged entry names is 404. A local member serves its item, a remote
-// one through its engine for a caller who may fill it (a HEAD a probe), else from its cache.
+// the caller's read on that member) admits the member. A package no merged entry names is 404. A caller whose grants name packages reads
+// no index and has no merge of their own: the merge planned anywhere in each member names the member then (widerMerge). A local member
+// serves its item, a remote one through its engine for a caller who may fill it (a HEAD a probe), else from its cache.
 func (f *Format) serveVirtualPackage(ctx context.Context, rq *formats.Request, w http.ResponseWriter, ap apkPath) error {
 	gone := errs.NotFoundBecause("the repository holds no package file " + rq.Path.Path)
 	if ap.name == "" {
@@ -201,6 +202,12 @@ func (f *Format) serveVirtualPackage(ctx context.Context, rq *formats.Request, w
 		return err
 	}
 	at, ok := res.winners[entryKey(ap.name, ap.version)]
+	if !ok {
+		if res, err = f.widerMerge(ctx, rq, ap.dir, res); err != nil {
+			return err
+		}
+		at, ok = res.winners[entryKey(ap.name, ap.version)]
+	}
 	if !ok {
 		rq.Host.Resolver().Resolved(rq, formats.ResolvedNone)
 		return res.m.plan.Unknown(gone)
@@ -215,6 +222,22 @@ func (f *Format) serveVirtualPackage(ctx context.Context, rq *formats.Request, w
 		return plan.Unknown(gone)
 	}
 	return serveMember(ctx, rq, w, m, ap, gone)
+}
+
+// widerMerge is the merge of the directory over the members the caller may read or fill anywhere (formats.PathInfo.NameFiltered), for a
+// package res, the merge of the members whose index the caller may read, does not name; res itself when the two have the same members. The
+// result tells the caller nothing but the member of a package their grants name, which that package's own plan decides.
+func (f *Format) widerMerge(ctx context.Context, rq *formats.Request, dir string, res *vresult) (*vresult, error) {
+	rq = rq.WithRepositoryFill()
+	family := indexFamily(IndexV2)
+	p := formats.Path{Path: dir + "/" + family[0]}
+	info := f.Classify(p)
+	info.NameFiltered = true
+	plan, err := rq.Host.Resolver().Plan(ctx, rq, p, info)
+	if err != nil || slices.Equal(plan.Members, res.m.plan.Members) {
+		return res, err
+	}
+	return f.mergeOf(ctx, rq, plan, dir, family)
 }
 
 // serveMember serves a package file of the member whose entry the merge kept.
@@ -272,16 +295,21 @@ func serveMember(ctx context.Context, rq *formats.Request, w http.ResponseWriter
 	return nil
 }
 
-// virtualMerge is the merge of the family's files of the directory dir for the request's caller: kept when its key and its decisions
-// are unchanged, made and kept otherwise; a merge a member was left out of is made on every request and never kept (R-REPO-020). When
-// every member was left out and none holds a file, the first failure answers.
+// virtualMerge is the merge of the family's files of the directory dir over the members whose index the request's caller may read.
 func (f *Format) virtualMerge(ctx context.Context, rq *formats.Request, dir string, family []string) (*vresult, error) {
-	st, err := hostPort(rq.Host)
+	p := formats.Path{Path: dir + "/" + family[0]}
+	plan, err := rq.Host.Resolver().Plan(ctx, rq, p, f.Classify(p))
 	if err != nil {
 		return nil, err
 	}
-	p := formats.Path{Path: dir + "/" + family[0]}
-	plan, err := rq.Host.Resolver().Plan(ctx, rq, p, f.Classify(p))
+	return f.mergeOf(ctx, rq, plan, dir, family)
+}
+
+// mergeOf is the merge of the family's files of the directory dir over the members of the plan: kept when its key and its decisions
+// are unchanged, made and kept otherwise; a merge a member was left out of is made on every request and never kept (R-REPO-020). When
+// every member was left out and none holds a file, the first failure answers.
+func (f *Format) mergeOf(ctx context.Context, rq *formats.Request, plan *formats.VirtualPlan, dir string, family []string) (*vresult, error) {
+	st, err := hostPort(rq.Host)
 	if err != nil {
 		return nil, err
 	}

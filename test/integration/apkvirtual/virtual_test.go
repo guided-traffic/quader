@@ -79,7 +79,7 @@ func (e *env) stubKey() *rsa.PublicKey {
 // reach the local member; both indexes of v3.25/main/x86_64 list the local's packages and the remote's, verify with the virtual
 // repository's key and with no member's, list libfoo 1.0-r0 of both members once with the local's identity, and leave out the remote's
 // libbar 1.0-r0, whose name the local claims, though it is higher than the local's 0.9-r0; each package is served from the member whose
-// entry won; the remote's directory the local lacks is its index signed again, its index member byte for byte; on an endpoint whose rule
+// entry won, also to a caller whose grants name the package and no index; the remote's directory the local lacks is its index signed again, its index member byte for byte; on an endpoint whose rule
 // exposes libfoo, tool and tool-doc and that fills no cache, the merge lists libfoo 1.0-r0 and the remote's stored tool 2.0-r0, not
 // tool-doc 2.0-r0, which its index lists but it never stored, signed with the virtual repository's key (R-APK-025); the virtual
 // repository's index state and reindex answer 422 not_applicable (Q-REPO-682). One installation,
@@ -152,6 +152,18 @@ func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t 
 		}
 		if a := e.get(virtual, dir+"/libbar-1.0-r0.apk"); a.Status != http.StatusNotFound {
 			t.Errorf("the remote's claimed libbar-1.0-r0 = %d, want 404", a.Status)
+		}
+	})
+
+	t.Run("R-APK-019 a caller whose grants name packages reads those packages' files", func(t *testing.T) {
+		e := e.at(t)
+		for p, want := range map[string]int{
+			dir + "/libfoo-1.0-r0.apk": http.StatusOK, apkstub.CommunityDir + "/tool-2.0-r0.apk": http.StatusOK,
+			dir + "/mine-1.0-r0.apk": http.StatusNotFound, dir + "/APKINDEX.tar.gz": http.StatusNotFound,
+		} {
+			if a := e.st.Do(e.r, http.MethodGet, "/api/apk/"+project+"/"+virtual+"/"+p, e.packages, nil); a.Status != want {
+				t.Errorf("%s = %d %s, want %d", p, a.Status, a.Body, want)
+			}
 		}
 	})
 

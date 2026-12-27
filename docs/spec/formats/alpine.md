@@ -843,7 +843,9 @@ Built (2026-12-17, package APK-5): `serveVirtualPackage` of [virtual.go](../../.
 
 - **A package** `<path>/<arch>/<file>` is served from the member whose entry the merge of its directory kept (R-APK-018), so its identity
   is the one the client checks, and only when the package's own plan admits that member for the caller; the answer names the member in
-  `Quader-Resolved-From`. A package no merged entry names answers `404`. A HEAD of a remote member's package is its probe (R-REPO-065).
+  `Quader-Resolved-From`. A package no merged entry names answers `404`. A caller whose grants name packages reads no index: for a package
+  the merge of the members whose index they may read does not name, the merge over the members they may read anywhere names the member, and
+  the package's own plan decides as before (`widerMerge`). A HEAD of a remote member's package is its probe (R-REPO-065).
 - **Claims** (R-REPO-023): a local member's package name keeps every remote member's packages of that name out of the merge, so an
   upstream cannot shadow an internal package by a higher version (the dependency-confusion rule).
 - **Uploads** go to the deploy target (R-REPO-021), as R-APK-013. A name's first version is checked against the remote members
@@ -855,7 +857,8 @@ Built (2026-12-17, package APK-5): `serveVirtualPackage` of [virtual.go](../../.
 Acceptance criteria:
 
 - Integration (`apkvirtual`, in R-APK-018's case): three uploads through the virtual reach the local member; a remote's higher version of a
-  claimed local name is not listed and its file answers `404`; each package is served from the member whose entry won.
+  claimed local name is not listed and its file answers `404`; each package is served from the member whose entry won, to a token that names
+  the package alone too, which gets `404` for the index and for another package.
 - Unit (`internal/formats/apk`, milliseconds): `TestR_APK_019_TheShadowingCheckReadsWhatARemoteMemberHolds`,
   `TestR_REPO_065_WhatAProbeOfApkIsThroughAVirtualRepository`.
 

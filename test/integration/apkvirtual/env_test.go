@@ -51,6 +51,8 @@ type env struct {
 	r     *testenv.Replica
 	admin string
 	carol string
+	// packages is a token of carol's that names the packages libfoo and tool alone.
+	packages string
 	// localKey and virtualKey are the members' and the virtual repository's signing keys, imported.
 	localKey, virtualKey *rsa.PrivateKey
 }
@@ -86,6 +88,10 @@ func newEnv(t *testing.T, settings ...string) *env {
 	e.admin = e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	e.st.Policy("apk-readers", []string{"read"}, []string{local, remote, virtual}, carol)
 	e.carol = e.st.Token(carol, scope.Default())
+	e.packages = e.st.Token(carol, scope.Scope{Repositories: []scope.Grant{{
+		Repositories: []string{project + "/" + local, project + "/" + remote, project + "/" + virtual},
+		Packages:     scope.Patterns{Include: []string{"libfoo", "tool"}}, Actions: []string{"read"},
+	}}})
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", Endpoints: customersEndpoint})
 	e.localKey, e.virtualKey = e.importKey(local), e.importKey(virtual)
 	return e
