@@ -1,15 +1,15 @@
 # Item 9 · The open H gaps, planned as one effort
 
-**State (2026-12-27): planned on 2026-12-21; eighteen of its 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
+**State (2026-12-27): planned on 2026-12-21; twenty-two of its 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
 freigegeben"), GAP-49 with chain 30, GAP-23 with chain 31, GAP-50 and GAP-39 with chain 33, GAP-13, GAP-14 and GAP-18 with chain
 35, GAP-21 whole with chain 36, GAP-37, GAP-7, GAP-10, GAP-36 and GAP-41 with chain 39, GAP-35, GAP-74 and GAP-12 with chain 40,
-and GAP-6 with chain 42. Chain 33 also landed the parts GAP-22a and GAP-51a, chain 34 the part GAP-51c, chain 38 the parts
-GAP-4a and GAP-73a, and chain 40 the part GAP-67a. The triage of 2026-12-26 [added
-eight](#the-30-headings-triaged-on-2026-12-26), GAP-90 to GAP-97, of which GAP-90 landed with chain 35, and the owner pulled
-three more the same day, [GAP-98 to GAP-100](#g--pulled-by-the-owner-on-2026-12-26), of which GAP-98 landed with chain 36 and
-GAP-99 with chain 37. So 79 packages are left, about 138 builder-days [I]. The owner released them into the current fix run on
-2026-12-25** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen fix lauf mit ein.", [step
-4](#continue-in-a-separate-session)); 77 are to build, since the rest of GAP-47 and GAP-96 go into packages of [the fix
+GAP-6 with chain 42, and GAP-24, GAP-25, GAP-15 and GAP-67 whole with chain 43. Chain 33 also landed the parts GAP-22a and
+GAP-51a, chain 34 the part GAP-51c, chain 38 the parts GAP-4a and GAP-73a, and chain 40 the part GAP-67a. The triage of
+2026-12-26 [added eight](#the-30-headings-triaged-on-2026-12-26), GAP-90 to GAP-97, of which GAP-90 landed with chain 35, and
+the owner pulled three more the same day, [GAP-98 to GAP-100](#g--pulled-by-the-owner-on-2026-12-26), of which GAP-98 landed
+with chain 36 and GAP-99 with chain 37. So 75 packages are left, about 130 builder-days [I]. The owner released them into the
+current fix run on 2026-12-25** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen fix lauf mit ein.",
+[step 4](#continue-in-a-separate-session)); 73 are to build, since the rest of GAP-47 and GAP-96 go into packages of [the fix
 run](security-fixes-plan.md). GAP-100 is built, and its renders are with the owner. A planner took the count again on 2026-12-25
 (step 5) and placed them [beside the run's other packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of
 `05ce724f4` are triaged and consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages
@@ -86,7 +86,8 @@ H-5112, which left 1,516; chain 39 removes H-78, H-436, H-445, H-592, H-641, H-2
 narrows H-2468 and H-2480, which left 1,506; chain 40 removes H-2468, H-2613, H-3644, H-4439, H-4511 and H-4520, narrows H-628,
 widens H-2616, H-4433 and H-5065 and adds none, which left 1,500; chain 41 removes H-5098, changes H-313, H-2926, H-4173, H-5100
 and H-5101 and adds H-5117, H-5118, H-5120 and H-5121, which left 1,503; chain 42 removes H-3742, narrows H-1252 and H-558 and
-adds H-5124, H-5126 and H-5129, which leaves 1,505.
+adds H-5124, H-5126 and H-5129, which left 1,505; chain 43 removes H-2541, H-2614, H-4028, H-4032 and H-5129, narrows H-2540,
+H-2612 and H-4057, extends H-5118 and adds H-5128, which leaves 1,501.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest goes into SRF-RANGEOTHERREPLICA-1 and SRF-RANGESTAGED-1. Nine are narrower than their sections say (GAP-2, GAP-3,
@@ -111,11 +112,11 @@ lane, with this plan's packages alone:
 | CI and tests | GAP-38, GAP-65, GAP-64, GAP-80 |
 | Malware, models, images, advisories | GAP-26, GAP-27, GAP-29, GAP-16, GAP-30, GAP-46, GAP-28, GAP-43, GAP-77, GAP-72a, GAP-68 |
 | Single formats (only the packages of one format follow each other) | GAP-100 (built, waits for the owner's look); GAP-17a, GAP-17b, GAP-19, GAP-58, GAP-62, GAP-44, GAP-75, GAP-72b, GAP-71b, GAP-79, GAP-93 |
-| The shared readers of archives | GAP-24 (in work), GAP-22b, GAP-25, GAP-92 |
-| Sign-in, endpoints, limits | GAP-33, GAP-9, GAP-45 |
-| Alpine | GAP-15 (in work), GAP-20, GAP-52, GAP-55, GAP-78 |
+| The shared readers of archives | GAP-22b, GAP-92 |
+| Sign-in, endpoints, limits | GAP-33 (in work), GAP-9 (in work), GAP-45 |
+| Alpine | GAP-20, GAP-52, GAP-55, GAP-78 |
 | RubyGems, npm, Maven, pub | GAP-3, GAP-59, GAP-61, GAP-73b |
-| Screens (only the packages of one screen follow each other) | GAP-32, GAP-40, GAP-69, GAP-70, GAP-66, GAP-71a, GAP-67b (in work), GAP-97 |
+| Screens (only the packages of one screen follow each other) | GAP-32, GAP-40, GAP-69, GAP-70, GAP-66, GAP-71a, GAP-97 |
 | Bastion | GAP-34, GAP-5, GAP-4b, GAP-8, GAP-57, GAP-42, GAP-63 |
 | RPM and Debian | GAP-2, GAP-31, GAP-56, GAP-76; GAP-94 in any free slot |
 | Conda and CRAN | GAP-51b, GAP-53, GAP-60b, GAP-95, GAP-60a, GAP-54; GAP-96, inside SRF-FORMATCACHE-1 |
@@ -123,14 +124,14 @@ lane, with this plan's packages alone:
 | Restore, storage, files | GAP-1a, GAP-11, GAP-1b; GAP-91 after the bundle CLAIMS |
 | Documentation | GAP-81 to GAP-89 |
 
-**In work since 2026-12-27:** GAP-67b, GAP-24 and GAP-15. The first package of each other lane that waits for nothing is free to
-start. The others start as soon as what they wait for stands in an assembled chain: GAP-51b after the bundle CONDA, GAP-22b
-after the bundle FAILWORDS and GAP-24, and GAP-25 after GAP-24.
+**In work since 2026-12-27:** GAP-33 and GAP-9, whose migration lands after chain 43. The first package of each other lane that
+waits for nothing is free to start. The others start as soon as what they wait for stands in an assembled chain: GAP-51b after
+the bundle CONDA, and GAP-22b after the bundle FAILWORDS.
 
 **Decided by the deciding agent on 2026-12-26:** GAP-4a and GAP-73a, which both landed with chain 38. What the plan had
 otherwise stands in the section of each package. **Left to decide:** GAP-53, once SRF-FORMATCACHE-1 has landed (GAP-54 follows
-its answer). SRF-SCANBROKENINNER-1 of [the fix run](security-fixes-plan.md), for which GAP-24 and GAP-25 waited, landed with
-chain 41.
+its answer). What GAP-25 left of H-2540 inside a zip is the row SRF-ZIPMEMBERKINDS-1 of [the fix
+run](security-fixes-plan.md#follow-ups-the-builders-reported).
 
 **Nothing of this plan waits for the owner.** He answered on 2026-12-26: a measurement at a public registry may send a contact
 address ([decisions.md](../decisions.md#2026-12-26--a-contact-address-may-go-with-every-measurement-at-a-public-registry)), and
@@ -224,7 +225,7 @@ Decided by the owner's rules, without a question to him; each can be revised by 
 | Where the Bastion's mandatory signing key (H-1318) and the dev store's identities (G3-P5) go | H-1318 joined [GAP-4](#gap-4--bastion-keys), and stays open by the decision of 2026-12-26; the dev store's identities are a package of their own ([GAP-38](#gap-38--dev-store-identities)). | H-1318 is the same key in the same values file as H-460, which GAP-4a closed (`deploy/helm/quader-bastion/values.yaml:183-187` [V]); the dev store touches other files, so it can run beside it. |
 | Is H-385 closed by feeding the automatic block? | No: narrowed ([GAP-8](#gap-8--bastion-feed-block)); H-1380 and H-2484 go into its rest ([GAP-82](#gap-82--duplicates-merged)). | A person's removal is journaled but yields no feed entry (`internal/bastionmain/feed.go:94` [V]); an upstream removal and a member removal stay with the revalidation period, as G1's row says. |
 | H-93: the default of the local administrator's sign-in | The binary's default of `auth.break_glass.enabled` becomes `false`, and `true` without `password_file` refuses the start; Q-AUTH-33 is revised in the same change ([GAP-9](#gap-9--sessions-and-local-sign-in)). | Q-AUTH-33 is a decision of the development agent (`docs/spec/identity-and-authentication.md`), not the owner's; the chart already renders `false` without its Secret (`deploy/helm/quader/values.yaml:812` [V]); R-AUTH-014 as written and "simple by default" agree. |
-| Do the other searches get the ladder (H-2613) and an edit-distance rung (H-2614)? | Yes, CLOSE in [GAP-67](#gap-67--search-ladder); H-2616 (eight similar words) stays accepted. H-2613 is closed by its part a, landed with chain 40; H-2614 is part b's. | The owner's bar of 2026-12-06 ("die best mögliche Suche") holds for every search (G4's rows); the edit-distance rung is measured once at 1,000,000 files before it lands, as a measurement and not a test. |
+| Do the other searches get the ladder (H-2613) and an edit-distance rung (H-2614)? | Yes, CLOSE in GAP-67; H-2616 (eight similar words) stays accepted. H-2613 is closed by its part a, landed with chain 40; H-2614 by its part b, landed with chain 43. | The owner's bar of 2026-12-06 ("die best mögliche Suche") holds for every search (G4's rows); the edit-distance rung is measured once at 1,000,000 files before it lands, as a measurement and not a test. |
 | H-2060, H-4010 and H-567: keep or delete? | Delete ([GAP-81](#gap-81--stale-and-wrong-texts)). | H-2060: the code redacts (`internal/observability/redact.go:108-116` [V]); what its text keeps is about the owner's installation, not the product. H-4010: a one-time step of an update, and the pre-alpha rule builds no migration path. H-567: tested once at the cheapest tier, as CLAUDE.md asks; G3's own row says the heading can go. |
 | Do H-2927 (a follower waits without a byte) and H-2928 (a range waits for the whole) go together? | H-2927 CLOSE ([GAP-47](#gap-47--followers-stream)); H-2928 was to stay accepted. Changed with SRF-RANGEWAIT-1 (chain 38): on the replica that fetches, a further client and a request for a part both read the arriving file. Both headings are narrowed, and what is left of both is GAP-47's rest. | The last 64 KiB of a file leave only after its checks, to a part as to the whole (Q-REPO-13410), so what R-REPO-078 forbids stays forbidden for the end of the file. |
 | CRAN, the editor extensions and Hex are still being built: whose are their gaps? | A gap that an open package of their plan closes stays PLANNED there (H-4518 VSX-7, H-4519 VSX-6, H-4533 HEX-8, H-4459 HEX-6). The packages here that touch those formats wait for the named packages (GAP-35 and GAP-36, landed since, [GAP-57](#gap-57--bastion-pairs-and-shapes), [GAP-62](#gap-62--vsx-reads), [GAP-54](#gap-54--kept-rendering-cran-gems), [GAP-55](#gap-55--memory-guard-reads)); their accepted limits move last ([GAP-89](#gap-89--limits-formats-in-build)). | Two plans that change the same files at once conflict at landing; their plans' packages were cut first (the brief of 2026-12-21). |
@@ -254,14 +255,11 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-8](#gap-8--bastion-feed-block) | BASTION-FEED-BLOCK | narrows H-385, H-1380 | 1.5 | — | GAP-34 |
 | [GAP-9](#gap-9--sessions-and-local-sign-in) | SESSIONS-AND-LOCAL-SIGN-IN | H-93, H-3593, H-2521, H-2588, H-328 | 2.5 | — | — |
 | [GAP-11](#gap-11--backup-checks) | BACKUP-CHECKS | H-564, H-792, H-793 | 2 | — | — |
-| [GAP-15](#gap-15--apk-remote) | APK-REMOTE | H-4028, H-4032 | 2 | — | — |
 | [GAP-16](#gap-16--scanner-robustness) | SCANNER-ROBUSTNESS | H-2474, H-1661 | 1.75 | — | — |
 | [GAP-17](#gap-17--terraform-remote-trust) | TERRAFORM-REMOTE-TRUST | H-3734, H-3738, H-3583, H-3046 | 3 | — | — |
 | [GAP-19](#gap-19--nuget-and-pub-answers) | NUGET-AND-PUB-ANSWERS | H-3575, H-4321, H-345 | 2.5 | — | — |
 | [GAP-20](#gap-20--shadowing-asks-upstream) | SHADOWING-ASKS-UPSTREAM | H-4036, H-4110, H-4123 | 2.5 | — | — |
-| [GAP-22](#gap-22--archive-walk) | ARCHIVE-WALK | H-4051 | 2 | GAP-24 | GAP-25 |
-| [GAP-24](#gap-24--malware-walk-depth) | MALWARE-WALK-DEPTH | H-2541, H-4057 | 1.75 | — | — |
-| [GAP-25](#gap-25--malware-walk-inner) | MALWARE-WALK-INNER | H-2540 | 2.75 | GAP-24 | GAP-22 |
+| [GAP-22](#gap-22--archive-walk) | ARCHIVE-WALK | H-4051 | 2 | — | — |
 | [GAP-26](#gap-26--model-check-forms) | MODEL-CHECK-FORMS | H-3061; narrows H-3062 | 2 | — | — |
 | [GAP-27](#gap-27--model-check-nested) | MODEL-CHECK-NESTED | H-3062, H-3145 | 2.5 | GAP-26 | — |
 | [GAP-28](#gap-28--signature-trust) | SIGNATURE-TRUST | H-2478, H-2477, H-2476, H-1205 | 2 | — | — |
@@ -298,7 +296,6 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-65](#gap-65--nightly-fuzz) | NIGHTLY-FUZZ | H-4154 | 1.5 | — | — |
 | **D** | **Screens** | | | | |
 | [GAP-66](#gap-66--admin-finds) | ADMIN-FINDS | H-2830, H-2831, H-1001, H-2650 | 2.5 | — | — |
-| [GAP-67](#gap-67--search-ladder) | SEARCH-LADDER | H-2614 (H-2613 closed by GAP-67a) | 1.5 | — | — |
 | [GAP-68](#gap-68--helm-dependencies-in-oci) | HELM-DEPENDENCIES-IN-OCI | H-2221 | 1.5 | — | GAP-72 |
 | [GAP-69](#gap-69--screens-lists) | SCREENS-LISTS | H-2691, H-2661, H-2700, H-4091 | 2 | — | — |
 | [GAP-70](#gap-70--screens-versions) | SCREENS-VERSIONS | H-1930, H-1848, H-2143 | 1.5 | — | — |
@@ -323,7 +320,7 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-89](#gap-89--limits-formats-in-build) | LIMITS-FORMATS-IN-BUILD | 30 headings | 1 | the plans of CRAN, the editor extensions and Hex built whole; GAP-82; never beside another documentation package | — |
 | **F** | **From the triage of 2026-12-26** | | | | |
 | [GAP-91](#gap-91--claim-rescan-os) | CLAIM-RESCAN-OS | H-4969 | 0.5 | the bundle CLAIMS of the fix run | GAP-8 |
-| [GAP-92](#gap-92--tar-links-and-records) | TAR-LINKS-AND-RECORDS | H-4988, H-5007 | 1.5 | GAP-22b | GAP-25 |
+| [GAP-92](#gap-92--tar-links-and-records) | TAR-LINKS-AND-RECORDS | H-4988, H-5007 | 1.5 | GAP-22b | — |
 | [GAP-93](#gap-93--nuget-symbol-binding) | NUGET-SYMBOL-BINDING | H-5033 | 1.5 | — | GAP-19 |
 | [GAP-94](#gap-94--index-wait-end) | INDEX-WAIT-END | H-5010 | 0.5 | — | GAP-56 |
 | [GAP-95](#gap-95--conda-record-content) | CONDA-RECORD-CONTENT | narrows H-4955 | 0.5 | GAP-60b | GAP-22b, GAP-51b |
@@ -334,7 +331,7 @@ its own set. All times are estimates [I] until the package has run them.
 
 ### A · Data and security
 
-<details><summary>27 packages left, 55 builder-days [I], of 41 in GAP-1 to GAP-41</summary>
+<details><summary>24 packages left, 48.5 builder-days [I], of 41 in GAP-1 to GAP-41</summary>
 
 #### GAP-1 · RESTORE-NARROWINGS
 
@@ -440,18 +437,6 @@ The platform check shows that a base backup exists, and a restore does not stall
 - **Builder-days [I]:** 2. **Depends on:** —.
 - **From:** G4 · G4-5.
 
-#### GAP-15 · APK-REMOTE
-
-An apk v3 package's files are held to their hashes, and a key change refetches the index.
-
-- **Closes:** [H-4028](../../spec/formats/alpine.md#h-4028--a-v3-packages-data-is-not-checked-against-its-file-hashes), [H-4032](../../spec/formats/alpine.md#h-4032--after-a-change-of-the-keys-a-stored-index-they-do-not-verify-answers-502-until-it-expires).
-- **Change:** The v3 reader hashes each file of the `DATA` blocks and refuses (`422`) a file whose hash differs from the ADB's file list. A stored index that the changed `apk.upstreamKeys` do not verify is fetched once before the answer `502`.
-- **Files:** `internal/formats/apk/adb/decode.go`, `read.go`, `internal/formats/apk/handlers_remote.go`; spec `formats/alpine.md`.
-- **Tests:** unit: a crafted v3 package with one changed byte in `DATA` (0.1 s, under 4 KB); integration `apkremote`: a key change (about 1 s).
-- **What CI gains:** `make test` +0.1 s; integration +1 s on the `apkremote` leg.
-- **Builder-days [I]:** 2. **Depends on:** —.
-- **From:** G6 · P-APK-REMOTE.
-
 #### GAP-16 · SCANNER-ROBUSTNESS
 
 One `clamd` cannot hold new signatures back, and a full disk is no scan failure.
@@ -512,35 +497,8 @@ A conda package's archive is read whole. That a hard link reads as its file land
 - **Files:** `internal/formats/untrusted` (the tar reader), `internal/formats/conda/condapkg/package.go`; spec `formats/conda.md`, `architecture.md` (R-ARCH-028).
 - **Tests:** unit: one crafted archive of a few hundred bytes, 0.1 s.
 - **What CI gains:** `make test` +0.1 s.
-- **Builder-days [I]:** 2. **Depends on:** GAP-24, and the bundle FAILWORDS of the fix run. **Not at once with:** GAP-25.
+- **Builder-days [I]:** 2. **Depends on:** the bundle FAILWORDS of the fix run (GAP-24 has landed with chain 43).
 - **From:** G6 · P-ARCHIVE-WALK.
-
-#### GAP-24 · MALWARE-WALK-DEPTH
-
-The malware walk reads past three levels.
-
-- **Closes:** [H-2541](../../security/malware-scanning.md#h-2541--below-three-levels-a-gzip-xz-or-bzip2-stream-is-handed-to-clamd-whole), [H-4057](../../security/malware-scanning.md#h-4057--a-zip-reader-other-than-pythons-zipfile-may-find-members-the-scanner-does-not-read).
-- **Change:** At depth three and below a gzip, xz or bzip2 stream is decompressed and its bytes handed on, `unpack_depth` when they begin with zstd or `ar` (`internal/malware/unpack/unpack.go:185`).
-- **Changed by the decisions of 2026-12-26:** nothing is to be done here for a zip above the third level. The files of a zip artifact are each checked, and a zip inside an artifact's layers or members is checked down to the second level (SRF-SCANZIPUNREAD-1, SRF-SCANZIPLOCAL-1 and SRF-SCANZIPNESTED-1, all landed; Q-MAL-21410). This package keeps the depth below three levels, the zip on the third level that H-2541 names, and the readers other than the zip reader. What is left of H-4057 is read when it starts, and with it [H-5124](../../spec/architecture.md#h-5124--a-zips-members-are-not-inflated-at-the-upload-to-check-what-their-headers-state), which SRF-ZIPDESCRIPTOR-1 opened: at the upload no member is inflated to check what its headers state. The two are decided together. A stream there that breaks inside a file follows SRF-SCANBROKENINNER-1 ([Q-MAL-26930](../../spec/malware-scanning.md#q-mal-26930--a-broken-file-inside-an-artifact-is-checked-as-the-file-it-is)): a new member is walked as a file, a decoder's error counts as broken content, and a memory bound and a valid form that is not read have marks of their own. SRF-TARFIRSTHEADER-1 of the fix run goes with this package.
-- **Files:** `internal/malware/unpack/unpack.go`, `zip.go`; spec `malware-scanning.md` (R-MAL-007, Q-MAL-166); security `malware-scanning.md`.
-- **Tests:** unit, under 2 s: five crafted archives under 4 KiB built in the test.
-- **What CI gains:** `make test` +2 s.
-- **Builder-days [I]:** 1.75. **Depends on:** — (SRF-SCANBROKENINNER-1 of the fix run has landed with chain 41).
-- **From:** G2 · G2-MAL-WALK.
-
-#### GAP-25 · MALWARE-WALK-INNER
-
-The malware walk opens zips and cpio at any level, and the streams ClamAV cannot read.
-
-- **Closes:** [H-2540](../../security/malware-scanning.md#h-2540--a-zstd-stream-or-an-ar-archive-inside-a-zip-7z-or-cpio-is-read-by-nothing).
-- **Change:** The walk streams every zip it meets by its local headers (stored, deflated, method 93), every cpio (newc, odc), and lz4, lzip and `compress` streams; zstd and `ar` inside them are opened. 7z and brotli (no magic) stay in the gap's text. The new decoders go into `internal/formats/untrusted` beside the zstd and xz readers.
-- **Changed by the decisions of 2026-12-26:** the zip streamer goes: a zip inside an artifact's layers or members is checked file by file since SRF-SCANZIPNESTED-1 (landed with chain 37). The other containers and compressions stay. SRF-SCANBROKENINNER-1 of [the fix run](security-fixes-plan.md) landed with chain 41 and says what happens to an archive that carries broken archives as its test data. A broken file among the members this package opens is handed on as it is; a bound stays a bound. Its builder takes the seam that package built (GAP-24 names it), and its rule on which kinds are opened inside the members of a zip.
-- **From SRF-SCANZIPNESTED-1's builder:** the help text of `malware.scanner.max_uncompressed_size` (`internal/config/malware.go`) names ar archives, tars and compressed streams, and not the members of a zip, which count against it too. Two Go modules whose test data pass that bound stay not checkable until this package.
-- **Files:** `internal/malware/unpack` (a zip streamer beside `zip.go`, `cpio.go`), the decoders in `internal/formats/untrusted`; spec `malware-scanning.md`; security `malware-scanning.md`.
-- **Tests:** unit, under 3 s: nested fixtures under 8 KiB built in the test.
-- **What CI gains:** `make test` +3 s.
-- **Builder-days [I]:** 2.75. **Depends on:** GAP-24, and SRF-SCANBROKENINNER-1 landed (chain 41). **Not at once with:** GAP-22.
-- **From:** G2 · G2-MAL-INNER.
 
 #### GAP-26 · MODEL-CHECK-FORMS
 
@@ -951,7 +909,7 @@ One nightly fuzz job for every format's readers, at a fixed budget.
 
 ### D · Screens
 
-<details><summary>14 packages left, 25 builder-days [I], of 15 in GAP-66 to GAP-80</summary>
+<details><summary>13 packages left, 23.5 builder-days [I], of 15 in GAP-66 to GAP-80</summary>
 
 #### GAP-66 · ADMIN-FINDS
 
@@ -964,21 +922,6 @@ Property sets, a subtree's count, a visibility filter, the CI identity that owns
 - **What CI gains:** `make test` under 1 s; `make web-test` about 1 s.
 - **Builder-days [I]:** 2.5. **Depends on:** —.
 - **From:** G3 · G3-P6.
-
-#### GAP-67 · SEARCH-LADDER
-
-Every search gets an edit-distance rung. The similar rung for every search landed with chain 40.
-
-- **Closes:** GAP-67b: [H-2614](../../spec/api-and-ui.md#h-2614--two-letters-swapped-in-a-short-word-are-not-found-as-a-similar-name).
-- **Landed, GAP-67a** ([Q-API-7500](../../spec/api-and-ui.md#q-api-7500--the-kinds-read-row-by-row-compare-the-text-with-the-names-themselves), [Q-API-7501](../../spec/api-and-ui.md#q-api-7501--a-list-in-the-order-of-the-name-answers-similar-names-only-when-no-name-holds-the-text), [Q-ANS-20240](../../spec/formats/ansible.md#q-ans-20240--the-documentations-similar-names-come-from-the-vocabulary-which-its-writer-fills)): the searches of projects, repositories, people, groups, service accounts, tokens and the documentation, and the lists of the results page, find a name typed with one letter missing, added or wrong when nothing holds the text exactly. It holds for one word of at least four characters without a separator, reliably from about six letters. H-2613 is closed; [H-2616](../../spec/api-and-ui.md#h-2616--the-similar-rung-follows-the-8-words-of-all-names-most-like-the-text-readable-or-not) is widened and stays. Enter alone never takes a name that is only similar.
-- **What the plan had otherwise:** a vocabulary for the small tables too. Their names are compared directly: 206 ms over 50,000 rows on a loaded machine, against 346 ms and more for the other ways (measured once).
-- **Change, GAP-67b:** An edit-distance rung (`fuzzystrmatch`) over the vocabulary finds two swapped letters in a short word, and the kinds that are compared directly get it too. With it: the text of H-2614, the manual's sentence on short words, the mark "Similar name" at the suggestions of the four kinds that lack it, and the answer to whether a text of several words or with a separator gets a similar rung. A measurement once at 1,000,000 files, written down.
-- **First step:** check that CloudNativePG's image ships `fuzzystrmatch` and that the database owner may create it.
-- **Files:** `internal/textfold/likeness.go`, `internal/api/v1/search_match.go`, `search_api.go`, `internal/meta/postgres/queries/search.sql`, a migration for the extension; spec `api-and-ui.md`; the manual's page on the search.
-- **Tests:** integration `search`, tiny rows (about 1 s); the measurement is no test.
-- **What CI gains:** integration about +1 s on the `search` leg.
-- **Builder-days [I]:** 1.5. **Depends on:** —.
-- **From:** G4 · G4-11, with the points GAP-67a's builder left to it.
 
 #### GAP-68 · HELM-DEPENDENCIES-IN-OCI
 
@@ -1348,9 +1291,9 @@ The shared tar reader judges the links and the header records the two headings n
 
 - **Closes:** [H-4988](../../spec/architecture.md#h-4988--a-link-whose-target-passes-through-another-link-is-admitted), [H-5007](../../spec/architecture.md#h-5007--a-record-of-a-pax-header-that-go-passes-over-is-not-judged).
 - **Change, size M:** Both are judged by the reader every format shares. Two surveys come first and are written down, one of real packages: a rule that refuses one of them is not taken.
-- **Order:** after GAP-22b; not beside GAP-25, SRF-RATIOSLACK-1, SRF-DECODERCHARGE-1 or the bundles CHARGE-3, REALFILES and BOUNDWORDS, which change the same files.
+- **Order:** after GAP-22b; not beside SRF-RATIOSLACK-1, SRF-DECODERCHARGE-1 or the bundles CHARGE-3, REALFILES and BOUNDWORDS, which change the same files.
 - **Tests:** unit, milliseconds.
-- **Builder-days [I]:** 1.5. **Depends on:** GAP-22b. **Not at once with:** GAP-25.
+- **Builder-days [I]:** 1.5. **Depends on:** GAP-22b.
 
 #### GAP-93 · NUGET-SYMBOL-BINDING
 
@@ -1617,7 +1560,7 @@ triage file is corrected and says so.
 | [H-2800](../../spec/backup-and-restore.md#h-2800--resume-deletions-does-not-check-that-the-old-installation-is-stopped) | the deletions' maintenance (STALE) | `internal/maintenance/deletions.go:48-56` | agreed: delete [V] |
 | [H-4011](../../spec/formats/rpm.md#h-4011--a-change-of-the-folder-depth-is-taken-without-its-check) | RPM's index wiring (STALE) | `internal/app/wire_rpm_index.go:168-175` | agreed: delete [V] |
 | [H-4241](../../spec/formats/rubygems.md#h-4241--versions-names-a-version-a-delivery-rule-refuses) | RubyGems' build (STALE) | `internal/formats/rubygems/build.go:37-48` | agreed: delete; the heading itself says closed [V] |
-| [H-4028](../../spec/formats/alpine.md#h-4028--a-v3-packages-data-is-not-checked-against-its-file-hashes) | apk's decoder | `internal/formats/apk/adb/decode.go:28-32` | agreed [V] |
+| H-4028, closed by GAP-15 | apk's decoder | `internal/formats/apk/adb/decode.go:28-32` | agreed [V] |
 | [H-3231](../../spec/formats/generic.md#h-3231--a-generic-remote-can-serve-a-file-its-upstream-has-replaced) | the generic remote | `internal/formats/generic/remote.go:17-19` | agreed; narrowed by GAP-14 with chain 35 [V] |
 | H-900, closed by GAP-13 | the Ansible remote's queries | `internal/meta/postgres/queries/ansible_remote.sql:88-99` | agreed [V] |
 | [H-564](../../spec/ha-and-helm.md#h-564--the-platform-check-does-not-show-that-a-base-backup-exists-or-a-restore-works) | the platform backup | `internal/backup/platform/platform.go:28-34` | agreed [V] |
@@ -1625,7 +1568,7 @@ triage file is corrected and says so.
 | [H-3734](../../security/terraform.md#h-3734--a-git-locations-tree-is-bound-by-sha-1-without-collision-detection) | the Terraform git pack and `go.mod` | `internal/formats/terraform/git_pack.go:10`, `:109`; no `sha1cd` in `go.mod` | agreed [V] |
 | [H-3575](../../security/nuget-remote.md#h-3575--an-upstreams-vulnerability-pages-are-not-narrowed-by-the-claims-of-local-repositories) | NuGet's upstream vulnerability page | `internal/formats/nuget/vuln_upstream.go:313-316` | agreed [V] |
 | [H-811](../../security/image-scanning.md#h-811--the-block-of-an-image-is-the-block-of-its-manifest) | OCI's manifest handler and serve check | `internal/formats/oci/handlers_manifest.go:188-192`; `internal/formats/oci/servecheck.go` has no refusal of a blocked image's files | agreed; GAP-30's first step proves it with a unit test [V] |
-| [H-2541](../../security/malware-scanning.md#h-2541--below-three-levels-a-gzip-xz-or-bzip2-stream-is-handed-to-clamd-whole) | the malware unpacker | `internal/malware/unpack/unpack.go:185` | agreed [V] |
+| H-2541, closed by GAP-24 | the malware unpacker | `internal/malware/unpack/unpack.go:185` | agreed [V] |
 | [H-4123](../../spec/formats/cargo.md#h-4123--a-crate-name-of-mixed-spellings-is-checked-in-two-of-them) | Cargo's catalogue | `internal/formats/cargo/catalogue.go:171-176` | agreed [V] |
 | [H-1277](../../security/download-links.md#h-1277--a-links-bytes-are-checked-by-the-client-alone) | pub's e2e case | `test/e2e/pub_test.go:391` | agreed: the case exists; the heading's sentence is stale (GAP-81) [V] |
 | [H-67](../../security/transport-encryption.md#h-67--a-revoked-client-certificate-is-refused-only-from-a-list-the-operator-delivers) | the TLS handshake and the client CA setting | `internal/httpserver/tls.go`, `internal/config/endpoints.go:83-98` | **corrected**: DORMANT → CLOSE, with H-1178 (G3.md, G2.md say so) [V] |

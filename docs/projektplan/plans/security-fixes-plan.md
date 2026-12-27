@@ -33,34 +33,35 @@ SRF-SIGSTOREP384-1, SRF-CURVEWEAK-1, SRF-APKREMOTERATIO-1, SRF-APKFILLINFO-1, SR
 SRF-ANSIBLELEFTOVER-1, SRF-REREAD-1, SRF-TAKEOVERTEST-1, SRF-DEBNAMEFORM-1, SRF-CLAIMVIEW-1, SRF-FINDPLACE-1, SRF-FINDCLAIM-1,
 SRF-MALWAREVIEWS-1, SRF-SYMBOLVIRT-1, SRF-TRASHDEPLOY-1, SRF-GOFILESGATE-1, SRF-SCANBROKENINNER-1, SRF-RPMEPOCHCACHED-1,
 SRF-RSASIZES-1, SRF-ED25519LATER-1, SRF-SIGSTORESTDERR-1, SRF-REKORV2CURVE-1, SRF-FAILEDOVERINFECTED-1, SRF-TFLOGINSTALE-1,
-SRF-COPYFINDINGS-1, SRF-ZIPDESCRIPTOR-1, SRF-VIRTUALCACHE502-1, SRF-BLOCKDELAY-1, SRF-BLOCKMARKERLOST-1 and SRF-DEBVALIDUNTIL-1,
-and of the Low findings' packages SRL-AVATAR-1, SRL-PROJECTREAD-1, SRL-RENOVATE-1, SRL-GEMNAMES-1, SRL-CLILOGIN-1,
-SRL-CONNECT-1, SRL-OIDCEMAIL-1, SRL-THROTTLE-1, SRL-EXPLAINHIDDEN-1, SRL-WIKIGATE-1, SRL-SLOWREADS-1, SRL-CONDACACHE-1,
-SRL-CLAIMOWNERS-1, SRL-REPOFILTER-1, SRL-BASTIONBODY-1, SRL-GLOB-1, SRL-CONANPARSE-1, SRL-ANALYSIS-1, SRL-SUGGEST-1,
-SRL-STATUSBADGE-1, SRL-FINDS-1, SRL-NUGETSYM-1, SRL-ROUTES-1, SRL-FILEJOBS-1, SRL-SNIPPET-1, SRL-AGENT-1, SRL-CLEANQUEUE-1,
-SRL-LISTTEXT-1, SRL-UPSTREAMADDR-1, SRL-ACTORNAMES-1, SRL-FILEDETAIL-1, SRL-AUTOCLAIM-1, SRL-PGP-1, SRL-SIGSTORE-1,
-SRL-CHARTKEYS-1, SRL-PINS-1, SRL-RELEASEJOBS-1, SRL-IDLINK-1, SRL-BAKTABLE-1, SRL-BAKENC-1, SRL-IMPORT-1, SRL-LOG-1,
-SRL-CITEMPLATE-1, SRL-CRYPTODOC-1, SRL-ROWTEXT-1, SRL-TFUPLOAD-1, SRL-PYPIFORM-1, SRL-NPMVER-1, SRL-HEXMEM-1, SRL-PATTERNFOLD-1,
-SRL-VISDEFAULT-1, SRL-ANSSIG-1, SRL-SECRETREF-1, SRL-FORMS-1, SRL-LIMITRULES-1, SRL-LIMITVIEW-1, SRL-CLEANVIEW-1,
-SRL-HFBOUNDS-1, SRL-MOUNT-1, SRL-QUAYCURSOR-1, SRL-UPLOADSESS-1, SRL-STORE-1, SRL-RPMFILES-1, SRL-SCIM-1, SRL-TFKEY-1,
-SRL-CONNTEST-1, SRL-PUBLISHPROBE-1, SRL-BASTIONREG-1, SRL-SSH-1, SRL-GROUPGUARD-1, SRL-OWNERORACLE-1, SRL-CREDHOST-1,
-SRL-NUGETDEPS-1, SRL-POLICYCOUNT-1, SRL-VSXPAGE-1, SRL-JSONMEMBERS-1, SRL-READMEBIDI-1, SRL-CSP-1, SRL-TERMINAL-1,
-SRL-RECENTTRUST-1, SRL-RECENTREPO-1, SRL-RECENTSET-1, SRL-MAVENPOLICY-1, SRL-COPYMARK-1, SRL-COPYREAD-1, SRL-HELMFILL-1,
-SRL-CURSOR-1, SRL-SEARCHGUARD-1, SRL-TUF-1, SRL-SIGNKEY-1, SRL-ORIGIN-1 and SRL-ORIGIN-2, and of the Info findings' packages
-SRI-AUTH-1, SRI-AUTH-2, SRI-SCRUBJSON-1, SRI-RAWDEPLOY-1, SRI-CIREPLAY-1, SRI-OSVLIMIT-1, SRI-AGENTTOOLS-1, SRI-SHELLTEXT-1,
-SRI-PENDINGLINK-1, SRI-CHECKSUM-1, SRI-AUTHZ-1, SRI-BASTIONINTAKE-1, SRI-BODYTEXT-1, SRI-PUBLISTING-1, SRI-CURATION-1,
-SRI-ITEMPATH-1, SRI-HFCOMMIT-1, SRI-GOSUMDB-1, SRI-JWK-1, SRI-BLOBWRITE-1, SRI-SQLTEXT-1, SRI-HASHKEY-1, SRI-COMPRESS-1,
-SRI-SIGREAD-1, SRI-OWNERS-1, SRI-IDEMPOTENCY-1, SRI-CIPIN-1, SRI-ACCOUNTS-1, SRI-OUTBOUND-1, SRI-RESOLUTION-1, SRI-SIGVIEW-1 and
-SRI-DOCUMENT-1. This plan cuts the 58 Medium findings of [SECURITY_REPORT.md](../SECURITY_REPORT.md) into 49 packages (10 S, 31
-M, 8 L, about 52 builder-days) that also close 39 Low and 11 Info findings lying in the same code; the builders' reports added
-the follow-ups at the end of [the queue](#the-queue). The options of every package still in the queue are
-[decided](#the-decisions); none of them waits for an answer of the owner ([below](#for-the-owner)). The 154 Low findings no
-package took were assessed and decided on 2026-12-23; their 92 packages have landed ([below](#the-low-findings)), and the three
-questions that reading left for the owner are answered. The 59 Info findings that were still open were decided on 2026-12-24: 45
-get a fix in 31 packages, 11 ride with a package of the plan and 3 are closed by documentation ([below](#the-info-findings)). A
-UI change of a package of this plan is rendered and looked at by the development agent and lands without waiting for the owner's
-look, by his word of 2026-12-24 ("Alles freigegeben, jetzt und in Zukunft für das Security Audit. Bitte alle was du unterwegs
-findest bearbeiten aber auch präsentieren."): what is found on the way is worked on, and he is shown it.
+SRF-COPYFINDINGS-1, SRF-ZIPDESCRIPTOR-1, SRF-VIRTUALCACHE502-1, SRF-BLOCKDELAY-1, SRF-BLOCKMARKERLOST-1, SRF-DEBVALIDUNTIL-1,
+SRF-WORKERCOPYHOST-1, SRF-GOCOPYLOOKUP-1 and SRF-TARFIRSTHEADER-1, and of the Low findings' packages SRL-AVATAR-1,
+SRL-PROJECTREAD-1, SRL-RENOVATE-1, SRL-GEMNAMES-1, SRL-CLILOGIN-1, SRL-CONNECT-1, SRL-OIDCEMAIL-1, SRL-THROTTLE-1,
+SRL-EXPLAINHIDDEN-1, SRL-WIKIGATE-1, SRL-SLOWREADS-1, SRL-CONDACACHE-1, SRL-CLAIMOWNERS-1, SRL-REPOFILTER-1, SRL-BASTIONBODY-1,
+SRL-GLOB-1, SRL-CONANPARSE-1, SRL-ANALYSIS-1, SRL-SUGGEST-1, SRL-STATUSBADGE-1, SRL-FINDS-1, SRL-NUGETSYM-1, SRL-ROUTES-1,
+SRL-FILEJOBS-1, SRL-SNIPPET-1, SRL-AGENT-1, SRL-CLEANQUEUE-1, SRL-LISTTEXT-1, SRL-UPSTREAMADDR-1, SRL-ACTORNAMES-1,
+SRL-FILEDETAIL-1, SRL-AUTOCLAIM-1, SRL-PGP-1, SRL-SIGSTORE-1, SRL-CHARTKEYS-1, SRL-PINS-1, SRL-RELEASEJOBS-1, SRL-IDLINK-1,
+SRL-BAKTABLE-1, SRL-BAKENC-1, SRL-IMPORT-1, SRL-LOG-1, SRL-CITEMPLATE-1, SRL-CRYPTODOC-1, SRL-ROWTEXT-1, SRL-TFUPLOAD-1,
+SRL-PYPIFORM-1, SRL-NPMVER-1, SRL-HEXMEM-1, SRL-PATTERNFOLD-1, SRL-VISDEFAULT-1, SRL-ANSSIG-1, SRL-SECRETREF-1, SRL-FORMS-1,
+SRL-LIMITRULES-1, SRL-LIMITVIEW-1, SRL-CLEANVIEW-1, SRL-HFBOUNDS-1, SRL-MOUNT-1, SRL-QUAYCURSOR-1, SRL-UPLOADSESS-1,
+SRL-STORE-1, SRL-RPMFILES-1, SRL-SCIM-1, SRL-TFKEY-1, SRL-CONNTEST-1, SRL-PUBLISHPROBE-1, SRL-BASTIONREG-1, SRL-SSH-1,
+SRL-GROUPGUARD-1, SRL-OWNERORACLE-1, SRL-CREDHOST-1, SRL-NUGETDEPS-1, SRL-POLICYCOUNT-1, SRL-VSXPAGE-1, SRL-JSONMEMBERS-1,
+SRL-READMEBIDI-1, SRL-CSP-1, SRL-TERMINAL-1, SRL-RECENTTRUST-1, SRL-RECENTREPO-1, SRL-RECENTSET-1, SRL-MAVENPOLICY-1,
+SRL-COPYMARK-1, SRL-COPYREAD-1, SRL-HELMFILL-1, SRL-CURSOR-1, SRL-SEARCHGUARD-1, SRL-TUF-1, SRL-SIGNKEY-1, SRL-ORIGIN-1 and
+SRL-ORIGIN-2, and of the Info findings' packages SRI-AUTH-1, SRI-AUTH-2, SRI-SCRUBJSON-1, SRI-RAWDEPLOY-1, SRI-CIREPLAY-1,
+SRI-OSVLIMIT-1, SRI-AGENTTOOLS-1, SRI-SHELLTEXT-1, SRI-PENDINGLINK-1, SRI-CHECKSUM-1, SRI-AUTHZ-1, SRI-BASTIONINTAKE-1,
+SRI-BODYTEXT-1, SRI-PUBLISTING-1, SRI-CURATION-1, SRI-ITEMPATH-1, SRI-HFCOMMIT-1, SRI-GOSUMDB-1, SRI-JWK-1, SRI-BLOBWRITE-1,
+SRI-SQLTEXT-1, SRI-HASHKEY-1, SRI-COMPRESS-1, SRI-SIGREAD-1, SRI-OWNERS-1, SRI-IDEMPOTENCY-1, SRI-CIPIN-1, SRI-ACCOUNTS-1,
+SRI-OUTBOUND-1, SRI-RESOLUTION-1, SRI-SIGVIEW-1 and SRI-DOCUMENT-1. This plan cuts the 58 Medium findings of
+[SECURITY_REPORT.md](../SECURITY_REPORT.md) into 49 packages (10 S, 31 M, 8 L, about 52 builder-days) that also close 39 Low and
+11 Info findings lying in the same code; the builders' reports added the follow-ups at the end of [the queue](#the-queue). The
+options of every package still in the queue are [decided](#the-decisions); none of them waits for an answer of the owner
+([below](#for-the-owner)). The 154 Low findings no package took were assessed and decided on 2026-12-23; their 92 packages have
+landed ([below](#the-low-findings)), and the three questions that reading left for the owner are answered. The 59 Info findings
+that were still open were decided on 2026-12-24: 45 get a fix in 31 packages, 11 ride with a package of the plan and 3 are
+closed by documentation ([below](#the-info-findings)). A UI change of a package of this plan is rendered and looked at by the
+development agent and lands without waiting for the owner's look, by his word of 2026-12-24 ("Alles freigegeben, jetzt und in
+Zukunft für das Security Audit. Bitte alle was du unterwegs findest bearbeiten aber auch präsentieren."): what is found on the
+way is worked on, and he is shown it.
 
 By the owner's word of 2026-12-23 ("Lass uns gleich die nächsten Finding-fixes planen") ten planners read the findings in ten
 groups at `089f8c4ae3`, traced each in the code and cut the packages; no code was changed, built or run. A package's frame, its
@@ -70,25 +71,26 @@ decisions with their options, its tests with tier, data and run time, its gate a
 
 A free slot takes the next package of [the queue](#the-queue); its builder runs at effort high on the model the owner named. A
 package's row leaves this table and the queue at its landing. The gap identifiers used so far end at `H-5129`; `H-5114` is
-reserved for GAP-100, which is built and has not landed, `H-5128` for GAP-67b, `H-5130` for GAP-24 and `H-5131` for GAP-15,
-which are in work, and the next free one is `H-5132`; a number handed out is checked against the built commits that have not
-landed as well as against `main`.
+reserved for GAP-100, which is built and has not landed, `H-5133` for SRF-ARRIVINGHOLD-1, `H-5134` for GAP-33 and `H-5135` for
+GAP-9, which are in work; `H-5130` to `H-5132` are free, and the next one after the reserved is `H-5136`; a number handed out is
+checked against the built commits that have not landed as well as against `main`.
 
 | Package | Started | Identifiers |
 |---|---|---|
 | SRF-ANCHOREXPIRY-1 | 2026-12-26 | built; it lands once the owner has seen its renders |
 | GAP-100 of [gaps-plan.md](gaps-plan.md) | 2026-12-26 | built; `H-5114`, and one migration; it lands once the owner has seen its renders; its migration is numbered again then |
-| GAP-67b of [gaps-plan.md](gaps-plan.md) | 2026-12-27 | in work; `H-5128`, and one migration; the mark "Similar name" at four more suggestions |
-| GAP-24 of [gaps-plan.md](gaps-plan.md) | 2026-12-27 | in work; `H-5130` |
-| GAP-15 of [gaps-plan.md](gaps-plan.md) | 2026-12-27 | in work; `H-5131` |
+| SRF-ARRIVINGHOLD-1 | 2026-12-27 | in work; `H-5133` |
+| GAP-33 of [gaps-plan.md](gaps-plan.md) | 2026-12-27 | in work; `H-5134` |
+| GAP-9 of [gaps-plan.md](gaps-plan.md) | 2026-12-27 | in work; `H-5135`, and one migration |
 
-Every package that closes a finding of the report has landed. Chain 41 is on `main` since 02:14:09 on 2026-12-27; chain 40 came
-out as v0.408.0 at 00:36 that night. What their gates and runs showed stands in [section
-3](../open.md#3--findings-of-tests-and-ci). Chain 42 lands five rows of this plan as four packages, all from [the deciding round
-of 2026-12-26](#the-order-of-the-follow-ups), and GAP-6 of [gaps-plan.md](gaps-plan.md). SRF-WORKERCOPYHOST-1, a live defect
-that GAP-6's builder found, is being framed by the deciding agent. Next come the deciding round's other rows in their order;
-then the next bundle of that order and the lanes of [gaps-plan.md](gaps-plan.md). SRF-ENTRIESMEASURE-1, a measurement, waits for
-a free slot too.
+Every package that closes a finding of the report has landed. Chain 42 is on `main` since 04:12:44 on 2026-12-27; chain 41 came
+out as v0.408.1 at 02:35 that night. What their gates and runs showed stands in [section
+3](../open.md#3--findings-of-tests-and-ci). Chain 43 lands three rows of this plan: SRF-GOCOPYLOOKUP-1 of [the deciding round of
+2026-12-26](#the-order-of-the-follow-ups), SRF-WORKERCOPYHOST-1, which ends a live defect, and SRF-TARFIRSTHEADER-1, which went
+with GAP-24; and GAP-24, GAP-25, GAP-15 and GAP-67b of [gaps-plan.md](gaps-plan.md). The deciding agent frames
+SRF-APICOPYUPSTREAM-1 with SRF-GATECLASSIFYAPI-1, SRF-FILESWALKON-1, SRF-SCANMEMPEAK-1 and SRF-GOCOPYRECORD-1. Next come the
+deciding round's other rows in their order; then the next bundle of that order and the lanes of [gaps-plan.md](gaps-plan.md).
+SRF-ENTRIESMEASURE-1, a measurement, waits for a free slot too.
 
 Free again, unused by the builders: `R-AUTHZ-047`, `R-AUTH-051`, `Q-AUTHZ-471`, `H-4760` to `H-4764` (SR-001, SRF-SCOPE-1);
 `R-MAL-048`, `Q-MAL-171`, `H-4777` to `H-4779` (SR-003-004); `Q-BAK-149` to `154`, `H-4767` to `H-4774` (SR-002); `R-BAS-142`,
@@ -130,7 +132,8 @@ SRF-TOKENCASE-1, SRF-TOKENTYPES-1, SRF-OLDKEY-1); `H-5087` (SRF-HFLISTING-1, SRF
 `H-5095` (SRF-COPYFIRSTPUBLISH-1); `H-5097` (SRF-MODELHEAVYCOUNT-1); `H-5106` (SRF-WHOAMISHARED-1, SRF-SCANZIPNESTED-1);
 `H-5108` (GAP-4a); `H-5113` (SRF-REREAD-1); `H-5115` (SRF-DEBNAMEFORM-1); `H-5116` (the bundle SIGHT); `H-5119`
 (SRF-FAILEDOVERINFECTED-1); `H-5122` (SRF-TFLOGINSTALE-1); `H-5123` (SRF-COPYFINDINGS-1); `H-5125` (SRF-VIRTUALCACHE502-1);
-`H-5127` (SRF-BLOCKDELAY-1); `H-5066` (reserved for FEAT-VERSION-1, a feature the owner asked for, which needs none).
+`H-5127` (SRF-BLOCKDELAY-1); `H-5130` (GAP-24); `H-5131` (GAP-15); `H-5132` (GAP-25); `H-5066` (reserved for FEAT-VERSION-1, a
+feature the owner asked for, which needs none).
 
 ## The second reading
 
@@ -388,7 +391,6 @@ table](#the-order-of-the-follow-ups).
 | 372 | SRF-NIGHTTRACE-1 | The browser trace a failed journey uploads does not record the sign-in | reported by SRF-NIGHTTOKEN-1's builder, and seen in a trace on 2026-12-26 | | S |  |
 | 373 | SRF-ARTIFACTFILES-1 | Two more files the end-to-end jobs upload are left out or shown to be harmless | reported by SRF-NIGHTTOKEN-1's builder | | S |  |
 | 376 | SRF-GOPUBLISHLINE-1 | The answer to a Go publish counts the folders it left out and names the first of them | reported by SRF-TOOLCHAINLOCAL-1's builder | | S |  |
-| 377 | SRF-GOCOPYLOOKUP-1 | A copy out of a Go remote that verified nothing says what it means for the module's checksum lookups | found while SRF-COPYCLAIM-1 was decided, from reading only | | M |  |
 | 378 | SRF-COPYSHADOWSAY-1 | The copy dialog and the upload dialogs say when a package stands in front of a remote's of the same name | found while SRF-COPYCLAIM-1 and SRF-COPYFIRSTPUBLISH-1 were decided, from reading only | | S |  |
 | 379 | SRF-RESTORECLAIM-1 | Whether a version restored from the trash can claims its name is settled and tested | found while SRF-COPYCLAIM-1 and SRF-COPYFIRSTPUBLISH-1 were decided, from reading only | | S |  |
 | 381 | SRF-VIRTDELETEWORDS-1 | The dialog that deletes a virtual repository speaks of its members' claims, not of its own | reported by SRF-VIRTDELETE-1's builder | | S |  |
@@ -499,8 +501,7 @@ table](#the-order-of-the-follow-ups).
 | 509 | SRF-BASTIONCONTACTROWS-1 | What the main installation remembers of a Bastion comes only from the networks its registration lists | reported by GAP-7's builder | | S |  |
 | 510 | SRF-COLLAPSEDSTATUS-1 | An answer served from the store says so in its `Cache-Status` | seen while the red unit test of chain 38's push was traced | | S |  |
 | 513 | SRF-TOKENHASHDUP-1 | The stored hash of a token is carried in one way | reported by the builder of GAP-10 | | S |  |
-| 514 | SRF-BASTIONSIMILAR-1 | A Bastion's searches find a misspelled name too | reported by GAP-67a's builder | | M | GAP-67 |
-| 515 | SRF-TARFIRSTHEADER-1 | What is opened as a tar archive is told by the checksum of its first header too | found by the deciding round of 2026-12-26, from reading only | | S |  |
+| 514 | SRF-BASTIONSIMILAR-1 | A Bastion's searches find a misspelled name too | reported by GAP-67a's builder | | M |  |
 | 516 | SRF-SPARSECHECK-1 | What becomes of published tarballs and images whose sparse entries pass a bound of the malware check is decided | found by the deciding round of 2026-12-26, from reading only | | S | its decision |
 | 517 | SRF-AUTOCLAIMEVAL-1 | An automatic claim has the findings of its name evaluated again | found by the deciding round of 2026-12-26, from reading only | | S |  |
 | 518 | SRF-CLEANFAILED-1 | What a download answers under the strict switch when the last check of a file that was clean has failed | found by the deciding round of 2026-12-26, from reading only | | S | the owner's answer |
@@ -529,8 +530,16 @@ table](#the-order-of-the-follow-ups).
 | 541 | SRF-DEBEXPIREDOFF-1 | Switching off `deb.acceptExpiredReleases` withdraws what was stored under it | reported by SRF-DEBVALIDUNTIL-1's builder | | S |  |
 | 542 | SRF-DEBKEYCHECK-1 | The check of a Debian remote after a change of its keys says why it refuses a release, and asks for the right suite | reported by SRF-DEBVALIDUNTIL-1's builder, the second point from reading only | | S |  |
 | 543 | SRF-DEBMIRRORNOTE-1 | The web interface shows that a mirror left out a suite because its release has expired | reported by SRF-DEBVALIDUNTIL-1's builder | | S |  |
-| 544 | SRF-WORKERCOPYHOST-1 | A large copy or move runs also where the worker is a replica of its own | H-5129, found by GAP-6's builder, measured with two replicas | | M | its frame |
 | 545 | SRF-CHARGEADMIN-1 | The API of a remote's downloads judges an administrator as the download limits do | reported by GAP-6's builder, from reading only | | S |  |
+| 546 | SRF-APICOPYUPSTREAM-1 | A copy or a restore in the request works where the web interface and its API are a replica of their own and a file must be fetched first | found while SRF-WORKERCOPYHOST-1 was decided, from reading only | | S–M | its decision |
+| 547 | SRF-GATECLASSIFYAPI-1 | On a replica of the role `api` alone the signature gate tells an artifact from the files that go with it | found while SRF-WORKERCOPYHOST-1 was decided, from reading only | | S | SRF-APICOPYUPSTREAM-1 |
+| 548 | SRF-ATTESTHOST-1 | The signing asks the worker's one format host | reported by SRF-WORKERCOPYHOST-1's builder, from reading only | | S |  |
+| 549 | SRF-SCANMEMPEAK-1 | The memory of the malware scanner's pod keeps a margin above what its walk may hold | measured by the builders of GAP-24 and GAP-25 | | S | its decision |
+| 550 | SRF-APKMISMATCHWORDS-1 | The page of the downloads says why an Alpine package was refused as another than it says it is | reported by GAP-15's builder | | S |  |
+| 551 | SRF-APKSTALEROWS-1 | After a change of its keys an Alpine remote vouches for a package only by an index the new keys verify | reported by GAP-15's builder, from reading only | | S–M |  |
+| 552 | SRF-GOCOPYRECORD-1 | What the verification record of a Go module is worth in a repository it was copied to | reported by SRF-GOCOPYLOOKUP-1's builder, from reading only | | S | its decision |
+| 553 | SRF-SIMILARTABS-1 | The results page marks a name that only resembles the text on every tab | reported by GAP-67b's builder | | S |  |
+| 554 | SRF-ZIPMEMBERKINDS-1 | The malware check opens every kind of archive inside a zip | the rest of GAP-25, H-2540 | | M | SRF-SPARSECHECK-1 |
 
 ### The order of the follow-ups
 
@@ -541,7 +550,7 @@ open row on that day: 240 of them, 180 to build in 44 bundles, 51 to decide firs
 the image build a twelfth group. All twelve groups are decided since the same day, and nothing in them waits for him; what he is
 told of each stands in its frame. On the same day he released all of it until W-42 starts: "Alles bis W42 freigegeben"
 ([decisions.md](../decisions.md#2026-12-25--everything-until-the-start-of-w-42-is-released)). Eight of the bundles have landed
-since. The queue holds 352 rows now: 151 in the 36 bundles below, 36 that were decided, and 165 found since or beside them.
+since. The queue holds 358 rows now: 151 in the 36 bundles below, 35 that were decided, and 172 found since or beside them.
 
 A bundle goes to one builder, with a commit for each row and one gate for all. A row that needs another first says so in the
 queue's column "After"; the column here says the same of whole bundles. Bundles that change the same files do not run side by
@@ -589,51 +598,53 @@ where it can be helped.
 | READING | SRF-INDEXSUM-TRACE-1, SRF-PLANWIDER-1 |  |
 
 **The decided packages** need no bundle: each is one builder's, two rows in one package where the frame says so.
-SRF-ANCHOREXPIRY-1 is built and waits for the owner's look, and the others of the deciding round follow in the order below.
-SRF-ENTRIESMEASURE-1 is free to start. SRF-CONANWAIT-1, SRF-GEMHYPHEN-1, SRF-THROTTLEREPEAT-1 and, since SRF-RANGEWAIT-1 has
-landed, SRF-FIRSTREFUSAL-1 are free to start too; SRF-DEBBUILDMEM-1, SRF-RPMBUILDSTREAM-1 and SRF-VIRTSHARED-1 follow one
-another.
+SRF-ANCHOREXPIRY-1 is built and waits for the owner's look, SRF-ARRIVINGHOLD-1 is in work, and the others of the deciding round
+follow in the order below. SRF-ENTRIESMEASURE-1 is free to start. SRF-CONANWAIT-1, SRF-GEMHYPHEN-1, SRF-THROTTLEREPEAT-1 and,
+since SRF-RANGEWAIT-1 has landed, SRF-FIRSTREFUSAL-1 are free to start too; SRF-DEBBUILDMEM-1, SRF-RPMBUILDSTREAM-1 and
+SRF-VIRTSHARED-1 follow one another.
 
-**Found since, in no bundle yet** (153): SRF-AGENTREPLYSIZE-1, SRF-ANSIBLEROLENAME-1, SRF-APKDRAIN-1, SRF-APKLINEWORDS-1,
-SRF-APKMERGETOLD-1, SRF-APKSKIPPEDSHOWN-1, SRF-APKV3CHARGE-1, SRF-APKVERSIONTEXT-1, SRF-ARTIFACTFILES-1, SRF-AUDITCOLUMNS-1,
-SRF-AUTOCLAIMEVAL-1, SRF-BASTIONCERTLOG-1, SRF-BASTIONCONTACTROWS-1, SRF-BASTIONNOTES-1, SRF-BASTIONSIMILAR-1,
-SRF-BUILDKITPIN-1, SRF-BUILDRERUNTAGS-1, SRF-CACHEBUDGETS-1, SRF-CATALOGUECANON-1, SRF-CHARGEADMIN-1, SRF-CHARTFETCHDEPTH-1,
-SRF-CIRCUITREASON-1, SRF-COLLAPSEDSTATUS-1, SRF-COLLAPSETIMEOUT-1, SRF-COLLECTIONROLEDOC-1, SRF-COMMITWORD-1, SRF-COMPOSEMEM-1,
-SRF-CONANPINCHECK-1, SRF-CONANRATIOWORDS-1, SRF-CONDADEPTH-1, SRF-CONDANAMESBOUND-1, SRF-CONFIGKEYREADER-1,
-SRF-COPYREFUSALWORDS-1, SRF-COPYSHADOWSAY-1, SRF-COUNTTARGZ-1, SRF-DEBARCHIVECHOICE-1, SRF-DEBCONTENTSPAGE-1,
-SRF-DEBDESCRIBEBOUND-1, SRF-DEBEXPIREDOFF-1, SRF-DEBKEYCHECK-1, SRF-DEBMIRRORNOTE-1, SRF-DEBREMOTEFIELDS-1, SRF-DEBREMOVELOCK-1,
-SRF-DEBTESTWRONGKEY-1, SRF-DEBTEXTCONTROLS-1, SRF-DEBTRASHCOORD-1, SRF-DEBUNREADVER-1, SRF-DIGESTTOLD-1, SRF-DOCSIMAGESCAN-1,
-SRF-ENDPOINTPAGEADDR-1, SRF-EPOCHMEASURE-1, SRF-EXPIREDWALKS-1, SRF-EXPOSUREPATTERNCODE-1, SRF-FEEDSCRUB-1, SRF-FETCHOFFWARN-1,
-SRF-FINDBEFOREBOUND-1, SRF-FOLDSTRIP-1, SRF-FULLWORDS-1, SRF-GEMCOPYBUILDS-1, SRF-GEMREMOTESPELLING-1, SRF-GEMUNREADSPELLING-1,
-SRF-GENERIC502ROW-1, SRF-GENERICHEADREDIRECT-1, SRF-GOPUBLISHLINE-1, SRF-HEADHELD-1, SRF-HELMSETUPTIMEOUT-1, SRF-HFMOVEDREFS-1,
-SRF-HFMOVEDSHOWN-1, SRF-HFPATHSINFO-1, SRF-HFREFBIDI-1, SRF-IMAGEGOPROCS-1, SRF-ISSUERUSERINFO-1, SRF-JOBLIBFOREST-1,
-SRF-JOURNALREADERS-1, SRF-KEPTFINDLIMITS-1, SRF-KEYEXPIRYSOON-1, SRF-LEADREMOVED-1, SRF-LINKREPLACEDTEXT-1,
-SRF-LOADERBACKFAIL-1, SRF-LOGEVENTLINE-1, SRF-MALMETRICNAMES-1, SRF-MALSLOTSMEM-1, SRF-MALWARELIMITTEXT-1, SRF-MANUALLIMITS-1,
-SRF-MARKENDEVAL-1, SRF-MAVENPROCESSORS-1, SRF-MIRRORSTOREDGATE-1, SRF-NIGHTTRACE-1, SRF-NPMALLOWSCRIPTS-1, SRF-NPMPLAINTARUI-1,
-SRF-NUGETVULNPREPARE-1, SRF-NUPKGSIZE-1, SRF-OLDARTIFACTCONFIG-1, SRF-OLLAMAPATHWRITE-1, SRF-PACEWAITSHOWN-1,
-SRF-PATCHNULLLIMIT-1, SRF-PATHWORDS-1, SRF-PINREADERS-1, SRF-PUBHOOKS-1, SRF-PUBPINREMIND-1, SRF-PUBUNREAD-1, SRF-PUBYAMLFLOW-1,
-SRF-PYPIDEADLINE-1, SRF-RANGEBACKGROUND-1, SRF-RANGEOTHERREPLICA-1, SRF-RANGESTAGED-1, SRF-REMOTELEFTOVERKIT-1,
-SRF-RENDERSELECT-1, SRF-REPOIMAGEORDER-1, SRF-ROLLOUTSCANNER-1, SRF-ROWSINTX-1, SRF-RPMDISTRONAME-1, SRF-RPMROOTTEXT-1,
-SRF-RPMSHA224ROW-1, SRF-RPMSHADOWLEFTOUT-1, SRF-RPMUNLISTEDRULE-1, SRF-RSAANCHORMAX-1, SRF-SCANMISSINGCALL-1, SRF-SCANNERLINE-1,
-SRF-SCANSECONDREADAFTERLIMIT-1, SRF-SCANSPENTWORDS-1, SRF-SCANTIMEVALUE-1, SRF-SCOUTTOKEN-1, SRF-SCRUBMEMBERNAMES-1,
-SRF-SCRUBTOKEN-1, SRF-SERVEREADS-1, SRF-SHADOWEDWORDS-1, SRF-SIGFETCHLONGPATH-1, SRF-SIGHINTSAME-1, SRF-SIGRECHECK-1,
-SRF-SIGSTOREANCHORNAME-1, SRF-SPECTYPES-1, SRF-SPECVALUESDRIFT-1, SRF-SPLITATTEMPT-1, SRF-TARFIRSTHEADER-1, SRF-TESTOFFERKEY-1,
-SRF-TESTSUMMARYWRAP-1, SRF-TFDOCSFILL-1, SRF-TFLOGINFOLD-1, SRF-TFNOPACE-1, SRF-TFPROVISIONERS-1, SRF-TOKENHASHDUP-1,
-SRF-TOKENTYPESEMPTY-1, SRF-TRASHFILESLINE-1, SRF-V2FEEDPAGES-1, SRF-VERIFIERNOTEDE-1, SRF-VIRTDELETEWORDS-1,
-SRF-VIRTUALDIGESTHELD-1, SRF-VULNCLAIM-1, SRF-WEBAUDIT-1, SRF-WRITECLASSFORMATS-1, SRF-WRITEWATCHRACE-1 and SRF-ZIPREADONCE-1.
-Each joins the bundle or the package whose files it changes. SRF-APKRESTORERACE-1 is read again before anything is built;
-SRF-GOSUMPROOFS-1 and SRF-SCRIPTRULE-1 are features, his to ask for. SRF-COPYDEPLOY-1, SRF-COPYCONFIRM-1 and SRF-RESTORECLAIM-1
-are free to start, since SRF-COPYFIRSTPUBLISH-1 has landed; SRF-MAVENENTRIES-1 follows SRF-ENTRIESMEASURE-1; SRF-SPARSECHECK-1
-and SRF-FILESWALKON-1 are decided first, SRF-WORKERCOPYHOST-1 is being framed, and SRF-CLEANFAILED-1 and SRF-AUDITCOPIED-1 wait
-for his answer. The sizes of the rows 499 to 545 are estimates of the development agent.
+**Found since, in no bundle yet** (156): SRF-AGENTREPLYSIZE-1, SRF-ANSIBLEROLENAME-1, SRF-APKDRAIN-1, SRF-APKLINEWORDS-1,
+SRF-APKMERGETOLD-1, SRF-APKMISMATCHWORDS-1, SRF-APKSKIPPEDSHOWN-1, SRF-APKSTALEROWS-1, SRF-APKV3CHARGE-1, SRF-APKVERSIONTEXT-1,
+SRF-ARTIFACTFILES-1, SRF-ATTESTHOST-1, SRF-AUDITCOLUMNS-1, SRF-AUTOCLAIMEVAL-1, SRF-BASTIONCERTLOG-1, SRF-BASTIONCONTACTROWS-1,
+SRF-BASTIONNOTES-1, SRF-BASTIONSIMILAR-1, SRF-BUILDKITPIN-1, SRF-BUILDRERUNTAGS-1, SRF-CACHEBUDGETS-1, SRF-CATALOGUECANON-1,
+SRF-CHARGEADMIN-1, SRF-CHARTFETCHDEPTH-1, SRF-CIRCUITREASON-1, SRF-COLLAPSEDSTATUS-1, SRF-COLLAPSETIMEOUT-1,
+SRF-COLLECTIONROLEDOC-1, SRF-COMMITWORD-1, SRF-COMPOSEMEM-1, SRF-CONANPINCHECK-1, SRF-CONANRATIOWORDS-1, SRF-CONDADEPTH-1,
+SRF-CONDANAMESBOUND-1, SRF-CONFIGKEYREADER-1, SRF-COPYREFUSALWORDS-1, SRF-COPYSHADOWSAY-1, SRF-COUNTTARGZ-1,
+SRF-DEBARCHIVECHOICE-1, SRF-DEBCONTENTSPAGE-1, SRF-DEBDESCRIBEBOUND-1, SRF-DEBEXPIREDOFF-1, SRF-DEBKEYCHECK-1,
+SRF-DEBMIRRORNOTE-1, SRF-DEBREMOTEFIELDS-1, SRF-DEBREMOVELOCK-1, SRF-DEBTESTWRONGKEY-1, SRF-DEBTEXTCONTROLS-1,
+SRF-DEBTRASHCOORD-1, SRF-DEBUNREADVER-1, SRF-DIGESTTOLD-1, SRF-DOCSIMAGESCAN-1, SRF-ENDPOINTPAGEADDR-1, SRF-EPOCHMEASURE-1,
+SRF-EXPIREDWALKS-1, SRF-EXPOSUREPATTERNCODE-1, SRF-FEEDSCRUB-1, SRF-FETCHOFFWARN-1, SRF-FINDBEFOREBOUND-1, SRF-FOLDSTRIP-1,
+SRF-FULLWORDS-1, SRF-GEMCOPYBUILDS-1, SRF-GEMREMOTESPELLING-1, SRF-GEMUNREADSPELLING-1, SRF-GENERIC502ROW-1,
+SRF-GENERICHEADREDIRECT-1, SRF-GOPUBLISHLINE-1, SRF-HEADHELD-1, SRF-HELMSETUPTIMEOUT-1, SRF-HFMOVEDREFS-1, SRF-HFMOVEDSHOWN-1,
+SRF-HFPATHSINFO-1, SRF-HFREFBIDI-1, SRF-IMAGEGOPROCS-1, SRF-ISSUERUSERINFO-1, SRF-JOBLIBFOREST-1, SRF-JOURNALREADERS-1,
+SRF-KEPTFINDLIMITS-1, SRF-KEYEXPIRYSOON-1, SRF-LEADREMOVED-1, SRF-LINKREPLACEDTEXT-1, SRF-LOADERBACKFAIL-1, SRF-LOGEVENTLINE-1,
+SRF-MALMETRICNAMES-1, SRF-MALSLOTSMEM-1, SRF-MALWARELIMITTEXT-1, SRF-MANUALLIMITS-1, SRF-MARKENDEVAL-1, SRF-MAVENPROCESSORS-1,
+SRF-MIRRORSTOREDGATE-1, SRF-NIGHTTRACE-1, SRF-NPMALLOWSCRIPTS-1, SRF-NPMPLAINTARUI-1, SRF-NUGETVULNPREPARE-1, SRF-NUPKGSIZE-1,
+SRF-OLDARTIFACTCONFIG-1, SRF-OLLAMAPATHWRITE-1, SRF-PACEWAITSHOWN-1, SRF-PATCHNULLLIMIT-1, SRF-PATHWORDS-1, SRF-PINREADERS-1,
+SRF-PUBHOOKS-1, SRF-PUBPINREMIND-1, SRF-PUBUNREAD-1, SRF-PUBYAMLFLOW-1, SRF-PYPIDEADLINE-1, SRF-RANGEBACKGROUND-1,
+SRF-RANGEOTHERREPLICA-1, SRF-RANGESTAGED-1, SRF-REMOTELEFTOVERKIT-1, SRF-RENDERSELECT-1, SRF-REPOIMAGEORDER-1,
+SRF-ROLLOUTSCANNER-1, SRF-ROWSINTX-1, SRF-RPMDISTRONAME-1, SRF-RPMROOTTEXT-1, SRF-RPMSHA224ROW-1, SRF-RPMSHADOWLEFTOUT-1,
+SRF-RPMUNLISTEDRULE-1, SRF-RSAANCHORMAX-1, SRF-SCANMISSINGCALL-1, SRF-SCANNERLINE-1, SRF-SCANSECONDREADAFTERLIMIT-1,
+SRF-SCANSPENTWORDS-1, SRF-SCANTIMEVALUE-1, SRF-SCOUTTOKEN-1, SRF-SCRUBMEMBERNAMES-1, SRF-SCRUBTOKEN-1, SRF-SERVEREADS-1,
+SRF-SHADOWEDWORDS-1, SRF-SIGFETCHLONGPATH-1, SRF-SIGHINTSAME-1, SRF-SIGRECHECK-1, SRF-SIGSTOREANCHORNAME-1, SRF-SIMILARTABS-1,
+SRF-SPECTYPES-1, SRF-SPECVALUESDRIFT-1, SRF-SPLITATTEMPT-1, SRF-TESTOFFERKEY-1, SRF-TESTSUMMARYWRAP-1, SRF-TFDOCSFILL-1,
+SRF-TFLOGINFOLD-1, SRF-TFNOPACE-1, SRF-TFPROVISIONERS-1, SRF-TOKENHASHDUP-1, SRF-TOKENTYPESEMPTY-1, SRF-TRASHFILESLINE-1,
+SRF-V2FEEDPAGES-1, SRF-VERIFIERNOTEDE-1, SRF-VIRTDELETEWORDS-1, SRF-VIRTUALDIGESTHELD-1, SRF-VULNCLAIM-1, SRF-WEBAUDIT-1,
+SRF-WRITECLASSFORMATS-1, SRF-WRITEWATCHRACE-1 and SRF-ZIPREADONCE-1. Each joins the bundle or the package whose files it
+changes. SRF-APKRESTORERACE-1 is read again before anything is built; SRF-GOSUMPROOFS-1 and SRF-SCRIPTRULE-1 are features, his
+to ask for. SRF-COPYDEPLOY-1, SRF-COPYCONFIRM-1 and SRF-RESTORECLAIM-1 are free to start, since SRF-COPYFIRSTPUBLISH-1 has
+landed; SRF-MAVENENTRIES-1 follows SRF-ENTRIESMEASURE-1; SRF-APICOPYUPSTREAM-1 with SRF-GATECLASSIFYAPI-1, SRF-FILESWALKON-1,
+SRF-SCANMEMPEAK-1 and SRF-GOCOPYRECORD-1 are with the deciding agent; SRF-SPARSECHECK-1 is decided first, and
+SRF-ZIPMEMBERKINDS-1 follows it; and SRF-CLEANFAILED-1 and SRF-AUDITCOPIED-1 wait for his answer. The sizes of the rows 499 to
+554 are estimates of the development agent.
 
 **The deciding round of 2026-12-26 is through.** Its 17 rows became packages with a frame, some of them one package together,
-and one test from a sample that was found; no question of it holds a package back. Ten of them landed with chain 41, and five
-land with chain 42. The others take the free slots in this order: SRF-ARRIVINGHOLD-1 and SRF-GOCOPYLOOKUP-1, which change files
-of GAP-6 and start once chain 42 is on `main`; and SRF-INSTALLSCRIPTS-1, which changes files of GAP-100 and starts once that has
-landed, then SRF-INSTALLSCRIPTS-2 to SRF-INSTALLSCRIPTS-6. The migration of a package gets its number at its landing. The 30
-headings of open gaps that nobody had triaged [were read on 2026-12-26](gaps-plan.md#the-30-headings-triaged-on-2026-12-26); no
-question for the owner came of them. GAP-53 is decided once SRF-FORMATCACHE-1 has landed.
+and one test from a sample that was found; no question of it holds a package back. Ten of them landed with chain 41 and five
+with chain 42, and SRF-GOCOPYLOOKUP-1 lands with chain 43. SRF-ARRIVINGHOLD-1 is in work. SRF-INSTALLSCRIPTS-1 changes files of
+GAP-100 and starts once that has landed, then SRF-INSTALLSCRIPTS-2 to SRF-INSTALLSCRIPTS-6. The migration of a package gets its
+number at its landing. The 30 headings of open gaps that nobody had triaged [were read on
+2026-12-26](gaps-plan.md#the-30-headings-triaged-on-2026-12-26); no question for the owner came of them. GAP-53 is decided once
+SRF-FORMATCACHE-1 has landed.
 
 **Eight remarks need no work.** The replaced list of a Conda package stays stored for seven days, which the channel protocol
 asks for (Q-CONDA-36). A failed build of a virtual Conda index is run again, which is the job's retry. Old release dates in the
@@ -651,8 +662,9 @@ that lets a client or a real package through that Quader refuses today comes fir
 after it the tiers of that plan. GAP-49 has landed, its part on H-4199 apart, which SRF-UPSTREAMPACE-1 took, and so has GAP-23.
 GAP-50, GAP-39, GAP-22a, GAP-51a and GAP-18b landed with chain 33. GAP-51c, GAP-21a and GAP-21c landed with chain 34. GAP-90,
 GAP-14, GAP-18a and GAP-13 landed with chain 35, GAP-21b and GAP-98 with chain 36, GAP-99 with chain 37, the parts GAP-4a and
-GAP-73a with chain 38, GAP-37, GAP-7, GAP-10, GAP-36 and GAP-41 with chain 39, and GAP-35, GAP-74, GAP-12 and the part GAP-67a
-with chain 40. The triage of 2026-12-26 added GAP-90 to GAP-97, and the owner's answers of that day GAP-98 to GAP-100.
+GAP-73a with chain 38, GAP-37, GAP-7, GAP-10, GAP-36 and GAP-41 with chain 39, GAP-35, GAP-74, GAP-12 and the part GAP-67a with
+chain 40, GAP-6 with chain 42, and GAP-24, GAP-25, GAP-15 and the part GAP-67b with chain 43. The triage of 2026-12-26 added
+GAP-90 to GAP-97, and the owner's answers of that day GAP-98 to GAP-100.
 
 ## The Low findings
 
@@ -841,9 +853,9 @@ left.
 What a builder reports as seen and not changed is reworked (rules.md rule 10); these stand at the end of the queue. Their sizes
 are estimates. A find whose option is a decision about security is read by one agent and decided by a second before it is built;
 the first of the table is such a find, decided on 2026-12-24; its frame stands in [follow-ups.md](security-fixes/follow-ups.md).
-What the frame below calls "He is told" is said to the owner with the chain that brings it. One hundred and sixty-five more have
-landed: SRF-ANSBOUNDS-1, SRF-TARLINK-1, SRF-CONDAZSTD-1 and SRF-CONDARELATIONS-1; SRF-PUBVERSION-1, which lets a pub remote take
-an old package whose pubspec writes its version with a leading zero (Q-PUB-60 of [pub.md](../../spec/formats/pub.md));
+What the frame below calls "He is told" is said to the owner with the chain that brings it. One hundred and sixty-eight more
+have landed: SRF-ANSBOUNDS-1, SRF-TARLINK-1, SRF-CONDAZSTD-1 and SRF-CONDARELATIONS-1; SRF-PUBVERSION-1, which lets a pub remote
+take an old package whose pubspec writes its version with a leading zero (Q-PUB-60 of [pub.md](../../spec/formats/pub.md));
 SRF-TARGLOBAL-1, with which roles of Ansible Galaxy can be installed through a remote (Q-ARCH-1599, Q-ANS-179; 98 of 98 real
 role archives are accepted); SRF-TARLOCAL-1 (Q-ARCH-1600, Q-GEMS-62): before one entry of a tar archive stands at most one PAX
 header, or the GNU long headers, the older Solaris header type is refused too, and a gem's outer tar holds no extension header.
@@ -1110,11 +1122,17 @@ member serves the file. SRF-BLOCKDELAY-1 with SRF-BLOCKMARKERLOST-1 (Q-LIM-10040
 refusal as the time a block begins, and a block whose marker did not reach Valkey is sent again with every flush until Valkey
 holds it. SRF-DEBVALIDUNTIL-1 (Q-DEB-23060 to Q-DEB-23062, H-5126): `deb.acceptExpiredReleases` lets a Debian remote with keys
 take releases past their `Valid-Until`, the signature still checked; the connection test states the date, and a mirror notes a
-suite whose release has expired and goes on with the others. Four rows left the queue without a package. SRF-RPMGAPTEXT-1 fell
-with H-4014, whose text it was to complete and which GAP-51c closed. SRF-PYPIENTRIES-1 was closed by SRF-PYENTRIES-1.
-SRF-GOVIRTCLAIM-1 was closed by SRF-COPYCLAIM-1, with whose case the tests of Go's virtual repositories run at the default of
-the automatic claims. SRF-NUGETVULN-1 was decided already: whoever reads a NuGet repository reads its vulnerability page
-(R-VULN-018, Q-VULN-301), and H-487 says what that tells. A row whose column "After" says "its decision" waits for one.
+suite whose release has expired and goes on with the others. SRF-WORKERCOPYHOST-1 (Q-ARCH-26810, H-5129 closed): a copy, a move
+and a restore that run as jobs decide on a worker of its own what the request would, with the worker's one format host, and a
+job's fetch names who asked for it in the list of the downloads from upstreams. SRF-GOCOPYLOOKUP-1 (Q-GO-16940, Q-GO-16941,
+ADR-926): a copied Go version that no checksum database verified carries a note in the preview and in the report, and the same
+copy again brings the record the source has gained. SRF-TARFIRSTHEADER-1, with GAP-24 (Q-MAL-32970): the malware check takes a
+file for a tar archive only when the checksum of its first header is right too. Four rows left the queue without a package.
+SRF-RPMGAPTEXT-1 fell with H-4014, whose text it was to complete and which GAP-51c closed. SRF-PYPIENTRIES-1 was closed by
+SRF-PYENTRIES-1. SRF-GOVIRTCLAIM-1 was closed by SRF-COPYCLAIM-1, with whose case the tests of Go's virtual repositories run at
+the default of the automatic claims. SRF-NUGETVULN-1 was decided already: whoever reads a NuGet repository reads its
+vulnerability page (R-VULN-018, Q-VULN-301), and H-487 says what that tells. A row whose column "After" says "its decision"
+waits for one.
 
 | Package | What its builder gets as the frame |
 |---|---|
@@ -1327,7 +1345,6 @@ the automatic claims. SRF-NUGETVULN-1 was decided already: whoever reads a NuGet
 | SRF-NIGHTTRACE-1 | CI. The sign-in is one to the run's own throwaway cluster. It is kept out of the trace. Seen again in the trace of chain 33's red journey (reported as SRF-TRACETOKEN-1): the kept trace also holds the token of that cluster's administrator. The cluster ends with its job. [e2e.md](../../developer/e2e.md) keeps tokens out of the artifacts on purpose, so the trace is brought under the same rule. |
 | SRF-ARTIFACTFILES-1 | CI. By their names, a rendered pooler configuration and a dry run's file may hold secrets of the throwaway cluster. They were not opened; the names decide. |
 | SRF-GOPUBLISHLINE-1 | The answer names every folder of the zip that is no part of the module, several kilobytes for a real one. A count and the first names say the same. |
-| SRF-GOCOPYLOOKUP-1 | Decided by the deciding agent on 2026-12-26. The copy is done and says what it means for the module's checksum lookups, in the preview too; a second copy brings the record the source has gained since. A refusal was weighed and not taken: it would end the promotion of private modules out of a remote without a checksum database (Q-GO-42). No migration; one line in the copy dialog. |
 | SRF-COPYSHADOWSAY-1 | The event `repository.remote_package_shadowed` is written, and the person who copies is told nothing; nor is somebody with the right to manage whose upload makes the name the repository's own. One change for the copy dialog and the upload dialogs. A UI change: rendered and looked at. |
 | SRF-RESTORECLAIM-1 | Read while SRF-COPYFIRSTPUBLISH-1 was decided: a restore never asks for the automatic claim. Whether it should is a question to R-STOR-023; the builder answers it there, with a test. |
 | SRF-VIRTDELETEWORDS-1 | The confirmation says "this repository's claims"; a virtual repository has none, the claims are its members'. A UI change: rendered and looked at. |
@@ -1438,9 +1455,8 @@ the automatic claims. SRF-NUGETVULN-1 was decided already: whoever reads a NuGet
 | SRF-BASTIONCONTACTROWS-1 | Since GAP-7 only contacts from the listed networks count as deployments. Every contact is still stored, so whoever holds the token can write over the contact of a replica by its name, and move the base URL that is remembered for 24 hours. The same rule is applied there (Q-BAS-15531). |
 | SRF-COLLAPSEDSTATUS-1 | Read, not run; older than chain 38. A request that finds the file stored when it looks a second time is served from the store and charged as such, and its header says `uri-miss`, although nothing was forwarded. |
 | SRF-TOKENHASHDUP-1 | `auth.PresentedTokenSHA256` and `internal/app/wire_xet.go` do again what `caller.TokenHash` does since GAP-10. The comment of `internal/bastion/iface/downloadgrant.go` that calls the signature of a download grant one HMAC is corrected with it: it is two since Q-EP-11780. |
-| SRF-BASTIONSIMILAR-1 | GAP-67a gave every search of the main installation the similar names; the searches a Bastion answers by itself were left as they are. It follows part b of GAP-67, which changes the rule once more. |
-| SRF-TARFIRSTHEADER-1 | The malware check decides by a file's first bytes whether it walks it as a tar archive. The builder first shows by a test what a wrong guess costs today. Since SRF-SCANBROKENINNER-1 a wrong guess at a file inside an artifact costs nothing any more; it is left for the artifact itself, which then reads "Not checkable". It goes with GAP-24, which changes the same walk. |
-| SRF-SPARSECHECK-1 | To be decided first. Some are not checkable today, also where what passes the bound is harmless test data (seen again in SRF-SCANBROKENINNER-1's measurement). It is a bound (R-MAL-008), and the limits are the owner's (Q-MAL-10): what can be done within them is read first, and a wider one is his to choose. |
+| SRF-BASTIONSIMILAR-1 | GAP-67a gave every search of the main installation the similar names; the searches a Bastion answers by itself were left as they are. It takes the rule as GAP-67b left it: a word one edit away, or with two letters swapped, is similar too ([Q-API-13410](../../spec/api-and-ui.md#q-api-13410--a-word-one-edit-away-is-found-by-an-edit-distance-beside-the-trigrams)). |
+| SRF-SPARSECHECK-1 | To be decided first. Some are not checkable today, also where what passes the bound is harmless test data (seen again in SRF-SCANBROKENINNER-1's measurement). It is a bound (R-MAL-008), and the limits are the owner's (Q-MAL-10): what can be done within them is read first, and a wider one is his to choose. SRF-ZIPMEMBERKINDS-1 waits for the answer. |
 | SRF-AUTOCLAIMEVAL-1 | A claim somebody sets queues the evaluation, one that a first publish sets does not. A test shows the state first. Not beside SRF-MARKENDEVAL-1, which queues the same evaluation. It joins the bundle CLAIMS or GAP-91, whose statements it changes. |
 | SRF-CLEANFAILED-1 | A question for the owner (Q-MAL-15, [open.md](../open.md#4--waiting-for-the-owner)); nothing is built before his answer. It is another case than SRF-FAILEDOVERINFECTED-1's. |
 | SRF-AUDITCOPIED-1 | A question for the owner, who decided the rule of the audits (Q-VULN-301, [open.md](../open.md#4--waiting-for-the-owner)). SRF-COPYFINDINGS-1, landed with chain 41, changed the findings and left the audits as they are. |
@@ -1464,12 +1480,20 @@ the automatic claims. SRF-NUGETVULN-1 was decided already: whoever reads a NuGet
 | SRF-KEPTFINDLIMITS-1 | Only files that are "Not checkable" are queued again. A find whose later check met a limit waits for its cycle or for "Scan everything again". It needs the limits' fingerprint beside the later check, so a migration. Not beside SRF-SCANTIMEVALUE-1, which changes that fingerprint. |
 | SRF-DIGESTTOLD-1 | The malware check notices it (`digest_mismatch`) and says so at the file alone. It is read first whether the storage's own check tells it already. |
 | SRF-MARKENDEVAL-1 | Where the mark of an upstream's version ends, nothing queues the evaluation: under a claim its findings resolve only at the next change of an advisory or at a rescan. The name is queued where the mark ends. With it: `evaluate.Service.InScope`, which only tests call, is removed or gets its caller; and the settings' sentence "Checked unless a name claim marks the package as internal", slightly too broad since that package, is worded anew. |
-| SRF-FILESWALKON-1 | To be decided first. The files address stops at the refusal of the first member that holds the path, by [Q-STOR-795](../../spec/storage.md#q-stor-795--a-files-read-of-a-virtual-repository-serves-the-file-a-member-stores); Go's own address goes on to the next, and since SRF-VIRTUALCACHE502-1 so does every format's address when a member's check of a stored file fails. Which of the two holds for the files address too is a decision of its own. |
+| SRF-FILESWALKON-1 | Being decided by the deciding agent since 2026-12-27. The files address stops at the refusal of the first member that holds the path, by [Q-STOR-795](../../spec/storage.md#q-stor-795--a-files-read-of-a-virtual-repository-serves-the-file-a-member-stores); Go's own address goes on to the next, and since SRF-VIRTUALCACHE502-1 so does every format's address when a member's check of a stored file fails. Which of the two holds for the files address too is a decision of its own. |
 | SRF-DEBEXPIREDOFF-1 | Today a stored release past its date stays served by the remote itself after the setting is switched off; a mirror and a virtual repository read the date at each use and stop at once. It changes a sentence of [Q-DEB-23060](../../spec/formats/debian.md#q-deb-23060--a-remote-of-an-archive-takes-releases-past-their-valid-until-by-a-setting-of-its-own), so it is read first whether a stored release whose date passes while it is stored is treated the same way. |
 | SRF-DEBKEYCHECK-1 | (1) A refusal that is not about the signature gives an empty reason, and only a log line at the level Info names it. (2) The check passes the directory's name as the suite, so for a repository without suites the name is compared with the wrong thing. A test shows each first. With it: `docs/security/deb-virtual.md` still says that `member_expired` is not verified end to end; the sentence is read against the test of the area `debvirtual`. |
 | SRF-DEBMIRRORNOTE-1 | The mirror notes `release_expired` and goes on with its other suites; no page shows the note. The other notes of a mirror's pass are read with it. A UI change, rendered and looked at. |
-| SRF-WORKERCOPYHOST-1 | The deciding agent frames it: which replica gets a format host, with which engines and checks, or where the job runs; the worker's network policy and its privileges are part of the answer. Live wherever Quader's chart runs the worker on its own: a copy or a move of more than `storage.delete.max_sync_items` items is accepted and then fails, and nothing is copied or moved ([H-5129](../../spec/storage.md#h-5129--a-large-copy-or-move-does-nothing-where-the-worker-is-a-replica-of-its-own)). Until it lands, what GAP-6 charges for such a copy has no effect there. Read only, and looked at with it: a copy in the request on the role `api` that has to fetch from the upstream probably fails the same way. |
 | SRF-CHARGEADMIN-1 | `downloadCharge` still judges by the token's scope, against Q-LIM-18: an administrator is one at the instance whatever a token carries. It takes the answer the copy's charge takes since GAP-6. |
+| SRF-APICOPYUPSTREAM-1 | To be decided first. On a replica of the role `api` alone a small copy that has to fetch from the upstream is refused, and so is a restore; whether a name shadows a remote's stays undetermined there. A large copy does it since SRF-WORKERCOPYHOST-1, as a job on the worker ([Q-ARCH-26810](../../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)). The deciding agent recommends that such a copy runs as its job too. |
+| SRF-GATECLASSIFYAPI-1 | The gate's preview, the assessment of a virtual repository's members and the downloads of the web interface judge every file there as an artifact. It refuses too much and lets nothing through. |
+| SRF-ATTESTHOST-1 | Where signing runs it builds a host of its own, before the worker's exists. Since SRF-WORKERCOPYHOST-1 every other job of a worker asks the one host the worker has ([Q-ARCH-26810](../../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)); the signing could ask the same seam. |
+| SRF-SCANMEMPEAK-1 | To be decided first. The highest use the builders measured comes near the limit the chart sets for the container ([Q-MAL-32960](../../spec/malware-scanning.md#q-mal-32960--a-compressed-file-and-a-zip-below-the-third-level-are-opened)). Either the chart's limit rises, or the walk may hold less at once, or a further measurement shows that the margin is enough. A pod that is ended for its memory costs the checks that ran in it, which begin again. With it: SRF-MALSLOTSMEM-1, whose texts name the same memory. |
+| SRF-APKMISMATCHWORDS-1 | The sentence for `apk_identity_mismatch` speaks of the index's checksum, also where the package's files differ from the package's own list or the list cannot be read. The server's answer names the reason already. A UI change, rendered and looked at. |
+| SRF-APKSTALEROWS-1 | Until a stored index is read again after the change, its rows still vouch for a package that is asked for first. A test shows it first; the package writes the gap's heading or closes it. The index itself is fetched again at its next request since GAP-15 ([Q-APK-22661](../../spec/formats/alpine.md#q-apk-22661--a-stored-index-the-new-keys-do-not-verify-is-fetched-again-before-the-answer)). |
+| SRF-GOCOPYRECORD-1 | To be decided first: what a record that a copy brings is worth in the target. |
+| SRF-SIMILARTABS-1 | The tabs Repositories, Packages, Projects and Documentation carry no mark "Similar name"; the tab Files and every suggestion do ([Q-UI-13410](../../spec/api-and-ui.md#q-ui-13410--every-suggestion-that-only-resembles-the-text-says-similar-name)). A UI change, rendered and looked at. |
+| SRF-ZIPMEMBERKINDS-1 | GAP-25 opens of a zip's members those the scanner's engine cannot read; the others go to it as they are, and what lies under a compressed file or an archive among them can stay unread ([H-2540](../../security/malware-scanning.md#h-2540--a-zstd-stream-or-an-ar-archive-in-an-archive-clamav-opens-inside-a-zip-or-in-a-7z-is-read-by-nothing)). Opening every kind today would refuse real packages for their test data, which passes a bound of the walk. Once SRF-SPARSECHECK-1 has decided how the holes of a sparse file count, the survey of real archives is run again and decides. 7z and brotli stay in the gap: both need a module Quader does not have. |
 
 Left as they are: the avatar removal without the role-holder guard (cosmetic, SR-001's builder); the links and memberships of
 the local administrator from before the fix, which have no effect any more; what H-3060 keeps (SRF-MALWARE-1); a decision on one
@@ -1564,7 +1588,7 @@ Seven gaps stood in this paragraph until the triage of 2026-12-26 gave each [a
 package](gaps-plan.md#the-30-headings-triaged-on-2026-12-26): H-4871, H-4969, H-5033, H-5010, H-4955, H-5015 and the list of
 H-5025.
 
-Seen with chains 32 to 42 and with the decisions of those days, not checked further and in no row yet:
+Seen with chains 32 to 43 and with the decisions of those days, not checked further and in no row yet:
 
 - a handler's error that ends a replay, which does not pass the scrubbed output (not traced; SRF-JOURNALSCRUBNAME-1);
 - `IsAttachment`, which never looks at the bytes of a configuration; the types of its layers bound it (read;
@@ -1649,7 +1673,12 @@ Seen with chains 32 to 42 and with the decisions of those days, not checked furt
   (SRF-VIRTUALCACHE502-1);
 - a real Valkey that fails at exactly the flush that sets a block, which a unit test's store stood for (SRF-BLOCKMARKERLOST-1);
 - a real Debian archive and a real apt client, which ran for no expired release (SRF-DEBVALIDUNTIL-1);
-- the charge of the archives Conan fetches on the way of a large copy (read; GAP-6).
+- the charge of the archives Conan fetches on the way of a large copy (read; GAP-6);
+- a large copy on a worker of its own out of a source with a signature gate, and what Conan fetches there, which were read only
+  (SRF-WORKERCOPYHOST-1);
+- a real Alpine client, and the ten seconds after a change of an Alpine remote's keys with two replicas, which are derived
+  (GAP-15);
+- the note of a copied Go version in an installation that uses two checksum databases (read; SRF-GOCOPYLOOKUP-1).
 
 What the landed builders leave to packages still in the queue; each goes into that package's brief:
 
@@ -1680,13 +1709,15 @@ What the landed builders leave to packages still in the queue; each goes into th
 - **A package that adds a remote format whose upstream redirects:** the fact `RedirectsHeldToHosts` of the format's contract
   holds a remote's redirects to the upstream's host and its further hosts, before the foreign host is asked (Q-VSX-9661). It is
   declared where a format's upstream allows it.
-- **GAP-67b, and every package that adds a search:** the kinds that are read row by row compare the text with each name by
-  `internal/textfold` (Q-API-7500); a search that cannot read every row looks through the vocabulary `search_words` (Q-API-500,
-  Q-ANS-20240). A name that is only similar is never taken by Enter alone.
+- **Every package that adds a search:** the kinds that are read row by row compare the text with each name by
+  `internal/textfold` (Q-API-7500), whose `Near` holds the words one edit away since GAP-67b (Q-API-13410); a search that cannot
+  read every row looks through the vocabulary `search_words` (Q-API-500, Q-ANS-20240). A name that is only similar is never
+  taken by Enter alone.
 - **A package that changes `quader admin post-restore` or the switch of the download links:** the command switches the links off
   unless it found every copy (Q-STOR-9110).
-- **GAP-24, GAP-25 and every package that changes the walk of the malware check:** a new member is walked as a file; a decoder's
-  error counts as broken content, and a memory bound and a valid form that is not read have marks of their own (Q-MAL-26930).
+- **Every package that changes the walk of the malware check:** a new member is walked as a file; a decoder's error counts as
+  broken content, and a memory bound and a valid form that is not read have marks of their own (Q-MAL-26930). A new decoder
+  counts the memory it may hold among the streams open inside one another (Q-MAL-32960).
 - **A package that writes a malware verdict:** the store alone decides whether a find stays (`malware.State.KeepsFind`,
   Q-MAL-26970); a job only hands over what its check answered.
 - **A package that asks whether a version is matched against public advisories:** `ClaimRule.Claim` of
@@ -1702,7 +1733,12 @@ What the landed builders leave to packages still in the queue; each goes into th
 - **A package that reads a blob without checking its bytes:** the verified copies come first (`readOrder` of `internal/blob`,
   Q-STOR-15180).
 - **A package whose job asks an upstream for somebody:** `httplimit.CallerOfJob` and `BeginRead` charge the subject the job
-  carries (Q-STOR-15190); a replica of the role `worker` alone builds no format host (H-5129).
+  carries (Q-STOR-15190); a worker's jobs ask the one format host the worker has, which is built at the first question
+  (Q-ARCH-26810).
+- **A package that needs a remote's document as it was after a given time:** `RemoteFetcher.MetadataSince` asks the upstream
+  again only where the stored one is older (ADR-925).
+- **A package that has something to say of a copied version without refusing it:** the format's copier says a note by
+  `CopyEvent.Say`, with a code of the API's closed list (ADR-926).
 - **A package that decides a Debian file by its name:** `fileForm` and `isBinaryPackage` of `internal/formats/deb/paths.go` read
   the architecture and the extension whatever their case since GAP-41 (Q-DEB-11860). Since SRF-DEBNAMEFORM-1 the name does not
   decide alone: `FileSubject` of `internal/servefacts` carries the package the index or the stored file names, and
@@ -1748,7 +1784,7 @@ What the landed builders leave to packages still in the queue; each goes into th
   SRF-DECODE-2 built.
 - **A test that bounds bytes or time** is run once as `make test` runs it, with the race detector and coverage: a bound
   SRF-NUGET-1's builder had measured without the race detector failed the lander's gate.
-- **A package that adds a section to `docs/developer/test-cost.md`:** the last one is section 360 (GAP-6).
+- **A package that adds a section to `docs/developer/test-cost.md`:** the last one is section 366 (GAP-67b).
 - **Every package that reads an upstream's document in `PrepareFill`:** it charges through the meter (`workmem.NewMeter`, `Add`,
   `Release`); since SRF-MEM-1 a fill's flight holds a ticket (`MemoryGuard.Flight`), so the charge counts. `rpmfile.Read`
   already uses the meter.
