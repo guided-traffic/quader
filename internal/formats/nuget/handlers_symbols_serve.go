@@ -331,11 +331,15 @@ func (f *Format) remoteSymbols(ctx context.Context, rq *formats.Request, w http.
 // virtualSymbols serves a key through a virtual repository (R-NUGET-022): the local members in resolution order from their
 // indexed symbol packages, then the remote members' caches and upstreams through the walk of R-REPO-019 step 6, which the
 // plan of the key's routing name leads, so that a claim or a pin rule keeps a protected assembly name from every remote
-// member.
+// member. The key names no package, so the plan decides a member's read anywhere in it: a local member's file is decided on its
+// version (localSymbol), which a caller whose grants name packages may read. A remote's file belongs to no package, and the walk
+// decides the read and the fill at its path (R-NUGET-013).
 func (f *Format) virtualSymbols(ctx context.Context, rq *formats.Request, w http.ResponseWriter, key string, sums symbolChecksums) error {
 	p := formats.Path{Path: SymbolCachePath(key, sums)}
 	info := f.Classify(p)
-	plan, err := rq.Host.Resolver().Plan(ctx, rq, p, info)
+	anywhere := info
+	anywhere.NameFiltered = true
+	plan, err := rq.Host.Resolver().Plan(ctx, rq, p, anywhere)
 	if err != nil {
 		return err
 	}

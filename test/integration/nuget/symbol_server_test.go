@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -240,7 +241,8 @@ func (s *symbolUpstream) wrap(next http.Handler) http.Handler {
 // request's checksums and keeps the file, so the second request is served from its cache; a key the symbol server does not have is
 // asked once within the not-found period; a request without checksums that the symbol server refuses is the debugger's 404. Through a
 // virtual repository the remote member's cached file is served and named, a key whose name a local member claims never reaches the
-// symbol server, nor does one a global claim covers when the remote is addressed directly, and a key the local member holds is served from it first.
+// symbol server, nor does one a global claim covers when the remote is addressed directly, and a key the local member holds is served from it
+// first, also to a caller whose grants name the file's package alone (R-NUGET-013).
 func TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers(t *testing.T) {
 	up := &symbolUpstream{pdb: pdbIn(t, symbolTestdata(t, "Acme.Symbols.1.0.0.snupkg"))}
 	e := newRemoteEnv(t, remoteOptions{Valkey: true, Wrap: up.wrap})
@@ -249,6 +251,15 @@ func TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers(t
 	e.mixedVirtual("nuget-symall", `{}`, rLocal, "nuget-sym")
 	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, 'contoso.*', 'manual', 'members' FROM repositories WHERE key = $1`, rLocal)
 	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, 'fabrikam.*', 'manual', 'global' FROM repositories WHERE key = $1`, rLocal)
+	// Two callers whose grants name one package each, on the virtual repository and its members.
+	one := e.st.User("one")
+	e.st.Policy("symbols-one", []string{"read"}, []string{"nuget-symall", "nuget-sym", rLocal}, one)
+	narrow := func(id string) string {
+		return e.st.Token(one, scope.Scope{Repositories: []scope.Grant{{
+			Repositories: []string{"it/nuget-symall", "it/nuget-sym", "it/" + rLocal}, Packages: scope.Patterns{Include: []string{id}}, Actions: []string{"read"},
+		}}})
+	}
+	ofPackage, ofAnother := narrow("acme.symbols"), narrow("acme.other")
 	a := e.start(1)[0]
 	get := func(repo, key string, hdr ...string) testenv.Answer {
 		return e.st.Do(a, "GET", "/api/nuget/it/"+repo+"/v3/symbols/"+key, e.tokAdmin, nil, hdr...)
@@ -293,5 +304,15 @@ func TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers(t
 	ans = step("through the virtual repository, from the local member", "nuget-symall", symKey, []string{"SymbolChecksum", symChecksum}, 200, 3)
 	if got := ans.Header.Get("Quader-Resolved-From"); got != rLocal || !bytes.Equal(ans.Body, up.pdb) {
 		t.Errorf("resolved from %q, %d bytes", got, len(ans.Body))
+	}
+	// A caller who may read the package of the file gets it, as from the local member; one who may read another package gets none, and the
+	// symbol server is not asked for them.
+	for tok, want := range map[string]int{ofPackage: 200, ofAnother: 404} {
+		for _, repo := range []string{rLocal, "nuget-symall"} {
+			got := e.st.Do(a, "GET", "/api/nuget/it/"+repo+"/v3/symbols/"+symKey, tok, nil, "SymbolChecksum", symChecksum)
+			if got.Status != want || up.asked.Load() != 3 {
+				t.Errorf("%s for a reader of one package: %d after %d requests to the symbol server, want %d after 3: %s", repo, got.Status, up.asked.Load(), want, got.Body)
+			}
+		}
 	}
 }

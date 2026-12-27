@@ -2129,7 +2129,8 @@ Priority: **P1** · Covers: PKG-NUGET-031, PKG-NUGET-032
 - Symbol packages cannot be pushed into a remote repository (405).
 - A virtual repository answers symbol requests from its members in tier order: local symbol
   files first, then remote caches, then remote upstreams, and names the member that answered in `Quader-Resolved-From`
-  (R-REPO-019). On an endpoint with `exposure: rules` its remote members' symbol files are not found
+  (R-REPO-019). A local member's file is decided on its version (R-NUGET-013), so a caller who may read its package alone gets it as from the
+  member itself; a remote's stays decided at its path. On an endpoint with `exposure: rules` its remote members' symbol files are not found
   ([Q-NUGET-177](#q-nuget-177--a-symbol-file-is-exposed-by-its-version-and-a-remotes-not-at-all-on-an-endpoint-with-rules)).
 
 Acceptance criteria:
