@@ -12,14 +12,23 @@ import (
 	"github.com/guided-traffic/quader/internal/uploads"
 )
 
-// readingStager stages nothing and reads the body as a staged fill does: what breaks it ends the fill.
-type readingStager struct{ partStager }
+// readingStager stages nothing and reads the body as a staged fill does: what breaks it ends the fill. It closes read once it has the
+// first sent bytes. A read returns only after the fetch has written its bytes to the client and has timed that write.
+type readingStager struct {
+	partStager
+	sent int64
+	read chan struct{}
+}
 
 func (readingStager) FindStages(context.Context, int64, string) ([]uploads.Stage, error) {
 	return nil, nil
 }
 
-func (readingStager) StageFill(_ context.Context, _ int64, body io.Reader, _ uploads.FillOptions) (*uploads.Fill, error) {
+func (s readingStager) StageFill(_ context.Context, _ int64, body io.Reader, _ uploads.FillOptions) (*uploads.Fill, error) {
+	if _, err := io.CopyN(io.Discard, body, s.sent); err != nil {
+		return nil, err
+	}
+	close(s.read)
 	_, err := io.Copy(io.Discard, body)
 	return nil, err
 }
@@ -52,15 +61,20 @@ func TestR_REPO_025_ATransferItsOwnClientSlowedIsNoFailureOfTheUpstream(t *testi
 		t.Run("R-REPO-025 "+c.name, func(t *testing.T) {
 			clk := newFakeClock()
 			cw := standingClient{&clientWriter{header: http.Header{}}, clk, c.stands}
-			w := newLargeWorld(t, func(rw http.ResponseWriter, _ *http.Request) {
+			read := make(chan struct{})
+			w := newLargeWorld(t, func(rw http.ResponseWriter, up *http.Request) {
 				rw.Header().Set("Content-Length", strconv.Itoa(size))
 				_, _ = rw.Write(bodyOf(sent))
 				rw.(http.Flusher).Flush()
-				waitFor(t, func() bool { n, _ := cw.got(); return n > 0 })
+				// The upstream's time begins when no write to the client is being timed any more and none can follow.
+				select {
+				case <-read:
+				case <-up.Context().Done():
+				}
 				clk.advance(c.sends)
 				panic(http.ErrAbortHandler)
 			})
-			w.e.o.Now, w.e.o.Stager = clk.now, readingStager{partStager{part: withheldTail}}
+			w.e.o.Now, w.e.o.Stager = clk.now, readingStager{partStager{part: withheldTail}, sent, read}
 			rq := w.artifact("file")
 			r := httptest.NewRequest(http.MethodGet, "/file", nil)
 			rq.Arriving = arrivingAnswer(r)
@@ -71,8 +85,8 @@ func TestR_REPO_025_ATransferItsOwnClientSlowedIsNoFailureOfTheUpstream(t *testi
 				_ = w.e.fetchArtifact(context.Background(), rq, cw, r, false)
 			}()
 			w.e.bg.Wait()
-			if n, _ := cw.got(); !cut || n == 0 || n > sent-withheldTail {
-				t.Fatalf("the client has %d bytes, cut %v; want it cut after what the stage was sent before the withheld tail", n, cut)
+			if n, _ := cw.got(); !cut || n != sent-withheldTail {
+				t.Fatalf("the client has %d bytes, cut %v; want it cut after the %d before the withheld tail", n, cut, sent-withheldTail)
 			}
 			// The reads of the entry and of the address open two transactions, a failure that counts two more.
 			if n := w.runner.n.Load() - before; n != map[bool]int64{true: 4, false: 2}[c.counted] {
