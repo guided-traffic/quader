@@ -361,7 +361,7 @@ type nameServers struct {
 	asked  []string
 }
 
-func (n *nameServers) ServesName(_ context.Context, _ virtual.Caller, x virtual.Exposure, name string) (virtual.ProbeResult, error) {
+func (n *nameServers) ServesName(_ context.Context, _ virtual.Caller, x virtual.Exposure, name string, _ time.Time) (virtual.ProbeResult, error) {
 	n.mu.Lock()
 	n.asked = append(n.asked, x.Virtual.Name.String()+" "+x.Remote.Name.String()+" "+name)
 	n.mu.Unlock()

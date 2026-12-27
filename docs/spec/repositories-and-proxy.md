@@ -2123,8 +2123,8 @@ sequenceDiagram
   C->>S: PATCH virtual.members
   S->>S: write, compare the routing before and after (one transaction)
   S-->>S: questions to remote members: roll back
-  S->>G: stored documents first, then at most 50 probes
-  G-->>S: served, not served, unchecked
+  S->>G: what is stored first, then at most 50 probes, 10 s in all
+  G-->>S: served, not served, unchecked, late
   S->>S: write again; names that shadow?
   S-->>C: 409 shadowing_unconfirmed (names), nothing stored
   C->>S: PATCH again with confirmShadowing=<confirmation>
@@ -2146,13 +2146,22 @@ sequenceDiagram
   configuration change and the exposure set of a first publish decide on what serves the names once the row is gone, so a name the
   deletion leaves to another member is asked at the delete or checked at its publish, never left to the job's end. The auto claim of
   such a publish counts them as gone too (R-REPO-023), so the name stays claimed when the row goes.
-- Whether a remote member serves a name follows "Whether R serves n", outside every transaction, with two bounds per change: the
-  stored state of at most 10,000 (remote member, name) pairs, then at most 50 probes, 8 at once. A name beyond a bound, an
-  undetermined probe and a replica without the remote engine (role `api`) are **unchecked**. Each question is asked once per change;
+- Whether a remote member serves a name follows "Whether R serves n", outside every transaction, with three bounds per change
+  ([Q-REPO-45760](#q-repo-45760--the-asking-of-a-configuration-change-ends-at-one-bound-and-what-is-late-is-confirmed-unchecked)):
+
+  | Bound | Value | What it leaves |
+  |---|---|---|
+  | Reads of what Quader stores | 10,000 (remote member, name) pairs: a stored document, or the index a `NameServer` answers from | unchecked |
+  | Probes, 8 at once | 50: one per name of a format with a package document, one per pair (V, R) whose index R has not read, waited for once for all its names | unchecked |
+  | Time of the asking, from the first question, over all runs of the write | 10 s, at most half of what `api.handler_timeout` leaves the request | unchecked and **late** |
+
+  An undetermined probe and a replica without the remote engine (role `api`) are unchecked too. A remote member's silence never fails
+  the change, and a probe the bound ends counts toward no circuit. Each question is asked once per change;
   the write runs again with the answers, at most three times, and a name another write adds meanwhile is unchecked in the last
   run, never a refusal of the change.
 - A change with names that shadow or are unchecked answers `409 shadowing_unconfirmed`, stores nothing, and lists them in
-  `shadowed` and `unchecked` (every name, each list sorted) and `confirmation`, the SHA-256 of the two lists. Sent again with
+  `shadowed` and `unchecked` (every name, each list sorted), `uncheckedLate`, how many of the unchecked names are late, and
+  `confirmation`, the SHA-256 of the two lists. Sent again with
   `confirmShadowing=<confirmation>` it is stored, and each name records `repository.remote_package_shadowed` in its transaction, with the
   pairs and `change`, the repository whose configuration or claims changed, or the well-known repository switched on. The decision is
   the caller's, who may make the change: `repositories:write-config`, which a project's Owner holds there
@@ -2161,7 +2170,8 @@ sequenceDiagram
 - A confirmation covers exactly the names its answer listed. Where the set differs when the change is sent again (the routing
   changed, or a remote member that could not be asked answered), the resend answers 409 again with the new set and its
   confirmation, and nothing is stored. The dialog of the screens lists every name of both lists, each in a bounded box that
-  scrolls (R-UI-215), with the count in its heading. The answer's `detail` and the dialog say what answers for the names instead,
+  scrolls (R-UI-215), with the count in its heading; where names are late it adds "A remote repository did not answer in time. Cancel and
+  try again in a moment: these names may be checked then." The answer's `detail` and the dialog say what answers for the names instead,
   by the cause: local packages in place of what serves them (a configuration change), the switched-on registry beside the local
   packages (R-UI-187, its button **Switch on**), or the virtual repositories' other members where the claim kept the names (a
   claim removed or narrowed; the delete of its repository, the button **Delete repository**). No screen removes a claim: the API
@@ -11160,7 +11170,8 @@ Debian's first upload met the same.
 | (b) Enqueue the fill when a remote joins a virtual repository | No wait in a publish | A new hook of the repository service; a push right after the creation still meets an unread index; Debian's scope is the virtual repository's settings and moves with them |
 | (c) Both | The index is often read before the first push | The costs of (b) for what (a) decides alone |
 
-**Choice:** (a). Code: `ServesName` of [name_servers.go](../../internal/formathost/name_servers.go).
+**Choice:** (a). Code: `ServesName` of [name_servers.go](../../internal/formathost/name_servers.go). A configuration change waits within
+the bound of its own check instead ([Q-REPO-45760](#q-repo-45760--the-asking-of-a-configuration-change-ends-at-one-bound-and-what-is-late-is-confirmed-unchecked)).
 
 ### Q-REPO-271 · A format with a job-built index serves one stored merged index per suite, outside the merged-metadata cache
 
@@ -13191,6 +13202,38 @@ in the spec:** R-REPO-048 "Configuration changes", H-10; the API's `confirmShado
 (`shadowSwitchOn` of [upstream_ops.go](../../internal/repository/upstream_ops.go), `claimsBaseline` of
 [claims.go](../../internal/repository/claims.go)), [virtual/shadow_config.go](../../internal/virtual/shadow_config.go); the dialog
 `shadowing-dialog.ts` of the repository screens and of **Upstream registries**.
+
+### Q-REPO-45760 · The asking of a configuration change ends at one bound, and what is late is confirmed unchecked
+
+Status: **Decided by the development agent** on 2026-12-27 (package SRF-MEMBERPROBEWAIT-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: the check of Q-REPO-502 bounded how many questions a change asks and not how long the asking takes. R-REPO-048 calls a name
+that could not be asked unchecked, and the caller confirms it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The asking stays before the save, under one bound for the whole change; a name without an answer by then is unchecked (chosen) | What R-REPO-048 says of an undetermined probe; the caller decides before anything is replaced; no new state, no new screen | A silent upstream costs the save up to 10 s, and again when it is confirmed |
+| (b) Save at once, ask in a job, show the result on the repository | The save never waits | The packages are replaced before anyone reads the result (option (c) of Q-REPO-502) |
+| (c) Read only what Quader stores | No wait | A new remote stores nothing: every name would pass unasked, or every save would ask for a confirmation |
+
+| The bound | For | Against |
+|---|---|---|
+| 10 s, at most half of what the request has left (chosen) | The wait Q-REPO-270 gives one fill of an index; the rest is the write's | A large index over a slow link is late once; its fill goes on, and the next save finds it read |
+| 3 s | A faster answer | Shorter than an ordinary first read of an index |
+| Nine tenths of the request's time | The most answers | Little left for the write itself |
+
+**Choice:** (a) with 10 s. A late name is asked about, not refused: an upstream's silence must not decide in the caller's place. The
+bound ends a probe by a cancel, not a deadline, because the engine counts a cancelled request toward no circuit: the check's impatience
+must not open a remote's circuit for its readers. A format with a `NameServer` answers a name from the index Quader holds, so such a
+question counts as a stored read, and only an unread index as a probe, waited for once for all its names.
+
+**Applied in the spec:** R-REPO-048 "Configuration changes". Code: `WithShadowing` and `shadowAskEnd` of
+[repository/shadowing.go](../../internal/repository/shadowing.go), `ShadowAnswers` of
+[virtual/shadow_config.go](../../internal/virtual/shadow_config.go), `ServesName` of
+[name_servers.go](../../internal/formathost/name_servers.go). Tests: `TestR_REPO_048_TheAskingOfAConfigurationChangeEndsAtItsBound`,
+`TestR_REPO_048_AReadIndexAnswersEveryNameOfAConfigurationChange`, `TestR_REPO_048_OneBoundForTheAskingOfAConfigurationChange` (unit),
+`TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent` (integration `virtual`), `TestProbe` (integration `proxy`).
 
 ### Q-REPO-503 · Every writer gives an upstream secret again where it would go somewhere new
 
@@ -17092,7 +17135,8 @@ remains, live with the MVP:
   change that lets a local member serve names in front of a remote member or another repository's claim answers 409 with those names
   until the caller confirms it, and each confirmed name is audited; so do switching on a well-known repository, removing or
   narrowing a claim, and deleting the repository that holds it ([Q-REPO-530](#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first)).
-  What stays: names beyond the bound of 50 probes, and every name on a replica without the remote engine, are confirmed unchecked; a
+  What stays: names beyond the bound of 50 probes, names no remote member answered within the check's time, and every name on a
+  replica without the remote engine, are confirmed unchecked; a
   removed prefix claim, or the claims of a deleted repository, list only the names another local member holds, so a name under them
   that nobody else holds (an `@acme/` name not yet published, or one only the deleted repository held) reaches the remote members
   unasked.

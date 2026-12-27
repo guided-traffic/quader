@@ -316,6 +316,22 @@ func TestProbe(t *testing.T) {
 			t.Fatal("the probe asked more than once")
 		}
 	})
+	t.Run("R-REPO-048 a probe its caller cancels is undetermined and counts toward no circuit", func(t *testing.T) {
+		// The bound of a configuration change's check ends its probes so (Q-REPO-45760).
+		for _, path := range []string{"pkg/silent", "pkg/silent2"} { // as many paths as open the circuit
+			ctx, cancel := context.WithCancel(context.Background())
+			up.Set("/"+path, proxytest.Route{Handler: func(_ http.ResponseWriter, r *http.Request) {
+				cancel()
+				<-r.Context().Done()
+			}})
+			if res, err := r.engine.Probe(ctx, rem, path, &proxytest.Adapter{}); err != nil || res.Outcome != proxy.Undetermined || up.Count("GET", "/"+path) != 1 {
+				t.Fatalf("%s: %+v %v after %d requests", path, res, err, up.Count("GET", "/"+path))
+			}
+		}
+		if got := probe("pkg/there").Outcome; got != proxy.Served {
+			t.Fatalf("after two cancelled probes the remote answers %v, want served", got)
+		}
+	})
 	t.Run("R-REPO-048 a failure is undetermined, counts toward the circuit, and an open circuit asks nothing", func(t *testing.T) {
 		r := r.at(t)
 		if got := probe("pkg/busy").Outcome; got != proxy.Undetermined {

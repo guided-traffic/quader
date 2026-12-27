@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -44,7 +45,7 @@ func TestR_REPO_048_TheCheckWaitsForTheFillOfAnUnreadIndex(t *testing.T) {
 	ask := func(t *testing.T, s *unreadNameServer, wait time.Duration) (virtual.ProbeResult, error) {
 		t.Helper()
 		n := nameServers{of: func(formats.ID) formats.NameServer { return s }, wait: wait}
-		return n.ServesName(t.Context(), virtual.Caller{}, x, "acme-app")
+		return n.ServesName(t.Context(), virtual.Caller{}, x, "acme-app", time.Time{})
 	}
 	t.Run("an index filled while the check waits decides", func(t *testing.T) {
 		for _, served := range []bool{true, false} {
@@ -70,6 +71,21 @@ func TestR_REPO_048_TheCheckWaitsForTheFillOfAnUnreadIndex(t *testing.T) {
 			t.Errorf("answered after %s and %d questions, want the bound and more than one", took, s.asked.Load())
 		}
 	})
+	t.Run("a caller's own end takes the place of the bound", func(t *testing.T) {
+		for _, c := range []struct {
+			wait  time.Duration
+			asked func(int32) bool
+		}{{0, func(n int32) bool { return n == 1 }}, {3 * time.Second, func(n int32) bool { return n > 1 }}} {
+			synctest.Test(t, func(t *testing.T) {
+				s, start := &unreadNameServer{unread: 1 << 30}, time.Now()
+				n := nameServers{of: func(formats.ID) formats.NameServer { return s }, wait: time.Hour}
+				pr, err := n.ServesName(t.Context(), virtual.Caller{}, x, "acme-app", start.Add(c.wait))
+				if err != nil || pr.Outcome != virtual.Undetermined || time.Since(start) != c.wait || !c.asked(s.asked.Load()) {
+					t.Errorf("%+v %v after %s and %d questions, want undetermined at the end given, %s", pr, err, time.Since(start), s.asked.Load(), c.wait)
+				}
+			})
+		}
+	})
 	t.Run("a failing answer is not waited on", func(t *testing.T) {
 		s := &unreadNameServer{fail: true}
 		if pr, err := ask(t, s, 5*time.Second); err == nil || pr.Outcome != virtual.Undetermined || s.asked.Load() != 1 {
@@ -78,7 +94,7 @@ func TestR_REPO_048_TheCheckWaitsForTheFillOfAnUnreadIndex(t *testing.T) {
 	})
 	t.Run("a format without a NameServer is undetermined", func(t *testing.T) {
 		n := nameServers{of: func(formats.ID) formats.NameServer { return nil }, wait: 5 * time.Second}
-		if pr, err := n.ServesName(t.Context(), virtual.Caller{}, x, "acme-app"); err != nil || pr.Outcome != virtual.Undetermined {
+		if pr, err := n.ServesName(t.Context(), virtual.Caller{}, x, "acme-app", time.Time{}); err != nil || pr.Outcome != virtual.Undetermined {
 			t.Errorf("%+v %v", pr, err)
 		}
 	})
@@ -113,7 +129,7 @@ func TestR_REPO_048_TheQuestionSaysWhetherTheRemoteIsOffline(t *testing.T) {
 		global bool
 	}{{repository.AvailabilityOnline, false}, {repository.AvailabilityOffline, false}, {repository.AvailabilityOnline, true}} {
 		global = c.global
-		if _, err := n.ServesName(t.Context(), virtual.Caller{}, virtual.Exposure{Virtual: virt, Remote: remote(c.mode)}, "acmehello"); err != nil {
+		if _, err := n.ServesName(t.Context(), virtual.Caller{}, virtual.Exposure{Virtual: virt, Remote: remote(c.mode)}, "acmehello", time.Time{}); err != nil {
 			t.Fatal(err)
 		}
 	}

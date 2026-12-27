@@ -358,8 +358,19 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
         data: {
           shadowed: Array.from({ length: 3412 }, (_, i) => long(i)),
           unchecked: Array.from({ length: 9 }, (_, i) => long(5000 + i)),
+          uncheckedLate: 9,
           confirmation: 'a'.repeat(64),
         },
+      }),
+    );
+  });
+
+  it('A configuration change whose names no remote repository answered in time: the unchecked list alone (R-REPO-048)', async () => {
+    const charts = ['billing-api', 'billing-worker', 'customer-portal', 'identity-proxy', 'ingress-gateway', 'invoice-renderer', 'mail-relay', 'metrics-collector'];
+    await expectState('shadowing-dialog-late', () =>
+      openDialog(ShadowingDialog, {
+        width: '36rem',
+        data: { shadowed: [], unchecked: charts, uncheckedLate: charts.length, confirmation: 'd'.repeat(64) },
       }),
     );
   });

@@ -36784,8 +36784,8 @@ type CreateProjectRepositoryParams struct {
 	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
 	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
-	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
-	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
+	// member did not answer in time, and `confirmation`, and stores nothing. The value is that `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
 	// `confirmation`. A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
@@ -36838,8 +36838,8 @@ type DeleteRepositoryParams struct {
 	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
 	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
-	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
-	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
+	// member did not answer in time, and `confirmation`, and stores nothing. The value is that `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
 	// `confirmation`. A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
@@ -36866,8 +36866,8 @@ type UpdateRepositoryParams struct {
 	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
 	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
-	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
-	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
+	// member did not answer in time, and `confirmation`, and stores nothing. The value is that `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
 	// `confirmation`. A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
@@ -36889,8 +36889,8 @@ type ReplaceRepositoryParams struct {
 	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
 	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
-	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
-	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
+	// member did not answer in time, and `confirmation`, and stores nothing. The value is that `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
 	// `confirmation`. A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
@@ -37046,8 +37046,8 @@ type PutRepositoryClaimsParams struct {
 	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
 	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
-	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
-	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
+	// member did not answer in time, and `confirmation`, and stores nothing. The value is that `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
 	// `confirmation`. A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
@@ -38611,8 +38611,8 @@ type SwitchOnAllUpstreamRepositoriesParams struct {
 	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
 	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
-	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
-	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
+	// member did not answer in time, and `confirmation`, and stores nothing. The value is that `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
 	// `confirmation`. A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
@@ -38670,8 +38670,8 @@ type SetUpstreamRepositoryStateParams struct {
 	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
 	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
-	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
-	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
+	// member did not answer in time, and `confirmation`, and stores nothing. The value is that `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
 	// `confirmation`. A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`

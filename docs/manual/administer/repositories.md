@@ -79,12 +79,12 @@ own level ([Upstream registries](upstream-registries.md#who-reads-a-registry)).
 
 ## Protection against dependency confusion
 
-In a virtual repository, a public package could replace an internal one of the same name.
+A public package could replace an internal one of the same name.
 
 | Defence | What it does |
 |---|---|
 | Namespace claim of a local repository | A claimed name resolves only from the claimant: in the virtual repositories containing it, or format-wide and refused at its remotes, whose stored copies only their managers see |
-| Shadowing check | A first publish of a name a remote member serves needs a claim or `manage` (`403 shadows_remote_package`), also of one held only as fetched copies. A change, switch-on, claim removal or delete that shadows lists the names first, audited |
+| Shadowing check | A first publish of a name a remote member serves needs a claim or `manage` (`403 shadows_remote_package`), also of one held only as fetched copies. A change, switch-on, claim removal or delete that shadows lists the names first, audited, also those [not checked](../operate/limitations.md#remote-repositories-and-bastions) |
 | Pin rule of a virtual repository | Names come only from the listed members |
 
 A virtual repository with local and remote members, no pin rule or claim, and the first-publish claim off warns

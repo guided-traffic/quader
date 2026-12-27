@@ -273,6 +273,9 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-7](../spec/repositories-and-proxy.md#h-7--claimed-names-are-observable): claimed names are observable.
 - [H-9](../spec/repositories-and-proxy.md#h-9--member-scoped-claims-do-not-protect-other-virtual-repositories): member-scoped claims do not protect other virtual repositories.
 - [H-10](../spec/repositories-and-proxy.md#h-10--a-publish-the-shadowing-check-allows-or-cannot-see-shadows-public-packages-for-every-consumer): deploy on a local member shadows public packages for every consumer.
+  A configuration change that would shadow asks first, and its check ends after 10 s
+  ([Q-REPO-45760](../spec/repositories-and-proxy.md#q-repo-45760--the-asking-of-a-configuration-change-ends-at-one-bound-and-what-is-late-is-confirmed-unchecked)):
+  a name listed as not checked may be one a remote member serves, and who confirms it decides without knowing.
 
 ### H-1026 · Switching a well-known repository on widens every virtual repository that lists it
 

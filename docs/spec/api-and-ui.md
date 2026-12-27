@@ -11603,7 +11603,8 @@ action that switches all on and one that sets the visibility of all
      the server refuses with `shadowing_unconfirmed` opens the dialog of the repository screens with every name, in the words of a
      switch on: "Switch on npm public registry beside local packages?", "After switching on, npm public registry answers for these
      names in every virtual repository that lists it, beside the local packages clients receive today." (**Switch all on**: "the
-     registries"), its button **Switch on** (R-REPO-048 "Configuration changes").
+     registries"), its button **Switch on**; names no registry answered for in time carry the sentence of the repository screens
+     (R-REPO-048 "Configuration changes").
   3. **Visibility**: the level's icon and an inline select of Private, Internal and Public without a visible label, named
      "Visibility of Docker Hub", as wide as "Internal" ([Q-UI-839](#q-ui-839--a-rows-level-is-an-inline-select-without-a-visible-label-the-levels-icon-before-it)); a level the caller may not choose is disabled
      (R-UI-141). A row whose repository is `private` and on says under its name,

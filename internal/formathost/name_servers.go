@@ -34,7 +34,7 @@ type nameServers struct {
 	h formats.Host
 	// of is the NameServer of a format, nil for one without; the registry's in the product.
 	of func(formats.ID) formats.NameServer
-	// wait bounds the wait for an unread scope's fill (nameServersWait in the product).
+	// wait bounds a publish's wait for an unread scope's fill (nameServersWait in the product).
 	wait time.Duration
 	// globalOffline says that no remote repository may contact its upstream now (R-REPO-031, the remote engine's GlobalOffline); nil
 	// is never.
@@ -62,11 +62,12 @@ func registeredNameServer(id formats.ID) formats.NameServer {
 }
 
 // ServesName implements [virtual.NameServers]. A scope the remote has not read yet is asked again until the fill the format queued has
-// settled it, within the bound of nameServersWait (R-REPO-048, Q-REPO-270). A remote whose format has no NameServer, whose answer fails,
-// or whose scope is still unread after the bound is undetermined: the caller without manage gets 503 shadow_check_unavailable. The
+// settled it, until end, or for nameServersWait where end is the zero time (R-REPO-048, Q-REPO-270). A remote whose format has no
+// NameServer, whose answer fails, or whose scope is still unread then is undetermined: a publisher without manage gets 503
+// shadow_check_unavailable, and a configuration change confirms the name unchecked (Q-REPO-45760). The
 // question says whether the remote is offline (step 3, Q-ARCH-1470): it serves only what it stores, and no fill would ever settle its
 // scope.
-func (n nameServers) ServesName(ctx context.Context, _ virtual.Caller, x virtual.Exposure, name string) (virtual.ProbeResult, error) {
+func (n nameServers) ServesName(ctx context.Context, _ virtual.Caller, x virtual.Exposure, name string, end time.Time) (virtual.ProbeResult, error) {
 	ns := n.of(formats.ID(x.Remote.Format))
 	if ns == nil {
 		return virtual.ProbeResult{Outcome: virtual.Undetermined}, nil
@@ -75,7 +76,9 @@ func (n nameServers) ServesName(ctx context.Context, _ virtual.Caller, x virtual
 		Remote: repoRef(x.Remote), Via: repoRef(x.Virtual), ViaSettings: memberOf(x.Virtual.Config, x.Virtual.Format), Name: name,
 		Offline: n.offline(x.Remote),
 	}
-	deadline := time.Now().Add(n.wait)
+	if end.IsZero() {
+		end = time.Now().Add(n.wait)
+	}
 	pause := nameServersPoll
 	for {
 		served, known, err := ns.ServesName(ctx, n.h, q)
@@ -87,7 +90,7 @@ func (n nameServers) ServesName(ctx context.Context, _ virtual.Caller, x virtual
 		case known:
 			return virtual.ProbeResult{Outcome: virtual.NotServed}, nil
 		}
-		left := time.Until(deadline)
+		left := time.Until(end)
 		if left <= 0 {
 			return virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: nameServersRetry}, nil
 		}

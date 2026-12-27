@@ -591,7 +591,11 @@ confirms it (above).
 transaction, the routing before and after the write (`shadowCandidates` of [repository/shadowing.go](../../internal/repository/shadowing.go):
 every held name of each local member of the virtual repositories the write can move). Questions to remote members roll the transaction
 back (`shadowAsk`); `WithShadowing` asks the bound `ShadowGuard`, the engine's `ShadowAnswers` ([shadow_config.go](../../internal/virtual/shadow_config.go):
-stored state first, at most `ConfigShadowProbes` probes), outside every transaction and runs the write again. A change
+stored state first, at most `ConfigShadowProbes` probes), outside every transaction and runs the write again. All rounds share one end,
+`shadowAskEnd`: 10 s after the first question, at most half of what `Options.RequestCut` (`httpserver.BoundDeadline`) leaves. The engine
+asks under a context cancelled at that end (`askUntil`; a deadline would count toward the circuit) and answers `ShadowLate` for what is
+open then; only the request's own end is an error. The names of a format with a `NameServer` are asked per pair: read without waiting
+while the index is read, else one wait for all of them (Q-REPO-45760). A change
 that shadows answers 409 `shadowing_unconfirmed` with every name and `shadowToken` of them, unless `Caller.ConfirmShadowing` is that
 token: a confirmation covers exactly the names it was given for. The same check runs around two writes that are no configuration
 update: `shadowSwitchOn` of [upstream_ops.go](../../internal/repository/upstream_ops.go) (the switch-on of well-known repositories,

@@ -8,11 +8,13 @@ import { groupedCount } from './upstream/upstream-package';
 /**
  * What a refusal `shadowing_unconfirmed` names (R-REPO-048, Q-REPO-502): every name whose local package would replace, in a virtual
  * repository, what a remote member or another repository's claim serves today, every name whose remote members could not be asked,
- * and the confirmation that covers exactly these names.
+ * how many of those a remote member did not answer in time, and the confirmation that covers exactly these names.
  */
 export interface ShadowingData {
   readonly shadowed: readonly string[];
   readonly unchecked: readonly string[];
+  /** How many of the unchecked names a remote member did not answer in time: above 0 the dialog says that a later try may check them. */
+  readonly uncheckedLate?: number;
   readonly confirmation: string;
   /** The names changed since the caller confirmed the ones shown before: the dialog says so. */
   readonly changed?: boolean;
@@ -33,7 +35,13 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
   const p = error.problem;
   if (error.status !== 409 || p?.code !== 'shadowing_unconfirmed' || typeof p['confirmation'] !== 'string') return null;
   const names = (v: unknown): readonly string[] => (Array.isArray(v) ? v.filter((n): n is string => typeof n === 'string') : []);
-  return { shadowed: names(p['shadowed']), unchecked: names(p['unchecked']), confirmation: p['confirmation'] };
+  const late = p['uncheckedLate'];
+  return {
+    shadowed: names(p['shadowed']),
+    unchecked: names(p['unchecked']),
+    uncheckedLate: typeof late === 'number' ? late : 0,
+    confirmation: p['confirmation'],
+  };
 }
 
 /**
@@ -81,6 +89,9 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
           <p class="hint" i18n="@@shadowing.switch-on.unchecked">A registry could not be asked whether it serves these; it may serve them as well.</p>
         } @else {
           <p class="hint" i18n="@@shadowing.unchecked">A remote repository could not be asked whether it serves these; they may be replaced as well.</p>
+        }
+        @if ((data.uncheckedLate ?? 0) > 0) {
+          <p class="hint" data-testid="shadowing-late" i18n="@@shadowing.unchecked-late">A remote repository did not answer in time. Cancel and try again in a moment: these names may be checked then.</p>
         }
         <div class="names" [class.both]="both()" role="region" tabindex="0" aria-labelledby="shadowing-unchecked-head" data-testid="shadowing-unchecked">
           <ul>

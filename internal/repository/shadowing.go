@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -32,6 +33,10 @@ import (
 // guard asked) asks again, and the last run asks nothing and counts what is open as unchecked. A question is asked once per change;
 // no concurrent write refuses it.
 const maxShadowRounds = 3
+
+// shadowAskWait bounds the asking of one change, over all its rounds, from its first question: the wait Q-REPO-270 gives one fill of a
+// remote's index. What no remote member answered by then is ShadowLate (Q-REPO-45760).
+const shadowAskWait = 10 * time.Second
 
 // ShadowCandidate is a name a local member of a virtual repository holds and that a configuration change lets it serve in front
 // of what served it before, or lets another member serve beside it.
@@ -64,17 +69,19 @@ type ShadowAnswer uint8
 
 // The answers. ShadowUnchecked is a remote member that could not be asked (an open circuit, a failed probe, a replica without the
 // remote engine) or that the bound of the probes left unasked: it counts like a served name, so the change needs the
-// confirmation.
+// confirmation. ShadowLate is an unchecked name whose remote member did not answer within the time of the asking.
 const (
 	ShadowNotServed ShadowAnswer = iota + 1
 	ShadowServed
 	ShadowUnchecked
+	ShadowLate
 )
 
 // ShadowGuard answers the questions of the candidates outside every transaction: the stored state of the remote members first,
-// then a bounded number of probes (R-REPO-048 "Whether R serves n"). The virtual engine implements it.
+// then a bounded number of probes (R-REPO-048 "Whether R serves n"). The asking ends at end: a question without an answer then is
+// ShadowLate, never an error; only the end of ctx, the request's own, fails it. The virtual engine implements it.
 type ShadowGuard interface {
-	ShadowAnswers(ctx context.Context, cands []ShadowCandidate) (map[ShadowKey]ShadowAnswer, error)
+	ShadowAnswers(ctx context.Context, cands []ShadowCandidate, end time.Time) (map[ShadowKey]ShadowAnswer, error)
 }
 
 // BindShadowGuard binds the guard of the shadowing check of a configuration change once the virtual engine is built (it is wired
@@ -95,8 +102,10 @@ func (*shadowAsk) Error() string {
 
 // WithShadowing runs a configuration write until it no longer asks the guard: a run whose shadowing check needs the answers of
 // the remote members returns shadowAsk, the guard is asked here, outside every transaction, and the write runs again with the
-// answers on its caller. The management API runs a create this way inside the transaction of its Idempotency-Key.
+// answers on its caller. The asking of all rounds together ends at shadowAskEnd. The management API runs a create this way inside the
+// transaction of its Idempotency-Key.
 func (s *Service) WithShadowing(ctx context.Context, c Caller, write func(Caller) error) error {
+	var end time.Time
 	for round := 1; ; round++ {
 		// The last round asks nothing: what is still open counts as unchecked, so a change that keeps meeting new names (other
 		// writes beside it) is answered with them instead of being refused.
@@ -106,7 +115,10 @@ func (s *Service) WithShadowing(ctx context.Context, c Caller, write func(Caller
 		if !errors.As(err, &ask) {
 			return err
 		}
-		answers, err := s.askGuard(ctx, ask.cands)
+		if end.IsZero() {
+			end = s.shadowAskEnd(ctx, time.Now())
+		}
+		answers, err := s.askGuard(ctx, ask.cands, end)
 		if err != nil {
 			return err
 		}
@@ -121,10 +133,25 @@ func (s *Service) WithShadowing(ctx context.Context, c Caller, write func(Caller
 	}
 }
 
-// askGuard asks the bound guard; without one every question is unchecked.
-func (s *Service) askGuard(ctx context.Context, cands []ShadowCandidate) (map[ShadowKey]ShadowAnswer, error) {
+// shadowAskEnd is when the asking of a change whose first question comes at now ends: after shadowAskWait, and at the latest when half
+// the time left to the request has passed (Options.RequestCut), so that the write runs again and answers before the request is cut.
+func (s *Service) shadowAskEnd(ctx context.Context, now time.Time) time.Time {
+	end := now.Add(shadowAskWait)
+	if s.requestCut == nil {
+		return end
+	}
+	if cut, ok := s.requestCut(ctx); ok {
+		if half := now.Add(cut.Sub(now) / 2); half.Before(end) {
+			return half
+		}
+	}
+	return end
+}
+
+// askGuard asks the bound guard until end; without one every question is unchecked.
+func (s *Service) askGuard(ctx context.Context, cands []ShadowCandidate, end time.Time) (map[ShadowKey]ShadowAnswer, error) {
 	if g := s.guard.Load(); g != nil {
-		return (*g).ShadowAnswers(ctx, cands)
+		return (*g).ShadowAnswers(ctx, cands, end)
 	}
 	out := map[ShadowKey]ShadowAnswer{}
 	for _, c := range cands {
@@ -267,11 +294,11 @@ func (s *Service) checkShadowing(ctx context.Context, tx meta.Tx, qs *q.Queries,
 	if len(findings) == 0 {
 		return nil
 	}
-	shadowed, unchecked := shadowLists(findings)
+	shadowed, unchecked, late := shadowLists(findings)
 	// The confirmation is compared in constant time, as every presented value is (R-AUTH-023); a different or empty value
 	// confirms nothing.
 	if token := shadowToken(shadowed, unchecked); subtle.ConstantTimeCompare([]byte(c.ConfirmShadowing), []byte(token)) != 1 {
-		return shadowingUnconfirmed(sc, after, shadowed, unchecked, token)
+		return shadowingUnconfirmed(sc, after, shadowed, unchecked, late, token)
 	}
 	return s.recordShadowed(ctx, tx, c, findings)
 }
@@ -480,6 +507,8 @@ type shadowFinding struct {
 	served    []shadowPair
 	unchecked []shadowPair
 	claimedBy []shadowPair
+	// late says that one of the unchecked pairs is so because its remote member did not answer in time.
+	late bool
 }
 
 type shadowPair struct{ virtual, other qname.Repo }
@@ -513,9 +542,10 @@ func shadowFindings(cands []ShadowCandidate, answers map[ShadowKey]ShadowAnswer)
 			case ShadowServed:
 				f := get(cd)
 				f.served = append(f.served, shadowPair{cd.Virtual.Name, r.Name})
-			case ShadowUnchecked:
+			case ShadowUnchecked, ShadowLate:
 				f := get(cd)
 				f.unchecked = append(f.unchecked, shadowPair{cd.Virtual.Name, r.Name})
+				f.late = f.late || answer == ShadowLate
 			}
 		}
 		for _, o := range cd.ClaimedBy {
@@ -527,9 +557,10 @@ func shadowFindings(cands []ShadowCandidate, answers map[ShadowKey]ShadowAnswer)
 }
 
 // shadowLists are the names a change shadows and the names whose remote members could not be asked, each sorted and without
-// repeats. A name counts as shadowed when one pair serves it or a claim it outranks decides it, else as unchecked.
-func shadowLists(findings []*shadowFinding) (shadowed, unchecked []string) {
-	isShadowed, isUnchecked := map[string]bool{}, map[string]bool{}
+// repeats. A name counts as shadowed when one pair serves it or a claim it outranks decides it, else as unchecked. late counts the
+// unchecked names a remote member did not answer in time.
+func shadowLists(findings []*shadowFinding) (shadowed, unchecked []string, late int) {
+	isShadowed, isUnchecked, isLate := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, f := range findings {
 		if len(f.served) > 0 || len(f.claimedBy) > 0 {
 			isShadowed[f.name] = true
@@ -538,6 +569,9 @@ func shadowLists(findings []*shadowFinding) (shadowed, unchecked []string) {
 	for _, f := range findings {
 		if !isShadowed[f.name] && len(f.unchecked) > 0 {
 			isUnchecked[f.name] = true
+			if f.late {
+				isLate[f.name] = true
+			}
 		}
 	}
 	list := func(set map[string]bool) []string {
@@ -548,7 +582,7 @@ func shadowLists(findings []*shadowFinding) (shadowed, unchecked []string) {
 		sort.Strings(out)
 		return out
 	}
-	return list(isShadowed), list(isUnchecked)
+	return list(isShadowed), list(isUnchecked), len(isLate)
 }
 
 // shadowToken is the confirmation of exactly these two lists: the SHA-256 of the names, each list in order, in hex. A resend that
@@ -567,11 +601,18 @@ func shadowToken(shadowed, unchecked []string) string {
 
 // shadowingUnconfirmed is the refusal of a change that shadows, sent without the confirmation of this set: every name that would be
 // shadowed and every name whose remote members could not be asked (the bounds of ShadowGuard leave the rest unchecked, never
-// unlisted), and the token that confirms them. Its sentence says what answers for the names instead, by the cause of the change;
+// unlisted), how many of those a remote member did not answer in time, and the token that confirms the names. Its sentence says what
+// answers for the names instead, by the cause of the change;
 // it names no remote member but the well-known repositories the caller switches on, which the request names itself.
-func shadowingUnconfirmed(sc shadowScope, after *snapshot, shadowed, unchecked []string, token string) error {
-	return errs.E(errs.Conflict, errs.CodeShadowingUnconfirmed, shadowSentence(sc, after),
-		errs.WithExtension("shadowed", shadowed), errs.WithExtension("unchecked", unchecked), errs.WithExtension("confirmation", token))
+func shadowingUnconfirmed(sc shadowScope, after *snapshot, shadowed, unchecked []string, late int, token string) error {
+	detail := shadowSentence(sc, after)
+	if late > 0 {
+		detail += " A remote member did not answer in time for some of the names that are not checked; the change sent again in a moment, " +
+			"without the confirmation, may check them."
+	}
+	return errs.E(errs.Conflict, errs.CodeShadowingUnconfirmed, detail,
+		errs.WithExtension("shadowed", shadowed), errs.WithExtension("unchecked", unchecked), errs.WithExtension("uncheckedLate", late),
+		errs.WithExtension("confirmation", token))
 }
 
 // shadowSentence is the detail of the refusal by the change's cause: local packages in place of what serves the names today (a

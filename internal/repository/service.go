@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/textfold"
@@ -149,6 +150,9 @@ type Options struct {
 	// MalwareEnabled is malware.enabled (R-MAL-001): while it is on, a write that turns pass-through on reads the installation's switch
 	// (Q-REPO-598).
 	MalwareEnabled bool
+	// RequestCut returns when the request of a context is cut off, false for none: the shadowing check of a configuration change ends its
+	// asking before that (Q-REPO-45760). Nil is a service whose writes are never cut.
+	RequestCut func(context.Context) (time.Time, bool)
 }
 
 // Service is the write and management-read side of the repository model:
@@ -184,6 +188,8 @@ type Service struct {
 	guard atomic.Pointer[ShadowGuard]
 	// malwareEnabled is Options.MalwareEnabled.
 	malwareEnabled bool
+	// requestCut is Options.RequestCut.
+	requestCut func(context.Context) (time.Time, bool)
 }
 
 // NewService creates the service.
@@ -218,7 +224,7 @@ func NewService(o Options) (*Service, error) {
 	s := &Service{
 		run: o.Runner, cat: catalog.Or(o.Catalog), rec: o.Recorder, notif: o.Notifier, jobs: o.Jobs,
 		hooks: o.Hooks, log: o.Log, batch: o.DeleteBatch, maxMembers: o.MaxVirtualMembers, maxDepth: o.MaxVirtualDepth, batchLimit: o.BatchLimit, publicOK: o.PublicAvailable,
-		accounts: o.UpstreamAccounts, readFile: o.ReadFile, malwareEnabled: o.MalwareEnabled,
+		accounts: o.UpstreamAccounts, readFile: o.ReadFile, malwareEnabled: o.MalwareEnabled, requestCut: o.RequestCut,
 	}
 	s.Bind(o.Remote)
 	return s, nil

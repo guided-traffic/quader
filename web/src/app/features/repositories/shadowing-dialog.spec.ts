@@ -87,6 +87,23 @@ describe('Confirming a configuration change that shadows packages (R-REPO-048)',
     expect(sends).toEqual([null, 'c'.repeat(64)]);
   });
 
+  it('R-REPO-048 names a remote repository did not answer in time say that a later try may check them, other unchecked names do not', async () => {
+    const late = () => document.querySelector('[data-testid="shadowing-late"]')?.textContent?.trim();
+    const answer = (uncheckedLate: number, confirmation: string) =>
+      new ApiError(409, { code: 'shadowing_unconfirmed', detail: 'The change would let…', shadowed: [], unchecked: ['billing-api', 'mail-relay'], uncheckedLate, confirmation }, null);
+    const sends: (string | null)[] = [];
+    const result = TestBed.inject(ShadowingConfirm).run(write(sends, [answer(1, 'd'.repeat(64)), answer(0, 'e'.repeat(64))]));
+    await until(() => items('shadowing-unchecked').length === 2);
+    expect(late()).toBe('A remote repository did not answer in time. Cancel and try again in a moment: these names may be checked then.');
+    expect(heads()).toEqual(['2\u00a0names not checked']);
+    document.querySelector<HTMLButtonElement>('[data-testid="shadowing-confirm"]')!.click();
+    await until(() => !!document.querySelector('[data-testid="shadowing-changed"]'));
+    expect(late()).toBeUndefined();
+    document.querySelector<HTMLButtonElement>('[data-testid="shadowing-confirm"]')!.click();
+    expect(await result).toBe('saved');
+    expect(sends).toEqual([null, 'd'.repeat(64), 'e'.repeat(64)]);
+  });
+
   it('R-REPO-048 Cancel sends nothing more and leaves the change unsaved; any other refusal is not this dialog', async () => {
     const sends: (string | null)[] = [];
     const result = TestBed.inject(ShadowingConfirm).run(write(sends, [first]));

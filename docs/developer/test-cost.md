@@ -8131,3 +8131,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `web/`; renders | one assertion in `repository-index-state.spec.ts`; one suite more in the screen `repository-settings-deb-virtual` | none measurable | canned answers | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: only a Debian remote has a floor.
+
+## 411. What the bound of a configuration change's shadowing check adds (SRF-MEMBERPROBEWAIT-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/virtual` | `TestR_REPO_048_TheAskingOfAConfigurationChangeEndsAtItsBound`, `TestR_REPO_048_AReadIndexAnswersEveryNameOfAConfigurationChange` (test clocks) | under 0.01 s each | 120 names in memory | none measurable |
+| Unit, `internal/repository`, `internal/formathost` | `TestR_REPO_048_OneBoundForTheAskingOfAConfigurationChange`, `TestR_REPO_048_TheRefusalCountsTheNamesNoRemoteAnsweredInTime`, one subtest more of the wait for an unread index (test clocks) | under 0.01 s each | none | none measurable |
+| Unit, `web/` | one case more in `shadowing-dialog.spec.ts` | the file of six cases: 0.19 s | canned answers | none measurable |
+| Dialog states, `web/` | one state more, `shadowing-dialog-late` | 1.5 s, in English and in German | eight names | about 3 s in the job `ui-layout-fixtures` |
+| Integration, `virtual` | `TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent`: a replica of its own and two waits of 2.5 s, half of the harness's handler's bound of 5 s | 6 to 8 s | two charts of about 200 bytes | the same in the area's shard |
+| Integration, `proxy` | one subtest more of `TestProbe` | 0.06 s | none | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the check knows a format only by whether it has a package document.

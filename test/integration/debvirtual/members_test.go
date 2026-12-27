@@ -68,8 +68,8 @@ func (e *venv) enqueueDue() {
 }
 
 // indexRead waits until a remote repository has read its indexes in the scope of the virtual repositories. A change that adds a remote
-// member asks it, inside the request, for every name of the local members (R-REPO-048), and waits there for an index the remote has not
-// read yet, which on a loaded machine is longer than the handler may take.
+// member asks it, inside the request, for every name of the local members (R-REPO-048). For an index the remote has not read yet it waits
+// within its own bound (Q-REPO-45760); on a loaded machine the names left open then are answered as not checked, with a 409 to confirm.
 func (e *venv) indexRead(remote string) {
 	e.t.Helper()
 	ctx, store := context.Background(), e.r.App.DebIndexer().Store
