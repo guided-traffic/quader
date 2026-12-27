@@ -135,10 +135,8 @@ func breakGlassPassword(ctx context.Context, cfg config.AuthBreakGlass, login Lo
 		return login.BreakGlassPassword(ctx)
 	case !cfg.Enabled:
 		return oidc.PasswordNotApplicable, nil
-	case cfg.PasswordFile == "":
-		return oidc.PasswordNotConfigured, nil
 	}
-	// A file is configured but this replica has no login service to say whether it
+	// The account is enabled but this replica has no login service to say whether it
 	// holds a usable password; "ok" would be a claim nobody checked.
 	return oidc.PasswordUnusable, nil
 }

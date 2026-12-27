@@ -34,7 +34,7 @@ func TestR_AUTH_048_TheSecurityKeysAreValidated(t *testing.T) {
 	ed, _, _ := ed25519.GenerateKey(rand.Reader)
 	rsa2048, _ := rsa.GenerateKey(rand.Reader, 2048)
 	rsa1024, _ := rsa.GenerateKey(rand.Reader, 1024) //nolint:gosec // G403: the key the rule refuses
-	const base = "server:\n  base_url: https://quader.example.com\nauth:\n  break_glass:\n    security_keys:\n"
+	const base = "server:\n  base_url: https://quader.example.com\nauth:\n  break_glass:\n    enabled: true\n    password_file: /x\n    security_keys:\n"
 
 	t.Run("R-AUTH-048 P-256, Ed25519 and RSA 2048 keys load, each with the algorithm its type decides", func(t *testing.T) {
 		y := base + keyEntry("safe-a", "AAEC", spki(t, &ec.PublicKey)) + keyEntry("phone", "AwQF", spki(t, ed)) +

@@ -95,7 +95,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 |---|---|---|
 | `auth.break_glass.absolute_timeout` `QUADER_AUTH_BREAK_GLASS_ABSOLUTE_TIMEOUT` | duration, 1m to 168h; default `1h` |  |
 | `auth.break_glass.check_interval` `QUADER_AUTH_BREAK_GLASS_CHECK_INTERVAL` | duration, 1s to 5m; default `10s` | How often a replica of role api (or web, all) looks at the password file for a rotation. |
-| `auth.break_glass.enabled` `QUADER_AUTH_BREAK_GLASS_ENABLED` | boolean; default `true` | The one local account; disable it once an OIDC administrator exists. |
+| `auth.break_glass.enabled` `QUADER_AUTH_BREAK_GLASS_ENABLED` | boolean; default `false` | The one local account, off unless it is asked for; true needs password\_file, or the configuration is refused. The Helm chart sets it with secrets.breakGlass. Switch it off again once an administrator signs in through a provider. |
 | `auth.break_glass.idle_timeout` `QUADER_AUTH_BREAK_GLASS_IDLE_TIMEOUT` | duration, 1m to 24h; default `15m` |  |
 | `auth.break_glass.lockout.duration` `QUADER_AUTH_BREAK_GLASS_LOCKOUT_DURATION` | duration, 1m to 24h; default `15m` |  |
 | `auth.break_glass.lockout.threshold` `QUADER_AUTH_BREAK_GLASS_LOCKOUT_THRESHOLD` | integer, 1 to 1000; default `5` |  |

@@ -77,8 +77,6 @@ func TestR_AUTH_040_BreakGlassStatusNamesTheMissingPassword(t *testing.T) {
 		login LoginService
 		want  string
 	}{
-		{"enabled without a password file", enabled(""), fakeLogin{password: oidc.PasswordNotConfigured}, "not_configured"},
-		{"enabled without a password file and without a login service", enabled(""), nil, "not_configured"},
 		{"a password file the replica could not use", enabled("/run/secrets/bg"), fakeLogin{password: oidc.PasswordUnusable}, "unusable"},
 		{"a usable password", enabled("/run/secrets/bg"), fakeLogin{password: oidc.PasswordOK}, "ok"},
 		{"a password another replica replaced", enabled("/run/secrets/bg"), fakeLogin{password: oidc.PasswordSuperseded}, "superseded"},
@@ -119,7 +117,7 @@ func TestR_AUTH_048_TheStatusListsTheDeclaredSecurityKeys(t *testing.T) {
 
 func TestR_AUTH_040_TheETagFollowsTheStatusAndAWriteTakesOnlyTheRevision(t *testing.T) {
 	var a, b gen.AuthSettingsStatus
-	b.BreakGlass.PasswordStatus = gen.AuthSettingsStatusBreakGlassPasswordStatusNotConfigured
+	b.BreakGlass.PasswordStatus = gen.AuthSettingsStatusBreakGlassPasswordStatusUnusable
 	if settingsETag(7, a) == settingsETag(7, b) {
 		t.Fatal("a change of the status left the ETag as it was: a client would be told 304 about a stale status")
 	}

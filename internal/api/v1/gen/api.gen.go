@@ -205,7 +205,6 @@ func (e AuthSettingsScimLinkBy) Valid() bool {
 // Defines values for AuthSettingsStatusBreakGlassPasswordStatus.
 const (
 	AuthSettingsStatusBreakGlassPasswordStatusNotApplicable AuthSettingsStatusBreakGlassPasswordStatus = "not_applicable"
-	AuthSettingsStatusBreakGlassPasswordStatusNotConfigured AuthSettingsStatusBreakGlassPasswordStatus = "not_configured"
 	AuthSettingsStatusBreakGlassPasswordStatusOk            AuthSettingsStatusBreakGlassPasswordStatus = "ok"
 	AuthSettingsStatusBreakGlassPasswordStatusSuperseded    AuthSettingsStatusBreakGlassPasswordStatus = "superseded"
 	AuthSettingsStatusBreakGlassPasswordStatusUnusable      AuthSettingsStatusBreakGlassPasswordStatus = "unusable"
@@ -215,8 +214,6 @@ const (
 func (e AuthSettingsStatusBreakGlassPasswordStatus) Valid() bool {
 	switch e {
 	case AuthSettingsStatusBreakGlassPasswordStatusNotApplicable:
-		return true
-	case AuthSettingsStatusBreakGlassPasswordStatusNotConfigured:
 		return true
 	case AuthSettingsStatusBreakGlassPasswordStatusOk:
 		return true
@@ -15977,10 +15974,8 @@ type AuthSettingsStatus struct {
 		} `json:"lockout"`
 
 		// PasswordStatus Whether the replica that answers can verify the local administrator's password (R-AUTH-014). `ok`: the account is
-		// enabled and holds the newest password. `not_configured`: the account is enabled but
-		// `auth.break_glass.password_file` is empty, so every local sign-in is refused with `403 local_login_disabled`.
-		// `unusable`: a file is configured but the replica holds no usable password because a rotated file did not
-		// contain one; local sign-in is refused until the file is fixed. `superseded`: the replica holds a password
+		// enabled and holds the newest password. `unusable`: the replica holds no usable password because a rotated file did
+		// not contain one; local sign-in is refused with `403 local_login_disabled` until the file is fixed. `superseded`: the replica holds a password
 		// that another replica's newer one replaced, so local sign-in on it is refused with `503 break_glass_rotating`
 		// until the rotated Secret reaches it. `not_applicable`: the account is disabled. The password itself is never
 		// part of the answer.
@@ -16045,10 +16040,8 @@ type AuthSettingsStatus struct {
 }
 
 // AuthSettingsStatusBreakGlassPasswordStatus Whether the replica that answers can verify the local administrator's password (R-AUTH-014). `ok`: the account is
-// enabled and holds the newest password. `not_configured`: the account is enabled but
-// `auth.break_glass.password_file` is empty, so every local sign-in is refused with `403 local_login_disabled`.
-// `unusable`: a file is configured but the replica holds no usable password because a rotated file did not
-// contain one; local sign-in is refused until the file is fixed. `superseded`: the replica holds a password
+// enabled and holds the newest password. `unusable`: the replica holds no usable password because a rotated file did
+// not contain one; local sign-in is refused with `403 local_login_disabled` until the file is fixed. `superseded`: the replica holds a password
 // that another replica's newer one replaced, so local sign-in on it is refused with `503 break_glass_rotating`
 // until the rotated Secret reaches it. `not_applicable`: the account is disabled. The password itself is never
 // part of the answer.

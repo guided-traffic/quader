@@ -314,10 +314,11 @@ the whole of what a replica sees of the target's credentials.
 {{- end -}}
 {{- /* The most jobs of each long queue a worker runs at a time (R-ARCH-016, Q-HA-583): worker.slots, for every pod that reads the file. */ -}}
 {{- $_ := set $managed "jobs" (dict "workers" (deepCopy .Values.worker.slots)) -}}
-{{- /* Login (R-AUTH-004, R-AUTH-014): the paths of the api pods' mounts; without secrets.breakGlass the account is off. */ -}}
+{{- /* Login (R-AUTH-004, R-AUTH-014): the paths of the api pods' mounts. The local administrator is on with
+secrets.breakGlass, unless config.auth.break_glass.enabled says false, and off without it. */ -}}
 {{- $bg := dict "enabled" false -}}
 {{- if $s.breakGlass.existingSecret -}}
-{{- $bg = dict "password_file" "/var/run/secrets/quader/break-glass/password" -}}
+{{- $bg = dict "enabled" (dig "auth" "break_glass" "enabled" true .Values.config) "password_file" "/var/run/secrets/quader/break-glass/password" -}}
 {{- end -}}
 {{- $providers := dict -}}
 {{- range $s.oidc -}}

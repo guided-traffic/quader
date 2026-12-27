@@ -44,11 +44,13 @@ func init() {
 	// which is how the audit log says that an administrator should look (R-AUTH-014, R-AUTH-041, Q-AUTH-423).
 	//
 	// Every break-glass attempt: warning for a sign-in, failure for a refused one. usernameMatched says whether the
-	// presented username was the account's; the presented value is never recorded.
+	// presented username was the account's; the presented value is never recorded. With a security key declared, securityKey names the
+	// key, factor and check what refused, and signatureCounter a key whose counter did not grow (R-AUTH-048).
 	Register(EventType{
 		Name: EventAuthBreakGlassLogin, Category: CategoryAuth, Mode: Async,
 		Schema: `{"type":"object","properties":{` +
-			`"session_id":{"type":"string"},"usernameMatched":{"type":"boolean"}},` +
+			`"session_id":{"type":"string"},"usernameMatched":{"type":"boolean"},"securityKey":{"type":"string"},` +
+			`"signatureCounter":{"enum":["not_grown"]},"factor":{"enum":["password","security_key"]},"check":{"type":"string"}},` +
 			`"required":["usernameMatched"],"additionalProperties":false}`,
 	})
 	// Written in the transaction whose failure count locked the account (R-AUTH-038).

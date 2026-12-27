@@ -73,6 +73,7 @@ func alertSeverities() []alertSeverity {
 		{"QuaderRevocationJournalQuarantined", "critical"},
 		{"QuaderAuditEventsDropped", "critical"},
 		{"QuaderLocalAdministratorSignedIn", "warning"},
+		{"QuaderSecurityKeyCounterStalled", "critical"},
 		{"QuaderValkeyUnavailable", "critical"},
 		{"QuaderValkeyUnavailableSingleReplica", "warning"},
 		{"QuaderValkeySentinelsDegraded", "warning"},
@@ -173,7 +174,7 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 			"QuaderTLSCertificateExpiring": "1h", "QuaderTLSCertificateExpired": "", "QuaderTLSRevocationListStale": "15m", "QuaderClientCertificateExpiring": "1h",
 			"QuaderBlobMissing": "", "QuaderGCStale": "1h", "QuaderDeletionsPaused": "", "QuaderValkeyUnavailable": "2m", "QuaderValkeyUnavailableSingleReplica": "5m",
 			"QuaderValkeySentinelsDegraded": "5m", "QuaderValkeyFailoverFlapping": "", "QuaderValkeyPrimaryDisagreement": "5m", "QuaderBastionCallersPooled": "15m",
-			"QuaderBackupCheckFailed": "1h", "QuaderRevocationJournalBacklog": "15m", "QuaderRevocationJournalQuarantined": "", "QuaderAuditEventsDropped": "", "QuaderLocalAdministratorSignedIn": "", "QuaderBackupStale": "", "QuaderBackupFailed": "", "QuaderBackupRunningLong": "",
+			"QuaderBackupCheckFailed": "1h", "QuaderRevocationJournalBacklog": "15m", "QuaderRevocationJournalQuarantined": "", "QuaderAuditEventsDropped": "", "QuaderLocalAdministratorSignedIn": "", "QuaderSecurityKeyCounterStalled": "", "QuaderBackupStale": "", "QuaderBackupFailed": "", "QuaderBackupRunningLong": "",
 			"QuaderBackupGlobalHoldLong": "30m", "QuaderBackupSourceDamage": "", "QuaderBackupVerifyFindings": "", "QuaderBackupVerifyStale": "",
 			"QuaderBackupTargetBehind": "",
 			// R-SIG-039's table and R-SIG-075's.

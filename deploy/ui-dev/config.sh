@@ -163,6 +163,7 @@ auth:
     idle_timeout: 8h
     absolute_timeout: 24h
   break_glass:
+    enabled: true
     password_file: "$secrets/break-glass-password"
     show_on_login_page: true
     # Longer than the defaults (15m idle, 1h absolute), so a working session is not cut off every hour.

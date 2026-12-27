@@ -73,8 +73,12 @@ func TestR_AUTH_048_ASecurityKeySignsInOnEveryReplica(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	passkey, err := securitykeytest.New(config.SecurityKeyES256)
+	if err != nil {
+		t.Fatal(err)
+	}
 	e, auth, _ := breakGlassEnv(t, 2, func(bg *config.AuthBreakGlass) {
-		bg.SecurityKeys = []config.AuthSecurityKey{safe.Declared("safe-a"), phone.Declared("phone")}
+		bg.SecurityKeys = []config.AuthSecurityKey{safe.Declared("safe-a"), phone.Declared("phone"), passkey.Declared("passkey")}
 	})
 	ctx := context.Background()
 
@@ -127,6 +131,37 @@ func TestR_AUTH_048_ASecurityKeySignsInOnEveryReplica(t *testing.T) {
 		evs := e.audit.events(audit.EventAuthBreakGlassLogin)
 		if last := evs[len(evs)-1]; last.Outcome != audit.Failure || !strings.Contains(string(last.Details), `"check":"replayed"`) {
 			t.Fatalf("event %+v %s", last, last.Details)
+		}
+	})
+
+	t.Run("R-AUTH-048 a counter that does not grow signs in and is named in the audit event; 0 from a key without a counter is not", func(t *testing.T) {
+		e := e.at(t)
+		signIn := func(a *securitykeytest.Authenticator, count uint32) string {
+			t.Helper()
+			if resp, out := e.browser().keyLogin(a, bgPassword, func(c *securitykeytest.Ceremony) { c.SignCount = count }); resp.StatusCode != http.StatusNoContent {
+				t.Fatalf("%d %s", resp.StatusCode, out)
+			}
+			evs := e.audit.events(audit.EventAuthBreakGlassLogin)
+			return string(evs[len(evs)-1].Details)
+		}
+		const mark = `"signatureCounter":"not_grown"`
+		for _, tc := range []struct {
+			name    string
+			a       *securitykeytest.Authenticator
+			count   uint32
+			stalled bool
+		}{
+			{"a grown counter", safe, 40, false},
+			{"the same counter", safe, 40, true},
+			{"a lower counter", safe, 39, true},
+			{"0 after a counter", safe, 0, true},
+			{"grown over the highest", safe, 41, false},
+			{"the first 0", passkey, 0, false},
+			{"0 after 0", passkey, 0, false},
+		} {
+			if d := signIn(tc.a, tc.count); strings.Contains(d, mark) != tc.stalled {
+				t.Errorf("%s (%d): %s, want marked %t", tc.name, tc.count, d, tc.stalled)
+			}
 		}
 	})
 

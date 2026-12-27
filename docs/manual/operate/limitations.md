@@ -84,7 +84,6 @@ This page lists what a user meets; the open gaps with their causes end each page
 
 | Not done | Instead |
 |---|---|
-| Refusing a local administrator without a password file: it starts and refuses every local login | Test the local administrator login once |
 | Protecting the local administrator from being kept locked by wrong passwords | Restrict `/auth/local/` at the edge; `quader admin break-glass unlock` |
 | Keeping an administrator or a project's Owner: any change, group sync and dormancy included, may remove the last one | The local administrator |
 | A separate migration login by default: the runtime login owns the schema | Set `secrets.databaseMigration` |

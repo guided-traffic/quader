@@ -84,8 +84,8 @@ type BreakGlass struct {
 // exists, records the password in the ledger, and with the account disabled ends
 // every break-glass session that is left (R-AUTH-014). A configured file that
 // cannot be read, a plaintext shorter than 20 characters and a hash below the
-// Argon2id floor stop the replica; an enabled account without a configured file
-// refuses every local login (Q-AUTH-33). A replica that starts with a password no
+// Argon2id floor stop the replica; the configuration refuses an enabled account
+// without a file (Q-AUTH-20120). A replica that starts with a password no
 // replica had recorded witnesses the rotation first: the record ends every
 // break-glass session (Q-AUTH-610), also when every replica that held the old
 // file is gone.
@@ -93,6 +93,7 @@ func newBreakGlass(ctx context.Context, s *Service) (*BreakGlass, error) {
 	cfg := s.o.Auth.BreakGlass
 	b := &BreakGlass{s: s, cfg: cfg, log: s.log.With("account", "break-glass"), slots: make(chan struct{}, max(cfg.MaxConcurrentVerifications, 1))}
 	if !cfg.Enabled {
+		b.logDisabled()
 		if err := s.o.Sessions.EndBreakGlass(ctx, session.EndRevoked, audit.Actor{Kind: "system"}); err != nil {
 			return nil, fmt.Errorf("ending the sessions of the disabled local administrator: %w", err)
 		}
@@ -103,17 +104,12 @@ func newBreakGlass(ctx context.Context, s *Service) (*BreakGlass, error) {
 	if err := b.loadKeys(ctx); err != nil {
 		return nil, err
 	}
-	var content []byte
-	if cfg.PasswordFile == "" {
-		b.log.Warn("auth.break_glass.enabled is true but auth.break_glass.password_file is empty: every local login is refused with 403 local_login_disabled")
-	} else {
-		if s.o.KeyRing == nil {
-			return nil, errors.New("the local administrator needs the key ring: it seals the key of the password fingerprints (Q-AUTH-610)")
-		}
-		var err error
-		if content, err = b.load(); err != nil {
-			return nil, fmt.Errorf("auth.break_glass.password_file: %w", err)
-		}
+	if s.o.KeyRing == nil {
+		return nil, errors.New("the local administrator needs the key ring: it seals the key of the password fingerprints (Q-AUTH-610)")
+	}
+	content, err := b.load()
+	if err != nil {
+		return nil, fmt.Errorf("auth.break_glass.password_file: %w", err)
 	}
 	b.ledger = &pgLedger{db: s.o.DB, ring: s.o.KeyRing, sessions: s.o.Sessions}
 	id, err := ensureUser(ctx, s.o.DB, cfg.Username)
@@ -121,12 +117,21 @@ func newBreakGlass(ctx context.Context, s *Service) (*BreakGlass, error) {
 		return nil, err
 	}
 	b.userID = id
-	if content != nil {
-		if err := b.recordLoaded(ctx, content); err != nil {
-			return nil, fmt.Errorf("recording the local administrator's password: %w", err)
-		}
+	if err := b.recordLoaded(ctx, content); err != nil {
+		return nil, fmt.Errorf("recording the local administrator's password: %w", err)
 	}
 	return b, nil
+}
+
+// logDisabled says at the start what a switched-off local administrator means: nobody can sign in while no provider is configured
+// either, and a password file that is still configured is not used (R-AUTH-014).
+func (b *BreakGlass) logDisabled() {
+	switch {
+	case len(b.s.o.Auth.OIDC.Providers) == 0:
+		b.log.Warn("the local administrator is off and no sign-in provider is configured: nobody can sign in to the UI; set auth.break_glass.enabled with auth.break_glass.password_file, or configure a provider in auth.oidc.providers (R-AUTH-014)")
+	case b.cfg.PasswordFile != "":
+		b.log.Info("the local administrator is off although auth.break_glass.password_file is set: it signs in with auth.break_glass.enabled: true only (R-AUTH-014)")
+	}
 }
 
 // loadKeys reads the declared security keys (R-AUTH-048) and ends the local administrator sessions they no longer admit: a session of
@@ -216,11 +221,8 @@ type PasswordStatus string
 const (
 	// PasswordOK: the account is enabled and the replica holds a usable password.
 	PasswordOK PasswordStatus = "ok"
-	// PasswordNotConfigured: the account is enabled and auth.break_glass.password_file
-	// is empty, so every local login is refused (Q-AUTH-33).
-	PasswordNotConfigured PasswordStatus = "not_configured"
-	// PasswordUnusable: the account is enabled and a file is configured, but the
-	// replica holds no usable password, because a rotated file did not hold one.
+	// PasswordUnusable: the account is enabled, but the replica holds no usable
+	// password, because a rotated file did not hold one.
 	PasswordUnusable PasswordStatus = "unusable"
 	// PasswordSuperseded: the replica holds a password that another one replaced
 	// (Q-AUTH-610), so it refuses every local login until the rotated Secret
@@ -239,8 +241,6 @@ func (s *Service) BreakGlassPassword(ctx context.Context) (PasswordStatus, error
 	switch {
 	case !cfg.Enabled:
 		return PasswordNotApplicable, nil
-	case cfg.PasswordFile == "":
-		return PasswordNotConfigured, nil
 	case s.bg == nil || !s.bg.usable():
 		return PasswordUnusable, nil
 	}
@@ -321,7 +321,7 @@ func ensureUser(ctx context.Context, db *postgres.DB, name string) (string, erro
 // (R-AUTH-014). Each iteration has its own deadline and holds no connection
 // between iterations (R-AUTH-042).
 func (b *BreakGlass) watch(ctx context.Context) {
-	if !b.cfg.Enabled || b.cfg.PasswordFile == "" {
+	if !b.cfg.Enabled {
 		return
 	}
 	t := time.NewTicker(b.cfg.CheckInterval)
@@ -513,7 +513,11 @@ func (b *BreakGlass) login(ctx context.Context, in LocalLoginInput) (session.Cre
 			return session.Created{}, err
 		}
 		matched := subtle.ConstantTimeCompare([]byte(in.Username), []byte(b.cfg.Username)) == 1
-		b.audit(ctx, in.Source, audit.Failure, "invalid_credentials", "", matched, map[string]any{"factor": "password"})
+		refused := map[string]any{"factor": "password"}
+		if key.stalled {
+			refused["securityKey"], refused["signatureCounter"] = key.name, counterNotGrown
+		}
+		b.audit(ctx, in.Source, audit.Failure, "invalid_credentials", "", matched, refused)
 		b.s.m.Attempt("breakglass", "failure", "invalid_credentials")
 		return session.Created{}, b.invalid()
 	}
@@ -529,7 +533,7 @@ func (b *BreakGlass) login(ctx context.Context, in LocalLoginInput) (session.Cre
 	// store refuses it under the principal's row lock when another password was
 	// recorded meanwhile (Q-AUTH-610).
 	created, err := b.s.o.Sessions.Create(ctx, session.NewSession{
-		PrincipalID: b.userID, BreakGlass: true, BreakGlassGeneration: gen, BreakGlassKey: key, ClientAddr: in.ClientAddr,
+		PrincipalID: b.userID, BreakGlass: true, BreakGlassGeneration: gen, BreakGlassKey: key.name, ClientAddr: in.ClientAddr,
 		UserAgent: in.UserAgent, ReplaceCookie: in.SessionCookie,
 	})
 	if errors.Is(err, session.ErrPrincipalNotActive) {
@@ -542,8 +546,11 @@ func (b *BreakGlass) login(ctx context.Context, in LocalLoginInput) (session.Cre
 		return session.Created{}, postgres.Unavailable(err)
 	}
 	signedIn := map[string]any{}
-	if key != "" {
-		signedIn["securityKey"] = key
+	if key.name != "" {
+		signedIn["securityKey"] = key.name
+	}
+	if key.stalled {
+		signedIn["signatureCounter"] = counterNotGrown
 	}
 	b.audit(ctx, in.Source, audit.Warning, "", created.ID, true, signedIn)
 	b.s.m.Attempt("breakglass", "success", "")
@@ -570,22 +577,22 @@ const claimMargin = time.Minute
 
 // checkKey is the second factor of a sign-in (R-AUTH-048). Without a declared key it passes with no key. With one it opens the
 // challenge cookie, verifies the assertion against the declared keys and claims the challenge in PostgreSQL, so an assertion is
-// accepted once on whichever replica; it returns the key's name. A refusal is recorded as a failed auth.breakglass.login with
+// accepted once on whichever replica; it returns the key, with its signature counter compared ([BreakGlass.advanceCounter]). A refusal is recorded as a failed auth.breakglass.login with
 // details.factor security_key and the check that refused, and is not counted toward the lockout (Q-AUTH-617).
-func (b *BreakGlass) checkKey(ctx context.Context, in LocalLoginInput) (string, error) {
+func (b *BreakGlass) checkKey(ctx context.Context, in LocalLoginInput) (usedKey, error) {
 	if b.keys == nil {
-		return "", nil
+		return usedKey{}, nil
 	}
 	if in.SecurityKey == nil {
-		return "", b.refuseKey(ctx, in, refuse(keyCheckMissing, "the body carries no securityKey"), "")
+		return usedKey{}, b.refuseKey(ctx, in, refuse(keyCheckMissing, "the body carries no securityKey"), "")
 	}
 	challenge, expires, refusal := b.challenges.open(in.Challenge, b.s.now())
 	if refusal != nil {
-		return "", b.refuseKey(ctx, in, refusal, "")
+		return usedKey{}, b.refuseKey(ctx, in, refusal, "")
 	}
-	name, refusal := b.keys.verify(in.SecurityKey, challenge, in.Origin)
+	key, refusal := b.keys.verify(in.SecurityKey, challenge, in.Origin)
 	if refusal != nil {
-		return "", b.refuseKey(ctx, in, refusal, name)
+		return usedKey{}, b.refuseKey(ctx, in, refusal, key.name)
 	}
 	sum := sha256.Sum256(challenge)
 	var claimed [][]byte
@@ -597,12 +604,49 @@ func (b *BreakGlass) checkKey(ctx context.Context, in LocalLoginInput) (string, 
 		return err
 	})
 	if err != nil {
-		return "", postgres.Unavailable(err)
+		return usedKey{}, postgres.Unavailable(err)
 	}
 	if len(claimed) == 0 {
-		return "", b.refuseKey(ctx, in, refuse(keyCheckReplayed, "the challenge was used already"), name)
+		return usedKey{}, b.refuseKey(ctx, in, refuse(keyCheckReplayed, "the challenge was used already"), key.name)
 	}
-	return name, nil
+	if err := b.advanceCounter(ctx, &key); err != nil {
+		return usedKey{}, err
+	}
+	return key, nil
+}
+
+// counterNotGrown is details.signatureCounter of an auth.breakglass.login whose key's counter did not grow.
+const counterNotGrown = "not_grown"
+
+// advanceCounter stores the signature counter of an accepted assertion per credential and marks the key when it did not grow over the
+// highest one any replica has stored: a second device may hold a copy of it (WebAuthn §7.2, Q-AUTH-20124). The sign-in goes on, because a
+// counter can also stall without a copy and the account is the way back in; the audit event names it, and the metric fires
+// QuaderSecurityKeyCounterStalled. An authenticator without a counter reports 0 every time and is never marked.
+func (b *BreakGlass) advanceCounter(ctx context.Context, key *usedKey) error {
+	var advanced []int64
+	err := b.s.o.DB.Read(ctx, func(db q.DBTX) error {
+		var err error
+		advanced, err = q.New(db).AdvanceBreakGlassKeyCounter(ctx, q.AdvanceBreakGlassKeyCounterParams{
+			CredentialID: key.credentialID, SignCount: int64(key.signCount),
+		})
+		return err
+	})
+	if err != nil {
+		return postgres.Unavailable(err)
+	}
+	b.noteCounter(key, len(advanced) > 0)
+	return nil
+}
+
+// noteCounter marks, counts and logs a key whose counter did not grow.
+func (b *BreakGlass) noteCounter(key *usedKey, grew bool) {
+	if grew {
+		return
+	}
+	key.stalled = true
+	b.s.m.SecurityKeyCounterStalled()
+	b.log.Warn("the signature counter of a security key of the local administrator did not grow: a second device may hold a copy of the key; take it out of auth.break_glass.security_keys unless you know why (R-AUTH-048)",
+		"securityKey", key.name)
 }
 
 // refuseKey records a refused second factor and returns its answer: 401 security_key_required for a sign-in without an assertion,

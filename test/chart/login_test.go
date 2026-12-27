@@ -42,8 +42,8 @@ func TestLoginSecrets(t *testing.T) {
 		if got := str(cfg, "auth", "break_glass", "password_file"); got != "/var/run/secrets/quader/break-glass/password" {
 			t.Errorf("auth.break_glass.password_file = %q", got)
 		}
-		if at(cfg, "auth", "break_glass", "enabled") != nil {
-			t.Errorf("auth.break_glass.enabled = %v, want the quader default (not set by the chart)", at(cfg, "auth", "break_glass", "enabled"))
+		if at(cfg, "auth", "break_glass", "enabled") != true {
+			t.Errorf("auth.break_glass.enabled = %v, want true: the Secret alone keeps the account on", at(cfg, "auth", "break_glass", "enabled"))
 		}
 		pod := at(find(docs, "Deployment", "quader-api"), "spec", "template", "spec")
 		vol := secretVolume(pod, "quader-break-glass")
@@ -112,6 +112,15 @@ func TestLoginSecrets(t *testing.T) {
 				t.Errorf("quader-%s mounts a break-glass volume without secrets.breakGlass", role)
 			}
 		}
+	})
+
+	t.Run("R-AUTH-014 config.auth.break_glass.enabled switches the account off with the Secret in place, and is refused without one", func(t *testing.T) {
+		t.Parallel()
+		_, docs := render(t, required(), "secrets.breakGlass.existingSecret=bg", "config.auth.break_glass.enabled=false")
+		if got := at(configOf(t, docs), "auth", "break_glass", "enabled"); got != false {
+			t.Errorf("auth.break_glass.enabled = %v, want false", got)
+		}
+		renderFails(t, required(), []string{"config.auth.break_glass.enabled=true"}, "config.auth.break_glass.enabled", "secrets.breakGlass.existingSecret")
 	})
 
 	t.Run("R-HA-030 a different key of the break-glass Secret is projected as password", func(t *testing.T) {

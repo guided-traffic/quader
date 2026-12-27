@@ -78,6 +78,7 @@ secrets:
   active_key_id: dev
 auth:
   break_glass:
+    enabled: true
     password_file: "$s/break-glass-password"
 api:
   rate_limits:

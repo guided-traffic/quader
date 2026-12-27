@@ -1,6 +1,6 @@
 # Runbook
 
-Start from an alert or a symptom, learn what it means, and act; every alert of the chart's PrometheusRule is here once.
+Start from an alert or a symptom and act; every alert of the chart's PrometheusRule is here once.
 
 ## Start here
 
@@ -38,12 +38,13 @@ commit answers `503` with its outcome unknown; repeating it is safe.
 | `QuaderControlConnectionWaits` | W | A replica waits over a second for its control connection; readiness is close to failing | The pooler endpoint and the database latency |
 | `QuaderJobsStuck` | W | A queued job has waited over 15 minutes | That a worker (or `worker.pools`) claims the queue in the label `kind`; the Jobs tab |
 | `QuaderLeaseLost` | W | A singleton task lost its lease over three times in 15 minutes | A transaction-mode pooler on the session endpoint, idle timeouts, resets |
-| `QuaderMixedVersions` | W | Two versions have run side by side for two hours | Each Deployment's image; a stuck rollout ([Upgrade](upgrades.md)) |
+| `QuaderMixedVersions` | W | Two versions run side by side for two hours | Each Deployment's image; a stuck rollout ([Upgrade](upgrades.md)) |
 | `QuaderSpoolNearlyFull` | W | A spool is over 90 % used; `role` names the unit | [Spool full](#without-an-alert) |
-| `QuaderGCStale` | W | No garbage collection has succeeded for two days | The `gc` jobs and the object store |
+| `QuaderGCStale` | W | No garbage collection succeeded for two days | The `gc` jobs and the object store |
 | `QuaderDeletionsPaused` | W | Deletions paused over a day | [Storage](storage.md#deletions-paused) says why |
-| `QuaderAuditEventsDropped` | C | Access events did not reach the audit table this hour; they are in the log (`log: audit`), `reason` says why | `buffer_full`: PostgreSQL did not take them; the database alerts; a larger `audit.async_buffer`. `refused`: the app log's `an event the table refuses was dropped` names the event and the error, often a replica clock months off. `shutdown`: a drain ran out of time with PostgreSQL away; the replica's last warning holds the count |
-| `QuaderLocalAdministratorSignedIn` | W | The local administrator signed in this hour | Expected in a recovery, else an incident: the audit's `auth.breakglass.login` names address, session and key. End the sessions, rotate the password Secret, drop a lost key ([The local administrator](../administer/sign-in-and-identity.md#the-local-administrator)) |
+| `QuaderAuditEventsDropped` | C | Access events missed the audit table this hour; the log has them (`log: audit`), `reason` says why | `buffer_full`: PostgreSQL did not take them; the database alerts; a larger `audit.async_buffer`. `refused`: the app log's `an event the table refuses was dropped` names event and error, often a clock months off. `shutdown`: a drain ended with PostgreSQL away; the last warning holds the count |
+| `QuaderLocalAdministratorSignedIn` | W | The local administrator signed in this hour | Expected in a recovery, else an incident: `auth.breakglass.login` names address, session and key. End the sessions, rotate the Secret, drop a lost key ([The local administrator](../administer/sign-in-and-identity.md#the-local-administrator)) |
+| `QuaderSecurityKeyCounterStalled` | C | A security key's signature counter did not grow: it may have a copy | As above; replace the key |
 
 ### Valkey
 

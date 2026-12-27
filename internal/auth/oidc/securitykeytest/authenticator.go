@@ -14,8 +14,10 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"sync/atomic"
 
 	"github.com/guided-traffic/quader/internal/config"
 )
@@ -25,6 +27,8 @@ type Authenticator struct {
 	Algorithm    string
 	CredentialID []byte
 	signer       crypto.Signer
+	// signCount is the signature counter, which grows with every assertion.
+	signCount atomic.Uint32
 }
 
 // New draws a credential of the algorithm (config.SecurityKeyES256, SecurityKeyEdDSA or SecurityKeyRS256; RSA with 2048 bits).
@@ -68,6 +72,8 @@ type Ceremony struct {
 	RPID        string
 	// Flags is the authenticator data's flags byte: 0x01 user present (the default), 0x04 user verified.
 	Flags byte
+	// SignCount is the signature counter the assertion reports; the authenticator's own, one more than before, by default.
+	SignCount uint32
 	// CredentialID is the credential the assertion names; the authenticator's own by default.
 	CredentialID []byte
 	// Signer signs the assertion; the authenticator's own key by default.
@@ -84,7 +90,7 @@ type Assertion struct {
 
 // Assert answers challenge for rpID at origin, after mut (nil: none) has changed the ceremony.
 func (a *Authenticator) Assert(challenge []byte, rpID, origin string, mut func(*Ceremony)) (Assertion, error) {
-	c := Ceremony{Type: "webauthn.get", Challenge: challenge, Origin: origin, RPID: rpID, Flags: 0x01, CredentialID: a.CredentialID, Signer: a.signer}
+	c := Ceremony{Type: "webauthn.get", Challenge: challenge, Origin: origin, RPID: rpID, Flags: 0x01, SignCount: a.signCount.Add(1), CredentialID: a.CredentialID, Signer: a.signer}
 	if mut != nil {
 		mut(&c)
 	}
@@ -97,7 +103,7 @@ func (a *Authenticator) Assert(challenge []byte, rpID, origin string, mut func(*
 		return Assertion{}, err
 	}
 	rpHash := sha256.Sum256([]byte(c.RPID))
-	authData := append(rpHash[:], c.Flags, 0, 0, 0, 7) // the flags and a signature counter of 7
+	authData := binary.BigEndian.AppendUint32(append(rpHash[:], c.Flags), c.SignCount)
 	cdHash := sha256.Sum256(cdj)
 	signed := append(append([]byte{}, authData...), cdHash[:]...)
 	var sig []byte

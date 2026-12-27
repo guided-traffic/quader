@@ -135,17 +135,29 @@ type clientData struct {
 // flagUserPresent is the UP bit of the authenticator data's flags (WebAuthn §6.1).
 const flagUserPresent = 0x01
 
-// verify checks an assertion (WebAuthn §7.2, the steps that apply without an attestation and without the signature counter): the
+// usedKey is the declared key an assertion was made with, and what the accepted assertion said of it.
+type usedKey struct {
+	name         string
+	credentialID []byte
+	// signCount is the authenticator's signature counter (WebAuthn §6.1.1); 0 for one that keeps none, as synchronized passkeys do.
+	signCount uint32
+	// stalled says that the counter did not grow over the highest one stored for the credential (Q-AUTH-20124).
+	stalled bool
+}
+
+// verify checks an assertion (WebAuthn §7.2, the steps that apply without an attestation; the signature counter is the caller's, which
+// stores it): the
 // credential is a declared key; the client data is a webauthn.get for this challenge from origin, not cross-origin; the authenticator
 // data names this relying party and the user was present; the signature over the authenticator data and the hash of the client data
-// is the key's. User verification is not required: the password is the knowledge factor (Q-AUTH-617). It returns the key's name.
-func (v *keyVerifier) verify(a *SecurityKeyAssertion, challenge []byte, origin string) (string, *keyRefusal) {
+// is the key's. User verification is not required: the password is the knowledge factor (Q-AUTH-617). It returns the key's name,
+// and with an accepted assertion its credential ID and signature counter.
+func (v *keyVerifier) verify(a *SecurityKeyAssertion, challenge []byte, origin string) (usedKey, *keyRefusal) {
 	if a == nil {
-		return "", refuse(keyCheckMissing, "no assertion")
+		return usedKey{}, refuse(keyCheckMissing, "no assertion")
 	}
 	id, err := decodeB64URL(a.CredentialID)
 	if err != nil {
-		return "", refuse(keyCheckMalformed, "credentialId: %v", err)
+		return usedKey{}, refuse(keyCheckMalformed, "credentialId: %v", err)
 	}
 	var key *config.ParsedSecurityKey
 	for i := range v.keys {
@@ -155,44 +167,44 @@ func (v *keyVerifier) verify(a *SecurityKeyAssertion, challenge []byte, origin s
 		}
 	}
 	if key == nil {
-		return "", refuse(keyCheckUnknown, "the credential is not declared")
+		return usedKey{}, refuse(keyCheckUnknown, "the credential is not declared")
 	}
 	cdj, err1 := decodeB64URL(a.ClientDataJSON)
 	authData, err2 := decodeB64URL(a.AuthenticatorData)
 	sig, err3 := decodeB64URL(a.Signature)
 	if err := errors.Join(err1, err2, err3); err != nil {
-		return key.Name, refuse(keyCheckMalformed, "%v", err)
+		return usedKey{name: key.Name}, refuse(keyCheckMalformed, "%v", err)
 	}
 	var cd clientData
 	if err := json.Unmarshal(cdj, &cd); err != nil {
-		return key.Name, refuse(keyCheckMalformed, "clientDataJSON: %v", err)
+		return usedKey{name: key.Name}, refuse(keyCheckMalformed, "clientDataJSON: %v", err)
 	}
 	if cd.Type != "webauthn.get" {
-		return key.Name, refuse(keyCheckType, "the client data's type is %q, not webauthn.get", cd.Type)
+		return usedKey{name: key.Name}, refuse(keyCheckType, "the client data's type is %q, not webauthn.get", cd.Type)
 	}
 	got, err := decodeB64URL(cd.Challenge)
 	if err != nil || subtle.ConstantTimeCompare(got, challenge) != 1 {
-		return key.Name, refuse(keyCheckChallenge, "the client data's challenge is not the cookie's")
+		return usedKey{name: key.Name}, refuse(keyCheckChallenge, "the client data's challenge is not the cookie's")
 	}
 	if cd.Origin != origin || cd.CrossOrigin {
-		return key.Name, refuse(keyCheckOrigin, "the client data's origin %q (crossOrigin %t) is not %q", cd.Origin, cd.CrossOrigin, origin)
+		return usedKey{name: key.Name}, refuse(keyCheckOrigin, "the client data's origin %q (crossOrigin %t) is not %q", cd.Origin, cd.CrossOrigin, origin)
 	}
 	if len(authData) < 37 {
-		return key.Name, refuse(keyCheckMalformed, "the authenticator data has %d bytes, fewer than 37", len(authData))
+		return usedKey{name: key.Name}, refuse(keyCheckMalformed, "the authenticator data has %d bytes, fewer than 37", len(authData))
 	}
 	if subtle.ConstantTimeCompare(authData[:32], v.rpHash[:]) != 1 {
-		return key.Name, refuse(keyCheckRPID, "the authenticator data names another relying party than %q", v.rpID)
+		return usedKey{name: key.Name}, refuse(keyCheckRPID, "the authenticator data names another relying party than %q", v.rpID)
 	}
 	if authData[32]&flagUserPresent == 0 {
-		return key.Name, refuse(keyCheckPresence, "the authenticator did not report the user present")
+		return usedKey{name: key.Name}, refuse(keyCheckPresence, "the authenticator did not report the user present")
 	}
 	cdHash := sha256.Sum256(cdj)
 	signed := make([]byte, 0, len(authData)+len(cdHash))
 	signed = append(append(signed, authData...), cdHash[:]...)
 	if !verifySignature(key, signed, sig) {
-		return key.Name, refuse(keyCheckSignature, "the signature is not the key's")
+		return usedKey{name: key.Name}, refuse(keyCheckSignature, "the signature is not the key's")
 	}
-	return key.Name, nil
+	return usedKey{name: key.Name, credentialID: id, signCount: binary.BigEndian.Uint32(authData[33:37])}, nil
 }
 
 // verifySignature checks sig over signed with the key: ES256 (ECDSA P-256 with SHA-256, ASN.1 DER), EdDSA (Ed25519) or RS256

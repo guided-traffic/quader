@@ -776,6 +776,26 @@ tests:
       - {eval_time: 12m, alertname: QuaderLocalAdministratorSignedIn, exp_alerts: []}
       - {eval_time: 190m, alertname: QuaderLocalAdministratorSignedIn, exp_alerts: []}
 
+  # --- QuaderSecurityKeyCounterStalled ----------------------------------------------------------------------
+  # The counter stands at 0 from the start of every replica (R-AUTH-048); one stalled key fires at once and clears after an hour.
+  - name: QuaderSecurityKeyCounterStalled fires for one stalled counter, clears after an hour and ignores another namespace
+    interval: 1m
+    input_series:
+      - {series: 'quader_auth_security_key_counter_stalled_total{namespace="default",pod="a1"}', values: '0x210'}
+      - {series: 'quader_auth_security_key_counter_stalled_total{namespace="default",pod="a2"}', values: '0x10 1x200'}
+      - {series: 'quader_auth_security_key_counter_stalled_total{namespace="other",pod="a1"}', values: '0x150 1x60'}
+    alert_rule_test:
+      - {eval_time: 9m, alertname: QuaderSecurityKeyCounterStalled, exp_alerts: []}
+      - eval_time: 12m
+        alertname: QuaderSecurityKeyCounterStalled
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: A security key of the local administrator signed in with a signature counter that did not grow, within the last hour.
+              description: The signature counter of a declared security key of the local administrator did not grow over the highest one Quader has stored (R-AUTH-048). A key counts every signature, so two devices that hold the same key show themselves this way; a key that was reset or a counter the vendor keeps badly do too. The sign-in was not refused. The audit log's auth.breakglass.login events with details.signatureCounter not_grown name the key (details.securityKey) and the source address. If the sign-in was not yours, take the key out of auth.break_glass.security_keys, which ends its sessions, and rotate the password Secret. Passkeys that keep no counter never fire this.
+      - {eval_time: 75m, alertname: QuaderSecurityKeyCounterStalled, exp_alerts: []}
+      - {eval_time: 170m, alertname: QuaderSecurityKeyCounterStalled, exp_alerts: []}
+
   # === R-HA-045: the alerts of the table ======================================================================
   # The Deployments of release quader are quader-api, quader-packages, quader-worker and the pools quader-<role>-<pool>. The
   # series carry the labels of a scrape through the Prometheus operator (namespace, pod).

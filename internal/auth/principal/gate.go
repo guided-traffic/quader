@@ -50,6 +50,7 @@ type Metrics struct {
 	attempts           *prometheus.CounterVec
 	ratelimited        *prometheus.CounterVec
 	throttleExempt     *prometheus.CounterVec
+	securityKeyStalled prometheus.Counter
 	lastUsedFlushFails prometheus.Counter
 }
 
@@ -80,6 +81,10 @@ func NewMetrics(reg prometheus.Registerer) (*Metrics, error) {
 			Name: "quader_auth_throttle_exempt_total",
 			Help: "Credentials a throttled address could still validate, by the exemption that applied (marker).",
 		}, []string{"via"}),
+		securityKeyStalled: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "quader_auth_security_key_counter_stalled_total",
+			Help: "Accepted security-key assertions of the local administrator whose signature counter did not grow over the highest one stored: a second device may hold a copy of the key (R-AUTH-048).",
+		}),
 		lastUsedFlushFails: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "quader_auth_lastused_flush_failures_total",
 			Help: "Flushes of the token last-used buffer that failed; the batch is dropped and the next use records the token again (R-AUTH-031).",
@@ -88,7 +93,7 @@ func NewMetrics(reg prometheus.Registerer) (*Metrics, error) {
 	if reg == nil {
 		return m, nil
 	}
-	for _, c := range []prometheus.Collector{m.cacheBypassed, m.cacheInvalidations, m.groupClaimMissing, m.attempts, m.ratelimited, m.throttleExempt, m.lastUsedFlushFails} {
+	for _, c := range []prometheus.Collector{m.cacheBypassed, m.cacheInvalidations, m.groupClaimMissing, m.attempts, m.ratelimited, m.throttleExempt, m.securityKeyStalled, m.lastUsedFlushFails} {
 		if err := reg.Register(c); err != nil {
 			var are prometheus.AlreadyRegisteredError
 			if errors.As(err, &are) {
@@ -217,6 +222,14 @@ func (m *Metrics) Prime(method, outcome, reason string) {
 func (m *Metrics) RateLimited(limit string) {
 	if m != nil {
 		m.ratelimited.WithLabelValues(limit).Inc()
+	}
+}
+
+// SecurityKeyCounterStalled counts one accepted security-key assertion whose signature counter did not grow
+// (QuaderSecurityKeyCounterStalled of R-HA-045).
+func (m *Metrics) SecurityKeyCounterStalled() {
+	if m != nil {
+		m.securityKeyStalled.Inc()
 	}
 }
 

@@ -1797,8 +1797,8 @@ a CA of the test ([signatures.md](signatures.md#stage-2-quader-signs)); the repl
 [backup](../../test/integration/backup) (`journal_signing_replay_test.go`).
 
 Three things a suite should know. A replica's start is a real start-up: a principal that is named like the local administrator
-account (`auth.break_glass.username`, default `admin`) is refused (the `files` and `api` stacks move the account
-or name the user otherwise). The audit table can be made to refuse an insert with
+account (`auth.break_glass.username`, default `admin`) is refused, so name the user otherwise; the account itself exists only with
+`QUADER_AUTH_BREAK_GLASS_ENABLED=true` and a password file. The audit table can be made to refuse an insert with
 a trigger (`failAudit` in the repository suite), which is how a test shows that a change never exists without its audit
 record without a double of the recorder. The scheduler of a real worker enqueues a task's first run on its own, so a
 test that triggers a task by hand accepts the `409` that names the scheduled run.

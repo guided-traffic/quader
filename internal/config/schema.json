@@ -344,8 +344,8 @@
               "x-quader-type": "duration"
             },
             "enabled": {
-              "default": true,
-              "description": "The one local account; disable it once an OIDC administrator exists.",
+              "default": false,
+              "description": "The one local account, off unless it is asked for (R-AUTH-014); true needs password_file, or the configuration is refused. The Helm chart sets it with secrets.breakGlass. Switch it off again once an administrator signs in through a provider.",
               "type": "boolean",
               "x-quader-env": "QUADER_AUTH_BREAK_GLASS_ENABLED"
             },

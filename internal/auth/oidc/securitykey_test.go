@@ -1,6 +1,7 @@
 package oidc
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -12,8 +13,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/oidc/securitykeytest"
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/secrets"
@@ -64,8 +68,9 @@ func TestR_AUTH_048_AnAssertionOfADeclaredKeyIsVerified(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if key, refusal := v.verify(assertion(got), challenge, keyOrigin); refusal != nil || key != name {
-				t.Fatalf("key %q refusal %v, want %q", key, refusal, name)
+			key, refusal := v.verify(assertion(got), challenge, keyOrigin)
+			if refusal != nil || key.name != name || !bytes.Equal(key.credentialID, a.CredentialID) || key.signCount != 1 {
+				t.Fatalf("key %+v refusal %v, want %q with its credential and the counter 1", key, refusal, name)
 			}
 		})
 	}
@@ -269,10 +274,36 @@ func TestR_AUTH_048_ARefusedKeyCostsNoStatementNoSlotAndNoCount(t *testing.T) {
 		}
 	})
 
+	t.Run("R-AUTH-048 a counter that did not grow marks the key, counts and refuses nothing", func(t *testing.T) {
+		reg := prometheus.NewRegistry()
+		m, err := principal.NewMetrics(reg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cb := &BreakGlass{s: &Service{m: m}, log: slog.New(slog.DiscardHandler)}
+		stalled := func() float64 {
+			mfs, _ := reg.Gather()
+			for _, mf := range mfs {
+				if mf.GetName() == "quader_auth_security_key_counter_stalled_total" {
+					return mf.GetMetric()[0].GetCounter().GetValue()
+				}
+			}
+			t.Fatal("the counter has no series before the first stalled key: the alert would miss it")
+			return 0
+		}
+		key := usedKey{name: "safe-a", signCount: 8}
+		if cb.noteCounter(&key, true); key.stalled || stalled() != 0 {
+			t.Fatalf("%+v, %v counted: a grown counter", key, stalled())
+		}
+		if cb.noteCounter(&key, false); !key.stalled || stalled() != 1 {
+			t.Fatalf("%+v, %v counted: a counter that did not grow", key, stalled())
+		}
+	})
+
 	t.Run("R-AUTH-048 without a declared key the second factor passes with no key", func(t *testing.T) {
 		plain := &BreakGlass{s: s, cfg: config.AuthBreakGlass{Username: "admin"}}
-		if key, err := plain.checkKey(context.Background(), LocalLoginInput{Username: "admin"}); key != "" || err != nil {
-			t.Fatalf("%q %v", key, err)
+		if key, err := plain.checkKey(context.Background(), LocalLoginInput{Username: "admin"}); key.name != "" || err != nil {
+			t.Fatalf("%+v %v", key, err)
 		}
 		if _, err := s.LocalChallenge(); err == nil {
 			t.Fatal("a challenge without a declared key")

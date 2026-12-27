@@ -38751,7 +38751,7 @@
     <unit id="settings.loading">
       <notes>
         <note category="location">src/app/features/projects/project-settings.ts:299,302</note>
-        <note category="location">src/app/features/settings/auth-settings.html:236,238</note>
+        <note category="location">src/app/features/settings/auth-settings.html:230,232</note>
         <note category="location">src/app/features/settings/malware-settings.html:220,222</note>
         <note category="location">src/app/features/settings/signature-settings.html:206,208</note>
       </notes>
@@ -70784,18 +70784,9 @@
         <target>{VAR_PLURAL, plural, =1 {1 fehlgeschlagenen Anmeldung} other {<ph id="0" equiv="INTERPOLATION"/> fehlgeschlagenen Anmeldungen}}</target>
       </segment>
     </unit>
-    <unit id="auth-settings.break-glass-no-password">
-      <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:157,158</note>
-      </notes>
-      <segment>
-        <source>No password is configured: <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">secrets.breakGlass</pc> of the Helm configuration names no Secret. Every local sign-in is refused.</source>
-        <target>Es ist kein Passwort konfiguriert: <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">secrets.breakGlass</pc> der Helm-Konfiguration nennt kein Secret. Jede lokale Anmeldung wird abgelehnt.</target>
-      </segment>
-    </unit>
     <unit id="auth-settings.break-glass-bad-password">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:163,166</note>
+        <note category="location">src/app/features/settings/auth-settings.html:157,160</note>
       </notes>
       <segment>
         <source>The password file is not usable on this replica, for example after a rotation to an empty or too short password. Every local sign-in is refused until the file is fixed.</source>
@@ -70804,7 +70795,7 @@
     </unit>
     <unit id="auth-settings.break-glass-superseded">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:168</note>
+        <note category="location">src/app/features/settings/auth-settings.html:162</note>
       </notes>
       <segment>
         <source>This replica still holds a replaced password. Every local sign-in here is refused until the rotated Secret reaches it.</source>
@@ -70813,7 +70804,7 @@
     </unit>
     <unit id="auth-settings.keys-lead">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:176,179</note>
+        <note category="location">src/app/features/settings/auth-settings.html:170,173</note>
       </notes>
       <segment>
         <source> With the password, any one of these security keys signs in. They are declared in <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">config.auth.break_glass.security_keys</pc> of the Helm configuration. </source>
@@ -70822,7 +70813,7 @@
     </unit>
     <unit id="auth-settings.keys-register-another">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:188,189</note>
+        <note category="location">src/app/features/settings/auth-settings.html:182,183</note>
       </notes>
       <segment>
         <source>Register another security key</source>
@@ -70831,7 +70822,7 @@
     </unit>
     <unit id="auth-settings.keys-none">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:192,193</note>
+        <note category="location">src/app/features/settings/auth-settings.html:186,187</note>
       </notes>
       <segment>
         <source>The password alone signs in: no security key is declared.</source>
@@ -70840,7 +70831,7 @@
     </unit>
     <unit id="auth-settings.keys-register">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:193,196</note>
+        <note category="location">src/app/features/settings/auth-settings.html:187,190</note>
       </notes>
       <segment>
         <source>Register a security key</source>
@@ -70849,7 +70840,7 @@
     </unit>
     <unit id="auth-settings.rp-id">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:199</note>
+        <note category="location">src/app/features/settings/auth-settings.html:193</note>
       </notes>
       <segment>
         <source>Security keys answer at</source>
@@ -70858,7 +70849,7 @@
     </unit>
     <unit id="auth-settings.rp-id-elsewhere">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:205,206</note>
+        <note category="location">src/app/features/settings/auth-settings.html:199,200</note>
       </notes>
       <segment>
         <source>This page is open at <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ host }}"/></pc>,</pc> where no key signs in: register and sign in at <pc id="3" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="4" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="5" equiv="INTERPOLATION_1" disp="{{ rpId }}"/></pc>.</pc></source>
@@ -70867,7 +70858,7 @@
     </unit>
     <unit id="auth-settings.sessions">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:212,214</note>
+        <note category="location">src/app/features/settings/auth-settings.html:206,208</note>
       </notes>
       <segment>
         <source>Sessions</source>
@@ -70876,7 +70867,7 @@
     </unit>
     <unit id="auth-settings.idle">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:214,215</note>
+        <note category="location">src/app/features/settings/auth-settings.html:208,209</note>
       </notes>
       <segment>
         <source>Idle timeout</source>
@@ -70885,7 +70876,7 @@
     </unit>
     <unit id="auth-settings.absolute">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:216,217</note>
+        <note category="location">src/app/features/settings/auth-settings.html:210,211</note>
       </notes>
       <segment>
         <source>Absolute timeout</source>
@@ -70894,7 +70885,7 @@
     </unit>
     <unit id="auth-settings.max-sessions">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:218,219</note>
+        <note category="location">src/app/features/settings/auth-settings.html:212,213</note>
       </notes>
       <segment>
         <source>Sessions per user</source>
@@ -70903,7 +70894,7 @@
     </unit>
     <unit id="auth-settings.recent">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:220,221</note>
+        <note category="location">src/app/features/settings/auth-settings.html:214,215</note>
       </notes>
       <segment>
         <source>Recent sign-in window</source>
@@ -70912,7 +70903,7 @@
     </unit>
     <unit id="auth-settings.clients">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:224,226</note>
+        <note category="location">src/app/features/settings/auth-settings.html:218,220</note>
       </notes>
       <segment>
         <source>Clients</source>
@@ -70921,7 +70912,7 @@
     </unit>
     <unit id="auth-settings.basic-on">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:227,229</note>
+        <note category="location">src/app/features/settings/auth-settings.html:221,223</note>
       </notes>
       <segment>
         <source>HTTP Basic with a token as the password is enabled.</source>
@@ -70930,7 +70921,7 @@
     </unit>
     <unit id="auth-settings.basic-off">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:229,231</note>
+        <note category="location">src/app/features/settings/auth-settings.html:223,225</note>
       </notes>
       <segment>
         <source>HTTP Basic with a token as the password is disabled.</source>

@@ -48,7 +48,7 @@ func TestLoginConfig(t *testing.T) {
 		}
 		a := l.Config.Auth
 		if a.Sessions.IdleTimeout != time.Hour || a.Sessions.AbsoluteTimeout != 12*time.Hour || a.Sessions.MaxPerUser != 20 ||
-			!a.BreakGlass.Enabled || a.BreakGlass.Username != "admin" ||
+			a.BreakGlass.Enabled || a.BreakGlass.Username != "admin" ||
 			a.BreakGlass.Lockout.Threshold != 5 || a.BreakGlass.MaxConcurrentVerifications != 2 || !a.LoginPage.AutoRedirect {
 			t.Fatalf("%+v", a)
 		}
@@ -65,6 +65,7 @@ func TestLoginConfig(t *testing.T) {
 		{"R-AUTH-008 a rule with match and match_regex", corpYAML + "            - match: a\n              match_regex: b\n              group: c\n", "exactly one of match and match_regex"},
 		{"R-AUTH-011 an idle timeout above 24h", "auth:\n  sessions:\n    idle_timeout: 25h\n", "auth.sessions.idle_timeout"},
 		{"R-AUTH-011 an absolute timeout above 168h", "auth:\n  sessions:\n    absolute_timeout: 200h\n", "auth.sessions.absolute_timeout"},
+		{"R-AUTH-014 an enabled local administrator without a password file", "auth:\n  break_glass:\n    enabled: true\n", "auth.break_glass.password_file"},
 		{"R-AUTH-007 a reserved break-glass username", "auth:\n  break_glass:\n    username: me\n", "is reserved"},
 	}
 	for _, c := range bad {

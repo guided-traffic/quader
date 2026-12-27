@@ -32,8 +32,8 @@ describe('Authentication settings (R-UI-031)', () => {
     expect(await seriousViolations(root)).toEqual([]);
   });
 
-  it('R-AUTH-040 the break-glass status names a missing, unusable or replaced password instead of saying only Enabled', async () => {
-    const withPassword = (passwordStatus: 'ok' | 'not_configured' | 'unusable' | 'superseded' | 'not_applicable', enabled = true) => ({
+  it('R-AUTH-040 the break-glass status names an unusable or replaced password instead of saying only Enabled', async () => {
+    const withPassword = (passwordStatus: 'ok' | 'unusable' | 'superseded' | 'not_applicable', enabled = true) => ({
       setup: (get: <A>(token: abstract new (...args: never[]) => A) => A) => {
         const api = get(AuthSettingsApi) as FakeAuthSettingsApi;
         const s = sampleAuthSettings();
@@ -48,13 +48,7 @@ describe('Authentication settings (R-UI-031)', () => {
     });
     const ok = await renderScreen(AuthSettings, withPassword('ok'));
     expect(text(ok.root)).toContain('Enabled.');
-    expect(text(ok.root)).not.toContain('No password');
-
-    const missing = await renderScreen(AuthSettings, withPassword('not_configured'));
-    expect(text(missing.root)).toContain('No password is configured');
-    // The key as the Helm configuration has it (R-UI-268): the chart sets the password file from this Secret.
-    expect(text(missing.root)).toContain('secrets.breakGlass of the Helm configuration names no Secret');
-    expect(text(missing.root)).toContain('Every local sign-in is refused');
+    expect(text(ok.root)).not.toContain('sign-in is refused');
 
     const unusable = await renderScreen(AuthSettings, withPassword('unusable'));
     expect(text(unusable.root)).toContain('password file is not usable');
@@ -119,7 +113,7 @@ describe('Authentication settings (R-UI-031)', () => {
   });
 
   it('R-AUTH-040 the status section opens by itself while the break-glass account cannot sign in, and otherwise stays as it is left', async () => {
-    type PasswordStatus = 'ok' | 'not_configured' | 'unusable' | 'superseded' | 'not_applicable';
+    type PasswordStatus = 'ok' | 'unusable' | 'superseded' | 'not_applicable';
     const withPassword = (passwordStatus: PasswordStatus, enabled = true) => ({
       setup: (get: <A>(token: abstract new (...args: never[]) => A) => A) => {
         const api = get(AuthSettingsApi) as FakeAuthSettingsApi;
@@ -133,7 +127,7 @@ describe('Authentication settings (R-UI-031)', () => {
     const statusToggle = (root: ParentNode): HTMLButtonElement =>
       [...root.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].find((b) => text(b).endsWith('Status'))!;
 
-    for (const passwordStatus of ['not_configured', 'unusable', 'superseded'] as const) {
+    for (const passwordStatus of ['unusable', 'superseded'] as const) {
       const { root } = await renderScreen(AuthSettings, withPassword(passwordStatus));
       expect(statusToggle(root).getAttribute('aria-expanded'), passwordStatus).toBe('true');
     }

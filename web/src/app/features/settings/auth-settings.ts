@@ -33,7 +33,7 @@ import { AgentMark, lacks } from '../../shared/agent-fill';
 import { FillField, UNITS, agentFill, converted } from '../../shared/agent-fill-map';
 
 /** The states of the break-glass password in which every local sign-in on the answering replica is refused (R-AUTH-040). */
-const refusesBreakGlass: ReadonlySet<string> = new Set(['not_configured', 'unusable', 'superseded']);
+const refusesBreakGlass: ReadonlySet<string> = new Set(['unusable', 'superseded']);
 
 /** The editable form content in one object, for the draft and the conflict dialog. */
 interface Form {

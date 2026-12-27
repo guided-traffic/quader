@@ -19,7 +19,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | Event | Recorded | Details |
 |---|---|---|
 | `auth.breakglass.locked` | with the change | `failures`, `locked_until` |
-| `auth.breakglass.login` | after the request | `session_id`, `usernameMatched` |
+| `auth.breakglass.login` | after the request | `check`, `factor`, `securityKey`, `session_id`, `signatureCounter`, `usernameMatched` |
 | `auth.breakglass.unlocked` | with the change | `was_locked` |
 | `auth.csrf_failed` | after the request | `check`, `method`, `path`, `session_id` |
 | `auth.login.failed` | after the request | `idp_error`, `issuer`, `method`, `provider`, `purpose` |

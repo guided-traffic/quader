@@ -407,7 +407,7 @@ func (s *AuthSessions) Validate(r *Report) {
 
 // AuthBreakGlass is auth.break_glass (R-AUTH-014, R-AUTH-038).
 type AuthBreakGlass struct {
-	Enabled  bool   `yaml:"enabled" default:"true" doc:"The one local account; disable it once an OIDC administrator exists."`
+	Enabled  bool   `yaml:"enabled" default:"false" doc:"The one local account, off unless it is asked for (R-AUTH-014); true needs password_file, or the configuration is refused. The Helm chart sets it with secrets.breakGlass. Switch it off again once an administrator signs in through a provider."`
 	Username string `yaml:"username" default:"admin"`
 	// PasswordFile holds an Argon2id PHC hash or a plaintext password; it is read
 	// again when its modification time changes (Q-AUTH-14).
@@ -534,12 +534,16 @@ type AuthLockout struct {
 }
 
 // Validate checks the break-glass username and the timeouts (R-AUTH-007,
-// R-AUTH-014).
+// R-AUTH-014), and that an enabled account has a password file: an account that
+// could never sign in is a mistake to name at the start.
 func (b *AuthBreakGlass) Validate(r *Report) {
 	if slices.Contains(ReservedUsernames(), b.Username) {
 		r.Add("username", "%q is reserved (anonymous, authenticated, system and me)", b.Username)
 	} else if !usernamePattern.MatchString(b.Username) {
 		r.Add("username", "%q must match ^[a-z0-9][a-z0-9._@+-]{0,127}$", b.Username)
+	}
+	if b.Enabled && b.PasswordFile == "" {
+		r.Add("password_file", "is required with auth.break_glass.enabled: true (R-AUTH-014)")
 	}
 	if b.IdleTimeout > b.AbsoluteTimeout {
 		r.Add("idle_timeout", "(%s) must not exceed absolute_timeout (%s)", b.IdleTimeout, b.AbsoluteTimeout)
