@@ -25804,10 +25804,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-270 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+271 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 270 questions</summary>
+<summary>Q-VULN: 271 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26081,6 +26081,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-16500](spec/vulnerability-scanning.md#q-vuln-16500--a-record-above-max_record_size-is-read-as-a-stream-and-applied-with-its-names-and-ranges) | A record above `max_record_size` is read as a stream and applied with its names and ranges | Decided by the development agent | (d), with these bounds: | — |
 | [Q-VULN-16510](spec/vulnerability-scanning.md#q-vuln-16510--the-reapers-verdict-on-a-sync-records-worker_lost-on-the-first-ecosystem-that-is-not-done) | The reaper's verdict on a sync records `worker_lost` on the first ecosystem that is not done | Decided by the development agent | (c), with these bounds: | — |
 | [Q-VULN-16590](spec/vulnerability-scanning.md#q-vuln-16590--an-images-manifest-is-asked-for-by-its-digest-on-files-too) | An image's manifest is asked for by its digest on /files/ too | Decided by the development agent on 2026-12-27 | (c) The file layer asks the format whether the path holds an image's manifest, and then the enforcer's one decision | [ADR-930](#adr-930--a-format-says-which-stored-paths-hold-an-images-manifest-and-the-format-contract-rises-to-37) |
+| [Q-VULN-16600](spec/vulnerability-scanning.md#q-vuln-16600--the-analysers-version-of-grype-names-the-libraries-that-read-an-image-and-the-revision-of-quaders-settings) | The analyser's version of Grype names the libraries that read an image and the revision of Quader's settings | Decided by the development agent on 2026-12-27 | (b): `0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.settings.1`. | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

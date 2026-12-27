@@ -177,7 +177,7 @@ func TestVuln_R_VULN_041_R_VULN_046_AnImagePushedToALocalRepositoryIsAnalysedAnd
 	}
 
 	// R-OPS-048, Q-OPS-223, Q-OPS-225: every scanner pod of both kinds reports itself to the scan listener with the certificate of its kind,
-	// and the API lists it by its pod name under that kind; an image scanner that detected the image is ready, names its Grype's and Syft's version
+	// and the API lists it by its pod name under that kind; an image scanner that detected the image is ready, names its libraries' versions
 	// and the database its pod holds, with its build time. The malware scanners are listed whatever their state: they wait for a database
 	// until the malware case deployed one. The versions are those of cmd/quader-grype/go.mod, which the release image's quader-grype was
 	// built with (ADR-373).
@@ -269,24 +269,31 @@ func (e *vulnEnv) scannerDatabase(t *testing.T) string {
 	return digest
 }
 
-// grypeVersion is the analyser's version of the Grype and the Syft that cmd/quader-grype/go.mod requires (Q-VULN-396).
+// grypeVersion is the analyser's version of the libraries that cmd/quader-grype/go.mod requires, with the revision of Quader's settings in
+// its analyse.go (Q-VULN-396, Q-VULN-16600).
 func grypeVersion(t *testing.T) string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(cfg.repo, "cmd", "quader-grype", "go.mod")) //nolint:gosec // the repository's module file
-	if err != nil {
-		t.Fatal(err)
+	read := func(name string) string {
+		b, err := os.ReadFile(filepath.Join(cfg.repo, "cmd", "quader-grype", name)) //nolint:gosec // a file of the repository
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
 	}
 	versions := map[string]string{}
-	for _, line := range strings.Split(string(b), "\n") {
+	for _, line := range strings.Split(read("go.mod"), "\n") {
 		if f := strings.Fields(line); len(f) >= 2 {
 			versions[f[0]] = strings.TrimPrefix(f[1], "v")
 		}
 	}
+	_, after, _ := strings.Cut(read("analyse.go"), "const analysisRevision = ")
+	revision, _, _ := strings.Cut(after, "\n")
 	grype, syft := versions["github.com/anchore/grype"], versions["github.com/anchore/syft"]
-	if grype == "" || syft == "" {
-		t.Fatalf("cmd/quader-grype/go.mod requires Grype %q and Syft %q", grype, syft)
+	stereoscope, rpmdb := versions["github.com/anchore/stereoscope"], versions["github.com/anchore/go-rpmdb"]
+	if grype == "" || syft == "" || stereoscope == "" || rpmdb == "" || revision == "" {
+		t.Fatalf("cmd/quader-grype requires Grype %q, Syft %q, stereoscope %q, go-rpmdb %q, and its settings are of revision %q", grype, syft, stereoscope, rpmdb, revision)
 	}
-	return grype + "+syft." + syft
+	return grype + "+syft." + syft + ".stereoscope." + stereoscope + ".rpmdb." + rpmdb + ".settings." + revision
 }
 
 // scannerImage is the fixture image of the case: Alpine 3.12 with four packages in its package database, two of which the fixture database

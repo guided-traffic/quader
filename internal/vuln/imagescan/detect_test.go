@@ -28,7 +28,7 @@ import (
 
 const (
 	testDB       = "sha256:" + "db0000000000000000000000000000000000000000000000000000000000beef"
-	testAnalyser = "0.124.0+syft.1.58.0" // its plus sign must survive the query
+	testAnalyser = "0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.settings.1" // its plus sign must survive the query
 )
 
 func gzipOf(t *testing.T, b []byte) []byte {
@@ -93,7 +93,7 @@ func TestR_VULN_043_TheAnalysisIsCheckedUnderLimitsAndItsPackagesCounted(t *test
 	if _, _, err := checkAnalysis(strings.NewReader(small+" "), bounds); !isCode(err, CodeReportTooLarge) {
 		t.Errorf("above the bound of its size: %v", err)
 	}
-	for v, ok := range map[string]bool{"0.77.0": true, "0.77.0+dev_1~rc-2": true, strings.Repeat("1", 32): true, "": false, strings.Repeat("1", 33): false, "0.77 0": false, "<b>": false} {
+	for v, ok := range map[string]bool{"0.77.0": true, "0.77.0+dev_1~rc-2": true, strings.Repeat("1", 192): true, "": false, strings.Repeat("1", 193): false, "0.77 0": false, "<b>": false} {
 		if ValidAnalyserVersion(v) != ok {
 			t.Errorf("analyser version %q: %v", v, !ok)
 		}

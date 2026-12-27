@@ -40,6 +40,10 @@ const MaxBodyBytes = 16 << 10
 // invents replicas fills no table. A Deployment of a scanner runs a handful of replicas.
 const MaxRowsPerKind = 64
 
+// maxToolVersion bounds the version of a scanner's tool in characters: that of the tool grype names its libraries
+// (vulnerability-scanning.md Q-VULN-16600).
+const maxToolVersion = 192
+
 // The states of a report: the replica states of the registry (R-OPS-003).
 const (
 	StateStarting = "starting"
@@ -206,8 +210,8 @@ func (r Report) validateCommon() error {
 		return invalid("state must be starting, ready, unready or draining")
 	case r.Reason != "" && !reason.MatchString(r.Reason):
 		return invalid("reason must be a code of at most 32 letters, digits and underscores")
-	case r.ToolVersion != "" && (!bounded(r.ToolVersion, 64) || !version.MatchString(r.ToolVersion)):
-		return invalid("toolVersion must be at most 64 letters, digits or . + _ ~ -")
+	case r.ToolVersion != "" && (!bounded(r.ToolVersion, maxToolVersion) || !version.MatchString(r.ToolVersion)):
+		return invalid("toolVersion must be at most 192 letters, digits or . + _ ~ -")
 	}
 	return nil
 }

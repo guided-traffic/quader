@@ -430,7 +430,7 @@ export function sampleGrypeScanners(database: ScannerReplica['database'] = null)
   return {
     kinds: [{ kind: 'grype', deployment: 'vuln-scanner-grype', purpose: 'vuln', tool: 'Grype', replicas: 'reporting' }, ...list.kinds.filter((k) => k.kind !== 'trivy')],
     items: [
-      sampleScannerReplica({ kind: 'grype', name: 'quader-vuln-scanner-grype-6f8d7c9b5-qwert', toolVersion: '0.122.1+syft.1.57.2', database }),
+      sampleScannerReplica({ kind: 'grype', name: 'quader-vuln-scanner-grype-6f8d7c9b5-qwert', toolVersion: '0.122.1+syft.1.57.2.stereoscope.0.4.2.rpmdb.0.2.2.settings.1', database }),
       ...list.items.filter((r) => r.kind !== 'trivy'),
     ],
   };

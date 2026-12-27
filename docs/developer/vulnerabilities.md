@@ -1208,19 +1208,22 @@ loader (container database, kind grype-db)
 | The wiring | [wire_vuln_grype.go](../../internal/app/wire_vuln_grype.go), [wire_vuln_tool.go](../../internal/app/wire_vuln_tool.go) | the repository port over the item store, the archive in use for the scan listener; the unit's, check's and tool's names |
 | The fixture database | [dbfixture](../../cmd/quader-grype/dbfixture/main.go), [testdata/grype/db](../../internal/vuln/imagescan/testdata/grype/db) | written by Grype's own build package: two advisories for Alpine 3.12, 4,594 bytes; `cd cmd/quader-grype && go run ./dbfixture -out ../../internal/vuln/imagescan/testdata/grype/db` writes it again |
 
-**The analyser's version names both libraries**, `0.124.0+syft.1.58.0` (`grypeVersion`,
-[Q-VULN-396](../spec/vulnerability-scanning.md#q-vuln-396--the-analysers-version-of-grype-names-its-syft-and-a-new-one-of-either-outdates-an-analysis)).
-`quader-grype version` reads them from its own build information; `NewGrype` joins them once, at the scanner's start.
+**The analyser's version names what makes the analysis**, `0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.settings.1` (`analyserVersion` of `grype.go`,
+[Q-VULN-396](../spec/vulnerability-scanning.md#q-vuln-396--the-analysers-version-of-grype-names-its-syft-and-a-new-one-of-either-outdates-an-analysis),
+[Q-VULN-16600](../spec/vulnerability-scanning.md#q-vuln-16600--the-analysers-version-of-grype-names-the-libraries-that-read-an-image-and-the-revision-of-quaders-settings)).
+`quader-grype version` reads the libraries from its own build information; `NewGrype` joins them once, at the scanner's start.
 
 | A release brings | Stored analyses | Findings |
 |---|---|---|
-| another Syft, another Grype, or both | each refused `409 analysis_outdated` at the image's next detection, which the next database starts; the image is analysed again | stay until that detection |
-| a library of `quader-grype` alone | stay ([H-4387](../security/image-scanning.md#h-4387--an-analysis-stays-when-only-a-library-of-the-analyser-changed)) | compared with each new database |
-| a version that does not fit (a pseudo-version, over 32 characters) | — | the scanner stays not ready, reason `analyser`; `make test-analysers` fails first |
+| another Grype, Syft, `stereoscope` (layers) or `go-rpmdb` (an RPM database), or a raised `analysisRevision` | each refused `409 analysis_outdated` at the image's next detection, which the next database starts; the image is analysed again | stay until that detection |
+| another library of `quader-grype` that changes what is found | stay, unless `analysisRevision` of [analyse.go](../../cmd/quader-grype/analyse.go) is raised with it | compared with each new database |
+| a version that does not fit (a part missing, over 192 characters) | — | the scanner stays not ready, reason `analyser`; `make test-analysers` fails first |
+
+A change of `analyse.go` fails `TestR_VULN_057_AnotherAnalysisHasAnotherRevision`, which says when to raise the revision.
 
 The value stands as one in `Quader-Analyser-Version`, `vuln_image_sbom.analyser`, `vuln_image_scan.tool_version`, the scanner's report
-(`toolVersion`) and the grade (`scannerVersion`); the screens split it
-([tool-version.ts](../../web/src/app/shared/scanner/tool-version.ts)) into "Grype 0.124.0" and "Syft 1.58.0". No metric carries it.
+(`toolVersion`) and the grade (`scannerVersion`); the screens show two of its parts
+([tool-version.ts](../../web/src/app/shared/scanner/tool-version.ts)), "Grype 0.124.0" and "Syft 1.58.0". No metric carries it.
 
 Tests: [grype_test.go](../../internal/vuln/imagescan/grype_test.go) reads the analysis and the report the real tools wrote of the Alpine
 fixture image, and what the version is made of; [grypedb_test.go](../../internal/vuln/sync/grypedb_test.go) the listing and the fetch against a test server;

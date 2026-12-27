@@ -46,7 +46,7 @@ function scannedImage(g: Grade, letter: Grade['grade'], open: Partial<typeof zer
     stateSince: null,
     stateCode: null,
     scanner: 'vuln-scanner-grype',
-    scannerVersion: '0.122.1+syft.1.57.2',
+    scannerVersion: '0.122.1+syft.1.57.2.stereoscope.0.4.2.rpmdb.0.2.2.settings.1',
     database,
   };
 }

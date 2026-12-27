@@ -152,7 +152,7 @@ func readReport(res *http.Response, call DetectCall, tool string) (Detection, er
 	case res.Header.Get(DatabaseHeader) != call.Database:
 		return Detection{}, &ScanError{Code: CodeAnalyserFailed, Detail: fmt.Sprintf("the scanner's report names the database %q, the call %s", cut(res.Header.Get(DatabaseHeader), 80), call.Database)}
 	case res.Header.Get(AnalyserVersionHeader) != call.Analyser:
-		return Detection{}, &ScanError{Code: CodeAnalyserFailed, Detail: fmt.Sprintf("the scanner's report names the analyser %q, the call %s", cut(res.Header.Get(AnalyserVersionHeader), 40), call.Analyser)}
+		return Detection{}, &ScanError{Code: CodeAnalyserFailed, Detail: fmt.Sprintf("the scanner's report names the analyser %q, the call %s", cut(res.Header.Get(AnalyserVersionHeader), MaxAnalyserVersion), call.Analyser)}
 	}
 	body := &wireReader{r: res.Body}
 	var r io.Reader = body
@@ -224,7 +224,7 @@ func detectProblemOf(res *http.Response) error {
 	switch res.StatusCode {
 	case http.StatusConflict:
 		if p.Code == CodeAnalysisOutdated {
-			return &ScanError{Code: CodeAnalysisOutdated, Detail: fmt.Sprintf("the scanner's analyser is %q: %s", cut(res.Header.Get(AnalyserVersionHeader), 40), detail)}
+			return &ScanError{Code: CodeAnalysisOutdated, Detail: fmt.Sprintf("the scanner's analyser is %q: %s", cut(res.Header.Get(AnalyserVersionHeader), MaxAnalyserVersion), detail)}
 		}
 	case http.StatusServiceUnavailable:
 		if p.Code == CodeDatabaseLoading {

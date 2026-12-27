@@ -2,7 +2,7 @@
 // ADR-371): Syft's and Grype's libraries in one program of their own module, so that their dependencies stay out of Quader's. The scanner
 // of the kind grype (internal/vuln/imagescan, Grype) starts it, with an empty environment and in a process group of its own:
 //
-//	quader-grype version                                 the versions of Grype, Syft and the database schema, as JSON
+//	quader-grype version                                 the versions of the libraries, the settings and the database schema, as JSON
 //	quader-grype analyse --layout <dir> --out <file>     Syft's CycloneDX analysis of one OCI image layout; no database
 //	quader-grype detect --db <root>                      the detector: opens the database once, then answers one detection per
 //	                                                     line of its standard input until the input ends (ADR-371)
@@ -17,6 +17,7 @@ import (
 	"io"
 	"os"
 	"runtime/debug"
+	"strconv"
 	"strings"
 )
 
@@ -49,38 +50,48 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// Versions are the versions of the libraries the program was built with, read from the program itself. Quader records Grype's and Syft's
-// together as the analyser's version, so that a new one of either has every stored image analysed again (Q-VULN-396).
+// Versions are the versions of the libraries the program was built with, read from the program itself, and the revision of the settings it
+// analyses with. Quader records all but the schema together as the analyser's version, so that a new one of any has every stored image
+// analysed again (Q-VULN-396, Q-VULN-16600).
 type Versions struct {
-	Grype  string `json:"grype"`
-	Syft   string `json:"syft"`
-	Schema string `json:"schema"`
+	Grype string `json:"grype"`
+	Syft  string `json:"syft"`
+	// Stereoscope reads an image's layers for Syft, RPMDB the package database of an RPM distribution.
+	Stereoscope string `json:"stereoscope"`
+	RPMDB       string `json:"rpmdb"`
+	// Settings is [analysisRevision].
+	Settings string `json:"settings"`
+	Schema   string `json:"schema"`
 }
 
 func versions() Versions {
-	v := Versions{Schema: schemaVersion()}
+	v := Versions{Settings: strconv.Itoa(analysisRevision), Schema: schemaVersion()}
 	if bi, ok := debug.ReadBuildInfo(); ok {
-		v.Grype, v.Syft = libraryVersions(bi.Deps)
+		v.libraries(bi.Deps)
 	}
 	return v
 }
 
-// libraryVersions are the versions of the Grype and the Syft that were linked: a replaced module's is its replacement's, which is what
-// runs, and "" for one replaced by a directory, which has none.
-func libraryVersions(deps []*debug.Module) (grype, syft string) {
+// libraries takes the versions of the libraries that were linked: a replaced module's is its replacement's, which is what runs, and ""
+// for one replaced by a directory, which has none.
+func (v *Versions) libraries(deps []*debug.Module) {
+	named := map[string]*string{
+		"github.com/anchore/grype":       &v.Grype,
+		"github.com/anchore/syft":        &v.Syft,
+		"github.com/anchore/stereoscope": &v.Stereoscope,
+		"github.com/anchore/go-rpmdb":    &v.RPMDB,
+	}
 	for _, d := range deps {
+		to, ok := named[d.Path]
+		if !ok {
+			continue
+		}
 		linked := d
 		if d.Replace != nil {
 			linked = d.Replace
 		}
-		switch d.Path {
-		case "github.com/anchore/grype":
-			grype = strings.TrimPrefix(linked.Version, "v")
-		case "github.com/anchore/syft":
-			syft = strings.TrimPrefix(linked.Version, "v")
-		}
+		*to = strings.TrimPrefix(linked.Version, "v")
 	}
-	return grype, syft
 }
 
 // flagValue reads --name <value> pairs; every flag is required and none may repeat.

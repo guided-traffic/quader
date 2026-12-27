@@ -48,6 +48,7 @@ func TestR_OPS_048_AReportIsCheckedForItsSizeAndShape(t *testing.T) {
 		"a reason with a hyphen":    func(r *Report) { r.Reason = "no-database" },
 		"a reason as a sentence":    func(r *Report) { r.Reason = "no database loaded yet" },
 		"a tool version with HTML":  func(r *Report) { r.ToolVersion = "1.5<b>" },
+		"a tool version too long":   func(r *Report) { r.ToolVersion = strings.Repeat("1", 193) },
 		"a database of 129":         func(r *Report) { r.Database = strings.Repeat("d", 129) },
 		"no slot":                   func(r *Report) { r.Slots = Slots{InUse: 0, Total: 0} },
 		"more slots in use":         func(r *Report) { r.Slots = Slots{InUse: 3, Total: 2} },

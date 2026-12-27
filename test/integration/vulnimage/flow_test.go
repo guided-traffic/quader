@@ -57,7 +57,10 @@ type fakeAnalyser struct {
 	database atomic.Pointer[string]
 }
 
-func (a *fakeAnalyser) Version() string { return "0.0.0-test" }
+// Version is as long as an analyser's version may be (R-VULN-043), so that every column and header that carries one holds it.
+func (a *fakeAnalyser) Version() string {
+	return "0.0.0-test+" + strings.Repeat("1", imagescan.MaxAnalyserVersion-len("0.0.0-test+"))
+}
 
 func (a *fakeAnalyser) Analyse(ctx context.Context, layout, sbom, _ string, _ imagescan.Limits) error {
 	a.started.Add(1)
@@ -789,11 +792,11 @@ func TestR_VULN_051_R_VULN_052_AnImagesGradeNamesItsScanAndTodaysDatabase(t *tes
 	rv := f.waitEvaluation("app", "1.0", "evaluated").Repositories[0]
 	then := dbBuiltAt(dbDigest(1))
 	g := rv.Grade
-	if g.Scanner != "vuln-scanner-trivy" || g.ScannerVersion != "0.0.0-test" || g.Database == nil || g.Database.Digest != dbDigest(1) ||
+	if g.Scanner != "vuln-scanner-trivy" || g.ScannerVersion != (*fakeAnalyser)(nil).Version() || g.Database == nil || g.Database.Digest != dbDigest(1) ||
 		g.Database.BuiltAt == nil || *g.Database.BuiltAt != then {
 		t.Fatalf("the grade: %+v %+v", g, g.Database)
 	}
-	if len(rv.Images) != 1 || rv.Images[0].ScannerVersion != "0.0.0-test" || rv.Images[0].Database == nil || rv.Images[0].Database.Digest != dbDigest(1) {
+	if len(rv.Images) != 1 || rv.Images[0].ScannerVersion != (*fakeAnalyser)(nil).Version() || rv.Images[0].Database == nil || rv.Images[0].Database.Digest != dbDigest(1) {
 		t.Fatalf("the manifest: %+v", rv.Images)
 	}
 	if l := f.listGrade(); l.Scanner != "vuln-scanner-trivy" || l.Database == nil || l.Database.Digest != dbDigest(1) {
@@ -820,7 +823,7 @@ func TestR_VULN_051_R_VULN_052_AnImagesGradeNamesItsScanAndTodaysDatabase(t *tes
 	if d := today(true); d["digest"] != dbDigest(2) || d["builtAt"] != dbBuiltAt(dbDigest(2)) || len(d) != 5 {
 		t.Fatalf("today's database after a new one, to an anonymous caller: %v", d)
 	}
-	if g := f.anonymousReport("app", "1.0").Repositories[0].Grade; g.Database == nil || g.Database.Digest != dbDigest(1) || g.ScannerVersion != "0.0.0-test" {
+	if g := f.anonymousReport("app", "1.0").Repositories[0].Grade; g.Database == nil || g.Database.Digest != dbDigest(1) || g.ScannerVersion != (*fakeAnalyser)(nil).Version() {
 		t.Fatalf("the grade names the database it was scanned against, to an anonymous caller too: %+v", g)
 	}
 }
