@@ -4545,7 +4545,7 @@ an artifact from the address its URL map recorded (R-REPO-043); registry.terrafo
 - Every other location is answered unchanged; the remote's delivery rules decide the documents before the upstream is asked.
 
 **Consequences.** No Git runs in Quader. The module routes serve both classes through one handler that branches on the class. A held
-archive serves offline; a passed-through location is as fresh as the stored answer (H-3046) and bypasses Quader (H-2963). No digest binds
+archive serves offline; a passed-through location is as fresh as the stored answer and bypasses Quader (H-2963). No digest binds
 the fetch (H-2965), so `checksumPolicy: require` passes no module archive.
 
 **Alternatives considered.** Git in the fill for every Git host: a foreign protocol on untrusted input inside Quader (Q-TF-12).
@@ -13982,16 +13982,20 @@ the image, nothing is written to a work tree. The code lies in the Terraform for
 a package of its own.
 
 **Consequences.** A Git location costs one `ls-refs` per version and one `fetch` per first install. SSH, the dumb HTTP protocol,
-protocol version 0 and 1 answers, submodules, symbolic links and SHA-256 repositories are not fetched. SHA-1 is checked without
-collision detection (H-3734 of [security/terraform.md](security/terraform.md)). The test server is `test/gitstub`, the smallest server
-of the protocol.
+protocol version 0 and 1 answers, submodules, symbolic links and SHA-256 repositories are not fetched. The test server is
+`test/gitstub`, the smallest server of the protocol.
 
 **Alternatives considered.** `go-git` (Apache-2.0): a complete Git with a filesystem abstraction, SSH and file transports to keep off,
 and its tree of modules for two commands. The `git` binary: a program of its own in every image, run on untrusted input, with hooks,
 configuration and submodules to turn off and a sandbox to keep.
 
-**Spec:** [formats/terraform.md](spec/formats/terraform.md) R-TF-017, Q-TF-100, Q-TF-102, Q-TF-103;
-[security/terraform.md](security/terraform.md) H-3734.
+*Amended on 2026-12-27 by the development agent*
+([Q-TF-15400](spec/formats/terraform.md#q-tf-15400--an-object-made-for-a-sha-1-collision-refuses-the-commit)): one module joins `go.mod`,
+the hash of the object ids, `github.com/pjbgf/sha1cd`. It is a SHA-1 that detects a collision attack, which Go's library does not, and a
+commit with an object that shows one is refused.
+
+**Spec:** [formats/terraform.md](spec/formats/terraform.md) R-TF-017, Q-TF-100, Q-TF-102, Q-TF-103, Q-TF-15400;
+[security/terraform.md](security/terraform.md#a-remotes-modules).
 
 ### ADR-629 · A format reads a body it parses as it arrives, held to the upload limit
 
@@ -24126,10 +24130,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-94 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+97 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 94 questions</summary>
+<summary>Q-TF: 97 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24227,6 +24231,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-790](spec/formats/terraform.md#q-tf-790--git-over-ssh-signs-with-sha-2-only-and-an-rsa-sign-in-key-has-2048-bits-or-more) | Git over SSH signs with SHA-2 only, and an RSA sign-in key has 2048 bits or more | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-TF-2420](spec/formats/terraform.md#q-tf-2420--a-providers-zip-may-hold-10000-entries) | A provider's zip may hold 10,000 entries | Decided by the development agent on 2026-12-25 | (a) 10,000, the default of every format (R-ARCH-028) | — |
 | [Q-TF-8650](spec/formats/terraform.md#q-tf-8650--a-preset-lists-the-hosts-an-answer-names-not-those-a-redirect-reaches) | A preset lists the hosts an answer names, not those a redirect reaches | Decided by the development agent on 2026-12-27 | (a) Leave both out. | — |
+| [Q-TF-15400](spec/formats/terraform.md#q-tf-15400--an-object-made-for-a-sha-1-collision-refuses-the-commit) | An object made for a SHA-1 collision refuses the commit | Decided by the development agent on 2026-12-27 | (a), version 0.7.0. | [ADR-623](#adr-623--quader-fetches-a-git-repository-with-a-client-of-its-own-not-a-git-library-or-binary) |
+| [Q-TF-15410](spec/formats/terraform.md#q-tf-15410--a-location-that-refuses-the-fetch-is-asked-for-once-more) | A location that refuses the fetch is asked for once more | Decided by the development agent on 2026-12-27 | (a), bounded so that no loop is possible: | — |
+| [Q-TF-15420](spec/formats/terraform.md#q-tf-15420--a-remotes-zip-is-covered-only-while-the-stored-sha256sums-names-it) | A remote's zip is covered only while the stored SHA256SUMS names it | Decided by the development agent on 2026-12-27 | (a). | — |
 
 </details>
 

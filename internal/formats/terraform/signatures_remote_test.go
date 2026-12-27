@@ -3,10 +3,12 @@ package terraform
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"reflect"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
@@ -46,8 +48,9 @@ func TestR_TF_016_TheUpstreamSignatureIsARegistrySignatureOfTheSHA256SUMS(t *tes
 
 // TestR_TF_016_ARemotesZipIsCoveredByTheUpstreamsSHA256SUMS: the details of a remote's zip list the upstream's SHA256SUMS of its version
 // as the document that covers it, by its file name, with its digest (the subject of the upstream's signatures) and the key that verified
-// it at the fill (Q-SIG-499); a version without a stored SHA256SUMS, a local repository's zip and another file name none.
-// Microseconds; no payload.
+// it at the fill (Q-SIG-499); a version without a stored SHA256SUMS, a local repository's zip and another file name none, nor does a
+// stored SHA256SUMS that names the zip by another digest or not at all, or one whose object is lost (Q-TF-15420). Microseconds; documents
+// of a few hundred bytes.
 func TestR_TF_016_ARemotesZipIsCoveredByTheUpstreamsSHA256SUMS(t *testing.T) {
 	ctx := context.Background()
 	st := newMem()
@@ -61,12 +64,28 @@ func TestR_TF_016_ARemotesZipIsCoveredByTheUpstreamsSHA256SUMS(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := (Format{}).Covering(ctx, st, remote, zipPath, [32]byte{}); err != nil || len(got) != 0 {
+	zipName := rel.ZipName("linux", "amd64")
+	zip, other := sha256.Sum256([]byte("the zip")), sha256.Sum256([]byte("another zip"))
+	line := func(sum [32]byte, name string) string { return hex.EncodeToString(sum[:]) + "  " + name + "\n" }
+	store := func(doc string) [32]byte {
+		st.documents, st.sums[sumsPath] = map[string][]byte{sumsPath: []byte(doc)}, sha256.Sum256([]byte(doc))
+		return st.sums[sumsPath]
+	}
+	if got, err := (Format{}).Covering(ctx, st, remote, zipPath, zip); err != nil || len(got) != 0 {
 		t.Fatalf("covering before the SHA256SUMS is stored: %+v, %v, want none", got, err)
 	}
-	digest := sha256.Sum256([]byte("sums"))
-	st.sums[sumsPath] = digest
-	got, err := Format{}.Covering(ctx, st, remote, zipPath, [32]byte{})
+	for what, doc := range map[string]string{
+		"names the zip by another digest": line(other, zipName),
+		"names other zips alone":          line(zip, rel.ZipName("darwin", "arm64")),
+		"is no SHA256SUMS":                "not a list of digests\n",
+	} {
+		store(doc)
+		if got, err := (Format{}).Covering(ctx, st, remote, zipPath, zip); err != nil || len(got) != 0 {
+			t.Errorf("covering by a stored document that %s: %+v, %v, want none", what, got, err)
+		}
+	}
+	digest := store(line(other, rel.ZipName("darwin", "arm64")) + line(zip, zipName))
+	got, err := Format{}.Covering(ctx, st, remote, zipPath, zip)
 	want := formats.CoveringDocument{Path: sumsPath, SHA256: digest, Name: rel.SumsName(), Verifier: openpgptest.RSAFingerprint}
 	if err != nil || len(got) != 1 || got[0] != want {
 		t.Fatalf("covering of the remote's zip: %+v, %v, want %+v", got, err, want)
@@ -75,8 +94,17 @@ func TestR_TF_016_ARemotesZipIsCoveredByTheUpstreamsSHA256SUMS(t *testing.T) {
 		repo formats.RepoRef
 		path string
 	}{{formats.RepoRef{ID: 7, Class: formats.Local}, zipPath}, {remote, sumsPath}, {remote, MirrorDownloadPath(upstreamPkg, upstreamKept, "linux", "amd64")}} {
-		if got, err := (Format{}).Covering(ctx, st, c.repo, c.path, [32]byte{}); err != nil || len(got) != 0 {
+		if got, err := (Format{}).Covering(ctx, st, c.repo, c.path, zip); err != nil || len(got) != 0 {
 			t.Errorf("covering of %s in a %s repository: %+v, %v, want none", c.path, c.repo.Class, got, err)
+		}
+	}
+	for what, c := range map[string]struct {
+		err  error
+		want bool
+	}{"lost": {errs.ContentMissing("", nil), false}, "in a store that does not answer": {errs.E(errs.Unavailable, errs.CodeUnavailable, ""), true}} {
+		st.documentErr = c.err
+		if got, err := (Format{}).Covering(ctx, st, remote, zipPath, zip); (err != nil) != c.want || len(got) != 0 {
+			t.Errorf("covering by a stored document that is %s: %+v, %v, want no document and an error: %v", what, got, err, c.want)
 		}
 	}
 }

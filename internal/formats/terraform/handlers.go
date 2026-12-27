@@ -212,7 +212,7 @@ func (f Format) archive(ctx context.Context, rq *formats.Request, w http.Respons
 		return err
 	}
 	if rq.Repo.Class == formats.Remote {
-		return f.remoteArchive(ctx, rq, w, path)
+		return f.remoteArchive(ctx, rq, w, m, ver, path)
 	}
 	if rq.Repo.Class == formats.Virtual {
 		return f.virtualArchive(ctx, rq, w, m, ver, path)

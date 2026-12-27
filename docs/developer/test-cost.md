@@ -7714,3 +7714,20 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. The tests of the leader's answer there were read the arriving file now, at the same cost. With 25 formats
 nothing grows: the engine knows no format.
+
+## 381. What the Git object hash, the ended location and the covering line add (GAP-17a, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/terraform` | `TestR_TF_017_AnObjectMadeForACollisionRefusesTheCommit` (two files read from the module cache, three packs) | 0.01 s | 640 bytes and a few lines | none measurable |
+| Unit, `internal/formats/terraform` | `TestR_TF_017_ALocationThatRefusesTheFetchIsAskedForOnceMore` (6 cases) | 0.01 s | one archive of a few hundred bytes | none measurable |
+| Unit, `internal/formats/terraform` | five answers more in `TestR_TF_016_ARemotesZipIsCoveredByTheUpstreamsSHA256SUMS` | under 0.01 s | documents of a few hundred bytes | none measurable |
+| Unit, `internal/formatdata/terraform` | `TestR_TF_016_ALostDocumentIsKnownFromAStoreThatDoesNotAnswer` (3 cases) | under 0.01 s | none | none measurable |
+| Integration, `terraformremote` | one case more in `TestR_TF_017_ARemoteFetchesModulesFromEverySource`, on the installation it has | 1.1 s | one archive of a few hundred bytes | the same in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: the three rules are Terraform's own.
+
+The hash was measured once, on an Apple M1 Ultra over 64 MiB, the most a pack may hold: `sha1cd` 73 ms, `crypto/sha1` 29 ms, `sha1cd`
+without its assembly 224 ms.

@@ -341,6 +341,8 @@ download answer ──keys──▶ signature over SHA256SUMS ──▶ line of 
   ([Q-SIG-499](../spec/signatures.md#q-sig-499--terraform-a-remotes-upstream-signature-is-a-registry-signature-of-the-sha256sums-that-covers-its-zips)):
   the signature checks verify it with the keys of the stored download answer, which make it `valid` and never trusted; an anchor that
   holds the upstream's key makes it trusted. The panel of a remote's zip lists the `SHA256SUMS` as the document that covers it. The
+  remote keeps the newest `SHA256SUMS` of a version, so the panel reads its lines: one that no longer names the zip by its SHA-256 covers
+  nothing ([Q-TF-15420](../spec/formats/terraform.md#q-tf-15420--a-remotes-zip-is-covered-only-while-the-stored-sha256sums-names-it)). The
   signature gate judges the zip as an artifact, and a registry signature passes nothing (signatures.md R-SIG-062): a remote with
   `onlyVerified` serves a provider only once a holder of the triage right released it.
 
@@ -410,6 +412,13 @@ the location from the upstream again, and while the upstream cannot answer it is
 the refs document, the refusal's detail and the request log carry no credential: the log's addresses lose every query value and the
 user information, a refusal names the location without its query and user information.
 
+**A location that has ended.** The stored download answer is asked for again after the remote's metadata period (600 s by default for
+Terraform). A location can stop working sooner. When its host answers Quader's fetch with `401` or `403`, the same request asks the
+upstream for the download answer once more and fetches from the location it names now, once
+([Q-TF-15410](../spec/formats/terraform.md#q-tf-15410--a-location-that-refuses-the-fetch-is-asked-for-once-more)). The new location passes
+every check of the first: its form, the egress, the archive. If the upstream still names the same one, or the new one refuses too, the
+client gets the refusal.
+
 **What a location can make Quader do.** It is the upstream's word. A hostile upstream can name any repository or archive on a host the
 remote's egress reaches, as it could for a client without Quader; it cannot name a host outside the upstream, the extra hosts and the
 pinned SSH hosts, a getter other than Git, S3, GCS and Mercurial, a subdirectory outside the archive, or a credential of its own making
@@ -428,9 +437,10 @@ grammar; an archive without it takes the stored download answer, never a guess
 [Q-TF-102](../spec/formats/terraform.md#q-tf-102--quader-fetches-a-git-location-over-smart-http-with-a-client-of-its-own)): no `git`,
 no hooks, no configuration of the repository, no submodule (refused, as is a `.git` entry). The pack is untrusted
 input: at most 64 MiB, 200,000 objects and a delta depth of 64, its trailer checked, nothing after it; each object's id is computed
-from its bytes and the tree is read only from the wanted commit down, so an object the pack carries that the commit does not name is
-never written, and the files written count against 1 GiB, one blob under many names each time. The ref is resolved once and
-the commit kept ([Q-TF-103](../spec/formats/terraform.md#q-tf-103--a-git-ref-is-stored-as-the-commit-it-named-at-the-first-fetch)).
+from its bytes with a SHA-1 that detects the known collision attacks, and a commit with an object that shows one is refused
+([Q-TF-15400](../spec/formats/terraform.md#q-tf-15400--an-object-made-for-a-sha-1-collision-refuses-the-commit)). The tree is read only
+from the wanted commit down, so an object the pack carries that the commit does not name is never written, and the files written count
+against 1 GiB, one blob under many names each time. The ref is resolved once and the commit kept ([Q-TF-103](../spec/formats/terraform.md#q-tf-103--a-git-ref-is-stored-as-the-commit-it-named-at-the-first-fetch)).
 
 **The fetched archive.** It is untrusted input like an upload. GitHub's is rewritten
 ([module_repack.go](../../internal/formats/terraform/module_repack.go), Q-TF-61): the shared tar reader refuses hard links, devices and
@@ -574,14 +584,6 @@ that the upstream signed what it served, not who published the provider. A regis
 publisher's name with its own key passes, and the version is stored and served to every reader of the remote. A remote pins no key of a
 publisher: an anchor of the upstream's key changes how the panel reads the stored signature, not what the fill accepts.
 
-### H-3583 · The covering SHA256SUMS of a remote's zip is the one stored now
-
-Live with R-TF-016 (FC-25), real only for an upstream that replaces a released version's `SHA256SUMS`. The remote stores one
-`SHA256SUMS` per version and revalidates it like every document; a later fill of another platform stores a newer one and verifies it
-again. The panel and the gate read the stored one beside a zip verified against the earlier one, and `Covering` does not check that the
-newer one still names the zip's SHA-256: the panel can then show a valid upstream signature over a `SHA256SUMS` that no longer names the
-zip it covers. No gate passes by it (a registry signature passes nothing), and the zip served is still the one verified at its fill.
-
 ### H-3083 · A provider's documentation passes no signature gate
 
 Live with R-TF-023 (TF-PDOC), real for a repository whose signature gate is `onlyVerified`: the gate judges the zips by the publisher's
@@ -606,27 +608,10 @@ fetch. Removing the version (R-TF-011) removes its set.
 ### H-2965 · A remote module is cached as its first fetch, with nothing to verify it against
 
 Live with R-TF-017 (TF-7, LO-110). The registries announce no digest for a module, only a location. A location pinned to a commit
-(`ref=<sha>`, the form the sample answers carry) fixes the content, a Git location's through every object's id (H-3734); a location
+(`ref=<sha>`, the form the sample answers carry) fixes the content, a Git location's through every object's id; a location
 naming a tag or a branch, or an HTTPS archive without `checksum=sha256:`, is cached as it was at the first fetch, and a poisoned first
 fetch (a hostile answer the remote's TLS accepted, a tag moved before it) is kept and served to every later reader. The archive's checks
 of R-TF-004 bound what such an archive can be, not what its configuration does.
-
-### H-3046 · A signed location is fetched from the stored download answer until it is revalidated
-
-Live with R-TF-017 (TF-7; since LO-110 Quader fetches the location, no client does). The fetch reads the location from the stored
-download answer, which the remote revalidates after its metadata period (600 s by default for Terraform). A location that expires
-sooner, such as the `token` of GitLab's module registry, the grant of another Quader (300 s by default) or a signed address of HCP
-Terraform, fails at Quader's fetch after it expired (`401` or `403` of the upstream, `502` to the client) until the next revalidation.
-A remote whose upstream answers such locations needs a metadata period below their lifetime. The lifetime of GitLab's `token` is not
-verified.
-
-### H-3734 · A Git location's tree is bound by SHA-1 without collision detection
-
-Live with R-TF-017 (LO-110). Quader checks every object of a Git fetch against its SHA-1 id from the wanted commit down
-(`crypto/sha1`); Git itself uses SHA-1 with the collision detection of `sha1collisiondetection`, which Go's library does not have. An
-upstream that holds a chosen-prefix collision pair of a blob can serve the other blob under the same commit to Quader than it serves to
-`git`. Real only for a repository whose author or host made such a pair on purpose; a repository of SHA-256 objects is refused, not
-read.
 
 ### H-5023 · A stored GitHub archive is not the repository's clone in two points
 

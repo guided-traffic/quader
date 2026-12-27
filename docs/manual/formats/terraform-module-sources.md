@@ -59,6 +59,7 @@ A stored key is asked for again, in the same save, when the remote changes what 
 
 A credential in the module's own address, such as `https://user:password@…` or `?sshkey=`, is used for that one download and stored
 nowhere; the stored answer, the logs and an error name the address without it. A version already stored is served without it.
+An address may work for a short time only. When it is refused, Quader asks the registry for a new one and tries that once.
 SSH goes through no outbound proxy.
 
 | What happens | Why | What to do |

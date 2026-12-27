@@ -202,7 +202,8 @@ func (e *srcEnv) knownHosts(key ssh.PublicKey) string {
 // private GCS bucket with a token of the remote's service account (Q-TF-107); a Mercurial server's archive over HTTP without TLS, whose
 // repository's entry in the version's details says so while another remote's copy fetched over TLS does not, though the details describe
 // that remote's row (Q-TF-109, Q-TF-110); and an archive whose address carries Basic credentials, sent to that host alone and over
-// TLS, whose details do not (Q-TF-108). Each archive is a few hundred bytes; the cases run on one installation.
+// TLS, whose details do not (Q-TF-108); and an address that answers 401, asked of the upstream again
+// (Q-TF-15410). Each archive is a few hundred bytes; the cases run on one installation.
 func TestR_TF_017_ARemoteFetchesModulesFromEverySource(t *testing.T) {
 	e := newSrcEnv(t)
 	tlsHost := sourcestub.Host + ":" + e.tls.Port
@@ -297,6 +298,21 @@ func TestR_TF_017_ARemoteFetchesModulesFromEverySource(t *testing.T) {
 		stored := e.st.Number(`SELECT count(*) FROM remote_url_map WHERE upstream_url LIKE '%' || $1 || '%'`, e.basicPwd)
 		if stored != 0 {
 			t.Errorf("the credential of the location is in %d rows of the URL map", stored)
+		}
+	})
+
+	t.Run("a location that answers 401 is asked for again", func(t *testing.T) {
+		e := e.at(t)
+		e.create("tf-moved", []any{map[string]any{"pattern": sourcestub.Host, "sendCredentials": false}}, nil)
+		a := e.fetch("tf-moved", "https://"+tlsHost+"/basic/net.tar.gz", "archive.tar.gz")
+		if a.Status != http.StatusBadGateway || a.Code(t) != "terraform_module_source_refused" {
+			t.Fatalf("archive %d %.300s, want 502 terraform_module_source_refused", a.Status, a.Body)
+		}
+		// The upstream names another address, and the stored download answer is inside its metadata period.
+		e.reg.SetModuleLocation(terraformstub.ArchiveModule, "3.0.0", "hg::https://"+tlsHost+"/hg/net?rev=v3")
+		a = e.st.Do(e.r, http.MethodGet, "/api/terraform/"+modProject+"/tf-moved/v1/modules/"+terraformstub.ArchiveModule+"/3.0.0/archive.tar.gz", e.admin, nil)
+		if names := gzipTarNames(a.Body); a.Status != http.StatusOK || !slices.Contains(names, "main.tf") {
+			t.Fatalf("archive %d %v %.300s, want it from the new location", a.Status, names, a.Body)
 		}
 	})
 }

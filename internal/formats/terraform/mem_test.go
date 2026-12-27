@@ -40,8 +40,10 @@ type memStore struct {
 	// sums are the SHA-256 of a remote's stored SHA256SUMS documents by their stored paths (RemoteSums).
 	sums map[string][32]byte
 	// documents are a remote's stored documents by their paths (StoredDocument), and remoteDocs reads those of a remote engine's store.
-	documents  map[string][]byte
-	remoteDocs func(path string) ([]byte, bool)
+	// documentErr is the error of every such read, nil for none.
+	documents   map[string][]byte
+	remoteDocs  func(path string) ([]byte, bool)
+	documentErr error
 	// itemProps reads the properties a storage hook set on an item (ModuleSubdirectory); nil reads none.
 	itemProps func(id int64) map[string]string
 	// noRing is the port of a backup's replay, which holds no key ring: Sign is not called, and the restore queues the reindex (Q-HA-587).
@@ -209,6 +211,9 @@ func (m *memStore) QueueProviderDocs(_ context.Context, _ formats.Tx, _ int64, n
 func (m *memStore) StoredDocument(_ context.Context, _ int64, path string, limit int64) ([]byte, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.documentErr != nil {
+		return nil, false, m.documentErr
+	}
 	d, ok := m.documents[path]
 	if !ok && m.remoteDocs != nil {
 		d, ok = m.remoteDocs(path)

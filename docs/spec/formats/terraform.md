@@ -924,6 +924,8 @@ Status: **Built** (TF-6; the signature of the role `registry` FC-25).
   `SHA256SUMS` is the document that covers each zip it names: the zip's and the version's signature panel list it with its signature, and
   the signature gate judges the zip with it, which as a registry signature passes nothing
   ([signatures.md Q-SIG-499](../signatures.md#q-sig-499--terraform-a-remotes-upstream-signature-is-a-registry-signature-of-the-sha256sums-that-covers-its-zips)).
+  The remote keeps the newest `SHA256SUMS` of a version. The panel lists it for a zip only while its line for that file is the zip's
+  SHA-256 ([Q-TF-15420](#q-tf-15420--a-remotes-zip-is-covered-only-while-the-stored-sha256sums-names-it)).
 - Upstreams that return no keys (registry.opentofu.org may, for some providers): the zip is checked against `SHA256SUMS` alone, and the
   version shows that it carries no signature.
 - The format's remote declarations: probes (the download answer starts the background download, R-REPO-065), the upstream catalogue and
@@ -963,7 +965,7 @@ Acceptance criteria:
 - **Built** (FC-25, the upstream's signature): `Detect` of [signatures.go](../../../internal/formats/terraform/signatures.go) names each
   packet of a remote's stored `SHA256SUMS.sig` (and, from the `SHA256SUMS`' side, its first) as an `openpgp` signature of the role
   `registry`; `Covering` and `Gate` read the stored `SHA256SUMS`'s digest and the verifying key from `tf_versions` and
-  `remote_cache_entries` (`RemoteSums`); the integrity check takes the keys of the version's stored download answer
+  `remote_cache_entries` (`RemoteSums`), and `Covering` reads the document's lines too (Q-TF-15420); the integrity check takes the keys of the version's stored download answer
   ([checks.go](../../../internal/signatures/store/checks.go)). Tested by
   `TestR_TF_016_TheUpstreamSignatureIsARegistrySignatureOfTheSHA256SUMS`, `TestR_TF_016_ARemotesZipIsCoveredByTheUpstreamsSHA256SUMS`,
   `TestR_SIG_063_TheGateReadsARemotesZipWithTheUpstreamsSHA256SUMS` and the kit's registry case (unit), and
@@ -1034,7 +1036,9 @@ LO-127; the mark of an unencrypted source LO-128; repositories with symbolic lin
   the upstream's host alone (and to an extra host with `sendCredentials`), so a relative location of the upstream (GitLab's
   `/api/v4/packages/terraform/modules/v1/…/file?token=…&archive=tgz`, another Quader's archive) is fetched with it and a location on
   any other host without it; a host that demands one answers the fetch `401` or `403`, `502 terraform_module_source_refused` to the client
-  naming the access a private source needs. Both presets of R-TF-018 carry `codeload.github.com` and `github.com`. A source of S3, GCS,
+  naming the access a private source needs. A location may have ended before the metadata period did, so a `401` or `403` makes the
+  archive's request ask the upstream for the download answer once more; when it names another location, the archive is fetched from
+  there, once ([Q-TF-15410](#q-tf-15410--a-location-that-refuses-the-fetch-is-asked-for-once-more)). Both presets of R-TF-018 carry `codeload.github.com` and `github.com`. A source of S3, GCS,
   Mercurial or HTTP is on a host that must be the upstream's or an extra host as well; an SSH host needs no extra host, only its key in
   `remote.sources.ssh.knownHosts`, which is the list of the SSH hosts the remote fetches from. The remote's own source access is
   `remote.sources` ([Q-TF-105](#q-tf-105--git-over-ssh-with-the-remotes-key-and-a-pinned-host-key) to
@@ -1074,7 +1078,8 @@ LO-127; the mark of an unencrypted source LO-128; repositories with symbolic lin
   extension headers of a kind (Q-ARCH-1600); a Git location's ref
   is resolved by `ls-refs` into the stored document `modules/<ns>/<name>/<system>/<version>/refs` (a tag before a branch, a peeled
   annotated tag, a full commit id as it is), and the commit's tree, fetched with `deepen 1` and checked object by object against the
-  commit's id, is written as a tar.gz whose entries carry the Unix epoch and the modes `0644` and `0755`; a submodule
+  commit's id with a SHA-1 that detects a collision attack
+  ([Q-TF-15400](#q-tf-15400--an-object-made-for-a-sha-1-collision-refuses-the-commit)), is written as a tar.gz whose entries carry the Unix epoch and the modes `0644` and `0755`; a submodule
   and a `.git` entry are refused ([git_source.go](../../../internal/formats/terraform/git_source.go),
   [git_pack.go](../../../internal/formats/terraform/git_pack.go)). Every stored archive is read once more within the format's bounds
   (R-TF-004: regular files and directories, relative names, and in an archive stored as served the links of the next bullet); a GitHub
@@ -1131,7 +1136,9 @@ Acceptance criteria:
   (`TestR_TF_017_EveryLocationFormIsFetchedOrRefused`); no location outside Quader in any download answer
   (`TestR_TF_017_NoLocationOutsideQuaderReachesAClient`, which fails on the code before LO-110 for 13 of its 14 forms); the requests of a
   source (`TestR_TF_017_TheRequestsOfAModulesSource`); a Git ref resolved and its commit's tree stored, packs with deltas and every
-  bound (`TestR_TF_017_AGitRefIsResolvedAndItsCommitStoredAsAnArchive`, `TestR_TF_017_APacksDeltasAndBoundsAreRead`); a zip checked
+  bound (`TestR_TF_017_AGitRefIsResolvedAndItsCommitStoredAsAnArchive`, `TestR_TF_017_APacksDeltasAndBoundsAreRead`); an object made
+  for a collision refused (`TestR_TF_017_AnObjectMadeForACollisionRefusesTheCommit`); a location that refuses the fetch asked for once
+  more, and which are not (`TestR_TF_017_ALocationThatRefusesTheFetchIsAskedForOnceMore`); a zip checked
   (`TestR_TF_017_AZipArchiveOfAnHTTPSLocationIsChecked`); a forge's tar.gz with its PAX global header stored
   (`TestR_TF_017_AForgesTarGzArchiveOfAnHTTPSLocationIsStored`); the translation of the GitHub forms, the stored download answer of both
   upstream forms, the version list with a held version, the download answer with its subdirectory also of a held version, the archive's
@@ -1157,7 +1164,8 @@ Acceptance criteria:
   `TestR_TF_017_TheSSHCommandIsQuotedAsGitQuotesIt`, `TestR_TF_017_ASourcesCredentialGoesToItsOriginAlone`); `remote.sources` and a kept key that would move
   (`TestR_TF_017_TheSourcesOfARemote`, `TestR_TF_017_AKeptSourceKeyThatWouldGoElsewhereIsGivenAgain`) (unit).
 - Against the stubs: a module over SSH with a pinned host key, a host showing another key refused before a session, a private S3
-  `tar.xz`, a private GCS `zip`, a Mercurial archive over HTTP and Basic credentials of the location sent once and stored nowhere
+  `tar.xz`, a private GCS `zip`, a Mercurial archive over HTTP, Basic credentials of the location sent once and stored nowhere, and
+  a location that answers `401` replaced by the one the upstream names next, inside the metadata period
   (integration area `terraformremote`, `TestR_TF_017_ARemoteFetchesModulesFromEverySource`, the stub
   [sourcestub](../../../test/sourcestub/sourcestub.go)).
 - Against the stub: the archive fetched once and stored with its rows, a held version answered without the upstream, a module of a
@@ -1772,9 +1780,9 @@ code by tests; the decision IDs below are reserved for those edits:
 - **Keys.** A repository's private key is sealed with the stored-secret key ring like the Debian keys (R-ARCH-021); whoever holds the key
   ring and a database dump can sign for that repository's host.
 - **Remotes.** A remote verifies the upstream's signature before it stores a provider; it cannot verify a module, for which the
-  registries announce no digest, beyond a location's own `checksum=sha256:` and a Git commit's object ids. No module location outside
+  registries announce no digest, beyond a location's own `checksum=sha256:` and a Git commit's object ids, whose SHA-1 detects a collision attack. No module location outside
   Quader ever reaches a client: a location Quader does not fetch refuses the version (Q-TF-100). The gaps are on the security page
-  ([H-2965, H-3734](../../security/terraform.md#what-this-does-not-cover)).
+  ([H-2965](../../security/terraform.md#h-2965--a-remote-module-is-cached-as-its-first-fetch-with-nothing-to-verify-it-against)).
 - **Documentation.** The archive is untrusted input, read by the bounded reader; its Markdown is rendered by the README renderer and is
   wiki content (R-TF-023, [security page](../../security/terraform.md)).
 - **Dependency confusion.** An address names its host, so a local provider and a public provider of the same name are distinct to the
@@ -2434,7 +2442,7 @@ The registry.terraform.io answer is a `204` whose location is a header; the remo
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
-| (a) `AcceptResponse` turns either answer into `{"location":…}`, stored at `modules/<ns>/<name>/<system>/<version>/location` and revalidated as metadata; a version whose archive the remote holds is answered from the store (chosen) | One document per version; the version route stays volatile | Small | Both registries' forms are one stored shape; an install of a held version works with the upstream down | A passed-through location is served from the stored answer for the metadata period (H-3046) |
+| (a) `AcceptResponse` turns either answer into `{"location":…}`, stored at `modules/<ns>/<name>/<system>/<version>/location` and revalidated as metadata; a version whose archive the remote holds is answered from the store (chosen) | One document per version; the version route stays volatile | Small | Both registries' forms are one stored shape; an install of a held version works with the upstream down | A passed-through location is served from the stored answer for the metadata period, and asked for again only when it refuses the fetch (Q-TF-15410) |
 | (b) Ask the upstream on every download answer | No stored answer | None | A signed location is always fresh | Every `init` needs the upstream; nothing is served offline |
 
 **Choice:** (a). Since LO-2 (2026-12-15) a held archive also needs no stored answer: its subdirectory is a property of the archive
@@ -3021,7 +3029,7 @@ Status: **Decided by the development agent** building LO-110 ([ADR-623](../../de
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
-| (a) A client of Git's smart HTTP, protocol version 2, `ls-refs` and one `fetch` with `deepen 1`, of its own (chosen) | About 900 lines with the pack reader, no dependency | LO-110 | No new module, no binary, no sandbox; every object is checked against the commit's id, every bound is Quader's | Quader keeps a pack reader; SHA-1 without collision detection (H-3734) |
+| (a) A client of Git's smart HTTP, protocol version 2, `ls-refs` and one `fetch` with `deepen 1`, of its own (chosen) | About 900 lines with the pack reader, no dependency | LO-110 | No new module, no binary, no sandbox; every object is checked against the commit's id, every bound is Quader's | Quader keeps a pack reader; the SHA-1 that detects a collision attack is a module of its own since Q-TF-15400 |
 | (b) `github.com/go-git/go-git/v5` (Apache-2.0) | A complete Git in Go | About 40 modules in `go.mod` (go-billy, go-crypto, gcfg, ssh agents) | Every Git feature | Its clone writes a work tree through a filesystem abstraction; SSH and file transports Quader must keep off |
 | (c) The `git` binary in the image | `git clone --depth 1` | A binary of about 4 MB and its libraries in every image, a sandbox | The client's own tool | Runs a foreign program on untrusted input; hooks, config and submodules to turn off |
 
@@ -3480,10 +3488,94 @@ An extra host is a host a document of the upstream may send the remote to (R-REP
 
 **Applied in the spec:** R-TF-018.
 
+### Q-TF-15400 · An object made for a SHA-1 collision refuses the commit
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-17) — selected from the options below; it stands until the owner
+objects.
+
+Context: Quader reads a Git location's tree by the SHA-1 ids of its objects (Q-TF-102). Go's `crypto/sha1` computes the id and does not
+say whether the content was made so that another content has the same id.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `github.com/pjbgf/sha1cd`, a SHA-1 in Go that detects the attack (chosen)** | One module without dependencies; Go and Go assembly, so the images stay without cgo; the id of every other object is the same | One more module; about 2.5 times the time of `crypto/sha1`: 73 ms for a pack's 64 MiB |
+| (b) Keep `crypto/sha1` and the gap | Nothing to maintain | An id that names two contents is taken for one |
+| (c) The C library behind cgo | The original | The images are built without cgo |
+| (d) A port of Quader's own | No module | Cryptographic code to keep and test for one caller |
+
+**Choice:** (a), version 0.7.0. An object whose content shows an attack refuses the commit with `502 upstream_failed`, which names the kind
+of the object; nothing is stored. Each object is checked, whole or built from a delta. The pack's trailer stays `crypto/sha1`: it shows a
+damaged transfer and names nothing.
+
+What was read of the module, in its own files: licence Apache-2.0, `sha1cd.go` derived from Go's SHA-1 under the Go authors' BSD licence;
+version 0.7.0 of 2026-09-30; no requirement in its `go.mod`; its C code lies in the package `cgo`, which Quader does not import; its
+pipeline runs the tests, CodeQL and a weekly fuzz run. The detection is Marc Stevens' counter-cryptanalysis: it knows the published ways to
+make a collision, and a new one would pass. A repository that keeps the published collision files is not refused, because Git's header
+before the content undoes the collision (checked with the four files of the module's tests).
+
+**Applied in the spec:** R-TF-017. Code: [git_pack.go](../../../internal/formats/terraform/git_pack.go).
+
+### Q-TF-15410 · A location that refuses the fetch is asked for once more
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-17) — selected from the options below; it stands until the owner
+objects.
+
+Context: the stored download answer is asked for again after the metadata period, 600 s by default. A location can end sooner, as the
+download grant of another Quader does after 300 s. A location whose credential Quader recognises is asked for at every fetch anyway
+(Q-TF-108); any other one failed until the period ended.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) After a `401` or `403` of the location, ask the upstream once more and fetch from the location it names now (chosen)** | Needs no setting and no knowledge of the parameter that ends; costs nothing while a location works | A source that is private to the remote costs one small request more at each try |
+| (b) A shorter metadata period | Exists | An operator must know the lifetime; more requests for every document |
+| (c) Ask for the location at every fetch | Always fresh | A request more for every first fetch, most of them for nothing |
+
+**Choice:** (a), bounded so that no loop is possible:
+
+```mermaid
+flowchart TD
+  A[archive asked for, not stored] --> B[fetch from the stored location]
+  B -->|answers| S[stored and served]
+  B -->|401 or 403| C{SSH address, or its credential just read again?}
+  C -->|yes| R[502 terraform_module_source_refused]
+  C -->|no| D[ask the upstream for the download answer]
+  D -->|the same location, or no answer| R
+  D -->|another location| E[fetch from it, once]
+  E -->|answers| S
+  E -->|401 or 403| R
+```
+
+An answer the upstream gave since the request began is not asked for again. The new location is read, checked and stored as any other.
+A download that runs without a client's request does not ask again; the next client's request does.
+
+**Applied in the spec:** R-TF-017. Code: `remoteArchive` of
+[remote_module_handlers.go](../../../internal/formats/terraform/remote_module_handlers.go), `movedLocation` of
+[remote_modules.go](../../../internal/formats/terraform/remote_modules.go).
+
+### Q-TF-15420 · A remote's zip is covered only while the stored SHA256SUMS names it
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-17) — selected from the options below; it stands until the owner
+objects.
+
+Context: a remote keeps one `SHA256SUMS` per version, the newest. A zip stored earlier was held to the one of its day. The panel listed the
+newest beside every zip of the version, with its valid signature, also when it no longer named the zip.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Read the stored document and list it only when its line for the file is the zip's SHA-256 (chosen)** | The panel says what is true now | One small read from the object store for each zip shown |
+| (b) Keep the `SHA256SUMS` each zip was held to | The old signature stays beside its zip | A second store of documents for a case an upstream should never cause |
+| (c) Refuse the zip | | It was verified at its fill, and its bytes did not change |
+
+**Choice:** (a). The zip is served as before; its panel then shows no covering document. A stored document whose object is lost or damaged
+covers nothing either, so the version's other signatures still show; an object store that does not answer is an error. The signature gate
+does not read the lines: a signature of the role `registry` passes nothing, whether the document names the zip or not.
+
+**Applied in the spec:** R-TF-016. Code: `Covering` of [signatures.go](../../../internal/formats/terraform/signatures.go).
+
 ## What this does not cover
 
 The gaps of what is built are on the security page [terraform.md](../../security/terraform.md#what-this-does-not-cover), the remote
-modules' H-2965, H-3046, H-3734, H-3738 and H-3739 among them. Below are H-2962 and H-2964, gaps of the design that are live since TF-4 built
+modules' H-2965, H-3738 and H-3739 among them. Below are H-2962 and H-2964, gaps of the design that are live since TF-4 built
 the provider publish, and the gaps of mechanisms that are not built.
 
 ### H-2962 · A deploy permission on a Terraform repository runs code in every pipeline that installs from it

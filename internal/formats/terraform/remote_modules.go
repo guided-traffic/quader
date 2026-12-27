@@ -282,6 +282,7 @@ func moduleSourceOf(ctx context.Context, h formats.Host, rq *formats.Request, pk
 		return moduleSource{}, err
 	}
 	if !secret || rq.CacheView {
+		noteStoredLocation(ctx, pkg, ver, loc)
 		return parseModuleSource(loc), nil
 	}
 	if full, ok := heldLocation(ctx, pkg, ver); ok {
@@ -339,6 +340,28 @@ func freshLocation(ctx context.Context, h formats.Host, rq *formats.Request, pkg
 		raw = strings.TrimSpace(ld.Location)
 	}
 	return resolveLocation(raw, u)
+}
+
+// movedLocation asks the upstream for a version's download answer once more, after the location the request read from the store refused
+// the fetch with 401 or 403, and reports whether the answer names another one (Q-TF-15410): an upstream may name an address that works
+// for a shorter time than the remote's metadata period. A location whose credential the request read again is as new as it can be, and an
+// SSH address carries no access that ends: neither is asked for again. An answer the upstream gave since the request began, as another
+// request's, is not asked for a second time.
+func movedLocation(ctx context.Context, rq *formats.Request, pkg, ver string, since time.Time) bool {
+	was, ok := notedLocation(ctx, pkg, ver)
+	if !ok || parseModuleSource(was).Kind == sourceSSH {
+		return false
+	}
+	doc, err := rq.Host.Remote().MetadataSince(ctx, rq, formats.Path{Path: LocationPath(pkg, ver)}, "", since)
+	if err != nil || doc.Status.Negative {
+		return false
+	}
+	raw, err := doc.Bytes(ctx)
+	if err != nil {
+		return false
+	}
+	now, secret, err := parseLocation(raw)
+	return err == nil && (secret || now != was)
 }
 
 // moduleBeforeArtifact is the gate of a remote's module archive (R-TF-017, H-2965): a stored archive is served as it is; for any other

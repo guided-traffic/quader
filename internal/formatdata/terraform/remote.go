@@ -2,13 +2,18 @@ package terraform
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 
+	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -112,14 +117,26 @@ func (s *Store) StoredDocument(ctx context.Context, repoID int64, path string, l
 	copy(sum[:], r.BlobSha256)
 	rc, err := s.o.Blobs.Open(ctx, sum, r.Size)
 	if err != nil {
-		return nil, false, err
+		return nil, false, lostContent(ctx, err)
 	}
 	defer func() { _ = rc.Close() }()
 	doc, err := io.ReadAll(io.LimitReader(rc, limit+1))
 	if err != nil {
-		return nil, false, err
+		return nil, false, lostContent(ctx, err)
 	}
 	return doc, int64(len(doc)) <= limit, nil
+}
+
+// lostContent names the error of a read whose stored object is gone or damaged as the item store does ([errs.ContentLost]), so that a
+// caller can tell it from an object store that does not answer; any other error stays as it is.
+func lostContent(ctx context.Context, err error) error {
+	switch {
+	case errors.Is(err, object.ErrNotFound):
+		return errs.ContentMissing(observability.RequestID(ctx), err)
+	case errors.Is(err, blob.ErrCorrupt):
+		return errs.BlobUnreadable(observability.RequestID(ctx), err)
+	}
+	return err
 }
 
 // EraseFunc empties one remote repository's cached items through the storage delete path (R-STOR-018, the trash can bypassed). It is

@@ -11,10 +11,15 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/pjbgf/sha1cd"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -261,5 +266,76 @@ func TestR_TF_017_APacksDeltasAndBoundsAreRead(t *testing.T) {
 	}
 	if err == nil || !strings.Contains(err.Error(), "out of memory") {
 		t.Errorf("a message on band 3: %v, want the server's word", err)
+	}
+}
+
+// markedHash is a [sha1cd.CollisionResistantHash] that reports an attack for every content that holds mark: the seam for the resolver's
+// tests, which need no content made for a collision.
+type markedHash struct {
+	sha1cd.CollisionResistantHash
+	mark []byte
+	buf  bytes.Buffer
+}
+
+func (m *markedHash) Write(p []byte) (int, error) {
+	m.buf.Write(p)
+	return m.CollisionResistantHash.Write(p)
+}
+
+func (m *markedHash) CollisionResistantSum(b []byte) ([]byte, bool) {
+	sum, attack := m.CollisionResistantHash.CollisionResistantSum(b)
+	return sum, attack || bytes.Contains(m.buf.Bytes(), m.mark)
+}
+
+// TestR_TF_017_AnObjectMadeForACollisionRefusesTheCommit: the hash of Git's object ids gives the id Git gives and reports the content its
+// library documents as a collision's; an object that shows one, as the pack holds it or as a delta's result, refuses the pack before it
+// is kept under an id, which answers 502 naming the kind of object (Q-TF-15400). Unit; milliseconds, bytes. The documented content is
+// read from the module cache and is no file of this repository.
+func TestR_TF_017_AnObjectMadeForACollisionRefusesTheCommit(t *testing.T) {
+	dir, err := exec.CommandContext(t.Context(), "go", "list", "-m", "-f", "{{.Dir}}", "github.com/pjbgf/sha1cd").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	testdata := filepath.Join(strings.TrimSpace(string(dir)), "test", "testdata", "files")
+	for file, want := range map[string]bool{"sha-mbles-1.bin": true, "valid-file.txt": false} {
+		content, err := os.ReadFile(filepath.Join(testdata, file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		h := newObjectHash()
+		h.Write(content)
+		if _, attack := h.CollisionResistantSum(nil); attack != want {
+			t.Errorf("%s: an attack reported: %v, want %v", file, attack, want)
+		}
+	}
+
+	base := []byte("variable \"a\" {}\n")
+	pack := func() ([]*gitObject, map[int64]*gitObject) {
+		whole := &gitObject{typ: objBlob, data: base, off: 1}
+		result := &gitObject{typ: objOfsDelta, data: delta(len(base), "# marked\n"), baseOff: 1, off: 2}
+		return []*gitObject{whole, result}, map[int64]*gitObject{1: whole, 2: result}
+	}
+	for _, tc := range []struct {
+		name, mark string
+		refused    bool
+	}{
+		{"no object", "nothing of the pack", false},
+		{"an object the pack holds whole", "variable", true},
+		{"a delta's result", "# marked", true},
+	} {
+		order, byOff := pack()
+		objs, err := resolvePack(order, byOff, defaultGitBounds, 0, func() sha1cd.CollisionResistantHash {
+			return &markedHash{CollisionResistantHash: newObjectHash(), mark: []byte(tc.mark)}
+		})
+		if !tc.refused {
+			if err != nil || objs[gitstub.Object{Type: "blob", Data: base}.ID()] == nil {
+				t.Errorf("%s: %d objects, %v, want each under Git's id", tc.name, len(objs), err)
+			}
+			continue
+		}
+		e := refusedGit(formats.Path{Path: ArchivePath(moduleUpstreamPkg, moduleGitHub, ArchiveTarGz)}, err)
+		if objs != nil || errs.KindOf(e) != errs.UpstreamFailed || !strings.Contains(e.Error(), "blob made for a SHA-1 collision") {
+			t.Errorf("%s: %d objects, %v, want 502 that names the blob", tc.name, len(objs), e)
+		}
 	}
 }

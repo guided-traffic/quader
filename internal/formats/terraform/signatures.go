@@ -1,8 +1,11 @@
 package terraform
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
@@ -146,6 +149,7 @@ func (signatures) Gate(ctx context.Context, h formats.Host, repo formats.RepoRef
 
 // remoteZipSubject is a remote's zip for the gate: an artifact covered by the upstream's SHA256SUMS of its version once the remote stored
 // it, so that the gate reads the upstream's signature beside the zip's own and, of the role registry, passes nothing by it (R-SIG-062).
+// The document's lines are not read here: it can pass no zip, whether it names it or not (Q-TF-15420).
 func remoteZipSubject(ctx context.Context, h formats.Host, repo formats.RepoRef, m MirrorStored) (formats.GateSubject, error) {
 	sub := formats.GateSubject{Kind: formats.GateArtifact}
 	if repo.Class != formats.Remote {
@@ -201,10 +205,11 @@ var _ formats.SignatureCoverage = Format{}
 
 // Covering implements [formats.SignatureCoverage] (signatures.md R-SIG-030, Q-SIG-499): a remote's zip is covered by the upstream's
 // SHA256SUMS of its version, which the remote stores as it came and which the fill held the zip to (its line and the download answer's
-// shasum, R-TF-016); the details of the zip and of its version list that document with the upstream's signatures. A local repository's
+// shasum, R-TF-016); the details of the zip and of its version list that document with the upstream's signatures. The remote keeps the
+// newest SHA256SUMS of a version, so one that no longer names the zip by its SHA-256 covers nothing (Q-TF-15420). A local repository's
 // zip is covered by the publisher's SHA256SUMS, an item of the version whose signature the details list directly; a virtual repository
 // holds nothing.
-func (Format) Covering(ctx context.Context, data any, repo formats.RepoRef, path string, _ [32]byte) ([]formats.CoveringDocument, error) {
+func (Format) Covering(ctx context.Context, data any, repo formats.RepoRef, path string, zip [32]byte) ([]formats.CoveringDocument, error) {
 	s, ok := ParseMirrorPath(path)
 	if repo.Class != formats.Remote || !ok || s.Kind != providerFileZip || s.File == "" {
 		return nil, nil
@@ -219,5 +224,17 @@ func (Format) Covering(ctx context.Context, data any, repo formats.RepoRef, path
 	if err != nil || !found {
 		return nil, err
 	}
-	return []formats.CoveringDocument{{Path: sums, SHA256: got.SHA256, Name: rel.SumsName(), Verifier: got.SignedBy}}, nil
+	doc, found, err := st.StoredDocument(ctx, repo.ID, sums, maxUpstreamDocument)
+	if errs.ContentLost(err) {
+		return nil, nil // a document that cannot be read names no zip, and the version's other signatures are still listed
+	}
+	if err != nil || !found {
+		return nil, err
+	}
+	lines, err := parseSums(doc)
+	if err != nil || !bytes.Equal(lines[s.File], zip[:]) {
+		return nil, nil //nolint:nilerr // a document that is no SHA256SUMS names no zip
+	}
+	// The digest is of the bytes read here: a newer document may have been stored since RemoteSums.
+	return []formats.CoveringDocument{{Path: sums, SHA256: sha256.Sum256(doc), Name: rel.SumsName(), Verifier: got.SignedBy}}, nil
 }

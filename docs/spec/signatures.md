@@ -8419,7 +8419,9 @@ flowchart LR
 **Choice:** (a). **Rationale:** the subject of an OpenPGP signature is the bytes it signs, and the coverage is how R-SIG-030 already shows a
 signed index that names a file by its digest. **Applied in the spec:** R-SIG-002, R-SIG-026, R-SIG-063, formats/terraform.md R-TF-016.
 Code: [signatures.go](../../internal/formats/terraform/signatures.go), the upstream keys of
-[checks.go](../../internal/signatures/store/checks.go). Closes H-3041 (2026-12-14).
+[checks.go](../../internal/signatures/store/checks.go). Closes H-3041 (2026-12-14). Since 2026-12-27 `Covering` lists the `SHA256SUMS`
+only while it names the zip by its SHA-256
+([formats/terraform.md Q-TF-15420](formats/terraform.md#q-tf-15420--a-remotes-zip-is-covered-only-while-the-stored-sha256sums-names-it)).
 
 ### Q-SIG-500 · A virtual repository reads the attachments of every member the caller reads
 

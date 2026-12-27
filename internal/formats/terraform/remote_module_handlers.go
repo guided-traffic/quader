@@ -3,6 +3,7 @@ package terraform
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"time"
@@ -201,8 +202,15 @@ func heldArchive(ctx context.Context, rq *formats.Request, pkg, ver string) (arc
 
 // remoteArchive is GET and HEAD v1/modules/<ns>/<name>/<system>/<version>/archive.<type> of a remote (R-TF-017, H-2965): the stored
 // archive, or one fetch through the remote's egress from where the version's download answer points (BeforeArtifact). A location Quader
-// does not fetch is refused, and the archive of the other type answers 404.
-func (f Format) remoteArchive(ctx context.Context, rq *formats.Request, w http.ResponseWriter, path string) error {
+// does not fetch is refused, and the archive of the other type answers 404. A location that refuses the fetch with 401 or 403 is asked of
+// the upstream again, and the archive is fetched from the new one, once (movedLocation, Q-TF-15410); the engine answers an error only
+// before the first byte.
+func (f Format) remoteArchive(ctx context.Context, rq *formats.Request, w http.ResponseWriter, m Module, ver, path string) error {
+	began := time.Now()
+	err := rq.Host.Remote().Artifact(ctx, rq, formats.Path{Path: path}, formats.Digests{}, w)
+	if !errors.Is(err, errSourceDenied) || !movedLocation(ctx, rq, m.Package(), ver, began) {
+		return err
+	}
 	return rq.Host.Remote().Artifact(ctx, rq, formats.Path{Path: path}, formats.Digests{}, w)
 }
 

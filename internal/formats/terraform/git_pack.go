@@ -7,7 +7,7 @@ import (
 	"compress/gzip"
 	"compress/zlib"
 	"context"
-	"crypto/sha1" //nolint:gosec // G505: Git names its objects by SHA-1; Quader computes it to know an object by its id, not to sign
+	"crypto/sha1" //nolint:gosec // G505: the trailer of a pack is SHA-1; it shows a damaged transfer and names nothing
 	"encoding/binary"
 	"errors"
 	"hash"
@@ -16,6 +16,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/pjbgf/sha1cd"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -26,8 +28,9 @@ import (
 
 // The pack of a fetched commit (git_source.go) and the archive Quader stores of its tree (R-TF-017, Q-TF-102). The pack is read once, in
 // memory and within gitBounds: every object is inflated, a delta is applied to its base, and every object is kept under the SHA-1 of its
-// type, length and content, the id Git gives it. The archive is then written from the commit the request asked for, so every tree and
-// file in it is the one that commit's id names:
+// type, length and content, the id Git gives it. That SHA-1 detects a collision attack, and an object that shows one refuses the commit
+// (Q-TF-15400). The archive is then written from the commit the request asked for, so every tree and file in it is the one that commit's
+// id names:
 //
 //	pack:     PACK, version 2 or 3, n objects (commit, tree, blob, tag, offset delta, reference delta), SHA-1 of the pack
 //	archive:  the commit's tree, each directory and regular file with mode 0755 or 0644 and the Unix epoch as its time
@@ -110,7 +113,7 @@ func (p *packReader) ReadByte() (byte, error) {
 
 // readPack reads every object of a pack and resolves its deltas: the objects by their ids.
 func readPack(ctx context.Context, r io.Reader, b gitBounds) (map[string]*gitObject, error) {
-	pr := &packReader{r: bufio.NewReader(r), h: sha1.New()} //nolint:gosec // G401: Git's object and pack ids are SHA-1
+	pr := &packReader{r: bufio.NewReader(r), h: sha1.New()} //nolint:gosec // G401: see the import
 	var head [12]byte
 	if _, err := io.ReadFull(pr, head[:]); err != nil || string(head[:4]) != "PACK" {
 		return nil, gitBroken("a pack that starts with PACK")
@@ -145,7 +148,7 @@ func readPack(ctx context.Context, r io.Reader, b gitBounds) (map[string]*gitObj
 	if _, err := pr.r.ReadByte(); !errors.Is(err, io.EOF) {
 		return nil, gitBroken("nothing after the pack's trailer")
 	}
-	return resolvePack(order, byOff, b, total)
+	return resolvePack(order, byOff, b, total, newObjectHash)
 }
 
 // readObject reads one object's header and inflates its data, at most budget bytes.
@@ -211,27 +214,29 @@ func readObject(pr *packReader, budget int64) (*gitObject, error) {
 // errNotYet is a reference delta whose base is a delta not resolved yet.
 var errNotYet = errors.New("git: the base is not resolved yet")
 
-// packResolver applies the deltas of a pack within its bounds.
+// packResolver applies the deltas of a pack within its bounds and names its objects with newHash.
 type packResolver struct {
-	byOff  map[int64]*gitObject
-	byID   map[string]*gitObject
-	b      gitBounds
-	budget int64
+	byOff   map[int64]*gitObject
+	byID    map[string]*gitObject
+	b       gitBounds
+	budget  int64
+	newHash func() sha1cd.CollisionResistantHash
 }
 
 // resolvePack applies every delta to its base and names every object by its id. An offset delta's base is known at once; a reference
 // delta's base may be a delta itself, known by its id only once it is resolved, so the reference deltas are resolved in rounds, at most
 // as many as a chain of deltas may be long.
-func resolvePack(order []*gitObject, byOff map[int64]*gitObject, b gitBounds, total int64) (map[string]*gitObject, error) {
-	pr := &packResolver{byOff: byOff, byID: make(map[string]*gitObject, len(order)), b: b, budget: b.Bytes - total}
+func resolvePack(order []*gitObject, byOff map[int64]*gitObject, b gitBounds, total int64, newHash func() sha1cd.CollisionResistantHash) (map[string]*gitObject, error) {
+	pr := &packResolver{byOff: byOff, byID: make(map[string]*gitObject, len(order)), b: b, budget: b.Bytes - total, newHash: newHash}
 	pending := 0
 	for _, o := range order {
 		if o.typ == objOfsDelta || o.typ == objRefDelta {
 			pending++
 			continue
 		}
-		name(o)
-		pr.byID[o.id] = o
+		if err := pr.name(o); err != nil {
+			return nil, err
+		}
 	}
 	for round := 0; pending > 0; round++ {
 		if round > b.DeltaDepth {
@@ -277,17 +282,28 @@ func (pr *packResolver) resolve(o *gitObject, depth int) error {
 	}
 	pr.budget -= int64(len(out))
 	o.typ, o.data = base.typ, out
-	name(o)
-	pr.byID[o.id] = o
-	return nil
+	return pr.name(o)
 }
 
-// name computes an object's id: the SHA-1 of "<type> <length>\x00" and its content.
-func name(o *gitObject) {
-	h := sha1.New() //nolint:gosec // G401: Git's object ids are SHA-1
+// newObjectHash is the hash of Git's object ids: SHA-1 that also says whether what it hashed was made for a collision (Q-TF-15400).
+func newObjectHash() sha1cd.CollisionResistantHash {
+	return sha1cd.New().(sha1cd.CollisionResistantHash)
+}
+
+// name computes an object's id, the SHA-1 of "<type> <length>\x00" and its content, and keeps the object under it. An object made for a
+// collision is refused: its id names another content as well.
+func (pr *packResolver) name(o *gitObject) error {
+	h := pr.newHash()
 	h.Write([]byte(typeName(o.typ) + " " + strconv.Itoa(len(o.data)) + "\x00"))
 	h.Write(o.data)
-	o.id, o.done = hexOID(h.Sum(nil)), true
+	sum, attack := h.CollisionResistantSum(nil)
+	if attack {
+		return &gitError{detail: "The commit holds a " + typeName(o.typ) + " made for a SHA-1 collision, so its id does not say which content " +
+			"it names."}
+	}
+	o.id, o.done = hexOID(sum), true
+	pr.byID[o.id] = o
+	return nil
 }
 
 // applyDelta builds a delta's target from its base: the base's and the target's lengths, then copy and insert instructions.
