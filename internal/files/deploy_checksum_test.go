@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
@@ -17,7 +18,7 @@ func byChecksum(t *testing.T, st *store, mode ChecksumMode, enabled bool) (*Serv
 	t.Helper()
 	st.stored.SHA256[0], st.stored.SHA512[0], st.stored.Size = 0xAB, 0xCD, 6
 	st.referrers = []items.Referrer{{RepoID: 7, Path: "shared/widget.bin"}}
-	st.byPath = map[string]items.Item{"shared/widget.bin": {Path: "shared/widget.bin", Kind: items.KindFile, Digest: st.stored.SHA256, Size: 6}}
+	st.byPath = map[string]items.Item{"shared/widget.bin": {Path: "shared/widget.bin", ID: 41, Repository: qr("generic-other"), Kind: items.KindFile, Digest: st.stored.SHA256, Size: 6}}
 	svc, err := New(Options{Items: st, Repos: repos{
 		"generic-local": {ID: "5", Name: qr("generic-local"), Class: repository.Local, Format: "generic"},
 		"generic-other": {ID: "7", Name: qr("generic-other"), Class: repository.Local, Format: "generic"},
@@ -161,4 +162,47 @@ func TestR_STOR_008_DeployByChecksum(t *testing.T) {
 			t.Errorf("transparent: err %v, linked %v", err, st2.linked != nil)
 		}
 	})
+}
+
+// TestR_STOR_015_ADeployByChecksumIsADownloadOfItsSource: a linked deploy gives the caller the content of the file it was decided on, so
+// it is recorded as a download of that file by the caller, once and after the commit; a deploy that gives the caller nothing records none.
+func TestR_STOR_015_ADeployByChecksumIsADownloadOfItsSource(t *testing.T) {
+	for name, mode := range map[string]ChecksumMode{"explicit": ChecksumExplicit, "transparent": ChecksumTransparent} {
+		t.Run(name, func(t *testing.T) {
+			st := &store{}
+			svc, req := byChecksum(t, st, mode, true)
+			c := caller(&access{allow: true})
+			c.Actor, c.Source = audit.Actor{Kind: "user", ID: "u-1", Name: "ci"}, audit.Source{ClientAddr: "192.0.2.7"}
+			c.Subject.Endpoint = "default"
+			if _, err := svc.Deploy(t.Context(), c, req); err != nil || len(st.served) != 1 {
+				t.Fatalf("err %v, downloads %+v", err, st.served)
+			}
+			e := st.served[0]
+			if e.Item.ID != 41 || e.Item.Repository != qr("generic-other") || e.Item.Path != "shared/widget.bin" || e.Item.Digest != st.stored.SHA256 {
+				t.Errorf("the download is of %+v, want the file the deploy was decided on", e.Item)
+			}
+			if e.Actor != c.Actor || e.Source != c.Source || e.Endpoint != "default" || !e.CountStats || e.Delivery != "" {
+				t.Errorf("the download %+v", e)
+			}
+		})
+	}
+	for name, change := range map[string]func(*store, *access){
+		"the content is at the path already": func(st *store, _ *access) { st.identical = true },
+		"the commit fails":                   func(st *store, _ *access) { st.linkErr = errs.E(errs.Unavailable, errs.CodeUnavailable, "no database") },
+		"the blob was collected meanwhile":   func(st *store, _ *access) { st.linkErr = errs.E(errs.NotFound, errs.CodeNotFound, "gone") },
+		"the target is refused":              func(_ *store, a *access) { a.allow = false },
+		"the file holds other content meanwhile": func(st *store, _ *access) {
+			st.byPath["shared/widget.bin"] = items.Item{Path: "shared/widget.bin", Kind: items.KindFile}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			st, acc := &store{}, &access{allow: true}
+			svc, req := byChecksum(t, st, ChecksumExplicit, true)
+			change(st, acc)
+			_, err := svc.Deploy(t.Context(), caller(acc), req)
+			if len(st.served) != 0 || (err == nil) != st.identical {
+				t.Errorf("err %v, downloads %+v", err, st.served)
+			}
+		})
+	}
 }

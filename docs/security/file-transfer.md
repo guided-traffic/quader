@@ -212,6 +212,10 @@ flowchart LR
   a body of the stored length (Q-STOR-785), so a request whose bytes differ from its digest gets its bytes' answer.
 - **The target is decided as for an upload.** `deploy` (and `overwrite`), the patterns, the format's rules, the upload limit and the
   quota hold; the commit records the deploy as any other.
+- **The source records a download.** The file the link was decided on gets the caller's `artifact.downloaded` (with
+  `audit.record_downloads`) and counts a download, once the deploy stored a file
+  ([Q-STOR-36060](../spec/storage.md#q-stor-36060--a-deploy-by-checksum-is-a-download-of-its-source)): who reads a file's downloads sees
+  who obtained its content.
 
 ## Buffers and restarts
 
@@ -472,13 +476,6 @@ Component: the deploy by checksum (R-STOR-008). Subject: whether Quader stores g
 content with referrers after the repository lookups, the read decisions and the gates of up to `max_candidates` files. The answer
 bytes are the same; the time is not. It is H-13's signal by another path, without uploading the bytes: what makes it real is a caller who
 knows the digest of a confidential file and times the refusal to learn that some repository of the installation holds it.
-
-### H-3614 · A link by checksum records no download of the file it was decided on
-
-Component: the deploy by checksum (R-STOR-008). Subject: the audit of who obtained content. Dormant: live only where
-`audit.record_downloads` is on. A link gives the caller the content of a file it may download, but records `artifact.deployed` on the
-target and no `artifact.downloaded` on the source, and the source's download count does not change. What makes it real: an auditor who
-reads only the downloads of a file to learn who has its content; the deploy's event carries the SHA-256, which finds the copy.
 
 ### H-5049 · A version copied out of an npm, Cargo or Composer remote keeps the facts its upstream stated
 

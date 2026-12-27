@@ -82,7 +82,7 @@ quader_curl --fail --request PUT --header "Quader-Deploy-By-Checksum: ?1" --head
 ```
 
 - **Download.** `ETag` is the SHA-256 in hexadecimal; compare a resumed copy with it, since Quader checks only a whole transfer. Each **Install** step also checks a download against its SHA-256. `?stats=false` keeps a download out of the statistics.
-- **Upload.** `201` stores a new or replaced file, `200` finds the same bytes. `If-None-Match: *` never replaces a file (`412` when the path exists); a `Repr-Digest` header has Quader check your SHA-256 (`409` if it differs).
+- **Upload.** `201` stores a new or replaced file, `200` finds the same bytes. An upload by checksum counts as a download of its source. `If-None-Match: *` never replaces a file (`412` when the path exists); a `Repr-Digest` header has Quader check your SHA-256 (`409` if it differs).
 - **Media type.** Without `Content-Type`, Markdown, text, JSON, YAML, TOML and CSV are recognized by their extension, anything else is `application/octet-stream`. Every file is served as a download, never as a page.
 - **List.** A page holds 1,000 entries (`limit` up to 10,000); `nextCursor` goes on as `cursor`.
 - **Properties.** The header `Quader-Properties` or `;key=value` right after the repository key (`/files/web/assets;build.number=17/…`) stores [properties](../use/properties.md) with the file; this needs **annotate** too.
@@ -137,12 +137,12 @@ The link's random part is the secret, so it also works for a private repository,
 | See its use | The list shows each link's downloads and last use, and who made it |
 | Make one | **Create link** in the browser; a token or a pipeline makes none. A sign-in older than an hour is asked again |
 | Lost it | **Show link** shows a link you made again; another person's link is not shown to you |
-| End it | **Revoke** in the row's menu, yours or another's; deleting the file ends its links too. A Bastion stops serving it within seconds |
-| **Paused** | The person who made it can no longer upload there: it opens nothing until they can again |
+| End it | **Revoke** in the row's menu, yours or another's; deleting the file ends its links too |
+| **Paused** | The person who made it can no longer upload there (removed from the project, disabled): it opens nothing until they can again |
 | Found one somewhere | Hand it in at `POST /api/v1/tokens/revoke`, as a leaked token: it is revoked, no sign-in needed |
 
 - A link has no expiry and can be passed on: revoke it to end it.
-- A link works only while the person who made it may upload to the file. Removed from the project or disabled, their links pause.
+- A Bastion stops serving a revoked or paused link within seconds.
 - Replacing the file keeps its links: they serve the new bytes.
 
 ## Settings

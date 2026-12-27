@@ -19,6 +19,9 @@ import (
 // linkRepo is the repository of the links' file in these tests: a private generic repository the Bastion distributes.
 const linkRepo = "web/generic-private"
 
+// linkCreator is the principal ID of the person who created every link of these tests.
+const linkCreator = "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e99"
+
 // linkSite is the main installation's link route as a double (storage.md R-STOR-113, R-BAS-139): a link opens one file, answered with
 // the marking of the link route; every refusal is the route's one 404 with the subject invalid.
 type linkSite struct {
@@ -52,7 +55,7 @@ func (s *linkSite) install(m *fakeMain) {
 			h, body := mainRefusal()
 			return resp(http.StatusNotFound, iface.Marking{Class: iface.ClassPass, Subject: iface.Subject{Kind: iface.SubjectInvalid}, Interface: iface.InterfaceVersion}, h, body), nil
 		}
-		sub := iface.Subject{Kind: iface.SubjectLink, TokenID: file.id}
+		sub := iface.Subject{Kind: iface.SubjectLink, TokenID: file.id, PrincipalID: linkCreator}
 		mk := iface.Marking{Class: iface.ClassArtifact, Repository: linkRepo, Read: iface.ReadPartial, Subject: sub, Interface: iface.InterfaceVersion, Counted: true}
 		h := http.Header{}
 		linkHeaders(h)
@@ -189,7 +192,7 @@ func TestR_BAS_139_ALinkIsServedAndKeptLikeAToken(t *testing.T) {
 		}
 		assertLinkHeaders(t, "a hit", w)
 		evs := h.dl.list()
-		if len(evs) != 1 || evs[0].LinkID != "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12" || evs[0].TokenID != "" || evs[0].Path != "/files/-/x.msi" ||
+		if len(evs) != 1 || evs[0].LinkID != "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12" || evs[0].TokenID != "" || evs[0].PrincipalID != "" || evs[0].Path != "/files/-/x.msi" ||
 			evs[0].Repository != linkRepo {
 			t.Fatalf("the download event: %+v", evs)
 		}
@@ -285,16 +288,15 @@ func TestR_BAS_139_TheRefusalIsTheMainInstallationsBytes(t *testing.T) {
 	}
 }
 
-// TestR_BAS_139_APermissionEntryDropsAKeptLinkAnswerAndAPrincipalEntryDoesNot: what a Bastion learns of a link's creator who lost access
-// (H-2878). A grants entry, which a changed or deleted policy, a removed or re-roled project member, a deleted group, a disabled or
-// deleted repository and a lowered level raise, drops the link's kept answer, so the next request asks the main installation, which
-// decides the creator again. A principal entry, which a disabled or deleted user, a member removed from a group and a role unbound from
-// a user raise, names the creator and not the link: the link's kept answer is served on until its period ends.
-func TestR_BAS_139_APermissionEntryDropsAKeptLinkAnswerAndAPrincipalEntryDoesNot(t *testing.T) {
+// TestR_BAS_139_AnEntryThatEndsItsCreatorsAccessDropsAKeptLinkAnswer: what a Bastion learns of a link's creator who lost access. A
+// principal entry of the creator, which a disabled or deleted user, a member removed from a group and a role unbound from a user raise,
+// and a grants entry, which a changed or deleted policy, a removed or re-roled project member, a deleted group, a disabled or deleted
+// repository and a lowered level raise, drop the link's kept answer, so the next request asks the main installation, which decides the
+// creator again; while it is unreachable the link is not served from the cache. A principal entry of another person leaves it.
+func TestR_BAS_139_AnEntryThatEndsItsCreatorsAccessDropsAKeptLinkAnswer(t *testing.T) {
 	h, site := newLinkHarness(t)
 	secret := site.add(t, "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e41", "d.bin", "kept")
 	path := "/files/-/" + secret + "/d.bin"
-	const creator = "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e99"
 	feed := func(e iface.FeedEntry) {
 		h.main.mu.Lock()
 		e.At = h.clock.now()
@@ -314,9 +316,26 @@ func TestR_BAS_139_APermissionEntryDropsAKeptLinkAnswerAndAPrincipalEntryDoesNot
 	if n := forwards("the first read"); n != 1 {
 		t.Fatalf("the first read: %d forwards", n)
 	}
-	feed(iface.FeedEntry{ID: "p-1", Kind: iface.FeedPrincipal, Principals: []string{creator}})
-	if n := forwards("after a principal entry of the creator"); n != 0 {
-		t.Fatalf("a principal entry dropped the link's answer: %d forwards", n)
+	feed(iface.FeedEntry{ID: "p-1", Kind: iface.FeedPrincipal, Principals: []string{"0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e98"}})
+	if n := forwards("after a principal entry of another person"); n != 0 {
+		t.Fatalf("a principal entry of another person dropped the link's answer: %d forwards", n)
+	}
+	feed(iface.FeedEntry{ID: "p-2", Kind: iface.FeedPrincipal, Principals: []string{linkCreator}})
+	h.setUnreachable(true)
+	if w := h.get(path); w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("after a principal entry of the creator, the main installation unreachable: %d %s", w.Code, w.Body)
+	}
+	h.setUnreachable(false)
+	if n := forwards("after a principal entry of the creator"); n != 1 {
+		t.Fatalf("a principal entry of the creator left the link's answer: %d forwards", n)
+	}
+	// The answer obtained now lies within 15 s of the entry, which still matches it (rule 3 of R-BAS-020).
+	h.clock.advance(time.Minute)
+	if n := forwards("a minute later"); n != 1 {
+		t.Fatalf("a minute later: %d forwards", n)
+	}
+	if n := forwards("a kept answer"); n != 0 {
+		t.Fatalf("the answer obtained after the entry was not kept: %d forwards", n)
 	}
 	feed(iface.FeedEntry{ID: "g-1", Kind: iface.FeedGrants})
 	if n := forwards("after a grants entry"); n != 1 {

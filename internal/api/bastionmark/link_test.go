@@ -11,10 +11,11 @@ import (
 )
 
 // TestR_BAS_139_TheMarkingNamesALinkByItsID: on the link route the marking's subject is the link by its ID, which a token entry of
-// the feed names when the link is revoked or its file deleted, and its 200 is an artifact of the link's repository; a link that opens
-// nothing, a throttled address and an outage are invalid, which the Bastion keeps only from the route's 404.
+// the feed names when the link is revoked or its file deleted, with its creator, whom a principal entry names when the creator's access
+// narrows, and its 200 is an artifact of the link's repository; a link that opens nothing, one without a creator, a throttled address
+// and an outage are invalid, which the Bastion keeps only from the route's 404.
 func TestR_BAS_139_TheMarkingNamesALinkByItsID(t *testing.T) {
-	const id = "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12"
+	const id, creator = "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12", "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e99"
 	link := func(refusal string) caller.Principal {
 		p := caller.Principal{Kind: caller.KindLink, Name: "qdr_lnk_0000", Credential: caller.Credential{
 			Method: caller.MethodLink, TokenType: caller.TokenLNK,
@@ -22,6 +23,7 @@ func TestR_BAS_139_TheMarkingNamesALinkByItsID(t *testing.T) {
 		}}
 		if refusal == "" {
 			p.Credential.TokenID, p.Credential.Link.ItemID = id, 42
+			p.Credential.Link.Creator = &caller.LinkCreator{ID: creator, Kind: caller.KindUser, Name: "alice", Active: true}
 		}
 		return p
 	}
@@ -36,9 +38,16 @@ func TestR_BAS_139_TheMarkingNamesALinkByItsID(t *testing.T) {
 	h := http.Header{}
 	m.Set(h)
 	got, ok, err := iface.ParseMarking(h)
-	if err != nil || !ok || got.Subject.Kind != iface.SubjectLink || got.Subject.TokenID != id || got.Class != iface.ClassArtifact ||
-		got.Repository != "web/generic-local" || h.Get(iface.HeaderSubject) != "link="+id {
+	if err != nil || !ok || got.Subject.Kind != iface.SubjectLink || got.Subject.TokenID != id || got.Subject.PrincipalID != creator || got.Class != iface.ClassArtifact ||
+		got.Repository != "web/generic-local" || h.Get(iface.HeaderSubject) != "link="+id+"; principal="+creator {
 		t.Fatalf("the marking %+v (%v, %v): %v", got, ok, err, h)
+	}
+	orphan := link("")
+	orphan.Credential.Link.Creator = nil
+	st = newState()
+	st.noteCaller(orphan)
+	if m := st.marking(http.StatusNotFound, http.Header{}); m.Subject.Kind != iface.SubjectInvalid {
+		t.Fatalf("a link without a creator: the subject %+v", m.Subject)
 	}
 	for _, refusal := range []string{"unknown", "malformed", "throttled", "unavailable"} {
 		st := newState()

@@ -108,6 +108,10 @@ type store struct {
 	referrers []items.Referrer
 	limit     int
 	linked    *items.CommitSpec
+	// identical makes a linked commit find the content at its path already; linkErr fails it. served are the downloads recorded.
+	identical bool
+	linkErr   error
+	served    []items.ServedEvent
 }
 
 func (s *store) Referrers(_ context.Context, sha [32]byte, limit int) (items.Digests, []items.Referrer, bool, error) {
@@ -126,7 +130,10 @@ func (s *store) CommitLinked(ctx context.Context, spec items.CommitSpec, d items
 			return items.CommitResult{}, err
 		}
 	}
-	return items.CommitResult{Created: true, Item: items.Item{Repository: spec.Repo.Name, Path: spec.Path.Path, Kind: items.KindFile, Digest: d.SHA256}}, nil
+	if s.linkErr != nil {
+		return items.CommitResult{}, s.linkErr
+	}
+	return items.CommitResult{Created: !s.identical, Item: items.Item{Repository: spec.Repo.Name, Path: spec.Path.Path, Kind: items.KindFile, Digest: d.SHA256}}, nil
 }
 
 func (s *store) Spool(context.Context, io.Reader, items.IngestOptions) (*items.Spooled, error) {
@@ -226,7 +233,7 @@ func (s *store) Delete(ctx context.Context, spec items.DeleteSpec) (items.Delete
 	return items.DeleteResult{Done: true}, nil
 }
 
-func (s *store) Served(context.Context, items.ServedEvent) {}
+func (s *store) Served(_ context.Context, e items.ServedEvent) { s.served = append(s.served, e) }
 
 func (s *store) Search(context.Context, items.SearchQuery, items.HitVisibility) (items.SearchPage, error) {
 	return items.SearchPage{}, nil

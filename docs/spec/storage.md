@@ -1226,6 +1226,8 @@ A client can create a file item from content Quader already stores without sendi
 - Readability is evaluated with the permission evaluator of [authorization.md](authorization.md)
   over at most `storage.deploy_by_checksum.max_candidates` referencing items; if none of them is
   readable the answer is `404`, exactly as for unknown content.
+- A deploy that links is recorded as a download of the file it was decided on (R-STOR-015,
+  [Q-STOR-36060](#q-stor-36060--a-deploy-by-checksum-is-a-download-of-its-source)).
 - Downloads get the same shortcut through conditional requests (`If-None-Match` with the
   SHA-256 `ETag`, R-STOR-012).
 
@@ -2593,6 +2595,8 @@ Priority: **P1** · Covers: ART-029
   nothing to a consumer ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-042). Neither do the worker's reads of the image
   scanning's database through the item store (R-VULN-044), which are no requests.
 - Through a virtual repository the count goes to the item of the serving member.
+- A deploy by checksum that stored a file counts one download of the file whose content it linked, by the caller
+  ([Q-STOR-36060](#q-stor-36060--a-deploy-by-checksum-is-a-download-of-its-source)).
 - A download a Bastion serves from its cache counts when its replica reports it, about once a minute, per repository and content
   ([bastion.md](bastion.md) R-BAS-140): every live item of the repositories the registration distributes that holds the content takes the
   count and the time, through a virtual repository every distributed member's, in item id order like this buffer; the downloader stays
@@ -7454,7 +7458,7 @@ Priority: **P1** · Covers: quader-only
   file is then resolved and served as a `GET` of `/files/` would be: the repository's patterns, the format's serve-time check, the malware
   gate, the vulnerability block, the signature gate, the download limits (charged to the client address, R-LIM-001), and a handover per
   blob to a Bastion, which never carries the link. Through a Bastion the answer is marked a download of the link's repository with the
-  subject `link=<ID>`, and the Bastion serves the link at its own address ([bastion.md](bastion.md) R-BAS-139).
+  subject `link=<ID>` and its creator, and the Bastion serves the link at its own address ([bastion.md](bastion.md) R-BAS-139).
 - **One refusal** ([Q-STOR-537](#q-stor-537--every-refusal-of-a-link-is-one-answer)): an unknown, revoked, malformed link, one the endpoint
   does not accept, one whose creator may no longer deploy there or is unknown, a name that is not the file's, a file that is gone, a refused decision and every answer of the checks of a stored file,
   the waits of the gates included, are the `404 not_found` of a missing resource: one status, one body, the same headers. Its `instance` is
@@ -14931,7 +14935,7 @@ proxy's password to whatever proxy the environment of the pod names.
 ### Q-STOR-783 · A reference counts when the caller may list it and download it now
 
 Status: **Decided by the development agent** on 2026-12-14 (RS-12) — selected from the options below; it stands until the owner
-objects. Built: `linkable` and `servable` of [files/deploy_checksum.go](../../internal/files/deploy_checksum.go).
+objects. Built: `linkable` of [files/deploy_checksum.go](../../internal/files/deploy_checksum.go).
 
 Context: R-STOR-008 links content for a caller who "can read" a file that holds it. A level admits a fetch by path on an unlisted
 repository, and a file the caller may name can still be held back by its format, a malware verdict, the vulnerability block or a
@@ -16856,6 +16860,26 @@ objects. **Built:** `stagedRefused`, and `ownShare` of
 **Choice:** (a), for an announced length too. The replica's bound and a file above the share answer everybody: they hold for each of them. A
 file above the share is a failed download, and one whose bytes were read is remembered as refused (R-REPO-040). **Applied in the spec:**
 R-STOR-118.
+
+### Q-STOR-36060 · A deploy by checksum is a download of its source
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-34) — selected from the options below; it stands until the owner
+objects. **Built:** `deployLinked` and `linkable` of [files/deploy_checksum.go](../../internal/files/deploy_checksum.go). Tests:
+`TestR_STOR_015_ADeployByChecksumIsADownloadOfItsSource` (unit), `deployByChecksum` of `TestR_STOR_020_ItemProperties` (integration, area
+`files`).
+
+Context: a linked deploy gives the caller the content of a file they may download. It wrote `artifact.deployed` on the target and nothing
+on that file, so its downloads did not say who has its content.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Recorded as every download is, once the deploy stored a file: the count always, `artifact.downloaded` with `audit.record_downloads` (chosen) | One rule for downloads; the file's page and a cleanup rule's "not downloaded for N days" see the use | A count without a byte sent |
+| (b) The event and the count only with `audit.record_downloads` | Nothing changes where downloads are not audited | The one download whose count depends on the audit's setting |
+| (c) The source's path in the details of `artifact.deployed` | One event | Who reads the source's downloads still misses it |
+
+**Choice:** (a). The file is the first the caller may list and download (Q-STOR-783) that still holds the content. A refused deploy, and one
+that finds the same content at its path, gave the caller nothing and records none. **Applied in the spec:** R-STOR-008, R-STOR-015,
+[operations-and-observability.md](operations-and-observability.md) R-OPS-016.
 
 ## What this does not cover
 

@@ -234,7 +234,8 @@ const (
 	SubjectToken SubjectKind = "token"
 	// SubjectLink: a link to one stored file that opens it (storage.md R-STOR-113, R-BAS-139), the credential in the path of
 	// /files/-/<link>/<name>. TokenID is the link's ID, which a token entry of the feed names when the link is revoked or its file
-	// deleted; it has no principal and no expiry. The marking only: the check never decides a link.
+	// deleted, and PrincipalID its creator's, which a principal entry names when the creator's access narrows; the creator is not the
+	// caller, whom nothing names. It has no expiry. The marking only: the check never decides a link.
 	SubjectLink SubjectKind = "link"
 	// SubjectAnonymous: no credential and anonymous access on.
 	SubjectAnonymous SubjectKind = "anonymous"
@@ -272,8 +273,8 @@ type Subject struct {
 	Limits *SubjectLimits `json:"limits,omitempty"`
 }
 
-// validLinkID reports whether id can be a link's ID in [HeaderSubject]: 1 to 64 bytes of what [ValidRuleID] admits (a UUID is one),
-// with no separator of the header's members.
+// validLinkID reports whether id can be a link's ID or its creator's in [HeaderSubject]: 1 to 64 bytes of what [ValidRuleID] admits
+// (a UUID is one), with no separator of the header's members.
 func validLinkID(id string) bool { return ValidRuleID(id) }
 
 // SubjectLimits names what a Bastion charges a signed-in caller against (R-BAS-096, Q-BAS-328): the subject key of the
@@ -390,7 +391,7 @@ func ParseSubjectLimits(v string) (SubjectLimits, error) {
 // Header formats the subject for [HeaderSubject] (R-BAS-013):
 //
 //	token=<token ID>; principal=<principal ID>; expires=<unix seconds>
-//	link=<link ID>
+//	link=<link ID>; principal=<principal ID of its creator>
 //	anonymous
 //	invalid
 //
@@ -400,7 +401,7 @@ func ParseSubjectLimits(v string) (SubjectLimits, error) {
 func (s Subject) Header() string {
 	switch s.Kind {
 	case SubjectLink:
-		return "link=" + s.TokenID
+		return "link=" + s.TokenID + "; principal=" + s.PrincipalID
 	case SubjectToken:
 		out := "token=" + s.TokenID + "; principal=" + s.PrincipalID
 		if s.ExpiresAt != nil {
@@ -421,11 +422,12 @@ func ParseSubjectHeader(v string) (Subject, error) {
 	case string(SubjectInvalid):
 		return Subject{Kind: SubjectInvalid}, nil
 	}
-	if id, ok := strings.CutPrefix(v, "link="); ok {
-		if !validLinkID(id) {
+	if l, ok := strings.CutPrefix(v, "link="); ok {
+		id, creator, _ := strings.Cut(l, "; principal=")
+		if !validLinkID(id) || !validLinkID(creator) {
 			return Subject{}, fmt.Errorf("%w: %s %q", ErrMarking, HeaderSubject, v)
 		}
-		return Subject{Kind: SubjectLink, TokenID: id}, nil
+		return Subject{Kind: SubjectLink, TokenID: id, PrincipalID: creator}, nil
 	}
 	s := Subject{Kind: SubjectToken}
 	seen := map[string]bool{}

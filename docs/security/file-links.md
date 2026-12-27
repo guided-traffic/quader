@@ -21,7 +21,7 @@ under which ceilings, what keeps it out of other hands, and what a holder, a gue
 | The link subject reads the artifact at one path of one local repository; no listing, no description, no other path, no write, no fill | [authz/link.go](../../internal/authz/link.go) |
 | Every ceiling that binds a caller binds it: the endpoint's `auth.token_types` and exposure, a Bastion's distribution, the patterns, the format's serve-time check, the malware gate, the vulnerability block, the signature gate, the limits | [rawfiles/link.go](../../internal/api/rawfiles/link.go) `serveLink`, which calls the `Stat` of every download |
 | A revoke and the delete of the file end it at their commit on every replica (no cache), and both are journaled for a restore and a Bastion's feed | [pg.go](../../internal/filelinks/pg.go), [items/delete.go](../../internal/items/delete.go), [feed.go](../../internal/bastionmain/feed.go) |
-| A Bastion that distributes the file's repository serves it at its own address: it checks the link's form offline, keeps the answer and the bytes under the link's SHA-256 and drops them at the feed's `token` entry of the revoke or the delete | [linkflow.go](../../internal/bastion/engine/linkflow.go) (R-BAS-139) |
+| A Bastion that distributes the file's repository serves it at its own address: it checks the link's form offline, keeps the answer and the bytes under the link's SHA-256 and drops them at the feed's `token` entry of the revoke or the delete and at an entry that ends its creator's access | [linkflow.go](../../internal/bastion/engine/linkflow.go) (R-BAS-139) |
 
 ## The cases
 
@@ -40,7 +40,7 @@ under which ceilings, what keeps it out of other hands, and what a holder, a gue
 | The malware and signature gates | A file a gate refuses or waits for is the one refusal: through a link a file behind a strict gate is not available until its check passed |
 | A token, a CI job, a narrow token | Makes no link and is shown none: a leaked or short-lived credential mints no permanent public one (R-AUTH-027) |
 | Another publisher of the repository | Lists and revokes every link of the files it may deploy to, and is shown none of them again: one credential no longer collects every publisher's links |
-| A creator removed from the project, a group or a policy, disabled or deleted | The link opens nothing from the next request on, the one refusal; it is listed `creatorWithoutAccess` and opens again when the access returns ([Q-STOR-647](../spec/storage.md#q-stor-647--a-link-whose-creator-lost-access-stays-and-comes-back-with-the-access)); a Bastion's kept answer lags (H-2878) |
+| A creator removed from the project, a group or a policy, disabled or deleted | The link opens nothing from the next request on, the one refusal; it is listed `creatorWithoutAccess` and opens again when the access returns ([Q-STOR-647](../spec/storage.md#q-stor-647--a-link-whose-creator-lost-access-stays-and-comes-back-with-the-access)); a Bastion drops its kept answer at the feed's `grants` entry or the `principal` entry that names the creator, and asks again ([Q-BAS-22830](../spec/bastion.md#q-bas-22830--the-marking-of-a-link-names-its-creator)) |
 | A taken-over Bastion | It sees the links that pass through it and can mint none: no key that makes links leaves the main installation ([Q-STOR-533](../spec/storage.md#q-stor-533--a-link-is-a-token-in-the-path-of-a-route-of-its-own-not-a-signed-address)) |
 | A holder of the database and the key ring | Reads every live link, as every stored secret ([Q-STOR-535](../spec/storage.md#q-stor-535--a-link-is-stored-sealed-and-shown-again)) |
 
@@ -106,10 +106,10 @@ or one the client cuts, counts as no use ([H-5064](audit.md#h-5064--a-download-t
 
 ### H-2502 · A Bastion that cannot reach the main installation serves a link revoked meanwhile until its grace ends
 
-Component: the Bastion's answers (R-BAS-139, R-BAS-027). Subject: a link revoked, or its file deleted, while a Bastion cannot poll the
-feed. Live while the Bastion is cut off. The revoke ends the link at the main installation at its commit, but the `token` entry reaches a
-Bastion only with its next feed poll; a Bastion cut off from the main installation keeps serving the link from its cache for as long as a
-token's answer would be served, at most `bastion.answers.grace_period` (15 minutes by default) past the answer's period. What makes it
+Component: the Bastion's answers (R-BAS-139, R-BAS-027). Subject: a link revoked, its file deleted, or its creator's access ended,
+while a Bastion cannot poll the feed. Live while the Bastion is cut off. The change ends the link at the main installation at once, but
+the feed's entry reaches a Bastion only with its next poll; a Bastion cut off from the main installation keeps serving the link from its
+cache for as long as a token's answer would be served, at most `bastion.answers.grace_period` (15 minutes by default) past the answer's period. What makes it
 real: a link revoked because it leaked while the Bastion is cut off; the operator who must end it at once stops the Bastion's replicas.
 
 ### H-2877 · A link opens every later version of its file written in place while its creator may deploy
@@ -119,26 +119,6 @@ a file that is overwritten in place. Live for every link of a repository that al
 and an overwrite keeps the item, so its holder downloads the new bytes too, also those another publisher wrote, for as long as the link's
 creator may deploy to the path. That is the publisher's purpose (a stable download address); what makes it a risk: a link sent for one
 release of a file that later holds something its holder must not read. The publisher's lever is the revoke, or a new path per release.
-
-### H-2878 · A Bastion serves a link whose creator lost access until its kept answer ends
-
-Component: the Bastion's link flow ([linkflow.go](../../internal/bastion/engine/linkflow.go), R-BAS-139, R-BAS-020). Subject: a link
-served through a Bastion whose creator was removed from the project or a group, lost a policy, or was disabled. Live while the Bastion
-holds the link's answer. The main installation decides the creator at every request; a Bastion serves the link from its cache while the
-link's kept answer allows it and the entry is fresh, and while it cannot reach the main installation within the answer's grace. A change of
-the creator's access is no feed entry that names the link, as its revoke is. A change that raises a `grants` entry drops every kept
-permission answer, the link's too, so the next request asks again; one that raises a `principal` entry names the creator, which no answer
-of the link carries, so the Bastion learns it only when it asks again: at most after the kept answer's period,
-`bastion.answers.grace_period` (15 minutes by default) past it while the main installation is unreachable
-(`TestR_BAS_139_APermissionEntryDropsAKeptLinkAnswerAndAPrincipalEntryDoesNot`):
-
-| The creator's change | Feed entry | The link's kept answer at the Bastion |
-|---|---|---|
-| A policy changed or deleted, a project member removed or re-roled, a group deleted, the repository disabled or deleted | `grants` | dropped at the next feed poll |
-| The creator disabled or deleted, removed from a group, a role unbound from the creator | `principal`, naming the creator | served on until the answer's period ends |
-
-What makes it real: a publisher removed for cause whose links must stop at once; whoever ends them revokes the links, which reaches the
-Bastion with the feed (H-2502 for a Bastion cut off).
 
 ### H-5025 · The links of a repository are not counted, and its list shows the newest 1,000
 

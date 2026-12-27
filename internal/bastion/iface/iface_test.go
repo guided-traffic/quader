@@ -19,6 +19,7 @@ func TestR_BAS_013_SubjectHeaderRoundTrips(t *testing.T) {
 	}{
 		{"token", iface.Subject{Kind: iface.SubjectToken, TokenID: "0192-a", PrincipalID: "0191-b", ExpiresAt: &exp}, "token=0192-a; principal=0191-b; expires=1893456000"},
 		{"token without expiry", iface.Subject{Kind: iface.SubjectToken, TokenID: "0192-a", PrincipalID: "0191-b"}, "token=0192-a; principal=0191-b"},
+		{"link", iface.Subject{Kind: iface.SubjectLink, TokenID: "0193-c", PrincipalID: "0191-b"}, "link=0193-c; principal=0191-b"},
 		{"anonymous", iface.Subject{Kind: iface.SubjectAnonymous}, "anonymous"},
 		{"invalid", iface.Subject{Kind: iface.SubjectInvalid}, "invalid"},
 		{"refused is written as invalid", iface.Subject{Kind: iface.SubjectAnonymousRefused}, "invalid"},
@@ -33,7 +34,7 @@ func TestR_BAS_013_SubjectHeaderRoundTrips(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if back.Header() != got {
+			if back.Header() != got || back.TokenID != c.in.TokenID || back.PrincipalID != c.in.PrincipalID {
 				t.Fatalf("round trip %q -> %q", got, back.Header())
 			}
 		})
@@ -41,7 +42,10 @@ func TestR_BAS_013_SubjectHeaderRoundTrips(t *testing.T) {
 }
 
 func TestR_BAS_013_SubjectHeaderRefusesMalformedValues(t *testing.T) {
-	for _, v := range []string{"", "token", "token=a", "token=a; principal=b; expires=x", "token=a; principal=b; extra=c", "token=a; token=b; principal=c", "other"} {
+	for _, v := range []string{
+		"", "token", "token=a", "token=a; principal=b; expires=x", "token=a; principal=b; extra=c", "token=a; token=b; principal=c", "other",
+		"link=a", "link=a; principal=", "link=; principal=b", "link=a; expires=1", "link=a; principal=b; expires=1", "link=a; principal=b c", "principal=b; link=a",
+	} {
 		if _, err := iface.ParseSubjectHeader(v); !errors.Is(err, iface.ErrMarking) {
 			t.Errorf("ParseSubjectHeader(%q) = %v, want ErrMarking", v, err)
 		}

@@ -16,7 +16,7 @@ import (
 // The link route at a Bastion (R-BAS-139, storage.md R-STOR-113): GET and HEAD of /files/-/<link>/<name> answer the one stored file
 // the link opens to whoever holds it. The link in the path is the request's one credential, handled as a token is (R-BAS-019 to
 // R-BAS-027): checked by its form before any request, keyed by its SHA-256, its answers dropped by a token entry of the feed, which
-// a revocation and the delete of its file raise. What differs from a token:
+// a revocation and the delete of its file raise, and by a principal entry of its creator. What differs from a token:
 //
 //   - The path names no repository: the main installation's marking names it, and the Bastion keeps the cache entry, the URL answer
 //     and the download events under it. No shape answer is asked or kept: the check never decides a link.

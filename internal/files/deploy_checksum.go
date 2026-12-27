@@ -84,11 +84,11 @@ func (s *Service) deployLinked(ctx context.Context, c Caller, repo repository.Re
 		// The body announces other content than the digest: it is uploaded, and its check answers the client.
 		return nothing()
 	}
-	ok, err := s.linkable(ctx, c, refs)
-	if err != nil || !ok {
-		if err != nil {
-			return DeployResult{}, false, err
-		}
+	source, ok, err := s.linkable(ctx, c, sha, refs)
+	if err != nil {
+		return DeployResult{}, false, err
+	}
+	if !ok {
 		return nothing()
 	}
 	limit, err := maxUpload(repo)
@@ -113,15 +113,19 @@ func (s *Service) deployLinked(ctx context.Context, c Caller, repo repository.Re
 		return nothing()
 	}
 	out, err := deployed(ctx, c, req, pc, res, err)
+	if err == nil && out.Created {
+		// The caller has the content of the source now, as after a download of it (Q-STOR-36060). An identical file changed nothing.
+		s.Served(ctx, c, Resolved{Item: source}, true)
+	}
 	return out, true, err
 }
 
-// linkable reports whether one of the files that hold the content is one the caller may list and download now (storage.md Q-STOR-783):
-// its repository addressable, the path listed for the caller as the file search lists it (KindMetadata with Listing, never a fetch by
-// path, which a level admits on an unlisted repository), admitted by the repository's patterns, not hidden by its format, and served by
-// every gate of a download (malware, the vulnerability block, signatures, the delivery rules) without a wait. Nothing is recorded: the
-// caller asks about content, not about a file.
-func (s *Service) linkable(ctx context.Context, c Caller, refs []items.Referrer) (bool, error) {
+// linkable returns the first of the files that hold the content sha which the caller may list and download now (storage.md Q-STOR-783),
+// false for none: its repository addressable, the path listed for the caller as the file search lists it (KindMetadata with Listing,
+// never a fetch by path, which a level admits on an unlisted repository), admitted by the repository's patterns, not hidden by its
+// format, and served by every gate of a download (malware, the vulnerability block, signatures, the delivery rules) without a wait.
+// Nothing is recorded here: a deploy that links records the download of the file (deployLinked).
+func (s *Service) linkable(ctx context.Context, c Caller, sha [32]byte, refs []items.Referrer) (items.Item, bool, error) {
 	var order []int64
 	byRepo := map[int64][]string{}
 	for _, r := range refs {
@@ -136,7 +140,7 @@ func (s *Service) linkable(ctx context.Context, c Caller, refs []items.Referrer)
 			continue
 		}
 		if err != nil {
-			return false, err
+			return items.Item{}, false, err
 		}
 		if repo.Lifecycle == repository.Deleting || repo.Disabled || repo.Upstream.Closed() {
 			continue
@@ -145,17 +149,21 @@ func (s *Service) linkable(ctx context.Context, c Caller, refs []items.Referrer)
 		base := authz.Coordinate{Repository: repo.Name, Kind: authz.KindMetadata, Listing: true}
 		allowed, err := c.Access.PathsAllowed(ctx, base, authz.Read, paths, s.classifier(repo))
 		if err != nil {
-			return false, err
+			return items.Item{}, false, err
 		}
 		k := s.keptFrom(c, repo, nil, serves)
 		for j, p := range paths {
 			if j >= len(allowed) || !allowed[j] {
 				continue
 			}
-			if _, found, code, err := s.asDownload(ctx, c, k, p, nil); err != nil || found && code == "" {
-				return err == nil, err
+			it, found, code, err := s.asDownload(ctx, c, k, p, nil)
+			if err != nil {
+				return items.Item{}, false, err
+			}
+			if found && code == "" && it.Digest == sha { // not a file replaced since the references were read
+				return it, true, nil
 			}
 		}
 	}
-	return false, nil
+	return items.Item{}, false, nil
 }

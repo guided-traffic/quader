@@ -123,10 +123,11 @@ func (s *state) noteCaller(p caller.Principal) {
 	switch {
 	case p.Kind == caller.KindLink:
 		// A link that opens its file is the link subject, named by the link's ID, which a token entry of the feed names when the
-		// link is revoked or its file deleted (R-BAS-139); a link that opens nothing stays invalid. A throttled address and an
-		// outage are no statement about the link, which the Bastion reads from the status (429, 503) and keeps nothing of.
-		if l := p.Credential.Link; l != nil && l.Opens() {
-			sub = iface.Subject{Kind: iface.SubjectLink, TokenID: p.Credential.TokenID}
+		// link is revoked or its file deleted, and by its creator, whom a principal entry names when the creator's access narrows
+		// (R-BAS-139); a link that opens nothing stays invalid. A throttled address and an outage are no statement about the link,
+		// which the Bastion reads from the status (429, 503) and keeps nothing of.
+		if l := p.Credential.Link; l.Opens() && l.Creator != nil && l.Creator.ID != "" {
+			sub = iface.Subject{Kind: iface.SubjectLink, TokenID: p.Credential.TokenID, PrincipalID: l.Creator.ID}
 		}
 	case p.Anonymous:
 		sub = iface.Subject{Kind: iface.SubjectAnonymous}

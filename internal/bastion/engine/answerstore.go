@@ -263,7 +263,7 @@ func (s *answerStore) pkg(ctx context.Context, credKey, repo, pkg string) *answe
 // identity returns the facts of a subject that tie an answer to the feed's entries and to the token's expiry.
 func identity(sub iface.Subject) (tokenID, principalID string, exp *time.Time) {
 	if sub.Kind == iface.SubjectLink {
-		return sub.TokenID, "", nil // a link's ID, which a token entry of the feed names (R-BAS-139)
+		return sub.TokenID, sub.PrincipalID, nil // the link's ID and its creator's, which a token and a principal entry name (R-BAS-139)
 	}
 	if sub.Kind != iface.SubjectToken {
 		return "", "", nil

@@ -48,7 +48,7 @@ Quader records every file it stores, serves or removes as an event of its own, b
 | Row | Joins |
 |---|---|
 | **Pushed**, **Published**, **Uploaded**, **Deleted** | The files and the version of one push, publish or delete of one image or package; a package deleted with all its versions is one row |
-| A download (with `audit.record_downloads: true`) | The files one caller (same account, token and address) fetched of one image or version, each at most a minute after the last; **Time** says how long it went on |
+| A download (with `audit.record_downloads: true`) | The files one caller (same account, token and address) fetched of one image or version, each at most a minute after the last; **Time** says how long it went on. An upload by checksum is also a download of the file its bytes came from |
 | **Writes allowed** | The permission checks behind a push or a delete; filter by the category **authz** to see them alone |
 
 The chevron opens a row with its first ten files; **All … items** shows every event of the row, and the exports then hold exactly those.

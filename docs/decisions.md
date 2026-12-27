@@ -19097,10 +19097,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-518 questions on [spec/bastion.md](spec/bastion.md).
+519 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 518 questions</summary>
+<summary>Q-BAS: 519 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19622,6 +19622,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-15531](spec/bastion.md#q-bas-15531--a-contact-counts-as-a-deployment-only-from-the-networks-its-registration-lists) | A contact counts as a deployment only from the networks its registration lists | Decided by the development agent on 2026-12-26 | (b) Record every contact, count those from the listed networks, and all while none is listed | — |
 | [Q-BAS-15532](spec/bastion.md#q-bas-15532--the-feeds-empty-answer-carries-the-main-installations-time) | The feed's empty answer carries the main installation's time | Decided by the development agent on 2026-12-26 | (b), also when the request's time lies ahead of the database's: the one step back applies an entry a second time at most, which only makes answers unusable. | — |
 | [Q-BAS-15533](spec/bastion.md#q-bas-15533--the-tokens-of-a-deleted-registration-stay-known-as-revoked-in-a-table-of-their-own) | The tokens of a deleted registration stay known as revoked in a table of their own | Decided by the development agent on 2026-12-26 | (c) Copy what a rejection reads into `bastion_deleted_token` | — |
+| [Q-BAS-22830](spec/bastion.md#q-bas-22830--the-marking-of-a-link-names-its-creator) | The marking of a link names its creator | Decided by the development agent on 2026-12-27 | (a) The subject is `link=<link ID>; principal=<creator>`, and the kept answers carry the creator | — |
 
 </details>
 
@@ -23843,10 +23844,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-420 questions on [spec/storage.md](spec/storage.md).
+421 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 420 questions</summary>
+<summary>Q-STOR: 421 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24270,6 +24271,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-28740](spec/storage.md#q-stor-28740--the-room-of-a-fill-of-unknown-length-grows-by-one-part) | The room of a fill of unknown length grows by one part | Decided by the development agent on 2026-12-27 | (a) One part, and two when the body crosses the first | — |
 | [Q-STOR-28750](spec/storage.md#q-stor-28750--a-fill-that-finds-no-room-for-its-next-part-is-refused-not-held) | A fill that finds no room for its next part is refused, not held | Decided by the development agent on 2026-12-27 | (a), as Q-STOR-716 refuses at the start. | — |
 | [Q-STOR-28760](spec/storage.md#q-stor-28760--the-refusal-for-a-callers-share-of-the-staged-fills-answers-no-other-caller) | The refusal for a caller's share of the staged fills answers no other caller | Decided by the development agent on 2026-12-27 | (a), for an announced length too. | — |
+| [Q-STOR-36060](spec/storage.md#q-stor-36060--a-deploy-by-checksum-is-a-download-of-its-source) | A deploy by checksum is a download of its source | Decided by the development agent on 2026-12-27 | (a) Recorded as every download is, once the deploy stored a file: the count always, `artifact.downloaded` with `audit.record_downloads` | — |
 
 </details>
 

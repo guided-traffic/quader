@@ -345,7 +345,8 @@ backstop; a Bastion sends none. The code is
   handler runs and before a body is read, as a probe and as a forwarded request; the refusal names the main installation's URL of the
   repository and no secret. `GET` and `HEAD` on those routes are decided as the caller's own request. The probe gets there with anonymous
   access off as well: it is admitted for routing only.
-- **The subject header carries IDs and an expiry.** `token=<token ID>; principal=<principal ID>; expires=<unix seconds>`, `anonymous` or
+- **The subject header carries IDs and an expiry.** `token=<token ID>; principal=<principal ID>; expires=<unix seconds>`, for a link
+  `link=<link ID>; principal=<its creator's ID>` (R-BAS-139), `anonymous` or
   `invalid` (no caller was accepted: a `401` that rejects the credential or asks an anonymous caller to sign in, a throttle's `429`, an
   outage's `503`, a session cookie): no name, no group. Only the `401` rejects a credential (R-BAS-013). A token that was accepted stands
   on a handler's `401`, so a login route's refusal does not make a Bastion refuse a valid token

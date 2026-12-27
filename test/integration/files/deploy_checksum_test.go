@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
 )
 
@@ -58,6 +59,22 @@ func deployByChecksum(t *testing.T, e *env, r *replica) {
 		}
 		if again := explicit("ci", "/files/it/generic-c/copy/widget.bin", digest); again.status != 200 {
 			t.Errorf("the same deploy again: %d %s", again.status, again.body)
+		}
+		// The deploy that linked, and not the one that found the file, is a download of the file it was decided on (R-STOR-015).
+		var downloads []audit.Event
+		for _, ev := range r.rec.ofType(audit.EventArtifactDownloaded) {
+			if ev.Repository == "it/generic-a" && ev.Path == "tools/widget.bin" {
+				downloads = append(downloads, ev)
+			}
+		}
+		if len(downloads) != 1 || downloads[0].Actor.Name != "ci" || !strings.Contains(string(downloads[0].Details), hex.EncodeToString(sum[:])) {
+			t.Errorf("the downloads recorded on the source: %+v", downloads)
+		}
+		if err := r.stats.Flush(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if n := r.get("admin", "/api/v1/projects/it/repositories/generic-a/stats?path=tools/widget.bin").json(t)["downloads"]; n != 1.0 {
+			t.Errorf("the source counts %v downloads, want 1", n)
 		}
 	})
 

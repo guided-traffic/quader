@@ -7971,3 +7971,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: the licence is one source's, and a format that names versions in a form of
 its own has its own unit case.
+
+## 399. What the record of who obtains a file through a link adds (GAP-34, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/files` | `TestR_STOR_015_ADeployByChecksumIsADownloadOfItsSource` (seven cases) | under 0.01 s | rows in memory | none measurable |
+| Unit, `internal/bastion/engine` | `TestR_BAS_139_AnEntryThatEndsItsCreatorsAccessDropsAKeptLinkAnswer`, in place of the test that held the opposite | under 0.01 s | one file of 4 bytes | none measurable |
+| Unit, `internal/bastion/iface`, `internal/api/bastionmark` | eight values more in the tests of the subject header, one link more in the marking's | none more | none | none measurable |
+| Integration, `files` | the downloads and the count of the source in the subtest of the explicit deploy by checksum | milliseconds | the 12 bytes it had | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: a link and a deploy by checksum are the same for every format.

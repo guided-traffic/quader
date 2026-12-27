@@ -936,7 +936,7 @@ recognized Bastion request; no format code is involved, because the dispatcher k
 | `Quader-Bastion-Class` | `artifact` for a `200` or `304` of a `Download` route or of a file under `/files/`; `shared` for a `200` or `304` of a `Metadata` or `Computed` route (or a `/files/` folder listing) when the caller's shape on the addressed repository is `full`; `private` for the same routes otherwise; `absent` for a `404` of a read route when the item does not exist in the repository for any subject (no member holds it, the remote's negative cache or upstream says so); `pass` for every other answer (`Volatile` and other routes, errors, redirects) |
 | `Quader-Bastion-Repository` | the addressed repository's qualified name `<projectKey>/<repoKey>` |
 | `Quader-Bastion-Read` | the caller's shape on the addressed repository (R-BAS-012) |
-| `Quader-Bastion-Subject` | `token=<token ID>; principal=<principal ID>; expires=<unix seconds>` (`expires` left out for a token that does not expire, [Q-BAS-49](#q-bas-49--the-interface-is-one-package-of-wire-types-four-details-of-the-contract-are-fixed-in-it)), or `anonymous`, or `invalid` when the main installation accepted no caller; the status says why (below) |
+| `Quader-Bastion-Subject` | `token=<token ID>; principal=<principal ID>; expires=<unix seconds>` (`expires` left out for a token that does not expire, [Q-BAS-49](#q-bas-49--the-interface-is-one-package-of-wire-types-four-details-of-the-contract-are-fixed-in-it)), or `anonymous`, or, for a link that opens its file, `link=<link ID>; principal=<principal ID of its creator>` (R-BAS-139), or `invalid` when the main installation accepted no caller; the status says why (below) |
 | `Quader-Bastion-Interface` | the main installation's interface version |
 | `Quader-Bastion-Counted` | `download` on a `200` whose serving counts a download at the main installation (R-BAS-059, Q-BAS-186); absent otherwise |
 | `Quader-Bastion-Package` | the package the response belongs to (R-BAS-081), percent-encoded: every byte outside `A–Z a–z 0–9 - . _ ~ @ /` as `%XX` with upper-case hexadecimal digits; decoded 1 to 512 bytes of valid UTF-8 without a control character. Present on a `200` or `304` of a `Download`, `Metadata` or `Computed` route, and on a handover's `200` (R-BAS-073), whose request named exactly one package; absent everywhere else, every refusal and every `404` included (R-BAS-082) |
@@ -9122,10 +9122,10 @@ sequenceDiagram
   B->>B: form and checksum ──bad──▶ the route's 404
   B->>B: kept answer of SHA-256(link)? invalid ──▶ the route's 404
   B->>M: forward (the path as received, nothing else)
-  M-->>B: 200, marking: artifact, repository, subject link=<ID>, counted
+  M-->>B: 200, marking: artifact, repository, subject link=<ID> with its creator, counted
   B-->>H: the file, private, no-store, no referrer, no index
   H->>B: GET again ──▶ served from the cache under SHA-256(link), no request
-  M-->>B: feed: token entry <link ID> (revoke, file deleted)
+  M-->>B: feed: token entry <link ID> (revoke, file deleted)<br/>or principal entry <creator>, grants entry
   H->>B: GET ──▶ forward ──▶ the route's 404, kept as invalid
 ```
 
@@ -9134,9 +9134,10 @@ sequenceDiagram
 | The path family | `/files/-/<link>/<name>` ([iface.LinkPrefix](../../internal/bastion/iface/routes.go)): every path below `/files/-/` is the link route, a malformed one too. The link is the request's one credential: `Authorization` is not read, and a link in `Authorization` on any other family is refused like `bst` (R-BAS-019) |
 | Before any request | The link's form and checksum (R-AUTH-022) and exactly one non-empty name after it; a link that fails is the route's refusal and no failed authentication ([Q-BAS-603](#q-bas-603--a-credential-refused-by-its-form-is-no-failed-authentication)) |
 | The credential key | The SHA-256 of the link, as for a token: the credential answer, the URL answer and the cache key (`/files/-/<SHA-256>/<name>?<query>`) hold it, never the link, so neither the cache store nor Valkey holds a link |
-| The answers | The marking's subject `link=<link ID>` ([iface.SubjectLink](../../internal/bastion/iface/marking.go)) is kept as the credential answer, the marking's repository names the URL answer, the entry and the download events. No shape answer is kept or asked: the check never decides a link |
+| The answers | The marking's subject `link=<link ID>; principal=<creator>` ([iface.SubjectLink](../../internal/bastion/iface/marking.go)) is kept as the credential answer, the marking's repository names the URL answer, the entry and the download events. No shape answer is kept or asked: the check never decides a link |
 | Revocation | A revoke and the delete of the file are `file.link.revoked`, which the feed maps to a `token` entry of the links' IDs (R-BAS-015): the answers are dropped and the next request is forwarded within one feed poll. The main installation's refusal (its `404` marked `invalid`) is kept as the invalid answer for the answer period and counted once |
-| The main installation unreachable | A link whose answers the Bastion holds is served for as long as a token's would be (R-BAS-027), never after a `token` entry named it; one without is `503 unavailable` |
+| The creator's access | A link opens only while its creator may deploy to its file ([storage.md](storage.md) Q-STOR-645). A `principal` entry that names the creator (disabled, deleted, a member added to or removed from a group, a role unbound, set external) drops the link's kept answers as a `grants` entry does, so the next request asks the main installation, which decides the creator again ([Q-BAS-22830](#q-bas-22830--the-marking-of-a-link-names-its-creator)). The creator is not the caller: no charge, no download event names them |
+| The main installation unreachable | A link whose answers the Bastion holds is served for as long as a token's would be (R-BAS-027), never after an entry of the feed dropped them; one without is `503 unavailable` |
 | One refusal | Every refusal at the Bastion is the main installation's refusal of the route through a Bastion, byte for byte: `404 not_found`, `type` `about:blank`, `instance` `/files/-/`, no request ID, no challenge. A throttled address (`429`), an outage (`503`) and a method other than `GET` and `HEAD` (`405`) answer as what they are, their `instance` masked too |
 | The headers | `Cache-Control: private, no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex` on every answer of the family, the main installation's (R-STOR-113). The Bastion's own cache is no shared cache: an entry under a link's key is served only to a request whose credential answer and URL answer are that link's, so neither another link to the same file nor a caller of the repository's own address reaches it; two links to one file share only the bytes by their content address |
 | Distribution | A link works through a Bastion only for a repository it distributes (R-BAS-134, R-AUTHZ-043), private repositories included: the main installation decides the ceiling on every forward. The anonymous caller's shape `none` on a private repository, which the Bastion refuses locally (R-BAS-022), is the anonymous caller's answer under the key `anonymous`; a link is never that caller, and `anonymousReads: false` does not refuse it |
@@ -9144,8 +9145,8 @@ sequenceDiagram
 | A download from the cache | Reported with `linkId` and the path `/files/-/<name>`, never the link, and sent whether or not downloads are recorded, so the main installation counts it for the link's publisher ([Q-BAS-543](#q-bas-543--a-bastion-reports-a-links-download-whatever-is-recorded)); where downloads are recorded its actor is the link by its ID (R-BAS-016) |
 | The main installation's marking | The link route tells the marking stage its route (`files.link`, a download of the link's repository) once the link subject's read was allowed: a `200` is `artifact` with `Quader-Bastion-Counted`, a forward that offered a handover gets the class `handover` (R-STOR-095), a `304` renews the entry; a link that opens nothing is `pass` with the subject `invalid`, and so are a throttled address and an outage, which the Bastion keeps nothing of |
 
-Interface version 16 carries the family, the subject kind and the event's member. *Built on 2026-12-01 (package L3):* the family, the
-credential and the flow in [linkflow.go](../../internal/bastion/engine/linkflow.go) with the hooks in `request.go`, `forward.go`,
+Interface version 16 carries the family, the subject kind and the event's member, version 35 the creator in the subject. *Built on 2026-12-01
+(package L3):* the family, the credential and the flow in [linkflow.go](../../internal/bastion/engine/linkflow.go) with the hooks in `request.go`, `forward.go`,
 `serve.go`, `fill.go`, `budget.go` and `respond.go`; `lnk` in [token.go](../../internal/bastion/mainclient/token.go); the reporter in
 [reporter.go](../../internal/bastion/downloads/reporter.go); the marking in [mark.go](../../internal/api/bastionmark/mark.go) and
 [rawfiles/link.go](../../internal/api/rawfiles/link.go); the intake in [downloads.go](../../internal/bastionmain/downloads.go).
@@ -9158,8 +9159,8 @@ Acceptance criteria:
   nor the answers name the link; another link and the repository's own address are forwarded; the anonymous caller's shape `none` and
   `anonymousReads: false` refuse no link; a `token` entry drops it, the main installation's refusal is passed and then kept; `PUT` is
   `405`), `TestR_BAS_139_AKeptLinkIsServedWhileTheMainInstallationIsUnreachable`, `TestR_BAS_139_TheRefusalIsTheMainInstallationsBytes`,
-  `TestR_BAS_139_APermissionEntryDropsAKeptLinkAnswerAndAPrincipalEntryDoesNot` (a `grants` entry drops the link's kept answer, a
-  `principal` entry of its creator does not, [H-2878](../security/file-links.md#h-2878--a-bastion-serves-a-link-whose-creator-lost-access-until-its-kept-answer-ends)).
+  `TestR_BAS_139_AnEntryThatEndsItsCreatorsAccessDropsAKeptLinkAnswer` (a `principal` entry of the creator and a `grants` entry drop the
+  link's kept answer, `503` while the main installation is unreachable; one of another person keeps it).
 - Unit, the rest of the wire: `TestR_BAS_139_TheSyntaxCheckKnowsALink` ([token_test.go](../../internal/bastion/mainclient/token_test.go));
   `TestR_BAS_139_TheMarkingNamesALinkByItsID` ([link_test.go](../../internal/api/bastionmark/link_test.go));
   `TestR_BAS_139_TheLinkRouteTellsTheMarkingItsFile` ([link_bastion_test.go](../../internal/api/rawfiles/link_bastion_test.go), the
@@ -19919,6 +19920,25 @@ row with the same retention.
 [00373_bastion_deleted_token.sql](../../internal/meta/postgres/migrations/00373_bastion_deleted_token.sql), `deletedBastionToken` of
 [bastion.go](../../internal/auth/token/bastion.go), `Registrations.Delete` of
 [registrations.go](../../internal/bastionmain/registrations.go).
+
+### Q-BAS-22830 · The marking of a link names its creator
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-34) — selected from the options below; it stands until the owner
+objects. It adds to [Q-BAS-542](#q-bas-542--a-link-is-a-credential-of-its-own-kind-on-the-wire).
+
+Context: a link opens only while its creator may deploy there (Q-STOR-645). The disable of a person, a changed group and an unbound role
+reach a Bastion as a `principal` entry, which matched no answer of a link: the Bastion served the link on until the answer's period ended.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The subject is `link=<link ID>; principal=<creator>`, and the kept answers carry the creator (chosen) | The rule that drops a token's answers drops a link's; nothing else is dropped | Interface version 35; a Bastion learns the ID of a link's creator, as it learns a token owner's |
+| (b) The feed adds a `token` entry of every link the person made | The interface stays | A read of the links per event, and a list as long as the person's links |
+| (c) A `principal` entry drops the answers of every link | The interface stays | Each change of any group asks the main installation again for every link |
+
+**Choice:** (a). The creator is not the caller: a link stays charged to the client address, and its download event names the link alone.
+
+**Applied in the spec:** R-BAS-013, R-BAS-139; code: `Subject` of [marking.go](../../internal/bastion/iface/marking.go), `noteCaller` of
+[mark.go](../../internal/api/bastionmark/mark.go), `identity` of [answerstore.go](../../internal/bastion/engine/answerstore.go).
 
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 
