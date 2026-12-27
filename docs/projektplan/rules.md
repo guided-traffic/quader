@@ -114,6 +114,8 @@ These go into every subagent's brief.
   - integration tests run with `test/integration/run.sh <packages>` from the worktree (it takes a free instance of the main
     checkout's stack); never `make integration-up`/`-down` or `up.sh` from a worktree, never a worktree's own `down.sh`, never UI
     instance 1 (the owner's);
+  - a builder runs no `npx` of its own; the repository's own targets (`make ui-renders`) are allowed with `UI_NO_INSTALL=1`,
+    which lets the packages be cloned from another checkout and forbids the install;
   - a kind cluster gets a name, an image tag and a kubeconfig of its own;
   - a change of what a task, job, statement or registry walks or lists, of a stored document, an API answer, a route, a label or
     a sentence of a screen greps `test/integration` and all of `web/e2e` for the old value and runs the whole integration area of

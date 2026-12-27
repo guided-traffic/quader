@@ -156,9 +156,9 @@ secrets on the bastion's disk.
   answer it sends" (package SRF-BASTION-3; R-BAS-101, Q-BAS-597). The sizes are read first, and only the documents that fit the
   answer are loaded; the first is always sent. Measured once by the builder, a batch of 5,000 paths over 67 MiB of documents: 72
   MiB and 1.0 s before, 11 MiB and 0.13 s after. The request's body is charged at five times its length (measured: 4.6 to 5.9
-  times), and a replica without room answers `503 server_busy` after 2 s. What stays is H-4886: with a stolen Bastion token,
-  about forty large answers that are read slowly hold the work memory of a replica of 1 GiB (derived, not run); the plan's
-  follow-up SRF-CATSLOW-1 takes it.
+  times), and a replica without room answers `503 server_busy` after 2 s. Since SRF-CATSLOW-1 (Q-BAS-37540) the reads of one
+  registration hold at most a quarter of a replica's work memory together. What stays is H-4886: the shares of several
+  registrations add up.
 - **Module:** Bastion
 - **Location:** `internal/api/v1/bastion_catalogue_api.go:108-134` (`BastionCatalogueDocuments`),
   `internal/bastionmain/catalogue/store.go:414-424` (`(*DB).Documents`),
