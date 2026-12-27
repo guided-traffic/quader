@@ -155,6 +155,8 @@ type Error struct {
 	// awaitsScan marks a refusal that the scan of the image ends ([WithAwaitsScan]). It is found through any wrapper that keeps the cause
 	// ([AwaitsScan]) and never leaves the process.
 	awaitsScan bool
+	// heldBack marks a member's refusal of an item it stores that a check it cannot make here would end ([WithHeldBack]).
+	heldBack bool
 	// installationOnly are the extension members a caller of a Bastion does not read ([WithInstallationExtension]).
 	installationOnly map[string]bool
 	// shown says that the detail of an Internal error is written for its caller ([WithShownDetail]).
@@ -292,6 +294,10 @@ func AwaitsScan(err error) bool {
 	}
 	return false
 }
+
+// WithHeldBack marks the refusal of a stored item that a check of its repository's format has to pass first and that this road cannot
+// have made: the walk of a virtual read goes on past the member ([IsHeldBack]). What a client reads is unchanged.
+func WithHeldBack() Option { return func(e *Error) { e.heldBack = true } }
 
 // BoundOf finds the first bound mark in the cause chain of err (every *Error and every wrapper, a joined error's branches included);
 // ok is false when no error in it carries one.

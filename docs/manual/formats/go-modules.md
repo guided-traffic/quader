@@ -88,7 +88,8 @@ download from the files address (`/files/…`) or by a link, and for a copy into
 are served without the check.
 
 The remote checks a version, its zip and its `go.mod` together, at its next download by the go command of someone who may fill the cache.
-Until then, and while the database cannot be reached, the version is refused:
+A virtual repository goes on to its next member that has the version. Until the check, and while the database cannot be reached, the
+version is refused:
 
 | The answer names | Why | What to do |
 |---|---|---|

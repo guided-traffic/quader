@@ -190,14 +190,14 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 		read := func(repo, p string) testenv.Answer {
 			return e.st.Do(e.r, http.MethodGet, "/api/go/"+project+"/"+repo+"/"+p, readerToken, nil)
 		}
-		// The addresses that ask no upstream: the files address of the remote and of the virtual repository that resolves to it first, and
-		// a copy (Q-GO-10790).
+		// The addresses that ask no upstream: the files address of the remote and of a virtual repository no other member of which serves
+		// the version, and a copy (Q-GO-10790).
 		files := func(repo, p string) testenv.Answer {
 			return e.st.Do(e.r, http.MethodGet, "/files/"+project+"/"+repo+"/"+p, e.admin, nil)
 		}
-		notVerified := func(module string) {
+		notVerified := func(module, virtual string) {
 			t.Helper()
-			for _, repo := range []string{"go-sum-later", "go-sum-both"} {
+			for _, repo := range []string{"go-sum-later", virtual} {
 				if a := files(repo, zip(module, "v1.0.0")); a.Status != http.StatusForbidden || !bytes.Contains(a.Body, []byte(`"go_not_verified"`)) ||
 					!bytes.Contains(a.Body, []byte("the checksum database "+gostub.SumHost+" has not verified it")) {
 					t.Errorf("%s at the files address of %s: %d %s, want 403 go_not_verified", module, repo, a.Status, a.Body)
@@ -215,7 +215,12 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 		if v, r := e.versions("go-sum-later", gostub.Summed), e.record("go-sum-later", gostub.Summed, "v1.0.0"); v != "v1.0.0" || r != "notChecked  " {
 			t.Errorf("after the refusal the remote holds %q with the record %q, want v1.0.0 and notChecked", v, r)
 		}
-		notVerified(gostub.Summed)
+		notVerified(gostub.Summed, "go-sum-alone")
+		if a := files("go-sum-both", zip(gostub.Summed, "v1.0.0")); a.Status != http.StatusOK || a.Header.Get("Quader-Resolved-From") != "go-sum" ||
+			!bytes.Equal(a.Body, stored[gostub.Summed]) {
+			t.Errorf("the files address of a virtual repository whose next member serves the version (Q-GO-17100): %d from %q, want the zip from go-sum",
+				a.Status, a.Header.Get("Quader-Resolved-From"))
+		}
 		require(e.run.SumURL())
 		before := e.lookups(gostub.Summed, "v1.0.0")
 		want(t, read("go-sum-later", zip(gostub.Summed, "v1.0.0")), http.StatusForbidden, "populate_not_permitted")
@@ -246,7 +251,7 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 		if got := e.record("go-sum-later", gostub.Lie, "v1.0.0"); got != "notChecked  " {
 			t.Errorf("a stored version the database contradicts is recorded %q, want its record kept", got)
 		}
-		notVerified(gostub.Lie)
+		notVerified(gostub.Lie, "go-sum-both")
 		// The refusal writes the security event of a contradicted fill, with the stored bytes' SHA-256, after the answer: it is awaited.
 		lie, sum := zip(gostub.Lie, "v1.0.0"), sha256.Sum256(stored[gostub.Lie])
 		deadline := time.Now().Add(15 * time.Second)

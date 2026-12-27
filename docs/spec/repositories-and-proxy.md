@@ -1417,7 +1417,8 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
    tier (b) too, where a member's format can fail its check of a stored item; tier (c) does not ask that member again
    ([Q-REPO-24640](#q-repo-24640--a-member-whose-check-of-a-stored-item-fails-is-passed-over-as-one-whose-fetch-fails)). Every other
    answer of a member, a gate's pending answer and a refusal written later included, ends the walk with that answer
-   ([formats/oci.md](formats/oci.md) Q-OCI-245, the one rule of every format).
+   ([formats/oci.md](formats/oci.md) Q-OCI-245, the one rule of every format). A `/files/` read of a virtual repository walks the members
+   that store the file by the same rule ([storage.md](storage.md) R-STOR-012, Q-STOR-21500).
 
 - **A member of another format** (a virtual repository of a format whose protocol is `/files/`,
   [Q-REPO-543](#q-repo-543--a-virtual-repository-of-a-format-whose-protocol-is-files-takes-members-of-every-format-each-decided-by-its-own)):
@@ -16730,7 +16731,7 @@ R-REPO-019 then ended the walk with the `502`, while tier (c) went on at the sam
 the client gets passed another member's check. The member is asked once per request, so its check runs once and its security event is
 written once; a member whose object is lost is still asked in tier (c), which fills it again (Q-REPO-204). A check of the stored item at a
 document ([signatures.md](signatures.md) Q-SIG-241) walks the same way; the failure is its answer only when no member is left that the
-download would ask.
+download would ask. A `/files/` read passes such a member too ([storage.md](storage.md) Q-STOR-21500).
 
 **Applied in the spec:** R-REPO-019 step 7; [formats/oci.md](formats/oci.md) Q-OCI-245; [formats/go.md](formats/go.md) R-GO-012.
 

@@ -3,6 +3,7 @@ package files
 import (
 	"cmp"
 	"context"
+	"iter"
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/authz"
@@ -92,42 +93,59 @@ func (sv served) from(v repository.Repository) string {
 	return repository.MemberRef(v.Name.Project, sv.repo.Name)
 }
 
-// servingItem is the item a read through the virtual repository v answers at the path: its own item when it holds one (only a
-// job-built index makes one, Q-STOR-180), else the serving member's (servingMember). found is false when neither holds one the
-// caller may read.
-func (s *Service) servingItem(ctx context.Context, c Caller, v repository.Repository, path string, download bool) (served, bool, error) {
-	it, found, err := s.keptFrom(c, v, nil, serves).live(ctx, s.liveRef(v, path, download), path)
-	if err != nil || found {
-		return served{repo: v, item: it, class: s.classify(v, path, false)}, found, err
+// servingItem is the item a read through the virtual repository v answers at the path: the first of servingItems. found is false when
+// there is none.
+func (s *Service) servingItem(ctx context.Context, c Caller, v repository.Repository, path string) (served, bool, error) {
+	for sv, err := range s.servingItems(ctx, c, v, path, false) {
+		return sv, err == nil, err
 	}
-	return s.servingMember(ctx, c, v, path, download)
+	return served{}, false, nil
+}
+
+// servingItems yields the items a read through the virtual repository v can answer at the path, in the order it asks for them: its own
+// item alone when it holds one (only a job-built index makes one, Q-STOR-180), else each member's (servingMember). An item is looked up
+// only when the reader asks for it, so a read whose first item serves costs one member's lookup. An error ends the sequence.
+func (s *Service) servingItems(ctx context.Context, c Caller, v repository.Repository, path string, download bool) iter.Seq2[served, error] {
+	return func(yield func(served, error) bool) {
+		it, found, err := s.keptFrom(c, v, nil, serves).live(ctx, s.liveRef(v, path, download), path)
+		if err != nil || found {
+			yield(served{repo: v, item: it, class: s.classify(v, path, false)}, err)
+			return
+		}
+		s.servingMember(ctx, c, v, path, download, yield)
+	}
 }
 
 // resolveItem is the item of a description or of a read of properties at the path: the repository's own, or through a virtual
 // repository the item it serves (servingItem).
 func (s *Service) resolveItem(ctx context.Context, c Caller, repo repository.Repository, path string) (served, bool, error) {
 	if repo.Class == repository.Virtual {
-		return s.servingItem(ctx, c, repo, path, false)
+		return s.servingItem(ctx, c, repo, path)
 	}
 	it, found, err := s.keptFrom(c, repo, nil, shows).live(ctx, items.RepoOf(repo), path)
 	return served{repo: repo, item: it}, found, err
 }
 
-// servingMember is the member of a virtual repository whose item a read through it answers, with that item: the members the routing
-// admits for the path (claims, pin rules, the members' patterns, asked for its package, else its routing name) that take part, the local ones in their order and then the remote
-// ones' stored items, the first that holds a live item at the path and whose item the caller may read. The read of a member is decided
+// servingMember yields the members of a virtual repository whose item a read through it can answer, each with that item: of the members
+// the routing admits for the path (claims, pin rules, the members' patterns, asked for its package, else its routing name) and that take
+// part, the local ones in their order and then the remote ones' stored items, those that hold a live item at the path which the caller
+// may read. The first is the answer, except of a download that goes on past it (throughMembers). The read of a member is decided
 // as a read through the virtual repository (the coordinate's Addressed, R-AUTHZ-009 rule 2): the member's grants, the gates of nested
 // virtual repositories, a token scope that names the virtual repository and the endpoint's exposure of it, as the format's resolution
 // decides it (R-REPO-019). No upstream is asked. A download (R-STOR-012, Q-STOR-795) decides the read of an artifact, takes a file only
 // and looks it up with the member's policy of the vulnerability scanning and its format's serve facts; a description or the properties
-// decide the read of metadata (a listing, R-GENERIC-018) and take a folder as well. found is false when no member serves the path.
-func (s *Service) servingMember(ctx context.Context, c Caller, v repository.Repository, path string, download bool) (served, bool, error) {
+// decide the read of metadata (a listing, R-GENERIC-018) and take a folder as well.
+func (s *Service) servingMember(ctx context.Context, c Caller, v repository.Repository, path string, download bool, yield func(served, error) bool) {
 	members := v.Members()
 	if s.router != nil {
 		pc := s.classify(v, path, false)
 		route, err := s.router.Route(ctx, v, repository.RouteRequest{Name: cmp.Or(pc.Package, pc.RoutingName), Path: path})
-		if err != nil || !route.Admitted {
-			return served{}, false, err
+		if err != nil {
+			yield(served{}, err)
+			return
+		}
+		if !route.Admitted {
+			return
 		}
 		members = route.Members
 	}
@@ -147,22 +165,24 @@ func (s *Service) servingMember(ctx context.Context, c Caller, v repository.Repo
 		if !admits(m, path, false, pc) {
 			continue
 		}
-		if ok, err := c.mayReadThrough(ctx, v, m, path, pc, kind); err != nil || !ok {
-			if err != nil {
-				return served{}, false, err
-			}
+		ok, err := c.mayReadThrough(ctx, v, m, path, pc, kind)
+		if err != nil {
+			yield(served{}, err)
+			return
+		}
+		if !ok {
 			continue
 		}
 		// What is kept from the caller in a member (kept) is a member that holds nothing at the path: the next one answers.
 		it, found, err := s.keptFrom(c, m, &v, serves).live(ctx, s.liveRef(m, path, download), path)
 		if err != nil {
-			return served{}, false, err
+			yield(served{}, err)
+			return
 		}
-		if found && (!download || it.Kind == items.KindFile) {
-			return served{repo: m, item: it, class: pc}, true, nil
+		if found && (!download || it.Kind == items.KindFile) && !yield(served{repo: m, item: it, class: pc}, nil) {
+			return
 		}
 	}
-	return served{}, false, nil
 }
 
 // mayReadThrough asks the decision point, without an audit event, whether the caller may read the path of the member m through the

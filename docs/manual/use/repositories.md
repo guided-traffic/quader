@@ -54,8 +54,8 @@ A repository is named by its project's key and its own: `web/npm-internal`. Its 
 Every repository's raw files are at `/files/<project>/<key>/`, to download and delete. A deploy there goes only into generic files and
 npm, PyPI, Helm, Go, Maven, Alpine, Conda, Composer, CRAN, RubyGems, pub and Hex: these publish it.
 
-The raw files of a virtual repository of a package format are the files its members store: the first member that holds the file and that
-you may read serves it. Nothing is fetched from an upstream there; a file no member has stored yet comes through the client address.
+The raw files of a virtual repository of a package format come from the first member that stores the file and serves it to you; a file
+with malware is refused, not passed over. A file no member has stored yet comes through the client address.
 
 **Set up client** shows the address with this installation's host and your client's configuration
 ([Set up a client](../formats/client-setup.md)). A repository moved to another project changes its address; the old

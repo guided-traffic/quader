@@ -7541,3 +7541,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `ci` | one request and two rows more in `TestR_CI_020_TheIssuanceRecordsAndTheBulkRevoke` | milliseconds | two audit events | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: two of the rules are of no format, the third is Terraform's own.
+
+## 369. What the files address's walk past a member adds (SRF-FILESWALKON-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/files` | `TestR_REPO_019_TheFilesAddressWalksItsMembersByTheOneRule` (26 cases; one case of the test of R-STOR-012 replaced) | 0.01 s | none | none measurable |
+| Unit, `internal/errs` | `TestR_REPO_019_AnItemHeldBackIsAnsweredByTheCodeOrTheMark` | under 0.01 s | none | none measurable |
+| Unit, `internal/virtual`, `internal/formats/go` | one answer more in `TestR_REPO_019_NotFoundAndFailure`; the mark in the test of R-GO-012 there was | under 0.01 s | strings | none measurable |
+| Integration, `goremote` | one `/files/` read more in the test of R-GO-012 and R-GO-014, through the virtual repository it has | milliseconds | one zip of a few hundred bytes | none measurable |
+
+No client or end-to-end case. With 25 formats nothing grows: the rule lies below the formats.

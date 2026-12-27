@@ -13,7 +13,7 @@ import (
 
 // TestR_GO_012_RequireServesNoStoredFileWithoutAVerifiedRecord: the check every route asks before it serves a stored file (R-GO-012,
 // Q-GO-10790), over the remote's settings and what it holds of a version: under require a .zip and a .mod are served only with a verified
-// record of the remote's database, a .zip whose own hash is not the record's is not, and the refusal says what is missing (Q-GO-10791); a
+// record of the remote's database, a .zip whose own hash is not the record's is not, and the refusal says what is missing (Q-GO-10791) and holds the version back (Q-GO-17100); a
 // private module, every other policy, path and class pass. In memory, milliseconds.
 func TestR_GO_012_RequireServesNoStoredFileWithoutAVerifiedRecord(t *testing.T) {
 	const (
@@ -92,8 +92,8 @@ func TestR_GO_012_RequireServesNoStoredFileWithoutAVerifiedRecord(t *testing.T) 
 					}
 					continue
 				}
-				if e, ok := errs.As(err); !ok || e.Kind != errs.Forbidden || e.Code != errs.CodeGoNotVerified || !strings.Contains(e.Detail, c.refusal) {
-					t.Errorf("%s: %v, want go_not_verified with %q", p, err, c.refusal)
+				if e, ok := errs.As(err); !ok || e.Kind != errs.Forbidden || e.Code != errs.CodeGoNotVerified || !strings.Contains(e.Detail, c.refusal) || !errs.IsHeldBack(err) {
+					t.Errorf("%s: %v, want go_not_verified with %q, marked as held back", p, err, c.refusal)
 				}
 			}
 		})

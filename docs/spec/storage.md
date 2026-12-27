@@ -1712,9 +1712,13 @@ of R-STOR-055.
   `/files/` never contacts an upstream: an item of a remote repository answers the `503` there. The exception is a remote of a format
   whose protocol is `/files/` (generic): its file's `GET` and `HEAD` are the format's route, which fills
   ([architecture.md](architecture.md) Q-ARCH-1172; the hand-over and the generic remote's route are built). A file of any other virtual repository is the one it serves: a generated item of its own,
-  else the first member in the order of R-REPO-019 step 6 whose stored file the caller may read through it, named by
+  else that of the first member in the order of R-REPO-019 step 6 that stores the file for the caller and serves it, named by
   `Quader-Resolved-From`; the member's format, gates and delivery rules decide it, and a remote member answers from what it stores
-  ([Q-STOR-795](#q-stor-795--a-files-read-of-a-virtual-repository-serves-the-file-a-member-stores)). `503` with `Retry-After` when the object store is unreachable (R-STOR-036).
+  ([Q-STOR-795](#q-stor-795--a-files-read-of-a-virtual-repository-serves-the-file-a-member-stores)). A member's refusal or failure lets
+  the read go on or ends it by the rule of the format's address, R-REPO-019 step 7
+  ([Q-STOR-21500](#q-stor-21500--the-files-address-of-a-virtual-repository-goes-on-past-a-member-by-the-rule-of-the-formats-address)).
+  The two addresses still differ where that decision's second table says so. The description and the properties are those of the first
+  member that stores the file, so a download may name a later one. `503` with `Retry-After` when the object store is unreachable (R-STOR-036).
 - A `GET` on a folder returns the directory index (R-STOR-017).
 - `?stats=false` suppresses the download statistics update (R-STOR-015).
 
@@ -15051,6 +15055,8 @@ Built: `servingItem` and `servingMember` of [files/properties.go](../../internal
 [files/download.go](../../internal/files/download.go), `TestR_STOR_012_AFilesReadOfAVirtualRepositoryResolvesThroughItsMembers`, the
 integration area `virtual`; through a Bastion, with a remote member's rules and the virtual repository's malware switch,
 `TestR_BAS_013_AFilesReadOfAVirtualRepositoryThroughABastionIsTheCallersOwnRead` of the area `bastion` ([bastion.md](bastion.md) R-BAS-013).
+*Amended on 2026-12-27:* a member's refusal no longer always ends the walk
+([Q-STOR-21500](#q-stor-21500--the-files-address-of-a-virtual-repository-goes-on-past-a-member-by-the-rule-of-the-formats-address)).
 
 Context: R-STOR-012 says a `/files/` read resolves the item through a virtual repository, and that `/files/` never contacts an upstream.
 `Stat` read the virtual repository's own items, which only a job-built index makes (Q-STOR-180), so a file its members hold was a `404`
@@ -15065,12 +15071,15 @@ flowchart LR
   M --> D{"the member's file, read<br/>through the virtual allowed?"}
   D -- no --> M
   D -- yes --> G["the holder's serve check, malware, vulnerability,<br/>delivery rules, both signature gates"]
-  M -- none --> N["404"]
+  G -- "an answer the walk passes<br/>(Q-STOR-21500)" --> M
+  G -- "any other refusal" --> E["that answer"]
+  G -- pass --> F["the file"]
+  M -- none --> N["the first failure, else the first refusal, else 404"]
 ```
 
 | Option | For | Against |
 |---|---|---|
-| (a) The members' stored files, walked as `servingMember` walks them: a generated item of the virtual repository's own first, then the routing's members that take part, local before remote, the first whose file the caller may read as a read through the virtual repository (the coordinate's `Addressed`: the member's grants, nested gates, a token scope that names the virtual repository, the endpoint's exposure of it); the holder's checks decide, a refusal ends the walk (chosen) | One rule for the description, the properties and the download; no upstream request, as R-STOR-012 says; each member decided as the format's own resolution decides it | A file only an upstream holds is a `404` here until a client of the format's address fetched it |
+| (a) The members' stored files, walked as `servingMember` walks them: a generated item of the virtual repository's own first, then the routing's members that take part, local before remote, the first whose file the caller may read as a read through the virtual repository (the coordinate's `Addressed`: the member's grants, nested gates, a token scope that names the virtual repository, the endpoint's exposure of it); the holder's checks decide (chosen) | One rule for the description, the properties and the download; no upstream request, as R-STOR-012 says; each member decided as the format's own resolution decides it | A file only an upstream holds is a `404` here until a client of the format's address fetched it |
 | (b) Hand the read to the format's virtual resolution (`Resolver.Artifact`), with its upstream tier | The format's address and `/files/` answer alike | `/files/` would contact an upstream, against R-STOR-012; a storage path is not a format's route, so most formats have no handler to hand it to |
 | (c) Keep the `404` and document it | Nothing to build | The raw address of a virtual repository serves nothing its members hold |
 
@@ -16595,6 +16604,59 @@ had a share per caller; a spooled fetch had none.
 
 **Applied in the spec:** R-STOR-004, R-STOR-114, Q-STOR-560, Q-STOR-8790, H-14; [repositories-and-proxy.md](repositories-and-proxy.md)
 R-REPO-026, Q-REPO-13420.
+
+### Q-STOR-21500 · The files address of a virtual repository goes on past a member by the rule of the format's address
+
+Status: **Decided by the development agent on 2026-12-27** (SRF-FILESWALKON-1) — selected from the options below; it stands until the owner
+objects. Amends Q-STOR-795 option (a).
+
+**Built:** `throughMembers` and `memberWalk` of [files/download.go](../../internal/files/download.go), `servingItems` of
+[files/properties.go](../../internal/files/properties.go), over the lists of [errs/member.go](../../internal/errs/member.go); unit
+`TestR_REPO_019_TheFilesAddressWalksItsMembersByTheOneRule`.
+
+Context: the format's address goes on to the next member where one holds a file back ([repositories-and-proxy.md](repositories-and-proxy.md)
+R-REPO-019 step 7). `/files/` answered with the first holder's refusal, also when another member held the file and could serve it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `/files/` walks by the same two lists (chosen) | One rule, written once; a file at hand is served. Routing is decided before the members, and every check of the virtual repository applies to the member that serves. Only members that store the file are asked, so no upstream is | A refused read may cost a lookup per further member |
+| (b) The first holder's refusal is the answer | No code | A file at hand stays refused, on the address the web interface and a Bastion use |
+| (c) Hand the read to the format's resolution | Exactly its answer | `/files/` would contact an upstream and fill caches (Q-STOR-795 option (b)) |
+
+**Choice:** (a).
+
+| The answer of a member that stores the file | The read |
+|---|---|
+| Its format's `404` (a withdrawn version) | goes on |
+| A remote's delivery rules, or a version its format holds back until it was checked ([Q-GO-17100](formats/go.md#q-go-17100--a-version-not-verified-is-held-back-so-a-virtual-repository-goes-on)) | goes on, the refusal kept |
+| A remote's failed check or lost object of its stored copy | goes on, the failure kept |
+| A local member's lost object | ends: that is data loss |
+| Malware found, not checked or pending; the vulnerability block; the member's or the virtual repository's signature gate; any other answer | ends |
+| No member serves | the first failure, else the first refusal, else `404` |
+
+A refusal by delivery rules is recorded (R-CUR-004) only when it is the answer, as on the format's address. The virtual repository's own
+generated file is no member's: its refusal is the answer.
+
+| Where the two addresses still differ | `/files/` | The format's address |
+|---|---|---|
+| A file no member stores | `404` | asks the remote members' upstreams |
+| A remote's file with malware found or a block that its delivery rules also refuse | ends with the finding ([Q-STOR-21501](#q-stor-21501--what-was-found-in-a-members-file-is-said-before-its-delivery-rules-let-a-files-read-go-on)) | goes on |
+| The one read that finds a remote's object gone, before it is marked | `503`; the next read goes on | goes on |
+
+The properties and descriptions of a virtual repository stay those of the first member that stores the file: they ask no gate.
+**Applied in the spec:** R-STOR-012, R-REPO-019.
+
+### Q-STOR-21501 · What was found in a member's file is said before its delivery rules let a `/files/` read go on
+
+Status: **Decided by the development agent on 2026-12-27** (SRF-FILESWALKON-1) — selected from the options below; it stands until the owner
+objects. Built: the order of `sgate.Serve` ([serve.go](../../internal/signatures/gate/serve.go)), unchanged.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `/files/` keeps the order of its checks: malware found and the vulnerability block, then the rules (chosen) | A finding is the answer and not passed over for another member's file ([remote-curation.md](remote-curation.md) Q-CUR-7) | The format's address asks the rules before the cache and goes on |
+| (b) The rules first, as the format's address | The same answer on both | The finding is not said to whoever asked for the file |
+
+**Choice:** (a). **Applied in the spec:** Q-STOR-21500's second table.
 
 ## What this does not cover
 

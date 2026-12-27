@@ -609,8 +609,9 @@ flowchart LR
   ([Q-GO-10790](#q-go-10790--the-formats-serve-check-holds-every-route-to-require)); a module under `privatePaths` is served without one. The
   format's serve check answers `403 go_not_verified`
   ([Q-GO-10791](#q-go-10791--a-stored-file-the-database-has-not-verified-is-403-go_not_verified)) on `/files/`, a signed link and a download
-  link, and refuses the copy out of the remote and the deploy by checksum with it. On `/files/` of a virtual repository the first member that
-  holds the path decides, so its refusal is the answer.
+  link, and refuses the copy out of the remote and the deploy by checksum with it. On `/files/` of a virtual repository the next member that
+  stores the version serves it; the refusal is the answer when none does
+  ([Q-GO-17100](#q-go-17100--a-version-not-verified-is-held-back-so-a-virtual-repository-goes-on)).
 - **Go's own addresses have the version looked up** by the next request that may fetch
   ([Q-GO-5320](#q-go-5320--under-require-the-gate-refuses-a-stored-version-without-a-verified-record)); until then:
 
@@ -2004,7 +2005,7 @@ refusal is the answer instead of `404`, as a refusal by delivery rules is (R-REP
 
 **Applied in the spec:** R-GO-012, [R-REPO-019](../repositories-and-proxy.md#r-repo-019--virtual-resolution-algorithm),
 [R-AUTHZ-008](../authorization.md#r-authz-008--remote-repositories-who-may-populate-the-cache). Code: `unverified` of
-[verify.go](../../../internal/formats/go/verify.go), `heldBack` of [artifact.go](../../../internal/virtual/artifact.go). Tested by
+[verify.go](../../../internal/formats/go/verify.go), `errs.IsHeldBack` of [member.go](../../../internal/errs/member.go). Tested by
 `TestR_GO_012_RequireSaysWhyAStoredVersionIsNotServed`, `TestR_REPO_019_NotFoundAndFailure` and the step of `goremote`.
 
 ### Q-GO-10790 · The format's serve check holds every route to `require`
@@ -2126,6 +2127,26 @@ flowchart LR
 **Applied in the spec:** R-GO-009, [storage.md](../storage.md) R-STOR-019, [api-and-ui.md](../api-and-ui.md) R-UI-013; the seam is
 [ADR-926](../../decisions.md#adr-926--a-formats-copier-may-say-a-note-on-a-version-it-takes). Code: `CopySumRecord` of
 [store.go](../../../internal/formats/go/store.go).
+
+### Q-GO-17100 · A version not verified is held back, so a virtual repository goes on
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-FILESWALKON-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: on Go's addresses a virtual repository passes a remote whose stored version may not be checked for the caller (Q-GO-5321). On
+`/files/` the same state is `403 go_not_verified`, since nothing asks the database there.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The refusal carries the mark "held back", which the walk reads (chosen)** | One state, one treatment; the generic layer knows no code of Go, and a later format says the same with the mark | A field of the error that no client sees |
+| (b) `go_not_verified` in the list of misses | One line | A format's code in the rule of every format |
+| (c) The refusal ends the walk | No code | The two addresses of one virtual repository answer one state differently |
+
+**Choice:** (a). The member that serves the version does so under its own policy. When none does, `go_not_verified` is the answer.
+
+**Applied in the spec:** R-GO-012, [storage.md](../storage.md) Q-STOR-21500. Code: `errs.WithHeldBack`, `errs.IsHeldBack`, `notVerified` of
+[servecheck.go](../../../internal/formats/go/servecheck.go). Tested by `TestR_GO_012_RequireServesNoStoredFileWithoutAVerifiedRecord`,
+`TestR_REPO_019_AnItemHeldBackIsAnsweredByTheCodeOrTheMark`, `TestR_REPO_019_NotFoundAndFailure` and a step of `goremote`.
 
 ## What this does not cover
 

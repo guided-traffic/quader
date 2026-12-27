@@ -1,10 +1,11 @@
 package errs
 
 // The two lists that let the walk of a virtual read go on past a member, the one rule of every format: the engine that npm, NuGet,
-// Ansible Galaxy and generic files resolve through (internal/virtual) and OCI's own walk (internal/formats/oci) both ask them
-// (repositories-and-proxy.md R-REPO-019 steps 4 and 7, formats/oci.md Q-OCI-245). An answer neither names ends the walk with that
-// answer: a block of the vulnerability scanning, the malware gate or the signature gate, a gate's pending answer, and any refusal or
-// 503 written later. The lists live here because a format may import errs and not the engine (R-ARCH-008).
+// Ansible Galaxy and generic files resolve through (internal/virtual), OCI's own walk (internal/formats/oci) and the files address of a
+// virtual repository (internal/files, storage.md Q-STOR-21500) ask them (repositories-and-proxy.md R-REPO-019 steps 4 and 7,
+// formats/oci.md Q-OCI-245). An answer neither names ends the walk with that answer: a block of the vulnerability scanning, the malware
+// gate or the signature gate, a gate's pending answer, and any refusal or 503 written later. An item a member's format holds back is
+// the third thing it goes on past ([IsHeldBack]). The lists live here because a format may import errs and not the engine (R-ARCH-008).
 
 // IsMemberMiss reports whether a member's answer is a miss the walk names, "this member does not have it" for the caller: a 404 of
 // any code (a 404 says that nothing exists for the caller, R-AUTHZ-016), a read the caller may not make in the member (403 forbidden:
@@ -32,6 +33,15 @@ func IsMemberMiss(err error) bool {
 func IsRuleRefusal(err error) bool {
 	e, ok := As(err)
 	return ok && e.Kind == Forbidden && e.Code == CodeNotAllowedInRepository
+}
+
+// IsHeldBack reports whether a member's answer holds back an item it stores until its format's check of it was made, which this request
+// may not have made: 403 populate_not_permitted for an item the member's cache holds (formats/go.md Q-GO-5321), or a refusal its format
+// marked ([WithHeldBack], Q-GO-17100). The walk goes on past a remote member's, and the first such answer or refusal by delivery rules
+// is the answer when nothing serves the request and no member failed (R-REPO-019 step 7).
+func IsHeldBack(err error) bool {
+	e, ok := As(err)
+	return ok && (e.heldBack || e.Code == CodePopulateNotPermitted)
 }
 
 // IsMemberFailure reports whether a member's answer is a failure the walk names, "this member could not be asked": its upstream could

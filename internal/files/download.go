@@ -1,6 +1,7 @@
 package files
 
 import (
+	"cmp"
 	"context"
 	"io"
 
@@ -35,7 +36,7 @@ type Resolved struct {
 	// Sidecar is set when the path holds no item and is the checksum file of the file Item (storage.md R-STOR-010): the answer is
 	// [SidecarBody], not the file.
 	Sidecar sidecar.Algorithm
-	// ResolvedFrom names the member of a virtual repository whose file a read through it serves (servingMember), as
+	// ResolvedFrom names the member of a virtual repository whose file a read through it serves (throughMembers), as
 	// Quader-Resolved-From names it (R-REPO-019); "" for a read of the repository's own item. Repo is then that member.
 	ResolvedFrom string
 }
@@ -45,8 +46,9 @@ type Resolved struct {
 // looked up, a path that the repository's patterns do not admit is a missing path
 // (R-GENERIC-007, R-REPO-005), and a blob whose object is missing or damaged is
 // refused (R-STOR-012). A file of a virtual repository is the file it serves, from
-// what its members store (servingItem, Q-STOR-795). A folder is returned as a folder;
-// the caller renders its index. The root of the repository is a folder.
+// what its members store (throughMembers, Q-STOR-795, Q-STOR-21500). A folder is
+// returned as a folder; the caller renders its index. The root of the repository is a
+// folder. A refusal by delivery rules is recorded when it is the answer.
 func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repository.Cleaned) (Resolved, error) {
 	kind := authz.KindArtifact
 	if p.Folder {
@@ -71,40 +73,103 @@ func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repo
 		// may read holds the folder (R-STOR-017, Q-STOR-719).
 		return Resolved{Repo: repo, Item: items.Item{Repository: repoKey, Path: p.Path, Kind: items.KindFolder}, IsFolder: true}, nil
 	}
-	// The lookup reads the block of the version itself (R-VULN-015) and the rows the format's serve check decides on (R-ARCH-027). A
-	// file of a virtual repository is the file it serves: a generated item of its own, else its serving member's, decided as a read
-	// through it, of what the member stores (R-STOR-012, Q-STOR-795).
-	//
-	// What is kept from the caller (kept) reads as a path that holds nothing: the 404 of a missing path, before the gates, whose refusals
-	// (not allowed, malware found) would say that it is stored.
-	sv := served{repo: repo, class: t.class}
-	var found bool
+	var res Resolved
 	if repo.Class == repository.Virtual && !p.Folder {
-		sv, found, err = s.servingItem(ctx, c, repo, p.Path, true)
+		res, err = s.throughMembers(ctx, c, repoKey, repo, p, t.class)
 	} else {
-		sv.item, found, err = s.keptFrom(c, repo, nil, serves).live(ctx, s.liveRef(repo, p.Path, true), p.Path)
+		res, err = s.ownItem(ctx, c, repoKey, repo, p, t.class)
 	}
-	if err != nil {
+	if rf, ok := rules.RefusalOf(err); ok {
+		s.refusals.Refused(ctx, rf, rulestore.RefusalContext{Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint})
+	}
+	return res, err
+}
+
+// ownItem resolves a read of an item the repository itself holds. The lookup reads the block of the version itself (R-VULN-015) and the
+// rows the format's serve check decides on (R-ARCH-027). What is kept from the caller (kept) reads as a path that holds nothing: the 404
+// of a missing path, before the gates, whose refusals (not allowed, malware found) would say that it is stored.
+func (s *Service) ownItem(ctx context.Context, c Caller, repoKey qname.Repo, repo repository.Repository, p repository.Cleaned, class PathClass) (Resolved, error) {
+	it, found, err := s.keptFrom(c, repo, nil, serves).live(ctx, s.liveRef(repo, p.Path, true), p.Path)
+	switch {
+	case err != nil:
 		return Resolved{}, err
+	case !found:
+		return s.nothingAt(ctx, c, repoKey, repo, p, class)
+	case p.Folder && it.Kind != items.KindFolder:
+		return Resolved{}, s.noFile(ctx, c, repoKey, p, class)
 	}
-	holder, it := sv.repo, sv.item
-	if !found {
-		if res, ok, err := s.sidecarRead(ctx, c, repoKey, repo, p); ok || err != nil {
+	return s.resolve(ctx, c, repoKey, repo, p, served{repo: repo, item: it, class: class})
+}
+
+// throughMembers resolves a read of a file through the virtual repository v: the first of the items it can answer (servingItems) that
+// passes its own checks, each decided as a read through v, of what the member stores (R-STOR-012, Q-STOR-795). An item that does not
+// pass lets the walk go on or ends it by the one rule of every format (memberWalk, R-REPO-019 step 7, Q-STOR-21500). When none serves,
+// the answer is the first failure, then the first refusal, then the 404 of a missing path.
+func (s *Service) throughMembers(ctx context.Context, c Caller, repoKey qname.Repo, v repository.Repository, p repository.Cleaned, class PathClass) (Resolved, error) {
+	var walk memberWalk
+	for sv, err := range s.servingItems(ctx, c, v, p.Path, true) {
+		if err != nil {
+			return Resolved{}, err
+		}
+		res, err := s.resolve(ctx, c, repoKey, v, p, sv)
+		if err == nil || !walk.passes(ctx, sv.repo, err) {
 			return res, err
 		}
 	}
-	if !found || (p.Folder && it.Kind != items.KindFolder) {
-		if !found && repo.Class == repository.Local {
-			// A local repository that holds nothing at the path holds nothing for any subject (R-BAS-013).
-			bastionmain.NoteMissing(ctx)
-		}
-		return Resolved{}, s.noFile(ctx, c, repoKey, p, t.class)
+	if err := cmp.Or(walk.failure, walk.refusal); err != nil {
+		return Resolved{}, err
 	}
+	return s.nothingAt(ctx, c, repoKey, v, p, class)
+}
+
+// memberWalk is what a read through a virtual repository keeps of the members that hold the file and did not serve it: the first failure
+// and the first refusal.
+type memberWalk struct{ failure, refusal error }
+
+// passes reports whether the read goes on past the member that answered err, by the lists every format's walk asks (errs.IsMemberMiss,
+// errs.IsMemberFailure, errs.IsHeldBack): past a local member at a miss, past a remote one also at a failed check or a lost object of its
+// stored copy, which is its upstream's again, and at an item its format holds back. A local member's failure is its answer: that is data
+// loss. Any other answer ends the walk, the virtual repository's own item is no member's, and a request that ended asks no one further.
+func (w *memberWalk) passes(ctx context.Context, m repository.Repository, err error) bool {
+	remote := m.Class == repository.Remote
+	if !remote && m.Class != repository.Local {
+		return false
+	}
+	switch {
+	case errs.IsMemberMiss(err), remote && errs.IsHeldBack(err):
+		if errs.IsRuleRefusal(err) || errs.IsHeldBack(err) {
+			w.refusal = cmp.Or(w.refusal, err)
+		}
+		return true
+	case remote && errs.IsMemberFailure(err) && ctx.Err() == nil:
+		w.failure = cmp.Or(w.failure, err)
+		return true
+	}
+	return false
+}
+
+// nothingAt is the answer of a read of a path at which no item is served to the caller: the checksum file of a file (sidecarRead), else
+// the 404 of a missing path.
+func (s *Service) nothingAt(ctx context.Context, c Caller, repoKey qname.Repo, repo repository.Repository, p repository.Cleaned, class PathClass) (Resolved, error) {
+	if res, ok, err := s.sidecarRead(ctx, c, repoKey, repo, p); ok || err != nil {
+		return res, err
+	}
+	if repo.Class == repository.Local {
+		// A local repository that holds nothing at the path holds nothing for any subject (R-BAS-013).
+		bastionmain.NoteMissing(ctx)
+	}
+	return Resolved{}, s.noFile(ctx, c, repoKey, p, class)
+}
+
+// resolve is the answer of a read of addressed at the path with the item sv: the folder, or the file once every check of a stored file
+// passes.
+func (s *Service) resolve(ctx context.Context, c Caller, repoKey qname.Repo, addressed repository.Repository, p repository.Cleaned, sv served) (Resolved, error) {
+	holder, it := sv.repo, sv.item
 	if it.Kind == items.KindFolder {
 		if !p.Folder {
 			// A folder addressed without its slash is redirected to its listing only for a caller who may list it; for any other it
 			// is the 404 of a missing path, after the same lookup and the same question (R-GENERIC-018, Q-GENERIC-6).
-			if ok, err := c.mayList(ctx, repoKey, p.Path, t.class); err != nil || !ok {
+			if ok, err := c.mayList(ctx, repoKey, p.Path, sv.class); err != nil || !ok {
 				bastionmain.NoteUnknown(ctx)
 				if err != nil {
 					return Resolved{}, err
@@ -116,7 +181,8 @@ func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repo
 		return Resolved{Repo: holder, Item: it, IsFolder: true}, nil
 	}
 	// A blob marked missing is looked for again once per interval, and served when its object is back (Q-STOR-153).
-	if it, err = s.items.Usable(ctx, it); err != nil {
+	it, err := s.items.Usable(ctx, it)
+	if err != nil {
 		return Resolved{}, err
 	}
 	// A format keeps a say about its own items on this raw view too (R-ARCH-008
@@ -126,18 +192,16 @@ func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repo
 			return Resolved{}, err
 		}
 	}
-	// The three checks of a stored item, after authorization and the format's own check, so that a version the caller may not read
+	// The checks of a stored item, after authorization and the format's own check, so that a version the caller may not read
 	// stays a 404 and a tombstoned one the format's: the malware gate (R-MAL-013; every file of /files/ is a download), the block of the
-	// vulnerability scanning (R-VULN-015) and the gate of signatures (R-SIG-064), decided together before one wait (R-SIG-069).
-	srv := s.serveOf(ctx, c, repoKey, repo, holder, it, sv.class)
+	// vulnerability scanning (R-VULN-015), the delivery rules (R-CUR-003) and the gate of signatures (R-SIG-064), decided together before
+	// one wait (R-SIG-069).
+	srv := s.serveOf(ctx, c, repoKey, addressed, holder, it, sv.class)
 	decided, err := srv.RunDecided(ctx)
 	if err != nil {
-		if rf, ok := rules.RefusalOf(err); ok {
-			s.refusals.Refused(ctx, rf, rulestore.RefusalContext{Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint})
-		}
 		return Resolved{}, err
 	}
-	return Resolved{Repo: holder, Item: it, Decided: decided, ResolvedFrom: sv.from(repo)}, nil
+	return Resolved{Repo: holder, Item: it, Decided: decided, ResolvedFrom: sv.from(addressed)}, nil
 }
 
 // Folder reports whether a path asked without its trailing slash names a folder the caller may list (R-STOR-017): a folder of the

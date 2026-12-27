@@ -41,15 +41,16 @@ func (f *Format) ServeCheck(ctx context.Context, h formats.Host, repo formats.Re
 	return notVerified(c, pl)
 }
 
-// notVerified is the serve check's refusal: 403 go_not_verified, which says what is missing and what ends it (Q-GO-10791).
+// notVerified is the serve check's refusal: 403 go_not_verified, which says what is missing and what ends it (Q-GO-10791). It holds the
+// version back, as populate_not_permitted does on Go's own addresses: a virtual repository goes on past the remote (Q-GO-17100).
 func notVerified(c coord, pl sumPlan) error {
 	file := "The " + c.what() + " of " + c.module + " " + c.version + " is stored, but "
 	if !pl.hasDB {
 		return errs.E(errs.Forbidden, errs.CodeGoNotVerified, file+"nothing can verify it, as the remote's integrity.checksumPolicy require "+
 			"asks: its go.checksumDatabase names no checksum database. It is served once the setting names one and a download through the "+
-			"repository's Go address has had it checked.")
+			"repository's Go address has had it checked.", errs.WithHeldBack())
 	}
 	return errs.E(errs.Forbidden, errs.CodeGoNotVerified, file+"the checksum database "+pl.db.Name+" has not verified it, as the remote's "+
 		"integrity.checksumPolicy require asks. It is served once a download through the repository's Go address, by a request that may fetch "+
-		"from the upstream, has had it checked.")
+		"from the upstream, has had it checked.", errs.WithHeldBack())
 }

@@ -20705,10 +20705,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-55 questions on [spec/formats/go.md](spec/formats/go.md).
+56 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 55 questions</summary>
+<summary>Q-GO: 56 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20767,6 +20767,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-10792](spec/formats/go.md#q-go-10792--a-lookup-verifies-every-stored-file-of-the-version) | A lookup verifies every stored file of the version | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-GO-16940](spec/formats/go.md#q-go-16940--a-copy-of-a-version-no-checksum-database-verified-is-done-and-says-so) | A copy of a version no checksum database verified is done and says so | Decided by the development agent on 2026-12-26 | (a). | [ADR-926](#adr-926--a-formats-copier-may-say-a-note-on-a-version-it-takes) |
 | [Q-GO-16941](spec/formats/go.md#q-go-16941--the-note-stands-at-the-version-and-the-same-copy-again-brings-the-record) | The note stands at the version, and the same copy again brings the record | Decided by the development agent on 2026-12-26 | (a). | [ADR-926](#adr-926--a-formats-copier-may-say-a-note-on-a-version-it-takes) |
+| [Q-GO-17100](spec/formats/go.md#q-go-17100--a-version-not-verified-is-held-back-so-a-virtual-repository-goes-on) | A version not verified is held back, so a virtual repository goes on | Decided by the development agent on 2026-12-27 | (a). | — |
 
 </details>
 
@@ -23651,10 +23652,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-410 questions on [spec/storage.md](spec/storage.md).
+412 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 410 questions</summary>
+<summary>Q-STOR: 412 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24008,7 +24009,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-790](spec/storage.md#q-stor-790--a-run-names-every-version-its-rule-matched-and-a-protection-kept-with-each-protection) | A run names every version its rule matched and a protection kept, with each protection | Decided by the development agent on 2026-12-14 (RS-40) | (a) A version is *matched* when every condition and pattern selects it (the newest N of `keepNewest` are not); a matched version a protection holds is a row `kept` with every reason, in every kind of run; a mark whose version is kept goes, as `kept` instead of `unmatched` or `unmarked` | [ADR-331](#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules), [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule), [ADR-681](#adr-681--a-cleanup-run-reads-the-formats-protections-of-a-page-at-once-and-the-format-contract-rises-to-26) |
 | [Q-STOR-791](spec/storage.md#q-stor-791--a-withheld-version-is-matched-in-the-order-of-every-version-of-its-package) | A withheld version is matched in the order of every version of its package | Decided by the development agent on 2026-12-14 (RS-40) | (a) Match it in the order of every version, the withheld included; the live versions' selection stays the order of the live ones alone | — |
 | [Q-STOR-792](spec/storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can) | The platform journals every format's removal and restore, and its replay goes through the trash can | Decided by the development agent on 2026-12-14 (package SW-3) | (a) The item store journals the files of a person's removal and restore on `artifact.deleted` and `artifact.restored`, the replay moves the live files with the digests into the trash through the format's hooks and lifts only what such an operation holds | [ADR-122](#adr-122--a-restore-replays-nuget-publishes-and-deletes-into-tombstones), [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself) |
-| [Q-STOR-795](spec/storage.md#q-stor-795--a-files-read-of-a-virtual-repository-serves-the-file-a-member-stores) | A `/files/` read of a virtual repository serves the file a member stores | Decided by the development agent on 2026-12-14 (SW-2) | (a) The members' stored files, walked as `servingMember` walks them: a generated item of the virtual repository's own first, then the routing's members that take part, local before remote, the first whose file the caller may read as a read through the virtual repository (the coordinate's `Addressed`: the member's grants, nested gates, a token scope that names the virtual repository, the endpoint's exposure of it); the holder's checks decide, a refusal ends the walk | — |
+| [Q-STOR-795](spec/storage.md#q-stor-795--a-files-read-of-a-virtual-repository-serves-the-file-a-member-stores) | A `/files/` read of a virtual repository serves the file a member stores | Decided by the development agent on 2026-12-14 (SW-2) | (a) The members' stored files, walked as `servingMember` walks them: a generated item of the virtual repository's own first, then the routing's members that take part, local before remote, the first whose file the caller may read as a read through the virtual repository (the coordinate's `Addressed`: the member's grants, nested gates, a token scope that names the virtual repository, the endpoint's exposure of it); the holder's checks decide | — |
 | [Q-STOR-797](spec/storage.md#q-stor-797--how-a-version-arrived-is-stored-on-its-row-when-the-version-is-written) | How a version arrived is stored on its row when the version is written | Decided by the development agent on 2026-12-14 (SW-6b), its choice moved from (a) to (b) on 2026-12-15 (package LO-47) | (b). | — |
 | [Q-STOR-798](spec/storage.md#q-stor-798--a-marks-read-is-the-row-or-the-file-it-marks-each-repository-its-own) | A mark's read is the row or the file it marks, each repository its own | Decided by the development agent on 2026-12-15 (SW-7) | (a) Each read carries the mark of what it shows: the version the described row's, each repository of `repositories` its own rows' (the deletion that comes first), a list's entry the row whose date it shows, a file and a folder's row the file's own | — |
 | [Q-STOR-799](spec/storage.md#q-stor-799--a-remote-image-tags-properties-are-its-manifests) | A remote image tag's properties are its manifest's | Decided by the development agent on 2026-12-15 (SW-19) | (a) The tag's lead file is its manifest's item | — |
@@ -24068,6 +24069,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-15180](spec/storage.md#q-stor-15180--a-read-quader-does-not-check-takes-a-verified-copy-first) | A read Quader does not check takes a verified copy first | Decided by the development agent on 2026-12-27 | (a) Every read Quader does not check takes the verified copies first, the list order within each group | — |
 | [Q-STOR-15190](spec/storage.md#q-stor-15190--what-a-copys-job-fetches-is-charged-to-who-asked-for-the-copy) | What a copy's job fetches is charged to who asked for the copy | Decided by the development agent on 2026-12-27 | (a) The job begins the request's charge for the subject it carries, on the standing read for the attempt | [ADR-628](#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction) |
 | [Q-STOR-21380](spec/storage.md#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives) | A caller's share of the spool covers what it uploads, fetches and reads while it arrives | Decided by the development agent on 2026-12-26 | (d) A caller's share covers what it fetches and reads | — |
+| [Q-STOR-21500](spec/storage.md#q-stor-21500--the-files-address-of-a-virtual-repository-goes-on-past-a-member-by-the-rule-of-the-formats-address) | The files address of a virtual repository goes on past a member by the rule of the format's address | Decided by the development agent on 2026-12-27 | (a) `/files/` walks by the same two lists | — |
+| [Q-STOR-21501](spec/storage.md#q-stor-21501--what-was-found-in-a-members-file-is-said-before-its-delivery-rules-let-a-files-read-go-on) | What was found in a member's file is said before its delivery rules let a `/files/` read go on | Decided by the development agent on 2026-12-27 | (a) `/files/` keeps the order of its checks: malware found and the vulnerability block, then the rules | — |
 
 </details>
 

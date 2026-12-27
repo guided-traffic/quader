@@ -439,11 +439,12 @@ cached copy whose object turns out to be missing (`content_unavailable` before t
 (`proxy.IsLost`), is a miss of the cache tier too and the member's transient failure: the walk goes on to the fetch tier, which fills it again, and
 the `503` is the answer when nothing serves the item, also for a caller who may not fill the member ([Q-REPO-205](../spec/repositories-and-proxy.md#q-repo-205--a-lost-item-that-cannot-be-filled-is-a-503-everywhere-and-a-fill-that-cannot-restore-it-is-not-repeated-for-5-minutes));
 a local member's lost object is the answer ([Q-REPO-204](../spec/repositories-and-proxy.md#q-repo-204--through-a-virtual-repository-a-remote-members-lost-cached-copy-is-a-miss-of-the-cache-tier-a-local-members-loss-is-the-answer)).
-What an error of a remote member's stored item does (`walkMisses.passes`, `Stored` alike):
+What an error of a remote member's stored item does (`walkMisses.missed` and `passes`, `Stored` alike; `memberWalk` of
+[files/download.go](../../internal/files/download.go) applies the same lists to a `/files/` read, which has no fetch tier, Q-STOR-21500):
 
 | Error of `RemoteCached`, or of the hit before its first byte | The walk | The member's fetch tier |
 |---|---|---|
-| a miss (`errs.IsMemberMiss`) | goes on | asked |
+| a miss (`errs.IsMemberMiss`), or an item its format holds back (`errs.IsHeldBack`) | goes on, a refusal by the rules or of a held item kept | asked |
 | a lost object (`errs.ContentLost`) | goes on, the failure kept | asked: it fills the item again |
 | another failure the walk names (`errs.IsMemberFailure`): its format's check of the item failed | goes on, the failure kept | not asked: the check would run again ([Q-REPO-24640](../spec/repositories-and-proxy.md#q-repo-24640--a-member-whose-check-of-a-stored-item-fails-is-passed-over-as-one-whose-fetch-fails)) |
 | anything else | ends with it | – |
