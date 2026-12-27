@@ -107,11 +107,14 @@ price that an outage of all but one connection refuses uploads.
 ### H-1252 · A server-side copy or an adopted object counts as present before it is read
 
 Component: the reconciliation's server-side copy within one endpoint (R-STOR-056), the finalize of an upload session (R-STOR-054) and the
-orphan sweep's adoption (R-STOR-026). Subject: copies whose bytes no part of Quader has hashed. They count for availability at once and are
-read by the next scrub run (hourly, unverified copies first); until then a read of such a copy is still verified at its end, a ranged read
-is not. A store whose copy operation produced other bytes, or an object put under a content key by someone else and adopted, is served by
-ranged reads until the scrub reads it. Live wherever two connections share an endpoint, for every finished upload session, and after a
-restore or a crash that leaves objects without rows. A drain never deletes beside such a copy (Q-STOR-234).
+orphan sweep's adoption (R-STOR-026). Subject: a blob none of whose copies Quader has hashed, or whose hashed copies cannot be read at the
+moment. Its copies count for availability at once and are read by the next scrub run (hourly, unverified copies first). Until then a
+whole read is still verified at its end; a range, a link and a whole read with `storage.download.verify` off are not, and serve what the
+store holds: other bytes of a store whose copy operation failed silently, or an object someone else put under a content key. Where one
+copy is verified, these reads take it first
+([Q-STOR-15180](../spec/storage.md#q-stor-15180--a-read-quader-does-not-check-takes-a-verified-copy-first)). Live for every finished upload
+session, and after a restore or a crash that leaves objects without rows, until the scrub or a whole download has read a copy. A drain never
+deletes beside such a copy (Q-STOR-234).
 
 ### H-1253 · A connection's credential reaches more than its own bucket
 

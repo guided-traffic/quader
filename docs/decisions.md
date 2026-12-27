@@ -23596,10 +23596,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-407 questions on [spec/storage.md](spec/storage.md).
+408 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 407 questions</summary>
+<summary>Q-STOR: 408 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24010,6 +24010,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-8790](spec/storage.md#q-stor-8790--an-anonymous-callers-upload-sessions-belong-to-its-address) | An anonymous caller's upload sessions belong to its address | Decided by the development agent on 2026-12-26 | (a) The sessions are recorded with a key of the caller's address as the rate limiter counts it, IPv4 whole and IPv6 by its `/64` (R-LIM-002) | — |
 | [Q-STOR-9110](spec/storage.md#q-stor-9110--a-post-restore-switches-the-links-off-unless-it-found-every-copy) | A post-restore switches the links off unless it found every copy | Decided by the development agent on 2026-12-26 | (a). "Found every copy" is no missing copy, none of another size and none not checked; a check that failed counts as not found, also a missing copy of a blob that another connection still serves, since the link may name either. | — |
 | [Q-STOR-9230](spec/storage.md#q-stor-9230--a-trash-request-asks-whether-the-caller-sees-the-repository-not-the-path) | A trash request asks whether the caller sees the repository, not the path | Decided by the development agent on 2026-12-26 | (a) Ask for the repository as a whole; each entry is decided on its own path and package as before | — |
+| [Q-STOR-15180](spec/storage.md#q-stor-15180--a-read-quader-does-not-check-takes-a-verified-copy-first) | A read Quader does not check takes a verified copy first | Decided by the development agent on 2026-12-27 | (a) Every read Quader does not check takes the verified copies first, the list order within each group | — |
 
 </details>
 

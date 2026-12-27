@@ -33,7 +33,8 @@ type OpenOptions struct {
 // Open opens the content of a blob for reading. size is the blob row's size.
 //
 // The read takes the blob's present copies on the connections this replica configures, in list order, a draining
-// connection's last, and leaves out a connection whose circuit is open (R-STOR-055). A copy is left for the next one before
+// connection's last, and leaves out a connection whose circuit is open (R-STOR-055); a read that is not verified takes the copies that
+// were verified before those never verified (Q-STOR-15180). A copy is left for the next one before
 // the first byte, when its connection answers "no such object", fails transiently or answers with a size other than the
 // copy's stored size; a failure after the first byte aborts the response, and the client's retry or resume takes the next copy
 // (Q-STOR-232). With no copy to take the read answers 503: ErrNotFound (content_unavailable) when no configured connection
@@ -88,7 +89,8 @@ func (s *Store) Open(ctx context.Context, d Digest, size int64, o OpenOptions) (
 		source = DamageRead
 	}
 	last := "" // the connection of the last copy the read tried or left, for the count of a read no copy served
-	for _, cp := range s.conns.readOrder(copies) {
+	verify := o.Range == nil && (s.cfg.Download.Verify || o.Verify)
+	for _, cp := range s.conns.readOrder(copies, !verify) {
 		if cp.State != CopyPresent {
 			continue
 		}
@@ -98,7 +100,6 @@ func (s *Store) Open(ctx context.Context, d Digest, size int64, o OpenOptions) (
 			unavailable = &circuitOpenError{retry: after}
 			continue
 		}
-		verify := o.Range == nil && (s.cfg.Download.Verify || o.Verify)
 		body, info, err := c.ReadBlob(ctx, d, size, cp, o.Range, verify)
 		reason, refused := blobcrypt.ReasonOf(err)
 		switch {
@@ -324,7 +325,7 @@ func (s *Store) RecheckMissing(ctx context.Context, d Digest, _ int64) bool {
 		return false
 	}
 	back := false
-	for _, cp := range s.conns.readOrder(copies) {
+	for _, cp := range s.conns.readOrder(copies, false) {
 		if cp.State != CopyMissing {
 			continue
 		}

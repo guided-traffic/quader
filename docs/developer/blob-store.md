@@ -236,7 +236,8 @@ Gaps against the specification, all visible at construction (nothing is silently
 after a recheck that set a copy present, so every route that reads its item with the lookup costs that one statement (R-ARCH-027,
 Q-STOR-275). The NuGet view's ranged reader reads them once for all its ranges. `Open` returns a reader of the first copy that
 answers (R-STOR-055): the `present` copies on connections this replica configures, in list order, a draining connection's last, a
-connection with an open circuit left out. A copy is left for the next before the first byte when its connection answers "no such object",
+connection with an open circuit left out. A read that is not verified (a range, `storage.download.verify` off) and `ServableOf` for a link
+take the copies with a `VerifiedAt` first (`readOrder`, Q-STOR-15180). A copy is left for the next before the first byte when its connection answers "no such object",
 fails transiently or answers with a size other than the copy's `stored_size`; after the first byte a failure aborts the response. With no
 copy to take, the read is `ErrNotFound` (no present copy on a configured connection, which `items.Store.Open` answers `503
 content_unavailable`), the store's `503` (the copies' connections failed), or `ErrCorrupt` (every copy it tried was damaged, which

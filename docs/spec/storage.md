@@ -2228,7 +2228,7 @@ blob has a copy per connection. This block is written against those terms. Stage
 encryption of [R-STOR-048](#r-stor-048--client-side-encryption-of-stored-content).
 
 - **Which connection** ([Q-STOR-291](#q-stor-291--any-connection-that-is-not-encrypted-and-holds-a-sound-copy-serves-the-link)): the first
-  connection in the read order of stage 1 that is not encrypted, holds a copy of the blob that is not marked damaged, is not failing (its
+  connection in the read order of stage 1 (a verified copy's before the others, Q-STOR-15180) that is not encrypted, holds a copy of the blob that is not marked damaged, is not failing (its
   circuit closed) and can serve links (below). None: the download streams, read as stage 1 reads.
 - **The public address** of a connection is what a client reaches: an `https://host[:port]` origin without path, query or user
   information, its host a DNS name (an international one in its `xn--` form) or an IP address
@@ -4741,7 +4741,7 @@ Priority: **P1** · Covers: STOR-011, STOR-012
   label `connection` (R-STOR-060), in the API and the admin area (R-STOR-061). It matches `^[a-z][a-z0-9-]{0,30}[a-z0-9]$`, is unique in
   the list, never changes and is never given to another connection (R-STOR-051).
 - **Order.** The list order is the write order and the read order: an upload goes to the first connection that can take it
-  (R-STOR-053), a read tries the copies in the order of their connections (R-STOR-055). An operator puts the store nearest to the
+  (R-STOR-053), a read tries the copies in the order of their connections, a read Quader does not check the verified ones first (R-STOR-055). An operator puts the store nearest to the
   replicas first. Reordering the list is allowed at any rollout and moves no data
   ([Q-STOR-221](#q-stor-221--the-list-order-is-the-write-order-and-the-read-order)).
 - **Credentials, CA and address per connection.** The credential keys and their semantics are R-STOR-031's, flattened into the element
@@ -5126,7 +5126,9 @@ Priority: **P1** · Covers: STOR-012
 
 - **Order.** A read (a download, a range, an internal reader of [R-STOR-013](#r-stor-013--download-integrity-verification)) takes the
   copies of the blob in state `present` whose connection is in this replica's configuration, in list order, a `draining` connection's
-  last, and leaves out a connection whose circuit is open on this replica. With no such copy it answers `503 content_unavailable` with
+  last, and leaves out a connection whose circuit is open on this replica. A read whose bytes Quader does not compare with the digest (a
+  range, a whole read while `storage.download.verify` is off, a link) takes the copies with a `verified_at` before those without one,
+  each group in that order ([Q-STOR-15180](#q-stor-15180--a-read-quader-does-not-check-takes-a-verified-copy-first)). With no such copy it answers `503 content_unavailable` with
   `Retry-After` and marks nothing; when every copy it tried was damaged before its first byte, `500 blob_unreadable`
   ([Q-STOR-846](#q-stor-846--a-file-whose-every-stored-copy-is-damaged-answers-500-blob_unreadable)). A download takes the copies from its item lookup, which reads them with the item, so that it costs the
   one statement of [architecture.md](architecture.md) R-ARCH-027
@@ -5169,6 +5171,8 @@ Acceptance criteria (unit, `internal/blob`, two in-memory stores, the fault hook
 - Both objects deleted: the download answers `503 content_unavailable`, the blob is `missing`, and one `HeadObject` per copy follows
   within the recheck interval, not one per read.
 - Every `GetObject` of the first store answering `503`: downloads are served from the second, and no copy changes state.
+- The first store's copy never verified and the second's verified: a range, and a whole read without verification, come from the second; a
+  verified whole read comes from the first (`TestR_STOR_055_AReadNobodyChecksTakesAVerifiedCopyFirst`).
 
 ### R-STOR-056 · The reconciliation
 Priority: **P1** · Covers: STOR-015
@@ -5581,7 +5585,7 @@ Stage 1 leaves exactly this room for stages 2 and 3 and specifies neither
 - **`encrypted`** is a fixed property of a connection (R-STOR-050, R-STOR-051); a server-side copy is made only between two
   connections with `encrypted: false`: stage 2 writes every copy into an encrypted connection with a new data key (R-STOR-087).
 - **For stage 3** (R-STOR-074, "a connection that is not encrypted, holds a sound copy of the blob, is not failing and passed its link
-  check"): `blob.Store.Servable(ctx, digest) ([]Copy, error)` returns the copies a read would try now, in the order of R-STOR-055
+  check"): `blob.Store.Servable(ctx, digest) ([]Copy, error)` returns the copies a read would try now, in the order of R-STOR-055 for a read nobody checks
   (`present`, configured on this replica, circuit closed), each with its connection's `id`, `object_key` and `stored_size`; the connection
   offers `Encrypted()`, the result of its link check, and signing through its guard (`Presign(ctx, key, ttl, …)` against the address stage
   3 hands it), which today bypasses the breaker ([internal/blob/guard.go](../../internal/blob/guard.go) `Presign`). The `id` is the key
@@ -16484,6 +16488,29 @@ written, the run fails and is repeated. Links that were off stay off and nothing
 switch and needs none of this: a Bastion that gets the store's `404` asks Quader for the file.
 
 **Applied in the spec:** R-STOR-014, R-HA-025, R-HA-026.
+
+### Q-STOR-15180 · A read Quader does not check takes a verified copy first
+
+Status: **Decided by the development agent on 2026-12-27** (GAP-6) — selected from the options below; it stands until the owner objects.
+
+**Built:** `readOrder` of [connections.go](../../internal/blob/connections.go), asked by `Store.Open` and `Connections.ServableOf`; unit
+`TestR_STOR_055_AReadNobodyChecksTakesAVerifiedCopyFirst`.
+
+Context: a server-side copy and an adopted object count as present before anyone read them (Q-STOR-234). A whole read finds other bytes at
+its end; a range, a link and a whole read without verification do not, and took the first copy of the list also where another one had been
+verified.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every read Quader does not check takes the verified copies first, the list order within each group (chosen) | The state is in the copy's row already; no request, no statement | Such a read may leave the nearest store until the scrub has read its copy |
+| (b) Ranged reads alone | The smallest change | A link and an unverified whole read have the same gap |
+| (c) Every read | One order | A checked read needs no help, and it is what verifies the first store's copy |
+| (d) The list order, unchanged | The nearest store always | Unread bytes are served while verified ones lie beside them |
+
+**Choice:** (a). A verified copy goes first also on a draining connection. A blob none of whose copies is verified is read as before
+([H-1252](../security/object-store-connections.md#h-1252--a-server-side-copy-or-an-adopted-object-counts-as-present-before-it-is-read)).
+
+**Applied in the spec:** R-STOR-050, R-STOR-055, R-STOR-062, R-STOR-074.
 
 ## What this does not cover
 

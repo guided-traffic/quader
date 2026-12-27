@@ -135,7 +135,7 @@ func (s *Store) Copies(ctx context.Context, d Digest) ([]Copy, error) {
 }
 
 // Servable is the copies a read of the blob would try now, in its order (R-STOR-055, R-STOR-062): present, on a connection
-// this replica configures, whose circuit is closed on this replica, a draining connection's last. Each carries its
+// this replica configures, whose circuit is closed on this replica, in the order of ServableOf. Each carries its
 // connection's id, the object's name and its stored size; [Store.Connections] gives the connection, its Encrypted, its
 // LinkCheck and its guarded Presign. Stage 3 issues a link only for a copy of this list (Q-STOR-245).
 func (s *Store) Servable(ctx context.Context, d Digest) ([]Copy, error) {
@@ -147,11 +147,12 @@ func (s *Store) Servable(ctx context.Context, d Digest) ([]Copy, error) {
 }
 
 // ServableOf is the copies a read would try now of copies a caller read already, in the read's order (R-STOR-055): present, on a
-// connection of the set, whose circuit is closed on this replica, a draining connection's last. The decision of a signed link takes
-// its connection from it and costs no statement of its own (R-ARCH-027, R-STOR-074).
+// connection of the set, whose circuit is closed on this replica, the order of a read Quader does not check: a verified copy before one
+// never verified (Q-STOR-15180), a draining connection's last. The decision of a signed link takes its connection from it and costs no
+// statement of its own (R-ARCH-027, R-STOR-074).
 func (cs *Connections) ServableOf(copies []Copy) []Copy {
 	var out []Copy
-	for _, cp := range cs.readOrder(copies) {
+	for _, cp := range cs.readOrder(copies, true) {
 		if cp.State != CopyPresent {
 			continue
 		}

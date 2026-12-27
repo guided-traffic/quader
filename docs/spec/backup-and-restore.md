@@ -4467,8 +4467,11 @@ identities, and SSE-KMS with a key policy that names only those identities.
 
 Component: `quader backup restore` step 3 (R-BAK-021, Q-STOR-164). Subject: the content of every restored blob. A pool object that was
 altered in place keeps its key, and when the blob store copies it server-side the restore confirms only that an object of the listed
-size exists at the new key; the SHA-256 of the bytes is compared when the restore streams, not when the store copies. The tampered
-bytes would be served until the blob is checked (R-STOR-027) or `quader backup verify --deep` hashes the pool. The signature of the backup
+size exists at the new key; the SHA-256 of the bytes is compared when the restore streams, not when the store copies. A restore writes one
+copy per blob, so ranges and links serve the tampered bytes until a copy of the blob is verified: by the scrub (R-STOR-027), by a whole
+download, or by the reconciliation's stream to a second connection, whose copy such reads then take first
+([Q-STOR-15180](storage.md#q-stor-15180--a-read-quader-does-not-check-takes-a-verified-copy-first)). `quader backup verify --deep` finds them
+in the pool. The signature of the backup
 (R-BAK-033) covers a blob's digest and size, not the bytes in the pool. In the same way a create run that checks for objects already
 copied (R-BAK-006) takes a plain one by its size where the store reports no SHA-256 for it (Q-BAK-191). Live in the MVP for
 every restore that finds the server-side copy available, whenever someone can write to the pool; the clients' own digest checks

@@ -299,8 +299,10 @@ func (cs *Connections) Writable() []*Connection {
 }
 
 // readOrder sorts copies into the order a read tries them (R-STOR-055): the copies on connections this replica configures,
-// in list order, a draining connection's last. Copies on other connections are left out.
-func (cs *Connections) readOrder(copies []Copy) []Copy {
+// in list order, a draining connection's last. Copies on other connections are left out. unchecked is a read whose bytes Quader does
+// not compare with the digest (a range, a link, a whole read without verification): it tries the copies that were shown to be the blob
+// (VerifiedAt) before those no part of Quader has read (Q-STOR-15180).
+func (cs *Connections) readOrder(copies []Copy, unchecked bool) []Copy {
 	var out []Copy
 	for _, cp := range copies {
 		if _, ok := cs.byID[cp.Connection]; ok {
@@ -308,6 +310,12 @@ func (cs *Connections) readOrder(copies []Copy) []Copy {
 		}
 	}
 	slices.SortStableFunc(out, func(a, b Copy) int {
+		if av := !a.VerifiedAt.IsZero(); unchecked && av == b.VerifiedAt.IsZero() {
+			if av {
+				return -1
+			}
+			return 1
+		}
 		ca, cb := cs.byID[a.Connection], cs.byID[b.Connection]
 		if ca.Drain() != cb.Drain() {
 			if ca.Drain() {

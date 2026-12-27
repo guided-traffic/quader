@@ -3,6 +3,7 @@ package blob_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"io"
 	"strings"
@@ -393,6 +394,75 @@ func TestR_STOR_055_ReadsOverTheCopies(t *testing.T) {
 		servable, err := x.store.Servable(context.Background(), d)
 		if err != nil || len(servable) != 2 || servable[0].Connection != "primary" {
 			t.Fatalf("read order %+v %v", servable, err)
+		}
+	})
+}
+
+// TestR_STOR_055_AReadNobodyChecksTakesAVerifiedCopyFirst: a ranged read, and a whole one while storage.download.verify is off, take a
+// copy whose bytes were shown to be the blob before one no part of Quader has read (a server-side copy, an adopted object), whatever the
+// list order and the drains say; a verified whole read keeps the list order. The unread copy of the first store holds other bytes of the
+// blob's length. Unit tier, two in-memory stores, 1 KiB, milliseconds.
+func TestR_STOR_055_AReadNobodyChecksTakesAVerifiedCopyFirst(t *testing.T) {
+	data, other := content(1024, 53), content(1024, 54)
+	at := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name              string
+		primary, second   time.Time // verified_at of each copy
+		mutate            func(*config.Storage)
+		whole, checked    bool // a whole read; one the caller has verified (OpenOptions.Verify)
+		want, wantServing string
+	}{
+		{name: "a range", second: at, want: "secondary", wantServing: "secondary"},
+		{name: "a range, the verified copy on a draining connection", second: at, mutate: func(c *config.Storage) { c.Connections[1].Drain = true }, want: "secondary", wantServing: "secondary"},
+		{name: "a range, both verified: the list order", primary: at.Add(-time.Hour), second: at, want: "primary", wantServing: "primary"},
+		{name: "a range, none verified: the list order", want: "primary", wantServing: "primary"},
+		{name: "a whole read without verification", second: at, whole: true, mutate: func(c *config.Storage) { c.Download.Verify = false }, want: "secondary", wantServing: "secondary"},
+		{name: "a whole read the caller has verified: the list order", second: at, whole: true, checked: true, mutate: func(c *config.Storage) { c.Download.Verify = false }, want: "primary", wantServing: "secondary"},
+		{name: "a whole read: the list order", second: at, whole: true, want: "primary", wantServing: "secondary"},
+	} {
+		t.Run("R-STOR-055 "+tc.name, func(t *testing.T) {
+			x := newTwo(t, tc.mutate)
+			d := blob.Digest(sha256.Sum256(data))
+			for conn, v := range map[string]time.Time{"primary": tc.primary, "secondary": tc.second} {
+				x.db.putCopy(d, blob.Copy{Connection: conn, ObjectKey: key(d), StoredSize: int64(len(data)), State: blob.CopyPresent, VerifiedAt: v})
+			}
+			x.a.Set(key(d), data, time.Now())
+			if tc.primary.IsZero() && !tc.second.IsZero() {
+				x.a.Set(key(d), other, time.Now())
+			}
+			x.b.Set(key(d), data, time.Now())
+			o, want := blob.OpenOptions{Verify: tc.checked}, data
+			if !tc.whole {
+				o.Range, want = &object.ByteRange{Offset: 100, Length: 100}, data[100:200]
+			}
+			r, err := x.store.Open(context.Background(), d, int64(len(data)), o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := io.ReadAll(r)
+			_ = r.Close()
+			if err != nil || !bytes.Equal(got, want) {
+				t.Fatalf("served %d bytes that are not the blob's, %v", len(got), err)
+			}
+			first, serving := "primary", "primary"
+			if x.a.Count("get") == 0 {
+				first = "secondary"
+			}
+			if x.b.Count("get") > 0 {
+				serving = "secondary"
+			}
+			if first != tc.want || serving != tc.wantServing {
+				t.Fatalf("asked %s first and served from %s, want %s and %s", first, serving, tc.want, tc.wantServing)
+			}
+		})
+	}
+	t.Run("R-STOR-062 a link, which leaves Quader's hands unread, is made of a verified copy first", func(t *testing.T) {
+		x := newTwo(t, nil)
+		list := x.store.Connections().ServableOf([]blob.Copy{
+			{Connection: "primary", State: blob.CopyPresent}, {Connection: "secondary", State: blob.CopyPresent, VerifiedAt: at},
+		})
+		if len(list) != 2 || list[0].Connection != "secondary" {
+			t.Fatalf("%+v", list)
 		}
 	})
 }
