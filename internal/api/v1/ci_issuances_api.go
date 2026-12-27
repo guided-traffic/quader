@@ -63,7 +63,7 @@ func (s *Server) GetCiIssuance(w http.ResponseWriter, r *http.Request, tokenID o
 		return
 	}
 	out := gen.CiIssuanceDetail{Issuance: issuanceBody(is)}
-	out.Usage.Requests, out.Usage.LastUsedAt, out.Usage.PackagesDeployed = use.Requests, use.LastUsedAt, orEmpty(use.PackagesDeployed)
+	out.Usage.AuditedRequests, out.Usage.LastAuditedAt, out.Usage.PackagesDeployed = use.AuditedRequests, use.LastAuditedAt, orEmpty(use.PackagesDeployed)
 	writeJSON(w, r, http.StatusOK, out)
 }
 

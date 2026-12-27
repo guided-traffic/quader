@@ -17889,9 +17889,15 @@ type CiIssuanceDetail struct {
 	// Issuance The record of one exchange (R-CI-020). It holds no token, no hash and no claim outside the allowlist.
 	Issuance CiIssuance `json:"issuance"`
 	Usage    struct {
-		LastUsedAt       *time.Time `json:"lastUsedAt,omitempty"`
-		PackagesDeployed []string   `json:"packagesDeployed"`
-		Requests         int64      `json:"requests"`
+		// AuditedRequests The requests with the token that the audit log holds: writes, refusals and administrative acts, and allowed reads only
+		// while `authz.audit.reads` is `all`. It is not the number of every request (Q-CI-7080).
+		AuditedRequests int64 `json:"auditedRequests"`
+
+		// LastAuditedAt The time of the last of them; `null` without one. A later allowed read is missing where reads are not recorded.
+		LastAuditedAt *time.Time `json:"lastAuditedAt,omitempty"`
+
+		// PackagesDeployed Every package version and file the token deployed.
+		PackagesDeployed []string `json:"packagesDeployed"`
 	} `json:"usage"`
 }
 

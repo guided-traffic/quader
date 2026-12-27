@@ -2295,7 +2295,7 @@ read resolve a page's groups in one query. The issuance detail shows the bundle 
 | Method and path | Purpose |
 |---|---|
 | `GET /api/v1/ci/issuances?issuer=&repository_id=&repository_path=&run_id=&job_id=&mapping=&active=&from=&to=` | List issuance records, newest first |
-| `GET /api/v1/ci/issuances/{token_id}` | One record with its `state` and `active`, plus a usage summary from the audit store: request count, last use, packages deployed (the package versions of `npm.publish` and `package.published` and every upload of `artifact.deployed`; an upload that names no package, a file of `/files/`, by its path) |
+| `GET /api/v1/ci/issuances/{token_id}` | One record with its `state` and `active`, plus a usage summary from the audit store: `auditedRequests` and `lastAuditedAt`, the requests the audit log holds and the last of them (allowed reads only while `authz.audit.reads` is `all`, [Q-CI-7080](#q-ci-7080--the-usage-of-an-issuance-counts-the-audited-requests-and-says-so)), and the packages deployed (the package versions of `npm.publish` and `package.published` and every upload of `artifact.deployed`; an upload that names no package, a file of `/files/`, by its path) |
 | `POST /api/v1/ci/issuances/revoke` | Revoke all unexpired CI tokens that match a filter (`issuer` required; at least one of `repository_id`, `run_id`, `job_id`, `mapping`). Returns `{"revoked": <n>}`. |
 
 **Audit events** (stored and streamed per INV-16, see
@@ -7188,6 +7188,30 @@ pinned on the branch `main` with the modifier passed R-CI-032, which asks for th
 
 **Choice:** (a). `ref_protected equals true` with the modifier still counts (R-CI-011): `true` has no second value to fold to. The CI view
 still names a pipeline by such a leaf (R-CI-036); nothing is decided there. **Applied in the spec:** R-CI-005, R-CI-010, R-CI-023, R-CI-032.
+
+### Q-CI-7080 · The usage of an issuance counts the audited requests and says so
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-33) — selected from the options below; it stands until the owner
+objects.
+
+Context: the detail of an issued token said "12 requests, last used …". The number was the token's audit events: a request that wrote two
+events counted twice, and an allowed read counted only while `authz.audit.reads` is `all`, which is not the default. Whoever followed up a
+leaked token read it as every use.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Count the requests in the audit log, name them `auditedRequests` and `lastAuditedAt`, and say when reads are missing (chosen)** | True as named; costs nothing on a download | Not the number of every request |
+| (b) A counter per CI token, written with each request | The number of every request | A write per token beside every download, for tokens that live minutes; the last use of a token is written at intervals for that reason (R-AUTH-031) |
+| (c) Show no count | Nothing to misread | The review loses what the log does know |
+
+**Choice:** (a) Count the audited requests under that name. The events of one request share its trace ID and count once. An event without one counts by itself. Where an operator
+continues the clients' traces (`tracing.incoming_context`), the requests of one trace count once.
+
+**Consequence:** the screen reads "12 audited requests, the last …" with the sentence that allowed reads are counted only while
+`authz.audit.reads` is `all`. The packages deployed stay complete.
+
+**Applied in the spec:** R-CI-020. Code: `CiIssuanceUsage` of [ci_issuances.sql](../../internal/meta/postgres/queries/ci_issuances.sql),
+[issuance-list.ts](../../web/src/app/features/ci/issuance-list.ts); test `TestR_CI_020_TheIssuanceRecordsAndTheBulkRevoke`.
 
 ## What this does not cover
 

@@ -543,15 +543,6 @@ hosts can be probed; a policy that allows an internal range through `proxy.outbo
 `ci:write` learn whether a host in that range answers on https and with which status. Dormant with the default policy; live as soon as
 an `allow_cidrs` entry covers an internal range.
 
-### H-416 · The request count of an issuance record leaves out allowed reads that are not audited
-
-Component: `GET /api/v1/ci/issuances/{tokenId}` (R-CI-020). Subject: the request count and the last use of a token. The count is the
-audit events whose credential is the token within its lifetime: writes, denials and decisions, but an allowed read only while
-`authz.audit.reads` records it, which the default does not. The packages deployed are complete: the publish events and every
-`artifact.deployed`, a file of `/files/` named by its path ([issuances.go](../../internal/ci/issuances.go)). Live today. What makes it
-real: an incident review that reads the count as every use; the audit log filtered by `tokenId` with read auditing on is the complete
-source.
-
 ### H-419 · A flood from many addresses writes one denial row per address
 
 Component: the aggregation of `ci.exchange.denied` (R-CI-021). Subject: an attacker who sends refused requests from many source

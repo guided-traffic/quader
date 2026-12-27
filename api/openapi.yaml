@@ -41340,11 +41340,19 @@ components:
         usage:
           type: object
           additionalProperties: false
-          required: [requests, packagesDeployed]
+          required: [auditedRequests, packagesDeployed]
           properties:
-            requests: {type: integer, format: int64}
-            lastUsedAt: {type: [string, "null"], format: date-time}
-            packagesDeployed: {type: array, items: {type: string}}
+            auditedRequests:
+              type: integer
+              format: int64
+              description: |
+                The requests with the token that the audit log holds: writes, refusals and administrative acts, and allowed reads only
+                while `authz.audit.reads` is `all`. It is not the number of every request (Q-CI-7080).
+            lastAuditedAt:
+              type: [string, "null"]
+              format: date-time
+              description: The time of the last of them; `null` without one. A later allowed read is missing where reads are not recorded.
+            packagesDeployed: {type: array, items: {type: string}, description: Every package version and file the token deployed.}
     CiRevokeRequest:
       type: object
       additionalProperties: false

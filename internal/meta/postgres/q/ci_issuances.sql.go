@@ -734,7 +734,7 @@ func (q *Queries) CiIssuanceTokensToRevoke(ctx context.Context, arg CiIssuanceTo
 }
 
 const ciIssuanceUsage = `-- name: CiIssuanceUsage :one
-SELECT count(*)::bigint AS requests, COALESCE((extract(epoch FROM max(occurred_at)) * 1000000)::bigint, 0)::bigint AS last_us
+SELECT count(DISTINCT COALESCE(trace_id, id::text))::bigint AS audited_requests, COALESCE((extract(epoch FROM max(occurred_at)) * 1000000)::bigint, 0)::bigint AS last_us
   FROM audit_event
  WHERE token_id = $1::text::uuid
    AND occurred_at >= to_timestamp($2::bigint / 1000000.0)
@@ -748,16 +748,17 @@ type CiIssuanceUsageParams struct {
 }
 
 type CiIssuanceUsageRow struct {
-	Requests int64
-	LastUs   int64
+	AuditedRequests int64
+	LastUs          int64
 }
 
-// The usage summary of a record from the audit store (R-CI-020): the events the token is the credential of, within
-// its lifetime (audit_event is partitioned by occurred_at, so the window bounds the scan).
+// The usage summary of a record from the audit store (R-CI-020): the requests with an event the token is the credential of, within
+// its lifetime (audit_event is partitioned by occurred_at, so the window bounds the scan). The events of one request share its trace
+// ID and count once (Q-CI-7080); an event without one counts by itself.
 func (q *Queries) CiIssuanceUsage(ctx context.Context, arg CiIssuanceUsageParams) (CiIssuanceUsageRow, error) {
 	row := q.db.QueryRow(ctx, ciIssuanceUsage, arg.TokenID, arg.FromUs, arg.ToUs)
 	var i CiIssuanceUsageRow
-	err := row.Scan(&i.Requests, &i.LastUs)
+	err := row.Scan(&i.AuditedRequests, &i.LastUs)
 	return i, err
 }
 

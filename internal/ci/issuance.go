@@ -142,10 +142,11 @@ type IssuancePage struct {
 	NextCursor string
 }
 
-// Usage is the usage summary of one record, read from the audit store (R-CI-020).
+// Usage is the usage summary of one record, read from the audit store (R-CI-020). AuditedRequests and LastAuditedAt are of the
+// requests the audit log holds: allowed reads are among them only while authz.audit.reads is all (Q-CI-7080).
 type Usage struct {
-	Requests         int64
-	LastUsedAt       *time.Time
+	AuditedRequests  int64
+	LastAuditedAt    *time.Time
 	PackagesDeployed []string
 }
 

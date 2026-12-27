@@ -235,8 +235,8 @@ func mappingName(ref string) string {
 	return ref
 }
 
-// Get returns one record and its usage summary from the audit store: the events the token is the credential of
-// within its lifetime, the last of them, and the package versions it published (R-CI-020). An unknown ID is 404.
+// Get returns one record and its usage summary from the audit store: the requests with an event
+// the token is the credential of within its lifetime, the last of them, and the package versions it published (R-CI-020). An unknown ID is 404.
 func (s *IssuanceStore) Get(ctx context.Context, tokenID string) (Issuance, Usage, error) {
 	var is Issuance
 	var use Usage
@@ -257,10 +257,10 @@ func (s *IssuanceStore) Get(ctx context.Context, tokenID string) (Issuance, Usag
 		if err != nil {
 			return err
 		}
-		use = Usage{Requests: u.Requests, PackagesDeployed: []string{}}
+		use = Usage{AuditedRequests: u.AuditedRequests, PackagesDeployed: []string{}}
 		if u.LastUs > 0 {
 			t := time.UnixMicro(u.LastUs).UTC()
-			use.LastUsedAt = &t
+			use.LastAuditedAt = &t
 		}
 		deployed, err := qs.CiIssuanceDeployed(ctx, q.CiIssuanceDeployedParams{TokenID: tokenID, FromUs: from, ToUs: to})
 		if err != nil {

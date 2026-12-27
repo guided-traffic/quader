@@ -129,8 +129,9 @@ mapping pins the repository and the exact branch, or the identity where the toke
 
 ## Issuance records
 
-**Issuances** holds one record per token: repository, run, job, ref, mapping, grants (a deleted group as "deleted group"),
-claims and state, kept `ci.issuances.retention` (one year) after expiry, never the token. The token's audit events carry its ID.
+**Issuances** holds one record per token: repository, run, job, ref, mapping, grants, claims and state, kept
+`ci.issuances.retention` (one year) after expiry, never the token. Audit events carry its ID.
+**Usage** counts audited requests; allowed reads need `authz.audit.reads: all`.
 
 ## Revoke CI tokens
 

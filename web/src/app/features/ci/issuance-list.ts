@@ -143,8 +143,8 @@ export interface IssuanceDetailData {
         @if (usage(); as u) {
           <dt i18n="@@ci.issuance.usage">Usage</dt>
           <dd>
-            <ng-container i18n="@@ci.issuance.usage-text">{u.requests, plural, =1 {1&nbsp;request, last used} other {{{ u.requests }}&nbsp;requests, last used}}</ng-container>
-            {{ u.lastUsedAt ? (u.lastUsedAt | time) : '–' }}
+            <ng-container i18n="@@ci.issuance.audited-requests">{u.auditedRequests, plural, =0 {No audited request} =1 {1&nbsp;audited request} other {{{ u.auditedRequests }}&nbsp;audited requests}}</ng-container>@if (u.lastAuditedAt; as last) {<ng-container i18n="@@ci.issuance.last-audited">, the last {{ last | time }}</ng-container>}
+            <div class="muted" i18n="@@ci.issuance.audited-note">Allowed reads are counted only while <span translate="no">authz.audit.reads</span> is <span translate="no">all</span>.</div>
             @if (u.packagesDeployed.length > 0) {
               <div translate="no">{{ u.packagesDeployed.join(', ') }}</div>
             }

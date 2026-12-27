@@ -410,7 +410,7 @@ describe('The issued CI tokens (R-UI-035, R-CI-020)', () => {
     expect(text(dialog)).toContain('read deploy:npm-internal');
     expect(text(dialog)).toContain('"project_path": "team-a/app"');
     expect(text(dialog)).toContain('"repositories"');
-    expect(text(dialog)).toContain('12 requests');
+    expect(text(dialog)).toMatch(/12 audited requests, the last .+Allowed reads are counted only while authz\.audit\.reads is all\./);
     expect(text(dialog)).toContain('@team-a/ui@1.0.0');
     await expectAccessible(dialog);
   });

@@ -493,7 +493,7 @@ issuance API with the project's view (R-CI-020, Q-CI-26), the two retention task
 and the events of a revocation), [Q-CI-39](../spec/ci-federation.md#q-ci-39--a-refused-install-of-a-ci-token-answers-as-every-refused-read)
 (a refused install is a `404` under `hide_existence`), [Q-CI-40](../spec/ci-federation.md#q-ci-40--what-a-ci-publish-claims-when-several-grants-allow-it-and-what-an-added-ci-project-owner-shows)
 (a `bind_project` grant decides the claim; an added project owner's display). What it left open is built
-([below](#issued-tokens-follow-a-narrowing)), but for H-416 of [ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
+([below](#issued-tokens-follow-a-narrowing)).
 
 ### Files
 
@@ -523,7 +523,7 @@ and the events of a revocation), [Q-CI-39](../spec/ci-federation.md#q-ci-39--a-r
   owner that is not an active `ci_mapping`; pass the allowlisted claim snapshot as `Claims`. The issuance record's `expires_us` is
   `CITIssued.ExpiresAt`, the token row's expiry, so the record and the row agree. A record must exist for every token: the revoker of an
   issuer and the bulk revoke find tokens through it (Q-CI-32).
-- **W6, the UI.** The issuance list is the `CiIssuanceList` of the document with `nextCursor`; `usage.packagesDeployed` holds
+- **W6, the UI.** The issuance list is the `CiIssuanceList` of the document with `nextCursor`; `usage.auditedRequests` counts the requests of the audit log and not every one (Q-CI-7080); `usage.packagesDeployed` holds
   `<repository>/<package>@<version>`; the bulk revoke answers `{"revoked": n}`, `422 validation_failed` without a filter (`errors[]`
   names `/issuer` or the missing filter) and `404` for an unknown issuer. A project's list shows the project's mappings only, with an empty `grantedScope`, without `requestedScope`, the person and the client. `state` is `active`, `revoked`, `expired` or `removed` (the token row went with its mapping); `active` is `state == active` and is what `?active=` filters on (Q-CI-52).
 - **The evaluator for everyone.** A CI subject is decided on its bundle; a CI subject without one holds nothing. Code that builds a

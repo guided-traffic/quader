@@ -17978,10 +17978,18 @@ export interface components {
         CiIssuanceDetail: {
             issuance: components["schemas"]["CiIssuance"];
             usage: {
-                /** Format: int64 */
-                requests: number;
-                /** Format: date-time */
-                lastUsedAt?: string | null;
+                /**
+                 * Format: int64
+                 * @description The requests with the token that the audit log holds: writes, refusals and administrative acts, and allowed reads only
+                 *     while `authz.audit.reads` is `all`. It is not the number of every request (Q-CI-7080).
+                 */
+                auditedRequests: number;
+                /**
+                 * Format: date-time
+                 * @description The time of the last of them; `null` without one. A later allowed read is missing where reads are not recorded.
+                 */
+                lastAuditedAt?: string | null;
+                /** @description Every package version and file the token deployed. */
                 packagesDeployed: string[];
             };
         };

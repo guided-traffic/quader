@@ -91,16 +91,22 @@ func TestR_CI_020_TheIssuanceRecordsAndTheBulkRevoke(t *testing.T) {
 	})
 	t.Run("R-CI-020 one record with its usage summary from the audit store", func(t *testing.T) {
 		e := e.at(t)
-		// A file the token deployed through /files/: artifact.deployed with a path and no package, as the commit writes it.
-		e.exec(`INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type, token_id, repository, details)
-			VALUES (gen_random_uuid(), now(), 'artifact.deployed', 'content', 'success', 'service_account', $1::uuid, 'it/raw-files',
-			        '{"path": "builds/app.tar", "sha256": "`+strings.Repeat("a", 64)+`", "size": 3, "overwritten": false}')`, publisher.id)
+		// A file the token deployed through /files/: artifact.deployed with a path and no package, as the commit writes it. Its
+		// request wrote two events and counts once, as the publish does. The allowed request of alive is not in the log
+		// (authz.audit.reads is denied by default), so the count leaves it out.
+		e.exec(`INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type, token_id, trace_id, repository, details)
+			SELECT gen_random_uuid(), now(), 'artifact.deployed', 'content', 'success', 'service_account', $1::uuid, 'one-request', 'it/raw-files',
+			       '{"path": "builds/app.tar", "sha256": "`+strings.Repeat("a", 64)+`", "size": 3, "overwritten": false}'
+			  FROM generate_series(1, 2)`, publisher.id)
+		if got := e.alive(a, publisher.secret); got != 200 {
+			t.Fatalf("the publisher's token answers %d", got)
+		}
 		r := e.do(a, "GET", issuancesPath+"/"+publisher.id, nil)
 		wantStatus(t, r, 200, "")
 		body := r.JSON(t)
 		use := body["usage"].(map[string]any)
 		deployed := use["packagesDeployed"].([]any)
-		if use["requests"].(float64) < 1 || use["lastUsedAt"] == nil || len(deployed) != 2 || deployed[0] != "it/npm-internal/@acme/frontend@1.0.0" ||
+		if use["auditedRequests"] != float64(2) || use["lastAuditedAt"] == nil || len(deployed) != 2 || deployed[0] != "it/npm-internal/@acme/frontend@1.0.0" ||
 			deployed[1] != "it/raw-files/builds/app.tar" {
 			t.Fatalf("usage %v", use)
 		}

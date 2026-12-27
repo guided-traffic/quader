@@ -208,9 +208,10 @@ SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issu
 SELECT id::text AS id FROM project WHERE key = sqlc.arg(key)::text;
 
 -- name: CiIssuanceUsage :one
--- The usage summary of a record from the audit store (R-CI-020): the events the token is the credential of, within
--- its lifetime (audit_event is partitioned by occurred_at, so the window bounds the scan).
-SELECT count(*)::bigint AS requests, COALESCE((extract(epoch FROM max(occurred_at)) * 1000000)::bigint, 0)::bigint AS last_us
+-- The usage summary of a record from the audit store (R-CI-020): the requests with an event the token is the credential of, within
+-- its lifetime (audit_event is partitioned by occurred_at, so the window bounds the scan). The events of one request share its trace
+-- ID and count once (Q-CI-7080); an event without one counts by itself.
+SELECT count(DISTINCT COALESCE(trace_id, id::text))::bigint AS audited_requests, COALESCE((extract(epoch FROM max(occurred_at)) * 1000000)::bigint, 0)::bigint AS last_us
   FROM audit_event
  WHERE token_id = sqlc.arg(token_id)::text::uuid
    AND occurred_at >= to_timestamp(sqlc.arg(from_us)::bigint / 1000000.0)

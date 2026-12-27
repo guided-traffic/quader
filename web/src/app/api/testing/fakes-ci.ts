@@ -541,7 +541,7 @@ export class FakeCiApi extends CiApi {
   loginIssuers: Record<string, string> = { corp: 'https://gitlab.example.com' };
   /** The groups that exist, for the dry run's claim groups (Q-CI-108). */
   groupNames: readonly string[] = ['gitlab-com-web', 'gitlab-com-ops'];
-  usage: CiIssuanceDetail['usage'] = { requests: 12, lastUsedAt: '2026-11-02T08:10:00Z', packagesDeployed: ['@team-a/ui@1.0.0'] };
+  usage: CiIssuanceDetail['usage'] = { auditedRequests: 12, lastAuditedAt: '2026-11-02T08:10:00Z', packagesDeployed: ['@team-a/ui@1.0.0'] };
 
   private gate(): void {
     if (this.failure) {

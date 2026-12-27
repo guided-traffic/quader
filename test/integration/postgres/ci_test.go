@@ -234,7 +234,7 @@ func TestCIMigration(t *testing.T) {
 			t.Fatalf("CiProjectIDByKey: %v %v", ids, err)
 		}
 		window := q.CiIssuanceUsageParams{TokenID: ciToken, FromUs: time.Now().Add(-time.Hour).UnixMicro(), ToUs: time.Now().Add(time.Hour).UnixMicro()}
-		if u, err := qs.CiIssuanceUsage(ctx, window); err != nil || u.Requests != 0 || u.LastUs != 0 {
+		if u, err := qs.CiIssuanceUsage(ctx, window); err != nil || u.AuditedRequests != 0 || u.LastUs != 0 {
 			t.Fatalf("CiIssuanceUsage: %+v %v", u, err)
 		}
 		if d, err := qs.CiIssuanceDeployed(ctx, q.CiIssuanceDeployedParams(window)); err != nil || len(d) != 0 {

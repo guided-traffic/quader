@@ -13171,12 +13171,28 @@
         <source>Usage</source>
       </segment>
     </unit>
-    <unit id="ci.issuance.usage-text">
+    <unit id="ci.issuance.audited-requests">
+      <notes>
+        <note category="location">src/app/features/ci/issuance-list.ts:146</note>
+      </notes>
+      <segment>
+        <source>{VAR_PLURAL, plural, =0 {No audited request} =1 {1 audited request} other {<ph id="0" equiv="INTERPOLATION"/> audited requests}}</source>
+      </segment>
+    </unit>
+    <unit id="ci.issuance.last-audited">
       <notes>
         <note category="location">src/app/features/ci/issuance-list.ts:146,147</note>
       </notes>
       <segment>
-        <source>{VAR_PLURAL, plural, =1 {1 request, last used} other {<ph id="0" equiv="INTERPOLATION"/> requests, last used}}</source>
+        <source>, the last <ph id="0" equiv="INTERPOLATION" disp="{{ last | time }}"/></source>
+      </segment>
+    </unit>
+    <unit id="ci.issuance.audited-note">
+      <notes>
+        <note category="location">src/app/features/ci/issuance-list.ts:147,148</note>
+      </notes>
+      <segment>
+        <source>Allowed reads are counted only while <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;">authz.audit.reads</pc> is <pc id="1" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;">all</pc>.</source>
       </segment>
     </unit>
     <unit id="ci.issuance.grants">
