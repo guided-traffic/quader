@@ -23156,7 +23156,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-8610](spec/repositories-and-proxy.md#q-repo-8610--the-first-version-that-is-no-upstreams-is-a-names-first-publish) | The first version that is no upstream's is a name's first publish | Decided by the development agent on 2026-12-25 | — | [ADR-918](#adr-918--the-format-contract-gains-the-mark-of-an-upstreams-version-and-the-count-of-own-versions) |
 | [Q-REPO-13400](spec/repositories-and-proxy.md#q-repo-13400--a-file-is-read-while-it-arrives-by-every-request-of-the-replica-that-fetches-it) | A file is read while it arrives by every request of the replica that fetches it | Decided by the development agent on 2026-12-26 | (a) Every request of the fetching replica reads the arriving file | — |
 | [Q-REPO-13410](spec/repositories-and-proxy.md#q-repo-13410--everything-but-a-files-last-64-kib-may-leave-before-the-checks-to-a-part-as-to-the-whole) | Everything but a file's last 64 KiB may leave before the checks, to a part as to the whole | Decided by the development agent on 2026-12-26 | (a) Everything but the file's last 64 KiB, to a part as to the whole | — |
-| [Q-REPO-13420](spec/repositories-and-proxy.md#q-repo-13420--a-reader-holds-the-spooled-file-until-it-ends-each-write-within-a-minute) | A reader holds the spooled file until it ends, each write within a minute | Decided by the development agent on 2026-12-26 | (a), with this bound: a write carries at most 256 KiB, and a client that does not take it within a minute is dropped. | — |
+| [Q-REPO-13420](spec/repositories-and-proxy.md#q-repo-13420--a-reader-holds-the-spooled-file-until-it-ends-each-write-within-a-minute) | A reader holds the spooled file until it ends, each write within a minute | Decided by the development agent on 2026-12-26 | (a) The file stays until its last reader ended | — |
 | [Q-REPO-18850](spec/repositories-and-proxy.md#q-repo-18850--the-package-screens-show-a-claimed-name-of-a-remote-to-who-manages-it-and-where-a-pin-rule-serves-it) | The package screens show a claimed name of a remote to who manages it, and where a pin rule serves it | Decided by the development agent on 2026-12-26 | (a) The refusal joins the row decision of the statements, compiled from the claims and pin rules as a grant's patterns are | — |
 | [Q-REPO-24640](spec/repositories-and-proxy.md#q-repo-24640--a-member-whose-check-of-a-stored-item-fails-is-passed-over-as-one-whose-fetch-fails) | A member whose check of a stored item fails is passed over as one whose fetch fails | Decided by the development agent on 2026-12-26 | (a) Tier (b) follows the one rule of step 7 | — |
 
@@ -23649,10 +23649,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-409 questions on [spec/storage.md](spec/storage.md).
+410 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 409 questions</summary>
+<summary>Q-STOR: 410 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24065,6 +24065,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-9230](spec/storage.md#q-stor-9230--a-trash-request-asks-whether-the-caller-sees-the-repository-not-the-path) | A trash request asks whether the caller sees the repository, not the path | Decided by the development agent on 2026-12-26 | (a) Ask for the repository as a whole; each entry is decided on its own path and package as before | — |
 | [Q-STOR-15180](spec/storage.md#q-stor-15180--a-read-quader-does-not-check-takes-a-verified-copy-first) | A read Quader does not check takes a verified copy first | Decided by the development agent on 2026-12-27 | (a) Every read Quader does not check takes the verified copies first, the list order within each group | — |
 | [Q-STOR-15190](spec/storage.md#q-stor-15190--what-a-copys-job-fetches-is-charged-to-who-asked-for-the-copy) | What a copy's job fetches is charged to who asked for the copy | Decided by the development agent on 2026-12-27 | (a) The job begins the request's charge for the subject it carries, on the standing read for the attempt | [ADR-628](#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction) |
+| [Q-STOR-21380](spec/storage.md#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives) | A caller's share of the spool covers what it uploads, fetches and reads while it arrives | Decided by the development agent on 2026-12-26 | (d) A caller's share covers what it fetches and reads | — |
 
 </details>
 

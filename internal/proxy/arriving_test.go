@@ -42,7 +42,9 @@ type arrivingWorld struct {
 	*largeWorld
 	body []byte
 	rest chan struct{} // closed: the upstream sends the second half
-	kept *keepingItems
+	// asked, when set, runs before the upstream answers a request for path.
+	asked func(path string)
+	kept  *keepingItems
 }
 
 // keepingItems is an item store that finds what it committed.
@@ -80,6 +82,9 @@ func newArrivingWorld(t *testing.T) *arrivingWorld {
 		w.body[i] = byte(i * 31 >> 3)
 	}
 	w.largeWorld = newLargeWorld(t, func(rw http.ResponseWriter, r *http.Request) {
+		if w.asked != nil {
+			w.asked(r.URL.Path)
+		}
 		rw.Header().Set("Content-Length", strconv.Itoa(arrivingSize))
 		_, _ = rw.Write(w.body[:arrivingHalf])
 		rw.(http.Flusher).Flush()
@@ -228,11 +233,16 @@ func (w *arrivingWorld) get(with func(*Request), hdr ...string) request {
 func (w *arrivingWorld) joined(t *testing.T, n int64) {
 	t.Helper()
 	waitFor(t, func() bool {
-		w.e.fmu.Lock()
-		defer w.e.fmu.Unlock()
-		fl := w.e.flights[flightKeyOf(w.artifact("pkg/a.bin"))]
+		fl := w.flightOf("pkg/a.bin")
 		return fl != nil && fl.joined.Load() == n
 	})
+}
+
+// flightOf is the flight of the file at path, nil for none.
+func (w *arrivingWorld) flightOf(path string) *flight {
+	w.e.fmu.Lock()
+	defer w.e.fmu.Unlock()
+	return w.e.flights[flightKeyOf(w.artifact(path))]
 }
 
 // holds waits until the client has n bytes.

@@ -553,8 +553,8 @@ request ─▶ authorize (deploy, overwrite) ─▶ admission ─▶ spool + has
      cross it, with `507 quota_exceeded` (R-STOR-029);
    - an upload for which the spool budget cannot be reserved, or whose spool volume has less than
      `storage.spool.min_free_bytes` free, with `503` and `Retry-After`;
-   - an upload whose caller's bodies in flight on this replica would hold more than its share of the budget, with `503` and
-     `Retry-After` (below, "The share of one caller").
+   - an upload or a client's fetch of a remote's file whose caller's bodies on this replica would hold more than its share of the
+     budget, with `503` and `Retry-After` (below, "The share of one caller").
 
    Rejecting before reading means no `100 Continue` is sent to clients that use
    `Expect: 100-continue`. Bodies without a declared length (chunked) reserve spool budget in
@@ -590,7 +590,8 @@ request ─▶ authorize (deploy, overwrite) ─▶ admission ─▶ spool + has
 6. **Cleanup.** The spool file and its budget reservation MUST be released on every exit path
    (success, error, client disconnect). A body of announced length can be read while it arrives, by the requests of a remote's file
    ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-026): file and reservation then go when the ingest and the last
-   reader have let go ([Q-REPO-13420](repositories-and-proxy.md#q-repo-13420--a-reader-holds-the-spooled-file-until-it-ends-each-write-within-a-minute)). At startup a replica MUST delete every file in its spool
+   reader have let go ([Q-REPO-13420](repositories-and-proxy.md#q-repo-13420--a-reader-holds-the-spooled-file-until-it-ends-each-write-within-a-minute)),
+   and each of them pays from its caller's share until it lets go. At startup a replica MUST delete every file in its spool
    directory, because no spool file survives its request.
 7. **No state between requests.** Nothing an upload leaves in the spool or in memory is used by a
    later request (INV-18): the next request of the same client may reach any replica. A protocol
@@ -628,21 +629,31 @@ storage:
     min_free_bytes: 2GiB      # default (proposed)
     memory_threshold: 1MiB    # default (proposed)
     warn_percent: 80          # default (proposed); metric and log warning above this budget use
-    max_principal_percent: 50 # default; the share of max_bytes the bodies of one caller hold at once, never less than one upload of upload.max_size
+    max_principal_percent: 50 # default; the share of max_bytes the bodies of one caller (uploads, fetched files) hold at once, never less than one upload of upload.max_size
 ```
 
-**The share of one caller.** The bodies one caller sends at once hold at most `storage.spool.max_principal_percent` of the replica's
-spool budget, and never less than one upload of `storage.upload.max_size`, so that the largest permitted upload always fits when the
-caller has nothing else in flight ([Q-STOR-560](#q-stor-560--a-callers-share-of-the-spool-is-per-replica-and-never-below-one-upload-of-the-largest-size)).
-A reservation above the share answers `503` with `Retry-After`, as a full spool does; the detail names both figures. The caller is its
-principal, a CI job's token (each exchange issues one), and all anonymous callers together; what is counted are the uploads of the
-protocols and of `/files/` and the chunks of an upload session. A remote-cache fill, a report and every other write of the product
-itself is no caller's and only the budget bounds it. The share is held per replica, in memory: the harm of
-[H-14](#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole) is one replica's budget,
-which the Service's spread repeats on every replica, and a share per replica bounds each without a count across replicas to clean up
-after a crash. With the chart's default spool (20 GiB less 2 GiB of headroom) and `upload.max_size` 10 GiB the share is the 10 GiB of
-one upload, so a caller holds one large upload or many small ones and leaves 8 GiB to the others. Built 2026-12-06 (W68-C,
-[spool.go](../../internal/blob/spool.go) `reserve`).
+**The share of one caller.** Who holds a spooled body pays for it from its share for as long as it holds it. The share is
+`storage.spool.max_principal_percent` of the replica's budget, and never less than one upload of `storage.upload.max_size`
+([Q-STOR-560](#q-stor-560--a-callers-share-of-the-spool-is-per-replica-and-never-below-one-upload-of-the-largest-size)); uploads and
+fetched files count together ([Q-STOR-21380](#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives)).
+
+| What a caller holds | Counted | Beyond the share |
+|---|---|---|
+| A body it uploads: a protocol's, a `PUT` on `/files/`, a chunk of an upload session | from the reservation to the end of the request | `503` with `Retry-After` |
+| A remote's file or document its request fetches | from the reservation to the end of the fetch, also while others still read the file | `503` with `Retry-After`; an expired document is served from its stored copy where R-REPO-027 allows it. A request that waited for the same fetch fetches on its own share |
+| A file it reads while another request fetches it (R-REPO-026) | from the first byte to the end of its answer, once per caller and file | It waits for the stored file |
+| A body in memory (up to `memory_threshold`); a staged fill (R-STOR-118 has its own share) | on nobody | — |
+| A mirror's pass, a background download, a report and every other write of the product itself | on nobody; the budget alone bounds it | — |
+
+- **The caller** is its principal or a CI job's token (each exchange issues one). An anonymous caller's fetches count on its address as
+  the limits count it (R-LIM-002); anonymous uploads would share one key ([Q-STOR-8790](#q-stor-8790--an-anonymous-callers-upload-sessions-belong-to-its-address)).
+- **A caller that holds nothing** is admitted for one body, whatever its size, so no file a remote admits is refused for good.
+- **The refusal** is Quader's own, never the upstream's, and names both figures and the setting.
+- **Per replica, in memory:** what is protected is one replica's budget, and no count across replicas has to be cleaned up after a crash.
+
+Built 2026-12-06 for uploads (W68-C), 2026-12-27 for fetched files (SRF-ARRIVINGHOLD-1): `reserve`, `charge` and `discharge` of
+[spool.go](../../internal/blob/spool.go), `Retain` and `Release` of [arrival.go](../../internal/blob/arrival.go), `spoolKey` of
+[remote.go](../../internal/formathost/remote.go).
 
 Metrics (names per [operations-and-observability.md](operations-and-observability.md)
 conventions): `quader_spool_used_bytes` (the budget that running uploads hold), `quader_spool_free_bytes` (free space of the spool volume,
@@ -657,6 +668,10 @@ Acceptance criteria:
   body being transferred (`curl -v` shows no `100 Continue`).
 - Killing the client mid-upload leaves no spool file and no blob row; the spool budget metric
   returns to its previous value.
+- Unit (`internal/blob`, `internal/proxy`; a spool of a few files): uploads and fetched files of one caller add up; a fetch beyond the
+  share is refused, another caller's is admitted; a reader beyond its share is answered from the stored file; a caller's count is back at
+  zero when its bodies have ended (`TestR_STOR_004_*` of [spool_share_test.go](../../internal/blob/spool_share_test.go) and
+  [the engine's](../../internal/proxy/spool_share_test.go)).
 - With `storage.spool.max_bytes: 100MiB` and `storage.upload.max_size: 90MiB`, two concurrent
   chunked uploads of 80 MiB each (`curl -T - …/files/web/generic-local/a.bin < 80mb.bin`, which sends
   `Transfer-Encoding: chunked`): one answers `201`, the other `503` with `Retry-After` and leaves
@@ -688,7 +703,7 @@ refuses a body larger than the whole budget, asked by `Spool.Ingest` and by the 
 | Ingest | Bounded by | Larger than the whole spool budget | Fits the budget, not its free part now |
 |---|---|---|---|
 | An upload | `storage.upload.max_size` and the repository's limit: `413` | `413`, naming the spool | `503` with `Retry-After` |
-| A remote's fill | the remote's `limits.maxArtifactBytes`: 502 `upstream_item_too_large` | 502 `upstream_item_too_large`, naming the spool, before the first byte | `503` with `Retry-After`; a mirror pass waits (R-REPO-052) |
+| A remote's fill | the remote's `limits.maxArtifactBytes`: 502 `upstream_item_too_large` | 502 `upstream_item_too_large`, naming the spool, before the first byte | `503` with `Retry-After`, as beyond the caller's share (R-STOR-004); a mirror pass waits (R-REPO-052) |
 
 - A fill (R-REPO-025, `items.OriginFill`) MUST be bounded by the remote's effective `limits.maxArtifactBytes` (R-REPO-040) alone;
   `storage.upload.max_size` bounds what a client uploads (R-STOR-004 step 1), not what a remote fetches
@@ -13446,7 +13461,7 @@ installation with `503` for good.
 | (b) Startup refuses a share below `upload.max_size` | The percentage means what it says | The chart's defaults fail to start; an operator has to raise the spool or the percentage for a rule that protects nothing more |
 | (c) Exactly the percentage | Simplest | The largest upload the installation permits answers `503` forever on a default installation |
 
-**Choice:** (a).
+**Choice:** (a). Since 2026-12-27 the share covers fetched files too ([Q-STOR-21380](#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives)).
 
 ### Q-STOR-561 · The staged bytes of a principal are read before each body, not held under a lock
 
@@ -16550,6 +16565,37 @@ the caller's subject and no request, and its fetches were charged to nobody.
 
 **Applied in the spec:** R-STOR-019.
 
+### Q-STOR-21380 · A caller's share of the spool covers what it uploads, fetches and reads while it arrives
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-ARRIVINGHOLD-1) — selected from the options below; it stands
+until the owner objects. **Built:** [R-STOR-004](#r-stor-004--upload-pipeline-admission-spool-and-single-pass-hashing) "The share of one
+caller".
+
+Context: a client holds a spooled file for as long as it takes to read it, as the first client of a fetch and as a reader of an arriving
+file (R-REPO-026). Uploads (Q-STOR-560) and staged fills ([Q-STOR-716](#q-stor-716--a-replicas-staged-fills-are-bounded-by-their-bytes-in-total-and-per-caller))
+had a share per caller; a spooled fetch had none.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Leave it, and write the gap down | Nothing to build | One caller can hold a replica's whole spool |
+| (b) A faster minimum pace for a reader | A file is let go sooner | It cuts real clients on slow lines, and the first client keeps the old pace |
+| (c) After the commit a reader goes on from the stored blob | A reader holds the spool no longer than the fetch | Two sources in one answer; the first client holds the file as before |
+| (d) A caller's share covers what it fetches and reads (chosen) | Bounds the first client and the reader alike, with the setting uploads have; a reader beyond it loses only the early bytes | Several callers together still fill a spool ([H-14](#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole)); anonymous clients behind one address share one share |
+| (e) No client paces a fetch: the first client reads the arriving file as every other, and (c) | The spool is held for the upstream's transfer alone | It replaces the first client's stream, which [Q-REPO-13400](repositories-and-proxy.md#q-repo-13400--a-file-is-read-while-it-arrives-by-every-request-of-the-replica-that-fetches-it) keeps |
+| (f) Under pressure the spool lets go of files only readers hold | Unnoticed without pressure | Cuts answers in the middle; does nothing about the first client |
+
+**Choice:** (d). A bound on time cannot protect the spool without breaking slow clients; a bound on the amount can.
+
+| Point | Rule | Why |
+|---|---|---|
+| Uploads and fetched files | One counter | With two, one caller could hold two shares |
+| A reader beyond its share | Waits for the stored file | Reading early is a gain a request can do without; a fetch has nothing to fall back on and is refused |
+| The fetch's own count | Ends with the fetch | Nobody pays for another caller's slow reading |
+| A request that waited for a refused fetch | Fetches on its own share | The refusal is the first caller's own |
+
+**Applied in the spec:** R-STOR-004, R-STOR-114, Q-STOR-560, Q-STOR-8790, H-14; [repositories-and-proxy.md](repositories-and-proxy.md)
+R-REPO-026, Q-REPO-13420.
+
 ## What this does not cover
 
 ### Q-STOR-3800 · A copy or a move whose target no request could name is refused whole
@@ -16591,9 +16637,9 @@ the decision `deploy` before every call refuses it. The bound is the session ser
 
 **Choice:** (a). **Rationale:** the rate limits, the download limits and the staged fills already take an anonymous client for its address.
 Behind a proxy that `server.trusted_proxies` does not name, every client has the proxy's address and shares its bounds, as for the rate
-limits. The share of the spool stays one for all anonymous callers (R-STOR-004,
+limits. The share of the spool stays one for all anonymous uploads (R-STOR-004,
 [H-14](#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole)): it protects a replica's disk,
-which many addresses together could fill. **Applied in the spec:** R-STOR-011, Q-STOR-176.
+which many addresses together could fill. What an anonymous caller fetches counts on its address. **Applied in the spec:** R-STOR-011, Q-STOR-176.
 
 ### H-4810 · A file that a copy adds to a held PyPI file or gem is stored and not named
 
@@ -16641,20 +16687,20 @@ checksum does not leak this (unreadable content answers `404`).
 
 ### H-14 · One principal holds its share of every replica's spool, and many principals together the whole
 
-Component: the spool admission of R-STOR-004 on every replica that takes uploads (`packages`, and the development roles `web` and
-`all`). Subject: every principal that uploads. Narrowed 2026-12-06 (W68-C): the bodies of one caller hold at most
-`storage.spool.max_principal_percent` (50 %) of a replica's budget, never less than one upload of `storage.upload.max_size`, so one
-token with `deploy` that holds many slow uploads no longer exhausts a replica's spool; other callers keep the rest. What stays: the
-share is per replica, and the Service spreads a caller's connections over every replica (INV-12), so one caller holds its share on each
-of them at once; with the chart's default spool the share is one upload of 10 GiB out of 18 GiB, so two callers that each hold slow
-uploads fill a replica's budget, and a caller with several principals or several CI tokens (each exchange issues one) has a share per
-key. No request without a credential reaches the spool as an upload today, since the anonymous subject never writes
-([R-AUTHZ-003](authorization.md#r-authz-003--requests-without-a-credential)); were one admitted, the share would stay one for all anonymous
-callers ([Q-STOR-8790](#q-stor-8790--an-anonymous-callers-upload-sessions-belong-to-its-address)). The cluster-scope limiter of [architecture.md](architecture.md) R-ARCH-034 counts requests per second, not bodies in flight.
-Live for every principal with `deploy` on any repository; real where upload clients are not all trusted. Mitigation outside Quader:
-per-client connection limits and request-body timeouts at the edge proxy ([ha-and-helm.md](ha-and-helm.md) R-HA-039). Closing it
-completely would need a count across replicas that releases the slots of a crashed replica, and a bound on the number of keys a
-person can bring.
+Component: the spool's admission (R-STOR-004) on every replica that takes uploads or fetches for remotes. Subject: every caller that
+uploads, and every caller that may fetch through a remote, an anonymous one of a public remote included. Live. One caller's bodies hold
+at most its share of a replica's spool. What stays:
+
+| Gap | What makes it real |
+|---|---|
+| The share is per replica, and a caller's connections spread over all of them (INV-12) | One caller holds its share on each replica at once |
+| Several callers together can fill a replica's spool; its other uploads and uncached files then answer `503` | Clients that are not all trusted |
+| The share is per key: a person with several principals or CI tokens (each exchange issues one), or a client with several addresses, has several | The same |
+
+No request without a credential uploads today ([R-AUTHZ-003](authorization.md#r-authz-003--requests-without-a-credential)). The
+cluster-scope limiter ([architecture.md](architecture.md) R-ARCH-034) counts requests, not bodies. Mitigation outside Quader: connection
+limits per client and body timeouts at the edge proxy ([ha-and-helm.md](ha-and-helm.md) R-HA-039). Closing it needs a count across
+replicas that releases what a crashed replica held, and a bound on the keys a person can bring.
 
 ### H-552 · A deduplication hit across projects can be told apart by its timing
 

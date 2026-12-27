@@ -192,6 +192,9 @@ type reqState struct {
 	// budget is the refusal of step 9a of this request's own fetch (R-LIM-022), written by the fetch before the flight's
 	// result: the flight ends with an outcome of its own, so a request that waited fetches for itself under its own budget.
 	budget error
+	// share is the refusal of this request's own fetch because its caller's bodies hold their share of the spool (storage.md
+	// R-STOR-004), written as budget is: whoever waited for the flight has a share of its own and fetches for itself.
+	share error
 	// holdsStale says that the client's request has a stored document it may be served when the refresh finds no turn of the remote's pace
 	// (pace.go): the refresh does not wait for one.
 	holdsStale bool

@@ -113,7 +113,7 @@ func (v *vremotes) request(ctx context.Context, rc virtual.RemoteCall) (proxy.Re
 		MaxBytes:     f.Descriptor().MaxDocumentBytes,
 		Unit:         downloadUnitOf(f.Descriptor().DownloadUnit),
 		Populate:     &callPopulate{d: v.o.Decider, rc: rc, info: info},
-		Caller:       proxy.CallerFacts{Principal: rc.Subject.ID, Endpoint: rc.Endpoint},
+		Caller:       proxy.CallerFacts{Principal: rc.Subject.ID, Endpoint: rc.Endpoint, SpoolKey: spoolKey(ctx, rc.Subject)},
 		Undelivered:  memberUndelivered(ctx, rc, pkg, info, kind),
 	}, nil
 }

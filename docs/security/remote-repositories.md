@@ -236,9 +236,11 @@ only after a client has the whole file:
 | The vulnerability scan of an image | the first pulls, unless `onMissingData: block` | the block of its findings ([H-814](image-scanning.md#h-814--the-first-pull-of-a-remote-image-is-served-before-it-is-scanned)) |
 | An RPM package against its root's rows, when it was fetched before the parse | every client until the parse | a fresh fetch held to the rows, the stored file removed when it differs ([H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it)) |
 
-A write to a client that stalls is bounded by one minute, after which that client is dropped and the fetch goes on. A client that reads
-slowly keeps the spooled file, and its share of `storage.spool.max_bytes`, for at most 4 minutes per MiB
+A write to a client that stalls is bounded by one minute, after which that client is dropped and the fetch goes on
 ([Q-REPO-13420](../spec/repositories-and-proxy.md#q-repo-13420--a-reader-holds-the-spooled-file-until-it-ends-each-write-within-a-minute)).
+A client that reads slowly keeps the spooled file. How much one caller keeps, as the client of a fetch or as a reader, is bounded with its
+uploads by its share of the replica's spool: beyond it a fetch answers `503` with `Retry-After`, and a reader waits for the stored file
+([Q-STOR-21380](../spec/storage.md#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives)).
 
 <details>
 <summary>Per format: what is held, what streams, and what checks a file before its last bytes leave</summary>
@@ -552,6 +554,7 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 
 - [H-4](../spec/repositories-and-proxy.md#h-4--malicious-content-from-a-legitimate-upstream): verification proves only that the bytes are what the upstream announced; a malicious package of a legitimate upstream is fetched and stored like any other.
 - [H-6](../spec/repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks): a remote repository can be pointed at an internal service, whose answers then come back through the cache.
+- [H-14](../spec/storage.md#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole): the share is per replica, and several callers together can fill a replica's spool.
 - [H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks): cached artifacts and documents are blobs that a principal of the bucket can read or replace past every check above.
 - [H-49](../spec/architecture.md#h-49--write-access-to-valkey-denies-service): a writer on Valkey can hide paths with forged negative entries and delay fetches with held flight locks.
 - [H-282](egress.md#h-282--the-upstream-test-tells-its-caller-what-it-sees-of-an-address): the upstream test reports what the probing replica sees of an address.

@@ -191,6 +191,9 @@ func (f *fetcher) run(ctx context.Context) flightResult {
 		}
 	}
 	if err := f.discover(ctx); err != nil {
+		if errors.Is(err, blob.ErrSpoolShare) {
+			return f.shareHeld(err)
+		}
 		return resultOf(err)
 	}
 	// Step 9a (R-LIM-022): the fetch is an upstream request of the request that leads it, checked against its budget key and
@@ -883,9 +886,25 @@ func beyondSpool(err error) error {
 }
 
 // spool reads a fetched body into the replica's spool: a fill, which f.limit has bounded already (bodyReader) and the spool's
-// budget bounds as well, not storage.upload.max_size (R-STOR-114, Q-STOR-700).
+// budget and its caller's share of it bound as well, not storage.upload.max_size (R-STOR-114, Q-STOR-700, H-14).
 func (f *fetcher) spool(ctx context.Context, body io.Reader, contentLength int64) (*items.Spooled, error) {
-	return f.e.o.Items.Spool(ctx, body, items.IngestOptions{ContentLength: contentLength, Fill: true})
+	return f.e.o.Items.Spool(ctx, body, items.IngestOptions{ContentLength: contentLength, Caller: f.rq.spoolKey(), Fill: true})
+}
+
+// shareHeld ends a fetch whose caller's bodies hold their share of the spool (storage.md R-STOR-004). The refusal is the leader's own, as
+// step 9a's is: whoever waited for the flight fetches for itself, on its own share.
+func (f *fetcher) shareHeld(err error) flightResult {
+	f.st.share = err
+	return flightResult{own: err}
+}
+
+// spoolKey is whose share of the spool the request's own fetch counts on: its caller's, and nobody's for a background request, whoever
+// started it.
+func (r Request) spoolKey() string {
+	if r.background() {
+		return ""
+	}
+	return r.Caller.SpoolKey
 }
 
 // asUpstreamError keeps an *errs.Error and gives any other error of an adapter the

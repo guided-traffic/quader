@@ -274,6 +274,8 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 	}
 	fwd := CacheStatus{Forwarded: "uri-miss", FwdStatus: res.status}
 	switch {
+	case st.share != nil:
+		return withStatus(refetchFailed(ctx, damage, st.share), failedStatus(st.share, res.status))
 	case res.err != nil:
 		if ee, ok := errs.As(res.err); ok && ee.Code == errs.CodeObjectStoreUnavail {
 			return withStatus(res.err, fwd) // the store that lost the object cannot take it either: its own 503 (R-STOR-036)

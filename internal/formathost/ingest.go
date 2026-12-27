@@ -101,7 +101,7 @@ func (i ingestor) Spool(ctx context.Context, rq *formats.Request, body io.Reader
 	exp := items.Expected{SHA256: o.Expect.SHA256, SHA512: o.Expect.SHA512, SHA1: o.Expect.SHA1, MD5: o.Expect.MD5}
 	// the caller's bodies in flight share a part of the replica's spool (H-14)
 	sp, err := i.h.o.Items.Spool(ctx, body, items.IngestOptions{
-		ContentLength: declared, MaxSize: limit, Expect: exp, Uploader: blob.UploaderOf(rq.Subject.UploaderKey()),
+		ContentLength: declared, MaxSize: limit, Expect: exp, Caller: blob.UploaderOf(rq.Subject.UploaderKey()),
 	})
 	if err != nil {
 		return nil, err

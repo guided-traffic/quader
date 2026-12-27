@@ -274,6 +274,13 @@ func (e *Engine) metadataAnswer(ctx context.Context, rq Request, st *reqState, h
 			return held.doc(CacheStatus{Hit: true, Stale: true, Detail: detailStaleBudget}), nil
 		}
 		return nil, withStatus(st.budget, CacheStatus{})
+	case st.share != nil:
+		// The caller's bodies hold its share of the spool: the stored copy answers, as after any failed refresh.
+		if held.found && e.mayServeStale(rem, held.en) {
+			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
+			return held.doc(staleAfterFailure(res.status)), nil
+		}
+		return nil, withStatus(e.refetchOr(ctx, rq, held, st.share), failedStatus(st.share, res.status))
 	case res.own != nil:
 		return nil, res.own // a background request's own outcome: pre-empted, the circuit is open, the spool is busy, rate-limited
 	case isPaced(res.err) && rq.background():
@@ -717,6 +724,8 @@ func (f *fetcher) bodyFailure(ctx context.Context, err error, idle *atomic.Bool)
 	case f.rq.background() && errors.Is(err, blob.ErrSpoolFull):
 		// The spool refused admission (R-STOR-004): the pass repeats the item after 5 s (R-REPO-052).
 		return flightResult{own: &BackgroundWait{Reason: WaitSpoolBusy, After: spoolBusyWait}}
+	case errors.Is(err, blob.ErrSpoolShare):
+		return f.shareHeld(err)
 	case idle.Load():
 		return f.transportFailure(ctx, err, true)
 	}

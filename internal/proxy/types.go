@@ -113,6 +113,9 @@ type CallerFacts struct {
 	Source    audit.Source
 	// Endpoint is the name of the endpoint the request arrived on.
 	Endpoint string
+	// SpoolKey is whose share of the replica's spool the files the request fetches and reads while they arrive count on, with that
+	// caller's uploads (storage.md R-STOR-004, H-14); "" for the product's own work, which counts on nobody's.
+	SpoolKey string
 }
 
 // Populate is the populate check of R-AUTHZ-008 as the engine asks it. The format

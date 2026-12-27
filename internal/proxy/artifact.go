@@ -235,6 +235,8 @@ func (e *Engine) artifactAnswer(ctx context.Context, rq Request, st *reqState, w
 	case st.budget != nil:
 		// Step 9a refused this request's own fetch: nothing is fetched, no negative entry, the circuit untouched (R-LIM-022).
 		return withStatus(st.budget, CacheStatus{})
+	case st.share != nil:
+		return withStatus(st.share, failedStatus(st.share, res.status))
 	case res.err != nil:
 		return withStatus(res.err, failedStatus(res.err, res.status))
 	case res.negative:

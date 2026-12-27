@@ -49,18 +49,18 @@ type Spool struct {
 	syncEvery int64
 	wrapFile  func(syncwrite.File) syncwrite.File
 
-	// share is the most the bodies of one uploader may hold (storage.spool.max_principal_percent of max, never less than one upload of
-	// storage.upload.max_size: H-14); byUploader is what each uploader holds now. A body of no uploader (a remote fill, a product write,
-	// a Hold) is not counted per uploader.
+	// share is the most the bodies of one caller may hold (storage.spool.max_principal_percent of max, never less than one upload of
+	// storage.upload.max_size: H-14); byCaller is what each caller's uploads, fetches and arriving files it reads hold now. A body of no
+	// caller (a mirror's fill, a product write, a Hold) is not counted per caller.
 	share int64
 	// setting is the chart's value that sizes this replica's spool ([WithBudgetSetting]), named by the refusal of a body the spool
 	// can never hold (R-STOR-114).
 	setting string
 
-	mu         sync.Mutex
-	reserved   int64
-	byUploader map[string]int64
-	warnedAt   time.Time
+	mu       sync.Mutex
+	reserved int64
+	byCaller map[string]int64
+	warnedAt time.Time
 }
 
 // SpoolOption configures a Spool.
@@ -78,7 +78,7 @@ func WithSpoolMetrics(m *Metrics) SpoolOption {
 // (the image scanner, Q-OPS-237).
 func WithSpoolRoom(m *SpoolMetrics) SpoolOption { return func(s *Spool) { s.room = m } }
 
-// WithUploadFloor raises the share of one uploader to at least n bytes, the largest upload (storage.upload.max_size): the share
+// WithUploadFloor raises the share of one caller to at least n bytes, the largest upload (storage.upload.max_size): the share
 // bounds how many bodies a caller holds at once, never whether one upload of the permitted size fits (H-14).
 func WithUploadFloor(n int64) SpoolOption {
 	return func(s *Spool) { s.share = max(s.share, min(n, s.max)) }
@@ -112,7 +112,7 @@ func NewSpool(cfg config.StorageSpool, opts ...SpoolOption) (*Spool, error) {
 	s := &Spool{
 		dir: cfg.Dir, max: int64(cfg.MaxBytes), minFree: int64(cfg.MinFreeBytes),
 		memThreshold: int64(cfg.MemoryThreshold), warnPercent: cfg.WarnPercent,
-		free: freeBytes, log: slog.New(slog.DiscardHandler), syncEvery: syncwrite.Every, byUploader: map[string]int64{},
+		free: freeBytes, log: slog.New(slog.DiscardHandler), syncEvery: syncwrite.Every, byCaller: map[string]int64{},
 	}
 	s.share = s.max
 	if p := cfg.MaxPrincipalPercent; p > 0 && p < 100 {
@@ -192,12 +192,12 @@ func (s *Spool) Reserved() int64 {
 	return s.reserved
 }
 
-// Share is the most the bodies of one uploader may hold on the spool at once (H-14).
+// Share is the most the bodies of one caller may hold on the spool at once (H-14).
 func (s *Spool) Share() int64 { return s.share }
 
-// reserve takes n bytes of the budget for a body of uploader (empty: no uploader's), or fails with ErrSpoolFull when the budget,
-// the uploader's share of it or the free space of the volume cannot cover it.
-func (s *Spool) reserve(n int64, uploader string) error {
+// reserve takes n bytes of the budget for a body of caller (empty: no caller's) that holds own bytes already, or fails with
+// ErrSpoolFull when the budget or the free space of the volume cannot cover it, with ErrSpoolShare when the caller's share cannot.
+func (s *Spool) reserve(n int64, caller string, own int64) error {
 	free, ferr := s.free(s.dir)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -205,9 +205,9 @@ func (s *Spool) reserve(n int64, uploader string) error {
 		s.metrics.reject("spool_budget")
 		return spoolFull("this replica has no spool budget left for the upload")
 	}
-	if uploader != "" && s.byUploader[uploader]+n > s.share {
+	if s.beyondShare(n, caller, own) {
 		s.metrics.reject("principal_share")
-		return spoolFull(fmt.Sprintf("the caller's uploads in progress hold its share of this replica's spool (%d of %d bytes, storage.spool.max_principal_percent); retry once one of them has ended", s.byUploader[uploader], s.share))
+		return spoolShare(s.byCaller[caller], s.share)
 	}
 	if ferr == nil {
 		if free < uint64(s.minFree) || free-uint64(s.minFree) < uint64(n) { //nolint:gosec // both are non-negative
@@ -216,8 +216,8 @@ func (s *Spool) reserve(n int64, uploader string) error {
 		}
 	}
 	s.reserved += n
-	if uploader != "" {
-		s.byUploader[uploader] += n
+	if caller != "" {
+		s.byCaller[caller] += n
 	}
 	s.room.set(s.reserved, free)
 	if s.max > 0 && s.reserved*100/s.max >= int64(s.warnPercent) && time.Since(s.warnedAt) > time.Minute {
@@ -227,20 +227,46 @@ func (s *Spool) reserve(n int64, uploader string) error {
 	return nil
 }
 
-func (s *Spool) release(n int64, uploader string) {
+// beyondShare says that n more bytes for a body that holds own bytes already would pass the caller's share. A caller whose other bodies
+// hold nothing is never beyond it: one file is admitted whatever its size, so none is refused for good. The caller holds mu.
+func (s *Spool) beyondShare(n int64, caller string, own int64) bool {
+	held := s.byCaller[caller]
+	return caller != "" && held > own && held+n > s.share
+}
+
+// charge counts n bytes the spool holds already on the share of caller, who begins to read them, and reports false, counting nothing,
+// when that would pass it.
+func (s *Spool) charge(n int64, caller string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.beyondShare(n, caller, 0) {
+		return false
+	}
+	if caller != "" {
+		s.byCaller[caller] += n
+	}
+	return true
+}
+
+// discharge gives n bytes back to the share of caller; the budget stays taken until release.
+func (s *Spool) discharge(n int64, caller string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if left := s.byCaller[caller] - n; left > 0 {
+		s.byCaller[caller] = left
+	} else {
+		delete(s.byCaller, caller)
+	}
+}
+
+// release gives n bytes back to the budget.
+func (s *Spool) release(n int64) {
 	if n == 0 {
 		return
 	}
 	free, ferr := s.free(s.dir)
 	s.mu.Lock()
 	s.reserved -= n
-	if uploader != "" {
-		if left := s.byUploader[uploader] - n; left > 0 {
-			s.byUploader[uploader] = left
-		} else {
-			delete(s.byUploader, uploader)
-		}
-	}
 	r := s.reserved
 	s.mu.Unlock()
 	if ferr != nil {
@@ -264,7 +290,7 @@ func (s *Spool) Hold(n int64) (*Hold, error) {
 	if n < 0 {
 		return nil, fmt.Errorf("spool hold of %d bytes", n)
 	}
-	if err := s.reserve(n, ""); err != nil {
+	if err := s.reserve(n, "", 0); err != nil {
 		return nil, err
 	}
 	return &Hold{spool: s, n: n}, nil
@@ -312,7 +338,7 @@ func (h *Hold) Release() {
 	n := h.n
 	h.n = 0
 	h.mu.Unlock()
-	h.spool.release(n, "")
+	h.spool.release(n)
 }
 
 // create opens a new spool file: mode 0600, named by a random UUID.
@@ -346,9 +372,10 @@ type IngestOptions struct {
 	MaxSize int64
 	// Expect are digests to verify after the body ended.
 	Expect Expected
-	// Uploader is who sends the body, counted against the share of storage.spool.max_principal_percent (H-14): [UploaderOf] the
-	// caller's key. Empty for a body that is no caller's upload (a remote fill, a product write), which only the budget bounds.
-	Uploader string
+	// Caller is whose share of the spool the body counts against (storage.spool.max_principal_percent, H-14): who uploads it, [UploaderOf]
+	// its key, or who leads the fetch of a remote's file. Empty for a body that is no caller's (a mirror's fill, a product write), which
+	// only the budget bounds.
+	Caller string
 	// Fill marks a remote's fill (R-REPO-025): [Store.Ingest] bounds it by MaxSize, the remote's limit, and the spool, not by
 	// storage.upload.max_size, which bounds what clients upload (R-STOR-114, Q-STOR-700). Zero MaxSize bounds it by the spool alone.
 	Fill bool
@@ -383,7 +410,7 @@ type Spooled struct {
 	file     *os.File
 	spool    *Spool
 	reserved int64
-	uploader string // whose share reserved counts against, empty for none
+	caller   string // whose share reserved counts against, empty for none
 	closed   bool
 	arrival  *Arrival // the readers of the body beside its owner, nil for none (IngestOptions.Arriving)
 }
@@ -431,14 +458,14 @@ func (s *Spooled) Section(off, n int64) io.ReadSeeker {
 	return io.NewSectionReader(s.file, off, n)
 }
 
-// Close removes the spool file and returns the reserved budget, once the last reader of its [Arrival] has let go too. It is safe to
-// call more than once.
+// Close removes the spool file and returns the reserved budget, once the last reader of its [Arrival] has let go too; the share of the
+// body's caller is free at once, unless that caller reads the body still. It is safe to call more than once.
 func (s *Spooled) Close() error {
 	if s == nil || s.closed {
 		return nil
 	}
 	s.closed = true
-	file, spool, reserved, uploader := s.file, s.spool, s.reserved, s.uploader
+	file, spool, reserved := s.file, s.spool, s.reserved
 	s.file, s.data, s.reserved = nil, nil, 0
 	free := func() error {
 		var err error
@@ -449,12 +476,15 @@ func (s *Spooled) Close() error {
 			}
 		}
 		if spool != nil {
-			spool.release(reserved, uploader)
+			spool.release(reserved)
 		}
 		return err
 	}
 	if s.arrival != nil {
-		return s.arrival.letGo(free)
+		return s.arrival.letGo(free, s.caller)
+	}
+	if spool != nil {
+		spool.discharge(reserved, s.caller)
 	}
 	return free()
 }
@@ -513,7 +543,7 @@ var copyBuffers = sync.Pool{New: func() any { b := make([]byte, copyBuffer); ret
 // budget is returned. The errors are *errs.Error values: 413 for ErrTooLarge,
 // also for ErrBeyondSpool (a body larger than the whole budget, R-STOR-114),
 // 503 with Retry-After for ErrSpoolFull (one that does not fit the free part of
-// the budget now), 400 for ErrLengthMismatch, 409 for ErrDigestMismatch.
+// the budget now, or the caller's share: ErrSpoolShare), 400 for ErrLengthMismatch, 409 for ErrDigestMismatch.
 func (s *Spool) Ingest(ctx context.Context, body io.Reader, o IngestOptions) (out *Spooled, err error) {
 	maxSize := o.MaxSize
 	if maxSize <= 0 {
@@ -531,7 +561,7 @@ func (s *Spool) Ingest(ctx context.Context, body io.Reader, o IngestOptions) (ou
 			return nil, err
 		}
 	}
-	out = &Spooled{spool: s, uploader: o.Uploader}
+	out = &Spooled{spool: s, caller: o.Caller}
 	work := out // the return statements clear out before the deferred function runs
 	defer func() {
 		work.arrival.finish(err)
@@ -552,7 +582,7 @@ func (s *Spool) Ingest(ctx context.Context, body io.Reader, o IngestOptions) (ou
 		out.data = buf
 	default:
 		if known {
-			if err := s.reserve(o.ContentLength, o.Uploader); err != nil {
+			if err := s.reserve(o.ContentLength, o.Caller, 0); err != nil {
 				return nil, err
 			}
 			out.reserved = o.ContentLength
@@ -584,7 +614,7 @@ func (s *Spooled) arrive(o IngestOptions, mem []byte) {
 	if o.Arriving == nil || o.ContentLength < 0 {
 		return
 	}
-	s.arrival = newArrival(o.ContentLength, s.file, mem)
+	s.arrival = newArrival(o.ContentLength, s.file, mem, s.spool, o.Caller)
 	o.Arriving(s.arrival)
 }
 
@@ -648,10 +678,10 @@ func (s *Spool) copyHashed(ctx context.Context, body io.Reader, f *os.File, h *h
 				}
 				need := next - out.reserved
 				step = max(step, need)
-				if err := s.reserve(step, o.Uploader); err != nil {
+				if err := s.reserve(step, o.Caller, out.reserved); err != nil {
 					// The increment does not fit; try just what the body needs now.
 					step = need
-					if err := s.reserve(step, o.Uploader); err != nil {
+					if err := s.reserve(step, o.Caller, out.reserved); err != nil {
 						return err
 					}
 				}

@@ -3851,7 +3851,8 @@ PostgreSQL advisory lock. The protocol:
     ends before them is complete earlier ([Q-REPO-13410](#q-repo-13410--everything-but-a-files-last-64-kib-may-leave-before-the-checks-to-a-part-as-to-the-whole)).
   - A reader pays cached bytes, the leader the upstream request and the uncached ones (R-LIM-006). An answer from the first byte on
     counts as a download once the file is stored.
-  - A reader keeps the spooled file until it ends. One that does not take 256 KiB within a minute is dropped
+  - A reader keeps the spooled file until it ends, and its length counts on its caller's share of the spool
+    ([storage.md](storage.md) R-STOR-004). One that does not take 256 KiB within a minute is dropped
     ([Q-REPO-13420](#q-repo-13420--a-reader-holds-the-spooled-file-until-it-ends-each-write-within-a-minute)).
 
   These wait for the stored file, as before:
@@ -3861,6 +3862,7 @@ PostgreSQL advisory lock. The protocol:
   | a request on another replica ([H-2927](#h-2927--a-client-waits-without-a-byte-for-an-artifact-another-client-is-fetching-or-any-fetch-is-committing)) | the file arrives elsewhere |
   | a staged or a continued fill, one without an announced length ([H-2928](#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact)) | the replica holds no whole copy of it |
   | a fill held from its clients: `HoldFill`, a hook that does not stream, a body of at most 64 KiB (R-REPO-041) | nothing may leave before the checks |
+  | a reader whose caller's share of the spool the file would pass ([Q-STOR-21380](storage.md#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives)) | how much one caller holds is bounded |
   | `HEAD`, several ranges, a condition by date, a condition by tag without a SHA-256 that binds the fetch | only the stored file answers it |
   | a client of a background fetch | it takes it over, or waits (R-REPO-078 rule 1) |
 - **A take-over is a second request, by design.** A client that asks for an artifact while a background fetch transfers it cuts that
@@ -16695,10 +16697,10 @@ Context: a reader slower than the upstream still reads the spooled file when the
 | (a) The file stays until its last reader ended (chosen) | One source from the first byte to the last; one file per fetch however many read it | A slow reader holds its share of the spool's budget after the commit |
 | (b) At the commit a reader moves to the stored entry | The spool is free with the fetch | Two sources in one answer, and the entry can hold another fetch's bytes |
 
-**Choice:** (a), with this bound: a write carries at most 256 KiB, and a client that does not take it within a minute is dropped. So a
-reader keeps at least 4.4 KiB/s and holds a file for at most 4 minutes per MiB (37 MiB: two and a half hours; 1 GiB: under three days),
-longer only where the installation paces its downloads below that ([usage-and-limits.md](usage-and-limits.md) R-LIM-023). A slow first client holds the same
-file at least as long. The size is bounded by the remote's `limits.maxArtifactBytes`, all files together by `storage.spool.max_bytes`.
+**Choice:** (a). A write carries at most 256 KiB, and a client that does not take it within a minute is dropped, the first client as
+every reader. How much one caller holds is bounded by its share of the spool since 2026-12-27
+([Q-STOR-21380](storage.md#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives)), a file by the remote's
+`limits.maxArtifactBytes`, all files together by `storage.spool.max_bytes`.
 
 **Applied in the spec:** R-REPO-026; [storage.md](storage.md) R-STOR-004.
 

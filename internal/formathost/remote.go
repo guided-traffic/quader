@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
@@ -383,6 +384,7 @@ func (r *remote) request(ctx context.Context, rq *formats.Request, p formats.Pat
 		Populate:      &populate{h: r.h, rq: rq, coord: populateCoordinate(rq, info, p)},
 		Caller: proxy.CallerFacts{
 			Principal: pr.ID, Actor: edge.ActorFrom(pr), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
+			SpoolKey: spoolKey(ctx, rq.Subject),
 		},
 	}
 	if bg, ok := backgroundFrom(ctx); ok {
@@ -401,6 +403,21 @@ func (r *remote) request(ctx context.Context, rq *formats.Request, p formats.Pat
 		preq.Undelivered = undelivered(rq, p, info, kind)
 	}
 	return preq, nil
+}
+
+// spoolKey is whose share of the replica's spool a request's fetches and the arriving files it reads count on (storage.md R-STOR-004,
+// proxy.CallerFacts.SpoolKey): the uploader's key, so that they count together with the caller's uploads; for a caller without one the
+// subject its downloads are limited by, an anonymous caller's address prefix, so that anonymous clients do not share one share; nobody's
+// for the installation's own reads.
+func spoolKey(ctx context.Context, sub authz.Subject) string {
+	c := limits.FromContext(ctx)
+	if c != nil && c.Subject.Kind == limits.KindSystem {
+		return ""
+	}
+	if key := sub.UploaderKey(); key != "" || c == nil {
+		return key
+	}
+	return c.Subject.String()
 }
 
 func principalOf(ctx context.Context) caller.Principal { return caller.PrincipalFrom(ctx) }

@@ -26,7 +26,7 @@ the verifying reader or a range.
 | [fence.go](../../internal/blob/fence.go) | `Fence` (the guards refuse every write and every delete outside `_probe/` once it is set, Q-BAK-137), `MarkerWatch` (the component `marker-watch`: reads the markers each minute, sets the fence, writes the sign of life `_probe/predecessor-<incarnation>`, the readiness check `objectStoreMarker`), `Predecessors` (the signs a resume reads, Q-BAK-134, Q-BAK-135) |
 | [spool.go](../../internal/blob/spool.go) | `Spool`: admission, the budget, spool files, the single hashing pass (its file written through `syncwrite.Writer`, flushed every 32 MiB, Q-STOR-486), cleanup |
 | [store.go](../../internal/blob/store.go), [commit.go](../../internal/blob/commit.go) | `Store`, `Ingest`, `Bound` (a body parsed as it arrives, held to `Ingest`'s maximum, ADR-629), `Commit` (the commit protocol), `Lookup` |
-| [arrival.go](../../internal/blob/arrival.go) | `Arrival`: a body of announced length read while the spool receives it |
+| [arrival.go](../../internal/blob/arrival.go) | `Arrival`: a body of announced length read while the spool receives it; `Retain` and `Release` count it on the reader's share |
 | [transfer.go](../../internal/blob/transfer.go) | single `PutObject` or multipart from the spool file, part sizing, abort; `preparePart`, the checksum pass of a part that also hashes the plaintext, compared with the upload before the last part is sent |
 | [staged.go](../../internal/blob/staged.go), [spool_segment.go](../../internal/blob/spool_segment.go) | the staging area of the upload sessions: `SessionKey`, `Staged` (a blob that is in the bucket already, committed by a server-side copy), `Spool.IngestSegment` (one part of a request, behind the recorded tail, through the session's hash functions) |
 | [gc_uploads.go](../../internal/blob/gc_uploads.go) | the session step of a collection run: expiry, `RemoveSession`, the cleaning of each session on its own connection (R-STOR-054) |
@@ -82,11 +82,17 @@ Store.Ingest(body, IngestOptions) ─▶ *Spooled ─▶ Store.Commit(spooled, l
   A body of unknown length reserves budget in 4 MiB steps (just what it needs when a step does not fit) and fails the same way as it
   crosses the maximum or the whole budget, or `503` when the next step cannot be reserved. The remote engine answers `ErrBeyondSpool` as
   502 `upstream_item_too_large` (`beyondSpool` of [fetch.go](../../internal/proxy/fetch.go)).
-- A body of a caller (`IngestOptions.Uploader`, set by the format host, `/files/` and the session service from
-  `authz.Subject.UploaderKey` through `blob.UploaderOf`; all anonymous callers are `anonymous`) also holds at most the caller's
-  share of the budget, `Spool.Share`: `storage.spool.max_principal_percent` of `max_bytes`, raised to `storage.upload.max_size` by
-  `WithUploadFloor` (H-14, Q-STOR-560). Above it the reservation is the same `503` (`ErrSpoolFull`, metric reason `principal_share`).
-  An empty `Uploader` (a remote fill, a report, a `Hold`) is bounded by the budget alone. `IngestSegment` takes the uploader too.
+- The bodies of a caller hold at most its share of the budget, `Spool.Share`: `storage.spool.max_principal_percent` of `max_bytes`,
+  raised to `storage.upload.max_size` by `WithUploadFloor` (H-14, Q-STOR-560, Q-STOR-21380). A caller whose other bodies hold nothing is
+  admitted for one of any size. Above the share the reservation is `503` with `ErrSpoolShare`, which is also `ErrSpoolFull` (metric
+  reason `principal_share`).
+
+  | Body | Key (`IngestOptions.Caller`; empty: the budget alone bounds it) | Share given back |
+  |---|---|---|
+  | an upload, a session's segment | `authz.Subject.UploaderKey` through `blob.UploaderOf`; anonymous uploads share `anonymous` | `Spooled.Close` |
+  | a remote's fill | `proxy.CallerFacts.SpoolKey`, from `spoolKey` of [formathost/remote.go](../../internal/formathost/remote.go): the uploader's key, else the anonymous address prefix; empty for a background request | `Spooled.Close`, also while readers hold the file |
+  | an arriving file | the reader's, given to `Arrival.Retain`, which refuses a reader beyond its share | `Arrival.Release` |
+  | a report, a `Hold` | empty | — |
 - Bodies of known length up to `storage.spool.memory_threshold` stay in memory and use no budget; every other body goes
   to a new file, mode `0600`, named by a random UUID, in `storage.spool.dir`.
 - After the body: byte count against `Content-Length` (`400`, `ErrLengthMismatch`), declared digests (`409`,

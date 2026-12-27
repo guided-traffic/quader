@@ -12,7 +12,10 @@ import (
 //
 //	Ingest ──writes──▶ spool file or buffer ──ReadAt──▶ reader, reader, …
 //	Spooled.Close ─┐
-//	last Release ──┴─▶ the file is removed and its share of the budget given back
+//	last Release ──┴─▶ the file is removed and its part of the budget given back
+//
+// Who holds the spool file pays for it from its share of the spool, for as long as it holds it: the caller of Ingest until Close, a
+// reader until its Release, and one caller once however often it holds the file (H-14). A body kept in memory counts on nobody.
 //
 // What a reader holds is unverified until the caller of Ingest says otherwise: an Arrival knows how much has arrived and nothing of
 // what it is worth.
@@ -28,10 +31,13 @@ type Arrival struct {
 	more    chan struct{} // closed and replaced when written or ended changes
 	holders int           // the owner of the Spooled and every reader
 	free    func() error  // set by the owner's Close; runs when nobody holds the body
+	spool   *Spool
+	payers  map[string]int // how often each caller holds the spool file, itself counted once on its share
 }
 
-func newArrival(length int64, file *os.File, mem []byte) *Arrival {
-	return &Arrival{length: length, file: file, mem: mem, more: make(chan struct{}), holders: 1}
+// newArrival is the body of owner, whose share holds the length of file already.
+func newArrival(length int64, file *os.File, mem []byte, spool *Spool, owner string) *Arrival {
+	return &Arrival{length: length, file: file, mem: mem, more: make(chan struct{}), holders: 1, spool: spool, payers: map[string]int{owner: 1}}
 }
 
 // Length is the announced length of the body.
@@ -44,20 +50,25 @@ func (a *Arrival) Arrived() int64 {
 	return a.written
 }
 
-// Retain holds the body for a reader until its Release. It reports false when nobody holds the body any more: there is nothing to read.
-func (a *Arrival) Retain() bool {
+// Retain holds the body for a reader until its Release and counts it on the share of caller, whose reader it is (empty: nobody's). It
+// reports false when nobody holds the body any more, so that there is nothing to read, and when the caller's share cannot take it.
+func (a *Arrival) Retain(caller string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.holders == 0 {
+	if a.holders == 0 || a.file != nil && a.payers[caller] == 0 && !a.spool.charge(a.length, caller) {
 		return false
 	}
+	a.payers[caller]++
 	a.holders++
 	return true
 }
 
-// Release ends a Retain; the last holder removes the spool file and returns its budget.
-func (a *Arrival) Release() error {
+// Release ends a Retain of caller; the last holder removes the spool file and returns its budget.
+func (a *Arrival) Release(caller string) error {
 	a.mu.Lock()
+	if a.payers[caller]--; a.payers[caller] == 0 && a.file != nil {
+		a.spool.discharge(a.length, caller)
+	}
 	a.holders--
 	free := a.free
 	if a.holders > 0 {
@@ -129,10 +140,10 @@ func (a *Arrival) wake() {
 	a.more = make(chan struct{})
 }
 
-// letGo is the owner's Close: free runs now, or when the last reader releases the body.
-func (a *Arrival) letGo(free func() error) error {
+// letGo is the Close of owner: free runs now, or when the last reader releases the body.
+func (a *Arrival) letGo(free func() error, owner string) error {
 	a.mu.Lock()
 	a.free = free
 	a.mu.Unlock()
-	return a.Release()
+	return a.Release(owner)
 }

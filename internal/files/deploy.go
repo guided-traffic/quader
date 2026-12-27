@@ -223,7 +223,7 @@ func (s *Service) deployFile(ctx context.Context, c Caller, repo repository.Repo
 		return DeployResult{}, err
 	}
 	sp, err := s.items.Spool(ctx, req.Body, items.IngestOptions{
-		ContentLength: req.ContentLength, MaxSize: limit, Expect: req.Expect, Uploader: items.UploaderOf(c.Subject.UploaderKey()),
+		ContentLength: req.ContentLength, MaxSize: limit, Expect: req.Expect, Caller: items.UploaderOf(c.Subject.UploaderKey()),
 	})
 	if err != nil {
 		return DeployResult{}, err

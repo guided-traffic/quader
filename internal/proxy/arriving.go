@@ -44,8 +44,8 @@ type ArrivingFile struct {
 //
 // The first client's whole answer goes through the tee instead ([stream]), with the same withheld tail.
 
-// arrivingChunk is the most one write to a reader's client carries. With writeTimeout for each it bounds how long a slow client can hold
-// a spooled file.
+// arrivingChunk is the most one write to a reader's client carries: with writeTimeout for each, a client that stalls lets the spooled file
+// go. How much one caller holds is bounded by its share of the spool (CallerFacts.SpoolKey).
 const arrivingChunk = 256 << 10
 
 // errWithheld ends a reader of a file that was refused, failed or lost to another fetch: the flight's result says which.
@@ -204,9 +204,10 @@ func (e *Engine) awaitReading(ctx context.Context, fl *flight, deadline time.Tim
 }
 
 // readArriving answers the request from the arriving file. It reports false when nothing was written and the flight's result is to
-// answer: the file was refused, failed or lost before the first byte, or does not say what the request asks.
+// answer: the file was refused, failed or lost before the first byte, does not say what the request asks, or would pass its caller's
+// share of the spool (Q-STOR-21380).
 func (e *Engine) readArriving(ctx context.Context, a *arriving, fl *flight, rq Request, st *reqState) bool {
-	if rq.Arriving.Tagged && a.sha256 == nil || !a.body.Retain() {
+	if rq.Arriving.Tagged && a.sha256 == nil || !a.body.Retain(rq.Caller.SpoolKey) {
 		return false
 	}
 	r := &arrivingReader{ctx: ctx, a: a, rq: rq, ctl: http.NewResponseController(st.reader)}
@@ -256,7 +257,7 @@ type arrivingReader struct {
 func (r *arrivingReader) release() {
 	if !r.let {
 		r.let = true
-		_ = r.a.body.Release()
+		_ = r.a.body.Release(r.rq.Caller.SpoolKey)
 	}
 }
 

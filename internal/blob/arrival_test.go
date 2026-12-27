@@ -18,7 +18,7 @@ func arriving(t *testing.T, s *Spool, r io.Reader, size int64) (*Arrival, <-chan
 	offered, done := make(chan *Arrival, 1), make(chan ingested, 1)
 	go func() {
 		sp, err := s.Ingest(context.Background(), r, IngestOptions{ContentLength: size, Arriving: func(a *Arrival) {
-			a.Retain()
+			a.Retain("")
 			offered <- a
 		}})
 		done <- ingested{sp, err}
@@ -92,13 +92,13 @@ func TestR_STOR_004_ABodyIsReadWhileItArrives(t *testing.T) {
 			if got := readTo(t, a, 0, size); !bytes.Equal(got, body) {
 				t.Fatal("the body differs after its owner let go")
 			}
-			if err := a.Release(); err != nil {
+			if err := a.Release(""); err != nil {
 				t.Fatal(err)
 			}
 			if s.Reserved() != before || len(files(t, s.Dir())) != 0 {
 				t.Fatalf("after the last reader %d bytes are reserved and %v lies in the spool; want %d and nothing", s.Reserved(), files(t, s.Dir()), before)
 			}
-			if a.Retain() {
+			if a.Retain("") {
 				t.Fatal("a body nobody holds was held again")
 			}
 		})
@@ -129,7 +129,7 @@ func TestR_STOR_004_AReaderOfABodyThatFailsGetsItsError(t *testing.T) {
 			if res := <-done; !errors.Is(res.err, cut) {
 				t.Fatalf("the ingest ended with %v, want %v", res.err, cut)
 			}
-			if err := a.Release(); err != nil {
+			if err := a.Release(""); err != nil {
 				t.Fatal(err)
 			}
 			if s.Reserved() != before || len(files(t, s.Dir())) != 0 {
@@ -147,7 +147,7 @@ func TestR_STOR_004_AReaderOfABodyThatFailsGetsItsError(t *testing.T) {
 		}
 		_ = pw.CloseWithError(cut)
 		<-done
-		_ = a.Release()
+		_ = a.Release("")
 	})
 	t.Run("a body of unknown length is offered to nobody", func(t *testing.T) {
 		sp, err := newSpool(t, nil).Ingest(context.Background(), bytes.NewReader(data(10)), IngestOptions{

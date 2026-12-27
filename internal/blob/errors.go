@@ -19,6 +19,8 @@ var (
 	// ErrSpoolFull: the spool budget or the spool volume cannot take the upload
 	// (503 with Retry-After).
 	ErrSpoolFull = errors.New("spool has no room for the upload")
+	// ErrSpoolShare: the caller's own bodies hold its share of the spool (503 with Retry-After); also [ErrSpoolFull].
+	ErrSpoolShare = fmt.Errorf("%w: the caller's bodies hold its share", ErrSpoolFull)
 	// ErrBeyondSpool: the body is larger than the replica's whole spool budget, which no wait changes (413, R-STOR-114); its cause
 	// is a [*BeyondSpoolError], which is also [ErrTooLarge].
 	ErrBeyondSpool = errors.New("body is larger than the whole spool")
@@ -88,6 +90,13 @@ func beyondSpool(size, budget int64, setting string) error {
 
 func spoolFull(detail string) error {
 	return errs.E(errs.Unavailable, errs.CodeUnavailable, detail, errs.WithRetryAfter(retryAfter), errs.WithCause(ErrSpoolFull))
+}
+
+// spoolShare refuses a body whose caller's other bodies hold held of its share.
+func spoolShare(held, share int64) error {
+	return errs.E(errs.Unavailable, errs.CodeUnavailable, fmt.Sprintf("The files you are fetching and uploading hold your share of this replica's spool "+
+		"(%d of %d bytes, storage.spool.max_principal_percent); retry once one of them has ended.", held, share),
+		errs.WithRetryAfter(retryAfter), errs.WithCause(ErrSpoolShare))
 }
 
 func lengthMismatch(detail string) error {

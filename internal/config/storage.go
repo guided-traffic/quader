@@ -342,8 +342,9 @@ type StorageSpool struct {
 	MinFreeBytes    ByteSize `yaml:"min_free_bytes" default:"2GiB" validate:"min=0"`
 	MemoryThreshold ByteSize `yaml:"memory_threshold" default:"1MiB" validate:"min=0"`
 	WarnPercent     int      `yaml:"warn_percent" default:"80" validate:"min=1,max=100"`
-	// MaxPrincipalPercent is the share of max_bytes the bodies of one caller may hold on a replica (storage.md H-14, R-STOR-004).
-	MaxPrincipalPercent int `yaml:"max_principal_percent" default:"50" validate:"min=1,max=100" doc:"Share of max_bytes the uploads of one caller (a principal, a CI job's token, all anonymous callers together) may hold at once on a replica, never less than one upload of upload.max_size; above it an upload answers 503 with Retry-After (R-STOR-004, H-14)."`
+	// MaxPrincipalPercent is the share of max_bytes the bodies of one caller may hold on a replica: its uploads, the files it fetches
+	// through remotes and the arriving files it reads (storage.md R-STOR-004, H-14).
+	MaxPrincipalPercent int `yaml:"max_principal_percent" default:"50" validate:"min=1,max=100" doc:"Share of max_bytes the files one caller uploads and fetches through remotes may hold together at once on a replica, never less than one upload of upload.max_size. A caller is a principal, a CI job's token or an anonymous client's address. Above it the next upload or uncached file answers 503 with Retry-After, and a second request for a file that is being fetched waits for the stored file (R-STOR-004, H-14)."`
 }
 
 // StorageUpload bounds one upload and its commit (R-STOR-005).

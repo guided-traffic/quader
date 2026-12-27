@@ -7516,3 +7516,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 `TestMeasureTheFileSearch` is a measurement and skipped without `QUADER_TEST_MEASURE_FILES` (2 to 3 minutes). No client and no end-to-end
 case. With 25 formats nothing grows: a format adds nothing to a search.
+
+## 367. What a caller's share of the spool for fetched files adds (SRF-ARRIVINGHOLD-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/blob` | `TestR_STOR_004_AReaderOfAnArrivingBodyPaysForItFromItsOwnShare`, `TestR_STOR_004_ACallerThatHoldsNothingIsAdmittedForOneBodyAboveItsShare`, `TestR_STOR_004_ABodyInMemoryCountsOnNoShare` | under 0.1 s | bodies of 1 to 6 KiB | none measurable |
+| Unit, `internal/proxy` | `TestR_STOR_004_AFetchBeyondItsCallersShareOfTheSpoolIsRefused`, `TestR_STOR_004_AReaderBeyondItsShareOfTheSpoolWaitsForTheStoredFile`, `TestR_STOR_004_ABackgroundFetchCountsOnNoCallersShare`, `TestR_STOR_004_ADocumentRefusedForTheShareIsAnsweredFromItsStoredCopy` | 0.1 s | files of 256 KiB, nine in all | none measurable |
+| Unit, `internal/formathost` | `TestR_STOR_004_ACallersFetchesCountUnderTheKeyOfItsUploads` (5 callers) | under 0.01 s | none | none measurable |
+
+No integration, client or end-to-end case. With 25 formats nothing grows: the share is the spool's, whatever the format.

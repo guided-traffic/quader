@@ -47,9 +47,9 @@ type IngestOptions struct {
 	// Expect are the digests the committer announced; a body that differs is
 	// refused (409) and nothing is stored.
 	Expect Expected
-	// Uploader is the caller whose upload the body is, counted against its share of the spool (blob.IngestOptions.Uploader, H-14);
-	// empty for a body that is no caller's upload.
-	Uploader string
+	// Caller is whose share of the spool the body counts against (blob.IngestOptions.Caller, H-14): who uploads it, or who leads the
+	// fetch of a remote's file; empty for a body that is no caller's.
+	Caller string
 	// Fill marks a remote's fill, bounded by MaxSize and the spool and not by storage.upload.max_size (blob.IngestOptions.Fill,
 	// R-STOR-114).
 	Fill bool
@@ -66,7 +66,7 @@ func UploaderOf(key string) string { return blob.UploaderOf(key) }
 // [Store.Commit]. The caller closes the returned body whatever happens next.
 func (s *Store) Spool(ctx context.Context, body io.Reader, o IngestOptions) (*Spooled, error) {
 	return s.blobs.Ingest(ctx, body, blob.IngestOptions{
-		ContentLength: o.ContentLength, MaxSize: o.MaxSize, Expect: o.Expect, Uploader: o.Uploader, Fill: o.Fill,
+		ContentLength: o.ContentLength, MaxSize: o.MaxSize, Expect: o.Expect, Caller: o.Caller, Fill: o.Fill,
 		Arriving: o.Arriving,
 	})
 }

@@ -2871,10 +2871,10 @@ publishes by [Q-LIM-4170](#q-lim-4170--the-class-of-writes-counts-what-publishes
 
 **Choice:** (a). **Applied in the spec:** R-LIM-005; [api-and-ui.md](api-and-ui.md) R-API-016.
 
-What bounds the bodies of uploads themselves since 2026-12-06 is not this page's: a caller's bodies in flight hold at most its share of a
-replica's spool (`storage.spool.max_principal_percent`, [storage.md](storage.md) R-STOR-004) and its upload sessions stage at most
-`storage.uploads.max_staged_bytes` ([storage.md](storage.md) R-STOR-011). They are protective settings of the configuration with
-generous defaults, the same for every caller, and no figures of a limit profile; the upload figures stay Later.
+What bounds the bodies of uploads themselves since 2026-12-06 is not this page's: a caller's bodies in flight, with the files it
+fetches through remotes, hold at most its share of a replica's spool (`storage.spool.max_principal_percent`, [storage.md](storage.md)
+R-STOR-004) and its upload sessions stage at most `storage.uploads.max_staged_bytes` ([storage.md](storage.md) R-STOR-011). They are protective settings of
+the configuration with generous defaults, the same for every caller, and no figures of a limit profile; the upload figures stay Later.
 
 ### Q-LIM-40 · The counting writer sits at stage 7; the dispatcher, the raw-file handler and the registry mark only refusals and the serving repository
 

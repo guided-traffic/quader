@@ -89,7 +89,7 @@ win, read-only. The gauge `quader_storage_quota_used_ratio` carries the share fo
 
 ## Large files
 
-Pushes in chunks and remote files above one part hold one spool part; the rest, and a package its format reads first, is whole.
+Pushes in chunks and remote files above one part hold one spool part; the rest, and packages the format reads first, are whole.
 
 | Transfer | Bounded by | Default |
 |---|---|---|
@@ -98,10 +98,11 @@ Pushes in chunks and remote files above one part hold one spool part; the rest, 
 | Either push | the repository's lower limit | none |
 | Remote's file | the remote's `limits.maxArtifactBytes`, else `config.proxy.max_artifact_bytes` | 10 GiB |
 | The spool | `packages.spool.sizeLimit` or `worker.spool.sizeLimit`, minus `spool.headroom` | 18 GiB, 3 GiB |
-| Large remote files at once, per replica | `config.proxy.staged_fills.max_bytes`, a caller `max_caller_percent` | 1 TiB, 25 % |
+| One caller's part of it | `config.storage.spool.max_principal_percent` | 50 % |
+| Large remote files, per replica | `config.proxy.staged_fills.max_bytes`, a caller `max_caller_percent` | 1 TiB, 25 % |
 | A cut large file kept to continue | `config.proxy.staged_fills.stage_max_age` | 20 h |
 
-A download cut by a rollout or a killed pod goes on from its last stored part, where the upstream allows ranges.
+A download cut by a restart continues from its last stored part, where the upstream allows ranges.
 
 ## Deletions paused
 
