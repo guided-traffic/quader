@@ -9,8 +9,9 @@ import { expectStatus, patient, tarEntry } from './seed';
  * YAML as `gem build` writes it), data.tar.gz and checksums.yaml.gz, a few kilobytes at most, with a fixed time in every entry, so its
  * bytes and its checksum are the same on every machine. The same .gem again answers 200, which is kept.
  *
- *   nokogiri 1.18.9      three platforms: the pure gem with mini_portile2 and racc, two native ones with racc alone; the Ruby and the
- *                        RubyGems it requires, five links and a description longer than its summary
+ *   nokogiri 1.18.9      three platforms: the pure gem with mini_portile2 and racc, two native ones with racc alone, of which
+ *                        arm64-darwin is yanked; the Ruby and the RubyGems it requires, five links and a description longer than its
+ *                        summary
  *   nokogiri 1.18.8      the pure gem, yanked (R-GEMS-012)
  *   racc 1.8.1           the dependency nokogiri names in this repository, so its name links
  *   rails 8.0.2          thirteen runtime dependencies, each `= 8.0.2` but bundler's
@@ -227,18 +228,23 @@ export function gemFile(g: GemSpec): Buffer {
   return Buffer.concat([tarEntry('metadata.gz', meta), tarEntry('data.tar.gz', data), tarEntry('checksums.yaml.gz', sums), Buffer.alloc(1024)]);
 }
 
-/** Pushes the gems, then yanks nokogiri 1.18.8; a second run's push is a repeat, and its yank of the yanked version answers 200 too. */
+/**
+ * Pushes the gems, then yanks nokogiri 1.18.8 and the platform arm64-darwin of 1.18.9; a second run's push is a repeat, and its yank of
+ * what is yanked answers 200 too.
+ */
 export async function seedRubygems(ctx: APIRequestContext, project: string, token: string): Promise<void> {
   const base = `/api/rubygems/${project}/${rubygemsRepos.local}/api/v1/gems`;
   for (const g of GEMS) {
     const res = await patient(() => ctx.post(base, { data: gemFile(g), headers: { Authorization: token, 'Content-Type': 'application/octet-stream' } }));
     await expectStatus(res, [200], `push ${g.name} ${g.version} ${g.platform ?? 'ruby'}`);
   }
-  const yank = await patient(() =>
-    ctx.delete(`${base}/yank`, {
-      data: `gem_name=nokogiri&version=${rubygemsGem.yanked}`,
-      headers: { Authorization: token, 'Content-Type': 'application/x-www-form-urlencoded' },
-    }),
-  );
-  await expectStatus(yank, [200], `yank nokogiri ${rubygemsGem.yanked}`);
+  for (const what of [`version=${rubygemsGem.yanked}`, `version=${rubygemsGem.version}&platform=arm64-darwin`]) {
+    const yank = await patient(() =>
+      ctx.delete(`${base}/yank`, {
+        data: `gem_name=nokogiri&${what}`,
+        headers: { Authorization: token, 'Content-Type': 'application/x-www-form-urlencoded' },
+      }),
+    );
+    await expectStatus(yank, [200], `yank nokogiri ${what}`);
+  }
 }

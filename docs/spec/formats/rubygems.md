@@ -568,8 +568,8 @@ Acceptance criteria:
 ### R-GEMS-012 · Yank
 Priority: **P2** · Covers: PKG-GEMS-008
 
-Status: **Built** (GEMS-4): [yank.go](../../../internal/formats/rubygems/yank.go); unit
-`TestR_GEMS_012_AVersionIsYankedWithAllItsPlatforms`, integration `rubygemslocal`.
+Status: **Built** (GEMS-4; one platform: GAP-61): [yank.go](../../../internal/formats/rubygems/yank.go); unit
+`TestR_GEMS_012_AYankTakesAVersionOrOnePlatform`, integration `rubygemslocal`.
 
 `DELETE <repo>/api/v1/gems/yank` with `gem_name`, `version` and optional `platform` yanks through the platform's `Yanker`
 ([yank.go](../../../internal/formats/yank.go) [V], Q-GEMS-14), as the management operation of R-API-085 and the screen do:
@@ -578,25 +578,33 @@ Status: **Built** (GEMS-4): [yank.go](../../../internal/formats/rubygems/yank.go
   rubygems.org removes a yanked version from `info` and its file [V-live]. RubyGems has no yank flag in its index, so a client cannot see
   a yanked version at all; a `Gemfile.lock` that pins it fails as against rubygems.org [I]. The file stays stored and its `gems/` URL
   answers whoever may read it, so unyank restores the version.
-- **A platform** named by `platform` yanks the version only when it holds that platform's file alone; a version with files of several
-  platforms answers `422` "Quader yanks a version with all its platforms; run gem yank without --platform, or delete the one file" (H-4237).
-- **A file pushed into a yanked version** is yanked with it: a version is yanked as a whole.
-- **Unyank** is the screen's and R-API-085's: RubyGems 4 has no unyank command [V-doc]. The reason of a yank is the screen's; `gem yank`
-  sends none.
-- The answer is `200` `text/plain` "Successfully deleted gem: <name> (<version>)" [I]; a version the repository does not hold answers
-  `404`.
+- **`platform` yanks that platform's file alone** ([Q-GEMS-12791](#q-gems-12791--gem-yank---platform-yanks-that-platforms-file-alone)),
+  every build for it where the version holds one per Ruby. The other platforms stay listed, and the version is not marked yanked.
+- **A version is yanked when every file of it is.** A file pushed into a yanked version is yanked with it; one pushed beside a yanked
+  platform is listed.
+- **Unyank** is the screen's and R-API-085's, and lists every file of the version again: RubyGems 4 has no unyank command [V-doc]. The
+  reason of a yank is the screen's; `gem yank` sends none and keeps the one a file has.
+- The answer is `200` `text/plain` "Successfully deleted gem: <name> (<version>)" [I], with `-<platform>` after the version where one was
+  named; a version or a platform the repository does not hold answers `404`.
+
+| | `versions`, `info`, specs files | `.rz` | `.gem` | the version's page |
+|---|---|---|---|---|
+| version yanked | no file of it | `404` | served | marked **Yanked**, with the reason |
+| one platform yanked | the other platforms | `404` for that platform | served | **Yanked platforms** names it |
 
 Acceptance criteria:
 
-- Integration (`rubygemslocal`): a yank removes the version from all five documents and keeps the `.gem`; a yank with `--platform` of a
-  one-platform version passes and of a two-platform version answers `422`; an unyank through R-API-085 restores the lines and the MD5.
+- Integration (`rubygemslocal`): a yank removes the version from all five documents and keeps the `.gem`; a yank with `--platform` of
+  a two-platform version removes that platform alone and names it in the audit event; an unyank through R-API-085 restores the lines and
+  the MD5.
+- Unit (`rubygems`): the states of a version whose platforms are yanked one by one, all at once and pushed after.
 
 ### R-GEMS-013 · Deleting, restoring and copying a version
 Priority: **P2** · Covers: PKG-GEMS-008
 
 Status: **Built** (GEMS-5): [delete.go](../../../internal/formats/rubygems/delete.go),
 [copy.go](../../../internal/formats/rubygems/copy.go); unit `TestR_GEMS_013_TheAttestationsGoWithTheirGem`,
-`TestR_STOR_019_ACopyKeepsAHeldGemsAttestations`, the kit's change cases,
+`TestR_STOR_019_ACopyKeepsAHeldGemsAttestations`, `TestR_GEMS_013_ACopyKeepsAYankedPlatform`, the kit's change cases,
 integration `TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove`.
 
 A file or a version is deleted, restored from the trash can and copied or moved as every format's (R-STOR-015, R-STOR-019,
@@ -811,22 +819,42 @@ and the facts of the connection test, the shadowing check, the mirror: [catalogu
 `TestR_GEMS_018_*` of [catalogue_test.go](../../../internal/formats/rubygems/catalogue_test.go) and
 [probe_hint_test.go](../../../internal/formats/rubygems/probe_hint_test.go); the kit's probe and catalogue cases; integration
 [rubygemsremote](../../../test/integration/rubygemsremote/catalogue_test.go); SRF-GEMPLATFORM-1: the platforms and the files of a version,
-unit `TestR_GEMS_018_AVersionsFilesAreNamedByPlatformAndPlannedByName`).
+unit `TestR_GEMS_018_AVersionsFilesAreNamedByPlatformAndPlannedByName`; GAP-61: the test's stage `index`, unit
+`TestR_GEMS_018_TheConnectionTestNamesWhereTheIndexAndTheSearchAre` and, in
+[proxy/upstream](../../../internal/proxy/upstream/probe_rubygems_test.go), `TestR_GEMS_018_TheTestAsksTheIndexHost`).
 
 - **The preset** `rubygems`: "rubygems.org", `https://rubygems.org/`, `extraHosts` `index.rubygems.org` without credential, no terms
   (Q-GEMS-22; R-REPO-062's row), a switched-off repository of the project `upstream` (R-REPO-066).
 - **The connection test** (R-UI-288) shows the address and the policy, DNS, TCP or the proxy, TLS with the certificate, the credential,
   then the format's probe, `GET <url>versions`: the first 64 KiB of the compact index's list of every gem, which rubygems.org serves on its
-  own host too [V-live]. A passing stage Format names where the remote reads the compact index (`indexUrl`, `https://index.rubygems.org/`
-  for rubygems.org, Q-GEMS-17), when the upstream wrote the file (`created`, from its line `created_at`) and where the catalogue searches
-  (`searchUrl`). The format's hint fails it (`ProbeHinter`,
-  [Q-GEMS-49](#q-gems-49--the-connection-test-reads-versions-on-the-source-once)):
+  own host too [V-live]. A passing stage Format names where the catalogue searches (`searchUrl`). The format's hint fails it
+  (`ProbeHinter`, [Q-GEMS-49](#q-gems-49--the-connection-test-reads-versions-on-the-source-once)).
+- **The stage `index`** follows (`ProbeStager`,
+  [Q-GEMS-12790](#q-gems-12790--the-connection-test-asks-the-index-host-in-a-stage-of-its-own)): `versions` where the remote reads the
+  compact index (`indexUrl`, `https://index.rubygems.org/` for rubygems.org, Q-GEMS-17), under the host rule of every fetch and read to its
+  first 64 KiB. It says when the upstream wrote the file (`created`, from its line `created_at`). A source that serves its own index passes
+  the stage on the answer the test has.
+
+```mermaid
+flowchart LR
+  F["format: GET &lt;url&gt;versions"] --> I{"index: on the source's host?"}
+  I -- yes --> P["passes on that answer"]
+  I -- "no, rubygems.org" --> R{"a further host of the repository?"}
+  R -- no --> X["foreign_host_denied, nothing asked"]
+  R -- yes --> G["GET https://index.rubygems.org/versions, 64 KiB"]
+```
+
+  The codes of the two stages:
 
 | Code | When | The words (English) |
 |---|---|---|
 | `rubygems_web_page` | a success, `404` or `410` that is a web page | The address answered with a web page, not as a gem source. A gem source's URL is the one a Gemfile's source line names, such as https://rubygems.org/. |
 | `rubygems_no_compact_index` | another `404` or `410` | The source serves no compact index: versions is not there. Quader reads a gem source's compact index (versions, info/&lt;name&gt;), as Bundler does. |
 | `rubygems_index_unreadable` | another success without the line `---` in its first 4 KiB | The address answered, but not with a compact index's versions, whose line --- stands within its first lines. |
+| `rubygems_index_host_unreadable` | stage `index`: the index host answered, but not with `versions` | The host the remote reads the compact index from answered, but not with one: a proxy or a firewall may answer in its place. The server's note says what came. |
+| `foreign_host_denied` | stage `index`: the repository's further hosts do not name the index host | The remote reads this address on a host this repository may not reach; the server's note names it. Add the host to the repository's further hosts. |
+
+  An index host that does not answer fails the stage with the connection's own reason (`egress_denied`, `name_not_found`, `timeout`, …).
 
 - **The probe** (R-REPO-065) is a `HEAD` of a `.gem`, which downloads the `.gem` alone; its `.rz` is fetched at its first read
   ([Q-GEMS-51](#q-gems-51--a-probe-downloads-the-gem-not-its-rz)).
@@ -854,14 +882,17 @@ flowchart LR
 
 Acceptance criteria:
 
-- Unit (`rubygems`): the hint for a web page, a `404` of `versions` and a file without `---`, rubygems.org's `versions` none; the facts of
-  rubygems.org's `versions` and of a source on a path; the search's pinned gem from the page and from `info`, its pages by cursor, a full
+- Unit (`rubygems`): the hint for a web page, a `404` of `versions` and a file without `---`, rubygems.org's `versions` none; the
+  search's address and the stage `index` of rubygems.org and of a source on a path; the search's pinned gem from the page and from `info`, its pages by cursor, a full
   page, a `404`, a forged cursor; the mirror's names of the include patterns; the platforms of a version with files at content addresses, and
   a plan without the lines of H-4974.
+- Unit (`proxy/upstream`): the stage `index` asks the index host once and passes; a web page, a refused connection and a host that is none
+  of the further hosts each fail it, the last with nothing asked.
 - Kit: the probe and the catalogue's two cases (a source with a search, a search that answers `404`).
 - Integration (`rubygemsremote`): the search over two pages with the full name first and no `info` read; a mirror pass with `include:
   ["rails"]` stores both versions' `.gem` and asks for no other gem; a first push of a name the remote serves `403
-  shadows_remote_package` after one `info` request; the connection test's facts, and a source without a compact index named by its hint.
+  shadows_remote_package` after one `info` request; the connection test asks the source and the index host once each, and a source without a
+  compact index is named by its hint.
 
 ## The virtual class
 
@@ -1085,15 +1116,16 @@ its file name's last part. **Nor does one name a file**: the file's `label` (R-A
 | `gem` | the lead's name, description (where it says more than the summary), homepage, `required_ruby_version` and `required_rubygems_version` (where not `>= 0`), the RubyGems that built it, e-mail |
 | `authors`, `links`, `metadata` | the lead's authors; its `metadata` keys ending in `_uri`, in its order; every other pair |
 | `dependencies` | runtime and development, each with its requirement and, where not every file declares it, the platforms that do |
-| `platforms` | each file, by its platform: the platform, the size, SHA-256 (a detail, R-UI-283), the Ruby it requires and whether its push kept attestations |
+| `platforms` | each file, by its platform: the platform, the size, SHA-256 (a detail, R-UI-283), the Ruby it requires, whether its push kept attestations, and `yanked` where it is yanked beside files that are not |
 
 
 - **New RubyGems repository** offers local, remote and virtual (R-UI-067). The remote's plain path is the key, **Upstream URL**
   (`https://rubygems.org/` in the field; **rubygems.org** as the one-click choice), **Authentication** at None and **Test connection** with
   its stages (R-GEMS-018). The virtual's is the key, **Members** and **Deployment target**. Access is the members and the visibility.
-- **A gem's page** lists its versions newest first, each with its platforms, each platform once however many files it has; **a version's page** shows the summary, the description, the
-  authors, the licenses, the homepage and the `metadata` links (`source_code_uri`, `changelog_uri`), **Requires Ruby**, **Dependencies**
-  (runtime and development), the platform files with **Download**, the marks of a yanked and a held version, and the `gem` and Bundler
+- **A gem's page** lists its versions newest first, each with its platforms, each platform once however many files it has and none that is
+  yanked; **a version's page** shows the summary, the description, the authors, the licenses, the homepage and the `metadata` links
+  (`source_code_uri`, `changelog_uri`), **Requires Ruby**, **Dependencies** (runtime and development), the platform files with **Download**, **Platforms** and, for a platform yanked alone, **Yanked platforms**
+  (its menu then offers **Undo yank** beside **Yank version**), the marks of a yanked and a held version, and the `gem` and Bundler
   lines to install it. The SHA-256 and a signing certificate's fingerprint stand in the details with a copy action (R-UI-283).
 - Where another format offers an upload, a local RubyGems repository offers the upload of a `.gem` (R-GEMS-011) beside its `gem push` line,
   to who may deploy; a virtual one with a deploy target too, whose upload and push go to that target (R-GEMS-021). The push line is read
@@ -1473,6 +1505,8 @@ for a client. The catalogue's PKG-GEMS-004 names a `GET api/v1/api_key.yaml`, wh
 ### Q-GEMS-14 · Yank through the platform's `Yanker`; the version leaves the index
 
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
+**Amended on 2026-12-27** by [Q-GEMS-12791](#q-gems-12791--gem-yank---platform-yanks-that-platforms-file-alone): `--platform` yanks that
+platform's file alone.
 
 Context: the platform's yank keeps a version found and installable for an exact pin ([yank.go](../../../internal/formats/yank.go) [V]);
 RubyGems' index has no flag, and rubygems.org removes a yanked version from `info` and its file [V-live]. `YankChange` names a package and
@@ -1480,7 +1514,7 @@ a version, no file [V].
 
 | Option | For | Against |
 |---|---|---|
-| (a) The `Yanker`; the version leaves the five documents, its file stays for unyank; `--platform` only for a one-platform version (chosen) | The client's meaning; one operation for the screen, the API and `gem yank`; unyank in Quader | A pinned lockfile fails, as against rubygems.org; a platform's single yank is refused (H-4237) |
+| (a) The `Yanker`; the version leaves the five documents, its file stays for unyank; `--platform` only for a one-platform version (chosen) | The client's meaning; one operation for the screen, the API and `gem yank`; unyank in Quader | A pinned lockfile fails, as against rubygems.org; a platform's single yank is refused |
 | (b) Yank as delete | Simple | No unyank; the tombstone's 90 days block a fix |
 | (c) A per-file yank of the format's own | `--platform` honoured | A second yank model beside the platform's |
 
@@ -1816,7 +1850,9 @@ Bastion's shape `text`, which answers the same clients, writes one line `<code>:
 ### Q-GEMS-39 · A copy carries the source's rows; a held version keeps its yank
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-5.
+Built: GEMS-5. **Amended on 2026-12-27** by [Q-GEMS-12791](#q-gems-12791--gem-yank---platform-yanks-that-platforms-file-alone): a file
+copied into a version the target holds yanked is yanked with it; any other keeps the yank it has in the source, so no copy lists a yanked
+file again.
 
 Context: a `.gem`'s rows (the specification's facts, the info line, the publish time) are read from the bytes at the push. A copy moves
 bytes already read; the target may hold the version already, with another platform, and may have yanked it.
@@ -1918,7 +1954,9 @@ served a stored document by `Open`, from its first byte ([types.go](../../../int
 ### Q-GEMS-49 · The connection test reads `versions` on the source once
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-7.
+Built: GEMS-7. **Amended on 2026-12-27** by
+[Q-GEMS-12790](#q-gems-12790--the-connection-test-asks-the-index-host-in-a-stage-of-its-own): a stage `index` asks the index host, and the
+facts `indexUrl` and `created` are that stage's.
 
 Context: the test's stage Format asks `<url><probePath>` on the upstream's host and hands the format the first 64 KiB of the one answer
 (`ProbeHinter`, `ProbeNamer`, [probe.go](../../../internal/proxy/upstream/probe.go) [V]); a fact reads the answer alone
@@ -1927,7 +1965,7 @@ rubygems.org serves `versions` on its own host too, `200 text/plain`, the line `
 
 | Option | For | Against |
 |---|---|---|
-| (a) One `GET <url>versions`: the hint reads the answer; the facts name the compact index's address, the file's `created_at` and the search (chosen) | The contract as it stands; one request; the person sees where the remote reads | The test does not reach `index.rubygems.org` itself (H-4279) |
+| (a) One `GET <url>versions`: the hint reads the answer; the facts name the compact index's address, the file's `created_at` and the search (chosen) | The contract as it stands; one request; the person sees where the remote reads | The test does not reach `index.rubygems.org` itself |
 | (b) The three requests the spec planned: `HEAD` and a ranged `GET` of `versions` on the index host, then the `info` of the first gem with its MD5 | Proves the index host and one info file | A format's stage of several requests and another host is a change of the contract and of the test's engine for one format |
 
 **Choice:** (a). **Applied in the spec:** R-GEMS-018.
@@ -2415,6 +2453,47 @@ reads 8 to 64 [V-doc], and every address read has 8.
 
 **Applied in the spec:** R-GEMS-003, R-GEMS-005, R-GEMS-009, R-GEMS-010, R-GEMS-011.
 
+### Q-GEMS-12790 · The connection test asks the index host in a stage of its own
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-61) — selected from the options below; it stands until the owner
+objects. Built: `ProbeStage` of [probe_hint.go](../../../internal/formats/rubygems/probe_hint.go) over `ProbeRun.Ask`
+([Q-ARCH-33800](../architecture.md#q-arch-33800--a-formats-own-stage-of-the-upstream-test-asks-a-host-beside-the-upstreams)). Tests: unit
+`TestR_GEMS_018_TheTestAsksTheIndexHost`, `TestR_GEMS_018_TheConnectionTestNamesWhereTheIndexAndTheSearchAre`; integration
+`rubygemsremote`.
+
+Context: a remote of rubygems.org reads `versions`, `info` and `names` on `index.rubygems.org` (Q-GEMS-17). The test asked `rubygems.org`
+alone, so it passed where an egress policy, a proxy or the repository's further hosts keep the index host out, and every read of a gem's
+versions then failed.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A stage `index` after Format: `GET versions` on the index host, its first 64 KiB, held to the line `---` (chosen) | Fails for the host a fetch fails for, and for a page a proxy answers in its place; the request, the status and the exchange stand on the screen | One request more for rubygems.org |
+| (b) The same as a `HEAD` | No body | A `200` of a proxy's page passes; the file's time is not known |
+| (c) The probe itself on the index host | One request | The source, which serves the `.gem`s, is no longer tested |
+
+A source that serves its own index is not asked twice: the stage passes on the answer of the stage Format.
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-018; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-024.
+
+### Q-GEMS-12791 · `gem yank --platform` yanks that platform's file alone
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-61) — selected from the options below; it stands until the owner
+objects. Built: `yankOf.change`, `yankable` and `versionYank` of [yank.go](../../../internal/formats/rubygems/yank.go), `copiedYank` of
+[copy.go](../../../internal/formats/rubygems/copy.go), `rubygemsYankedPlatforms` of
+[rubygems-facts.ts](../../../web/src/app/views/packages/rubygems-facts.ts). Tests: unit `TestR_GEMS_012_AYankTakesAVersionOrOnePlatform`,
+`TestR_GEMS_013_ACopyKeepsAYankedPlatform`; integration `rubygemslocal`.
+
+Context: a version with files of several platforms refused `--platform` with `422`. To withdraw one broken build, its team had to yank the
+platforms that work too, or to delete the file, whose checksum then stays taken for 90 days. The yank is stored per file already.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The yank of the files built for the platform; the version is yanked when every file of it is; the screen names the yanked platforms, and **Undo yank** lists every file again (chosen) | What the command asks for; no second model, table or operation of the API | One platform is not listed again alone |
+| (b) (a), with a yank and an unyank per platform in the API and on the page | Each platform apart | An act per file on a page and in the operation of R-API-085, which no other format has, for a rare case |
+| (c) The refusal, as before | Nothing to build | A broken build takes the working ones with it |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-012, R-GEMS-013, R-GEMS-024.
+
 ## What this does not cover
 
 ### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
@@ -2476,12 +2555,6 @@ A yank of a gem's last version shows the window at its worst: the build still na
 for a removed version [V-run, GEMS-11]. A reindex of the virtual (R-REPO-016) runs the build at once. What makes it real: a pipeline that
 pushes and installs through the virtual in consecutive steps.
 
-### H-4237 · A platform's file of a multi-platform version cannot be yanked alone
-
-Component: yank (R-GEMS-012). Subject: a version with files for several platforms, one of them broken. Live once GEMS-4 lands. `gem yank
---platform` answers `422`; the file can be deleted, which keeps its checksum as a tombstone. What makes it real: a native gem whose one
-platform build was pushed broken.
-
 ### H-4238 · A caller with hidden names fetches the whole `versions` on every run
 
 Component: the built index (R-GEMS-020). Subject: a caller to whom a virtual or a remote hides names, and a client of an endpoint that
@@ -2505,13 +2578,6 @@ without the version's line, its MD5 differs, and Bundler asks it on every run (o
 is not installable: its `.gem` is `403`. What makes it real: a rule that refuses one version of a gem every project uses. **Closed on
 2026-12-19** by package GEMS-9: a remote with rules serves the built index, whose line leaves the refused version out and carries the 32
 zeros (R-GEMS-020, Q-GEMS-25).
-
-### H-4279 · The connection test does not reach `index.rubygems.org`
-
-Component: the connection test (R-GEMS-018, Q-GEMS-49). Subject: a remote of rubygems.org. Live since GEMS-7. The test reads `versions` on
-`rubygems.org` and names `https://index.rubygems.org/` as a fact, but asks nothing of that host; the remote reads its compact index there
-(Q-GEMS-17). A test passes where the egress policy or a proxy refuses `index.rubygems.org`, or where the repository's `extraHosts` lost it,
-and every request for `info` and `versions` then fails. What makes it real: an egress policy that lists `rubygems.org` alone.
 
 ### H-4281 · A virtual's `info` can come from another member than its `versions` line
 

@@ -1895,8 +1895,9 @@ func (s *Service) fillFromMetadata(ctx context.Context, sc Scope, a Adapter, for
 }
 
 // platformsOf reads the member `platforms` of a format's metadata: a list of entries each with its `platform` (a gem's files,
-// formats/rubygems.md R-GEMS-024), each platform once, in its order; nil for none. The adapter's entries are its own types, so they are
-// read as their JSON.
+// formats/rubygems.md R-GEMS-024), each platform once, in its order; nil for none. An entry the format marks `yanked`, a gem's file that
+// was yanked beside others, is left out: the version is listed for its other platforms alone. The adapter's
+// entries are its own types, so they are read as their JSON.
 func platformsOf(v any) []string {
 	if v == nil {
 		return nil
@@ -1907,13 +1908,14 @@ func platformsOf(v any) []string {
 	}
 	var entries []struct {
 		Platform string `json:"platform"`
+		Yanked   bool   `json:"yanked"`
 	}
 	if json.Unmarshal(b, &entries) != nil {
 		return nil
 	}
 	var out []string
 	for _, e := range entries {
-		if e.Platform != "" && !slices.Contains(out, e.Platform) {
+		if e.Platform != "" && !e.Yanked && !slices.Contains(out, e.Platform) {
 			out = append(out, e.Platform)
 		}
 	}

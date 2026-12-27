@@ -25,11 +25,11 @@ type Store interface {
 	PutFile(ctx context.Context, tx formats.Tx, f rows.File) error
 	// SetInfoMD5 writes the MD5 of the gem's info as served in tx ("" for a gem none of whose files is listed).
 	SetInfoMD5(ctx context.Context, tx formats.Tx, repoID int64, fold, md5 string) error
-	// SetYank sets the yank of every live file of a version in tx, which holds the gem's lock, and records package.metadata_changed with
-	// the change yank or unyank (R-GEMS-012). changed is false when every file held the yank and the reason already; nothing is recorded
-	// then.
+	// SetYank sets the yank of the live files of a version that c names in tx, which holds the gem's lock, and records
+	// package.metadata_changed with the change yank or unyank (R-GEMS-012). changed is false when each of them held the yank and the reason
+	// already; nothing is recorded then.
 	SetYank(ctx context.Context, tx formats.Tx, c rows.YankChange) (changed bool, err error)
-	// Listed reads the files the repository lists, the live files of unyanked versions that Quader read, with their gems' spellings and MD5s, ordered by
+	// Listed reads the files the repository lists, the live files that are not yanked and that Quader read, with their gems' spellings and MD5s, ordered by
 	// the gem's name in bytes: what versions, names and the specs files are rendered from (R-GEMS-005, R-GEMS-006).
 	Listed(ctx context.Context, repoID int64) ([]rows.Listed, error)
 	// Spec reads a live file with its kept specification; found is false for a file the repository does not hold live, or did not read.

@@ -2525,9 +2525,10 @@ type ProbeKeyFile interface {
 // ProbeStager names the format's own stages of the upstream test after Format and Signature, where the probe's answer alone does not
 // show that a remote of the address works (api-and-ui.md R-UI-288, "then the protocol's own stages"): CRAN's index read whole and
 // counted, then one package file fetched and held to its entry's sum. ProbeStages names them in order, none of them one of the test's
-// own; ProbeStageBytes bounds the probe's body they are handed. ProbeStage runs one stage with a ProbeRun (= catalog.ProbeRun: the
-// probe's answer, the format's settings the form holds (Q-ARCH-1492), what the stage before it carried, and Fetch, a GET of a path below the upstream through the test's client whose
-// request and answer become the stage's own); its ProbeVerdict passes the stage with its facts, fails it with the format's code and
+// own; ProbeStageBytes bounds the probe's body they are handed, 0 for its first 64 KiB however long it is. ProbeStage runs one stage with
+// a ProbeRun (= catalog.ProbeRun: the probe's answer, the format's settings the form holds (Q-ARCH-1492), what the stage before it
+// carried, Fetch, a GET of a path below the upstream, and Ask, a GET of an address on a host beside it that the repository may reach
+// (Q-ARCH-33800), both through the test's client, the request and the answer the stage's own); its ProbeVerdict passes the stage with its facts, fails it with the format's code and
 // sentence, or carries Err, a failed request the test words as it words its own. The verdict's Carry goes to the next stage. Register
 // derives catalog.Entry.Stages, StageBodyBytes and Stage from it (Q-ARCH-1462).
 type ProbeStager interface {
@@ -4037,7 +4038,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ProbeVerifier` | `Verify` | the upstream test's stage Signature: the whole answer judged with the format's settings; `Entry.Verify`, `Entry.VerifyBodyBytes` | R-REPO-024, [Q-ARCH-1335](#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own) |
 | `ProbeSignatureFile` | `SignatureFile` | the detached signature beside the probe's file, which that stage asks and hands the verifier; `Entry.VerifySignatureSuffix` | R-REPO-024, [Q-ARCH-1339](#q-arch-1339--the-stage-signature-reads-a-detached-signature-beside-the-probes-file) |
 | `ProbeKeyFile` | `KeyFile` | the key file beside the probe's file, which that stage asks where the verifier wants it and whose key the verdict may offer for a setting; `Entry.VerifyKeySuffix`, `Entry.VerifyWantsKey` | R-REPO-024, [Q-REPO-678](repositories-and-proxy.md#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key) |
-| `ProbeStager` | `Stages` | the format's own stages of the upstream test after Format and Signature, each with its own requests through the test's client; `Entry.Stages`, `Entry.StageBodyBytes`, `Entry.Stage` | R-UI-288, [Q-ARCH-1462](#q-arch-1462--a-format-adds-stages-of-its-own-to-the-upstream-test-and-a-second-probe-path) |
+| `ProbeStager` | `Stages` | the format's own stages of the upstream test after Format and Signature, each with its own requests through the test's client; `Entry.Stages`, `Entry.StageBodyBytes`, `Entry.Stage` | R-UI-288, [Q-ARCH-1462](#q-arch-1462--a-format-adds-stages-of-its-own-to-the-upstream-test-and-a-second-probe-path), [Q-ARCH-33800](#q-arch-33800--a-formats-own-stage-of-the-upstream-test-asks-a-host-beside-the-upstreams) |
 | `DocumentRowsDropper` | `Rows` | the rows a fill parsed from the metadata documents remote-cache-cleanup removes, dropped in its transaction; with `Descriptor.DocumentRows` | R-STOR-045, [Q-STOR-787](storage.md#q-stor-787--a-formats-hook-drops-the-rows-of-the-documents-the-cache-cleanup-removes), [ADR-551](../decisions.md#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document) |
 | `VersionLister` | `Versions` | the versions a stored document names and the ones a document the upstream deleted took with it, for the mark of a held version the upstream no longer offers | R-REPO-079, [Q-REPO-620](repositories-and-proxy.md#q-repo-620--the-fact-that-the-upstream-no-longer-offers-a-version-is-kept-per-package-and-version), [ADR-684](../decisions.md#adr-684--the-format-contract-gains-the-versions-a-remotes-documents-name) |
 | `StoredDeletion` (of a `VersionLister`) | `StoredDeletion` | what the 404 or 410 of a document the remote had stored took with it, where a 404 of a document never stored says nothing | R-REPO-079, [Q-REPO-661](repositories-and-proxy.md#q-repo-661--a-stored-documents-404-is-asked-of-the-format-apart), [ADR-701](../decisions.md#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
@@ -21475,6 +21476,28 @@ jobs.
 **Applied in the spec:** R-ARCH-001, Q-ARCH-301, Q-ARCH-1070; [storage.md](storage.md) R-STOR-019, R-STOR-023, R-STOR-119, Q-STOR-761,
 Q-STOR-808; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048, Q-REPO-115; [api-and-ui.md](api-and-ui.md) R-API-015,
 R-API-027, R-UI-014.
+
+### Q-ARCH-33800 · A format's own stage of the upstream test asks a host beside the upstream's
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-61) — selected from the options below; it stands until the owner
+objects. Built: `ProbeRun.Ask` and `Entry.StageBodyBytes` 0 of [catalog.go](../../internal/formats/catalog/catalog.go), run by `ask` of
+[probe_own.go](../../internal/proxy/upstream/probe_own.go); the regenerated [contract.txt](../../internal/formats/testdata/contract.txt)
+([ADR-928](../decisions.md#adr-928--a-formats-own-stage-of-the-upstream-test-asks-a-host-beside-the-upstreams)). Tests:
+`TestR_GEMS_018_TheTestAsksTheIndexHost` (`proxy/upstream`), integration `rubygemsremote`.
+
+Context: `Fetch` asks a path below the upstream URL. A remote of rubygems.org reads its index on another host
+([formats/rubygems.md](formats/rubygems.md) Q-GEMS-12790), which no stage could ask. Its probe's answer is 25 MB, more than any
+`ProbeStageBytes` should hold, and its first lines are enough.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Ask(ctx, address)`: a GET through the test's client, its first 64 KiB, held to the host rule of every fetch before anything is sent; `ProbeStageBytes` 0 hands the probe's first 64 KiB on (chosen) | A stage reaches what a fetch of the repository reaches, and nothing else | One more member of the contract |
+| (b) `Fetch` takes an absolute address too | No new member | The bound of 1 GiB and "below the upstream" no longer hold for every call |
+| (c) The engine asks the hosts of the preset | No contract change | The engine does not know which document proves a host |
+
+**Choice:** (a). An addition: `ContractVersion` stays 35. A host the repository may not reach fails the stage with `foreign_host_denied`,
+the code its fetches fail with, and without an exchange. **Applied in the spec:** R-ARCH-008's contract block and table;
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-024.
 
 ### Q-ARCH-20740 · The shared zip reader refuses a member whose headers or data descriptor disagree
 

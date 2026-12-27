@@ -636,6 +636,19 @@ describe('The page of a version (R-UI-111)', () => {
       expect(await menu(r)).toEqual(['Change reason', 'Undo retirement']);
     });
 
+    it('R-GEMS-012 a gem with one platform yanked is not marked yanked, and its menu lists every platform again', async () => {
+      const r = await yanking(true, (fake) => {
+        for (const p of fake.packages) if (p.name === '@team-a/ui') p.format = 'rubygems';
+        const metadata = { kind: 'rubygems-gem', platforms: [{ platform: 'arm64-darwin', yanked: true }, { platform: 'ruby' }] };
+        for (const v of fake.versionList) if (v.name === '@team-a/ui') Object.assign(v, { format: 'rubygems', metadata });
+      }, 'rubygems');
+      expect(r.root.querySelector('[data-testid="yank-banner"]')).toBeNull();
+      expect(await menu(r)).toEqual(['Yank version', 'Undo yank']);
+      [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu-item')].find((b) => text(b) === 'Undo yank')!.click();
+      await settle(r.fixture);
+      expect(r.fake.yankCalls).toEqual(['clear web/npm-local @team-a/ui@1.4.0']);
+    });
+
     it('R-API-085 Yank version opens the dialog, and the banner shows the yank without a reload; Undo yank clears it at once', async () => {
       const r = await yanking();
       expect(r.root.querySelector('[data-testid="yank-banner"]')).toBeNull();

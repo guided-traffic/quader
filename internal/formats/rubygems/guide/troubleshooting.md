@@ -14,7 +14,6 @@ Quader answers a refusal with one line, `<code>: <sentence>`, which gem prints a
 | 413 | `payload_too_large` | The push is larger than the upload limit of the repository | Make the gem smaller; ask an administrator about the limit |
 | 422 | `rubygems_invalid_gem` | The `.gem` could not be read or crosses a bound | Build the gem again with `gem build`; the sentence names the entry and the rule |
 | 422 | `rubygems_invalid_name`, `rubygems_invalid_version`, `rubygems_invalid_platform`, `rubygems_invalid_requirement` | A name, a version, a platform or a dependency's requirement outside RubyGems' rules, or a file name that reads as another gem's | Fix what the sentence names |
-| 422 | `rubygems_yank_platform` | A yank with `--platform` of a version with files of several platforms | Yank without `--platform`, or delete the one file |
 | 429 | `rate_limited` | Too many requests, or too many rejected credentials from your address | Wait for the period of `Retry-After` |
 | 502 | `upstream_error` | The upstream answered with an error or with no gem source, and nothing is cached | Retry later; tell an administrator when it persists |
 | 502 | `upstream_integrity_mismatch` | The upstream sent a `.gem` whose SHA-256 is not the one its line names; nothing was kept | Tell an administrator; do not work around it |

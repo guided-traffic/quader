@@ -17284,6 +17284,26 @@ table for each.
 
 **Spec:** [storage.md](spec/storage.md) R-STOR-019, Q-STOR-21860, Q-STOR-21870; [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-928 · A format's own stage of the upstream test asks a host beside the upstream's
+
+**Status:** Decided by the development agent on 2026-12-27, building package GAP-61
+([Q-ARCH-33800](spec/architecture.md#q-arch-33800--a-formats-own-stage-of-the-upstream-test-asks-a-host-beside-the-upstreams)); it stands
+until the owner objects. An addition: `ContractVersion` stays 36.
+
+**Context.** A stage of a format's own could ask a path below the upstream URL. A remote of rubygems.org reads its index on
+`index.rubygems.org`, so its connection test passed where that host was out of reach.
+
+**Decision.** `ProbeRun` gains `Ask(ctx, address)`: a GET through the test's client that reads the first 64 KiB. The address's host is held
+to the rule of every fetch of the repository before anything is sent; another host fails the stage with `foreign_host_denied`.
+`ProbeStageBytes` 0 hands the stages the probe's first 64 KiB, however long the answer is.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records it. RubyGems alone uses it, for its stage `index`.
+
+**Alternatives considered.** `Fetch` with an absolute address (its bound and its base would no longer hold for every call). The engine asks
+every further host (it does not know which document proves one).
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [formats/rubygems.md](spec/formats/rubygems.md) R-GEMS-018.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17941,10 +17961,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-508 questions on [spec/architecture.md](spec/architecture.md).
+509 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 508 questions</summary>
+<summary>Q-ARCH: 509 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18456,6 +18476,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-26810](spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has) | A worker's jobs ask the one format host the worker has | Decided by the development agent on 2026-12-27 | (A) The host the worker's `mirror-engine` area builds, completed with the shadowing check, the malware and the signature gate; (a) The caller's read through the format's route, on the worker's engine | [ADR-153](#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries) |
 | [Q-ARCH-33160](spec/architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job) | What `api` would have to ask an upstream for becomes its job | Decided by the development agent on 2026-12-27 | (A) The operation becomes its job where it would have to ask; (a) The seam answers one sentinel where it would have to ask, and the files layer hands over on it | — |
 | [Q-ARCH-33440](spec/architecture.md#q-arch-33440--the-formats-fuzz-targets-run-every-night-in-one-job-of-a-fixed-budget-a-share-of-them-a-night) | The formats' fuzz targets run every night in one job of a fixed budget, a share of them a night | Decided by the development agent on 2026-12-27 | (c), the share taken from the date in UTC. | — |
+| [Q-ARCH-33800](spec/architecture.md#q-arch-33800--a-formats-own-stage-of-the-upstream-test-asks-a-host-beside-the-upstreams) | A format's own stage of the upstream test asks a host beside the upstream's | Decided by the development agent on 2026-12-27 | (a) `Ask(ctx, address)`: a GET through the test's client, its first 64 KiB, held to the host rule of every fetch before anything is sent; `ProbeStageBytes` 0 hands the probe's first 64 KiB on | [ADR-928](#adr-928--a-formats-own-stage-of-the-upstream-test-asks-a-host-beside-the-upstreams) |
 
 </details>
 
@@ -20601,10 +20622,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-67 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+69 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 67 questions</summary>
+<summary>Q-GEMS: 69 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20675,6 +20696,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-100](spec/formats/rubygems.md#q-gems-100--a-deploy-through-files-is-decided-on-its-path-before-its-body-is-taken) | A deploy through `/files/` is decided on its path before its body is taken | Decided by the development agent on 2026-12-24 | (a) Decide on the name and the version before the body where the path reads as a gem's, on the coordinate the push decides again | — |
 | [Q-GEMS-2010](spec/formats/rubygems.md#q-gems-2010--a-gem-a-remote-does-not-read-is-the-version-its-path-names) | A `.gem` a remote does not read is the version its path names | Decided by the development agent on 2026-12-26 | (a) Record the version of the path with a row that says it was not read, and list the row in no document Quader writes | — |
 | [Q-GEMS-5800](spec/formats/rubygems.md#q-gems-5800--a-push-stores-a-build-for-one-ruby-at-its-content-address) | A push stores a build for one Ruby at its content address | Decided by the development agent on 2026-12-26 (package SRF-GEMLOCAL-1) | (a) One whose specification says so: a platform, one Ruby pinned, and the lower bound on RubyGems that `gem build --content-addressable` writes; (c) A switch of the repository; (a) One whose specification says so: a platform, one Ruby pinned, and the lower bound on RubyGems that `gem build --content-addressable` writes | — |
+| [Q-GEMS-12790](spec/formats/rubygems.md#q-gems-12790--the-connection-test-asks-the-index-host-in-a-stage-of-its-own) | The connection test asks the index host in a stage of its own | Decided by the development agent on 2026-12-27 | (a) A stage `index` after Format: `GET versions` on the index host, its first 64 KiB, held to the line `---` | — |
+| [Q-GEMS-12791](spec/formats/rubygems.md#q-gems-12791--gem-yank---platform-yanks-that-platforms-file-alone) | `gem yank --platform` yanks that platform's file alone | Decided by the development agent on 2026-12-27 | (a) The yank of the files built for the platform; the version is yanked when every file of it is; the screen names the yanked platforms, and **Undo yank** lists every file again | — |
 
 </details>
 

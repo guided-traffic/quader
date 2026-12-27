@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -15,10 +16,15 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
 )
 
-// A RubyGems version is yanked as a whole, with all its platforms (R-GEMS-012, Q-GEMS-14): its files leave versions, info, names and the
-// specs files, its .rz answers 404, and its .gem files stay stored and served to whoever may read them, so that an unyank restores the
-// version. `gem yank` and the platform's operation of yanked versions (api-and-ui.md R-API-085) are one operation: the rows, the info
-// MD5, the gem's revision and package.metadata_changed, in one transaction.
+// A yank takes a RubyGems version with all its platforms, or the one platform `gem yank --platform` names (R-GEMS-012, Q-GEMS-14,
+// Q-GEMS-12791): the yanked files leave versions, info, names and the specs files, their .rz answers 404, and the .gem files stay stored
+// and served to whoever may read them, so that an unyank restores the version. A version is yanked when every live file of it is.
+// `gem yank` and the platform's operation of yanked versions (api-and-ui.md R-API-085) are one operation: the rows, the info MD5, the
+// gem's revision and package.metadata_changed, in one transaction.
+//
+//	gem yank acme -v 1.0.0                          ─▶ every live file yanked: the version is
+//	gem yank acme -v 1.0.0 --platform x86_64-linux  ─▶ that platform's files alone, every build for it
+//	R-API-085 yank, unyank                          ─▶ every live file, also one yanked alone before
 
 var _ formats.Yanker = (*Format)(nil)
 
@@ -89,17 +95,31 @@ func yankForm(body io.Reader) (url.Values, error) {
 	return form, nil
 }
 
-// yankOf is one yank asked for: the gem's spelling, the version, the platform `gem yank --platform` names ("" for none), the yank to hold
-// afterwards (nil to unyank) and whether a yank of a yanked version keeps its reason, as `gem yank`, which sends none, does.
+// yankOf is one yank asked for: the gem's spelling, the version, the platform `gem yank --platform` names ("" for every one), the yank to
+// hold afterwards (nil to unyank) and whether a file yanked already keeps its reason, as `gem yank`, which sends none, does.
 type yankOf struct {
 	name, version, platform string
 	yank                    *formats.Yank
 	keep                    bool
 }
 
-// yank sets the yank of a version: deploy on the gem's document and the gem's ownership (R-AUTHZ-018), the gem's lock, a version the
-// repository does not hold live answered as missing, a platform that is not the version's only one refused, then the rows, the info MD5
-// and the gem's revision in one transaction. A change that changes nothing writes and records nothing.
+// change is the change of the files the yank names.
+func (y yankOf) change(files []rows.File) rows.YankChange {
+	c := rows.YankChange{Yanked: y.yank != nil, Platform: y.platform}
+	if y.yank != nil {
+		c.Reason = y.yank.Reason
+	}
+	for _, f := range files {
+		if !y.keep || !f.Yanked {
+			c.Files = append(c.Files, f.Platform)
+		}
+	}
+	return c
+}
+
+// yank sets the yank of a version or of one platform of it: deploy on the gem's document and the gem's ownership (R-AUTHZ-018), the gem's
+// lock, a version or platform the repository does not hold live answered as missing, then the rows, the info MD5 and the gem's revision
+// in one transaction. A change that changes nothing writes and records nothing.
 func (f *Format) yank(ctx context.Context, rq *formats.Request, y yankOf) (*formats.Yank, bool, error) {
 	if names.Valid(y.name) != nil {
 		return nil, false, notFound("gem " + y.name)
@@ -121,7 +141,6 @@ func (f *Format) yank(ctx context.Context, rq *formats.Request, y yankOf) (*form
 	if _, err := yankable(ctx, st, nil, repo.ID, fold, y, version); err != nil {
 		return nil, false, err
 	}
-	var held *formats.Yank
 	changed := false
 	err = rq.Host.Write(ctx, rq, func(tx formats.Tx, pw formats.PackageWriter) error {
 		changed = false
@@ -139,19 +158,12 @@ func (f *Format) yank(ctx context.Context, rq *formats.Request, y yankOf) (*form
 		if err != nil {
 			return err
 		}
-		c := rows.YankChange{
-			RepoID: repo.ID, RepoKey: rq.Repo.Name.String(), Fold: fold, Name: y.name, Version: version, Yanked: y.yank != nil,
-			Actor: rq.Subject.ID,
+		c := y.change(files)
+		if len(c.Files) == 0 {
+			return nil
 		}
-		switch {
-		case y.yank != nil && y.keep && files[0].Yanked:
-			c.Reason = files[0].YankReason
-		case y.yank != nil:
-			c.Reason = y.yank.Reason
-		}
-		if c.Yanked {
-			held = &formats.Yank{Reason: c.Reason}
-		}
+		c.RepoID, c.RepoKey, c.Fold, c.Name, c.Version = repo.ID, rq.Repo.Name.String(), fold, y.name, version
+		c.Actor = rq.Subject.ID
 		if changed, err = st.SetYank(ctx, tx, c); err != nil || !changed {
 			return err
 		}
@@ -164,12 +176,11 @@ func (f *Format) yank(ctx context.Context, rq *formats.Request, y yankOf) (*form
 	if err != nil {
 		return nil, false, err
 	}
-	return held, changed, nil
+	return y.yank, changed, nil
 }
 
-// yankable reads the live files of the version a yank names: 404 for a gem the repository holds in no such spelling or a version of no
-// live file, and for a platform the version holds no file of; 422 for a platform beside which the version holds another one, since a
-// version is yanked with all its platforms (H-4237).
+// yankable reads the live files a yank names, the version's or those built for its platform: 404 for a gem the repository holds in no such
+// spelling, a version of no live file and a platform the version holds no file of.
 func yankable(ctx context.Context, st Store, tx formats.Tx, repoID int64, fold string, y yankOf, version string) ([]rows.File, error) {
 	g, found, err := st.Gem(ctx, tx, repoID, fold)
 	switch {
@@ -195,16 +206,9 @@ func yankable(ctx context.Context, st Store, tx formats.Tx, repoID int64, fold s
 		return live, nil
 	}
 	platform := canonicalPlatform(y.platform)
-	holds := false
-	for _, f := range live {
-		holds = holds || canonicalPlatform(builtFor(f)) == platform
-	}
-	switch {
-	case !holds:
+	live = slices.DeleteFunc(live, func(f rows.File) bool { return canonicalPlatform(builtFor(f)) != platform })
+	if len(live) == 0 {
 		return nil, notFound("file of " + y.name + " " + version + " for the platform " + y.platform)
-	case len(live) > 1:
-		return nil, errs.E(errs.Unprocessable, errs.CodeRubyGemsYankPlatform,
-			"Quader yanks a version with all its platforms; run gem yank without --platform, or delete the one file.")
 	}
 	return live, nil
 }
@@ -217,8 +221,7 @@ func canonicalPlatform(p string) string {
 	return gemver.NewPlatform(p).String()
 }
 
-// builtFor is the platform a file was built for: the last part of its file name and, for a content address, its line's key platform. A
-// copy from a remote's cache puts such a file into a local repository.
+// builtFor is the platform a file was built for: the last part of its file name and, for a content address, its line's key platform.
 func builtFor(f rows.File) string {
 	if !names.Address(f.Platform) {
 		return f.Platform
@@ -227,13 +230,17 @@ func builtFor(f rows.File) string {
 	return platformName(f.Platform, l.BuiltFor)
 }
 
-// versionYank is the yank a new file of a version takes: the yank of the version's live files, so that a version stays yanked as a
-// whole (R-GEMS-012).
+// versionYank is the yank a new file of a version takes: that of the version, which is yanked when every live file of it is, so that such a
+// version stays yanked as a whole; a version with one platform yanked beside others takes a new file unyanked (R-GEMS-012).
 func versionYank(files []rows.File, version string) (yanked bool, reason string) {
 	for _, f := range files {
-		if f.Version == version && f.State == rows.StateLive {
-			return f.Yanked, f.YankReason
+		switch {
+		case f.Version != version || f.State != rows.StateLive:
+		case !f.Yanked:
+			return false, ""
+		case !yanked:
+			yanked, reason = true, f.YankReason
 		}
 	}
-	return false, ""
+	return yanked, reason
 }

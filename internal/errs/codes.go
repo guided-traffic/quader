@@ -1328,9 +1328,6 @@ const (
 	// CodeRubyGemsDeployPath: rubygems_deploy_path (Unprocessable), a .gem deployed through /files/ to a path other than its own
 	// (R-GEMS-011).
 	CodeRubyGemsDeployPath = "rubygems_deploy_path"
-	// CodeRubyGemsYankPlatform: rubygems_yank_platform (Unprocessable), a yank of one platform of a version with files of several
-	// (R-GEMS-012).
-	CodeRubyGemsYankPlatform = "rubygems_yank_platform"
 )
 
 // Codes of the pub format's rule libraries (formats/pub.md R-PUB-003, R-PUB-004). The format answers each in pub's own error shape,
@@ -2076,7 +2073,6 @@ var registry = []CodeInfo{
 	{CodeRubyGemsVersionExists, Conflict, "Gem version exists", "The file of this name, version and platform, or the build of this version for this platform and Ruby, is published with other bytes, is in the trash, or was deleted within 90 days with other bytes; or the version equals a published one in RubyGems' order (1.0 and 1.0.0). A published file never changes, since every Gemfile.lock that uses it holds its checksum: publish a new version."},
 	{CodeRubyGemsInvalidPush, Unprocessable, "Invalid gem push", "The push is not one Quader reads: a multipart form without one part gem, or an attestations part that is not a JSON array of at most 16 Sigstore bundles of at most 64 KiB each. Nothing was stored."},
 	{CodeRubyGemsDeployPath, Unprocessable, "Wrong path for the gem", "A .gem deployed through /files/ belongs at the path a push gives it: gems/<name>-<version>[-<platform>].gem, for a build for one Ruby with the beginning of its SHA-256 in place of the platform. The detail names the path. Nothing was stored."},
-	{CodeRubyGemsYankPlatform, Unprocessable, "Yank of one platform", "Quader yanks a version with all its platforms: a yank that names a platform is taken only for a version of that platform alone. Yank without --platform, or delete the one file."},
 	{CodePubInvalidName, Invalid, "Invalid pub package name", "A package name has ASCII letters, digits and _ only, starts with a letter or _, is no reserved word of Dart in any case (async, base, dynamic, extension, factory, get, show, static, sync, typedef and when are allowed, as dart pub allows them) and has at most 64 characters. Nothing was stored."},
 	{CodePubInvalidVersion, Invalid, "Invalid pub version", "A version is MAJOR.MINOR.PATCH, then an optional -pre-release and +build metadata of dot-separated parts of ASCII letters, digits and -, as pub reads it (1.2.3, 2.0.0-dev.3, 1.0.0+2), and at most 128 bytes. Nothing was stored."},
 	{CodePubInvalidConstraint, Invalid, "Invalid pub version constraint", "The version constraint is not one pub reads (any, ^1.2.3, 1.2.3, >=1.0.0 <2.0.0), or is longer than 1,024 bytes. The detail names the part pub does not read."},

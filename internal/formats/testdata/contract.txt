@@ -1489,6 +1489,7 @@ catalog.ProbeOffer: field Facts []ProbeFact
 catalog.ProbeOffer: field Setting string
 catalog.ProbeOffer: field Value string
 catalog.ProbeRun: field Answer ProbeAnswer
+catalog.ProbeRun: field Ask func(context.Context, *neturl.URL) (ProbeAnswer, error)
 catalog.ProbeRun: field Carry any
 catalog.ProbeRun: field Fetch func(context.Context, string, io.Writer) (ProbeAnswer, error)
 catalog.ProbeRun: field Settings json.RawMessage

@@ -620,8 +620,8 @@ type Entry struct {
 	// Stages are the format's own stages of the upstream test, after Format and Signature, where the probe's answer alone does not show
 	// that a remote of the address works (api-and-ui.md R-UI-288; CRAN's index read whole and counted, then one package file fetched and
 	// held to its entry's sum, architecture.md Q-ARCH-1462). Each runs with Stage once the stages before it passed; StageBodyBytes bounds
-	// the probe's body they are handed, beyond the 64 KiB of the stage Format. formats.Register derives them from the remote adapter's
-	// optional formats.ProbeStager. Nil: the test has none.
+	// the probe's body they are handed, beyond the 64 KiB of the stage Format; 0 hands them those 64 KiB, however long the answer is.
+	// formats.Register derives them from the remote adapter's optional formats.ProbeStager. Nil: the test has none.
 	Stages         []string
 	StageBodyBytes int64
 	Stage          func(ctx context.Context, name string, r ProbeRun) ProbeVerdict
@@ -663,8 +663,8 @@ type ProbeAnswer struct {
 }
 
 // ProbeRun is what a format's own stage of the upstream test is handed (Entry.Stages): the probe's answer, its Body up to the entry's
-// StageBodyBytes and Cut beyond; what the format's stage before it handed on (ProbeVerdict.Carry), nil for the first; the settings; and
-// Fetch.
+// StageBodyBytes, or its first 64 KiB and Cut beyond where that is 0; what the format's stage before it handed on (ProbeVerdict.Carry),
+// nil for the first; the settings; Fetch and Ask.
 type ProbeRun struct {
 	Answer ProbeAnswer
 	Carry  any
@@ -676,6 +676,12 @@ type ProbeRun struct {
 	// stage's bytes; the answer keeps its first 64 KiB. The stage names the request and its status, and a failure of the stage shows the
 	// exchange. A request that fails, or whose body is not read to its end, is the error.
 	Fetch func(ctx context.Context, rel string, body io.Writer) (ProbeAnswer, error)
+	// Ask sends GET <u> to an address the remote reads on a host beside its upstream URL's (RubyGems' compact index, formats/rubygems.md
+	// R-GEMS-018, architecture.md Q-ARCH-33800), through the test's client as Fetch does, and reads the first 64 KiB of the answer alone;
+	// Cut says there was more. The host is held to the rule every fetch of the remote keeps (ProbeAnswer.MayReach) before anything is
+	// sent: a host the repository may not reach is the error. The stage names the request and its status, and a failure of the stage shows
+	// the exchange.
+	Ask func(ctx context.Context, u *neturl.URL) (ProbeAnswer, error)
 }
 
 // WebPage reports whether the answer is a page for a browser: its media type is text/html or application/xhtml+xml, or, without a

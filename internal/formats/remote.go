@@ -730,7 +730,7 @@ type ProbeKeyFile interface {
 // Signature), where the probe's answer alone does not show that a remote of the address works (api-and-ui.md R-UI-288, "then the
 // protocol's own stages"; architecture.md Q-ARCH-1462): CRAN's index read whole and counted, then one package file fetched and held to its
 // entry's sum. ProbeStages names them in order, none of them a stage of the test's own; ProbeStageBytes bounds the probe's body they are
-// handed. ProbeStage runs one of them: it reads the run and asks the upstream through the run's Fetch alone, and its verdict passes the
+// handed, 0 for its first 64 KiB. ProbeStage runs one of them: it reads the run and asks the upstream through the run's Fetch and Ask alone, and its verdict passes the
 // stage with its facts or fails it with the format's code and sentence; the verdict's Carry goes to the next stage. Register derives the
 // catalog's Stages, StageBodyBytes and Stage from it.
 type ProbeStager interface {

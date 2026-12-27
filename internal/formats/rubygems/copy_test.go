@@ -3,6 +3,7 @@ package rubygems
 import (
 	"context"
 	"io"
+	"maps"
 	"net/http"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemtest"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
 )
 
 // TestR_STOR_019_ACopyKeepsAHeldGemsAttestations: a copy with overwrite that brings other attestations of a .gem the target holds is
@@ -44,6 +46,68 @@ func TestR_STOR_019_ACopyKeepsAHeldGemsAttestations(t *testing.T) {
 			}
 			if err := copyGem(ctx, t, src, dst, s); codeOf(err) != tc.code {
 				t.Fatalf("the copy answered %v, want %q", err, tc.code)
+			}
+		})
+	}
+}
+
+// TestR_GEMS_013_ACopyKeepsAYankedPlatform: a copy of a version with one platform yanked keeps that yank and its reason and lists the
+// other platform, also where the target holds the version without the yanked file; into a version the target holds yanked, every new file
+// is yanked with it (Q-GEMS-39). Milliseconds; the in-memory twin, two gems of 4 KB.
+func TestR_GEMS_013_ACopyKeepsAYankedPlatform(t *testing.T) {
+	ctx := context.Background()
+	ruby, linux := gemtest.Spec{Name: "acme", Version: "1.0.0"}, gemtest.Spec{Name: "acme", Version: "1.0.0", Platform: "x86_64-linux"}
+	for _, tc := range []struct {
+		name         string
+		held, yanked bool
+		want         map[string]string
+	}{
+		{"into an empty repository", false, false, map[string]string{"ruby": "", "x86_64-linux": "yanked: broken build"}},
+		{"into the version with one file", true, false, map[string]string{"ruby": "", "x86_64-linux": "yanked: broken build"}},
+		{"into a yanked version", true, true, map[string]string{"ruby": "yanked: withdrawn", "x86_64-linux": "yanked: withdrawn"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			o := hostOptions()
+			src, st := formattest.NewHost(New(), o), o.Data.(*twin)
+			o.RepoKey, o.RepoID, o.FirstID = "gems-release", 2, 1<<20
+			dst := formattest.NewHost(New(), o)
+			for _, s := range []gemtest.Spec{ruby, linux} {
+				if err := pushed(s)(src); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.held {
+				if err := pushed(ruby)(dst); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, c := range []rows.YankChange{
+				{RepoID: 1, Files: []string{"x86_64-linux"}, Reason: "broken build"},
+				{RepoID: 2, Files: []string{"ruby"}, Reason: "withdrawn"},
+			} {
+				if c.RepoID == 2 && !tc.yanked {
+					continue
+				}
+				c.Fold, c.Version, c.Yanked = "acme", "1.0.0", true
+				if changed, err := st.SetYank(ctx, nil, c); err != nil || !changed {
+					t.Fatalf("the yank of %q in %d: %v %v", c.Files, c.RepoID, changed, err)
+				}
+			}
+			if err := copyGem(ctx, t, src, dst, ruby); err != nil {
+				t.Fatal(err)
+			}
+			got := map[string]string{}
+			for _, f := range st.files {
+				if f.RepoID != 2 {
+					continue
+				}
+				got[f.Platform] = ""
+				if f.Yanked {
+					got[f.Platform] = "yanked: " + f.YankReason
+				}
+			}
+			if !maps.Equal(got, tc.want) {
+				t.Errorf("the copy holds %q, want %q", got, tc.want)
 			}
 		})
 	}

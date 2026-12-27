@@ -27,8 +27,7 @@ const tokensPage = "user-settings/tokens"
 //
 //	409  rubygems_name_taken (R-GEMS-003), rubygems_version_exists (R-GEMS-010)
 //	422  rubygems_invalid_name, rubygems_invalid_version, rubygems_invalid_requirement, rubygems_invalid_platform,
-//	     rubygems_invalid_gem (R-GEMS-003, R-GEMS-004), rubygems_invalid_push (R-GEMS-009), rubygems_deploy_path (R-GEMS-011),
-//	     rubygems_yank_platform (R-GEMS-012)
+//	     rubygems_invalid_gem (R-GEMS-003, R-GEMS-004), rubygems_invalid_push (R-GEMS-009), rubygems_deploy_path (R-GEMS-011)
 //
 // beside the platform's, whose kind fixes the status in internal/errs.
 func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {

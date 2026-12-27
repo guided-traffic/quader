@@ -87,21 +87,19 @@ func (s stage) fact(name string) string {
 	return ""
 }
 
-// formatStage reads the stage Format of a connection test's stream, whose event done carries the whole result (R-UI-288).
-func formatStage(t *testing.T, a testenv.Answer) stage {
+// testStages reads the stages of a connection test's stream by their names; its event done carries the whole result (R-UI-288).
+func testStages(t *testing.T, a testenv.Answer) map[string]stage {
 	t.Helper()
 	_, done, ok := strings.Cut(string(a.Body), "event: done\ndata: ")
 	var res struct{ Stages []stage }
 	if a.Status != http.StatusOK || !ok || json.Unmarshal([]byte(strings.SplitN(done, "\n", 2)[0]), &res) != nil {
 		t.Fatalf("the connection test: %d %s", a.Status, a.Body)
 	}
+	out := make(map[string]stage, len(res.Stages))
 	for _, s := range res.Stages {
-		if s.Name == "format" {
-			return s
-		}
+		out[s.Name] = s
 	}
-	t.Fatalf("no stage format: %s", a.Body)
-	return stage{}
+	return out
 }
 
 // catalogueCases are the subtests of R-GEMS-018 over the repositories of catalogueRepos. Their gems are published here, after the remote's
@@ -181,23 +179,35 @@ func catalogueCases(t *testing.T, e *tenv, pusher string) {
 		}
 	})
 
-	t.Run("R-GEMS-018 R-UI-288 the connection test reads versions and names where the index and the search are", func(t *testing.T) {
+	t.Run("R-GEMS-018 R-UI-288 the connection test asks the source and the index host", func(t *testing.T) {
 		e := e.at(t)
-		test := func(u string) stage {
-			return formatStage(t, e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/upstream-tests", e.admin, map[string]any{
-				"format": "rubygems", "remote": map[string]any{"url": u},
+		test := func(u string, further ...any) map[string]stage {
+			return testStages(t, e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/upstream-tests", e.admin, map[string]any{
+				"format": "rubygems", "remote": map[string]any{"url": u, "extraHosts": append([]any{}, further...)},
 			}))
 		}
-		before := e.requests(rubygemsstub.KindSourceVersions, "versions")
-		s := test(e.run.URL())
-		if s.State != "passed" || s.fact("indexUrl") != "https://"+e.run.HostPort(rubygemsstub.IndexHost)+"/" ||
-			s.fact("created") != "2027-01-01T00:00:00Z" || s.fact("searchUrl") != e.run.URL()+"api/v1/search.json" {
-			t.Errorf("the source: %+v", s)
+		asked := func() [2]int {
+			return [2]int{e.requests(rubygemsstub.KindSourceVersions, "versions"), e.requests(rubygemsstub.KindVersions, "versions")}
 		}
-		if n := e.requests(rubygemsstub.KindSourceVersions, "versions") - before; n != 1 {
-			t.Errorf("the test asked the source's versions %d times, want once", n)
+		indexURL, before := "https://"+e.run.HostPort(rubygemsstub.IndexHost)+"/", asked()
+		s := test(e.run.URL(), map[string]any{"pattern": rubygemsstub.IndexHost, "sendCredentials": false})
+		if f := s["format"]; f.State != "passed" || f.fact("searchUrl") != e.run.URL()+"api/v1/search.json" {
+			t.Errorf("the source: %+v", f)
 		}
-		if s := test("https://" + e.run.HostPort(rubygemsstub.IndexHost) + "/nothing/"); s.State != "failed" || s.Reason != "rubygems_no_compact_index" {
+		if i := s["index"]; i.State != "passed" || i.fact("indexUrl") != indexURL || i.fact("request") != "GET "+indexURL+"versions" ||
+			i.fact("created") != "2027-01-01T00:00:00Z" {
+			t.Errorf("the index host: %+v", i)
+		}
+		if n := asked(); n != [2]int{before[0] + 1, before[1] + 1} {
+			t.Errorf("versions of the source and the index host were asked %v times after %v, want each once more", n, before)
+		}
+		if s := test(e.run.URL()); s["format"].State != "passed" || s["index"].State != "failed" || s["index"].Reason != "foreign_host_denied" {
+			t.Errorf("an index host that is none of the further hosts: %+v", s)
+		}
+		if n := asked(); n[1] != before[1]+1 {
+			t.Errorf("the index host the repository may not reach was asked")
+		}
+		if s := test(indexURL + "nothing/"); s["format"].Reason != "rubygems_no_compact_index" || s["index"].State != "not_reached" {
 			t.Errorf("an address without a compact index: %+v", s)
 		}
 	})

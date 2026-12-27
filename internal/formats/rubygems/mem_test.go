@@ -152,7 +152,7 @@ func (t *twin) SetYank(_ context.Context, _ formats.Tx, c rows.YankChange) (bool
 	changed := false
 	for i := range t.files {
 		f := &t.files[i]
-		if f.RepoID != c.RepoID || f.Fold != c.Fold || f.Version != c.Version || f.State != rows.StateLive {
+		if f.RepoID != c.RepoID || f.Fold != c.Fold || f.Version != c.Version || f.State != rows.StateLive || !slices.Contains(c.Files, f.Platform) {
 			continue
 		}
 		if f.Yanked != c.Yanked || f.YankReason != c.Reason {

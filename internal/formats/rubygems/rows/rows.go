@@ -65,7 +65,7 @@ type File struct {
 	RemovedAt time.Time
 }
 
-// Listed is a file of a version the repository lists: a live file of an unyanked version that Quader read, with its gem's spelling and info
+// Listed is a file of a version the repository lists: a live file, not yanked, that Quader read, with its gem's spelling and info
 // MD5.
 type Listed struct {
 	Fold, Name, InfoMD5 string
@@ -73,20 +73,23 @@ type Listed struct {
 	Prerelease          bool
 }
 
-// YankChange is a change of a version's yank: every live file of the version takes it. Actor is the principal of the change, RepoKey
-// the repository's qualified name for the audit event.
+// YankChange is a change of the yank of a version's live files: Files names them by the last part of their file names, Platform is the
+// platform the change was asked for, "" for the whole version. Actor is the principal of the change, RepoKey the repository's qualified
+// name; both and Platform go to the audit event.
 type YankChange struct {
 	RepoID     int64
 	RepoKey    string
 	Fold, Name string
 	Version    string
+	Files      []string
+	Platform   string
 	Yanked     bool
 	Reason     string
 	Actor      string
 }
 
 // ViewFile is a live file of a package version as the screens read it (R-GEMS-024): the last part of its file name, the .gem's SHA-256 and size, whether
-// its push kept attestations, the version's yank, the specification's summary and, for a version's page, the kept specification as JSON
+// its push kept attestations, its yank, the specification's summary and, for a version's page, the kept specification as JSON
 // (nil for a list, which reads the summary alone). A file Quader did not read (Unread) says nothing beyond its name, digest and size.
 type ViewFile struct {
 	VersionID    int64
@@ -120,8 +123,8 @@ type ShadowPair struct {
 	Virtual, Remote string
 }
 
-// CopiedFile is a file a copy stores in a target repository: the source's row of the gem's fold, version and platform, with the yank the
-// target's version takes.
+// CopiedFile is a file a copy stores in a target repository: the source's row of the gem's fold, version and platform, with the yank it
+// takes there.
 type CopiedFile struct {
 	FromRepoID, ToRepoID    int64
 	Fold, Version, Platform string

@@ -479,7 +479,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>87 codes</summary>
+<summary>86 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -549,7 +549,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `rubygems_invalid_push` | **Invalid gem push.** The push is not one Quader reads: a multipart form without one part gem, or an attestations part that is not a JSON array of at most 16 Sigstore bundles of at most 64 KiB each. Nothing was stored. |
 | `rubygems_invalid_requirement` | **Invalid gem requirement.** A requirement is one of =, !=, \>, \<, \>=, \<= or ~\> (= when none is given) and a gem version. The detail names the dependency. Nothing was stored. |
 | `rubygems_invalid_version` | **Invalid gem version.** A gem version starts with a digit and has parts of ASCII letters and digits separated by dots, a - read as .pre., as Gem::Version reads it, and at most 128 characters, without blanks. Nothing was stored. |
-| `rubygems_yank_platform` | **Yank of one platform.** Quader yanks a version with all its platforms: a yank that names a platform is taken only for a version of that platform alone. Yank without --platform, or delete the one file. |
 | `signature_invalid` | **Signature invalid.** The posted signature is no OpenPGP signature within the bounds, names no issuer fingerprint, or does not match the content it signs. |
 | `signing_key_mismatch` | **Certificate for another key.** The certificate's public key is not the key of the pending certificate request. |
 | `signing_key_unsupported` | **Unsupported signing key.** The key kind's import rules refuse the key: for an OpenPGP key, it is not an unprotected or passphrase-protected EdDSALegacy (Ed25519) or RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys. |

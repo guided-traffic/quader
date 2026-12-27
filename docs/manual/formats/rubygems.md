@@ -68,8 +68,9 @@ for it.
 ## Create a repository
 
 **New RubyGems repository** asks the class and the key. A remote offers **rubygems.org** with one click, `https://rubygems.org/` in the
-field; **Test connection** shows its stages and says when the address is a gem's web page or a server without a compact index. A virtual
-asks its **Members** and its **Deployment target**, the local repository that takes its pushes.
+field; **Test connection** shows its stages and says when the address is a gem's web page or a server without a compact index. For
+rubygems.org its stage **Index** also asks `index.rubygems.org`, where the remote reads the gems' versions: a firewall or a proxy has to
+let both hosts through. A virtual asks its **Members** and its **Deployment target**, the local repository that takes its pushes.
 
 A local repository's page, and a virtual one's, shows **Upload gem** and the `gem push` line with a copy button to whoever may push there.
 **Upload gem** takes the `.gem` that `gem build` made and runs every check of a push.
@@ -94,6 +95,9 @@ verified artifacts refuses it, whatever its trust anchors: a holder of `vulnerab
 [release it for the repository](../security/signatures.md#repositories-that-serve-only-verified-artifacts).
 
 A yanked version carries **Yanked**; it leaves the index, and a `Gemfile.lock` that pinned it fails as it would against rubygems.org.
+`gem yank <gem> --version <version> --platform <platform>` withdraws one platform's file, a broken build for example: the others stay
+listed, and the version's page names it under **Yanked platforms**. **Undo yank** in the version's menu lists every platform again.
+
 Quader answers a refusal with one line, `<code>: <sentence>`, which `gem` and Bundler print; the guide's **Troubleshooting** lists every
 code.
 

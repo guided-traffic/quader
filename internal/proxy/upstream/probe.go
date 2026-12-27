@@ -164,6 +164,9 @@ const (
 	ReasonResponseTooLarge       = "response_too_large"
 	// ReasonNothingSigned skips the stage Signature of a test that asked the upstream's address, no file it signs (Q-DEB-1321).
 	ReasonNothingSigned = "nothing_signed_asked"
+	// ReasonHostNotAllowed is an address a format's stage asks on a host the repository may not reach (Q-ARCH-33800): the code every fetch
+	// of the remote from there fails with.
+	ReasonHostNotAllowed = errs.CodeForeignHostDenied
 )
 
 // TestSaved tests a saved remote repository in stages: the same client, egress rules, proxy, client certificate, credentials and

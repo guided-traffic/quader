@@ -1,4 +1,4 @@
-import { rubygemsDependencies, rubygemsDescription, rubygemsFacts, rubygemsLinks, rubygemsPlatforms } from './rubygems-facts';
+import { rubygemsDependencies, rubygemsDescription, rubygemsFacts, rubygemsLinks, rubygemsPlatforms, rubygemsYankedPlatforms } from './rubygems-facts';
 import { dependencyNames } from './version-metadata';
 
 /** A version's metadata as the format's view sends it (formats/rubygems.md R-GEMS-024, internal/formats/rubygems/view.go). */
@@ -60,6 +60,19 @@ describe('A gem version shows its dependencies by type, its facts and its links 
     expect(rubygemsPlatforms({ ...metadata, platforms: perRuby })).toEqual(['arm64-darwin', 'ruby', 'x86_64-linux-gnu']);
     // A gem for any Ruby, built by a RubyGems that wrote no version: only the platforms.
     expect(rubygemsFacts({ kind: 'rubygems-gem', gem: { name: 'rack' }, platforms: [{ platform: 'ruby' }] })).toEqual([['Platforms', 'ruby']]);
+  });
+
+  it('R-GEMS-012 names a platform yanked alone apart from those the version is listed for', () => {
+    const [mac, ...rest] = metadata.platforms;
+    const partly = { ...metadata, platforms: [{ ...mac, yanked: true }, ...rest] };
+    expect(rubygemsPlatforms(partly)).toEqual(['ruby', 'x86_64-linux-gnu']);
+    expect(rubygemsFacts(partly).slice(-2)).toEqual([
+      ['Platforms', 'ruby, x86_64-linux-gnu'],
+      ['Yanked platforms', 'arm64-darwin'],
+    ]);
+    // A build for another Ruby pushed after the yank: the platform is listed again.
+    expect(rubygemsYankedPlatforms({ ...partly, platforms: [...partly.platforms, mac] })).toEqual([]);
+    expect(rubygemsYankedPlatforms(metadata)).toEqual([]);
   });
 
   it("R-GEMS-024 links the homepage, then the *_uri keys in rubygems.org's order, each address once, an unsafe one to nowhere", () => {

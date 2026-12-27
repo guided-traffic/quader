@@ -4,7 +4,7 @@ import { DependencyEntry, DependencyGroup, DescriptionBlock, MetadataLink } from
 /*
  * A gem version's facts as its page shows them (formats/rubygems.md R-GEMS-024, R-GEMS-025): the server's metadata of `kind: rubygems-gem`
  * (view.go of the format) read into the block of dependencies grouped by RubyGems' own types, the facts of **Package details** (the Ruby
- * and the RubyGems it requires, the RubyGems that built it, its platforms) and the links (the homepage and the specification's `*_uri`
+ * and the RubyGems it requires, the RubyGems that built it, its platforms and those yanked alone) and the links (the homepage and the specification's `*_uri`
  * keys). A file's SHA-256 is a detail (R-UI-283): it stands with the version's files, never here.
  */
 
@@ -55,19 +55,31 @@ export function rubygemsDescription(m: Record<string, unknown>): DescriptionBloc
     .map((text) => ({ text, verbatim: false }));
 }
 
-/** The platforms of the version's files, in the server's order (by platform); `ruby` is the pure-Ruby gem's. */
-export function rubygemsPlatforms(m: Record<string, unknown>): string[] {
+/** The platforms of the version's files, yanked alone or not, in the server's order (by platform). */
+function platformsWhere(m: Record<string, unknown>, yanked: boolean): string[] {
   if (!isGem(m)) return [];
   const names = list(m['platforms'])
     .map(rec)
+    .filter((p) => (p['yanked'] === true) === yanked)
     .map((p) => str(p['platform']))
     .filter((p) => p !== '');
   return [...new Set(names)];
 }
 
+/** The platforms the version is listed for; `ruby` is the pure-Ruby gem's. */
+export function rubygemsPlatforms(m: Record<string, unknown>): string[] {
+  return platformsWhere(m, false);
+}
+
+/** The platforms whose files are yanked while the version is not (R-GEMS-012, Q-GEMS-12791); none of a version yanked whole. */
+export function rubygemsYankedPlatforms(m: Record<string, unknown>): string[] {
+  const listed = rubygemsPlatforms(m);
+  return platformsWhere(m, true).filter((p) => !listed.includes(p));
+}
+
 /**
  * The facts of **Package details**: the Ruby and the RubyGems the gem requires (absent where it runs on any), the RubyGems that built it,
- * and the platforms of its files; an absent one is left out.
+ * the platforms it is listed for and those yanked alone; an absent one is left out.
  */
 export function rubygemsFacts(m: Record<string, unknown>): [string, string][] {
   if (!isGem(m)) return [];
@@ -77,6 +89,7 @@ export function rubygemsFacts(m: Record<string, unknown>): [string, string][] {
     [$localize`:@@pkg.rubygems.required-rubygems:Requires RubyGems`, str(g['requiredRubyGems'])],
     [$localize`:@@pkg.rubygems.built-with:Built with RubyGems`, str(g['rubygemsVersion'])],
     [$localize`:@@pkg.rubygems.platforms:Platforms`, rubygemsPlatforms(m).join(', ')],
+    [$localize`:@@pkg.rubygems.yanked-platforms:Yanked platforms`, rubygemsYankedPlatforms(m).join(', ')],
   ];
   return entries.filter((e) => e[1] !== '');
 }

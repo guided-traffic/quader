@@ -165,19 +165,22 @@ func (s *Store) SetInfoMD5(ctx context.Context, tx meta.Tx, repoID int64, fold, 
 }
 
 // SetYank implements the port: the files' yank and its reason, and package.metadata_changed with the change yank (with the reason where
-// there is one) or unyank, in tx, which holds the gem's lock.
+// there is one) or unyank and the platform where the change was asked for one, in tx, which holds the gem's lock.
 func (s *Store) SetYank(ctx context.Context, tx meta.Tx, c rows.YankChange) (bool, error) {
 	qs, err := txQueries(tx)
 	if err != nil {
 		return false, err
 	}
 	n, err := qs.RubyGemsSetYank(ctx, q.RubyGemsSetYankParams{
-		Yanked: c.Yanked, YankReason: c.Reason, RepoID: c.RepoID, NameFold: c.Fold, Version: c.Version,
+		Yanked: c.Yanked, YankReason: c.Reason, RepoID: c.RepoID, NameFold: c.Fold, Version: c.Version, Files: c.Files,
 	})
 	if err != nil || n == 0 || s.o.Recorder == nil {
 		return n > 0, err
 	}
 	details := map[string]any{"package": c.Name, "version": c.Version, "change": audit.ChangeUnyank}
+	if c.Platform != "" {
+		details["platform"] = c.Platform
+	}
 	if c.Yanked {
 		details["change"] = audit.ChangeYank
 		if c.Reason != "" {

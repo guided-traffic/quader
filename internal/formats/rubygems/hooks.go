@@ -91,7 +91,7 @@ func (f *Format) commitGem(ctx context.Context, tx formats.Tx, c formats.CommitE
 		Prerelease: in.spec.Version.Prerelease(), Spec: in.specJSON, Attestations: in.attestations != nil, State: rows.StateLive,
 		PublishedAt: at,
 	}
-	// A file of a yanked version is yanked with it: a version is yanked as a whole (R-GEMS-012).
+	// A file pushed into a yanked version is yanked with it (R-GEMS-012).
 	row.Yanked, row.YankReason = versionYank(files, in.version())
 	// The line's created_at is the file's publish time in Quader (R-GEMS-005), read from PostgreSQL after the lock.
 	row.Line = specLine(in.spec, in.full.Platform, in.gem.Checksum(), at)

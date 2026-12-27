@@ -5,11 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemfile"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemtest"
@@ -152,15 +154,17 @@ func TestR_GEMS_009_TheAttestationsOfAPush(t *testing.T) {
 	}
 }
 
-// TestR_GEMS_012_AVersionIsYankedWithAllItsPlatforms holds the yank of gem yank (R-GEMS-012, H-4237): --platform beside another platform
-// of the version is 422, the yank without it takes every platform, a platform pushed into a yanked version is yanked with it, and a
-// version or platform the repository does not hold is 404.
-func TestR_GEMS_012_AVersionIsYankedWithAllItsPlatforms(t *testing.T) {
+// TestR_GEMS_012_AYankTakesAVersionOrOnePlatform holds the yank of gem yank (R-GEMS-012, Q-GEMS-12791): --platform takes that platform's
+// file alone out of the index and leaves the version unyanked, on its page the file marked; a platform pushed beside it is listed; the
+// yank without --platform takes every file; a platform pushed into a version yanked whole is yanked with it; the platform's unyank lists
+// every file again; a version or platform the repository does not hold is 404. Milliseconds, four gems of 4 KB.
+func TestR_GEMS_012_AYankTakesAVersionOrOnePlatform(t *testing.T) {
 	o := hostOptions()
 	st := o.Data.(*twin)
 	h := formattest.NewHost(New(), o)
-	for _, s := range []gemtest.Spec{{Name: "acme", Version: "1.0.0"}, {Name: "acme", Version: "1.0.0", Platform: "x86_64-linux"}} {
-		if err := pushed(s)(h); err != nil {
+	push := func(platform string) {
+		t.Helper()
+		if err := pushed(gemtest.Spec{Name: "acme", Version: "1.0.0", Platform: platform})(h); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -176,20 +180,73 @@ func TestR_GEMS_012_AVersionIsYankedWithAllItsPlatforms(t *testing.T) {
 			t.Fatalf("yank %s = %d %q; want %d %q…", form, r.Code, r.Body.String(), code, body)
 		}
 	}
-	yank("gem_name=acme&version=1.0.0&platform=x86_64-linux", http.StatusUnprocessableEntity, errs.CodeRubyGemsYankPlatform+": ")
+	// state holds the files the index lists, those yanked, and what the version's page says.
+	state := func(when string, listed, yanked []string, whole bool) {
+		t.Helper()
+		var gotListed, gotYanked []string
+		for _, f := range st.files {
+			if f.Yanked {
+				gotYanked = append(gotYanked, f.Platform)
+			}
+		}
+		ls, err := st.Listed(context.Background(), h.Ref().ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range ls {
+			gotListed = append(gotListed, f.Platform)
+		}
+		slices.Sort(gotListed)
+		slices.Sort(gotYanked)
+		if !slices.Equal(gotListed, listed) || !slices.Equal(gotYanked, yanked) {
+			t.Fatalf("%s: listed %q, yanked %q; want %q and %q", when, gotListed, gotYanked, listed, yanked)
+		}
+		var ids []int64
+		for id := range st.versions {
+			ids = append(ids, id)
+		}
+		fs, err := st.ViewFiles(context.Background(), ids, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := describe(fs, formats.ViewDetails)
+		var marked []string
+		for _, p := range d.Metadata[memberPlatforms].([]platformView) {
+			if p.Yanked {
+				marked = append(marked, p.Platform)
+			}
+		}
+		if (d.Yanked != nil) != whole || (!whole && !slices.Equal(marked, yanked)) || (whole && marked != nil) {
+			t.Fatalf("%s: the page says yanked %v and marks %q, want %v and %q", when, d.Yanked != nil, marked, whole, yanked)
+		}
+	}
+	push("")
+	push("x86_64-linux")
 	yank("gem_name=acme&version=1.0.0&platform=arm64-darwin", http.StatusNotFound, "")
 	yank("gem_name=acme&version=2.0.0", http.StatusNotFound, "")
 	yank("gem_name=Acme&version=1.0.0", http.StatusNotFound, "")
+	for range 2 { // the same yank again is the same answer
+		yank("gem_name=acme&version=1.0.0&platform=x86_64-linux", http.StatusOK, "Successfully deleted gem: acme (1.0.0-x86_64-linux)")
+	}
+	state("one platform yanked", []string{"ruby"}, []string{"x86_64-linux"}, false)
+	if info := string(served(t, h, "info/acme")); strings.Contains(info, "x86_64-linux") || !strings.Contains(info, "\n1.0.0 ") {
+		t.Fatalf("info beside a yanked platform: %q", info)
+	}
+	push("arm64-darwin")
+	state("a platform pushed beside it", []string{"arm64-darwin", "ruby"}, []string{"x86_64-linux"}, false)
 	yank("gem_name=acme&version=1.0.0", http.StatusOK, "Successfully deleted gem: acme (1.0.0)")
-	if err := pushed(gemtest.Spec{Name: "acme", Version: "1.0.0", Platform: "arm64-darwin"})(h); err != nil {
-		t.Fatal(err)
-	}
-	for _, f := range st.files {
-		if !f.Yanked {
-			t.Errorf("%s %s %s is not yanked", f.Name, f.Version, f.Platform)
-		}
-	}
+	push("java")
+	all := []string{"arm64-darwin", "java", "ruby", "x86_64-linux"}
+	state("the version yanked", nil, all, true)
 	if r, err := send(h, http.MethodGet, "info/acme", nil); err != nil || r.Code != http.StatusNotFound {
 		t.Fatalf("info of a gem with every version yanked: %v %v", r, err)
 	}
+	rq, err := h.NewRequest(context.Background(), http.MethodDelete, pathYank, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if held, changed, err := New().Yank(context.Background(), rq, formats.YankChange{Package: "acme", Version: "1.0.0"}); held != nil || !changed || err != nil {
+		t.Fatalf("the unyank: %v %v %v", held, changed, err)
+	}
+	state("the version unyanked", all, nil, false)
 }

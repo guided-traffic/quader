@@ -4224,22 +4224,48 @@ async function* composerRemoteForm(page: Page): AsyncGenerator<string> {
   await page.unroute('**/upstream-tests');
 }
 
-/** A passed test of rubygems.org as the server answers it: versions read on rubygems.org, the compact index on index.rubygems.org. */
-const rubygemsPassed = passedTest({
-  asked: 'https://rubygems.org/versions',
-  status: '200 OK',
-  format: {
-    probePath: 'versions',
-    contentType: 'text/plain; charset=utf-8',
+/**
+ * A passed test of rubygems.org as the server answers it: versions read on rubygems.org, then in the stage Index on index.rubygems.org
+ * (formats/rubygems.md Q-GEMS-12790).
+ */
+const rubygemsPassed = ((): TestResult => {
+  const probed = passedTest({
+    asked: 'https://rubygems.org/versions',
+    status: '200 OK',
+    format: { probePath: 'versions', contentType: 'text/plain; charset=utf-8', searchUrl: 'https://rubygems.org/api/v1/search.json' },
+  });
+  const index = stage('index', 87, {
+    request: 'GET https://index.rubygems.org/versions',
+    status: '200 OK',
     indexUrl: 'https://index.rubygems.org/',
     created: '2026-12-01T00:00:04Z',
-    searchUrl: 'https://rubygems.org/api/v1/search.json',
+  });
+  return { ...probed, stages: [...probed.stages, index] };
+})();
+
+/** The same test where a proxy answers index.rubygems.org with a page of its own. */
+const rubygemsIndexBlocked = failedTest(
+  rubygemsPassed,
+  'index',
+  'rubygems_index_host_unreadable',
+  "https://index.rubygems.org/versions answered 403. The remote reads the compact index there, so every read of a gem's versions would fail.",
+  {
+    facts: Object.entries({ request: 'GET https://index.rubygems.org/versions', status: '403 Forbidden', indexUrl: 'https://index.rubygems.org/' }).map(
+      ([name, value]) => ({ name, value }),
+    ),
+    exchange: exchange(
+      'https://index.rubygems.org/versions',
+      403,
+      { 'Content-Type': 'text/html', Via: '1.1 proxy.example-company.com' },
+      '<html><head><title>Blocked</title></head><body>This address is blocked by your organisation.</body></html>',
+    ),
   },
-});
+);
 
 /**
  * A new RubyGems remote (formats/rubygems.md R-GEMS-018): rubygems.org in the field, tested in stages (answered by the route, so
- * rubygems.org is not contacted); then a gem's page typed, whose test answers with the format's hint.
+ * rubygems.org is not contacted), passed and with an index host out of reach; then a gem's page typed, whose test answers with the
+ * format's hint.
  */
 async function* rubygemsRemoteForm(page: Page): AsyncGenerator<string> {
   await chooseProject(page);
@@ -4249,8 +4275,13 @@ async function* rubygemsRemoteForm(page: Page): AsyncGenerator<string> {
   yield 'presets';
   await page.route('**/upstream-tests', (route) => testStream(route, rubygemsPassed));
   await upstream.locator('.test > button').click();
-  await expect(upstream.locator('[data-stage="format"]')).toBeVisible();
+  await expect(upstream.locator('[data-stage="index"]')).toBeVisible();
   yield 'test';
+  await page.unroute('**/upstream-tests');
+  await page.route('**/upstream-tests', (route) => testStream(route, rubygemsIndexBlocked));
+  await pressTest(page, upstream);
+  await expect(upstream.locator('[data-stage="index"] [data-testid="connection-test-reason"]')).toBeVisible();
+  yield 'test-index';
   await page.unroute('**/upstream-tests');
   await page.locator('#f-remote-url').fill('https://rubygems.org/gems/rails/');
   const body = hintTest(
@@ -7568,7 +7599,7 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-conan-deprecated', path: ver(P, conanDeprecated, conanDeprecated.version), kinds: ['plain'], walk: asOpened, de: true },
   { id: 'package-version-conan-unchecked', path: ver(P, conanRecipe, conanRecipe.version), kinds: ['plain'], walk: conanUnchecked, de: true },
   { id: 'trash-conan', path: `${P}/repositories/${conanNativeRepos.local}/trash`, kinds: ['power'], walk: conanTrash, de: true, tables: 'quader-trash-list' },
-  // A gem's version (formats/rubygems.md R-GEMS-024, R-GEMS-025, rubygems.ts): nokogiri of three platforms, its details with its runtime
+  // A gem's version (formats/rubygems.md R-GEMS-024, R-GEMS-025, rubygems.ts): nokogiri of three platforms, one of them yanked alone, its details with its runtime
   // dependencies, one only the pure gem declares and one held here and linked, the Ruby and the RubyGems it requires, its platforms and its
   // links; rails with thirteen dependencies; the team's gem with its development dependencies; the yanked version with its banner.
   // A gem's page (formats/rubygems.md R-GEMS-024): its versions newest first, each with the platforms of its files.

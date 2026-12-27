@@ -7785,3 +7785,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `pypiremote` | assertions on the answers the case of the offline remote reads already | none more | none more | none |
 
 No client and no end-to-end case. With 25 formats nothing grows: the classification is tested once, in section 379.
+
+## 385. What a gem's yank of one platform and the connection test's index host add (GAP-61, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rubygems` | `TestR_GEMS_012_AYankTakesAVersionOrOnePlatform` (in place of the test of the refusal), `TestR_GEMS_013_ACopyKeepsAYankedPlatform` (3 cases), the stage `index` in the test of the facts there was | 0.01 s each | four gems of 4 KB | none measurable |
+| Unit, `internal/proxy/upstream` | `TestR_GEMS_018_TheTestAsksTheIndexHost` (4 cases over loopback stubs) | 0.03 s | answers of at most 70 KB, longer than the 64 KiB read | none measurable |
+| Unit, `internal/packages/view`; `web/` | two rows more in a test there was; the facts and the menu of a version | under 0.01 s; 5 ms each | none | none measurable |
+| Integration, `rubygemslocal` | "yank of one platform", ten requests | 0.1 s | the gems the area holds | the same in the area's shard |
+| Integration, `rubygemsremote` | the connection test's case: one test more | under 0.03 s | none | the same in the area's shard |
+| Renders | one state more on two screens; the seed yanks one platform | about 2 s a pass | none | the same in one leg of `ui-layout` |
+
+No client and no end-to-end case. With 25 formats nothing grows: the yank is RubyGems' own, and a format without a stage asks nothing more.

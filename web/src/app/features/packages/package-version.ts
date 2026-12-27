@@ -13,6 +13,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError, valueOf } from '../../shared/paged-resource';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { PackageVersionView } from '../../views/packages/package-version-view';
+import { rubygemsYankedPlatforms } from '../../views/packages/rubygems-facts';
 import { deprecationActs, yankActs } from './act-words';
 import { DeprecationDialog, DeprecationDialogData } from './deprecation-dialog';
 import { modelDownloads } from './model-downloads';
@@ -86,6 +87,10 @@ import { Notifier } from '../../core/notifier';
                   <button class="menu-item" cdkMenuItem type="button" [disabled]="actBusy()" (cdkMenuItemTriggered)="undoYank()">{{ yankWords().undo }}</button>
                 } @else {
                   <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openYank()">{{ yankWords().set }}</button>
+                  <!-- A gem's platform yanked alone (R-GEMS-012): the version is not yanked, and the act lists every platform again. -->
+                  @if (platformYanked()) {
+                    <button class="menu-item" cdkMenuItem type="button" [disabled]="actBusy()" (cdkMenuItemTriggered)="undoYank()">{{ yankWords().undo }}</button>
+                  }
                 }
               }
             </div>
@@ -165,6 +170,8 @@ export class PackageVersionPage {
   protected readonly deprecated = computed<PackageDeprecation | null>(() => this.detail()?.deprecation ?? null);
   /** The version's yank (R-API-085, Q-UI-2016). */
   protected readonly yanked = computed<PackageYank | null>(() => this.detail()?.yanked ?? null);
+  /** A platform of the version is yanked while the version is not (a gem's, Q-GEMS-12791). */
+  protected readonly platformYanked = computed(() => rubygemsYankedPlatforms(this.detail()?.metadata ?? {}).length > 0);
   /** The format's protocol carries a deprecation Quader sets (npm, NuGet, Ansible Galaxy, Helm, Composer's abandoned, pub's discontinued). */
   protected readonly deprecates = computed(() => ['npm', 'nuget', 'ansible', 'helm', 'composer', 'pub'].includes(this.detail()?.format ?? ''));
   private readonly formats = resource({ loader: () => this.catalog.formats() });

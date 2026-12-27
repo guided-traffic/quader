@@ -1960,7 +1960,7 @@ remain as their owners define them.)
   upstream's date of the commit where the remote recorded one, and with `include=declaredSize` also `declaredSizeBytes`, the size the commit's stored
   listing declares, absent while the listing is not stored ([formats/huggingface.md](formats/huggingface.md) R-HF-014); with
   `include=platforms` also `platforms`, the platform of each entry of the member `platforms` of the format's metadata, a gem's files
-  (`ruby`, `x86_64-linux-gnu`, [formats/rubygems.md](formats/rubygems.md) R-GEMS-024). An entry of
+  (`ruby`, `x86_64-linux-gnu`, one yanked beside others left out, [formats/rubygems.md](formats/rubygems.md) R-GEMS-024). An entry of
   `GET /api/v1/packages` carries `kind`, what its `latestVersion` is, and for a model its `modelPackaging`, from the summary the list
   reads for its description, absent for a format without kinds: a row's command menu offers the clients of the kind (Helm for a chart,
   Q-UI-1250; a model's packaging's, formats/oci.md R-OCI-050). A Hugging Face model's entry

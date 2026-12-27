@@ -171,6 +171,8 @@ type platformView struct {
 	SHA256       string `json:"sha256"`
 	RequiredRuby string `json:"requiredRuby,omitempty"`
 	Attestations bool   `json:"attestations,omitempty"`
+	// Yanked marks a file yanked beside others that are not (R-GEMS-012); the yank of the whole version is the version's own mark.
+	Yanked bool `json:"yanked,omitempty"`
 }
 
 // specFile is a file of a version with its specification read.
@@ -182,9 +184,9 @@ type specFile struct {
 	platform string
 }
 
-// leadOf is the index of the file whose summary, licenses, yank and required Ruby stand for the version: of the files Quader read, or of
-// all where it read none, the pure-Ruby .gem, else the first that is not at a content address, which is built for one Ruby alone, else the
-// first.
+// leadOf is the index of the file whose summary, licenses, reason of a yank and required Ruby stand for the version: of the files Quader
+// read, or of all where it read none, the pure-Ruby .gem, else the first that is not at a content address, which is built for one Ruby
+// alone, else the first.
 func leadOf(fs []rows.ViewFile) int {
 	rank := func(f rows.ViewFile) int {
 		switch {
@@ -211,7 +213,8 @@ func describe(fs []rows.ViewFile, want formats.ViewFields) formats.ViewData {
 	lead := leadOf(fs)
 	l := fs[lead]
 	d := formats.ViewData{Description: l.Summary}
-	if l.Yanked {
+	yanked := !slices.ContainsFunc(fs, func(f rows.ViewFile) bool { return !f.Yanked })
+	if yanked {
 		d.Yanked = &formats.Yank{Reason: l.YankReason}
 	}
 	if !want.Has(formats.ViewDetails) {
@@ -223,7 +226,7 @@ func describe(fs []rows.ViewFile, want formats.ViewFields) formats.ViewData {
 		files[i].read = !f.Unread && json.Unmarshal(f.Spec, &files[i].spec) == nil
 		files[i].platform = platformName(f.Platform, files[i].spec.Platform)
 	}
-	md := map[string]any{memberKind: kindGem, memberPlatforms: platformsOf(files)}
+	md := map[string]any{memberKind: kindGem, memberPlatforms: platformsOf(files, yanked)}
 	if s := files[lead].spec; files[lead].read {
 		d.Licenses = s.Licenses
 		md[memberGem] = gemOf(s)
@@ -304,11 +307,14 @@ func dependenciesOf(files []specFile, lead int) []dependencyView {
 	return out
 }
 
-// platformsOf is the member platforms: every file of the version, by the platform's name.
-func platformsOf(files []specFile) []platformView {
+// platformsOf is the member platforms: every file of the version, by the platform's name; versionYanked says that all of them are yanked.
+func platformsOf(files []specFile, versionYanked bool) []platformView {
 	out := make([]platformView, len(files))
 	for i, f := range files {
-		p := platformView{Platform: f.platform, Size: f.Size, SHA256: hex.EncodeToString(f.SHA256[:]), Attestations: f.Attestations}
+		p := platformView{
+			Platform: f.platform, Size: f.Size, SHA256: hex.EncodeToString(f.SHA256[:]), Attestations: f.Attestations,
+			Yanked: f.Yanked && !versionYanked,
+		}
 		if f.read && !f.spec.RequiredRuby.IsDefault() {
 			p.RequiredRuby = f.spec.RequiredRuby.String()
 		}

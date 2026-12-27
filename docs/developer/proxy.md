@@ -68,7 +68,7 @@ read by the format host, the composition root, the API or the upstream client's 
 | `formats.VersionProber` | the run of a version's download ([formathost/background_download.go](../../internal/formathost/background_download.go), remote-curation.md R-CUR-011) |
 | `formats.IndexReader` | the download queue's read of a level's index ([formathost/background_download.go](../../internal/formathost/background_download.go)) and [api/v1/remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go) |
 | `formats.ProbeHinter` | the upstream test (`Entry.Hint` of [formats.go](../../internal/formats/formats.go), read by the upstream client's probe in [proxy/upstream/probe.go](../../internal/proxy/upstream/probe.go), R-REPO-024) |
-| `formats.ProbeStager` | the upstream test's own stages of a format after Format and Signature (`Entry.Stages`, `Entry.Stage`, run by `own` and `fetch` of [proxy/upstream/probe_own.go](../../internal/proxy/upstream/probe_own.go), architecture.md Q-ARCH-1462) |
+| `formats.ProbeStager` | the upstream test's own stages of a format after Format and Signature (`Entry.Stages`, `Entry.Stage`, run by `own`, `fetch` and `ask` of [proxy/upstream/probe_own.go](../../internal/proxy/upstream/probe_own.go), architecture.md Q-ARCH-1462) |
 
 The URL map (`remote_url_map`) addresses a metadata path as it does an artifact (the non-inlined page of a listing), under the same foreign-host rule.
 `Request.MaxBytes` (a format's `MaxDocumentBytes`, required of every remote format) bounds a metadata document only; the smallest of it, the
@@ -218,9 +218,18 @@ stage before carried, and `Fetch`, a GET below the upstream through the test's c
 one) whose `request` and `status` become the stage's facts and whose answer its exchange; `Fetch` streams the body to the format's writer, keeps its first 64 KiB and ends at 1 GiB
 (`maxStageFetchBytes`). `Facts.ProbeFallbackPath` is asked when the probe path answers `404` or `410`; the fact `probePath` names the
 document that answered. `Settings` are the format's settings of the test's body, so a stage checks with the keys of a form that is not
-saved yet (Q-ARCH-1492). CRAN's `index` and `file`, VS Code extensions' `registry` and `extension` and Hex's `keys` and `names` are the
-stages built ([cran/probe_hint.go](../../internal/formats/cran/probe_hint.go), [vsx/probe_hint.go](../../internal/formats/vsx/probe_hint.go),
-[hex/probe_hint.go](../../internal/formats/hex/probe_hint.go)).
+saved yet (Q-ARCH-1492). CRAN's `index` and `file`, VS Code extensions' `registry` and `extension` and Hex's `keys` and `names` and RubyGems' `index` are
+the stages built ([cran/probe_hint.go](../../internal/formats/cran/probe_hint.go), [vsx/probe_hint.go](../../internal/formats/vsx/probe_hint.go),
+[hex/probe_hint.go](../../internal/formats/hex/probe_hint.go), [rubygems/probe_hint.go](../../internal/formats/rubygems/probe_hint.go)).
+
+What a stage may ask (Q-ARCH-33800):
+
+| | `Fetch` | `Ask` |
+|---|---|---|
+| Address | a path below the upstream URL | an address on any host the repository may reach (`Client.Allowed`: the upstream's or a further host), else `foreign_host_denied` with nothing sent |
+| Read | whole, at most 1 GiB, streamed to the format's writer | the first 64 KiB |
+
+`ProbeStageBytes` 0 hands the stages the probe's first 64 KiB, however long the answer is.
 
 The messages are built from the code and the host, never from the error text of the request, which repeats the URL; addresses pass
 `addressOf` (scheme, host, port and path: a query or user information never leaves the process). A stage's exchange holds the first KiB of

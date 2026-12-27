@@ -57,14 +57,16 @@ UPDATE rubygems_gems
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name_fold = sqlc.arg(name_fold)::text;
 
 -- name: RubyGemsSetYank :execrows
--- Sets the yank and its reason of every live file of a version (R-GEMS-012); a file that holds them already is left as it is.
+-- Sets the yank and its reason of the live files of a version that files names by the last part of their names (R-GEMS-012); a file that
+-- holds them already is left as it is.
 UPDATE rubygems_files
    SET yanked = sqlc.arg(yanked)::boolean, yank_reason = sqlc.arg(yank_reason)::text, changed_at = now()
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name_fold = sqlc.arg(name_fold)::text AND version = sqlc.arg(version)::text
-   AND state = 'live' AND (yanked, yank_reason) IS DISTINCT FROM (sqlc.arg(yanked)::boolean, sqlc.arg(yank_reason)::text);
+   AND platform = ANY(sqlc.arg(files)::text[]) AND state = 'live'
+   AND (yanked, yank_reason) IS DISTINCT FROM (sqlc.arg(yanked)::boolean, sqlc.arg(yank_reason)::text);
 
 -- name: RubyGemsListed :many
--- The files a repository lists, the live files of unyanked versions, with their gems' spellings and info MD5s, by the gem's name in bytes:
+-- The files a repository lists, the live files that are not yanked, with their gems' spellings and info MD5s, by the gem's name in bytes:
 -- versions, names and the specs files (R-GEMS-005, R-GEMS-006). A remote's file Quader did not read is in none of them (R-GEMS-017).
 SELECT g.name_fold, g.name, g.info_md5, f.version, f.platform, f.prerelease
 FROM rubygems_files f

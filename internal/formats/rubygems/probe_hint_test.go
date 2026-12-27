@@ -1,7 +1,10 @@
 package rubygems
 
 import (
+	"context"
+	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -45,32 +48,90 @@ func TestR_GEMS_018_TheHintNamesAGemSourcesURL(t *testing.T) {
 	}
 }
 
-// TestR_GEMS_018_TheConnectionTestNamesWhereTheIndexAndTheSearchAre: the facts of a versions the hint passed name the compact index the
-// remote reads, index.rubygems.org for rubygems.org (Q-GEMS-17) and the source for any other, the time created_at names where it names
-// one, and the search API (R-GEMS-018, Q-GEMS-49). Unit, microseconds.
+// TestR_GEMS_018_TheConnectionTestNamesWhereTheIndexAndTheSearchAre: the stage Format of a versions the hint passed names the search API
+// below the source. The stage index names the compact index the remote reads and the time created_at names, where it names one: for
+// rubygems.org from the versions asked on index.rubygems.org (Q-GEMS-17), for any other source from the answer the test has, with nothing
+// asked. It fails for an answer that is no versions, and hands a request that failed to the test to word (R-GEMS-018, Q-GEMS-49,
+// Q-GEMS-12790). Unit, microseconds.
 func TestR_GEMS_018_TheConnectionTestNamesWhereTheIndexAndTheSearchAre(t *testing.T) {
-	facts := func(address, body string) []string {
+	const own, central = "https://gems.example.com:8443/private/versions", "https://rubygems.org/versions"
+	read := func(address, body string) formats.ProbeAnswer {
+		return formats.ProbeAnswer{Address: address, Status: http.StatusOK, ContentType: "text/plain", Body: []byte(body)}
+	}
+	names := func(facts []formats.ProbeFact) []string {
 		var out []string
-		for _, f := range (remoteAdapter{}).ProbeFacts(formats.ProbeAnswer{Address: address, Status: http.StatusOK, Body: []byte(body)}) {
+		for _, f := range facts {
 			out = append(out, f.Name+"="+f.Value)
 		}
 		return out
 	}
+	for address, want := range map[string][]string{
+		central:                     {"searchUrl=https://rubygems.org/api/v1/search.json"},
+		own:                         {"searchUrl=https://gems.example.com:8443/private/api/v1/search.json"},
+		"https://gems.example.com/": nil,
+	} {
+		if got := names(remoteAdapter{}.ProbeFacts(read(address, "---\n"))); !slices.Equal(got, want) {
+			t.Errorf("%s: facts %q, want %q", address, got, want)
+		}
+	}
+
+	const onIndex = "https://index.rubygems.org/versions"
+	refused := errors.New("refused")
 	cases := []struct {
-		address, body string
-		want          []string
+		name, address, body string
+		index               formats.ProbeAnswer
+		err                 error
+		asked               bool
+		code                string
+		facts               []string
 	}{
-		{"https://rubygems.org/versions", "created_at: 2026-12-01T00:00:04Z\n---\n", []string{
-			"indexUrl=https://index.rubygems.org/", "created=2026-12-01T00:00:04Z", "searchUrl=https://rubygems.org/api/v1/search.json",
-		}},
-		{"https://gems.example.com:8443/private/versions", "created_at: not a time\n---\n", []string{
-			"indexUrl=https://gems.example.com:8443/private/", "searchUrl=https://gems.example.com:8443/private/api/v1/search.json",
-		}},
-		{"https://gems.example.com/", "---\n", nil},
+		{
+			name: "rubygems.org", address: central, body: "created_at: 2026-11-01T00:00:04Z\n---\n", asked: true,
+			index: read(onIndex, "created_at: 2026-12-01T00:00:04Z\n---\n"),
+			facts: []string{"indexUrl=https://index.rubygems.org/", "created=2026-12-01T00:00:04Z"},
+		},
+		{
+			name: "a source with its own index", address: own, body: "created_at: 2026-12-01T00:00:04Z\n---\n",
+			facts: []string{"indexUrl=https://gems.example.com:8443/private/", "created=2026-12-01T00:00:04Z"},
+		},
+		{
+			name: "a created_at that is no time", address: own, body: "created_at: not a time\n---\n",
+			facts: []string{"indexUrl=https://gems.example.com:8443/private/"},
+		},
+		{
+			name: "an index host that refuses", address: central, body: "---\n", asked: true, code: ReasonIndexHostUnreadable,
+			index: formats.ProbeAnswer{Address: onIndex, Status: http.StatusForbidden, Body: []byte("---\n")},
+			facts: []string{"indexUrl=https://index.rubygems.org/"},
+		},
+		{
+			name: "an index host's web page", address: central, body: "---\n", asked: true, code: ReasonIndexHostUnreadable,
+			index: formats.ProbeAnswer{Address: onIndex, Status: http.StatusOK, ContentType: "text/html", Body: []byte("---\n")},
+			facts: []string{"indexUrl=https://index.rubygems.org/"},
+		},
+		{
+			name: "an index host's other file", address: central, body: "---\n", asked: true, code: ReasonIndexHostUnreadable,
+			index: read(onIndex, "ok\n"), facts: []string{"indexUrl=https://index.rubygems.org/"},
+		},
+		{
+			name: "an index host without an answer", address: central, body: "---\n", asked: true, err: refused,
+			facts: []string{"indexUrl=https://index.rubygems.org/"},
+		},
 	}
 	for _, c := range cases {
-		if got := facts(c.address, c.body); !slices.Equal(got, c.want) {
-			t.Errorf("%s: facts %q, want %q", c.address, got, c.want)
+		var asked []string
+		v := remoteAdapter{}.ProbeStage(context.Background(), StageIndex, formats.ProbeRun{
+			Answer: read(c.address, c.body),
+			Ask: func(_ context.Context, u *url.URL) (formats.ProbeAnswer, error) {
+				asked = append(asked, u.String())
+				return c.index, c.err
+			},
+		})
+		if v.Code != c.code || (v.Code != "") != strings.HasPrefix(v.Message, onIndex+" answered ") || !errors.Is(v.Err, c.err) ||
+			!slices.Equal(names(v.Facts), c.facts) {
+			t.Errorf("%s: %+v, want %q, %v and %q", c.name, v, c.code, c.err, c.facts)
+		}
+		if want := []string{onIndex}; c.asked != slices.Equal(asked, want) || len(asked) > 1 {
+			t.Errorf("%s: asked %v", c.name, asked)
 		}
 	}
 }

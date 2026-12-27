@@ -262,7 +262,7 @@ type RubyGemsListedRow struct {
 	Prerelease bool
 }
 
-// The files a repository lists, the live files of unyanked versions, with their gems' spellings and info MD5s, by the gem's name in bytes:
+// The files a repository lists, the live files that are not yanked, with their gems' spellings and info MD5s, by the gem's name in bytes:
 // versions, names and the specs files (R-GEMS-005, R-GEMS-006). A remote's file Quader did not read is in none of them (R-GEMS-017).
 func (q *Queries) RubyGemsListed(ctx context.Context, repoID int64) ([]RubyGemsListedRow, error) {
 	rows, err := q.db.Query(ctx, rubyGemsListed, repoID)
@@ -453,7 +453,8 @@ const rubyGemsSetYank = `-- name: RubyGemsSetYank :execrows
 UPDATE rubygems_files
    SET yanked = $1::boolean, yank_reason = $2::text, changed_at = now()
  WHERE repo_id = $3::bigint AND name_fold = $4::text AND version = $5::text
-   AND state = 'live' AND (yanked, yank_reason) IS DISTINCT FROM ($1::boolean, $2::text)
+   AND platform = ANY($6::text[]) AND state = 'live'
+   AND (yanked, yank_reason) IS DISTINCT FROM ($1::boolean, $2::text)
 `
 
 type RubyGemsSetYankParams struct {
@@ -462,9 +463,11 @@ type RubyGemsSetYankParams struct {
 	RepoID     int64
 	NameFold   string
 	Version    string
+	Files      []string
 }
 
-// Sets the yank and its reason of every live file of a version (R-GEMS-012); a file that holds them already is left as it is.
+// Sets the yank and its reason of the live files of a version that files names by the last part of their names (R-GEMS-012); a file that
+// holds them already is left as it is.
 func (q *Queries) RubyGemsSetYank(ctx context.Context, arg RubyGemsSetYankParams) (int64, error) {
 	result, err := q.db.Exec(ctx, rubyGemsSetYank,
 		arg.Yanked,
@@ -472,6 +475,7 @@ func (q *Queries) RubyGemsSetYank(ctx context.Context, arg RubyGemsSetYankParams
 		arg.RepoID,
 		arg.NameFold,
 		arg.Version,
+		arg.Files,
 	)
 	if err != nil {
 		return 0, err

@@ -406,19 +406,20 @@ func (platformAdapter) Describe(_ context.Context, vs []Version, _ Fields, _ fun
 	type file struct {
 		Platform string `json:"platform"`
 		Size     int64  `json:"size"`
+		Yanked   bool   `json:"yanked,omitempty"`
 	}
 	out := map[int64]Data{}
 	for _, v := range vs {
 		if v.Version != "none" {
-			out[v.ID] = Data{Metadata: map[string]any{"platforms": []file{{"ruby", 1}, {"x86_64-linux-gnu", 2}, {"x86_64-linux-gnu", 3}}}}
+			out[v.ID] = Data{Metadata: map[string]any{"platforms": []file{{"java", 1, true}, {"ruby", 1, false}, {"x86_64-linux-gnu", 2, false}, {"x86_64-linux-gnu", 3, true}}}}
 		}
 	}
 	return out, nil
 }
 
 // TestR_GEMS_024_PlatformsComeFromTheFormatsMetadata: include=platforms reads the platform of each entry of the member `platforms` of the
-// format's metadata, each platform once, in its order, whatever type the format keeps them in; a version without it has none, and a caller who does not ask
-// gets none. Maps, under a millisecond.
+// format's metadata, each platform once, in its order, whatever type the format keeps them in, without an entry marked yanked; a version
+// without the member has none, and a caller who does not ask gets none. Maps, under a millisecond.
 func TestR_GEMS_024_PlatformsComeFromTheFormatsMetadata(t *testing.T) {
 	repo := repoOf("gems", repository.Local)
 	s := &Service{}

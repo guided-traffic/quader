@@ -19573,7 +19573,7 @@ type ConnectionTestStage struct {
 	// Name `address`, `dns`, `tcp`, `tls`, then the protocol's: the language model's `http`, `authentication`, `models`, `tool_call`;
 	// a remote repository's upstream's `http`, `credential`, `format`, and `signature` for a format that verifies its upstream
 	// with keys of its settings (apk, RPM, Debian; Q-ARCH-1335, Q-ARCH-1339, Q-DEB-1321), then the format's own stages (Q-ARCH-1462): CRAN's
-	// `index` and `file`, VS Code extensions' `registry`, `extension` and `signingKey`, Hex's `keys` and `names`.
+	// `index` and `file`, VS Code extensions' `registry`, `extension` and `signingKey`, Hex's `keys` and `names`, RubyGems' `index`.
 	Name string `json:"name"`
 
 	// Offer A value the stage offers for an empty setting of the form tested, absent for none (Q-REPO-678): an RPM remote's stage
@@ -19603,7 +19603,8 @@ type ConnectionTestStage struct {
 	// `cran_index_unreadable`, `cran_file_absent` or `cran_file_mismatch`, VS Code extensions' `vsx_registry_unreadable`,
 	// `vsx_extension_unreadable`, `vsx_rate_limited` or `vsx_upstream_key_untrusted`, Hex's `hex_key_missing`, `hex_key_list_absent`, `hex_key_list_expired`,
 	// `hex_key_list_unverified`, `hex_names_unverified`, `hex_names_not_current`, `hex_names_expired`, `hex_names_unreadable` or
-	// `hex_other_repository`. The formats' hints, of the
+	// `hex_other_repository`, RubyGems' `rubygems_index_host_unreadable`, and `foreign_host_denied` for a file a stage asks on a
+	// host that is neither the upstream's nor one of the repository's further hosts, which is not asked (Q-ARCH-33800). The formats' hints, of the
 	// upstream's stage `format` (ADR-329), whose `detail` is the format's sentence naming the address asked:
 	// `ansible_api_root_expected`, `nuget_service_index_expected`, `nuget_service_index_incomplete`, `npm_registry_expected`,
 	// `oci_registry_expected`, `pypi_simple_index_expected`, `helm_index_expected`, `helm_index_unreadable`, `go_proxy_expected`,
@@ -25863,9 +25864,9 @@ type PackageVersionSummary struct {
 	// formats/oci.md R-OCI-047): a list offers the clients that read it (R-OCI-050); absent for anything that is no model.
 	ModelPackaging *PackageVersionSummaryModelPackaging `json:"modelPackaging,omitempty"`
 
-	// Platforms With `include=platforms` only, the platforms of the version's files, from the format's metadata (the member `platform` of each
-	// entry of the member `platforms` of its details), in its order: a gem's, `ruby` for the pure gem and `x86_64-linux-gnu` for a
-	// native one (formats/rubygems.md R-GEMS-024). Absent for a format without them.
+	// Platforms With `include=platforms` only, the platforms of the version's files, one yanked beside others left out, from the format's
+	// metadata (the member `platform` of each entry of the member `platforms` of its details), in its order: a gem's,
+	// `ruby` for the pure gem and `x86_64-linux-gnu` for a native one (formats/rubygems.md R-GEMS-024). Absent for a format without them.
 	Platforms *[]string `json:"platforms,omitempty"`
 
 	// Prerelease By the format's version rules.

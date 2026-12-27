@@ -224,9 +224,15 @@ func TestR_GEMS_015_ARemoteKeepsAFileUnderTheNameItsUpstreamLists(t *testing.T) 
 	if info := string(served(t, dst, "info/acme")); !strings.Contains(info, l.lines[2]+"\n") {
 		t.Errorf("the local's info %q lacks the line of the address", info)
 	}
-	for platform, code := range map[string]string{"arm64-darwin": errs.CodeRubyGemsYankPlatform, "x86-mswin32": errs.CodeRubyGemsYankPlatform, l.addr: errs.CodeNotFound} {
-		if _, err := yankable(ctx, dst.FormatData(ID).(*twin), nil, 2, "acme", yankOf{name: "acme", version: "1.0", platform: platform}, "1.0"); codeOf(err) != code {
-			t.Errorf("a yank of the platform %s: %v, want %s", platform, err, code)
+	for platform, want := range map[string][]string{"arm64-darwin": {l.addr, "arm64-darwin"}, "x86-mswin32": {"mswin32"}, l.addr: nil} {
+		files, err := yankable(ctx, dst.FormatData(ID).(*twin), nil, 2, "acme", yankOf{name: "acme", version: "1.0", platform: platform}, "1.0")
+		var got []string
+		for _, f := range files {
+			got = append(got, f.Platform)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) || (want == nil) != (codeOf(err) == errs.CodeNotFound) {
+			t.Errorf("a yank of the platform %s names %q, %v; want every build for it, %q", platform, got, err, want)
 		}
 	}
 }

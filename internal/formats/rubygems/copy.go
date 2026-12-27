@@ -70,8 +70,9 @@ type copiedGem struct {
 //   - the package's ownership and, for its first version, the auto claim (storage.md Q-STOR-762); of files that join a version the target
 //     holds the host decides it (Q-STOR-861);
 //   - the version with the first new .gem as its lead, or the files joined to the version the target holds; the source's rows with their
-//     specification, info line and publish time (Q-GEMS-39); the yank of the source for a new version, the target's for one it holds; the
-//     .gem's properties, the gem's info MD5, package.published with the source repository and what the version declares (R-GEMS-025).
+//     specification, info line and publish time (Q-GEMS-39); the yank of the target's version where it is yanked, else each
+//     file's own; the .gem's properties, the gem's info MD5, package.published with the source repository and what the version declares
+//     (R-GEMS-025).
 //
 // A move leaves the source each file's tombstone (OnItemsRemoved, reason move).
 func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.CopyEvent) error {
@@ -122,11 +123,11 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 		// The target holds every file with the same bytes: the same copy again changes nothing.
 		return nil
 	}
-	vid, claim, yanked, reason, err := joinCopied(ctx, e, pkg, fresh, files)
+	vid, claim, err := joinCopied(ctx, e, pkg, fresh)
 	if err != nil {
 		return err
 	}
-	if err := storeCopied(ctx, tx, st, e, pkg, fresh, claim, yanked, reason); err != nil {
+	if err := storeCopied(ctx, tx, st, e, pkg, fresh, files, claim); err != nil {
 		return err
 	}
 	// What the version declares is what its live files declare together, the copied ones with those the target held (R-GEMS-025).
@@ -167,33 +168,41 @@ func copiedGems(ctx context.Context, st Store, tx formats.Tx, e formats.CopyEven
 	return out, nil
 }
 
-// joinCopied links the new files to the version the target holds, which keeps its yank, or creates the version with the first new .gem
-// as its lead after the ownership check (and the auto claim of a first version), which takes the source's yank. It returns the version.
-func joinCopied(ctx context.Context, e formats.CopyEvent, pkg formats.PackageRef, fresh []copiedGem, files []rows.File) (vid formats.VersionID, claim string, yanked bool, reason string, err error) {
+// copiedYank is the yank a copied file takes in the target, which holds files of the gem: that of the target's version where it is yanked,
+// else the one the file has in the source, so that a copy never lists a yanked file again (Q-GEMS-39).
+func copiedYank(files []rows.File, version string, source rows.File) (yanked bool, reason string) {
+	if yanked, reason = versionYank(files, version); yanked {
+		return yanked, reason
+	}
+	return source.Yanked, source.YankReason
+}
+
+// joinCopied links the new files to the version the target holds, or creates the version with the first new .gem as its lead after the
+// ownership check (and the auto claim of a first version). It returns the version.
+func joinCopied(ctx context.Context, e formats.CopyEvent, pkg formats.PackageRef, fresh []copiedGem) (vid formats.VersionID, claim string, err error) {
 	live, err := e.Packages.Versions(ctx, pkg)
 	if err != nil {
-		return 0, "", false, "", err
+		return 0, "", err
 	}
 	if i := slices.IndexFunc(live, func(v formats.VersionRow) bool { return v.Version == e.TargetVersion }); i >= 0 {
 		v := live[i]
 		for j, g := range fresh {
 			if err := e.Packages.LinkItem(ctx, g.item.Target, v.ID, v.LeadItem == 0 && j == 0); err != nil {
-				return 0, "", false, "", err
+				return 0, "", err
 			}
 		}
-		yanked, reason = versionYank(files, e.TargetVersion)
-		return v.ID, "", yanked, reason, nil
+		return v.ID, "", nil
 	}
 	first := len(live) == 0
 	lead := fresh[0].item.Target
 	target := formats.Target{Package: e.TargetPackage, Version: e.TargetVersion, Path: lead.Path, Actions: []formats.Action{formats.ActionDeploy}}
 	if err := e.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
-		return 0, "", false, "", err
+		return 0, "", err
 	}
 	if first {
 		res, err := e.Packages.AutoClaim(ctx, e.TargetPackage)
 		if err != nil {
-			return 0, "", false, "", err
+			return 0, "", err
 		}
 		claim = res.String()
 	}
@@ -201,21 +210,22 @@ func joinCopied(ctx context.Context, e formats.CopyEvent, pkg formats.PackageRef
 		Version: e.TargetVersion, DisplayVersion: e.TargetVersion, LeadItem: &lead, Attributes: e.SourceVersion.Attributes, CreatedBy: e.Actor,
 	})
 	if err != nil {
-		return 0, "", false, "", err
+		return 0, "", err
 	}
 	for _, g := range fresh[1:] {
 		if err := e.Packages.LinkItem(ctx, g.item.Target, id, false); err != nil {
-			return 0, "", false, "", err
+			return 0, "", err
 		}
 	}
-	return id, claim, fresh[0].row.Yanked, fresh[0].row.YankReason, nil
+	return id, claim, nil
 }
 
-// storeCopied writes the target's rows of the new files, their properties, the gem's info MD5, the package's revision and
-// package.published of each file.
-func storeCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, pkg formats.PackageRef, fresh []copiedGem, claim string, yanked bool, reason string) error {
+// storeCopied writes the target's rows of the new files, which join the gem's files the target holds, their properties, the gem's info MD5,
+// the package's revision and package.published of each file.
+func storeCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, pkg formats.PackageRef, fresh []copiedGem, files []rows.File, claim string) error {
 	fold := names.Fold(e.TargetPackage)
 	for _, g := range fresh {
+		yanked, reason := copiedYank(files, e.TargetVersion, g.row)
 		found, err := st.CopyFile(ctx, tx, rows.CopiedFile{
 			FromRepoID: e.Source.ID, ToRepoID: e.Target.ID, Fold: fold, Version: g.row.Version, Platform: g.row.Platform,
 			Yanked: yanked, YankReason: reason,

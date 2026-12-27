@@ -300,8 +300,6 @@ func TestR_GEMS_002_To_R_GEMS_012_R_GEMS_014_AGemSourceOfOneRepository(t *testin
 	t.Run("yank and unyank", func(t *testing.T) {
 		e := e.at(t)
 		status(t, e.yank(e.tokC, "gem_name=zeta&version=0.2.0"), http.StatusForbidden, "forbidden")
-		status(t, e.yank(e.tokA, "gem_name=acme-native&version=2.0.0&platform=x86_64-linux"), http.StatusUnprocessableEntity,
-			"rubygems_yank_platform")
 		status(t, e.yank(e.tokA, "gem_name=zeta&version=7.0.0"), http.StatusNotFound, "not_found")
 		before := string(e.get(e.tokC, "info/zeta").Body)
 		if a := e.yank(e.tokA, "gem_name=zeta&version=0.2.0"); a.Status != http.StatusOK || string(a.Body) != "Successfully deleted gem: zeta (0.2.0)" {
@@ -331,6 +329,39 @@ func TestR_GEMS_002_To_R_GEMS_012_R_GEMS_014_AGemSourceOfOneRepository(t *testin
 		}
 		if a := e.get(e.tokC, "versions"); !bytes.Contains(a.Body, []byte("\nzeta 0.1.0,0.2.0,0.3.0 "+md5sum([]byte(before))+"\n")) {
 			t.Fatalf("versions after the unyank: %q", a.Body)
+		}
+	})
+
+	// Q-GEMS-12791: --platform yanks that platform's file alone; the version's unyank through the platform lists it again.
+	t.Run("yank of one platform", func(t *testing.T) {
+		e := e.at(t)
+		before := string(e.get(e.tokC, "info/acme-native").Body)
+		if a := e.yank(e.tokA, "gem_name=acme-native&version=2.0.0&platform=x86_64-linux"); a.Status != http.StatusOK ||
+			string(a.Body) != "Successfully deleted gem: acme-native (2.0.0-x86_64-linux)" {
+			t.Fatalf("the yank of a platform: %d %q", a.Status, a.Body)
+		}
+		info := e.get(e.tokC, "info/acme-native").Body
+		if a := e.get(e.tokC, "versions"); !bytes.Contains(a.Body, []byte("\nacme-native 2.0.0 "+md5sum(info)+"\n")) ||
+			!bytes.Contains(info, []byte("\n2.0.0 ")) || bytes.Contains(info, []byte("x86_64-linux")) {
+			t.Fatalf("after the yank of a platform: versions %q, info %q", a.Body, info)
+		}
+		lists(t, "specs.4.8.gz after the yank of a platform", inflate(t, e.get(e.tokC, "specs.4.8.gz"), true), []string{"acme-native"}, []string{"x86_64-linux"})
+		status(t, e.get(e.tokC, "quick/Marshal.4.8/acme-native-2.0.0-x86_64-linux.gemspec.rz"), http.StatusNotFound, "not_found")
+		for _, p := range []string{"quick/Marshal.4.8/acme-native-2.0.0.gemspec.rz", "gems/acme-native-2.0.0-x86_64-linux.gem"} {
+			if a := e.get(e.tokC, p); a.Status != http.StatusOK {
+				t.Errorf("%s after the yank of a platform: %d", p, a.Status)
+			}
+		}
+		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'package.metadata_changed' AND repository = $1
+			AND details->>'change' = 'yank' AND details->>'platform' = 'x86_64-linux'`, project+"/"+repo); n != 1 {
+			t.Errorf("%d audit events name the yanked platform, want 1", n)
+		}
+		yank := "/api/v1/projects/" + project + "/repositories/" + repo + "/packages/acme-native/yank?version=2.0.0"
+		if a := e.st.Do(e.r, http.MethodDelete, yank, e.tokA, nil); a.Status != http.StatusNoContent {
+			t.Fatalf("the unyank: %d %s", a.Status, a.Body)
+		}
+		if after := string(e.get(e.tokC, "info/acme-native").Body); after != before {
+			t.Fatalf("info after the unyank:\n got %q\nwant %q", after, before)
 		}
 	})
 

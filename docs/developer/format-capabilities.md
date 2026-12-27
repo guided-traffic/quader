@@ -62,7 +62,7 @@ Settings: `SettingsSchema`, the member of the repository document named after th
 | `ollama` | Ollama, Hugging Face GGUF | `v2/` | yes | – | – | – | yes | – | – | – |
 | `pypi` | PyPI | – | – | yes | – | – | yes | – | – | – |
 | `rpm` | Rocky Linux, AlmaLinux, CentOS Stream, Fedora, EPEL, openSUSE | `repodata/repomd.xml` | – | yes | yes | – | yes | yes | root | – |
-| `rubygems` | rubygems.org | `versions` | – | yes | – | – | yes | yes | – | – |
+| `rubygems` | rubygems.org | `versions` | – | yes | – | index | yes | yes | – | – |
 | `terraform` | Terraform Registry, OpenTofu Registry | `.well-known/terraform.json` | – | – | – | – | yes | – | – | – |
 | `vsx` | Open VSX | `api/-/search?size=1` | – | yes | – | registry, extension, signingKey | yes | yes | – | – |
 
