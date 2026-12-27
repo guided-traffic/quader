@@ -458,10 +458,13 @@ func TestR_REPO_040_AFillWhoseOwnFetchFailedAfterItsSpoolFetchesNoSecondTime(t *
 	}
 }
 
+// The requests come at once and leave the queue one or two at a time, so the last waits for all the fetches before it: with the default
+// proxy.queue_timeout_seconds a slow machine turns that wait into the queue's own 503, which TestFetchSlots tests. The replicas are
+// patient instead, and slotsBound only ends a hung test.
 func TestR_REPO_040_TheUpstreamBoundHoldsWhileEveryCommitIsHeld(t *testing.T) {
 	const n = 20
 	path := func(i int) string { return "pkg/u/-/u-" + strconv.Itoa(i) + ".tgz" }
-	setup := func(t *testing.T, budget int, mutate func(*config.Proxy)) (*proxytest.Upstream, *concurrency, *commitGate, *replica, proxy.Remote) {
+	setup := func(t *testing.T, budget int, mutate ...func(*config.Proxy)) (*proxytest.Upstream, *concurrency, *commitGate, *replica, proxy.Remote) {
 		e := newEnv(t)
 		up := e.upstream()
 		c := &concurrency{}
@@ -470,57 +473,61 @@ func TestR_REPO_040_TheUpstreamBoundHoldsWhileEveryCommitIsHeld(t *testing.T) {
 		}
 		rem := e.remote("bound", up, func(s *repository.RemoteSettings) { s.Limits.MaxConcurrentFetches = budget })
 		g := newCommitGate(t, func(string) bool { return true })
-		r := e.newReplica("a", replicaOpts{items: g.items(), proxy: mutate})
+		r := e.newReplica("a", replicaOpts{items: g.items(), proxy: func(p *config.Proxy) {
+			patient(p)
+			for _, m := range mutate {
+				m(p)
+			}
+		}})
 		return up, c, g, r, rem
 	}
-	// run sends the requests and returns the channel their statuses arrive on.
-	run := func(r *replica, rem proxy.Remote) chan int {
-		out := make(chan int, n)
+	// run sends the requests and returns the channel their answers arrive on.
+	run := func(r *replica, rem proxy.Remote) chan served {
+		out := make(chan served, n)
 		for i := range n {
-			go func() { out <- r.artifact(rem, path(i)).status }()
+			go func() { out <- r.artifact(rem, path(i)) }()
 		}
 		return out
 	}
+	// allServed wants 200 for every request once the commits are let go.
+	allServed := func(t *testing.T, out chan served) {
+		t.Helper()
+		hung := time.After(slotsBound)
+		for i := range n {
+			select {
+			case s := <-out:
+				if s.status != 200 {
+					t.Fatalf("status %d: %s (%v)", s.status, s.body, s.err)
+				}
+			case <-hung:
+				t.Fatalf("%d of %d requests were not answered after the commits were let go", n-i, n)
+			}
+		}
+	}
 
 	t.Run("a budget of 2 serves all 20 from the upstream with at most 2 open", func(t *testing.T) {
-		up, c, g, r, rem := setup(t, 2, nil)
+		up, c, g, r, rem := setup(t, 2)
 		out := run(r, rem)
-		waitFor(t, "the upstream to serve all 20 tarballs while every commit is held", 20*time.Second, func() bool { return up.Total() == n })
+		waitFor(t, "the upstream to serve all 20 tarballs while every commit is held", slotsBound, func() bool { return up.Total() == n })
 		if p := c.peak.Load(); p > 2 || p < 2 {
 			t.Fatalf("the upstream held %d connections open at most, want the budget of 2", p)
 		}
 		g.let()
-		for range n {
-			select {
-			case s := <-out:
-				if s != 200 {
-					t.Fatalf("status %d", s)
-				}
-			case <-time.After(30 * time.Second):
-				t.Fatal("a request was not answered after the commits were let go")
-			}
-		}
+		allServed(t, out)
 	})
 
 	t.Run("a replica limit of 3 holds the fourth fetch until a commit is let go", func(t *testing.T) {
 		up, _, g, r, rem := setup(t, 2, func(p *config.Proxy) { p.MaxConcurrentFetches = 3 })
 		out := run(r, rem)
-		waitFor(t, "the upstream to serve 3 tarballs", 10*time.Second, func() bool { return up.Total() == 3 })
-		time.Sleep(time.Second)
+		// A quarter of the limit is one fetch at the upstream at a time (Q-REPO-496). At its commit a fetch has given that share back,
+		// so with 3 commits held only the replica's limit keeps the fourth waiting.
+		waitFor(t, "3 commits to be held", slotsBound, func() bool { return g.count() >= 3 })
+		time.Sleep(time.Second) // the time in which a fourth fetch would be seen
 		if got := up.Total(); got != 3 {
 			t.Fatalf("the upstream served %d tarballs while 3 commits are held, the replica's limit is 3", got)
 		}
 		g.let()
-		for range n {
-			select {
-			case s := <-out:
-				if s != 200 {
-					t.Fatalf("status %d", s)
-				}
-			case <-time.After(30 * time.Second):
-				t.Fatal("a request was not answered after the commits were let go")
-			}
-		}
+		allServed(t, out)
 	})
 }
 

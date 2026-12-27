@@ -93,8 +93,8 @@ type concurrency struct {
 	deadline  time.Time
 }
 
-// slotsBound is the upper bound of every wait of TestFetchSlots: it only ends a hung test. The replicas' queue timeout and the
-// upstream's read timeout of the test are longer, so that neither ends a request the test still waits for.
+// slotsBound is the upper bound of every wait of a test that queues fetches for a slot: it only ends a hung test. The replicas' queue
+// timeout and the upstream's read timeout of the test are longer, so that neither ends a request the test still waits for.
 const slotsBound = 60 * time.Second
 
 // expect makes the requests that enter from now on wait until n of them are in the upstream at once; 0 lets them through.
@@ -169,7 +169,7 @@ func (g *gate) route() proxytest.Route {
 // patientRead is the upstream's read timeout of the remotes of TestFetchSlots, longer than slotsBound.
 var patientRead = 2 * int(slotsBound/time.Millisecond)
 
-// patient is the replicas' queue timeout of TestFetchSlots, longer than slotsBound.
+// patient is the replicas' queue timeout of a test whose queued fetches are all to be served, longer than slotsBound.
 func patient(p *config.Proxy) { p.QueueTimeoutSeconds = 2 * int(slotsBound/time.Second) }
 
 // TestFetchSlots is R-REPO-040: the budget of limits.maxConcurrentFetches is shared out
