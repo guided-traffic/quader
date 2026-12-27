@@ -7594,3 +7594,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | End to end, `backup` | five refused writes, in parallel, in the Job `blob-check` that is there | 0.5 s with the same CLI against the same store on the development machine; not measured in the Job | none: each write is refused | about a second in the nightly's leg [I] |
 
 No new set and no new Job. With 25 formats nothing grows: the store's roles are the platform's.
+
+## 373. What the nightly fuzzing of the formats' readers adds (GAP-65, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V]; the job itself is derived [I] until its first run.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Nightly, the job `fuzz-formats` | 15 of 117 fuzz targets a night, each about 40 s with 8 workers | 12.0 min with an empty build cache [V], and about 3 min of checkout, Go and modules [I]: about 15 runner minutes on `self-hosted` | generated | nothing on a push; no lane of the nightly |
+| Unit, `internal/tools/fuzzrotation` | five tests: the targets found, the round, the budget, a run that stands still, every format found | under 0.1 s, 1 s with the start of the binary | seven files of a few lines | the same in the job `unit` |
+| Unit, `internal/tools/ciworkflows` | `TestR_ARCH_028_TheFormatsReadersAreFuzzedInOneJobOfAFixedTime` | one dry run of `make`, under 1 s | the workflow file | the same in the job `unit` |
+
+With 25 formats, and with 50, the night costs the same: a format adds about four targets, which lengthen the round of eight nights by a
+quarter of a night.

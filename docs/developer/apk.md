@@ -333,5 +333,4 @@ go test ./internal/formats/apk/adb -run '^$' -fuzz '^FuzzR_APK_004_ReadPackage$'
 ```
 
 Without `-fuzzminimizetime` go test spends up to a minute shrinking each new input of the 4,751-byte seed and reports 0 executions a
-second meanwhile. No nightly job runs them: a job per format would grow with the number of formats
-([H-4154](../spec/formats/alpine.md#h-4154--no-nightly-run-fuzzes-apks-readers)).
+second meanwhile. The nightly job `fuzz-formats` runs them in its rotation ([formats.md](formats.md#fuzzing)).

@@ -1159,7 +1159,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
-| Unit and kit | the readers and writers, the version order, the key checks, the snippets, the adapter, the scheme, an endpoint's cut; the kit's checks; the fuzz targets' seeds (H-4154) | two real packages (1,268 and 4,751 bytes), goldens of apk-tools of at most 4 KiB each, keys of 2,048 bits generated once per test binary | about 6 |
+| Unit and kit | the readers and writers, the version order, the key checks, the snippets, the adapter, the scheme, an endpoint's cut; the kit's checks; the fuzz targets' seeds | two real packages (1,268 and 4,751 bytes), goldens of apk-tools of at most 4 KiB each, keys of 2,048 bits generated once per test binary | about 6 |
 | Integration `apklocal` | R-APK-006, R-APK-009, R-APK-011, R-APK-013, R-APK-014, R-APK-023, R-APK-025 | packages of about 575 bytes built in the test and Alpine's 1,268-byte `libjpeg-9f-r0.apk` | about 23 [V], of which the cut's subtest 4, a full directory 4 |
 | Integration `apkremote` | R-APK-015 to R-APK-017 | the counting stub `test/apkstub`: two directories, four packages, indexes signed with a test key | about 8 |
 | Integration `apkvirtual` | R-APK-018, R-APK-019, R-APK-025 | the same stub, three `apktest` packages, two imported keys of 2,048 bits | about 10 [V] |
@@ -2762,14 +2762,6 @@ real: a fleet of routers whose packages nobody checks elsewhere.
 Component: key rotation (R-APK-012). Subject: clients that never installed the next key's file. Live with APK-3. The key list shows since
 when a next key exists, nothing more. What makes it real: a promotion while clients still hold only the old file; on Alpine 3.22 they go
 on silently without the repository (H-4024).
-
-### H-4154 · No nightly run fuzzes apk's readers
-
-Component: the tests (R-APK-026). Subject: the readers of untrusted packages and indexes, `FuzzR_APK_003_Read` (apkfile),
-`FuzzR_APK_004_ReadPackage` and `FuzzR_APK_008_ReadIndex` (adb), `FuzzR_APK_007_Read` (apkindex). Live with APK-10. Their seeds run in every
-`go test`; a run that searches for new inputs happens only by hand ([apk.md](../../developer/apk.md#tests)). The nightly fuzzes only the
-stored format's readers (`fuzz-stored-format`), and a nightly job per format would grow with the number of formats. What makes it real: a
-crafted package or index that passes a bound of R-APK-003, R-APK-004 or R-APK-007 and that only a fuzz run finds.
 
 ### H-4024 · apk 2.14 ignores an untrusted repository with a warning and exit 0
 

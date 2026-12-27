@@ -20,7 +20,8 @@
 # drill, the drain and the kill -9 of a backup and a restore, the revocation journal across a restore); job e2e-edge runs the set edge (R-HA-039's large and
 # long transfers and R-HA-038 through the Ingress and through an HTTPRoute, E5.5); job e2e-alerts runs the set alerts (the alerts of R-HA-045 in their
 # R-HA-052 scenarios and "Maintenance stays quiet", E5.5; GitHub-hosted). Job fuzz-stored-format fuzzes the readers of the stored
-# format of an encrypted connection, five targets for five minutes each (storage.md R-STOR-091), on a self-hosted runner beside the lanes.
+# format of an encrypted connection, five targets for five minutes each (storage.md R-STOR-091), on a self-hosted runner beside the lanes. Job
+# fuzz-formats fuzzes the readers of every format, 15 targets a night in rotation within 12 minutes (Q-ARCH-33440), on such a runner too.
 # Job ui-layout renders every screen of the UI layout checks in six parts on self-hosted runners beside the lanes; a push renders
 # only each format's budget of screens and the whole of the formats it changed (Q-ARCH-1096).
 # The perf jobs start after every kind leg of this workflow has finished, so they measure on the large VM without this workflow's
@@ -512,6 +513,64 @@ jobs:
         with:
           name: fuzz-stored-format
           path: internal/blob/blobcrypt/testdata/fuzz/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The readers of every format's packages, indexes and names, and the OpenPGP and signature readers behind them: the day's 15 of
+  # their fuzz targets share 12 minutes, builds included, and the next night takes the next 15 (make fuzz-formats, Q-ARCH-33440). The
+  # cost is the same with any number of formats: a new one lengthens the round, eight nights with 117 targets. About 15 minutes of one
+  # self-hosted runner, beside the lanes (it starts no cluster). A crash fails the job, the other targets still run, and its input is
+  # uploaded beside the seeds of the repository.
+  fuzz-formats:
+    name: fuzz the formats' readers (a share of them every night)
+    if: ${{ !inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',fuzz-formats,') }}
+    runs-on: self-hosted
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Select the leg (the sets of a dispatch; on the schedule, a recent full run)
+        id: leg
+        uses: ./.github/actions/select-leg
+        with:
+          leg: fuzz-formats
+          job: fuzz-formats
+          sets: ${{ inputs.sets }}
+          token: ${{ github.token }}
+
+      - name: Set up Go
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Download the Go modules of go.sum
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 10
+        uses: ./.github/actions/go-modules
+
+      - name: Install build tools
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 9
+        uses: ./.github/actions/build-tools
+
+      - name: make fuzz-formats
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 20
+        run: make fuzz-formats FORMATS_FUZZ_BUDGET=12m
+
+      - name: Upload the failing input
+        if: failure() && steps.leg.outputs.run == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-formats
+          path: internal/**/testdata/fuzz/
           if-no-files-found: ignore
           retention-days: 14
 

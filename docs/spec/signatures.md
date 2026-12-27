@@ -847,7 +847,8 @@ Acceptance criteria:
   attribute are refused within the bounds without a panic and with the heap within 64 MiB of its baseline. Built: the refusals; the heap
   bound is not asserted by a test (H-1166).
 - Fuzz (since Q-SIG-216, the readers that are code of this repository; their seeds run as unit tests, 0.04 s and 0.02 s in the unit job's
-  mode; 30 minutes each in the closing run's `fuzz nuget` legs): `FuzzSignatureP7s` (`internal/signatures/scheme/nugetcms`)
+  mode; 30 minutes each in the closing run's `fuzz nuget` legs, and nightly in the rotation of
+  [Q-ARCH-33440](architecture.md#q-arch-33440--the-formats-fuzz-targets-run-every-night-in-one-job-of-a-fixed-budget-a-share-of-them-a-night)): `FuzzSignatureP7s` (`internal/signatures/scheme/nugetcms`)
   reads any bytes as a `.signature.p7s` and runs every step of a check on each part it finds, asserting no panic and that each step refuses
   with a closed refusal or stays within the bounds: at most 2 × `max_chain` certificates of at most 16 KiB each, one primary signer,
   16 countersignatures, 4 timestamps a signer, a chain of at most `max_chain`, content no longer than the object; seeded with the real

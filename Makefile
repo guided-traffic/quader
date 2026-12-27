@@ -1736,3 +1736,18 @@ fuzz-stored-format: ## Fuzz every reader of the stored format (STORED_FORMAT_FUZ
 	  go test ./internal/blob/blobcrypt -run '^$$' -fuzz "^$$fz\$$" -fuzztime $(STORED_FORMAT_FUZZTIME) -fuzzminimizetime $(FUZZMINIMIZETIME); \
 	done
 # <<< fuzz-stored-format
+
+# >>> fuzz-formats
+# The fuzz targets of every format's readers, and of the OpenPGP and signature readers the formats hand their bytes to, in rotation
+# within one budget (internal/tools/fuzzrotation, Q-ARCH-33440). Their seeds run in every go test; the nightly job fuzz-formats of
+# performance.yml runs a day's share: a new format lengthens the round of days and not the night. A new input is shrunk for 100 ms and
+# not for FUZZMINIMIZETIME: a turn of 40 s spent on shrinking tries a twentieth of the inputs. Edit only between the markers.
+FORMATS_FUZZ_DIRS ?= internal/formats internal/openpgp internal/signatures
+FORMATS_FUZZ_BUDGET ?= 12m
+FORMATS_FUZZ_TARGETS ?= 15
+FORMATS_FUZZ_DAY ?= $(shell date -u +%F)
+
+.PHONY: fuzz-formats
+fuzz-formats: ## Fuzz the day's share (FORMATS_FUZZ_DAY, default today in UTC; FORMATS_FUZZ_TARGETS, default 15) of every format's fuzz targets within FORMATS_FUZZ_BUDGET (default 12m, builds included); a failing input stays in the package's testdata/fuzz
+	go run ./internal/tools/fuzzrotation -budget $(FORMATS_FUZZ_BUDGET) -targets $(FORMATS_FUZZ_TARGETS) -day $(FORMATS_FUZZ_DAY) $(FORMATS_FUZZ_DIRS)
+# <<< fuzz-formats
