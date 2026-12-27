@@ -1293,7 +1293,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 </details>
 
 <details>
-<summary>Bastion configuration (rendered to /etc/quader/quader.yaml) · 70 values</summary>
+<summary>Bastion configuration (rendered to /etc/quader/quader.yaml) · 71 values</summary>
 
 | Value | Default and description |
 |---|---|
@@ -1343,6 +1343,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `config.bastion.gui` | the public catalogue of the web interface; on and off at the main installation |
 | `config.bastion.gui.poll_interval` | `10s`; 1s to 10m; a feed entry reads at once |
 | `config.bastion.gui.max_bytes` | `4GiB`; a share of cache.max\_bytes, reserved whether or not the web interface is on (compressed documents) |
+| `config.bastion.gui.docs_index_max_bytes` | `128MiB`; memory per replica for the index of the packages' documentation; above it the largest are left out of the search |
 | `config.bastion.gui.stale_after` | `1h`; the pages say they are old after this, and QuaderBastionCatalogueStale fires; they are served on |
 | `config.valkey` | Optional. The Bastion's own Valkey, never the main installation's: a Valkey that carries the main installation's mark is refused. Recommended: a Valkey of the guided-traffic valkey-operator (TLS on 16379 and Sentinel 36379); the examples name its objects for a Valkey quader-bastion-valkey in the namespace quader-bastion. |
 | `config.valkey.mode` | `none`; none \| sentinel \| endpoint (a primary endpoint that follows a failover) \| standalone (development only) |

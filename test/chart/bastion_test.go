@@ -1097,7 +1097,7 @@ func TestR_BAS_041_PrometheusRuleAlerts(t *testing.T) {
 		"QuaderBastionGraceExhausted", "QuaderBastionBaseURLMismatch", "QuaderBastionTokenExpiresSoon", "QuaderBastionTokenRefused",
 		"QuaderBastionFeedStale", "QuaderBastionMainBudgetSaturated", "QuaderBastionAuditEventsDropped", "QuaderBastionCacheCorrupt",
 		"QuaderBastionHandoverFailing", "QuaderBastionCatalogueStale", "QuaderBastionCatalogueMissing", "QuaderBastionCatalogueOverBound",
-		"QuaderBastionValkeyUnavailable", "QuaderBastionValkeyRefused", "QuaderBastionTLSCertificateExpiring",
+		"QuaderBastionDocsIndexCut", "QuaderBastionValkeyUnavailable", "QuaderBastionValkeyRefused", "QuaderBastionTLSCertificateExpiring",
 		"QuaderBastionTLSCertificateExpired", "QuaderBastionReplicasNotReady",
 	}
 	t.Run("R-BAS-078 every alert is rendered with Valkey", func(t *testing.T) {

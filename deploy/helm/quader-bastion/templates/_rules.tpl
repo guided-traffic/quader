@@ -138,6 +138,14 @@ spec page used min() for "every replica", which fires on one replica.
   annotations:
     summary: The public catalogue holds more than its share of the cache, config.bastion.gui.max_bytes.
     description: The catalogue is kept whole and nothing is evicted for it, so the cache may hold more than config.bastion.cache.max_bytes (R-BAS-110, H-2317). Raise config.bastion.gui.max_bytes, and config.bastion.cache.max_bytes with it.
+- alert: QuaderBastionDocsIndexCut
+  expr: max(quader_bastion_catalogue_docs_index_left_out{ {{ $s }} }) > 0
+  for: 15m
+  labels:
+    severity: warning
+  annotations:
+    summary: The documentation search of the public web interface misses packages.
+    description: A Bastion replica left the packages with the largest documentation out of its index, which is at its bound, config.bastion.gui.docs_index_max_bytes (R-BAS-125); quader_bastion_catalogue_docs_index_left_out counts them, and their own pages keep their documentation. Raise the bound, and the memory limit of the pod with it.
 {{- if include "quader-bastion.valkeyOn" . }}
 - alert: QuaderBastionValkeyUnavailable
   expr: max(quader_valkey_available{ {{ $s }} }) == 0 unless max(quader_bastion_shared_state{ {{ $s }},state="refused" }) == 1
@@ -183,5 +191,5 @@ spec page used min() for "every replica", which fires on one replica.
 
 {{/* The names of every alert the chart can render, for the check of disabledAlerts. */}}
 {{- define "quader-bastion.rules.names" -}}
-{{- toJson (list "QuaderBastionInterfaceMismatch" "QuaderBastionMainUnreachable" "QuaderBastionMainUnreachableSingleReplica" "QuaderBastionGraceExhausted" "QuaderBastionBaseURLMismatch" "QuaderBastionTokenExpiresSoon" "QuaderBastionTokenRefused" "QuaderBastionFeedStale" "QuaderBastionMainBudgetSaturated" "QuaderBastionAuditEventsDropped" "QuaderBastionCacheCorrupt" "QuaderBastionHandoverFailing" "QuaderBastionCatalogueStale" "QuaderBastionCatalogueMissing" "QuaderBastionCatalogueOverBound" "QuaderBastionValkeyUnavailable" "QuaderBastionValkeyRefused" "QuaderBastionTLSCertificateExpiring" "QuaderBastionTLSCertificateExpired" "QuaderBastionReplicasNotReady") -}}
+{{- toJson (list "QuaderBastionInterfaceMismatch" "QuaderBastionMainUnreachable" "QuaderBastionMainUnreachableSingleReplica" "QuaderBastionGraceExhausted" "QuaderBastionBaseURLMismatch" "QuaderBastionTokenExpiresSoon" "QuaderBastionTokenRefused" "QuaderBastionFeedStale" "QuaderBastionMainBudgetSaturated" "QuaderBastionAuditEventsDropped" "QuaderBastionCacheCorrupt" "QuaderBastionHandoverFailing" "QuaderBastionCatalogueStale" "QuaderBastionCatalogueMissing" "QuaderBastionCatalogueOverBound" "QuaderBastionDocsIndexCut" "QuaderBastionValkeyUnavailable" "QuaderBastionValkeyRefused" "QuaderBastionTLSCertificateExpiring" "QuaderBastionTLSCertificateExpired" "QuaderBastionReplicasNotReady") -}}
 {{- end -}}

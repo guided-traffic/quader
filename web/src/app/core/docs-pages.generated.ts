@@ -572,6 +572,7 @@ export interface DocPages {
     | 'kept-or-lost-across-a-restart'
     | 'search-engines'
     | 'switch-it-on'
+    | 'the-memory-of-the-documentation-search'
     | 'what-becomes-public'
     | 'what-visitors-see';
   'bastion/direct-reads':

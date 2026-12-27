@@ -79,6 +79,7 @@ thresholds come from the Bastion's gauges, not from chart values.
 | `QuaderBastionCatalogueStale` | warning | A replica's catalogue is older than `bastion.gui.stale_after` | As for an unreachable main installation |
 | `QuaderBastionCatalogueMissing` | warning | A replica holds no catalogue for 15 minutes | Its pages answer **Not available right now**; see [Kept or lost across a restart](web-interface.md#kept-or-lost-across-a-restart) |
 | `QuaderBastionCatalogueOverBound` | warning | The catalogue is above `bastion.gui.max_bytes` | Raise it, and `bastion.cache.max_bytes` with it |
+| `QuaderBastionDocsIndexCut` | warning | The documentation search misses the packages with the largest documentation | [Raise its bound](web-interface.md#the-memory-of-the-documentation-search), or accept it |
 | `QuaderBastionValkeyUnavailable` | warning | Its Valkey does not answer; silent while the next fires | Limits are per replica meanwhile; restore Valkey |
 | `QuaderBastionValkeyRefused` | critical | Its Valkey is the main installation's | Give it a Valkey of its own, and find why the main installation's admits the Bastion |
 | `QuaderBastionTLSCertificateExpiring` | warning | A certificate it serves or trusts ends within 14 days | Check the issuer and the mounted Secret; a renewed file loads without a restart |

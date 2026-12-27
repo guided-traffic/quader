@@ -728,7 +728,7 @@ What it means for trust, mechanism by mechanism:
 | One origin with the package API | A browser that answered a `401` of the package API holds Basic credentials for the origin ([H-2325](#h-2325--the-web-interface-shares-its-origin-with-the-package-api)) | — |
 | A rolling upgrade | A replica answers a file of another release's bundle `404`; the page loads itself again ([H-2324](#h-2324--a-page-of-one-release-asks-a-replica-of-another-for-a-file-its-bundle-lacks)) | R-BAS-116 |
 | A generic repository's files | A public generic repository's folders and files are the main installation's views without an act (W-35's P9d): a file downloads through the Bastion's own package route, its commands are the catalogue's set-up of its path, and no upload, delete or statistic is in the bundle. A signed file's report of its signatures (signer, anchor, time proof, origin) is a document of the catalogue through the strip, as a version's is, and the page's section Signatures shows it (R-BAS-103); its malware verdict carries its check's time and set and is classed as its folder's row is (Q-BAS-493) | R-UI-229, R-BAS-118 |
-| The documentation (W-35's P11) | A version's README and documentation travel only while the registration's `docs` is on and a public repository that holds the version has a public wiki; without them the version announces none (`hasReadme` false). With `docs` off the data path answers no documentation, no hit of the documentation's search and no Debian changelog or copyright at once, before the builder's next run. The search inside a version runs in the browser over the tree; the search across packages scans the replica's index ([H-2338](#h-2338--a-search-of-the-documentation-across-packages-for-a-common-word-reads-every-entry-that-holds-it), [H-2339](#h-2339--a-replica-holds-every-public-packages-newest-documentation-entries-in-memory)) | R-BAS-124 to R-BAS-126 |
+| The documentation (W-35's P11) | A version's README and documentation travel only while the registration's `docs` is on and a public repository that holds the version has a public wiki; without them the version announces none (`hasReadme` false). With `docs` off the data path answers no documentation, no hit of the documentation's search and no Debian changelog or copyright at once, before the builder's next run. The search inside a version runs in the browser over the tree; the search across packages reads the replica's index, whose memory `bastion.gui.docs_index_max_bytes` bounds ([H-2338](#h-2338--a-search-of-the-documentation-across-packages-for-a-common-word-reads-every-entry-that-holds-it)) | R-BAS-124 to R-BAS-126 |
 | A package's grades per version (W-35's P9e) | The document `packages/<id>/vulnerabilities` is the main installation's anonymous answer, open findings only, through the strip, which takes each grade's `checkedAt` out ([H-2407](../spec/bastion.md#h-2407--a-bastions-grade-in-a-list-says-nothing-of-when-and-against-which-database-it-was-checked)) | R-BAS-128, Q-BAS-403 |
 | Set up client (W-35's P9e) | The snippets are the catalogue's set-up documents, rendered with `credentials=none` and `bastion=<name>`: the Bastion's address, no login line, no publish step, no token field and no guide of the main installation; a repository the public set does not hold gets none. The clients offered are the catalogue's document `formats` (interface version 30): the product's facts of every format, the same for every visitor and every registration; of `GET /api/v1/formats` it keeps no preset, default or schema and not the installation's base URL | R-BAS-129, R-BAS-104, Q-BAS-590 |
 | The age | A replica serves its copy whatever its age and every page says how old it is; a narrowing made during an outage stays visible until the link returns ([H-2319](#h-2319--a-narrowing-made-during-an-outage-stays-on-the-pages-until-the-link-returns)) | R-BAS-111, R-BAS-120 |
@@ -783,7 +783,7 @@ H-2349 to H-2351, H-2355 (H-2291 and H-2349 are E13's, built; H-2281 to H-2283 a
 H-2305 to H-2307 and H-4886, of its builder (W-35's P6), H-2308, H-2309 and H-2311 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315 and H-2317 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
 (E9a), H-2360 and H-2361 (E10), H-2362 (E11), H-2323 (W-35's P8 with E17), H-2370 (E19), H-2582 (W82-E);
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
-P11), H-2338 and H-2339; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
+P11), H-2338; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
 and H-2452; and of the Bastion's own Valkey (R-BAS-034, Bastion Valkey P3), H-2453; and of the deployments' share of a registration's
 figures (R-BAS-138, Bastion Valkey P5 and P6), H-2454 to H-2456; and of the security pass before the beta, H-2479 and H-2480;
 and of the Xet read (Q-BAS-570, FC-45), H-3648 and H-3649;
@@ -1443,18 +1443,8 @@ holds every search word in byte order, so a search reads only the entries its ra
 bounded heap instead of sorting every match. What is left: a word that most entries hold still reads each of them. Measured once on
 2026-11-26, before the index (Apple M-series, in process, 100,000 entries of 2,000 collections): such a word took 59 ms, one that few hold
 8 to 17 ms; not measured since. Live against the Bastion alone, as H-2326: the class `gui` bounds each address (20 requests a second);
-many addresses are bounded only by `server.max_in_flight` and the network in front. The index adds a word list to the memory of H-2339.
+many addresses are bounded only by `server.max_in_flight` and the network in front. The index's own bound (R-BAS-125) bounds the entries.
 The main installation pays nothing.
-
-### H-2339 · A replica holds every public package's newest documentation entries in memory
-
-Stage: the documentation index of the catalogue (R-BAS-125, Q-BAS-421). Subject: the memory of a Bastion's replica. Each round keeps, beside
-the index of packages (H-2315), every entry of the documentation tree of each public package's newest version with its search words (at
-most 4 KiB of words per entry at the main installation, `rows.MaxDocSearchText`, fewer after the reduction of Q-BAS-418). Measured once on
-2026-11-26, before the word index of H-2338 added a list entry per distinct word of an entry: 100,000 entries of twenty short words took
-about 57 MiB. Live with docs on: no bound of its own caps it; the catalogue's share
-(`bastion.gui.max_bytes`) bounds the documents kept, not the index built from them. What makes it real: a public remote of a large
-Galaxy mirror, whose every collection's newest documentation enters the index.
 
 ### H-2330 · For seconds after the default endpoint is closed, the catalogue still answers what it held
 

@@ -52,6 +52,8 @@ type rig struct {
 	m      *metrics.Metrics
 	store  *cache.Cache
 	cat    *catalogue.Catalogue
+	// docsMax is the bound of the documentation index from the next restart on; 0 is the default.
+	docsMax int64
 }
 
 func newRig(t *testing.T) *rig {
@@ -100,6 +102,7 @@ func (r *rig) restart(volume string) {
 	}
 	r.cat = catalogue.New(catalogue.Options{
 		Source: r.client, Store: r.store, PollInterval: time.Hour, StaleAfter: time.Hour, MaxBytes: 1 << 20, Metrics: r.m, Now: r.clock.Now,
+		DocsIndexMaxBytes: r.docsMax,
 	})
 }
 

@@ -361,7 +361,7 @@ func (s *Server) wireCatalogue(client *mainclient.HTTPClient, c *cache.Cache, st
 	bucket := s.cfg.Bastion.Cache.Backend == "bucket"
 	o := catalogue.Options{
 		Source: client, Store: c, SharedStore: bucket, Kept: kept, Replica: s.instance,
-		PollInterval: g.PollInterval, StaleAfter: g.StaleAfter, MaxBytes: int64(g.MaxBytes), Metrics: s.bm, Log: s.log,
+		PollInterval: g.PollInterval, StaleAfter: g.StaleAfter, MaxBytes: int64(g.MaxBytes), DocsIndexMaxBytes: int64(g.DocsIndexMaxBytes), Metrics: s.bm, Log: s.log,
 	}
 	if bucket && st != nil {
 		// A nil lease (no Valkey, or Valkey unavailable) converts to a nil catalogue.Lease: every replica syncs.

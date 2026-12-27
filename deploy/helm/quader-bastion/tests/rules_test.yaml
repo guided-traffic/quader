@@ -38,6 +38,7 @@ tests:
       - {series: 'quader_bastion_gui_enabled{namespace="default",service="quader-bastion-ops",pod="p1"}', values: '1x200'}
       - {series: 'quader_bastion_catalogue_bytes{namespace="default",service="quader-bastion-ops",pod="p1"}', values: '100x200'}
       - {series: 'quader_bastion_catalogue_max_bytes{namespace="default",service="quader-bastion-ops",pod="p1"}', values: '1000x200'}
+      - {series: 'quader_bastion_catalogue_docs_index_left_out{namespace="default",service="quader-bastion-ops",pod="p1"}', values: '0x200'}
     alert_rule_test:
       - {eval_time: 3h, alertname: QuaderBastionInterfaceMismatch, exp_alerts: []}
       - {eval_time: 3h, alertname: QuaderBastionMainUnreachable, exp_alerts: []}
@@ -54,6 +55,7 @@ tests:
       - {eval_time: 3h, alertname: QuaderBastionCatalogueStale, exp_alerts: []}
       - {eval_time: 3h, alertname: QuaderBastionCatalogueMissing, exp_alerts: []}
       - {eval_time: 3h, alertname: QuaderBastionCatalogueOverBound, exp_alerts: []}
+      - {eval_time: 3h, alertname: QuaderBastionDocsIndexCut, exp_alerts: []}
       - {eval_time: 3h, alertname: QuaderBastionValkeyUnavailable, exp_alerts: []}
       - {eval_time: 3h, alertname: QuaderBastionValkeyRefused, exp_alerts: []}
       - {eval_time: 3h, alertname: QuaderBastionReplicasNotReady, exp_alerts: []}
@@ -445,3 +447,19 @@ tests:
             exp_annotations:
               summary: The public catalogue holds more than its share of the cache, config.bastion.gui.max_bytes.
               description: The catalogue is kept whole and nothing is evicted for it, so the cache may hold more than config.bastion.cache.max_bytes (R-BAS-110, H-2317). Raise config.bastion.gui.max_bytes, and config.bastion.cache.max_bytes with it.
+  - name: QuaderBastionDocsIndexCut fires while a replica leaves packages out of its index of the documentation
+    interval: 1m
+    input_series:
+      - {series: 'quader_bastion_catalogue_docs_index_left_out{namespace="default",service="quader-bastion-ops",pod="p1"}', values: '0x30'}
+      - {series: 'quader_bastion_catalogue_docs_index_left_out{namespace="default",service="quader-bastion-ops",pod="p2"}', values: '2x30'}
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: QuaderBastionDocsIndexCut
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: QuaderBastionDocsIndexCut
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: The documentation search of the public web interface misses packages.
+              description: A Bastion replica left the packages with the largest documentation out of its index, which is at its bound, config.bastion.gui.docs_index_max_bytes (R-BAS-125); quader_bastion_catalogue_docs_index_left_out counts them, and their own pages keep their documentation. Raise the bound, and the memory limit of the pod with it.

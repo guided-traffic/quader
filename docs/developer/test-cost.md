@@ -8078,7 +8078,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: the catalogue's reads know no format.
 
-## 940. What the check times of a Bastion add (BASTION-CATALOGUE, 2026-12-27)
+## 407. What the check times and the bounded documentation index of a Bastion add (BASTION-CATALOGUE, 2026-12-27)
 
 Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
 
@@ -8086,6 +8086,8 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 |---|---|---|---|---|
 | Unit, `internal/bastionmain/catalogue` | `TestR_BAS_105_ANewerCheckForVulnerabilitiesMovesTheVersionsState`, `TestR_BAS_105_ARunThatWaitsEndsTheStatesOfNewerChecks` | 0.1 s together | bytes | none measurable |
 | Unit, `internal/app` | `TestR_BAS_104_TheBuildersReadsAreComputedNow`, `TestR_BAS_105_TheBuilderKnowsTheEcosystemsOfAFormat` | 0.01 s | none | none measurable |
+| Unit, `internal/bastion/catalogue` | `TestR_BAS_125_TheIndexStaysBelowItsBound` | 0.2 s | 421 entries of a few words | none measurable |
+| Chart, `make chart-test` | one case more for `QuaderBastionDocsIndexCut` | none measurable | none | none measurable |
 | Integration, area `bastion` | one step in `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`: a later sync moves the time of a version's check | 1.0 s | none more | `integration` about 1 s |
 
-No client and no end-to-end case. With 25 formats nothing grows: the time of a check knows no format.
+No client and no end-to-end case. With 25 formats nothing grows: the time of a check and the index know no format.

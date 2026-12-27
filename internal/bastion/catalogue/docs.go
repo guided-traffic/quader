@@ -1,6 +1,7 @@
 package catalogue
 
 import (
+	"cmp"
 	"container/heap"
 	"context"
 	"encoding/base64"
@@ -55,14 +56,45 @@ type docTree struct {
 	repository string
 	entries    []docEntry
 	names      map[string]bool
+	// bytes is the memory the index holds for it (weigh).
+	bytes int64
 }
 
-// docIndex is the snapshot's index of the documentation: one tree per public package that has one, by the package's catalogue ID.
+// The fixed part of what the index holds in memory of an entry (its parsed form, its hit and the hit's pointer), of a search word (its
+// header, and its place in the sorted list of every word) and of a provider's name (its place in the map), for weigh, which adds the bytes
+// of their texts.
+const (
+	docEntryBytes = 72 + 208 + 8
+	docWordBytes  = 16 + 24
+	docNameBytes  = 40
+)
+
+// weigh estimates the memory the index holds for the tree, against bastion.gui.docs_index_max_bytes: a name is held twice, as it is and
+// folded.
+func (t *docTree) weigh() int64 {
+	var n int64
+	for _, e := range t.entries {
+		n += docEntryBytes + int64(len(e.typ)+2*len(e.name)+len(e.short))
+		for _, w := range e.words {
+			n += docWordBytes + int64(len(w)) + 1
+		}
+	}
+	for name := range t.names {
+		n += docNameBytes + int64(len(name))
+	}
+	return n
+}
+
+// docIndex is the snapshot's index of the documentation: one tree per public package that has one, by the package's catalogue ID, as far
+// as the bound admits them (Q-BAS-44960).
 type docIndex struct {
 	// trees are the SHA-256 of the trees by package, so two indexes of the same trees are the same; providers those of the providers'
-	// indexes.
+	// indexes. Both name the packages left out too.
 	trees     map[string]string
 	providers map[string]string
+	// left are the packages the bound left out, bytes the estimated memory of the others (docTree.weigh).
+	left  map[string]bool
+	bytes int64
 	// named are the providers' parsed indexes by package (Q-BAS-585).
 	named map[string]*docTree
 	hits  []*DocHit
@@ -124,77 +156,108 @@ func (x *docIndex) candidates(words []string) []int32 {
 	return slices.Compact(out)
 }
 
+// docSource is a document the index is built from: the documentation tree of a package's newest version, or a provider's index.
+type docSource struct {
+	id  string
+	ref docRef
+	// kind names it in the log, of is where the index keeps its SHA-256, parse reads it.
+	kind  string
+	of    map[string]string
+	parse func([]byte) (*docTree, error)
+}
+
 // docsOf builds the documentation index of a snapshot from the trees of its packages' newest versions, reading only the trees the
-// replica has not parsed before, and reuses the index of cur when the trees are the same. A tree that cannot be read is left out and
-// fetched again by the next round; it fails nothing else.
+// replica has not parsed before, and reuses the index of cur when the trees are the same. The packages with the smallest documents come
+// first, until the next one would pass bastion.gui.docs_index_max_bytes: that one and the larger ones are left out, so the most packages
+// are found (Q-BAS-44960). A tree that cannot be read is left out and fetched again by the next round; it fails nothing else.
 func (c *Catalogue) docsOf(ctx context.Context, next, cur *snapshot, idx *index) *docIndex {
-	out := &docIndex{trees: map[string]string{}, providers: map[string]string{}, named: map[string]*docTree{}}
+	out := &docIndex{trees: map[string]string{}, providers: map[string]string{}, named: map[string]*docTree{}, left: map[string]bool{}}
 	if idx == nil {
 		return out
 	}
-	refs, provRefs := map[string]docRef{}, map[string]docRef{}
+	var sources []docSource
 	for _, e := range idx.entries {
 		if e.LatestVersion == "" {
 			continue
 		}
-		p := iface.CataloguePath{Kind: iface.CatalogueDocs, Package: e.ID, Version: e.LatestVersion}.String()
-		if r, ok := next.lookup(p); ok {
-			refs[e.ID] = r
-			out.trees[e.ID] = r.sha
-		}
-		p = iface.CataloguePath{Kind: iface.CatalogueProviderDocs, Package: e.ID, Version: e.LatestVersion}.String()
-		if r, ok := next.lookup(p); ok {
-			provRefs[e.ID] = r
-			out.providers[e.ID] = r.sha
+		for _, d := range []struct {
+			path  iface.CatalogueKind
+			kind  string
+			of    map[string]string
+			parse func([]byte) (*docTree, error)
+		}{
+			{iface.CatalogueDocs, "documentation tree", out.trees, parseTree},
+			{iface.CatalogueProviderDocs, "provider's documentation index", out.providers, parseProviderIndex},
+		} {
+			if r, ok := next.lookup(iface.CataloguePath{Kind: d.path, Package: e.ID, Version: e.LatestVersion}.String()); ok {
+				d.of[e.ID] = r.sha
+				sources = append(sources, docSource{id: e.ID, ref: r, kind: d.kind, of: d.of, parse: d.parse})
+			}
 		}
 	}
 	if cur != nil && cur.docIndex != nil && equalTrees(cur.docIndex.trees, out.trees) && equalTrees(cur.docIndex.providers, out.providers) {
 		return cur.docIndex
 	}
-	parsed := map[string]*docTree{}
-	for id, r := range provRefs {
-		t, err := c.parsed(ctx, r, parseProviderIndex)
-		if err != nil {
-			c.log.Warn("a provider's documentation index of the public catalogue cannot be read; it is fetched again", "package", id, "error", err)
-			c.lost(r.name)
-			delete(out.providers, id)
-			continue
-		}
-		parsed[r.sha] = t
-		out.named[id] = t
-	}
+	trees := c.admit(ctx, out, sources)
 	for _, e := range idx.entries {
-		r, ok := refs[e.ID]
-		if !ok {
-			continue
+		if t := trees[e.ID]; t != nil {
+			out.addHits(e, t)
 		}
-		t, err := c.parsed(ctx, r, parseTree)
+	}
+	out.indexWords()
+	return out
+}
+
+// admit parses the sources the bound has room for, the smallest first, keeps their parsed form for the next index, and answers the trees
+// by package; the providers' indexes go into out.named.
+func (c *Catalogue) admit(ctx context.Context, out *docIndex, sources []docSource) map[string]*docTree {
+	slices.SortStableFunc(sources, func(a, b docSource) int { return cmp.Compare(a.ref.size, b.ref.size) })
+	trees, parsed := map[string]*docTree{}, map[string]*docTree{}
+	for i, d := range sources {
+		t, err := c.parsed(ctx, d.ref, d.parse)
 		if err != nil {
-			c.log.Warn("a documentation tree of the public catalogue cannot be read; it is fetched again", "package", e.ID, "error", err)
-			c.lost(r.name)
-			delete(out.trees, e.ID)
+			c.log.Warn("a document of the public catalogue's documentation cannot be read; it is fetched again", "document", d.kind, "package", d.id, "error", err)
+			c.lost(d.ref.name)
+			delete(d.of, d.id)
 			continue
 		}
-		parsed[r.sha] = t
-		project, repository, _ := strings.Cut(t.repository, "/")
-		var deprecation json.RawMessage
-		var s struct {
-			Deprecation json.RawMessage `json:"deprecation"`
+		if out.bytes+t.bytes > c.o.DocsIndexMaxBytes {
+			for _, l := range sources[i:] {
+				out.left[l.id] = true
+			}
+			c.log.Warn("the index of the public catalogue's documentation is at its bound: the documentation search and the sitemap miss the packages with the largest documentation",
+				"maxBytes", c.o.DocsIndexMaxBytes, "bytes", out.bytes, "packagesLeftOut", len(out.left), "setting", "bastion.gui.docs_index_max_bytes")
+			break
 		}
-		if json.Unmarshal(e.Summary, &s) == nil && len(s.Deprecation) > 0 && string(s.Deprecation) != "null" {
-			deprecation = s.Deprecation
-		}
-		for _, en := range t.entries {
-			out.hits = append(out.hits, &DocHit{
-				Format: e.Format, PackageID: e.ID, Package: e.Name, Version: e.LatestVersion, Project: project, Repository: repository,
-				Type: en.typ, Name: en.name, ShortDescription: en.short, Deprecation: deprecation,
-				words: en.words, lower: textfold.Fold(en.name),
-			})
+		out.bytes += t.bytes
+		parsed[d.ref.sha] = t
+		if t.names != nil {
+			out.named[d.id] = t
+		} else {
+			trees[d.id] = t
 		}
 	}
 	c.trees = parsed
-	out.indexWords()
-	return out
+	return trees
+}
+
+// addHits adds the entries of a package's tree.
+func (x *docIndex) addHits(e *Entry, t *docTree) {
+	project, repository, _ := strings.Cut(t.repository, "/")
+	var deprecation json.RawMessage
+	var s struct {
+		Deprecation json.RawMessage `json:"deprecation"`
+	}
+	if json.Unmarshal(e.Summary, &s) == nil && len(s.Deprecation) > 0 && string(s.Deprecation) != "null" {
+		deprecation = s.Deprecation
+	}
+	for _, en := range t.entries {
+		x.hits = append(x.hits, &DocHit{
+			Format: e.Format, PackageID: e.ID, Package: e.Name, Version: e.LatestVersion, Project: project, Repository: repository,
+			Type: en.typ, Name: en.name, ShortDescription: en.short, Deprecation: deprecation,
+			words: en.words, lower: textfold.Fold(en.name),
+		})
+	}
 }
 
 // parsed is the document of r parsed by parse: the replica's parse of the same bytes when it holds one, else read from the store and
@@ -211,7 +274,12 @@ func (c *Catalogue) parsed(ctx context.Context, r docRef, parse func([]byte) (*d
 	if err != nil {
 		return nil, err
 	}
-	return parse(raw)
+	t, err := parse(raw)
+	if err != nil {
+		return nil, err
+	}
+	t.bytes = t.weigh()
+	return t, nil
 }
 
 // parseProviderIndex reads a Terraform provider's documentation index in the main installation's shape (GET …/provider-docs,

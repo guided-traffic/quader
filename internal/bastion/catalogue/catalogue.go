@@ -85,8 +85,10 @@ type Options struct {
 	PollInterval time.Duration
 	StaleAfter   time.Duration
 	MaxBytes     int64
-	Metrics      *metrics.Metrics
-	Log          *slog.Logger
+	// DocsIndexMaxBytes is bastion.gui.docs_index_max_bytes, the bound of the documentation index in memory (R-BAS-125).
+	DocsIndexMaxBytes int64
+	Metrics           *metrics.Metrics
+	Log               *slog.Logger
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 	// Paused reports whether the replica applies a disable of its registration (R-BAS-133): the sync then reads nothing of the main
@@ -175,12 +177,16 @@ func New(o Options) *Catalogue {
 	if o.PollInterval <= 0 {
 		o.PollInterval = 10 * time.Second
 	}
+	if o.DocsIndexMaxBytes <= 0 {
+		o.DocsIndexMaxBytes = 128 << 20
+	}
 	c := &Catalogue{
 		o: o, log: o.Log.With("component", "catalogue"), held: map[string]int64{}, pages: map[string][]*Entry{}, trees: map[string]*docTree{},
 		wake: make(chan struct{}, 1),
 	}
 	o.Metrics.CatalogueStaleAfter.Set(o.StaleAfter.Seconds())
 	o.Metrics.CatalogueMaxBytes.Set(float64(o.MaxBytes))
+	o.Metrics.CatalogueDocsIndexMaxBytes.Set(float64(o.DocsIndexMaxBytes))
 	o.Metrics.CatalogueConfirmed.Set(0)
 	o.Metrics.GUIEnabled.Set(0)
 	return c
@@ -337,8 +343,14 @@ func (c *Catalogue) setSnapshot(s *snapshot) {
 	if s == nil {
 		c.o.Metrics.CatalogueConfirmed.Set(0)
 		c.o.Metrics.CatalogueDocuments.Set(0)
+		c.o.Metrics.CatalogueDocsIndexBytes.Set(0)
+		c.o.Metrics.CatalogueDocsIndexLeftOut.Set(0)
 		return
 	}
 	c.o.Metrics.CatalogueConfirmed.Set(float64(s.confirmedAt.UnixMilli()) / 1000)
 	c.o.Metrics.CatalogueDocuments.Set(float64(s.count()))
+	if x := s.docIndex; x != nil {
+		c.o.Metrics.CatalogueDocsIndexBytes.Set(float64(x.bytes))
+		c.o.Metrics.CatalogueDocsIndexLeftOut.Set(float64(len(x.left)))
+	}
 }

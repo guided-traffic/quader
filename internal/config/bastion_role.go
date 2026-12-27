@@ -144,9 +144,10 @@ type BastionCacheVolume struct {
 
 // BastionGUI is the public catalogue of the web interface at the replica (W-35, R-BAS-109 to R-BAS-111).
 type BastionGUI struct {
-	PollInterval time.Duration `yaml:"poll_interval" default:"10s" validate:"min=1s,max=10m" doc:"How often the replica reads the change list of the public catalogue while the web interface is on (R-BAS-109); a feed entry of the kinds grants, settings, content and catalogue makes it read at once."`
-	MaxBytes     ByteSize      `yaml:"max_bytes" default:"4GiB" validate:"min=1MiB" doc:"A share of cache.max_bytes for the public catalogue's documents as stored (compressed), reserved whether or not the web interface is on; a catalogue above it is kept and raises QuaderBastionCatalogueOverBound (R-BAS-110). The artifacts get max_bytes less documents_max_bytes less this, which must hold one object of max_object_bytes."`
-	StaleAfter   time.Duration `yaml:"stale_after" default:"1h" validate:"min=1m,max=720h" doc:"The age of the catalogue's last confirmation after which the web interface says its information is old and QuaderBastionCatalogueStale fires (R-BAS-111); the pages are served whatever the age."`
+	PollInterval      time.Duration `yaml:"poll_interval" default:"10s" validate:"min=1s,max=10m" doc:"How often the replica reads the change list of the public catalogue while the web interface is on (R-BAS-109); a feed entry of the kinds grants, settings, content and catalogue makes it read at once."`
+	MaxBytes          ByteSize      `yaml:"max_bytes" default:"4GiB" validate:"min=1MiB" doc:"A share of cache.max_bytes for the public catalogue's documents as stored (compressed), reserved whether or not the web interface is on; a catalogue above it is kept and raises QuaderBastionCatalogueOverBound (R-BAS-110). The artifacts get max_bytes less documents_max_bytes less this, which must hold one object of max_object_bytes."`
+	DocsIndexMaxBytes ByteSize      `yaml:"docs_index_max_bytes" default:"128MiB" validate:"min=1MiB" doc:"Memory per replica for the index of the public packages' documentation, which the documentation search, the search of a Terraform provider by its resources and the sitemap read (R-BAS-125). Above it the packages with the largest documentation are left out of them, their own pages keep it, and QuaderBastionDocsIndexCut fires. Raise the memory limit of the pod with it."`
+	StaleAfter        time.Duration `yaml:"stale_after" default:"1h" validate:"min=1m,max=720h" doc:"The age of the catalogue's last confirmation after which the web interface says its information is old and QuaderBastionCatalogueStale fires (R-BAS-111); the pages are served whatever the age."`
 }
 
 // BastionCacheBucket is the Bastion's own bucket of the bucket backend (R-BAS-030).

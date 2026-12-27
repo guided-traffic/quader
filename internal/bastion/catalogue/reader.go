@@ -350,10 +350,13 @@ func (c *Catalogue) Packages() ([]Entry, string, error) {
 		_, _ = fmt.Fprintln(h, strings.Join(scopes, ","))
 	}
 	if s.docIndex != nil {
-		// The documentation's trees (R-BAS-125): a tree that changed changes the sitemap's documentation entries.
+		// The documentation's trees in the index (R-BAS-125): a tree that changed changes the sitemap's documentation entries, and so does
+		// one the bound leaves out.
 		trees := make([]string, 0, len(s.docIndex.trees))
 		for id, sha := range s.docIndex.trees {
-			trees = append(trees, id+" "+sha)
+			if !s.docIndex.left[id] {
+				trees = append(trees, id+" "+sha)
+			}
 		}
 		sort.Strings(trees)
 		_, _ = fmt.Fprintln(h, strings.Join(trees, ","))

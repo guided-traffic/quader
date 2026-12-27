@@ -19119,10 +19119,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-526 questions on [spec/bastion.md](spec/bastion.md).
+527 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 526 questions</summary>
+<summary>Q-BAS: 527 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19652,6 +19652,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-37530](spec/bastion.md#q-bas-37530--check-12-asks-for-a-document-again-with-other-values-of-the-forwarded-headers) | Check 12 asks for a document again with other values of the forwarded headers | Decided by the development agent on 2026-12-27 | (b) The first caller asks again, one header changed at a time: general values, and those the fixture names in `Forms` | — |
 | [Q-BAS-37540](spec/bastion.md#q-bas-37540--what-the-catalogue-reads-of-one-registration-hold-is-a-share-of-the-replicas-work-memory) | What the catalogue reads of one registration hold is a share of the replica's work memory | Decided by the development agent on 2026-12-27 | (a), without (d): what a slow reader holds is bounded however long it reads. | — |
 | [Q-BAS-44950](spec/bastion.md#q-bas-44950--a-newer-check-for-vulnerabilities-writes-the-versions-states-once-an-hour-after-everything-else) | A newer check for vulnerabilities writes the versions' states, once an hour, after everything else | Decided by the development agent on 2026-12-27 | (a) The time of the check is a part of the fingerprint of its own; a change of it alone writes the versions' states; a sync counts by the hour | — |
+| [Q-BAS-44960](spec/bastion.md#q-bas-44960--the-documentation-index-is-bounded-by-its-memory-and-leaves-out-the-packages-with-the-largest-documentation) | The documentation index is bounded by its memory and leaves out the packages with the largest documentation | Decided by the development agent on 2026-12-27 | (a), `bastion.gui.docs_index_max_bytes`, default 128 MiB, at least 1 MiB. | — |
 
 </details>
 

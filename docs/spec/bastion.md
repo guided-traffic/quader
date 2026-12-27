@@ -32,7 +32,7 @@ H-2273 and H-2277, each with a marked sentence of what the code does. The owner'
 after a fresh database is specified and built in [A registration the configuration declares](#a-registration-the-configuration-declares)
 (R-BAS-127, Q-BAS-465 to Q-BAS-469, H-2366 and H-2367). The documentation of a Bastion's web interface (the owner's B.5 of W-35) is
 specified and built in [The documentation of the Bastion's web interface](#the-documentation-of-the-bastions-web-interface) (R-BAS-124
-to R-BAS-126, Q-BAS-415 to Q-BAS-422, H-2338 and H-2339).
+to R-BAS-126, Q-BAS-415 to Q-BAS-422, Q-BAS-44960, H-2338).
 
 This page specifies the Bastion ("Bastion by Quader"): a second, smaller deployment of Quader that is exposed to the internet, gives external
 parties read access to the content of a main installation with the main installation's own tokens, keeps a cache of what it
@@ -2929,18 +2929,21 @@ carries an address, a token, a path or a repository's name):
 | `quader_bastion_catalogue_confirmed_timestamp_seconds`, `quader_bastion_catalogue_stale_after_seconds` | gauge | — |
 | `quader_bastion_catalogue_bytes`, `quader_bastion_catalogue_max_bytes`, `quader_bastion_catalogue_documents` | gauge | — |
 | `quader_bastion_catalogue_sync_total` | counter | `outcome` (`confirmed`, `failed`, `followed`) |
+| `quader_bastion_catalogue_docs_index_bytes`, `quader_bastion_catalogue_docs_index_max_bytes`, `quader_bastion_catalogue_docs_index_left_out` | gauge | — |
 
 - `/metrics` follows `metrics.auth` as on the main installation (R-OPS-006): `none` (default) or `static`, which asks for the bearer token of
   `metrics.bearer_token_file` (`secrets.metricsToken` of the chart, read on every scrape) and does not start without it. `/healthz` and
   `/readyz` stay open ([H-428](#h-428--the-ops-listener-of-a-bastion-serves-its-metrics-without-authentication)).
-- The last four rows are the public catalogue's of the web interface (W-35's P7, built on 2026-11-26): `quader_bastion_gui_enabled` is 1
+- The last five rows are the public catalogue's of the web interface (W-35's P7, built on 2026-11-26; the last on 2026-12-27): `quader_bastion_gui_enabled` is 1
   while the switch gui is on for the replica (R-BAS-102); `…_confirmed_timestamp_seconds` the Unix time of the replica's last confirmed
   state, 0 while it holds none, and `…_stale_after_seconds` `bastion.gui.stale_after` (R-BAS-111); `…_catalogue_bytes` what the catalogue's
   tree holds in the cache backend as stored, `…_max_bytes` its share `bastion.gui.max_bytes`, `…_documents` the documents the replica
   serves (R-BAS-110); `…_sync_total` a round by its outcome, `followed` for a replica of a shared bucket that took the state the syncing
   one wrote (R-BAS-109). The catalogue's reads of the main installation are `kind="catalogue"` of `quader_bastion_main_requests_total`, its
   wait for the throughput `class="catalogue"` of `quader_bastion_throughput_wait_seconds_total`, and a stored document that fails its
-  verification counts in `quader_bastion_cache_corrupt_total`. The feed's `catalogue` is a value of `kind` of
+  verification counts in `quader_bastion_cache_corrupt_total`. `…_docs_index_bytes` is the memory of the replica's documentation index by
+  its estimate, `…_docs_index_max_bytes` its bound and `…_docs_index_left_out` the packages the bound leaves out of it (R-BAS-125).
+  The feed's `catalogue` is a value of `kind` of
   `quader_bastion_feed_entries_applied_total`.
 - `quader_bastion_refused_total` counts requests the Bastion refused itself. `reason="read_only"` counts a write refused with `403
   read_only` (R-BAS-014), whether the probe answered it or the kept answer replayed it, and a body above
@@ -3066,6 +3069,7 @@ The chart's PrometheusRule (`metrics.prometheusRule.enabled`) holds these alerts
 | `QuaderBastionCatalogueStale` | per replica: `time() - quader_bastion_catalogue_confirmed_timestamp_seconds > quader_bastion_catalogue_stale_after_seconds`, while it holds a state and `quader_bastion_gui_enabled == 1` (R-BAS-111) | 5m | warning |
 | `QuaderBastionCatalogueMissing` | per replica: `quader_bastion_catalogue_confirmed_timestamp_seconds == 0` while `quader_bastion_gui_enabled == 1` (R-BAS-111) | 15m | warning |
 | `QuaderBastionCatalogueOverBound` | `max(quader_bastion_catalogue_bytes) > max(quader_bastion_catalogue_max_bytes)` (R-BAS-110) | 15m | warning |
+| `QuaderBastionDocsIndexCut` | `max(quader_bastion_catalogue_docs_index_left_out) > 0` (R-BAS-125) | 15m | warning |
 | `QuaderBastionValkeyUnavailable` | `max(quader_valkey_available) == 0 unless max(quader_bastion_shared_state{state="refused"}) == 1` (rendered only with Valkey configured) | 5m | warning |
 | `QuaderBastionValkeyRefused` | `max(quader_bastion_shared_state{state="refused"}) == 1`: the Valkey carries the main installation's mark (R-BAS-136; rendered only with Valkey configured) | 1m | critical |
 | `QuaderBastionTLSCertificateExpiring` | `min by (kind, listener, name) (quader_tls_certificate_expiry_timestamp_seconds) - time() < 14 * 86400 > 0` ([security/transport-encryption.md](../security/transport-encryption.md) H-66) | 1h | warning |
@@ -3402,6 +3406,7 @@ config:
     gui:                                # the public catalogue of the web interface; on and off at the main installation (R-BAS-109 to R-BAS-111)
       poll_interval: 10s                # 1s to 10m; a feed entry reads at once
       max_bytes: 4GiB                   # a share of cache.max_bytes, reserved whether or not the web interface is on (compressed documents)
+      docs_index_max_bytes: 128MiB      # memory per replica for the index of the packages' documentation; above it the largest are left out of the search
       stale_after: 1h                   # the pages say they are old after this, and QuaderBastionCatalogueStale fires; they are served on
   # Optional. The Bastion's own Valkey, never the main installation's: a Valkey that carries the main installation's mark is refused
   # (bastion.md R-BAS-136). Recommended: a Valkey of the guided-traffic valkey-operator (TLS on 16379 and Sentinel 36379); the examples
@@ -8368,6 +8373,12 @@ Priority: **P1** · Covers: quader-only
   each round, reading only a tree it has not parsed before; a tree it cannot read is left out and fetched again by the next round. The
   index holds every search word in byte order, so a search reads the entries of its rarest word's prefix range (binary search) and keeps
   the best `limit+1` in a bounded heap; the answer and the cursor are a full scan's.
+- **Bounded in memory** ([Q-BAS-44960](#q-bas-44960--the-documentation-index-is-bounded-by-its-memory-and-leaves-out-the-packages-with-the-largest-documentation)).
+  The index holds at most `bastion.gui.docs_index_max_bytes` (default 128 MiB) per replica, by an estimate from its entries. The packages
+  with the smallest documentation come first; the first that does not fit and every larger one are left out whole. The search across
+  packages, the search of a provider by a resource and the sitemap's documentation entries miss them; their own pages and the search
+  inside a version do not. A cut writes a warning, is counted in `quader_bastion_catalogue_docs_index_left_out` and fires
+  `QuaderBastionDocsIndexCut` ([R-BAS-040](#r-bas-040--metrics)).
 - **A provider by a resource's name** (R-API-029 and [Q-TF-82](formats/terraform.md#q-tf-82--the-search-finds-a-provider-by-a-resources-name-for-a-reader-of-its-documentation)
   at the Bastion, [Q-BAS-585](#q-bas-585--the-package-search-at-a-bastion-finds-a-provider-by-a-resources-name-in-its-newest-versions-index)).
   The package search (`GET /ui/data/v1/packages?q`) finds a Terraform provider whose newest version's index names a resource or a data
@@ -8404,6 +8415,8 @@ Acceptance criteria:
   the case and the spaces; below a package whose name matches; a part of a name, a function, an older version's resource, a wiki that is
   not public and docs off find nothing; 0.03 s);
   the sitemap's entries with docs on and off in `TestR_BAS_122_RobotsAndTheSitemapAtTheHostsRoot` (R-BAS-122).
+- Unit ([docs_bound_test.go](../../internal/bastion/catalogue/docs_bound_test.go), 0.2 s): `TestR_BAS_125_TheIndexStaysBelowItsBound` (the
+  largest package is left out of the search and the sitemap and counted; under a higher bound nothing is).
 - Unit ([gui_test.go](../../internal/bastion/gui/gui_test.go), microseconds): `TestR_BAS_125_TheDocumentationIsSearchedInTheMainInstallationsShape`
   (the shape, the project, the parameters and limits refused, docs off empty).
 - Integration (area `bastion`, inside `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`,
@@ -16224,7 +16237,7 @@ Context: R-BAS-125, W-35's B.5 ("The cross-collection search runs over the catal
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `/ui/data/v1/search/documentation` in the main installation's shape, over an index the replica builds with each round from the trees of the packages' newest versions, by every format that has a tree (chosen) | One index in memory, rebuilt only when a tree changed | The application reads the main installation's shape; no format is named; the search is a scan in memory | The replica holds every newest version's entries with their words (H-2339) |
+| (a) `/ui/data/v1/search/documentation` in the main installation's shape, over an index the replica builds with each round from the trees of the packages' newest versions, by every format that has a tree (chosen) | One index in memory, rebuilt only when a tree changed | The application reads the main installation's shape; no format is named; the search is a scan in memory | The replica holds the newest versions' entries with their words, up to a bound (Q-BAS-44960) |
 | (b) The builder writes an index document of the documentation | — | The Bastion parses nothing | A new kind of path, a change of the interface; a document rewritten with every collection's change |
 
 **Choice:** (a). **Applied in the spec:** R-BAS-125.
@@ -20205,6 +20218,29 @@ Measured once on 2026-12-27 on a loaded development machine, 20 packages with 25
 worker about 50 s and each Bastion about 2.8 MB an hour, before compression.
 
 **Applied in the spec:** R-BAS-103, R-BAS-105, Q-BAS-359, Q-BAS-360.
+
+### Q-BAS-44960 · The documentation index is bounded by its memory and leaves out the packages with the largest documentation
+
+Status: **Decided by the development agent on 2026-12-27** (package BASTION-CATALOGUE) — selected from the options below; it stands until
+the owner objects. It adds to [Q-BAS-421](#q-bas-421--the-search-across-packages-is-a-data-address-over-the-newest-versions-trees).
+
+Context: the index of the newest versions' documentation is held in each replica's memory and grew with the public packages.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A bound in bytes of memory; the smallest documentation first, whole packages (chosen) | The figure an operator sizes a pod by; the most packages stay found; a package is found by all its entries or by none | The largest packages, often the best known, are missed first |
+| (b) A bound in entries | Simple to count | An entry took 0.6 to 4.6 KB in the measurement: the bound says little of the memory |
+| (c) In the order of the list, by name | No sorting | The alphabet decides what is found |
+| (d) An index on the volume | No bound needed | A second store with its own sync, for a search that takes milliseconds in memory |
+
+**Choice:** (a), `bastion.gui.docs_index_max_bytes`, default 128 MiB, at least 1 MiB. A cut is a warning in the log, a gauge and the alert
+`QuaderBastionDocsIndexCut`, so the operator decides between more memory and a search that misses the largest packages.
+
+The bytes are an estimate from the entries. Measured once on 2026-12-27 it was within 5 % of the heap for entries of 5, 30 and 80 words
+(615, 1,870 and 4,582 bytes an entry). *Derived:* the default holds about 29,000 entries of 80 words or 72,000 of 30. While a changed
+tree's index is built, the replica holds the old one beside it.
+
+**Applied in the spec:** R-BAS-040, R-BAS-125, Q-BAS-421.
 
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 

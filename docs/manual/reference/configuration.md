@@ -1250,7 +1250,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 A Bastion reads a tree of its own; the chart `quader-bastion` renders it from its value `config`.
 
 <details>
-<summary>bastion · 54 keys</summary>
+<summary>bastion · 55 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -1292,6 +1292,7 @@ A Bastion reads a tree of its own; the chart `quader-bastion` renders it from it
 | `bastion.edge_limit.enabled` `QUADER_BASTION_EDGE_LIMIT_ENABLED` | boolean; default `false` | Whether the ingress limits per address (edgeLimit.enabled). |
 | `bastion.edge_limit.requests_per_second` `QUADER_BASTION_EDGE_LIMIT_REQUESTS_PER_SECOND` | integer, at least 0; default `0` | The requests a second per address the ingress admits (edgeLimit.requestsPerSecond); 0 sets none. |
 | `bastion.feed.poll_interval` `QUADER_BASTION_FEED_POLL_INTERVAL` | duration, 1s to 10s; default `2s` | How often every replica reads the feed. |
+| `bastion.gui.docs_index_max_bytes` `QUADER_BASTION_GUI_DOCS_INDEX_MAX_BYTES` | size, at least 1MiB; default `128MiB` | Memory per replica for the index of the public packages' documentation, which the documentation search, the search of a Terraform provider by its resources and the sitemap read. Above it the packages with the largest documentation are left out of them, their own pages keep it, and QuaderBastionDocsIndexCut fires. Raise the memory limit of the pod with it. |
 | `bastion.gui.max_bytes` `QUADER_BASTION_GUI_MAX_BYTES` | size, at least 1MiB; default `4GiB` | A share of cache.max\_bytes for the public catalogue's documents as stored (compressed), reserved whether or not the web interface is on; a catalogue above it is kept and raises QuaderBastionCatalogueOverBound. The artifacts get max\_bytes less documents\_max\_bytes less this, which must hold one object of max\_object\_bytes. |
 | `bastion.gui.poll_interval` `QUADER_BASTION_GUI_POLL_INTERVAL` | duration, 1s to 10m; default `10s` | How often the replica reads the change list of the public catalogue while the web interface is on; a feed entry of the kinds grants, settings, content and catalogue makes it read at once. |
 | `bastion.gui.stale_after` `QUADER_BASTION_GUI_STALE_AFTER` | duration, 1m to 720h; default `1h` | The age of the catalogue's last confirmation after which the web interface says its information is old and QuaderBastionCatalogueStale fires; the pages are served whatever the age. |

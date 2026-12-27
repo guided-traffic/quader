@@ -92,6 +92,16 @@ The catalogue takes a share of the cache, [`bastion.gui.max_bytes`](../reference
 the interface is on. Nothing evicts it: above its share it stays whole and `QuaderBastionCatalogueOverBound` fires. The default holds
 about 290,000 public versions *(derived from a measurement of about 15 KiB per version)*.
 
+### The memory of the documentation search
+
+Each replica keeps the documentation of every public package's newest version in memory, for the search across packages.
+
+| Setting | Default | Above it |
+|---|---|---|
+| [`bastion.gui.docs_index_max_bytes`](../reference/configuration.md#bastion) | `128MiB` | The search and the sitemap miss the packages with the largest documentation, and `QuaderBastionDocsIndexCut` fires. Their own pages stay complete |
+
+Raise the pod's memory limit (`resources`) with it.
+
 ## Search engines
 
 Every page answers a crawler with its title, canonical address and text, on the Bastion's base URL. While the interface is on, a

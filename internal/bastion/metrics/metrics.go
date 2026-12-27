@@ -77,6 +77,10 @@ const (
 	CatalogueMaxBytes          = "quader_bastion_catalogue_max_bytes"
 	CatalogueDocuments         = "quader_bastion_catalogue_documents"
 	CatalogueSyncTotal         = "quader_bastion_catalogue_sync_total"
+	// The documentation index the replica holds in memory (R-BAS-125, Q-BAS-44960).
+	CatalogueDocsIndexBytes    = "quader_bastion_catalogue_docs_index_bytes"
+	CatalogueDocsIndexMaxBytes = "quader_bastion_catalogue_docs_index_max_bytes"
+	CatalogueDocsIndexLeftOut  = "quader_bastion_catalogue_docs_index_left_out"
 	// SharedState says how the replica counts its limits (R-BAS-136, Q-BAS-535).
 	SharedState = "quader_bastion_shared_state"
 	// Deployments is the count of the registration's live deployments the replica divides its figures by (R-BAS-138).
@@ -380,7 +384,9 @@ type Metrics struct {
 	// time of the replica's last confirmed state of the public catalogue, 0 while it holds none; CatalogueStaleAfter exports
 	// bastion.gui.stale_after (R-BAS-111). CatalogueBytes is what the catalogue's documents hold in the cache backend, as stored,
 	// and CatalogueMaxBytes its share, bastion.gui.max_bytes (R-BAS-110); CatalogueDocuments is the number of documents the
-	// replica serves; CatalogueSync counts the rounds by outcome (R-BAS-109).
+	// replica serves; CatalogueSync counts the rounds by outcome (R-BAS-109). CatalogueDocsIndexBytes is the memory of the replica's
+	// documentation index by its estimate, CatalogueDocsIndexMaxBytes its bound, bastion.gui.docs_index_max_bytes, and
+	// CatalogueDocsIndexLeftOut the packages whose documentation the bound left out of it (R-BAS-125).
 	GUIEnabled          prometheus.Gauge
 	CatalogueConfirmed  prometheus.Gauge
 	CatalogueStaleAfter prometheus.Gauge
@@ -388,6 +394,10 @@ type Metrics struct {
 	CatalogueMaxBytes   prometheus.Gauge
 	CatalogueDocuments  prometheus.Gauge
 	CatalogueSync       *prometheus.CounterVec
+
+	CatalogueDocsIndexBytes    prometheus.Gauge
+	CatalogueDocsIndexMaxBytes prometheus.Gauge
+	CatalogueDocsIndexLeftOut  prometheus.Gauge
 	// SharedState is 1 for how the replica counts its limits now (shared, per_replica, unavailable, refused) and 0 for the
 	// others (R-BAS-136).
 	SharedState *prometheus.GaugeVec
@@ -468,8 +478,12 @@ func New(reg prometheus.Registerer) (*Metrics, error) {
 		CatalogueMaxBytes:    prometheus.NewGauge(prometheus.GaugeOpts{Name: CatalogueMaxBytes, Help: "bastion.gui.max_bytes: the public catalogue's share of the cache (R-BAS-110)."}),
 		CatalogueDocuments:   prometheus.NewGauge(prometheus.GaugeOpts{Name: CatalogueDocuments, Help: "Documents of the public catalogue this replica serves (R-BAS-109)."}),
 		CatalogueSync:        counter(CatalogueSyncTotal, "Rounds of the public catalogue's sync by outcome (confirmed, failed, followed) (R-BAS-109).", "outcome"),
-		SharedState:          gauge(SharedState, "1 for how this replica counts its limits now (shared, per_replica, unavailable, refused), 0 for the others (R-BAS-136).", "state"),
-		Deployments:          prometheus.NewGauge(prometheus.GaugeOpts{Name: Deployments, Help: "The registration's live deployments of the configuration this replica applies; its slots, anonymous ceiling and throughput are the registration's divided by it (R-BAS-138)."}),
+
+		CatalogueDocsIndexBytes:    prometheus.NewGauge(prometheus.GaugeOpts{Name: CatalogueDocsIndexBytes, Help: "Memory of this replica's index of the packages' documentation, estimated from its entries (R-BAS-125)."}),
+		CatalogueDocsIndexMaxBytes: prometheus.NewGauge(prometheus.GaugeOpts{Name: CatalogueDocsIndexMaxBytes, Help: "bastion.gui.docs_index_max_bytes: the bound of the documentation index (R-BAS-125)."}),
+		CatalogueDocsIndexLeftOut:  prometheus.NewGauge(prometheus.GaugeOpts{Name: CatalogueDocsIndexLeftOut, Help: "Packages whose documentation the bound left out of the index, so that the search of the documentation and the sitemap miss it (R-BAS-125)."}),
+		SharedState:                gauge(SharedState, "1 for how this replica counts its limits now (shared, per_replica, unavailable, refused), 0 for the others (R-BAS-136).", "state"),
+		Deployments:                prometheus.NewGauge(prometheus.GaugeOpts{Name: Deployments, Help: "The registration's live deployments of the configuration this replica applies; its slots, anonymous ceiling and throughput are the registration's divided by it (R-BAS-138)."}),
 	}
 	m.seed()
 	if reg == nil {
@@ -614,6 +628,7 @@ func (m *Metrics) collectors() []prometheus.Collector {
 		m.Handovers, m.FillBytes, m.HandoverEnabled, m.HandoverCooldown, m.ConfigRevision, m.ConfigSource, m.Disabled,
 		m.ThroughputLimit, m.ThroughputWait, m.ThroughputRefused, m.LimitsMode, m.BudgetEvents,
 		m.GUIEnabled, m.CatalogueConfirmed, m.CatalogueStaleAfter, m.CatalogueBytes, m.CatalogueMaxBytes, m.CatalogueDocuments, m.CatalogueSync,
+		m.CatalogueDocsIndexBytes, m.CatalogueDocsIndexMaxBytes, m.CatalogueDocsIndexLeftOut,
 		m.SharedState, m.Deployments,
 	}
 }
@@ -632,6 +647,7 @@ func Names() []string {
 		HandoversTotal, FillBytesTotal, HandoverEnabled, HandoverCooldown, ConfigurationRevision, ConfigurationSource, Disabled,
 		ThroughputLimit, ThroughputWaitTotal, ThroughputRefusedTotal, LimitsMode, BudgetEventsTotal,
 		GUIEnabled, CatalogueConfirmed, CatalogueStaleAfterSeconds, CatalogueBytes, CatalogueMaxBytes, CatalogueDocuments, CatalogueSyncTotal,
+		CatalogueDocsIndexBytes, CatalogueDocsIndexMaxBytes, CatalogueDocsIndexLeftOut,
 		SharedState, Deployments,
 	}
 }

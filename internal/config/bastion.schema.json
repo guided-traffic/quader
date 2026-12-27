@@ -373,6 +373,17 @@
         "gui": {
           "additionalProperties": false,
           "properties": {
+            "docs_index_max_bytes": {
+              "default": "128MiB",
+              "description": "Memory per replica for the index of the public packages' documentation, which the documentation search, the search of a Terraform provider by its resources and the sitemap read (R-BAS-125). Above it the packages with the largest documentation are left out of them, their own pages keep it, and QuaderBastionDocsIndexCut fires. Raise the memory limit of the pod with it.",
+              "type": [
+                "string",
+                "integer"
+              ],
+              "x-quader-env": "QUADER_BASTION_GUI_DOCS_INDEX_MAX_BYTES",
+              "x-quader-minimum": "1MiB",
+              "x-quader-type": "bytes"
+            },
             "max_bytes": {
               "default": "4GiB",
               "description": "A share of cache.max_bytes for the public catalogue's documents as stored (compressed), reserved whether or not the web interface is on; a catalogue above it is kept and raises QuaderBastionCatalogueOverBound (R-BAS-110). The artifacts get max_bytes less documents_max_bytes less this, which must hold one object of max_object_bytes.",
