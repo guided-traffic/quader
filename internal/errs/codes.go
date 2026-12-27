@@ -1208,8 +1208,9 @@ const (
 	CodeInvalidProvenance = "invalid_provenance"
 	// CodeHelmProvenanceExists: helm_provenance_exists (Conflict), a chart version that holds its provenance file already (R-HELM-010).
 	CodeHelmProvenanceExists = "helm_provenance_exists"
-	// CodeHelmProvenanceUnavailable: helm_provenance_unavailable (UpstreamFailed), a chart version copied out of a remote that holds
-	// no provenance file of it, whose fetch through the remote failed otherwise than with 404 (R-HELM-012, Q-HELM-41).
+	// CodeHelmProvenanceUnavailable: helm_provenance_unavailable (Conflict), a chart version copied out of a remote that holds no
+	// provenance file of it and could not fetch it, for whatever reason but the upstream's 404 (R-HELM-012, Q-HELM-41). The reason is the
+	// message's own (storage.md Q-STOR-21860).
 	CodeHelmProvenanceUnavailable = "helm_provenance_unavailable"
 )
 
@@ -1383,7 +1384,8 @@ const (
 	// recipe revision (R-CONAN-015).
 	CodeConanRecipeMissing = "conan_recipe_missing"
 	// CodeConanNotCached: conan_not_cached (Conflict), a copy of a revision from a remote repository that lacks a file the revision's
-	// manifest names, which the upstream did not give either (Q-CONAN-57).
+	// manifest names and could not fetch it, or whose upstream no longer has it (Q-CONAN-57). The reason of a failed fetch is the
+	// message's own (storage.md Q-STOR-21860).
 	CodeConanNotCached = "conan_not_cached"
 )
 
@@ -2039,7 +2041,7 @@ var registry = []CodeInfo{
 	{CodeHelmNameConfused, Conflict, "Chart name differs only by case", "The repository holds a chart whose name differs from the upload's only by case. A chart's name is its identity, case and all, and two names a person reads as one are refused: publish under the held chart's name."},
 	{CodeInvalidProvenance, Invalid, "Invalid provenance file", "The provenance file is not one Helm verifies: not an OpenPGP cleartext-signed message within 64 KiB, no chart name and version in its signed text, or a files entry that does not name the stored archive's SHA-256. Nothing was stored."},
 	{CodeHelmProvenanceExists, Conflict, "Helm provenance file exists", "The chart version holds its provenance file already. A provenance file is published once per version: publish a new version to sign it again."},
-	{CodeHelmProvenanceUnavailable, UpstreamFailed, "Helm provenance file unavailable", "The chart version is copied out of a remote repository that holds no provenance file of it, and asking the upstream for one failed: it did not answer, answered with an error, or the remote is offline. A chart is not copied without the signature it may have: copy it again once the upstream answers. The detail names the failure."},
+	{CodeHelmProvenanceUnavailable, Conflict, "Helm provenance file unavailable", "The chart version is copied out of a remote repository that holds no provenance file of it and could not fetch it, so whether the chart is signed is not known. A chart is not copied without the signature it may have. The message says why the fetch failed, whether it was the upstream, the connection or Quader itself, and whether copying it again can help."},
 	{CodeCargoInvalidName, Invalid, "Invalid crate name", "A crate name has ASCII letters, digits, - and _ only, starts with a letter, has at most 64 characters and is no reserved name of Windows (con, prn, aux, nul, com1 to com9, lpt1 to lpt9). The detail names the rule. Nothing was stored."},
 	{CodeCargoInvalidVersion, Invalid, "Invalid crate version", "A crate version is a Semantic Versioning 2.0 version of at most 128 bytes: MAJOR.MINOR.PATCH without a leading v or a leading zero, then an optional pre-release and build metadata. Nothing was stored."},
 	{CodeCargoInvalidRequirement, Invalid, "Invalid version requirement", "A dependency's version requirement is not one Cargo reads: comparators joined by commas, each an operator (^, ~, =, >, >=, <, <=) or none before a partial version, or a wildcard (*, 1.*, 1.2.*). The detail names the dependency. Nothing was stored."},
@@ -2092,7 +2094,7 @@ var registry = []CodeInfo{
 	{CodeConanRevisionComplete, Invalid, "Conan revision complete", "The revision is complete, and its files never change: a lockfile that pins it names these bytes. New content of a recipe or a binary is a new revision, which conan makes itself. Only a file below metadata/ is replaced, with the permission overwrite. Nothing was stored."},
 	{CodeConanSearchTooLarge, Invalid, "Conan search too large", "The pattern of conan search matches more than 10,000 references, or the binaries of a recipe revision have more than 32 MiB of conaninfo.txt together. Name more of the reference, or ask for one binary."},
 	{CodeConanRecipeMissing, Conflict, "Conan recipe revision missing", "A binary is of use only with its recipe revision, which the repository does not hold: restore the recipe revision from the trash can first, or copy the folder of the recipe revision with its binaries. The binary stays where it was."},
-	{CodeConanNotCached, Conflict, "Conan revision not cached", "The remote repository the revision is copied from lacks a file its manifest names, and fetching it failed or the upstream no longer has it. The detail names the revision and the file. Read it through the remote first (conan download <reference> -r <remote>), or copy the folder of another recipe revision alone."},
+	{CodeConanNotCached, Conflict, "Conan revision not cached", "The remote repository the revision is copied from lacks a file its manifest names, and could not fetch it, or the upstream no longer has it. The message names the file, and for a failed fetch why it failed, whether it was the upstream, the connection or Quader itself, and whether copying it again can help. Otherwise read it through the remote first (conan download <reference> -r <remote>), or copy the folder of another recipe revision alone."},
 	{CodeCranInvalidPackage, Unprocessable, "Invalid R package", "The file is not an R package Quader reads: an archive that does not read, more than one top directory, no DESCRIPTION in it that R's rules read with a Package that is the top directory and a Version, an encoding other than UTF-8, latin1 and latin2, a binary without Built, or a member whose size or sum is not the one SHA256 or MD5 names. The detail names the member. Nothing was stored."},
 	{CodeCranWrongPath, Unprocessable, "R package at the wrong path", "The path is not the file's: R reads a package at <dir>/<Package>_<Version> with the extension of its kind, a source package below src/contrib/ and a binary below the directory of the R version, OS type and platform its Built names. The detail names the path it belongs at. Nothing was stored."},
 	{CodeCranVersionExists, Conflict, "R package version exists", "The directory holds this version with other bytes, in the trash, or as a version R holds equal (1.0-2 and 1.0.2). An uploaded file never changes: upload a new version."},

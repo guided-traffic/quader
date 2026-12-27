@@ -34,17 +34,11 @@ func (*Format) CopyFetches(paths []string) []string {
 	return out
 }
 
-// CopyFetchFailed implements formats.CopyFetcher (Q-HELM-41): a fetch of the provenance file that failed otherwise than with 404
-// refuses the version, so that a signed chart never arrives in the target without its signature; the caller copies it again once the
-// upstream answers.
-func (*Format) CopyFetchFailed(path string, cause error) error {
-	why := "it failed"
-	if e, ok := errs.As(cause); ok && e.Detail != "" {
-		why = e.Detail
-	}
-	return errs.E(errs.UpstreamFailed, errs.CodeHelmProvenanceUnavailable,
-		"Whether the chart is signed could not be learned: the remote holds no "+pathBase(path)+" and asking its upstream for it failed ("+
-			strings.TrimSuffix(why, ".")+"). Copy the version again once the upstream answers.")
+// CopyFetchFailed implements formats.CopyFetcher (Q-HELM-41): a fetch of the provenance file that failed otherwise than with the
+// upstream's 404 refuses the version, so that a signed chart never arrives in the target without its signature.
+func (*Format) CopyFetchFailed(path string) error {
+	return errs.E(errs.Conflict, errs.CodeHelmProvenanceUnavailable,
+		"Whether the chart is signed could not be learned: the remote holds no "+pathBase(path)+" and could not fetch it.")
 }
 
 // OnItemsCopied implements formats.ItemsCopier (R-HELM-012, storage.md R-STOR-019, Q-HELM-38): a chart version copied into a local Helm

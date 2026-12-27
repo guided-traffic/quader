@@ -247,7 +247,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>157 codes</summary>
+<summary>158 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -284,7 +284,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `cleanup_run_active` | **Cleanup run active.** A run of this cleanup rule is queued or running; the answer names it. Wait for it to end, or stop it. |
 | `composer_too_many_versions` | **Too many Composer versions.** The package holds 20,000 versions, the most its metadata document lists. Delete versions it no longer needs, or upload under a new package name. Nothing was stored. |
 | `composer_version_exists` | **Composer version exists.** The package holds this version with an archive of other bytes; 1.2.0 and v1.2.0 are one version. A stored version is never replaced, since every composer.lock that installs it pins its shasum: upload a new version. |
-| `conan_not_cached` | **Conan revision not cached.** The remote repository the revision is copied from lacks a file its manifest names, and fetching it failed or the upstream no longer has it. The detail names the revision and the file. Read it through the remote first (conan download \<reference\> -r \<remote\>), or copy the folder of another recipe revision alone. |
+| `conan_not_cached` | **Conan revision not cached.** The remote repository the revision is copied from lacks a file its manifest names, and could not fetch it, or the upstream no longer has it. The message names the file, and for a failed fetch why it failed, whether it was the upstream, the connection or Quader itself, and whether copying it again can help. Otherwise read it through the remote first (conan download \<reference\> -r \<remote\>), or copy the folder of another recipe revision alone. |
 | `conan_recipe_missing` | **Conan recipe revision missing.** A binary is of use only with its recipe revision, which the repository does not hold: restore the recipe revision from the trash can first, or copy the folder of the recipe revision with its binaries. The binary stays where it was. |
 | `conda_file_exists` | **Conda file exists.** The channel holds this file with other bytes, or has it in the trash. A published file never changes, since a lock file pins its sha256: publish the change with a new build number, or delete or restore the stored file. |
 | `conda_name_full` | **Conda package is full.** With this file the package's list in its subdir, its shard, would hold more than Quader itself reads of one shard: 64 MiB or 2,000,000 values. The limit is Quader's own and no setting raises it. The detail names the package, the subdir and the limit: delete builds that are no longer needed, for example by a cleanup rule. Nothing was stored. |
@@ -309,6 +309,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `go_version_exists` | **Go module version exists.** The module version is published with other files, is in the trash, or was published with other files and deleted. A published version is never replaced, since every go.sum that uses it pins its h1: hashes: publish a new version. |
 | `helm_name_confused` | **Chart name differs only by case.** The repository holds a chart whose name differs from the upload's only by case. A chart's name is its identity, case and all, and two names a person reads as one are refused: publish under the held chart's name. |
 | `helm_provenance_exists` | **Helm provenance file exists.** The chart version holds its provenance file already. A provenance file is published once per version: publish a new version to sign it again. |
+| `helm_provenance_unavailable` | **Helm provenance file unavailable.** The chart version is copied out of a remote repository that holds no provenance file of it and could not fetch it, so whether the chart is signed is not known. A chart is not copied without the signature it may have. The message says why the fetch failed, whether it was the upstream, the connection or Quader itself, and whether copying it again can help. |
 | `helm_version_exists` | **Helm chart version exists.** The chart version is published, is in the trash, or was published with other bytes and deleted. A published chart version is never replaced, since clients and Chart.lock files hold its digest: publish a new version. |
 | `idempotency_in_progress` | **Idempotent request in progress.** The first request with this Idempotency-Key has not finished. Retry after the Retry-After period; the retry replays its outcome. |
 | `identity_already_linked` | **Identity already linked.** The subject at the provider's issuer is linked to another user; an identity belongs to one user. |
@@ -642,7 +643,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 502 Bad Gateway
 
 <details>
-<summary>46 codes</summary>
+<summary>45 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -661,7 +662,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `deb_upstream_signature_invalid` | **Upstream signature invalid.** The upstream's release document is not signed by a key of deb.upstreamKeys that was valid then and now. With deb.acceptExpiredKeys, for an archive that no longer changes, a key that has expired since counts for what it signed while it was valid. |
 | `egress_denied` | **Egress denied.** The address policy of the outbound client refuses the upstream address. |
 | `foreign_host_denied` | **Foreign host denied.** The upstream document points, or the upstream redirects, to a host that is neither the upstream origin nor an entry of the remote repository's extraHosts; Quader did not send a request. |
-| `helm_provenance_unavailable` | **Helm provenance file unavailable.** The chart version is copied out of a remote repository that holds no provenance file of it, and asking the upstream for one failed: it did not answer, answered with an error, or the remote is offline. A chart is not copied without the signature it may have: copy it again once the upstream answers. The detail names the failure. |
 | `hex_upstream_unverified` | **Hex upstream not verified.** A file of the upstream did not pass the check a Hex remote makes before it stores one: no key of hex.upstreamRootKeys or hex.upstreamPublicKey signed it, a key list is older than one read before or has expired, the answer carries no proof that it is current, or the file names another package or repository. The detail names the file and what is wrong. Nothing was stored; what the remote stored before is still served. |
 | `insecure_redirect` | **Insecure redirect.** The upstream sent a request from https to http, by a redirect or by a URL in its metadata, which Quader refuses. |
 | `npm_invalid_upstream_document` | **Invalid npm upstream document.** The upstream package document failed validation and was not stored. |

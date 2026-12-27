@@ -149,19 +149,44 @@ func copyNoteRep(n *items.CopyNote) *gen.CopyVersionNote {
 	return &gen.CopyVersionNote{Code: gen.CopyNoteCode(n.Code), Text: n.Text}
 }
 
+// copyFetchRep is the failed fetch of a refusal, absent for any other; a job's result, which is stored as the items package writes it,
+// has the same members.
+func copyFetchRep(f *items.CopyFetchFailure) *gen.CopyFetchFailure {
+	if f == nil {
+		return nil
+	}
+	out := &gen.CopyFetchFailure{
+		Class: gen.RemoteDownloadFailureClass(f.Class), Side: gen.RemoteDownloadFailureSide(f.Side), Step: gen.RemoteDownloadFailureStep(f.Step),
+		Code: f.Code, Trace: optString(f.Trace),
+		Retry: gen.RemoteDownloadRetry{Decision: gen.RemoteDownloadRetryDecision(f.Retry.Decision), Reason: gen.RemoteDownloadRetryReason(f.Retry.Reason), At: f.Retry.At},
+	}
+	if f.Status != 0 {
+		out.Status = &f.Status
+	}
+	if f.RetryAfter != 0 {
+		out.RetryAfter = &f.RetryAfter
+	}
+	if f.Bound != nil {
+		out.Bound = &gen.RemoteDownloadBound{Key: gen.RemoteDownloadBoundKey(f.Bound.Key), Limit: f.Bound.Limit, Value: f.Bound.Value}
+	}
+	return out
+}
+
 func copyResultRep(res items.CopyResult) gen.CopyResult {
 	out := gen.CopyResult{
 		Files: res.Files, Folders: res.Folders, Unchanged: res.Unchanged, Bytes: res.Bytes, Messages: []gen.CopyMessage{},
 		Versions: []gen.CopyVersionResult{}, Unreadable: res.Unreadable,
 	}
 	for _, m := range res.Messages {
-		out.Messages = append(out.Messages, gen.CopyMessage{Level: gen.CopyMessageLevel(m.Level), Path: m.Path, Code: gen.CopyCode(m.Code), Text: m.Text})
+		out.Messages = append(out.Messages, gen.CopyMessage{
+			Level: gen.CopyMessageLevel(m.Level), Path: m.Path, Code: gen.CopyCode(m.Code), Text: m.Text, Fetch: copyFetchRep(m.Fetch),
+		})
 	}
 	for _, v := range res.Versions {
 		out.Versions = append(out.Versions, gen.CopyVersionResult{
 			Package: v.Package, Version: v.Version, TargetPackage: v.TargetPackage, TargetVersion: v.TargetVersion,
 			Outcome: gen.CopyVersionResultOutcome(v.Outcome), Code: optCopyCode(v.Code), Text: optString(v.Text), Files: v.Files,
-			Note: copyNoteRep(v.Note),
+			Note: copyNoteRep(v.Note), Fetch: copyFetchRep(v.Fetch),
 		})
 	}
 	return out

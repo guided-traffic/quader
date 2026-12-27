@@ -80,6 +80,8 @@ type AttemptLog struct {
 	from      int64
 	restarted string
 	kept      int64
+	// cut is why the engine cut an answer whose body had begun (http.ErrAbortHandler says nothing), nil for none.
+	cut error
 }
 
 type attemptLogKey struct{}
@@ -149,6 +151,28 @@ func (l *AttemptLog) staged(n int64) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.kept += n
+}
+
+// cutBy notes err as the reason of an answer the engine is about to cut: its body has begun, so no error can be answered.
+func (l *AttemptLog) cutBy(err error) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.cut = err
+}
+
+// Cut is why the engine cut the answer of the attempt with http.ErrAbortHandler after its body had begun, nil where it did not or the
+// reason is unknown: a caller inside the process that runs a route (a copy's fetch, storage.md Q-STOR-21860) classifies it as the error
+// an unbegun answer would have been.
+func (l *AttemptLog) Cut() error {
+	if l == nil {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.cut
 }
 
 // Kept are the bytes the attempt staged for a later one to go on from: the progress of an attempt that ran out of time and stored no

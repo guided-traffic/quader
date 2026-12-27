@@ -764,7 +764,8 @@ job remote-download (queue downloads, one attempt, exclusive per row)
   row of it; the developer page [remote-curation.md](remote-curation.md#r4--downloads-ahead-and-the-queue) has the queue, its run and its
   failures. A failure of an exchange carries its words as the cause of the engine's error (`proxy.Exchange`, [failure.go](../../internal/proxy/failure.go));
   `proxy.Describe` maps any error of a fill to the class, the step and the code of R-CUR-011, and the leader of a client's flight records
-  its failure through `Options.ClientFailures` (Q-CUR-84).
+  its failure through `Options.ClientFailures` (Q-CUR-84). A copy's failed fetch is described by it too, under an attempt log of its own
+  ([files.md](files.md#copy-and-move), Q-STOR-21860).
 - **The attempt's record** (R-CUR-034, Q-CUR-311). [attemptlog.go](../../internal/proxy/attemptlog.go) keeps the last answer of the
   upstream an attempt saw: method, address without query, status, content type (at most 100 bytes), the bytes read and announced, the
   time, the host that answered, and whether the body was read whole. It never keeps a header, a cookie, a token or a body. The three
@@ -773,7 +774,9 @@ job remote-download (queue downloads, one attempt, exclusive per row)
   (`RunDownload`, the bulk's `expand` through `Attempts.Attempt`), and `Engine.fetch` installs one where none is; a flight's detached
   context keeps it. `Begin` starts a new file, so an earlier file's answer never classifies a later failure; the first `Begin` keeps the
   plan's last answer, and a failure keeps both as its `exchanges` with the run's trace (R-CUR-035). A client's fetch begins its record at
-  once, so its answer is the file's, and a document its `PrepareFill` refuses is its failure. `Describe(ctx, err)` reads
+  once, so its answer is the file's, and a document its `PrepareFill` refuses is its failure. An answer the engine has to cut after its first bytes ends in
+  `http.ErrAbortHandler`, which says nothing: `cutBy` notes the reason just before, and `AttemptLog.Cut` gives it to a caller inside the
+  process that runs a route, a copy's fetch. `Describe(ctx, err)` reads
   it: a format's unspecific code (`upstream_error`, `upstream_failed`, an error of no shape of Quader's) after a success read whole is
   `upstream_invalid` at `parse`, after any other answer the class of its status. A bound marked with `errs.WithBound` anywhere in the
   cause chain is `bound`, side `quader`, whatever code a wrapper gave it; each format marks its own bounds where it decides them

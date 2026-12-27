@@ -2002,7 +2002,7 @@ counts a document current only when it was validated after its run began, so a c
 or validated during the copy's renewal (so a period of 0 renews and copies); a project the upstream answers 404 for and the remote stores
 no page of yanks nothing, as before. Only a page past its period is renewed, so the copy asks the upstream for the page as a client's read
 does. The refusal is a closure item's (Q-OCI-336): the version is reported refused with the code, nothing of it copied, and the code's
-class is `UpstreamFailed`, as `helm_provenance_unavailable`'s. A wheel's `.metadata` the upstream does not send refuses nothing: the copy is
+class is `UpstreamFailed`. A wheel's `.metadata` the upstream does not send refuses nothing: the copy is
 correct without it, and only resolution is slower (H-3770). **Applied in the spec:** R-PYPI-012; [decisions.md](../../decisions.md) ADR-580.
 
 ```mermaid

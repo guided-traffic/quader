@@ -1,6 +1,7 @@
 package remotecuration
 
 import (
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -28,6 +29,10 @@ func (f Failure) Sentence(where, engine string) string {
 	}
 	return s
 }
+
+// What is the first sentence of [Failure.Sentence] alone, with "the upstream" in the place of its host: what failed and whose it was,
+// without the engine's words and without what follows, for a reader who is told no address (a copy's result, storage.md Q-STOR-21860).
+func (f Failure) What() string { return f.classSentence("") }
 
 // classSentence is the first sentence of a failure: what failed and whose it was.
 func (f Failure) classSentence(where string) string {
@@ -159,4 +164,24 @@ func (f Failure) RefetchCause() string {
 		}
 	}
 	return ""
+}
+
+// Addresses are the addresses a failure and its remote (the upstream's address of its configuration) name, each with its host and its
+// host name: a sentence for a reader without the addresses holds none of them (Q-CUR-325, storage.md Q-STOR-21860).
+func (f Failure) Addresses(remote string) []string {
+	raw := []string{f.Address, f.Target, remote}
+	for _, x := range f.Exchanges {
+		raw = append(raw, x.Address, x.AnsweredHost)
+	}
+	var out []string
+	for _, a := range raw {
+		if a == "" {
+			continue
+		}
+		out = append(out, a)
+		if u, err := url.Parse(a); err == nil && u.Host != "" {
+			out = append(out, u.Host, u.Hostname())
+		}
+	}
+	return out
 }

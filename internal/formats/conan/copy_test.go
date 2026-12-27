@@ -269,6 +269,6 @@ func TestR_CONAN_015_ACopyOutOfARemoteIsWhole(t *testing.T) {
 		t.Errorf("an archive nothing held to the manifest: %v", err)
 	}
 
-	failed := New().CopyFetchFailed(recipe.Stored("conan_sources.tgz"), errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream answered 503."))
-	refuses(t, "a fetch that failed", failed, "fetching it failed (The upstream answered 503)")
+	failed := New().CopyFetchFailed(recipe.Stored("conan_sources.tgz"))
+	refuses(t, "a fetch that failed", failed, "The remote does not hold "+recipe.Stored("conan_sources.tgz")+" and could not fetch it.")
 }

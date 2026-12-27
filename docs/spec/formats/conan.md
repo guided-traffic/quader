@@ -598,8 +598,9 @@ remote, `conanremote`; CONAN-12: **Delete** of a recipe revision and of a binary
   - A move never deletes a file it did not copy: moving a recipe revision without its binaries is refused.
   - A binary copied where its recipe revision is missing is refused (`409 conan_recipe_missing`).
   - **Out of a remote** (Q-CONAN-57) the copy takes the revisions and binaries the remote holds. A file of them that no client fetched is
-    fetched through the remote first. Where the upstream has it no longer, the version is refused (`409 conan_not_cached`) and nothing of it
-    is copied; the folder of a revision the remote holds whole is copied alone. An archive past the bounds of the check is refused
+    fetched through the remote first. Where the upstream has it no longer, or the fetch failed, the version is refused
+    (`409 conan_not_cached`) and nothing of it is copied; for a failed fetch the message says why, whose failure it was and whether copying
+    again can help (Q-STOR-21860). The folder of a revision the remote holds whole is copied alone. An archive past the bounds of the check is refused
     (`422 upload_would_be_refused`, Q-STOR-2210). Files below `metadata/` stay behind (H-4395).
 - **The screens.** The version's page offers **Copy to…**; its folder under **Files** offers **Copy to…**, **Move to…** and **Delete
   folder** for the version, a revision and a binary, and the question says what else goes with a file. The trash can names an entry by the
@@ -2004,7 +2005,8 @@ Context: `latest` is the revision with the newest time (R-CONAN-005), and a clie
 
 Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-5 — selected from the options below; it stands until
 the owner objects. Built: `CopyFetches`, `CopyFetchFailed` and `whole` of [copy.go](../../../internal/formats/conan/copy.go), `Missing` of
-[archive.go](../../../internal/formats/conan/archive/archive.go), `CopyFetch` of [formathost/copy.go](../../../internal/formathost/copy.go).
+[archive.go](../../../internal/formats/conan/archive/archive.go), `CopyFetch` of [formathost/copy.go](../../../internal/formathost/copy.go), which says why a fetch failed
+([Q-STOR-21860](../storage.md#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id)).
 
 Context: a team takes a package of ConanCenter into its own repository, as it does with every other format. A remote stores of a revision
 what clients asked for: an install asks for no `conan_sources.tgz` (H-4392), and only the binaries of its own settings. An upload of a

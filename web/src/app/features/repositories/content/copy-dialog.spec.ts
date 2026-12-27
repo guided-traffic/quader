@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { CopyApi } from '../../../api/copy-api';
+import { CopyApi, CopyFetchFailure } from '../../../api/copy-api';
 import { JobsApi } from '../../../api/jobs-api';
 import { ApiError } from '../../../api/problem';
 import { RepositoriesApi } from '../../../api/repositories-api';
@@ -418,6 +418,51 @@ describe('The copy and move dialog (R-UI-013)', () => {
     await settle(d.fixture);
     expect([...document.querySelectorAll('.hash-facts dd code')].map(text)).toEqual([commit]);
     await expectAccessible(d.root);
+  });
+
+  it('R-UI-299 a version whose source could not fetch a file says why and whether copying helps, and the cause and the trace ID stand under Technical details, of a request and of its job', async () => {
+    const text1 = 'Whether the chart is signed could not be learned: the remote holds no lib-1.0.0.tgz.prov and could not fetch it. web/npm-local is offline.';
+    const fetch: CopyFetchFailure = {
+      class: 'circuit_open', side: 'quader', step: 'request', code: 'not_cached_offline', trace: '7f3c9a2e5b8d4f1a6c0e9b3d7a5f2c8e',
+      retry: { decision: 'none', reason: 'repeats', at: null },
+    };
+    const result = copyResult({
+      files: 0,
+      messages: [{ level: 'error', path: 'charts/lib/lib-1.0.0.tgz', code: 'helm_provenance_unavailable', text: text1, fetch }],
+      versions: [
+        {
+          package: 'lib', version: '1.0.0', targetPackage: 'lib', targetVersion: '1.0.0', outcome: 'refused', code: 'helm_provenance_unavailable', text: text1, files: 1,
+          fetch,
+        },
+      ],
+    });
+    for (const job of [false, true]) {
+      const d = await open({ source: { kind: 'version', repositories: ['web/npm-local'], format: 'npm', name: 'lib', version: '1.0.0', versionName: '1.0.0' } }, (f) => {
+        f.copy.answer = () =>
+          job ? { done: false, job: { id: 'j1', kind: 'items-copy', state: 'queued', href: '/api/v1/system/jobs/j1' } } : { done: true, result };
+        f.jobs.jobList = [
+          {
+            id: 'j1', kind: 'items-copy', state: 'succeeded', enqueuedAt: '2026-12-13T10:00:00Z', attempt: 1, maxAttempts: 3,
+            progress: { done: 1, total: 1, unit: 'items' }, result: result as unknown as Record<string, unknown>, error: null, target: null,
+            href: '/api/v1/system/jobs/j1',
+          } as never,
+        ];
+      });
+      await d.press('copy-run');
+      await settle(d.fixture);
+      await settle(d.fixture);
+      const line = d.root.querySelector('[data-testid="copy-report"] li')!;
+      expect(text(line.querySelector('.report-why')!)).toBe(
+        'Whether this chart is signed is not known: the source could not fetch its provenance file. The repository is offline and the file is not in its cache, so Quader sent no request. Copying it again ends the same until that is changed.',
+      );
+      const details = line.querySelector('quader-technical-details')!;
+      expect(text(details.querySelector('dl')!)).toMatch(/^Causenot_cached_offlineWhose failureQuader.*Trace ID7f3c9a2e5b8d4f1a6c0e9b3d7a5f2c8e/);
+      expect(details.querySelector('[data-testid="copy-fetch-trace"] button')!.getAttribute('aria-label')).toBe('Copy trace ID');
+      expect(text(details.querySelector('.raw')!)).toBe(`${text1} helm_provenance_unavailable`);
+      // Nothing passes in a moment: the copy is not offered again.
+      expect(d.button('copy-again')).toBeNull();
+      await expectAccessible(d.root);
+    }
   });
 
   it('R-UI-013 a copy above the synchronous bound runs as a job, which the dialog follows and whose result it shows', async () => {

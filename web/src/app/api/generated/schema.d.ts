@@ -15566,6 +15566,30 @@ export interface components {
             code: components["schemas"]["CopyCode"];
             /** @description The server's sentence, in English; at level `info` the code is `not_in_a_version` or `generated_item`, an item no unit takes, or `kept_in_source`, an item a move copied and left in the source because a version there still names it (Q-STOR-778). */
             text: string;
+            fetch?: components["schemas"]["CopyFetchFailure"];
+        };
+        /**
+         * @description Why a copy or a move could not fetch a file of the version through its source remote (storage.md R-STOR-019): the members of a
+         *     remote download's failure every reader of the repository gets, under their names (remote-curation.md R-CUR-036); a member with
+         *     nothing to say is absent. Whose the failure is (`side`), the cause's own `code` beside the refusal's, and whether copying again
+         *     can end otherwise (`retry.reason`: `may_pass`, with `retryAfter` where a time is known, or `repeats`). Nothing repeats a failed
+         *     fetch by itself, neither the request nor its job: `retry.decision` is `none` and `retry.at` null. It holds no address, host,
+         *     header or excerpt of the upstream; the message's `text` is its sentence.
+         */
+        CopyFetchFailure: {
+            class: components["schemas"]["RemoteDownloadFailureClass"];
+            side: components["schemas"]["RemoteDownloadFailureSide"];
+            step: components["schemas"]["RemoteDownloadFailureStep"];
+            /** @description The cause's error code (`internal/errs/codes.go`), such as `upstream_error` or `not_cached_offline`. */
+            code: string;
+            /** @description The upstream's status; absent where no answer came or none was asked for. */
+            status?: number;
+            /** @description The seconds after which a copy may pass; absent where no time is known. */
+            retryAfter?: number;
+            retry: components["schemas"]["RemoteDownloadRetry"];
+            bound?: components["schemas"]["RemoteDownloadBound"];
+            /** @description The trace ID of the request or the job's run that fetched: an administrator finds its log lines by it. */
+            trace?: string;
         };
         /** @description The outcome of one unit of a restore that was skipped (R-STOR-023). */
         RestoreMessage: {
@@ -15623,6 +15647,8 @@ export interface components {
             code?: components["schemas"]["CopyCode"];
             /** @description The text of the refusal; absent unless `refused`. */
             text?: string;
+            /** @description The failed fetch of the refusal, as its messages carry it; absent for any other refusal. */
+            fetch?: components["schemas"]["CopyFetchFailure"];
             /** @description The number of the version's files, its closure's where the format names one. */
             files: number;
             note?: components["schemas"]["CopyVersionNote"];

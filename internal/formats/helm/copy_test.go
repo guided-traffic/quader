@@ -324,7 +324,8 @@ func linkedChart(t *testing.T, name, version string) []byte {
 
 // TestR_HELM_012_ACopyOutOfARemoteFetchesTheProvenanceFileItLacks: of the paths a version unit holds, the format names the .prov beside
 // an archive that has none, and nothing for a unit that holds it or for a path that is no archive; a fetch that failed otherwise than
-// with 404 refuses the version with helm_provenance_unavailable, naming the file and the failure (Q-HELM-41). Microseconds, no data.
+// with 404 refuses the version with helm_provenance_unavailable and what the copy lacks, and says nothing of the cause (Q-HELM-41,
+// Q-STOR-21860). Microseconds, no data.
 func TestR_HELM_012_ACopyOutOfARemoteFetchesTheProvenanceFileItLacks(t *testing.T) {
 	f := New()
 	a := ArchivePath("nginx", "1.0.0")
@@ -340,9 +341,9 @@ func TestR_HELM_012_ACopyOutOfARemoteFetchesTheProvenanceFileItLacks(t *testing.
 			t.Errorf("%v: %v, want %v", tc.paths, got, tc.want)
 		}
 	}
-	err := f.CopyFetchFailed(a+suffixProvenance, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream answered 503."))
-	if e, ok := errs.As(err); !ok || e.Code != errs.CodeHelmProvenanceUnavailable || !strings.Contains(e.Detail, "nginx-1.0.0.tgz.prov") ||
-		!strings.Contains(e.Detail, "The upstream answered 503") {
+	err := f.CopyFetchFailed(a + suffixProvenance)
+	if e, ok := errs.As(err); !ok || e.Kind != errs.Conflict || e.Code != errs.CodeHelmProvenanceUnavailable ||
+		e.Detail != "Whether the chart is signed could not be learned: the remote holds no nginx-1.0.0.tgz.prov and could not fetch it." {
 		t.Errorf("the refusal: %v", err)
 	}
 }

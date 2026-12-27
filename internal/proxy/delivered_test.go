@@ -17,7 +17,8 @@ import (
 // the transfer to Request.Streamed, the host's download of the audit trail (Q-REPO-331, Q-REPO-605). A stored miss names its item; a
 // body not stored (a pass-through, streamed or spooled, a held fill or a streamed miss whose commit the object store refused) names the
 // repository, the path, the size and the SHA-256, no item and nothing to count. A body the gate of an unstored body refuses is no
-// download. The engine of the large-file tests, bodies of 80 KiB and 5 bytes; about 0.1 s.
+// download, and the attempt's record names why its answer was cut ([AttemptLog.Cut]), which http.ErrAbortHandler does not. The engine of
+// the large-file tests, bodies of 80 KiB and 5 bytes; about 0.1 s.
 func TestR_OPS_015_EveryBodyARemoteGivesItsClientWholeIsADownload(t *testing.T) {
 	const size = 80 << 10
 	big, tiny := bodyOf(size), []byte("bytes")
@@ -58,17 +59,25 @@ func TestR_OPS_015_EveryBodyARemoteGivesItsClientWholeIsADownload(t *testing.T) 
 			rq.Remote, rq.BodyGate = w.rem, c.gate
 			rq.Serve = func(context.Context, http.ResponseWriter, items.Item) error { return nil }
 			var got []Delivered
+			ctx := WithAttemptLog(context.Background())
 			rq.Streamed = func(_ context.Context, d Delivered) { got = append(got, d) }
 			func() {
 				defer func() { _ = recover() }() // a refused body that streamed is cut with http.ErrAbortHandler
-				_ = w.e.fetchArtifact(context.Background(), rq, &clientWriter{header: http.Header{}},
+				_ = w.e.fetchArtifact(ctx, rq, &clientWriter{header: http.Header{}},
 					httptest.NewRequest(http.MethodGet, "/"+c.path, nil), c.pass)
 			}()
+			cut := AttemptLogOf(ctx).Cut()
 			if c.body == nil {
 				if len(got) != 0 {
 					t.Fatalf("a refused body is a download: %+v", got)
 				}
+				if errs.KindOf(cut) != errs.Forbidden {
+					t.Fatalf("the cut answer's reason is %v, want the gate's refusal", cut)
+				}
 				return
+			}
+			if cut != nil {
+				t.Fatalf("a whole body was cut by %v", cut)
 			}
 			if len(got) != 1 {
 				t.Fatalf("Streamed ran %d times, want once", len(got))

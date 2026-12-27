@@ -122,15 +122,9 @@ func (*Format) CopyFetches(paths []string) []string {
 	return out
 }
 
-// CopyFetchFailed implements formats.CopyFetcher: a file the upstream could not be asked for, or gave in other bytes than the revision's,
-// refuses the version.
-func (*Format) CopyFetchFailed(path string, cause error) error {
-	why := "it failed"
-	if e, ok := errs.As(cause); ok && e.Detail != "" {
-		why = e.Detail
-	}
-	return errs.E(errs.Conflict, errs.CodeConanNotCached,
-		"The remote does not hold "+path+", and fetching it failed ("+strings.TrimSuffix(why, ".")+"). Copy it again once the upstream answers.")
+// CopyFetchFailed implements formats.CopyFetcher: a file of a revision the remote could neither give nor fetch refuses the version.
+func (*Format) CopyFetchFailed(path string) error {
+	return errs.E(errs.Conflict, errs.CodeConanNotCached, "The remote does not hold "+path+" and could not fetch it.")
 }
 
 // whole holds a revision copied out of a remote to what an upload of it must bring: every file its manifest names members of, and no

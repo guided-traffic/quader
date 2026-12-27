@@ -100,8 +100,10 @@ import (
 // can name a second path that holds the target's bytes. [WalkNamed] is an addition.
 // Version 35 is one journal of removals (architecture.md Q-ARCH-1546): Descriptor.RemovalJournal goes, since every format's files follow
 // the platform's journal. [OwnVersions] and the mark of an upstream's version ([VersionRow].Upstream) are additions.
+// Version 36 is the copy's failed fetch (storage.md Q-STOR-21860, ADR-927): [CopyFetcher.CopyFetchFailed] takes the path alone and says
+// what the copy lacks, and the host says why the fetch failed.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 35
+const ContractVersion = 36
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

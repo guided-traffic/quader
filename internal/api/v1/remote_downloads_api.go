@@ -6,7 +6,6 @@ import (
 	"errors"
 	"maps"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -947,31 +946,12 @@ func failureView(f *remotecuration.Failure, rd failureReader, whole bool) map[st
 // name or "the upstream" in the host's place and without the engine's words, which can name a host as well; a refetch's cause, which
 // names no address, still begins it (Q-REPO-702).
 func withheldDetail(f *remotecuration.Failure, rd failureReader) string {
-	for _, a := range addressesOf(f, rd.remote) {
+	for _, a := range f.Addresses(rd.remote) {
 		if strings.Contains(f.Detail, a) {
 			return strings.TrimSpace(f.RefetchCause() + " " + f.Sentence(rd.name, ""))
 		}
 	}
 	return f.Detail
-}
-
-// addressesOf are the addresses a failure and its remote name, each with its host and its host name.
-func addressesOf(f *remotecuration.Failure, remote string) []string {
-	raw := []string{f.Address, f.Target, remote}
-	for _, x := range f.Exchanges {
-		raw = append(raw, x.Address, x.AnsweredHost)
-	}
-	var out []string
-	for _, a := range raw {
-		if a == "" {
-			continue
-		}
-		out = append(out, a)
-		if u, err := url.Parse(a); err == nil && u.Host != "" {
-			out = append(out, u.Host, u.Hostname())
-		}
-	}
-	return out
 }
 
 // exchangeView is an exchange of an attempt as the API answers it (R-CUR-035, R-CUR-036): the host a redirect ended at only to an

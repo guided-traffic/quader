@@ -116,11 +116,13 @@ type MoveKeeper interface {
 // Q-HELM-41). CopyFetches names, of the canonical paths a version unit copied out of a remote repository holds, the paths the copy fetches
 // through the remote before its transaction, as the copying caller's read of them through the format's own route (at
 // [DownloadPather]'s path where the format has one); none for a unit that is whole. A fetch the upstream answers with 404 is no refusal: the version has no such file, and the copy goes on without it.
-// CopyFetchFailed turns any other failure of the fetch of path into the refusal of the unit, an errs.Error whose code the copy reports
-// for each of its items. [CapabilitiesOf] finds it.
+// CopyFetchFailed names what the copy lacks where path could not be fetched for any other reason: an errs.Error with the format's own code
+// and one sentence, which the copy reports for each item of the unit. It is told no cause: why the fetch failed, whose it was and whether
+// another copy can help are the platform's to say, once for every format, and stand behind the format's sentence (storage.md Q-STOR-21860).
+// [CapabilitiesOf] finds it.
 type CopyFetcher interface {
 	CopyFetches(paths []string) []string
-	CopyFetchFailed(path string, cause error) error
+	CopyFetchFailed(path string) error
 }
 
 // CopyVersion is the version a [VersionCopier] names the closure of: normalized names and versions. Path is the source path the copy

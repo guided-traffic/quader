@@ -100,12 +100,14 @@ type ShadowNote struct {
 // ShadowPair names a virtual repository and its remote member that serves a package, by qualified name.
 type ShadowPair struct{ Virtual, Remote string }
 
-// CopyMessage is one per-item outcome of a copy: level error or info, the source path, the code and its text.
+// CopyMessage is one per-item outcome of a copy: level error or info, the source path, the code and its text; Fetch where the item was
+// refused because its version lacks a file the source remote could not fetch.
 type CopyMessage struct {
-	Level string `json:"level"`
-	Path  string `json:"path"`
-	Code  string `json:"code"`
-	Text  string `json:"text"`
+	Level string            `json:"level"`
+	Path  string            `json:"path"`
+	Code  string            `json:"code"`
+	Text  string            `json:"text"`
+	Fetch *CopyFetchFailure `json:"fetch,omitempty"`
 }
 
 // CopyPlan is what a path of the source stands for: its units in path order, and the messages of the items no unit takes.

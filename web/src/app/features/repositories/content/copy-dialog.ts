@@ -19,6 +19,7 @@ import { HashDetails } from '../../../shared/ui/hash-details';
 import { Loading } from '../../../shared/ui/loading';
 import { TechnicalDetails } from '../../../shared/technical-details';
 import { formatSize } from '../../packages/format-size';
+import { CopyFetchFacts } from './copy-fetch-facts';
 import { nameOf, parentOf } from './file-paths';
 import {
   CopyReport,
@@ -36,7 +37,7 @@ import {
   outcomeOf,
   outcomeText,
   passesInAMoment,
-  refusalText,
+  refusalOf,
   refusedAll,
   refusedGroups,
   reportOf,
@@ -79,7 +80,7 @@ export const BROWSE_FOLDERS = 8;
  */
 @Component({
   selector: 'quader-copy-dialog',
-  imports: [AgentMark, Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, HashDetails, JobProgress, Loading, TechnicalDetails],
+  imports: [AgentMark, Busy, CopyFetchFacts, DialogClose, DialogTitle, Disclosure, ErrorNotice, HashDetails, JobProgress, Loading, TechnicalDetails],
   template: `
     <!-- The title names the thing (CLAUDE.md): the file, the folder or the version as its page names it, never a hash (R-UI-283). -->
     <h2 quaderDialogTitle data-agent-form="copyContent moveContent">
@@ -245,8 +246,12 @@ export const BROWSE_FOLDERS = 8;
                   }
                   <span class="report-outcome">{{ outcomeText(v, r.dry, move) }}</span>
                   @if (v.outcome === 'refused') {
-                    <span class="report-why">{{ refusalText(v.code) }}</span>
-                    <quader-technical-details class="report-details" [text]="v.text ?? null" [code]="v.code ?? null" />
+                    <span class="report-why">{{ refusalOf(v.code, v.fetch) }}</span>
+                    <quader-technical-details class="report-details" [text]="v.text ?? null" [code]="v.code ?? null">
+                      @if (v.fetch; as fetch) {
+                        <quader-copy-fetch-facts [failure]="fetch" />
+                      }
+                    </quader-technical-details>
                   } @else if (v.note; as note) {
                     <span class="report-why" data-testid="copy-note">{{ notes[note.code] }}</span>
                     <quader-technical-details class="report-details" [text]="note.text" [code]="note.code" />
@@ -287,11 +292,15 @@ export const BROWSE_FOLDERS = 8;
               <ul class="report-list">
                 @for (g of shownRefused(); track $index) {
                   <li class="refused">
-                    <span class="report-reason">{{ refusalText(g.code) }}</span>
+                    <span class="report-reason">{{ refusalOf(g.code, g.fetch) }}</span>
                     <span class="report-paths dot-separated"
                       >@for (p of g.paths; track $index) {<code translate="no">{{ p }}</code>}@if (g.more > 0) {<span>{{ moreText(g.more) }}</span>}</span
                     >
-                    <quader-technical-details class="report-details" [text]="g.text" [code]="g.code" />
+                    <quader-technical-details class="report-details" [text]="g.text" [code]="g.code">
+                      @if (g.fetch; as fetch) {
+                        <quader-copy-fetch-facts [failure]="fetch" />
+                      }
+                    </quader-technical-details>
                   </li>
                 }
               </ul>
@@ -464,7 +473,7 @@ export class CopyDialog {
   protected readonly parentOf = parentOf;
   protected readonly joinPath = joinPath;
   protected readonly cleanFolder = cleanFolder;
-  protected readonly refusalText = refusalText;
+  protected readonly refusalOf = refusalOf;
   protected readonly notes = copyNotes();
   protected readonly outcomeOf = outcomeOf;
   protected readonly outcomeText = outcomeText;

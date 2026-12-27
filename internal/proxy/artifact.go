@@ -225,6 +225,7 @@ func (e *Engine) artifactAnswer(ctx context.Context, rq Request, st *reqState, w
 	if started {
 		// The status line is out and the entry is not: the fetch failed, was refused
 		// or lost to a duplicate flight. Nothing may complete.
+		AttemptLogOf(ctx).cutBy(res.err)
 		panic(http.ErrAbortHandler)
 	}
 	if st.collapsed {

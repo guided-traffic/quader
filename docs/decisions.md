@@ -8616,7 +8616,9 @@ files layer's `fetchUnits` and the host's `FilesSeam.CopyFetch`.
 chart copied out of a remote arrived unsigned. A copy reads no byte and runs in one transaction (ADR-496).
 
 **Decision.** The format contract gains the optional `CopyFetcher`: of the paths a version unit copied out of a remote holds, it names
-those the copy fetches first, and turns a failed fetch into the unit's refusal. The files layer fetches each, before the units are decided,
+those the copy fetches first, and says what the version lacks without one (since
+[ADR-927](#adr-927--a-format-says-what-a-copy-lacks-and-the-host-says-why-the-fetch-failed-and-the-format-contract-rises-to-36)
+the host says why the fetch failed). The files layer fetches each, before the units are decided,
 as a GET of the caller through the format's own route of the remote, and plans a unit that gained a file again from the rows. The
 upstream's 404 is no refusal. The addition keeps `ContractVersion`.
 
@@ -17257,6 +17259,27 @@ of level `info` (it names what a copy left out).
 **Spec:** [formats/go.md](spec/formats/go.md) R-GO-009, Q-GO-16940, Q-GO-16941; [storage.md](spec/storage.md) R-STOR-019;
 [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-927 · A format says what a copy lacks and the host says why the fetch failed, and the format contract rises to 36
+
+**Status:** Decided by the development agent on 2026-12-27, building package SRF-COPYFETCHSIDE-1
+([Q-STOR-21860](spec/storage.md#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id));
+it stands until the owner objects. `ContractVersion` rises to 36: a method's signature and meaning change.
+
+**Context.** `CopyFetcher.CopyFetchFailed(path, cause)` had each format word why a copy's fetch failed (ADR-628). Both formats that fetch
+called every failure the upstream's, an offline remote's and a limit of Quader's included.
+
+**Decision.** The method takes the path alone and answers the code and the sentence of what the version lacks. The host classifies the
+failure as a download's (R-CUR-034), and adds its words, its side and whether copying again can help.
+
+**Consequences.** Helm and Conan change; a further format that fetches states one code and one sentence. `helm_provenance_unavailable` is a
+Conflict, as `conan_not_cached` is, and no code of an upstream's failure any more. `internal/formats/testdata/contract.txt` records the
+method.
+
+**Alternatives considered.** The failure's classification handed to the format: it could still word it wrongly. A mapping per format: one
+table for each.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-019, Q-STOR-21860, Q-STOR-21870; [architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -23672,10 +23695,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-412 questions on [spec/storage.md](spec/storage.md).
+415 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 412 questions</summary>
+<summary>Q-STOR: 415 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24091,6 +24114,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-21380](spec/storage.md#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives) | A caller's share of the spool covers what it uploads, fetches and reads while it arrives | Decided by the development agent on 2026-12-26 | (d) A caller's share covers what it fetches and reads | — |
 | [Q-STOR-21500](spec/storage.md#q-stor-21500--the-files-address-of-a-virtual-repository-goes-on-past-a-member-by-the-rule-of-the-formats-address) | The files address of a virtual repository goes on past a member by the rule of the format's address | Decided by the development agent on 2026-12-27 | (a) `/files/` walks by the same two lists | — |
 | [Q-STOR-21501](spec/storage.md#q-stor-21501--what-was-found-in-a-members-file-is-said-before-its-delivery-rules-let-a-files-read-go-on) | What was found in a member's file is said before its delivery rules let a `/files/` read go on | Decided by the development agent on 2026-12-27 | (a) `/files/` keeps the order of its checks: malware found and the vulnerability block, then the rules | — |
+| [Q-STOR-21860](spec/storage.md#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id) | Why a copy's fetch failed is classified once in the format host, and its details end at the trace ID | Decided by the development agent on 2026-12-27 | (a) The format host classifies; a format says only what the copy lacks | [ADR-927](#adr-927--a-format-says-what-a-copy-lacks-and-the-host-says-why-the-fetch-failed-and-the-format-contract-rises-to-36) |
+| [Q-STOR-21870](spec/storage.md#q-stor-21870--a-copys-fetch-is-done-exactly-when-the-remote-holds-the-file) | A copy's fetch is done exactly when the remote holds the file | Decided by the development agent on 2026-12-27 | (a) One lookup of the remote's item after the read decides | [ADR-927](#adr-927--a-format-says-what-a-copy-lacks-and-the-host-says-why-the-fetch-failed-and-the-format-contract-rises-to-36) |
+| [Q-STOR-21880](spec/storage.md#q-stor-21880--a-copys-job-repeats-no-failed-fetch) | A copy's job repeats no failed fetch | Decided by the development agent on 2026-12-27 | (a) No repeat | — |
 
 </details>
 

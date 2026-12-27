@@ -1,4 +1,4 @@
-contract version 35
+contract version 36
 formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
@@ -182,7 +182,7 @@ formats.CopyEvent: field TargetPackage string
 formats.CopyEvent: field TargetVersion string
 formats.CopyEvent: field Version string
 formats.CopyEvent: method Say(CopyNote)
-formats.CopyFetcher: method CopyFetchFailed(string, error) error
+formats.CopyFetcher: method CopyFetchFailed(string) error
 formats.CopyFetcher: method CopyFetches([]string) []string
 formats.CopyNote: field Code string
 formats.CopyNote: field Text string
@@ -1195,7 +1195,7 @@ formats.AuthSchemeNone: value AuthScheme = ""
 formats.AuthSchemeToken: value AuthScheme = "token"
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 35
+formats.ContractVersion: value = 36
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"

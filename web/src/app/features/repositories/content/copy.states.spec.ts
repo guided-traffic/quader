@@ -141,6 +141,44 @@ describe('the copy and move dialog in a browser (R-UI-013, R-UI-173, R-UI-175, R
     });
   });
 
+  it('R-UI-299 a version whose source could not fetch a file: why, and the cause with its trace ID under Technical details', async () => {
+    await expectState('copy-dialog-fetch-failed', async () => {
+      const { panel, get } = await openDialog(CopyDialog, { width: '40rem', data: version, setup: (g) => fill(g) });
+      await until(() => panel.querySelector<HTMLButtonElement>('[data-testid="copy-dry-run"]')?.disabled === false, 'the target');
+      const v = version.source.kind === 'version' ? version.source : null;
+      (get(CopyApi) as FakeCopyApi).answer = () => ({
+        done: true,
+        result: copyResult({
+          files: 0,
+          versions: [
+            {
+              package: v!.name,
+              version: v!.version,
+              targetPackage: v!.name,
+              targetVersion: v!.version,
+              outcome: 'refused',
+              code: 'conan_not_cached',
+              text: 'The remote does not hold a file of the revision and could not fetch it. The upstream answered 503. Copy it again later.',
+              files: 1,
+              fetch: {
+                class: 'upstream_error',
+                side: 'upstream',
+                step: 'status',
+                code: 'upstream_error',
+                status: 503,
+                retry: { decision: 'none', reason: 'may_pass', at: null },
+                trace: '7f3c9a2e5b8d4f1a6c0e9b3d7a5f2c8e',
+              },
+            },
+          ],
+        }),
+      });
+      await click(panel, 'Dry run');
+      await until(() => !!panel.querySelector('quader-technical-details button'), 'the report');
+      panel.querySelector<HTMLButtonElement>('quader-technical-details button')!.click();
+    });
+  });
+
   it('R-AGENT-014 the replacement the assistant filled: the bar at the checkbox\'s row and its line, not over Advanced', async () => {
     await expectState('copy-dialog-overwrite-filled', async () => {
       const { panel, get } = await openDialog(CopyDialog, { width: '40rem', data: file, setup: (g) => fill(g) });

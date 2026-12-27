@@ -451,9 +451,8 @@ func codeRows() map[string]codeRow {
 		errs.CodeUpstreamRateLimited: {class: remotecuration.ClassUpstreamRateLimited, step: remotecuration.StepStatus},
 		errs.CodeUpstreamError:       {class: remotecuration.ClassUpstreamError, step: remotecuration.StepStatus, unspecific: true},
 		errs.CodeUpstreamFailed:      {class: remotecuration.ClassUpstreamError, step: remotecuration.StepRequest, unspecific: true},
-		// Raised where a copy reads its source repository, never by a download's attempt: they keep the upstream's error.
-		errs.CodeHelmProvenanceUnavailable: {class: remotecuration.ClassUpstreamError, step: remotecuration.StepRequest},
-		errs.CodePyPIPageStale:             {class: remotecuration.ClassUpstreamError, step: remotecuration.StepRequest},
+		// Raised where a copy reads its source repository, never by a download's attempt: it keeps the upstream's error.
+		errs.CodePyPIPageStale: {class: remotecuration.ClassUpstreamError, step: remotecuration.StepRequest},
 
 		errs.CodeUpstreamUnexpectedStatus: {class: remotecuration.ClassUpstreamUnexpected, step: remotecuration.StepStatus},
 		errs.CodeTooManyRedirects:         {class: remotecuration.ClassUpstreamUnexpected, step: remotecuration.StepStatus},

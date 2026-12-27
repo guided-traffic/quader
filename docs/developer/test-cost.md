@@ -7685,3 +7685,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `nuget` | six rows more in `TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid`, on its installation | the test takes 28 s where it took 25 s (one run each) | seven versions of a few hundred bytes | the same in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: a format that journals such an act adds its rows to its own restore test.
+
+## 379. What a copy's failed fetch adds (SRF-COPYFETCHSIDE-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | `TestR_STOR_019_ACopysFailedFetchSaysWhoseItWasAndWhetherACopyCanHelp`, `TestR_STOR_019_ACopysFetchIsDoneWhenTheRemoteHoldsTheFile` | 0.01 s together | none | none measurable |
+| Unit, `internal/files`, `internal/api/v1`, `internal/proxy` | `TestR_STOR_019_ACopysResultCarriesTheFailedFetch`, `TestR_API_027_ACopysRequestAndItsJobAnswerAFailedFetchAlike`; the reason of a cut answer in a test there was | under 0.01 s each | none | none measurable |
+| Unit, `web/` | three cases in `copy-fetch-words.spec.ts`, one in `copy-dialog.spec.ts` | 1.0 s and 0.1 s; the first reads the German texts | none | about 1 s in the job `web` |
+| Web states | `copy-dialog-fetch-failed` in `copy.states.spec.ts`, English and German | about 1 s each | none | `ui-states`: about 2 s |
+| Integration, `helmremote` | one step in the case R-HELM-012 of `TestR_HELM_013_ARemoteServesAnUpstreamIndex`, on the installation it has | 0.09 s | none more | the same in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: the failure is classified and worded once, and a format that fetches has the
+unit case of its own sentence.

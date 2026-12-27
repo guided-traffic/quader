@@ -192,7 +192,7 @@ another MD5.`
 | `conan_search_too_large` | the pattern matches more than 10,000 references, or the binaries more than 32 MiB: name more |
 | `upstream_integrity_mismatch` | the upstream's file is not what its revision says; nothing was stored |
 | `conan_recipe_missing` | a binary's recipe revision is missing in the target: restore or copy it first |
-| `conan_not_cached` | a copy out of a remote needs a file the remote could not fetch |
+| `conan_not_cached` | a copy out of a remote lacks a file; the message says why |
 | `shadows_remote_package` | a remote repository serves a recipe of this name |
 | `quota_exceeded` | the repository or the project is full; the sentence names the limit. Conan shows it as `400` |
 

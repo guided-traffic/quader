@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"slices"
 	"strings"
@@ -366,6 +367,26 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 				t.Fatalf("%s: %d %.200s", c.Name, a.Status, a.Body)
 			}
 		}
+		// R-STOR-019: an offline remote asks its upstream nothing, and the refusal says so.
+		e.availability("helm-signed", "offline")
+		var refused struct {
+			Messages []struct {
+				Code  string `json:"code"`
+				Fetch struct {
+					Side, Code string
+					Retry      struct{ Reason string }
+				} `json:"fetch"`
+			} `json:"messages"`
+		}
+		a := copyOut(signed)
+		if err := json.Unmarshal(a.Body, &refused); err != nil || a.Status != http.StatusOK || len(refused.Messages) == 0 {
+			t.Fatalf("the copy out of the offline remote: %d %s", a.Status, a.Body)
+		}
+		if m := refused.Messages[0]; m.Code != "helm_provenance_unavailable" || m.Fetch.Side != "quader" ||
+			m.Fetch.Code != "not_cached_offline" || m.Fetch.Retry.Reason != "repeats" {
+			t.Errorf("the refusal of the offline remote: %s", a.Body)
+		}
+		e.availability("helm-signed", "online")
 		if a := copyOut(signed); a.Status != http.StatusOK || !bytes.Contains(a.Body, []byte(`"files":2`)) {
 			t.Fatalf("the copy of the signed chart: %d %s", a.Status, a.Body)
 		}

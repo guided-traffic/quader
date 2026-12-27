@@ -20,8 +20,8 @@ type fetchingFormat struct {
 
 func (fetchingFormat) CopyFetches(paths []string) []string { return paths }
 
-func (fetchingFormat) CopyFetchFailed(_ string, cause error) error {
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "the format's refusal", errs.WithCause(cause))
+func (fetchingFormat) CopyFetchFailed(path string) error {
+	return errs.E(errs.Conflict, errs.CodeConflict, "The copy lacks "+path+".")
 }
 
 func (f fetchingFormat) Match(string, string) (*formats.Route, formats.Params, error) {

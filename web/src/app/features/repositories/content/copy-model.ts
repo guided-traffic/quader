@@ -1,10 +1,11 @@
-import { CopyCode, CopyMessage, CopyNoteCode, CopyResult, CopyVersionResult } from '../../../api/copy-api';
+import { CopyCode, CopyFetchFailure, CopyMessage, CopyNoteCode, CopyResult, CopyVersionResult } from '../../../api/copy-api';
 import { isFilesAddress } from '../../../api/refs';
 import { FormatDescriptor, RepositorySummary, refOf } from '../../../api/repositories-api';
 import { isSystemRepositoryName } from '../../../core/upstream-project';
 import { pathWords } from '../../../shared/blob-name';
 import { commitTagFact, commitTagName, isCommitTag } from '../../../shared/commit-tag';
 import { HashFact } from '../../../shared/ui/hash-details';
+import { fetchFailureText } from './copy-fetch-words';
 
 /*
  * The pure part of the copy and move dialog (R-UI-013, Q-UI-515, Q-UI-2077): which repositories it offers as the target, and what its
@@ -248,25 +249,29 @@ export interface RefusedGroup {
   readonly code: string;
   /** The server's text of the first of them, for **Technical details** (R-UI-214). */
   readonly text: string;
+  /** The failed fetch they were refused for, if any. */
+  readonly fetch?: CopyFetchFailure;
   readonly paths: readonly string[];
   readonly more: number;
 }
 
 /**
  * The refused files by reason, in the order of their first message: a copy of a folder refuses many files for one reason, which is said
- * once. A path stands relative to the source folder, a copied file by its name.
+ * once. Two failed fetches are one reason where their sentence is the same. A path stands relative to the source folder, a copied file by its name.
  */
 export function refusedGroups(refused: readonly CopyMessage[], sourcePath: string): RefusedGroup[] {
-  const groups = new Map<string, { text: string; paths: string[] }>();
+  const groups = new Map<string, { code: string; text: string; fetch?: CopyFetchFailure; paths: string[] }>();
   for (const m of refused) {
-    const g = groups.get(m.code) ?? { text: m.text, paths: [] };
+    const key = m.fetch ? `${m.code} ${fetchFailureText(m.fetch)}` : m.code;
+    const g = groups.get(key) ?? { code: m.code, text: m.text, fetch: m.fetch, paths: [] };
     const words = pathWords(m.path);
     g.paths.push(words !== m.path ? words : m.path.startsWith(`${sourcePath}/`) ? m.path.slice(sourcePath.length + 1) : m.path.slice(m.path.lastIndexOf('/') + 1));
-    groups.set(m.code, g);
+    groups.set(key, g);
   }
-  return [...groups].map(([code, g]) => ({
-    code,
+  return [...groups.values()].map((g) => ({
+    code: g.code,
     text: g.text,
+    fetch: g.fetch,
     paths: g.paths.slice(0, REPORT_LINES),
     more: Math.max(0, g.paths.length - REPORT_LINES),
   }));
@@ -332,7 +337,7 @@ export function copyRefusals(): Record<CopyCode, string> {
     go_version_exists: $localize`:@@copy.refusal.go-version-exists:The target holds this module version with other files, or held it.`,
     helm_name_confused: $localize`:@@copy.refusal.helm-name-confused:The target holds a chart whose name differs from this one only by case.`,
     helm_provenance_exists: $localize`:@@copy.refusal.helm-provenance:The target holds a provenance file for this chart version already.`,
-    helm_provenance_unavailable: $localize`:@@copy.refusal.helm-provenance-unavailable:The upstream could not be asked for this chart's provenance file; copy it again once it answers.`,
+    helm_provenance_unavailable: $localize`:@@copy.refusal.helm-provenance-unavailable:Whether this chart is signed is not known: the source could not fetch its provenance file.`,
     helm_version_exists: $localize`:@@copy.refusal.helm-version-exists:The target holds this chart version, or held it with other content.`,
     hex_version_exists: $localize`:@@copy.refusal.hex-version-exists:The target holds this release with another tarball, or in its trash.`,
     maven_file_exists: $localize`:@@copy.refusal.maven-file-exists:The target holds this file with other content, or held it.`,
@@ -365,6 +370,18 @@ export function copyRefusals(): Record<CopyCode, string> {
     terraform_version_exists: $localize`:@@copy.refusal.terraform-version-exists:The target holds this version with other files.`,
     vsx_version_exists: $localize`:@@copy.refusal.vsx-version-exists:The target holds this version of the extension with another file, or held it.`,
   };
+}
+
+/**
+ * A refusal's sentence: its code's (refusalText), and for a version whose source remote could not fetch a file, what the copy lacks, why
+ * the fetch failed and whether copying again can help (Q-STOR-21860). `conan_not_cached` says without a failed fetch what else helps, a
+ * revision held whole; with one, the cause and what follows say it.
+ */
+export function refusalOf(code: string | undefined, fetch: CopyFetchFailure | undefined): string {
+  if (!fetch) return refusalText(code);
+  const lacks =
+    code === 'conan_not_cached' ? $localize`:@@copy.fetch.conan:The source lacks a file of a revision and could not fetch it.` : refusalText(code);
+  return `${lacks} ${fetchFailureText(fetch)}`;
 }
 
 /** A copy's per-item code in the reader's language; a code outside the API's list (none the server sends) is said generally. */

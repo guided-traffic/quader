@@ -305,13 +305,27 @@ flowchart TD
 - Out of a remote `fetchUnits` asks `CopyFetching.CopyFetches` (the host's `FilesSeam`, the source format's `formats.CopyFetcher`) which
   files a version unit lacks, decides the caller's `read` on them, and fetches each through `CopyFetch`: a GET of the format's own route
   of the remote (at `DownloadPather`'s path, where the format has one) with the caller's subject and index, its body discarded; a fetch that brought a file has the unit planned again by
-  `PlanVersion` (Q-STOR-808). `Caller.Upstream` carries the caller's charge of the download limits into the fetches: `copyUpstream` of
+  `PlanVersion` (Q-STOR-808). The fetch is done when the remote holds the file afterwards, whatever the read answered (Q-STOR-21870).
+  `Caller.Upstream` carries the caller's charge of the download limits into the fetches: `copyUpstream` of
   [api/v1/copy_api.go](../../internal/api/v1/copy_api.go) in a request, the `CopyJobCharge` handed to `CopyJob` in a job
   (`copyJobCharge` of [app/wire_files.go](../../internal/app/wire_files.go), Q-STOR-15190). The charge names the job's subject
   as the caller in the context, so the records of the fetch say who asked.
+- **A failed fetch** is a `files.CopyFetchRefused`: [formathost/copy_fetch.go](../../internal/formathost/copy_fetch.go) joins the format's
+  code and sentence (what the copy lacks), the cause's words from `proxy.Describe` and what copying again can do, and `fetchUnit` puts text and
+  `items.CopyFetchFailure` on the unit's messages (Q-STOR-21860). Every other error of the seam is the operation's, never a unit's.
+
+  ```mermaid
+  flowchart LR
+    R["the route's error"] --> D["proxy.Describe under the<br/>fetch's own attempt log"]
+    D -- "a code of a client's read alone" --> K["by its kind: 429, 503, 500 may pass;<br/>403, 409, 422 repeat"]
+    D --> M["CopyFetchRefused:<br/>code, text, fetch"]
+    K --> M
+    F["CopyFetcher.CopyFetchFailed(path):<br/>code and what the copy lacks"] --> M
+    M --> U["fetchUnit: a message per file of the unit,<br/>in the request's result and the job's"]
+  ```
 - A job asks the seam as a request does. In a replica of the role `worker` the seam gets the host of the area `mirror-engine`
   (`App.seamHost` of [app/wire_mirror_host.go](../../internal/app/wire_mirror_host.go), [Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)); `runCopyJob` asks for
-  it before the copy, because `fetchUnit` and `asDownload` turn an error of the seam into the refusal of a version or a file.
+  it before the copy, because `asDownload` turns an error of the seam into the refusal of a file.
 - A replica of the role `api` asks no upstream for a caller ([Q-ARCH-33160](../spec/architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)). `fetchUnits` asks `CopyFetching.AsksUpstream` first and there only notes
   what it would fetch; `asksElsewhere`, after `decideUnits`, returns `errs.ErrUpstreamElsewhere` when a unit that is not refused needs it, and
   `CopyShadowCheck` returns it for a check with an unasked remote. `Service.Copy` and `RestoreTrash` answer that error with `enqueueCopy` and

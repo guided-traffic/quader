@@ -1738,7 +1738,9 @@ Built: the copy, the move and the version's copy (package M8-P3) in [copy_api.go
 the result, `202` with the job above `storage.delete.max_sync_items` items or where the role `api` would have to ask an upstream, [Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)), and the trash can's routes (package M8-P2) in
 [trash_api.go](../../internal/api/v1/trash_api.go): the restore answers `200` with the result or `202` with the job `trash-restore`, the
 purge `202` with the job `trash-purge` and its result `{purged, failed}`, the settings' read (package M8-P5, Q-API-539) the trash's two settings; a selection names exactly one of a deletion, entry ids and a repository's path, else
-`422 validation_failed`.
+`422 validation_failed`. A refusal for a file the source remote could not fetch carries `fetch` in its message and at its version
+(package SRF-COPYFETCHSIDE-1): the class, side, step, code, status, bound, recourse and trace ID of R-CUR-036, without the upstream's
+address, headers or words ([Q-STOR-21860](storage.md#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id)).
 
 Owned by [storage.md](storage.md):
 
@@ -16490,7 +16492,10 @@ gerade in den Downloads aus. Hier fehlt leider auch der Fortschrittsbalken."
   - the top bar's downloads panel (R-UI-210): the same sentence from the same facts; **Show in queue** opens the row;
   - the dialogs of a download's and a sync's preview: the error notice (R-UI-216) with its request ID, and under it the problem's
     `failure` (R-CUR-036) as its stages;
-  - a mirror's failed packages (R-REPO-086): each with the sentence, what the pass does with it, and the same details.
+  - a mirror's failed packages (R-REPO-086): each with the sentence, what the pass does with it, and the same details;
+  - the copy dialog's refused version or file, whose source remote could not fetch what the copy needs: what the copy lacks, the sentence, and
+    whether copying again can help; under **Technical details** the cause's code, whose failure it was, the upstream's status and the trace
+    ID with a copy action. It shows no stages ([Q-STOR-21860](storage.md#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id)).
 
   Each place reads `failureSentence` of one file; a bound is named by its key in the screen's language
   ([remote-curation.md](remote-curation.md) Q-CUR-330). Where the API answers a failure without stages (a preview's, a mirror package's, a
@@ -46356,7 +46361,7 @@ flowchart LR
 | Option | For | Against |
 |---|---|---|
 | (a) A list of codes the same run passes in a moment, `not_described_yet` alone: **Copy** stays after the dry run, and the run offers **Copy again** with its choices kept (chosen) | The act a plain user needs, where the sentence says to repeat it; one rule in the model, as the notice's Retry is one rule | A list beside the code list to keep |
-| (b) Every refusal whose code is no refusal as asked (by its kind's status) | No list | `exists` and `npm_version_exists` are 409 too and repeat; `pypi_page_stale` and `helm_provenance_unavailable` wait for an upstream, not a moment |
+| (b) Every refusal whose code is no refusal as asked (by its kind's status) | No list | `exists` and `npm_version_exists` are 409 too and repeat; `pypi_page_stale` waits for an upstream, not a moment |
 | (c) The sentence alone; the user closes and opens the dialog again | Nothing to build | The dialog says "try again" and offers nothing to try with |
 
 **Choice:** (a). While **Copy again** runs, its button is busy and the choices stay as they were; a run that passes closes the dialog as

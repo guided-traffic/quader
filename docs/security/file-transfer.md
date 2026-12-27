@@ -288,7 +288,9 @@ the one that was asked about; a file replaced in between is `source_gone`.
 A copy out of a remote may ask its upstream before the transaction: a file the source's format names as missing from a version (a Helm
 chart's `.prov`) is fetched through the remote as a GET of the caller, after its `read` on the path, through the populate check, the
 delivery rules and the remote's limits, as a client's read of it; a failure other than the upstream's 404 refuses the version, so a
-signature is never dropped unseen (Q-STOR-808, Q-HELM-41). The role `api` asks no upstream for a caller: there the copy, and a move or a
+signature is never dropped unseen (Q-STOR-808, Q-HELM-41). So does a file that was fetched and could not be stored (Q-STOR-21870). The
+refusal says why, in the request's answer and in the job's stored result, and names neither the upstream's address nor its headers or words,
+which fewer may read than may copy (Q-STOR-21860). The role `api` asks no upstream for a caller: there the copy, and a move or a
 restore whose name has to be asked for, becomes its job after the decisions and before anything is stored or charged ([Q-ARCH-33160](../spec/architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)).
 
 Into a format with claims (`catalog.Facts.PinsAndClaims`: every format but generic and ClamAV), two more steps decide each version as its publish would, for the copy's caller:

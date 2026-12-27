@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/malware"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -180,10 +181,11 @@ func TestR_STOR_019_TheShadowingCheckRunsOncePerNameAndRefusesItsUnits(t *testin
 }
 
 // fetchSeam is a format whose remote copies fetch the .prov beside an archive: the upstream holds the .prov of "signed" and none of
-// "unsigned", and its fetch of "down" fails. It counts the fetches.
+// "unsigned", and its fetch of "down", or of every file with down, fails. It counts the fetches.
 type fetchSeam struct {
 	copySeam
 	fetched []string
+	down    bool
 	// asksNone is a replica that contacts no upstream.
 	asksNone bool
 }
@@ -203,12 +205,20 @@ func (*fetchSeam) CopyFetches(_ repository.Repository, paths []string) []string 
 func (s *fetchSeam) CopyFetch(_ context.Context, _ repository.Repository, _ *authz.Index, _ authz.Subject, path string) (bool, error) {
 	s.fetched = append(s.fetched, path)
 	switch {
-	case strings.Contains(path, "/down-"):
-		return false, errs.E(errs.UpstreamFailed, errs.CodeHelmProvenanceUnavailable, "the upstream answered 503")
+	case s.down, strings.Contains(path, "/down-"):
+		return false, &CopyFetchRefused{Code: errs.CodeHelmProvenanceUnavailable, Text: "The remote is offline.", Fetch: offlineFetch()}
 	case strings.Contains(path, "/signed-"):
 		return true, nil
 	}
 	return false, nil
+}
+
+// offlineFetch is the failure of a fetch through an offline remote.
+func offlineFetch() items.CopyFetchFailure {
+	return items.CopyFetchFailure{
+		Class: remotecuration.ClassCircuitOpen, Side: remotecuration.SideQuader, Step: remotecuration.StepRequest, Code: errs.CodeNotCachedOffline,
+		Retry: items.CopyFetchRetry{Decision: remotecuration.RetryNone, Reason: remotecuration.RetryRepeats}, Trace: "t1",
+	}
 }
 
 // planStore plans a version again with its archive and its .prov, as the remote holds them after the fetch.
@@ -233,7 +243,7 @@ func (a *noProv) PathsAllowed(ctx context.Context, base authz.Coordinate, act au
 // TestR_STOR_019_ACopyOutOfARemoteFetchesWhatItsFormatNamesBeforeItsTransaction: a copy of versions out of a remote fetches, through
 // the remote and as the caller, each file the source's format names as missing (a Helm chart's .prov, Q-STOR-808, Q-HELM-41) once, and
 // plans the unit again when the fetch brought one; the upstream's 404 copies the version as it is; a failed fetch refuses the unit with
-// the format's code, and a path the caller may not read refuses it as forbidden without a fetch; a unit that holds the file is not
+// the format's code and the failure as each of its messages carries it, and a path the caller may not read refuses it as forbidden without a fetch; a unit that holds the file is not
 // fetched for, a copy out of a local repository fetches nothing, and under stopOnError the units after a refused one go nowhere.
 // Microseconds, no data.
 func TestR_STOR_019_ACopyOutOfARemoteFetchesWhatItsFormatNamesBeforeItsTransaction(t *testing.T) {
@@ -276,7 +286,8 @@ func TestR_STOR_019_ACopyOutOfARemoteFetchesWhatItsFormatNamesBeforeItsTransacti
 		t.Errorf("the units that go on: %v", keys)
 	}
 	if len(msgs) != 2 || msgs[0].Code != errs.CodeHelmProvenanceUnavailable || msgs[0].Path != "charts/down/down-1.0.0.tgz" ||
-		msgs[1].Code != errs.CodeForbidden || msgs[1].Path != "charts/hidden/hidden-1.0.0.tgz" {
+		msgs[0].Text != "The remote is offline." || msgs[0].Fetch == nil || *msgs[0].Fetch != offlineFetch() ||
+		msgs[1].Code != errs.CodeForbidden || msgs[1].Path != "charts/hidden/hidden-1.0.0.tgz" || msgs[1].Fetch != nil {
 		t.Errorf("the refusals: %+v", msgs)
 	}
 
@@ -343,5 +354,30 @@ func TestR_STOR_019_ACopyJobsFetchesAreChargedToWhoAskedForTheCopy(t *testing.T)
 	}
 	if want := []string{"u-1 tt-1 at held", "u-1 tt-1 at held"}; !slices.Equal(seam.charged, want) || ended != 1 {
 		t.Errorf("the fetches of %v were charged to %q, %d charges ended; want %q and one", seam.fetched, seam.charged, ended, want)
+	}
+}
+
+// TestR_STOR_019_ACopysResultCarriesTheFailedFetch: a version whose file the source remote could not fetch is refused in the copy's
+// result, not with an error, so that a job, whose batches run the same step, ends with it and repeats nothing (Q-STOR-21880): every
+// message of its files and its version result carry the failure (Q-STOR-21860). Unit tier, a store of two rows, microseconds.
+func TestR_STOR_019_ACopysResultCarriesTheFailedFetch(t *testing.T) {
+	st := &brokenStore{}
+	svc, src := heldSource(t, items.Item{ID: 1, Size: 1, Malware: malware.Verdict{Known: true, State: malware.StateClean}},
+		func(r *repository.Repository) { r.Class = repository.Remote }, func(r *repository.Repository) { r.Format = "copier" }, false,
+		func(o *Options) { o.Items, o.Formats = st, &fetchSeam{down: true} })
+	st.sourceStore = *src
+	st.version = &items.CopyVersion{Package: "ui", Version: "1.0.0", TargetPackage: "ui", TargetVersion: "1.0.0"}
+	out, err := svc.Copy(t.Context(), Caller{Access: &access{allow: true}}, CopyRequest{Source: qr("held"), SourcePath: "ui", Target: qr("open"), TargetPath: "ui"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := out.Result
+	if len(res.Messages) != 2 || len(res.Versions) != 1 || res.Versions[0].Outcome != items.VersionRefused {
+		t.Fatalf("the result: %+v", res)
+	}
+	for _, f := range []*items.CopyFetchFailure{res.Messages[0].Fetch, res.Messages[1].Fetch, res.Versions[0].Fetch} {
+		if f == nil || *f != offlineFetch() {
+			t.Errorf("the failure: %+v", f)
+		}
 	}
 }

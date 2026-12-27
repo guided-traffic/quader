@@ -2916,6 +2916,11 @@ that is a `worker` alone ([Q-ARCH-26810](architecture.md#q-arch-26810--a-workers
 Built (package SRF-APICOPYUPSTREAM-1): a copy or a move that has to ask an upstream becomes its job on the role `api`
 ([Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)).
 
+Built (package SRF-COPYFETCHSIDE-1): why a fetch failed, whose failure it was and whether copying again can help, for every format in
+[formathost/copy_fetch.go](../../internal/formathost/copy_fetch.go)
+([Q-STOR-21860](#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id),
+[Q-STOR-21870](#q-stor-21870--a-copys-fetch-is-done-exactly-when-the-remote-holds-the-file)).
+
 Built (package SRL-COPYMARK-1): the refusal of a file its remote marked, `refuseUnread` of
 [formathost/copy.go](../../internal/formathost/copy.go) ([Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
 
@@ -2998,7 +3003,12 @@ Content-Type: application/json
   Before the units are decided, a copy of versions out of a remote fetches each file the source's format names as missing from a unit
   through the remote, as a GET of the caller through the format's route: the caller's `read` on the path first, then the populate
   decision, the delivery rules and the remote's engine with its limits, charged to the caller's budget key at the source. The upstream's
-  404 copies the unit as it is; any other failure refuses the unit with the format's code. A dry run fetches as well; on the role `api`, which
+  404 copies the unit as it is. A file the remote holds after the fetch is judged as every stored one
+  ([Q-STOR-21870](#q-stor-21870--a-copys-fetch-is-done-exactly-when-the-remote-holds-the-file)); any other failure refuses the
+  unit with the format's code, and its message says what the copy lacks, why the fetch failed, whose failure it was and whether copying again
+  can help, in `text` and in the member `fetch`
+  ([Q-STOR-21860](#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id)).
+  Nothing repeats a failed fetch ([Q-STOR-21880](#q-stor-21880--a-copys-job-repeats-no-failed-fetch)). A dry run fetches as well; on the role `api`, which
   contacts no upstream for a caller, a copy that has to fetch is its job ([Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)); a job fetches before
   each batch, through the remote engine of the replica that runs it, charged to the same budget key ([Q-STOR-808](#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction),
   [Q-STOR-15190](#q-stor-15190--what-a-copys-job-fetches-is-charged-to-who-asked-for-the-copy)).
@@ -3082,7 +3092,7 @@ Content-Type: application/json
   ([Q-STOR-867](#q-stor-867--a-queued-file-operation-is-one-job-per-request-and-caller)).
 - `versions` names each version the operation took or refused, in the order of the request's units: `package`, `version`,
   `targetPackage`, `targetVersion`, `outcome` (`done`, `unchanged` for a version the target held with the same content, `refused` with the
-  `code` and `text` of its first error) and `files`, the number of the version's files (its closure's). It is empty where the units are
+  `code`, `text` and, for a failed fetch, `fetch` of its first error) and `files`, the number of the version's files (its closure's). It is empty where the units are
   files (a generic target). A unit `stopOnError` did not run is not named
   ([Q-STOR-766](#q-stor-766--a-copys-result-names-each-version-it-took-or-refused)). A version that was taken may carry a `note` (`code`,
   `text`), what the target's format says of it ([formats/go.md](formats/go.md#q-go-16940--a-copy-of-a-version-no-checksum-database-verified-is-done-and-says-so)
@@ -3094,6 +3104,8 @@ Acceptance criteria:
   setup and issues no S3 request.
 - A dry run of a move without `delete` on the source lists one `forbidden` message per item and
   changes nothing.
+- A signed chart copied out of an offline remote that holds no `.prov` of it is refused with `helm_provenance_unavailable`, `fetch.side`
+  `quader`, `fetch.code` `not_cached_offline` and `fetch.retry.reason` `repeats`; its text names no failure of an upstream.
 - A file whose malware verdict is `infected` is neither copied nor moved (`malware_found`); the file beside it is
   (`TestR_STOR_019_CopyAndMove`; every other gate: `TestR_STOR_019_ACopyTakesNothingADownloadWouldNotServe`).
 - Copying `tools/widget/2.3` from `generic-staging` to `generic-release` twice with
@@ -15477,7 +15489,7 @@ unsigned ([formats/helm.md](formats/helm.md) Q-HELM-41). A fetch must not hold t
 | Who pays | The synchronous copy begins one charge of the caller's budget key at the source (`copyUpstream` of [copy_api.go](../../internal/api/v1/copy_api.go)), in which the engine's step 9a decides each upstream request and counts its uncached bytes, and the remote's own limits apply. A copy's job begins the same charge for the subject it carries ([Q-STOR-15190](#q-stor-15190--what-a-copys-job-fetches-is-charged-to-who-asked-for-the-copy)) |
 | Through which engine | The remote engine of the replica that runs the copy; for a job in a `worker` the worker's own ([Q-ARCH-26810](architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)). The role `api` has none for a caller's fetch: the copy becomes its job before a charge begins ([Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)) |
 | What tells "none" | The upstream's 404 copies the unit as it is; an offline remote's `not_cached_offline`, which asked no upstream, is a failure |
-| A failure | Refuses the unit with the format's code (`formats.CopyFetcher.CopyFetchFailed`); under `stopOnError` the units after it are not run |
+| A failure | Refuses the unit with the format's code and what the copy lacks (`formats.CopyFetcher.CopyFetchFailed`), and the host's words why (Q-STOR-21860); under `stopOnError` the units after it are not run |
 | A dry run | Fetches as well, so that it predicts the copy, refusals included; the fetched file stays in the remote's cache |
 | A move | Takes from a local repository only, and fetches nothing |
 | After the fetch | The file is the remote's cached item; in the target the target's permissions alone decide who reads it |
@@ -16664,6 +16676,87 @@ objects. Built: the order of `sgate.Serve` ([serve.go](../../internal/signatures
 | (b) The rules first, as the format's address | The same answer on both | The finding is not said to whoever asked for the file |
 
 **Choice:** (a). **Applied in the spec:** Q-STOR-21500's second table.
+
+### Q-STOR-21860 · Why a copy's fetch failed is classified once in the format host, and its details end at the trace ID
+
+Status: **Decided by the development agent on 2026-12-27** (SRF-COPYFETCHSIDE-1) — selected from the options below; it stands until the
+owner objects.
+
+**Built:** `copyFetchRefused` and `copyFetchFailure` of [copy_fetch.go](../../internal/formathost/copy_fetch.go), over `proxy.Describe`;
+`items.CopyFetchFailure`, the member `fetch` of the API's `CopyMessage` and `CopyVersionResult`;
+[copy-fetch-words.ts](../../web/src/app/features/repositories/content/copy-fetch-words.ts) and
+[copy-fetch-facts.ts](../../web/src/app/features/repositories/content/copy-fetch-facts.ts); unit
+`TestR_STOR_019_ACopysFailedFetchSaysWhoseItWasAndWhetherACopyCanHelp`, `TestR_API_027_ACopysRequestAndItsJobAnswerAFailedFetchAlike`,
+integration `TestR_HELM_013_ARemoteServesAnUpstreamIndex`, its case R-HELM-012.
+
+Context: Helm and Conan each worded the failure of a fetch and called every one the upstream's: a chart of an offline remote was refused
+with "asking its upstream for it failed … once the upstream answers", though no upstream was asked. A format cannot know whose a failure
+was. R-CUR-034 classifies a download's failure already, and R-UI-299 has its sentences.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format host classifies; a format says only what the copy lacks (chosen) | One place for every format that fetches; a format sees no cause, so it can blame nobody wrongly | A change of the format contract ([ADR-927](../decisions.md#adr-927--a-format-says-what-a-copy-lacks-and-the-host-says-why-the-fetch-failed-and-the-format-contract-rises-to-36)) |
+| (b) Each format's own mapping | No change of the contract | One table per format, each drifting by itself |
+| (c) The cause's code as the unit's code | Nothing to compose | What the copy lacks is lost: that a chart may be signed, that a revision is not whole |
+
+**Choice:** (a). A refusal is three sentences: what the copy lacks (the format's), why (what a download of the file would answer), and
+whether copying again can help. Beside the text the message carries `fetch`:
+
+| Cause | `side` | Copying again |
+|---|---|---|
+| An answer of the upstream; a connection that failed | `upstream`; `connection` | As a download's `retry` says (R-CUR-034), with the time where one is known |
+| The remote is offline | `quader` | Ends the same until somebody changes it. The download queue waits for the remote; nothing repeats a copy |
+| A rule or a permission: the delivery rules, no right to fill the cache | `quader` | Ends the same |
+| A download limit, a full queue, a store or a database that does not answer | `quader` | May pass |
+
+**How far the details go:** the class, the side, the step, the cause's code, the upstream's status, the bound, the recourse and the trace ID, which
+R-CUR-036 answers to every reader of a download. The upstream's address, headers and words are in neither the member nor the text: fewer
+may read those than may copy, and a job's result is stored and read later.
+
+**Applied in the spec:** R-STOR-019, R-UI-299, [formats/helm.md](formats/helm.md) R-HELM-012, [formats/conan.md](formats/conan.md) R-CONAN-015.
+
+### Q-STOR-21870 · A copy's fetch is done exactly when the remote holds the file
+
+Status: **Decided by the development agent on 2026-12-27** (SRF-COPYFETCHSIDE-1) — selected from the options below; it stands until the
+owner objects.
+
+**Built:** `CopyFetch` of [formathost/copy.go](../../internal/formathost/copy.go); unit
+`TestR_STOR_019_ACopysFetchIsDoneWhenTheRemoteHoldsTheFile`.
+
+Context: the read's answer and what the remote holds can differ both ways. A file that was fetched, stored and then held for its malware
+check answered the read with a refusal, and the version was refused as a failed fetch. A file that reached the reader but not the store
+counted as fetched, and the version was copied without it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One lookup of the remote's item after the read decides (chosen) | What the copy takes is what is asked for | One statement per fetched file |
+| (b) The read's answer | No statement | Wrong in both cases above |
+| (c) The refusals of a held file read as a success | No statement | A list of codes to keep, and the second case stays |
+
+**Choice:** (a).
+
+| After the read | The unit |
+|---|---|
+| The remote holds the file | Is planned again; the source's gates judge the file as every stored one (Q-STOR-865), with their own codes |
+| The upstream answered 404 | Is copied as the format says a version without the file is |
+| The read ended well and nothing is stored | Is refused: the remote stores nothing it fetches (`conflict`, ends the same), or the file could not be stored (`object_store_unavailable`, may pass) |
+| Anything else | Is refused with the failure (Q-STOR-21860); a transfer cut after its first bytes with the reason the engine cut it for |
+
+**Applied in the spec:** R-STOR-019.
+
+### Q-STOR-21880 · A copy's job repeats no failed fetch
+
+Status: **Decided by the development agent on 2026-12-27** (SRF-COPYFETCHSIDE-1) — selected from the options below; it stands until the
+owner objects. **Built** as it was: a failed fetch is a unit's refusal, and the job succeeds with it in its result.
+
+Context: a fetch failure now says whether another copy can help, so a job could act on it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) No repeat (chosen) | The request and the job answer the same; a repeated copy takes what is missing and leaves the rest unchanged | A job of many versions may end with some refused for an upstream's short failure |
+| (b) The job repeats what may pass | Fewer copies started again | The units already copied would wait or run twice; the job would behave as the request does not |
+
+**Choice:** (a). `fetch.retry` lets (b) be built later without another classification. **Applied in the spec:** R-STOR-019.
 
 ## What this does not cover
 

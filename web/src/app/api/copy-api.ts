@@ -16,6 +16,8 @@ export type CopyCode = Schema<'CopyCode'>;
 /** What a format says of a version it took, which is no refusal: the API's closed list (formats/go.md Q-GO-16941). */
 export type CopyNoteCode = Schema<'CopyNoteCode'>;
 export type CopyVersionResult = Schema<'CopyVersionResult'>;
+/** Why the source remote could not fetch a file of a refused version (storage.md Q-STOR-21860). */
+export type CopyFetchFailure = Schema<'CopyFetchFailure'>;
 
 /** A copy answers its result (200), or the job that runs it above the synchronous bound (202, R-API-015). */
 export type CopyOutcome = { readonly done: true; readonly result: CopyResult } | { readonly done: false; readonly job: JobReference };

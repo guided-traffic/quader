@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -383,8 +382,10 @@ func (s *FilesSeam) AsksUpstream() (bool, error) {
 
 // CopyFetch implements [files.CopyFetching]: a GET of the stored path, where the format serves it (formats.DownloadPather), as the copy's caller
 // (Q-STOR-808), so that the route's read decision, the populate decision, the delivery rules, the format's gate and the remote engine
-// with its limits decide it as they decide a client's read; the body goes nowhere. The upstream's 404 is found false; any other failure is
-// the format's refusal (formats.CopyFetcher.CopyFetchFailed). A replica that contacts no upstream calls no route and answers
+// with its limits decide it as they decide a client's read; the body goes nowhere. The file is found exactly when the remote holds it
+// afterwards, whatever the read answered (Q-STOR-21870), and the source's own gates judge it then; the upstream's 404 is found false; for
+// anything else the unit is refused with what the format says the copy lacks and the failure classified here ([copyFetchRefused],
+// Q-STOR-21860). A replica that contacts no upstream calls no route and answers
 // errs.UpstreamElsewhere. The caller's charge, if any, travels in ctx.
 func (s *FilesSeam) CopyFetch(ctx context.Context, source repository.Repository, idx *authz.Index, sub authz.Subject, path string) (bool, error) {
 	f, ok := s.d.lookup(source.Format)
@@ -430,22 +431,25 @@ func (s *FilesSeam) CopyFetch(ctx context.Context, source repository.Repository,
 		Subject: sub, Index: idx, Host: h, Log: s.d.log(),
 	}
 	defer h.Begin(rq)()
-	w := &discard{h: http.Header{}}
-	err = route.Handler(rq.Context(), rq, w)
-	if err == nil && w.status >= http.StatusBadRequest {
-		// An answer the route wrote itself instead of returning its error.
-		err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The read of "+path+" answered "+strconv.Itoa(w.status)+".")
-		if w.status == http.StatusNotFound {
-			return false, nil
-		}
+	err = readForCopy(rq)
+	if ctx.Err() != nil {
+		return false, ctx.Err() // nobody waits for an answer, or the job's time is over: nothing is said of the file
 	}
+	if errs.IsAbsent(err) {
+		return false, nil // the engine asked the upstream, or remembers its answer: neither has the file
+	}
+	_, stored, cachedErr := h.Remote().Cached(rq.Context(), rq, formats.Path{Path: path})
 	switch {
-	case err == nil:
+	case stored:
 		return true, nil
+	case cachedErr != nil && (err == nil || errs.IsUpstreamNotFound(err)):
+		err = cachedErr // the read says nothing of what the remote holds
+	case err == nil:
+		err = notKept(source)
 	case errs.IsUpstreamNotFound(err):
 		return false, nil
 	}
-	return false, cf.CopyFetchFailed(path, err)
+	return false, s.copyFetchRefused(rq.Context(), source, cf, path, err)
 }
 
 // discard is the response of a copy's fetch: the remote stores the body, and the copy reads it from the remote's item afterwards.

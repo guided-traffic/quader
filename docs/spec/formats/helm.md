@@ -489,7 +489,7 @@ R-HELM-012).
   |---|---|
   | the `.prov` | stores it in the remote and copies the version with it |
   | 404 | copies the version unsigned |
-  | anything else, or the remote is offline | refuses the version `helm_provenance_unavailable`, naming the failure |
+  | anything else, or it was not asked (the remote is offline, a limit, a rule) | refuses the version `helm_provenance_unavailable` and says why, whose failure it was and whether copying again can help (Q-STOR-21860) |
 
   | Target holds | Outcome |
   |---|---|
@@ -1578,8 +1578,9 @@ a remote arrived without its signature and `helm verify` failed in the target. T
 | (b) The version is copied without the `.prov`, and the answer carries an `info` message | The copy never waits on the upstream | The target serves the chart unsigned, and a caller that reads only the outcome never learns it |
 | (c) Every remote fetches the `.prov` with each archive it caches | Every copy is whole | One more upstream request per archive whether or not anyone verifies; not the owner's choice |
 
-**Choice:** (a). Of a version unit the format names the `.prov` beside an archive that has none (`CopyFetches`), and turns a fetch's
-failure into the refusal (`CopyFetchFailed`, both of [copy.go](../../../internal/formats/helm/copy.go)). Once stored in the remote, the
+**Choice:** (a). Of a version unit the format names the `.prov` beside an archive that has none (`CopyFetches`), and says that
+without it the signature is not known (`CopyFetchFailed`, both of [copy.go](../../../internal/formats/helm/copy.go)); why the fetch failed
+is the host's to say ([Q-STOR-21860](../storage.md#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id)). Once stored in the remote, the
 `.prov` is read in the target as every file there is, by the target's permissions alone (the owner's rule of 2026-12-10). **Applied in
 the spec:** R-HELM-012.
 

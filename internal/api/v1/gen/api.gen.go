@@ -19667,6 +19667,49 @@ type ContentLocation struct {
 // sentence for each (`copyRefusals` of copy-model.ts), so a new code fails the build until it is listed and said.
 type CopyCode string
 
+// CopyFetchFailure Why a copy or a move could not fetch a file of the version through its source remote (storage.md R-STOR-019): the members of a
+// remote download's failure every reader of the repository gets, under their names (remote-curation.md R-CUR-036); a member with
+// nothing to say is absent. Whose the failure is (`side`), the cause's own `code` beside the refusal's, and whether copying again
+// can end otherwise (`retry.reason`: `may_pass`, with `retryAfter` where a time is known, or `repeats`). Nothing repeats a failed
+// fetch by itself, neither the request nor its job: `retry.decision` is `none` and `retry.at` null. It holds no address, host,
+// header or excerpt of the upstream; the message's `text` is its sentence.
+type CopyFetchFailure struct {
+	// Bound The bound of Quader's own that refused what the upstream sent (R-CUR-034): the key of what is counted, the most Quader takes,
+	// what the answer had.
+	Bound *RemoteDownloadBound `json:"bound,omitempty"`
+
+	// Class The class of a failure (remote-curation.md R-CUR-011, Q-CUR-20, R-CUR-034): `upstream_invalid` is a success of the upstream
+	// whose content the format does not read as the protocol says; `configuration` is the remote's own configuration that stops the
+	// request (its secret, a URL that loops back, a client certificate whose hosts exclude the upstream).
+	Class RemoteDownloadFailureClass `json:"class"`
+
+	// Code The cause's error code (`internal/errs/codes.go`), such as `upstream_error` or `not_cached_offline`.
+	Code string `json:"code"`
+
+	// Retry What follows the failed attempt (R-CUR-034, Q-CUR-312): `retry` at `at` where another attempt can end otherwise (`may_pass`, or
+	// `progress` for a timed-out attempt that stored something or left more of a file staged); `none` where every attempt would end the same (`repeats`) or the
+	// attempts are spent (`attempts_spent`); `held` where the upstream's rate limit holds the queue until `at` (`limit_holds`). A
+	// person's Retry starts the row again whatever it says.
+	Retry RemoteDownloadRetry `json:"retry"`
+
+	// RetryAfter The seconds after which a copy may pass; absent where no time is known.
+	RetryAfter *int `json:"retryAfter,omitempty"`
+
+	// Side Whose a failure is (R-CUR-034): `upstream` (its answer is the cause), `connection` (no answer came: the name, the connection,
+	// TLS, a body cut short), `quader` (Quader decided: a bound, a policy, a gate, the remote's configuration, the storage, the
+	// circuit, an error of its own).
+	Side RemoteDownloadFailureSide `json:"side"`
+
+	// Status The upstream's status; absent where no answer came or none was asked for.
+	Status *int `json:"status,omitempty"`
+
+	// Step Where the attempt failed (R-CUR-011, R-CUR-034).
+	Step RemoteDownloadFailureStep `json:"step"`
+
+	// Trace The trace ID of the request or the job's run that fetched: an administrator finds its log lines by it.
+	Trace *string `json:"trace,omitempty"`
+}
+
 // CopyMessage The outcome of one item of a copy or a move that did not simply succeed.
 type CopyMessage struct {
 	// Code Why an item of a copy or a move was refused or left out (R-STOR-019, Q-UI-2090): the platform's codes (`exists` to
@@ -19678,8 +19721,16 @@ type CopyMessage struct {
 	// source has checked the file. The list is closed:
 	// `TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList` holds every code a copier names to it, and the copy dialog has a
 	// sentence for each (`copyRefusals` of copy-model.ts), so a new code fails the build until it is listed and said.
-	Code  CopyCode         `json:"code"`
-	Level CopyMessageLevel `json:"level"`
+	Code CopyCode `json:"code"`
+
+	// Fetch Why a copy or a move could not fetch a file of the version through its source remote (storage.md R-STOR-019): the members of a
+	// remote download's failure every reader of the repository gets, under their names (remote-curation.md R-CUR-036); a member with
+	// nothing to say is absent. Whose the failure is (`side`), the cause's own `code` beside the refusal's, and whether copying again
+	// can end otherwise (`retry.reason`: `may_pass`, with `retryAfter` where a time is known, or `repeats`). Nothing repeats a failed
+	// fetch by itself, neither the request nor its job: `retry.decision` is `none` and `retry.at` null. It holds no address, host,
+	// header or excerpt of the upstream; the message's `text` is its sentence.
+	Fetch *CopyFetchFailure `json:"fetch,omitempty"`
+	Level CopyMessageLevel  `json:"level"`
 
 	// Path The source path of the item.
 	Path string `json:"path"`
@@ -19738,6 +19789,9 @@ type CopyVersionNote struct {
 type CopyVersionResult struct {
 	// Code The code of the refusal, as its messages carry it; absent unless `refused`.
 	Code *CopyCode `json:"code,omitempty"`
+
+	// Fetch The failed fetch of the refusal, as its messages carry it; absent for any other refusal.
+	Fetch *CopyFetchFailure `json:"fetch,omitempty"`
 
 	// Files The number of the version's files, its closure's where the format names one.
 	Files int `json:"files"`

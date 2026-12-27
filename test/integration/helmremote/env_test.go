@@ -130,6 +130,17 @@ func (e *tenv) repo(key, dir string, opts ...func(remote map[string]any)) {
 	}
 }
 
+// availability sets a remote's availability mode through the management API, which every replica then follows.
+func (e *tenv) availability(key, mode string) {
+	e.t.Helper()
+	a := e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/"+key, e.admin,
+		map[string]any{"remote": map[string]any{"availability": map[string]any{"mode": mode}}},
+		"Content-Type", "application/merge-patch+json", "If-Match", "*")
+	if a.Status != http.StatusOK {
+		e.t.Fatalf("set %s %s: %d %s", key, mode, a.Status, a.Body)
+	}
+}
+
 // account gives a remote an account, whose password is the file secretRef.
 func account(remote map[string]any) {
 	remote["authMode"], remote["username"] = "basic", "mirror"
