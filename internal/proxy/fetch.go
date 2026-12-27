@@ -109,6 +109,8 @@ type fetcher struct {
 	// staged.
 	res  resumption
 	kept int64
+	// room is the room of a staged fill of unknown length, which grows with its body (staged_bound.go); nil for every other fetch.
+	room *stagedHold
 	// tagDropped: the last answer's entity tag was above what is kept ([keepHead]), so the answer names no validator and none it lacks.
 	tagDropped bool
 	// transfer is the progress of a background fetch's artifact (takeover.go); nil before the answer and for every other fetch.

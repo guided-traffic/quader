@@ -7906,3 +7906,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/limits` | `TestR_LIM_024_OneSubjectsTransfersHoldAtMostHalfOfAnEndpointsRequestSlots` (its wait runs on a test clock) | under 0.01 s | none | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the limits know no format.
+
+## 394. What a remote's file of unknown length adds (SRF-STAGEDNOLENGTH-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_STOR_118_TheRoomOfAFillGrowsWithinTheThreeBounds` (the bound alone) | under 0.01 s | none | none measurable |
+| Unit, `internal/proxy` | `TestR_STOR_118_AFillOfUnknownLengthReservesWhatArrives`, `…AFillOfUnknownLengthAboveTheShareIsRemembered` | 0.01 s each | bodies of a few bytes | none measurable |
+| Unit, `internal/uploads` | `TestR_STOR_118_AFillOfUnknownLengthAsksForRoomPartByPart` | 0.05 s | bodies of up to 48 bytes, parts of 16 | none measurable |
+
+No client, no integration and no end-to-end case. With 25 formats nothing grows: the engine knows no format.

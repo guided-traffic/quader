@@ -205,6 +205,8 @@ type streamState struct {
 	// request's stream. end is the body's length, below zero when unknown, which no boundary is known to be.
 	stop func() bool
 	end  int64
+	// ask is asked for the bytes of a fill with its next part before that part is read ([FillOptions].Room); nil for a request's stream.
+	ask func(int64) error
 	// recorded is told the bytes of every part this stream recorded; nil for a stream nobody continues.
 	recorded func(int64)
 }
@@ -326,6 +328,11 @@ func (s *Service) stream(ctx context.Context, p pin, r row, writer string, body 
 			s.removeObject(ctx, p, p.tailKey(r.ID, t.Writer))
 		}
 		tails, tailSize = nil, 0
+		if st.ask != nil {
+			if err := st.ask(h.n + r.PartSize); err != nil {
+				return streamed{}, err
+			}
+		}
 	}
 }
 

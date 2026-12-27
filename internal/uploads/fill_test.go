@@ -6,8 +6,10 @@ import (
 	"crypto/sha256"
 	"errors"
 	"io"
+	"slices"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -133,4 +135,70 @@ func TestR_STOR_118_AFillThatEndsWrongLeavesNothingStaged(t *testing.T) {
 			t.Fatal("a closed fill was committed")
 		}
 	})
+}
+
+// TestR_STOR_118_AFillOfUnknownLengthAsksForRoomPartByPart: with parts of 16 bytes, a body within one part asks for no room and counts on
+// its caller's share of the spool until it is closed; a longer one asks for two parts before anything is staged, then for one more before
+// each part that has a byte. A refusal leaves neither an object nor a row.
+func TestR_STOR_118_AFillOfUnknownLengthAsksForRoomPartByPart(t *testing.T) {
+	full := errors.New("no room")
+	for _, c := range []struct {
+		name     string
+		size     int
+		refuseAt int // the ask that is refused, 0 for none
+		asks     []int64
+		rows     int // left when StageFill returns
+	}{
+		{"within a part", 10, 0, nil, 0},
+		{"one part", testPart, 0, nil, 0},
+		{"two and a half parts", 2*testPart + 8, 0, []int64{2 * testPart, 3 * testPart}, 1},
+		{"three parts", 3 * testPart, 0, []int64{2 * testPart, 3 * testPart}, 1},
+		{"refused at the first part", 2*testPart + 8, 1, []int64{2 * testPart}, 0},
+		{"refused at the second part", 2*testPart + 8, 2, []int64{2 * testPart, 3 * testPart}, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.cfg.Spool.MaxBytes, f.cfg.Spool.MaxPrincipalPercent = 4*testPart, 25 // a caller's share is one part
+			f.cfg.Spool.MemoryThreshold, f.cfg.Spool.MinFreeBytes = 0, 0
+			s := f.replica()
+			var asks []int64
+			o := FillOptions{Path: "a", Declared: -1, Caller: "alice"}
+			o.Room = func(n int64) error {
+				if len(asks) == 0 && (len(f.rows.sessions) != 0 || len(f.obj.Keys(blob.UploadsPrefix(f.prefix))) != 0) {
+					t.Error("something was staged before the first ask")
+				}
+				if asks = append(asks, n); len(asks) == c.refuseAt {
+					return full
+				}
+				return nil
+			}
+			data := random(c.size)
+			fill, err := s.StageFill(context.Background(), 3, bytes.NewReader(data), o)
+			if (c.refuseAt > 0) != errors.Is(err, full) || !slices.Equal(asks, c.asks) || len(f.rows.sessions) != c.rows {
+				t.Fatalf("%v, asked for %v with %d rows; want %v, %d", err, asks, len(f.rows.sessions), c.asks, c.rows)
+			}
+			if err == nil {
+				if fill.Staged() != (c.rows > 0) || fill.Spooled().SHA256 != sha256.Sum256(data) {
+					t.Fatalf("staged %v, or another digest than the body's", fill.Staged())
+				}
+				if !fill.Staged() {
+					heldBy(t, s, "alice")
+				}
+				_ = fill.Close()
+			}
+			f.nothingStaged()
+			if n := s.spool.Reserved(); n != 0 {
+				t.Fatalf("%d bytes of the spool are held after the end", n)
+			}
+		})
+	}
+}
+
+// heldBy checks that the spool counts what it holds on caller: a second body of the caller's beyond its share is refused for it.
+func heldBy(t *testing.T, s *Service, caller string) {
+	t.Helper()
+	_, err := s.spool.IngestSegment(context.Background(), nil, bytes.NewReader(random(testPart)), testPart, caller, nil)
+	if !errors.Is(err, blob.ErrSpoolShare) {
+		t.Fatalf("a second body of %s's: %v, want its share refused", caller, err)
+	}
 }

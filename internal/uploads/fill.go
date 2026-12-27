@@ -120,14 +120,14 @@ func (s *Service) abortFill(ctx context.Context, id uuid.UUID) {
 // announced length, -1 when unknown. A body of at most one part (storage.uploads.part_size) stays in the spool, with every digest; a
 // longer one is staged, and the spool holds one part of it at a time. Either way the caller verifies the digests before it commits, and
 // closes the result. A body that is longer than its declared length aborts what was staged; so does every other failure of a fill without
-// facts. One with facts (o.Facts) that is cut keeps its recorded parts for the next fill of the item, and the error is a [*CutError]. The
-// fill counts against no caller's share of the spool; only the spool's budget bounds it.
+// facts. One with facts (o.Facts) that is cut keeps its recorded parts for the next fill of the item, and the error is a [*CutError]. A
+// staged part counts against no caller's share of the spool; only the spool's budget bounds it.
 func (s *Service) StageFill(ctx context.Context, repo int64, body io.Reader, o FillOptions) (*Fill, error) {
 	part := s.PartSize()
 	br := bufio.NewReader(body)
 	h := newHashes()
 	tee := func(p []byte) error { h.write(p); return nil }
-	first, err := s.spool.IngestSegment(ctx, nil, br, part, "", tee)
+	first, err := s.spool.IngestSegment(ctx, nil, br, part, o.Caller, tee)
 	if err != nil {
 		return nil, err
 	}
@@ -140,6 +140,10 @@ func (s *Service) StageFill(ctx context.Context, repo int64, body io.Reader, o F
 		return &Fill{s: s, spooled: first}, nil
 	}
 	defer first.Close()
+	if err := o.ask(2 * part); err != nil {
+		return nil, err
+	}
+	o.Room = onlyFor(o.Room, br)
 	r := row{
 		ID: uuid.New(), RepoID: repo, AddressedID: repo, Binding: fillBinding(o.Path), PartSize: part, State: StateOpen,
 		Conn: s.startConnection(), Fill: true,
@@ -217,7 +221,7 @@ func (s *Service) stageRest(ctx context.Context, p pin, r row, writer string, re
 	if o.Declared >= 0 {
 		rest = io.LimitReader(rest, o.Declared-r.Received+1) // a body longer than declared is refused at its end, not read to its end
 	}
-	res, err := s.stream(ctx, p, r, writer, rest, 0, &streamState{received: r.Received, end: o.Declared, stop: o.Stop, recorded: o.record()})
+	res, err := s.stream(ctx, p, r, writer, rest, 0, &streamState{received: r.Received, end: o.Declared, stop: o.Stop, ask: o.ask, recorded: o.record()})
 	if err != nil {
 		return blob.Digests{}, err
 	}
@@ -260,6 +264,19 @@ func (s *Service) claimedRow(ctx context.Context, id uuid.UUID) (row, error) {
 func atEOF(r *bufio.Reader) bool {
 	_, err := r.Peek(1)
 	return errors.Is(err, io.EOF)
+}
+
+// onlyFor is room for a body that goes on: one that ended with its last part asks for none.
+func onlyFor(room func(int64) error, body *bufio.Reader) func(int64) error {
+	if room == nil {
+		return nil
+	}
+	return func(n int64) error {
+		if atEOF(body) {
+			return nil
+		}
+		return room(n)
+	}
 }
 
 // lengthOf refuses a body whose length differs from its announced one (declared below zero is none).

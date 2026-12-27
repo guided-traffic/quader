@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/limits"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/uploads"
 )
 
@@ -62,7 +63,7 @@ func startFill(f *fetcher, length int64) (*heldFill, flightResult, bool) {
 				h.done <- flightResult{err: fmt.Errorf("panicked: %v", p)}
 			}
 		}()
-		h.done <- f.inStagedRoom(length, func() flightResult {
+		h.done <- f.inStagedRoom(context.Background(), length, func() flightResult {
 			close(in)
 			return (<-h.end)()
 		})
@@ -97,7 +98,7 @@ func metricOf(t *testing.T, c prometheus.Metric) float64 {
 // half of it, fills of 6 MiB block on a channel while they hold their room. A caller's third fill is refused while its two run, a third
 // caller's while four run; a client is answered 503 with Retry-After, a mirror's pass waits as for a full spool; a fill above the share
 // is refused for good and a fill of one part is not counted. The room comes back when a fill is stored, fails or panics, and a fill of
-// unknown length holds the share. No body is read.
+// unknown length holds nothing at its start. No body is read.
 func TestR_STOR_118_TheFillsAReplicaStagesAreBoundedInTotalAndPerCaller(t *testing.T) {
 	const fill = 6 << 20
 	e := boundEngine(t, 24<<20, 50, partStager{part: minPart})
@@ -120,7 +121,7 @@ func TestR_STOR_118_TheFillsAReplicaStagesAreBoundedInTotalAndPerCaller(t *testi
 	}
 	unavailable := func(res flightResult, key string) {
 		t.Helper()
-		ee, ok := errs.As(res.err)
+		ee, ok := errs.As(errors.Join(res.err, res.own))
 		if !ok || ee.Status() != http.StatusServiceUnavailable || ee.RetryAfter != 5*time.Second || !strings.Contains(ee.Detail, key) {
 			t.Fatalf("want 503 with Retry-After 5 naming %s, got %+v", key, res)
 		}
@@ -136,7 +137,11 @@ func TestR_STOR_118_TheFillsAReplicaStagesAreBoundedInTotalAndPerCaller(t *testi
 	}
 
 	a1, a2 := hold(a, fill), hold(a, fill)
-	unavailable(refused(a, fill), "proxy.staged_fills.max_caller_percent")
+	third := refused(a, fill)
+	unavailable(third, "proxy.staged_fills.max_caller_percent")
+	if third.usable() || a.st.share == nil || !ownShare(third.own) {
+		t.Fatalf("the refusal for the caller's share answers whoever waited for the fetch: %+v", third)
+	}
 	b1, b2 := hold(b, fill), hold(b, fill)
 	reserved("user:a", 24<<20, 12<<20)
 	unavailable(refused(c, fill), "proxy.staged_fills.max_bytes")
@@ -144,8 +149,10 @@ func TestR_STOR_118_TheFillsAReplicaStagesAreBoundedInTotalAndPerCaller(t *testi
 	if res := refused(boundFetcher(e, "c", true), fill); !errors.As(res.own, &w) || w.Reason != WaitSpoolBusy || w.After != spoolBusyWait || res.err != nil {
 		t.Fatalf("a mirror's pass on a full bound: %+v", res)
 	}
-	if ee, ok := errs.As(refused(c, 12<<20+1).err); !ok || ee.Code != errs.CodeUpstreamItemTooLarge || ee.RetryAfter != 0 {
-		t.Fatalf("a fill above the share: %v", ee)
+	failures := &recordedFailures{}
+	e.o.ClientFailures = failures
+	if ee, ok := errs.As(refused(c, 12<<20+1).err); !ok || ee.Code != errs.CodeUpstreamItemTooLarge || ee.RetryAfter != 0 || len(failures.got) != 1 {
+		t.Fatalf("a fill above the share: %v, %d failed downloads", ee, len(failures.got))
 	}
 	if res := hold(c, minPart).finish(stored); !res.stored {
 		t.Fatalf("a fill of one part on a full bound: %+v", res)
@@ -170,9 +177,8 @@ func TestR_STOR_118_TheFillsAReplicaStagesAreBoundedInTotalAndPerCaller(t *testi
 	reserved("user:b", 0, 0)
 
 	u := hold(c, -1)
-	reserved("user:c", 12<<20, 12<<20)
-	u.finish(stored)
 	reserved("user:c", 0, 0)
+	u.finish(stored)
 
 	for reason, want := range map[string]float64{stagedFullCaller: 1, stagedFullReplica: 2, stagedTooLarge: 1} {
 		if got := metricOf(t, e.m.stagedRefuse.WithLabelValues(reason)); got != want {
@@ -245,5 +251,188 @@ func TestR_STOR_118_AStagedFillHoldsItsRoomFromBeforeItsFirstByteUntilItEnds(t *
 	stage = func() (*uploads.Fill, error) { return nil, cut }
 	if res := run("c"); !errors.Is(res.err, cut) {
 		t.Fatalf("a fill after the panic found no room: %+v", res)
+	}
+}
+
+// TestR_STOR_118_TheRoomOfAFillGrowsWithinTheThreeBounds: a hold is raised to a total, checked as a fill's announced length is, stays as it
+// is when it is refused, and gives back what it reached, once.
+func TestR_STOR_118_TheRoomOfAFillGrowsWithinTheThreeBounds(t *testing.T) {
+	b := newStagedBound(config.ProxyStagedFills{MaxBytes: 24, MaxCallerPercent: 50}, newMetrics(nil))
+	a1, a2, b1, c1 := b.hold("a"), b.hold("a"), b.hold("b"), b.hold("c")
+	for i, step := range []struct {
+		h           *stagedHold
+		to          int64
+		want        string
+		total, ofIt int64
+	}{
+		{a1, 8, "", 8, 8},
+		{a1, 10, "", 10, 10},
+		{a1, 4, "", 10, 10}, // what it has covers it
+		{a1, 13, stagedTooLarge, 10, 10},
+		{a2, 3, stagedFullCaller, 10, 10},
+		{a2, 2, "", 12, 12},
+		{a1, 11, stagedFullCaller, 12, 12},
+		{b1, 11, "", 23, 11},
+		{c1, 2, stagedFullReplica, 23, 0},
+		{nil, 1 << 40, "", 23, 0},
+	} {
+		if got := step.h.raise(step.to); got != step.want {
+			t.Fatalf("step %d: refused for %q, want %q", i, got, step.want)
+		}
+		who := ""
+		if step.h != nil {
+			who = step.h.caller
+		}
+		total, own := b.reserved(who)
+		if total != step.total || own != step.ofIt || metricOf(t, b.m.stagedBytes) != float64(total) {
+			t.Fatalf("step %d: %d reserved, %d of the caller; want %d, %d", i, total, own, step.total, step.ofIt)
+		}
+	}
+	for _, h := range []*stagedHold{a1, a1, a2, b1, c1, nil} {
+		h.release()
+	}
+	if total, _ := b.reserved("a"); total != 0 || len(b.byCaller) != 0 || metricOf(t, b.m.stagedBytes) != 0 {
+		t.Fatalf("%d bytes are left, callers %v", total, b.byCaller)
+	}
+}
+
+// askingStager stages as a test tells it, with the options the engine gave.
+type askingStager struct {
+	partStager
+	stage func(uploads.FillOptions) error
+}
+
+func (askingStager) FindStages(context.Context, int64, string) ([]uploads.Stage, error) {
+	return nil, nil
+}
+
+func (s askingStager) StageFill(_ context.Context, _ int64, _ io.Reader, o uploads.FillOptions) (*uploads.Fill, error) {
+	return nil, s.stage(o)
+}
+
+// TestR_STOR_118_AFillOfUnknownLengthReservesWhatArrives: through the engine's artifact path, with parts of 5 MiB and a share of 12 MiB,
+// one caller's fills of unknown length run beside each other whatever the remote's limit; each reserves what its stager asks for, at most
+// that limit. One that finds no room ends whole and gives its room back: for the caller's share with the leader's own 503, for the replica's
+// bound with the flight's, above the share for good, and a mirror's pass waits. The stager is told to ask, and whose the spooled part is,
+// for an unknown length alone. The bodies are 4 bytes.
+func TestR_STOR_118_AFillOfUnknownLengthReservesWhatArrives(t *testing.T) {
+	const share = 12 << 20
+	var stage func(uploads.FillOptions) error
+	e := boundEngine(t, 2*share, 50, askingStager{partStager{part: minPart}, func(o uploads.FillOptions) error { return stage(o) }})
+	run := func(f *fetcher, length int64) flightResult {
+		resp := &http.Response{StatusCode: http.StatusOK, ContentLength: length, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("body"))}
+		var idle atomic.Bool
+		f.rq.Caller.SpoolKey = f.charge.Subject.Ref
+		return f.artifact(context.Background(), resp, &idle)
+	}
+	cut := errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "the upstream cut the body")
+	holds := func(who string, want int64) {
+		t.Helper()
+		if _, own := e.staged.reserved("user:" + who); own != want {
+			t.Fatalf("%s holds %d bytes, want %d", who, own, want)
+		}
+	}
+
+	// Two of one caller at once: both reach the stager, with nothing reserved.
+	entered, release := make(chan struct{}), make(chan struct{})
+	stage = func(uploads.FillOptions) error { entered <- struct{}{}; <-release; return cut }
+	ended := make(chan flightResult, 2)
+	for range 2 {
+		go func() { ended <- run(boundFetcher(e, "a", false), -1) }()
+	}
+	for i := range 2 {
+		select {
+		case <-entered:
+		case res := <-ended:
+			t.Fatalf("fill %d of the caller was refused before its first byte: %v", i+1, res.err)
+		}
+	}
+	holds("a", 0)
+	close(release)
+	for range 2 {
+		if res := <-ended; !errors.Is(res.err, cut) {
+			t.Fatalf("a fill ended %+v", res)
+		}
+	}
+
+	stage = func(o uploads.FillOptions) error {
+		if o.Room != nil || o.Caller != "" {
+			t.Errorf("the stager of an announced length is told to ask (%v) or whose its part is (%q)", o.Room != nil, o.Caller)
+		}
+		return cut
+	}
+	run(boundFetcher(e, "a", false), share)
+
+	asks := func(sizes ...int64) func(uploads.FillOptions) error {
+		return func(o uploads.FillOptions) error {
+			for _, n := range sizes {
+				if err := o.Room(n); err != nil {
+					return err
+				}
+			}
+			return cut
+		}
+	}
+	// The next part ends with the remote's limit.
+	limited := boundFetcher(e, "a", false)
+	lim := int64(share)
+	limited.rq.Remote.Settings.Limits.MaxArtifactBytes = &lim
+	stage = func(o uploads.FillOptions) error {
+		if o.Caller != "a" {
+			t.Errorf("the spooled part of a fill of unknown length counts on %q", o.Caller)
+		}
+		err := asks(2*minPart, 3*minPart)(o)
+		holds("a", share)
+		return err
+	}
+	if res := run(limited, -1); !errors.Is(res.err, cut) {
+		t.Fatalf("a fill within the remote's limit: %+v", res)
+	}
+	holds("a", 0)
+
+	other := e.staged.hold("user:a")
+	other.raise(1 << 20)
+	stage = asks(2*minPart, 3*minPart)
+	if ee, ok := errs.As(run(boundFetcher(e, "a", false), -1).err); !ok || ee.Code != errs.CodeUpstreamItemTooLarge || ee.Status() != http.StatusBadGateway ||
+		ee.RetryAfter != 0 || !strings.Contains(ee.Detail, "did not announce") {
+		t.Fatalf("a fill above the share: %v", ee)
+	}
+	holds("a", 1<<20)
+	other.raise(3 << 20)
+	f := boundFetcher(e, "a", false)
+	res := run(f, -1)
+	if ee, ok := errs.As(res.own); !ok || ee.Status() != http.StatusServiceUnavailable || ee.RetryAfter == 0 || res.usable() || f.st.share == nil {
+		t.Fatalf("a fill beside the caller's others: %+v, want a 503 of the leader's own", res)
+	}
+	holds("a", 3<<20)
+	for _, who := range []string{"b", "c"} {
+		e.staged.hold("user:" + who).raise(8 << 20)
+	}
+	if ee, ok := errs.As(run(boundFetcher(e, "d", false), -1).err); !ok || ee.Status() != http.StatusServiceUnavailable || ee.RetryAfter == 0 {
+		t.Fatalf("a fill on a full bound: %v", ee)
+	}
+	holds("d", 0)
+	var w *BackgroundWait
+	if res := run(boundFetcher(e, "d", true), -1); !errors.As(res.own, &w) || w.Reason != WaitSpoolBusy || res.err != nil {
+		t.Fatalf("a mirror's pass on a full bound: %+v", res)
+	}
+	holds("d", 0)
+}
+
+// TestR_STOR_118_AFillOfUnknownLengthAboveTheShareIsRemembered: the upstream is asked once for a file no caller can stage, whatever the
+// clients ask, and the refusal is one failed download.
+func TestR_STOR_118_AFillOfUnknownLengthAboveTheShareIsRemembered(t *testing.T) {
+	w := newRefusedWorld(t)
+	w.length = false
+	w.e.o.Stager = askingStager{partStager{part: minPart}, func(o uploads.FillOptions) error { return o.Room(2 * minPart) }}
+	w.e.staged = newStagedBound(config.ProxyStagedFills{MaxBytes: minPart, MaxCallerPercent: 100}, w.e.m)
+	for range 3 {
+		if got, cut := w.ask(t, http.MethodGet, w.artifact("pkg/a.tgz")); cut || got == nil || got.Code != errs.CodeUpstreamItemTooLarge {
+			t.Fatalf("the client reads %v, cut %v", got, cut)
+		}
+	}
+	w.wantGets(t, 1, "three requests")
+	if len(w.rec.got) != 1 || w.rec.got[0].Side != remotecuration.SideQuader {
+		t.Fatalf("the failed downloads are %+v, want one of Quader's own", w.rec.got)
 	}
 }

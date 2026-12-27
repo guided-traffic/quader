@@ -54,6 +54,12 @@ type FillOptions struct {
 	Refused func(error) bool
 	// Stop is asked at every part boundary: true ends the fill there, its stage kept (the replica drains, R-ARCH-024).
 	Stop func() bool
+	// Room is asked before a fill holds more than its first part: for two parts once that part is full and the body goes on, before anything
+	// is staged, then for the parts recorded and one more when the body goes on behind a part. Its error ends the fill. nil asks nobody.
+	Room func(n int64) error
+	// Caller is whose share of the spool the first part counts against until it is staged or, of a body of at most one part, until the fill
+	// is closed; "" is nobody's (R-STOR-004).
+	Caller string
 	// Recorded is told the bytes of every part recorded for a later fill to go on from; it is not called without Facts.
 	Recorded func(n int64)
 }
@@ -64,6 +70,14 @@ func (o FillOptions) record() func(int64) {
 		return nil
 	}
 	return o.Recorded
+}
+
+// ask asks Room for n bytes.
+func (o FillOptions) ask(n int64) error {
+	if o.Room == nil {
+		return nil
+	}
+	return o.Room(n)
 }
 
 // recorded are the row's fill_path and fill_facts.

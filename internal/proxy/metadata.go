@@ -720,11 +720,14 @@ func (f *fetcher) unstoredDocument(sp *items.Spooled, resp *http.Response) fligh
 // bodyFailure maps an error of the transfer to the fetch's result.
 func (f *fetcher) bodyFailure(ctx context.Context, err error, idle *atomic.Bool) flightResult {
 	rem := f.rq.Remote
+	var full *stagedRefusal
 	switch {
 	case f.cutOff():
 		return flightResult{err: f.cutAnswer()} // the switch ended the transfer (Q-REPO-606)
 	case errors.Is(err, errTooLargeBody):
 		return f.refuse(ctx, f.tooLarge(-1), [32]byte{}, 0)
+	case errors.As(err, &full):
+		return f.stagedRefused(ctx, full)
 	case errors.Is(err, blob.ErrBeyondSpool):
 		return f.refuse(ctx, beyondSpool(err), [32]byte{}, 0)
 	case f.rq.background() && errors.Is(err, blob.ErrSpoolFull):

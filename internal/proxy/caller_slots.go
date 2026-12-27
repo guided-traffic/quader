@@ -119,9 +119,9 @@ func (r *slotRefusal) answer(a slotAsk, timeout time.Duration) error {
 }
 
 // ownShare reports whether err refuses a fetch because its caller's other requests hold a share of the caller's own: of the spool
-// (storage.md R-STOR-004) or of the fetch slots. Such a refusal is no answer for another caller.
+// (storage.md R-STOR-004), of the staged fills (R-STOR-118) or of the fetch slots. Such a refusal is no answer for another caller.
 func ownShare(err error) bool {
-	return errors.Is(err, blob.ErrSpoolShare) || errors.Is(err, errCallerSlots)
+	return errors.Is(err, blob.ErrSpoolShare) || errors.Is(err, errStagedShare) || errors.Is(err, errCallerSlots)
 }
 
 // contest tells the request that fetches for others that one of them is another caller's. A nil contest tells nothing.

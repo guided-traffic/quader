@@ -642,7 +642,8 @@ fetched files count together ([Q-STOR-21380](#q-stor-21380--a-callers-share-of-t
 | A body it uploads: a protocol's, a `PUT` on `/files/`, a chunk of an upload session | from the reservation to the end of the request | `503` with `Retry-After` |
 | A remote's file or document its request fetches | from the reservation to the end of the fetch, also while others still read the file; while it reads the file itself, the next row | `503` with `Retry-After`; an expired document is served from its stored copy where R-REPO-027 allows it. A request that waited for the same fetch fetches on its own share |
 | A file it reads while it arrives (R-REPO-026), its own request's or another's | from the first byte to the end of its answer, also after the fetch, once per caller and file | It waits for the stored file |
-| A body in memory (up to `memory_threshold`); a staged fill (R-STOR-118 has its own share) | on nobody | — |
+| The first part of a remote's file whose length the upstream did not announce | from the reservation until it is staged; a file of at most one part to the end of the fetch | `503` with `Retry-After` |
+| A body in memory (up to `memory_threshold`); every other part of a staged fill (R-STOR-118 has its own share) | on nobody | — |
 | A mirror's pass, a background download, a report and every other write of the product itself | on nobody; the budget alone bounds it | — |
 
 - **The caller** is its principal or a CI job's token (each exchange issues one). An anonymous caller's fetches count on its address as
@@ -801,7 +802,8 @@ R-STOR-011; `stages`, `ingest` and `commitStaged` of [staged.go](../../internal/
 [fetch.go](../../internal/proxy/fetch.go) and `artifactBody` of [artifact.go](../../internal/proxy/artifact.go); the column `origin` of
 `upload_sessions` ([00239](../../internal/meta/postgres/migrations/00239_upload_sessions_origin.sql)). The bound (package LF-2 of the
 follow-ups of L2 and L4): `stagedBound` and `inStagedRoom` of [staged_bound.go](../../internal/proxy/staged_bound.go), asked by `artifact`
-of [artifact.go](../../internal/proxy/artifact.go); `ProxyStagedFills` of [outbound.go](../../internal/config/outbound.go). The
+of [artifact.go](../../internal/proxy/artifact.go), and `stagedRoom`, asked by the stager through `FillOptions.Room` of
+[stage.go](../../internal/uploads/stage.go); `ProxyStagedFills` of [outbound.go](../../internal/config/outbound.go). The
 continuation of a cut fill (package FILL-RESUME, 2026-12-21): [resume.go](../../internal/proxy/resume.go) and
 [stage.go](../../internal/uploads/stage.go), the columns `fill_path` and `fill_facts`
 ([00336](../../internal/meta/postgres/migrations/00336_fill_stage.sql)). Needed by
@@ -837,20 +839,31 @@ flowchart LR
   (R-STOR-081).
 - **Its row.** A staged fill is a row of `upload_sessions` with `origin` `fill`, no principal, the remote as its repository and the
   item's path as its binding: no request can continue it, its bytes count toward no caller's `max_staged_bytes` nor its open sessions,
-  and the spool's part counts toward no caller's share. The fetch aborts it and removes its row on every path but the commit and a cut
-  that leaves its stage (below); the collection (R-STOR-025) and the orphan sweep (R-STOR-026) clean what a failed fetch leaves, as a
-  cut session. Each is bounded by the
+  and the spool's part counts toward no caller's share, but for the first part of a body of unknown length until it is staged (R-STOR-004).
+  The fetch aborts it and removes its row on every path but the commit and a cut that leaves its stage (below); the collection
+  (R-STOR-025) and the orphan sweep (R-STOR-026) clean what a failed fetch leaves, as a cut session. Each is bounded by the
   remote's `limits.maxArtifactBytes`, not by `storage.uploads.max_size`; how many run at once, by the bound below.
 - **The bound** ([Q-STOR-716](#q-stor-716--a-replicas-staged-fills-are-bounded-by-their-bytes-in-total-and-per-caller)). A staged fill
-  reserves its announced length before its first byte, one of unknown length its remote's limit (at most 10,000 parts and at most the
-  share), and gives it back when it ends, committed, failed or panicked. Per replica and in memory, as the fetch slots (R-REPO-040); a
-  request that joins another's flight reserves nothing. A fill that continues a stage reserves the whole announced length and not the
-  rest: the bound is on what the object store holds for running fills, and it holds the stage's bytes too.
+  reserves what the object store may come to hold of it and gives it back when it ends, committed, failed or panicked:
+
+  | The upstream announced | Reserved | Asked |
+  |---|---|---|
+  | a length | the whole length | before the first byte |
+  | none, the body ends within one part | nothing: it is a spooled file, on its caller's share of the spool ([Q-STOR-28730](#q-stor-28730--the-first-part-of-a-file-of-unknown-length-counts-on-its-callers-share-of-the-spool)) | – |
+  | none, the body goes on | the parts received and one ahead, at most the remote's limit ([Q-STOR-28720](#q-stor-28720--a-staged-fill-of-unknown-length-reserves-what-has-arrived-and-one-part-ahead)) | before each further part |
+
+  Per replica and in memory, as the fetch slots (R-REPO-040); a request that joins another's flight reserves nothing. A fill that continues
+  a stage reserves the whole announced length and not the rest: the bound is on what the object store holds for running fills, and it holds
+  the stage's bytes too.
 
   | Key | Default | Bounds | Reached |
   |---|---|---|---|
   | `proxy.staged_fills.max_bytes` | 1TiB | the fills the replica stages at once | `503` with `Retry-After: 5` |
-  | `proxy.staged_fills.max_caller_percent` | 25 (256 GiB) | the fills one caller leads: the subject of the download limits (R-LIM-001), so a user, a token, a CI project, an anonymous client's address prefix, the system for a mirror's pass | `503` with `Retry-After: 5`; a fill above the share 502 `upstream_item_too_large`, for good |
+  | `proxy.staged_fills.max_caller_percent` | 25 (256 GiB) | the fills one caller leads: the subject of the download limits (R-LIM-001), so a user, a token, a CI project, an anonymous client's address prefix, the system for a mirror's pass | `503` with `Retry-After: 5`, no answer for another caller that waits for the file ([Q-STOR-28760](#q-stor-28760--the-refusal-for-a-callers-share-of-the-staged-fills-answers-no-other-caller)); a fill above the share 502 `upstream_item_too_large`, for good |
+
+  A refusal in the middle of a body of unknown length is a whole answer too: no client has a byte of such a file before it is stored
+  ([Q-REPO-94](repositories-and-proxy.md#q-repo-94--the-leaders-client-gets-the-body-while-it-is-fetched-only-when-the-length-is-announced-the-status-line-goes-out-with-the-first-released-byte)).
+  Its staged parts are removed.
 
   A mirror's pass or a background download that finds no room waits 5 s as for a full spool (`spool_busy`, R-REPO-052).
   `quader_remote_staged_fill_bytes` is what the replica has reserved; `quader_remote_staged_fill_refusals_total{reason}` counts the
@@ -902,7 +915,7 @@ flowchart LR
 ```yaml
 proxy:
   staged_fills:
-    max_bytes: 1TiB           # default; at least 1MiB, per replica: the announced bytes of the fills it stages at once
+    max_bytes: 1TiB           # default; at least 1MiB, per replica: the bytes of the fills it stages at once, an announced length whole
     max_caller_percent: 25    # default; 1 to 100, of max_bytes for the fills one caller leads
     stage_max_age: 20h        # default; at least 1m, below storage.orphans.multipart_max_age: how long a cut fill can be continued
 ```
@@ -925,10 +938,17 @@ Acceptance criteria — "large" is a declared size and a few streamed parts, nev
 - Unit (`internal/proxy`, milliseconds, `TestR_STOR_118_TheFillsAReplicaStagesAreBoundedInTotalAndPerCaller`): parts of 5 MiB, a bound of
   24 MiB, a share of half; fills of 6 MiB block on a channel. A caller's third fill answers 503 with `Retry-After: 5` naming
   `max_caller_percent`, a third caller's beside four running fills naming `max_bytes`, a mirror's pass waits `spool_busy`; a fill above the
-  share is 502 `upstream_item_too_large`, one of one part is not counted, one of unknown length holds the share; the room comes back when a
-  fill is stored, fails or panics, and the gauge and the counters follow. `…AStagedFillHoldsItsRoomFromBeforeItsFirstByteUntilItEnds`:
-  through the engine's artifact path, a fill whose staging blocks holds the room, the next caller's fill is refused before its stager is
+  share is 502 `upstream_item_too_large`, one of one part is not counted, one of unknown length holds nothing at its start; the room comes
+  back when a fill is stored, fails or panics, and the gauge and the counters follow.
+  `…AStagedFillHoldsItsRoomFromBeforeItsFirstByteUntilItEnds`: through the engine's artifact path, a fill whose staging blocks holds the room, the next caller's fill is refused before its stager is
   asked, and a failed and a panicking staging give the room back.
+- Unit (`internal/proxy`, milliseconds, bodies of bytes): `TestR_STOR_118_TheRoomOfAFillGrowsWithinTheThreeBounds`;
+  `…AFillOfUnknownLengthReservesWhatArrives`: two fills of one caller run at once where its share holds one announced fill; refused in the
+  middle for the caller's share the answer is that caller's alone, for the replica's bound everybody's, a background request waits
+  `spool_busy`, and the room is back; `…AFillOfUnknownLengthAboveTheShareIsRemembered`: 502, and the next request asks the upstream nothing.
+- Unit (`internal/uploads`, milliseconds, parts of 16 bytes, `TestR_STOR_118_AFillOfUnknownLengthAsksForRoomPartByPart`): a body within one
+  part asks nothing and counts on its caller until it is closed; a longer one asks for two parts before anything is staged and for one more
+  before each further part; a refusal leaves no row and no object; an announced body asks nothing.
 - Unit (`internal/config`, milliseconds, `TestR_STOR_118_TheStagedFillsOfAReplicaHaveABoundAndACallersShare`): the defaults and the share,
   a bound below 1 MiB, a share outside 1 to 100 and a `stage_max_age` not below `storage.orphans.multipart_max_age` refused naming the key.
 - Unit (`internal/uploads`, milliseconds, parts of 16 bytes, `TestR_STOR_118_ACutFillContinuesAtItsPartBoundary`): a fill cut in its third
@@ -14027,7 +14047,7 @@ started ([upload-sessions.md](../security/upload-sessions.md#a-remotes-fill), H-
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Announced bytes per replica, a share per caller, reserved before the first byte, in memory (chosen) | `proxy.staged_fills.max_bytes`, `max_caller_percent` | Bounds what the object store holds, the quantity at risk; no row, no query; the spool's pattern (`max_principal_percent`) | A fill of unknown length reserves its remote's limit; per replica, so a caller holds its share on each |
+| (a) Announced bytes per replica, a share per caller, reserved before the first byte, in memory (chosen) | `proxy.staged_fills.max_bytes`, `max_caller_percent` | Bounds what the object store holds, the quantity at risk; no row, no query; the spool's pattern (`max_principal_percent`) | A fill of unknown length reserves its remote's limit (replaced by [Q-STOR-28720](#q-stor-28720--a-staged-fill-of-unknown-length-reserves-what-has-arrived-and-one-part-ahead)); per replica, so a caller holds its share on each |
 | (b) A count of staged fills per replica and per caller | Two integers | Needs no length | Bounds bytes only through each remote's limit, which an operator may raise without end |
 | (c) Fills count toward the caller's `storage.uploads.max_staged_bytes`, summed in PostgreSQL | One bound per caller for the installation | Covers every replica at once | The fill's row needs its caller (a migration), every fill a query, and the replica's total stays unbounded |
 
@@ -16762,6 +16782,80 @@ Context: a fetch failure now says whether another copy can help, so a job could 
 | (b) The job repeats what may pass | Fewer copies started again | The units already copied would wait or run twice; the job would behave as the request does not |
 
 **Choice:** (a). `fetch.retry` lets (b) be built later without another classification. **Applied in the spec:** R-STOR-019.
+
+### Q-STOR-28720 · A staged fill of unknown length reserves what has arrived and one part ahead
+
+Status: **Decided by the development agent on 2026-12-27** (SRF-STAGEDNOLENGTH-1) — selected from the options below; it stands until the owner
+objects. Amends Q-STOR-716.
+
+**Built:** `stagedHold.raise`, `inStagedRoom` and `stagedRoom` of [staged_bound.go](../../internal/proxy/staged_bound.go); `FillOptions.Room` of
+[stage.go](../../internal/uploads/stage.go), asked by `StageFill` and `stream`.
+
+Context: a fill whose upstream announces no length reserved its remote's whole artifact limit, whatever the file's size, so files fetched side
+by side were refused for room none of them used.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The reservation follows the bytes (chosen) | Costs what is used, at every setting; reserved before it is held, so the bound stays exact | A fill can be refused after bytes arrived, and the next fetch starts at the first byte |
+| (b) Spool such a file whole | One line | A file above the spool's budget could never be stored ([H-2926](#h-2926--a-fill-holds-the-whole-file-in-the-spool-of-the-replica-that-fetches-it)) |
+| (c) The size the format's index states | Exact where there is one | The engine is told none, several formats know none, and every format would pay for it |
+| (d) A setting for the assumed size | A few lines | Too small it bounds nothing, too large it refuses as before; nobody knows the value |
+| (e) Leave it, and say so | Nothing to build | Installs of many files stay refused |
+
+**Choice:** (a). The remote's limit still ends the body (R-REPO-040), and 10,000 parts end the fill. **Applied in the spec:** R-STOR-118.
+
+### Q-STOR-28730 · The first part of a file of unknown length counts on its caller's share of the spool
+
+Status: **Decided by the development agent on 2026-12-27** (SRF-STAGEDNOLENGTH-1) — selected from the options below; it stands until the owner
+objects. **Built:** `FillOptions.Caller`, set by `ingestStaged` of
+[resume.go](../../internal/proxy/resume.go).
+
+| Option | For | Against |
+|---|---|---|
+| (a) On the caller's share of the spool, as every spooled fetch; nothing among the staged fills (chosen) | It is counted where the bytes lie; a small file never needs staged room, whatever the part size | A caller whose staged share is full learns it after one part |
+| (b) One part among the staged fills from the first byte | Refused before the first byte | A small file costs a whole part |
+| (c) On nobody | Least code | A file in the spool that no share counts |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-004, R-STOR-118.
+
+### Q-STOR-28740 · The room of a fill of unknown length grows by one part
+
+Status: **Decided by the development agent on 2026-12-27** (SRF-STAGEDNOLENGTH-1) — selected from the options below; it stands until the owner
+objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One part, and two when the body crosses the first (chosen) | The unit the stager holds and sends; the lock is taken once per part | The room is up to one part above what arrived |
+| (b) The spool's steps of 4 MiB | Closer to the bytes | More asks for no exacter bound: a part is sent whole |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-118.
+
+### Q-STOR-28750 · A fill that finds no room for its next part is refused, not held
+
+Status: **Decided by the development agent on 2026-12-27** (SRF-STAGEDNOLENGTH-1) — selected from the options below; it stands until the owner
+objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `503` with `Retry-After`, the staged parts removed (chosen) | The fills beside it go on, so one always ends; the client's retry is a new, whole fetch | What arrived is fetched again: a file of unknown length is not continued ([Q-STOR-854](#q-stor-854--a-stage-is-continued-only-where-the-parts-are-provably-of-one-file)) |
+| (b) Wait for room | Nothing is fetched twice | It holds a fetch slot and an open upstream answer without a bound, and two fills can wait for each other |
+
+**Choice:** (a), as Q-STOR-716 refuses at the start. **Applied in the spec:** R-STOR-118.
+
+### Q-STOR-28760 · The refusal for a caller's share of the staged fills answers no other caller
+
+Status: **Decided by the development agent on 2026-12-27** (SRF-STAGEDNOLENGTH-1) — selected from the options below; it stands until the owner
+objects. **Built:** `stagedRefused`, and `ownShare` of
+[caller_slots.go](../../internal/proxy/caller_slots.go).
+
+| Option | For | Against |
+|---|---|---|
+| (a) It is the leader's own, as those of the spool's share and the fetch slots' part; whoever waited fetches on its own share (chosen) | Nobody reads of fills it did not start; one rule for the three shares | One more fetch of the file |
+| (b) It answers the whole flight | Nothing to build | One caller's share refuses another's request |
+
+**Choice:** (a), for an announced length too. The replica's bound and a file above the share answer everybody: they hold for each of them. A
+file above the share is a failed download, and one whose bytes were read is remembered as refused (R-REPO-040). **Applied in the spec:**
+R-STOR-118.
 
 ## What this does not cover
 

@@ -1,6 +1,8 @@
 package proxy
 
 import (
+	"context"
+	"errors"
 	"strconv"
 	"sync"
 	"time"
@@ -11,9 +13,13 @@ import (
 )
 
 // The bound on the fills a replica stages in the object store (storage.md R-STOR-118, Q-STOR-716). A staged fill holds the spool one
-// part at a time, so the spool's budget no longer bounds how many run at once: this does, by the bytes they announced. A fill reserves
-// its length before its first byte, against proxy.staged_fills.max_bytes of the replica and against its caller's share of it
-// (max_caller_percent), and gives it back when it ends, however it ends. Per replica in memory, as the fetch slots are.
+// part at a time, so the spool's budget no longer bounds how many run at once: this does, by what the object store may come to hold of
+// each, against proxy.staged_fills.max_bytes of the replica and against its caller's share of it (max_caller_percent). Per replica in
+// memory, as the fetch slots are. A fill gives its room back when it ends, however it ends.
+//
+//	announced length ──▶ the whole length, before the first byte
+//	unknown length ────▶ nothing for its first part, which lies in the spool on its caller's share
+//	                     └─ the body goes on ──▶ the parts received and one ahead, asked before each part (Q-STOR-28720)
 
 // The reasons of quader_remote_staged_fill_refusals_total.
 const (
@@ -42,52 +48,63 @@ func newStagedBound(c config.ProxyStagedFills, m *metrics) *stagedBound {
 	return &stagedBound{max: int64(c.MaxBytes), share: c.Share(), m: m, byCaller: map[string]int64{}}
 }
 
-// stagedHold is the room of one staged fill; release gives it back once, and a nil hold does nothing.
+// stagedHold is the room of one staged fill. A nil hold holds nothing and refuses nothing.
 type stagedHold struct {
 	b      *stagedBound
 	caller string
-	n      int64
-	once   sync.Once
+	n      int64 // guarded by b.mu
 }
 
-// reserve takes n bytes for a fill that caller leads, or names why it cannot: [stagedTooLarge] for a fill above the share, which no
+// hold is the empty room of a fill that caller leads.
+func (b *stagedBound) hold(caller string) *stagedHold {
+	if b == nil {
+		return nil
+	}
+	return &stagedHold{b: b, caller: caller}
+}
+
+// raise makes the hold n bytes, or names why it cannot and leaves it as it is: [stagedTooLarge] for a fill above the share, which no
 // caller can ever stage, [stagedFullCaller] when the caller's fills hold its share, [stagedFullReplica] when the replica's hold the whole
 // bound.
-func (b *stagedBound) reserve(caller string, n int64) (*stagedHold, string) {
-	if b == nil {
-		return nil, ""
+func (h *stagedHold) raise(n int64) string {
+	if h == nil {
+		return ""
 	}
+	b := h.b
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	more := n - h.n
 	switch {
+	case more <= 0:
+		return ""
 	case n > b.share:
-		return nil, stagedTooLarge
-	case b.byCaller[caller]+n > b.share:
-		return nil, stagedFullCaller
-	case b.held+n > b.max:
-		return nil, stagedFullReplica
+		return stagedTooLarge
+	case b.byCaller[h.caller]+more > b.share:
+		return stagedFullCaller
+	case b.held+more > b.max:
+		return stagedFullReplica
 	}
-	b.held += n
-	b.byCaller[caller] += n
+	h.n = n
+	b.held += more
+	b.byCaller[h.caller] += more
 	b.m.stagedBytes.Set(float64(b.held))
-	return &stagedHold{b: b, caller: caller, n: n}, ""
+	return ""
 }
 
-// release gives the hold's bytes back.
+// release gives back what the hold reached; a second call does nothing.
 func (h *stagedHold) release() {
 	if h == nil {
 		return
 	}
-	h.once.Do(func() {
-		b := h.b
-		b.mu.Lock()
-		defer b.mu.Unlock()
-		b.held -= h.n
-		if b.byCaller[h.caller] -= h.n; b.byCaller[h.caller] <= 0 {
-			delete(b.byCaller, h.caller)
-		}
-		b.m.stagedBytes.Set(float64(b.held))
-	})
+	b := h.b
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.held -= h.n
+	if b.byCaller[h.caller] -= h.n; b.byCaller[h.caller] <= 0 {
+		delete(b.byCaller, h.caller)
+	}
+	h.n = 0
+	b.m.stagedBytes.Set(float64(b.held))
 }
 
 // reserved returns the bytes held in total and by caller, for tests.
@@ -107,62 +124,90 @@ func stagedCaller(c *limits.Charge) string {
 	return c.Subject.String()
 }
 
-// stagedLength is what a staged fill reserves: its announced length, or for one of unknown length the remote's limit; at most what
-// 10,000 parts hold, beyond which the stager refuses the body anyway.
-func (f *fetcher) stagedLength(contentLength int64) int64 {
-	most := f.e.o.Stager.PartSize() * stagedMaxParts
-	n := contentLength
-	if n < 0 {
-		n = most
-		if lim := f.limit(); lim > 0 {
-			n = lim
-		}
-	}
-	return min(n, most)
+// stagedLength is what a staged fill of n bytes reserves: at most what 10,000 parts hold, beyond which the stager refuses the body anyway.
+func (f *fetcher) stagedLength(n int64) int64 {
+	return min(n, f.e.o.Stager.PartSize()*stagedMaxParts)
 }
 
-// inStagedRoom runs fill under the room of a staged fill (Q-STOR-716): a fill the stager stages reserves its length first and gives it
-// back when fill returns or panics; one that is not staged runs as it is. A fill that finds no room runs not at all: a fill larger than
-// the share is refused for good with 502 upstream_item_too_large, any other answers 503 with Retry-After, and a background request waits
-// as one the spool refused (spool_busy, R-REPO-052).
-func (f *fetcher) inStagedRoom(contentLength int64, fill func() flightResult) flightResult {
+// errStagedShare is the cause of a refusal because the caller's other fills hold its share of the staged fills ([ownShare]).
+var errStagedShare = errors.New("proxy: the caller's fills hold its share of what the replica stages")
+
+// stagedRefusal says why a staged fill got no room.
+type stagedRefusal struct {
+	reason string
+	// size is the room the fill asked for, received what had arrived of it: nothing for one of an announced length.
+	size, received int64
+	announced      bool
+}
+
+func (r *stagedRefusal) Error() string {
+	return "proxy: no room for a staged fill of " + strconv.FormatInt(r.size, 10) + " bytes (" + r.reason + ")"
+}
+
+// inStagedRoom runs fill under the room of a staged fill (Q-STOR-716), which it gives back when fill returns or panics; one that is not
+// staged runs as it is. A fill of an announced length reserves it first, and runs not at all when it finds no room. One of unknown length
+// reserves nothing yet: the stager asks for its room as the body arrives ([fetcher.stagedRoom]).
+func (f *fetcher) inStagedRoom(ctx context.Context, contentLength int64, fill func() flightResult) flightResult {
 	if !f.stages(contentLength) {
 		return fill()
 	}
-	n := f.stagedLength(contentLength)
-	if b := f.e.staged; contentLength < 0 && b != nil {
-		n = min(n, b.share) // a body of unknown length is not refused for good before its first byte
-	}
-	caller := stagedCaller(f.charge)
-	h, reason := f.e.staged.reserve(caller, n)
-	if reason == "" {
-		defer h.release()
+	h := f.e.staged.hold(stagedCaller(f.charge))
+	defer h.release()
+	if contentLength < 0 {
+		f.room = h
 		return fill()
 	}
-	return f.stagedRefused(reason, caller, n)
+	n := f.stagedLength(contentLength)
+	if reason := h.raise(n); reason != "" {
+		return f.stagedRefused(ctx, &stagedRefusal{reason: reason, size: n, announced: true})
+	}
+	return fill()
 }
 
-// stagedRefused is the answer, the count and the log line of a fill that found no room.
-func (f *fetcher) stagedRefused(reason, caller string, n int64) flightResult {
-	b := f.e.staged
-	f.e.m.stagedRefuse.WithLabelValues(reason).Inc()
-	if f.e.throttle("staged_fills\x00"+reason, time.Minute) {
+// stagedRoom raises the room of a fill of unknown length to n bytes, the parts received and the next one, which the remote's limit may
+// end before its last byte; the error is a [*stagedRefusal].
+func (f *fetcher) stagedRoom(n int64) error {
+	received := n - f.e.o.Stager.PartSize()
+	n = f.stagedLength(n)
+	if lim := f.limit(); lim > 0 {
+		n = min(n, lim)
+	}
+	if reason := f.room.raise(n); reason != "" {
+		return &stagedRefusal{reason: reason, size: n, received: received}
+	}
+	return nil
+}
+
+// stagedRefused is the answer, the count and the log line of a fill that found no room: one larger than the share is refused for good with
+// 502 upstream_item_too_large, any other answers 503 with Retry-After, and a background request waits as one the spool refused (spool_busy,
+// R-REPO-052). The answer is always whole: no client gets a byte of a file of unknown length before it is stored ([fetcher.tees]). A refusal
+// for the caller's share is the leader's own ([fetcher.shareHeld]).
+func (f *fetcher) stagedRefused(ctx context.Context, r *stagedRefusal) flightResult {
+	b, caller := f.e.staged, stagedCaller(f.charge)
+	f.e.m.stagedRefuse.WithLabelValues(r.reason).Inc()
+	if f.e.throttle("staged_fills\x00"+r.reason, time.Minute) {
 		total, own := b.reserved(caller)
 		f.e.log.Warn("a remote fill found no room among the fills this replica stages in the object store",
-			"repo", f.rq.Remote.Repo.Name, "reason", reason, "caller", caller, "size", n, "caller_bytes", own, "share_bytes", b.share,
-			"reserved_bytes", total, "max_bytes", b.max)
+			"repo", f.rq.Remote.Repo.Name, "reason", r.reason, "caller", caller, "size", r.size, "announced", r.announced, "received", r.received,
+			"caller_bytes", own, "share_bytes", b.share, "reserved_bytes", total, "max_bytes", b.max)
 	}
 	switch {
-	case reason == stagedTooLarge:
-		return flightResult{err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
-			"The upstream item of "+strconv.FormatInt(n, 10)+" bytes is larger than one caller's share of the fills this replica stages ("+
-				strconv.FormatInt(b.share, 10)+" bytes) and is never stored; an operator raises proxy.staged_fills.max_bytes or max_caller_percent.")}
+	case r.reason == stagedTooLarge && r.announced:
+		err := errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
+			"The upstream item of "+strconv.FormatInt(r.size, 10)+" bytes is larger than one caller's share of the fills this replica stages ("+
+				strconv.FormatInt(b.share, 10)+" bytes) and is never stored; an operator raises proxy.staged_fills.max_bytes or max_caller_percent.")
+		f.clientFailure(ctx, err) // it cost a request and no body: nothing to remember, as a length above the limit (admitBody)
+		return flightResult{err: err}
+	case r.reason == stagedTooLarge:
+		return f.refuse(ctx, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
+			"The upstream item, whose length the upstream did not announce, is larger than one caller's share of the fills this replica stages ("+
+				strconv.FormatInt(b.share, 10)+" bytes) and is not stored; an operator raises proxy.staged_fills.max_bytes or max_caller_percent."), [32]byte{}, 0)
 	case f.rq.background():
 		return flightResult{own: &BackgroundWait{Reason: WaitSpoolBusy, After: spoolBusyWait}}
-	case reason == stagedFullCaller:
-		return flightResult{err: errs.E(errs.Unavailable, errs.CodeUnavailable,
+	case r.reason == stagedFullCaller:
+		return f.shareHeld(errs.E(errs.Unavailable, errs.CodeUnavailable,
 			"The fills you started hold your share of what this replica stages from upstreams (proxy.staged_fills.max_caller_percent); retry once one of them has ended.",
-			errs.WithRetryAfter(stagedRetryAfter))}
+			errs.WithRetryAfter(stagedRetryAfter), errs.WithCause(errStagedShare)))
 	default:
 		return flightResult{err: errs.E(errs.Unavailable, errs.CodeUnavailable,
 			"The fills in progress hold what this replica stages from upstreams (proxy.staged_fills.max_bytes); retry shortly.",

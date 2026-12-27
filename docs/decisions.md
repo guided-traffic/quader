@@ -23791,10 +23791,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-415 questions on [spec/storage.md](spec/storage.md).
+420 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 415 questions</summary>
+<summary>Q-STOR: 420 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24213,6 +24213,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-21860](spec/storage.md#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id) | Why a copy's fetch failed is classified once in the format host, and its details end at the trace ID | Decided by the development agent on 2026-12-27 | (a) The format host classifies; a format says only what the copy lacks | [ADR-927](#adr-927--a-format-says-what-a-copy-lacks-and-the-host-says-why-the-fetch-failed-and-the-format-contract-rises-to-36) |
 | [Q-STOR-21870](spec/storage.md#q-stor-21870--a-copys-fetch-is-done-exactly-when-the-remote-holds-the-file) | A copy's fetch is done exactly when the remote holds the file | Decided by the development agent on 2026-12-27 | (a) One lookup of the remote's item after the read decides | [ADR-927](#adr-927--a-format-says-what-a-copy-lacks-and-the-host-says-why-the-fetch-failed-and-the-format-contract-rises-to-36) |
 | [Q-STOR-21880](spec/storage.md#q-stor-21880--a-copys-job-repeats-no-failed-fetch) | A copy's job repeats no failed fetch | Decided by the development agent on 2026-12-27 | (a) No repeat | — |
+| [Q-STOR-28720](spec/storage.md#q-stor-28720--a-staged-fill-of-unknown-length-reserves-what-has-arrived-and-one-part-ahead) | A staged fill of unknown length reserves what has arrived and one part ahead | Decided by the development agent on 2026-12-27 | (a) The reservation follows the bytes | — |
+| [Q-STOR-28730](spec/storage.md#q-stor-28730--the-first-part-of-a-file-of-unknown-length-counts-on-its-callers-share-of-the-spool) | The first part of a file of unknown length counts on its caller's share of the spool | Decided by the development agent on 2026-12-27 | (a) On the caller's share of the spool, as every spooled fetch; nothing among the staged fills | — |
+| [Q-STOR-28740](spec/storage.md#q-stor-28740--the-room-of-a-fill-of-unknown-length-grows-by-one-part) | The room of a fill of unknown length grows by one part | Decided by the development agent on 2026-12-27 | (a) One part, and two when the body crosses the first | — |
+| [Q-STOR-28750](spec/storage.md#q-stor-28750--a-fill-that-finds-no-room-for-its-next-part-is-refused-not-held) | A fill that finds no room for its next part is refused, not held | Decided by the development agent on 2026-12-27 | (a), as Q-STOR-716 refuses at the start. | — |
+| [Q-STOR-28760](spec/storage.md#q-stor-28760--the-refusal-for-a-callers-share-of-the-staged-fills-answers-no-other-caller) | The refusal for a caller's share of the staged fills answers no other caller | Decided by the development agent on 2026-12-27 | (a), for an announced length too. | — |
 
 </details>
 

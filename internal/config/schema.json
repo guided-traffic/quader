@@ -4577,7 +4577,7 @@
           "properties": {
             "max_bytes": {
               "default": "1TiB",
-              "description": "Per replica: the announced bytes of the remote fills it stages in the object store at once; a fill beyond it answers 503 with Retry-After, a mirror's waits (R-STOR-118).",
+              "description": "Per replica: the bytes of the remote fills it stages in the object store at once, an announced length whole, a file of unknown length as it arrives; a fill beyond it answers 503 with Retry-After, a mirror's waits (R-STOR-118).",
               "type": [
                 "string",
                 "integer"

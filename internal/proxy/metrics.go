@@ -108,7 +108,7 @@ func newMetrics(reg prometheus.Registerer) *metrics {
 		}),
 		stagedRefuse: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "quader_remote_staged_fill_refusals_total",
-			Help: "Remote fills refused before their first byte because the replica's staged fills (replica), the caller's share of them (caller) or a fill larger than the share (too_large) left no room (R-STOR-118).",
+			Help: "Remote fills refused because the replica's staged fills (replica), the caller's share of them (caller) or a fill larger than the share (too_large) left no room (R-STOR-118).",
 		}, []string{"reason"}),
 		stagedContinued: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "quader_remote_staged_fills_continued_total",

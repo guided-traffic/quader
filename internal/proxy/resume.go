@@ -230,6 +230,9 @@ func (f *fetcher) ingestStaged(ctx context.Context, body io.Reader, resp *http.R
 		fill *uploads.Fill
 		err  error
 	)
+	if resp.ContentLength < 0 { // its room and its share of the spool follow what arrives (Q-STOR-28720, Q-STOR-28730)
+		o.Room, o.Caller = f.stagedRoom, f.rq.spoolKey()
+	}
 	if f.res.continuing() {
 		o.Facts = &f.res.stage.Facts
 	}

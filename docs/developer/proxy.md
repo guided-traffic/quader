@@ -499,7 +499,7 @@ flowchart TD
 | [refused.go](../../internal/proxy/refused.go) | what the replica remembers of its refusals (R-REPO-040, Q-REPO-744): `refusedBefore` (the question), `refusalCounts` (what ends a note), `fetcher.refuse` (the one end of a fetch whose bytes were refused: the client's failed download and the note), `noteRefusal` (which class holds at once, which at the same bytes again), `fetcher.accept` (hashes the body under a format's own reader, so that its refusal at the end names the bytes) |
 | [staged.go](../../internal/proxy/staged.go) | the staged fill (R-STOR-118): `Stager` (the replica's `*uploads.Service`), `stages` (above one part, and no fill hook that reads the body: `StagedFill`), `ingest`, `commitStaged` (the item commit on the staged blob, the session's end in its transaction) |
 | [resume.go](../../internal/proxy/resume.go) | the continuation of a cut fill (R-STOR-118): `resume` finds and claims the stage before the request, `ranged` asks for the rest, `sameFile` compares the answer, `dropStage` drops with a reason, `stageFacts` says what a later fill checks, `sourceKey` the address and the account, `settleStaging` the drain |
-| [staged_bound.go](../../internal/proxy/staged_bound.go) | the bound on staged fills (R-STOR-118, Q-STOR-716): `stagedBound` (the replica's reserved bytes in total and per caller, `proxy.staged_fills`), `inStagedRoom` (reserve before the first byte, give back on every end), `stagedRefused` (503, `spool_busy` for a background request, 502 above the share; the counter and the log line) |
+| [staged_bound.go](../../internal/proxy/staged_bound.go) | the bound on staged fills (R-STOR-118, Q-STOR-716): `stagedBound` (the replica's reserved bytes in total and per caller, `proxy.staged_fills`), `inStagedRoom` (reserve an announced length before the first byte, give back on every end), `stagedRoom` (raise the room of an unknown length, asked by the stager before each part), `stagedRefused` (503, the caller's as the leader's own; `spool_busy` for a background request; 502 above the share; the counter and the log line) |
 | [takeover.go](../../internal/proxy/takeover.go) | a client's take-over of a background fetch: cut it or wait for its end (Q-REPO-731, Q-REPO-733), the pace of its body, the time to store a file, the log line and the counters of a cut one |
 | [arriving.go](../../internal/proxy/arriving.go) | a file read while the spool receives it (R-REPO-026): `offer` (the fetch hands it to its flight, which holds it for its leader: `hold`, `claim`), `awaitReading` and `readArriving` (a request reads it), `arrivingReader` (the bytes, the withheld tail, the gate, the write's deadline), `arriving` (released, unstored or ended; the downloads it counts) |
 | [integrity.go](../../internal/proxy/integrity.go), [body.go](../../internal/proxy/body.go) | digests, the withheld tail (`stream`), the size limit, the idle timeout of a body |
@@ -696,7 +696,10 @@ part into a session of `origin` `fill`, and the checks above run on its digests 
 with the item commit as its `CommitFunc`; a deferred `Fill.Close` aborts it on every other path, but for a cut: `StageFill` then answers
 a `CutError` and leaves the row with its parts, which the next fill of the path continues ([resume.go](../../internal/proxy/resume.go)). A fill of at most one part comes back
 spooled and takes the path above. Before its first byte `artifact` reserves the fill's announced length with `inStagedRoom`, within
-`proxy.staged_fills.max_bytes` of the replica and its caller's share (the subject of `f.charge`), and gives it back when the fill ends.
+`proxy.staged_fills.max_bytes` of the replica and its caller's share (the subject of `f.charge`), and gives it back when the fill ends. For an
+unknown length `ingestStaged` hands `StageFill` two options instead: `Caller`, whose share of the spool the first part counts on, and `Room`,
+asked for two parts when the body goes on behind the first and for one more before each further part. Its refusal, a `*stagedRefusal`, comes
+back through `bodyFailure` to `stagedRefused`.
 
 ```mermaid
 flowchart LR

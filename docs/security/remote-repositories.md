@@ -241,6 +241,7 @@ A write to a client that stalls is bounded by one minute, after which that clien
 A client that reads slowly keeps the spooled file. How much one caller keeps, as the client of a fetch or as a reader, is bounded with its
 uploads by its share of the replica's spool: beyond it a fetch answers `503` with `Retry-After`, and a reader waits for the stored file
 ([Q-STOR-21380](../spec/storage.md#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives)).
+A file above one part is bounded by its caller's share of the staged fills instead ([upload-sessions.md](upload-sessions.md#a-remotes-fill)).
 
 <details>
 <summary>Per format: what is held, what streams, and what checks a file before its last bytes leave</summary>
