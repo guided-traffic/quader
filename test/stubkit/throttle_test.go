@@ -232,3 +232,23 @@ func TestR_REPO_059_ThrottleValidation(t *testing.T) {
 		t.Errorf("a class on a stub without classes: %v", err)
 	}
 }
+
+// TestR_REPO_054_ALowQuotaIsSaidOnTheStubsOwnAnswer: the mode that says the limit is almost used up adds its headers and lets the stub
+// answer.
+func TestR_REPO_054_ALowQuotaIsSaidOnTheStubsOwnAnswer(t *testing.T) {
+	th := Throttle{Mode: ThrottleQuotaLow, Nth: 1, RetryAfterSeconds: 3}
+	if err := th.Validate(ThrottleRules{}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2025, 3, 1, 12, 0, 0, 0, time.UTC)
+	var st Throttler
+	st.Set(th, now)
+	rec := httptest.NewRecorder()
+	answered := st.Gate(rec, httptest.NewRequest(http.MethodGet, "/", nil), "", now, nil, func(http.ResponseWriter, int, Throttle) {
+		t.Error("the stub's error was written")
+	})
+	h := rec.Header()
+	if answered || h.Get("RateLimit-Limit") != "100" || h.Get("RateLimit-Remaining") != "5" || h.Get("RateLimit-Reset") != "3" {
+		t.Errorf("answered %v, headers %v", answered, h)
+	}
+}

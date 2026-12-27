@@ -851,6 +851,40 @@ func (q *Queries) MirrorPendingNextWake(ctx context.Context, arg MirrorPendingNe
 	return wake_us, err
 }
 
+const mirrorRecordPause = `-- name: MirrorRecordPause :execrows
+UPDATE mirror_state
+   SET rate_limited_until = to_timestamp($1::bigint / 1000000.0),
+       rate_limit_waits = rate_limit_waits + 1,
+       rate_limit_wait_seconds = rate_limit_wait_seconds + $2::bigint,
+       updated_at = now()
+ WHERE repo_id = $3::bigint
+   AND pass_job_id = $4::text::uuid AND pass_holder = $5::text::uuid
+`
+
+type MirrorRecordPauseParams struct {
+	UntilUs     int64
+	WaitSeconds int64
+	RepoID      int64
+	JobID       string
+	Holder      string
+}
+
+// One wait of the pass for the upstream's quota (R-REPO-054, Q-REPO-38640): counted and kept as a rate-limit wait is, while the last
+// rate-limit answer stays what it was.
+func (q *Queries) MirrorRecordPause(ctx context.Context, arg MirrorRecordPauseParams) (int64, error) {
+	result, err := q.db.Exec(ctx, mirrorRecordPause,
+		arg.UntilUs,
+		arg.WaitSeconds,
+		arg.RepoID,
+		arg.JobID,
+		arg.Holder,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const mirrorRecordRateLimit = `-- name: MirrorRecordRateLimit :execrows
 UPDATE mirror_state
    SET rate_limited_until = to_timestamp($1::bigint / 1000000.0),

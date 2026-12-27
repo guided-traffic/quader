@@ -92,6 +92,8 @@ type memStore struct {
 	lastPass    map[int64]json.RawMessage
 	// progress is every step of the index step a pass stored, "<read>/<total>".
 	progress []string
+	// paused counts the waits for the upstream's quota.
+	paused int
 }
 
 type memPending struct {
@@ -404,6 +406,25 @@ func (s *memStore) RecordRateLimit(_ context.Context, f Fence, now time.Time, wa
 	}
 	st.RateLimitedUntil = now.Add(wait)
 	return nil
+}
+
+func (s *memStore) RecordPause(_ context.Context, f Fence, now time.Time, wait time.Duration) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, err := s.fence(f, "pause")
+	if err != nil {
+		return err
+	}
+	st.RateLimitedUntil = now.Add(wait)
+	s.paused++
+	return nil
+}
+
+// pauses is how many waits for the upstream's quota the passes recorded.
+func (s *memStore) pauses() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.paused
 }
 
 func (s *memStore) Defer(_ context.Context, f Fence, until time.Time) error {

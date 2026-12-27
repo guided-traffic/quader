@@ -578,7 +578,7 @@ The families of the mirror mode (thirteen, phase 6b, [R-REPO-057](../spec/reposi
 | `quader_mirror_items_total` | `repo`, `result` (`stored`, `present`, `bounded`, `failed`, `preempted`, `refused`): the artifacts of the plans |
 | `quader_mirror_bytes_total` | `repo`: bytes the passes stored |
 | `quader_mirror_rate_limited_total` | `repo`, `reason` (`too_many_requests`, `slow_down`, `retry_after`, `quota_header`): every rate-limit answer |
-| `quader_mirror_rate_limit_wait_seconds_total` | `repo`: seconds the passes waited for rate limits |
+| `quader_mirror_rate_limit_wait_seconds_total` | `repo`: seconds the passes waited for rate limits, before one was reached included |
 | `quader_mirror_concurrency` | `repo`; gauge: the running pass's window, 0 when no pass runs in the process |
 | `quader_mirror_preempted_total` | `repo`: background fetches a client pre-empted |
 | `quader_mirror_first_item_seconds` | `repo`; gauge: seconds from the start of a pass to its first stored artifact, of the last pass that stored one in this process |

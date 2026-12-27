@@ -203,6 +203,7 @@ func TestR_REPO_053_AWriteUnderAnOldFenceChangesNoRow(t *testing.T) {
 		}},
 		{"SetMethod", func() error { return e.store.SetMethod(ctx, a, discover.MethodNames, discover.PassFull) }},
 		{"RecordRateLimit", func() error { return e.store.RecordRateLimit(ctx, a, now, time.Minute, 429, false) }},
+		{"RecordPause", func() error { return e.store.RecordPause(ctx, a, now, time.Minute) }},
 		{"Defer", func() error { return e.store.Defer(ctx, a, now.Add(time.Hour)) }},
 		{"RecordFailure", func() error { _, err := e.store.RecordFailure(ctx, a, now, "x", "y", 1); return err }},
 		{"EndPass", func() error {

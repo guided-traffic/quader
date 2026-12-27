@@ -8,12 +8,14 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/mirror/quota"
 	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // call sends one request of the pass through the window (R-REPO-054): it waits while a wait is in force and while the window
 // is full, repeats the request after a rate-limit answer (with the window halved) and after a *WaitError (without counting
-// anything), and returns every other error. A pre-emption comes back as ErrPreempted for the caller to defer the item.
+// anything), and returns every other error. An answer that leaves no more of the upstream's limit than the clients' share makes the
+// next request wait (finished). A pre-emption comes back as ErrPreempted for the caller to defer the item.
 // After the pass stopped taking work it returns errHalted.
 func (p *pass) call(ctx context.Context, fn func(context.Context) error) error {
 	for {
@@ -21,13 +23,14 @@ func (p *pass) call(ctx context.Context, fn func(context.Context) error) error {
 		if err != nil {
 			return err
 		}
+		var quotas quota.Notes
 		// A panic of the request, the format's code under the engine included, is a failure of the request like any other: the
 		// ticket goes back and the item fails (R-ARCH-028).
-		if perr := panics.Contain(p.log, "a request of a mirror pass", func() { err = fn(ctx) }); perr != nil {
+		if perr := panics.Contain(p.log, "a request of a mirror pass", func() { err = fn(quota.With(ctx, &quotas)) }); perr != nil {
 			err = perr
 		}
 		if err == nil {
-			p.th.success(tk)
+			p.finished(ctx, tk, &quotas, true)
 			return nil
 		}
 		if errors.Is(err, ErrShuttingDown) {
@@ -66,8 +69,38 @@ func (p *pass) call(ctx context.Context, fn func(context.Context) error) error {
 			p.onRateLimit(ctx, rl, waitFor, hinted, started)
 			continue
 		}
-		p.th.failed(tk)
+		p.finished(ctx, tk, &quotas, false)
 		return err
+	}
+}
+
+// finished ends a request the upstream answered, or that failed for another reason than a rate limit (answered false). Where its answers
+// say that no more of the upstream's limit is left than the clients' share, the pass sends nothing until the limit is renewed
+// (R-REPO-054, Q-REPO-38640): the wait is counted and recorded, and a wait longer than LongWait ends the attempt. It is no rate-limit
+// answer: no event, no reason, and the repository's download queue goes on.
+func (p *pass) finished(ctx context.Context, tk ticket, quotas *quota.Notes, answered bool) {
+	left, said := quotas.Tightest()
+	if !said || !left.Low() {
+		if said {
+			p.th.enoughQuota()
+		}
+		if answered {
+			p.th.success(tk)
+		} else {
+			p.th.failed(tk)
+		}
+		return
+	}
+	wait, started := p.th.lowQuota(tk, left, answered)
+	if !started || ctx.Err() != nil { // a pass whose job ended records nothing: the next request finds the end of ctx
+		return
+	}
+	p.m.waited(wait.Seconds())
+	p.log.Debug("the pass leaves the rest of the upstream's rate limit to the clients", "remaining", left.Remaining, "limit", left.Limit,
+		"seconds", int64(wait.Seconds()))
+	now := p.e.o.Clock.Now()
+	if p.wrote(p.e.o.Store.RecordPause(ctx, p.fence, now, wait)) && wait > LongWait {
+		p.deferLong(ctx, now.Add(wait))
 	}
 }
 

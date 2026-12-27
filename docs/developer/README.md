@@ -279,7 +279,7 @@ quader/
 │   ├── support/              # the support bundles (R-OPS-027): store, redaction by value, the parts, the replica's collector, job, download (observability.md)
 │   ├── vuln/                 # vulnerability scanning (contracts laid, vulnerabilities.md): the domain vocabulary and ports; advisory/, match/, osv/, metrics/ are leaves; store/, sync/, evaluate/, triage/, report/ are the work packages'
 │   ├── fills/                # the downloads from upstreams (upstream-downloads.md): tracker, speed window, publisher with its sweep, store
-│   ├── mirror/               # the mirror mode of remote repositories (mirror.md): the engine (dispatch, pass, fence, window, bounds, store, metrics) beside the names of its job kinds and queue; discover/ is the leaf contract a format's remote adapter implements
+│   ├── mirror/               # the mirror mode of remote repositories (mirror.md): the engine (dispatch, pass, fence, window, bounds, store, metrics) beside the names of its job kinds and queue; discover/ is the leaf contract a format's remote adapter implements; quota/ is what is left of an upstream's limit
 │   ├── tfprovider/           # the Terraform provider: resources, the one door of every request (api.go), the shared rules; gen/ is
 │   │                         # generated from api/openapi.yaml for the operations it calls, blockgen/ writes the repository's members; imports no server package (terraform-provider.md)
 │   ├── importer/             # the import tooling (import.md): the runner, the clients of the source and of the target, the state file, the npm and NuGet formats of the importer

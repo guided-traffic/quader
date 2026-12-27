@@ -508,8 +508,10 @@ the engine's (R-REPO-024) and was not run against a vsx upstream).
   `foreign_host_denied`, whose detail names the host. The credential goes to the upstream's own host and to an extra host marked to receive
   it; the preset's extra host is not (R-VSX-016).
 - **The upstream's limits**: open-vsx.org answers an anonymous caller with `x-ratelimit-limit: 10800` [V-live] and with a `429` problem
-  document beyond it [V-doc]; a `429` opens the circuit for its `Retry-After` and stored answers are served stale (R-REPO-029); Quader keeps no counter of
-  its own of the upstream's limit (H-4441).
+  document beyond it [V-doc]. A mirror pass reads what is left from each answer and leaves the last tenth to the clients (R-REPO-054,
+  [Q-REPO-38640](../repositories-and-proxy.md#q-repo-38640--a-mirror-pass-leaves-the-last-tenth-of-its-upstreams-limit-to-the-clients)).
+  A client's request that meets a `429` opens the circuit for its `Retry-After`, and stored answers are served stale (R-REPO-029); the
+  remote's pace (R-REPO-3270) bounds the clients' requests where one is set.
 - **Credentials to the upstream**: none for open-vsx.org; a remote of another Quader or a private Open VSX sends the remote's credential
   as `Authorization: Bearer` (R-REPO-024's authentication).
 - A version the upstream no longer lists stays served from what is stored and says so (R-REPO-079).
@@ -3411,11 +3413,6 @@ Component: R-VSX-007 (Q-VSX-22). **Live**: the editors' lists show no counts or 
 
 Component: R-VSX-007 (Q-VSX-10). **Live** while the upstream is unreachable: the extensions view finds nothing, while installs and update
 checks of known extensions are answered from rows.
-
-### H-4441 · Quader keeps no count of the upstream's rate limit
-
-Component: R-VSX-012. Subject: open-vsx.org's 10,800 requests of an anonymous caller in its window [V-live]. **Live** at a first mirror pass
-or a large organization's first day: the upstream's `429` opens the circuit and stored answers are served stale.
 
 ### H-4442 · Web extensions in a browser are not tested
 

@@ -35,6 +35,9 @@ const (
 	ThrottleQuota403 = "403-quota"
 	// ThrottleQuota429 answers 429 with X-RateLimit-Remaining: 0, X-RateLimit-Reset as above and no Retry-After.
 	ThrottleQuota429 = "429-quota"
+	// ThrottleQuotaLow answers the request as the stub always does, with RateLimit-Limit: 100, RateLimit-Remaining: 5 and
+	// RateLimit-Reset, RetryAfterSeconds (left out when it is 0): an upstream that says its limit is almost used up.
+	ThrottleQuotaLow = "200-quota-low"
 )
 
 // SlowDownBody is the body of ThrottleSlowDown: what an S3-compatible store answers when its request rate is exceeded.
@@ -43,7 +46,7 @@ const SlowDownBody = `<Error><Code>SlowDown</Code><Message>Please reduce your re
 // MaxThrottleSeconds bounds RetryAfterSeconds and ForMS, so that a throttle forgotten by a test ends.
 const MaxThrottleSeconds = 3600
 
-var throttleModes = []string{ThrottleTooManyRequests, ThrottleTooManyRequestsDate, ThrottleUnavailable, ThrottleSlowDown, ThrottleQuota403, ThrottleQuota429}
+var throttleModes = []string{ThrottleTooManyRequests, ThrottleTooManyRequestsDate, ThrottleUnavailable, ThrottleSlowDown, ThrottleQuota403, ThrottleQuota429, ThrottleQuotaLow}
 
 // Throttle is the throttling switch. The zero value throttles nothing and delays nothing.
 type Throttle struct {
@@ -131,7 +134,7 @@ func (st *Throttler) State() ThrottleState {
 }
 
 // Gate counts a request of the class, delays it and, when the throttle says so, answers it: the headers of the mode (Answer),
-// then write for the status line and the body in the stub's error format. skip, when not nil, names a request the throttle
+// then write for the status line and the body in the stub's error format; ThrottleQuotaLow adds its headers only. skip, when not nil, names a request the throttle
 // neither counts nor throttles. Gate reports true when the request goes no further: answered, or its client left during the delay.
 func (st *Throttler) Gate(w http.ResponseWriter, r *http.Request, class string, now time.Time, skip func(Throttle) bool, write func(w http.ResponseWriter, status int, t Throttle)) bool {
 	st.mu.Lock()
@@ -155,6 +158,15 @@ func (st *Throttler) Gate(w http.ResponseWriter, r *http.Request, class string, 
 		}
 	}
 	if !hit {
+		return false
+	}
+	if t.Mode == ThrottleQuotaLow {
+		h := w.Header()
+		h.Set("RateLimit-Limit", "100")
+		h.Set("RateLimit-Remaining", "5")
+		if t.RetryAfterSeconds > 0 {
+			h.Set("RateLimit-Reset", strconv.Itoa(t.RetryAfterSeconds))
+		}
 		return false
 	}
 	Answer(w, t, now, func(status int) { write(w, status, t) })

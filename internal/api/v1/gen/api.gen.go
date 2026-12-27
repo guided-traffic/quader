@@ -24050,7 +24050,7 @@ type MirrorRateLimit struct {
 	Until       *time.Time `json:"until"`
 	WaitSeconds int64      `json:"waitSeconds"`
 
-	// Waits The rate-limit answers the passes waited for (R-REPO-054).
+	// Waits The waits of the passes for a rate limit, those before a limit was reached included (R-REPO-054).
 	Waits int64 `json:"waits"`
 }
 

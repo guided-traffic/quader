@@ -326,6 +326,19 @@ func (s *PGStore) RecordRateLimit(ctx context.Context, f Fence, now time.Time, w
 	})
 }
 
+// RecordPause counts one wait for the upstream's quota.
+func (s *PGStore) RecordPause(ctx context.Context, f Fence, now time.Time, wait time.Duration) error {
+	return s.write(ctx, func(qs *q.Queries) error {
+		n, err := qs.MirrorRecordPause(ctx, q.MirrorRecordPauseParams{
+			UntilUs: now.Add(wait).UnixMicro(), WaitSeconds: int64(wait.Seconds()), RepoID: f.RepoID, JobID: f.JobID, Holder: f.Holder,
+		})
+		if err != nil {
+			return err
+		}
+		return fenced(n)
+	})
+}
+
 // Defer stores the end of a long wait.
 func (s *PGStore) Defer(ctx context.Context, f Fence, until time.Time) error {
 	return s.write(ctx, func(qs *q.Queries) error {

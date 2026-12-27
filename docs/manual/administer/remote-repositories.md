@@ -135,11 +135,11 @@ A mirror of a well-known registry's address needs a bound: patterns that each st
 | **Bound reached** | The storage limit, a quota or the store's capacity stops additions |
 | **Failing** | Three or more passes in a row failed |
 
-Under it: the running, last and next pass, last error, rate-limit waits, bound. With
-`repositories:write-config` or as the project's Owner, **Pause**, **Resume** and **Run a pass now** act at once; its arrow offers **Run
-a full pass**. A Maintainer gets **Run a pass now** without **Pause**; without the right to read the configuration, the status stands
-under the repository's facts. Anyone without `repositories:write-config` may ask 10 minutes after the last pass ended
-(`mirror_pass_too_soon`). The pass is a job of kind `mirror-pass` ([Monitor](../operate/monitor.md#jobs)).
+Under it: the running, last and next pass, last error, rate-limit waits (a pass leaves clients a limit's last tenth), bound. With
+`repositories:write-config` or as the project's Owner, **Pause**, **Resume** and **Run a pass now** act at once; its arrow: **Run
+a full pass**. A Maintainer gets **Run a pass now** without **Pause**; who may not read the configuration finds the status under the
+repository's facts. Without `repositories:write-config` ask 10 minutes after the last pass ended (`mirror_pass_too_soon`). The job's
+kind is `mirror-pass` ([Monitor](../operate/monitor.md#jobs)).
 
 **Show them** beside **Packages failed** lists each package, newest first: why, whether a pass tries again, and,
 opened, the stages and facts of [a row of Downloads](remote-downloads.md#the-tab-downloads).

@@ -28518,7 +28518,7 @@ export interface components {
         MirrorRateLimit: {
             /**
              * Format: int64
-             * @description The rate-limit answers the passes waited for (R-REPO-054).
+             * @description The waits of the passes for a rate limit, those before a limit was reached included (R-REPO-054).
              */
             waits: number;
             /** Format: int64 */

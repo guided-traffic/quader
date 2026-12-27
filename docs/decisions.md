@@ -22910,10 +22910,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-409 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+410 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 409 questions</summary>
+<summary>Q-REPO: 410 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23326,6 +23326,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-38310](spec/repositories-and-proxy.md#q-repo-38310--a-callers-part-counts-under-the-key-of-its-spool-share) | A caller's part counts under the key of its spool share | Decided by the development agent on 2026-12-27 | (a) The spool's key: a user, a service account, a CI job, an anonymous client's address prefix | — |
 | [Q-REPO-38320](spec/repositories-and-proxy.md#q-repo-38320--a-fetch-beyond-its-callers-part-ends-as-503-fetch_queue_timeout-with-its-own-sentence) | A fetch beyond its caller's part ends as `503 fetch_queue_timeout` with its own sentence | Decided by the development agent on 2026-12-27 | (a) The queue's code; the sentence names the caller's own share, the metric's label tells the causes apart | — |
 | [Q-REPO-38330](spec/repositories-and-proxy.md#q-repo-38330--a-fetch-that-waits-for-its-callers-part-gives-way-to-another-caller) | A fetch that waits for its caller's part gives way to another caller | Decided by the development agent on 2026-12-27 | (a) It ends at once when another caller waits for the file, who then fetches it | — |
+| [Q-REPO-38640](spec/repositories-and-proxy.md#q-repo-38640--a-mirror-pass-leaves-the-last-tenth-of-its-upstreams-limit-to-the-clients) | A mirror pass leaves the last tenth of its upstream's limit to the clients | Decided by the development agent on 2026-12-27 | (a). | — |
 
 </details>
 

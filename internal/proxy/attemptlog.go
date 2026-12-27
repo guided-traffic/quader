@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/mirror/quota"
+	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 )
 
@@ -254,9 +256,22 @@ func (l *AttemptLog) Exchanges() []remotecuration.FailureExchange {
 	return out
 }
 
+// noteQuota hands what the answer says is left of the upstream's rate limit to the mirror pass whose request of ctx it answers
+// (repositories-and-proxy.md R-REPO-054, Q-REPO-38640).
+func noteQuota(ctx context.Context, resp *http.Response) {
+	if resp == nil || !quota.Noted(ctx) {
+		return
+	}
+	if q, ok := upstream.QuotaOf(resp.Header, time.Now()); ok {
+		quota.Note(ctx, q)
+	}
+}
+
 // recordAnswer writes the answer resp to the request asked, sent at sent, into the attempt's record of ctx and returns the body that
-// counts the bytes read of it; without a record in ctx the body is returned as it is.
+// counts the bytes read of it; without a record in ctx the body is returned as it is. The answer's quota goes to the
+// mirror pass that asked (noteQuota).
 func recordAnswer(ctx context.Context, method string, asked *url.URL, resp *http.Response, sent time.Time) io.ReadCloser {
+	noteQuota(ctx, resp)
 	l := AttemptLogOf(ctx)
 	if l == nil || resp == nil {
 		if resp == nil {

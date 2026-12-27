@@ -1816,7 +1816,7 @@ HTTP duration histograms use the buckets 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.
 | `quader_mirror_items_total` (6b) | counter | `repo`, `result` (`stored`, `present`, `bounded`, `failed`, `preempted`, `refused`) | Artifacts of the passes' plans (R-REPO-057) |
 | `quader_mirror_bytes_total` (6b) | counter | `repo` | Bytes the passes stored (R-REPO-057) |
 | `quader_mirror_rate_limited_total` (6b) | counter | `repo`, `reason` (`too_many_requests`, `slow_down`, `retry_after`, `quota_header`) | Rate-limit answers to the passes (R-REPO-054) |
-| `quader_mirror_rate_limit_wait_seconds_total` (6b) | counter | `repo` | Seconds the passes waited for rate limits (R-REPO-054) |
+| `quader_mirror_rate_limit_wait_seconds_total` (6b) | counter | `repo` | Seconds the passes waited for rate limits, the waits before a limit is reached included (R-REPO-054) |
 | `quader_mirror_concurrency` (6b) | gauge | `repo` | The running pass's window in the process that runs it (R-REPO-054) |
 | `quader_mirror_preempted_total` (6b) | counter | `repo` | Background fetches pre-empted by clients (R-REPO-055) |
 | `quader_mirror_first_item_seconds` | gauge | `repo` | Seconds from the start of a pass to its first stored artifact (R-REPO-057) |

@@ -2530,6 +2530,7 @@ request rate (R-REPO-059, R-REPO-054). Its `mode` is the answer of a throttled r
 | `503` | 503, `Retry-After` in seconds |
 | `503-slowdown` | 503 with the body `<Error><Code>SlowDown</Code><Message>Please reduce your request rate.</Message></Error>` and no `Retry-After` |
 | `403-quota`, `429-quota` | 403 / 429 with `X-RateLimit-Remaining: 0` and `X-RateLimit-Reset` (epoch seconds, that far from now; left out for 0) and no `Retry-After` |
+| `200-quota-low` | the stub's own answer with `RateLimit-Limit: 100`, `RateLimit-Remaining: 5` and `RateLimit-Reset` in seconds (left out for 0): a limit that is almost used up |
 
 Which requests are throttled: `nth` (the n-th request counted from the moment the switch was set; `count` of them in a row, a
 negative `count` from there on, or with `for_ms` every request for that period from the n-th) or `for_ms` alone (every request for a period

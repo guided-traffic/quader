@@ -86,8 +86,8 @@ func LimitHeaders(h http.Header) map[string]string {
 // SlowDown in body (the first SlowDownSniffBytes of the body; nil when it was not read); 403, 429 or 503 whose
 // RateLimit-Remaining or X-RateLimit-Remaining is 0. The wait comes from Retry-After (delta seconds or an HTTP date, RFC
 // 9110 section 10.2.3), else from the parameter t of the structured field RateLimit (R-REPO-078 rule 4), else from
-// RateLimit-Reset (seconds) or X-RateLimit-Reset (seconds since the epoch); a value in the past or one that does not parse
-// counts as absent. now is the clock the dates are read against.
+// RateLimit-Reset (seconds, or seconds since the epoch) or X-RateLimit-Reset (seconds since the epoch); a value in the past
+// or one that does not parse counts as absent. now is the clock the dates are read against.
 func RateLimitOf(status int, h http.Header, body []byte, now time.Time) (RateLimit, bool) {
 	quota := remainingZero(h)
 	var rl RateLimit
@@ -129,8 +129,8 @@ func remainingZero(h http.Header) bool {
 	return false
 }
 
-// QuotaRemaining reads the value of a RateLimit-Remaining header by its integer before the first ';': a registry sends the
-// quota with its window as a parameter, "0;w=21600" (R-REPO-054, R-OCI-025). ok is false for an empty value and for one whose
+// QuotaRemaining reads the value of a RateLimit-Remaining or RateLimit-Limit header by its integer before the first ';': a registry sends
+// the count with its window as a parameter, "0;w=21600" (R-REPO-054, R-OCI-025). ok is false for an empty value and for one whose
 // first element is no integer.
 func QuotaRemaining(v string) (n int64, ok bool) {
 	first, _, _ := strings.Cut(v, ";")
@@ -201,28 +201,13 @@ func isDelta(v string) bool {
 // 0, else the largest t of all of them, capped at [MaxRateLimitWait]. ok is false when no policy has a t that is a non-negative integer.
 func RateLimitWait(v string) (time.Duration, bool) {
 	all, spent := int64(-1), int64(-1)
-	for _, member := range splitOutsideQuotes(v, ',') {
-		params := splitOutsideQuotes(member, ';')[1:] // the first part is the policy's name
-		t, r := int64(-1), int64(-1)
-		for _, p := range params {
-			k, val, _ := strings.Cut(p, "=")
-			n, err := strconv.ParseInt(strings.TrimSpace(val), 10, 64)
-			if err != nil || n < 0 {
-				continue
-			}
-			switch strings.TrimSpace(k) {
-			case "t":
-				t = n
-			case "r":
-				r = n
-			}
-		}
-		if t < 0 {
+	for _, p := range limitPolicies(v) {
+		if p.t < 0 {
 			continue
 		}
-		all = max(all, t)
-		if r == 0 {
-			spent = max(spent, t)
+		all = max(all, p.t)
+		if p.r == 0 {
+			spent = max(spent, p.t)
 		}
 	}
 	if spent >= 0 {
@@ -255,21 +240,34 @@ func splitOutsideQuotes(v string, sep byte) []string {
 	return append(out, v[start:])
 }
 
-// resetOf reads RateLimit-Reset (delta seconds) and X-RateLimit-Reset (seconds since the epoch).
+// epochSeconds is the least value of RateLimit-Reset that is read as a time, the seconds since the epoch some upstreams send there, and
+// not as a count of seconds: a day of September 2001, or 31 years.
+const epochSeconds = 1_000_000_000
+
+// resetOf reads RateLimit-Reset (delta seconds, or seconds since the epoch from epochSeconds on) and X-RateLimit-Reset (seconds since the
+// epoch).
 func resetOf(h http.Header, now time.Time) (time.Duration, bool) {
-	if v := strings.TrimSpace(h.Get("RateLimit-Reset")); v != "" {
-		if n, err := strconv.ParseInt(v, 10, 64); err == nil && n >= 0 {
+	if n, err := strconv.ParseInt(strings.TrimSpace(h.Get("RateLimit-Reset")), 10, 64); err == nil && n >= 0 {
+		if n < epochSeconds {
 			return min(secondsOf(n), MaxRateLimitWait), true
 		}
-	}
-	if v := strings.TrimSpace(h.Get("X-RateLimit-Reset")); v != "" {
-		if n, err := strconv.ParseInt(v, 10, 64); err == nil {
-			if t := time.Unix(n, 0); t.After(now) {
-				return min(t.Sub(now), MaxRateLimitWait), true
-			}
+		if d, ok := untilEpoch(n, now); ok {
+			return d, true
 		}
 	}
+	if n, err := strconv.ParseInt(strings.TrimSpace(h.Get("X-RateLimit-Reset")), 10, 64); err == nil {
+		return untilEpoch(n, now)
+	}
 	return 0, false
+}
+
+// untilEpoch is the time until n seconds since the epoch, capped at [MaxRateLimitWait]; ok is false for a time that has passed.
+func untilEpoch(n int64, now time.Time) (time.Duration, bool) {
+	left := n - now.Unix()
+	if n <= 0 || left <= 0 {
+		return 0, false
+	}
+	return min(secondsOf(left)-time.Duration(now.Nanosecond()), MaxRateLimitWait), true
 }
 
 // RateLimitError is the error a background request of a mirror returns for a rate-limit answer. Its method set is the

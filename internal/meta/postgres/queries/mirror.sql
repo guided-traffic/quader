@@ -292,6 +292,17 @@ UPDATE mirror_state
  WHERE repo_id = sqlc.arg(repo_id)::bigint
    AND pass_job_id = sqlc.arg(job_id)::text::uuid AND pass_holder = sqlc.arg(holder)::text::uuid;
 
+-- name: MirrorRecordPause :execrows
+-- One wait of the pass for the upstream's quota (R-REPO-054, Q-REPO-38640): counted and kept as a rate-limit wait is, while the last
+-- rate-limit answer stays what it was.
+UPDATE mirror_state
+   SET rate_limited_until = to_timestamp(sqlc.arg(until_us)::bigint / 1000000.0),
+       rate_limit_waits = rate_limit_waits + 1,
+       rate_limit_wait_seconds = rate_limit_wait_seconds + sqlc.arg(wait_seconds)::bigint,
+       updated_at = now()
+ WHERE repo_id = sqlc.arg(repo_id)::bigint
+   AND pass_job_id = sqlc.arg(job_id)::text::uuid AND pass_holder = sqlc.arg(holder)::text::uuid;
+
 -- name: MirrorShareRateLimit :exec
 -- A wait of a pass holds the repository's download queue too (remote_download_limits, R-CUR-011, Q-CUR-173), so the queue does not
 -- spend requests of its own to learn the same limit. A limit of the queue that is in force keeps its start, its count of waits and the

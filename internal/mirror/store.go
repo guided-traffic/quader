@@ -206,8 +206,11 @@ type Store interface {
 	// PackageKept adds to the counters and leaves the row as it is.
 	PackageKept(ctx context.Context, f Fence, r PackageResult) error
 
-	// RecordRateLimit counts one wait of the pass.
+	// RecordRateLimit counts one wait of the pass for a rate-limit answer.
 	RecordRateLimit(ctx context.Context, f Fence, now time.Time, wait time.Duration, status int, hinted bool) error
+	// RecordPause counts one wait of the pass for the upstream's quota (Q-REPO-38640): no rate-limit answer, so the last one stays and
+	// the repository's download queue is not held.
+	RecordPause(ctx context.Context, f Fence, now time.Time, wait time.Duration) error
 	// Defer stores the end of a long wait: the pass stays, the next job is due at until.
 	Defer(ctx context.Context, f Fence, until time.Time) error
 	// EndPass writes the end of a pass; boundNew says that the bound it set was not set before.

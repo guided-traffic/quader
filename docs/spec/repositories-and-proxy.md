@@ -6432,7 +6432,8 @@ Priority: **MVP** · Covers: quader-only
     rate limit with no hint, Q-REPO-183), and `503` whose body, read up to 4 KiB, is an S3 error with the code `SlowDown`
     ([Amazon S3 error responses](https://docs.aws.amazon.com/AmazonS3/latest/API/ErrorResponses.html));
   - `403`, `429` or `503` with `RateLimit-Remaining: 0` or `X-RateLimit-Remaining: 0`; the reset then comes from
-    `RateLimit-Reset` (seconds) or `X-RateLimit-Reset` (seconds since the epoch) when `Retry-After` is absent. The value is read
+    `RateLimit-Reset` (seconds, or seconds since the epoch for a value of 1,000,000,000 or more) or `X-RateLimit-Reset` (seconds since the
+    epoch) when `Retry-After` is absent. The value is read
     by its integer before the first `;`, so `0;w=21600`, which a registry sends with the window of its quota, is 0
     ([Q-REPO-256](#q-repo-256--the-quota-header-is-read-by-its-integer-before-the-first-semicolon)); a value whose first element
     is no integer is not a quota header.
@@ -6448,6 +6449,19 @@ Priority: **MVP** · Covers: quader-only
   end of every wait is stored in `rate_limited_until` while it lasts, whatever its length, so that a job that is released in the
   middle of it does not resume at once in another process; a job that starts while it lies ahead sends nothing and ends with the
   result `{"skipped": "rate_limited"}`, and the run operation answers 409 `mirror_rate_limited` (Q-REPO-187).
+- **Before the limit is reached** (Q-REPO-38640). Every answer to the pass is read for what is left of the upstream's limit: the field
+  `RateLimit` with `RateLimit-Policy`, else `RateLimit-Remaining`, else `X-RateLimit-Remaining`, with their limit, reset and window. Once no
+  more than a tenth of the limit is left (nothing, where the answer names no limit), the pass waits and leaves the rest to the clients:
+
+  | The answer names | The pass waits |
+  |---|---|
+  | when the limit is renewed | until then |
+  | only the window (`100;w=21600`) | a tenth of the window |
+  | neither | the back-off without a hint, counted over the answers in a row that leave no more than a tenth |
+
+  The bounds of a wait, the halving of the window, the stored end and the counters of the waits are those of a rate-limit answer. It is
+  none: `quader_mirror_rate_limited_total`, the last answer in the state and `mirror.rate_limited` stay as they are, and the repository's
+  download queue is not held.
 - **While it waits** the pass sends nothing to the upstream: no discovery request and no new fill; fetches already in flight
   finish. After the wait it continues by itself.
 - **A long wait ends the attempt.** A wait longer than 300 s writes `rate_limited_until`, keeps the pass in progress, and ends
@@ -6479,6 +6493,8 @@ Acceptance criteria (integration, stub modes of R-REPO-059):
   `Retry-After`, three times in a row: the pauses lie within [0.5 s, 1 s], [1 s, 2 s] and [2 s, 4 s]; the pass then
   completes and every tarball is stored once.
 - `403` with `X-RateLimit-Remaining: 0` and `X-RateLimit-Reset` 4 s ahead pauses the pass for about 4 s.
+- An answer with `RateLimit-Limit: 100`, `RateLimit-Remaining: 5` and `RateLimit-Reset: 3` pauses the pass for about 3 s; the pass then
+  completes, asks for no tarball twice and counts no rate-limit answer.
 - `Retry-After: 3600`: the job ends with the result `deferred`, the status shows `rateLimit.until` an hour ahead, and the stub
   records no request of the mirror in the next 60 s. A unit test with a fake clock shows the next job continuing the pass at
   that time.
@@ -6706,7 +6722,7 @@ Priority: **MVP** · Covers: quader-only
 | `quader_mirror_items_total` | counter | `repo`, `result` (`stored`, `present`, `bounded`, `failed`, `preempted`, `refused`) | Artifacts of plans: fetched and stored, already stored, left by a bound, failed, pre-empted, refused by the host (Q-REPO-185) |
 | `quader_mirror_bytes_total` | counter | `repo` | Bytes the passes stored |
 | `quader_mirror_rate_limited_total` | counter | `repo`, `reason` (`too_many_requests`, `slow_down`, `retry_after`, `quota_header`) | Rate-limit answers to the mirror (R-REPO-054) |
-| `quader_mirror_rate_limit_wait_seconds_total` | counter | `repo` | Seconds the passes waited for rate limits |
+| `quader_mirror_rate_limit_wait_seconds_total` | counter | `repo` | Seconds the passes waited for rate limits, the waits before a limit is reached included (R-REPO-054) |
 | `quader_mirror_concurrency` | gauge | `repo` | The running pass's window in the process that runs it |
 | `quader_mirror_preempted_total` | counter | `repo` | Background fetches pre-empted by clients (R-REPO-055) |
 | `quader_mirror_first_item_seconds` | gauge | `repo` | Seconds from the start of a pass to its first stored artifact, of the last pass that stored one, in the process that ran it |
@@ -16977,6 +16993,31 @@ Context: a fetch waits for its slot inside its flight, so whoever asks for the s
 another replica is not seen (H-5150).
 
 **Applied in the spec:** R-REPO-040, H-5150.
+
+### Q-REPO-38640 · A mirror pass leaves the last tenth of its upstream's limit to the clients
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-62) — selected from the options below; it stands until the owner
+objects.
+
+Context: a pass went on until the upstream refused it. The refusal then met the clients of the same address or account too: their requests
+open the circuit (R-REPO-029). Many registries name in every answer what is left.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The pass reads what is left from its own answers and waits once no more than a tenth of the limit is left (chosen)** | No setting and no state of its own; clients that share the limit are counted, since the upstream counts them | An upstream that names nothing is still learnt by its refusal |
+| (b) The requests spread evenly over the window | No long pause | Slows every pass, also one that needs a fraction of the limit; most answers name no window |
+| (c) A counter of Quader's own per upstream | Works without headers | Knows neither the upstream's limit nor what others of the address spend |
+| (d) The remote's pace alone (R-REPO-3270) | Built | Somebody has to know the limit and set it |
+
+**Choice:** (a). A tenth is enough for clients that ask for what is not stored yet, and costs a pass little: it waits for the renewal either
+way. Without a named renewal it waits a tenth of the window, in which a limit that moves with the time gives back a tenth. The clients'
+requests are not paced by it, and neither are the download queue and the metadata syncs, which wait on a refusal.
+
+**Applied in the spec:** R-REPO-054, [formats/vsx.md](formats/vsx.md) R-VSX-012. Code: `Quota` of
+[mirror/quota](../../internal/mirror/quota/quota.go), `QuotaOf` of [quota.go](../../internal/proxy/upstream/quota.go), `finished` of
+[request.go](../../internal/mirror/request.go), `lowQuota` of [throttle.go](../../internal/mirror/throttle.go). Tested by
+`TestR_REPO_054_…` of [quota_test.go](../../internal/mirror/quota_test.go) (unit, a fixed clock) and integration `mirror`
+(`throttle_test.go`).
 
 ## What this does not cover
 

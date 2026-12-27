@@ -134,9 +134,9 @@ upstream for the listing and verifies the manifest it then pulls by digest. Live
 ### H-710 · A first pass draws on an allowance that other clients of the same address or account share
 
 Docker Hub counts a manifest `GET` as a pull against the allowance of the address (anonymous) or the account (authenticated). A first pass of n kept tags costs about n manifest `GET`
-requests plus one per kept child manifest, and the pass has no estimate of the allowance before it starts: it learns of the limit from the first `429`, waits, and goes on (R-REPO-054).
-Live today for a Docker Hub mirror with `authMode: none` or with an account that other people use: the pass can use up what remains of the allowance and the other users see the
-registry's own `429`. The control is `authMode: basic` with an account of the mirror's own, which the guide recommends, and the bounds `tags` and `maxVersionsPerPackage`.
+requests plus one per kept child manifest. The pass reads what is left from each answer and pauses once a tenth of the allowance is left (R-REPO-054), so it takes at most nine tenths of it.
+Live today for a Docker Hub mirror with `authMode: none` or with an account that other people use: they share the last tenth until the allowance is renewed, and see the
+registry's own `429` once it is used up. The control is `authMode: basic` with an account of the mirror's own, which the guide recommends, and the bounds `tags` and `maxVersionsPerPackage`.
 
 ### H-711 · The sizes of a mirror's bound are the upstream's claims
 

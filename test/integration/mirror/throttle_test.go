@@ -283,6 +283,35 @@ func TestR_REPO_054_AWaitNamedAsADateOrAQuotaResetPausesThePassForThatLong(t *te
 	}
 }
 
+// R-REPO-054: a pass that is told that its upstream's limit is almost used up, by the headers of an answer it wanted, sends nothing until
+// the limit is renewed and then stores the rest; no request was refused, so none counts as a rate limit and the download queue of the
+// repository is not held. Data: 10 tarballs; about 5 s, 3 of them the wait.
+func TestR_REPO_054_APassWaitsUntilALimitThatIsAlmostUsedUpIsRenewed(t *testing.T) {
+	const nth = 5
+	r, run, _ := throttleRig(t, 10, 2, stubkit.Throttle{Mode: stubkit.ThrottleQuotaLow, Class: npmstub.KindTarball, Nth: nth, RetryAfterSeconds: 3}, nil)
+	t0 := r.pass(run)
+	hit := r.waitTarballs(nth)
+	r.waitPass(t0, "full", "complete", passWithin)
+	within(t, "the pause after the answer", r.resumeAfter(hit), 2700*time.Millisecond, 5*time.Second)
+	if n := r.storedItems(); n != 10 {
+		t.Errorf("%d tarballs stored, want 10", n)
+	}
+	if n := len(r.tarballTimes()); n != 10 {
+		t.Errorf("the stub was asked for %d tarballs, want each of the 10 once", n)
+	}
+	for _, reason := range []string{"too_many_requests", "retry_after", "quota_header"} {
+		if got := r.metric(run, "quader_mirror_rate_limited_total", "reason", reason); got > 0 {
+			t.Errorf("quader_mirror_rate_limited_total{reason=%s} = %v, want none", reason, got)
+		}
+	}
+	if got := r.metric(run, "quader_mirror_rate_limit_wait_seconds_total"); got < 2.5 || got > 3.5 {
+		t.Errorf("quader_mirror_rate_limit_wait_seconds_total = %v, want 3", got)
+	}
+	if n := r.st.Number(`SELECT count(*) FROM remote_download_limits l JOIN repositories r ON r.id = l.repo_id WHERE r.key = $1`, repoKey); n != 0 {
+		t.Errorf("%d limits hold the download queue, want none", n)
+	}
+}
+
 func TestR_REPO_054_SlowDownWithoutAHintBacksOffExponentially(t *testing.T) {
 	clock := &offsetClock{}
 	r, run, _ := throttleRig(t, 8, 1, stubkit.Throttle{Mode: stubkit.ThrottleSlowDown, Class: npmstub.KindTarball, Nth: 3, Count: 3}, clock)

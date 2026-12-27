@@ -438,6 +438,7 @@ func layerTable() []layerRule {
 		// The mirror's discovery contract (R-REPO-050 to R-REPO-055, ADR-152): the types a format's lister and the mirror
 		// engine share, standard library only, so the contract and the formats speak them and the engine imports no edge.
 		{"internal/mirror/discover", layerLeaf},
+		{"internal/mirror/quota", layerLeaf},
 		{"docs/manual", layerLeaf}, // the embedded files of the manual, nothing but embed (R-API-054)
 		// A scanner replica's report of itself (R-OPS-048, Q-OPS-223): the route, the body, its bounds and the loop that sends it. The
 		// configuration's kinds, a UUID parser and the standard library only, so that the scanner (the composition root), the scan

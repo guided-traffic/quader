@@ -5,6 +5,8 @@ import (
 	"errors"
 	"sync"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/mirror/quota"
 )
 
 // errHalted is returned by acquire after the pass stopped taking new requests (a long wait, a stop, a bound, an error).
@@ -14,7 +16,8 @@ var errHalted = errors.New("mirror: the pass sends no further request")
 // attempt, doubles after w successful requests in a row until it reaches the ceiling or a rate-limit answer arrives (slow
 // start), grows by one after w successes in a row afterwards, and halves, at least to 1, once per wait. While a wait lasts
 // nothing is sent: acquire blocks, the requests in flight finish, and an answer of one of them that began before the wait
-// does not halve the window again nor start another wait.
+// does not halve the window again nor start another wait. A wait begins at a rate-limit answer (rateLimited) and at an answer that leaves
+// no more of the upstream's limit than the clients' share (lowQuota, Q-REPO-38640).
 type throttle struct {
 	clock  Clock
 	jitter Jitter
@@ -30,6 +33,7 @@ type throttle struct {
 	gen         uint64 // the number of waits started so far
 	until       time.Time
 	consecutive int // rate-limit waits in a row, reset by a success
+	lowRun      int // answers in a row that began a wait for the quota, reset by one that says enough is left (enoughQuota)
 	halted      bool
 	haltCh      chan struct{} // closed with halted: a sleeping acquire wakes at once
 	wake        chan struct{}
@@ -215,15 +219,47 @@ func (t *throttle) rateLimited(tk ticket, hint time.Duration, hinted bool) (wait
 	if tk.gen != t.gen {
 		return 0, false
 	}
+	t.consecutive++
+	return t.pause(hint, hinted, t.consecutive), true
+}
+
+// lowQuota ends a request whose answer leaves no more of the upstream's limit than the clients' share (quota.Quota.Low); answered is
+// false for an answer that failed the request. It begins a wait as rateLimited does: until the renewal the answer names, else by the
+// back-off of the answers in a row that said so.
+func (t *throttle) lowQuota(tk ticket, q quota.Quota, answered bool) (wait time.Duration, started bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.inflight--
+	defer t.signal()
+	if answered {
+		t.consecutive = 0
+	}
+	if tk.gen != t.gen {
+		return 0, false
+	}
+	t.lowRun++
+	hint, hinted := q.Wait()
+	return t.pause(hint, hinted, t.lowRun), true
+}
+
+// enoughQuota notes an answer that says more than the clients' share is left: the next wait for the quota starts its back-off again.
+func (t *throttle) enoughQuota() {
+	t.mu.Lock()
+	t.lowRun = 0
+	t.mu.Unlock()
+}
+
+// pause begins a wait of the hint, or of the back-off of the run-th wait in a row without one: the window halves, and nothing is sent
+// until it is over. The caller holds the lock.
+func (t *throttle) pause(hint time.Duration, hinted bool, run int) (wait time.Duration) {
 	t.gen++
 	t.slowStart = false
 	t.successes = 0
-	t.consecutive++
 	t.setWindow(max(1, t.window/2))
 	if hinted {
 		wait = min(hint, MaxRateLimitWait)
 	} else {
-		wait = RateLimitBackoff(t.consecutive, t.jitter.Float64())
+		wait = RateLimitBackoff(run, t.jitter.Float64())
 	}
 	// A wait of nothing would send the request again at once and loop on an upstream that keeps asking for it.
 	wait = max(wait, time.Second)
@@ -232,5 +268,5 @@ func (t *throttle) rateLimited(tk ticket, hint time.Duration, hinted bool) (wait
 		// A wait that ends the attempt halts the throttle before the end of the wait is visible to a worker: nobody sleeps it.
 		t.haltLocked()
 	}
-	return wait, true
+	return wait
 }
