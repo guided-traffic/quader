@@ -109,13 +109,14 @@ are expand steps; every table is export class `data` ([tables_deb.go](../../inte
 | `deb_generations` | the published and the retained generations of a suite, with the SHA-256 of every index file and the fingerprints that signed it |
 | `deb_contents` | what the reader of a package file's data archive kept (R-DEB-039): the changelog's newest 64 KiB, the copyright and its licences, the target of a linked documentation directory, the file list as a JSON array, or the reason of a refusal; `reader` is the reader's version (`deb.ContentsReader`); the row goes with the file's row of `deb_binaries` by its foreign key |
 | `deb_scripts` | the maintainer scripts of the file (R-DEB-3980, [00370](../../internal/meta/postgres/migrations/00370_deb_scripts.sql)): name, kind, size, text and what was left out of it; goes with the row of `deb_contents`, whose `scripts_read` says whether the control archive could be read |
-| `deb_remote_releases`, `deb_remote_files`, `deb_remote_indexes`, `deb_remote_entries` | a remote's cache rows: the stored release of a directory with `verified_by` and `floor_date`, the files it lists, the parsed indexes with their live `generation` and their entries |
+| `deb_remote_releases`, `deb_remote_files`, `deb_remote_indexes`, `deb_remote_entries` | a remote's cache rows: the stored release of a directory with `verified_by`, the files it lists, the parsed indexes with their live `generation` and their entries |
+| `deb_remote_floors` | the rollback floor of a remote's release directory ([00386](../../internal/meta/postgres/migrations/00386_deb_remote_floors.sql), R-DEB-019, Q-DEB-37510): no cache row, so the purge below leaves it |
 | `deb_remote_index_generations` | the generations of a parsed index that are not live: the one a parse writes, with its cursor and its `writer`, and those whose rows are still to be deleted (Q-DEB-175 to Q-DEB-180) |
 | `deb_remote_coordinates` | the suites and components a parsed index listed a cached package file in, with the digest it was stored with (R-DEB-025, Q-DEB-13); goes with the file's item by its foreign key, so it references no repository |
 | `deb_remote_signature_events` | when `deb.upstream_signature_invalid` was last written for a remote's directory: the cluster's claim of the hour (Q-DEB-146); transient |
 
-The purge that a restore without remote caches needs is `PurgeRemoteCaches` ([restore_purge.go](../../internal/formatdata/deb/restore_purge.go), R-BAK-008,
-H-630). `test/integration/postgres/deb_test.go` pins the constraints, the registrations and the item lookup's facts. The keys' table is the
+The purge that a restore without remote caches needs is `PurgeRemoteCaches` ([restore_purge.go](../../internal/formatdata/deb/restore_purge.go), R-BAK-008).
+`test/integration/postgres/deb_test.go` pins the constraints, the registrations and the item lookup's facts. The keys' table is the
 custody's `repo_signing_keys` ([repokeys.md](repokeys.md)); `00061_deb_signing_keys` made the table it replaced.
 
 ## Configuration
@@ -414,11 +415,12 @@ file a release names (any file below `dists/` that is no by-hash file and no pdi
 | The metrics `quader_deb_release_rollbacks_total`, `quader_deb_upstream_signature_failures_total`, `quader_deb_unverified_fills_total` and the event `deb.upstream_signature_invalid` | [bind.go](../../internal/formats/deb/bind.go) (hands the port its counter), [remote_audit.go](../../internal/formatdata/deb/remote_audit.go) (`SignatureFailed`, which the handler and the jobs call) |
 
 **Rows** ([remote_store.go](../../internal/formatdata/deb/remote_store.go), [deb_remote.sql](../../internal/meta/postgres/queries/deb_remote.sql)):
-`deb_remote_releases` (the stored documents, `verified_by`, `floor_date`, the `absent` record), `deb_remote_files` (the files the current release lists
-and, for `deb.by_hash_keep`, the replaced one's), `deb_remote_indexes` and `deb_remote_entries` (the parse), and `deb_remote_descriptions` (the long
+`deb_remote_releases` (the stored documents, `verified_by`, the `absent` record), `deb_remote_floors` (the newest `Date` verified for a
+directory), `deb_remote_files` (the files the current release lists and, for `deb.by_hash_keep`, the replaced one's), `deb_remote_indexes` and `deb_remote_entries` (the parse), and `deb_remote_descriptions` (the long
 descriptions of an index's `Translation-en` and of the records' own `Description`, keyed by `Description-md5`, which the upstream search matches;
 [remote_descriptions.go](../../internal/formatdata/deb/remote_descriptions.go), Q-CUR-269). Writers of one directory take the lock of
-the directory (`lockDir`, category 7 `cluster.LockDebRemoteDirectory`, keyed by the directory's row of `lock_names`). `RecordRelease` is the single place that decides the floor.
+the directory (`lockDir`, category 7 `cluster.LockDebRemoteDirectory`, keyed by the directory's row of `lock_names`). `RecordRelease` is the single place that decides the floor;
+a fill below it keeps the stored document, and is refused with `release.ErrRolledBack` as its cause where none is stored (`OnFill`).
 
 **Jobs** ([remote_parse.go](../../internal/formatdata/deb/remote_parse.go), [housekeeping.go](../../internal/formatdata/deb/housekeeping.go),
 [refresh_remote.go](../../internal/formatdata/deb/refresh_remote.go), [jobs.go](../../internal/formatdata/deb/jobs.go)): `deb-remote-parse` (queue
@@ -630,7 +632,7 @@ dispatcher's and the decision point's unit tests; APT reads a virtual repository
   keys and never erase them; the table of cases is in [security/repository-signing-keys.md](../security/repository-signing-keys.md#the-withheld-state-and-the-replay-of-a-restore).
 - **Upstream keys**: the `debUpstreamKeysRemoved` part of `repository.narrowed` is step 8 of [journal_replay.go](../../internal/repository/journal_replay.go).
 - **The fix-up** ([backup/fixup/deb.go](../../internal/backup/fixup/deb.go)) enqueues a full build of every local and virtual repository and, for a restore
-  without remote caches, purges the remote rows (`PurgeRemoteCaches`).
+  without remote caches, purges the remote rows but the floors (`PurgeRemoteCaches`).
 
 ## The screens, the setup and the guide
 

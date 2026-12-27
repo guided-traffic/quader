@@ -35,7 +35,8 @@ func TestR_DEB_019_TheInReleaseIsPassedThroughByteForByteAndServedFromTheCache(t
 		t.Errorf("the stub saw %d requests for the InRelease, want 1", n)
 	}
 	// The stored release names the files of the directory, and the directory is verified by the key a.
-	if n := e.st.Number(`SELECT count(*) FROM deb_remote_releases WHERE repo_id = $1 AND document = 'InRelease' AND verified_by IS NOT NULL AND floor_date IS NOT NULL`, e.repoID(rKeyed)); n != 1 {
+	if n := e.st.Number(`SELECT count(*) FROM deb_remote_releases WHERE repo_id = $1 AND document = 'InRelease' AND verified_by IS NOT NULL
+		AND release_date = (SELECT f.floor_date FROM deb_remote_floors f WHERE f.repo_id = $1 AND f.dir = 'dists/stable')`, e.repoID(rKeyed)); n != 1 {
 		t.Errorf("verified InRelease rows = %d", n)
 	}
 	if n := e.rows("deb_remote_files", rKeyed); n < 10 {

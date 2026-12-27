@@ -1,6 +1,6 @@
 -- The statements of the Debian format's remote class (R-DEB-019 to R-DEB-023, Q-DEB-35, Q-DEB-36, Q-DEB-41, Q-DEB-42): the stored
--- release documents with the verdict of their verification, the files they list, the parsed indexes and their entries. Every table is a
--- cache row: a restore without remote caches deletes them (R-BAK-008). Nullable times are read as a time and a flag, because the data
+-- release documents with the verdict of their verification, the files they list, the parsed indexes and their entries, which are cache
+-- rows a restore without remote caches deletes (R-BAK-008), and the rollback floors, which it keeps (Q-DEB-37510). Nullable times are read as a time and a flag, because the data
 -- port may not import the driver's types (R-ARCH-002).
 
 -- name: DebRemoteReleases :many
@@ -9,7 +9,6 @@
 SELECT document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
        (release_date IS NOT NULL)::boolean AS has_date, to_char(COALESCE(release_date, 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS release_date,
        COALESCE(by_hash, false)::boolean AS by_hash, COALESCE(verified_by, '')::text AS verified_by,
-       (floor_date IS NOT NULL)::boolean AS has_floor, to_char(COALESCE(floor_date, 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS floor_date,
        to_char(stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at,
        EXISTS (SELECT 1 FROM remote_cache_entries e
                 WHERE e.repo_id = r.repo_id AND e.kind = 'metadata'
@@ -56,23 +55,23 @@ SELECT COALESCE(config -> 'deb' ->> 'upstreamKeys', '')::text AS upstream_keys,
 -- name: DebRemoteFloor :one
 -- The newest Date of any release verified for the directory (Q-DEB-42), the epoch when none was.
 SELECT to_char(COALESCE(max(floor_date), 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS floor_date, (max(floor_date) IS NOT NULL)::boolean AS has_floor
-  FROM deb_remote_releases
+  FROM deb_remote_floors
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text;
 
+-- name: DebRemoteRaiseFloor :exec
+-- A release was verified for the directory: its floor is that release's Date unless it is newer already. The floor only rises.
+INSERT INTO deb_remote_floors (repo_id, dir, floor_date)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, sqlc.arg(release_date)::text::timestamptz)
+ON CONFLICT (repo_id, dir) DO UPDATE SET floor_date = EXCLUDED.floor_date
+ WHERE deb_remote_floors.floor_date < EXCLUDED.floor_date;
+
 -- name: DebRemoteUpsertRelease :exec
-INSERT INTO deb_remote_releases (repo_id, dir, document, sha256, release_date, by_hash, verified_by, floor_date, stored_at)
+INSERT INTO deb_remote_releases (repo_id, dir, document, sha256, release_date, by_hash, verified_by, stored_at)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, sqlc.arg(document)::text, sqlc.arg(sha256)::bytea, sqlc.arg(release_date)::text::timestamptz,
-        sqlc.arg(by_hash)::boolean, NULLIF(sqlc.arg(verified_by)::text, ''),
-        CASE WHEN sqlc.arg(has_floor)::boolean THEN sqlc.arg(floor_date)::text::timestamptz END, now())
+        sqlc.arg(by_hash)::boolean, NULLIF(sqlc.arg(verified_by)::text, ''), now())
 ON CONFLICT (repo_id, dir, document) DO UPDATE
    SET sha256 = EXCLUDED.sha256, release_date = EXCLUDED.release_date, by_hash = EXCLUDED.by_hash,
-       verified_by = EXCLUDED.verified_by, floor_date = EXCLUDED.floor_date, stored_at = now();
-
--- name: DebRemoteRaiseFloor :exec
--- Raises the floor of every document row of the directory; the floor only rises.
-UPDATE deb_remote_releases SET floor_date = sqlc.arg(floor_date)::text::timestamptz
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND document <> 'absent'
-   AND (floor_date IS NULL OR floor_date < sqlc.arg(floor_date)::text::timestamptz);
+       verified_by = EXCLUDED.verified_by, stored_at = now();
 
 -- name: DebRemoteUpsertAbsent :exec
 -- The upstream has no such suite (Q-DEB-41).
@@ -85,7 +84,7 @@ DELETE FROM deb_remote_releases WHERE repo_id = sqlc.arg(repo_id)::bigint AND di
 
 -- name: DebRemoteClearVerifiedBy :many
 -- A change of the keys removed fingerprints: the releases they verified are unverified until a key of the new set verifies them
--- (R-DEB-020, Q-DEB-42). floor_date stays.
+-- (R-DEB-020, Q-DEB-42). The floor stays.
 UPDATE deb_remote_releases SET verified_by = NULL
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND verified_by = ANY(sqlc.arg(fingerprints)::text[])
 RETURNING dir, document;
@@ -442,7 +441,7 @@ SELECT r.class::text AS class, r.format::text AS format, r.config AS config, r.k
  WHERE r.id = sqlc.arg(repo_id)::bigint;
 
 -- name: DebRemotePurgeEntries :exec
--- A restore without remote caches deletes the rows of the remote (R-BAK-008): the entries first.
+-- A restore without remote caches deletes the cache rows of the remote (R-BAK-008): the entries first. Its floors stay (Q-DEB-37510).
 DELETE FROM deb_remote_entries WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
 -- name: DebRemotePurgeIndexes :exec

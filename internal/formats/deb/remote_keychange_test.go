@@ -3,6 +3,7 @@ package deb
 import (
 	"bytes"
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -22,8 +23,9 @@ import (
 // methods of Store are not called by OnFill for a release and stay nil.
 type keysStore struct {
 	Store
-	keys     rows.UpstreamKeys
-	recorded []rows.ReleaseRecord
+	keys       rows.UpstreamKeys
+	rolledBack bool
+	recorded   []rows.ReleaseRecord
 }
 
 func (s *keysStore) UpstreamKeys(context.Context, formats.Tx, int64) (rows.UpstreamKeys, error) {
@@ -32,7 +34,7 @@ func (s *keysStore) UpstreamKeys(context.Context, formats.Tx, int64) (rows.Upstr
 
 func (s *keysStore) RecordRelease(_ context.Context, _ formats.Tx, in rows.ReleaseRecord) (rows.ReleaseDecision, error) {
 	s.recorded = append(s.recorded, in)
-	return rows.ReleaseDecision{Stored: true}, nil
+	return rows.ReleaseDecision{Stored: !s.rolledBack, RolledBack: s.rolledBack}, nil
 }
 
 // testKey is a signing key of the tests with its armored public certificate and fingerprint.
@@ -216,5 +218,33 @@ func TestR_DEB_019_AReleasePastItsValidUntilIsRefusedUnlessTheRemoteTakesIt(t *t
 		Repo: formats.RepoRef{ID: 7}, Path: formats.Path{Path: inRelease}, Prepared: p, FetchedAt: now, Data: st,
 	}); err != nil || len(st.recorded) != 1 || st.recorded[0].VerifiedBy != b.fpr {
 		t.Errorf("the keys changed during the fetch: %v, %+v", err, st.recorded)
+	}
+}
+
+// TestR_DEB_019_AReleaseOlderThanTheFloorIsRefusedWhereNoneIsStored: the fill of a release older than its directory's floor keeps the
+// document the remote holds, gone at the upstream or not, and is refused where it holds none, as after a restore without remote caches
+// (Q-DEB-37510). Milliseconds, a release of 200 bytes.
+func TestR_DEB_019_AReleaseOlderThanTheFloorIsRefusedWhereNoneIsStored(t *testing.T) {
+	now := time.Now()
+	k := newTestKey(t)
+	signed, err := openpgp.ClearSign(releaseText(now.Add(-time.Minute), "stable"), []*openpgp.Key{k.key}, now.Add(-time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := prepare(t, k.public, "dists/stable/InRelease", signed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fill := func(storedAt time.Time) (formats.FillDecision, error) {
+		st := &keysStore{keys: rows.UpstreamKeys{Armored: strings.TrimSpace(k.public)}, rolledBack: true}
+		return New().Remote().OnFill(context.Background(), nil, formats.FillEvent{
+			Repo: formats.RepoRef{ID: 7}, Path: formats.Path{Path: "dists/stable/InRelease"}, Prepared: p, StoredAt: storedAt, FetchedAt: now, Data: st,
+		})
+	}
+	if d, err := fill(now.Add(-time.Hour)); err != nil || d != formats.FillKeepStored {
+		t.Errorf("with a stored release: %v, %v, want it kept", d, err)
+	}
+	if _, err := fill(time.Time{}); codeOf(err) != errs.CodeDebReleaseInvalid || !errors.Is(err, release.ErrRolledBack) {
+		t.Errorf("without one: %v, want the refusal", err)
 	}
 }

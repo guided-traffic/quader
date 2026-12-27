@@ -85,6 +85,10 @@ func Expired(err error) (*ExpiredError, bool) {
 	return e, ok
 }
 
+// ErrRolledBack is the cause of the refusal of a release older than the newest one verified for its directory (R-DEB-019). The jobs read
+// it from the error of a fill, as they read [Expired].
+var ErrRolledBack = errors.New("release: older than the newest release verified for its directory")
+
 // SignatureReason reads the label of a failed verification (openpgp.Reason) from the error deb_upstream_signature_invalid of a fill,
 // whose cause is the *openpgp.VerifyError: the request's handler and the remote's jobs read it to count the failure and write the
 // security event (R-DEB-020). It is "" for another error.

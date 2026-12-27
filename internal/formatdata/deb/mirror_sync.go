@@ -3,6 +3,7 @@ package deb
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"path"
 	"slices"
 
@@ -18,6 +19,7 @@ const (
 	noteSuiteUnavailable  = "suite_unavailable"
 	noteReleaseUnverified = "release_unverified"
 	noteReleaseExpired    = "release_expired"
+	noteReleaseRollback   = "release_rollback"
 	noteIndexUnlisted     = "index_unlisted"
 )
 
@@ -51,7 +53,8 @@ func (s *Store) mirrorJob(ctx context.Context, sc rows.MirrorScope) (*RemoteJobs
 // checks it against the current keys and its Valid-Until, and lists the indexes the scope names that the releases list. The Packages and
 // Sources indexes come first, so that the pass knows packages to store as soon as it can, then the translations, then the files of
 // [scopeExtras], which most archives do not have and which are no note when a release lists none. A suite the upstream does not have is
-// recorded absent and noted; a release no key verifies or that has expired lists nothing. A rate-limit answer or any other error of the
+// recorded absent and noted; a release no key verifies, that has expired or that is older than the directory's floor while the remote holds
+// no newer one lists nothing. A rate-limit answer or any other error of the
 // upstream ends the call.
 func (s *Store) MirrorIndexes(ctx context.Context, up discover.Upstream, sc rows.MirrorScope) (list []rows.MirrorIndex, notes []string, err error) {
 	j, info, certs, err := s.mirrorJob(ctx, sc)
@@ -229,11 +232,14 @@ func (j *RemoteJobs) mirrorRelease(ctx context.Context, up discover.Upstream, in
 	return rel, "", nil
 }
 
-// notedRefusal is what a pass makes of a release document the fill refused: one past its Valid-Until is noted, as a stored one is, and
-// the pass goes on with the other suites; any other error ends the step.
+// notedRefusal is what a pass makes of a release document the fill refused: one past its Valid-Until is noted, as a stored one is, and so
+// is one older than the directory's floor (R-DEB-019), and the pass goes on with the other suites; any other error ends the step.
 func notedRefusal(err error) (*release.Release, string, error) {
 	if _, expired := release.Expired(err); expired {
 		return nil, noteReleaseExpired, nil
+	}
+	if errors.Is(err, release.ErrRolledBack) {
+		return nil, noteReleaseRollback, nil
 	}
 	return nil, "", err
 }

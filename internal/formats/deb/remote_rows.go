@@ -13,7 +13,7 @@ import (
 // An index is stored as a metadata entry at its plain path, under any compression, as the by-hash file of the SHA-256 the parse read it
 // by, or as the SHA-512 by-hash file a client fetched, whose stored bytes have that SHA-256 (Q-DEB-165); the cache cleanup removes the
 // first through DropDocumentRows and the by-hash files through the item store (OnItemsRemoved). The
-// release records stay, whose floor the anti-rollback rule needs, and the parse reads a release whose document is gone again before
+// release records stay, and the parse reads a release whose document is gone again before
 // it reads an index (internal/formatdata/deb/remote_parse.go usableRelease). The suites and components recorded for a cached package
 // file (R-DEB-025) and its row of deb_binaries (R-DEB-037) stay with the file.
 //

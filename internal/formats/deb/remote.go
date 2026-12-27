@@ -284,6 +284,11 @@ func invalidRelease(detail string, cause error) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeDebReleaseInvalid, "The upstream's release document is not accepted: "+detail, errs.WithCause(cause))
 }
 
+// rolledBackRelease is the 502 of a release older than the directory's floor, where the remote holds no newer one to serve (R-DEB-019).
+func rolledBackRelease() error {
+	return invalidRelease("its Date is older than the newest release verified for this directory.", release.ErrRolledBack)
+}
+
 // PrepareFill checks a fetched release document before anything is stored, outside every transaction (R-ARCH-019, R-DEB-019): at most
 // 16 MiB; an InRelease parses as one cleartext-signed message whose Hash header, when present, matches its signatures; the text
 // parses as one paragraph with a Date and a checksum section whose lines parse. With deb.upstreamKeys a signature verifies (R-DEB-020),
@@ -368,7 +373,7 @@ func releaseError(err error, keys rows.UpstreamKeys) error {
 
 // OnFill runs inside the transaction that upserts the document's cache entry, under the entry's row lock (R-ARCH-008). A release
 // document is recorded with the anti-rollback decision (R-DEB-019, Q-DEB-35, Q-DEB-42): an older release than the floor leaves the
-// stored document in place. A plain index is checked against the file the stored release lists, and a Packages index enqueues its
+// stored document in place, and is refused where none is stored (Q-DEB-37510). A plain index is checked against the file the stored release lists, and a Packages index enqueues its
 // parse in the same transaction (R-DEB-023). Everything else owns no row.
 func (a remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillEvent) (formats.FillDecision, error) {
 	rp := analyzeRemote(ev.Path.Path)
@@ -408,6 +413,9 @@ func (a remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.Fil
 		}
 		if dec.RolledBack {
 			a.f.replicaOfPort(ev.Data).met.rollback(ev.Repo.Name.String())
+			if ev.StoredAt.IsZero() {
+				return formats.FillByFetchTime, rolledBackRelease() // no document to keep: the engine would store this one
+			}
 			return formats.FillKeepStored, nil
 		}
 		return formats.FillByFetchTime, nil

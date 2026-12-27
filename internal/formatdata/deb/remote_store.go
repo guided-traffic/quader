@@ -18,7 +18,7 @@ import (
 
 // remoteStore is the group of the data port that holds the release documents, the files they list and the parsed index rows of the
 // remote repositories (R-DEB-019 to R-DEB-023). The rows are cache rows: a restore without remote caches deletes them (R-BAK-008,
-// purge.go). The statements are queries/deb_remote.sql.
+// restore_purge.go), but for the rollback floors, which it keeps (Q-DEB-37510). The statements are queries/deb_remote.sql.
 type remoteStore struct{ *group }
 
 // ParseArgs are the arguments of a job of kind [RemoteParseJobKind]. A Path names the index to parse (relative to Dir, without the
@@ -67,10 +67,6 @@ func releaseOf(repoID int64, dir string, r q.DebRemoteReleasesRow) rows.Release 
 		t := parseStamp(r.ReleaseDate)
 		out.ReleaseDate = &t
 	}
-	if r.HasFloor {
-		t := parseStamp(r.FloorDate)
-		out.FloorDate = &t
-	}
 	return out
 }
 
@@ -78,7 +74,7 @@ func releaseOf(repoID int64, dir string, r q.DebRemoteReleasesRow) rows.Release 
 //
 // The directory's rows are written under an advisory lock of the directory, so two fills of its documents and a re-verification
 // decide one after the other. While the remote has keys, a document whose Date is older than the floor (the newest Date of any release
-// verified for the directory) is not stored: the decision says RolledBack and the stored copy stays. Otherwise the document replaces the
+// verified for the directory, deb_remote_floors) is not stored: the decision says RolledBack and the stored copy stays. Otherwise the document replaces the
 // stored one of its name; a verified document raises the floor, which never falls and stays when verified_by is cleared. The files the
 // document lists replace those of the directory when the document is usable (verified, or the remote has no keys); the replaced ones
 // stay for deb.by_hash_keep. A fill that replaces a release enqueues the parse of every index that has rows and whose hash it changes
@@ -102,13 +98,8 @@ func (s remoteStore) record(ctx context.Context, tx meta.Tx, qs *q.Queries, in r
 	if err != nil {
 		return rows.ReleaseDecision{}, err
 	}
-	floorAt := parseStamp(floor.FloorDate)
-	if in.KeysSet && floor.HasFloor && in.ReleaseDate.Before(floorAt) {
+	if in.KeysSet && floor.HasFloor && in.ReleaseDate.Before(parseStamp(floor.FloorDate)) {
 		return rows.ReleaseDecision{RolledBack: true}, nil
-	}
-	hasFloor, newFloor := floor.HasFloor, floorAt
-	if in.VerifiedBy != "" && (!hasFloor || in.ReleaseDate.After(newFloor)) {
-		hasFloor, newFloor = true, in.ReleaseDate
 	}
 	existing, err := qs.DebRemoteReleases(ctx, q.DebRemoteReleasesParams{RepoID: in.RepoID, Dir: in.Dir})
 	if err != nil {
@@ -117,12 +108,12 @@ func (s remoteStore) record(ctx context.Context, tx meta.Tx, qs *q.Queries, in r
 	hasInRelease := slices.ContainsFunc(existing, func(r q.DebRemoteReleasesRow) bool { return r.Document == rows.DocInRelease })
 	if err := qs.DebRemoteUpsertRelease(ctx, q.DebRemoteUpsertReleaseParams{
 		RepoID: in.RepoID, Dir: in.Dir, Document: in.Document, Sha256: in.SHA256[:], ReleaseDate: stamp(in.ReleaseDate), ByHash: in.ByHash,
-		VerifiedBy: in.VerifiedBy, HasFloor: hasFloor, FloorDate: stamp(newFloor),
+		VerifiedBy: in.VerifiedBy,
 	}); err != nil {
 		return rows.ReleaseDecision{}, err
 	}
 	if in.VerifiedBy != "" {
-		if err := qs.DebRemoteRaiseFloor(ctx, q.DebRemoteRaiseFloorParams{RepoID: in.RepoID, Dir: in.Dir, FloorDate: stamp(newFloor)}); err != nil {
+		if err := qs.DebRemoteRaiseFloor(ctx, q.DebRemoteRaiseFloorParams{RepoID: in.RepoID, Dir: in.Dir, ReleaseDate: stamp(in.ReleaseDate)}); err != nil {
 			return rows.ReleaseDecision{}, err
 		}
 	}
@@ -403,8 +394,8 @@ func (s remoteStore) EnqueueParse(ctx context.Context, tx meta.Tx, repoID int64,
 	return err
 }
 
-// ClearVerifiedBy clears verified_by of the releases that the fingerprints verified (R-DEB-020, Q-DEB-42) and returns how many; floor_date
-// stays.
+// ClearVerifiedBy clears verified_by of the releases that the fingerprints verified (R-DEB-020, Q-DEB-42) and returns how many; the
+// floor stays.
 func (s remoteStore) ClearVerifiedBy(ctx context.Context, tx meta.Tx, repoID int64, fingerprints []string) (int, error) {
 	if len(fingerprints) == 0 {
 		return 0, nil

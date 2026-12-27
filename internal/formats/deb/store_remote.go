@@ -9,10 +9,10 @@ import (
 
 // RemoteStore is the part of the data port that the remote class reads and writes (R-DEB-019 to R-DEB-023): the stored release
 // documents, the files they list, the parsed index rows and the shadowing check's question. The rows are cache rows: a restore without
-// remote caches deletes them (R-BAK-008).
+// remote caches deletes them (R-BAK-008) and keeps the rollback floors (Q-DEB-37510).
 type RemoteStore interface {
 	// RecordRelease records a release document in the fill transaction (OnFill) and decides the anti-rollback rule (R-DEB-019,
-	// Q-DEB-35): a document older than the directory's floor_date while keys are set is not stored (Decision.RolledBack). It also
+	// Q-DEB-35): a document older than the directory's floor while keys are set is not stored (Decision.RolledBack). It also
 	// records an 'absent' suite, replaces the files the directory's current release lists and enqueues the parse of the indexes the
 	// new release changes.
 	RecordRelease(ctx context.Context, tx formats.Tx, in rows.ReleaseRecord) (rows.ReleaseDecision, error)

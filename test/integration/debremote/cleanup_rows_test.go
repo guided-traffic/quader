@@ -28,7 +28,7 @@ import (
 // index the task remote-cache-cleanup removes, not before (storage.md R-STOR-045, Q-STOR-788). After an update the remote holds the
 // index twice: the Packages.gz the client fetched, a metadata entry, and the by-hash file of the SHA-256 the parse read, an item. The
 // cleanup that removes the entries alone leaves the rows; the one that removes the by-hash file too takes them, with their entries.
-// The release's record stays, whose floor the anti-rollback rule needs. Integration, about 2 s, the stub's index of main/binary-amd64.
+// The release's record stays. Integration, about 2 s, the stub's index of main/binary-amd64.
 func TestR_STOR_045_AnIndexTakesItsRowsWithItsLastStoredCopy(t *testing.T) {
 	e := newEnv(t)
 	db := openDB(t, e)

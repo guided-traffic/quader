@@ -285,10 +285,9 @@ type Release struct {
 	ReleaseDate *time.Time
 	ByHash      bool
 	VerifiedBy  string
-	FloorDate   *time.Time
 	StoredAt    time.Time
 	// Stored is set by the read of one directory's release (RemoteStore.Release) when the document's cache entry is stored: the cache
-	// cleanup removes the entry and keeps the record, whose floor the anti-rollback rule needs (storage.md R-STOR-045, Q-STOR-788), and
+	// cleanup removes the entry and keeps the record (storage.md R-STOR-045, Q-STOR-788), and
 	// the parse fetches the release again before it reads the indexes a record without its document names.
 	Stored bool
 }

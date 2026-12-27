@@ -14,9 +14,10 @@ import (
 type EraseFunc func(ctx context.Context, repoID int64, name qname.Repo, format string) error
 
 // PurgeRemoteCaches empties the cache of every Debian remote repository after a restore from a backup that left the remote caches out
-// (R-BAK-008, R-DEB-023, H-630). Per repository it deletes the cached items through erase, then the repository's cache entries (the
+// (R-BAK-008, R-DEB-023). Per repository it deletes the cached items through erase, then the repository's cache entries (the
 // stored release documents and indexes among them) and the rows the remote derived from them: the stored release documents, the
 // files they list, the parsed indexes and their entries. The release is fetched again on first use and the indexes are parsed again.
+// The rollback floors stay, so that fetch stores no release older than one verified before the restore (R-DEB-019, Q-DEB-37510).
 //
 // It leaves local and virtual repositories alone: the repositories it reads are the remote ones. A resumed restore runs it again; every step finds what is left.
 func PurgeRemoteCaches(ctx context.Context, db meta.Runner, erase EraseFunc) error {

@@ -20489,10 +20489,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-171 questions on [spec/formats/debian.md](spec/formats/debian.md).
+172 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 171 questions</summary>
+<summary>Q-DEB: 172 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20667,6 +20667,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-23061](spec/formats/debian.md#q-deb-23061--a-member-that-takes-releases-past-their-valid-until-gives-the-virtual-repository-no-date) | A member that takes releases past their `Valid-Until` gives the virtual repository no date | Decided by the development agent on 2026-12-27 | (a) The member gives no date while the setting is on | — |
 | [Q-DEB-23062](spec/formats/debian.md#q-deb-23062--the-connection-test-states-the-valid-until-and-fails-on-one-that-has-passed) | The connection test states the `Valid-Until` and fails on one that has passed | Decided by the development agent on 2026-12-27 | (a) The stage fails with `valid_until_passed` and names the setting; with the setting of the form on it passes and says so | — |
 | [Q-DEB-30090](spec/formats/debian.md#q-deb-30090--a-debian-remote-names-the-suites-it-holds-with-the-end-of-life-of-their-releases) | A Debian remote names the suites it holds with the end of life of their releases | Decided by the development agent on 2026-12-27 (package GAP-30) | (a) `GET …/index` of a Debian remote answers an own list `upstream`: suite, the upstream's `Date`, when it was stored, the release | — |
+| [Q-DEB-37510](spec/formats/debian.md#q-deb-37510--the-rollback-floors-survive-a-restore-without-remote-caches-and-a-release-below-one-is-refused-where-none-is-stored) | The rollback floors survive a restore without remote caches, and a release below one is refused where none is stored | Decided by the development agent on 2026-12-27 (package GAP-2) | (a) for both. | — |
 
 </details>
 

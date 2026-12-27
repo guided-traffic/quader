@@ -289,7 +289,7 @@ type DebRemoteClearVerifiedByRow struct {
 }
 
 // A change of the keys removed fingerprints: the releases they verified are unverified until a key of the new set verifies them
-// (R-DEB-020, Q-DEB-42). floor_date stays.
+// (R-DEB-020, Q-DEB-42). The floor stays.
 func (q *Queries) DebRemoteClearVerifiedBy(ctx context.Context, arg DebRemoteClearVerifiedByParams) ([]DebRemoteClearVerifiedByRow, error) {
 	rows, err := q.db.Query(ctx, debRemoteClearVerifiedBy, arg.RepoID, arg.Fingerprints)
 	if err != nil {
@@ -718,7 +718,7 @@ func (q *Queries) DebRemoteFilesOfDirs(ctx context.Context, arg DebRemoteFilesOf
 
 const debRemoteFloor = `-- name: DebRemoteFloor :one
 SELECT to_char(COALESCE(max(floor_date), 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS floor_date, (max(floor_date) IS NOT NULL)::boolean AS has_floor
-  FROM deb_remote_releases
+  FROM deb_remote_floors
  WHERE repo_id = $1::bigint AND dir = $2::text
 `
 
@@ -1407,7 +1407,7 @@ const debRemotePurgeEntries = `-- name: DebRemotePurgeEntries :exec
 DELETE FROM deb_remote_entries WHERE repo_id = $1::bigint
 `
 
-// A restore without remote caches deletes the rows of the remote (R-BAK-008): the entries first.
+// A restore without remote caches deletes the cache rows of the remote (R-BAK-008): the entries first. Its floors stay (Q-DEB-37510).
 func (q *Queries) DebRemotePurgeEntries(ctx context.Context, repoID int64) error {
 	_, err := q.db.Exec(ctx, debRemotePurgeEntries, repoID)
 	return err
@@ -1441,20 +1441,21 @@ func (q *Queries) DebRemotePurgeReleases(ctx context.Context, repoID int64) erro
 }
 
 const debRemoteRaiseFloor = `-- name: DebRemoteRaiseFloor :exec
-UPDATE deb_remote_releases SET floor_date = $1::text::timestamptz
- WHERE repo_id = $2::bigint AND dir = $3::text AND document <> 'absent'
-   AND (floor_date IS NULL OR floor_date < $1::text::timestamptz)
+INSERT INTO deb_remote_floors (repo_id, dir, floor_date)
+VALUES ($1::bigint, $2::text, $3::text::timestamptz)
+ON CONFLICT (repo_id, dir) DO UPDATE SET floor_date = EXCLUDED.floor_date
+ WHERE deb_remote_floors.floor_date < EXCLUDED.floor_date
 `
 
 type DebRemoteRaiseFloorParams struct {
-	FloorDate string
-	RepoID    int64
-	Dir       string
+	RepoID      int64
+	Dir         string
+	ReleaseDate string
 }
 
-// Raises the floor of every document row of the directory; the floor only rises.
+// A release was verified for the directory: its floor is that release's Date unless it is newer already. The floor only rises.
 func (q *Queries) DebRemoteRaiseFloor(ctx context.Context, arg DebRemoteRaiseFloorParams) error {
-	_, err := q.db.Exec(ctx, debRemoteRaiseFloor, arg.FloorDate, arg.RepoID, arg.Dir)
+	_, err := q.db.Exec(ctx, debRemoteRaiseFloor, arg.RepoID, arg.Dir, arg.ReleaseDate)
 	return err
 }
 
@@ -1492,7 +1493,6 @@ const debRemoteReleases = `-- name: DebRemoteReleases :many
 SELECT document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
        (release_date IS NOT NULL)::boolean AS has_date, to_char(COALESCE(release_date, 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS release_date,
        COALESCE(by_hash, false)::boolean AS by_hash, COALESCE(verified_by, '')::text AS verified_by,
-       (floor_date IS NOT NULL)::boolean AS has_floor, to_char(COALESCE(floor_date, 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS floor_date,
        to_char(stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at,
        EXISTS (SELECT 1 FROM remote_cache_entries e
                 WHERE e.repo_id = r.repo_id AND e.kind = 'metadata'
@@ -1514,15 +1514,13 @@ type DebRemoteReleasesRow struct {
 	ReleaseDate string
 	ByHash      bool
 	VerifiedBy  string
-	HasFloor    bool
-	FloorDate   string
 	StoredAt    string
 	DocStored   bool
 }
 
 // The statements of the Debian format's remote class (R-DEB-019 to R-DEB-023, Q-DEB-35, Q-DEB-36, Q-DEB-41, Q-DEB-42): the stored
-// release documents with the verdict of their verification, the files they list, the parsed indexes and their entries. Every table is a
-// cache row: a restore without remote caches deletes them (R-BAK-008). Nullable times are read as a time and a flag, because the data
+// release documents with the verdict of their verification, the files they list, the parsed indexes and their entries, which are cache
+// rows a restore without remote caches deletes (R-BAK-008), and the rollback floors, which it keeps (Q-DEB-37510). Nullable times are read as a time and a flag, because the data
 // port may not import the driver's types (R-ARCH-002).
 // The stored documents of a release directory, each with whether its cache entry is stored: the cache cleanup removes the entry and
 // keeps the record (storage.md R-STOR-045, Q-STOR-788).
@@ -1542,8 +1540,6 @@ func (q *Queries) DebRemoteReleases(ctx context.Context, arg DebRemoteReleasesPa
 			&i.ReleaseDate,
 			&i.ByHash,
 			&i.VerifiedBy,
-			&i.HasFloor,
-			&i.FloorDate,
 			&i.StoredAt,
 			&i.DocStored,
 		); err != nil {
@@ -2020,13 +2016,12 @@ func (q *Queries) DebRemoteUpsertAbsent(ctx context.Context, arg DebRemoteUpsert
 }
 
 const debRemoteUpsertRelease = `-- name: DebRemoteUpsertRelease :exec
-INSERT INTO deb_remote_releases (repo_id, dir, document, sha256, release_date, by_hash, verified_by, floor_date, stored_at)
+INSERT INTO deb_remote_releases (repo_id, dir, document, sha256, release_date, by_hash, verified_by, stored_at)
 VALUES ($1::bigint, $2::text, $3::text, $4::bytea, $5::text::timestamptz,
-        $6::boolean, NULLIF($7::text, ''),
-        CASE WHEN $8::boolean THEN $9::text::timestamptz END, now())
+        $6::boolean, NULLIF($7::text, ''), now())
 ON CONFLICT (repo_id, dir, document) DO UPDATE
    SET sha256 = EXCLUDED.sha256, release_date = EXCLUDED.release_date, by_hash = EXCLUDED.by_hash,
-       verified_by = EXCLUDED.verified_by, floor_date = EXCLUDED.floor_date, stored_at = now()
+       verified_by = EXCLUDED.verified_by, stored_at = now()
 `
 
 type DebRemoteUpsertReleaseParams struct {
@@ -2037,8 +2032,6 @@ type DebRemoteUpsertReleaseParams struct {
 	ReleaseDate string
 	ByHash      bool
 	VerifiedBy  string
-	HasFloor    bool
-	FloorDate   string
 }
 
 func (q *Queries) DebRemoteUpsertRelease(ctx context.Context, arg DebRemoteUpsertReleaseParams) error {
@@ -2050,8 +2043,6 @@ func (q *Queries) DebRemoteUpsertRelease(ctx context.Context, arg DebRemoteUpser
 		arg.ReleaseDate,
 		arg.ByHash,
 		arg.VerifiedBy,
-		arg.HasFloor,
-		arg.FloorDate,
 	)
 	return err
 }

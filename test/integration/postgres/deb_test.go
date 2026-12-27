@@ -15,7 +15,7 @@ import (
 
 var debTables = []string{
 	"deb_suites", "deb_binaries", "deb_coordinates", "deb_index_sums", "deb_generations",
-	"deb_remote_releases", "deb_remote_files", "deb_remote_indexes", "deb_remote_entries", "deb_remote_coordinates",
+	"deb_remote_releases", "deb_remote_files", "deb_remote_indexes", "deb_remote_entries", "deb_remote_coordinates", "deb_remote_floors",
 }
 
 // TestDebMigrations checks 00060_deb and 00062_deb_remote against the migrated schema (R-DEB-008, R-DEB-023, R-BAK-004, R-HA-018) and
@@ -130,6 +130,35 @@ func TestDebMigrations(t *testing.T) {
 		mustExec(t, admin, `DELETE FROM quader.deb_remote_indexes WHERE repo_id = $1`, repo)
 		if n := f.count("deb_remote_entries", "repo_id = $1", repo); n != 0 {
 			t.Errorf("%d entries of a deleted index", n)
+		}
+	})
+
+	t.Run("R-DEB-019 a directory's floor only rises and goes with its repository", func(t *testing.T) {
+		f := f.at(t)
+		qs := q.New(admin)
+		repo := f.repo("deb-floors", "deb", "remote")
+		raise := func(date string) string {
+			t.Helper()
+			if err := qs.DebRemoteRaiseFloor(context.Background(), q.DebRemoteRaiseFloorParams{RepoID: repo, Dir: "dists/stable", ReleaseDate: date}); err != nil {
+				t.Fatal(err)
+			}
+			got, err := qs.DebRemoteFloor(context.Background(), q.DebRemoteFloorParams{RepoID: repo, Dir: "dists/stable"})
+			if err != nil || !got.HasFloor {
+				t.Fatalf("the floor: %+v %v", got, err)
+			}
+			return got.FloorDate[:10]
+		}
+		if got, err := qs.DebRemoteFloor(context.Background(), q.DebRemoteFloorParams{RepoID: repo, Dir: "dists/stable"}); err != nil || got.HasFloor {
+			t.Errorf("a directory without a verified release has the floor %+v %v", got, err)
+		}
+		for _, step := range [][2]string{{"2026-11-08T10:00:00Z", "2026-11-08"}, {"2026-11-07T10:00:00Z", "2026-11-08"}, {"2026-11-09T10:00:00Z", "2026-11-09"}} {
+			if got := raise(step[0]); got != step[1] {
+				t.Errorf("after a release of %s the floor is %s, want %s", step[0], got, step[1])
+			}
+		}
+		mustExec(t, admin, `DELETE FROM quader.repositories WHERE id = $1`, repo)
+		if n := f.count("deb_remote_floors", "repo_id = $1", repo); n != 0 {
+			t.Errorf("%d floors of a deleted repository", n)
 		}
 	})
 

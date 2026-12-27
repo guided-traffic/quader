@@ -14,10 +14,10 @@ import (
 // snapshot may be gone or stale, the journal replay raised change_seq of what it withheld, and the first build after the restore dates
 // its Release later than every earlier one (R-DEB-010), so clients take the rebuilt indexes. The builds run when the workers start.
 //
-// The purger (R-BAK-008, R-DEB-023, H-630): after a restore from a backup that left the remote caches out, it empties every Debian remote
+// The purger (R-BAK-008, R-DEB-023): after a restore from a backup that left the remote caches out, it empties every Debian remote
 // repository's cache through the storage delete path and drops the repository's cache entries and the rows the remote derived from its
 // releases: deb_remote_releases, deb_remote_files, deb_remote_indexes, deb_remote_entries and, with their index, deb_remote_descriptions
-// and deb_remote_index_generations. Local and virtual repositories are not touched.
+// and deb_remote_index_generations. The rollback floors, deb_remote_floors, stay (R-DEB-019, Q-DEB-37510). Local and virtual repositories are not touched.
 func init() {
 	Register(Fixup{
 		Name: "deb-index", Order: OrderFormats,

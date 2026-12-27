@@ -311,9 +311,9 @@ func TestR_DEB_025_AReleaseNoCurrentKeyVerifiesIsNotMerged(t *testing.T) {
 	e.failedWith("member_unverified", before, e.mark())
 }
 
-// R-DEB-025, Q-DEB-43: a release older than the Date the last build recorded is a rollback and is not merged. The stored releases of the
-// remote member are purged, which takes the floor of its own anti-rollback check away, so that the older release is stored and only the
-// record of the virtual build catches it.
+// R-DEB-025, Q-DEB-43: a release older than the Date the last build recorded is a rollback and is not merged. The remote member loses its
+// cache, as in a restore without remote caches: it refuses the older release by its own floor and holds none (Q-DEB-37510). Without the
+// floor it stores the older release, and only the record of the virtual build catches it.
 func TestR_DEB_025_AReleaseOlderThanTheRecordedDateIsNotMerged(t *testing.T) {
 	e := newEnv(t, options{remoteTTL: 1, mergeTTL: 1})
 	e.ready("local-tool")
@@ -326,12 +326,26 @@ func TestR_DEB_025_AReleaseOlderThanTheRecordedDateIsNotMerged(t *testing.T) {
 	if err := e.stub.SetMode(debstub.Mode{Date: debstub.DateOlder}); err != nil {
 		t.Fatal(err)
 	}
-	e.st.Exec(`DELETE FROM deb_remote_releases WHERE repo_id = (SELECT id FROM repositories WHERE key = $1)`, rRemote)
+	for _, table := range []string{"deb_remote_releases", "remote_cache_entries"} {
+		e.st.Exec(`DELETE FROM `+table+` WHERE repo_id = (SELECT id FROM repositories WHERE key = $1)`, rRemote)
+	}
+	held := func() int64 {
+		return e.st.Number(`SELECT count(*) FROM deb_remote_releases l JOIN repositories r ON r.id = l.repo_id WHERE r.key = $1`, rRemote)
+	}
 	e.rebuild(rApt)
 	e.failedWith("member_rollback", before, e.mark())
+	if n := held(); n != 0 {
+		t.Errorf("the remote member stored %d releases older than its floor", n)
+	}
+	e.st.Exec(`DELETE FROM deb_remote_floors WHERE repo_id = (SELECT id FROM repositories WHERE key = $1)`, rRemote)
+	e.rebuild(rApt)
+	e.failedWith("member_rollback", before, e.mark())
+	if held() == 0 {
+		t.Error("the remote member without a floor stored no release: the record of the virtual build was not asked")
+	}
 
 	// Q-DEB-43: the recorded Date goes with the member. Taken out of the virtual repository, the member is in no record; put back, the
-	// older release has no floor and is merged, which is the deliberate way to accept it. Each change enqueues the build at once.
+	// older release has no record and is merged, which is the deliberate way to accept it. Each change enqueues the build at once.
 	e.members(rApt, rLocal)
 	e.buildsEnded(rApt, e.mark())
 	if s := mustSuite(t, e, rApt); s.State != "current" {

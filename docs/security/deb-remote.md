@@ -72,9 +72,10 @@ off when its reader takes the file (Q-STOR-8750). Nothing the job reads decides 
 a file whose job failed, with the bounds of [formats/npm.md](../spec/formats/npm.md) Q-NPM-92 and no request to an upstream, and so does a
 copy refused for it, coalesced per package as the fill's (Q-NPM-132).
 
-The order of the rules matters in one place: **the anti-rollback**. `floor_date` holds the newest `Date` of any release that was ever
-verified for a directory, rises only, and survives the removal of the key that verified it. While keys are set a received release
-older than the floor leaves the stored document where it is and counts in `quader_deb_release_rollbacks_total`, so a validly signed old
+The order of the rules matters in one place: **the anti-rollback**. `deb_remote_floors` holds the newest `Date` of any release that was ever
+verified for a directory. The floor only rises, and it survives the removal of the key that verified the release, the cache cleanup and a
+restore without remote caches ([Q-DEB-37510](../spec/formats/debian.md#q-deb-37510--the-rollback-floors-survive-a-restore-without-remote-caches-and-a-release-below-one-is-refused-where-none-is-stored)). While keys are set a received release
+older than the floor leaves the stored document where it is, is refused with 502 `deb_release_invalid` where none is stored, and counts in `quader_deb_release_rollbacks_total`, so a validly signed old
 release replayed by a mirror or an attacker, also one signed by a key that stays in the set, never replaces a newer one. Between
 unverified releases (no keys) the received copy replaces the stored one by fetch time, and the 10-minute bound on `Date` keeps a forged
 far-future date from freezing the remote. A `Release` with its `Release.gpg` is served only under the decision of its record, also when the
@@ -131,10 +132,10 @@ would leave without keys is **disabled** and reported suspended, never left serv
 forty upper-case hexadecimal digits, or are more than 32, is malformed and skipped. Integration test:
 `TestR_DEB_032_TheReplayOfARemovalTakesTheFingerprintsOutOfTheRestoredDocument`.
 
-The rows of a remote are cache rows. A restore with `backup.exclude.remote_caches` deletes the cache and the four tables, with the unfinished generations of a parse,
+The rows of a remote are cache rows. A restore with `backup.exclude.remote_caches` deletes the cache and four tables, with the unfinished generations of a parse,
 (`deb_remote_releases`, `deb_remote_files`, `deb_remote_indexes`, `deb_remote_entries`) for every Debian remote through the storage
-delete path (`PurgeRemoteCaches`), so the floors go with them
-([H-630](../spec/formats/debian.md#h-630--a-restore-without-remote-caches-forgets-the-newest-upstream-release-a-remote-had-seen)).
+delete path (`PurgeRemoteCaches`). It keeps the floors of `deb_remote_floors`, so an upstream that went back is refused after the restore
+as before it; the floors are those of the backup ([H-5170](../spec/formats/debian.md#h-5170--a-restore-takes-a-remotes-rollback-floor-back-to-the-backups)).
 Integration test: `TestR_BAK_008_ARestoreWithoutRemoteCachesDeletesTheRowsOfADebianRemote`.
 
 ## The rows a parse is writing
@@ -164,7 +165,7 @@ for is recorded `absent` (for the remote's not-found period) and settles the che
 - [H-625](../spec/formats/debian.md#h-625--pool-files-no-parsed-index-names-are-stored-unverified): pool files no parsed index names are stored unverified.
 - [H-626](../spec/formats/debian.md#h-626--a-verified-remote-fails-closed-when-its-upstream-signs-with-a-new-key): a verified remote fails closed when its upstream signs with a new key.
 - [H-628](../spec/formats/debian.md#h-628--an-offline-mirror-fails-the-update-of-a-client-with-apt-file): an offline mirror fails the update of a client with `apt-file` (R-DEB-024).
-- [H-630](../spec/formats/debian.md#h-630--a-restore-without-remote-caches-forgets-the-newest-upstream-release-a-remote-had-seen): a restore without remote caches forgets the newest upstream release a remote had seen.
+- [H-5170](../spec/formats/debian.md#h-5170--a-restore-takes-a-remotes-rollback-floor-back-to-the-backups): a restore takes a remote's rollback floor back to the backup's.
 
 ### H-736 · A Release and its Release.gpg are stored before they are verified as a pair
 

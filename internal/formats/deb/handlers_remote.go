@@ -257,7 +257,7 @@ func (f *Format) verifyPair(ctx context.Context, rq *formats.Request, st RemoteS
 		return err
 	case dec.RolledBack:
 		f.replicaOf(rq.Host).met.rollback(rq.RepoRef().Name.String())
-		return invalidRelease("its Date is older than the newest release verified for this directory.", nil)
+		return rolledBackRelease()
 	case !dec.Stored:
 		return errs.E(errs.UpstreamFailed, errs.CodeDebUpstreamSignatureInvalid,
 			"The settings that verified the upstream's release, its key in deb.upstreamKeys or deb.acceptExpiredKeys, changed while it was verified.")

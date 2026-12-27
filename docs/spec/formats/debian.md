@@ -1025,12 +1025,15 @@ Priority: **P2** · Covers: PKG-DEB-021
   repository's build. The signature, the suite's name and the floor below are checked as before. The repository carries the warning
   `deb_expired_releases_accepted` while it is on; without keys it answers 422 `needs_other` at `/deb/acceptExpiredReleases`
   ([H-5126](../../security/deb-remote.md#h-5126--a-remote-that-takes-releases-past-their-valid-until-does-not-notice-one-held-back-or-replayed)).
-- **No rollback below a verified release** (`OnFill`, Q-DEB-35, Q-DEB-42): `deb_remote_releases.floor_date` holds the newest
-  `Date` of any release that was ever verified for the directory; it stays when `verified_by` is cleared (R-DEB-020) and only rises.
+- **No rollback below a verified release** (`OnFill`, Q-DEB-35, Q-DEB-42): `deb_remote_floors` holds the newest
+  `Date` of any release that was ever verified for the directory. The floor only rises; it stays when `verified_by` is cleared (R-DEB-020),
+  when the cache is emptied, a restore without remote caches included ([Q-DEB-37510](#q-deb-37510--the-rollback-floors-survive-a-restore-without-remote-caches-and-a-release-below-one-is-refused-where-none-is-stored)),
+  and when `remote.url` changes: only a new repository starts without one.
   While keys are set, a received release whose `Date` is older than the floor keeps the stored document and renews only its
   freshness (`FillKeepStored`, R-ARCH-008), counted in `quader_deb_release_rollbacks_total`, even when the stored document is
   itself unverified now: the directory then fails closed (no build, pass or plain index path uses an unverified release) until a
-  release at or above the floor verifies. An older signed release replayed by a mirror or an attacker, also one signed by a key
+  release at or above the floor verifies. Where the remote stores no such document, the older one is refused with 502
+  `deb_release_invalid` and nothing is stored. An older signed release replayed by a mirror or an attacker, also one signed by a key
   that stays in the set, therefore never replaces a newer one that was verified once. Between unverified releases the received copy replaces the
   stored one by fetch time, as for every format: a forged far-future `Date` on an unverified remote then cannot freeze it, and
   each client's own APT keeps its newer list against an older `Date` (verified). The 10-minute bound above keeps a forged or
@@ -1052,7 +1055,8 @@ Acceptance criteria (integration, the counting stub of R-DEB-035):
 
 - `GET <repo URL>/dists/stable/InRelease` through `debian` returns bytes whose SHA-256 equals the stub's file; a second request
   within 600 s sends the stub nothing; after 600 s the stub records one conditional request.
-- With keys, the stub answering an `InRelease` with an older `Date` leaves the stored one served; without keys the older one
+- With keys, the stub answering an `InRelease` with an older `Date` leaves the stored one served, and answers 502 `deb_release_invalid`
+  once a restore without remote caches emptied the remote, until the stub serves the newer one again; without keys the older one
   replaces it; a `Date` 20 minutes ahead answers 502 `deb_release_invalid` with or without keys; with a broken signature and keys
   configured, the request answers 502 `deb_upstream_signature_invalid` and the stored one stays; an `InRelease` without a `Hash`
   armor header is stored.
@@ -1149,7 +1153,7 @@ Acceptance criteria:
   without validators and verifies the stub's newly signed release with B, and an upstream answer of 304 to a conditional request
   would not have marked it verified. The journal holds `repository.narrowed` with `debUpstreamKeysRemoved`. A fetch of the release
   signed by A alone that the stub holds open while `upstreamKeys` changes from [A] to [B] answers 502 and records nothing.
-- With `floor_date` set by a verified release, the stub serving an older release signed by a key that stays in the set leaves the
+- With a floor set by a verified release, the stub serving an older release signed by a key that stays in the set leaves the
   stored release served (or the directory failing closed while the stored one is unverified) and counts a rollback.
 - Debian 13's archive keyring (9 certificates, 75,839 bytes) is accepted as `upstreamKeys`.
 
@@ -1310,11 +1314,17 @@ CREATE TABLE deb_remote_releases (           -- the stored release document of a
   by_hash       boolean,
   verified_by   text,                        -- fingerprint of the key that verified it; NULL without upstreamKeys or once cleared;
                                              -- shown as the release's signer from stage 1 of signatures.md (R-SIG-030)
-  floor_date    timestamptz,                 -- the newest Date of any release verified for this directory (Q-DEB-42)
   stored_at     timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (repo_id, dir, document),
   CHECK ((document = 'absent') = (sha256 IS NULL)),
   CHECK ((document = 'absent') = (release_date IS NULL))
+);
+
+CREATE TABLE deb_remote_floors (             -- the rollback floor of a release directory; no cache row (migration 00386, Q-DEB-37510)
+  repo_id     bigint NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
+  dir         text COLLATE "C" NOT NULL,
+  floor_date  timestamptz NOT NULL,          -- the newest Date of any release verified for this directory (Q-DEB-42)
+  PRIMARY KEY (repo_id, dir)
 );
 
 CREATE TABLE deb_remote_indexes (            -- a Packages or Sources index whose rows are parsed
@@ -1483,8 +1493,8 @@ A remote repository of the format runs in either mode of R-REPO-050. What a mirr
 - A pass uses a release document only while it is verified by a key of the current set and its `Valid-Until` has not passed;
   otherwise the suite is noted (`release_unverified`, `release_expired`) and plans nothing (Q-DEB-32), and the pass goes on with the
   other suites. With `deb.acceptExpiredReleases` the date is not asked (R-DEB-019). A release older than the
-  directory's `floor_date` is never stored while keys are set (R-DEB-019); after a restore without remote caches, which deletes the
-  floor with the rows, the first release stored is taken as it is ([H-630](#h-630--a-restore-without-remote-caches-forgets-the-newest-upstream-release-a-remote-had-seen)).
+  directory's floor is never stored while keys are set (R-DEB-019); where the remote holds no newer one, the suite is noted
+  (`release_rollback`).
 - `deb.mirror` decides what the mirror covers, as the patterns do, so an Owner without `repositories:write-config` keeps it as
   stored (R-REPO-050, 422 `admin_only`).
 - The well-known upstream (`https://deb.debian.org/debian/`) needs R-REPO-052's bound (`remote.mirror.include` with a literal part or
@@ -1515,11 +1525,11 @@ Priority: **P2** · Covers: PKG-DEB-023
   - its `Valid-Until`, when it has one, has not passed (else `member_expired: <member>`), unless the member has
     `deb.acceptExpiredReleases` on (R-DEB-019);
   - its `Date` is not older than the `Date` the previous generation merged for that member, recorded in `deb_suites.inputs`
-    (else `member_rollback: <member>`). The virtual repository's own rows survive a restore without remote caches, so an older
-    upstream release that a remote accepts after losing its stored copy never becomes a newer Quader generation. The recorded
+    (else `member_rollback: <member>`). The remote refuses such a release by its own floor (R-DEB-019), which
+    fails the build with the same reason where the remote holds no newer one. The recorded
     `Date` of a member is dropped, in the transaction of the change, when the member's upstream identity changes (R-REPO-011: a
     new `remote.url` is another archive) and when the member leaves the virtual repository (Q-DEB-43); taking a member out and
-    adding it back is therefore the deliberate, audited way to accept an older release of its upstream. A reindex does not reset
+    adding it back is therefore the deliberate, audited way to merge an older release the member has stored; the member's own floor stays. A reindex does not reset
     it.
   - Every build asks the remote engine for the release of the suite as a background request (R-DEB-026): the engine serves its stored
     copy while it is fresh and revalidates it when it is not, and it stores a newer document only when a current key verifies it
@@ -1611,7 +1621,8 @@ Acceptance criteria:
   and verified before the build merges it; the stub then signing with a key outside the set fails the build with
   `member_unverified: debian` and the previous generation stays. A member release whose `Valid-Until` passed fails it with
   `member_expired`; the stub serving an older `Date` after the remote lost its stored copy fails it with `member_rollback`, a
-  reindex of `apt` fails the same way, and taking `debian` out of `apt` and adding it back lets the next build merge it.
+  reindex of `apt` fails the same way, and so does a build whose member stored the older release without a floor; taking `debian` out of
+  `apt` and adding it back then lets the next build merge it.
 - The stub's `stable` with `Valid-Until` in six days: the merged `Release` of `apt` carries that `Valid-Until`; a suite in
   `deb.suites` that the stub does not have contributes nothing and the build publishes. With `deb.acceptExpiredReleases` on the member, a
   passed date is merged and the merged `Release` has no `Valid-Until`; a second member without the setting gives it that member's.
@@ -2051,7 +2062,9 @@ Acceptance criteria:
 Priority: **P2** · Covers: quader-only
 
 - **Export classes** (R-BAK-004): every table of the format is `data`. `deb_remote_releases`, `deb_remote_indexes` and
-  `deb_remote_entries` are the remote's cache rows: a restore without remote caches (R-BAK-008) deletes them with the cache.
+  `deb_remote_entries` are the remote's cache rows: a restore without remote caches (R-BAK-008) deletes them with the cache. It keeps
+  `deb_remote_floors`, so the remote takes no release older than the newest one it had verified at the backup (Q-DEB-37510,
+  [H-5170](#h-5170--a-restore-takes-a-remotes-rollback-floor-back-to-the-backups)).
 - **Revision columns.** `deb_suites.change_seq` and `built_seq` are raised by 2^32 (R-BAK-022), so no `changeSeq` a client held
   before is reached falsely.
 - **Fix-up.** `quader backup restore` and `quader admin post-restore` enqueue a full build of every Debian local and virtual repository,
@@ -2264,8 +2277,8 @@ suites, components and architectures the operator names (Q-DEB-17).
   the strongest hash a release lists, so with a `SHA512` section each index file is kept by that hash as well (Q-DEB-92); every
   variant the release lists is kept, not only the one the parse reads (Q-DEB-95). A suite the upstream does
   not have is noted (`suite_unavailable: <suite>`) and skipped; a component or architecture its release does not list is noted and
-  skipped. The notes are `suite_unavailable: <suite>`, `release_unverified: <suite>`, `release_expired: <suite>` and
-  `index_unlisted: <path>`, carried in the note of the first page of names, which then marks the discovery as incomplete so the status shows
+  skipped. The notes are `suite_unavailable: <suite>`, `release_unverified: <suite>`, `release_expired: <suite>`,
+  `release_rollback: <suite>` (older than the floor of R-DEB-019, with no newer one stored) and `index_unlisted: <path>`, carried in the note of the first page of names, which then marks the discovery as incomplete so the status shows
   them (Q-DEB-94).
 - **The files of desktops and `command-not-found`** ([Q-DEB-12660](#q-deb-12660--a-mirror-keeps-the-dep11-and-cnf-files-its-releases-list-without-a-setting)).
   Read last, kept as they are, never parsed; a file the release does not list is no note, because `apt` asks only for what a release lists:
@@ -3371,13 +3384,12 @@ after the second review of 2026-11-08.
 | (b) Clear `verified_by` and rely on the next revalidation (the first revision) | Lazy | Simple | An upstream 304 renews the unverified copy; an older release signed by a remaining key replaces the newer one |
 | (c) Delete the stored releases on a key change | Start over | Clean | Loses the floor; a rollback right after the change is accepted |
 
-**Choice:** (a). The floor goes with the cache rows in a restore without remote caches
-([H-630](#h-630--a-restore-without-remote-caches-forgets-the-newest-upstream-release-a-remote-had-seen)).
+**Choice:** (a). The floor has a table of its own, which a restore without remote caches keeps ([Q-DEB-37510](#q-deb-37510--the-rollback-floors-survive-a-restore-without-remote-caches-and-a-release-below-one-is-refused-where-none-is-stored)).
 
 **Rationale:** trust is a property of the bytes and a key set, not of an HTTP status; the floor keeps the rollback protection across
 a key change. The development agent would revisit the fail-closed case if operators remove keys before an upstream re-signs.
 
-**Applied in the spec:** R-DEB-019, R-DEB-020, R-DEB-023, R-DEB-024, H-630.
+**Applied in the spec:** R-DEB-019, R-DEB-020, R-DEB-023, R-DEB-024.
 
 ### Q-DEB-43 · A virtual repository's record of a member's release Date is dropped when the member's upstream changes or it leaves
 
@@ -4082,7 +4094,7 @@ Status: **Decided by the development agent** — selected from the options below
 |---|---|---|---|
 | (a) Index requests of the directory answer 502 `deb_upstream_signature_invalid` while its release is unverified; the adapter's revalidation of such a release is a HEAD whose answer says "moved", so the engine sends the GET with no `If-None-Match` and no `If-Modified-Since` (chosen) | A 304 can never mark a release verified, because none is asked for | No stored release is used on the authority of a key that was removed | A HEAD more than the conditional request; an upstream that refuses HEAD answers an error that delays the GET |
 | (b) Keep serving the stored release until it expires | No outage | Available | The removal of a key would not take effect for a period; the spec says it does |
-| (c) Delete the stored release | Clean | Nothing unverified is stored | The floor and the rollback protection go with it ([H-630](#h-630--a-restore-without-remote-caches-forgets-the-newest-upstream-release-a-remote-had-seen)) |
+| (c) Delete the stored release | Clean | Nothing unverified is stored | The release's files and rows go with it, and the directory names nothing until the next fetch |
 
 **Choice:** (a).
 
@@ -6156,6 +6168,35 @@ of a suite it caches has ended.
 **Applied in the spec:** R-DEB-014, R-DEB-030, Q-DEB-101; [api-and-ui.md](../api-and-ui.md) R-API-090, R-UI-291;
 [repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-647.
 
+### Q-DEB-37510 · The rollback floors survive a restore without remote caches, and a release below one is refused where none is stored
+
+Status: **Decided by the development agent** on 2026-12-27 (package GAP-2) — selected from the options below; it stands until the owner
+objects. **Built.** R-DEB-019, R-DEB-024, R-DEB-025, R-DEB-032; amends [Q-DEB-42](#q-deb-42--after-a-key-change-releases-are-re-verified-from-their-bytes-or-fetched-without-validators-a-verified-release-sets-a-floor).
+
+Context: the floor stood in the row of the stored release, a cache row. A restore without remote caches deleted it, and the first release
+stored afterwards was taken however old it was. With the floor kept, the fill's "keep the stored document" had none to keep, and the engine
+then stores the one it fetched.
+
+| Question | Option | For | Against |
+|---|---|---|---|
+| Where the floor lives | **(a) A table of its own, `deb_remote_floors`, which the purge leaves (chosen)** | One row per release directory; what a restore keeps is told by the table | A table more |
+| | (b) The purge keeps the release rows and empties them | No table | A row would name a document and files the remote does not hold |
+| | (c) A setting of the repository | Restored with it | Every verified release would write the repository's document |
+| An older release while the remote stores none | **(a) 502 `deb_release_invalid`; nothing is stored (chosen)** | The rule of the pair ([Q-DEB-173](#q-deb-173--a-release-pair-is-served-only-under-the-decision-its-record-returns)) for every document | The directory serves nothing until the upstream is as new as the floor again |
+| | (b) Store and serve it | The directory works | The rollback the floor is there to refuse |
+
+**Choice:** (a) for both. The same holds after the cache cleanup removed an unused release document. The two readers of the refusal name it: a
+mirror's pass notes `release_rollback: <suite>` and goes on with the other suites, and a virtual repository's build fails with
+`member_rollback`.
+
+**Applied:** migration [00386_deb_remote_floors](../../../internal/meta/postgres/migrations/00386_deb_remote_floors.sql), `record` of
+[remote_store.go](../../../internal/formatdata/deb/remote_store.go), `OnFill` of [remote.go](../../../internal/formats/deb/remote.go),
+`notedRefusal` of [mirror_sync.go](../../../internal/formatdata/deb/mirror_sync.go), `refusedRelease` of
+[virtual_build.go](../../../internal/formatdata/deb/virtual_build.go). Tests:
+`TestR_BAK_008_ARestoreWithoutRemoteCachesDeletesTheRowsOfADebianRemote` (`debremote`),
+`TestR_DEB_025_AReleaseOlderThanTheRecordedDateIsNotMerged` (`debvirtual`), `TestDebMigrations` (`postgres`),
+`TestR_DEB_019_AReleaseOlderThanTheFloorIsRefusedWhereNoneIsStored`, `TestR_DEB_019_AReleaseRefusedAsOlderIsNamedToThePassAndTheBuild` (unit).
+
 ## What this does not cover
 
 ### H-5083 · The build of a local suite holds its indexes in memory
@@ -6247,15 +6288,6 @@ A client that has `apt-file` installed asks for them in every `apt-get update`; 
 the update reports errors, although every package the mirror keeps installs. Live for every mirror; real for clients with `apt-file` while
 the upstream is away.
 
-### H-630 · A restore without remote caches forgets the newest upstream release a remote had seen
-
-The anti-rollback of a remote compares a received release with `floor_date`, the newest `Date` it ever verified for the directory
-(R-DEB-019, Q-DEB-42). A restore with `backup.exclude.remote_caches` deletes the stored releases and their floors with the cache
-rows (R-BAK-008), so the first release a remote stores afterwards is taken as it is, even when it is older than one the remote had
-served before. A virtual repository still refuses it by its own record (R-DEB-025), and each client's APT keeps its newer list
-(verified), but a pull-through client that never saw the newer release and a mirror pass accept it. Live once the remote class is
-built; real for restores without remote caches while an upstream mirror serves an old release.
-
 ### H-721 · The index of a deleted package stays fetchable by hash for the keep time
 
 A deleted package file is gone from the next generation, and the `.deb` answers 404. The index files of the generations before it are
@@ -6341,3 +6373,10 @@ Component: Q-DEB-149, the job `deb-remote-describe` (R-DEB-037). Subject: a remo
 package's (`libssl3` of `openssl`). Live in the seconds of H-2094: until the job wrote the file's control paragraph, the evaluation of a
 changed advisory does not find the package by its source; the evaluation at the fill and every rescan or full evaluation match it by the
 upstream's index row.
+
+### H-5170 · A restore takes a remote's rollback floor back to the backup's
+
+Component: `deb_remote_floors` (R-DEB-019, Q-DEB-37510). Subject: a Debian remote with `deb.upstreamKeys` after a restore, with the remote
+caches or without. The floors are the backup's, and no journal carries a floor raised after it, so a release older than one verified between
+the backup and the restore, but not older than the backup's floor, is taken. Live; real while an upstream or a mirror of it serves an old
+release after a restore, for as far back as the backup is old.

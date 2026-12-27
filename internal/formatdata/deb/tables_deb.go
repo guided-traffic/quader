@@ -6,14 +6,14 @@ import (
 )
 
 // Registrations of the tables the migrations 00060_deb, 00062_deb_remote, 00064_deb_remote_files, 00114_remote_curation
-// (deb_remote_descriptions, the long descriptions the search of R-DEB-036 reads), 00334_deb_remote_index_generations and
-// 00362_deb_index_sums create, so that every table carries its export class from its migration on (R-BAK-004).
+// (deb_remote_descriptions, the long descriptions the search of R-DEB-036 reads), 00334_deb_remote_index_generations,
+// 00362_deb_index_sums and 00386_deb_remote_floors create, so that every table carries its export class from its migration on (R-BAK-004).
 //
 // Every table is data (R-DEB-032): a restore brings back the suites with their sequence numbers, the stored files' rows and
 // coordinates, and the generations that by-hash retention reads; the signing keys are the custody's
 // (internal/repokeys). The tables of a remote are its cache rows: a restore without remote caches deletes them with the cache (R-BAK-008,
-// R-DEB-023, H-630); the purge that does so is PurgeRemoteCaches (restore_purge.go), and the descriptions go with their index by the
-// foreign key's cascade. The suites and components recorded of a cached file (migration 00192_deb_remote_coordinates, R-DEB-025) go
+// R-DEB-023); the purge that does so is PurgeRemoteCaches (restore_purge.go), and the descriptions go with their index by the
+// foreign key's cascade. deb_remote_floors is no cache row: every restore brings the rollback floors back (R-DEB-019, Q-DEB-37510). The suites and components recorded of a cached file (migration 00192_deb_remote_coordinates, R-DEB-025) go
 // with the file's item by the same cascade.
 //
 // A table registered twice panics at start-up, so the registration lives here and nowhere else. This package is linked by the
@@ -22,7 +22,7 @@ func init() {
 	for _, t := range []string{
 		"deb_suites", "deb_binaries", "deb_coordinates", "deb_index_sums", "deb_generations",
 		"deb_remote_releases", "deb_remote_files", "deb_remote_indexes", "deb_remote_entries", "deb_remote_descriptions",
-		"deb_remote_coordinates",
+		"deb_remote_coordinates", "deb_remote_floors",
 	} {
 		tables.Register(t, tables.Data, tables.Options{})
 	}

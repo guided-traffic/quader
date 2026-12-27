@@ -579,11 +579,8 @@ func (x *Indexer) remoteMember(ctx context.Context, vr VirtualRepo, m VirtualMem
 	// The engine decides whether its stored copy is fresh and revalidates it when it is not; a copy of the upstream that the keys do not
 	// verify is not stored, and the build says so instead of merging the older copy it still holds (R-DEB-025).
 	ferr := x.Remote.fetchRelease(ctx, up, info, m.ID, dir)
-	if e, isErr := errs.As(ferr); isErr && (e.Code == errs.CodeDebUpstreamSignatureInvalid || e.Code == errs.CodeDebReleaseInvalid) {
-		if _, expired := release.Expired(ferr); expired {
-			return nil, none, nil, &memberError{reason: ReasonMemberExpired, member: m.Name, detail: e.Code}
-		}
-		return nil, none, nil, &memberError{reason: ReasonMemberUnverified, member: m.Name, detail: e.Code}
+	if refused := refusedRelease(m, ferr); refused != nil {
+		return nil, none, nil, refused
 	}
 	rel, has, err := x.Store.Release(ctx, m.ID, dir)
 	if err != nil {
@@ -617,6 +614,23 @@ func (x *Indexer) remoteMember(ctx context.Context, vr VirtualRepo, m VirtualMem
 		refs[r.Path] = r
 	}
 	return &memberInput{m: m, rel: rel, dir: dir, refs: refs, up: up}, rec, until, nil
+}
+
+// refusedRelease is why a member whose fill refused the upstream's release is not merged (R-DEB-025): its Valid-Until has passed, it is older
+// than the newest one the member verified while the member holds none (R-DEB-019), or it is no release a key verifies. It is nil for no error
+// and for a fetch that failed otherwise.
+func refusedRelease(m VirtualMember, err error) error {
+	e, ok := errs.As(err)
+	if !ok || (e.Code != errs.CodeDebUpstreamSignatureInvalid && e.Code != errs.CodeDebReleaseInvalid) {
+		return nil
+	}
+	reason := ReasonMemberUnverified
+	if _, expired := release.Expired(err); expired {
+		reason = ReasonMemberExpired
+	} else if errors.Is(err, release.ErrRolledBack) {
+		reason = ReasonMemberRollback
+	}
+	return &memberError{reason: reason, member: m.Name, detail: e.Code}
 }
 
 // admitRelease applies the rules of R-DEB-025 to the verified release a remote member holds: an expired one is not merged, nor one

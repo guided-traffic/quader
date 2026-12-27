@@ -1274,6 +1274,12 @@ type DebRemoteFile struct {
 	SupersededAt pgtype.Timestamptz
 }
 
+type DebRemoteFloor struct {
+	RepoID    int64
+	Dir       string
+	FloorDate pgtype.Timestamptz
+}
+
 type DebRemoteIndex struct {
 	RepoID         int64
 	Dir            string
@@ -1311,7 +1317,6 @@ type DebRemoteRelease struct {
 	ReleaseDate pgtype.Timestamptz
 	ByHash      pgtype.Bool
 	VerifiedBy  pgtype.Text
-	FloorDate   pgtype.Timestamptz
 	StoredAt    pgtype.Timestamptz
 }
 

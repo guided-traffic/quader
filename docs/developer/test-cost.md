@@ -8117,3 +8117,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/formats/conda/condapkg` | `TestR_CONDA_004_AReadPastItsDeadlineIsRefusedWithTheTime` (its clock is a test's own) | 0.01 s | files of at most 1,071 bytes | none measurable |
 
 No client, no integration and no end-to-end case. With 25 formats nothing grows: the rule is the shared reader's.
+
+## 410. What the rollback floors of a Debian remote add (GAP-2, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/deb`, `internal/formatdata/deb` | `TestR_DEB_019_AReleaseOlderThanTheFloorIsRefusedWhereNoneIsStored`, `TestR_DEB_019_AReleaseRefusedAsOlderIsNamedToThePassAndTheBuild` | under 0.01 s each | releases of up to 200 bytes in memory | none measurable |
+| Integration, `postgres` | one subtest in `TestDebMigrations` | 0.2 s | rows | none measurable |
+| Integration, `debremote` | three requests more in `TestR_BAK_008_ARestoreWithoutRemoteCachesDeletesTheRowsOfADebianRemote` | not measured apart; the whole test 4.3 s | the stub's release of 6.5 KB | under a second (estimated) |
+| Integration, `debvirtual` | one build more in `TestR_DEB_025_AReleaseOlderThanTheRecordedDateIsNotMerged` | 1.4 s; the whole test 21.7 s | the stub's release of 6.5 KB | about 1.5 s |
+
+No client and no end-to-end case. With 25 formats nothing grows: only a Debian remote has a floor.

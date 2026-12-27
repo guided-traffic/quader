@@ -13,7 +13,7 @@ import (
 type MirrorStore interface {
 	// MirrorIndexes judges the releases of the scope's suites (Q-DEB-91, Q-DEB-182): it fetches each release document through the pass's
 	// upstream, verifies it against the current keys and lists the indexes the scope names that it lists, the package lists before the
-	// translations and the dep11 and cnf files. notes say which suite or index is left out (suite_unavailable, release_unverified, release_expired, index_unlisted).
+	// translations and the dep11 and cnf files. notes say which suite or index is left out (suite_unavailable, release_unverified, release_expired, release_rollback, index_unlisted).
 	MirrorIndexes(ctx context.Context, up discover.Upstream, scope rows.MirrorScope) (list []rows.MirrorIndex, notes []string, err error)
 	// MirrorReadIndex keeps one index in every variant its release lists and parses it into rows, from the cursor where an earlier read of
 	// the same file was cut. note says why the release does not count or does not list it any more.
