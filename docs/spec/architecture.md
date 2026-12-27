@@ -7968,7 +7968,8 @@ Priority: **MVP** · Covers: quader-only
   - 16 MiB for the entry names of a tar together, what the reader keeps of its links' names included, and as much for the targets of
     its links ([formats/conan.md](formats/conan.md) Q-CONAN-80); for a zip 16 MiB for the names and as much for the extra fields and the
     comments of its central directory ([formats/pypi.md](formats/pypi.md) Q-PYPI-380; Go's module zips declare 32 MiB of names, below);
-  - a 30 s context deadline.
+  - a 30 s context deadline, looked at whenever decompressed bytes of a tar are read, whatever its compression
+    ([Q-ARCH-41240](#q-arch-41240--the-shared-tar-reader-asks-its-context-before-every-read-of-decompressed-bytes)).
 - The bounds the list leaves open have defaults of their own, which a format can only tighten
   (Q-ARCH-217): JSON nesting of 64 levels and 2,000,000 values per document, XML nesting of 64
   elements, and 2 GiB of inflated bytes for a pass that keeps nothing.
@@ -22125,6 +22126,26 @@ transfers it still holds get the usual grace.
 - The kernel gate has no such bound: what it counts leaves with the connections.
 
 **Applied in the spec:** R-ARCH-005; [operations-and-observability.md](operations-and-observability.md) R-OPS-001.
+
+### Q-ARCH-41240 · The shared tar reader asks its context before every read of decompressed bytes
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-READERDEADLINE-1) — selected from the options below; it stands
+until the owner objects. Built: `inflatedReader` of [tar.go](../../internal/formats/untrusted/tar.go); unit
+`TestR_ARCH_028_ATarReadEndsWithItsContextInEveryCompression`.
+
+Context: the deadline is the one bound of R-ARCH-028 that does not depend on what an archive states of itself. The reader looked at it on
+the compressed side, where each decoder takes its input in a way of its own.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Before every read of decompressed bytes (chosen)** | One place that every decoder passes; one comparison for each read of 512 bytes or more | A read ends one block of its decoder late |
+| (b) At every so many compressed bytes | On the side that is counted already | A branch in the inner loop of two decoders; what was read does not say what is left to decompress |
+| (c) At the source, below the reader's buffer | No change above the buffer | As (b) |
+| (d) At every entry | Some formats' walks do it | One entry may be the whole archive |
+
+**Choice:** (a), for every compression in one place. A package that is read in time notices nothing. The read of one that is not ends when
+its time is up, with the answer its format gives there; Conda's names the time ([formats/conda.md](formats/conda.md) R-CONDA-004).
+**Applied in the spec:** R-ARCH-028.
 
 ## What this does not cover
 

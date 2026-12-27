@@ -8106,3 +8106,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. That the page shows the README of an archive above 16 MiB was run once with 17 MiB (1.3 s) and is no
 test: the page reads the row, whatever the archive's size. With 25 formats nothing grows.
+
+## 409. What the deadline of the shared tar reader adds (SRF-READERDEADLINE-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_ATarReadEndsWithItsContextInEveryCompression` | under 0.01 s | five archives of under 2 KiB | none measurable |
+| Unit, `internal/formats/conda/condapkg` | `TestR_CONDA_004_AReadPastItsDeadlineIsRefusedWithTheTime` (its clock is a test's own) | 0.01 s | files of at most 1,071 bytes | none measurable |
+
+No client, no integration and no end-to-end case. With 25 formats nothing grows: the rule is the shared reader's.

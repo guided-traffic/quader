@@ -81,7 +81,7 @@ lists every code.
 | Code | Means |
 |---|---|
 | `credentials_required`, `invalid_token` | no `~/.netrc` line for the host, or a token that is unknown, expired or revoked |
-| `conda_invalid_package` | the file is no conda package, an entry lies below a link, or its `index.json` contradicts its path or holds a member that clients cannot read; the answer names it |
+| `conda_invalid_package` | the file is no conda package, an entry lies below a link, or its `index.json` contradicts its path or holds a member that clients cannot read; or reading it took longer than 30 s, a limit of Quader's own: the same file may pass later. The answer names it |
 | `conda_file_exists` | the channel holds this file name with other bytes: publish a new build number |
 | `conda_name_full` | the package's list in this subdir is as large as Quader reads one: delete builds nobody needs, by hand or with a cleanup rule. The limit is Quader's own |
 | `upstream_error` (502) with "names a place of its own for its files" | the channel's index sends clients to another address for its packages, past Quader, so it is not kept; the answer names the member. A channel that offers wheels by address is one. If the address itself serves a channel, a remote can point there |

@@ -18076,10 +18076,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-511 questions on [spec/architecture.md](spec/architecture.md).
+512 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 511 questions</summary>
+<summary>Q-ARCH: 512 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18594,6 +18594,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-33800](spec/architecture.md#q-arch-33800--a-formats-own-stage-of-the-upstream-test-asks-a-host-beside-the-upstreams) | A format's own stage of the upstream test asks a host beside the upstream's | Decided by the development agent on 2026-12-27 | (a) `Ask(ctx, address)`: a GET through the test's client, its first 64 KiB, held to the host rule of every fetch before anything is sent; `ProbeStageBytes` 0 hands the probe's first 64 KiB on | [ADR-928](#adr-928--a-formats-own-stage-of-the-upstream-test-asks-a-host-beside-the-upstreams) |
 | [Q-ARCH-40690](spec/architecture.md#q-arch-40690--the-connections-of-a-process-share-a-tenth-of-its-go-memory-limit) | The connections of a process share a tenth of its Go memory limit | Decided by the development agent on 2026-12-27 | (c), with 0.1 × `L` ÷ 33 KiB connections. 33 KiB is the most a connection held when Q-ARCH-1081 measured it, rounded up from 32.8; HTTP/2 connections were not measured. | — |
 | [Q-ARCH-40700](spec/architecture.md#q-arch-40700--a-replica-whose-heap-gate-stays-closed-on-retained-memory-reports-itself-not-live) | A replica whose heap gate stays closed on retained memory reports itself not live | Decided by the development agent on 2026-12-27 | (b), with a bound of 5 minutes, no setting. | — |
+| [Q-ARCH-41240](spec/architecture.md#q-arch-41240--the-shared-tar-reader-asks-its-context-before-every-read-of-decompressed-bytes) | The shared tar reader asks its context before every read of decompressed bytes | Decided by the development agent on 2026-12-27 | (a), for every compression in one place. | — |
 
 </details>
 
@@ -20082,10 +20083,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-85 questions on [spec/formats/conda.md](spec/formats/conda.md).
+86 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 85 questions</summary>
+<summary>Q-CONDA: 86 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20174,6 +20175,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-1590](spec/formats/conda.md#q-conda-1590--a-local-classic-index-is-sent-while-it-is-written-and-a-virtual-reads-a-local-members-rows) | A local classic index is sent while it is written, and a virtual reads a local member's rows | Decided by the development agent on 2026-12-25 | (a) in each. | — |
 | [Q-CONDA-1591](spec/formats/conda.md#q-conda-1591--a-name-whose-shard-quader-could-not-read-back-takes-no-further-build) | A name whose shard Quader could not read back takes no further build | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-CONDA-4620](spec/formats/conda.md#q-conda-4620--what-an-uploaded-package-says-of-itself-names-no-place-for-a-file) | What an uploaded package says of itself names no place for a file | Decided by the development agent on 2026-12-25 | (a) `base_url`, `url` and `urls`, by their exact names, are left out at any depth of `index.json` and `run_exports.json` | — |
+| [Q-CONDA-12060](spec/formats/conda.md#q-conda-12060--the-content-of-a-conda-package-beside-info-stays-unread) | The content of a conda package beside `info/` stays unread | Decided by the development agent on 2026-12-27 (GAP-22b, not built) | (a) It stays a limit; both forms are read as far as `info/` | — |
 
 </details>
 

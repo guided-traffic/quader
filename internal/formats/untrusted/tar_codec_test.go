@@ -274,6 +274,50 @@ func TestR_ARCH_028_AnXzTarIsVerifiedAsLzmaVerifiesIt(t *testing.T) {
 	}
 }
 
+// R-ARCH-028: a read ends with its context at the next read of decompressed bytes, whatever the archive is compressed with: after the
+// first byte of an entry the context ends, and neither the rest of it nor the next entry is handed out. Unit, archives of
+// under 2 KiB, microseconds.
+func TestR_ARCH_028_ATarReadEndsWithItsContextInEveryCompression(t *testing.T) {
+	small := func(tw *tar.Writer) { file(t, tw, "a.txt", "hello\n") }
+	var plain bytes.Buffer
+	tw := tar.NewWriter(&plain)
+	small(tw)
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name string
+		data []byte
+		opts []untrusted.TarOption
+	}{
+		{"none", plain.Bytes(), []untrusted.TarOption{untrusted.Uncompressed()}},
+		{"gzip", tarGz(t, small), nil},
+		{"Zstandard", tarZst(t, nil, small), []untrusted.TarOption{untrusted.ZstdCompressed()}},
+		{"bzip2", unhex(t, bz2Small), []untrusted.TarOption{untrusted.Bzip2Compressed()}},
+		{"xz", tarXz(t, small), []untrusted.TarOption{untrusted.XzCompressed()}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			tr := untrusted.NewTarGz(ctx, bytes.NewReader(c.data), untrusted.DefaultLimits(), c.opts...)
+			if e, err := tr.Next(); err != nil || e.Name != "a.txt" {
+				t.Fatalf("%+v, %v", e, err)
+			}
+			buf := make([]byte, 16)
+			if n, err := tr.Read(buf[:1]); n != 1 || err != nil {
+				t.Fatalf("%d bytes, %v", n, err)
+			}
+			cancel()
+			if n, err := tr.Read(buf); n != 0 || !errors.Is(err, context.Canceled) {
+				t.Errorf("the content after the context's end: %d bytes, %v", n, err)
+			}
+			if _, err := tr.Next(); !errors.Is(err, context.Canceled) {
+				t.Errorf("the next entry after the context's end: %v", err)
+			}
+		})
+	}
+}
+
 func xzOf(t *testing.T, data []byte) []byte {
 	t.Helper()
 	var buf bytes.Buffer

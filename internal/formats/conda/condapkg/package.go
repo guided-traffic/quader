@@ -62,23 +62,23 @@ type Package struct {
 // metadata.json and its info member, a .tar.bz2's info/ entries, and index.json against the file name and the subdir. l's Deadline
 // bounds the whole read and its StreamBytes what the walk of info/ decompresses, in a .conda the compressed info member too; its Entries
 // does not reach the walk, which has [MaxInfoEntries]. What the decoder of a .conda allocates is charged to the work memory of ctx until
-// the read ends (Q-CONDA-81). A file it does not read is 400 conda_invalid_package with the reason; a cancelled context, a failure of the
-// source and the memory guard's refusal pass through.
+// the read ends (Q-CONDA-81). A file it does not read, or not within the Deadline, is 400 conda_invalid_package with the reason; the end of
+// ctx, a failure of the source and the memory guard's refusal pass through.
 func Read(ctx context.Context, src Source, f FileName, subdir string, l untrusted.Limits) (Package, error) {
 	// The guard's wait ends with the request, not with the deadline of the read: a read that finds no room is the guard's refusal.
 	work := workmem.NewMeter(ctx, 1) // exact: each charge is known before its work
 	defer work.Release()
-	ctx, cancel := l.Context(ctx)
+	timed, cancel := l.Context(ctx)
 	defer cancel()
 	var files infoFiles
 	var err error
 	if f.Type == TarBz2 {
-		files, err = readTarBz2(ctx, src, l)
+		files, err = readTarBz2(timed, src, l)
 	} else {
-		files, err = readConda(ctx, src, f, l, work)
+		files, err = readConda(timed, src, f, l, work)
 	}
 	if err != nil {
-		return Package{}, refusal(ctx, err)
+		return Package{}, refusal(ctx, timed, l, err)
 	}
 	p := Package{File: f, RunExports: files.runExports, About: files.about}
 	if p.Index, err = ParseIndex(files.index, l); err != nil {
@@ -90,9 +90,9 @@ func Read(ctx context.Context, src Source, f FileName, subdir string, l untruste
 	return p, nil
 }
 
-// refusal turns a bound or a structure the readers refuse into 400 conda_invalid_package; the memory guard's refusal, the context's end
-// and the source's failure pass through.
-func refusal(ctx context.Context, err error) error {
+// refusal turns a bound or a structure the readers refuse, and the end of timed, which is ctx with the deadline of l, into 400
+// conda_invalid_package; the memory guard's refusal, the end of ctx and the source's failure pass through.
+func refusal(ctx, timed context.Context, l untrusted.Limits, err error) error {
 	var e *errs.Error
 	if errors.As(err, &e) && e.Kind == errs.Unavailable {
 		return err // before the deadline, which may have passed while the guard was asked
@@ -110,6 +110,10 @@ func refusal(ctx context.Context, err error) error {
 		}
 		return errs.E(errs.Invalid, errs.CodeCondaInvalidPackage,
 			"The file is not a conda package Quader reads: "+strings.TrimSuffix(detail, ".")+".", errs.WithCause(err))
+	}
+	if cerr := timed.Err(); cerr != nil && errors.Is(err, cerr) {
+		// Without its cause, which a caller would take for the end of the request.
+		return invalid("reading it did not end within %g s", untrusted.DefaultLimits().Tighten(l).Deadline.Seconds())
 	}
 	return err
 }

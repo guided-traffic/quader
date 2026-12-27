@@ -3,10 +3,14 @@ package condapkg_test
 import (
 	"archive/tar"
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"math/rand/v2"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -298,6 +302,91 @@ func TestR_CONDA_004_ATarBz2(t *testing.T) {
 	wantRefused(t, err, "unpacks to more than 1048576 bytes")
 	_, err = read(t, fixture(t, helloConda), file, "noarch")
 	wantRefused(t, err, "bzip2-compressed tar")
+}
+
+// eventSource is a package file at whose first read something happens, in either form.
+type eventSource struct {
+	source
+	event func() error
+}
+
+func (s eventSource) Open() (io.ReadCloser, error) {
+	rc, err := s.source.Open()
+	return eventReader{ReadCloser: rc, event: sync.OnceValue(s.event)}, err
+}
+
+func (s eventSource) ReaderAt() (io.ReaderAt, error) {
+	ra, err := s.source.ReaderAt()
+	return eventReader{ReaderAt: ra, event: sync.OnceValue(s.event)}, err
+}
+
+type eventReader struct {
+	io.ReadCloser
+	io.ReaderAt
+	event func() error
+}
+
+func (r eventReader) Read(p []byte) (int, error) {
+	if err := r.event(); err != nil {
+		return 0, err
+	}
+	return r.ReadCloser.Read(p)
+}
+
+func (r eventReader) ReadAt(p []byte, off int64) (int, error) {
+	if err := r.event(); err != nil {
+		return 0, err
+	}
+	return r.ReaderAt.ReadAt(p, off)
+}
+
+// R-CONDA-004: a read whose own deadline ends while the request lives refuses the file and names the time, in both forms. The request's
+// end, by its cancellation or a deadline of its own, and a failure of the source pass through, and what the reader refuses by itself is
+// not replaced by the time. The clock is the bubble's. Milliseconds; files of at most 1,071 bytes.
+func TestR_CONDA_004_AReadPastItsDeadlineIsRefusedWithTheTime(t *testing.T) {
+	const bz2 = "acme-hello-1.0.0-py_0.tar.bz2"
+	infoLast := fixture(t, "crafted-info-last.tar.bz2")
+	lim := untrusted.DefaultLimits()
+	broken := errors.New("connection reset")
+	after := func(d time.Duration, err error) func(context.CancelFunc) error {
+		return func(context.CancelFunc) error { time.Sleep(d); return err } // moves the bubble's clock
+	}
+	past := lim.Deadline + time.Second
+	const late = "conda package Quader reads: reading it did not end within 30 s."
+	for _, c := range []struct {
+		name    string
+		src     source
+		file    string
+		request time.Duration // the request's own deadline, an hour when 0
+		event   func(cancel context.CancelFunc) error
+		refused string
+		passes  error
+	}{
+		{name: "a .tar.bz2", src: infoLast, file: bz2, event: after(past, nil), refused: late},
+		{name: "a .conda", src: fixture(t, helloConda), file: helloConda, event: after(past, nil), refused: late},
+		{name: "no bzip2 stream", src: source("not a package"), file: bz2, event: after(past, nil), refused: "bzip2-compressed tar"},
+		{name: "the request is cancelled", src: infoLast, file: bz2, event: func(cancel context.CancelFunc) error { cancel(); return nil }, passes: context.Canceled},
+		{name: "the request's deadline is the earlier", src: infoLast, file: bz2, request: time.Second, event: after(2*time.Second, nil), passes: context.DeadlineExceeded},
+		{name: "the source breaks off", src: infoLast, file: bz2, event: after(past, broken), passes: broken},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				request := c.request
+				if request == 0 {
+					request = time.Hour
+				}
+				ctx, cancel := context.WithTimeout(t.Context(), request)
+				defer cancel()
+				src := eventSource{source: c.src, event: func() error { return c.event(cancel) }}
+				p, err := condapkg.Read(ctx, src, fileName(t, c.file), "noarch", lim)
+				if c.passes == nil {
+					wantRefused(t, err, c.refused)
+				} else if _, isRefusal := errs.As(err); isRefusal || !errors.Is(err, c.passes) {
+					t.Fatalf("%+v, %v, want %v", p.Index, err, c.passes)
+				}
+			})
+		})
+	}
 }
 
 // R-CONDA-004: hard links as conda-package-handling 2.6.0 writes them (testdata/make-fixtures.sh). A content file that is a

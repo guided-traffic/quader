@@ -150,7 +150,6 @@ func ResolveLink(links map[string]string, name string) (string, bool) {
 // [GuardedTar] refuses of the header blocks. It never writes anything: an entry name is a
 // label, not a file-system path.
 type TarReader struct {
-	ctx context.Context
 	l   Limits
 	src *source
 
@@ -190,7 +189,9 @@ type TarReader struct {
 }
 
 // NewTarGz reads the tar.gz archive in r. Nothing is read before the first Next.
-// ctx carries the deadline (Limits.Context).
+// ctx carries the deadline (Limits.Context): once it has ended, the reader hands out
+// no further decompressed byte, whatever the archive is compressed with, and answers
+// its error.
 func NewTarGz(ctx context.Context, r io.Reader, l Limits, opts ...TarOption) *TarReader {
 	t := newTarGz(ctx, r, effective(l))
 	for _, o := range opts {
@@ -200,7 +201,7 @@ func NewTarGz(ctx context.Context, r io.Reader, l Limits, opts ...TarOption) *Ta
 }
 
 func newTarGz(ctx context.Context, r io.Reader, l Limits) *TarReader {
-	return &TarReader{ctx: ctx, l: l, src: &source{r: r, size: -1}, st: &state{ctx: ctx}, names: map[string]struct{}{}, nameMax: maxNameTotal, targetMax: maxTargetTotal}
+	return &TarReader{l: l, src: &source{r: r, size: -1}, st: &state{ctx: ctx}, names: map[string]struct{}{}, nameMax: maxNameTotal, targetMax: maxTargetTotal}
 }
 
 // Next advances to the next entry. It returns io.EOF after the last one, once the
@@ -669,6 +670,14 @@ type state struct {
 	err error
 }
 
+// ended fails with the context's error once the context has ended.
+func (s *state) ended() error {
+	if err := s.ctx.Err(); err != nil {
+		return s.fail(fmt.Errorf("read archive: %w", err))
+	}
+	return nil
+}
+
 func (s *state) fail(err error) error {
 	if s.err == nil {
 		s.err = err
@@ -688,8 +697,8 @@ type countReader struct {
 }
 
 func (c *countReader) Read(p []byte) (int, error) {
-	if err := c.st.ctx.Err(); err != nil {
-		return 0, c.st.fail(fmt.Errorf("read archive: %w", err))
+	if err := c.st.ended(); err != nil {
+		return 0, err
 	}
 	n, err := c.r.Read(p)
 	c.n += int64(n)
@@ -711,7 +720,8 @@ func (c *countReader) ReadByte() (byte, error) {
 }
 
 // inflatedReader caps the inflated bytes: a stream that expands beyond the cap
-// ends in 413 however it is built.
+// ends in 413 however it is built. Every read of decompressed bytes passes it, so
+// it is where the context is asked for every compression alike (Q-ARCH-41240).
 type inflatedReader struct {
 	r     io.Reader
 	st    *state
@@ -722,6 +732,9 @@ type inflatedReader struct {
 func (i *inflatedReader) Read(p []byte) (int, error) {
 	if i.st.err != nil {
 		return 0, i.st.err
+	}
+	if err := i.st.ended(); err != nil {
+		return 0, err
 	}
 	if left := i.limit - i.n; left < int64(len(p)) {
 		p = p[:max(left, 0)+1]
