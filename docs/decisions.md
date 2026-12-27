@@ -2518,7 +2518,7 @@ answer, Q-BAS-245 (d)); path-pattern grants that take the gain away from real in
 
 **Spec:** [bastion.md](spec/bastion.md) R-BAS-080 to R-BAS-088, Q-BAS-240 to Q-BAS-254, Q-BAS-260, Q-BAS-261, Q-BAS-167, and the edits of R-BAS-011, R-BAS-012,
 R-BAS-013, R-BAS-020, R-BAS-022, R-BAS-023, R-BAS-034, R-BAS-040, R-BAS-052, R-BAS-054, R-BAS-058, R-BAS-073, R-BAS-074, Q-BAS-18,
-Q-BAS-198, Q-BAS-200, Q-BAS-202; the gaps H-1242, H-1380 to H-1384 and H-1390; from the build Q-BAS-265, Q-BAS-270, Q-BAS-271, the gaps
+Q-BAS-198, Q-BAS-200, Q-BAS-202; the gaps H-1242 and H-1380 to H-1384; from the build Q-BAS-265, Q-BAS-270, Q-BAS-271, the gaps
 H-1395 (closed on 2026-12-03 by [Q-OCI-279](spec/formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it)) and H-1420, H-1295 closed; [developer/bastion-package-shapes.md](developer/bastion-package-shapes.md).
 
 ### ADR-255 · The storage keys of a retired connection can be destroyed, so that what stays at a provider becomes unreadable
@@ -19118,10 +19118,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-521 questions on [spec/bastion.md](spec/bastion.md).
+522 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 521 questions</summary>
+<summary>Q-BAS: 522 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19643,6 +19643,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-15531](spec/bastion.md#q-bas-15531--a-contact-counts-as-a-deployment-only-from-the-networks-its-registration-lists) | A contact counts as a deployment only from the networks its registration lists | Decided by the development agent on 2026-12-26 | (b) Record every contact, count those from the listed networks, and all while none is listed | — |
 | [Q-BAS-15532](spec/bastion.md#q-bas-15532--the-feeds-empty-answer-carries-the-main-installations-time) | The feed's empty answer carries the main installation's time | Decided by the development agent on 2026-12-26 | (b), also when the request's time lies ahead of the database's: the one step back applies an entry a second time at most, which only makes answers unusable. | — |
 | [Q-BAS-15533](spec/bastion.md#q-bas-15533--the-tokens-of-a-deleted-registration-stay-known-as-revoked-in-a-table-of-their-own) | The tokens of a deleted registration stay known as revoked in a table of their own | Decided by the development agent on 2026-12-26 | (c) Copy what a rejection reads into `bastion_deleted_token` | — |
+| [Q-BAS-22810](spec/bastion.md#q-bas-22810--check-21-reads-every-format-through-a-virtual-repository-over-a-host-of-its-own) | Check 21 reads every format through a virtual repository over a host of its own | Decided by the development agent on 2026-12-27 | (c) The host a content case seeds, or a remote over the fixture's documents, is the one member of a virtual host; a planned route no read serves fails | — |
 | [Q-BAS-22830](spec/bastion.md#q-bas-22830--the-marking-of-a-link-names-its-creator) | The marking of a link names its creator | Decided by the development agent on 2026-12-27 | (a) The subject is `link=<link ID>; principal=<creator>`, and the kept answers carry the creator | — |
 | [Q-BAS-30160](spec/bastion.md#q-bas-30160--a-running-replica-keeps-a-marker-in-the-cache-backend-and-one-nobody-renews-reports-a-loss) | A running replica keeps a marker in the cache backend, and one nobody renews reports a loss | Decided by the development agent on 2026-12-27 | (a) An empty marker per start in the cache backend, renewed every minute, removed by the drain that kept the count; who finds one left over reports a loss | [ADR-332](#adr-332--cleanup-rules-one-engine-over-every-formats-versions) |
 | [Q-BAS-30161](spec/bastion.md#q-bas-30161--a-usage-report-is-numbered-and-the-main-installation-takes-each-number-once) | A usage report is numbered, and the main installation takes each number once | Decided by the development agent on 2026-12-27 | (a) Each start of a replica is a stream, its reports are numbered and sent strictly in order; the main installation keeps the last number per stream | — |

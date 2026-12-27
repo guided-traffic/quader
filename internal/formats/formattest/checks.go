@@ -460,7 +460,7 @@ const partialStatus = "quader; detail=partial"
 // partialMark serves each merge case's document on a virtual Host whose resolver answers the merge without the case's last remote member,
 // marked partial as the core marks it (R-REPO-020), and whose members are those the case's parts name (withMembers): the answer is 200
 // and carries the core's Cache-Status, so that a client and a cache see that a member is missing. A virtual read that plans its members
-// itself (Resolver.Plan: OCI's manifests and tag lists, Debian's and Helm's indexes) is not served whole by this resolver, as in check 21:
+// itself (Resolver.Plan: OCI's manifests and tag lists, Debian's and Helm's indexes) is not served whole by this resolver:
 // such a case, which never asks for the merge, is not asked.
 func (r *run) partialMark(va formats.VirtualAdapter, fx *MergeFixture) {
 	for _, c := range fx.Cases {

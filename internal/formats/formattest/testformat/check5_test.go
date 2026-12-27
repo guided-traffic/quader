@@ -62,7 +62,7 @@ func TestR_REPO_020_KitChecks5And21AHandlerThatAbandonsTheMerge(t *testing.T) {
 	}
 	for check, want := range map[formattest.Check]string{
 		formattest.CheckMerge:        "the handler asked the core for the partial merge and answered 500",
-		formattest.CheckPackageShape: "asked the core for the merged document and was not answered whole",
+		formattest.CheckPackageShape: "was not answered whole",
 	} {
 		if got := strings.Join(rep.Result(check).Failures, "\n"); !strings.Contains(got, want) {
 			t.Errorf("check %d's failures do not say %q:\n%s", check, want, got)

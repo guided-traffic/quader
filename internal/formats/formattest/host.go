@@ -144,6 +144,8 @@ type HostOptions struct {
 	// decided with the decision point's own code (authz.RepositoryExposure, R-EP-013, Q-ARCH-1359): a target the server hides on the
 	// endpoint, the Host hides. A rule exposes only while Enabled, and none exposes nothing.
 	ExposureRules []authz.ExposureRuleInput
+	// members are the Hosts of a virtual repository's Members where each holds its items, rows and upstream itself (check 21).
+	members []*Host
 }
 
 // Host is the in-memory implementation of formats.Host: an item store, the
@@ -822,13 +824,26 @@ func (h *Host) FillHeld(ctx context.Context, p formats.Path, mediaType string, d
 }
 
 // Items implements formats.Host.
-func (h *Host) Items() formats.ItemStore { return itemStore{h} }
+func (h *Host) Items() formats.ItemStore {
+	if len(h.opts.members) > 0 {
+		return memberItems{itemStore{h}}
+	}
+	return itemStore{h}
+}
 
 // Packages implements formats.Host.
-func (h *Host) Packages() formats.PackageStore { return packageStore{h} }
+func (h *Host) Packages() formats.PackageStore {
+	if len(h.opts.members) > 0 {
+		return memberPackages{h}
+	}
+	return packageStore{h}
+}
 
 // Remote implements formats.Host.
 func (h *Host) Remote() formats.RemoteFetcher {
+	if len(h.opts.members) > 0 {
+		return memberRemote{h}
+	}
 	if h.opts.Remote != nil {
 		return notingRemote{RemoteFetcher: h.opts.Remote, h: h}
 	}

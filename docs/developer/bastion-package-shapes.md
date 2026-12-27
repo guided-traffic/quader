@@ -2,7 +2,7 @@
 
 Status: specified on 2026-11-22; **all four packages built**: P1 (the wire), P2 (the decision point and the contract) and P3 (the main
 installation's side) on 2026-11-22, P4 (the Bastion's side) on 2026-11-23 ([bastion.md](../spec/bastion.md#read-shapes-per-package) R-BAS-080 to R-BAS-088,
-Q-BAS-240 to Q-BAS-255, Q-BAS-260, Q-BAS-261, Q-BAS-265 and Q-BAS-270, the gaps H-1380, H-1383, H-1390 and H-1242; the others it named closed since (Q-BAS-252, Q-BAS-544, Q-OCI-279);
+Q-BAS-240 to Q-BAS-255, Q-BAS-260, Q-BAS-261, Q-BAS-265 and Q-BAS-270, the gaps H-1380, H-1383 and H-1242; the others it named closed since (Q-BAS-252, Q-BAS-544, Q-OCI-279);
 [ADR-254](../decisions.md#adr-254--read-shapes-per-package-at-a-bastion-a-registry-token-is-full-on-the-images-of-its-grant); security
 perspective [security/bastion.md](../security/bastion.md#read-shapes-per-package)). This page is the build plan: the four packages, what each
 owns, their order, the tests and what they cost, the measurement to run once, and what was not verified.
@@ -155,9 +155,9 @@ credential, which the Bastion passes on while anonymous reads are on
   full reader without forwarding it is run in `TestR_BAS_022_R_BAS_024_NegativeCacheOnlyForFullReaders`; that the reader of one package
   keeps sending conditional requests answered `304` is read in [readflow.go](../../internal/bastion/engine/readflow.go) and
   [forward.go](../../internal/bastion/engine/forward.go) (`onShared`), not asserted.
-- **Decisions before the status line.** Kit check 21 shows it for every content case of the six formats with package names on a local
-  repository, for their `Remote` documents and for the merged documents of npm, NuGet and Ansible Galaxy; OCI's and Debian's planned virtual
-  reads and the routes in `NoContent` were read by a scan for a decision after a write, not run ([H-1390](../spec/bastion.md#h-1390--kit-check-21-does-not-serve-a-virtual-read-that-plans-its-members)).
+- **Decisions before the status line.** Kit check 21 shows it for every format's content cases on a local repository and through a virtual
+  one, its `Remote` documents and its merges; what it does not run is in
+  [H-1383](../spec/bastion.md#h-1383--per-package-sharing-rests-on-the-cores-notes-and-kit-check-21).
 - **OCI's package equals the image.** Run for the blob route by P3 (`TestR_BAS_081_TheImageTheHandlersAuthorizeIsTheEnforcementPointsImage`:
   an unbound host, a nested name, a bound host, the cache view of a remote repository, each through `registry.Register` with tokens of a real
   signer); the manifest, tags-list and referrers routes and the local, remote and virtual handlers other than the local and remote blob were

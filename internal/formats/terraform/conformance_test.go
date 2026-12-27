@@ -146,6 +146,10 @@ func conformance() formattest.Fixture {
 			{Name: "provider zip of an unknown version", Path: "v1/providers/acme/inventory/9.9.9/terraform-provider-inventory_9.9.9_linux_amd64.zip", Status: http.StatusNotFound},
 			{Name: "signing key", Path: SigningKeyPath},
 		}, append(remoteContent(), remoteModuleContent()...)...),
+		// A virtual repository's archive address names the member whose download answer named it (Q-TF-87).
+		Planned: &formattest.PlannedFixture{Content: []formattest.ContentCase{
+			{Name: "archive of a member", Path: "v1/modules/acme/network/aws/1.0.0/archive.tar.gz?" + paramMember + "=it%2Fmain", Seed: seed("1.0.0")},
+		}},
 		Changes: []formattest.ChangeCase{
 			{Name: "a first publish (OnCommit)", Package: "acme/network/aws", Do: do(publishModule("1.0.0", "module.tar.gz"))},
 			{Name: "a later version (OnCommit)", Package: "acme/network/aws", Seed: seed("1.0.0"), Do: do(publishModule("1.1.0", "module.zip"))},

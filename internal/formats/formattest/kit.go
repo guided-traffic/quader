@@ -239,6 +239,8 @@ type Fixture struct {
 	// OtherPackage is the second package of check 21 (bastion.md R-BAS-086): a package beside the one a content case reads, stored
 	// after the case's own seed. Required for a format with package names; a format without them leaves it nil.
 	OtherPackage *OtherPackage
+	// Planned adds to check 21 the reads of a virtual repository that plans its members itself which Content and Remote do not serve.
+	Planned *PlannedFixture
 	// Sidecars are the stored files check 26 reads the checksum files of through the format's routes (storage.md R-STOR-010): one per
 	// route that serves a file, for a format that declares ChecksumSidecars and has a protocol of its own. A format whose protocol is
 	// /files/ needs none, and one that does not declare the fact gives none.
@@ -345,7 +347,7 @@ type MergeCase struct {
 	// hive of the package's document, its latest version): check 35 serves them as it serves the case's own.
 	Documents []string
 	// Seed stores what the members hold, for a format whose virtual read of the document plans its members (Resolver.Plan) and reads
-	// each of them itself instead of asking the core for the merge (OCI's tags list): check 35 serves the case after it, on a Host whose
+	// each of them itself instead of asking the core for the merge (OCI's tags list): checks 21 and 35 serve the case after it, on a Host whose
 	// resolver plans the case's parts as the members. The kit's Host keeps the rows of one repository, which it answers for every member.
 	// nil: the case's document is the merge the resolver answers.
 	Seed func(h *Host) error

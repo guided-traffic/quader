@@ -89,6 +89,15 @@ func conformance() formattest.Fixture {
 			{Name: "a key", Path: "-/keys/" + testKeyName, Seed: held},
 			{Name: "a key the repository does not have", Path: "-/keys/quader-0123abcd.rsa.pub", Seed: held, Status: http.StatusNotFound},
 		},
+		// A virtual repository serves a file from the member whose index lists it.
+		Planned: &formattest.PlannedFixture{Content: []formattest.ContentCase{
+			{Name: "a package file its local member's index lists", Path: file("1.0-r0"), Seed: seed(held, indexed(dir))},
+			{Name: "a package file its remote member's index lists", Path: file("1.0-r0"), Remote: &formattest.ContentRemote{
+				URL: upstream, Document: map[string]any{"apk": keyMember(upstreamKey())}, Upstream: func() *formattest.MemRemote {
+					return &formattest.MemRemote{Docs: map[string][]byte{dir + "/" + IndexV2: ix2}, Artifacts: map[string][]byte{file("1.0-r0"): kept.body}}
+				},
+			}},
+		}},
 		Signatures: signatureCases(),
 		GateCases:  gateCases(held, dir),
 		NoContent: map[string]string{

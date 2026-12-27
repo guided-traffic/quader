@@ -99,6 +99,10 @@ func conformance() formattest.Fixture {
 			{Name: "a name's shard, HEAD", Method: http.MethodHead, Path: "noarch/" + shardName(hello, hello2) + shardExt, Seed: held},
 			{Name: "a shard the channel does not hold", Path: "noarch/" + zeroShard + shardExt, Seed: held, Status: http.StatusNotFound},
 		},
+		// A virtual channel's classic index is a build of its own, made here before the request, which would wait for it otherwise.
+		Planned: &formattest.PlannedFixture{Seed: func(h *formattest.Host) error {
+			return RunIndex(context.Background(), twinOf(h), hostSource{h}, h.Ref().ID, []string{noarch, "linux-64"}, false, 0)
+		}},
 		GateCases: []formattest.GateCase{
 			{Name: "a package file is attested and judged by no gate", Seed: held, Path: file(hello), Want: formats.GateNone, Attested: true},
 		},

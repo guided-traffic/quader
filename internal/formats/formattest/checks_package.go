@@ -109,13 +109,10 @@ func (r *run) packageShapes() {
 			"an answer decided for one package draws on no other", CheckPackageShape)
 		return
 	}
-	compared, seededOther := 0, false
+	compared, seededOther, through := 0, false, r.plannedReads()
 	for _, c := range r.fx.Content {
-		method := c.Method
-		if method == "" {
-			method = http.MethodGet
-		}
-		if (method != http.MethodGet && method != http.MethodHead) || (c.Status != 0 && c.Status >= http.StatusBadRequest) {
+		method, ok := readMethod(c)
+		if !ok {
 			continue
 		}
 		h := r.contentHost(c, false, nil)
@@ -133,20 +130,23 @@ func (r *run) packageShapes() {
 		if _, ok := r.comparePackageReader("content case", c, method, h, other, true); ok {
 			compared++
 		}
+		through.serve("content case", c, method, h)
 	}
 	if r.d.PackageNames && compared == 0 {
 		r.failf("%s: no content case's answer was decided for exactly one package, so the check compared no reader of a package with a reader of "+
 			"the repository: give the fixture a case of a package document or a file", CheckPackageShape)
 	}
-	r.remoteShapes()
+	r.remoteShapes(through)
 	r.mergeShapes()
+	r.plannedShapes(through)
 }
 
-// remoteShapes is check 21 over the remote class (H-1390): every document of the Remote fixture is served on a Host of the remote class
-// whose upstream holds every document of the fixture at its canonical path (a MemRemote) and compared as a content case is. The document
-// comes from the upstream and not from the repository's rows, so OtherPackage is not stored beside it. A fixture none of whose documents
-// is served whole fails, for a format with package names: the check would compare nothing of the class.
-func (r *run) remoteShapes() {
+// remoteShapes is check 21 over the remote class: every document of the Remote fixture is served on a Host of the remote class
+// whose upstream holds every document of the fixture at its canonical path (a MemRemote), and through a virtual repository over that Host,
+// and compared as a content case is. The document comes from the upstream and not from the repository's rows, so OtherPackage is not
+// stored beside it. A fixture none of whose documents is served whole by the remote repository fails, for a format with package names: the
+// check would compare nothing of the class.
+func (r *run) remoteShapes(through *plannedReads) {
 	fx := r.fx.Remote
 	if fx == nil || r.f.Remote() == nil {
 		return
@@ -173,6 +173,7 @@ func (r *run) remoteShapes() {
 		if ok, _ := r.comparePackageReader("remote document", c, http.MethodGet, h, nil, false); ok {
 			served++
 		}
+		through.serve("remote document", c, http.MethodGet, h)
 	}
 	// A format without package names has no reader of a package to compare, as packageShapes holds; its one document may be no answer
 	// of its own (a generic remote's name of a moving path leads to a file, R-GENERIC-021).
@@ -182,10 +183,11 @@ func (r *run) remoteShapes() {
 	}
 }
 
-// mergeShapes is check 21 over the virtual class (H-1390): every case of the Merge fixture is served on a Host of the virtual class whose
-// resolver answers the merged document as the core's merged-metadata cache does, from the case's member documents merged by the format's
-// own virtual adapter, and compared as a content case is. A virtual read that plans its members itself (Resolver.Plan: OCI's manifests
-// and tag lists, Debian's indexes) is not served whole by this resolver; such a case compares nothing and fails nothing.
+// mergeShapes is check 21 over the merges of the virtual class: every case of the Merge fixture is served, after its seed, on a Host of the
+// virtual class whose resolver answers the merged document as the core's merged-metadata cache does, from the case's member documents
+// merged by the format's own virtual adapter, and plans the members those documents name (plannedMerge), and is compared as a content
+// case is. A case whose handler asked for the merge, or whose Seed says that its members hold the document, must be served whole;
+// another compares nothing: a merge no request serves (Debian's index, which a job publishes).
 func (r *run) mergeShapes() {
 	fx, va := r.fx.Merge, r.f.Virtual()
 	if fx == nil || va == nil {
@@ -194,13 +196,19 @@ func (r *run) mergeShapes() {
 	for _, mc := range fx.Cases {
 		asked := new(atomic.Int64)
 		h := r.classHost(formats.Virtual, func(o *HostOptions) {
-			o.Resolver = mergeResolver{va: va, parts: mc.Parts, asked: asked}
+			o.Resolver = plannedMerge{mergeResolver{va: va, parts: mc.Parts, asked: asked}}
 			r.withMembers(o, mc.Parts)
 		})
+		if mc.Seed != nil {
+			if err := mc.Seed(h); err != nil {
+				r.failf("%s: the seed of merge case %q fails: %v", CheckPackageShape, mc.Name, err)
+				continue
+			}
+		}
 		c := ContentCase{Name: mc.Name, Path: orPath(mc.Request, mc.Path)}
-		if served, _ := r.comparePackageReader("merge case", c, http.MethodGet, h, nil, false); !served && asked.Load() > 0 {
-			r.failf("%s: merge case %q asked the core for the merged document and was not answered whole: a virtual handler that reads "+
-				"the merge serves it (R-REPO-020)", CheckPackageShape, mc.Name)
+		if served, _ := r.comparePackageReader("merge case", c, http.MethodGet, h, nil, false); !served && (asked.Load() > 0 || mc.Seed != nil) {
+			r.failf("%s: merge case %q was not answered whole: a virtual handler that reads the merge, or the members its Seed fills, "+
+				"serves it (R-REPO-020)", CheckPackageShape, mc.Name)
 		}
 	}
 }

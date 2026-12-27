@@ -905,9 +905,6 @@ marked [derived] are calculated from the defaults, not measured.
   pulled with a registry token since 2026-11-23);
 - [H-1383](../spec/bastion.md#h-1383--per-package-sharing-rests-on-the-cores-notes-and-kit-check-21): sharing per package rests on the
   core's notes and kit check 21 (dormant while every format passes check 21);
-
-- [H-1390](../spec/bastion.md#h-1390--kit-check-21-does-not-serve-a-virtual-read-that-plans-its-members): kit check 21 does not serve OCI's and Debian's planned
-  virtual reads (live for those virtual repositories a Bastion serves; narrowed on 2026-12-04, the remote and merged documents are served);
 - [H-2270](../spec/bastion.md#h-2270--a-replica-learns-another-replicas-writes-to-a-shared-bucket-only-at-its-own-listings): a replica
   learns another replica's writes to a shared bucket only at its own listings, so the bucket's bound is an estimate (live with the bucket
   backend and several replicas; storage, not a pod);

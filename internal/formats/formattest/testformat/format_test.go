@@ -1,6 +1,7 @@
 package testformat_test
 
 import (
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -329,6 +330,7 @@ func TestR_STOR_071_KitCheck20(t *testing.T) {
 		}
 	}
 	unserved.NoContent = map[string]string{"tf.tarball.get": "a local repository of this variant serves no tarball; its remote class does"}
+	unserved.Planned = &formattest.PlannedFixture{Unserved: map[string]string{"tf.tarball.get": "a local member of this variant serves no tarball"}}
 	unaddressed := base
 	unaddressed.NoBastion = map[string]string{"tf.tarball.get": "this variant's tarball carries a revision as its ETag"}
 	for _, c := range []struct {
@@ -376,9 +378,18 @@ func TestR_BAS_086_KitCheck21(t *testing.T) {
 	}{
 		{"a package document that lists the other packages while it decides its own alone", testformat.ListsAnotherPackage, `the body differs between a reader of the repository and a reader of "left-pad" alone`},
 		{"a package document that asks a decision after its status line", testformat.DecidesAfterItsStatusLine, `WikiReadable of the package "left-pad" at "left-pad" came after the status line`},
-		// H-1390: the local class decides in time, so only check 21's run over the Remote and Merge fixtures finds the defect.
+		// The local class decides in time, so only check 21's run over the Remote and Merge fixtures finds the defect.
 		{"a remote's upstream document that asks a decision after its status line", testformat.DecidesLateOffLocal, `remote document "left-pad" (route "tf.doc.get", metadata): WikiReadable`},
 		{"a virtual repository's merged document that asks a decision after its status line", testformat.DecidesLateOffLocal, `merge case "a local and a remote member" (route "tf.doc.get", metadata): WikiReadable`},
+		// Only a virtual repository plans its members, so only the reads through one find these two.
+		{
+			"a file of a planned member that asks a decision after its status line", testformat.DecidesLatePlanned,
+			`content case through a virtual repository "tarball" (route "tf.tarball.get", download): WikiReadable of the package "left-pad"`,
+		},
+		{
+			"a file whose members are planned without its package", testformat.PlansWithoutThePackage,
+			`content case through a virtual repository "tarball" (route "tf.tarball.get", download): status 200 and 404 for a reader of the repository and a reader of "left-pad" alone`,
+		},
 	} {
 		t.Run("R-BAS-086 "+c.name+" fails check 21 and no other check", func(t *testing.T) {
 			rep := formattest.EvaluateChecks(testformat.With(c.defect), base, notInspect...)
@@ -415,6 +426,24 @@ func TestR_BAS_086_KitCheck21(t *testing.T) {
 			remote.Docs = []formattest.RemoteDoc{{Name: "left-pad", Path: "left-pad", Body: []byte("no document")}}
 			fx.Remote = &remote
 		}, "compared nothing of the remote class"},
+		{"a planned route no read serves whole through a virtual repository fails check 21", func(fx *formattest.Fixture) {
+			fx.Content = slices.DeleteFunc(slices.Clone(fx.Content), func(c formattest.ContentCase) bool { return strings.HasSuffix(c.Path, ".tgz") })
+		}, `the handler of route "tf.tarball.get" plans the members of a virtual repository and no read was served whole`},
+		{"a planned route a read serves cannot be listed as unserved", func(fx *formattest.Fixture) {
+			fx.Planned = &formattest.PlannedFixture{Unserved: map[string]string{"tf.tarball.get": "not served"}}
+		}, `Planned.Unserved names route "tf.tarball.get", which a read serves`},
+		{"a route that plans no members cannot be listed as unserved", func(fx *formattest.Fixture) {
+			fx.Planned = &formattest.PlannedFixture{Unserved: map[string]string{"tf.doc.get": "not served"}}
+		}, `Planned.Unserved names "tf.doc.get", no route whose handler plans`},
+		{"a seed of the Planned fixture that fails fails check 21", func(fx *formattest.Fixture) {
+			fx.Planned = &formattest.PlannedFixture{Seed: func(*formattest.Host) error { return errors.New("no build") }}
+		}, "the seed of the Planned fixture fails: no build"},
+		{"a merge case whose members are seeded and whose document is not served fails check 21", func(fx *formattest.Fixture) {
+			merge := *fx.Merge
+			merge.Cases = slices.Clone(merge.Cases)
+			merge.Cases[0].Request, merge.Cases[0].Seed = "left-pad/-/left-pad-1.0.0.tgz", func(*formattest.Host) error { return nil }
+			fx.Merge = &merge
+		}, `merge case "a local and a remote member" was not answered whole`},
 		{"a fixture whose cases decide no single package fails check 21", func(fx *formattest.Fixture) {
 			fx.Content = slices.DeleteFunc(slices.Clone(fx.Content), func(c formattest.ContentCase) bool { return c.Path != "-/all" && c.Path != "-/search" })
 		}, "compared no reader of a package"},

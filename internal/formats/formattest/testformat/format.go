@@ -249,7 +249,7 @@ const (
 	// count. Check 21 (bastion.md R-BAS-081, R-BAS-086).
 	DecidesAfterItsStatusLine Defect = "decides-after-its-status-line"
 	// DecidesLateOffLocal is DecidesAfterItsStatusLine on the document a remote repository fetches from its upstream and the document
-	// a virtual repository merges, and on neither of a local repository: check 21 finds it only by serving those classes (H-1390).
+	// a virtual repository merges, and on neither of a local repository: check 21 finds it only by serving those classes.
 	DecidesLateOffLocal Defect = "decides-late-off-local"
 	// AbsentAfterAnotherLookup lets the package document route look up the optional package row "<name>-docs" before it renders, and
 	// answer 404 for a package without versions all the same: the lookup notes something missing for every subject, so the main
@@ -1684,6 +1684,9 @@ func (f Format) tarballGet(ctx context.Context, rq *formats.Request, w http.Resp
 	}
 	if err := rq.Host.Authorize(ctx, rq, t); err != nil && !f.has(string(ServesAfterRefusal)) {
 		return err
+	}
+	if rq.Repo.Class == formats.Virtual {
+		return f.plannedTarball(ctx, rq, w)
 	}
 	if f.has(string(AsksUpstreamBeforeRules)) && rq.Repo.Class == formats.Remote {
 		if resp, err := rq.Host.Remote().Exchange(ctx, rq, formats.Exchange{Method: http.MethodHead, Path: rq.Path.Path}); err == nil {

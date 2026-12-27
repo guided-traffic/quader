@@ -145,6 +145,7 @@ func conformanceChanges() []formattest.ChangeCase {
 // answer 501 until the work packages of the index builder and of the keys build them, so those routes are listed as not built, each with
 // its reason, and the work package that builds the operation removes the entry (the kit refuses a skip the format contradicts).
 func conformance(t testing.TB) formattest.Fixture {
+	byHash := fmt.Sprintf("dists/stable/main/binary-amd64/by-hash/SHA256/%x", sha256.Sum256(packagesDoc("1.0-1")))
 	const generated = "the files are generated items that only the publication port writes, which the kit's host does not have; test/integration/deblocal serves them"
 	const remoteOnly = "the route serves the remote class, which the kit's local host does not address: the answers are covered against a remote engine and the counting stub in test/integration/debremote"
 	versions := []string{"1.0-1", "1.0-2", "1.1-1"}
@@ -193,6 +194,22 @@ func conformance(t testing.TB) formattest.Fixture {
 			routeMemberGet: "a package file of a member is served through a virtual repository, whose members the kit's host does not have; test/integration/debvirtual serves it",
 			routeDists:     generated, routeByHash: generated,
 			routeFlatRelease: remoteOnly, routeFlatIndex: remoteOnly, routeFlatFile: remoteOnly, routeDistsFile: remoteOnly,
+		},
+		// A virtual repository's own indexes are generated items of its own, which the build stores in it; a package file is served by the
+		// member's path the merged index names (R-DEB-027).
+		Planned: &formattest.PlannedFixture{
+			Seed: func(h *formattest.Host) error {
+				h.PutItem("dists/stable/InRelease", "text/plain", []byte(kitRelease))
+				h.PutItem("dists/stable/main/binary-amd64/Packages", "text/plain", packagesDoc("1.0-1"))
+				h.PutItem(byHash, "text/plain", packagesDoc("1.0-1"))
+				return nil
+			},
+			Content: []formattest.ContentCase{
+				{Name: "release document of the virtual repository", Path: "dists/stable/InRelease"},
+				{Name: "index of the virtual repository", Path: "dists/stable/main/binary-amd64/Packages"},
+				{Name: "index of the virtual repository by its digest", Path: byHash},
+				{Name: "package file by the member's path", Path: "members/main/" + poolPath("1.0-1"), Seed: upload("1.0-1", "stable")},
+			},
 		},
 		// Check 28 (R-REPO-065, Q-DEB-122): the HEAD of a pool file is the fixture's Artifact; a flat repository is another layout of
 		// an upstream, and a member path is a virtual repository's.

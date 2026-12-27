@@ -111,6 +111,12 @@ func conformance() formattest.Fixture {
 				Do:   func(ctx context.Context, h *formattest.Host) error { return h.Restore(ctx, nil, newest) },
 			},
 		},
+		Planned: &formattest.PlannedFixture{Content: []formattest.ContentCase{
+			{
+				Name: "a remote's file below its Path", Path: "src/contrib/a/tinystub_" + kitKept + ".tar.gz",
+				Remote: &formattest.ContentRemote{URL: kitUpstream, Upstream: func() *formattest.MemRemote { return kitRemote(kitKept) }},
+			},
+		}},
 		NoContent: map[string]string{
 			routePathGet: "a local holds no file below a remote's Path (formats/cran.md R-CRAN-016), and a remote fetches it with the engine's " +
 				"download from the address its gate names (R-CRAN-017), which the integration area cranremote holds",

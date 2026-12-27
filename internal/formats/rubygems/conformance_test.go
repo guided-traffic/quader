@@ -122,6 +122,8 @@ func conformance() formattest.Fixture {
 			{Name: "prerelease specs, HEAD", Method: http.MethodHead, Path: filePrereleaseSpecs, Seed: held},
 			{Name: "the owners of a gem", Path: pathPush + "/Acme_Tools/owners", Seed: held, Status: http.StatusForbidden},
 		},
+		// A virtual repository's index files are a build of its own, which the kit makes when a request asks for it, as the job does.
+		Planned: &formattest.PlannedFixture{Seed: func(h *formattest.Host) error { h.FormatData(ID).(*twin).buildsFor(h); return nil }},
 		NoContent: map[string]string{
 			routeOwners: "Quader has no gem owners: the list answers 403 with the repository's members instead (formats/rubygems.md R-GEMS-014, Q-GEMS-13)",
 		},

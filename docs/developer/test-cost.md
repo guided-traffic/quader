@@ -8028,3 +8028,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Renders | the screens `cleanup-rule-conan` and `cleanup-editor-conan`, one rule more in the seed | 3 s and 4 s | two marked revisions the seed has | that time in one leg of `ui-layout` |
 
 No client and no end-to-end case. With 25 formats nothing grows: only Conan's versions have revisions.
+
+## 403. What the reads through a virtual repository add to kit check 21 (GAP-63, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Kit, every format | Check 21 serves each content case, `Remote` document and `Planned` read once more through a virtual repository over the host it has seeded already | 0.16 s over all 25 formats, the least of three runs each: apk 83 ms, Debian 14 ms, hex 14 ms, every other under 10 ms. Race build 1.0 s: Debian 0.23 s, apk 0.15 s, vsx 0.11 s, every other under 0.1 s | the fixture's own packages, bytes to a few kilobytes | the unit job: about 1 s of CPU, spread over the formats' packages |
+| Unit, `testformat` | seven cases more in `TestR_BAS_086_KitCheck21` | 0.1 s | bytes | none measurable |
+| Integration, `nuget` | four requests more in `TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers` | not measured apart; the whole test 7.8 s | the 8 KB of its symbol package | under a second (estimated) |
+| Integration, `apkvirtual` | one subtest of four requests in `TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers` | 1.3 s on a loaded machine | the packages it holds already | about 1 s |
+
+No client and no end-to-end case. A format to come adds its own cases once more, 6 ms on average (40 ms in the race build), and at most one read of `Planned` per route its
+cases do not serve through a virtual repository.

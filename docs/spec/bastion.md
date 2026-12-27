@@ -17,8 +17,8 @@ released blob, is specified in [The handover per blob](#the-handover-per-blob) (
 gaps H-1340 to H-1345 on [security/bastion-handover.md](../security/bastion-handover.md)), built for plain and for encrypted copies; it
 lifts Q-BAS-10 for that and for nothing else. The development agent's decision of 2026-11-22 on Q-BAS-167, option (b), a read shape
 per package for a registry token and for every reader narrowed by package, is specified in
-[Read shapes per package](#read-shapes-per-package) (R-BAS-080 to R-BAS-088, Q-BAS-240 to Q-BAS-254, Q-BAS-260 and Q-BAS-261, H-1380,
-H-1383 and H-1390, H-1384 closed by Q-BAS-544, H-1382 by Q-BAS-545, H-1381 by Q-BAS-554) and built, all four packages; it amends in place R-BAS-011, R-BAS-012, R-BAS-013, R-BAS-020, R-BAS-022,
+[Read shapes per package](#read-shapes-per-package) (R-BAS-080 to R-BAS-088, Q-BAS-240 to Q-BAS-254, Q-BAS-260 and Q-BAS-261, H-1380
+and H-1383, H-1384 closed by Q-BAS-544, H-1382 by Q-BAS-545, H-1381 by Q-BAS-554) and built, all four packages; it amends in place R-BAS-011, R-BAS-012, R-BAS-013, R-BAS-020, R-BAS-022,
 R-BAS-023, R-BAS-034, R-BAS-040, R-BAS-052, R-BAS-054, R-BAS-058, R-BAS-073, R-BAS-074, the deferred table, Q-BAS-198, Q-BAS-200 and
 H-1242, and takes the interface's version 5, so that the handover takes 6. The owner's decisions of 2026-11-26 on a Bastion's limits, its
 configuration from the main installation, the throughput between the two and a Bastion that names nothing of the main installation (W-34)
@@ -5368,7 +5368,7 @@ point and the format contract (package 2: R-BAS-080, R-BAS-086) and the main ins
 to [H-1383](#h-1383--per-package-sharing-rests-on-the-cores-notes-and-kit-check-21) (H-1384, closed on 2026-12-03 by
 [Q-BAS-544](#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background),
 and H-1382, closed the same day by [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package)),
-H-1390, H-1395 (closed on 2026-12-03 by [formats/oci.md](formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it) Q-OCI-279),
+H-1395 (closed on 2026-12-03 by [formats/oci.md](formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it) Q-OCI-279),
 H-1420 (closed on 2026-12-03 by
 [Q-BAS-560](#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on))
 and the new text of H-1242 (H-1295 closed); the record is
@@ -5769,10 +5769,13 @@ Priority: **P1** · Covers: quader-only
   names; generic skips the check with its reason), serves the case as a reader of the repository, and derives P from the decisions the kit's
   host recorded. When P is set it serves the case again as a reader of only P. Status, body, `ETag`, `Content-Type`, `Content-Encoding`,
   `Vary` and `Cache-Control` must be equal, and no decision may be recorded after the status line.
-- *Amended on 2026-12-04 (H-1390 narrowed):* it does the same, without `OtherPackage`, for every document of the `Remote` fixture on a remote
-  repository whose upstream holds the fixture's documents, and every case of the `Merge` fixture on a virtual repository whose resolver
-  answers the document the format's virtual adapter merges from the case's members. An answer of `400` or more there compares nothing; a
-  `Remote` fixture none of whose documents is served fails.
+- It does the same off the local class. An answer of `400` or more compares nothing there, so each row names what must be served:
+
+  | Repository | What it serves | What fails besides a difference |
+  |---|---|---|
+  | Remote, over an upstream that holds the fixture's documents | every document of the `Remote` fixture | none of them is served |
+  | Virtual, whose resolver answers the merge of the case's member documents | every case of the `Merge` fixture | a case whose handler asked for the merge, or that seeds its members, is not served |
+  | Virtual, over one member that is a host of its own ([Q-BAS-22810](#q-bas-22810--check-21-reads-every-format-through-a-virtual-repository-over-a-host-of-its-own)) | every content case with `OtherPackage` in the member, every `Remote` document, the reads of `Fixture.Planned` | a route whose handler plans its members (`Resolver.Plan`) is not served and `Planned.Unserved` gives no reason |
 - The kit's host records `MayRead`, `PathsAllowed` and `WikiReadable` besides `Authorize`, and the status line; the duties are the row of
   R-BAS-058's table and [developer/formats.md](../developer/formats.md#what-a-bastion-needs-of-a-format).
 
@@ -5781,7 +5784,8 @@ Acceptance criteria:
 - Unit (`internal/formats/formattest/testformat`): the defects `ListsAnotherPackage` and `DecidesAfterItsStatusLine` each fail check 21 and no
   other check (`TestR_BAS_086_KitCheck21`); every format's `TestR_ARCH_010_Conformance` runs it, with `Fixture.OtherPackage` for npm, NuGet,
   OCI, Debian, Ansible Galaxy and the ClamAV definitions. The defect `DecidesLateOffLocal`, which decides after its status line on a remote's
-  and a virtual repository's document only, fails check 21 alone, once for each class.
+  and a virtual repository's document only, fails check 21 alone, once for each class. `DecidesLatePlanned` and `PlansWithoutThePackage`,
+  faults of a read that plans its members, fail it alone as well.
 
 *As built on 2026-11-22* ([checks_package.go](../../internal/formats/formattest/checks_package.go), [Q-BAS-261](#q-bas-261--kit-check-21s-reader-of-one-package-has-no-path-pattern)):
 `formattest.CheckPackageShape`. The kit's host records every decision of a request in order (`Host.Decisions()`: `Authorize` allowed or
@@ -5792,8 +5796,10 @@ is the host's `Allow` refusing every other package and every path in no package,
 it, and fails a format with package names that compares no case. A format with routes or package names cannot skip it; generic skips it with its reason. npm, NuGet, OCI, Debian,
 Ansible Galaxy and the ClamAV definitions passed it as they were: no handler decided after its status line and none drew on another package
 without a package-less decision, so no format was repaired. *As built on 2026-12-04:* `remoteShapes` and `mergeShapes` with the kit's
-`mergeResolver`; every format passed again without a repair. What it still does not serve is
-[H-1390](#h-1390--kit-check-21-does-not-serve-a-virtual-read-that-plans-its-members).
+`mergeResolver`; every format passed again without a repair. *As built on 2026-12-27:* `plannedShapes`
+([checks_planned.go](../../internal/formats/formattest/checks_planned.go), [members.go](../../internal/formats/formattest/members.go)). Every
+handler decided before its status line; two answered a reader of one package `404` for a file a reader of the repository gets, and were
+repaired: a symbol file through a virtual NuGet repository (R-NUGET-022) and a package file through a virtual apk repository (R-APK-019).
 
 ### R-BAS-087 · The interface version
 Priority: **P1** · Covers: quader-only
@@ -5847,7 +5853,7 @@ By the owner's rule "Tests stay runnable" of 2026-11-20: each behaviour once, at
 |---|---|---|---|
 | unit, `internal/bastion/iface` | the markings and their refusals, the check's bodies, the grant reader with the real encoder, the interface file (R-BAS-082, R-BAS-083, R-BAS-087) | none | under 0.1 s [J] |
 | unit, `internal/authz` | the agreement test over the reach fixture and the named shapes (R-BAS-080) | none; about 50,000 decisions in memory | about 0.2 s [J] |
-| kit, every format | check 21 (R-BAS-086) | the fixture's content cases and one second package | about 40 ms per format [J]; the defects about 0.1 s, joining the table that builds the fixture once |
+| kit, every format | check 21 (R-BAS-086) | the fixture's content cases and one second package | about 40 ms per format [J]; measured on 2026-12-27: 0.8 s for all 25 formats, 0.16 s of it the reads through a virtual repository; the defects about 0.1 s, joining the table that builds the fixture once |
 | unit, `internal/api/bastionmark`, `internal/bastionmain`, `internal/formathost`, `internal/api/v1` | the notes, the marking, the grant limit, the image equal to the enforcement point's, the check per package (R-BAS-081 to R-BAS-083) | hundreds of bytes | about 0.4 s [J] |
 | unit, `internal/bastion/engine`, `internal/bastion/answers` | R-BAS-084, R-BAS-085 over `fakeMain` | bytes | about 0.6 s [J]; measured 0.16 s for the eight engine tests, 0.00 s for the answers test (race detector, atomic coverage) |
 | integration, area `bastion` | the changed assertions of the OCI and npm replays (R-BAS-085) | existing (two blobs of 1 KiB) | about −0.1 s (fewer requests) [J]; the area ran 159.9 s, within the noise of before |
@@ -20027,6 +20033,28 @@ overview counted it twice.
 `usageParts` of [reporter.go](../../internal/bastion/downloads/reporter.go), `takeUsage` of
 [report.go](../../internal/bastionmain/report.go). Migration `00382_bastion_usage_report`.
 
+### Q-BAS-22810 · Check 21 reads every format through a virtual repository over a host of its own
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-63) — selected from the options below; it stands until the owner
+objects. It closes a gap of R-BAS-086.
+
+Context: a virtual read that plans its members (`Resolver.Plan`) and reads each itself was not served by the check. 16 formats have such a
+route a Bastion keeps, not only OCI and Debian.
+
+| Option | For | Against |
+|---|---|---|
+| (a) OCI and Debian describe their members in a fixture of their own | The smallest change | The other formats, and the next one, stay unread and nobody is told |
+| (b) The rows of all members lie in the one in-memory host, as check 35 has it | No new host | A handler that reads the wrong member still finds the row; a remote member has no upstream |
+| (c) The host a content case seeds, or a remote over the fixture's documents, is the one member of a virtual host; a planned route no read serves fails (chosen) | Every format is read from the cases it has; only what they lack is added (`Fixture.Planned`) | The merge of several members is compared by the `Merge` cases alone |
+
+**Choice:** (c). The virtual host decides every read and the member's host holds the items, the rows and the upstream. The plan leaves out a
+member the caller may not read the coordinate in, as the virtual engine does, and that decision is none the main installation notes
+(R-BAS-081).
+
+**Applied in the spec:** R-BAS-086, H-1383; code: `plannedReads` and `plannedShapes` of
+[checks_planned.go](../../internal/formats/formattest/checks_planned.go), `virtualOf` and `memberResolver` of [members.go](../../internal/formats/formattest/members.go). Test: `TestR_BAS_086_KitCheck21`; every
+format's conformance test.
+
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 
 Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects.
@@ -20741,23 +20769,11 @@ documents of packages a reader of one package may not read.
 Dormant: once built, every format passes check 21. What makes it real: a route of a format that decides another package after its status
 line, or that lists other packages without a package-less decision, together with a fixture whose cases or second package do not exercise
 it. A response the main installation renders for a reader of the whole repository could then be marked with one package and shared with a
-reader of only that package. What holds it: kit check 21 over every content case with a second package seeded, and its two `testformat`
-defects.
+reader of only that package. What holds it: kit check 21 over every content case with a second package seeded, on a local repository and
+through a virtual one, over the `Remote` documents and the `Merge` cases, and its `testformat` defects. It does not run a route a fixture
+lists in `NoContent` that no other read serves, nor a `Remote` document that needs one the fixture does not hold (Ansible Galaxy's role
+versions).
 
-
-### H-1390 · Kit check 21 does not serve a virtual read that plans its members
-
-Stage: R-BAS-086, the format contract that the package of a response rests on (R-BAS-081). Subject: the documents of packages a reader of one
-package may not read, served by a virtual repository, and the routes a fixture lists in `NoContent`.
-
-Live for every virtual repository of OCI and Debian a Bastion serves. Narrowed on 2026-12-04: check 21 serves the `Remote` fixture's
-documents on a remote host whose upstream holds them and the `Merge` fixture's cases on a virtual host whose resolver merges them, so the
-remote handlers of npm, NuGet, OCI, Debian and Ansible Galaxy and the merged documents of npm, NuGet and Ansible Galaxy are compared. What
-it still does not run: a virtual read that plans its members itself (`Resolver.Plan`: OCI's manifests and tag lists, Debian's indexes), a
-remote document the kit's upstream cannot serve whole (one that needs a document the fixture does not hold, such as NuGet's registration page
-and Ansible Galaxy's role versions), and the routes in `NoContent`. They were read on 2026-11-22 for a decision after a write and none was
-found. What makes it real: such a handler that renders a document from another package's data, or decides after its status line. What would
-close it: a kit resolver that answers `Plan` with the case's members, served as their own hosts.
 
 ### H-1480 · The Bastions screen shows what the main installation can sign, not what a Bastion can read
 
