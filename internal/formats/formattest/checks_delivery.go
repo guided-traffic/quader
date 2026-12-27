@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -213,6 +214,13 @@ func (r rulesRemote) Metadata(ctx context.Context, rq *formats.Request, p format
 		return nil, err
 	}
 	return r.RemoteFetcher.Metadata(ctx, rq, p, variant)
+}
+
+func (r rulesRemote) MetadataSince(ctx context.Context, rq *formats.Request, p formats.Path, variant string, since time.Time) (*formats.RemoteDocument, error) {
+	if err := r.refusal(rq, p, rules.KindDocument); err != nil {
+		return nil, err
+	}
+	return r.RemoteFetcher.MetadataSince(ctx, rq, p, variant, since)
 }
 
 func (r rulesRemote) EnsureCurrent(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, formats.Currency, error) {

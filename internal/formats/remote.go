@@ -828,6 +828,11 @@ type EntryState struct {
 type RemoteFetcher interface {
 	// Metadata is R-REPO-025 steps 4 to 10.
 	Metadata(ctx context.Context, rq *Request, p Path, variant string) (*RemoteDocument, error)
+	// MetadataSince is Metadata for a caller whose stored document no longer does, as one a changed setting refuses (apk's index after a
+	// change of its keys, formats/alpine.md Q-APK-22661): a stored document counts as current only if the upstream was asked for it after
+	// since, and an older one is asked for again as if its period had run out. A document the upstream sent or confirmed is newer, so that a
+	// since that stays asks once. Where the upstream may not or cannot be asked, or its answer is refused, the stored document is the answer.
+	MetadataSince(ctx context.Context, rq *Request, p Path, variant string, since time.Time) (*RemoteDocument, error)
 	// Artifact serves an artifact with Range, HEAD and the withheld tail.
 	Artifact(ctx context.Context, rq *Request, p Path, expected Digests, w http.ResponseWriter) error
 	// Cached reads the cache tier and never contacts the upstream. An item whose object is lost is a 503

@@ -3,6 +3,7 @@ package apk
 import (
 	"bytes"
 	"context"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -55,7 +56,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 		if e, ok := errs.As(err); ok && (e.Kind == errs.Internal || e.Kind == errs.Unavailable) {
 			return nil, err
 		}
-		return nil, identityMismatch(p.Path, "is no apk package Quader reads", err)
+		return nil, identityMismatch(p.Path, "is no apk package Quader reads"+detailOf(err), err)
 	}
 	if err := in.checkName(ap); err != nil {
 		return nil, identityMismatch(p.Path, "is not the package its file name names", err)
@@ -117,6 +118,15 @@ func (in *incoming) fetched(at apkPath) map[string]string {
 		p[propUnread] = in.unread
 	}
 	return p
+}
+
+// detailOf is the reader's sentence on a package it refused, as the end of another sentence.
+func detailOf(err error) string {
+	e, ok := errs.As(err)
+	if !ok || e.Detail == "" {
+		return ""
+	}
+	return " (" + strings.TrimSuffix(e.Detail, ".") + ")"
 }
 
 // identityMismatch is the 502 of a fetched package the remote does not store (R-APK-015).

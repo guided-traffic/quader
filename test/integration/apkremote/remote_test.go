@@ -3,7 +3,7 @@
 // Package apkremote tests what only the integration stack shows of the remote class of the apk format (formats/alpine.md R-APK-015 to
 // R-APK-017) against the counting tree of test/apkstub: an index fetched once in its period and its rows written, a package checked
 // against them and stored, a package whose bytes differ from its index refused with nothing stored, an index another key signs refused,
-// a change of apk.upstreamKeys that verifies the stored index again, an OpenWrt feed signed with an ECDSA P-256 key (openwrt_test.go),
+// a change of apk.upstreamKeys that verifies the stored index again and fetches one the new keys do not verify, an OpenWrt feed signed with an ECDSA P-256 key (openwrt_test.go),
 // the connection test's stage Signature with the right and a wrong key, saved and unsaved, and a first lookup that names the directory a
 // read of the index takes, and that read (R-CUR-007). The adapter's refusals, the probe's verdict, the catalogue, the mirror and the
 // delivery rules are the unit tests' and the kit's (internal/formats/apk). The stub runs in the test process on plain HTTP and the installation admits its loopback
@@ -194,7 +194,7 @@ func TestR_APK_015_R_APK_016_ARemoteStoresWhatItsKeysAndIndexesVouchFor(t *testi
 		openwrtFeed(t, e)
 	})
 
-	t.Run("R-APK-016 a change of the keys verifies the stored index again", func(t *testing.T) {
+	t.Run("R-APK-016 a change of the keys verifies the stored index again and fetches one they do not verify", func(t *testing.T) {
 		e := e.at(t)
 		e.create("apk-change", "a")
 		e.stub.ResetCounts()
@@ -211,10 +211,36 @@ func TestR_APK_015_R_APK_016_ARemoteStoresWhatItsKeysAndIndexesVouchFor(t *testi
 		}
 		patch("b")
 		testenv.WaitFor(t, "the stored index refused under the key b", 10*time.Second, func() bool { return e.get("apk-change", main).Status == http.StatusBadGateway })
+		for range 3 {
+			refused(t, e.get("apk-change", main), "apk_upstream_signature_invalid")
+		}
+		// The stored index was fetched again, and once more before the replica remembers that it refuses these bytes (Q-REPO-744).
+		asked := e.gets(main)
+		if asked < 2 || asked > 3 {
+			t.Errorf("the stub served the main index %d times, want it asked again after the change and not by every request", asked)
+		}
 		patch("b", "a")
 		testenv.WaitFor(t, "the stored index served under the keys b and a", 10*time.Second, func() bool { return e.get("apk-change", main).Status == http.StatusOK })
-		if n := e.gets(main); n != 1 {
-			t.Errorf("the stub served the main index %d times, want once: a change of the keys verifies the stored bytes again", n)
+		if n := e.gets(main); n != asked {
+			t.Errorf("the stub served the main index %d times, want %d: keys that verify the stored bytes cost no fetch", n, asked)
+		}
+		// The upstream signs with the key b now: the index of the key a is within its period, and the new one is served at once (Q-APK-22661).
+		if err := e.stub.SignWith("b"); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = e.stub.SignWith("a") })
+		patch("b")
+		testenv.WaitFor(t, "the index the key b signed", 10*time.Second, func() bool {
+			a := e.get("apk-change", main)
+			return a.Status == http.StatusOK && string(a.Body) == string(e.stub.File(main))
+		})
+		for range 2 {
+			if a := e.get("apk-change", main); a.Status != http.StatusOK {
+				t.Errorf("the index the key b signed: %d %s", a.Status, a.Body)
+			}
+		}
+		if n := e.gets(main); n != asked+1 {
+			t.Errorf("the stub served the main index %d times, want %d: the new index is fetched once", n, asked+1)
 		}
 	})
 

@@ -22,13 +22,14 @@ type Package struct {
 	Triggers []string
 	// Signatures are the package's signature blocks, recorded and not checked (R-APK-004).
 	Signatures []Signature
-	// DataBlocks is the number of DATA blocks, streamed and not kept.
+	// DataBlocks is the number of DATA blocks, each the content of a file the package lists, checked and not kept.
 	DataBlocks int
 }
 
 // ReadPackage reads a v3 package from r in one pass: the ADB block whole within lim (UncompressedBytes and Ratio; a compressed file
-// inflates to at most StreamBytes in all), the DATA blocks streamed and dropped; what it builds is at most apkfile.MaxDecodedBytes. Every
-// refusal is 422 apk_package_invalid; a crossed bound is 413; a failure of r is returned as it is.
+// inflates to at most StreamBytes in all), the DATA blocks streamed, each held to the size and the hash the ADB block's file list names for
+// its file (fileList), and dropped; what it builds is at most apkfile.MaxDecodedBytes. Every refusal is 422 apk_package_invalid; a crossed
+// bound is 413; a failure of r is returned as it is.
 func ReadPackage(r io.Reader, lim untrusted.Limits) (*Package, error) {
 	f, err := readFile(r, SchemaPackage, readData, lim, nil)
 	if err != nil {

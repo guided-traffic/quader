@@ -17,8 +17,9 @@ import (
 // serveRemoteIndex answers GET and HEAD of an index of a remote (R-APK-015): the upstream's bytes as the engine stored them (fresh,
 // revalidated or fetched and verified by PrepareFill), with the ETag of their SHA-256, the fetch time as Last-Modified and a 304 for a
 // client that holds them. An index whose record names other keys than the ones now in force is verified again with them first, not decoded
-// (Q-APK-37, Q-APK-81): the record then names them, or the answer is 502 apk_upstream_signature_invalid until a fetch the keys verify. A
-// detached `.adb.asc` is passed through as it came.
+// (Q-APK-37, Q-APK-81): the record then names them, or the index is fetched again (indexAgain), and the answer is 502
+// apk_upstream_signature_invalid when the keys do not verify what the upstream serves either. A detached `.adb.asc` is passed through as it
+// came.
 func (f *Format) serveRemoteIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter, ap apkPath) error {
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, rq.Path, "")
 	if err == nil && doc.Status.Negative {
@@ -27,29 +28,68 @@ func (f *Format) serveRemoteIndex(ctx context.Context, rq *formats.Request, w ht
 	if err != nil {
 		return err
 	}
-	body, err := doc.Bytes(ctx)
+	body, err := heldIndex(ctx, rq, doc)
+	if notVerified(err) {
+		again, aerr := indexAgain(ctx, rq, rq.Path.Path, doc.Digest)
+		if aerr != nil {
+			return aerr
+		}
+		if again != nil {
+			doc = again
+			body, err = heldIndex(ctx, rq, doc)
+		}
+	}
 	if err != nil {
 		return err
-	}
-	if _, v3, ok := remoteIndex(rq.Path); ok {
-		verify := func(keys upstreamKeys) error {
-			work := workmem.NewMeter(ctx, workStep)
-			defer work.Release()
-			frame, err := openIndex(body, v3, indexLimits, work.Add)
-			if err == nil {
-				_, err = frame.verify(keys)
-			}
-			return err
-		}
-		if err := currentKeys(ctx, rq, rq.Path.Path, doc.Digest, verify); err != nil {
-			return err
-		}
 	}
 	contentType := "application/octet-stream"
 	if strings.HasSuffix(ap.file, ".asc") {
 		contentType = "text/plain; charset=utf-8"
 	}
 	return writeDoc(rq, w, doc.Digest, doc.FetchedAt, doc.Status.Header, body, contentType)
+}
+
+// heldIndex reads the document of the path rq names and, where it is an index the remote verifies, holds it to the keys now in force.
+func heldIndex(ctx context.Context, rq *formats.Request, doc *formats.RemoteDocument) ([]byte, error) {
+	body, err := doc.Bytes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	_, v3, ok := remoteIndex(rq.Path)
+	if !ok {
+		return body, nil
+	}
+	return body, currentKeys(ctx, rq, rq.Path.Path, doc.Digest, func(keys upstreamKeys) error {
+		work := workmem.NewMeter(ctx, workStep)
+		defer work.Release()
+		frame, err := openIndex(body, v3, indexLimits, work.Add)
+		if err == nil {
+			_, err = frame.verify(keys)
+		}
+		return err
+	})
+}
+
+// keysSpread is how long after a change of the keys another replica may still fetch an index and check it with the keys before it: more
+// than a change of a repository takes to be in force on every replica.
+const keysSpread = 10 * time.Second
+
+// indexAgain is the index at path of the remote rq addresses as the upstream serves it now, for a stored one of digest that the keys in
+// force do not verify (R-APK-016, Q-APK-22661), or nil when that is still the one the remote has. The stored index counts as expired until
+// the upstream confirmed it after the last change of the settings, and waits for its period from then on; an answer the keys refuse too
+// stores nothing and is remembered as every refused one (Q-REPO-744).
+func indexAgain(ctx context.Context, rq *formats.Request, path string, digest [32]byte) (*formats.RemoteDocument, error) {
+	doc, err := rq.Host.Remote().MetadataSince(ctx, rq, formats.Path{Path: path}, "", rq.Repo.UpdatedAt.Add(keysSpread))
+	if err != nil || doc.Status.Negative || doc.Digest == digest {
+		return nil, err
+	}
+	return doc, nil
+}
+
+// notVerified reports whether err is the refusal of an index no key of apk.upstreamKeys verifies.
+func notVerified(err error) bool {
+	e, ok := errs.As(err)
+	return ok && e.Code == errs.CodeAPKUpstreamSignatureInvalid
 }
 
 // currentKeys holds the stored index at path of the remote rq addresses to the keys now in force (R-APK-016, Q-APK-37): a record of these

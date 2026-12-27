@@ -859,6 +859,12 @@ func (r notingRemote) Metadata(ctx context.Context, rq *formats.Request, p forma
 	return d, err
 }
 
+func (r notingRemote) MetadataSince(ctx context.Context, rq *formats.Request, p formats.Path, variant string, since time.Time) (*formats.RemoteDocument, error) {
+	d, err := r.RemoteFetcher.MetadataSince(ctx, rq, p, variant, since)
+	r.note(p, err)
+	return d, err
+}
+
 func (r notingRemote) EnsureCurrent(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, formats.Currency, error) {
 	d, c, err := r.RemoteFetcher.EnsureCurrent(ctx, rq, p, variant)
 	r.note(p, err)
@@ -1291,6 +1297,10 @@ func notSupported() error {
 type unsupportedRemote struct{}
 
 func (unsupportedRemote) Metadata(context.Context, *formats.Request, formats.Path, string) (*formats.RemoteDocument, error) {
+	return nil, notSupported()
+}
+
+func (unsupportedRemote) MetadataSince(context.Context, *formats.Request, formats.Path, string, time.Time) (*formats.RemoteDocument, error) {
 	return nil, notSupported()
 }
 

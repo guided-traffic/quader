@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 )
@@ -35,6 +36,10 @@ func (l *listedRemote) note(p, variant string) {
 func (l *listedRemote) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, error) {
 	l.note(p.Path, variant)
 	return l.MemRemote.Metadata(ctx, rq, p, variant)
+}
+
+func (l *listedRemote) MetadataSince(ctx context.Context, rq *formats.Request, p formats.Path, variant string, _ time.Time) (*formats.RemoteDocument, error) {
+	return l.Metadata(ctx, rq, p, variant)
 }
 
 func (l *listedRemote) EnsureCurrent(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, formats.Currency, error) {

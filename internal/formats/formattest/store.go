@@ -1546,6 +1546,11 @@ func (m *MemRemote) Metadata(_ context.Context, _ *formats.Request, p formats.Pa
 	return m.doc(p)
 }
 
+// MetadataSince answers as Metadata: the fake asks its upstream every time.
+func (m *MemRemote) MetadataSince(ctx context.Context, rq *formats.Request, p formats.Path, variant string, _ time.Time) (*formats.RemoteDocument, error) {
+	return m.Metadata(ctx, rq, p, variant)
+}
+
 func (m *MemRemote) Artifact(_ context.Context, _ *formats.Request, p formats.Path, _ formats.Digests, w http.ResponseWriter) error {
 	m.ask("artifact " + p.Path)
 	b, ok := m.Artifacts[p.Path]

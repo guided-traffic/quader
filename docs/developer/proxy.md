@@ -24,7 +24,8 @@ with the path and the stored bytes' SHA-256 and counts the mismatch, the event `
 `HeldArtifacts` in [held.go](../../internal/proxy/held.go) reads the entries' blobs and recorded validators by a plain read in the fill's
 transaction, without their locks, since `DropFiles` takes them in the removal's order; the host writes the event with its audit recorder
 (`recordReplaced` in [formathost/remote.go](../../internal/formathost/remote.go)). `RemoteFetcher.MayAsk` tells a format whether a request may
-contact the upstream, without an audited denial.
+contact the upstream, without an audited denial. `RemoteFetcher.MetadataSince` is `Metadata` for a stored document the upstream must have been
+asked for after a given time (apk's index after a change of its keys, ADR-925); the discovery of a mirror pass uses it with its start.
 
 Capabilities only some formats have are optional interfaces of the adapter, read off it once by `formats.Register` into `formats.RemoteCaps`
 (`formats.RemoteCapabilities(id)`), and adapted by `formathost` to `proxy.Adapter` (Q-ARCH-267, Q-ARCH-268):

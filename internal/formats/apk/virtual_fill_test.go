@@ -16,14 +16,15 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// storedPlan plans the remote member alone, which the caller may not fill (R-AUTHZ-008, R-EP-019).
+// storedPlan plans the remote member alone, which the caller may fill where mayFill is set (R-AUTHZ-008, R-EP-019).
 type storedPlan struct {
 	formattest.Resolver
-	member formats.RepoRef
+	member  formats.RepoRef
+	mayFill bool
 }
 
 func (r storedPlan) Plan(context.Context, *formats.Request, formats.Path, formats.PathInfo) (*formats.VirtualPlan, error) {
-	return &formats.VirtualPlan{Admitted: true, Members: []formats.PlannedMember{{Member: r.member, Tier: formats.TierRemote}}}, nil
+	return &formats.VirtualPlan{Admitted: true, Members: []formats.PlannedMember{{Member: r.member, Tier: formats.TierRemote, MayFill: r.mayFill}}}, nil
 }
 
 func (storedPlan) KeepsAway(context.Context, *formats.Request, formats.RepoRef, string) (bool, error) {

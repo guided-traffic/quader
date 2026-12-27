@@ -239,6 +239,7 @@ func TestR_APK_018_AnIndexIsSignedAgainByteForByte(t *testing.T) {
 func FuzzR_APK_004_ReadPackage(f *testing.F) {
 	f.Add(fixture(f, "testdata/464xlat-13.apk"))
 	f.Add(inflate(f, fixture(f, "testdata/464xlat-13.apk")))
+	f.Add(inflate(f, fixture(f, "testdata/mkpkg-files.apk")))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		p, err := ReadPackage(bytes.NewReader(b), limits)
 		if err == nil && (p.Check() != nil || len(p.Hash) != 32) {

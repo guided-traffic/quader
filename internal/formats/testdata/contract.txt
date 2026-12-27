@@ -716,6 +716,7 @@ formats.RemoteFetcher: method GateWith(context.Context, *Request, Path, ServeFac
 formats.RemoteFetcher: method IntegrityMismatch(context.Context, *Request, Path, []byte)
 formats.RemoteFetcher: method MayAsk(context.Context, *Request, Path) bool
 formats.RemoteFetcher: method Metadata(context.Context, *Request, Path, string) (*RemoteDocument, error)
+formats.RemoteFetcher: method MetadataSince(context.Context, *Request, Path, string, time.Time) (*RemoteDocument, error)
 formats.RemoteFetcher: method Probed(context.Context, *Request, Probe)
 formats.RemoteFetcher: method Query(context.Context, *Request, Query) (*QueryResult, error)
 formats.RemovalLocker: method LockRemoval(context.Context, Tx, PackageWriter, RepoRef, []string) error

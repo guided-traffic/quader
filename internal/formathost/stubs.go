@@ -3,6 +3,7 @@ package formathost
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/qname"
 
@@ -27,6 +28,10 @@ func errNoResolver() error {
 type unsupportedRemote struct{}
 
 func (unsupportedRemote) Metadata(context.Context, *formats.Request, formats.Path, string) (*formats.RemoteDocument, error) {
+	return nil, errNoRemote()
+}
+
+func (unsupportedRemote) MetadataSince(context.Context, *formats.Request, formats.Path, string, time.Time) (*formats.RemoteDocument, error) {
 	return nil, errNoRemote()
 }
 

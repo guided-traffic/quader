@@ -303,9 +303,8 @@ func (f *Format) virtualMerge(ctx context.Context, rq *formats.Request, dir stri
 	// claim decisions are asked again (unpack), so a document Load shared would still be checked by each caller, and a merge a member
 	// was left out of is never kept but would be shared with every request waiting on the key.
 	partial := slices.ContainsFunc(vm.ms, func(m *vmember) bool { return m.failure != nil })
-	key := vm.key()
 	if !partial {
-		if kept, ok := rq.Host.Renditions().Get(key); ok {
+		if kept, ok := rq.Host.Renditions().Get(vm.key()); ok {
 			res, ok, err := vm.unpack(ctx, kept)
 			if err != nil || ok {
 				return res, err
@@ -319,7 +318,7 @@ func (f *Format) virtualMerge(ctx context.Context, rq *formats.Request, dir stri
 	if res.partial {
 		return res, nil
 	}
-	rq.Host.Renditions().Put(key, vm.pack(res))
+	rq.Host.Renditions().Put(vm.key(), vm.pack(res)) // the key of what render read: it may have fetched a member's index again
 	return res, nil
 }
 
@@ -414,8 +413,13 @@ func (vm *vmerge) file(ctx context.Context, m *vmember, path string) (vfile, err
 	case err != nil:
 		return vf, err
 	}
-	vf.found, vf.sum, vf.size, vf.read = true, doc.Digest, doc.Size, doc.Bytes
+	vf.take(doc)
 	return vf, nil
+}
+
+// take makes a remote member's document the file.
+func (vf *vfile) take(doc *formats.RemoteDocument) {
+	vf.found, vf.sum, vf.size, vf.read = true, doc.Digest, doc.Size, doc.Bytes
 }
 
 // storedOf reads what a remote member stored of the directory, for a caller who may not fill it: its part lists those packages alone.
@@ -598,47 +602,74 @@ func (vm *vmerge) allFailed() error {
 	return first
 }
 
-// read reads a member's files: a local member's as Quader's own (readOwn); a remote member's are held to the keys now in force before their entries are decoded (Q-APK-37, Q-APK-81).
-// What it reads and builds is charged with charge, which the caller gives back when it is done with the entries.
+// read reads a member's files. What it reads and builds is charged with charge, which the caller gives back when it is done with the entries.
 func (vm *vmerge) read(ctx context.Context, m *vmember, charge func(int64) error) ([]*indexFile, error) {
 	out := make([]*indexFile, len(m.files))
-	for j, vf := range m.files {
-		if !vf.found {
+	for j := range m.files {
+		if !m.files[j].found {
 			continue
 		}
-		if err := charge(min(vf.size, MaxDocumentBytes)); err != nil {
-			return nil, err
-		}
-		doc, err := vf.read(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if out[j], err = readMember(ctx, m, vf, doc, vm.family[j] != IndexV2, charge); err != nil {
+		var err error
+		if out[j], err = readMember(ctx, m, &m.files[j], vm.family[j] != IndexV2, charge); err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
 }
 
-func readMember(ctx context.Context, m *vmember, vf vfile, doc []byte, v3 bool, charge func(int64) error) (*indexFile, error) {
+// charged reads the file once its bytes are charged.
+func (vf *vfile) charged(ctx context.Context, charge func(int64) error) ([]byte, error) {
+	if err := charge(min(vf.size, MaxDocumentBytes)); err != nil {
+		return nil, err
+	}
+	return vf.read(ctx)
+}
+
+// readMember reads a file of a member: a local member's as Quader's own (readOwn); a remote member's stored index is held to the keys now in
+// force before an entry of it is decoded (Q-APK-37, Q-APK-81). One they do not verify is fetched again (indexAgain) for a caller who may
+// fill the member; vf is then the fetched one.
+func readMember(ctx context.Context, m *vmember, vf *vfile, v3 bool, charge func(int64) error) (*indexFile, error) {
 	if m.pm.Tier == formats.TierLocal {
+		doc, err := vf.charged(ctx, charge)
+		if err != nil {
+			return nil, err
+		}
 		return readOwn(doc, v3, charge)
+	}
+	frame, err := heldMember(ctx, m, vf, v3, charge)
+	if notVerified(err) && m.pm.MayFill {
+		doc, aerr := indexAgain(ctx, m.mrq, vf.path, vf.sum)
+		if aerr != nil {
+			return nil, aerr
+		}
+		if doc != nil {
+			vf.take(doc)
+			frame, err = heldMember(ctx, m, vf, v3, charge)
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return frame.decode(charge)
+}
+
+// heldMember opens a remote member's index and holds it to the keys now in force.
+func heldMember(ctx context.Context, m *vmember, vf *vfile, v3 bool, charge func(int64) error) (*indexFrame, error) {
+	doc, err := vf.charged(ctx, charge)
+	if err != nil {
+		return nil, err
 	}
 	if len(doc) > MaxDocumentBytes {
 		return nil, indexTooLarge()
 	}
-	f, err := openIndex(doc, v3, indexLimits, charge)
+	frame, err := openIndex(doc, v3, indexLimits, charge)
 	if err != nil {
 		return nil, err
 	}
-	verify := func(keys upstreamKeys) error {
-		_, err := f.verify(keys)
+	return frame, currentKeys(ctx, m.mrq, vf.path, vf.sum, func(keys upstreamKeys) error {
+		_, err := frame.verify(keys)
 		return err
-	}
-	if err := currentKeys(ctx, m.mrq, vf.path, vf.sum, verify); err != nil {
-		return nil, err
-	}
-	return f.decode(charge)
+	})
 }
 
 // keep is what a member lets into the merge: on an endpoint with exposure rules nothing its view hides (Q-APK-74); a name the claims,

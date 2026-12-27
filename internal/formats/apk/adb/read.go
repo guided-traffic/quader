@@ -41,7 +41,8 @@ type file struct {
 	sha512     []byte // of adb: what a signature covers
 	signatures []Signature
 	dataBlocks int
-	size       int64 // the bytes of the file
+	files      *fileList // of a package whose DATA blocks are read
+	size       int64     // the bytes of the file
 	charge     func(int64) error
 }
 
@@ -71,14 +72,14 @@ type dataBlocks uint8
 const (
 	// noData refuses a DATA block and holds the ADB block to no compression ratio (an index, Q-APK-16630).
 	noData dataBlocks = iota
-	// readData reads each DATA block and drops its content (a package).
+	// readData holds each DATA block to the file it is for (fileList) and drops its content (a package).
 	readData
 	// headOnly stops at the first DATA block: the ADB block and the signature blocks of a package, the rest unread.
 	headOnly
 )
 
 // readFile reads the blocks of an ADB file of the given schema. data tells whether DATA blocks may follow and whether they are read
-// (their content dropped) or end the read. lim bounds the ADB block (UncompressedBytes), its compression ratio, but for an index's, and
+// (checked, their content dropped) or end the read. lim bounds the ADB block (UncompressedBytes), its compression ratio, but for an index's, and
 // the bytes a compressed file inflates to in all (StreamBytes). charge, where it is not nil, is asked for the ADB block's memory before the block is read.
 func readFile(r io.Reader, schema string, data dataBlocks, lim untrusted.Limits, charge func(int64) error) (*file, error) {
 	lim = untrusted.DefaultLimits().Tighten(lim)
@@ -138,7 +139,7 @@ func (f *file) blocks(src io.Reader, data dataBlocks, lim untrusted.Limits, infl
 		var h [4]byte
 		if _, err := io.ReadFull(src, h[:]); err != nil {
 			if errors.Is(err, io.EOF) && n > 0 {
-				return nil
+				return f.files.whole()
 			}
 			return shortRead(err, "a block header is cut")
 		}
@@ -162,6 +163,12 @@ func (f *file) blocks(src io.Reader, data dataBlocks, lim untrusted.Limits, infl
 			if err := f.readADB(src, payload, lim, inflated); err != nil {
 				return err
 			}
+			if data == readData {
+				var err error
+				if f.files, err = newFileList(f.adb); err != nil {
+					return err
+				}
+			}
 		case blockSIG:
 			b := make([]byte, payload)
 			if _, err := io.ReadFull(src, b); err != nil {
@@ -173,8 +180,8 @@ func (f *file) blocks(src io.Reader, data dataBlocks, lim untrusted.Limits, infl
 			}
 			f.signatures = append(f.signatures, sig)
 		default:
-			if _, err := io.CopyN(io.Discard, src, payload); err != nil {
-				return shortRead(err, "a block overruns the file")
+			if err := f.files.take(src, payload); err != nil {
+				return err
 			}
 			f.dataBlocks++
 		}

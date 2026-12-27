@@ -46,7 +46,8 @@ func TestR_APK_015_R_APK_018_AnIndexIsReadByItsSizesWhoeverWroteIt(t *testing.T)
 	}
 	for _, doc := range [][]byte{ix.V2, ix.V3} {
 		v3 := &doc[0] == &ix.V3[0]
-		if f, err := readMember(t.Context(), local, vfile{}, doc, v3, nil); err != nil || len(f.entries()) != len(pkgs) {
+		own := &vfile{size: int64(len(doc)), read: func(context.Context) ([]byte, error) { return doc, nil }}
+		if f, err := readMember(t.Context(), local, own, v3, func(int64) error { return nil }); err != nil || len(f.entries()) != len(pkgs) {
 			t.Errorf("a local member's index, v3 %t: %v", v3, err)
 		}
 		if f, err := fill(doc, v3); err != nil || len(f.entries) != len(pkgs) {

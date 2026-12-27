@@ -3,6 +3,7 @@ package apk
 import (
 	"bytes"
 	"context"
+	"crypto/rsa"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -12,6 +13,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -23,6 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -267,6 +270,94 @@ func TestR_APK_016_AKeyChangeReverifiesTheStoredIndex(t *testing.T) {
 	if res.Code != http.StatusBadGateway || !strings.Contains(res.Body.String(), errs.CodeAPKUpstreamSignatureInvalid) || tw.indexes[path].KeysSHA256 != [32]byte{1} {
 		t.Fatalf("keys that do not verify it: %d %s", res.Code, res.Body.String())
 	}
+}
+
+// rotated is a remote whose upstream signs with another key since the stored documents were fetched: asked past its stored ones, it has the
+// new ones from then on.
+type rotated struct {
+	*formattest.MemRemote
+	fresh map[string][]byte
+	since []time.Time
+}
+
+func (r *rotated) MetadataSince(ctx context.Context, rq *formats.Request, p formats.Path, variant string, since time.Time) (*formats.RemoteDocument, error) {
+	r.since = append(r.since, since)
+	r.Docs[p.Path] = r.fresh[p.Path]
+	return r.Metadata(ctx, rq, p, variant)
+}
+
+// TestR_APK_016_AStoredIndexTheNewKeysDoNotVerifyIsFetchedAgain: after a change of the keys a stored index the new ones do not verify is
+// asked for again, past the change, and served as the upstream has it now; where that is no better the answer is 502 (Q-APK-22661). A
+// virtual repository does the same for a member its caller may fill, whose next request asks nothing, and asks nothing for a member the
+// caller may not fill. Unit tier, indexes of one package, milliseconds.
+func TestR_APK_016_AStoredIndexTheNewKeysDoNotVerifyIsFetchedAgain(t *testing.T) {
+	foo, bar := newRemotePkg("libfoo", "1.0-r0", "x86_64"), newRemotePkg("libbar", "2.0-r0", "x86_64")
+	changed := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	for _, name := range []string{IndexV2, IndexV3} {
+		path := remoteDir + "/" + name
+		index := func(key *rsa.PrivateKey, p remotePkg) []byte {
+			if name == IndexV2 {
+				return indexV2("x86_64", key, p)
+			}
+			return indexV3(key, p)
+		}
+		stale, fresh := index(upstreamKey(), foo), index(otherKey(), bar)
+		upstream := func(serves []byte) *rotated {
+			return &rotated{MemRemote: &formattest.MemRemote{Docs: map[string][]byte{path: stale}}, fresh: map[string][]byte{path: serves}}
+		}
+
+		up := upstream(fresh)
+		o := hostOptions()
+		o.Class, o.RemoteURL, o.Remote = formats.Remote, "https://apk.upstream.test/", up
+		o.Document = map[string]any{"apk": keyMember(otherKey())}
+		if r := must(get(formattest.NewHost(New(), o), path)); r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), fresh) || len(up.since) != 1 {
+			t.Errorf("%s of a remote: %d %.200s, asked again %d times", name, r.Code, r.Body.String(), len(up.since))
+		}
+		up = upstream(stale)
+		o.Data, o.Remote = newTwin(), up
+		if r := must(get(formattest.NewHost(New(), o), path)); r.Code != http.StatusBadGateway || !strings.Contains(r.Body.String(), errs.CodeAPKUpstreamSignatureInvalid) || len(up.since) != 1 {
+			t.Errorf("%s of an upstream that signs as before: %d %.200s, asked again %d times", name, r.Code, r.Body.String(), len(up.since))
+		}
+
+		for _, mayFill := range []bool{true, false} {
+			up = upstream(fresh)
+			h := virtualOver(t, up, changed, mayFill)
+			for range 2 {
+				r := must(get(h, path))
+				if !mayFill {
+					if r.Code != http.StatusBadGateway || len(up.since) != 0 {
+						t.Errorf("%s of a virtual whose caller may not fill the member: %d %.200s, asked again %d times", name, r.Code, r.Body.String(), len(up.since))
+					}
+					continue
+				}
+				if r.Code != http.StatusOK {
+					t.Fatalf("%s of a virtual: %d %.200s", name, r.Code, r.Body.String())
+				}
+				if _, names := mergedEntries(t, r.Body.Bytes(), name == IndexV3); len(names) != 1 || !strings.HasPrefix(names[0], "libbar-2.0-r0@") {
+					t.Errorf("%s of a virtual lists %q, want what the upstream serves now", name, names)
+				}
+				if len(up.since) != 1 || !up.since[0].Equal(changed.Add(keysSpread)) {
+					t.Errorf("%s of a virtual asked again past %v, want once past the change of the keys", name, up.since)
+				}
+			}
+		}
+	}
+}
+
+// virtualOver is a virtual repository over one remote member whose settings last changed at changed and that trusts otherKey.
+func virtualOver(t *testing.T, up formats.RemoteFetcher, changed time.Time, mayFill bool) *formattest.Host {
+	t.Helper()
+	member := formats.RepoRef{ID: 12, Name: qname.Repo{Project: "it", Key: "apk-remote"}, Class: formats.Remote, Format: ID}
+	config, err := json.Marshal(map[string]any{"apk": keyMember(otherKey())})
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := hostOptions()
+	o.Class, o.RepoKey, o.Remote, o.Resolver = formats.Virtual, "apk-all", up, storedPlan{member: member, mayFill: mayFill}
+	o.Members = []repository.Repository{{
+		ID: "12", Name: member.Name, Class: member.Class, Format: string(ID), Lifecycle: repository.Active, Version: 2, Config: config, UpdatedAt: changed,
+	}}
+	return formattest.NewHost(New(), o)
 }
 
 // TestR_APK_017_TheConnectionTestVerifiesTheProbesIndex: the stage Signature verifies the probe's index with the form's keys (R-APK-017,

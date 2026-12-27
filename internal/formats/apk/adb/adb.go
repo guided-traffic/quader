@@ -97,6 +97,22 @@ const (
 	pkgReplacesPriority
 )
 
+// The fields of a directory object of a package's paths, and of a file object of its files.
+const (
+	dirName = iota + 1
+	dirACL
+	dirFiles
+)
+
+const (
+	fileName = iota + 1
+	fileACL
+	fileSize
+	fileMTime
+	fileHash
+	fileTarget // of a link, a device or a pipe
+)
+
 // scriptNames are the fields of a package's scripts object, in order.
 var scriptNames = [...]string{"trigger", "pre-install", "post-install", "pre-deinstall", "post-deinstall", "pre-upgrade", "post-upgrade"}
 
@@ -127,10 +143,22 @@ func (d *doc) u32(off uint32) (uint32, error) {
 	return binary.LittleEndian.Uint32(d.p[off:]), nil
 }
 
-// slots returns the values of an array or an object, without the count in the first slot. The two differ in their schema only:
-// OpenWrt's packages tag their arrays as objects, and apk reads either, so the reader takes either where its schema has one; what
-// names the kind is the error's.
-func (d *doc) slots(v uint32, kind string) ([]uint32, error) {
+// slotList is the slots of an array or an object, without the count in the first one, read where they stand.
+type slotList []byte
+
+func (l slotList) len() int { return len(l) / 4 }
+
+// at returns slot i (counted from 1), 0 (null) when there are fewer.
+func (l slotList) at(i int) uint32 {
+	if i < 1 || i > l.len() {
+		return 0
+	}
+	return binary.LittleEndian.Uint32(l[4*(i-1):])
+}
+
+// list returns the slots of an array or an object in place. The two differ in their schema only: OpenWrt's packages tag their arrays as
+// objects, and apk reads either, so the reader takes either where its schema has one; what names the kind is the error's.
+func (d *doc) list(v uint32, kind string) (slotList, error) {
 	if t := v >> 28; t != typeArray && t != typeObject {
 		return nil, fmt.Errorf("a value of type %#x stands where an %s is expected", t, kind)
 	}
@@ -139,18 +167,29 @@ func (d *doc) slots(v uint32, kind string) ([]uint32, error) {
 	if err != nil {
 		return nil, err
 	}
-	if n == 0 || uint64(off)+4*uint64(n) > uint64(len(d.p)) {
+	end := uint64(off) + 4*uint64(n)
+	if n == 0 || end > uint64(len(d.p)) {
 		return nil, fmt.Errorf("an %s at %d overruns the ADB block", kind, off)
 	}
-	if d.slot -= int(n); d.slot < 0 {
+	return slotList(d.p[off+4 : end]), nil
+}
+
+// slots returns the values of a list in a slice of their own, counted and spent.
+func (d *doc) slots(v uint32, kind string) ([]uint32, error) {
+	l, err := d.list(v, kind)
+	if err != nil {
+		return nil, err
+	}
+	n := l.len() + 1 // the count's slot too
+	if d.slot -= n; d.slot < 0 {
 		return nil, errTooOften
 	}
 	if err := d.budget.Spend(4 * int64(n)); err != nil {
 		return nil, err
 	}
-	out := make([]uint32, n-1)
+	out := make([]uint32, l.len())
 	for i := range out {
-		out[i] = binary.LittleEndian.Uint32(d.p[off+4*uint32(i+1):])
+		out[i] = l.at(i + 1)
 	}
 	return out, nil
 }
@@ -165,35 +204,44 @@ func field(obj []uint32, i int) uint32 {
 
 // blob returns a blob's bytes as a string; null is "".
 func (d *doc) blob(v uint32) (string, error) {
+	start, end, err := d.span(v)
+	if err != nil {
+		return "", err
+	}
+	return d.s[start:end], nil
+}
+
+// span returns where a blob's bytes stand in the payload; those of null are none.
+func (d *doc) span(v uint32) (start, end uint64, err error) {
 	if v == 0 {
-		return "", nil
+		return 0, 0, nil
 	}
 	off := uint64(v & immediateMax)
-	var start, n uint64
+	var n uint64
 	switch v >> 28 {
 	case typeBlob8:
 		if off+1 > uint64(len(d.p)) {
-			return "", fmt.Errorf("a blob at %d lies outside the ADB block", off)
+			return 0, 0, fmt.Errorf("a blob at %d lies outside the ADB block", off)
 		}
 		start, n = off+1, uint64(d.p[off])
 	case typeBlob16:
 		if off+2 > uint64(len(d.p)) {
-			return "", fmt.Errorf("a blob at %d lies outside the ADB block", off)
+			return 0, 0, fmt.Errorf("a blob at %d lies outside the ADB block", off)
 		}
 		start, n = off+2, uint64(binary.LittleEndian.Uint16(d.p[off:]))
 	case typeBlob32:
 		l, err := d.u32(uint32(off))
 		if err != nil {
-			return "", err
+			return 0, 0, err
 		}
 		start, n = off+4, uint64(l)
 	default:
-		return "", fmt.Errorf("a value of type %#x stands where a blob is expected", v>>28)
+		return 0, 0, fmt.Errorf("a value of type %#x stands where a blob is expected", v>>28)
 	}
 	if start+n > uint64(len(d.p)) {
-		return "", fmt.Errorf("a blob at %d overruns the ADB block", off)
+		return 0, 0, fmt.Errorf("a blob at %d overruns the ADB block", off)
 	}
-	return d.s[start : start+n], nil
+	return start, start + n, nil
 }
 
 // digest returns a blob that is a digest or a commit, at most apkfile.MaxDigestBytes of it: what a decoder copies for every value that

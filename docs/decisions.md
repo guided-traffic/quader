@@ -17215,6 +17215,28 @@ background job that corrects the version after the commit: the first download is
 
 **Spec:** [formats/rpm.md](spec/formats/rpm.md) R-RPM-016, Q-RPM-20090; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-925 · A format asks for a document the upstream was asked for after a given time
+
+**Status:** Decided by the development agent on 2026-12-26
+([Q-APK-22661](spec/formats/alpine.md#q-apk-22661--a-stored-index-the-new-keys-do-not-verify-is-fetched-again-before-the-answer)); it
+stands until the owner objects. An addition: `ContractVersion` stays 35.
+
+**Context.** An apk remote holds a stored index to the keys now in force. After a change of the keys it could refuse the index but not ask
+for a new one before the period ended. The engine has the bound already: after a restore, and for a mirror pass, a document counts as
+current only if it was validated after a time.
+
+**Decision.** `RemoteFetcher.MetadataSince(ctx, rq, path, variant, since)` is `Metadata` with that bound. A document the upstream sent or
+confirmed after `since` is current, so a caller that keeps its `since` asks once. Who may fill, offline, and refused answers stay
+`Metadata`'s rules.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the method. apk alone calls it from a request; the discovery of a mirror
+pass calls the same method in place of an own one. The engine does not change.
+
+**Alternatives considered.** An invalidation by the update of the repository (every index is fetched again for an added key too). A flag
+"fetch now" (each request would ask, or the format would have to remember that it did).
+
+**Spec:** [formats/alpine.md](spec/formats/alpine.md) R-APK-016; [architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17769,10 +17791,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-87 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+89 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 87 questions</summary>
+<summary>Q-APK: 89 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17863,6 +17885,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-11880](spec/formats/alpine.md#q-apk-11880--a-package-whose-index-row-names-no-origin-is-judged-by-its-stored-file-before-the-first-byte) | A package whose index row names no origin is judged by its stored file before the first byte | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-APK-16630](spec/formats/alpine.md#q-apk-16630--an-index-is-read-by-its-sizes-whoever-wrote-it) | An index is read by its sizes, whoever wrote it | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-APK-16631](spec/formats/alpine.md#q-apk-16631--a-fetched-package-an-upload-would-refuse-for-its-entry-is-served-and-marked-and-its-texts-are-not-kept) | A fetched package an upload would refuse for its entry is served and marked, and its texts are not kept | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-APK-22660](spec/formats/alpine.md#q-apk-22660--a-v3-packages-data-are-held-to-the-file-list-of-its-adb-block) | A v3 package's data are held to the file list of its ADB block | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-APK-22661](spec/formats/alpine.md#q-apk-22661--a-stored-index-the-new-keys-do-not-verify-is-fetched-again-before-the-answer) | A stored index the new keys do not verify is fetched again before the answer | Decided by the development agent on 2026-12-26 | (a). | [ADR-925](#adr-925--a-format-asks-for-a-document-the-upstream-was-asked-for-after-a-given-time) |
 
 </details>
 

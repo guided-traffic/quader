@@ -78,7 +78,7 @@ the requirement names.
 | A v2 `.apk` is three or more concatenated gzip members: the signature `.SIGN.<type>.<key>`, the control part (`.PKGINFO` of `key = value` lines and install scripts), the data part; `.PKGINFO`'s `datahash` is the SHA-256 of the compressed data member; the identity is the SHA-1 of the compressed control member, written `C:Q1<base64>`; the signature covers the compressed control member when `datahash` is present | [V-doc] `apk-v2(5)`, v3.0.12 `extract_v2.c`; [V-live] Alpine's `libjpeg-9f-r0.apk`: its identity equals its index's `C:`, its `datahash` the data member's SHA-256 | R-APK-003 |
 | A v3 `.apk` is an ADB file of the schema `pckg` with `DATA` blocks; its identity is the SHA-256 of its ADB block; OpenWrt's packages carry no signature | [V-doc] `apk-v3(5)`; [V-live] OpenWrt's `464xlat-13.apk`: its index hash equals its ADB block's SHA-256 | R-APK-004 |
 | OpenWrt's `464xlat-13.apk` tags the arrays of its package info with the type of an object (`0xe`) where `apk-v3(5)` names an array (`0xd`) | [V-live]; [V-doc] `apk-v3(5)` | R-APK-004, Q-APK-19 |
-| apk 3.0.12 refuses a v3 package one byte of whose `DATA` block was changed: `apk extract` prints `file integrity error` and exits 99; the package's identity, the SHA-256 of its ADB block, is unchanged | [V-docker] | H-4028 |
+| Each `DATA` block of a v3 package begins with two 32-bit numbers, the place of its file's directory in the package's paths and the file's place in that directory, both counted from 1; the content follows. The blocks stand in the order of the list. An empty file and one with a target (a link, a device, a pipe) have none | [V-live] `464xlat-13.apk`; [V-docker] 2026-12-26, a package of `apk mkpkg` 3.0.12 | R-APK-004, Q-APK-22660 |
 | apk 3.0.12 refuses a version a number of which exceeds 2^64 − 1 (`apk version -c 1.18446744073709551616`) | [V-docker] | R-APK-005 |
 | An index of Quader's writers (Alpine's `libjpeg-9f-r0.apk` and `kea-3.2.1-r1.apk`, a test key of 2,048 bits) is accepted: the v2 index by apk 2.14.13 and 3.0.12, which fetch both packages from it; the v3 index, signed by an RSA and an ECDSA P-256 key, by apk 3.0.12 through an `ndx` line with either key alone; without a key both refuse or warn as above | [V-docker] | R-APK-007, R-APK-008, R-APK-012 |
 | apk 2.14.13 and 3.0.12 read a line of a v2 index of up to 127 KiB, and the lines of a letter `D:`, `p:` or `i:` as one list; Alpine's own indexes begin a further line where one would pass 32 KiB, its line feed included | [V-docker] 2026-12-25, lists of 12,000 names on several lines; [V] `community/x86_64` of v3.25 | R-APK-007, Q-APK-4660 |
@@ -232,8 +232,8 @@ Priority: **P2** · Covers: PKG-APK-001
 
 Built (2026-12-17, package APK-1): [adb/read.go](../../../internal/formats/apk/adb/read.go) (the file, its blocks and their bounds),
 [adb/adb.go](../../../internal/formats/apk/adb/adb.go) (the values and the schemas), [adb/decode.go](../../../internal/formats/apk/adb/decode.go) (`ReadPackage`: the package info, the
-scripts' names, the signature blocks). An array is read under the object's tag too, as OpenWrt writes it (Q-APK-19); the `DATA` blocks
-are read and dropped, not checked against the file hashes the ADB block names (H-4028). Built (2026-12-17, package APK-2): the row, the
+scripts' names, the signature blocks), [adb/files.go](../../../internal/formats/apk/adb/files.go) (the `DATA` blocks against the file
+list). An array is read under the object's tag too, as OpenWrt writes it (Q-APK-19). Built (2026-12-17, package APK-2): the row, the
 properties and the stream into the store, as R-APK-003's.
 
 A v3 `.apk` (OpenWrt's, and what `apk mkpkg` writes) is an ADB file of the schema `pckg`:
@@ -242,9 +242,13 @@ A v3 `.apk` (OpenWrt's, and what `apk mkpkg` writes) is an ADB file of the schem
   file) is refused while no client Quader serves writes it (OpenWrt builds apk without zstd [V-doc]). Blocks: one `ADB`, zero to eight
   `SIG`, then `DATA`; the reader checks each block's header and alignment and reads the `ADB` block whole, at most 64 MiB, and streams
   the `DATA` blocks to the store.
+- **The `DATA` blocks are the files the ADB block lists**, whose identity the index names: each is the next file of the list that has
+  content, of the size and the hash (SHA-1, SHA-256 or SHA-512) the list names, and none is missing. A package with another block is refused with the
+  file's name ([Q-APK-22660](#q-apk-22660--a-v3-packages-data-are-held-to-the-file-list-of-its-adb-block)): `422 apk_package_invalid` of an
+  upload, `502 apk_identity_mismatch` of a remote. Nothing is stored.
 - **Read of the ADB block**: the package info (name, version, hashes, description, arch, license, origin, maintainer, url, repo-commit,
-  build-time, installed-size, file-size, provider-priority, depends, provides, replaces, install-if, recommends, layer, tags), never the
-  file list beyond its bounds. A `hashes` or a `repo-commit` of more than 64 bytes is refused, and so is a package whose info decodes to more
+  build-time, installed-size, file-size, provider-priority, depends, provides, replaces, install-if, recommends, layer, tags); the
+  file list is walked in place for the check above and not kept. A `hashes` or a `repo-commit` of more than 64 bytes is refused, and so is a package whose info decodes to more
   than 256 MiB (Q-APK-82), or one with a dependency R-APK-005 refuses.
 - **The identity** is the SHA-256 of the ADB block. A signature block of a package is recorded (its key id), not checked: OpenWrt's are
   unsigned and apk checks the index's identity (R-APK-024).
@@ -254,7 +258,9 @@ Acceptance criteria:
 
 - Unit (`internal/formats/apk/adb`, about 1 s with the fuzz corpus): OpenWrt's `464xlat-13.apk` (4,751 bytes, committed) reads its
   name, version and the SHA-256 its index names; a block that overruns the file, a second `ADB` block and an ADB block of 64 MiB + 1 are
-  refused; a fuzz target.
+  refused; a fuzz target. `TestR_APK_004_APackagesDataAreTheFilesItsListNames`: a package of `apk mkpkg` (652 bytes, committed) reads, and
+  with one byte of a file changed, or a block left out, added or in another place, it is refused;
+  `TestR_APK_004_AFileListIsWalkedWithinBounds`.
 
 ### R-APK-005 · Names, versions and architectures
 Priority: **P2** · Covers: PKG-APK-001
@@ -680,18 +686,32 @@ of [handlers_remote.go](../../../internal/formats/apk/handlers_remote.go).
   accepted, as Alpine signs with them [V-live]; `DSA` is not (H-4027).
 - **A change of the keys** verifies every stored index again when it is next served (Q-APK-37): the record of a stored index names the
   SHA-256 of its bytes and of the keys that verified it; an index served under other keys is verified with the keys now in
-  force, its entries not read again, and its record takes them, or the answer is `502 apk_upstream_signature_invalid` until a fetch brings an index they verify
-  (H-4032).
+  force, its entries not read again, and its record takes them. One they do not verify is fetched again before the answer, once per change
+  and not at the end of its period ([Q-APK-22661](#q-apk-22661--a-stored-index-the-new-keys-do-not-verify-is-fetched-again-before-the-answer)); the answer is `502 apk_upstream_signature_invalid` when
+  they do not verify what the upstream serves either. A virtual repository does the same for a member its caller may fill.
+
+  ```mermaid
+  flowchart LR
+    r[request] --> k{"the keys in force<br/>verify the stored index"}
+    k -->|yes| ok[served]
+    k -->|no| a{"the upstream was asked<br/>since the change"}
+    a -->|yes| e[502]
+    a -->|no| f[fetch] --> n{"the keys verify<br/>the fetched index"}
+    n -->|yes| ok
+    n -->|no| e
+  ```
 - The repository document lists the keys read-only, each with its key id, its algorithm and its size; the key id is a detail
   (R-UI-283).
 
 Acceptance criteria:
 
 - Unit (`internal/formats/apk`, milliseconds): the checks on save, one valid and one invalid sample each.
-- Integration (`apkremote`, in R-APK-015's case): a key change verifies the stored indexes again.
+- Integration (`apkremote`, in R-APK-015's case): a key change verifies the stored indexes again without a fetch where the new keys verify
+  them, and an index of a new key is served at the first request after the change, with one fetch.
 
 Built: `TestR_APK_016_TheUpstreamKeysAreCheckedOnSave` (`adb`), `TestR_APK_016_ARemotesKeysAreRequiredCheckedAndListed` (`repository`),
-`TestR_APK_016_AnIndexIsVerifiedBeforeAnEntryOfItIsRead` and `TestR_APK_016_AKeyChangeReverifiesTheStoredIndex` (unit) and the subtest of the change in `apkremote`.
+`TestR_APK_016_AnIndexIsVerifiedBeforeAnEntryOfItIsRead`, `TestR_APK_016_AKeyChangeReverifiesTheStoredIndex` and
+`TestR_APK_016_AStoredIndexTheNewKeysDoNotVerifyIsFetchedAgain`, also through a virtual repository (unit), and the subtest of the change in `apkremote`.
 
 ### R-APK-017 · Remote: presets, the connection test, the probe, the mirror
 Priority: **P2** · Covers: PKG-APK-011
@@ -1733,7 +1753,7 @@ and a key added beside the old ones should not cost a fetch.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The index's record names the SHA-256 of its bytes and of the keys that verified them; an index served under other keys is verified again with the keys in force, and its record takes them (chosen) | No shared code changes; an added key costs a check of the signature (Q-APK-81) and no fetch; a removed key takes effect at the next request | Until the index expires, a stored index the new keys do not verify answers `502` (H-4032) |
+| (a) The index's record names the SHA-256 of its bytes and of the keys that verified them; an index served under other keys is verified again with the keys in force, and its record takes them (chosen) | No shared code changes; an added key costs a check of the signature (Q-APK-81) and no fetch; a removed key takes effect at the next request | A stored index the new keys do not verify needs a rule of its own (Q-APK-22661) |
 | (b) The update expires the remote's indexes in the cache | A fresh fetch at once | A hook of the repository service into the remote cache for one format |
 
 **Choice:** (a). **Applied in the spec:** R-APK-016.
@@ -2641,6 +2661,42 @@ origin of another form is left empty, and the file is matched by its own name, a
 The rows of the upstream's index are not touched: an index is held to its own bounds (R-APK-015). A package stored before this rule keeps
 its row until it is fetched again.
 
+### Q-APK-22660 · A v3 package's data are held to the file list of its ADB block
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-15) — selected from the options below; it stands until the owner
+objects. **Built:** `fileList` of [files.go](../../../internal/formats/apk/adb/files.go). R-APK-004.
+
+Context: a v3 package's identity is the SHA-256 of its ADB block, which lists the files with their hashes. The reader did not compare the
+`DATA` blocks with that list, so the identity said nothing about them.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Each block is the next listed file with content, of its size and hash, and none is missing (chosen)** | What is stored is what the identity stands for. One pass while the bytes stream into the store, nothing kept: the list is walked in the ADB block already in memory | A writer that orders its blocks otherwise is refused; both writers seen, OpenWrt's build and `apk mkpkg`, follow the list |
+| (b) Each block's hash alone, in any order | Takes any order | A missing or a repeated block needs a note per file, up to millions of them |
+| (c) A check by a job after the store | The upload is not slowed | The package is served before it is checked |
+
+**Choice:** (a). The check costs one hash more over the content. The walk looks at no more directories and files than the ADB block has
+bytes, plus 4,096.
+
+### Q-APK-22661 · A stored index the new keys do not verify is fetched again before the answer
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-15) — selected from the options below; it stands until the owner
+objects. **Built:** `indexAgain` of [handlers_remote.go](../../../internal/formats/apk/handlers_remote.go), `RemoteFetcher.MetadataSince`
+([ADR-925](../../decisions.md#adr-925--a-format-asks-for-a-document-the-upstream-was-asked-for-after-a-given-time)). R-APK-016, R-APK-018. Completes Q-APK-37.
+
+Context: an upstream moves to a new key, and an administrator changes `apk.upstreamKeys`. The stored index is signed with the old key, and
+its period (600 s by default) held the new one back.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The index counts as expired until the upstream was asked for it after the change (chosen)** | The first request brings the new index. An index the new keys verify costs no fetch. Nothing new is stored: the change's time and the document's own are there | An upstream that still signs with a key taken out is asked once more per index |
+| (b) The change drops the remote's documents, as Hex's does (`UpstreamEvidence`, [Q-REPO-721](../repositories-and-proxy.md#q-repo-721--only-hex-declares-settings-its-documents-are-checked-with)) | A mechanism that exists | A key added beside the old ones costs a fetch of every index, and an offline remote loses them |
+| (c) Wait for the period, or an administrator's invalidation | No code | `502` for up to the period after a correct change |
+
+**Choice:** (a). The time of the change is the repository's last update, whichever setting it changed, plus 10 seconds, in which another
+replica may still check a fetch with the keys before it; until they are over, each request of an index the keys do not verify may ask the
+upstream. An answer the keys refuse is not stored and is asked for again as any refused answer is ([Q-REPO-744](../repositories-and-proxy.md#q-repo-744--a-replica-remembers-for-five-minutes-that-it-refused-a-file)). A caller who may not fill the remote, and an offline remote, cause no fetch.
+
 ## What this does not cover
 
 ### H-5091 · The names in a v2 package's data member are not checked
@@ -2739,15 +2795,6 @@ which comes with a key of its own.
 Component: the remote's verification (R-APK-016) and the scheme (R-APK-024). Subject: an upstream index or a package signed with DSA, which
 apk still accepts [V-doc]. Live with APK-4. What makes it real: an old private repository signed with a DSA key.
 
-### H-4028 · A v3 package's `DATA` is not checked against its file hashes
-
-Component: the v3 package reader (R-APK-004). Subject: v3 packages uploaded to a local or fetched by a remote, whose identity is the
-SHA-256 of their ADB block. Live with APK-2 and APK-4. The reader drops the `DATA` blocks without comparing them with the hashes of the
-files the ADB block lists, so a package whose data was changed keeps its identity and is stored, scanned and served. apk refuses it when it
-extracts it (`file integrity error` [V-docker]), so no client installs the changed files; the repository holds a package no client can
-install, and the malware verdict is on bytes apk never installs. What makes it real: an upstream or a path that changes a `DATA` block of
-an OpenWrt package.
-
 ### H-4030 · An index signed by another key kind than RSA or ECDSA P-256 is not verified
 
 Component: the signature check of a v3 index (R-APK-008, R-APK-016, Q-APK-23). Subject: a remote whose upstream signs `Packages.adb` with an
@@ -2762,13 +2809,6 @@ a remote's first fetch. apk asks once, ignores `Retry-After` and `apk add` fails
 status or a transport error (`HTTP 503: Service Unavailable` on 3.0.12, `temporary error (try again later)` on 2.14.13, `wget: exited
 with error 8` on OpenWrt) [V-docker]; the user learns neither the reason nor when to try again, and runs the command again. What makes it
 real: a pipeline that publishes a package and installs it in the next step, or a large package whose check takes longer than the wait.
-
-### H-4032 · After a change of the keys, a stored index they do not verify answers `502` until it expires
-
-Component: the remote's re-verification (R-APK-016, Q-APK-37). Subject: a remote whose administrator replaced `apk.upstreamKeys` with keys
-the stored index is not signed with, usually because the upstream moved to a new key. Live with APK-4. Until the index's period ends (600 s
-by default) the remote answers `502 apk_upstream_signature_invalid` for it, and its clients fail `apk update`. What makes it real: a key
-rotation of a private upstream followed at once by the change of the keys.
 
 ### H-4033 · A key taken out of `apk.upstreamKeys` comes back with a restore
 

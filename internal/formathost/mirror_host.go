@@ -593,7 +593,7 @@ func (u *passUpstream) document(ctx context.Context, path, variant string) (*for
 	ctx = withBackground(ctx, u.facts())
 	p := formats.Path{Path: path}
 	rq := u.m.request(ctx, u.repo, p)
-	doc, err := (&remote{h: u.m.h, e: u.m.e}).metadataSince(ctx, rq, p, variant, u.since)
+	doc, err := (&remote{h: u.m.h, e: u.m.e}).MetadataSince(ctx, rq, p, variant, u.since)
 	return readDocument(ctx, doc, err, false)
 }
 
@@ -611,7 +611,7 @@ func (u *passUpstream) storedDocument(ctx context.Context, path, variant string)
 	p := formats.Path{Path: path}
 	rq := u.m.request(ctx, u.repo, p)
 	rq.CacheView = true
-	doc, err := (&remote{h: u.m.h, e: u.m.e}).metadataSince(ctx, rq, p, variant, time.Time{})
+	doc, err := (&remote{h: u.m.h, e: u.m.e}).MetadataSince(ctx, rq, p, variant, time.Time{})
 	return readDocument(ctx, doc, err, true)
 }
 

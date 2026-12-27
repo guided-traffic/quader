@@ -61,6 +61,10 @@ func (g *goneRemote) Metadata(_ context.Context, rq *formats.Request, p formats.
 	return g.deleted(rq, p)
 }
 
+func (g *goneRemote) MetadataSince(_ context.Context, rq *formats.Request, p formats.Path, _ string, _ time.Time) (*formats.RemoteDocument, error) {
+	return g.deleted(rq, p)
+}
+
 func (g *goneRemote) EnsureCurrent(_ context.Context, rq *formats.Request, p formats.Path, _ string) (*formats.RemoteDocument, formats.Currency, error) {
 	d, err := g.deleted(rq, p)
 	return d, formats.Unknown, err

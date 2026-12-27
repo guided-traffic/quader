@@ -7462,3 +7462,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 No client, no integration and no end-to-end case: the walk is a function of a stream. With 25 formats nothing grows: a kind of archive is the
 walk's, whatever format holds it. The survey of real archives was a measurement, run once
 ([Q-MAL-39080](../spec/malware-scanning.md#q-mal-39080--a-zips-member-is-opened-where-clamav-cannot-read-it)).
+
+## 363. What a v3 package's files and a change of an Alpine remote's keys add (GAP-15, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/apk/adb` | `TestR_APK_004_APackagesDataAreTheFilesItsListNames`, `TestR_APK_004_AFileListIsWalkedWithinBounds`, one seed more of the fuzz target | under 0.01 s each | one package of 652 bytes, others of bytes | none measurable |
+| Unit, `internal/formats/apk` | `TestR_APK_016_AStoredIndexTheNewKeysDoNotVerifyIsFetchedAgain`, the remote and the virtual | 0.02 s | indexes under 1 KiB | none measurable |
+| Integration, `apkremote` | the subtest of the key change, with a fetch and without | 0.3 s of its 4.1 s | indexes under 1 KiB | the same in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: both rules are apk's own.

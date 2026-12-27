@@ -3866,6 +3866,8 @@ was stored); where the upstream has another file it removes the held one with `F
 `FillEvent.RecordReplaced`, whose `ReplacedFile` states both sides. `RemoteFetcher.MayAsk` says whether a request may contact the upstream for
 a path, so that a format which only refreshes what it can serve anyway asks for no caller who may not fill the cache
 ([ADR-920](../decisions.md#adr-920--a-fill-compares-what-a-remote-holds-with-what-its-upstream-states), formats/generic.md R-GENERIC-021).
+`RemoteFetcher.MetadataSince` is `Metadata` with a time: a stored document counts as current only if the upstream was asked for it after
+that time ([ADR-925](../decisions.md#adr-925--a-format-asks-for-a-document-the-upstream-was-asked-for-after-a-given-time), formats/alpine.md R-APK-016).
 `ProbeFiles` is the content of a probe whose files are
 all of it, which `ProbeContent` returns for the formats whose version is one file, and `MaxProbeFiles` (10,000) bounds the files of one
 background download. A format lists at most `ProbeFilesListed`, one file more, so that the run says `bounded` of a content it cuts
