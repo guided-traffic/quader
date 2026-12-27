@@ -932,6 +932,7 @@ const projectRepositoryMove = `-- name: ProjectRepositoryMove :many
 UPDATE repositories
    SET project_id = $1::text::uuid,
        config_version = config_version + 1,
+       serving_version = serving_version + 1,
        updated_at = now(),
        updated_by = NULLIF($2::text, '')::uuid
  WHERE id = $3::bigint AND project_id = $4::text::uuid AND lifecycle = 'active'

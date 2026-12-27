@@ -956,9 +956,10 @@ damaged input (SRF-GEMSIDX-1): [build_state.go](../../../internal/formats/rubyge
     repository that contains it, directly or through a nested one;
   - the creation of a virtual or a remote repository: for itself. The first run fetches the `versions` of a remote member that stored none;
   - a change of a repository's settings, its delivery rules or its claims: for itself and every virtual repository that contains it, a
-    global claim for every virtual RubyGems repository.
+    global claim for every virtual RubyGems repository. A change of only its description or notes builds nothing (R-REPO-011); a remote
+    that goes online does, and that build fetches its `versions`.
 - **A read finds the rest**: a new version upstream, a file a remote stored, a member that was deleted. It brings the remote members'
-  `versions` up to date and compares the build's fingerprint (the repository's, each nested one's and each member's settings and rules, the
+  `versions` up to date and compares the build's fingerprint (the repository's, each nested one's and each member's `serving_version` and rules, the
   format's claims, each member's listed files, stored `versions` and held files) with the members' state. Where they differ it asks for
   the job, which waits until `rubygems.virtual_index_interval` (default 60 s, 10 s to 1 h) has passed since the last build, and is served
   the last build meanwhile (Q-GEMS-53). A build made before a remote member had `versions` stored is not served while the member has some:
@@ -2546,7 +2547,7 @@ transaction's last stage, so a push holds the waiting job's row for its commit o
 version there stays a read's to find, and the interval keeps a busy upstream from a run per read; a read that comes while a build runs
 asks for the next one after a whole interval. The first run of a new repository reads the `versions` of a remote that stored none through
 the remote's own engine, as a background request; where the upstream does not answer, the build goes on without its gems, and the first
-read that has the file stored waits for a build with it. **Applied in the spec:** R-GEMS-020.
+read that has the file stored waits for a build with it. Which change of the settings counts: Q-REPO-45790. **Applied in the spec:** R-GEMS-020.
 
 ### Q-GEMS-19941 · A virtual's `info`, `.rz` and `.gem` come from the member the build chose
 

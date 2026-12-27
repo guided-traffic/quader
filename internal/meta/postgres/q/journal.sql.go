@@ -441,7 +441,7 @@ const journalProjectLowerRepositories = `-- name: JournalProjectLowerRepositorie
 UPDATE repositories r
    SET visibility_artifacts = CASE WHEN visibility_rank(visibility_artifacts) > visibility_rank($1::text) THEN $1::text ELSE visibility_artifacts END,
        visibility_wiki      = CASE WHEN visibility_rank(visibility_wiki) > visibility_rank($1::text) THEN $1::text ELSE visibility_wiki END,
-       config_version = config_version + 1, updated_at = now()
+       config_version = config_version + 1, serving_version = serving_version + 1, updated_at = now()
  WHERE r.project_id = $2::text::uuid
    AND (visibility_rank(visibility_artifacts) > visibility_rank($1::text) OR visibility_rank(visibility_wiki) > visibility_rank($1::text))
 RETURNING r.id, r.key, r.config_version
@@ -665,7 +665,7 @@ func (q *Queries) JournalRepositoryLockForClaims(ctx context.Context, id int64) 
 
 const journalRepositorySetConfig = `-- name: JournalRepositorySetConfig :many
 UPDATE repositories
-   SET config = $1::text::jsonb, config_version = config_version + 1, updated_at = now()
+   SET config = $1::text::jsonb, config_version = config_version + 1, serving_version = serving_version + 1, updated_at = now()
  WHERE id = $2::bigint AND lifecycle = 'active'
 RETURNING config_version
 `
@@ -703,7 +703,7 @@ UPDATE repositories
               > visibility_rank(CASE WHEN $1::text = '' THEN visibility_artifacts ELSE $1::text END)
            THEN CASE WHEN $1::text = '' THEN visibility_artifacts ELSE $1::text END
            ELSE CASE WHEN $2::text = '' THEN visibility_wiki ELSE $2::text END END,
-       config_version = config_version + 1, updated_at = now()
+       config_version = config_version + 1, serving_version = serving_version + 1, updated_at = now()
  WHERE id = $3::bigint
 RETURNING config_version
 `

@@ -81,7 +81,10 @@ type Repository struct {
 	// (R-AUTHZ-026); Name.Project is its key. Every reader fills both.
 	ProjectID string
 	// Version is config_version, the ETag source (R-REPO-011).
-	Version   int64
+	Version int64
+	// Serving is serving_version (R-REPO-011): it rises with every change that can alter what the repository serves. The fingerprint of a
+	// built index takes it, never Version.
+	Serving   int64
 	Config    []byte
 	CreatedAt time.Time
 	UpdatedAt time.Time

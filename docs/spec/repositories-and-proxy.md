@@ -95,6 +95,7 @@ ALTER TABLE repositories
   ADD COLUMN lifecycle        text NOT NULL DEFAULT 'active'
                               CHECK (lifecycle IN ('active', 'deleting')),
   ADD COLUMN config_version   bigint NOT NULL DEFAULT 1,     -- ETag, R-REPO-011; R-BAK-022
+  ADD COLUMN serving_version  bigint NOT NULL DEFAULT 1,     -- what builds read, R-REPO-011; R-BAK-022
   ADD COLUMN claims_version   bigint NOT NULL DEFAULT 1,     -- claims ETag, R-REPO-023; R-BAK-022
   ADD COLUMN created_by       uuid,                          -- principal id
   ADD COLUMN updated_by       uuid,
@@ -103,8 +104,8 @@ ALTER TABLE repositories
 ```
 
 The M1 migration adds `lifecycle`, `config_version`, `created_by`, `updated_by`, `last_activity_at` and the key
-constraint; `claims_version` comes with the migration of R-REPO-023 (Q-REPO-11). The repository's project is part of
-the base table: `project_id` is required and the key is unique within the project ([storage.md](storage.md) R-STOR-003,
+constraint; `claims_version` comes with the migration of R-REPO-023 (Q-REPO-11), `serving_version` with 00387 (Q-REPO-45790).
+The repository's project is part of the base table: `project_id` is required and the key is unique within the project ([storage.md](storage.md) R-STOR-003,
 [authorization.md](authorization.md) R-AUTHZ-026).
 
 `config` never contains secret values; they are in `repository_secrets` (R-REPO-033). References
@@ -116,7 +117,8 @@ outbound proxies) are relational tables on this page.
 can have issued ([backup-and-restore.md](backup-and-restore.md) R-BAK-022). Otherwise a client
 holding the ETag of a version written after the snapshot could pass `If-Match` against different
 content after the restore, and a claims `PUT` could replace a claim set, `global` claims
-included, that its author never saw (R-REPO-023).
+included, that its author never saw (R-REPO-023). `serving_version` is registered too: no client sees it, but a stored build
+names the value it was made from, and after a restore no build of the old installation may pass for one of the restored state.
 
 Acceptance criteria:
 
@@ -677,6 +679,13 @@ Priority: **MVP** · Covers: REPO-054, RMT-002, API-054
   the repository and the rows the format read from them (Q-REPO-720). The next request reads the upstream anew; while it fails, nothing
   checked with the old value is served, also not stale. Cached artifacts are kept. Debian's, RPM's and apk's keys need no drop: each
   stored index is checked again with the keys in force (Q-REPO-721).
+- **Two counters** (Q-REPO-45790). Every stored change raises `config_version`, the `ETag`. Every one but a change of only
+  `description` and `adminNotes` also raises `serving_version`: it can alter what the repository serves. The built index of a
+  virtual repository, and of a remote with rules, is made from the `serving_version` of the repositories it reads, and an update
+  that leaves it MUST NOT enqueue a build ([formats/rubygems.md](formats/rubygems.md) R-GEMS-020,
+  [formats/debian.md](formats/debian.md) R-DEB-026, [formats/rpm.md](formats/rpm.md) R-RPM-021,
+  [formats/conda.md](formats/conda.md) R-CONDA-018). A member of the document counts as one that alters what is served unless it
+  is proven not to.
 - `PUT` never creates a repository; a missing key answers 404.
 - A repository of the project `upstream` takes a merge patch of the members an administrator sets (R-REPO-069) and answers 422
   with the reason `managed` at every other member it changes; its `PUT` answers 409 `managed_by_product`.
@@ -692,6 +701,9 @@ Acceptance criteria:
   `ETag`; the same call with `-H 'If-Match: *'` returns 200.
 - After a change of `remote.url`, the next `npm view lodash` through the repository causes an
   upstream request although the cached document was fresh.
+- A change of a repository's description or notes gives a new `ETag` and starts no build of a virtual repository above it; a change of
+  its patterns starts one (unit `TestR_REPO_011_OnlyTheDescriptionAndTheNotesChangeNothingServed`,
+  `TestR_REPO_011_EveryStatementThatRaisesTheVersionRaisesTheServingVersion`; integration `debvirtual`, `rpmvirtual`, `rubygemsvirtual`).
 - After a change of a Hex remote's keys, its stored packages, `names` and key lists are gone, and a request while the upstream fails
   answers `502` (integration `hexremote`).
 
@@ -17067,6 +17079,33 @@ requests are not paced by it, and neither are the download queue and the metadat
 [request.go](../../internal/mirror/request.go), `lowQuota` of [throttle.go](../../internal/mirror/throttle.go). Tested by
 `TestR_REPO_054_…` of [quota_test.go](../../internal/mirror/quota_test.go) (unit, a fixed clock) and integration `mirror`
 (`throttle_test.go`).
+
+### Q-REPO-45790 · A second counter says which changes of a repository a built index must follow
+
+Status: **Decided by the development agent on 2026-12-27** (package SRF-GEMSBUILDTRIGGER-1) — selected from the options below; it
+stands until the owner objects. **Built:** `repositories.serving_version`
+([00387](../../internal/meta/postgres/migrations/00387_repository_serving_version.sql)), `changesServing` and `ServingChanged` of
+[serving.go](../../internal/repository/serving.go), the fingerprints and hooks of the four builds
+([virtual_state.go](../../internal/app/virtual_state.go), [rubygems/build.go](../../internal/formats/rubygems/build.go),
+[conda/build.go](../../internal/formats/conda/build.go)). Tests: `TestR_REPO_011_OnlyTheDescriptionAndTheNotesChangeNothingServed`,
+`TestR_GEMS_020_ABuildFollowsWhatTheRepositoriesServe`, `TestR_CONDA_018_ARequestAsksForABuildOnceWhatIsServedChanged`,
+`TestR_DEB_026_R_RPM_021_AVirtualsStateFollowsWhatIsServed`; integration `TestR_*_OnlyAChangeOfWhatIsServedStartsABuild`.
+
+Context: the builds compared `config_version`, which every stored change raises, so an edited description built every index above the
+repository again with the result it had.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A second counter that every change but one of the description and the notes raises (chosen) | One rule for every format; a new setting counts until it is proven inert | A column, and every statement that raises the one raises the other (a test holds it) |
+| (b) A digest of the configuration in each fingerprint | No column | Every read of a virtual repository renders its members' documents to compare them |
+| (c) Each format lists the settings its build reads | The fewest builds | A setting missing from one list leaves a stale index, and nothing shows it |
+| (d) Only the hooks compare the change | The least to build | The fingerprint still differs, so the next read or refresh starts the build |
+
+**Choice:** (a). The list names what is inert and may grow by a member proven so; it never becomes a list of what matters. Visibility,
+hidden existence and the scanners' settings keep raising the counter. A remote that goes online builds at once on purpose: that build
+fetches the index it does not have yet. What is rendered at a request stays keyed by `config_version`.
+
+**Applied in the spec:** R-REPO-011, R-GEMS-020, R-DEB-026, R-RPM-021, R-CONDA-018, R-BAK-022.
 
 ## What this does not cover
 

@@ -708,7 +708,7 @@ func (q *Queries) ListRepositoryClaims(ctx context.Context, arg ListRepositoryCl
 }
 
 const lockRepositoryForClaims = `-- name: LockRepositoryForClaims :many
-SELECT r.id, r.key, r.format, r.class, r.config, r.created_at, r.updated_at, r.lifecycle, r.config_version, r.created_by, r.updated_by, r.last_activity_at, r.claims_version, r.project_id, r.visibility_artifacts, r.visibility_wiki, r.delivery_rules_revision
+SELECT r.id, r.key, r.format, r.class, r.config, r.created_at, r.updated_at, r.lifecycle, r.config_version, r.created_by, r.updated_by, r.last_activity_at, r.claims_version, r.project_id, r.visibility_artifacts, r.visibility_wiki, r.delivery_rules_revision, r.serving_version
   FROM repositories r
   JOIN project p ON p.id = r.project_id
  WHERE p.key = $1::text AND r.key = $2::text
@@ -751,6 +751,7 @@ func (q *Queries) LockRepositoryForClaims(ctx context.Context, arg LockRepositor
 			&i.VisibilityArtifacts,
 			&i.VisibilityWiki,
 			&i.DeliveryRulesRevision,
+			&i.ServingVersion,
 		); err != nil {
 			return nil, err
 		}

@@ -69,12 +69,14 @@ RETURNING *;
 
 -- name: UpdateRepositoryConfig :many
 -- The write of R-REPO-011. The caller holds the row lock and has compared the
--- version already; the version in the WHERE clause is the second guard.
+-- version already; the version in the WHERE clause is the second guard. serves says
+-- that the change can alter what the repository serves (repository.changesServing).
 UPDATE repositories
    SET config = sqlc.arg(config)::text::jsonb,
        visibility_artifacts = sqlc.arg(visibility_artifacts)::text,
        visibility_wiki = sqlc.arg(visibility_wiki)::text,
        config_version = config_version + 1,
+       serving_version = serving_version + CASE WHEN sqlc.arg(serves)::boolean THEN 1 ELSE 0 END,
        updated_at = now(),
        updated_by = NULLIF(sqlc.arg(actor)::text, '')::uuid
  WHERE id = sqlc.arg(id)::bigint AND config_version = sqlc.arg(version)::bigint AND lifecycle = 'active'
@@ -86,6 +88,7 @@ RETURNING *;
 UPDATE repositories
    SET lifecycle = 'deleting',
        config_version = config_version + 1,
+       serving_version = serving_version + 1,
        updated_at = now(),
        updated_by = NULLIF(sqlc.arg(actor)::text, '')::uuid
  WHERE id = sqlc.arg(id)::bigint AND lifecycle = 'active'

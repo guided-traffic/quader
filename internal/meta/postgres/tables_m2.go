@@ -50,4 +50,7 @@ func init() {
 	// repositories.claims_version is the ETag of the claims resource (R-REPO-023):
 	// a restore raises it by 2^32 like every client-held revision (R-BAK-022).
 	meta.RegisterRevisionColumn("repositories", "claims_version")
+	// repositories.serving_version names the state of a stored index build (00387, R-REPO-011): a restore raises it, so that no build
+	// made before it is taken for current.
+	meta.RegisterRevisionColumn("repositories", "serving_version")
 }

@@ -3,6 +3,7 @@ package rubygems
 import (
 	"context"
 	"errors"
+	"io"
 	"maps"
 	"strings"
 	"testing"
@@ -354,7 +355,7 @@ func TestR_GEMS_019_ABuildKeepsTheMemberOfEachName(t *testing.T) {
 	}
 	check("the first build", fx.run(), map[string]int64{"acme": blID, "both": blID, "rack": brID})
 	fx.away["both"] = blID
-	fx.repo.Version++
+	fx.repo.Serving++
 	before := fx.file(fx.t.builds[bvID], rows.BuildVersions)
 	b := fx.run()
 	check("the same lines from another member", b, map[string]int64{"acme": blID, "both": brID, "rack": brID})
@@ -362,16 +363,63 @@ func TestR_GEMS_019_ABuildKeepsTheMemberOfEachName(t *testing.T) {
 		t.Error("versions changed although no served line did")
 	}
 	fx.away["acme"] = blID
-	fx.repo.Version++
+	fx.repo.Serving++
 	check("a name no member serves", fx.run(), map[string]int64{"both": brID, "rack": brID})
 	check("a reindex", fx.runAs(true), map[string]int64{"both": brID, "rack": brID})
 }
 
-// TestR_GEMS_020_AChangeOfANestedVirtualIsAnotherState: the version of a nested virtual repository is part of the state a build is made
+// TestR_GEMS_020_AChangeOfANestedVirtualIsAnotherState: the serving version of a nested virtual repository is part of the state a build is made
 // from, since its patterns and pin rules decide which member a name comes from.
 func TestR_GEMS_020_AChangeOfANestedVirtualIsAnotherState(t *testing.T) {
 	one, _ := fingerprint(BuildRepo{Nested: []string{"9:1"}}, "", nil)
 	if two, _ := fingerprint(BuildRepo{Nested: []string{"9:2"}}, "", nil); one == two {
 		t.Error("the state is the same after a change of the nested repository")
+	}
+}
+
+// openedBlobs counts the blobs a run opens: a member's stored versions among them.
+type openedBlobs struct {
+	*twin
+	n int
+}
+
+func (o *openedBlobs) OpenBlob(ctx context.Context, b rows.Blob, off, n int64) (io.ReadCloser, error) {
+	o.n++
+	return o.twin.OpenBlob(ctx, b, off, n)
+}
+
+// TestR_GEMS_020_ABuildFollowsWhatTheRepositoriesServe: a change that left the serving version of the virtual repository, of a nested one
+// and of its members (a description's, R-REPO-011) leaves the build current: the run opens nothing and stores nothing. A change that raised a
+// member's or the virtual repository's builds. Unit, over the twin; milliseconds.
+func TestR_GEMS_020_ABuildFollowsWhatTheRepositoriesServe(t *testing.T) {
+	fx := newBuildFixture(t, nil)
+	fx.publish("acme", "1.0.0")
+	fx.upstream(upHeader + "rack 3.0.0 " + upMD5 + "\n")
+	first := fx.run()
+	st := &openedBlobs{twin: fx.t}
+	run := func() rows.Build {
+		t.Helper()
+		st.n, fx.now = 0, fx.now.Add(time.Hour)
+		if err := RunIndex(context.Background(), st, fx, bvID, false, fx.now); err != nil {
+			t.Fatal(err)
+		}
+		return fx.t.builds[bvID]
+	}
+	members := fx.repo.Members()
+	fx.repo.Version++
+	for i := range members {
+		members[i].Version++
+	}
+	if b := run(); st.n != 0 || b.Fingerprint != first.Fingerprint || !b.BuiltAt.Equal(first.BuiltAt) {
+		t.Errorf("the run after a change of the configuration version alone opened %d blobs and stored a build: %v, want neither", st.n, b.Fingerprint != first.Fingerprint)
+	}
+	last := first
+	for what, raise := range map[string]*int64{"the virtual repository's": &fx.repo.Serving, "the remote member's": &members[1].Serving} {
+		*raise++
+		b := run()
+		if st.n == 0 || b.Fingerprint == last.Fingerprint || b.Config == last.Config {
+			t.Errorf("the run after a change of %s serving version opened %d blobs and stored a build: %v", what, st.n, b.Fingerprint != last.Fingerprint)
+		}
+		last = b
 	}
 }

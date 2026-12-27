@@ -500,7 +500,7 @@ func (s hostSource) BuildRepository(_ context.Context, id int64, subdir string) 
 	if id != s.h.Ref().ID {
 		return BuildRepo{}, false, nil
 	}
-	out := BuildRepo{Ref: s.h.Ref(), Version: repo.Version, Rules: repo.Delivery(), Admitted: true}
+	out := BuildRepo{Ref: s.h.Ref(), Serving: repo.Serving, Rules: repo.Delivery(), Admitted: true}
 	if repo.Class != formats.Virtual || subdir == "" {
 		return out, true, nil
 	}
@@ -508,7 +508,7 @@ func (s hostSource) BuildRepository(_ context.Context, id int64, subdir string) 
 	for _, m := range repo.Members() {
 		id, _ := strconv.ParseInt(m.ID, 10, 64)
 		ref := formats.RepoRef{ID: id, Name: m.Name, Class: m.Class, Format: formats.ID(m.Format)}
-		out.Members = append(out.Members, BuildMember{Ref: ref, Version: m.Version, Rules: m.Delivery()})
+		out.Members = append(out.Members, BuildMember{Ref: ref, Serving: m.Serving, Rules: m.Delivery()})
 	}
 	return out, true, nil
 }

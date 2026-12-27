@@ -1678,7 +1678,7 @@ It runs every fix-up but those that repair what a backup leaves out ([Q-ARCH-154
     [architecture.md](architecture.md) R-ARCH-009);
   - `cluster_epoch.epoch` ([architecture.md](architecture.md) R-ARCH-018), which also carries the
     authorization epoch, the `authz` row ([authorization.md](authorization.md) R-AUTHZ-028);
-  - `repositories.config_version` and `repositories.claims_version`
+  - `repositories.config_version`, `repositories.serving_version` and `repositories.claims_version`
     ([repositories-and-proxy.md](repositories-and-proxy.md)), and the revision of the
     proxy-offline setting (same page);
   - `authz_policy.version` and `project.version` ([authorization.md](authorization.md)

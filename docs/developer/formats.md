@@ -1169,6 +1169,9 @@ and writes its row there.
    With the class `virtual` too, its virtual handlers call `Probed` on the same requests with the virtual request (or a member's, when they
    answered from a member's own handler); `ProbedOnSeen` says which, in `TestR_REPO_065_WhatAProbeOf<Format>IsThroughAVirtualRepository`,
    and `TestR_REPO_065_AProbeIsAProbeThroughAVirtualRepositoryToo` holds that every probe route serves the class `virtual` (Q-REPO-367).
+   Where a job builds the virtual's index, the build's fingerprint takes `Repository.Serving` of the repository, its nested ones and its
+   members, never `Version`, and the hook that enqueues it asks `repository.ServingChanged` first ([Q-REPO-45790](../spec/repositories-and-proxy.md#q-repo-45790--a-second-counter-says-which-changes-of-a-repository-a-built-index-must-follow)).
+   **Not held:** a build on `Version` gives the same index, only more often; its `BuildsOfChanges` case of [served.go](../../test/integration/testenv/served.go) shows it.
    A format with the class `remote` keeps every version its remote holds in the version lists it serves, also after the upstream dropped it
    (the stored document plus its own rows of the cached version, one statement per request, part of the validator; npm's and NuGet's
    `held.go`), and gives kit check 24 the `Held` case of its `Delivery` fixture: the upstream without `Refused`, a `Hold` that writes its

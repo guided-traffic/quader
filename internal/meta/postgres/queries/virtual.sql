@@ -239,7 +239,7 @@ DELETE FROM virtual_pin_members WHERE member_id = sqlc.arg(id)::bigint;
 -- A virtual repository whose member list changed under a detach is a changed
 -- document: its ETag moves (R-REPO-011).
 UPDATE repositories
-   SET config_version = config_version + 1, updated_at = now()
+   SET config_version = config_version + 1, serving_version = serving_version + 1, updated_at = now()
  WHERE id = ANY(sqlc.arg(ids)::bigint[]);
 
 -- name: AuthzBuildVirtualMembers :many

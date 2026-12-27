@@ -58,7 +58,7 @@ WITH due AS (
 UPDATE repositories r
    SET visibility_artifacts = CASE WHEN visibility_rank(r.visibility_artifacts) > visibility_rank(sqlc.arg(level)::text) THEN sqlc.arg(level)::text ELSE r.visibility_artifacts END,
        visibility_wiki      = CASE WHEN visibility_rank(r.visibility_wiki) > visibility_rank(sqlc.arg(level)::text) THEN sqlc.arg(level)::text ELSE r.visibility_wiki END,
-       config_version = r.config_version + 1, updated_at = now(), updated_by = NULLIF(sqlc.arg(actor)::text, '')::uuid
+       config_version = r.config_version + 1, serving_version = r.serving_version + 1, updated_at = now(), updated_by = NULLIF(sqlc.arg(actor)::text, '')::uuid
   FROM due
  WHERE r.id = due.id
 RETURNING r.id, r.key, r.config_version, due.before_artifacts, due.before_wiki, r.visibility_artifacts, r.visibility_wiki;
@@ -79,7 +79,7 @@ WITH due AS (
 UPDATE repositories r
    SET visibility_artifacts = CASE WHEN visibility_rank(r.visibility_artifacts) > visibility_rank(sqlc.arg(level)::text) THEN sqlc.arg(level)::text ELSE r.visibility_artifacts END,
        visibility_wiki      = CASE WHEN visibility_rank(r.visibility_wiki) > visibility_rank(sqlc.arg(level)::text) THEN sqlc.arg(level)::text ELSE r.visibility_wiki END,
-       config_version = r.config_version + 1
+       config_version = r.config_version + 1, serving_version = r.serving_version + 1
   FROM due
  WHERE r.id = due.id
 RETURNING r.config_version, due.before_artifacts, due.before_wiki, r.visibility_artifacts, r.visibility_wiki;

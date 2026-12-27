@@ -8149,3 +8149,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `proxy` | one subtest more of `TestProbe` | 0.06 s | none | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the check knows a format only by whether it has a package document.
+
+## 412. What the second counter of a repository adds (SRF-GEMSBUILDTRIGGER-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository`, `internal/meta/postgres`, `internal/app` | `TestR_REPO_011_OnlyTheDescriptionAndTheNotesChangeNothingServed`, `TestR_REPO_011_EveryStatementThatRaisesTheVersionRaisesTheServingVersion`, `TestR_DEB_026_R_RPM_021_AVirtualsStateFollowsWhatIsServed` | under 0.01 s each | none | none measurable |
+| Unit, `internal/formats/rubygems`, `internal/formats/conda` | `TestR_GEMS_020_ABuildFollowsWhatTheRepositoriesServe`, `TestR_CONDA_018_ARequestAsksForABuildOnceWhatIsServedChanged` | under 0.01 s and 0.3 s | a few names in memory | none measurable |
+| Integration, `debvirtual`, `rpmvirtual`, `rubygemsvirtual` | `TestR_DEB_026_OnlyAChangeOfWhatIsServedStartsABuild` and the two of its name for RPM and RubyGems: job rows of a replica that runs no job | 2.5 s each, nearly all of it the stack's start | three repositories, no package, no upstream | about 2.5 s in each area's shard |
+
+No client and no end-to-end case. With 25 formats a format whose virtual index a job builds adds one such case; the rule itself is tested
+once.

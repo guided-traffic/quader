@@ -99,6 +99,7 @@ func TestM1Migrations(t *testing.T) {
 	t.Run("R-API-012 the revision columns of the M1 tables are registered", func(t *testing.T) {
 		for _, c := range [][2]string{
 			{"repositories", "config_version"},
+			{"repositories", "serving_version"},
 			{"authz_policy", "version"},
 			{"endpoint_exposure_rule", "revision"},
 			{"user_preferences", "revision"},

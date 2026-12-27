@@ -529,7 +529,7 @@ CREATE TABLE deb_generations (              -- the published and the retained ge
 
 - A change of `architectures`, `compression`, `origin`, `label`, `suites` or `components` reaches the indexes with the next build: in a
   local repository it raises `change_seq` of every suite in its transaction (built 2026-12-25, package SRF-DEBROOTSUM-1,
-  `IndexSettingsChanged`), in a virtual one it enqueues the build, whose fingerprint holds the document's version (R-DEB-026).
+  `IndexSettingsChanged`), in a virtual one it enqueues the build, whose fingerprint holds the repository's `serving_version` (R-DEB-026).
 
 Acceptance criteria:
 
@@ -1645,7 +1645,7 @@ Priority: **P2** · Covers: PKG-DEB-023
 - **Triggers.** A local member's publication: its build's commit enqueues every virtual Debian repository that lists the member,
   with a delay that keeps `deb.virtual_index_interval` since the virtual repository's last build; a change of the members, pin
   rules or settings, and a change of a member that is a remote's keys or patterns, without delay (an earlier run time moves a
-  waiting job, Q-ARCH-384); a write of manual claims, in its transaction, for every virtual Debian repository that lists the
+  waiting job, Q-ARCH-384), but not one of only a description or notes (R-REPO-011); a write of manual claims, in its transaction, for every virtual Debian repository that lists the
   repository and for every one when a global claim changed (`repository.RegisterClaimsChangedHook`, Q-DEB-65); and the periodic task
   `deb-index-refresh` (queue `dispatch`, [architecture.md](../architecture.md) Q-ARCH-1106, every minute, `exclusive`), which enqueues a `deb-index` job for each virtual
   repository whose last check is older than its `virtual.mergedMetadataTtlSeconds`, so a change upstream reaches the virtual
@@ -1661,7 +1661,8 @@ Priority: **P2** · Covers: PKG-DEB-023
 - The build enqueues `deb-remote-parse` for every remote member index it merged whose rows are missing or older, so the shadowing
   check has rows in the virtual repository's scope (R-DEB-023).
 - A build whose inputs did not change (each member's published generation or stored release digest and `Date`, the files a remote
-  member holds that the previous generation kept listing (R-DEB-025), the settings, a digest of the claim revisions of the Debian
+  member holds that the previous generation kept listing (R-DEB-025), the `serving_version` of the repository, of each nested one and
+  of each member (R-REPO-011), a digest of the claim revisions of the Debian
   repositories, the fingerprints of the signing keys, recorded in `deb_suites.inputs`) commits only its check time (Q-DEB-65). The
   record, and a failure's `<member>`, name each member as `virtual.members` writes it (`debian`, `upstream/debian`), so no two
   members share one.

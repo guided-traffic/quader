@@ -645,7 +645,7 @@ func (s *Service) updateTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 		return Stored{}, err
 	}
 	updated, err := qs.UpdateRepositoryConfig(ctx, q.UpdateRepositoryConfigParams{
-		ID: row.ID, Version: row.ConfigVersion, Config: string(newCfg), Actor: c.principalID(),
+		ID: row.ID, Version: row.ConfigVersion, Config: string(newCfg), Actor: c.principalID(), Serves: changesServing(changes),
 		VisibilityArtifacts: nd.Visibility.Artifacts, VisibilityWiki: nd.Visibility.Wiki,
 	})
 	if err != nil {

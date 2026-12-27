@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"strconv"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
@@ -82,11 +81,7 @@ func (r debVirtualRepos) Virtual(ctx context.Context, id int64) (debdata.Virtual
 	if err != nil {
 		return debdata.VirtualRepo{}, false, err
 	}
-	fp := "v" + strconv.FormatInt(repo.Version, 10) + "|" + claims
-	// A nested virtual repository's patterns, pin rules and switch decide the merge as well (R-REPO-018).
-	for _, n := range repo.Nested() {
-		fp += "|n:" + n.Name.Key + ":" + strconv.FormatInt(n.Version, 10)
-	}
+	out.Fingerprint = virtualState(repo, route.Members) + "|claims:" + claims
 	for _, m := range route.Members {
 		vm := debdata.VirtualMember{
 			ID: m.NumericID(), Key: m.Name.Key, Name: repository.MemberRef(repo.Name.Project, m.Name), Class: string(m.Class),
@@ -97,10 +92,8 @@ func (r debVirtualRepos) Virtual(ctx context.Context, id int64) (debdata.Virtual
 			// The merge drops the rows a remote member's delivery rules refuse (R-DEB-036, Q-CUR-9).
 			vm.Delivery = m.Delivery()
 		}
-		fp += "|" + vm.Name + ":" + strconv.FormatInt(m.Version, 10)
 		out.Members = append(out.Members, vm)
 	}
-	out.Fingerprint = fp
 	return out, true, nil
 }
 
@@ -148,7 +141,8 @@ func (m debMemberIndexes) Open(ctx context.Context, repo items.RepoRef, path str
 
 // debRepositoryHook enqueues the builds a change of a repository calls for, in the transaction of the change and without delay
 // (R-DEB-026): the change of a virtual repository (its members, pin rules or settings), and the change of a member, which can change what
-// the virtual repositories that list it may merge (its patterns, its upstream keys). A virtual repository that contains the changed one
+// the virtual repositories that list it may merge (its patterns, its upstream keys); none that leaves what the repository serves
+// (repository.ServingChanged). A virtual repository that contains the changed one
 // through nested virtual repositories merges its effective members (R-REPO-018), so it is built as well. A local repository whose indexes
 // the change alters is built after deb.index_delay (R-DEB-008).
 type debRepositoryHook struct{}
@@ -165,6 +159,9 @@ func (debRepositoryHook) OnUpdated(ctx context.Context, tx meta.Tx, _ repository
 		if err := st.IndexSettingsChanged(ctx, tx, after.NumericID()); err != nil {
 			return err
 		}
+	}
+	if !repository.ServingChanged(before, after) {
+		return nil
 	}
 	ids, err := st.VirtualsOfMember(ctx, after.NumericID())
 	if err != nil {

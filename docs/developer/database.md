@@ -406,7 +406,7 @@ Rules that hold for all of them:
   deleted) and from `principal_kind_guard` (a membership, token, session, role binding or subtype row names a
   principal of the wrong kind). The API validates first and answers with the specified 4xx; `AI001` means a writer
   skipped that check.
-- **Revision columns** (R-API-012): `repositories.config_version`, `authz_policy.version`,
+- **Revision columns** (R-API-012): `repositories.config_version`, `repositories.serving_version` (no ETag, 00387), `authz_policy.version`,
   `endpoint_exposure_rule.revision`, `user_preferences.revision`. Update with
   `SET revision = revision + 1 ... WHERE key = $1 AND ($2::bigint IS NULL OR revision = $2)`.
 - **sqlc types.** `timestamptz` generates `pgtype.Timestamptz`, `uuid` `pgtype.UUID`, `inet` `*netip.Addr`, `interval`
@@ -2325,3 +2325,12 @@ Both functions are plain SQL that the planner writes into the statement; neither
 [00378_malware_model_formats](../../internal/meta/postgres/migrations/00378_malware_model_formats.sql) lets `malware_scan.model_format` hold
 `numpy` and `keras` too, the forms the model check reads since then
 ([malware-scanning.md](../spec/malware-scanning.md) R-MAL-044). Expand phase only, nothing is filled.
+
+## What a built index follows (00387)
+
+[00387_repository_serving_version](../../internal/meta/postgres/migrations/00387_repository_serving_version.sql) adds
+`repositories.serving_version`: it rises with `config_version`, except where an update changed only the description or the notes
+([Q-REPO-45790](../spec/repositories-and-proxy.md#q-repo-45790--a-second-counter-says-which-changes-of-a-repository-a-built-index-must-follow)).
+`UpdateRepositoryConfig` takes that as `serves`; every other statement that raises `config_version` raises both, which
+`TestR_REPO_011_EveryStatementThatRaisesTheVersionRaisesTheServingVersion` holds. A registered revision column (R-BAK-022). Expand phase
+only, every row starts at 1.

@@ -13,6 +13,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/qname"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // buildFixture is a virtual repository (30) over a local member (10, the Host's repository) and a remote member (20) whose stored indexes
@@ -54,9 +57,9 @@ func newBuildFixture(t *testing.T, local []condatest.Spec, remote []condatest.Sp
 	fx.src = &fakeSource{repos: map[int64]BuildRepo{
 		10: {Ref: ref(10, "local", formats.Local)},
 		30: {
-			Ref: ref(30, "all", formats.Virtual), Version: 1, Admitted: true,
+			Ref: ref(30, "all", formats.Virtual), Serving: 1, Admitted: true,
 			// The remote first in the list: the build takes the local member first all the same.
-			Members: []BuildMember{{Ref: ref(20, "remote", formats.Remote), Version: 1}, {Ref: ref(10, "local", formats.Local), Version: 1}},
+			Members: []BuildMember{{Ref: ref(20, "remote", formats.Remote), Serving: 1}, {Ref: ref(10, "local", formats.Local), Serving: 1}},
 			KeepsPackage: func(_ context.Context, m formats.RepoRef, name string) (bool, error) {
 				return m.ID == 20 && name == fx.claimed, nil
 			},
@@ -164,6 +167,41 @@ func TestR_CONDA_018_TheBuildMakesTheChoiceOfTheVirtualRepository(t *testing.T) 
 	fx.run(t, noarch, true)
 	if got, _ := fx.files(t, noarch); !slices.Contains(got, condatest.FileName(fresh)) {
 		t.Errorf("the reindex's build lists %v, without acme-fresh", got)
+	}
+}
+
+// TestR_CONDA_018_ARequestAsksForABuildOnceWhatIsServedChanged: a request of a filtered remote's classic index finds its build current
+// after a change that left the remote's serving version (a description's, repositories-and-proxy.md R-REPO-011), and asks for the next one
+// after a change that raised it. Unit, the twin, one package of under a kilobyte, milliseconds.
+func TestR_CONDA_018_ARequestAsksForABuildOnceWhatIsServedChanged(t *testing.T) {
+	fx := newBuildFixture(t, nil, []condatest.Spec{{Name: "acme-hello", Version: "1.0.0", Build: "py_0", Noarch: "python"}})
+	repo, err := repository.WithRules(repository.Repository{
+		ID: "20", Name: qname.Repo{Project: "it", Key: "remote"}, Class: formats.Remote, Format: string(ID), Lifecycle: repository.Active,
+	}, rc.AllExceptBlocked, []rules.Rule{{Kind: rc.KindPackage, Name: "acme-blocked", Effect: rc.Block}}, rules.Canon{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rq := &formats.Request{Host: fx.h, Repo: &repo}
+	fx.t.onRequest = func(id int64, subdir string) error {
+		fx.src.repos[id] = BuildRepo{Ref: rq.RepoRef(), Serving: repo.Serving, Rules: repo.Delivery()}
+		return RunIndex(context.Background(), fx.t, fx.src, id, []string{subdir}, false, 0)
+	}
+	for _, step := range []struct {
+		what   string
+		change func()
+		asked  int
+	}{
+		{"the first request", func() {}, 1},
+		{"a change of the configuration version alone", func() { repo.Version++ }, 1},
+		{"a change of the serving version", func() { repo.Serving++ }, 2},
+	} {
+		step.change()
+		if _, err := remoteBuilt(context.Background(), rq, repo.Delivery(), noarch); err != nil {
+			t.Fatalf("%s: %v", step.what, err)
+		}
+		if fx.t.requested != step.asked {
+			t.Errorf("%s: %d builds asked for so far, want %d", step.what, fx.t.requested, step.asked)
+		}
 	}
 }
 

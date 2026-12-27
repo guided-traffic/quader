@@ -52,7 +52,7 @@ func readRows(ctx context.Context, run meta.Runner, fn func(*q.Queries) ([]q.Rep
 func toRepository(r q.Repository, project string, cat *catalog.Registry) (Repository, error) {
 	out := Repository{
 		ID: strconv.FormatInt(r.ID, 10), Name: qname.Repo{Project: project, Key: r.Key}, Class: Class(r.Class), Format: r.Format,
-		HideExistence: HideInherit, Lifecycle: Lifecycle(r.Lifecycle), Version: r.ConfigVersion,
+		HideExistence: HideInherit, Lifecycle: Lifecycle(r.Lifecycle), Version: r.ConfigVersion, Serving: r.ServingVersion,
 		Visibility: Visibility{Artifacts: r.VisibilityArtifacts, Wiki: r.VisibilityWiki},
 		Config:     r.Config, CreatedAt: r.CreatedAt.Time, UpdatedAt: r.UpdatedAt.Time,
 		rid: r.ID,

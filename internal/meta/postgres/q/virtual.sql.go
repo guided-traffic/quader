@@ -732,7 +732,7 @@ func (q *Queries) RepositoryIDsByKeys(ctx context.Context, arg RepositoryIDsByKe
 
 const touchConfigVersions = `-- name: TouchConfigVersions :exec
 UPDATE repositories
-   SET config_version = config_version + 1, updated_at = now()
+   SET config_version = config_version + 1, serving_version = serving_version + 1, updated_at = now()
  WHERE id = ANY($1::bigint[])
 `
 

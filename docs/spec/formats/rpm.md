@@ -1183,10 +1183,11 @@ repository (package RPM-REINDEX): `KeepsIndex` of [index.go](../../../internal/f
   (metadata that do not read beyond single entries (Q-RPM-9710), do not hold to their checksums or pass a bound, a member's file or the merged lists, rebuilt by the member's
   next change; the log names the member, or the virtual where no member is at fault alone). `member_withheld` is a local member
   whose metadata are withheld after a restore (Q-ARCH-1534): the member's build queues this one again.
-- **Inputs.** A root records the fingerprint of what its merge read: the virtual's configuration and its members', the claims, the
+- **Inputs.** A root records the fingerprint of what its merge read: the `serving_version` of the virtual, of each nested one and of each
+  member (R-REPO-011), the claims, the
   signing keys and each member's `repomd.xml`. A build whose inputs did not change publishes nothing and records the check (Q-RPM-68), so
   the refresh does not make clients download new metadata every interval. Besides the triggers above, a change of the virtual or of a
-  member, a claim and a key change enqueue the build at once.
+  member, a claim and a key change enqueue the build at once; a change of only a description or notes enqueues none.
 - **The reindex** (R-REPO-016) of a virtual repository is this build, full: every root is merged, signed and published again whether or
   not its inputs changed, and it answers `202` with the job `rpm-index`, as a local repository's does. A remote answers `400`.
 

@@ -158,14 +158,14 @@ func bindRubyGemsHooks(s *rubygemsdata.Store) {
 
 // rubygemsRepositoryHook enqueues the builds a change of a RubyGems repository's settings calls for, in its transaction: its own, for a
 // virtual repository (its members, pin rules, patterns) and a remote (its delivery mode), and those of the virtual repositories that
-// contain it.
+// contain it; none for a change that leaves what the repository serves (repository.ServingChanged).
 type rubygemsRepositoryHook struct{}
 
 var _ repository.Hooks = rubygemsRepositoryHook{}
 
 // OnUpdated implements [repository.Hooks].
-func (rubygemsRepositoryHook) OnUpdated(ctx context.Context, tx meta.Tx, _ repository.Caller, _, after repository.Repository) error {
-	if after.Format != string(rubygemsformat.ID) {
+func (rubygemsRepositoryHook) OnUpdated(ctx context.Context, tx meta.Tx, _ repository.Caller, before, after repository.Repository) error {
+	if after.Format != string(rubygemsformat.ID) || !repository.ServingChanged(before, after) {
 		return nil
 	}
 	return rubygemsChanged(ctx, tx, after.NumericID(), after.Class != repository.Local)

@@ -2646,6 +2646,7 @@ type Repository struct {
 	VisibilityArtifacts   string
 	VisibilityWiki        string
 	DeliveryRulesRevision int64
+	ServingVersion        int64
 }
 
 type RepositoryBastion struct {

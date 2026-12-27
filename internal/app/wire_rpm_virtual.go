@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"strconv"
 	"sync"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -58,12 +57,7 @@ func (r rpmVirtualRepos) Virtual(ctx context.Context, id int64) (rpmdata.Virtual
 	}
 	out := rpmdata.VirtualRepo{
 		Ref:   items.RepoRef{ID: repo.NumericID(), Name: repo.Name, Class: string(repo.Class), Format: repo.Format},
-		Paths: rpmformat.SettingsOf(repo.Config).Paths,
-	}
-	fp := "v" + strconv.FormatInt(repo.Version, 10)
-	// A nested virtual repository's patterns, pin rules and switch decide the merge as well (R-REPO-018).
-	for _, n := range repo.Nested() {
-		fp += "|n:" + n.Name.Key + ":" + strconv.FormatInt(n.Version, 10)
+		Paths: rpmformat.SettingsOf(repo.Config).Paths, Fingerprint: virtualState(repo, route.Members),
 	}
 	for _, m := range route.Members {
 		vm := rpmdata.VirtualMember{
@@ -74,10 +68,8 @@ func (r rpmVirtualRepos) Virtual(ctx context.Context, id int64) (rpmdata.Virtual
 			// The merge leaves out the packages a remote member's delivery rules refuse (remote-curation.md R-CUR-001).
 			vm.Delivery = m.Delivery()
 		}
-		fp += "|" + vm.Name + ":" + strconv.FormatInt(m.Version, 10)
 		out.Members = append(out.Members, vm)
 	}
-	out.Fingerprint = fp
 	return out, true, nil
 }
 

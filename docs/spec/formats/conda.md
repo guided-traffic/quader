@@ -868,7 +868,7 @@ sequenceDiagram
   to its file already, so they are written without the check above and count toward neither the 2,000,000 records nor `StreamBytes`. Its
   names count toward the 500,000 (H-5082).
 - **When**: a request reads the remote members' classic indexes through their engines, then the fingerprint of the members' stored
-  states (their revisions and stored indexes, settings, rules and the format's claims). A build of the same fingerprint is served. One
+  states (their revisions and stored indexes, their `serving_version` (R-REPO-011), rules and the format's claims). A build of the same fingerprint is served. One
   of an older state is served too, and the next build is asked for, at least `conda.virtual_index_interval` after the last (default
   `60s`; 10 s to 1 h; H-4045). With no build the request asks for one and waits for it up to 50 s [I], below conda's read timeout of
   60 s [V-doc], then answers `503` with `Retry-After`; a state whose build failed answers `503` with the reason at once (H-4055).

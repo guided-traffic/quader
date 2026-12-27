@@ -41,8 +41,9 @@ import (
 // A name's served lines carry its member's MD5: a local's info MD5, a remote's upstream MD5 while the remote serves its stored info
 // unchanged, and zeroMD5 where the remote appends held lines or its rules remove lines, an MD5 no info file has (Q-GEMS-25).
 
-// buildRenderVersion is part of a build's configuration: a change of what a build writes raises it, and the next run builds every name.
-const buildRenderVersion = 5
+// buildRenderVersion is part of a build's configuration: a change of what a build writes, or of what its fingerprint takes, raises it, and
+// the next run builds every name.
+const buildRenderVersion = 6
 
 // VersionsPath is the path of the compact index's versions, the document of a remote member a build reads (BuildRepo.Fetch).
 const VersionsPath = pathVersions
@@ -68,10 +69,11 @@ type BuildSource interface {
 
 // BuildRepo is a repository a build is for, as BuildRepoOf reads it.
 type BuildRepo struct {
-	Ref     formats.RepoRef
-	Version int64
-	// Nested are the nested virtual repositories the members are reached through, each with its version: their patterns, pin rules and
-	// switches decide the routing as well (R-REPO-018).
+	Ref formats.RepoRef
+	// Serving is the repository's serving version (R-REPO-011).
+	Serving int64
+	// Nested are the nested virtual repositories the members are reached through, each with its serving version: their patterns, pin rules
+	// and switches decide the routing as well (R-REPO-018).
 	Nested []string
 	// Rules are a remote repository's delivery rules, nil for none.
 	Rules *rules.Set
@@ -88,9 +90,9 @@ type BuildRepo struct {
 // BuildRepoOf is the repository a request addresses as its build reads it; the job's source reads it the same way, from a request of
 // the repository alone. KeepsPackage and Fetch are the caller's to set.
 func BuildRepoOf(rq *formats.Request) BuildRepo {
-	b := BuildRepo{Ref: rq.RepoRef(), Version: rq.Repo.Version, Rules: rq.Repo.Delivery(), Members: buildMembers(rq)}
+	b := BuildRepo{Ref: rq.RepoRef(), Serving: rq.Repo.Serving, Rules: rq.Repo.Delivery(), Members: buildMembers(rq)}
 	for _, n := range rq.Repo.Nested() {
-		b.Nested = append(b.Nested, n.ID+":"+strconv.FormatInt(n.Version, 10))
+		b.Nested = append(b.Nested, n.ID+":"+strconv.FormatInt(n.Serving, 10))
 	}
 	return b
 }
@@ -102,8 +104,9 @@ func (b BuildRepo) serves() bool {
 
 // BuildMember is a member of a build: a virtual repository's member, or a remote with rules that is its own build's one member.
 type BuildMember struct {
-	Ref     formats.RepoRef
-	Version int64
+	Ref formats.RepoRef
+	// Serving is the member's serving version (R-REPO-011).
+	Serving int64
 	// Rules are a remote member's delivery rules, nil for none.
 	Rules *rules.Set
 }
@@ -116,7 +119,7 @@ func buildMembers(rq *formats.Request) []BuildMember {
 	r := rq.Repo
 	switch {
 	case r.Class == formats.Remote && r.Delivery() != nil:
-		return []BuildMember{{Ref: rq.RepoRef(), Version: r.Version, Rules: r.Delivery()}}
+		return []BuildMember{{Ref: rq.RepoRef(), Serving: r.Serving, Rules: r.Delivery()}}
 	case r.Class != formats.Virtual:
 		return nil
 	}
@@ -126,7 +129,7 @@ func buildMembers(rq *formats.Request) []BuildMember {
 			continue
 		}
 		ref := formats.RepoRef{ID: m.NumericID(), Name: m.Name, Class: m.Class, Format: formats.ID(m.Format)}
-		out = append(out, BuildMember{Ref: ref, Version: m.Version, Rules: m.Delivery()})
+		out = append(out, BuildMember{Ref: ref, Serving: m.Serving, Rules: m.Delivery()})
 	}
 	slices.SortStableFunc(out, func(a, b BuildMember) int {
 		switch {
@@ -173,8 +176,8 @@ func readStates(ctx context.Context, st Store, ms []BuildMember) ([]mstate, erro
 	return out, nil
 }
 
-// fingerprint names the state a build is made from: cfg the repository, its settings and rules, the claims of the format and each
-// member's id, settings and rules in the resolution order; fp cfg and each member's stored state. A build is current while fp is the same,
+// fingerprint names the state a build is made from: cfg the repository, its serving version and rules, the claims of the format and each
+// member's id, serving version and rules in the resolution order; fp cfg and each member's stored state. A build is current while fp is the same,
 // and a run reads the members whole when cfg changed.
 func fingerprint(r BuildRepo, claims string, ms []mstate) (fp, cfg string) {
 	h := sha256.New()
@@ -184,10 +187,10 @@ func fingerprint(r BuildRepo, claims string, ms []mstate) (fp, cfg string) {
 			_, _ = h.Write([]byte{0})
 		}
 	}
-	put(strconv.Itoa(buildRenderVersion), strconv.FormatInt(r.Ref.ID, 10), string(r.Ref.Class), strconv.FormatInt(r.Version, 10), claims)
+	put(strconv.Itoa(buildRenderVersion), strconv.FormatInt(r.Ref.ID, 10), string(r.Ref.Class), strconv.FormatInt(r.Serving, 10), claims)
 	put(r.Nested...)
 	for _, s := range ms {
-		put(strconv.FormatInt(s.m.Ref.ID, 10), string(s.m.Ref.Class), strconv.FormatInt(s.m.Version, 10), s.m.Rules.Fingerprint())
+		put(strconv.FormatInt(s.m.Ref.ID, 10), string(s.m.Ref.Class), strconv.FormatInt(s.m.Serving, 10), s.m.Rules.Fingerprint())
 	}
 	cfg = hex.EncodeToString(h.Sum(nil))
 	h.Reset()

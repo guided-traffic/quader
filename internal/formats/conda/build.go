@@ -31,8 +31,8 @@ import (
 // members' indexes through their engines first, so that what they stored is current; the build and the request read the same rows, and
 // one function (fingerprint) names their state.
 
-// buildRenderVersion is part of a build's fingerprint: a change of what a build writes raises it.
-const buildRenderVersion = 2
+// buildRenderVersion is part of a build's fingerprint: a change of what a build writes, or of what the fingerprint takes, raises it.
+const buildRenderVersion = 3
 
 // buildWait is how long a request without a build waits for the first one: below conda's read timeout of 60 s [V-doc].
 const buildWait = 50 * time.Second
@@ -50,8 +50,9 @@ type BuildSource interface {
 
 // BuildRepo is a repository a build is for.
 type BuildRepo struct {
-	Ref     formats.RepoRef
-	Version int64
+	Ref formats.RepoRef
+	// Serving is the repository's serving version (repositories-and-proxy.md R-REPO-011).
+	Serving int64
 	// Admitted is false when a virtual repository's own patterns refuse the subdir: it has no index of it to build.
 	Admitted bool
 	// Members are a virtual repository's members that take part in the subdir, in the resolution order (R-REPO-019 steps 1 to 3 and 5):
@@ -66,8 +67,9 @@ type BuildRepo struct {
 
 // BuildMember is a member of a virtual repository's build.
 type BuildMember struct {
-	Ref     formats.RepoRef
-	Version int64
+	Ref formats.RepoRef
+	// Serving is the member's serving version.
+	Serving int64
 	// Rules are a remote member's delivery rules, nil for none.
 	Rules *rules.Set
 }
@@ -137,9 +139,9 @@ func storedOf(docs []rows.StoredDocument, subdir string) stored {
 	return s
 }
 
-// fingerprint names the state a build of a subdir is made from: the repository, its settings and the claims of the format, and of each
-// member in the resolution order its id, settings, delivery rules and stored state. A build is current while it is the same.
-func fingerprint(ref formats.RepoRef, version int64, rs *rules.Set, claims, subdir string, ms []mstate) string {
+// fingerprint names the state a build of a subdir is made from: the repository, its serving version and the claims of the format, and of
+// each member in the resolution order its id, serving version, delivery rules and stored state. A build is current while it is the same.
+func fingerprint(ref formats.RepoRef, serving int64, rs *rules.Set, claims, subdir string, ms []mstate) string {
 	h := sha256.New()
 	put := func(ss ...string) {
 		for _, s := range ss {
@@ -148,10 +150,10 @@ func fingerprint(ref formats.RepoRef, version int64, rs *rules.Set, claims, subd
 		}
 	}
 	doc := func(d rows.StoredDocument) string { return hex.EncodeToString(d.SHA256[:]) }
-	put(strconv.Itoa(buildRenderVersion), strconv.FormatInt(ref.ID, 10), string(ref.Class), strconv.FormatInt(version, 10), rs.Fingerprint(),
+	put(strconv.Itoa(buildRenderVersion), strconv.FormatInt(ref.ID, 10), string(ref.Class), strconv.FormatInt(serving, 10), rs.Fingerprint(),
 		claims, subdir)
 	for _, s := range ms {
-		put(strconv.FormatInt(s.m.Ref.ID, 10), string(s.m.Ref.Class), strconv.FormatInt(s.m.Version, 10), s.m.Rules.Fingerprint(),
+		put(strconv.FormatInt(s.m.Ref.ID, 10), string(s.m.Ref.Class), strconv.FormatInt(s.m.Serving, 10), s.m.Rules.Fingerprint(),
 			strconv.FormatInt(s.sub.rev.Revision, 10))
 		for _, x := range []stored{s.sub, s.arch} {
 			put(doc(x.shards), doc(x.classic), strconv.FormatBool(x.zst))
@@ -217,7 +219,7 @@ func buildSubdir(ctx context.Context, st Store, r BuildRepo, subdir string, rein
 		if r.Rules == nil {
 			return nil // a remote without rules serves its stored index as it is
 		}
-		members = []BuildMember{{Ref: r.Ref, Version: r.Version, Rules: r.Rules}}
+		members = []BuildMember{{Ref: r.Ref, Serving: r.Serving, Rules: r.Rules}}
 	}
 	claims, err := st.ClaimsFingerprint(ctx)
 	if err != nil {
@@ -227,7 +229,7 @@ func buildSubdir(ctx context.Context, st Store, r BuildRepo, subdir string, rein
 	if err != nil {
 		return err
 	}
-	fp := fingerprint(r.Ref, r.Version, r.Rules, claims, subdir, states)
+	fp := fingerprint(r.Ref, r.Serving, r.Rules, claims, subdir, states)
 	old, found, err := st.Build(ctx, r.Ref.ID, subdir)
 	switch {
 	case err != nil:

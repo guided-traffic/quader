@@ -253,6 +253,7 @@ SELECT EXISTS (SELECT 1 FROM repositories WHERE project_id = sqlc.arg(project_id
 UPDATE repositories
    SET project_id = sqlc.arg(to_project_id)::text::uuid,
        config_version = config_version + 1,
+       serving_version = serving_version + 1,
        updated_at = now(),
        updated_by = NULLIF(sqlc.arg(actor)::text, '')::uuid
  WHERE id = sqlc.arg(id)::bigint AND project_id = sqlc.arg(from_project_id)::text::uuid AND lifecycle = 'active'

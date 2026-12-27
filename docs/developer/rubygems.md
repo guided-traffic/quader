@@ -134,8 +134,8 @@ A request for `versions` and for a `.gem`:
 
 A virtual repository and a remote with delivery rules serve `versions`, `names` and the three specs files from a build the job
 `rubygems-index` stores; `info/<name>`, the `.rz` and the `.gem` come from the member the build took the name from (R-GEMS-019 to
-R-GEMS-021). A change of a local member, a setting, a rule or a claim and the creation of the repository enqueue the build in their own
-transaction, without delay; a read enqueues it for what no write shows, after the interval (Q-GEMS-19940).
+R-GEMS-021). A change of a local member, a setting (not a description's, `repository.ServingChanged`), a rule or a claim and the creation
+of the repository enqueue the build in their own transaction, without delay; a read enqueues it for what no write shows, after the interval (Q-GEMS-19940).
 
 ```mermaid
 flowchart LR
@@ -171,7 +171,7 @@ The migrations [00317_rubygems_builds.sql](../../internal/meta/postgres/migratio
 | Table | Column | What it holds |
 |---|---|---|
 | `rubygems_builds` | `repo_id` | the repository the build is for, one row each |
-| | `fingerprint`, `config`, `members` | the state the build was made from; its repository's and members' settings, rules and claims, whose change reads every member whole; the members' ids |
+| | `fingerprint`, `config`, `members` | the state the build was made from; its repository's and members' `serving_version`, rules and claims, whose change reads every member whole; the members' ids |
 | | `created_at`, `cursors`, `built_at` | the `created_at` of `versions`' header, written anew on the month's first run; per remote member the header, the offset, the version entries counted up to it and the bytes before it; when it was stored |
 | | `failed_fingerprint`, `failure` | the state whose build failed and why, answered `503` at once for that state |
 | `rubygems_build_files` | `repo_id`, `file` | `versions`, `names`, the three specs files and `state`, each a blob by `blob_sha256` and `size` |

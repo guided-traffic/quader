@@ -22998,10 +22998,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-411 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+412 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 411 questions</summary>
+<summary>Q-REPO: 412 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23416,6 +23416,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-38330](spec/repositories-and-proxy.md#q-repo-38330--a-fetch-that-waits-for-its-callers-part-gives-way-to-another-caller) | A fetch that waits for its caller's part gives way to another caller | Decided by the development agent on 2026-12-27 | (a) It ends at once when another caller waits for the file, who then fetches it | — |
 | [Q-REPO-38640](spec/repositories-and-proxy.md#q-repo-38640--a-mirror-pass-leaves-the-last-tenth-of-its-upstreams-limit-to-the-clients) | A mirror pass leaves the last tenth of its upstream's limit to the clients | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-REPO-45760](spec/repositories-and-proxy.md#q-repo-45760--the-asking-of-a-configuration-change-ends-at-one-bound-and-what-is-late-is-confirmed-unchecked) | The asking of a configuration change ends at one bound, and what is late is confirmed unchecked | Decided by the development agent on 2026-12-27 (package SRF-MEMBERPROBEWAIT-1) | (a) with 10 s. | — |
+| [Q-REPO-45790](spec/repositories-and-proxy.md#q-repo-45790--a-second-counter-says-which-changes-of-a-repository-a-built-index-must-follow) | A second counter says which changes of a repository a built index must follow | Decided by the development agent on 2026-12-27 | (a) A second counter that every change but one of the description and the notes raises | — |
 
 </details>
 

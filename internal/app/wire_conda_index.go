@@ -81,7 +81,7 @@ func (s condaBuildSource) BuildRepository(ctx context.Context, id int64, subdir 
 	if repo.Format != string(condaformat.ID) {
 		return condaformat.BuildRepo{}, false, nil
 	}
-	out := condaformat.BuildRepo{Ref: condaRef(repo), Version: repo.Version, Rules: repo.Delivery()}
+	out := condaformat.BuildRepo{Ref: condaRef(repo), Serving: repo.Serving, Rules: repo.Delivery()}
 	if repo.Class != repository.Virtual || subdir == "" {
 		return out, true, nil
 	}
@@ -105,7 +105,7 @@ func (s condaBuildSource) BuildRepository(ctx context.Context, id int64, subdir 
 			continue
 		}
 		byID[m.NumericID()] = m
-		out.Members = append(out.Members, condaformat.BuildMember{Ref: condaRef(m), Version: m.Version, Rules: m.Delivery()})
+		out.Members = append(out.Members, condaformat.BuildMember{Ref: condaRef(m), Serving: m.Serving, Rules: m.Delivery()})
 	}
 	out.KeepsPackage = func(ctx context.Context, member formats.RepoRef, name string) (bool, error) {
 		m, ok := byID[member.ID]

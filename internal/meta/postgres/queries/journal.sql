@@ -49,7 +49,7 @@ SELECT r.class FROM repositories r WHERE r.id = sqlc.arg(id)::bigint;
 
 -- name: JournalRepositorySetConfig :many
 UPDATE repositories
-   SET config = sqlc.arg(config)::text::jsonb, config_version = config_version + 1, updated_at = now()
+   SET config = sqlc.arg(config)::text::jsonb, config_version = config_version + 1, serving_version = serving_version + 1, updated_at = now()
  WHERE id = sqlc.arg(id)::bigint AND lifecycle = 'active'
 RETURNING config_version;
 
@@ -63,7 +63,7 @@ UPDATE repositories
               > visibility_rank(CASE WHEN sqlc.arg(artifacts)::text = '' THEN visibility_artifacts ELSE sqlc.arg(artifacts)::text END)
            THEN CASE WHEN sqlc.arg(artifacts)::text = '' THEN visibility_artifacts ELSE sqlc.arg(artifacts)::text END
            ELSE CASE WHEN sqlc.arg(wiki)::text = '' THEN visibility_wiki ELSE sqlc.arg(wiki)::text END END,
-       config_version = config_version + 1, updated_at = now()
+       config_version = config_version + 1, serving_version = serving_version + 1, updated_at = now()
  WHERE id = sqlc.arg(id)::bigint
 RETURNING config_version;
 
@@ -83,7 +83,7 @@ UPDATE project SET visibility = sqlc.arg(level)::text, updated_at = now()
 UPDATE repositories r
    SET visibility_artifacts = CASE WHEN visibility_rank(visibility_artifacts) > visibility_rank(sqlc.arg(level)::text) THEN sqlc.arg(level)::text ELSE visibility_artifacts END,
        visibility_wiki      = CASE WHEN visibility_rank(visibility_wiki) > visibility_rank(sqlc.arg(level)::text) THEN sqlc.arg(level)::text ELSE visibility_wiki END,
-       config_version = config_version + 1, updated_at = now()
+       config_version = config_version + 1, serving_version = serving_version + 1, updated_at = now()
  WHERE r.project_id = sqlc.arg(project_id)::text::uuid
    AND (visibility_rank(visibility_artifacts) > visibility_rank(sqlc.arg(level)::text) OR visibility_rank(visibility_wiki) > visibility_rank(sqlc.arg(level)::text))
 RETURNING r.id, r.key, r.config_version;

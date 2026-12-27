@@ -58,7 +58,7 @@ func (q *Queries) DeleteRepositoryRow(ctx context.Context, id int64) (int64, err
 }
 
 const getRepositoryByID = `-- name: GetRepositoryByID :many
-SELECT id, key, format, class, config, created_at, updated_at, lifecycle, config_version, created_by, updated_by, last_activity_at, claims_version, project_id, visibility_artifacts, visibility_wiki, delivery_rules_revision
+SELECT id, key, format, class, config, created_at, updated_at, lifecycle, config_version, created_by, updated_by, last_activity_at, claims_version, project_id, visibility_artifacts, visibility_wiki, delivery_rules_revision, serving_version
   FROM repositories
  WHERE id = $1::bigint
 `
@@ -90,6 +90,7 @@ func (q *Queries) GetRepositoryByID(ctx context.Context, id int64) ([]Repository
 			&i.VisibilityArtifacts,
 			&i.VisibilityWiki,
 			&i.DeliveryRulesRevision,
+			&i.ServingVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -102,7 +103,7 @@ func (q *Queries) GetRepositoryByID(ctx context.Context, id int64) ([]Repository
 }
 
 const getRepositoryByName = `-- name: GetRepositoryByName :many
-SELECT r.id, r.key, r.format, r.class, r.config, r.created_at, r.updated_at, r.lifecycle, r.config_version, r.created_by, r.updated_by, r.last_activity_at, r.claims_version, r.project_id, r.visibility_artifacts, r.visibility_wiki, r.delivery_rules_revision
+SELECT r.id, r.key, r.format, r.class, r.config, r.created_at, r.updated_at, r.lifecycle, r.config_version, r.created_by, r.updated_by, r.last_activity_at, r.claims_version, r.project_id, r.visibility_artifacts, r.visibility_wiki, r.delivery_rules_revision, r.serving_version
   FROM repositories r
   JOIN project p ON p.id = r.project_id
  WHERE p.key = $1::text AND r.key = $2::text
@@ -141,6 +142,7 @@ func (q *Queries) GetRepositoryByName(ctx context.Context, arg GetRepositoryByNa
 			&i.VisibilityArtifacts,
 			&i.VisibilityWiki,
 			&i.DeliveryRulesRevision,
+			&i.ServingVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -158,7 +160,7 @@ VALUES ($1::text, $2::text, $3::text, $4::text::jsonb,
         $5::text::uuid, $6::text, $7::text,
         NULLIF($8::text, '')::uuid, NULLIF($8::text, '')::uuid)
 ON CONFLICT (project_id, key) DO NOTHING
-RETURNING id, key, format, class, config, created_at, updated_at, lifecycle, config_version, created_by, updated_by, last_activity_at, claims_version, project_id, visibility_artifacts, visibility_wiki, delivery_rules_revision
+RETURNING id, key, format, class, config, created_at, updated_at, lifecycle, config_version, created_by, updated_by, last_activity_at, claims_version, project_id, visibility_artifacts, visibility_wiki, delivery_rules_revision, serving_version
 `
 
 type InsertRepositoryParams struct {
@@ -212,6 +214,7 @@ func (q *Queries) InsertRepository(ctx context.Context, arg InsertRepositoryPara
 			&i.VisibilityArtifacts,
 			&i.VisibilityWiki,
 			&i.DeliveryRulesRevision,
+			&i.ServingVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -224,7 +227,7 @@ func (q *Queries) InsertRepository(ctx context.Context, arg InsertRepositoryPara
 }
 
 const listProjectRepositories = `-- name: ListProjectRepositories :many
-SELECT r.id, r.key, r.format, r.class, r.config, r.created_at, r.updated_at, r.lifecycle, r.config_version, r.created_by, r.updated_by, r.last_activity_at, r.claims_version, r.project_id, r.visibility_artifacts, r.visibility_wiki, r.delivery_rules_revision
+SELECT r.id, r.key, r.format, r.class, r.config, r.created_at, r.updated_at, r.lifecycle, r.config_version, r.created_by, r.updated_by, r.last_activity_at, r.claims_version, r.project_id, r.visibility_artifacts, r.visibility_wiki, r.delivery_rules_revision, r.serving_version
   FROM repositories r
   JOIN project p ON p.id = r.project_id
  WHERE p.key = $1::text
@@ -259,6 +262,7 @@ func (q *Queries) ListProjectRepositories(ctx context.Context, project string) (
 			&i.VisibilityArtifacts,
 			&i.VisibilityWiki,
 			&i.DeliveryRulesRevision,
+			&i.ServingVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -272,7 +276,7 @@ func (q *Queries) ListProjectRepositories(ctx context.Context, project string) (
 
 const listRepositories = `-- name: ListRepositories :many
 
-SELECT r.id, r.key, r.format, r.class, r.config, r.created_at, r.updated_at, r.lifecycle, r.config_version, r.created_by, r.updated_by, r.last_activity_at, r.claims_version, r.project_id, r.visibility_artifacts, r.visibility_wiki, r.delivery_rules_revision
+SELECT r.id, r.key, r.format, r.class, r.config, r.created_at, r.updated_at, r.lifecycle, r.config_version, r.created_by, r.updated_by, r.last_activity_at, r.claims_version, r.project_id, r.visibility_artifacts, r.visibility_wiki, r.delivery_rules_revision, r.serving_version
   FROM repositories r
   JOIN project p ON p.id = r.project_id
  ORDER BY p.key, r.key
@@ -315,6 +319,7 @@ func (q *Queries) ListRepositories(ctx context.Context) ([]Repository, error) {
 			&i.VisibilityArtifacts,
 			&i.VisibilityWiki,
 			&i.DeliveryRulesRevision,
+			&i.ServingVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -350,7 +355,7 @@ func (q *Queries) LockRepositoriesForWrite(ctx context.Context, arg LockReposito
 }
 
 const lockRepositoryByName = `-- name: LockRepositoryByName :many
-SELECT r.id, r.key, r.format, r.class, r.config, r.created_at, r.updated_at, r.lifecycle, r.config_version, r.created_by, r.updated_by, r.last_activity_at, r.claims_version, r.project_id, r.visibility_artifacts, r.visibility_wiki, r.delivery_rules_revision
+SELECT r.id, r.key, r.format, r.class, r.config, r.created_at, r.updated_at, r.lifecycle, r.config_version, r.created_by, r.updated_by, r.last_activity_at, r.claims_version, r.project_id, r.visibility_artifacts, r.visibility_wiki, r.delivery_rules_revision, r.serving_version
   FROM repositories r
   JOIN project p ON p.id = r.project_id
  WHERE p.key = $1::text AND r.key = $2::text
@@ -390,6 +395,7 @@ func (q *Queries) LockRepositoryByName(ctx context.Context, arg LockRepositoryBy
 			&i.VisibilityArtifacts,
 			&i.VisibilityWiki,
 			&i.DeliveryRulesRevision,
+			&i.ServingVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -405,10 +411,11 @@ const markRepositoryDeleting = `-- name: MarkRepositoryDeleting :many
 UPDATE repositories
    SET lifecycle = 'deleting',
        config_version = config_version + 1,
+       serving_version = serving_version + 1,
        updated_at = now(),
        updated_by = NULLIF($1::text, '')::uuid
  WHERE id = $2::bigint AND lifecycle = 'active'
-RETURNING id, key, format, class, config, created_at, updated_at, lifecycle, config_version, created_by, updated_by, last_activity_at, claims_version, project_id, visibility_artifacts, visibility_wiki, delivery_rules_revision
+RETURNING id, key, format, class, config, created_at, updated_at, lifecycle, config_version, created_by, updated_by, last_activity_at, claims_version, project_id, visibility_artifacts, visibility_wiki, delivery_rules_revision, serving_version
 `
 
 type MarkRepositoryDeletingParams struct {
@@ -445,6 +452,7 @@ func (q *Queries) MarkRepositoryDeleting(ctx context.Context, arg MarkRepository
 			&i.VisibilityArtifacts,
 			&i.VisibilityWiki,
 			&i.DeliveryRulesRevision,
+			&i.ServingVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -675,28 +683,32 @@ UPDATE repositories
        visibility_artifacts = $2::text,
        visibility_wiki = $3::text,
        config_version = config_version + 1,
+       serving_version = serving_version + CASE WHEN $4::boolean THEN 1 ELSE 0 END,
        updated_at = now(),
-       updated_by = NULLIF($4::text, '')::uuid
- WHERE id = $5::bigint AND config_version = $6::bigint AND lifecycle = 'active'
-RETURNING id, key, format, class, config, created_at, updated_at, lifecycle, config_version, created_by, updated_by, last_activity_at, claims_version, project_id, visibility_artifacts, visibility_wiki, delivery_rules_revision
+       updated_by = NULLIF($5::text, '')::uuid
+ WHERE id = $6::bigint AND config_version = $7::bigint AND lifecycle = 'active'
+RETURNING id, key, format, class, config, created_at, updated_at, lifecycle, config_version, created_by, updated_by, last_activity_at, claims_version, project_id, visibility_artifacts, visibility_wiki, delivery_rules_revision, serving_version
 `
 
 type UpdateRepositoryConfigParams struct {
 	Config              string
 	VisibilityArtifacts string
 	VisibilityWiki      string
+	Serves              bool
 	Actor               string
 	ID                  int64
 	Version             int64
 }
 
 // The write of R-REPO-011. The caller holds the row lock and has compared the
-// version already; the version in the WHERE clause is the second guard.
+// version already; the version in the WHERE clause is the second guard. serves says
+// that the change can alter what the repository serves (repository.changesServing).
 func (q *Queries) UpdateRepositoryConfig(ctx context.Context, arg UpdateRepositoryConfigParams) ([]Repository, error) {
 	rows, err := q.db.Query(ctx, updateRepositoryConfig,
 		arg.Config,
 		arg.VisibilityArtifacts,
 		arg.VisibilityWiki,
+		arg.Serves,
 		arg.Actor,
 		arg.ID,
 		arg.Version,
@@ -726,6 +738,7 @@ func (q *Queries) UpdateRepositoryConfig(ctx context.Context, arg UpdateReposito
 			&i.VisibilityArtifacts,
 			&i.VisibilityWiki,
 			&i.DeliveryRulesRevision,
+			&i.ServingVersion,
 		); err != nil {
 			return nil, err
 		}
