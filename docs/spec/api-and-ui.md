@@ -5863,7 +5863,7 @@ of `copy.states.spec.ts`; Go unit `TestR_UI_013_ACopyReportsEachVersionItTook` (
 `TestR_UI_013_TheFormatListSaysWhichFormatsCopyAndRename` (`internal/api/v1`); the integration `TestR_STOR_119_*` of the area `npm` reads
 the versions of the result; the renders `copy-folder`, `copy-file-move`, `copy-npm-version`, `copy-oci-image` (an image's rename under **Advanced**),
 `copy-oci-commit-tag` (an image's build named by its commit alone, its title and its line by name),
-`copy-pypi-page-stale` (a release out of a PyPI remote refused with `pypi_page_stale`, the dry run's answer given in the browser,
+`copy-pypi-page-stale` (a release out of an offline PyPI remote refused with `pypi_page_stale`, the dry run's answer given in the browser,
 **Copy** left off), `copy-npm-not-described` (a version out of an npm remote refused with `not_described_yet`: **Copy** on after the dry
 run, **Copy again** after the run, both answers given in the browser) and `copy-go-unverified` (two module versions out of a Go remote, one
 with the note, in the dry run and after the copy, whose answer is given in the browser)
@@ -16493,7 +16493,7 @@ gerade in den Downloads aus. Hier fehlt leider auch der Fortschrittsbalken."
   - the dialogs of a download's and a sync's preview: the error notice (R-UI-216) with its request ID, and under it the problem's
     `failure` (R-CUR-036) as its stages;
   - a mirror's failed packages (R-REPO-086): each with the sentence, what the pass does with it, and the same details;
-  - the copy dialog's refused version or file, whose source remote could not fetch what the copy needs: what the copy lacks, the sentence, and
+  - the copy dialog's refused version or file, whose source remote could not fetch or renew what the copy needs: what the copy lacks, the sentence, and
     whether copying again can help; under **Technical details** the cause's code, whose failure it was, the upstream's status and the trace
     ID with a copy action. It shows no stages ([Q-STOR-21860](storage.md#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id)).
 
@@ -46363,12 +46363,12 @@ flowchart LR
 | Option | For | Against |
 |---|---|---|
 | (a) A list of codes the same run passes in a moment, `not_described_yet` alone: **Copy** stays after the dry run, and the run offers **Copy again** with its choices kept (chosen) | The act a plain user needs, where the sentence says to repeat it; one rule in the model, as the notice's Retry is one rule | A list beside the code list to keep |
-| (b) Every refusal whose code is no refusal as asked (by its kind's status) | No list | `exists` and `npm_version_exists` are 409 too and repeat; `pypi_page_stale` waits for an upstream, not a moment |
+| (b) Every refusal whose code is no refusal as asked (by its kind's status) | No list | `exists`, `npm_version_exists` and `pypi_page_stale` are 409 too and do not pass in a moment |
 | (c) The sentence alone; the user closes and opens the dialog again | Nothing to build | The dialog says "try again" and offers nothing to try with |
 
 **Choice:** (a). While **Copy again** runs, its button is busy and the choices stay as they were; a run that passes closes the dialog as
-a first run does, and one that refuses again shows its report with the button. A refusal that waits for an upstream or a person
-(`pypi_page_stale`, `go_not_cached`) stays out of the list. **Applied in the spec:** R-UI-013.
+a first run does, and one that refuses again shows its report with the button. A refusal over a failed request to the upstream
+(`pypi_page_stale`) or one that waits for a person (`go_not_cached`) stays out of the list. **Applied in the spec:** R-UI-013.
 
 ### Q-UI-2412 · A filter chip's name is never cut, and the renders find a control's words cut by an ellipsis
 
@@ -46422,8 +46422,8 @@ said to try again in a moment and the dialog offered **Copy again**. Red says so
 | (c) **not yet** in the warning's tone with `warning` | The user has an act to do | The warning means "needs attention" (Q-UI-1628); the act is offered by the button and passes by itself |
 | (d) A badge with `autorenew` | Q-UI-1628's sign of work that ends by itself | A pill in one line where the other outcomes are words; the work is not followed in the dialog, the user copies again |
 
-**Choice:** (a). The same holds in the dry run and after the copy, of a copy and of a move; a refusal that waits for an upstream or a
-person (`pypi_page_stale`) stays **refused**. **Applied in the spec:** R-UI-013.
+**Choice:** (a). The same holds in the dry run and after the copy, of a copy and of a move; any other refusal
+(`pypi_page_stale`) stays **refused**. **Applied in the spec:** R-UI-013.
 
 ### Q-UI-2417 · A panel hung below its button is as tall as the shown tab
 

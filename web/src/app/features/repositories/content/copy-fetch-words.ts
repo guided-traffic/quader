@@ -64,8 +64,11 @@ function followSentence(f: CopyFetchFailure): string {
     : $localize`:@@copy.fetch.again:Copy it again later.`;
 }
 
-/** Why the fetch failed, and whether copying again can help. */
-export function fetchFailureText(f: CopyFetchFailure): string {
-  const why = ownSentence(f) ?? plainText(failureSentence({ ...f, address: null, target: null, retryAfter: f.retryAfter ?? null }));
+/** Why the fetch failed, and whether copying again can help; `stored` where the source holds a copy that is out of date. */
+export function fetchFailureText(f: CopyFetchFailure, stored = false): string {
+  const why =
+    stored && f.code === 'not_cached_offline'
+      ? $localize`:@@copy.fetch.offline-stored:The source is offline, so Quader sent no request.`
+      : (ownSentence(f) ?? plainText(failureSentence({ ...f, address: null, target: null, retryAfter: f.retryAfter ?? null })));
   return [why, followSentence(f)].filter((s) => s !== '').join(' ');
 }

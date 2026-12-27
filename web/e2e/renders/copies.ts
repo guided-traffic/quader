@@ -111,16 +111,24 @@ export async function* commitTagCopy(page: Page): AsyncGenerator<string> {
 }
 
 /**
- * A release copied out of the PyPI remote while its page is past its period and the upstream does not answer (formats/pypi.md Q-PYPI-64),
- * as a power user meets it: the version's Copy to… into the platform team's local repository, and the dry run's report, which refuses the
- * version with `pypi_page_stale` and says why in the reader's language. The seed's remote renews its page from an upstream that answers,
- * so the dry run's answer is the server's own with the version refused as the copy refuses it then: each distribution file with the code
- * and the server's sentence, nothing linked (`staleClosure` of internal/formats/pypi/copy.go).
+ * A release copied out of the PyPI remote while its page is past its period and the remote is offline (formats/pypi.md Q-PYPI-64,
+ * Q-PYPI-7170), as a power user meets it: the version's Copy to… into the platform team's local repository, and the dry run's report, which
+ * refuses the version with `pypi_page_stale` and says why in the reader's language. The seed's remote renews its page from an upstream that
+ * answers, so the dry run's answer is the server's own with the version refused as the copy refuses it then: each distribution file with
+ * the code, the server's sentence and the failure, nothing linked (`staleClosure` of internal/formats/pypi/copy.go).
  */
 export async function* pypiStaleCopy(page: Page): AsyncGenerator<string> {
   const text =
-    `The upstream did not renew the remote's page of ${pypiProject.name}, which is past its period, so whether it yanked ` +
-    `${pypiProject.version} since is not known; copy it again once the upstream answers.`;
+    `The remote's stored page of ${pypiProject.name} is past its period and could not be renewed, so whether ${pypiProject.version} was ` +
+    `yanked since is not known. ${mainProject}/${pypiRepos.cache} is offline. No request was sent. Copying it again ends the same until that is changed.`;
+  const fetch: Schema<'CopyFetchFailure'> = {
+    class: 'circuit_open',
+    side: 'quader',
+    step: 'request',
+    code: 'not_cached_offline',
+    retry: { decision: 'none', reason: 'repeats', at: null },
+    trace: '7c1e0f5a92b84d36a1f4e8027bd95c63',
+  };
   // A version is copied through its own operation (R-STOR-119), which answers as the copy of content does.
   const copy = `**/api/v1/projects/*/repositories/${pypiRepos.cache}/packages/${pypiProject.name}/versions/${pypiProject.version}/copy`;
   await page.route(copy, (r) =>
@@ -137,6 +145,7 @@ export async function* pypiStaleCopy(page: Page): AsyncGenerator<string> {
             outcome: 'refused' as const,
             code: 'pypi_page_stale' as const,
             text,
+            fetch,
           })),
           messages: [
             {
@@ -144,6 +153,7 @@ export async function* pypiStaleCopy(page: Page): AsyncGenerator<string> {
               path: `packages/${pypiProject.name}/acme_client-${pypiProject.version}.tar.gz`,
               code: 'pypi_page_stale',
               text,
+              fetch,
             },
           ],
         })),

@@ -15569,9 +15569,9 @@ export interface components {
             fetch?: components["schemas"]["CopyFetchFailure"];
         };
         /**
-         * @description Why a copy or a move could not fetch a file of the version through its source remote (storage.md R-STOR-019): the members of a
-         *     remote download's failure every reader of the repository gets, under their names (remote-curation.md R-CUR-036); a member with
-         *     nothing to say is absent. Whose the failure is (`side`), the cause's own `code` beside the refusal's, and whether copying again
+         * @description Why a copy or a move could not fetch a file of the version, or renew a page it reads, through its source remote (storage.md
+         *     R-STOR-019): the members of a remote download's failure every reader of the repository gets, under their names (remote-curation.md
+         *     R-CUR-036); a member with nothing to say is absent. Whose the failure is (`side`), the cause's own `code` beside the refusal's, and whether copying again
          *     can end otherwise (`retry.reason`: `may_pass`, with `retryAfter` where a time is known, or `repeats`). Nothing repeats a failed
          *     fetch by itself, neither the request nor its job: `retry.decision` is `none` and `retry.at` null. It holds no address, host,
          *     header or excerpt of the upstream; the message's `text` is its sentence.

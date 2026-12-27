@@ -7343,7 +7343,7 @@ export const screens: readonly Screen[] = [
     only: narrowAndWide,
     states: overlays('dialog', 'report'),
   },
-  // A release copied out of the PyPI remote whose page the upstream did not renew (formats/pypi.md Q-PYPI-64, copies.ts): the dry run's
+  // A release copied out of the PyPI remote, offline, whose page is past its period (formats/pypi.md Q-PYPI-64, copies.ts): the dry run's
   // report refuses it with pypi_page_stale, at every width and in both schemes.
   { id: 'copy-pypi-page-stale', path: ver(P, pypiProject, pypiProject.version), kinds: ['power'], walk: pypiStaleCopy, de: true },
   // A version copied out of the npm remote before the remote has read it (formats/npm.md Q-NPM-133, Q-UI-2414, copies.ts): the dry run's

@@ -117,6 +117,7 @@ func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time)
 	// Step 6: offline.
 	if e.offline(rem) {
 		if found {
+			AttemptLogOf(ctx).unrenewed(offlineStale(rem))
 			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
 			return e.storedDocument(rq, restoredAt, en, servedStale()), nil
 		}
@@ -129,6 +130,7 @@ func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time)
 	}
 	if open {
 		if found && e.mayServeStale(rem, en) {
+			AttemptLogOf(ctx).unrenewed(circuitStale(retry))
 			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
 			return e.storedDocument(rq, restoredAt, en, servedStale()), nil
 		}
@@ -291,6 +293,7 @@ func (e *Engine) metadataAnswer(ctx context.Context, rq Request, st *reqState, h
 		return held.doc(CacheStatus{Hit: true, Stale: true, Detail: detailStalePace, Collapsed: st.collapsed}), nil
 	case isOfflineCut(res.err) && held.found:
 		// The global offline switch cut the refresh: the stored copy answers, as it answers every request after the switch (step 6).
+		AttemptLogOf(ctx).unrenewed(offlineStale(rem))
 		e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
 		return held.doc(servedStale()), nil
 	case errors.Is(res.err, errs.ErrUpstreamMoved):
@@ -299,6 +302,7 @@ func (e *Engine) metadataAnswer(ctx context.Context, rq Request, st *reqState, h
 		return nil, withStatus(res.err, failedStatus(res.err, res.status))
 	case res.err != nil:
 		if held.found && e.mayServeStale(rem, held.en) {
+			AttemptLogOf(ctx).unrenewed(res.err)
 			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
 			if _, remembered := heldRefusalOf(res.err); remembered {
 				return held.doc(servedStale()), nil
@@ -663,6 +667,8 @@ func (f *fetcher) fillDocument(ctx context.Context, resp *http.Response, sp *ite
 	_, err = e.o.Blobs.Commit(ctx, sp, f.fillLink(resp, sp, prepared, fetchedUs, &out))
 	if err != nil {
 		if ee, ok := errs.As(err); ok && ee.Code == errs.CodeObjectStoreUnavail {
+			AttemptLogOf(ctx).unrenewed(errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail,
+				rem.Repo.Name.String()+" fetched the document, and it could not be stored.", errs.WithCause(err)))
 			return f.unstoredDocument(sp, resp)
 		}
 		return flightResult{err: err}

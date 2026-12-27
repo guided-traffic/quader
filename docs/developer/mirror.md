@@ -543,6 +543,8 @@ remote repository and is no pass: the Debian remote's index parse job (R-DEB-023
 - **What it keeps of a pass.** The egress and address policy, the redirect rules and the credential (the engine's `Get` and the client path of the gate), the background request
   with its slot and pre-emption, `flight_role mirror` and the populate event of the system. The job's id reaches the upstream log record when the caller puts it in the context with
   `formathost.WithJobID`. The ceiling is `proxy.BackgroundShare` of the repository's `maxConcurrentFetches` and `mirror.concurrency` at the time of the call.
+- **`Renew`** ([copy_renew.go](../../internal/formathost/copy_renew.go)) is `Document` for a copy, which has no use for a stored page past its
+  period: it returns why the document was not renewed (Q-PYPI-7170). A caller asserts it, as `StoredDocument` and `DetectedDocument`.
 - **What it leaves.** No pass, no fence, no `mirror_state` row, no event. `ReportStored` finds no tally in the context, so what `Artifact` stores is counted by no pass. A document is
   current only if it was validated after the upstream was created, as in a pass (`since`), so a run revalidates a stored document once.
 - **The window.** Every call goes through a `mirror.Window` of the run ([window.go](../../internal/mirror/window.go), Q-REPO-305, Q-ARCH-430): the pass's throttle

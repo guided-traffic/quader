@@ -569,6 +569,7 @@ func (f *fetcher) sendOnce(ctx context.Context, req *http.Request) (resp *http.R
 			rctx = outbound.WithRedirectsWithinOrigin(rctx)
 		}
 		start := time.Now()
+		AttemptLogOf(ctx).sending()
 		resp, err = f.cl.HTTP().Do(req.Clone(rctx))
 		if err == nil {
 			f.e.m.request(rem.Repo.Name.String(), resp.StatusCode)

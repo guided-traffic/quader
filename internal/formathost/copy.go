@@ -52,7 +52,7 @@ func (h *Hooks) VersionClosure(ctx context.Context, repo items.RepoRef, v items.
 	}
 	out := make([]items.ClosurePath, len(got))
 	for i, c := range got {
-		out[i] = items.ClosurePath{Source: c.Source, Target: c.Target, Refusal: c.Refusal}
+		out[i] = closurePath(c)
 	}
 	return out, true, nil
 }

@@ -163,10 +163,11 @@ type CopyVersionKey struct {
 
 // ClosurePath is one item of a version's closure: the source path and its target path. A source path may stand more than once with
 // other targets. Refusal is the format's refusal of an item the source cannot give (formats.ClosureItem.Refusal): the unit is reported
-// refused, per item, and not copied.
+// refused, per item, and not copied; Fetch is the failed request behind the refusal, nil for a refusal without one.
 type ClosurePath struct {
 	Source, Target string
 	Refusal        error
+	Fetch          *CopyFetchFailure
 }
 
 // CopyHooks is an optional interface of [Hooks]: the format side of a copy. VersionClosure names the closure of a version when the
@@ -605,7 +606,7 @@ func refusedClosure(closure []ClosurePath) []CopyMessage {
 		if first == "" {
 			first, code = c.Source, cd
 		}
-		msgs = append(msgs, CopyMessage{Level: "error", Path: c.Source, Code: cd, Text: text})
+		msgs = append(msgs, CopyMessage{Level: "error", Path: c.Source, Code: cd, Text: text, Fetch: c.Fetch})
 	}
 	if len(msgs) == 0 {
 		return nil

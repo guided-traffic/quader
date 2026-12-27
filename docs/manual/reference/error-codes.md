@@ -247,7 +247,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>158 codes</summary>
+<summary>159 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -365,6 +365,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `pub_version_exists` | **Pub version exists.** This version of the package is published with other bytes, is in the trash, or was deleted within 90 days with other bytes; or it equals a published version in pub's order (1.0.0-01 and 1.0.0-1). A published version never changes, since every pubspec.lock that uses it holds its SHA-256: publish a new version. |
 | `public_not_allowed` | **Public level not allowed.** The default endpoint admits no request without a credential (endpoints.default.auth.anonymous is false), so no visibility level can be set to public. |
 | `pypi_file_exists` | **PyPI file exists.** A file of this name is stored, or was stored and deleted, with other bytes. A file never changes: publish a new version, or a new build number of a wheel, to replace it. |
+| `pypi_page_stale` | **PyPI project page stale.** The release is copied out of a remote repository whose stored page of the project is older than the remote's metadata period (cache.metadataTtlSeconds) and could not be renewed, so whether the upstream yanked the release since is not known, and it is not copied. The message says why the page was not renewed and whether copying again can help; its fetch says whose failure it was: the upstream's, the connection's or Quader's own, such as a remote that is offline. |
 | `reindex_running` | **Reindex running.** A rebuild of the repository's derived metadata is queued or running; the detail names the job. |
 | `repository_enabled` | **Repository enabled.** The cache of a remote repository is deleted only while the repository is disabled, a well-known registry while it is switched off: a repository that serves fetches what a client asks for again. Disable it first. |
 | `repository_in_use` | **Repository in use.** An object of the project still references the repository: a virtual repository's members, pin rules or deployment target, a project policy, or a CI mapping. Remove the references, then move it. |
@@ -643,7 +644,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 502 Bad Gateway
 
 <details>
-<summary>45 codes</summary>
+<summary>44 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -666,7 +667,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `insecure_redirect` | **Insecure redirect.** The upstream sent a request from https to http, by a redirect or by a URL in its metadata, which Quader refuses. |
 | `npm_invalid_upstream_document` | **Invalid npm upstream document.** The upstream package document failed validation and was not stored. |
 | `nuget_invalid_upstream_document` | **Invalid NuGet upstream document.** The upstream answered a NuGet metadata request (version list, registration index or page) with a document that is not what the request promises. The previous copy, if any, is kept and served. |
-| `pypi_page_stale` | **PyPI project page stale.** The release is copied out of a remote repository whose stored page of the project is older than the remote's metadata period (cache.metadataTtlSeconds), and the upstream did not renew it: it did not answer in time, answered with an error, or the remote is offline. Whether the upstream yanked the release since is not known, so it is not copied: copy it again once the upstream answers. |
 | `rpm_upstream_signature_invalid` | **Upstream metadata not signed.** No key of rpm.upstreamKeys of the remote repository verifies the root's repomd.xml with its repomd.xml.asc, and no pair a key verified is stored for the root. Nothing was stored. Add the upstream's key to rpm.upstreamKeys if it signs with a new one; the detail names the key its signature names. |
 | `shrink_refused` | **Advisory data would shrink too much.** A full sync would delete more than max\_shrink of the stored records; the previous data stays in force. A manual run with acceptShrink overrides it once. |
 | `source_network_unavailable` | **Source network unavailable.** This replica has no interface address inside the remote repository's sourceNetwork, so it does not connect to the upstream. The failure does not count toward the circuit; another replica may have such an address. |

@@ -481,6 +481,17 @@ func offlineMiss(rem Remote) error {
 		rem.Repo.Name.String()+" is offline and the item is not in its cache.")
 }
 
+// offlineStale and circuitStale are why a stored document past its period was not renewed where nothing was asked ([AttemptLog.Unrenewed]):
+// the words of offlineMiss and assumedOffline say that nothing is stored.
+func offlineStale(rem Remote) error {
+	return errs.E(errs.NotFound, errs.CodeNotCachedOffline, rem.Repo.Name.String()+" is offline.")
+}
+
+func circuitStale(retry time.Duration) error {
+	return errs.E(errs.Unavailable, errs.CodeUpstreamAssumedOffline,
+		"Quader holds the upstream as unavailable for now, after repeated failures.", errs.WithRetryAfter(max(retry, time.Second)))
+}
+
 // errOfflineCut is the cause of a fetch the global offline switch cut (Q-REPO-606): its upstream exchange ended when the switch took
 // hold, or its fill saw the switch on before it committed.
 var errOfflineCut = errors.New("proxy: the global offline switch cut the fetch")

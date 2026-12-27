@@ -783,7 +783,9 @@ job remote-download (queue downloads, one attempt, exclusive per row)
   plan's last answer, and a failure keeps both as its `exchanges` with the run's trace (R-CUR-035). A client's fetch begins its record at
   once, so its answer is the file's, and a document its `PrepareFill` refuses is its failure. An answer the engine has to cut after its first bytes ends in
   `http.ErrAbortHandler`, which says nothing: `cutBy` notes the reason just before, and `AttemptLog.Cut` gives it to a caller inside the
-  process that runs a route, a copy's fetch. `Describe(ctx, err)` reads
+  process that runs a route, a copy's fetch. A stored document past its period that is answered for want of a renewal is no error either:
+  `unrenewed` notes why where `metadata` and `metadataAnswer` decide it, and `AttemptLog.Unrenewed` gives it to a copy that needs the
+  document renewed (Q-PYPI-7170); `Sent` says whether a request went out. `Describe(ctx, err)` reads
   it: a format's unspecific code (`upstream_error`, `upstream_failed`, an error of no shape of Quader's) after a success read whole is
   `upstream_invalid` at `parse`, after any other answer the class of its status. A bound marked with `errs.WithBound` anywhere in the
   cause chain is `bound`, side `quader`, whatever code a wrapper gave it; each format marks its own bounds where it decides them

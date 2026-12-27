@@ -313,6 +313,9 @@ flowchart TD
 - **A failed fetch** is a `files.CopyFetchRefused`: [formathost/copy_fetch.go](../../internal/formathost/copy_fetch.go) joins the format's
   code and sentence (what the copy lacks), the cause's words from `proxy.Describe` and what copying again can do, and `fetchUnit` puts text and
   `items.CopyFetchFailure` on the unit's messages (Q-STOR-21860). Every other error of the seam is the operation's, never a unit's.
+  A closure that asks the upstream itself (PyPI's page) gets the same answer from `Renew` of the background upstream
+  ([formathost/copy_renew.go](../../internal/formathost/copy_renew.go), Q-PYPI-7170): a `copyAskFailed`, which the format puts under its
+  `ClosureItem.Refusal` as the cause and `closurePath` turns into the text and `items.ClosurePath.Fetch`.
 
   ```mermaid
   flowchart LR
@@ -321,6 +324,7 @@ flowchart TD
     D --> M["CopyFetchRefused:<br/>code, text, fetch"]
     K --> M
     F["CopyFetcher.CopyFetchFailed(path):<br/>code and what the copy lacks"] --> M
+    N["Renew: the engine's error, or why<br/>it answered the stored document"] --> D
     M --> U["fetchUnit: a message per file of the unit,<br/>in the request's result and the job's"]
   ```
 - A job asks the seam as a request does. In a replica of the role `worker` the seam gets the host of the area `mirror-engine`

@@ -2,6 +2,7 @@ package pypi
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"slices"
@@ -230,8 +231,8 @@ func remoteSource(t *testing.T) (src, dst *formattest.Host, ref formats.RepoRef)
 // TestR_PYPI_012_ACopyOutOfARemoteTakesTheUpstreamsYankAndCoreMetadata: a release copied out of a remote is yanked as the remote's
 // stored page lists it, with the first reason a copied file names; a page past its 600 s is renewed through the remote's upstream first,
 // a page within them is read without a request; the core metadata of a wheel the remote has not stored is fetched for the copy and
-// announced in the target. A page whose upstream lifted the yank yanks nothing; a remote whose upstream cannot be asked copies a page
-// within its period without the core metadata and refuses one past it with pypi_page_stale (Q-PYPI-61, Q-PYPI-62, Q-PYPI-64).
+// announced in the target. A page whose upstream lifted the yank yanks nothing. Where no upstream can be asked, a page within its period
+// is copied without the core metadata, and one past it fails the copy, not the release (Q-PYPI-61, Q-PYPI-62, Q-PYPI-7170).
 // Milliseconds; the in-memory twin with a fake upstream, files of a few hundred bytes.
 func TestR_PYPI_012_ACopyOutOfARemoteTakesTheUpstreamsYankAndCoreMetadata(t *testing.T) {
 	renewed := []string{"document simple/six", "artifact " + MetadataPath("six", sixWheel)}
@@ -241,7 +242,7 @@ func TestR_PYPI_012_ACopyOutOfARemoteTakesTheUpstreamsYankAndCoreMetadata(t *tes
 		age                time.Duration
 		wantYank, wantMeta any
 		wantAsked          []string
-		wantCode           string
+		wantErr            string
 	}{
 		{
 			name: "a stale page renewed, yanked upstream, core metadata fetched", yanked: true, upstream: true, age: 601 * time.Second,
@@ -253,7 +254,7 @@ func TestR_PYPI_012_ACopyOutOfARemoteTakesTheUpstreamsYankAndCoreMetadata(t *tes
 			wantYank: "broken on 3.13", wantMeta: true, wantAsked: renewed[1:],
 		},
 		{name: "no upstream: a page within its period, no core metadata", yanked: true, age: 10 * time.Second, wantYank: "broken on 3.13", wantMeta: false},
-		{name: "no upstream: a page past its period refuses", yanked: true, age: 601 * time.Second, wantCode: errs.CodePyPIPageStale},
+		{name: "no upstream: a page past its period fails the copy", yanked: true, age: 601 * time.Second, wantErr: "no upstream"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			src, dst, ref := remoteSource(t)
@@ -264,9 +265,9 @@ func TestR_PYPI_012_ACopyOutOfARemoteTakesTheUpstreamsYankAndCoreMetadata(t *tes
 				tw.upstream = up
 			}
 			err := copyFrom(t, src, ref, dst, "six", "1.17")
-			if c.wantCode != "" {
-				if e, ok := errs.As(err); !ok || e.Code != c.wantCode {
-					t.Fatalf("the copy: %v, want %s", err, c.wantCode)
+			if c.wantErr != "" {
+				if err == nil || err.Error() != c.wantErr {
+					t.Fatalf("the copy: %v, want %s", err, c.wantErr)
 				}
 				return
 			}
@@ -288,8 +289,9 @@ func TestR_PYPI_012_ACopyOutOfARemoteTakesTheUpstreamsYankAndCoreMetadata(t *tes
 // TestR_PYPI_012_ACopyOutOfARemoteWhoseUpstreamDoesNotAnswerRefusesAStalePage: an upstream that never answers, the closure's bound set
 // to 50 ms. A page stored 601 s ago, past the remote's 600 s, is asked for, not renewed, and the release is refused with
 // pypi_page_stale for each of its files, nothing copied; a page of 10 s is read as it stands and the release is copied with its yank,
-// the wheel's core metadata, asked for and not answered, not announced (Q-PYPI-64). About 150 ms; the in-memory twin, files of a few
-// hundred bytes.
+// the wheel's core metadata, asked for and not answered, not announced (Q-PYPI-64). The refusal is a conflict that says what the copy lacks
+// and blames nobody; why the page was not renewed is its cause, unchanged, and nothing more is fetched for the release (Q-PYPI-7170). About
+// 150 ms; the in-memory twin, files of a few hundred bytes.
 func TestR_PYPI_012_ACopyOutOfARemoteWhoseUpstreamDoesNotAnswerRefusesAStalePage(t *testing.T) {
 	f := New()
 	f.closureFetch = 50 * time.Millisecond
@@ -306,7 +308,7 @@ func TestR_PYPI_012_ACopyOutOfARemoteWhoseUpstreamDoesNotAnswerRefusesAStalePage
 			t.Fatalf("the closure: %+v, want the wheel and the sdist", closure)
 		}
 		for _, c := range closure {
-			if e, ok := errs.As(c.Refusal); !ok || e.Code != errs.CodePyPIPageStale || e.Kind != errs.UpstreamFailed ||
+			if e, ok := errs.As(c.Refusal); !ok || e.Code != errs.CodePyPIPageStale || e.Kind != errs.Conflict ||
 				!strings.Contains(e.Detail, "six") || !strings.Contains(e.Detail, "1.17") {
 				t.Errorf("%s: refusal %v, want pypi_page_stale naming six 1.17", c.Source, c.Refusal)
 			}
@@ -319,6 +321,43 @@ func TestR_PYPI_012_ACopyOutOfARemoteWhoseUpstreamDoesNotAnswerRefusesAStalePage
 		}
 		if n := len(dst.LiveItems("")); n != 0 {
 			t.Errorf("the target holds %d items", n)
+		}
+	})
+	for name, stored := range map[string]bool{"a page that was not renewed": true, "a page the remote does not store": false} {
+		t.Run(name, func(t *testing.T) {
+			src, _, ref := remoteSource(t)
+			tw := twinOf(src)
+			storePage(tw, src.Ref().ID, true, 601*time.Second)
+			lacks := "stored page of six is past its period"
+			if !stored {
+				clear(tw.pages)
+				lacks = "stores no page of six"
+			}
+			offline := errors.New("the remote is offline")
+			tw.upstream = &fakeUpstream{tw: tw, failed: offline}
+			closure, err := f.VersionClosure(t.Context(), src, ref, formats.CopyVersion{Package: "six", Version: "1.17", TargetPackage: "six", TargetVersion: "1.17"})
+			if err != nil || len(closure) != 2 {
+				t.Fatalf("the closure: %+v, %v", closure, err)
+			}
+			for _, c := range closure {
+				if e, ok := errs.As(c.Refusal); !ok || !strings.Contains(e.Detail, lacks) || strings.Contains(e.Detail, "upstream") || !errors.Is(c.Refusal, offline) {
+					t.Errorf("%s: refusal %v, want %q, no upstream blamed, and the cause", c.Source, c.Refusal, lacks)
+				}
+			}
+			if !slices.Equal(tw.upstream.asked, []string{"document simple/six"}) {
+				t.Errorf("the upstream was asked %q, want the page alone", tw.upstream.asked)
+			}
+		})
+	}
+	t.Run("a copy given up refuses nothing", func(t *testing.T) {
+		src, _, ref := remoteSource(t)
+		tw := twinOf(src)
+		storePage(tw, src.Ref().ID, true, 601*time.Second)
+		tw.upstream = &fakeUpstream{tw: tw, silent: true}
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Millisecond)
+		defer cancel()
+		if c, err := f.VersionClosure(ctx, src, ref, formats.CopyVersion{Package: "six", Version: "1.17", TargetPackage: "six", TargetVersion: "1.17"}); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("%+v, %v", c, err)
 		}
 	})
 	t.Run("a page of 10 s copies", func(t *testing.T) {

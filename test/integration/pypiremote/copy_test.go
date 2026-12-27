@@ -101,8 +101,9 @@ func upstreamUnyank(t *testing.T, e *tenv, eight []pypistub.File) {
 }
 
 // copyOffline: while the remote is offline, a copy out of it refuses the release whose stored page is past its 600 s with pypi_page_stale,
-// copying nothing, and copies one whose page is within them (R-PYPI-012, formats/pypi.md Q-PYPI-64). The page's period is set in the
-// database; no request reaches the stub; one release of two files of about 300 bytes, which the target holds already.
+// copying nothing and saying that the remote is offline, Quader's own doing that no wait changes, and copies one whose page is within them
+// (R-PYPI-012, formats/pypi.md Q-PYPI-64, Q-PYPI-7170). The page's period is set in the database; no request reaches the stub; one release
+// of two files of about 300 bytes, which the target holds already.
 func copyOffline(t *testing.T, e *tenv) {
 	availability := func(mode string) {
 		a := e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/py-remote", e.admin,
@@ -115,30 +116,42 @@ func copyOffline(t *testing.T, e *tenv) {
 		e.st.Exec(`UPDATE remote_cache_entries c SET expires_at = now() + interval '` + at + `'
 		             FROM repositories r WHERE r.id = c.repo_id AND r.key = 'py-remote' AND c.path = 'simple/eight'`)
 	}
-	copyEight := func() (outcome, code string, files int) {
+	type version struct {
+		Outcome, Code, Text string
+		Fetch               *struct {
+			Side, Code string
+			Retry      struct{ Reason string }
+		}
+	}
+	copyEight := func() (v version, files int) {
 		a := e.st.Do(e.r, http.MethodPost, "/api/v1/content/copy", e.admin, map[string]any{
 			"source": map[string]string{"repository": project + "/py-remote", "path": "packages/eight"},
 			"target": map[string]string{"repository": project + "/py-promoted", "path": "packages/eight"},
 		})
 		var out struct {
 			Files    int
-			Versions []struct{ Outcome, Code string }
+			Versions []version
 		}
 		if a.Status != http.StatusOK || json.Unmarshal(a.Body, &out) != nil || len(out.Versions) != 1 {
 			t.Fatalf("the copy: %d %s, want one version", a.Status, a.Body)
 		}
-		return out.Versions[0].Outcome, out.Versions[0].Code, out.Files
+		return out.Versions[0], out.Files
 	}
 	availability("offline")
 	defer availability("online")
 	before := e.stub.Counts().Total()
 	expires("-1 second")
-	if outcome, code, files := copyEight(); outcome != "refused" || code != "pypi_page_stale" || files != 0 {
-		t.Errorf("a stale page offline: %s %s, %d files, want refused with pypi_page_stale and none", outcome, code, files)
+	v, files := copyEight()
+	if v.Outcome != "refused" || v.Code != "pypi_page_stale" || files != 0 {
+		t.Errorf("a stale page offline: %+v, %d files, want refused with pypi_page_stale and none", v, files)
+	}
+	if f := v.Fetch; f == nil || f.Side != "quader" || f.Code != "not_cached_offline" || f.Retry.Reason != "repeats" ||
+		!strings.Contains(v.Text, project+"/py-remote is offline.") || strings.Contains(v.Text, "upstream") {
+		t.Errorf("a stale page offline is refused with %q and %+v, want that the remote is offline", v.Text, v.Fetch)
 	}
 	expires("10 minutes")
-	if outcome, code, _ := copyEight(); outcome == "refused" {
-		t.Errorf("a page within its period offline: refused with %s", code)
+	if v, _ := copyEight(); v.Outcome == "refused" {
+		t.Errorf("a page within its period offline: refused with %s", v.Code)
 	}
 	if n := e.stub.Counts().Total() - before; n != 0 {
 		t.Errorf("the offline remote asked the stub %d times", n)

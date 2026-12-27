@@ -179,24 +179,29 @@ func TestR_STOR_119_OnlyAFormatThatNamesAClosureRenamesAVersion(t *testing.T) {
 
 // TestR_OCI_059_AClosureItemTheSourceCannotGiveRefusesTheVersionPerItem: a format's refusal of a closure item (a remote's layer it has
 // not cached, oci_not_cached) comes back as the plan's messages, before a row is read: the refused item with its code and text, every
-// other item once as not copied with the same code, a source the closure names twice once. Microseconds, no data.
+// other item once as not copied with the same code, a source the closure names twice once. The failed request behind a refusal stands on
+// the refused item's message alone and on the version's result (R-STOR-019). Microseconds, no data.
 func TestR_OCI_059_AClosureItemTheSourceCannotGiveRefusesTheVersionPerItem(t *testing.T) {
 	notCached := errs.E(errs.Conflict, errs.CodeOCINotCached, "not cached")
+	offline := &CopyFetchFailure{Code: errs.CodeNotCachedOffline}
 	s := &Store{hooks: closureHooks{named: true, closure: []ClosurePath{
 		{Source: "app/_manifests/sha256:m", Target: "app/_tags/1.0"},
 		{Source: "app/_manifests/sha256:m", Target: "app/_manifests/sha256:m"},
-		{Source: "app/_blobs/sha256:l", Target: "app/_blobs/sha256:l", Refusal: notCached},
+		{Source: "app/_blobs/sha256:l", Target: "app/_blobs/sha256:l", Refusal: notCached, Fetch: offline},
 	}}}
 	u, msgs, err := s.versionUnit(t.Context(), RepoRef{ID: 1, Class: "remote"}, CopyVersion{Package: "app", Version: "1.0", TargetPackage: "app", TargetVersion: "1.0"}, false)
 	if err != nil || len(u.Files) != 0 {
 		t.Fatalf("a refused closure: unit %+v, err %v", u, err)
 	}
 	want := []CopyMessage{
-		{Level: "error", Path: "app/_blobs/sha256:l", Code: errs.CodeOCINotCached, Text: "not cached"},
+		{Level: "error", Path: "app/_blobs/sha256:l", Code: errs.CodeOCINotCached, Text: "not cached", Fetch: offline},
 		{Level: "error", Path: "app/_manifests/sha256:m", Code: errs.CodeOCINotCached, Text: "Not copied: app/_blobs/sha256:l of the same version was refused."},
 	}
 	if !slices.Equal(msgs, want) {
 		t.Fatalf("messages %+v, want %+v", msgs, want)
+	}
+	if r := ClosureRefused(&CopyVersion{Package: "app", Version: "1.0"}, msgs); r.Fetch != offline || r.Code != errs.CodeOCINotCached {
+		t.Errorf("the version's result: %+v", r)
 	}
 }
 

@@ -8482,8 +8482,8 @@ remote's rows alone lost both (H-3543, H-3544).
 **Decision.** PyPI's closure out of a remote renews the project's page when it is past its period (the remote's
 `cache.metadataTtlSeconds`) and fetches each missing `.metadata` through `Host.BackgroundUpstream` (Q-REPO-272), the road a download ahead
 takes: the remote's egress rules, offline switch, background share and the page's digest apply, and the remote keeps what was fetched. The
-work is bounded to 30 s. A page still past its period then refuses the release with `pypi_page_stale` (Q-PYPI-64); a missing `.metadata`
-costs the copy only itself. The copier reads the yank from the stored page in the copy's transaction. The upstream reaches
+work is bounded to 30 s. A page still past its period then refuses the release with `pypi_page_stale` (Q-PYPI-64) and says why
+(Q-PYPI-7170); a missing `.metadata` costs the copy only itself. The copier reads the yank from the stored page in the copy's transaction. The upstream reaches
 the format through its data port, as the Terraform and Debian jobs' does; the format contract is unchanged.
 
 ```mermaid
@@ -22739,10 +22739,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-52 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+53 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 52 questions</summary>
+<summary>Q-PYPI: 53 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22798,6 +22798,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-111](spec/formats/pypi.md#q-pypi-111--an-upload-is-decided-before-its-file-when-the-form-names-it-first) | An upload is decided before its file when the form names it first | Decided by the development agent on 2026-12-24 | (a) Decide when `content` begins, if the form has named the action, the protocol, the name and the version by then; else after the file | — |
 | [Q-PYPI-112](spec/formats/pypi.md#q-pypi-112--a-deploy-through-files-is-decided-on-its-file-name-before-its-body-is-taken) | A deploy through `/files/` is decided on its file name before its body is taken | Decided by the development agent on 2026-12-24 | (a) The gate of [Q-PYPI-111](spec/formats/pypi.md#q-pypi-111--an-upload-is-decided-before-its-file-when-the-form-names-it-first) decides on the parsed name before the body | — |
 | [Q-PYPI-380](spec/formats/pypi.md#q-pypi-380--a-distribution-holds-at-most-150000-entries) | A distribution holds at most 150,000 entries | Decided by the development agent on 2026-12-25 | (b) 150,000 for a wheel and a source distribution, a bound of the pass as conda's ([Q-CONDA-86](spec/formats/conda.md#q-conda-86--what-info-holds-is-bounded-as-a-pass-that-keeps-nothing-in-both-forms)) | — |
+| [Q-PYPI-7170](spec/formats/pypi.md#q-pypi-7170--a-copy-says-why-the-page-was-not-renewed-through-the-one-classification-and-the-refusal-is-a-conflict) | A copy says why the page was not renewed through the one classification, and the refusal is a conflict | Decided by the development agent on 2026-12-27 | (a) The background upstream gets `Renew`, which returns why the page was not renewed, classified and worded by the functions of a file's failed fetch; PyPI puts it under its refusal as the cause, and the host reads it there | [ADR-580](#adr-580--a-copy-out-of-a-pypi-remote-asks-the-remotes-upstream-for-what-the-copy-needs-and-the-remote-lacks) |
 
 </details>
 

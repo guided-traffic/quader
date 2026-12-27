@@ -64,6 +64,14 @@ describe('Why a copy could not fetch a file, in the dialog (R-UI-299)', () => {
     expect(refusalOf('conan_not_cached', failure({ code: 'populate_not_permitted' }))).toBe(
       'The source lacks a file of a revision and could not fetch it. You may read the source, but not bring new files into its cache. Copying it again ends the same until that is changed.',
     );
+    // The page of a PyPI project is stored and out of date: offline says nothing of a file that is not in the cache.
+    const page = "The source's page of this project is out of date and could not be renewed, so whether this release was yanked since is not known. ";
+    expect(refusalOf('pypi_page_stale', offline)).toBe(
+      `${page}The source is offline, so Quader sent no request. Copying it again ends the same until that is changed.`,
+    );
+    expect(refusalOf('pypi_page_stale', upstreamError)).toBe(
+      `${page}The upstream answered 502 Bad Gateway, an error of its own. A later attempt may succeed. Copy it again later.`,
+    );
     // Without a failed fetch the remote holds no whole revision: the sentence says what helps then.
     expect(refusalOf('conan_not_cached', undefined)).toBe('The remote lacks a file of a revision and could not fetch it; copy the folder of a revision it holds whole.');
     expect(refusalOf('exists', undefined)).toBe('The target holds other content here.');
@@ -72,7 +80,8 @@ describe('Why a copy could not fetch a file, in the dialog (R-UI-299)', () => {
   it('R-STOR-019 in both languages no two causes share a sentence, none names the next attempt of a queue, and no refusal of Quader\'s own blames the upstream', () => {
     for (const language of ['en', 'de']) {
       if (language === 'de') loadTranslations(germanUnits());
-      const said = FAILURES.map(fetchFailureText);
+      const said = FAILURES.map((f) => fetchFailureText(f));
+      expect(fetchFailureText(offline, true), language).toMatch(language === 'en' ? /^The source is offline/ : /^Die Quelle ist offline/);
       expect(new Set(said).size, language).toBe(FAILURES.length);
       said.forEach((sentence, i) => {
         expect(sentence).not.toMatch(/next attempt|nächste[rn]? Versuch|\{\$/);

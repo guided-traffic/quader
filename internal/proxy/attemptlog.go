@@ -82,6 +82,10 @@ type AttemptLog struct {
 	kept      int64
 	// cut is why the engine cut an answer whose body had begun (http.ErrAbortHandler says nothing), nil for none.
 	cut error
+	// stale is why the engine answered a stored document past its period instead of a renewed one, nil for none. sent reports that a
+	// request of the attempt went to an upstream.
+	stale error
+	sent  bool
 }
 
 type attemptLogKey struct{}
@@ -173,6 +177,48 @@ func (l *AttemptLog) Cut() error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.cut
+}
+
+// unrenewed notes err as the reason of a document that is answered without having been renewed.
+func (l *AttemptLog) unrenewed(err error) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.stale = err
+}
+
+// Unrenewed is why the document the engine answered the attempt with is not a renewed one in the cache: the remote is offline, the circuit
+// is open, the refresh failed, or what the refresh brought could not be stored. The answer is no error, so a caller that needs the document
+// renewed (a copy, formats/pypi.md Q-PYPI-7170) classifies this one. Nil where the document is current.
+func (l *AttemptLog) Unrenewed() error {
+	if l == nil {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.stale
+}
+
+// sending notes that a request of the attempt goes to an upstream now.
+func (l *AttemptLog) sending() {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.sent = true
+}
+
+// Sent reports whether a request of the attempt went to an upstream: an attempt whose time ran out before one did waited inside Quader.
+func (l *AttemptLog) Sent() bool {
+	if l == nil {
+		return false
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.sent
 }
 
 // Kept are the bytes the attempt staged for a later one to go on from: the progress of an attempt that ran out of time and stored no

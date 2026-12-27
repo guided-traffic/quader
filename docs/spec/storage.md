@@ -2920,7 +2920,8 @@ Built (package SRF-APICOPYUPSTREAM-1): a copy or a move that has to ask an upstr
 Built (package SRF-COPYFETCHSIDE-1): why a fetch failed, whose failure it was and whether copying again can help, for every format in
 [formathost/copy_fetch.go](../../internal/formathost/copy_fetch.go)
 ([Q-STOR-21860](#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id),
-[Q-STOR-21870](#q-stor-21870--a-copys-fetch-is-done-exactly-when-the-remote-holds-the-file)).
+[Q-STOR-21870](#q-stor-21870--a-copys-fetch-is-done-exactly-when-the-remote-holds-the-file)); for the page of a PyPI release in
+[formathost/copy_renew.go](../../internal/formathost/copy_renew.go) (package SRF-PYPICOPYSIDE-1).
 
 Built (package SRL-COPYMARK-1): the refusal of a file its remote marked, `refuseUnread` of
 [formathost/copy.go](../../internal/formathost/copy.go) ([Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
@@ -3009,6 +3010,8 @@ Content-Type: application/json
   unit with the format's code, and its message says what the copy lacks, why the fetch failed, whose failure it was and whether copying again
   can help, in `text` and in the member `fetch`
   ([Q-STOR-21860](#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id)).
+  The page a PyPI release's yank is read from is renewed in the closure instead, and a failure there is told the same way
+  ([Q-PYPI-7170](formats/pypi.md#q-pypi-7170--a-copy-says-why-the-page-was-not-renewed-through-the-one-classification-and-the-refusal-is-a-conflict)).
   Nothing repeats a failed fetch ([Q-STOR-21880](#q-stor-21880--a-copys-job-repeats-no-failed-fetch)). A dry run fetches as well; on the role `api`, which
   contacts no upstream for a caller, a copy that has to fetch is its job ([Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)); a job fetches before
   each batch, through the remote engine of the replica that runs it, charged to the same budget key ([Q-STOR-808](#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction),

@@ -500,7 +500,9 @@ over the data port's `StoredPage`, `StoredPageState` and `BackgroundUpstream`; u
 `TestR_PYPI_012_ACopyOutOfARemoteTakesTheUpstreamsYankAndCoreMetadata`,
 `TestR_PYPI_012_ACopyOutOfARemoteWhoseUpstreamDoesNotAnswerRefusesAStalePage`, the cases R-PYPI-012 of
 `TestR_PYPI_013_ARemoteServesAnUpstreamIndex` (a yanked release copied with the `.metadata` it fetched; offline, a page past its period
-refused with `pypi_page_stale`, one within it copied). A remote's own
+refused with `pypi_page_stale` as Quader's own doing, one within it copied). Why a page was not renewed (SRF-PYPICOPYSIDE-1): `Renew` of
+[copy_renew.go](../../../internal/formathost/copy_renew.go); unit `TestR_STOR_019_ADocumentACopyCouldNotRenewSaysWhoseFailureItWas`,
+`TestR_STOR_019_ADocumentAnsweredWithoutItsRenewalSaysWhy`. A remote's own
 yank (SW-30): `recordPageYanks` and `recordFileYank` of [remote_yank.go](../../../internal/formats/pypi/remote_yank.go) over the data
 port's `SetRemoteYanks`; unit `TestR_PYPI_012_ARemoteMarksTheVersionsItsUpstreamYanked`, the cases R-PYPI-012 of
 `TestR_PYPI_013_ARemoteServesAnUpstreamIndex` (the remote's version details yanked before the copy, unyanked after the upstream lifts it);
@@ -539,9 +541,11 @@ the banner's word is the platform's (Q-UI-2148).
   `cache.metadataTtlSeconds`, 600 s by default) and fetches the `.metadata` of each wheel the remote has not stored, as background
   requests of the remote within 30 s; the new version takes the yank that page lists
   ([Q-PYPI-61](#q-pypi-61--a-copy-out-of-a-remote-reads-the-upstreams-yank-from-the-page-it-renews-at-the-copy),
-  [Q-PYPI-62](#q-pypi-62--a-copy-out-of-a-remote-fetches-the-core-metadata-of-a-wheel-the-remote-has-not-stored)). A page still past
-  its period, the upstream not answering, refuses the release with `pypi_page_stale`: its yank is not known
-  ([Q-PYPI-64](#q-pypi-64--a-copy-out-of-a-remote-refuses-a-release-whose-page-the-upstream-did-not-renew)). A wheel whose `.metadata`
+  [Q-PYPI-62](#q-pypi-62--a-copy-out-of-a-remote-fetches-the-core-metadata-of-a-wheel-the-remote-has-not-stored)). A page that
+  could not be renewed refuses the release with `pypi_page_stale` (`409`): its yank is not known
+  ([Q-PYPI-64](#q-pypi-64--a-copy-out-of-a-remote-refuses-a-release-whose-page-the-upstream-did-not-renew)). The message says why, whose
+  failure it was and whether copying again can help, in `text` and in the member `fetch`
+  ([Q-PYPI-7170](#q-pypi-7170--a-copy-says-why-the-page-was-not-renewed-through-the-one-classification-and-the-refusal-is-a-conflict)). A wheel whose `.metadata`
   did not come is copied without it (H-3770). A release with a file an upload would refuse (`pypi.unread`) is refused with
   `upload_would_be_refused`, the file and the reason
   ([Q-STOR-2210](../storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
@@ -552,7 +556,7 @@ flowchart LR
   R -->|"yes"| U["renew the page if past its period,<br/>fetch missing .metadata"]
   R -->|"no"| CL
   U --> S{"page current?"}
-  S -->|"no"| X["refused: pypi_page_stale"]
+  S -->|"no"| X["refused: pypi_page_stale,<br/>why, whose failure, copy again?"]
   S -->|"yes"| CL["VersionClosure:<br/>files + .metadata + .provenance"]
   CL -->|"engine links blobs"| T["target items"]
   T --> CP["copier: claim, version, file rows,<br/>yank (row, or a remote's page)"]
@@ -566,7 +570,8 @@ Acceptance criteria:
 - Integration (`pypiremote`): a release the upstream yanked, copied out of the remote before a client read its `.metadata`, is yanked in
   the target with the upstream's reason, and its wheel is listed with `core-metadata` and serves it. The remote's version details carry
   the upstream's yank, and the next fill of the page after the upstream lifted it unyanks the version. While the remote is offline, a
-  copy of a release whose page is past its period is refused with `pypi_page_stale`, and one whose page is within it is copied.
+  copy of a release whose page is past its period is refused with `pypi_page_stale`, `fetch.side` `quader`, `fetch.code`
+  `not_cached_offline` and `fetch.retry.reason` `repeats`, its text naming no upstream; one whose page is within it is copied.
 
 ## The remote class
 
@@ -2001,8 +2006,8 @@ counts a document current only when it was validated after its run began, so a c
 **Choice:** (a). The page is current when it is within its period, deleted upstream (the engine serves it without asking again, R-REPO-029),
 or validated during the copy's renewal (so a period of 0 renews and copies); a project the upstream answers 404 for and the remote stores
 no page of yanks nothing, as before. Only a page past its period is renewed, so the copy asks the upstream for the page as a client's read
-does. The refusal is a closure item's (Q-OCI-336): the version is reported refused with the code, nothing of it copied, and the code's
-class is `UpstreamFailed`. A wheel's `.metadata` the upstream does not send refuses nothing: the copy is
+does. The refusal is a closure item's (Q-OCI-336): the version is reported refused with the code and nothing of it copied; its class and
+its reason are [Q-PYPI-7170](#q-pypi-7170--a-copy-says-why-the-page-was-not-renewed-through-the-one-classification-and-the-refusal-is-a-conflict)'s. A wheel's `.metadata` the upstream does not send refuses nothing: the copy is
 correct without it, and only resolution is slower (H-3770). **Applied in the spec:** R-PYPI-012; [decisions.md](../../decisions.md) ADR-580.
 
 ```mermaid
@@ -2146,6 +2151,45 @@ They are now held to 16 MiB together, for every format, before the standard libr
 1,000 entries or more has any.
 
 **Applied in the spec:** R-PYPI-005, [R-ARCH-028](../architecture.md#r-arch-028--resource-limits-for-untrusted-package-content).
+
+### Q-PYPI-7170 · A copy says why the page was not renewed through the one classification, and the refusal is a conflict
+
+Status: **Decided by the development agent on 2026-12-27** (SRF-PYPICOPYSIDE-1) — selected from the options below; it stands until the
+owner objects.
+
+**Built:** `Renew` and `closurePath` of [copy_renew.go](../../../internal/formathost/copy_renew.go), `AttemptLog.Unrenewed` of
+[attemptlog.go](../../../internal/proxy/attemptlog.go), `renewRemote` and `staleClosure` of
+[copy.go](../../../internal/formats/pypi/copy.go); tests at R-PYPI-012.
+
+Context: every page that was not renewed was refused as the upstream's failure, "copy it again once the upstream answers", also where the
+remote was offline or a limit of Quader's held the request back. The closure asks through the remote's background upstream and not
+through a route, so the classification of a copy's failed fetch ([Q-STOR-21860](../storage.md#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id))
+did not see it. Mostly there was no error to classify: the engine answers a stored page past its period without one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The background upstream gets `Renew`, which returns why the page was not renewed, classified and worded by the functions of a file's failed fetch; PyPI puts it under its refusal as the cause, and the host reads it there (chosen) | One classification; PyPI sees no cause and can blame nobody; the format contract stays as it is | The engine's record of an attempt keeps one more fact: why it answered a stored page |
+| (b) `ClosureItem` carries the failure | The contract says what travels | The contract's version rises, and every format could fill in a failure of its own |
+| (c) PyPI names the page through `CopyFetches` | The path of a file's fetch as it is | A page is no file of the version, its read by a client answers the stored page as a success, and the copy would need the caller's right to fill the cache |
+
+**Choice:** (a). A refusal is three sentences: the remote's stored page is past its period and could not be renewed, so the yank is not
+known; why; whether copying again can help.
+
+| Why the page was not renewed | `side` | Copying again |
+|---|---|---|
+| The upstream's error or rate limit | `upstream` | As R-CUR-034 says, with the time where one is known |
+| No connection, or a request without an answer when the copy's 30 s end | `connection` | As R-CUR-034 says |
+| The remote is offline | `quader` | Ends the same until somebody changes it |
+| The upstream is held as unavailable, the pace, no turn or room within the 30 s, a store that does not answer | `quader` | May pass |
+
+**The code** stays `pypi_page_stale`, since it names what the copy lacks. **Its class is `Conflict`** (`409`), as
+`helm_provenance_unavailable`'s: the request asks for what the source's state does not allow, whoever's the failure was, and the failure's
+own class stands in `fetch`. A `502` would call an offline remote the upstream's failure.
+
+A process that cannot ask the upstream at all (no remote engine) fails the copy and refuses no release, as with a file's fetch. After a
+page that was not renewed no `.metadata` is fetched, since the release is refused.
+
+**Applied in the spec:** R-PYPI-012, Q-PYPI-64, [storage.md](../storage.md) R-STOR-019.
 
 ## What this does not cover
 

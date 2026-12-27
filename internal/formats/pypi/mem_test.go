@@ -111,11 +111,12 @@ func (t *twin) BackgroundUpstream(context.Context, int64) (discover.Upstream, er
 
 // fakeUpstream is a remote's upstream as a copy asks it: it records the documents and artifacts asked, a page it is asked for is
 // validated now, and an artifact it fills is stored (its path leaves the twin's unheld). A silent one never answers: each request waits
-// for the end of its context.
+// for the end of its context. A page is renewed unless failed says why not, as the platform's upstream answers a copy.
 type fakeUpstream struct {
 	tw     *twin
 	asked  []string
 	silent bool
+	failed error
 }
 
 func (u *fakeUpstream) Base() *url.URL            { return &url.URL{Scheme: "https", Host: "pypi.localhost"} }
@@ -136,6 +137,15 @@ func (u *fakeUpstream) Document(ctx context.Context, path, _ string) ([]byte, bo
 		}
 	}
 	return nil, true, nil
+}
+
+// Renew is Document as a copy's closure asks it (renewer).
+func (u *fakeUpstream) Renew(ctx context.Context, path, variant string) (bool, error) {
+	if u.failed != nil {
+		return false, errors.Join(u.ask(ctx, "document "+path), u.failed)
+	}
+	_, found, err := u.Document(ctx, path, variant)
+	return found, err
 }
 
 func (u *fakeUpstream) Artifact(ctx context.Context, path string, _ int64) ([]byte, bool, error) {

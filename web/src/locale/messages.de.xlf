@@ -42498,6 +42498,15 @@
         <target>Kopieren Sie es später erneut.</target>
       </segment>
     </unit>
+    <unit id="copy.fetch.offline-stored">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-fetch-words.ts:71</note>
+      </notes>
+      <segment>
+        <source>The source is offline, so Quader sent no request.</source>
+        <target>Die Quelle ist offline; Quader hat keine Anfrage gesendet.</target>
+      </segment>
+    </unit>
     <unit id="copy.outcome.refused">
       <notes>
         <note category="location">src/app/features/repositories/content/copy-model.ts:211</note>
@@ -43277,8 +43286,8 @@
         <note category="location">src/app/features/repositories/content/copy-model.ts:366</note>
       </notes>
       <segment>
-        <source>The upstream did not answer, so whether it yanked this release since is not known; copy it again once it answers.</source>
-        <target>Der Upstream hat nicht geantwortet, daher ist nicht bekannt, ob er dieses Release inzwischen zurückgezogen hat; kopieren Sie es erneut, sobald er antwortet.</target>
+        <source>The source&apos;s page of this project is out of date and could not be renewed, so whether this release was yanked since is not known.</source>
+        <target>Die Seite dieses Projekts in der Quelle ist veraltet und konnte nicht erneuert werden; ob das Release inzwischen zurückgezogen wurde, ist nicht bekannt.</target>
       </segment>
     </unit>
     <unit id="copy.refusal.rubygems-name-taken">
@@ -43328,7 +43337,7 @@
     </unit>
     <unit id="copy.fetch.conan">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:383</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:384</note>
       </notes>
       <segment>
         <source>The source lacks a file of a revision and could not fetch it.</source>
@@ -43337,7 +43346,7 @@
     </unit>
     <unit id="copy.refusal.other">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:390</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:391</note>
       </notes>
       <segment>
         <source>The target refused it.</source>
@@ -43346,7 +43355,7 @@
     </unit>
     <unit id="copy.note.go-unverified">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:399</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:400</note>
       </notes>
       <segment>
         <source>No checksum database has verified it, so virtual repositories with this target treat its module as private (GONOSUMDB). To change that, download the version with the go command through a remote whose checksum database holds it, then copy it from there.</source>

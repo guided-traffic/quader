@@ -174,8 +174,8 @@ export function reportOf(result: CopyResult): CopyReport {
  * The refusals the same request passes in a moment (Q-UI-2414): the server has queued what the copy waits for, a remote's description of
  * the version (`not_described_yet`, formats/npm.md Q-NPM-133) or the source's check of a file, for which a download waits and a copy does
  * not (storage.md Q-STOR-865). The status of the first is 409, which `refusedAsAsked` of error-notice.ts does not count
- * as a refusal as asked (Q-UI-2409), so the dialog offers the copy again as the notice offers Retry. A refusal that waits for an upstream
- * or a person (`pypi_page_stale`, `go_not_cached`) is not one: the copy would only refuse again.
+ * as a refusal as asked (Q-UI-2409), so the dialog offers the copy again as the notice offers Retry. A refusal over a request to the
+ * upstream that failed (`pypi_page_stale`), or one that waits for a person (`go_not_cached`), is not one: the copy may only refuse again.
  */
 const PASSES_IN_A_MOMENT: ReadonlySet<string> = new Set<CopyCode>([
   'not_described_yet',
@@ -363,7 +363,7 @@ export function copyRefusals(): Record<CopyCode, string> {
     pub_name_taken: $localize`:@@copy.refusal.pub-name-taken:The target holds this package, or held it, under another spelling of its name.`,
     pub_version_exists: $localize`:@@copy.refusal.pub-version-exists:The target holds this package version with other content, or held it.`,
     pypi_file_exists: $localize`:@@copy.refusal.pypi-file-exists:The target holds a file of this name with other content, or held it.`,
-    pypi_page_stale: $localize`:@@copy.refusal.pypi-page-stale:The upstream did not answer, so whether it yanked this release since is not known; copy it again once it answers.`,
+    pypi_page_stale: $localize`:@@copy.refusal.pypi-page-stale:The source's page of this project is out of date and could not be renewed, so whether this release was yanked since is not known.`,
     rubygems_name_taken: $localize`:@@copy.refusal.rubygems-name-taken:The target holds this gem, or held it, under another spelling of its name.`,
     rubygems_version_exists: $localize`:@@copy.refusal.rubygems-version-exists:The target holds this gem version's file with other content, or held it.`,
     terraform_version_deleted: $localize`:@@copy.refusal.terraform-version-deleted:This module or provider version was deleted in the target; its number is never taken again.`,
@@ -375,13 +375,14 @@ export function copyRefusals(): Record<CopyCode, string> {
 /**
  * A refusal's sentence: its code's (refusalText), and for a version whose source remote could not fetch a file, what the copy lacks, why
  * the fetch failed and whether copying again can help (Q-STOR-21860). `conan_not_cached` says without a failed fetch what else helps, a
- * revision held whole; with one, the cause and what follows say it.
+ * revision held whole; with one, the cause and what follows say it. The page `pypi_page_stale` speaks of is stored and out of date
+ * (Q-PYPI-7170).
  */
 export function refusalOf(code: string | undefined, fetch: CopyFetchFailure | undefined): string {
   if (!fetch) return refusalText(code);
   const lacks =
     code === 'conan_not_cached' ? $localize`:@@copy.fetch.conan:The source lacks a file of a revision and could not fetch it.` : refusalText(code);
-  return `${lacks} ${fetchFailureText(fetch)}`;
+  return `${lacks} ${fetchFailureText(fetch, code === 'pypi_page_stale')}`;
 }
 
 /** A copy's per-item code in the reader's language; a code outside the API's list (none the server sends) is said generally. */

@@ -7771,3 +7771,17 @@ What a check of an archive holds was a measurement, run once: the live heap abov
 What it costs a worker was measured over 67,716 files of the machine, 33 GB of wheels, jars, module and Conda packages, compressed tars and
 arrays: 126 MB of an archive's size a second for each check, at a load of about 50 on 20 cores. Of a file in an archive that is no model the check
 decompresses 512 bytes where it can leave the rest; before that rule the same files took 2.7 times as long.
+
+## 384. What a PyPI copy's page that was not renewed adds (SRF-PYPICOPYSIDE-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | `TestR_STOR_019_ADocumentACopyCouldNotRenewSaysWhoseFailureItWas` | 0.06 s, of it 10 ms for each wait that runs out | none | none measurable |
+| Unit, `internal/proxy` | `TestR_STOR_019_ADocumentAnsweredWithoutItsRenewalSaysWhy` | 0.01 s | a document of two bytes | none measurable |
+| Unit, `internal/formats/pypi`, `internal/items` | three cases in `TestR_PYPI_012_ACopyOutOfARemoteWhoseUpstreamDoesNotAnswerRefusesAStalePage`; one assertion in `TestR_OCI_059_AClosureItemTheSourceCannotGiveRefusesTheVersionPerItem` | about 0.01 s | files of a few hundred bytes | none measurable |
+| Unit, `web/` | three assertions in two cases of `copy-fetch-words.spec.ts` | under 0.01 s | none | none measurable |
+| Integration, `pypiremote` | assertions on the answers the case of the offline remote reads already | none more | none more | none |
+
+No client and no end-to-end case. With 25 formats nothing grows: the classification is tested once, in section 379.

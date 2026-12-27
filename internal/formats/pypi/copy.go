@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/pypi/index"
 	"github.com/guided-traffic/quader/internal/formats/pypi/rows"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
 // The copy of a release to another repository (formats/pypi.md R-PYPI-012, storage.md R-STOR-019, R-STOR-119): VersionClosure names a
@@ -26,8 +27,8 @@ var (
 // one at its own path. The companions are items no version links, so the items of the version's row alone would leave them behind. Out
 // of a remote, the closure first renews the project's page when it is past its period and fetches the core metadata of each wheel the
 // remote has not stored, as background requests of the remote (Q-PYPI-61, Q-PYPI-62, ADR-580); one it cannot have is not named, and the
-// target's page then announces none. A page still past its period then, the upstream not answering, refuses each distribution file with
-// pypi_page_stale: the upstream's yank is not known (Q-PYPI-64). A release keeps its name and version, which stand in its files' names
+// target's page then announces none. A page still past its period then refuses each distribution file with pypi_page_stale: the upstream's
+// yank is not known (Q-PYPI-64). A release keeps its name and version, which stand in its files' names
 // and metadata: the descriptor states no CopyRenames, and the platform refuses a rename before it asks (422 rename_not_supported,
 // Q-STOR-771).
 func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, repo formats.RepoRef, v formats.CopyVersion) ([]formats.ClosureItem, error) {
@@ -71,7 +72,7 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 			return nil, err
 		}
 		if !r.current {
-			return staleClosure(out, v), nil
+			return staleClosure(out, v, r), nil
 		}
 		if r.fetched {
 			if held, err = st.HeldItems(ctx, repo.ID, companions); err != nil {
@@ -91,8 +92,19 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 // which a release of fifty platform wheels fetches in seconds; what is not fetched by then is not named.
 const closureFetchTimeout = 30 * time.Second
 
-// renewal is what renewRemote found: whether the yank of the stored page can be taken, and whether a core metadata was stored.
-type renewal struct{ current, fetched bool }
+// renewer is the capability of a remote's background upstream the closure renews the project's page through (Q-PYPI-7170): found is false
+// where the upstream answered that it has no such page, and err says why the page was not renewed, also where a client would be served the
+// stored one. The error is the platform's: under the refusal as its cause, it tells the copy's caller whose failure it was.
+type renewer interface {
+	Renew(ctx context.Context, path, variant string) (found bool, err error)
+}
+
+// renewal is what renewRemote found: whether the yank of the stored page can be taken, whether a core metadata was stored, and of a page
+// that is not current whether the remote stores one and why it was not renewed.
+type renewal struct {
+	current, fetched, stored bool
+	failed                   error
+}
 
 // renewRemote renews a remote's page of project through the remote engine when it is past its period, so that the copy reads the
 // upstream's yank as it stands (Q-PYPI-61), and fetches the core metadata at each path of missing, held to the page's digest as a
@@ -101,47 +113,50 @@ type renewal struct{ current, fetched bool }
 // read takes it, without a request (Q-PYPI-61's option (a)).
 //
 // The page is current when it is within its period or deleted upstream, or when it was validated during the renewal; a page the upstream
-// does not list (no stored page, the upstream's 404) yanks nothing and is current as well. A page the upstream could not renew is not
-// current (Q-PYPI-64): the caller refuses the copy, since a yank the upstream set since would be missing. A failed core metadata costs the
-// copy nothing but the core metadata.
+// does not list (no stored page, the upstream's 404) yanks nothing and is current as well. A page that could not be renewed is not
+// current (Q-PYPI-64): the caller refuses the copy, since a yank the upstream set since would be missing, and nothing more is fetched for
+// it. A failed core metadata costs the copy nothing but the core metadata. An error is the operation's: the copy was given up, or this
+// process cannot ask the remote's upstream.
 func (f *Format) renewRemote(ctx context.Context, st Store, repoID int64, project string, missing []string) (renewal, error) {
 	path := pagePath(project).Path
 	before, err := st.StoredPageState(ctx, repoID, path)
-	if err != nil {
-		return renewal{}, err
-	}
-	unlisted, fetched := f.askUpstream(ctx, st, repoID, path, !before.Current, missing)
-	if before.Current {
-		return renewal{current: true, fetched: fetched}, nil
-	}
-	after, err := st.StoredPageState(ctx, repoID, path)
-	if err != nil {
-		return renewal{}, err
-	}
-	current := after.Current || (after.Stored && after.ValidatedAt.After(before.ValidatedAt)) || (!after.Stored && unlisted)
-	return renewal{current: current, fetched: fetched}, nil
-}
-
-// askUpstream asks a remote's upstream for the page at path when renew says so, then for each core metadata of missing, within the
-// format's bound. unlisted is the upstream's answer that it has no such page; fetched reports that a core metadata was stored.
-func (f *Format) askUpstream(ctx context.Context, st Store, repoID int64, path string, renew bool, missing []string) (unlisted, fetched bool) {
-	if !renew && len(missing) == 0 {
-		return false, false
+	if err != nil || (before.Current && len(missing) == 0) {
+		return renewal{current: before.Current}, err
 	}
 	bound := f.closureFetch
 	if bound <= 0 {
 		bound = closureFetchTimeout
 	}
-	ctx, cancel := context.WithTimeout(ctx, bound)
+	fctx, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
-	up, err := st.BackgroundUpstream(ctx, repoID)
-	if err != nil || up == nil {
-		return false, false
+	up, err := st.BackgroundUpstream(fctx, repoID)
+	if before.Current {
+		return renewal{current: true, fetched: err == nil && fetchMetadata(fctx, up, missing)}, nil
 	}
-	if renew {
-		_, found, err := up.Document(ctx, path, "")
-		unlisted = err == nil && !found
+	if err != nil {
+		return renewal{}, err
 	}
+	r, ok := up.(renewer)
+	if !ok {
+		return renewal{}, errs.E(errs.Internal, errs.CodeInternal, "The upstream of a PyPI copy cannot renew a page.")
+	}
+	found, failed := r.Renew(fctx, path, "")
+	if err := ctx.Err(); err != nil {
+		return renewal{}, err
+	}
+	after, err := st.StoredPageState(ctx, repoID, path)
+	if err != nil {
+		return renewal{}, err
+	}
+	unlisted := failed == nil && !found
+	if after.Current || (after.Stored && after.ValidatedAt.After(before.ValidatedAt)) || (!after.Stored && unlisted) {
+		return renewal{current: true, fetched: fetchMetadata(fctx, up, missing)}, nil
+	}
+	return renewal{stored: after.Stored, failed: failed}, nil
+}
+
+// fetchMetadata asks a remote's upstream for each core metadata of missing until ctx ends; true when one was stored.
+func fetchMetadata(ctx context.Context, up discover.Upstream, missing []string) (fetched bool) {
 	for _, p := range missing {
 		if ctx.Err() != nil {
 			break
@@ -150,15 +165,20 @@ func (f *Format) askUpstream(ctx context.Context, st Store, repoID int64, path s
 			fetched = true
 		}
 	}
-	return unlisted, fetched
+	return fetched
 }
 
 // staleClosure refuses each distribution file of a release whose remote page is past its period and was not renewed (Q-PYPI-64): the
-// platform reports the version refused with pypi_page_stale and copies nothing of it.
-func staleClosure(dists []formats.ClosureItem, v formats.CopyVersion) []formats.ClosureItem {
+// platform reports the version refused with pypi_page_stale and copies nothing of it. The refusal says what the copy lacks and names nobody:
+// why, and whether another copy can help, is the platform's to say from r.failed (Q-PYPI-7170).
+func staleClosure(dists []formats.ClosureItem, v formats.CopyVersion, r renewal) []formats.ClosureItem {
+	lacks := "The remote stores no page of " + v.Package + " and could not fetch it, so whether " + v.Version + " was yanked is not known."
+	if r.stored {
+		lacks = "The remote's stored page of " + v.Package + " is past its period and could not be renewed, so whether " + v.Version +
+			" was yanked since is not known."
+	}
 	for i := range dists {
-		dists[i].Refusal = errs.E(errs.UpstreamFailed, errs.CodePyPIPageStale, "The upstream did not renew the remote's page of "+v.Package+
-			", which is past its period, so whether it yanked "+v.Version+" since is not known; copy it again once the upstream answers.")
+		dists[i].Refusal = errs.E(errs.Conflict, errs.CodePyPIPageStale, lacks, errs.WithCause(r.failed))
 	}
 	return dists
 }
