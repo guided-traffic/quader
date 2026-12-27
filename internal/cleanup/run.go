@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -303,8 +304,10 @@ type itemRow struct {
 	BytesFreed     int64  `json:"bytesFreed"`
 	CreatedUs      int64  `json:"createdUs"`
 	LastDownloadUs int64  `json:"lastDownloadUs"`
-	Status         string `json:"status"`
-	Message        string `json:"message"`
+	// RevisedUs is a revision's time, absent for every other unit.
+	RevisedUs int64  `json:"revisedUs,omitempty"`
+	Status    string `json:"status"`
+	Message   string `json:"message"`
 	// Reasons are why a kept unit was kept (ItemKept), none for another status.
 	Reasons []Reason `json:"reasons,omitempty"`
 }
@@ -316,6 +319,9 @@ func rowOf(repo repository.Repository, u Unit, freed int64, status, msg string) 
 	}
 	if !u.LastDownload.IsZero() {
 		r.LastDownloadUs = u.LastDownload.UnixMicro()
+	}
+	if !u.Revised.IsZero() {
+		r.RevisedUs = u.Revised.UnixMicro()
 	}
 	if u.ItemID != 0 && u.Package == "" {
 		r.Package = u.Path
@@ -421,13 +427,13 @@ func (x *executor) stateOf(ctx context.Context, qs *q.Queries, us []Unit) (ruleS
 		// An unsaved rule has no exceptions and no marks.
 		return st, nil
 	}
-	ex, err := qs.CleanupExceptionsOfUnits(ctx, q.CleanupExceptionsOfUnitsParams{RuleID: x.ruleID, VersionIds: vs, ItemIds: fs, EntryIds: es})
+	ex, err := qs.CleanupExceptionsOfUnits(ctx, q.CleanupExceptionsOfUnitsParams{
+		RuleID: x.ruleID, VersionIds: append(slices.Clone(vs), versionsOf(us)...), ItemIds: fs, EntryIds: es,
+	})
 	if err != nil {
 		return st, err
 	}
-	for _, e := range ex {
-		st.kept[e.VersionID+e.ItemID] = true
-	}
+	st.kept = keptBy(ex, us)
 	ms, err := qs.CleanupMarksOfUnits(ctx, q.CleanupMarksOfUnitsParams{RuleID: x.ruleID, VersionIds: vs, ItemIds: fs, EntryIds: es})
 	if err != nil {
 		return st, err
@@ -553,7 +559,7 @@ func (e eval) protections(ctx context.Context, f Format, repo repository.Reposit
 func (e eval) evaluate(units []Unit, withheld map[int64]bool, prot map[string][]Reason, kept map[int64]bool) (sel []Unit, held []Held, live []Unit) {
 	var hidden bool
 	for _, u := range units {
-		if withheld[u.VersionID] {
+		if withheld[u.version()] {
 			hidden = true
 			continue
 		}
@@ -574,7 +580,7 @@ func (x *executor) versionPage(ctx context.Context, repo repository.Repository, 
 	var st ruleState
 	err := x.s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
 		var err error
-		if byPkg, err = unitsOf(ctx, qs, repo, pkgs); err != nil {
+		if byPkg, err = unitsOf(ctx, qs, repo, pkgs, x.ev.cond.revisions()); err != nil {
 			return err
 		}
 		var all []Unit
@@ -691,6 +697,17 @@ func freed(ctx context.Context, qs *q.Queries, us []Unit) (map[int64]int64, erro
 		for _, r := range rows {
 			out[r.ID] = r.Freed
 		}
+	}
+	if revs := revisionItems(us); len(revs) > 0 {
+		// A rule's units are all revisions or none.
+		rows, err := qs.CleanupRevisionsFreed(ctx, revs)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			out[r.ID] = r.Freed
+		}
+		return out, nil
 	}
 	if len(fs) > 0 {
 		rows, err := qs.CleanupItemsFreed(ctx, fs)
@@ -865,7 +882,7 @@ func (x *executor) removePackage(ctx context.Context, repo repository.Repository
 	// One by one: the versions the batch would have taken.
 	var units []Unit
 	if rerr := x.s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
-		byPkg, err := unitsOf(ctx, qs, repo, []int64{pkgID})
+		byPkg, err := unitsOf(ctx, qs, repo, []int64{pkgID}, x.ev.cond.revisions())
 		units = byPkg[pkgID]
 		return err
 	}); rerr != nil {
@@ -913,7 +930,7 @@ func (x *executor) removeIn(ctx context.Context, repo repository.Repository, f F
 		if err != nil || len(locked) == 0 {
 			return err
 		}
-		byPkg, err := unitsOf(ctx, qs, repo, []int64{pkgID})
+		byPkg, err := unitsOf(ctx, qs, repo, []int64{pkgID}, x.ev.cond.revisions())
 		if err != nil {
 			return err
 		}
@@ -1058,7 +1075,8 @@ func versionPaths(ctx context.Context, qs *q.Queries, ids []int64) (map[int64][]
 	return out, nil
 }
 
-// pathsOf are the paths of the files the removal of units takes: a version's files and lead item (versionPaths), a file itself.
+// pathsOf are the paths of the files the removal of units takes: a version's files and lead item (versionPaths), a revision's files with its
+// binaries', a file itself.
 func (x *executor) pathsOf(ctx context.Context, qs *q.Queries, us []Unit) ([]string, error) {
 	vs, _, _ := unitIDs(us)
 	var paths []string
@@ -1075,8 +1093,20 @@ func (x *executor) pathsOf(ctx context.Context, qs *q.Queries, us []Unit) ([]str
 			}
 		}
 	}
+	if revs := revisionItems(us); len(revs) > 0 {
+		rows, err := qs.CleanupRevisionPaths(ctx, revs)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			if !seen[r.Path] {
+				seen[r.Path] = true
+				paths = append(paths, r.Path)
+			}
+		}
+	}
 	for _, u := range us {
-		if u.VersionID == 0 && !seen[u.Path] {
+		if u.version() == 0 && !seen[u.Path] {
 			seen[u.Path] = true
 			paths = append(paths, u.Path)
 		}
@@ -1270,7 +1300,7 @@ func (s *Service) finish(ctx context.Context, run Run, status, code, detail stri
 
 // Report writes a run's items as CSV rows (R-STOR-042): RFC 4180, UTF-8, a header and one row per item, as long as the items are kept.
 func (s *Service) Report(ctx context.Context, runID string, write func(row []string) error) error {
-	if err := write([]string{"repository", "package", "version", "path", "status", "size", "bytesFreed", "created", "lastDownload", "message", "reasons"}); err != nil {
+	if err := write([]string{"repository", "package", "version", "path", "status", "size", "bytesFreed", "created", "lastDownload", "message", "reasons", "revision"}); err != nil {
 		return err
 	}
 	var after int64
@@ -1283,6 +1313,7 @@ func (s *Service) Report(ctx context.Context, runID string, write func(row []str
 			row := []string{
 				it.Repository, it.Package, it.Version, it.Path, it.Status, strconv.FormatInt(it.Size, 10),
 				strconv.FormatInt(it.BytesFreed, 10), timeText(it.CreatedAt), timeText(it.LastDownloadAt), "", reasonsText(it.Reasons),
+				timeText(it.RevisedAt),
 			}
 			if it.Message != nil {
 				row[9] = *it.Message

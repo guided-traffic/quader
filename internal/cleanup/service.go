@@ -405,8 +405,15 @@ func (s *Service) Update(ctx context.Context, cur Rule, t Target, c Caller, in I
 	}
 	var r Rule
 	err = s.inTx(ctx, func(tx meta.Tx, qs *q.Queries) error {
-		if _, err := s.lockRule(ctx, qs, cur.ID, expected, true); err != nil {
+		old, err := s.lockRule(ctx, qs, cur.ID, expected, true)
+		if err != nil {
 			return err
+		}
+		if old.Spec.Conditions.revisions() != in.Spec.Conditions.revisions() {
+			// The rule's unit changed between versions and revisions: no run of it reads the marks of the other unit again.
+			if _, err := qs.CleanupMarksDeleteRule(ctx, cur.ID); err != nil {
+				return err
+			}
 		}
 		docs, err := qs.CleanupRuleUpdate(ctx, q.CleanupRuleUpdateParams{
 			ID: cur.ID, Description: p.Description, Enabled: p.Enabled, Lifetime: p.Lifetime, Schedule: p.Schedule, RunAtUs: p.RunAtUs,

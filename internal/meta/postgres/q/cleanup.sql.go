@@ -345,11 +345,13 @@ func (q *Queries) CleanupExceptionInsert(ctx context.Context, arg CleanupExcepti
 }
 
 const cleanupExceptionsOfUnits = `-- name: CleanupExceptionsOfUnits :many
-SELECT COALESCE(version_id, -entry_id, 0)::bigint AS version_id, COALESCE(item_id, 0)::bigint AS item_id
-  FROM cleanup_exceptions
- WHERE rule_id = $1::text::uuid
-   AND (version_id = ANY($2::bigint[]) OR item_id = ANY($3::bigint[])
-        OR entry_id = ANY($4::bigint[]))
+SELECT COALESCE(e.version_id, -e.entry_id, 0)::bigint AS version_id, COALESCE(e.item_id, 0)::bigint AS item_id,
+       COALESCE(i.version_id, 0)::bigint AS of_version_id
+  FROM cleanup_exceptions e
+  LEFT JOIN items i ON i.id = e.item_id AND i.trashed_at IS NULL
+ WHERE e.rule_id = $1::text::uuid
+   AND (e.version_id = ANY($2::bigint[]) OR e.item_id = ANY($3::bigint[])
+        OR e.entry_id = ANY($4::bigint[]) OR i.version_id = ANY($2::bigint[]))
 `
 
 type CleanupExceptionsOfUnitsParams struct {
@@ -360,11 +362,13 @@ type CleanupExceptionsOfUnitsParams struct {
 }
 
 type CleanupExceptionsOfUnitsRow struct {
-	VersionID int64
-	ItemID    int64
+	VersionID   int64
+	ItemID      int64
+	OfVersionID int64
 }
 
-// A rule's exceptions among the given units; a cached tag's by the negative id of its entry.
+// A rule's exceptions among the given units; a cached tag's by the negative id of its entry. A kept revision is answered for its version
+// too, by of_version_id: a rule that selected revisions when the person kept it may select versions now.
 func (q *Queries) CleanupExceptionsOfUnits(ctx context.Context, arg CleanupExceptionsOfUnitsParams) ([]CleanupExceptionsOfUnitsRow, error) {
 	rows, err := q.db.Query(ctx, cleanupExceptionsOfUnits,
 		arg.RuleID,
@@ -379,7 +383,7 @@ func (q *Queries) CleanupExceptionsOfUnits(ctx context.Context, arg CleanupExcep
 	items := []CleanupExceptionsOfUnitsRow{}
 	for rows.Next() {
 		var i CleanupExceptionsOfUnitsRow
-		if err := rows.Scan(&i.VersionID, &i.ItemID); err != nil {
+		if err := rows.Scan(&i.VersionID, &i.ItemID, &i.OfVersionID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -392,12 +396,15 @@ func (q *Queries) CleanupExceptionsOfUnits(ctx context.Context, arg CleanupExcep
 
 const cleanupExceptionsPage = `-- name: CleanupExceptionsPage :many
 SELECT e.id::text AS id, e.repo_id, COALESCE(e.version_id, -e.entry_id, 0)::bigint AS version_id, COALESCE(e.item_id, 0)::bigint AS item_id,
-       COALESCE(p.name, i.path, ce.tag_name, '')::text AS package, COALESCE(pv.version, ce.tag, '')::text AS version,
+       COALESCE(p.name, cr.name, i.path, ce.tag_name, '')::text AS package, COALESCE(pv.version, cr.version, ce.tag, '')::text AS version,
+       COALESCE((extract(epoch FROM cr.revised_at) * 1000000)::bigint, 0)::bigint AS revised_us,
        (extract(epoch FROM e.created_at) * 1000000)::bigint AS created_us, COALESCE(e.created_by::text, '')::text AS created_by
   FROM cleanup_exceptions e
   LEFT JOIN package_versions pv ON pv.id = e.version_id
   LEFT JOIN packages p ON p.id = pv.package_id
   LEFT JOIN items i ON i.id = e.item_id
+  LEFT JOIN conan_files cf ON cf.item_id = e.item_id
+  LEFT JOIN conan_revisions cr ON cr.id = cf.revision_id
   LEFT JOIN remote_cache_entries ce ON ce.id = e.entry_id
  WHERE e.rule_id = $1::text::uuid
    AND ($2::bigint = 0
@@ -420,6 +427,7 @@ type CleanupExceptionsPageRow struct {
 	ItemID    int64
 	Package   string
 	Version   string
+	RevisedUs int64
 	CreatedUs int64
 	CreatedBy string
 }
@@ -447,6 +455,7 @@ func (q *Queries) CleanupExceptionsPage(ctx context.Context, arg CleanupExceptio
 			&i.ItemID,
 			&i.Package,
 			&i.Version,
+			&i.RevisedUs,
 			&i.CreatedUs,
 			&i.CreatedBy,
 		); err != nil {
@@ -598,7 +607,7 @@ func (q *Queries) CleanupMarkDelete(ctx context.Context, id string) (int64, erro
 const cleanupMarkGet = `-- name: CleanupMarkGet :many
 SELECT m.id::text AS id, m.rule_id::text AS rule_id, r.key AS rule_key, COALESCE(r.repo_id, 0)::bigint AS rule_repo_id, m.repo_id,
        COALESCE(m.version_id, -m.entry_id, 0)::bigint AS version_id, COALESCE(m.item_id, 0)::bigint AS item_id,
-       COALESCE(p.name, ce.tag_name, '')::text AS package, COALESCE(pv.version, ce.tag, '')::text AS version,
+       COALESCE(p.name, cr.name, ce.tag_name, '')::text AS package, COALESCE(pv.version, cr.version, ce.tag, '')::text AS version,
        COALESCE(li.path, i.path, ce.path, '')::text AS path
   FROM cleanup_marks m
   JOIN cleanup_rules r ON r.id = m.rule_id
@@ -606,6 +615,8 @@ SELECT m.id::text AS id, m.rule_id::text AS rule_id, r.key AS rule_key, COALESCE
   LEFT JOIN packages p ON p.id = pv.package_id
   LEFT JOIN items li ON li.id = pv.lead_item_id
   LEFT JOIN items i ON i.id = m.item_id
+  LEFT JOIN conan_files cf ON cf.item_id = m.item_id
+  LEFT JOIN conan_revisions cr ON cr.id = cf.revision_id
   LEFT JOIN remote_cache_entries ce ON ce.id = m.entry_id
  WHERE m.id = $1::text::uuid
 `
@@ -716,6 +727,14 @@ SELECT x.package_id::bigint AS package_id
           JOIN remote_cache_entries e ON e.id = m.entry_id
           JOIN packages p ON p.repo_id = e.repo_id AND p.name = e.tag_name
          WHERE m.rule_id = $1::text::uuid AND m.repo_id = $2::bigint
+           AND ($3::bool OR m.execute_at <= to_timestamp($4::bigint / 1000000.0))
+        UNION
+        SELECT p.id
+          FROM cleanup_marks m
+          JOIN conan_files f ON f.item_id = m.item_id
+          JOIN conan_revisions r ON r.id = f.revision_id
+          JOIN packages p ON p.repo_id = r.repo_id AND p.name = r.name
+         WHERE m.rule_id = $1::text::uuid AND m.repo_id = $2::bigint
            AND ($3::bool OR m.execute_at <= to_timestamp($4::bigint / 1000000.0))) x
  WHERE x.package_id > $5::bigint
  ORDER BY x.package_id
@@ -732,7 +751,7 @@ type CleanupMarkedPackagesParams struct {
 }
 
 // The packages of a rule's marks in a repository whose time came (every mark, with all set: the button), by package id: a version's
-// package, or the image name of a remote OCI repository's cached tag (Q-OCI-342).
+// package, the image name of a remote OCI repository's cached tag (Q-OCI-342), or the package of a Conan revision (Q-CONAN-10510).
 func (q *Queries) CleanupMarkedPackages(ctx context.Context, arg CleanupMarkedPackagesParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, cleanupMarkedPackages,
 		arg.RuleID,
@@ -795,6 +814,19 @@ func (q *Queries) CleanupMarksCountAll(ctx context.Context) (int64, error) {
 	var n int64
 	err := row.Scan(&n)
 	return n, err
+}
+
+const cleanupMarksDeleteRule = `-- name: CleanupMarksDeleteRule :execrows
+DELETE FROM cleanup_marks WHERE rule_id = $1::text::uuid
+`
+
+// Every mark of a rule goes: its unit changed between versions and revisions, so no run of it would decide on them again.
+func (q *Queries) CleanupMarksDeleteRule(ctx context.Context, ruleID string) (int64, error) {
+	result, err := q.db.Exec(ctx, cleanupMarksDeleteRule, ruleID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const cleanupMarksDeleteUnits = `-- name: CleanupMarksDeleteUnits :execrows
@@ -866,7 +898,18 @@ SELECT i.id AS item_id, i.path, m.id::text AS id, m.repo_id, r.key AS rule_key, 
        COALESCE(m.version_id, 0)::bigint AS version_id, COALESCE((p.name COLLATE "C")::text, '')::text AS package,
        COALESCE(p.display_name, '')::text AS display_name, COALESCE(pv.display_version, '')::text AS version
   FROM items i
-  JOIN cleanup_marks m ON m.item_id = i.id OR m.version_id = i.version_id
+ CROSS JOIN LATERAL (
+       SELECT c.id, c.rule_id, c.repo_id, c.version_id, c.item_id, c.run_id, c.marked_at, c.execute_at, c.entry_id FROM cleanup_marks c WHERE c.item_id = i.id
+       UNION ALL
+       SELECT c.id, c.rule_id, c.repo_id, c.version_id, c.item_id, c.run_id, c.marked_at, c.execute_at, c.entry_id FROM cleanup_marks c WHERE c.version_id = i.version_id
+       UNION ALL
+       SELECT c.id, c.rule_id, c.repo_id, c.version_id, c.item_id, c.run_id, c.marked_at, c.execute_at, c.entry_id
+         FROM conan_files f
+         JOIN conan_revisions b ON b.id = f.revision_id
+         JOIN conan_revisions r ON r.repo_id = b.repo_id AND r.name = b.name AND r.version = b.version AND r.rrev = b.rrev AND r.package_id = ''
+         JOIN conan_files l ON l.revision_id = r.id AND l.item_id <> i.id
+         JOIN cleanup_marks c ON c.item_id = l.item_id
+        WHERE f.item_id = i.id) m
   JOIN cleanup_rules r ON r.id = m.rule_id
   LEFT JOIN package_versions pv ON pv.id = m.version_id
   LEFT JOIN packages p ON p.id = pv.package_id
@@ -890,8 +933,9 @@ type CleanupMarksOfItemsRow struct {
 }
 
 // The marks that may delete files, for a file's read and a folder's rows (the badge "deletion scheduled"), one statement for all of them:
-// a file's own, which a rule of a format without versions sets, and the mark of the version a file belongs to (items.version_id,
-// Q-STOR-803) with the version's package and name; the rule's key and scope, the marked repository and the times. A version's mark is a
+// a file's own, which a rule of a format without versions sets, that of the Conan recipe revision a file goes with (Q-CONAN-10510), and the
+// mark of the version a file belongs to (items.version_id, Q-STOR-803) with the version's package and name; the rule's key and scope, the
+// marked repository and the times. A version's mark is a
 // candidate: the caller keeps it only on a file CleanupVersionPaths names for the version, what the execution removes (Q-STOR-815).
 func (q *Queries) CleanupMarksOfItems(ctx context.Context, ids []int64) ([]CleanupMarksOfItemsRow, error) {
 	rows, err := q.db.Query(ctx, cleanupMarksOfItems, ids)
@@ -1029,13 +1073,16 @@ func (q *Queries) CleanupMarksOfVersions(ctx context.Context, ids []int64) ([]Cl
 
 const cleanupMarksPage = `-- name: CleanupMarksPage :many
 SELECT m.id::text AS id, m.repo_id, COALESCE(m.version_id, -m.entry_id, 0)::bigint AS version_id, COALESCE(m.item_id, 0)::bigint AS item_id,
-       COALESCE(p.name, i.path, ce.tag_name, '')::text AS package, COALESCE(pv.version, ce.tag, '')::text AS version,
+       COALESCE(p.name, cr.name, i.path, ce.tag_name, '')::text AS package, COALESCE(pv.version, cr.version, ce.tag, '')::text AS version,
+       COALESCE((extract(epoch FROM cr.revised_at) * 1000000)::bigint, 0)::bigint AS revised_us,
        (extract(epoch FROM m.marked_at) * 1000000)::bigint AS marked_us,
        COALESCE((extract(epoch FROM m.execute_at) * 1000000)::bigint, 0)::bigint AS execute_us
   FROM cleanup_marks m
   LEFT JOIN package_versions pv ON pv.id = m.version_id
   LEFT JOIN packages p ON p.id = pv.package_id
   LEFT JOIN items i ON i.id = m.item_id
+  LEFT JOIN conan_files cf ON cf.item_id = m.item_id
+  LEFT JOIN conan_revisions cr ON cr.id = cf.revision_id
   LEFT JOIN remote_cache_entries ce ON ce.id = m.entry_id
  WHERE m.rule_id = $1::text::uuid
    AND ($2::bigint = 0 OR m.repo_id = $2::bigint)
@@ -1060,6 +1107,7 @@ type CleanupMarksPageRow struct {
 	ItemID    int64
 	Package   string
 	Version   string
+	RevisedUs int64
 	MarkedUs  int64
 	ExecuteUs int64
 }
@@ -1088,6 +1136,7 @@ func (q *Queries) CleanupMarksPage(ctx context.Context, arg CleanupMarksPagePara
 			&i.ItemID,
 			&i.Package,
 			&i.Version,
+			&i.RevisedUs,
 			&i.MarkedUs,
 			&i.ExecuteUs,
 		); err != nil {
@@ -1161,6 +1210,168 @@ func (q *Queries) CleanupPackagesPage(ctx context.Context, arg CleanupPackagesPa
 	for rows.Next() {
 		var i CleanupPackagesPageRow
 		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cleanupRevisionPaths = `-- name: CleanupRevisionPaths :many
+SELECT m.item_id, i.path
+  FROM conan_files m
+  JOIN conan_revisions r ON r.id = m.revision_id
+  JOIN conan_revisions b ON b.repo_id = r.repo_id AND b.name = r.name AND b.version = r.version AND b.rrev = r.rrev
+  JOIN conan_files f ON f.revision_id = b.id
+  JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+ WHERE m.item_id = ANY($1::bigint[])
+ ORDER BY m.item_id, i.path
+`
+
+type CleanupRevisionPathsRow struct {
+	ItemID int64
+	Path   string
+}
+
+// The files the removal of recipe revisions takes, each revision by its manifest's item.
+func (q *Queries) CleanupRevisionPaths(ctx context.Context, ids []int64) ([]CleanupRevisionPathsRow, error) {
+	rows, err := q.db.Query(ctx, cleanupRevisionPaths, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CleanupRevisionPathsRow{}
+	for rows.Next() {
+		var i CleanupRevisionPathsRow
+		if err := rows.Scan(&i.ItemID, &i.Path); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cleanupRevisionUnits = `-- name: CleanupRevisionUnits :many
+
+SELECT mi.id AS item_id, pv.id AS version_id, p.id AS package_id, p.name, pv.version, pv.sort_key, pv.prerelease, mi.path,
+       (extract(epoch FROM mi.created_at) * 1000000)::bigint AS created_us, (extract(epoch FROM r.revised_at) * 1000000)::bigint AS revised_us,
+       COALESCE(s.size, 0)::bigint AS size, COALESCE((extract(epoch FROM s.last_download_at) * 1000000)::bigint, 0)::bigint AS last_download_us
+  FROM packages p
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
+  JOIN conan_revisions r ON r.repo_id = p.repo_id AND r.name = p.name COLLATE "C" AND r.version = pv.version COLLATE "C"
+                        AND r.package_id = '' AND r.state = 'complete'
+  JOIN conan_files m ON m.revision_id = r.id AND m.path = $1::text
+  JOIN items mi ON mi.id = m.item_id AND mi.trashed_at IS NULL
+ CROSS JOIN LATERAL (
+       SELECT sum(i.size) AS size, max(d.last_download_at) AS last_download_at
+         FROM conan_revisions b
+         JOIN conan_files f ON f.revision_id = b.id
+         JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+         LEFT JOIN item_download_stats d ON d.item_id = i.id
+        WHERE b.repo_id = r.repo_id AND b.name = r.name AND b.version = r.version AND b.rrev = r.rrev) s
+ WHERE p.id = ANY($2::bigint[])
+ ORDER BY p.id, mi.id
+`
+
+type CleanupRevisionUnitsParams struct {
+	Manifest   string
+	PackageIds []int64
+}
+
+type CleanupRevisionUnitsRow struct {
+	ItemID         int64
+	VersionID      int64
+	PackageID      int64
+	Name           string
+	Version        string
+	SortKey        []byte
+	Prerelease     bool
+	Path           string
+	CreatedUs      int64
+	RevisedUs      int64
+	Size           int64
+	LastDownloadUs int64
+}
+
+// The recipe revisions of a Conan version (formats/conan.md R-CONAN-027, Q-CONAN-10510): the unit of a rule that keeps the newest
+// revisions of each version. A revision is named by the item of its manifest, which a held revision has; its files are its own and those of
+// the binaries built from it, the rows of its revision text.
+// The recipe revisions packages hold, with what the conditions read: the version's order and pre-release flag, the revision's time, when
+// its manifest was stored, the size of its files and the last download of any of them.
+func (q *Queries) CleanupRevisionUnits(ctx context.Context, arg CleanupRevisionUnitsParams) ([]CleanupRevisionUnitsRow, error) {
+	rows, err := q.db.Query(ctx, cleanupRevisionUnits, arg.Manifest, arg.PackageIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CleanupRevisionUnitsRow{}
+	for rows.Next() {
+		var i CleanupRevisionUnitsRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.VersionID,
+			&i.PackageID,
+			&i.Name,
+			&i.Version,
+			&i.SortKey,
+			&i.Prerelease,
+			&i.Path,
+			&i.CreatedUs,
+			&i.RevisedUs,
+			&i.Size,
+			&i.LastDownloadUs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cleanupRevisionsFreed = `-- name: CleanupRevisionsFreed :many
+WITH taken AS (
+    SELECT m.item_id AS id, i.id AS item_id, i.blob_sha256, i.size
+      FROM conan_files m
+      JOIN conan_revisions r ON r.id = m.revision_id
+      JOIN conan_revisions b ON b.repo_id = r.repo_id AND b.name = r.name AND b.version = r.version AND b.rrev = r.rrev
+      JOIN conan_files f ON f.revision_id = b.id
+      JOIN items i ON i.id = f.item_id AND i.trashed_at IS NULL
+     WHERE m.item_id = ANY($1::bigint[]))
+SELECT x.id, COALESCE(sum(x.size), 0)::bigint AS freed
+  FROM (SELECT DISTINCT t.id, t.blob_sha256, t.size
+          FROM taken t
+         WHERE NOT EXISTS (SELECT 1 FROM items j
+                            WHERE j.blob_sha256 = t.blob_sha256
+                              AND NOT EXISTS (SELECT 1 FROM taken u WHERE u.id = t.id AND u.item_id = j.id))) x
+ GROUP BY x.id
+`
+
+type CleanupRevisionsFreedRow struct {
+	ID    int64
+	Freed int64
+}
+
+// Per recipe revision, by its manifest's item, the logical size of its content that no item outside it holds.
+// trash: an item in the trash holds its content as a live one does (R-STOR-022).
+func (q *Queries) CleanupRevisionsFreed(ctx context.Context, ids []int64) ([]CleanupRevisionsFreedRow, error) {
+	rows, err := q.db.Query(ctx, cleanupRevisionsFreed, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CleanupRevisionsFreedRow{}
+	for rows.Next() {
+		var i CleanupRevisionsFreedRow
+		if err := rows.Scan(&i.ID, &i.Freed); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1716,12 +1927,12 @@ func (q *Queries) CleanupRunInsert(ctx context.Context, arg CleanupRunInsertPara
 
 const cleanupRunItemsInsert = `-- name: CleanupRunItemsInsert :exec
 INSERT INTO cleanup_run_items (run_id, repo_id, repository, package, version, path, version_id, item_id, size, bytes_freed, created_at,
-                               last_download_at, status, message, reasons)
+                               last_download_at, revised_at, status, message, reasons)
 SELECT $1::text::uuid, (d ->> 'repoId')::bigint, d ->> 'repository', d ->> 'package', d ->> 'version', d ->> 'path',
        NULLIF((d ->> 'versionId')::bigint, 0), NULLIF((d ->> 'itemId')::bigint, 0), (d ->> 'size')::bigint, (d ->> 'bytesFreed')::bigint,
        CASE WHEN (d ->> 'createdUs')::bigint = 0 THEN NULL ELSE to_timestamp((d ->> 'createdUs')::bigint / 1000000.0) END,
        CASE WHEN (d ->> 'lastDownloadUs')::bigint = 0 THEN NULL ELSE to_timestamp((d ->> 'lastDownloadUs')::bigint / 1000000.0) END,
-       d ->> 'status', NULLIF(d ->> 'message', ''), d -> 'reasons'
+       to_timestamp((d ->> 'revisedUs')::bigint / 1000000.0), d ->> 'status', NULLIF(d ->> 'message', ''), d -> 'reasons'
   FROM jsonb_array_elements($2::text::jsonb) AS d
 `
 

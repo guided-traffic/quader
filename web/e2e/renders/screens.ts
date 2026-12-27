@@ -83,6 +83,7 @@ import { issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './re
 import { signingAnswer } from './signing';
 import { withVerify } from './verify';
 import { boundRepository, boundSetup, ciSnippetTerraform, fetchedProviderDocs, keyRotation, storedSourceKeys, upstreamSignature } from './terraform';
+import { conanRevisionRule, revisionsTicked } from './conan-cleanup';
 import { ollamaCacheRule, ollamaCachePreview } from './ollama-cleanup';
 import { ollamaCached, ollamaCloudModel, ollamaKeysPage, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRepos, ollamaSetup } from './ollama';
 import { dataset, datasetCommits, localModel, model, modelCommits } from './models';
@@ -7417,6 +7418,10 @@ export const screens: readonly Screen[] = [
   { id: 'cleanup-tab-ollama-cache', path: cleanupTab(otherProject, ollamaCacheRule.repository), kinds: admins, de: true },
   { id: 'cleanup-rule-ollama-cache', path: `${cleanupTab(otherProject, ollamaCacheRule.repository)}/${ollamaCacheRule.key}`, kinds: admins },
   { id: 'cleanup-rule-ollama-cache-preview', path: `${cleanupTab(otherProject, ollamaCachePreview.repository)}/${ollamaCachePreview.key}`, kinds: admins, de: true },
+  // A rule over a Conan repository's recipe revisions (R-STOR-038, Q-CONAN-10510, conan-cleanup.ts): its page with the scheduled ones named
+  // by their version and time, and the editor with the condition in Advanced settings.
+  { id: 'cleanup-rule-conan', path: `${cleanupTab(mainProject, conanRevisionRule.repository)}/${conanRevisionRule.key}`, kinds: ['power'], de: true },
+  { id: 'cleanup-editor-conan', path: `${cleanupTab(mainProject, conanRevisionRule.repository)}/new`, kinds: ['power'], walk: revisionsTicked, de: true },
   { id: 'cleanup-editor-npm', path: `${cleanupTab(mainProject, npmRule.repository)}/new`, kinds: ['power'], walk: editorWalk, states: refusedStates, de: true },
   { id: 'cleanup-editor-deb', path: `${cleanupTab(otherProject, debRule.repository)}/new`, kinds: admins },
   { id: 'cleanup-editor-remote', path: `${cleanupTab(mainProject, 'npmjs')}/new`, kinds: ['power'] },

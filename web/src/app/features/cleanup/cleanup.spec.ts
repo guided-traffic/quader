@@ -106,6 +106,29 @@ describe('The cleanup rule editor (R-STOR-037, R-STOR-038)', () => {
     });
   });
 
+  it('R-STOR-038 offers no revisions to keep for a format whose versions have none', async () => {
+    const { root } = await renderScreen(CleanupRuleEditor, {
+      inputs: { project: 'web', key: 'npm-internal' },
+      setup: (g) => withRepository(g, 'npm-internal', 'npm', 'local'),
+    });
+    expect(root.querySelector('#cleanup-keepNewest')).not.toBeNull();
+    expect(root.querySelector('#cleanup-keepNewestRevisions')).toBeNull();
+  });
+
+  it('R-STOR-038 offers to keep the newest revisions in the advanced settings of a Conan repository, and says what it unticks', async () => {
+    const { root, fixture } = await renderScreen(CleanupRuleEditor, {
+      inputs: { project: 'web', key: 'conan-internal' },
+      setup: (g) => withRepository(g, 'conan-internal', 'conan', 'local'),
+    });
+    const field = root.querySelector('quader-disclosure #cleanup-keepNewestRevisions')!;
+    const newest = root.querySelector<HTMLInputElement>('#cleanup-keepNewest input[type="checkbox"]')!;
+    expect(newest.checked).toBe(true);
+    await answerOf(fixture, () => field.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+    expect(newest.checked).toBe(false);
+    expect(text(root)).toContain('The rule selects revisions.');
+    expect(text(root.querySelector('#cleanup-conditions legend')!)).toContain('Which revisions');
+  });
+
   it('R-STOR-040 previews the unsaved rule without storing anything and shows its counts and the first versions it selects', async () => {
     const { root, fixture, get } = await renderScreen(CleanupRuleEditor, {
       inputs: { project: 'web', key: 'npm-internal' },
@@ -307,7 +330,7 @@ describe('A cleanup rule\'s page (R-STOR-041, R-STOR-042)', () => {
         const api = cleanup(g);
         api.stored = [cleanupRule({ marks: 2 })];
         api.markList = [cleanupMark({ package: 'team/app', version: 'sha-4f2a9c1' }), cleanupMark({ id: '0193f000-0000-7000-8000-0000000000b2', package: 'team/app', version: '1.1.0' })];
-        api.exceptionList = [{ id: '0193f000-0000-7000-8000-0000000000e1', repository: 'web/images', package: 'team/app', version: 'sha-5a33731', createdAt: '2026-12-19T02:30:00Z', createdBy: null }];
+        api.exceptionList = [{ id: '0193f000-0000-7000-8000-0000000000e1', repository: 'web/images', package: 'team/app', version: 'sha-5a33731', revisedAt: null, createdAt: '2026-12-19T02:30:00Z', createdBy: null }];
       },
     });
     const cells = (at: string) => [...root.querySelectorAll(`${at} tbody tr`)].map((tr) => text(tr.querySelector('td [translate="no"]')!));

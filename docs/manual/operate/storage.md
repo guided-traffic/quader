@@ -23,7 +23,7 @@ connection: [Maintenance](maintenance.md#object-store-connections). **Trash**: [
 | **Problems** | **None**, **Resolved**, **Open**, **Ongoing**, over the period chosen beside the title (24 hours to a year, 30 days unless chosen) |
 | **Stored** | The stored bytes and blobs; with a stated capacity against it, **Nearly full** and **Full** at the levels of [Capacity](#capacity) |
 
-**One store** and **Off** are no faults but the plain setup. The page reads again every 30 seconds
+**One store** and **Off** are no faults. The page reads again every 30 seconds
 while seen; copies, scrub coverage and damage come from the hourly task `storage-summary`, which **Count now** runs at once. The history
 is kept for `storage.history.retention`.
 
@@ -37,8 +37,8 @@ The chevron opens each setting of the connection with its key, never a credentia
 ## Availability
 
 Quader keeps every blob on every connection without `drain`. An upload is answered once `storage.replication.min_copies` copies are
-written; the task `storage-reconcile` copies the rest every minute. The section shows the copies per blob, which connection's loss would
-cost most, and per connection what only it holds and its backlog. A blob no connection holds whole is listed and not served until a copy
+written; the task `storage-reconcile` copies the rest every minute. The section shows the copies per blob, the connection whose loss would
+cost most, and what only each holds and its backlog. A blob no connection holds whole is listed and not served until a copy
 returns; **Check again** reads its copies again, `quader admin storage verify` lists them all.
 
 ## Encryption
@@ -71,7 +71,7 @@ repairs a damaged one from another connection; **Scrub now** starts it. **Findin
 ## Problems
 
 A strip per connection, one cell per hour to week of the period: red where clients were refused, amber where Quader absorbed a fault.
-The list below names each outage, failed start check, damaged copy or refused upload, and whether it lasts. A replica records an outage
+The list names each outage, failed start check, damaged copy or refused upload, and whether it lasts. A replica records an outage
 after five failures in a row.
 
 ## Capacity
@@ -109,11 +109,11 @@ Cut downloads continue if the upstream allows ranges.
 
 Garbage collection, the orphan sweep, the cleanup rules and the tasks below then delete nothing.
 A restore onto existing blob stores, a point-in-time restore and
-`quader admin maintenance pause-deletions` pause them ([Backup and restore](backup-and-restore.md)). The page opens with a notice:
-since when, why, and after a restore how many objects the restored database does not reference.
+`quader admin maintenance pause-deletions` pause them ([Backup and restore](backup-and-restore.md)). A notice says
+since when, why, and after a restore how many objects are unreferenced.
 
 An instance administrator ends the pause with **Resume deletions**; the orphan sweep then removes those objects, and what the old
-installation still uploads; until then the notice replaces the button.
+installation still uploads.
 `QuaderDeletionsPaused` fires after a day.
 
 ## Download links
@@ -131,7 +131,7 @@ Five tasks give space back:
 | `oci-sweep` | In a local OCI repository, an image no tag reaches any more, once it lost its tag **and** was last pulled by digest 90 days ago (the later counts), then the layers nothing references | hourly, at most 10,000 images a run |
 | `ollama-sweep` | In a local Ollama repository, a [layer no model names any more](../formats/ollama.md#delete-a-model) | hourly |
 | `maven-sweep` | In a local Maven repository with `maven.snapshotBuildSweep` on, a superseded snapshot build unread for `maven.snapshotBuildRetentionDays` | hourly |
-| `conan-sweep` | In a local Conan repository, an upload that was never finished, seven days after its last file; it goes to the trash can | daily, 03:35 UTC |
+| `conan-sweep` | In a local Conan repository, an upload unfinished for seven days, into the trash can | daily, 03:35 UTC |
 | `remote-cache-cleanup` | In a remote repository whose `remote.cache.unusedRetentionHours` is above 0, the cached files and documents no client used for that period; what the upstream dropped does not come back | daily, 03:00 UTC |
 
 The 90 days are `PUT /api/v1/settings/oci` (`untaggedManifestRetentionDays`), or `oci.untagged_manifest_retention` in the values, which

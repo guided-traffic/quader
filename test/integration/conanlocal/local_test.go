@@ -213,6 +213,10 @@ func TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes(t *testing.T) {
 		e := e.at(t)
 		e.unfinishedUploads()
 	})
+	t.Run("a cleanup rule keeps the newest revisions", func(t *testing.T) {
+		e := e.at(t)
+		e.newestRevisions()
+	})
 }
 
 // lead is the path of the lead file of acme-core 1.0.0.

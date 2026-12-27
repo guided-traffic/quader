@@ -1040,8 +1040,8 @@ Status: **Built** (CONAN-2: the recipe reader, [recipe.go](../../../internal/for
 - **Cleanup rules** read R-CONAN-004's order; `VersionLiner` gives major, minor and patch, the first three items of the main part that are
   numbers (`1.2` is `1.2.0`; `1.2.x` is major 1, minor 2), and a version with user and channel is a line of its own per user and channel
   (`acme/stable`), since Conan resolves a requirement only among one user and channel (Q-CONAN-65). A version whose first item is no number
-  has no line. A rule removes a version with every revision; revisions within a version are removed
-  with `conan remove` or the screen (H-4344). Quotas count every file.
+  has no line. A rule removes a version with every revision, or with `keepNewestRevisions` each version's recipe revisions but its newest
+  N by their time, each with its binaries ([storage.md](../storage.md) R-STOR-038, Q-CONAN-10510). Quotas count every file.
 - **Malware**: every stored file is scanned and gated as every stored file (R-MAL-013); the scanner unpacks the gzip, xz and Zstandard streams
   of the archives ([malware-scanning.md](../malware-scanning.md) R-MAL-007 [V]). A held file answers `403` with R-CONAN-010's body (R-MAL-016's row).
 - **No advisories** (Q-CONAN-32): OSV holds no Conan data [V-live], so the format declares no ecosystem; a Conan repository is not covered
@@ -1057,7 +1057,8 @@ Acceptance criteria:
   `DependencyRanges` over `[>=1.2 <2]`, `[~1.2]`, `[^1.2 || >=3]`; the view data of a recipe with two binaries; the newest revision; a
   remote's fill; the configuration's name. Unit (`formatdata/conan`): the rows of the dependencies.
 - Integration (`conanlocal`): the version's facts, the search by description, topic and deprecation, the dependents of a required
-  version, and the downloads of every recipe revision's `conanfile.py`.
+  version, and the downloads of every recipe revision's `conanfile.py`; a cleanup rule that keeps the newest revision of a version
+  schedules the older one, shown on its binary's files, and the execution deletes it with its binary into the trash can.
 
 ### R-CONAN-028 · Endpoint exposure
 Priority: **P2** · Covers: quader-only
@@ -2001,7 +2002,7 @@ the owner objects. Built: `VersionClosure` of [copy.go](../../../internal/format
 [Q-ARCH-1403](../architecture.md#q-arch-1403--a-formats-closure-knows-the-path-a-copy-names-and-the-repository-it-goes-to).
 
 Context: a team promotes one tested revision from its build repository to its release repository. A version holds every revision CI ever
-uploaded (H-4344), and the target may hold some already, at times packed another time into other archive bytes.
+uploaded, and the target may hold some already, at times packed another time into other archive bytes.
 
 | Option | For | Against |
 |---|---|---|
@@ -2538,6 +2539,29 @@ no manifest names. A copy that guesses the names misses both.
 
 **Choice:** (a). **Applied in the spec:** R-CONAN-015; [storage.md](../storage.md) Q-STOR-36070.
 
+### Q-CONAN-10510 · A rule that keeps the newest revisions has the recipe revision as its unit
+
+Status: **Decided by the development agent** on 2026-12-27 in building package GAP-58 — selected from the options below; it stands until
+the owner objects. Built: [revisions.go](../../../internal/cleanup/revisions.go), `CleanupRevision*` of
+[cleanup.sql](../../../internal/meta/postgres/queries/cleanup.sql), migration 00384.
+
+Context: a CI that exports a recipe with each commit adds a revision to one version each time, and a rule removed whole versions only.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A condition of the cleanup rules that makes the revision the rule's unit (chosen) | Preview, scheduled deletion, **Keep**, the report and the schedule work as for versions | The rule cannot rank versions too: that is a second rule |
+| (b) A setting of the repository, applied by a sweep | One number | No preview, no **Keep**, and a second place that deletes |
+| (c) The condition trims revisions while the rule's unit stays the version | One rule for both | A count, a mark and an exception would mean a version here and a part of one there |
+
+| Point | Rule | Why |
+|---|---|---|
+| Who reads the revisions | the cleanup engine, from Conan's tables, as it reads a remote's cached tags (Q-OCI-342) | one format has them; the format contract stays as it is |
+| Package revisions | none of their own: a recipe revision goes with its binaries | the binaries of the newest recipe revision are what clients install |
+| The version's latest protection | not needed: the newest N of each version are never matched | N is at least 1 |
+| Where the editor offers it | **Advanced settings**, for Conan alone | an expert's setting of one format |
+
+**Choice:** (a). **Applied in the spec:** R-CONAN-027; [storage.md](../storage.md) R-STOR-038, R-STOR-039, R-STOR-041, R-STOR-042.
+
 ## What this does not cover
 
 ### H-4340 · A recipe revision in scm mode is taken as written
@@ -2559,11 +2583,6 @@ The team uploads every binary it needs, or narrows the claim.
 Component: the deploy target (R-CONAN-022, Q-CONAN-28). Subject: a revision a remote member holds, uploaded through the virtual to copy
 it into the local. **Live** for that use: the client reports it as already on the server and sends nothing; a binary for it is then refused
 because its recipe is not in the target (R-CONAN-011). The team uploads to the local's own remote.
-
-### H-4344 · No rule keeps the newest revisions of a version
-
-Component: cleanup (R-CONAN-027). Subject: a CI that exports a new revision of one version with each commit. **Live** there: revisions
-accumulate within the version; a cleanup rule removes whole versions, revisions go by `conan remove` or the screen.
 
 ### H-4345 · No advisories for Conan packages
 

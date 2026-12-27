@@ -541,6 +541,7 @@ type cleanupMarkRep struct {
 	Repository string     `json:"repository"`
 	Package    string     `json:"package"`
 	Version    string     `json:"version"`
+	RevisedAt  *time.Time `json:"revisedAt"`
 	MarkedAt   time.Time  `json:"markedAt"`
 	ExecuteAt  *time.Time `json:"executeAt"`
 }
@@ -566,7 +567,7 @@ func (s *Server) cleanupListMarks(w http.ResponseWriter, r *http.Request, ruleID
 	}
 	page := NewPage(lq, marks, func(m cleanup.Mark) []string { return []string{m.MarkedAt.Format(time.RFC3339Nano), m.ID} })
 	WritePage(w, r, MapPage(page, func(m cleanup.Mark) cleanupMarkRep {
-		rep := cleanupMarkRep{ID: m.ID, Package: m.Package, Version: m.Version, MarkedAt: m.MarkedAt, ExecuteAt: m.ExecuteAt}
+		rep := cleanupMarkRep{ID: m.ID, Package: m.Package, Version: m.Version, RevisedAt: m.RevisedAt, MarkedAt: m.MarkedAt, ExecuteAt: m.ExecuteAt}
 		if n := cleanupRepoName(ctx, rd, m.RepoID); n != nil {
 			rep.Repository = *n
 		}
@@ -576,12 +577,13 @@ func (s *Server) cleanupListMarks(w http.ResponseWriter, r *http.Request, ruleID
 
 // cleanupExceptionRep is a CleanupException.
 type cleanupExceptionRep struct {
-	ID         string    `json:"id"`
-	Repository string    `json:"repository"`
-	Package    string    `json:"package"`
-	Version    string    `json:"version"`
-	CreatedAt  time.Time `json:"createdAt"`
-	CreatedBy  *string   `json:"createdBy"`
+	ID         string     `json:"id"`
+	Repository string     `json:"repository"`
+	Package    string     `json:"package"`
+	Version    string     `json:"version"`
+	RevisedAt  *time.Time `json:"revisedAt"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	CreatedBy  *string    `json:"createdBy"`
 }
 
 func (s *Server) cleanupListExceptions(w http.ResponseWriter, r *http.Request, ruleID string) {
@@ -605,7 +607,7 @@ func (s *Server) cleanupListExceptions(w http.ResponseWriter, r *http.Request, r
 	}
 	page := NewPage(lq, exs, func(e cleanup.Exception) []string { return []string{e.CreatedAt.Format(time.RFC3339Nano), e.ID} })
 	WritePage(w, r, MapPage(page, func(e cleanup.Exception) cleanupExceptionRep {
-		rep := cleanupExceptionRep{ID: e.ID, Package: e.Package, Version: e.Version, CreatedAt: e.CreatedAt}
+		rep := cleanupExceptionRep{ID: e.ID, Package: e.Package, Version: e.Version, RevisedAt: e.RevisedAt, CreatedAt: e.CreatedAt}
 		if n := cleanupRepoName(ctx, rd, e.RepoID); n != nil {
 			rep.Repository = *n
 		}
@@ -910,7 +912,9 @@ type cleanupRunItemRep struct {
 	BytesFreed       int64      `json:"bytesFreed"`
 	CreatedAt        *time.Time `json:"createdAt"`
 	LastDownloadedAt *time.Time `json:"lastDownloadedAt"`
-	Message          *string    `json:"message"`
+	// RevisedAt is the time of the revision the item is, null for every other unit.
+	RevisedAt *time.Time `json:"revisedAt"`
+	Message   *string    `json:"message"`
 	// Reasons are why a kept item was kept (Q-STOR-790); empty for every other status.
 	Reasons []cleanupReasonRep `json:"reasons"`
 }
@@ -925,7 +929,7 @@ type cleanupReasonRep struct {
 func cleanupItemRep(it cleanup.RunItem) cleanupRunItemRep {
 	out := cleanupRunItemRep{
 		Seq: it.Seq, Repository: it.Repository, Package: it.Package, Version: it.Version, Path: it.Path, Status: it.Status,
-		SizeBytes: it.Size, BytesFreed: it.BytesFreed, CreatedAt: it.CreatedAt, LastDownloadedAt: it.LastDownloadAt, Message: it.Message,
+		SizeBytes: it.Size, BytesFreed: it.BytesFreed, CreatedAt: it.CreatedAt, LastDownloadedAt: it.LastDownloadAt, RevisedAt: it.RevisedAt, Message: it.Message,
 		Reasons: make([]cleanupReasonRep, len(it.Reasons)),
 	}
 	for i, r := range it.Reasons {
@@ -1045,9 +1049,6 @@ func (s *Server) cleanupDecideKeep(ctx context.Context, m cleanup.MarkTarget) er
 	c := authz.Coordinate{
 		Repository: m.Repo.Name, Format: m.Repo.Format, Kind: authz.KindWrite, Package: m.Package, Version: m.Version,
 		Path: m.Path, Actions: []authz.Action{authz.Delete},
-	}
-	if m.ItemID != 0 {
-		c.Package, c.Version = "", ""
 	}
 	return hiddenOr(ctx, acc, m.Repo.Name, acc.Decide(ctx, c).Err())
 }

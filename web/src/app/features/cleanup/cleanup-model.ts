@@ -9,7 +9,7 @@ import {
   CleanupSpec,
 } from '../../api/cleanup-api';
 import { FormatName, perFormat } from '../../shared/per-format';
-import { isToday, stampSentence } from '../../shared/time-format';
+import { formatTime, isToday, stampSentence } from '../../shared/time-format';
 import { formatSize } from '../packages/format-size';
 import { commitName } from '../../views/packages/commit-name';
 import { commitTagFact, isCommitTag } from '../../shared/commit-tag';
@@ -28,7 +28,15 @@ export interface ConditionCaps {
   readonly lines: boolean;
   /** The format has pre-releases. */
   readonly prereleases: boolean;
+  /** A version is a series of revisions: keep the newest revisions of each version. */
+  readonly revisions?: boolean;
 }
+
+/**
+ * The formats whose versions have revisions, as the server decides it (`hasRevisions` of internal/cleanup/revisions.go, whose
+ * `TestR_STOR_038_TheRuleEditorOffersRevisionsWhereTheServerAcceptsThem` holds this line to it).
+ */
+const REVISION_FORMATS: readonly string[] = ['conan'];
 
 /**
  * The conditions each format offers, as the server decides them (`checkConditions` of internal/cleanup/validate.go): generic has files,
@@ -97,7 +105,8 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
 };
 
 export function capsOf(format: string): ConditionCaps {
-  return perFormat(CAPS, format, { versioned: true, lines: false, prereleases: true });
+  const caps = perFormat(CAPS, format, { versioned: true, lines: false, prereleases: true });
+  return REVISION_FORMATS.includes(format) ? { ...caps, revisions: true } : caps;
 }
 
 /**
@@ -116,16 +125,19 @@ export function capsOfAll(formats: readonly string[]): ConditionCaps {
     versioned: all.every((c) => c.versioned),
     lines: all.every((c) => c.lines),
     prereleases: all.every((c) => c.prereleases),
+    ...(all.every((c) => c.revisions) ? { revisions: true } : {}),
   };
 }
 
 /**
  * What a rule's unit is called: an image's tag (OCI), a model's tag (Ollama, whose screens name a model by its tags, formats/ollama.md
- * R-OLL-018; api-and-ui.md Q-UI-2151), a file (a format without versions), else a version.
+ * R-OLL-018; api-and-ui.md Q-UI-2151), a file (a format without versions), a revision (a rule that keeps the newest revisions of each
+ * version, formats/conan.md Q-CONAN-10510), else a version.
  */
-export type CleanupUnit = 'version' | 'tag' | 'model-tag' | 'file';
+export type CleanupUnit = 'version' | 'revision' | 'tag' | 'model-tag' | 'file';
 
-export function unitOf(formats: readonly string[]): CleanupUnit {
+export function unitOf(formats: readonly string[], conditions?: CleanupConditions): CleanupUnit {
+  if (conditions?.keepNewestRevisions) return 'revision';
   if (formats.length === 1 && formats[0] === 'oci') return 'tag';
   if (formats.length === 1 && formats[0] === 'ollama') return 'model-tag';
   if (formats.length > 0 && formats.every((f) => !capsOf(f).versioned)) return 'file';
@@ -171,6 +183,8 @@ export function units(n: number, unit: CleanupUnit): string {
       return n === 1 ? $localize`:@@cleanup.unit.tag-one:1\u00a0tag` : $localize`:@@cleanup.unit.tag-other:${count}:count:\u00a0tags`;
     case 'file':
       return n === 1 ? $localize`:@@cleanup.unit.file-one:1\u00a0file` : $localize`:@@cleanup.unit.file-other:${count}:count:\u00a0files`;
+    case 'revision':
+      return n === 1 ? $localize`:@@cleanup.unit.revision-one:1\u00a0revision` : $localize`:@@cleanup.unit.revision-other:${count}:count:\u00a0revisions`;
     default:
       return n === 1 ? $localize`:@@cleanup.unit.version-one:1\u00a0version` : $localize`:@@cleanup.unit.version-other:${count}:count:\u00a0versions`;
   }
@@ -218,6 +232,12 @@ export function conditionTexts(c: CleanupConditions, unit: CleanupUnit): string[
           ? $localize`:@@cleanup.cond.keep-newest-model-tags:all but the newest ${n}:units: of each model`
           : $localize`:@@cleanup.cond.keep-newest:all but the newest ${n}:units: of each package`,
     );
+  }
+  if (c.keepNewestRevisions === 1) {
+    out.push($localize`:@@cleanup.cond.keep-revisions-one:all but the newest revision of each version`);
+  } else if (c.keepNewestRevisions) {
+    const n = units(c.keepNewestRevisions, 'revision');
+    out.push($localize`:@@cleanup.cond.keep-revisions:all but the newest ${n}:units: of each version`);
   }
   if (c.notInCurrentMajor) out.push($localize`:@@cleanup.cond.not-current-major:not in the current major version`);
   if (c.olderPatchOfOlderMinor) out.push($localize`:@@cleanup.cond.older-patch:older patch levels of older minor versions`);
@@ -292,6 +312,7 @@ export function whenText(rule: Pick<CleanupRule, 'lifetime' | 'schedule' | 'runA
 export function executeNowText(unit: CleanupUnit): string {
   if (isTag(unit)) return $localize`:@@cleanup.execute.tags:Delete scheduled tags now`;
   if (unit === 'file') return $localize`:@@cleanup.execute.files:Delete scheduled files now`;
+  if (unit === 'revision') return $localize`:@@cleanup.execute.revisions:Delete scheduled revisions now`;
   return $localize`:@@cleanup.execute:Delete scheduled versions now`;
 }
 
@@ -299,6 +320,7 @@ export function executeNowText(unit: CleanupUnit): string {
 export function firstMarksText(unit: CleanupUnit): string {
   if (isTag(unit)) return $localize`:@@cleanup.marks.first-tags:The first 100\u00a0scheduled tags, those scheduled longest ago first.`;
   if (unit === 'file') return $localize`:@@cleanup.marks.first-files:The first 100\u00a0scheduled files, those scheduled longest ago first.`;
+  if (unit === 'revision') return $localize`:@@cleanup.marks.first-revisions:The first 100\u00a0scheduled revisions, those scheduled longest ago first.`;
   return $localize`:@@cleanup.marks.first:The first 100\u00a0scheduled versions, those scheduled longest ago first.`;
 }
 
@@ -314,6 +336,8 @@ export function deletionFinalText(unit: CleanupUnit): string {
       return $localize`:@@cleanup.confirm-delete.final-model-tags:A deleted tag cannot be brought back from here. The newest tag of every model stays.`;
     case 'file':
       return $localize`:@@cleanup.confirm-delete.final-files:A deleted file cannot be brought back from here.`;
+    case 'revision':
+      return $localize`:@@cleanup.confirm-delete.final-revisions:A deleted revision cannot be brought back from here. The newest revision of every version stays.`;
     default:
       return $localize`:@@cleanup.confirm-delete.final:A deleted version cannot be brought back from here. The newest version of every package stays.`;
   }
@@ -328,6 +352,8 @@ export function executeCheckText(key: string, n: string, unit: CleanupUnit): str
       return $localize`:@@cleanup.confirm-execute.text-model-tags:The rule ${key}:rule: scheduled ${n}:units: for deletion. Each is checked again: one downloaded since it was scheduled, or now the newest of its model, stays.`;
     case 'file':
       return $localize`:@@cleanup.confirm-execute.text-files:The rule ${key}:rule: scheduled ${n}:units: for deletion. Each is checked again: one downloaded since it was scheduled stays.`;
+    case 'revision':
+      return $localize`:@@cleanup.confirm-execute.text-revisions:The rule ${key}:rule: scheduled ${n}:units: for deletion. Each is checked again: one downloaded since it was scheduled, or now the newest of its version, stays.`;
     default:
       return $localize`:@@cleanup.confirm-execute.text:The rule ${key}:rule: scheduled ${n}:units: for deletion. Each is checked again: one downloaded since it was scheduled, or now the newest of its package, stays.`;
   }
@@ -479,9 +505,19 @@ export function keptReasonText(r: CleanupKeptReason, unit: CleanupUnit): string 
 
 /**
  * The name of a run's unit as a person knows it (R-UI-283): its version, and a commit's hash (a Hugging Face commit, an image's commit
- * tag, formats/oci.md Q-OCI-356) by the refs that keep it, else by when it was stored; the hash stays in the report.
+ * tag, formats/oci.md Q-OCI-356) by the refs that keep it, else by when it was stored; a revision by its version and its time, as the
+ * version's page names it. The hash stays in the report.
  */
-export function itemVersion(i: { readonly version: string; readonly createdAt: string | null; readonly reasons?: readonly CleanupKeptReason[] }): string {
+export function itemVersion(i: {
+  readonly version: string;
+  readonly createdAt: string | null;
+  readonly revisedAt?: string | null;
+  readonly reasons?: readonly CleanupKeptReason[];
+}): string {
+  if (i.revisedAt) {
+    const at = formatTime(i.revisedAt);
+    return $localize`:@@cleanup.unit.revision-of:${i.version}:version:, revision of ${at}:time:`;
+  }
   if (!isCommitTag(i.version)) return i.version;
   const refs = (i.reasons ?? []).filter((r) => r.kind === 'ref').map((r) => ({ kind: 'branch' as const, name: r.detail }));
   return commitName(refs, null, i.createdAt);
@@ -497,7 +533,10 @@ export function itemHashes(version: string, unit: CleanupUnit): readonly HashFac
 }
 
 /** A run's outcome in one line of counts: what it selected, marked, deleted, found no longer matching, failed on, and the bytes. */
-export function runOutcome(run: CleanupRun, unit: CleanupUnit): string {
+export function runOutcome(run: CleanupRun, ofRule: CleanupUnit): string {
+  // The rule as it ran decides whether it counted revisions: it may have changed since, and a list may hold several rules' runs.
+  const ran = (run.rule as { spec?: CleanupSpec } | null)?.spec?.conditions;
+  const unit = ran ? (ran.keepNewestRevisions ? 'revision' : ofRule === 'revision' ? 'version' : ofRule) : ofRule;
   const parts: string[] = [];
   const freed = formatSize(run.bytesFreed);
   if (run.kind === 'preview') {
@@ -539,6 +578,9 @@ export interface CleanupDraft {
   readonly olderThanDays: string;
   readonly keepNewest: boolean;
   readonly keepNewestCount: string;
+  /** The rule selects revisions instead of versions; it goes with no condition that ranks versions (withoutConflict). */
+  readonly keepNewestRevisions: boolean;
+  readonly keepNewestRevisionsCount: string;
   readonly notInCurrentMajor: boolean;
   readonly olderPatchOfOlderMinor: boolean;
   readonly prereleasesOnly: boolean;
@@ -585,6 +627,8 @@ export function newDraft(scope: CleanupScope, format: string | null, moduleLayou
     olderThanDays: '365',
     keepNewest: caps.versioned,
     keepNewestCount: '5',
+    keepNewestRevisions: false,
+    keepNewestRevisionsCount: '3',
     notInCurrentMajor: false,
     olderPatchOfOlderMinor: false,
     prereleasesOnly: false,
@@ -649,6 +693,8 @@ export function draftOf(rule: CleanupRule, scope: CleanupScope): CleanupDraft {
     olderThanDays: String(c.olderThanDays ?? base.olderThanDays),
     keepNewest: !!c.keepNewest,
     keepNewestCount: String(c.keepNewest ?? base.keepNewestCount),
+    keepNewestRevisions: !!c.keepNewestRevisions,
+    keepNewestRevisionsCount: String(c.keepNewestRevisions ?? base.keepNewestRevisionsCount),
     notInCurrentMajor: !!c.notInCurrentMajor,
     olderPatchOfOlderMinor: !!c.olderPatchOfOlderMinor,
     prereleasesOnly: !!c.prereleasesOnly,
@@ -672,6 +718,18 @@ export function draftOf(rule: CleanupRule, scope: CleanupScope): CleanupDraft {
     repositoriesInclude: (rule.spec.repositories?.include ?? []).join('\n'),
     repositoriesExclude: (rule.spec.repositories?.exclude ?? []).join('\n'),
   };
+}
+
+/**
+ * The draft after a condition was ticked: "keep the newest revisions" and the conditions that rank versions exclude each other (the server
+ * refuses them together), so the one ticked last stays.
+ */
+export function withoutConflict(d: CleanupDraft, ticked: keyof CleanupDraft): CleanupDraft {
+  if (ticked === 'keepNewestRevisions' && d.keepNewestRevisions) {
+    return { ...d, keepNewest: false, notInCurrentMajor: false, olderPatchOfOlderMinor: false };
+  }
+  const ranks = ticked === 'keepNewest' || ticked === 'notInCurrentMajor' || ticked === 'olderPatchOfOlderMinor';
+  return ranks && d[ticked] ? { ...d, keepNewestRevisions: false } : d;
 }
 
 /** The entries of a field of one per line, trimmed, without empty lines. */
@@ -713,6 +771,7 @@ export function inputOf(d: CleanupDraft, scope: CleanupScope, caps: ConditionCap
     ...(d.notDownloaded ? { notDownloadedForDays: int(d.notDownloadedDays) } : {}),
     ...(d.olderThan ? { olderThanDays: int(d.olderThanDays) } : {}),
     ...(d.keepNewest && caps.versioned ? { keepNewest: int(d.keepNewestCount) } : {}),
+    ...(d.keepNewestRevisions && caps.revisions ? { keepNewestRevisions: int(d.keepNewestRevisionsCount) } : {}),
     ...(d.notInCurrentMajor && caps.lines ? { notInCurrentMajor: true } : {}),
     ...(d.olderPatchOfOlderMinor && caps.lines ? { olderPatchOfOlderMinor: true } : {}),
     ...(d.prereleasesOnly && caps.prereleases ? { prereleasesOnly: true } : {}),
@@ -757,6 +816,7 @@ export type DraftField =
   | 'notDownloaded'
   | 'olderThan'
   | 'keepNewest'
+  | 'keepNewestRevisions'
   | 'schedule'
   | 'runAt'
   | 'executeAt'
@@ -774,6 +834,7 @@ export function fieldOfPointer(pointer: string): DraftField | null {
     ['/spec/conditions/notDownloadedForDays', 'notDownloaded'],
     ['/spec/conditions/olderThanDays', 'olderThan'],
     ['/spec/conditions/keepNewest', 'keepNewest'],
+    ['/spec/conditions/keepNewestRevisions', 'keepNewestRevisions'],
     ['/spec/conditions', 'conditions'],
     ['/spec/packages', 'packages'],
     ['/spec/versions', 'versions'],
@@ -813,6 +874,7 @@ export function draftProblems(d: CleanupDraft, scope: CleanupScope, caps: Condit
     d.notDownloaded ||
     d.olderThan ||
     (d.keepNewest && caps.versioned) ||
+    (d.keepNewestRevisions && caps.revisions) ||
     (d.notInCurrentMajor && caps.lines) ||
     (d.olderPatchOfOlderMinor && caps.lines) ||
     (d.prereleasesOnly && caps.prereleases);
@@ -828,6 +890,10 @@ export function draftProblems(d: CleanupDraft, scope: CleanupScope, caps: Condit
   if (d.keepNewest && caps.versioned) {
     const p = days(d.keepNewestCount, 10000);
     if (p) out.set('keepNewest', p);
+  }
+  if (d.keepNewestRevisions && caps.revisions) {
+    const p = days(d.keepNewestRevisionsCount, 10000);
+    if (p) out.set('keepNewestRevisions', p);
   }
   if (d.lifetime === 'permanent') {
     if (d.cadence === 'custom' ? d.cron.trim() === '' : !/^([01]?\d|2[0-3]):[0-5]\d$/.test(d.time.trim())) {

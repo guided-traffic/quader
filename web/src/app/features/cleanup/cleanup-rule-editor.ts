@@ -40,6 +40,7 @@ import {
   skippedRepositories,
   skippedText,
   unitOf,
+  withoutConflict,
   executeNowText,
   packageColumn,
   versionColumn,
@@ -139,7 +140,10 @@ export class CleanupRuleEditor implements HasUnsavedChanges, OnInit {
     const f = this.format();
     return f ? capsOfRepository(f, this.moduleLayout()) : { versioned: true, lines: false, prereleases: false };
   });
-  protected readonly unit = computed(() => unitOf(this.scope().kind === 'instance' ? this.draft().formats : this.format() ? [this.format()!] : []));
+  protected readonly unit = computed(() => {
+    const formats = this.scope().kind === 'instance' ? this.draft().formats : this.format() ? [this.format()!] : [];
+    return unitOf(formats, this.draft().keepNewestRevisions && this.caps().revisions ? { keepNewestRevisions: 1 } : undefined);
+  });
   protected readonly executeNow = computed(() => executeNowText(this.unit()));
 
   protected readonly title = computed(() => {
@@ -230,6 +234,7 @@ export class CleanupRuleEditor implements HasUnsavedChanges, OnInit {
   protected readonly notDownloadedHelp = $localize`:@@cleanup.editor.not-downloaded-help:Counted from its last download, or from when it was stored if no client ever downloaded it.`;
   protected readonly olderThanHelp = $localize`:@@cleanup.editor.older-than-help:Counted from when the version was stored here.`;
   protected readonly keepNewestHelp = $localize`:@@cleanup.editor.keep-newest-help:The newest versions of each package, in the format's version order, are never selected.`;
+  protected readonly keepRevisionsHelp = $localize`:@@cleanup.editor.keep-revisions-help:The rule then selects recipe revisions, not versions: the older ones of each version, with their binaries. Every other ticked condition reads the revision's own dates.`;
   protected readonly majorHelp = $localize`:@@cleanup.editor.major-help:Selects 1.x and 2.x when 3.0.0 is the newest release; a line of its own, such as an image's -alpine tags, is measured against itself.`;
   protected readonly patchHelp = $localize`:@@cleanup.editor.patch-help:In every minor version below the newest, every version but its highest patch: 2.3.4\u00a0stays, 2.3.0 to 2.3.3\u00a0go.`;
   protected readonly prereleaseHelp = $localize`:@@cleanup.editor.prerelease-help:Only versions the format calls pre-releases, such as 2.0.0-rc.1.`;
@@ -252,6 +257,7 @@ export class CleanupRuleEditor implements HasUnsavedChanges, OnInit {
   protected readonly notDownloadedAria = $localize`:@@cleanup.editor.not-downloaded-aria:Days not downloaded`;
   protected readonly olderThanAria = $localize`:@@cleanup.editor.older-than-aria:Days since it was stored`;
   protected readonly keepNewestAria = $localize`:@@cleanup.editor.keep-newest-aria:Newest versions kept of each package`;
+  protected readonly keepRevisionsAria = $localize`:@@cleanup.editor.keep-revisions-aria:Newest revisions kept of each version`;
   protected readonly majorAbout = $localize`:@@cleanup.editor.not-current-major:Not in the current major version`;
   protected readonly patchAbout = $localize`:@@cleanup.editor.older-patch:Older patch levels of older minor versions`;
   protected readonly prereleaseAbout = $localize`:@@cleanup.editor.prereleases:Pre-releases only`;
@@ -264,7 +270,11 @@ export class CleanupRuleEditor implements HasUnsavedChanges, OnInit {
   protected readonly executeAtAria = $localize`:@@cleanup.editor.execute-at-aria:Date and time of the deletion`;
   protected readonly afterDaysAria = $localize`:@@cleanup.editor.after-days-aria:Days after being scheduled`;
   protected readonly advancedHeading = $localize`:@@cleanup.editor.advanced:Advanced settings`;
-  protected readonly advancedHint = $localize`:@@cleanup.editor.advanced-hint:Patterns and a description.`;
+  protected readonly advancedHint = computed(() =>
+    this.caps().revisions
+      ? $localize`:@@cleanup.editor.advanced-hint-revisions:The revisions of each version, patterns and a description.`
+      : $localize`:@@cleanup.editor.advanced-hint:Patterns and a description.`,
+  );
 
   constructor() {
     // A new rule starts from the defaults of its format once the repository is known; an edited one from the stored rule.
@@ -288,6 +298,8 @@ export class CleanupRuleEditor implements HasUnsavedChanges, OnInit {
     if (this.ready()) return;
     this.draft.set(d);
     this.initial = JSON.stringify(d);
+    // A stored rule over revisions shows the condition it selects by.
+    if (d.keepNewestRevisions) this.advancedOpen.set(true);
     this.ready.set(true);
   }
 
@@ -331,7 +343,7 @@ export class CleanupRuleEditor implements HasUnsavedChanges, OnInit {
         return null;
       },
     });
-    if (outcome.set.some((m) => /^(description|spec\.(packages|versions|paths)|spec\.repositories\.exclude)/.test(m))) this.advancedOpen.set(true);
+    if (outcome.set.some((m) => /^(description|spec\.conditions\.keepNewestRevisions|spec\.(packages|versions|paths)|spec\.repositories\.exclude)/.test(m))) this.advancedOpen.set(true);
     return outcome;
   }
 
@@ -345,7 +357,7 @@ export class CleanupRuleEditor implements HasUnsavedChanges, OnInit {
   }
 
   protected set<K extends keyof CleanupDraft>(field: K, value: CleanupDraft[K]): void {
-    this.draft.update((d) => ({ ...d, [field]: value }));
+    this.draft.update((d) => withoutConflict({ ...d, [field]: value }, field));
   }
 
   protected toggleFormat(name: string, on: boolean): void {
@@ -394,7 +406,9 @@ export class CleanupRuleEditor implements HasUnsavedChanges, OnInit {
 
   private valid(): boolean {
     this.attempted.set(true);
-    if (this.localProblems().size === 0) return true;
+    const problems = this.localProblems();
+    if (problems.size === 0) return true;
+    if (problems.has('keepNewestRevisions')) this.advancedOpen.set(true);
     queueMicrotask(() => (document.querySelector('quader-error-summary .summary') as HTMLElement | null)?.focus());
     return false;
   }

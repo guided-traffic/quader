@@ -2,6 +2,7 @@ import { clearTranslations, loadTranslations } from '@angular/localize';
 import { describe, expect, it } from 'vitest';
 import { formatTime } from '../../shared/time-format';
 import { germanTranslations } from '../../testing/german';
+import { CleanupRun } from '../../api/cleanup-api';
 import { cleanupRule, cleanupRun } from '../../api/testing/fakes-cleanup';
 import {
   capsOf,
@@ -14,6 +15,7 @@ import {
   executeCheckText,
   executeNowText,
   executeText,
+  fieldOfPointer,
   firstMarksText,
   inputOf,
   itemVersion,
@@ -29,6 +31,7 @@ import {
   unitOf,
   versionColumn,
   whenText,
+  withoutConflict,
 } from './cleanup-model';
 
 const repo = { kind: 'repository', repository: 'web/npm-internal' } as const;
@@ -72,6 +75,31 @@ describe('The cleanup rules in words and as a form (R-STOR-037, R-STOR-038)', ()
     expect(ruleSentence(cleanupRule({ action: 'delete', spec: { conditions: { notInCurrentMajor: true } } }), 'version')).toBe(
       'Deletes: not in the current major version',
     );
+  });
+
+  it('R-STOR-038 a rule keeps the newest revisions of each Conan version, in the words of revisions, and excludes the conditions that rank versions', () => {
+    expect([capsOf('conan').revisions, capsOf('npm').revisions, capsOfAll(['conan']).revisions, capsOfAll(['conan', 'npm']).revisions]).toEqual([true, undefined, true, undefined]);
+    expect(unitOf(['conan'])).toBe('version');
+    expect(unitOf(['conan'], { keepNewestRevisions: 3 })).toBe('revision');
+    expect(conditionTexts({ keepNewestRevisions: 1 }, 'revision')).toEqual(['all but the newest revision of each version']);
+    expect(conditionTexts({ keepNewestRevisions: 3 }, 'revision')).toEqual(['all but the newest 3\u00a0revisions of each version']);
+
+    const start = { ...newDraft(repo, 'conan'), key: 'x', notInCurrentMajor: true };
+    expect(start.keepNewestRevisions).toBe(false);
+    const ticked = withoutConflict({ ...start, keepNewestRevisions: true }, 'keepNewestRevisions');
+    expect(inputOf(ticked, repo, capsOf('conan')).spec.conditions).toEqual({ notDownloadedForDays: 180, keepNewestRevisions: 3 });
+    expect(withoutConflict({ ...ticked, keepNewest: true }, 'keepNewest').keepNewestRevisions).toBe(false);
+    expect(withoutConflict({ ...ticked, olderThan: true }, 'olderThan').keepNewestRevisions).toBe(true);
+    // A draft of a rule over several formats sends the condition only where each format has revisions.
+    expect(inputOf(ticked, repo, capsOf('npm')).spec.conditions).toEqual({ notDownloadedForDays: 180 });
+    expect(draftProblems({ ...ticked, keepNewestRevisionsCount: '0' }, repo, capsOf('conan'), true).has('keepNewestRevisions')).toBe(true);
+    expect(fieldOfPointer('/spec/conditions/keepNewestRevisions')).toBe('keepNewestRevisions');
+
+    // A revision is named by its version and its time (R-UI-283), and a run counts in the unit of the rule as it ran.
+    const at = '2026-12-19T10:30:00Z';
+    expect(itemVersion({ version: '1.3.1', createdAt: null, revisedAt: at })).toBe(`1.3.1, revision of ${formatTime(at)}`);
+    const ran = { action: 'schedule', spec: { conditions: { keepNewestRevisions: 3 } } } as unknown as CleanupRun['rule'];
+    expect(runOutcome(cleanupRun({ kind: 'apply', marked: 2, unmarked: 0, kept: 0, rule: ran }), 'version')).toBe('2\u00a0revisions scheduled for deletion');
   });
 
   it('R-STOR-040 reads a schedule of every day or every Sunday as words and any other as its expression', () => {

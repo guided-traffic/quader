@@ -198,9 +198,9 @@ export class CleanupRulePage {
   protected readonly format = computed(() => valueOf(this.repository)?.format ?? null);
   protected readonly unit = computed<CleanupUnit>(() => {
     const r = this.r();
-    if (r?.spec.formats?.length) return unitOf(r.spec.formats);
+    if (r?.spec.formats?.length) return unitOf(r.spec.formats, r.spec.conditions);
     const f = this.format();
-    return f ? unitOf([f]) : 'version';
+    return f ? unitOf([f], r?.spec.conditions) : 'version';
   });
 
   /** Holders of `manage` and `delete` (a repository's rule) or the administrator (an instance-wide one) act on the rule. */

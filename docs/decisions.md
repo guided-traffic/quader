@@ -19978,10 +19978,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONAN
 
-81 questions on [spec/formats/conan.md](spec/formats/conan.md).
+82 questions on [spec/formats/conan.md](spec/formats/conan.md).
 
 <details>
-<summary>Q-CONAN: 81 questions</summary>
+<summary>Q-CONAN: 82 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20066,6 +20066,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-3180](spec/formats/conan.md#q-conan-3180--every-token-the-endpoint-accepts-logs-conan-in-without-a-setting) | Every token the endpoint accepts logs Conan in, without a setting | Decided by the development agent on 2026-12-26 | (c): the route hands back the token the stage accepted. | — |
 | [Q-CONAN-10490](spec/formats/conan.md#q-conan-10490--an-unfinished-upload-goes-to-the-trash-can-seven-days-after-its-last-file) | An unfinished upload goes to the trash can seven days after its last file | Decided by the development agent on 2026-12-27 in building package GAP-58 | (a) A daily task, a fixed period of seven days since the last file, the files to the trash can | — |
 | [Q-CONAN-10500](spec/formats/conan.md#q-conan-10500--a-copy-out-of-a-remote-asks-the-upstream-which-files-a-revision-has) | A copy out of a remote asks the upstream which files a revision has | Decided by the development agent on 2026-12-27 in building package GAP-58 | (a) Read the revision's `files` through the remote, then fetch what it lists; without a list, what the manifest says is missing under Conan's default name | — |
+| [Q-CONAN-10510](spec/formats/conan.md#q-conan-10510--a-rule-that-keeps-the-newest-revisions-has-the-recipe-revision-as-its-unit) | A rule that keeps the newest revisions has the recipe revision as its unit | Decided by the development agent on 2026-12-27 in building package GAP-58 | (a) A condition of the cleanup rules that makes the revision the rule's unit | — |
 
 </details>
 

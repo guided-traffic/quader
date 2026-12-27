@@ -114,7 +114,7 @@ export class CleanupRules {
 
   private unit(r: CleanupRule): CleanupUnit {
     const f = this.format();
-    return unitOf(f ? [f] : (r.spec.formats ?? []));
+    return unitOf(f ? [f] : (r.spec.formats ?? []), r.spec.conditions);
   }
 
   protected sentence(r: CleanupRule): string {
@@ -245,8 +245,8 @@ export class CleanupRuns {
 }
 
 /** The units of a list as a person knows them, a commit's hash as a fact for the button beside its name (R-UI-283). */
-function named<T extends { readonly version: string }>(units: readonly T[], unit: CleanupUnit): readonly (T & { readonly name: string; readonly hashes: readonly HashFact[] })[] {
-  return units.map((u) => ({ ...u, name: itemVersion({ version: u.version, createdAt: null }), hashes: itemHashes(u.version, unit) }));
+function named<T extends { readonly version: string; readonly revisedAt: string | null }>(units: readonly T[], unit: CleanupUnit): readonly (T & { readonly name: string; readonly hashes: readonly HashFact[] })[] {
+  return units.map((u) => ({ ...u, name: itemVersion({ version: u.version, createdAt: null, revisedAt: u.revisedAt }), hashes: itemHashes(u.version, unit) }));
 }
 
 /**
@@ -309,6 +309,8 @@ export class CleanupMarks {
       ? $localize`:@@cleanup.marks.caption-files:Files scheduled for deletion`
       : isTag(this.unit())
         ? $localize`:@@cleanup.marks.caption-tags:Tags scheduled for deletion`
+        : this.unit() === 'revision'
+          ? $localize`:@@cleanup.marks.caption-revisions:Revisions scheduled for deletion`
         : $localize`:@@cleanup.marks.caption:Versions scheduled for deletion`,
   );
   protected readonly emptyText = computed(() =>
@@ -316,6 +318,8 @@ export class CleanupMarks {
       ? $localize`:@@cleanup.marks.empty-files:No file is scheduled for deletion.`
       : isTag(this.unit())
         ? $localize`:@@cleanup.marks.empty-tags:No tag is scheduled for deletion.`
+        : this.unit() === 'revision'
+          ? $localize`:@@cleanup.marks.empty-revisions:No revision is scheduled for deletion.`
         : $localize`:@@cleanup.marks.empty:No version is scheduled for deletion.`,
   );
   /** When a unit is deleted, in its words (Q-STOR-804). */
@@ -324,6 +328,8 @@ export class CleanupMarks {
       ? $localize`:@@cleanup.col.executes-help-files:When the file is deleted: at a time the rule sets, or when someone deletes the rule's scheduled files. A file downloaded since stays.`
       : isTag(this.unit())
         ? $localize`:@@cleanup.col.executes-help-tags:When the tag is deleted: at a time the rule sets, or when someone deletes the rule's scheduled tags. A tag downloaded since stays.`
+        : this.unit() === 'revision'
+          ? $localize`:@@cleanup.col.executes-help-revisions:When the revision is deleted: at a time the rule sets, or when someone deletes the rule's scheduled revisions. A revision downloaded since stays.`
         : $localize`:@@cleanup.col.executes-help:When the version is deleted: at a time the rule sets, or when someone deletes the rule's scheduled versions. A version downloaded since stays.`,
   );
   protected readonly columns = computed<readonly TableColumn[]>(() => [

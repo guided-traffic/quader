@@ -18892,6 +18892,9 @@ type CleanupConditions struct {
 	// KeepNewest The newest so many versions of each package, in the format's order, are never selected. Not for a format without versions.
 	KeepNewest *int `json:"keepNewest,omitempty"`
 
+	// KeepNewestRevisions The newest so many recipe revisions of each version are never selected. The rule then selects revisions, each with its binaries, not versions; the other conditions read the revision's own dates. Only for `conan`, and not together with `keepNewest`, `notInCurrentMajor` or `olderPatchOfOlderMinor`.
+	KeepNewestRevisions *int `json:"keepNewestRevisions,omitempty"`
+
 	// NotDownloadedForDays The version's last download (or, never downloaded, its creation) is older than so many days.
 	NotDownloadedForDays *int `json:"notDownloadedForDays,omitempty"`
 
@@ -18948,7 +18951,10 @@ type CleanupException struct {
 	Id         openapi_types.UUID `json:"id"`
 	Package    string             `json:"package"`
 	Repository string             `json:"repository"`
-	Version    string             `json:"version"`
+
+	// RevisedAt The time of the recipe revision of the version, for a rule that keeps the newest revisions; null for every other unit.
+	RevisedAt *time.Time `json:"revisedAt"`
+	Version   string     `json:"version"`
 }
 
 // CleanupExceptionPage defines model for CleanupExceptionPage.
@@ -18994,7 +19000,10 @@ type CleanupMark struct {
 	MarkedAt   time.Time          `json:"markedAt"`
 	Package    string             `json:"package"`
 	Repository string             `json:"repository"`
-	Version    string             `json:"version"`
+
+	// RevisedAt The time of the recipe revision of the version, for a rule that keeps the newest revisions; null for every other unit.
+	RevisedAt *time.Time `json:"revisedAt"`
+	Version   string     `json:"version"`
 }
 
 // CleanupMarkPage defines model for CleanupMarkPage.
@@ -19182,8 +19191,11 @@ type CleanupRunItem struct {
 	// Reasons Why a `kept` item was kept, the core's reasons first; empty for every other status.
 	Reasons    []CleanupKeptReason `json:"reasons"`
 	Repository string              `json:"repository"`
-	Seq        int                 `json:"seq"`
-	SizeBytes  int                 `json:"sizeBytes"`
+
+	// RevisedAt The time of the recipe revision of the version, for a rule that keeps the newest revisions; null for every other unit.
+	RevisedAt *time.Time `json:"revisedAt"`
+	Seq       int        `json:"seq"`
+	SizeBytes int        `json:"sizeBytes"`
 
 	// Status `skipped` is a repository the run did not judge (R-BAS-140): package, version and path are empty, message says why. `kept` is a version the rule matched and a protection kept: `reasons` says which; a marked one lost its mark, which `message` says.
 	Status  CleanupRunItemStatus `json:"status"`

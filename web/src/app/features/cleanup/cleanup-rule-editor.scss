@@ -29,6 +29,11 @@
   margin-block: var(--quader-space-1);
 }
 
+// A condition in Advanced settings stands apart from the fields after it.
+.advanced-condition {
+  margin-block-end: var(--quader-space-4);
+}
+
 .nested {
   margin-inline-start: calc(1rem + var(--quader-space-2));
   margin-block: var(--quader-space-1) var(--quader-space-2);

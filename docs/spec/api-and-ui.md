@@ -15475,6 +15475,8 @@ description are **Advanced settings**, every help is behind its info sign.
 - **The editor** ("New cleanup rule for web-frontend/npm-internal", "New instance-wide cleanup rule"): the defaults are values in the fields
   (permanent, every day at 02:30 UTC, schedules for deletion what was not downloaded for 180 days, all but the newest 5, deleted by the
   button); a condition the format cannot answer is not offered (generic has files; Debian and the ClamAV definitions have no release line).
+  For Conan, **Advanced settings** offers "All but the newest N revisions of each version"
+  ([formats/conan.md](formats/conan.md) Q-CONAN-10510): ticked, it unticks the conditions that rank versions.
   **Preview** shows the count, the bytes and the first versions it would hit, nothing stored
   ([Q-UI-1703](#q-ui-1703--the-editor-previews-the-rule-its-form-says-through-the-engines-preview-of-an-unsaved-rule)); a rule that deletes
   asks with the preview's numbers before it is saved enabled.
@@ -15489,7 +15491,8 @@ description are **Advanced settings**, every help is behind its info sign.
   branch or tag main". The editor's preview has the same fold for its first 20
   ([Q-UI-2136](#q-ui-2136--a-runs-kept-versions-are-a-count-in-its-outcome-and-a-fold-in-its-details)).
 - **The unit's words** follow the format: an image's tag ("Image", "Tag"), a model's tag of Ollama ("Model", "Tag",
-  [Q-UI-2151](#q-ui-2151--an-ollama-rules-unit-is-a-models-tag)), a generic file, else a package's version; so do the button and the
+  [Q-UI-2151](#q-ui-2151--an-ollama-rules-unit-is-a-models-tag)), a generic file, a Conan revision ("1.3.1, revision of" its time, never its
+  hash) for a rule that keeps the newest revisions, else a package's version; so do the button and the
   texts of a scheduled deletion, **Delete scheduled tags now** and **Delete scheduled files now** beside **Delete scheduled versions now**
   ([storage.md](storage.md) [Q-STOR-804](storage.md#q-stor-804--the-button-and-the-texts-of-a-scheduled-deletion-name-the-rules-unit)).
 - **The badge Deletion scheduled** with the time of the deletion on every format's version list, opened item and version page, its tooltip

@@ -191,7 +191,7 @@ func TestR_STOR_041_PreviewMarkKeepExecute(t *testing.T) {
 		}
 		report := e.do("GET", "/api/v1/cleanup-runs/"+run["id"].(string)+"/report", e.tokMaint, nil)
 		if report.Status != 200 || strings.Count(string(report.Body), "\r\n") != 6 || !strings.Contains(string(report.Body), "it/npm-ci,'@acme/w,1.0.0") ||
-			!strings.Contains(string(report.Body), ",kept,") || !strings.Contains(string(report.Body), ",latest; dist-tag latest\r\n") {
+			!strings.Contains(string(report.Body), ",kept,") || !strings.Contains(string(report.Body), ",latest; dist-tag latest,\r\n") {
 			t.Fatalf("report %d:\n%s", report.Status, report.Body)
 		}
 	})

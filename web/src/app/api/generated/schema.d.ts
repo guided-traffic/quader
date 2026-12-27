@@ -31811,6 +31811,8 @@ export interface components {
             olderThanDays?: number;
             /** @description The newest so many versions of each package, in the format's order, are never selected. Not for a format without versions. */
             keepNewest?: number;
+            /** @description The newest so many recipe revisions of each version are never selected. The rule then selects revisions, each with its binaries, not versions; the other conditions read the revision's own dates. Only for `conan`, and not together with `keepNewest`, `notInCurrentMajor` or `olderPatchOfOlderMinor`. */
+            keepNewestRevisions?: number;
             /** @description The version's major is below the major of its release line's latest release. Only for a format with release lines. */
             notInCurrentMajor?: boolean;
             /** @description In every major.minor below its line's latest, every version below that minor's highest. Only for a format with release lines. */
@@ -32016,6 +32018,11 @@ export interface components {
             createdAt: string | null;
             /** Format: date-time */
             lastDownloadedAt: string | null;
+            /**
+             * Format: date-time
+             * @description The time of the recipe revision of the version, for a rule that keeps the newest revisions; null for every other unit.
+             */
+            revisedAt: string | null;
             message: string | null;
             /** @description Why a `kept` item was kept, the core's reasons first; empty for every other status. */
             reasons: components["schemas"]["CleanupKeptReason"][];
@@ -32040,6 +32047,11 @@ export interface components {
             repository: string;
             package: string;
             version: string;
+            /**
+             * Format: date-time
+             * @description The time of the recipe revision of the version, for a rule that keeps the newest revisions; null for every other unit.
+             */
+            revisedAt: string | null;
             /** Format: date-time */
             markedAt: string;
             /**
@@ -32058,6 +32070,11 @@ export interface components {
             repository: string;
             package: string;
             version: string;
+            /**
+             * Format: date-time
+             * @description The time of the recipe revision of the version, for a rule that keeps the newest revisions; null for every other unit.
+             */
+            revisedAt: string | null;
             /** Format: date-time */
             createdAt: string;
             /** @description The id of the principal who kept the version. */

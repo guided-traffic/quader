@@ -7607,8 +7607,10 @@ Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008
   | `notInCurrentMajor` | the major is below the major of its line's latest release | formats with release lines |
   | `olderPatchOfOlderMinor` | in every major.minor below its line's latest, every version but that minor's highest | formats with release lines |
   | `prereleasesOnly` | pre-releases only (the format's stored `Prerelease` answer) | formats with versions |
+  | `keepNewestRevisions` | every recipe revision but the newest N of its version, by the revisions' time; the rule's unit is then the revision (R-STOR-039) | Conan |
 
-  Days are 24 hours counted back from the run's first start; no calendar arithmetic.
+  Days are 24 hours counted back from the run's first start; no calendar arithmetic. `keepNewestRevisions` (1 to 10,000) goes with no
+  condition that ranks versions (`keepNewest`, the two of release lines): 422 `not_for_kind`, as on every other format.
 - **The format's order** is the stored sort key ([api-and-ui.md](api-and-ui.md) Q-API-429): versions the format ranks, highest
   first, then the strings it does not rank (an image tag `latest`, `sha-1a2b`) newest first by their time (Q-API-431). The package's
   **latest version** is its highest release, else its highest pre-release, else the newest unranked string.
@@ -7673,6 +7675,10 @@ Acceptance criteria (built, `internal/cleanup` unit tests and test/integration/c
 - The fixture of package versions 1.0.0 to 1.5.0 created 200 to 10 days ago, 1.1.0 downloaded yesterday: `olderThanDays: 60,
   notDownloadedForDays: 60, keepNewest: 2` selects exactly 1.0.0, 1.2.0 and 1.3.0.
 - A rule with only patterns answers `422` (`/spec/conditions` `required`).
+- `keepNewestRevisions: 1` selects every revision but each version's newest and never empties a version, whatever the other conditions say;
+  the editor offers it exactly where the server accepts it (`TestR_STOR_038_ARuleKeepsAVersionsNewestRevisions`,
+  `TestR_STOR_037_RevisionsAreKeptOnlyWhereAVersionHasThem`, `TestR_STOR_038_TheRuleEditorOffersRevisionsWhereTheServerAcceptsThem`,
+  milliseconds; integration `conanlocal`).
 - A version downloaded after its mark is not deleted by the execution.
 - The rule editor offers the two conditions over the release line for a format exactly when the format reads a version's line:
   `TestR_STOR_038_TheRuleEditorOffersTheReleaseLinesTheServerAccepts` (internal/formats/all, milliseconds) holds `CAPS` of
@@ -7685,6 +7691,15 @@ Priority: **P1** · Covers: RET-009, RET-010
 - The unit of a format with package names is the version (`package_versions`); its files are the items linked to it and its lead
   item. The unit of a format without package names (generic) is each file: age, downloads and path patterns apply, the conditions of
   versions and package or version patterns answer 422 with the reason `not_for_kind`, and a path pattern on a format with versions does too.
+- **A Conan recipe revision** is the unit of a rule with `keepNewestRevisions` ([formats/conan.md](formats/conan.md) R-CONAN-027,
+  [Q-CONAN-10510](formats/conan.md#q-conan-10510--a-rule-that-keeps-the-newest-revisions-has-the-recipe-revision-as-its-unit)):
+
+  | Of a revision | What the rule reads |
+  |---|---|
+  | Its name in runs, marks and exceptions | package, version and the revision's time (`revisedAt`); the row's `path` is its `conanmanifest.txt`, the item a mark and an exception name |
+  | Age, last download, size | its manifest's creation; the last download of any file of it or of its binaries; the sum of those files |
+  | What a removal takes | those files, one deletion of the trash can; the version stays, since its newest revision is never matched |
+  | Which files show its mark | its own and its binaries' |
 - **A remote OCI or Ollama repository's tags** are cache entries, not version rows ([formats/oci.md](formats/oci.md) R-OCI-036,
   [formats/ollama.md](formats/ollama.md) R-OLL-018). There the unit is each tag the repository lists
   ([Q-OCI-342](formats/oci.md#q-oci-342--a-rule-on-a-remote-oci-repository-selects-the-tags-it-lists-and-removes-them-as-the-cache-evicts),
@@ -7808,6 +7823,8 @@ Priority: **P1** · Covers: RET-014, RET-015, RET-016, RET-017
 - **Keep.** `POST /api/v1/cleanup-marks/{markId}/keep` (`delete` on the version) removes the mark and records an exception of the
   version for that rule: the rule never marks or deletes it again until the exception is removed (`cleanup.version.kept`,
   `cleanup.exception.removed`).
+- **A changed unit.** A rule changed between versions and Conan's revisions loses its marks. Its exceptions stay: a kept version keeps
+  its revisions, a kept revision its version.
 - **Execution.** The button executes every mark of the rule; the dispatch executes the marks whose time came. Every marked version is
   evaluated again against the rule and the protections, in the removal's transaction (R-STOR-038): one the rule no longer matches
   loses its mark and stays (`unmatched`, "no longer matches" in the report); one it matches but a protection keeps (a dist-tag set on
@@ -7842,6 +7859,7 @@ Acceptance criteria (built, test/integration/cleanup):
 - A kept version is not selected by the next run; the execution of the button removes the other marked versions through npm's own
   removal (the package document no longer lists them).
 - A mark whose time came is executed by the dispatch.
+- What a person kept stays kept when the rule's unit changes (`TestR_STOR_041_AKeptUnitStaysKeptWhenTheRulesUnitChanges`).
 - With a queued and a running run open, `disable-all` answers `"stopped": 2`; the queued run is `stopped` at once, the running one
   `stopping` until its worker ends it `stopped` before its next batch; `cleanup.run.stopped` is written for both.
 
@@ -7886,8 +7904,9 @@ Priority: **P1** · Covers: RET-020, RET-021
       P -- yes --> K["kept, with reasons"]
   ```
 - The report `GET /api/v1/cleanup-runs/{runId}/report` is the run's items as CSV (RFC 4180, UTF-8, a header and one row per item),
-  read from those rows while they are kept ([Q-STOR-549](#q-stor-549--the-report-is-read-from-the-runs-items)); its last column
-  `reasons` holds a kept row's reasons as `kind detail` joined by `; ` (`latest; dist-tag latest`). A cell a spreadsheet would read as a
+  read from those rows while they are kept ([Q-STOR-549](#q-stor-549--the-report-is-read-from-the-runs-items)); its column
+  `reasons` holds a kept row's reasons as `kind detail` joined by `; ` (`latest; dist-tag latest`), its last, `revision`, the time of a
+  Conan revision. A cell a spreadsheet would read as a
   formula starts with an apostrophe ([Q-STOR-1220](#q-stor-1220--a-cell-of-a-cleanup-runs-report-is-never-a-formula)).
 - Metrics: `quader_cleanup_runs_total{outcome}`, `quader_cleanup_versions_removed_total`, `quader_cleanup_bytes_freed_total`,
   `quader_cleanup_versions_marked` (gauge, set by the dispatch).
@@ -7907,7 +7926,8 @@ CREATE TABLE cleanup_run_items (
     run_id uuid NOT NULL REFERENCES cleanup_runs (id) ON DELETE CASCADE, seq bigint,
     repo_id bigint, repository text, package text, version text, path text, version_id bigint NULL, item_id bigint NULL,
     size bigint, bytes_freed bigint, created_at timestamptz NULL, last_download_at timestamptz NULL, status text, message text NULL,
-    reasons jsonb NULL                            -- 00274_cleanup_kept: [{"kind": "dist-tag", "detail": "next"}] on a kept row
+    reasons jsonb NULL,                           -- 00274_cleanup_kept: [{"kind": "dist-tag", "detail": "next"}] on a kept row
+    revised_at timestamptz NULL                   -- 00384_cleanup_revisions: a Conan revision's time
 );
 ```
 

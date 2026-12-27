@@ -19,7 +19,7 @@ A package is the recipe's name. Its version is the rest of the reference: `1.3.1
 | a remote of ConanCenter or another Conan 2 remote, its search on the tab **Upstream**, the mode **Mirror** | works |
 | **Set up client** for every class, and its guide with the lines for CI | works |
 | the recipe's page in the web interface: its versions, revisions, binaries, facts and dependencies | works |
-| cleanup rules by version line, an endpoint that serves only some recipes or versions | works |
+| cleanup rules by version line or revision, an endpoint that serves only some recipes or versions | works |
 | `conan remove`, **Delete** on the tab **Revisions**, the trash can, copy and move | works |
 | a virtual repository over local and remote ones, uploads and removals through it | works |
 
@@ -58,7 +58,7 @@ conan upload "hello/1.0.0" -r quader -c     # the recipe and its binaries
 ```
 
 Quader checks each revision against its manifest, which Conan sends last: the revision's hash, every file's MD5, a binary's package ID.
-Only then does the revision show; a stopped upload completes when run again, and goes to the trash can after seven days when it does not. A complete revision never changes; files below `metadata/`
+Only then does the revision show; a stopped upload completes when run again. A complete revision never changes; files below `metadata/`
 may be added later, and replaced with **overwrite**.
 
 ## Install
@@ -77,8 +77,6 @@ Without a lockfile, Conan takes the newest recipe revision; a lockfile pins one,
 conan lock create . -r quader                     # writes conan.lock
 conan install . -r quader --lockfile=conan.lock
 ```
-
-A search finds at most 10,000 references you may read.
 
 ## Use ConanCenter through Quader
 
@@ -143,11 +141,9 @@ every recipe revision by its time, the newest marked **Latest**; **Show** picks 
 | Dependencies | `requires`, `build_requires`, `tool_requires` and `test_requires` with their ranges; a version another recipe requires lists it under **Used by** |
 | Recipe files | `conanfile.py`, `conanmanifest.txt` and the archives by their names, each a download |
 | Binaries | one row per binary, named by its configuration: `Linux · x86_64 · gcc 13 · Release · shared`, options only where they differ from the defaults, with its files' downloads. The package ID and every setting stand in its details |
-| Unfinished uploads | an upload that stopped before its manifest, with a link to its folder, where you delete it. Seven days after its last file it goes to the trash can by itself |
+| Unfinished uploads | an upload that stopped before its manifest, linked to its folder, where you delete it; after seven days it goes to the trash can |
 
 A binary a remote fetched too large to check is marked **Not checked**. A recipe Quader cannot read shows no facts and is still accepted.
-
-The [trash can](../use/trash-can.md) names a revision by its time, as the tab **Revisions** does.
 
 ## Remove, restore, copy and move
 
@@ -162,10 +158,10 @@ conan remove "hello/1.0.0:*" -r quader -c         # every binary of the newest r
 
 | Act | What happens |
 |---|---|
-| Remove a revision, or one of its files | the whole revision goes to the [trash can](../use/trash-can.md), a recipe revision with its binaries; a file below `metadata/` goes alone |
-| Restore | the revision is back with its old time. Restore a recipe revision before its binaries |
+| Remove a revision, or one of its files | the revision goes whole to the [trash can](../use/trash-can.md), a recipe revision with its binaries; a file below `metadata/` goes alone |
+| Restore | the revision, named by its time, is back with it. Restore a recipe revision before its binaries |
 | Copy or move | **Copy to…** on the version's page or a folder among the [raw files](files.md), **Move to…** there; a revision the target has stays |
-| Copy out of a remote | **Copy to…** also fetches what the remote lacks, such as a recipe's sources, and the files below `metadata/`. Where a file below `metadata/` cannot be fetched, the package is copied without it and the result says so |
+| Copy out of a remote | **Copy to…** also fetches what the remote lacks, such as a recipe's sources and the files below `metadata/`; the result says when one of these stays missing |
 
 ## Package signatures
 

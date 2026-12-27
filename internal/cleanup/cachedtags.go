@@ -430,10 +430,14 @@ func cachedUnits(ctx context.Context, qs *q.Queries, repo repository.Repository,
 	return out, nil
 }
 
-// unitsOf reads the units of packages of a repository, by package: its version rows, or a remote OCI or Ollama repository's cached tags.
-func unitsOf(ctx context.Context, qs *q.Queries, repo repository.Repository, pkgs []int64) (map[int64][]Unit, error) {
+// unitsOf reads the units of packages of a repository, by package: its version rows, a remote OCI or Ollama repository's cached tags, or for
+// a rule over revisions the revisions of its versions.
+func unitsOf(ctx context.Context, qs *q.Queries, repo repository.Repository, pkgs []int64, revisions bool) (map[int64][]Unit, error) {
 	if layout, ok := cacheLayoutOf(repo); ok {
 		return cachedUnits(ctx, qs, repo, layout, pkgs)
+	}
+	if revisions {
+		return revisionUnits(ctx, qs, pkgs)
 	}
 	rows, err := qs.CleanupVersionUnits(ctx, pkgs)
 	return versionUnits(rows), err

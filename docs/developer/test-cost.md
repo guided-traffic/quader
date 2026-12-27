@@ -8013,3 +8013,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `oci` | `usedByOfCharts` in `TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues`, on the stack that test starts: six pushes, three reads, one job more of the worker's run | 1.0 s | six charts of about 600 bytes | 1 s in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: only a chart in an OCI repository names its dependency by an address.
+
+## 402. What Conan's revisions in bounds add (GAP-58, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/cleanup` | the four tests of `revisions_test.go` | under 0.01 s together | rows in memory | none measurable |
+| Unit, `internal/formats/conan`, `internal/files` | `TestR_CONAN_014_ARepeatedFileIsAnArrival`, `TestR_CONAN_015_ACopyOutOfARemoteTakesWhatTheUpstreamLists`, `TestR_STOR_019_ACopyReadsTheUpstreamsListFirst` | under 0.01 s each | files of a few hundred bytes in memory | none measurable |
+| Unit, `web/` | two cases in `cleanup.spec.ts`, assertions in `cleanup-model.spec.ts` | about 0.1 s | canned answers | none measurable |
+| Integration, `conanlocal` | the subtest of the sweep; the subtest of the cleanup rule | 0.8 s; 1.3 s | revisions of a few hundred bytes | about 2 s in `integration` |
+| Integration, `conanremote` | more assertions in the copy's subtest | milliseconds | one file of 11 bytes more | none measurable |
+| Renders | the screens `cleanup-rule-conan` and `cleanup-editor-conan`, one rule more in the seed | 3 s and 4 s | two marked revisions the seed has | that time in one leg of `ui-layout` |
+
+No client and no end-to-end case. With 25 formats nothing grows: only Conan's versions have revisions.

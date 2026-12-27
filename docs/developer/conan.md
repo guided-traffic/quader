@@ -190,6 +190,7 @@ flowchart LR
 | Which versions are deprecated? | Those whose newest recipe sets `deprecated`; `Find` searches the description and the topics the same way |
 | How are downloads counted? | `FetchLeadName`: every recipe revision's `conanfile.py` (Q-CONAN-42, Q-ARCH-1407) |
 | What is a version's line? | `VersionLine` in [cleanup.go](../../internal/formats/conan/cleanup.go): the first three numbers, the user and channel the line (Q-CONAN-65) |
+| Which revisions does a cleanup rule keep? | With `keepNewestRevisions` the newest N of each version: the engine reads `conan_revisions` itself ([revisions.go](../../internal/cleanup/revisions.go), Q-CONAN-10510), the format has no part in it |
 | What does an endpoint filter? | `exposure.go`: names, versions and a range over the version part; `readable` applies the view to every list, local and remote |
 
 ## Removing, restoring, copying

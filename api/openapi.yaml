@@ -61547,6 +61547,14 @@ components:
           minimum: 1
           maximum: 10000
           description: The newest so many versions of each package, in the format's order, are never selected. Not for a format without versions.
+        keepNewestRevisions:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          description: >-
+            The newest so many recipe revisions of each version are never selected. The rule then selects revisions, each with its binaries,
+            not versions; the other conditions read the revision's own dates. Only for `conan`, and not together with `keepNewest`,
+            `notInCurrentMajor` or `olderPatchOfOlderMinor`.
         notInCurrentMajor:
           type: boolean
           description: The version's major is below the major of its release line's latest release. Only for a format with release lines.
@@ -61913,7 +61921,7 @@ components:
     CleanupRunItem:
       type: object
       additionalProperties: false
-      required: [seq, repository, package, version, path, status, sizeBytes, bytesFreed, createdAt, lastDownloadedAt, message, reasons]
+      required: [seq, repository, package, version, path, status, sizeBytes, bytesFreed, createdAt, lastDownloadedAt, revisedAt, message, reasons]
       properties:
         seq:
           type: integer
@@ -61941,6 +61949,10 @@ components:
         lastDownloadedAt:
           type: [string, "null"]
           format: date-time
+        revisedAt:
+          type: [string, "null"]
+          format: date-time
+          description: The time of the recipe revision of the version, for a rule that keeps the newest revisions; null for every other unit.
         message:
           type: [string, "null"]
         reasons:
@@ -61979,7 +61991,7 @@ components:
     CleanupMark:
       type: object
       additionalProperties: false
-      required: [id, repository, package, version, markedAt, executeAt]
+      required: [id, repository, package, version, revisedAt, markedAt, executeAt]
       properties:
         id:
           type: string
@@ -61990,6 +62002,10 @@ components:
           type: string
         version:
           type: string
+        revisedAt:
+          type: [string, "null"]
+          format: date-time
+          description: The time of the recipe revision of the version, for a rule that keeps the newest revisions; null for every other unit.
         markedAt:
           type: string
           format: date-time
@@ -62010,7 +62026,7 @@ components:
     CleanupException:
       type: object
       additionalProperties: false
-      required: [id, repository, package, version, createdAt, createdBy]
+      required: [id, repository, package, version, revisedAt, createdAt, createdBy]
       properties:
         id:
           type: string
@@ -62021,6 +62037,10 @@ components:
           type: string
         version:
           type: string
+        revisedAt:
+          type: [string, "null"]
+          format: date-time
+          description: The time of the recipe revision of the version, for a rule that keeps the newest revisions; null for every other unit.
         createdAt:
           type: string
           format: date-time

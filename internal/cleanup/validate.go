@@ -321,6 +321,9 @@ func selectorDetail(s string, err error) string {
 	return strconv.Quote(s) + " is no repository selector: " + err.Error()
 }
 
+// keepNewestRevisionsPointer names the condition of revisions.
+const keepNewestRevisionsPointer = "/spec/conditions/keepNewestRevisions"
+
 // checkConditions checks the conditions against the formats the rule reaches: at least one condition; the conditions of versions only
 // where the unit is a version, or in a repository read as modules (modules); the conditions of release lines only where every format
 // ranks release lines.
@@ -329,7 +332,7 @@ func checkConditions(s Spec, fmts []string, formats Formats, modules bool) []err
 	add := func(f errs.FieldError) { fe = append(fe, f) }
 	c := s.Conditions
 	if !c.any() {
-		add(errs.Required("/spec/conditions", "A rule selects by at least one condition (not downloaded for, older than, keep the newest, "+
+		add(errs.Required("/spec/conditions", "A rule selects by at least one condition (not downloaded for, older than, keep the newest, keep the newest revisions, "+
 			"not in the current major, older patch of an older minor, pre-releases only), so that it never selects a whole repository by accident."))
 	}
 	for _, d := range []struct {
@@ -340,14 +343,23 @@ func checkConditions(s Spec, fmts []string, formats Formats, modules bool) []err
 		{c.NotDownloadedForDays, "/spec/conditions/notDownloadedForDays", maxDays},
 		{c.OlderThanDays, "/spec/conditions/olderThanDays", maxDays},
 		{c.KeepNewest, "/spec/conditions/keepNewest", maxKeepNewest},
+		{c.KeepNewestRevisions, keepNewestRevisionsPointer, maxKeepNewest},
 	} {
 		if d.v < 0 || d.v > d.max {
 			add(errs.Between(d.ptr, 1, int64(d.max), errs.UnitNumber).Saying(fmt.Sprintf("The value is 1 to %d; leave the condition out instead of 0.", d.max)))
 		}
 	}
+	if c.revisions() && (c.KeepNewest > 0 || c.lines()) {
+		add(fieldErr(keepNewestRevisionsPointer, errs.ReasonNotForKind, "A rule that keeps the newest revisions of each version selects revisions, "+
+			"not versions: it goes with no condition that ranks versions (keep the newest, not in the current major, older patch of an older "+
+			"minor). Create a rule of its own for those."))
+	}
 	for _, f := range fmts {
 		if !formats.Known(f) {
 			continue
+		}
+		if c.revisions() && !hasRevisions(f) {
+			add(fieldErr(keepNewestRevisionsPointer, errs.ReasonNotForKind, "A version of the "+f+" format has no revisions to keep the newest of."))
 		}
 		if !formats.Versioned(f) && modules {
 			// The layout ranks its versions in release lines (formats.ModuleLayout.VersionLine), and a file keeps its path.

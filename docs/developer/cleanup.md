@@ -24,7 +24,9 @@ flowchart LR
   reads the files twice: `moduleFiles` gathers each module's versions and decides over them as over a package's, then `files` acts on
   the files of the selected versions. A remote OCI or Ollama repository's unit is a tag it lists, a cache entry named by its negative
   id (`cacheLayoutOf`, formats/oci.md Q-OCI-342, formats/ollama.md Q-OLL-64): `unitsOf` answers it, and `removeSelected` removes it
-  as the cache evicts (`removeCached`) instead of through `pathsOf` and the trash can.
+  as the cache evicts (`removeCached`) instead of through `pathsOf` and the trash can. A rule with `keepNewestRevisions` has a Conan
+  recipe revision as its unit (`Unit.OfVersion`, `Revised`; formats/conan.md Q-CONAN-10510): the item of its manifest names it in marks
+  and exceptions, `pathsOf` names its files and its binaries' one by one, as a remote's storage hook takes no more than that.
 - **A rule never removes the package's latest version**, a version its format protects, one the format withholds, or one a person
   kept. Everything else is the conditions' (AND) and the patterns'.
 - **Matched, then selected or kept** (Q-STOR-790): `eval.matched` is what the conditions and patterns pick (the newest N of
@@ -52,12 +54,14 @@ flowchart LR
 | [internal/cleanup/run.go](../../internal/cleanup/run.go) | The job's handler: the executor, its checks before every batch, preview, mark, the removal of a package, files, finish, the report |
 | [internal/cleanup/marks.go](../../internal/cleanup/marks.go) | Marks, Keep, exceptions, the marks of versions and of files (a file's own or its version's) for their reads, the selectors of an instance-wide rule |
 | [internal/cleanup/cachedtags.go](../../internal/cleanup/cachedtags.go) | A remote OCI or Ollama repository's cached tags: the units, the graph of a name's tag entries, manifests and items (`readCacheGraph`), what a removal takes and frees (`removal`, `freed`), `removeCached`; what the two formats do differently (`cacheLayouts`: OCI's attachments, Ollama's children stored as blobs and its rows) |
+| [internal/cleanup/revisions.go](../../internal/cleanup/revisions.go) | A Conan version's recipe revisions: the formats that have them (`hasRevisions`), the units, the newest N per version (`matchedRevisions`), whom an exception keeps when the rule's unit changes (`keptBy`) |
 | [internal/cleanup/served.go](../../internal/cleanup/served.go) | A Bastion's reports (bastion.md R-BAS-140): `skipServed` notes a repository as `skipped` while a registration that distributes it is overdue with its reports of cache hits or lost one within the rule's days (`BastionServedUnknown`), only for a rule with `notDownloadedForDays` |
 | [internal/cleanup/dispatch.go](../../internal/cleanup/dispatch.go) | The task `cleanup-dispatch`: lost runs, due rules, due marks, waiting runs, the history's retention, the gauge; a rule that fails keeps no other from its time (`jobs.Failures`, Q-STOR-859) |
 | [internal/meta/postgres/queries/cleanup.sql](../../internal/meta/postgres/queries/cleanup.sql) | Every statement; rows go out as JSON documents |
 | [internal/meta/postgres/migrations/00204_cleanup_rules.sql](../../internal/meta/postgres/migrations/00204_cleanup_rules.sql) | `cleanup_rules`, `cleanup_runs`, `cleanup_run_items`, `cleanup_marks`, `cleanup_exceptions`, `cleanup_run_gate` |
 | [internal/meta/postgres/migrations/00274_cleanup_kept.sql](../../internal/meta/postgres/migrations/00274_cleanup_kept.sql) | the run's count `kept`, an item's `reasons`, the item status `kept` |
 | [internal/meta/postgres/migrations/00278_cleanup_cached_tags.sql](../../internal/meta/postgres/migrations/00278_cleanup_cached_tags.sql) | `entry_id` of `cleanup_marks` and `cleanup_exceptions`: a mark or an exception on a cached tag, deleted with its entry (Q-OCI-343) |
+| [internal/meta/postgres/migrations/00384_cleanup_revisions.sql](../../internal/meta/postgres/migrations/00384_cleanup_revisions.sql) | `revised_at` of a run's item: a Conan revision's time |
 | [internal/api/v1/cleanup_api.go](../../internal/api/v1/cleanup_api.go) | The operations of the tag `cleanup`, their permission decisions, the member `cleanup` of a version's, its repositories', a file's and a folder's rows' reads (storage.md Q-STOR-798); `cleanupListedRule` is an instance-wide rule in a repository's list, `csvSafeRow` a row of the report |
 | [internal/app/wire_cleanup.go](../../internal/app/wire_cleanup.go) | The engine built at its first use, the bridge to the formats, the job kind and the task, the metrics |
 | [internal/config/cleanup.go](../../internal/config/cleanup.go) | The keys `cleanup.*` |
@@ -105,8 +109,10 @@ document, nil for none.
 | [select_test.go](../../internal/cleanup/select_test.go): each condition, their AND, the latest, keep newest, protected and kept versions, release lines per line, patterns, the order of unranked strings, files, the versions of modules (`TestR_GENERIC_012_*`), the execution's re-check | unit | milliseconds | none |
 | [kept_test.go](../../internal/cleanup/kept_test.go): a kept version of every reason kind in a preview, an apply and an execution; a withheld version matched in the order of all; a module's file with its version's reasons; the unsaved preview's kept sample; the format asked once per page (`TestR_STOR_042_*`) | unit | milliseconds | none |
 | [cachedtags_test.go](../../internal/cleanup/cachedtags_test.go): a remote OCI or Ollama repository's cached tags selected by fetch date, last pull and keep newest (Ollama's unranked), kept by an exception; what a removed tag takes (its manifest, an index's or a list's children, OCI's attachments, a blob only it names, the rows that go) and keeps (a shared layer, another tag's manifest, a pin by digest, a file the eviction keeps); an Ollama row without its item holds nothing (`TestR_STOR_039_*`) | unit | milliseconds | none |
+| [revisions_test.go](../../internal/cleanup/revisions_test.go): the newest N of each version kept with the other conditions, the formats and conditions it is refused with, an exception across a change of the unit, the editor's formats (`TestR_STOR_037_*`, `TestR_STOR_038_*`, `TestR_STOR_041_*`) | unit | milliseconds | none |
 | [validate_test.go](../../internal/cleanup/validate_test.go): the defaults, the required condition, schedules, executions per lifetime, conditions per format, scopes, the reserved key, the remote warning | unit | milliseconds | none |
 | [test/integration/cleanup](../../test/integration/cleanup): preview, mark, the badge on a version and on its tarball's read and folder, Keep, the execution with a download since; a deleting rule, a mark whose time came through the dispatch, the gate at one run, a generic repository, one in the Maven 2 layout (keep the newest two, the latest-version lookup), an instance-wide rule that marks in two repositories and what the list of one says of it, disable-all with a queued and a running run; the turns of the projects ([turns_test.go](../../test/integration/cleanup/turns_test.go)): places, slots after every end of a run, the dispatch at two rules; the kept latest version with its reasons in the items and the report, the exception after Keep | integration | about 25 s with two replica starts | 11 npm versions and 11 files of a few hundred bytes at most |
+| [test/integration/conanlocal/cleanup_test.go](../../test/integration/conanlocal/cleanup_test.go): a rule that keeps the newest revision marks the older two of three (shown on a binary's file, counted as scheduled bytes), one is kept by a person, the other goes to the trash can with its binary; the rule changed to versions loses its marks | integration | about 1.5 s | six revisions of a few hundred bytes |
 | [test/integration/ociremote/cleanup_test.go](../../test/integration/ociremote/cleanup_test.go), [test/integration/ollamaremote/cleanup_test.go](../../test/integration/ollamaremote/cleanup_test.go): a rule on a remote OCI or Ollama repository previews, marks and removes the older of two cached tags; the scheduled figure counts the marked tag's manifest; the shared layer stays, the other tag is served from the cache with its manifest as lead file, the removed tag is fetched again | integration | about 10 to 20 s each with one replica start | two images or models of a few hundred bytes |
 
 ## The screens
@@ -119,7 +125,8 @@ The screens of the rules (api-and-ui.md R-UI-282) are [web/src/app/features/clea
 1. Add the member to `Conditions` ([model.go](../../internal/cleanup/model.go)) and to `any()`; decide it in `dateConditions` (a unit
    alone) or `Package` (a package's order) in [select.go](../../internal/cleanup/select.go), with a case in
    [select_test.go](../../internal/cleanup/select_test.go).
-2. Refuse it in `checkConditions` ([validate.go](../../internal/cleanup/validate.go)) where a format cannot answer it.
+2. Refuse it in `checkConditions` ([validate.go](../../internal/cleanup/validate.go)) where a format cannot answer it, or beside a condition
+   of another unit (`Conditions.revisions`).
 3. Add it to `CleanupConditions` in [api/openapi.yaml](../../api/openapi.yaml) and run `make generate`.
 4. Write it into R-STOR-038's table ([storage.md](../spec/storage.md)).
 5. Offer it in the editor ([cleanup-rule-editor.html](../../web/src/app/features/cleanup/cleanup-rule-editor.html)), say it in

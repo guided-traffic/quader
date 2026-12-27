@@ -996,6 +996,7 @@ type CleanupRunItem struct {
 	Status         string
 	Message        pgtype.Text
 	Reasons        json.RawMessage
+	RevisedAt      pgtype.Timestamptz
 }
 
 type CliLogin struct {

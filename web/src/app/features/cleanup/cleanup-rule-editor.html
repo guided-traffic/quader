@@ -72,6 +72,9 @@
             @case ('file') {
               <ng-container i18n="@@cleanup.editor.which-files">Which files</ng-container>
             }
+            @case ('revision') {
+              <ng-container i18n="@@cleanup.editor.which-revisions">Which revisions</ng-container>
+            }
             @case ('tag') {
               <ng-container i18n="@@cleanup.editor.which-tags">Which tags</ng-container>
             }
@@ -319,7 +322,36 @@
       <quader-agent-mark [on]="under('action', 'execute')" />
     </fieldset>
 
-    <quader-disclosure [heading]="advancedHeading" [hint]="advancedHint" [(expanded)]="advancedOpen">
+    <quader-disclosure [heading]="advancedHeading" [hint]="advancedHint()" [(expanded)]="advancedOpen">
+      @if (caps().revisions) {
+        <div class="advanced-condition">
+          <div class="condition" id="cleanup-keepNewestRevisions">
+            <label class="check-row">
+              <input type="checkbox" [checked]="d.keepNewestRevisions" (change)="set('keepNewestRevisions', checked($event))" />
+              <span i18n="@@cleanup.editor.keep-newest-before">All but the newest</span>
+            </label>
+            <input
+              class="text-input field-w-number digits-3"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              [attr.aria-label]="keepRevisionsAria"
+              [value]="d.keepNewestRevisionsCount"
+              [disabled]="!d.keepNewestRevisions"
+              [attr.aria-invalid]="problem('keepNewestRevisions') ? 'true' : null"
+              (input)="set('keepNewestRevisionsCount', value($event))"
+            />
+            <span class="tail"><span class="help-anchor" i18n="@@cleanup.editor.keep-revisions-after">revisions of each version</span><quader-help [text]="keepRevisionsHelp" [about]="keepRevisionsAria" /></span>
+          </div>
+          @if (problem('keepNewestRevisions'); as p) {
+            <p class="field-error">{{ p }}</p>
+          }
+          @if (d.keepNewestRevisions) {
+            <p class="hint" i18n="@@cleanup.editor.keep-revisions-hint">The rule selects revisions. The conditions that compare versions with each other do not apply and are unticked.</p>
+          }
+          <quader-agent-mark [on]="marks.has('spec.conditions.keepNewestRevisions')" />
+        </div>
+      }
       <div id="cleanup-description">
         <quader-text-field
           [label]="descriptionLabel"

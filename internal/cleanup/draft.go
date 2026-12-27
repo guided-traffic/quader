@@ -66,6 +66,7 @@ func itemOf(r itemRow, seq int64) RunItem {
 		at := time.UnixMicro(r.LastDownloadUs).UTC()
 		it.LastDownloadAt = &at
 	}
+	it.RevisedAt = fromMicros(r.RevisedUs)
 	return it
 }
 

@@ -92,6 +92,17 @@ type Unit struct {
 	// Freed is what the unit's removal alone frees, read with the unit where its content is a graph a statement per unit does not read (a
 	// remote OCI repository's cached tag, Q-OCI-342); for every other unit the run reads it when it records the unit (freed).
 	Freed int64
+	// OfVersion and Revised are the version a revision is of and its time (revisions.go); zero for every other unit.
+	OfVersion int64
+	Revised   time.Time
+}
+
+// version is the id of the version the unit is or belongs to, 0 for a file.
+func (u Unit) version() int64 {
+	if u.OfVersion != 0 {
+		return u.OfVersion
+	}
+	return u.VersionID
 }
 
 // id is the unit's id: the version's, or the file's. A remote OCI repository's cached tag has the negative id of its cache entry, as the
@@ -356,14 +367,23 @@ func (e eval) matched(ordered []Unit) []Unit {
 	return out
 }
 
+// matches is what the rule matches of a package's units, newest first, and the id of its latest version, 0 where the unit is a revision:
+// a version's newest revision is never matched, so the latest version keeps it and needs no protection of its own.
+func (e eval) matches(units []Unit) ([]Unit, int64) {
+	if e.cond.revisions() {
+		return e.matchedRevisions(units), 0
+	}
+	ordered := order(units)
+	return e.matched(ordered), latest(ordered)
+}
+
 // Package selects of the live versions of one package (none withheld) the ones the rule selects, newest first, and returns the
 // versions it matched but kept with why (Q-STOR-790). protected are the reasons the format protects versions by (by version), kept
 // the ids a person kept against the rule. The latest version, the protected and the kept are never selected; the newest N of
 // keepNewest are not matched at all.
 func (e eval) Package(units []Unit, protected map[string][]Reason, kept map[int64]bool) (sel []Unit, held []Held) {
-	ordered := order(units)
-	top := latest(ordered)
-	for _, u := range e.matched(ordered) {
+	matched, top := e.matches(units)
+	for _, u := range matched {
 		var why []Reason
 		if u.id() == top {
 			why = append(why, Reason{Kind: ReasonLatest})
@@ -386,8 +406,9 @@ func (e eval) Package(units []Unit, protected map[string][]Reason, kept map[int6
 // order of every version of the package, the withheld included (Q-STOR-791); the live versions' selection is [eval.Package]'s alone.
 func (e eval) Withheld(units []Unit, withheld map[int64]bool, protected map[string][]Reason, kept map[int64]bool) []Held {
 	var out []Held
-	for _, u := range e.matched(order(units)) {
-		if !withheld[u.VersionID] {
+	matched, _ := e.matches(units)
+	for _, u := range matched {
+		if !withheld[u.version()] {
 			continue
 		}
 		why := []Reason{{Kind: ReasonWithheld}}

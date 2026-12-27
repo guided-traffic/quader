@@ -2923,7 +2923,7 @@ The cleanup rules of [cleanup.md](cleanup.md) (api-and-ui.md R-UI-282) in [featu
 | `cleanup-model.ts` | Pure: the conditions a format offers (`capsOf`), a rule and a run in words, why a run kept a version (`keptReasonText`) and a model's commit by its refs (`itemVersion`), the editor's draft and the input it sends, the draft's own problems |
 | `repository-cleanup.ts` | The tab **Cleanup** of a repository (`…/cleanup`, a tab of [repository-content](../../web/src/app/features/repositories/content/repository-content.ts)) |
 | `cleanup-rule-page.ts` / `.html` | A rule's page, of a repository and of the instance: preview, run, a run's details with what it kept (`readDetail`, Q-UI-2136), the scheduled versions, runs, a person's exceptions |
-| `cleanup-rule-editor.ts` / `.html` | The editor; **Preview** asks the engine's preview of an unsaved rule, nothing stored (Q-UI-1703, Q-STOR-554) |
+| `cleanup-rule-editor.ts` / `.html` | The editor; a Conan rule's revisions stand in **Advanced settings** (`caps().revisions`, `REVISION_FORMATS`; Q-CONAN-10510); **Preview** asks the engine's preview of an unsaved rule, nothing stored (Q-UI-1703, Q-STOR-554) |
 | `cleanup-admin.ts` | **Admin area › Settings › Cleanup rules** (`/admin/cleanup`, the role `admin`, the nav entry's `role`) |
 | `cleanup-tables.ts` | The tables of rules, runs (with **Details**), scheduled versions and exceptions every page shares, and a run's kept versions with why (`CleanupKept`) |
 | `cleanup-remote-note.ts` | The note of a remote's cache the tab, a rule's page and the editor share, with a mirror's next pass and its link to `#mirror` (`CleanupRemoteNote`) |
@@ -2936,7 +2936,8 @@ list, its page and each of its repositories there, a file's page and its folder'
 ([cleanup-mark-acts.ts](../../web/src/app/features/packages/cleanup-mark-acts.ts), decided in the mark's `repository`, Q-UI-2153), which the
 package pages and a repository's page provide. The API is
 [cleanup-api.ts](../../web/src/app/api/cleanup-api.ts), its fake `api/testing/fakes-cleanup.ts`; the render seed's rules and runs are
-[e2e/renders/cleanup.ts](../../web/e2e/renders/cleanup.ts). A setting whose empty value follows the installation (a local OCI repository's
+[e2e/renders/cleanup.ts](../../web/e2e/renders/cleanup.ts), a Conan rule's
+[conan-cleanup.ts](../../web/e2e/renders/conan-cleanup.ts). A setting whose empty value follows the installation (a local OCI repository's
 retention of untagged images) is drawn by [inherited-setting.ts](../../web/src/app/features/repositories/inherited-setting.ts) (Q-UI-1705).
 
 ## The storage quotas

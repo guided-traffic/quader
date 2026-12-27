@@ -13,11 +13,13 @@ import (
 // fakeFormats: npm with release lines, deb without, generic without versions.
 type fakeFormats struct{}
 
-func (fakeFormats) Known(f string) bool     { return f == "npm" || f == "deb" || f == "generic" }
+func (fakeFormats) Known(f string) bool {
+	return f == "npm" || f == "deb" || f == "generic" || f == "conan"
+}
 func (fakeFormats) Versioned(f string) bool { return f != "generic" }
 func (fakeFormats) For(f string) Format {
 	switch f {
-	case "npm":
+	case "npm", "conan":
 		return semverLines{}
 	case "generic":
 		return genericModules{}

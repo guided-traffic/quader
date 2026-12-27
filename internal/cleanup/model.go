@@ -128,6 +128,9 @@ type Conditions struct {
 	OlderThanDays int `json:"olderThanDays,omitempty"`
 	// KeepNewest: the newest N versions of each package, in the format's order, are never selected; alone it selects the rest.
 	KeepNewest int `json:"keepNewest,omitempty"`
+	// KeepNewestRevisions: the newest N revisions of each version are never selected; the rule's unit is then the revision, not the
+	// version (revisions.go), and it goes with no condition that ranks versions. Only for a format whose versions have revisions.
+	KeepNewestRevisions int `json:"keepNewestRevisions,omitempty"`
 	// NotInCurrentMajor: the version's major is below the major of its line's latest release.
 	NotInCurrentMajor bool `json:"notInCurrentMajor,omitempty"`
 	// OlderPatchOfOlderMinor: in every major.minor below its line's latest, every version below that minor's highest.
@@ -138,9 +141,12 @@ type Conditions struct {
 
 // any reports whether a condition is given.
 func (c Conditions) any() bool {
-	return c.NotDownloadedForDays > 0 || c.OlderThanDays > 0 || c.KeepNewest > 0 || c.NotInCurrentMajor || c.OlderPatchOfOlderMinor ||
-		c.PrereleasesOnly
+	return c.NotDownloadedForDays > 0 || c.OlderThanDays > 0 || c.KeepNewest > 0 || c.KeepNewestRevisions > 0 || c.NotInCurrentMajor ||
+		c.OlderPatchOfOlderMinor || c.PrereleasesOnly
 }
+
+// revisions reports whether the rule's unit is a revision of a version.
+func (c Conditions) revisions() bool { return c.KeepNewestRevisions > 0 }
 
 // lines reports whether a condition of release lines is given.
 func (c Conditions) lines() bool { return c.NotInCurrentMajor || c.OlderPatchOfOlderMinor }
@@ -357,8 +363,10 @@ type RunItem struct {
 	BytesFreed     int64      `json:"bytes_freed"`
 	CreatedAt      *time.Time `json:"created_at"`
 	LastDownloadAt *time.Time `json:"last_download_at"`
-	Status         string     `json:"status"`
-	Message        *string    `json:"message"`
+	// RevisedAt is the time of the revision the item is, nil for every other unit.
+	RevisedAt *time.Time `json:"revised_at"`
+	Status    string     `json:"status"`
+	Message   *string    `json:"message"`
 	// Reasons are why a kept item was kept; none for every other status.
 	Reasons []Reason `json:"reasons"`
 }
@@ -371,6 +379,8 @@ type Mark struct {
 	ItemID    int64
 	Package   string
 	Version   string
+	// RevisedAt is the time of the revision marked, nil for every other unit.
+	RevisedAt *time.Time
 	MarkedAt  time.Time
 	ExecuteAt *time.Time
 }
@@ -383,6 +393,8 @@ type Exception struct {
 	ItemID    int64
 	Package   string
 	Version   string
+	// RevisedAt is the time of the revision kept, nil for every other unit.
+	RevisedAt *time.Time
 	CreatedAt time.Time
 	CreatedBy string
 }

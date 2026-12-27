@@ -45,6 +45,7 @@ import { LinkDownloads, seedFileLinks, seedForeignFileLinks } from './file-links
 import { seedOllamaKeys } from './ollama';
 import { seedSizes } from './sizes';
 import { seedCleanup } from './cleanup';
+import { seedConanCleanup } from './conan-cleanup';
 import { seedOllamaCacheTags, seedOllamaCleanup } from './ollama-cleanup';
 import { seedProperties } from './properties';
 import { seedOutboundProxies } from './outbound-proxies';
@@ -137,6 +138,8 @@ export default async function setup(): Promise<void> {
     await seedCleanup(admin);
     // A remote Ollama repository's rules, after its two cached tags (ollama-cleanup.ts, R-STOR-039).
     await seedOllamaCleanup(admin);
+    // A rule over a Conan repository's recipe revisions (conan-cleanup.ts, R-STOR-038).
+    await seedConanCleanup(admin);
     // The claims and reservations of the section Names, after the power user's publishes under them (R-UI-087, Q-UI-1730).
     await seedNames(admin);
     // A name published under a reservation and a package of five owners (R-API-048), after the reservations they lie under.

@@ -35,7 +35,7 @@ func (s *Service) Marks(ctx context.Context, ruleID string, repoID int64, after 
 		for _, r := range rows {
 			out = append(out, Mark{
 				ID: r.ID, RepoID: r.RepoID, VersionID: r.VersionID, ItemID: r.ItemID, Package: r.Package, Version: r.Version,
-				MarkedAt: time.UnixMicro(r.MarkedUs).UTC(), ExecuteAt: fromMicros(r.ExecuteUs),
+				RevisedAt: fromMicros(r.RevisedUs), MarkedAt: time.UnixMicro(r.MarkedUs).UTC(), ExecuteAt: fromMicros(r.ExecuteUs),
 			})
 		}
 		return nil
@@ -132,7 +132,7 @@ func (s *Service) Exceptions(ctx context.Context, ruleID string, after MarkCurso
 		for _, r := range rows {
 			out = append(out, Exception{
 				ID: r.ID, RepoID: r.RepoID, VersionID: r.VersionID, ItemID: r.ItemID, Package: r.Package,
-				Version: r.Version, CreatedAt: time.UnixMicro(r.CreatedUs).UTC(), CreatedBy: r.CreatedBy,
+				Version: r.Version, RevisedAt: fromMicros(r.RevisedUs), CreatedAt: time.UnixMicro(r.CreatedUs).UTC(), CreatedBy: r.CreatedBy,
 			})
 		}
 		return nil
