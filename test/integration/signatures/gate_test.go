@@ -196,6 +196,40 @@ func TestR_SIG_064_TheGateAtTheServePointOfFiles(t *testing.T) {
 			t.Fatalf("a script named like a COSE signature: %v", p)
 		}
 	})
+	t.Run("R-SIG-007 a signature past the end date its signer set reads expired at once and passes no gate", func(t *testing.T) {
+		e := e.at(t)
+		// The end date the check stores of a Notation signature (internal/signatures/scheme/notation), set on the checked one: what is
+		// tested is that the date alone changes the answers, with no job and no write of a trust row.
+		until := func(date string) {
+			e.st.Exec(`UPDATE signatures SET signer = COALESCE(signer, '{}'::jsonb) || jsonb_build_object('expiry', $1::text) WHERE state = 'valid'`, date)
+		}
+		report := func() string {
+			return string(e.call("GET", "/api/v1/projects/web/repositories/files-internal/signatures?path=tools/signed.bin", e.tokRita, nil, http.StatusOK).Body)
+		}
+		until(time.Now().UTC().Add(time.Hour).Format(time.RFC3339))
+		wantStatus(t, e.download(e.r, "GET", "files-internal/tools/signed.bin"), 200, "")
+		if r := report(); !strings.Contains(r, `"state":"verified_internal"`) || strings.Contains(r, `"expired"`) {
+			t.Fatalf("before the end date: %s", r)
+		}
+		until(time.Now().UTC().Add(-time.Second).Format(time.RFC3339Nano))
+		a := e.download(e.r, "GET", "files-internal/tools/signed.bin")
+		wantStatus(t, a, 403, "signature_not_verified")
+		if p := a.JSON(t); p["reason"] != "untrusted" || !strings.Contains(p["detail"].(string), "past the end date its signer set") {
+			t.Fatalf("past the end date: %v", p)
+		}
+		if r := report(); !strings.Contains(r, `"state":"untrusted"`) || !strings.Contains(r, `"state":"expired"`) || !strings.Contains(r, `"Release key"`) {
+			t.Fatalf("past the end date the entry reads expired and names the anchor that knows the signer: %s", r)
+		}
+		if got := e.st.Text(installationTrust, "files-internal", "tools/signed.bin"); got != "internal" {
+			t.Fatalf("the trust row reads %s: a job wrote it", got)
+		}
+		// A date the signer chose freely never fails the statement that reads it.
+		if got := e.st.Text(`SELECT string_agg(COALESCE(signature_expired(s)::text, 'null'), ' ' ORDER BY n) FROM (VALUES
+			(1, NULL::jsonb), (2, '{}'), (3, '{"expiry":"0000-01-01T00:00:00Z"}'), (4, '{"expiry":"9999-12-31T23:59:59Z"}'), (5, '{"expiry":"soon"}')) v(n, s)`); got != "false false true false false" {
+			t.Fatalf("signature_expired: %s", got)
+		}
+		e.st.Exec(`UPDATE signatures SET signer = signer - 'expiry' WHERE state = 'valid'`)
+	})
 	t.Run("R-SIG-066 a block acts at once on another replica, before a trust row changed", func(t *testing.T) {
 		e := e.at(t)
 		wantStatus(t, e.download(e.r2, "GET", "files-internal/tools/signed.bin"), 200, "")

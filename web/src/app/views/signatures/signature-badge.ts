@@ -63,8 +63,10 @@ export class SignatureBadge {
   readonly sentence = input(false);
   /** A verified state's scope after the pill, not on it (Q-UI-2106): a version's cell of the list of versions. */
   readonly parted = input(false);
+  /** An untrusted state whose signature is past the end date its signer set (R-SIG-007): "expired" in place of "signer not trusted". */
+  readonly expired = input(false);
 
-  protected readonly look = computed(() => signatureBadge(this.state(), this.parted()));
+  protected readonly look = computed(() => signatureBadge(this.state(), this.parted(), this.expired()));
   protected readonly staleText = $localize`:@@sig.badge.stale:Trust is being recomputed after a change of trust anchors.`;
   protected readonly title = computed(() => (this.stale() ? this.staleText : null));
 }

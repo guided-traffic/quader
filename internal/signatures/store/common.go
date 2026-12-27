@@ -108,6 +108,8 @@ const (
 	maxBlockValue = 1024
 	maxIssuer     = 512
 	maxReason     = 1000
+	// maxProjectAnchors is the most trust anchors a project holds, switched off or on (R-SIG-019).
+	maxProjectAnchors = 32
 	// maxHolderNames is the most repositories the event signature.invalid lists (R-SIG-039).
 	maxHolderNames = 100
 	// maxFilesPerFinding is the most files a finding lists.
@@ -165,6 +167,29 @@ func (s *Store) validateMaterial(fe *fieldErrors, kind string, m anchors.Materia
 	}
 	fe.add(errs.InvalidValue("", errs.ReasonSyntax, err.Error()))
 	return nil
+}
+
+// agreesWithPublicRoot applies the check on save that needs the public root in use (anchors.AgreesWithPublicRoot): the stored refresh or
+// the release's own trusted root, as the scopes read it. Material without an own trust root reads nothing.
+func agreesWithPublicRoot(ctx context.Context, qs *q.Queries, kind string, material json.RawMessage) error {
+	m := storedMaterial(material)
+	if m.Sigstore == nil || m.Sigstore.TrustRoot != anchors.TrustRootOwn {
+		return nil
+	}
+	have, err := trustRoots(ctx, qs)
+	if err != nil {
+		return err
+	}
+	docs, _ := documentsInUse(have)
+	return anchors.AgreesWithPublicRoot(kind, m, docs.TrustedRoot)
+}
+
+// asField answers a refusal of material (*anchors.Invalid) as the refusal of the request's member, any other error as it is.
+func asField(err error) error {
+	if inv, ok := anchors.AsInvalid(err); ok {
+		return fieldErrors{inv.Field}.err()
+	}
+	return err
 }
 
 // encodeMaterial is the stored form of material: the JSON of anchors.Material, so that a comparison of two is a comparison of bytes.

@@ -58,6 +58,7 @@ func (s *Store) LocalDocument(ctx context.Context, repoID int64, name string) (r
 		}
 		out = rows.LocalPackage{
 			PackageID: first.PackageID, RevSeq: first.RevSeq, CreatedAt: first.CreatedAt.Time, ModifiedAt: first.ModifiedAt.Time, Tags: tags,
+			Served: first.Served,
 		}
 		for _, r := range rs {
 			if r.Version == "" {
@@ -100,6 +101,7 @@ func (s *Store) LocalVersion(ctx context.Context, repoID int64, name, version, t
 		}
 		out = rows.LocalPackage{
 			PackageID: r.PackageID, RevSeq: r.RevSeq, CreatedAt: r.CreatedAt.Time, ModifiedAt: r.ModifiedAt.Time, Tags: tags,
+			Served: r.Served,
 			Versions: []rows.LocalVersion{{
 				Version: r.Version, Manifest: []byte(r.Manifest), Deprecated: r.Deprecated, PublishedAt: r.PublishedAt.Time,
 				Signatures: signaturesOf(r.Signatures),

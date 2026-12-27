@@ -2551,9 +2551,18 @@
         <target>Ein Vertrauensanker mit diesem Schlüssel existiert bereits. Wählen Sie einen anderen Schlüssel.</target>
       </segment>
     </unit>
-    <unit id="problem.anchor_managed">
+    <unit id="problem.anchor_limit_reached">
       <notes>
         <note category="location">src/app/core/http/problem-messages-signatures.ts:13</note>
+      </notes>
+      <segment>
+        <source>This project holds 32 trust anchors, the most a project can hold. Remove one first, or put several keys into one anchor.</source>
+        <target>Dieses Projekt hat 32 Vertrauensanker, mehr kann ein Projekt nicht haben. Entfernen Sie zuerst einen oder legen Sie mehrere Schlüssel in einem Anker ab.</target>
+      </segment>
+    </unit>
+    <unit id="problem.anchor_managed">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-signatures.ts:15</note>
       </notes>
       <segment>
         <source>This trust anchor is shipped with Quader or declared in the Helm configuration; it cannot be changed here.</source>
@@ -2562,7 +2571,7 @@
     </unit>
     <unit id="problem.project_anchors_disabled">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-signatures.ts:15</note>
+        <note category="location">src/app/core/http/problem-messages-signatures.ts:17</note>
       </notes>
       <segment>
         <source>An administrator has switched project trust anchors off, so a project&apos;s anchors cannot be changed now.</source>
@@ -2571,7 +2580,7 @@
     </unit>
     <unit id="problem.block_exists">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-signatures.ts:17</note>
+        <note category="location">src/app/core/http/problem-messages-signatures.ts:19</note>
       </notes>
       <segment>
         <source>This signer is blocked already.</source>
@@ -2580,7 +2589,7 @@
     </unit>
     <unit id="problem.signature_weakening_refused">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-signatures.ts:20</note>
+        <note category="location">src/app/core/http/problem-messages-signatures.ts:22</note>
       </notes>
       <segment>
         <source>Only an administrator or someone who triages security findings can loosen this setting. Ask one of them.</source>
@@ -2589,7 +2598,7 @@
     </unit>
     <unit id="problem.signature_not_verified">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-signatures.ts:22</note>
+        <note category="location">src/app/core/http/problem-messages-signatures.ts:24</note>
       </notes>
       <segment>
         <source>This repository serves only artifacts with a verified signature, and this one has none it accepts. Someone who triages security findings can release it for this repository.</source>
@@ -2598,7 +2607,7 @@
     </unit>
     <unit id="problem.signature_check_pending">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-signatures.ts:24</note>
+        <note category="location">src/app/core/http/problem-messages-signatures.ts:26</note>
       </notes>
       <segment>
         <source>Quader is checking the signatures of this artifact. Try again in a minute.</source>
@@ -2607,7 +2616,7 @@
     </unit>
     <unit id="problem.signatures_not_enabled">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-signatures.ts:26</note>
+        <note category="location">src/app/core/http/problem-messages-signatures.ts:28</note>
       </notes>
       <segment>
         <source>Signature checks are switched off in this installation, so no repository refuses anything for its signatures.</source>
@@ -2616,7 +2625,7 @@
     </unit>
     <unit id="problem.signing_identity_managed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-signatures.ts:29</note>
+        <note category="location">src/app/core/http/problem-messages-signatures.ts:31</note>
       </notes>
       <segment>
         <source>The Helm configuration names the signing identity. Change it there; uploads and key requests are refused while it names one.</source>
@@ -2625,7 +2634,7 @@
     </unit>
     <unit id="problem.signing_identity_pending">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-signatures.ts:31</note>
+        <note category="location">src/app/core/http/problem-messages-signatures.ts:33</note>
       </notes>
       <segment>
         <source>A signing key is waiting for its certificate. Upload the certificate the CA issued for it, or discard it first.</source>
@@ -2634,7 +2643,7 @@
     </unit>
     <unit id="problem.signing_key_mismatch">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-signatures.ts:33</note>
+        <note category="location">src/app/core/http/problem-messages-signatures.ts:35</note>
       </notes>
       <segment>
         <source>This certificate is not for the pending key: the CA certified another key. Upload the certificate issued for this request.</source>
@@ -2643,7 +2652,7 @@
     </unit>
     <unit id="problem.signing_no_pending_key">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-signatures.ts:35</note>
+        <note category="location">src/app/core/http/problem-messages-signatures.ts:37</note>
       </notes>
       <segment>
         <source>No signing key is waiting for a certificate. Create a signing key first, then upload the certificate the CA issued for its request.</source>
@@ -2652,7 +2661,7 @@
     </unit>
     <unit id="problem.signing_identity_announced">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-signatures.ts:37</note>
+        <note category="location">src/app/core/http/problem-messages-signatures.ts:39</note>
       </notes>
       <segment>
         <source>A new signing identity is announced and becomes current within minutes. Wait for the switch, then try again.</source>
@@ -2661,7 +2670,7 @@
     </unit>
     <unit id="problem.signing_identity_exists">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-signatures.ts:39</note>
+        <note category="location">src/app/core/http/problem-messages-signatures.ts:41</note>
       </notes>
       <segment>
         <source>This certificate belongs to a signing identity Quader holds already.</source>
@@ -2670,7 +2679,7 @@
     </unit>
     <unit id="problem.signing_identity_not_previous">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-signatures.ts:41</note>
+        <note category="location">src/app/core/http/problem-messages-signatures.ts:43</note>
       </notes>
       <segment>
         <source>Only a previous signing identity can be retired. Reload the page to see its state.</source>
@@ -2679,7 +2688,7 @@
     </unit>
     <unit id="problem.signing_key_in_use">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-signatures.ts:43</note>
+        <note category="location">src/app/core/http/problem-messages-signatures.ts:45</note>
       </notes>
       <segment>
         <source>The current or the announced identity has the same key, so retiring this certificate would withdraw nothing. Replace the key first.</source>
@@ -76218,7 +76227,7 @@
     <unit id="signing.fact.keyid">
       <notes>
         <note category="location">src/app/features/settings/signing-identity.ts:288</note>
-        <note category="location">src/app/views/signatures/signature-report.ts:105</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:106</note>
       </notes>
       <segment>
         <source>npm key ID</source>
@@ -95201,7 +95210,7 @@
     <unit id="sig.badge.invalid">
       <notes>
         <note category="location">src/app/features/vulnerabilities/signature-findings.ts:33</note>
-        <note category="location">src/app/views/signatures/signature-words.ts:62</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:72</note>
       </notes>
       <segment>
         <source>Invalid signature</source>
@@ -119684,7 +119693,7 @@
         <note category="location">src/app/views/packages/vsx-extension.ts:70,71</note>
         <note category="location">src/app/views/packages/vsx-extension.ts:75,76</note>
         <note category="location">src/app/views/signatures/signature-report.html:34,36</note>
-        <note category="location">src/app/views/signatures/signature-report.html:415,416</note>
+        <note category="location">src/app/views/signatures/signature-report.html:420,421</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -119838,7 +119847,7 @@
     <unit id="sig.state.none">
       <notes>
         <note category="location">src/app/views/packages/vsx-extension.ts:225</note>
-        <note category="location">src/app/views/signatures/signature-words.ts:94</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:104</note>
       </notes>
       <segment>
         <source>No signature</source>
@@ -120727,7 +120736,7 @@
         <note category="location">src/app/views/signatures/gate-words.ts:26</note>
         <note category="location">src/app/views/signatures/signature-gate.ts:148,150</note>
         <note category="location">src/app/views/signatures/signature-gate.ts:167,170</note>
-        <note category="location">src/app/views/signatures/signature-words.ts:90</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:100</note>
       </notes>
       <segment>
         <source>Not checked yet</source>
@@ -120748,8 +120757,8 @@
         <note category="location">src/app/views/signatures/gate-words.ts:36</note>
       </notes>
       <segment>
-        <source>No trust anchor this repository accepts knows the signer of its publisher&apos;s or its build&apos;s signature.</source>
-        <target>Kein Vertrauensanker, den dieses Repository akzeptiert, kennt den Signierer der Signatur seines Herausgebers oder seines Builds.</target>
+        <source>No trust anchor this repository accepts knows the signer of its publisher&apos;s or its build&apos;s signature, or the signature is past the end date its signer set.</source>
+        <target>Kein Vertrauensanker, den dieses Repository akzeptiert, kennt den Signierer der Signatur seines Herausgebers oder seines Builds, oder das Enddatum, das ihr Signierer gesetzt hat, ist vorbei.</target>
       </segment>
     </unit>
     <unit id="sig.gate.sentence.not-chosen">
@@ -121231,7 +121240,7 @@
     </unit>
     <unit id="sig.badge.stale">
       <notes>
-        <note category="location">src/app/views/signatures/signature-badge.ts:68</note>
+        <note category="location">src/app/views/signatures/signature-badge.ts:70</note>
       </notes>
       <segment>
         <source>Trust is being recomputed after a change of trust anchors.</source>
@@ -121478,7 +121487,7 @@
     <unit id="sig.fact.identity">
       <notes>
         <note category="location">src/app/views/signatures/signature-report.html:140,141</note>
-        <note category="location">src/app/views/signatures/signature-report.html:227,228</note>
+        <note category="location">src/app/views/signatures/signature-report.html:232,233</note>
       </notes>
       <segment>
         <source>Identity</source>
@@ -121488,7 +121497,7 @@
     <unit id="sig.fact.issuer">
       <notes>
         <note category="location">src/app/views/signatures/signature-report.html:144,145</note>
-        <note category="location">src/app/views/signatures/signature-report.html:231,232</note>
+        <note category="location">src/app/views/signatures/signature-report.html:236,237</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -121498,8 +121507,8 @@
     <unit id="sig.receipt.identity">
       <notes>
         <note category="location">src/app/views/signatures/signature-report.html:156,157</note>
-        <note category="location">src/app/views/signatures/signature-report.html:280,282</note>
-        <note category="location">src/app/views/signatures/signature-report.html:448,450</note>
+        <note category="location">src/app/views/signatures/signature-report.html:285,287</note>
+        <note category="location">src/app/views/signatures/signature-report.html:453,455</note>
       </notes>
       <segment>
         <source>Signing identity</source>
@@ -121524,9 +121533,27 @@
         <target>Signiert</target>
       </segment>
     </unit>
+    <unit id="sig.fact.expiry">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-report.html:171,172</note>
+      </notes>
+      <segment>
+        <source>Valid until</source>
+        <target>Gültig bis</target>
+      </segment>
+    </unit>
+    <unit id="sig.fact.expiry-by">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-report.html:172,174</note>
+      </notes>
+      <segment>
+        <source>· set by the signer</source>
+        <target>· vom Signierer gesetzt</target>
+      </segment>
+    </unit>
     <unit id="sig.fact.certificate">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:170,171</note>
+        <note category="location">src/app/views/signatures/signature-report.html:175,176</note>
       </notes>
       <segment>
         <source>Certificate</source>
@@ -121535,7 +121562,7 @@
     </unit>
     <unit id="sig.fact.anchor">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:174,176</note>
+        <note category="location">src/app/views/signatures/signature-report.html:179,181</note>
       </notes>
       <segment>
         <source>Trust anchor</source>
@@ -121544,7 +121571,7 @@
     </unit>
     <unit id="sig.fact.no-anchor">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:184,186</note>
+        <note category="location">src/app/views/signatures/signature-report.html:189,191</note>
       </notes>
       <segment>
         <source>None knows this signer</source>
@@ -121553,8 +121580,8 @@
     </unit>
     <unit id="sig.fact.ci">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:191,193</note>
-        <note category="location">src/app/views/signatures/signature-report.html:241,242</note>
+        <note category="location">src/app/views/signatures/signature-report.html:196,198</note>
+        <note category="location">src/app/views/signatures/signature-report.html:246,247</note>
       </notes>
       <segment>
         <source>CI job</source>
@@ -121563,8 +121590,8 @@
     </unit>
     <unit id="sig.fact.platform">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:201,202</note>
-        <note category="location">src/app/views/signatures/signature-report.html:393,394</note>
+        <note category="location">src/app/views/signatures/signature-report.html:206,207</note>
+        <note category="location">src/app/views/signatures/signature-report.html:398,399</note>
       </notes>
       <segment>
         <source>Platform</source>
@@ -121573,8 +121600,8 @@
     </unit>
     <unit id="sig.fact.file">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:206,207</note>
-        <note category="location">src/app/views/signatures/signature-report.html:397,398</note>
+        <note category="location">src/app/views/signatures/signature-report.html:211,212</note>
+        <note category="location">src/app/views/signatures/signature-report.html:402,403</note>
       </notes>
       <segment>
         <source>File</source>
@@ -121583,8 +121610,8 @@
     </unit>
     <unit id="sig.fact.repository">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:210,211</note>
-        <note category="location">src/app/views/signatures/signature-report.html:401,402</note>
+        <note category="location">src/app/views/signatures/signature-report.html:215,216</note>
+        <note category="location">src/app/views/signatures/signature-report.html:406,407</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -121593,8 +121620,8 @@
     </unit>
     <unit id="sig.download">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:215,217</note>
-        <note category="location">src/app/views/signatures/signature-report.html:484,486</note>
+        <note category="location">src/app/views/signatures/signature-report.html:220,222</note>
+        <note category="location">src/app/views/signatures/signature-report.html:489,491</note>
       </notes>
       <segment>
         <source>Download original</source>
@@ -121603,7 +121630,7 @@
     </unit>
     <unit id="sig.tech.note">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:221,222</note>
+        <note category="location">src/app/views/signatures/signature-report.html:226,227</note>
       </notes>
       <segment>
         <source>Verifier&apos;s note</source>
@@ -121612,7 +121639,7 @@
     </unit>
     <unit id="sig.tech.statement">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:249,250</note>
+        <note category="location">src/app/views/signatures/signature-report.html:254,255</note>
       </notes>
       <segment>
         <source>Publisher statement</source>
@@ -121621,7 +121648,7 @@
     </unit>
     <unit id="sig.tech.subject">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:259,261</note>
+        <note category="location">src/app/views/signatures/signature-report.html:264,266</note>
       </notes>
       <segment>
         <source>Statement subject</source>
@@ -121630,7 +121657,7 @@
     </unit>
     <unit id="sig.tech.key-ids">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:268,270</note>
+        <note category="location">src/app/views/signatures/signature-report.html:273,275</note>
       </notes>
       <segment>
         <source>Key identifiers</source>
@@ -121639,7 +121666,7 @@
     </unit>
     <unit id="sig.tech.algorithm">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:276,277</note>
+        <note category="location">src/app/views/signatures/signature-report.html:281,282</note>
       </notes>
       <segment>
         <source>Algorithm</source>
@@ -121648,7 +121675,7 @@
     </unit>
     <unit id="sig.tech.serial">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:287,288</note>
+        <note category="location">src/app/views/signatures/signature-report.html:292,293</note>
       </notes>
       <segment>
         <source>Serial</source>
@@ -121657,7 +121684,7 @@
     </unit>
     <unit id="sig.tech.chain">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:291,293</note>
+        <note category="location">src/app/views/signatures/signature-report.html:296,298</note>
       </notes>
       <segment>
         <source>Chain</source>
@@ -121666,7 +121693,7 @@
     </unit>
     <unit id="sig.tech.log">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:299,301</note>
+        <note category="location">src/app/views/signatures/signature-report.html:304,306</note>
       </notes>
       <segment>
         <source>Transparency log</source>
@@ -121675,7 +121702,7 @@
     </unit>
     <unit id="sig.tech.timestamp">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:308,310</note>
+        <note category="location">src/app/views/signatures/signature-report.html:313,315</note>
       </notes>
       <segment>
         <source>Timestamp</source>
@@ -121684,7 +121711,7 @@
     </unit>
     <unit id="sig.tech.claimed">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:317,318</note>
+        <note category="location">src/app/views/signatures/signature-report.html:322,323</note>
       </notes>
       <segment>
         <source>Time the signer claims</source>
@@ -121693,8 +121720,8 @@
     </unit>
     <unit id="sig.tech.received">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:320,321</note>
-        <note category="location">src/app/views/signatures/signature-report.html:413,414</note>
+        <note category="location">src/app/views/signatures/signature-report.html:325,326</note>
+        <note category="location">src/app/views/signatures/signature-report.html:418,419</note>
       </notes>
       <segment>
         <source>Received by Quader</source>
@@ -121703,8 +121730,8 @@
     </unit>
     <unit id="sig.tech.predicate">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:323,324</note>
-        <note category="location">src/app/views/signatures/signature-report.html:455,456</note>
+        <note category="location">src/app/views/signatures/signature-report.html:328,329</note>
+        <note category="location">src/app/views/signatures/signature-report.html:460,461</note>
       </notes>
       <segment>
         <source>Predicate</source>
@@ -121713,7 +121740,7 @@
     </unit>
     <unit id="sig.tech.media-type">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:327,328</note>
+        <note category="location">src/app/views/signatures/signature-report.html:332,333</note>
       </notes>
       <segment>
         <source>Media type</source>
@@ -121722,8 +121749,8 @@
     </unit>
     <unit id="sig.tech.size">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:330,331</note>
-        <note category="location">src/app/views/signatures/signature-report.html:458,459</note>
+        <note category="location">src/app/views/signatures/signature-report.html:335,336</note>
+        <note category="location">src/app/views/signatures/signature-report.html:463,464</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -121732,8 +121759,8 @@
     </unit>
     <unit id="sig.tech.attached">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:332,334</note>
-        <note category="location">src/app/views/signatures/signature-report.html:460,462</note>
+        <note category="location">src/app/views/signatures/signature-report.html:337,339</note>
+        <note category="location">src/app/views/signatures/signature-report.html:465,467</note>
       </notes>
       <segment>
         <source>Attached at</source>
@@ -121742,7 +121769,7 @@
     </unit>
     <unit id="sig.tech.cut">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:339,340</note>
+        <note category="location">src/app/views/signatures/signature-report.html:344,345</note>
       </notes>
       <segment>
         <source>Cut at the bounds</source>
@@ -121751,7 +121778,7 @@
     </unit>
     <unit id="sig.attestations">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:349,351</note>
+        <note category="location">src/app/views/signatures/signature-report.html:354,356</note>
       </notes>
       <segment>
         <source>Attestations and SBOMs</source>
@@ -121760,7 +121787,7 @@
     </unit>
     <unit id="sig.attestations-only">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:351,354</note>
+        <note category="location">src/app/views/signatures/signature-report.html:356,359</note>
       </notes>
       <segment>
         <source>Attestations</source>
@@ -121769,7 +121796,7 @@
     </unit>
     <unit id="sig.receipt.pending">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:356,359</note>
+        <note category="location">src/app/views/signatures/signature-report.html:361,364</note>
       </notes>
       <segment>
         <source> This installation&apos;s receipt follows once the checks of the artifact have answered. </source>
@@ -121778,7 +121805,7 @@
     </unit>
     <unit id="sig.receipt.issued">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:367,368</note>
+        <note category="location">src/app/views/signatures/signature-report.html:372,373</note>
       </notes>
       <segment>
         <source>Issued</source>
@@ -121787,7 +121814,7 @@
     </unit>
     <unit id="sig.receipt.malware">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:370,371</note>
+        <note category="location">src/app/views/signatures/signature-report.html:375,376</note>
       </notes>
       <segment>
         <source>Malware scan</source>
@@ -121796,7 +121823,7 @@
     </unit>
     <unit id="sig.receipt.released">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:374,376</note>
+        <note category="location">src/app/views/signatures/signature-report.html:379,381</note>
       </notes>
       <segment>
         <source>· released by a security administrator</source>
@@ -121805,7 +121832,7 @@
     </unit>
     <unit id="sig.receipt.scanned">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:378</note>
+        <note category="location">src/app/views/signatures/signature-report.html:383</note>
       </notes>
       <segment>
         <source>scanned</source>
@@ -121814,7 +121841,7 @@
     </unit>
     <unit id="sig.receipt.served">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:384,385</note>
+        <note category="location">src/app/views/signatures/signature-report.html:389,390</note>
       </notes>
       <segment>
         <source>Served</source>
@@ -121823,7 +121850,7 @@
     </unit>
     <unit id="sig.receipt.download">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:407,410</note>
+        <note category="location">src/app/views/signatures/signature-report.html:412,415</note>
       </notes>
       <segment>
         <source>Download attestation</source>
@@ -121832,7 +121859,7 @@
     </unit>
     <unit id="sig.receipt.database">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:418,420</note>
+        <note category="location">src/app/views/signatures/signature-report.html:423,425</note>
       </notes>
       <segment>
         <source>Signature database</source>
@@ -121841,7 +121868,7 @@
     </unit>
     <unit id="sig.receipt.vulnerabilities">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:426,428</note>
+        <note category="location">src/app/views/signatures/signature-report.html:431,433</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -121850,7 +121877,7 @@
     </unit>
     <unit id="sig.receipt.advisories">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:431</note>
+        <note category="location">src/app/views/signatures/signature-report.html:436</note>
       </notes>
       <segment>
         <source>advisories of</source>
@@ -121859,7 +121886,7 @@
     </unit>
     <unit id="sig.receipt.signatures">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:435,437</note>
+        <note category="location">src/app/views/signatures/signature-report.html:440,442</note>
       </notes>
       <segment>
         <source>Signatures it names</source>
@@ -121868,7 +121895,7 @@
     </unit>
     <unit id="sig.receipt.signatures-none">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:440,442</note>
+        <note category="location">src/app/views/signatures/signature-report.html:445,447</note>
       </notes>
       <segment>
         <source>None</source>
@@ -121877,7 +121904,7 @@
     </unit>
     <unit id="sig.receipt.omitted">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.html:443</note>
+        <note category="location">src/app/views/signatures/signature-report.html:448</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {and 1 more left out at the bound} other {and <ph id="0" equiv="INTERPOLATION"/> more left out at the bound}}</source>
@@ -121886,7 +121913,7 @@
     </unit>
     <unit id="sig.origin.commit-label">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:91</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:92</note>
       </notes>
       <segment>
         <source>Commit of the build</source>
@@ -121895,7 +121922,7 @@
     </unit>
     <unit id="sig.key.unknown">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:98</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:99</note>
       </notes>
       <segment>
         <source>An unknown key</source>
@@ -121904,7 +121931,7 @@
     </unit>
     <unit id="sig.att.type">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:239</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:243</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -121913,7 +121940,7 @@
     </unit>
     <unit id="sig.att.platform">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:240</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:244</note>
       </notes>
       <segment>
         <source>Platform</source>
@@ -121922,7 +121949,7 @@
     </unit>
     <unit id="sig.att.size">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:241</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:245</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -121931,7 +121958,7 @@
     </unit>
     <unit id="sig.att.received">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:242</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:246</note>
       </notes>
       <segment>
         <source>Received</source>
@@ -121940,7 +121967,7 @@
     </unit>
     <unit id="sig.att.download">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:243</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:247</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -121949,7 +121976,7 @@
     </unit>
     <unit id="sig.att.caption">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:245</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:249</note>
       </notes>
       <segment>
         <source>Attestations and SBOMs of this image</source>
@@ -121958,7 +121985,7 @@
     </unit>
     <unit id="sig.technical">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:246</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:250</note>
       </notes>
       <segment>
         <source>Technical details</source>
@@ -121967,7 +121994,7 @@
     </unit>
     <unit id="sig.att.image">
       <notes>
-        <note category="location">src/app/views/signatures/signature-report.ts:247</note>
+        <note category="location">src/app/views/signatures/signature-report.ts:251</note>
       </notes>
       <segment>
         <source>Image</source>
@@ -121985,7 +122012,7 @@
     </unit>
     <unit id="sig.badge.verified-public">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:49</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:50</note>
       </notes>
       <segment>
         <source>Verified · public</source>
@@ -121994,7 +122021,7 @@
     </unit>
     <unit id="sig.badge.public-note">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:49</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:50</note>
       </notes>
       <segment>
         <source>public</source>
@@ -122003,7 +122030,7 @@
     </unit>
     <unit id="sig.badge.verified-internal">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:51</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:52</note>
       </notes>
       <segment>
         <source>Verified · internal</source>
@@ -122012,7 +122039,7 @@
     </unit>
     <unit id="sig.badge.internal-note">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:51</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:52</note>
       </notes>
       <segment>
         <source>internal</source>
@@ -122021,16 +122048,35 @@
     </unit>
     <unit id="sig.badge.untrusted-word">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:55</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:56</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:65</note>
       </notes>
       <segment>
         <source>Signed</source>
         <target>Signiert</target>
       </segment>
     </unit>
+    <unit id="sig.badge.expired-note">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-words.ts:57</note>
+      </notes>
+      <segment>
+        <source>expired</source>
+        <target>abgelaufen</target>
+      </segment>
+    </unit>
+    <unit id="sig.badge.expired">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-words.ts:58</note>
+      </notes>
+      <segment>
+        <source>Signed · expired</source>
+        <target>Signiert · abgelaufen</target>
+      </segment>
+    </unit>
     <unit id="sig.badge.untrusted-note">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:56</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:66</note>
       </notes>
       <segment>
         <source>signer not trusted</source>
@@ -122039,7 +122085,7 @@
     </unit>
     <unit id="sig.badge.untrusted">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:57</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:67</note>
       </notes>
       <segment>
         <source>Signed · signer not trusted</source>
@@ -122048,7 +122094,7 @@
     </unit>
     <unit id="sig.badge.verified-word">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:71</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:81</note>
       </notes>
       <segment>
         <source>Verified</source>
@@ -122057,7 +122103,7 @@
     </unit>
     <unit id="sig.state.unsupported">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:92</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:102</note>
       </notes>
       <segment>
         <source>Scheme not supported</source>
@@ -122066,7 +122112,7 @@
     </unit>
     <unit id="sig.sentence.verified-internal">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:102</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:112</note>
       </notes>
       <segment>
         <source>The signature matches the content, and a trust anchor of this installation or of this project knows the signer.</source>
@@ -122075,7 +122121,7 @@
     </unit>
     <unit id="sig.sentence.verified-public">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:104</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:114</note>
       </notes>
       <segment>
         <source>The signature matches the content, and a public trust anchor shipped with Quader knows the signer.</source>
@@ -122084,7 +122130,7 @@
     </unit>
     <unit id="sig.sentence.untrusted">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:106</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:116</note>
       </notes>
       <segment>
         <source>The signature matches the content or cannot be matched without a key. No trust anchor knows this signer.</source>
@@ -122093,7 +122139,7 @@
     </unit>
     <unit id="sig.sentence.invalid">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:108</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:118</note>
       </notes>
       <segment>
         <source>The signature does not match the content.</source>
@@ -122102,7 +122148,7 @@
     </unit>
     <unit id="sig.sentence.not-checked">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:110</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:120</note>
       </notes>
       <segment>
         <source>A signature was found and is not checked yet.</source>
@@ -122111,7 +122157,7 @@
     </unit>
     <unit id="sig.sentence.unsupported">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:112</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:122</note>
       </notes>
       <segment>
         <source>A signature was found in a scheme Quader does not read, or it could not be read.</source>
@@ -122120,7 +122166,7 @@
     </unit>
     <unit id="sig.sentence.none">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:114</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:124</note>
       </notes>
       <segment>
         <source>No signature found.</source>
@@ -122129,7 +122175,7 @@
     </unit>
     <unit id="sig.state.no-publisher">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:126</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:136</note>
       </notes>
       <segment>
         <source>No signature of the publisher</source>
@@ -122138,7 +122184,7 @@
     </unit>
     <unit id="sig.sentence.no-publisher">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:127</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:137</note>
       </notes>
       <segment>
         <source>What is listed below confirms where the artifact was published or received, not who built it.</source>
@@ -122147,7 +122193,7 @@
     </unit>
     <unit id="sig.state.weak">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:144</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:154</note>
       </notes>
       <segment>
         <source>Weak signature algorithm</source>
@@ -122156,7 +122202,7 @@
     </unit>
     <unit id="sig.sentence.weak">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:145</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:155</note>
       </notes>
       <segment>
         <source>Its signature is made with a weak algorithm, which Quader does not accept, so it carries no badge.</source>
@@ -122165,7 +122211,7 @@
     </unit>
     <unit id="sig.state.uncovered">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:150</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:160</note>
       </notes>
       <segment>
         <source>Not verified: files without a signature</source>
@@ -122174,7 +122220,7 @@
     </unit>
     <unit id="sig.sentence.uncovered">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:151</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:161</note>
       </notes>
       <segment>
         <source>The artifact holds files its signature does not cover, so it carries no badge.</source>
@@ -122183,7 +122229,7 @@
     </unit>
     <unit id="sig.registry.verified">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:172</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:182</note>
       </notes>
       <segment>
         <source>Registry signature verified</source>
@@ -122192,7 +122238,7 @@
     </unit>
     <unit id="sig.registry.key-unavailable">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:174</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:184</note>
       </notes>
       <segment>
         <source>Registry signature, key unavailable</source>
@@ -122201,7 +122247,7 @@
     </unit>
     <unit id="sig.registry.invalid">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:176</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:186</note>
       </notes>
       <segment>
         <source>Registry signature does not match</source>
@@ -122210,7 +122256,7 @@
     </unit>
     <unit id="sig.registry.pending">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:178</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:188</note>
       </notes>
       <segment>
         <source>Registry signature not checked yet</source>
@@ -122219,7 +122265,7 @@
     </unit>
     <unit id="sig.registry.unreadable">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:180</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:190</note>
       </notes>
       <segment>
         <source>Registry signature not readable</source>
@@ -122228,7 +122274,7 @@
     </unit>
     <unit id="sig.registry.whose">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:202</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:212</note>
       </notes>
       <segment>
         <source>from <ph id="0" equiv="registry" disp="registry"/>, not from the publisher</source>
@@ -122237,7 +122283,7 @@
     </unit>
     <unit id="sig.registry.whose-unnamed">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:203</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:213</note>
       </notes>
       <segment>
         <source>not from the publisher</source>
@@ -122246,7 +122292,7 @@
     </unit>
     <unit id="sig.kinds.none-publisher">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:219</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:229</note>
       </notes>
       <segment>
         <source>This format has no signatures of the publisher.</source>
@@ -122255,7 +122301,7 @@
     </unit>
     <unit id="sig.kinds.known">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:221</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:231</note>
       </notes>
       <segment>
         <source>Signatures this format knows: <ph id="0" equiv="kinds" disp="list"/>.</source>
@@ -122264,7 +122310,7 @@
     </unit>
     <unit id="sig.kind-name.author-signature">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:232</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:242</note>
       </notes>
       <segment>
         <source>author signature</source>
@@ -122273,7 +122319,7 @@
     </unit>
     <unit id="sig.kind-name.cosign-signature">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:233</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:243</note>
       </notes>
       <segment>
         <source>cosign signature</source>
@@ -122282,7 +122328,7 @@
     </unit>
     <unit id="sig.kind-name.gem-signature">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:234</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:244</note>
       </notes>
       <segment>
         <source>gem signature</source>
@@ -122291,7 +122337,7 @@
     </unit>
     <unit id="sig.kind-name.notation">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:235</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:245</note>
       </notes>
       <segment>
         <source>Notation</source>
@@ -122300,7 +122346,7 @@
     </unit>
     <unit id="sig.kind-name.package-signature">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:236</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:246</note>
       </notes>
       <segment>
         <source>package signature</source>
@@ -122309,7 +122355,7 @@
     </unit>
     <unit id="sig.kind-name.package-signing-plugin">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:237</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:247</note>
       </notes>
       <segment>
         <source>package signing plugin</source>
@@ -122318,7 +122364,7 @@
     </unit>
     <unit id="sig.kind-name.provenance-attestation">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:238</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:248</note>
       </notes>
       <segment>
         <source>provenance attestation</source>
@@ -122327,7 +122373,7 @@
     </unit>
     <unit id="sig.kind-name.provenance-file">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:239</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:249</note>
       </notes>
       <segment>
         <source>provenance file</source>
@@ -122336,7 +122382,7 @@
     </unit>
     <unit id="sig.kind-name.publish-attestation">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:240</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:250</note>
       </notes>
       <segment>
         <source>publish attestation</source>
@@ -122345,7 +122391,7 @@
     </unit>
     <unit id="sig.kind-name.publisher-sha256sums-signature">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:241</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:251</note>
       </notes>
       <segment>
         <source>publisher SHA256SUMS signature</source>
@@ -122354,7 +122400,7 @@
     </unit>
     <unit id="sig.kind-name.signature-file">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:242</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:252</note>
       </notes>
       <segment>
         <source>signature file</source>
@@ -122363,7 +122409,7 @@
     </unit>
     <unit id="sig.kind-name.sigstore-bundle">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:243</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:253</note>
       </notes>
       <segment>
         <source>Sigstore bundle</source>
@@ -122372,7 +122418,7 @@
     </unit>
     <unit id="sig.kind-name.uploaded-signature">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:244</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:254</note>
       </notes>
       <segment>
         <source>uploaded signature</source>
@@ -122381,7 +122427,7 @@
     </unit>
     <unit id="sig.deb.index">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:255</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:265</note>
       </notes>
       <segment>
         <source>apt checks the signature of this repository&apos;s index, not of the package.</source>
@@ -122390,7 +122436,7 @@
     </unit>
     <unit id="sig.apk.index">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:260</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:270</note>
       </notes>
       <segment>
         <source>apk checks the signature of this repository&apos;s index, which holds each package&apos;s checksum.</source>
@@ -122399,7 +122445,7 @@
     </unit>
     <unit id="sig.scheme.sigstore-keyless">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:267</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:277</note>
       </notes>
       <segment>
         <source>Sigstore, keyless</source>
@@ -122408,7 +122454,7 @@
     </unit>
     <unit id="sig.scheme.sigstore-key">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:267</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:277</note>
       </notes>
       <segment>
         <source>Sigstore, with a key</source>
@@ -122417,7 +122463,7 @@
     </unit>
     <unit id="sig.scheme.cosign">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:269</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:279</note>
       </notes>
       <segment>
         <source>cosign, older layout</source>
@@ -122426,7 +122472,7 @@
     </unit>
     <unit id="sig.scheme.nuget">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:274</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:284</note>
       </notes>
       <segment>
         <source>NuGet package signature</source>
@@ -122435,7 +122481,7 @@
     </unit>
     <unit id="sig.scheme.npm">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:278</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:288</note>
       </notes>
       <segment>
         <source>npm registry signature</source>
@@ -122444,7 +122490,7 @@
     </unit>
     <unit id="sig.scheme.public-key">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:280</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:290</note>
       </notes>
       <segment>
         <source>a public key</source>
@@ -122453,7 +122499,7 @@
     </unit>
     <unit id="sig.scheme.apk">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:284</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:294</note>
       </notes>
       <segment>
         <source>apk package signature</source>
@@ -122462,7 +122508,7 @@
     </unit>
     <unit id="sig.scheme.gem">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:286</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:296</note>
       </notes>
       <segment>
         <source>gem signature</source>
@@ -122471,7 +122517,7 @@
     </unit>
     <unit id="sig.scheme.openvsx">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:288</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:298</note>
       </notes>
       <segment>
         <source>Open VSX registry signature</source>
@@ -122480,7 +122526,7 @@
     </unit>
     <unit id="sig.scheme.unknown">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:290</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:300</note>
       </notes>
       <segment>
         <source>an unknown scheme</source>
@@ -122489,7 +122535,7 @@
     </unit>
     <unit id="sig.kind.author">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:305</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:315</note>
       </notes>
       <segment>
         <source>Author signature · <ph id="0" equiv="scheme" disp="scheme"/></source>
@@ -122498,7 +122544,7 @@
     </unit>
     <unit id="sig.kind.publish-attestation">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:308</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:318</note>
       </notes>
       <segment>
         <source>Publish attestation · <ph id="0" equiv="scheme" disp="scheme"/></source>
@@ -122507,7 +122553,7 @@
     </unit>
     <unit id="sig.kind.publisher">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:309</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:319</note>
       </notes>
       <segment>
         <source>Publisher signature · <ph id="0" equiv="scheme" disp="scheme"/></source>
@@ -122516,7 +122562,7 @@
     </unit>
     <unit id="sig.kind.provenance-slsa">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:314</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:324</note>
       </notes>
       <segment>
         <source>Provenance attestation · SLSA</source>
@@ -122525,7 +122571,7 @@
     </unit>
     <unit id="sig.kind.provenance">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:315</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:325</note>
       </notes>
       <segment>
         <source>Provenance attestation</source>
@@ -122534,7 +122580,7 @@
     </unit>
     <unit id="sig.kind.registry-own">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:319</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:329</note>
       </notes>
       <segment>
         <source>Origin confirmed by registry · this installation</source>
@@ -122543,7 +122589,7 @@
     </unit>
     <unit id="sig.kind.registry">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:320</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:330</note>
       </notes>
       <segment>
         <source>Origin confirmed by registry</source>
@@ -122552,7 +122598,7 @@
     </unit>
     <unit id="sig.kind.receipt">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:322</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:332</note>
       </notes>
       <segment>
         <source>Receipt attestation by this installation</source>
@@ -122561,7 +122607,7 @@
     </unit>
     <unit id="sig.issued.receipt-retired">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:348</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:358</note>
       </notes>
       <segment>
         <source>Made with a signing identity an administrator retired, so it is no longer served. Quader makes it again with the current identity.</source>
@@ -122570,7 +122616,7 @@
     </unit>
     <unit id="sig.issued.receipt">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:349</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:359</note>
       </notes>
       <segment>
         <source>This installation&apos;s signed record of when it received the artifact, from where, and what its checks said then. It is not a signature of the publisher.</source>
@@ -122579,7 +122625,7 @@
     </unit>
     <unit id="sig.issued.registry-retired">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:352</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:362</note>
       </notes>
       <segment>
         <source>Signed with a signing identity an administrator retired, so npm no longer gets it. Quader signs the version again with the current identity.</source>
@@ -122588,7 +122634,7 @@
     </unit>
     <unit id="sig.issued.registry">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:353</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:363</note>
       </notes>
       <segment>
         <source>This installation signed the version with its signing identity, and npm audit signatures checks it against this repository&apos;s keys. It confirms where the version was published, not who built it.</source>
@@ -122597,7 +122643,7 @@
     </unit>
     <unit id="sig.receipt.malware-off">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:360</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:370</note>
       </notes>
       <segment>
         <source>Not scanned: the malware scan is off</source>
@@ -122606,7 +122652,7 @@
     </unit>
     <unit id="sig.receipt.malware-pending">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:362</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:372</note>
       </notes>
       <segment>
         <source>No verdict yet when it was issued</source>
@@ -122615,7 +122661,7 @@
     </unit>
     <unit id="sig.receipt.vuln-none">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:376</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:386</note>
       </notes>
       <segment>
         <source>Grade <ph id="0" equiv="grade" disp="grade"/>, no open finding</source>
@@ -122624,7 +122670,7 @@
     </unit>
     <unit id="sig.receipt.vuln-open-one">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:378</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:388</note>
       </notes>
       <segment>
         <source>Grade <ph id="0" equiv="grade" disp="grade"/>, 1 open finding</source>
@@ -122633,7 +122679,7 @@
     </unit>
     <unit id="sig.receipt.vuln-open">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:379</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:389</note>
       </notes>
       <segment>
         <source>Grade <ph id="0" equiv="grade" disp="grade"/>, <ph id="1" equiv="count" disp="open"/> open findings</source>
@@ -122642,7 +122688,7 @@
     </unit>
     <unit id="sig.receipt.vuln-pending">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:383</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:393</note>
       </notes>
       <segment>
         <source>Not evaluated yet when it was issued</source>
@@ -122651,7 +122697,7 @@
     </unit>
     <unit id="sig.receipt.vuln-internal">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:385</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:395</note>
       </notes>
       <segment>
         <source>An internal package: public advisories do not apply</source>
@@ -122660,7 +122706,7 @@
     </unit>
     <unit id="sig.receipt.vuln-failed">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:387</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:397</note>
       </notes>
       <segment>
         <source>The image&apos;s scan had failed</source>
@@ -122669,7 +122715,7 @@
     </unit>
     <unit id="sig.receipt.vuln-not-covered">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:389</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:399</note>
       </notes>
       <segment>
         <source>Not covered by the vulnerability scanning</source>
@@ -122678,7 +122724,7 @@
     </unit>
     <unit id="sig.receipt.served-referrer">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:396</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:406</note>
       </notes>
       <segment>
         <source>As a referrer of the image</source>
@@ -122687,7 +122733,7 @@
     </unit>
     <unit id="sig.receipt.served-api">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:397</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:407</note>
       </notes>
       <segment>
         <source>Through the API</source>
@@ -122696,7 +122742,7 @@
     </unit>
     <unit id="sig.receipt.reason-referrer">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:402</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:412</note>
       </notes>
       <segment>
         <source>cosign and a cluster&apos;s policy engine find it beside the image.</source>
@@ -122705,7 +122751,7 @@
     </unit>
     <unit id="sig.receipt.reason-hides">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:405</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:415</note>
       </notes>
       <segment>
         <source>The image carries an older cosign signature, which cosign stops reading once a referrer stands beside it.</source>
@@ -122714,7 +122760,7 @@
     </unit>
     <unit id="sig.receipt.reason-remote">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:407</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:417</note>
       </notes>
       <segment>
         <source>A remote or virtual repository holds the image, and Quader adds no referrer of its own there.</source>
@@ -122723,7 +122769,7 @@
     </unit>
     <unit id="sig.receipt.integrity-valid">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:417</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:427</note>
       </notes>
       <segment>
         <source>matched the content</source>
@@ -122732,7 +122778,7 @@
     </unit>
     <unit id="sig.receipt.integrity-invalid">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:419</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:429</note>
       </notes>
       <segment>
         <source>did not match the content</source>
@@ -122741,7 +122787,7 @@
     </unit>
     <unit id="sig.receipt.integrity-no-key">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:421</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:431</note>
       </notes>
       <segment>
         <source>no key known</source>
@@ -122750,7 +122796,7 @@
     </unit>
     <unit id="sig.receipt.integrity-pending">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:423</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:433</note>
       </notes>
       <segment>
         <source>not checked yet</source>
@@ -122759,7 +122805,7 @@
     </unit>
     <unit id="sig.receipt.integrity-unsupported">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:425</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:435</note>
       </notes>
       <segment>
         <source>scheme not supported</source>
@@ -122768,7 +122814,7 @@
     </unit>
     <unit id="sig.receipt.integrity-malformed">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:427</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:437</note>
       </notes>
       <segment>
         <source>could not be read</source>
@@ -122777,7 +122823,7 @@
     </unit>
     <unit id="sig.reason.digest">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:439</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:449</note>
       </notes>
       <segment>
         <source>the content&apos;s digest differs from the signed one</source>
@@ -122786,7 +122832,7 @@
     </unit>
     <unit id="sig.reason.subject">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:441</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:451</note>
       </notes>
       <segment>
         <source>the signature names other content</source>
@@ -122795,7 +122841,7 @@
     </unit>
     <unit id="sig.reason.signature">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:443</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:453</note>
       </notes>
       <segment>
         <source>the signature value does not verify</source>
@@ -122804,7 +122850,7 @@
     </unit>
     <unit id="sig.reason.chain">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:445</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:455</note>
       </notes>
       <segment>
         <source>the certificate chain does not sign it</source>
@@ -122813,7 +122859,7 @@
     </unit>
     <unit id="sig.reason.log">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:447</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:457</note>
       </notes>
       <segment>
         <source>its transparency-log entry does not verify</source>
@@ -122822,7 +122868,7 @@
     </unit>
     <unit id="sig.reason.timestamp">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:449</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:459</note>
       </notes>
       <segment>
         <source>its timestamp does not verify</source>
@@ -122831,7 +122877,7 @@
     </unit>
     <unit id="sig.reason.attribute">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:451</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:461</note>
       </notes>
       <segment>
         <source>a signed attribute the scheme requires is missing</source>
@@ -122840,7 +122886,7 @@
     </unit>
     <unit id="sig.reason.weak">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:453</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:463</note>
       </notes>
       <segment>
         <source>a key or a hash algorithm that is too weak to trust</source>
@@ -122849,7 +122895,7 @@
     </unit>
     <unit id="sig.reason.scheme">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:455</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:465</note>
       </notes>
       <segment>
         <source>a scheme Quader does not read</source>
@@ -122858,7 +122904,7 @@
     </unit>
     <unit id="sig.reason.version">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:457</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:467</note>
       </notes>
       <segment>
         <source>a version of the scheme Quader does not read</source>
@@ -122867,7 +122913,7 @@
     </unit>
     <unit id="sig.reason.limits">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:459</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:469</note>
       </notes>
       <segment>
         <source>larger than the bounds Quader reads</source>
@@ -122876,7 +122922,7 @@
     </unit>
     <unit id="sig.reason.subject-missing">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:461</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:471</note>
       </notes>
       <segment>
         <source>the signed content is not stored yet</source>
@@ -122885,7 +122931,7 @@
     </unit>
     <unit id="sig.reason.content">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:463</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:473</note>
       </notes>
       <segment>
         <source>the signed content could not be read</source>
@@ -122894,7 +122940,7 @@
     </unit>
     <unit id="sig.reason.uncovered">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:465</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:475</note>
       </notes>
       <segment>
         <source>the artifact holds files the signature does not cover</source>
@@ -122903,7 +122949,7 @@
     </unit>
     <unit id="sig.reason.publisher-mismatch">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:467</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:477</note>
       </notes>
       <segment>
         <source>not signed by the publisher the package names</source>
@@ -122912,16 +122958,25 @@
     </unit>
     <unit id="sig.reason.publisher-unknown">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:469</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:479</note>
       </notes>
       <segment>
         <source>a publisher Quader does not compare</source>
         <target>ein Herausgeber, den Quader nicht vergleicht</target>
       </segment>
     </unit>
+    <unit id="sig.entry.expired">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-words.ts:487</note>
+      </notes>
+      <segment>
+        <source>The signature matches the content but has expired: it is past the end date its signer set.</source>
+        <target>Die Signatur passt zum Inhalt, ist aber abgelaufen: Das Enddatum, das ihr Signierer gesetzt hat, ist vorbei.</target>
+      </segment>
+    </unit>
     <unit id="sig.entry.trusted">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:486</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:502</note>
       </notes>
       <segment>
         <source>The signature matches the content. A trust anchor knows the signer.</source>
@@ -122930,7 +122985,7 @@
     </unit>
     <unit id="sig.entry.registry">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:489</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:505</note>
       </notes>
       <segment>
         <source>The signature matches the content.</source>
@@ -122939,7 +122994,7 @@
     </unit>
     <unit id="sig.entry.untrusted">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:490</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:506</note>
       </notes>
       <segment>
         <source>The signature matches the content. No trust anchor knows this signer.</source>
@@ -122948,7 +123003,7 @@
     </unit>
     <unit id="sig.entry.no-key">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:492</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:508</note>
       </notes>
       <segment>
         <source>No key of this signer is known, so the signature cannot be matched with the content yet.</source>
@@ -122957,7 +123012,7 @@
     </unit>
     <unit id="sig.entry.invalid-why">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:496</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:512</note>
       </notes>
       <segment>
         <source>The signature does not match the content: <ph id="0" equiv="reason" disp="why"/>.</source>
@@ -122966,7 +123021,7 @@
     </unit>
     <unit id="sig.entry.invalid">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:497</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:513</note>
       </notes>
       <segment>
         <source>The signature does not match the content.</source>
@@ -122975,7 +123030,7 @@
     </unit>
     <unit id="sig.entry.uncovered">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:502</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:518</note>
       </notes>
       <segment>
         <source>Not verified: the artifact holds files this signature does not cover.</source>
@@ -122984,7 +123039,7 @@
     </unit>
     <unit id="sig.entry.weak">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:505</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:521</note>
       </notes>
       <segment>
         <source>Quader does not accept this signature: it relies on a key or a hash algorithm that is too weak to trust.</source>
@@ -122993,7 +123048,7 @@
     </unit>
     <unit id="sig.entry.unsupported">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:506</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:522</note>
       </notes>
       <segment>
         <source>Scheme not supported.</source>
@@ -123002,7 +123057,7 @@
     </unit>
     <unit id="sig.entry.malformed">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:508</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:524</note>
       </notes>
       <segment>
         <source>The signature could not be read.</source>
@@ -123011,7 +123066,7 @@
     </unit>
     <unit id="sig.entry.pending">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:510</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:526</note>
       </notes>
       <segment>
         <source>Not checked yet.</source>
@@ -123020,7 +123075,7 @@
     </unit>
     <unit id="sig.cert.short-log-one">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:548</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:564</note>
       </notes>
       <segment>
         <source>valid for 1 minute at signing; covered by the log entry</source>
@@ -123029,7 +123084,7 @@
     </unit>
     <unit id="sig.cert.short-timestamp-one">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:549</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:565</note>
       </notes>
       <segment>
         <source>valid for 1 minute at signing; covered by the timestamp</source>
@@ -123038,7 +123093,7 @@
     </unit>
     <unit id="sig.cert.short-one">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:550</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:566</note>
       </notes>
       <segment>
         <source>valid for 1 minute at signing</source>
@@ -123047,7 +123102,7 @@
     </unit>
     <unit id="sig.cert.short-log">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:553</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:569</note>
       </notes>
       <segment>
         <source>valid for <ph id="0" equiv="minutes" disp="minutes"/> minutes at signing; covered by the log entry</source>
@@ -123056,7 +123111,7 @@
     </unit>
     <unit id="sig.cert.short-timestamp">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:554</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:570</note>
       </notes>
       <segment>
         <source>valid for <ph id="0" equiv="minutes" disp="minutes"/> minutes at signing; covered by the timestamp</source>
@@ -123065,7 +123120,7 @@
     </unit>
     <unit id="sig.cert.short">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:555</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:571</note>
       </notes>
       <segment>
         <source>valid for <ph id="0" equiv="minutes" disp="minutes"/> minutes at signing</source>
@@ -123074,7 +123129,7 @@
     </unit>
     <unit id="sig.cert.expired">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:559</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:575</note>
       </notes>
       <segment>
         <source>expired on <ph id="0" equiv="date" disp="when"/></source>
@@ -123083,7 +123138,7 @@
     </unit>
     <unit id="sig.cert.valid-until">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:559</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:575</note>
       </notes>
       <segment>
         <source>valid until <ph id="0" equiv="date" disp="when"/></source>
@@ -123092,7 +123147,7 @@
     </unit>
     <unit id="sig.time.issued">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:564</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:580</note>
       </notes>
       <segment>
         <source>by this installation&apos;s signing identity</source>
@@ -123101,7 +123156,7 @@
     </unit>
     <unit id="sig.time.log">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:567</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:583</note>
       </notes>
       <segment>
         <source>proven by the transparency log</source>
@@ -123110,7 +123165,7 @@
     </unit>
     <unit id="sig.time.timestamp">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:569</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:585</note>
       </notes>
       <segment>
         <source>proven by a timestamp</source>
@@ -123119,7 +123174,7 @@
     </unit>
     <unit id="sig.time.received">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:571</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:587</note>
       </notes>
       <segment>
         <source>received by Quader</source>
@@ -123128,7 +123183,7 @@
     </unit>
     <unit id="sig.scope.shipped">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:584</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:600</note>
       </notes>
       <segment>
         <source>Shipped with Quader</source>
@@ -123137,7 +123192,7 @@
     </unit>
     <unit id="sig.scope.configuration">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:586</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:602</note>
       </notes>
       <segment>
         <source>From the Helm configuration</source>
@@ -123146,7 +123201,7 @@
     </unit>
     <unit id="sig.scope.installation">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:588</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:604</note>
       </notes>
       <segment>
         <source>Added by an administrator</source>
@@ -123155,7 +123210,7 @@
     </unit>
     <unit id="sig.scope.project">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:590</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:606</note>
       </notes>
       <segment>
         <source>Added by the project&apos;s Owner</source>
@@ -123164,7 +123219,7 @@
     </unit>
     <unit id="sig.anchor-kind.ca">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:598</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:614</note>
       </notes>
       <segment>
         <source>CA certificate</source>
@@ -123173,7 +123228,7 @@
     </unit>
     <unit id="sig.anchor-kind.openpgp">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:600</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:616</note>
       </notes>
       <segment>
         <source>OpenPGP key</source>
@@ -123182,7 +123237,7 @@
     </unit>
     <unit id="sig.anchor-kind.public-key">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:602</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:618</note>
       </notes>
       <segment>
         <source>Public key</source>
@@ -123191,7 +123246,7 @@
     </unit>
     <unit id="sig.anchor-kind.sigstore">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:604</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:620</note>
       </notes>
       <segment>
         <source>Sigstore identity</source>
@@ -123200,7 +123255,7 @@
     </unit>
     <unit id="sig.block-kind.fingerprint">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:612</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:628</note>
       </notes>
       <segment>
         <source>Fingerprint</source>
@@ -123209,7 +123264,7 @@
     </unit>
     <unit id="sig.block-kind.serial">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:614</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:630</note>
       </notes>
       <segment>
         <source>Issuer and serial</source>
@@ -123218,7 +123273,7 @@
     </unit>
     <unit id="sig.block-kind.keyid">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:616</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:632</note>
       </notes>
       <segment>
         <source>Key ID</source>
@@ -123227,7 +123282,7 @@
     </unit>
     <unit id="sig.block-kind.identity">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:618</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:634</note>
       </notes>
       <segment>
         <source>Sigstore identity</source>
@@ -123236,7 +123291,7 @@
     </unit>
     <unit id="sig.origin.fetched">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:630</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:646</note>
       </notes>
       <segment>
         <source>Fetched from <ph id="0" equiv="upstream" disp="from"/></source>
@@ -123245,7 +123300,7 @@
     </unit>
     <unit id="sig.origin.fetched-remote">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:630</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:646</note>
       </notes>
       <segment>
         <source>Fetched from the remote&apos;s upstream</source>
@@ -123254,7 +123309,7 @@
     </unit>
     <unit id="sig.origin.run">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:635</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:651</note>
       </notes>
       <segment>
         <source>run <ph id="0" equiv="id" disp="o.ci.runId"/></source>
@@ -123263,7 +123318,7 @@
     </unit>
     <unit id="sig.origin.ci">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:638</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:654</note>
       </notes>
       <segment>
         <source>Uploaded by CI job <ph id="0" equiv="job" disp="parts"/></source>
@@ -123272,7 +123327,7 @@
     </unit>
     <unit id="sig.origin.service-account">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:642</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:658</note>
       </notes>
       <segment>
         <source>Uploaded by the service account <ph id="0" equiv="name" disp="name"/></source>
@@ -123281,7 +123336,7 @@
     </unit>
     <unit id="sig.origin.user">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:644</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:660</note>
       </notes>
       <segment>
         <source>Uploaded by <ph id="0" equiv="name" disp="name"/></source>
@@ -123290,7 +123345,7 @@
     </unit>
     <unit id="sig.origin.kind-user">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:652</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:668</note>
       </notes>
       <segment>
         <source>Uploaded by a user</source>
@@ -123299,7 +123354,7 @@
     </unit>
     <unit id="sig.origin.kind-service-account">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:654</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:670</note>
       </notes>
       <segment>
         <source>Uploaded by a service account</source>
@@ -123308,7 +123363,7 @@
     </unit>
     <unit id="sig.origin.kind-ci">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:656</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:672</note>
       </notes>
       <segment>
         <source>Uploaded by a CI job</source>
@@ -123317,7 +123372,7 @@
     </unit>
     <unit id="sig.origin.anonymous">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:658</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:674</note>
       </notes>
       <segment>
         <source>Uploaded without signing in</source>
@@ -123326,7 +123381,7 @@
     </unit>
     <unit id="sig.origin.uploaded">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:660</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:676</note>
       </notes>
       <segment>
         <source>Uploaded</source>

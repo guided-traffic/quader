@@ -10065,7 +10065,8 @@ export interface paths {
          * Add a trust anchor of the installation
          * @description An anchor of the scope `installation` (R-SIG-015): `key`, `title`, `kind` and the member of the kind (`ca`, `openpgp`,
          *     `publicKey`, `sigstore`), checked on save; a refused material answers `422 validation_failed` with `errors[].code`
-         *     `invalid_value` at the member, its reason `secret_material` or the rule the material breaks. `409 anchor_exists` for a key the scope has. The trust job recomputes
+         *     `invalid_value` at the member, its reason `secret_material` or the rule the material breaks; an own Sigstore trust root that contradicts the
+         *     public one about its timestamp authority is refused too (Q-SIG-28250). `409 anchor_exists` for a key the scope has. The trust job recomputes
          *     (R-SIG-012). A session must have signed in recently (R-API-007). Records `signature.anchor.created`.
          */
         post: operations["createSignatureAnchor"];
@@ -10134,8 +10135,8 @@ export interface paths {
         /**
          * Add a trust anchor of a project
          * @description An anchor of the scope `project` (R-SIG-019): the body and the checks of an installation's anchor. It judges only the
-         *     signatures in the project's scope and only adds (R-SIG-016). `403 project_anchors_disabled` while the switch is off. The
-         *     project's Owner adds it, or a holder of `security-settings:write`; a session must have signed in recently (R-API-007). Records
+         *     signatures in the project's scope and only adds (R-SIG-016). `403 project_anchors_disabled` while the switch is off;
+         *     `409 anchor_limit_reached` when the project holds 32 anchors (Q-SIG-28260). The project's Owner adds it, or a holder of `security-settings:write`; a session must have signed in recently (R-API-007). Records
          *     `signature.anchor.created`.
          */
         post: operations["createProjectSignatureAnchor"];
@@ -26227,7 +26228,8 @@ export interface components {
         /**
          * @description The state of an artifact (R-SIG-009, Q-SIG-25), the best of its signatures of the roles `publisher` and `provenance` in the
          *     reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
-         *     signer not trusted** (no anchor knows the signer, no key of it is known, or it is blocked), `invalid` **Invalid signature**
+         *     signer not trusted** (no anchor knows the signer, no key of it is known, it is blocked, or the signature is past the end date
+         *     its signer set), `invalid` **Invalid signature**
          *     (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
          *     algorithm it does not accept, or an object that could not be read) and `none` (no signature).
          * @enum {string}
@@ -26268,10 +26270,10 @@ export interface components {
         /** @enum {string} */
         SignatureScheme: "sigstore-bundle" | "cosign-legacy" | "notation-jws" | "notation-cose" | "nuget-cms" | "openpgp" | "npm-registry" | "public-key" | "pep740" | "apk-rsa" | "gem-x509" | "openvsx-ed25519" | "unknown";
         /**
-         * @description The trust of a valid signature in the reader's scope (R-SIG-008); `blocked` reads **Signed · signer not trusted** with the block's date and reason (Q-SIG-24).
+         * @description The trust of a valid signature in the reader's scope (R-SIG-008); `expired` is a signature past the end date its signer set (the member `expiry` of its details), whatever anchors know the signer (Q-SIG-28240), and reads **Signed · signer not trusted** as `blocked` does, which adds the block's date and reason (Q-SIG-24).
          * @enum {string}
          */
-        SignatureTrustState: "public" | "internal" | "untrusted" | "blocked";
+        SignatureTrustState: "public" | "internal" | "untrusted" | "blocked" | "expired";
         /**
          * @description Where an anchor comes from (R-SIG-016): shipped with Quader, declared in the Helm values, added by an administrator, or added by a project's Owner.
          * @enum {string}
@@ -26430,7 +26432,10 @@ export interface components {
             type: string;
             signingScheme?: string;
             signingAgent?: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description The end date the signer set (Notation's signed expiry); once it has passed, the trust state is `expired` (R-SIG-007).
+             */
             expiry?: string;
             /** @enum {string} */
             commitmentType?: "author" | "repository";
@@ -27058,7 +27063,7 @@ export interface components {
             nextCursor: string | null;
         };
         /**
-         * @description Why a repository's gate refuses an artifact (R-SIG-062, R-SIG-068).
+         * @description Why a repository's gate refuses an artifact (R-SIG-062, R-SIG-068); `untrusted` too for a signature past the end date its signer set (Q-SIG-28240).
          * @enum {string}
          */
         SignatureGateReason: "missing" | "untrusted" | "not_chosen" | "invalid" | "blocked" | "not_checked";

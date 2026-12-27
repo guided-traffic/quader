@@ -37,6 +37,12 @@ func issued(r Row) Row {
 	return r
 }
 
+// expired marks a row as a signature past the end date its signer set (Notation's signed expiry).
+func expired(r Row) Row {
+	r.Expired = true
+	return r
+}
+
 // TestR_SIG_062_WhatPassesAndWhatIsRefused: the table of R-SIG-062 as signature sets to a decision and a reason, with any anchor and with
 // chosen anchors; one of Quader's own signatures never passes. Unit, milliseconds, rows built by the test.
 func TestR_SIG_062_WhatPassesAndWhatIsRefused(t *testing.T) {
@@ -64,6 +70,10 @@ func TestR_SIG_062_WhatPassesAndWhatIsRefused(t *testing.T) {
 		},
 		{"one blocked beside one internal: passes", []Row{valid(blobA, TrustBlocked), valid(blobA, TrustInternal, 2)}, nil, false, Judgement{Outcome: Pass}},
 		{"one blocked: blocked", []Row{valid(blobA, TrustBlocked)}, nil, false, Judgement{Outcome: Refused, Reason: ReasonBlocked}},
+		{"one expired whose anchor knows it: untrusted", []Row{expired(valid(blobA, TrustInternal, 3))}, nil, false, Judgement{Outcome: Refused, Reason: ReasonUntrusted}},
+		{"one expired of a chosen anchor: untrusted", []Row{expired(valid(blobA, TrustInternal, 3))}, chosenRelease, false, Judgement{Outcome: Refused, Reason: ReasonUntrusted}},
+		{"one expired and blocked: blocked", []Row{expired(valid(blobA, TrustBlocked))}, nil, false, Judgement{Outcome: Refused, Reason: ReasonBlocked}},
+		{"one expired beside one in date: passes", []Row{expired(valid(blobA, TrustInternal, 3)), valid(blobA, TrustPublic, 1)}, nil, false, Judgement{Outcome: Pass}},
 		{"no key: untrusted", []Row{{Subject: blobA, State: signatures.StateNoKey}}, nil, false, Judgement{Outcome: Refused, Reason: ReasonUntrusted}},
 		{"unsupported: not checked", []Row{{Subject: blobA, State: signatures.StateUnsupported}}, nil, false, Judgement{Outcome: Refused, Reason: ReasonNotChecked}},
 		{"one of Quader's own whose chain ends in an anchor: missing", []Row{issued(valid(blobA, TrustInternal, 3))}, nil, false, Judgement{Outcome: Refused, Reason: ReasonMissing}},

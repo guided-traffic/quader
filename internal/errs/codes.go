@@ -443,6 +443,8 @@ const (
 	CodeAnchorManaged = "anchor_managed"
 	// CodeAnchorExists: an anchor with the key exists in the scope (409, R-SIG-015).
 	CodeAnchorExists = "anchor_exists"
+	// CodeAnchorLimitReached: a project that holds the most trust anchors it takes (409, R-SIG-019).
+	CodeAnchorLimitReached = "anchor_limit_reached"
 	// CodeProjectAnchorsDisabled: a write of a project anchor while the switch is off (403, R-SIG-019).
 	CodeProjectAnchorsDisabled = "project_anchors_disabled"
 	// CodeBlockExists: a block of the same signer exists (409, R-SIG-020).
@@ -1730,6 +1732,7 @@ var registry = []CodeInfo{
 	//
 	// >>> signatures
 	{CodeAnchorManaged, Conflict, "Trust anchor managed", "The anchor is shipped with Quader or declared in the Helm configuration: its material cannot be changed or removed through the API. A shipped anchor can only be switched off and on; an anchor of the Helm configuration changes there."},
+	{CodeAnchorLimitReached, Conflict, "Trust anchor limit reached", "The project holds 32 trust anchors, the most a project holds; remove one first."},
 	{CodeAnchorExists, Conflict, "Trust anchor exists", "An anchor with this key exists in the scope. Choose another key, or change the existing anchor."},
 	{CodeProjectAnchorsDisabled, Forbidden, "Project trust anchors switched off", "An administrator has not allowed project owners to add trust anchors for their project (the switch of the admin page Signatures). Stored project anchors stay listed and do not apply."},
 	{CodeBlockExists, Conflict, "Signer already blocked", "A block of this signer exists. Lift it first to block it with another reason."},

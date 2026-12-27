@@ -89,8 +89,9 @@ type Inputs struct {
 	// Endpoint and Exposure are the endpoint of the request and its exposure
 	// fingerprint (R-EP-018); Exposure is "" in mode all.
 	Endpoint, Exposure string
-	// Settings is the config_version of the serving repository and the byte-changing
-	// keys of the npm section.
+	// Settings is the config_version of the serving repository, the byte-changing
+	// keys of the npm section, and for a local repository's document the signing
+	// identities whose registry signatures it carries.
 	Settings string
 }
 

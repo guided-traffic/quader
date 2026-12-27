@@ -123,7 +123,7 @@ func sameMaterial(stored, want json.RawMessage) bool {
 }
 
 // ApplyConfiguration applies the anchors of the Helm values in quader migrate's transaction (R-SIG-018): each declaration is checked
-// as on save (anchors.Validate), and an invalid one is an error naming its key and the reason, which stops the migration; then each is
+// as on save (anchors.Validate, agreesWithPublicRoot), and an invalid one is an error naming its key and the reason, which stops the migration; then each is
 // stored by its key in the scope configuration and one no longer declared is removed, each recorded (signature.anchor.created,
 // .updated, .removed) with actor (system:configuration). The anchor epoch rises when anything changed.
 func (s *Store) ApplyConfiguration(ctx context.Context, tx meta.Tx, actor audit.Actor, list []Declaration) error {
@@ -146,6 +146,9 @@ func (s *Store) ApplyConfiguration(ctx context.Context, tx meta.Tx, actor audit.
 		delete(have, d.Key)
 		if ok && !sameMaterial(cur.Material, materials[i]) {
 			narrowed = append(narrowed, cur.ID)
+		}
+		if err := agreesWithPublicRoot(ctx, qs, d.Kind, materials[i]); err != nil {
+			return fmt.Errorf("signatures.anchors: anchor %q: %w", d.Key, err)
 		}
 		did, err := s.applyDeclaration(ctx, qs, tx, actor, d, materials[i], cur, ok)
 		if err != nil {

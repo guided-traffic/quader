@@ -63,13 +63,19 @@ func (ts timestamper) Timestamp(_ context.Context, req *tspclient.Request) (*tsp
 // envelopeOf signs a Notation payload naming digest and size with the chain and key, at signingTime, timestamped when tsa is set.
 func envelopeOf(t *testing.T, mediaType string, chain []*x509.Certificate, key *ecdsa.PrivateKey, digest string, size int, signingTime time.Time, tsa *pkitest.TSA) []byte {
 	t.Helper()
+	return envelopeUntil(t, mediaType, chain, key, digest, size, signingTime, time.Time{}, tsa)
+}
+
+// envelopeUntil is envelopeOf with the end date the signer signs, none when zero.
+func envelopeUntil(t *testing.T, mediaType string, chain []*x509.Certificate, key *ecdsa.PrivateKey, digest string, size int, signingTime, expiry time.Time, tsa *pkitest.TSA) []byte {
+	t.Helper()
 	signer, err := signature.NewLocalSigner(chain, key)
 	if err != nil {
 		t.Fatal(err)
 	}
 	payload := fmt.Appendf(nil, `{"targetArtifact":{"mediaType":"application/vnd.oci.image.manifest.v1+json","digest":%q,"size":%d}}`, digest, size)
 	req := &signature.SignRequest{
-		Payload: signature.Payload{ContentType: payloadType, Content: payload}, Signer: signer, SigningTime: signingTime,
+		Payload: signature.Payload{ContentType: payloadType, Content: payload}, Signer: signer, SigningTime: signingTime, Expiry: expiry,
 		SigningScheme: signature.SigningSchemeX509, SigningAgent: "notation-go/1.3.0",
 	}
 	if tsa != nil {
@@ -138,6 +144,38 @@ func TestR_SIG_006_NotationEnvelopesOfAPrivateCAAreValid(t *testing.T) {
 			}
 			if len(out.Result.KeyIDs) != 4 || out.Parts != 1 {
 				t.Fatalf("key IDs %v, parts %d", out.Result.KeyIDs, out.Parts)
+			}
+		})
+	}
+}
+
+// TestR_SIG_007_TheSignedEndDateIsKept: the end date a Notation signer signed is stored with the signer in both envelopes, in UTC and as
+// RFC 3339, which is what the readers compare with the clock (R-SIG-007); one beyond the years that form can write is kept as its last
+// moment, so the rest of the signer's details survives it. The check itself stays valid. Unit, milliseconds, generated certificates.
+func TestR_SIG_007_TheSignedEndDateIsKept(t *testing.T) {
+	ca := pkitest.NewCA(t, "Example GmbH")
+	leaf, key := ca.Issue(t, pkitest.Leaf{})
+	at := time.Now().Add(-time.Hour).Truncate(time.Second)
+	over := at.Add(time.Minute)
+	for _, tc := range []struct {
+		name, mediaType, scheme string
+		until                   time.Time
+		want                    string
+	}{
+		{"JWS", mediaJWS, signatures.SchemeNotationJWS, over, over.UTC().Format(time.RFC3339)},
+		{"COSE", mediaCOSE, signatures.SchemeNotationCOSE, over, over.UTC().Format(time.RFC3339)},
+		{"COSE beyond the year 9999", mediaCOSE, signatures.SchemeNotationCOSE, time.Date(12000, 1, 1, 0, 0, 0, 0, time.UTC), "9999-12-31T23:59:59Z"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := envelopeUntil(t, tc.mediaType, ca.Chain(leaf), key, digestOf(image), len(image), at, tc.until, nil)
+			out := run(t, referrer(env, tc.mediaType, tc.scheme))
+			wantState(t, out, signatures.StateValid, "")
+			var s struct {
+				Expiry        string `json:"expiry"`
+				SigningScheme string `json:"signingScheme"`
+			}
+			if err := json.Unmarshal(out.Result.Signer, &s); err != nil || s.Expiry != tc.want || s.SigningScheme != "notary.x509" {
+				t.Fatalf("signer %s (%v), want the end date %s", out.Result.Signer, err, tc.want)
 			}
 		})
 	}

@@ -116,7 +116,13 @@ RETURNING integrity;
 -- version; a package without an npm row yields none. signatures is the JSON array of
 -- Quader's registry signatures of the version's tarball whose identity is listed: current
 -- or previous while an identity with a P-256 key is current (signatures.md R-SIG-045,
--- R-SIG-050, Q-SIG-53); '' for none.
+-- R-SIG-050, Q-SIG-53); '' for none. served are those identities, as this statement read them: the document's
+-- validator names them beside the revision (Q-SIG-28270).
+WITH listed AS (
+  SELECT si.id FROM signing_identities si
+   WHERE si.state IN ('current', 'previous') AND si.npm_keyid IS NOT NULL
+     AND EXISTS (SELECT 1 FROM signing_identities c WHERE c.state = 'current' AND c.npm_keyid IS NOT NULL)
+)
 SELECT p.id AS package_id,
        p.rev_seq,
        p.created_at,
@@ -128,7 +134,8 @@ SELECT p.id AS package_id,
        COALESCE(nv.published_at, p.created_at)::timestamptz AS published_at,
        CASE WHEN pv.version = n.dist_tags ->> 'latest' THEN COALESCE(nv.readme, '') ELSE '' END::text AS readme,
        CASE WHEN pv.version = n.dist_tags ->> 'latest' THEN COALESCE(nv.readme_filename, '') ELSE '' END::text AS readme_filename,
-       COALESCE(sg.entries, '')::text AS signatures
+       COALESCE(sg.entries, '')::text AS signatures,
+       ARRAY(SELECT l.id FROM listed l ORDER BY l.id)::bigint[] AS served
   FROM packages p
   JOIN npm_packages n ON n.package_id = p.id
   LEFT JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
@@ -138,9 +145,8 @@ SELECT p.id AS package_id,
                        FROM signature_attachments a
                        JOIN signatures s ON s.id = a.signature_id
                        JOIN signature_objects o ON o.sha256 = s.object_sha256 AND o.scheme = 'npm-registry' AND o.raw IS NOT NULL
-                       JOIN signing_identities si ON si.id = s.identity_id AND si.state IN ('current', 'previous')
-                      WHERE a.item_id = pv.lead_item_id AND a.source = 'issued'
-                        AND EXISTS (SELECT 1 FROM signing_identities c WHERE c.state = 'current' AND c.npm_keyid IS NOT NULL)) AS sg ON true
+                       JOIN listed l ON l.id = s.identity_id
+                      WHERE a.item_id = pv.lead_item_id AND a.source = 'issued') AS sg ON true
  WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(name)::text
  ORDER BY pv.id;
 
@@ -148,6 +154,11 @@ SELECT p.id AS package_id,
 -- One version of a document, named by its number or by a dist-tag (R-NPM-014), with the
 -- tags and the revision of the same snapshot and Quader's registry signatures as the
 -- document reads them. No row: the package or the version is not in the document.
+WITH listed AS (
+  SELECT si.id FROM signing_identities si
+   WHERE si.state IN ('current', 'previous') AND si.npm_keyid IS NOT NULL
+     AND EXISTS (SELECT 1 FROM signing_identities c WHERE c.state = 'current' AND c.npm_keyid IS NOT NULL)
+)
 SELECT p.id AS package_id,
        p.rev_seq,
        p.created_at,
@@ -157,7 +168,8 @@ SELECT p.id AS package_id,
        nv.manifest::text AS manifest,
        COALESCE(nv.deprecated, '')::text AS deprecated,
        nv.published_at,
-       COALESCE(sg.entries, '')::text AS signatures
+       COALESCE(sg.entries, '')::text AS signatures,
+       ARRAY(SELECT l.id FROM listed l ORDER BY l.id)::bigint[] AS served
   FROM packages p
   JOIN npm_packages n ON n.package_id = p.id
   JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
@@ -166,9 +178,8 @@ SELECT p.id AS package_id,
                        FROM signature_attachments a
                        JOIN signatures s ON s.id = a.signature_id
                        JOIN signature_objects o ON o.sha256 = s.object_sha256 AND o.scheme = 'npm-registry' AND o.raw IS NOT NULL
-                       JOIN signing_identities si ON si.id = s.identity_id AND si.state IN ('current', 'previous')
-                      WHERE a.item_id = pv.lead_item_id AND a.source = 'issued'
-                        AND EXISTS (SELECT 1 FROM signing_identities c WHERE c.state = 'current' AND c.npm_keyid IS NOT NULL)) AS sg ON true
+                       JOIN listed l ON l.id = s.identity_id
+                      WHERE a.item_id = pv.lead_item_id AND a.source = 'issued') AS sg ON true
  WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(name)::text
    AND (pv.version = sqlc.arg(version)::text OR pv.version = n.dist_tags ->> sqlc.arg(tag)::text)
    AND NOT EXISTS (SELECT 1 FROM npm_tombstones t WHERE t.repo_id = p.repo_id AND t.name = p.name AND t.version = pv.version);

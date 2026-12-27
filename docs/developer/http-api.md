@@ -274,7 +274,7 @@ What the handlers decide and what they leave to the store:
 - **Anchors**: a create is read with the material members kept as raw JSON, checked for the key's grammar, the title and exactly the
   kind's member (`anchorInput`), and the store validates the material (422 at the member: `invalid_value` with the reason `secret_material`, or the reason of the rule the material breaks). A PATCH
   merges into the stored material of the kind (`anchorPatch`) and hands the store only the members the patch names, with the If-Match
-  revision as the version (`*` is 0, no check). `409 anchor_managed`, `403 project_anchors_disabled`, `409 anchor_exists`,
+  revision as the version (`*` is 0, no check). `409 anchor_managed`, `403 project_anchors_disabled`, `409 anchor_exists`, `409 anchor_limit_reached` (32 per project),
   `409 block_exists` and `412` are the store's errors, passed through. The Owner's DELETE of a project anchor is refused in the handler
   while the switch is off (`ownerWhileSwitchOn`), because the store removes a project anchor for an administrator whatever it says.
 - **A project's list** carries the switch and, in `installation`, the installation's applied anchors without material, note and creator,

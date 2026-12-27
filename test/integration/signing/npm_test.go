@@ -289,6 +289,12 @@ func TestR_SIG_050_QuaderSignsTheVersionsOfLocalNpmRepositories(t *testing.T) {
 			}
 			e.verified(repo, "@acme/ui", "1.0.0")
 		}
+		// The replica's snapshot and the document's statement name the same identities: the validator of an answer is a 304 (Q-SIG-28270).
+		doc := "/api/npm/it/" + npmLocal + "/@acme/ui"
+		held := e.st.Do(e.web, "GET", doc, e.pub, nil).Header.Get("ETag")
+		if a := e.st.Do(e.web, "GET", doc, e.pub, nil, "If-None-Match", held); held == "" || a.Status != http.StatusNotModified {
+			t.Errorf("the document's own validator %q: %d", held, a.Status)
+		}
 		if got := e.doc(npmLocal, "@acme/ui", "Accept", "application/vnd.npm.install-v1+json").keyIDsOf("1.0.0"); !slices.Equal(got, []string{first.NpmKeyID}) {
 			t.Errorf("the abbreviated document: keyids %v", got)
 		}

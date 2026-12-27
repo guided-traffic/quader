@@ -24,6 +24,8 @@ func TestR_SIG_009_TheBadgeIsTheBestCountingSignature(t *testing.T) {
 		{"one registry only", []Counted{{Role: RoleRegistry, State: StateValid, Trust: TrustPublic}}, BadgeNone, false},
 		{"one attestation only", []Counted{{Role: RoleAttestation, State: StateValid, Trust: TrustInternal}}, BadgeNone, false},
 		{"one blocked", []Counted{pub(StateValid, TrustBlocked)}, BadgeUntrusted, false},
+		{"one expired", []Counted{pub(StateValid, TrustExpired)}, BadgeUntrusted, false},
+		{"one expired and one public", []Counted{pub(StateValid, TrustExpired), pub(StateValid, TrustPublic)}, BadgeVerifiedPublic, false},
 		{"one no_key", []Counted{pub(StateNoKey, TrustUntrusted)}, BadgeUntrusted, false},
 		{"one valid without its trust row", []Counted{pub(StateValid, "")}, BadgeUntrusted, false},
 		{"provenance counts", []Counted{{Role: RoleProvenance, State: StateValid, Trust: TrustInternal}}, BadgeVerifiedInternal, false},

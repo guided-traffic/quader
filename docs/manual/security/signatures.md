@@ -7,7 +7,7 @@ A signature says who signed an artifact, not that it is safe: the [malware scan]
 
 ## The badge
 
-A signed version carries a badge beside its number and in its page's head; a signed file in its facts.
+A signed version carries a badge beside its number and in its page's head, a file in its facts.
 
 ![A version's tab Signatures: where the artifact came from, each signature with its kind, signer, time and trust anchor](../shots/signatures-version.light.webp)
 
@@ -15,7 +15,7 @@ A signed version carries a badge beside its number and in its page's head; a sig
 |---|---|
 | **Verified · public** | The signature matches, and an anchor shipped with Quader knows the signer: public Sigstore, npm, nuget.org, Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux, CentOS Stream, openSUSE, SUSE |
 | **Verified · internal** | The signature matches, and your installation's or project's anchor knows the signer |
-| **Signed** | No anchor knows the signer or its key yet, or an administrator blocked it (**Signed · signer not trusted**) |
+| **Signed** | No anchor knows the signer or its key yet, or an administrator blocked it (**Signed · signer not trusted**), or the signature has expired (**Signed · expired**) |
 | **Invalid signature** | The only signatures do not match the content or the named publisher |
 
 Without one the details say **Not checked yet**, **Scheme not supported** (or its key, see **Verifier's note**),
@@ -50,14 +50,14 @@ The tab **Signatures** names the origin, to your company the uploader, and each 
 
 **Settings › Signatures** of a repository holds **Only artifacts with a verified signature can be downloaded from this repository** and the
 **Accepted trust anchors**: any anchor of the repository, the public Sigstore included, or those you tick. A change that would refuse
-something asks first, with numbers and examples. Who manages the repository or reads its settings sees the accepted anchors, every reader the
+something asks first, with numbers. Who manages it or reads its settings sees the accepted anchors, every reader the
 decision.
 
-A refused download gets `signature_not_verified`; the version's page shows a banner saying why, its tab **Files** says **Refused here**.
+A refused download gets `signature_not_verified`; the version's page shows why, its tab **Files** says **Refused here**.
 An unsigned Ansible collection offers **Add signature** to its publishers. A multi-platform image is decided
-per platform: a passing one is served by digest. A version being checked makes the client retry.
+per platform: a passing one is served by digest. During a check the client retries.
 Whoever may push an image may read it unsigned to sign it, audited. A holder of `vulnerabilities:triage` can
-**Release for this repository** with a reason; it holds until withdrawn, even if its signer is blocked.
+**Release for this repository** with a reason; it holds until withdrawn, even with its signer blocked.
 
 ## Under Security audit
 
@@ -116,7 +116,7 @@ cosign 3 with your CA's certificate writes a format neither `cosign verify` nor 
 `--new-bundle-format=false`, or use Notation.
 
 **Project owners may add trust anchors for their project** (off by default) lets Owners do so under
-**Settings › Trust anchors**. **Block signer** (fingerprint, issuer and serial, key ID or identity; with a reason) makes its signatures
+**Settings › Trust anchors**, at most 32. **Block signer** (fingerprint, issuer and serial, key ID or identity; with a reason) makes its signatures
 **Signed · signer not trusted**. **Withdraw these releases** covers its artifacts. Removing an anchor, blocking a signer or switching project anchors off first counts the refusals.
 
 ## Signing identity
@@ -130,7 +130,7 @@ otherwise nothing. Set it in the Helm values (`signing.identity.existingSecret`,
 3. **Upload certificate** with its chain, root last. An unusable one is refused, naming the check.
 
 **Import key and certificate** (**More options**) takes your CA's pair. **Replace** starts a new key,
-announced for 10 minutes before it signs. **Retire** a previous identity whose key you believe taken ([runbook](../operate/runbook.md#a-signing-key-believed-taken)).
+announced 10 minutes before it signs. **Retire** a previous identity whose key you believe taken ([runbook](../operate/runbook.md#a-signing-key-believed-taken)).
 Configuration keys: [`signatures`](../reference/configuration.md#signatures), [`signing`](../reference/configuration.md#signing).
 
 The public Sigstore root and npm's keys refresh daily (**Checked** shows the last success), or come from the release's snapshot without

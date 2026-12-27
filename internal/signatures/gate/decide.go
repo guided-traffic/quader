@@ -50,6 +50,8 @@ type Row struct {
 	// Issued marks a signature Quader made itself (signatures.identity_id, stage 2): its npm registry signature or its receipt attestation.
 	// It never passes, whatever its role or the anchor its chain ends in (R-SIG-062): Quader signs everything it receives.
 	Issued bool
+	// Expired marks a signature past the end date its signer set (Notation's signed expiry): it never passes (R-SIG-062, Q-SIG-28240).
+	Expired bool
 	// HasTrust is false while the scope has no trust row for the signature yet.
 	HasTrust     bool
 	TrustState   string
@@ -140,6 +142,9 @@ func judgeRow(snap *Snapshot, chosen map[int64]bool, r Row) (Outcome, Reason) {
 	state, anchors := snap.Subtract(r)
 	if state == TrustBlocked {
 		return Refused, ReasonBlocked
+	}
+	if r.Expired {
+		return Refused, ReasonUntrusted
 	}
 	if accepts(chosen, anchors) {
 		return Pass, ""

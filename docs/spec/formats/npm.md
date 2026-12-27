@@ -954,7 +954,9 @@ Priority: **MVP** · Covers: PKG-NPM-032
 - Package documents MUST carry a weak `ETag` and `Last-Modified` (= `time.modified`) and answer
   `If-None-Match` with 304 ([RFC 9110 §13](https://www.rfc-editor.org/rfc/rfc9110#section-13)).
   The ETag is derived from inputs, so a 304 needs no rendering: local (repository, package,
-  `packages.rev_seq`, variant, public base URL, rendering settings); remote (stored document
+  `packages.rev_seq`, variant, public base URL, rendering settings, the signing identities whose
+  signatures the statement read, [signatures.md](../signatures.md#q-sig-28270--a-local-npm-documents-validator-names-the-identities-its-statement-read)
+  Q-SIG-28270); remote (stored document
   digest, serving address, variant, settings, as R-REPO-043 requires); virtual (merge fingerprint,
   variant); and, for every class, the endpoint of the request and its exposure fingerprint
   (R-NPM-048, [endpoints.md](../endpoints.md) R-EP-018). The in-process rendition and

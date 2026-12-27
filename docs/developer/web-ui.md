@@ -2871,7 +2871,7 @@ stage 3's gate (R-SIG-074; Q-SIG-223 to Q-SIG-232, [developer/signatures.md](sig
 | A repository's section **Signatures**: the gate (`signatures.onlyVerified`, `signatures.anchors`) with its preview and its question, and a remote's fetch (`signatures.fetch`) | [repository-signatures.ts](../../web/src/app/features/repositories/repository-signatures.ts), [signature-gate-order.ts](../../web/src/app/features/repositories/signature-gate-order.ts) |
 | The gate's block above a repository's signatures, the banner of a refused version, "Refused here", **Release for this repository** and **Withdraw release** | [signature-gate.ts](../../web/src/app/views/signatures/signature-gate.ts), [gate-release-dialog.ts](../../web/src/app/shared/signatures/gate-release-dialog.ts), [gate-releases.ts](../../web/src/app/shared/signatures/gate-releases.ts), [gate-words.ts](../../web/src/app/views/signatures/gate-words.ts) |
 | The dashboard's **Refused downloads** and **Releases** | [signature-refusals.ts](../../web/src/app/features/vulnerabilities/signature-refusals.ts), [signature-releases.ts](../../web/src/app/features/vulnerabilities/signature-releases.ts) |
-| The refusals of the operations (`secret_material`, `anchor_exists`, `anchor_managed`, `project_anchors_disabled`, `block_exists`, and the signing identity's eight of R-SIG-055) | [problem-messages-signatures.ts](../../web/src/app/core/http/problem-messages-signatures.ts) |
+| The refusals of the operations (`secret_material`, `anchor_exists`, `anchor_limit_reached`, `anchor_managed`, `project_anchors_disabled`, `block_exists`, and the signing identity's eight of R-SIG-055) | [problem-messages-signatures.ts](../../web/src/app/core/http/problem-messages-signatures.ts) |
 
 **Renders.** No signing key exists in the profile, so the seed ([renders/signatures.ts](../../web/e2e/renders/signatures.ts)) adds the
 anchors (material made once and committed as public data, [signature-material.ts](../../web/e2e/renders/signature-material.ts)), the switch
@@ -2894,7 +2894,8 @@ the gate off with the profile's real preview. They add 31 states, 186 pictures, 
 at its three workers. Quader's own signatures at an artifact (stage 2, R-SIG-056's second half, Q-SIG-237): the profile signs nothing, so
 [renders/receipts.ts](../../web/e2e/renders/receipts.ts) changes the real signatures answers in the browser: the state `issued` of
 `package-version-signatures` (the local npm version with npmjs's signature replaced by Quader's and its receipt beside the provenance, the
-receipt's fold opened), the state `receipt` of `package-version-signatures-oci` (a referrer), its state `untrusted` (the image with an older
+receipt's fold opened), the state `receipt` of `package-version-signatures-oci` (a referrer), its state `expired` (the image as if its only
+signature were past the end date its signer set, 6 pictures and 6 in German), its state `untrusted` (the image with an older
 cosign signature, whose receipt is served through the API with the reason), and the state `details` of `files-signatures` (the receipt beside
 the three signature files); the section's backlog line is in the states `upload` (busy) and `helm` (idle) of `admin-settings-signing`. Two
 states, 12 pictures, more.

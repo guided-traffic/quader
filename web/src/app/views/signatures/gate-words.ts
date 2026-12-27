@@ -33,7 +33,7 @@ export function gateReasonSentence(reason: SignatureGateRefusedReason): string {
     case 'missing':
       return $localize`:@@sig.gate.sentence.missing:It has no signature of its publisher or its build.`;
     case 'untrusted':
-      return $localize`:@@sig.gate.sentence.untrusted:No trust anchor this repository accepts knows the signer of its publisher's or its build's signature.`;
+      return $localize`:@@sig.gate.sentence.untrusted:No trust anchor this repository accepts knows the signer of its publisher's or its build's signature, or the signature is past the end date its signer set.`;
     case 'not_chosen':
       return $localize`:@@sig.gate.sentence.not-chosen:Its publisher's or its build's signature is verified only by trust anchors this repository does not accept.`;
     case 'invalid':

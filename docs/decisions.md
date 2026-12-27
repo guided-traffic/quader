@@ -23588,10 +23588,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-309 questions on [spec/signatures.md](spec/signatures.md).
+313 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 309 questions</summary>
+<summary>Q-SIG: 313 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23904,6 +23904,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-8751](spec/signatures.md#q-sig-8751--a-key-quader-does-not-read-is-named-not-called-weak) | A key Quader does not read is named, not called weak | Decided by the development agent on 2026-12-25 | (a) `version_unsupported`, the detail naming the curve or the kind | — |
 | [Q-SIG-14380](spec/signatures.md#q-sig-14380--a-key-gives-a-sigstore-signature-one-answer-wherever-it-is-known) | A key gives a Sigstore signature one answer wherever it is known | Decided by the development agent on 2026-12-26 | (a) of each: RSA keys of every size within the bounds, Ed25519 keys over the stored bytes, the library's line documented. | — |
 | [Q-SIG-20770](spec/signatures.md#q-sig-20770--every-role-that-holds-the-gate-binds-the-classification-to-the-format-host-it-builds) | Every role that holds the gate binds the classification to the format host it builds | Decided by the development agent on 2026-12-27 | (a) Where `api` builds its host, and a test over the roles | — |
+| [Q-SIG-28240](spec/signatures.md#q-sig-28240--a-signature-past-the-end-date-its-signer-set-is-judged-when-it-is-read) | A signature past the end date its signer set is judged when it is read | Decided by the development agent | (a) Every statement that reads a trust row for a verdict compares the signed date with the database's clock; the API's trust state `expired`, the badge's and the gate's words of an untrusted signer | — |
+| [Q-SIG-28250](spec/signatures.md#q-sig-28250--an-own-trust-root-is-held-to-the-public-roots-timestamp-authorities-when-it-is-saved) | An own trust root is held to the public root's timestamp authorities when it is saved | Decided by the development agent | (a), for every scope: a project's root cannot decide a verdict (R-SIG-016), but the same mistake there makes its own anchor useless. | — |
+| [Q-SIG-28260](spec/signatures.md#q-sig-28260--a-project-holds-at-most-32-trust-anchors-a-constant) | A project holds at most 32 trust anchors, a constant | Decided by the development agent | (a) 32 per project, a constant, counted in the transaction that adds the anchor | — |
+| [Q-SIG-28270](spec/signatures.md#q-sig-28270--a-local-npm-documents-validator-names-the-identities-its-statement-read) | A local npm document's validator names the identities its statement read | Decided by the development agent | (a) The statement returns the listed identities with the rows, and the validator and the rendition's key hold them | — |
 
 </details>
 

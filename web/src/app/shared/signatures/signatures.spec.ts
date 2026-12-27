@@ -264,6 +264,36 @@ describe('The details of the signatures (R-SIG-035)', () => {
     expect(state).not.toContain('No trust anchor knows this signer');
   });
 
+  it('R-SIG-007 a signature past the end date its signer set reads expired, whichever anchor knows its signer', async () => {
+    const block = { id: 3, kind: 'fingerprint' as const, reason: 'The key was copied.', createdAt: '2026-11-21T09:30:00Z' };
+    const trust = { anchors: [{ id: 7, title: 'Company CA', scope: 'installation' as const }], computedAt: '2026-11-21T09:31:00Z', stale: false };
+    const expired = sigstoreEntry({ scheme: 'notation-jws', expiry: '2026-11-22T08:00:00Z', trust: { ...trust, state: 'expired', block: null } });
+    const root = await report(repositoryReport({ state: 'untrusted', signatures: [expired] }));
+    const sentence = 'The signature matches the content but has expired: it is past the end date its signer set.';
+    const state = text(root.querySelector('[data-testid="signature-state"]')!);
+    expect(state).toContain('expired.');
+    expect(state).toContain(sentence);
+    expect(state).not.toContain('signer not trusted');
+    expect(state).not.toContain('No trust anchor knows this signer');
+    const entry = root.querySelector('[data-testid="signature-entry"]')!;
+    expect(text(entry.querySelector('[data-testid="signature-note"]')!)).toBe('expired');
+    expect(text(entry.querySelector('.sig-sentence')!)).toBe(sentence);
+    expect(text(entry.querySelector('[data-testid="signature-expiry"]')!)).toContain('set by the signer');
+    // Beside a signer no anchor knows, the badge says that; beside a blocked one, the block decides.
+    const unknown = sigstoreEntry({ id: 12, trust: { ...trust, anchors: [], state: 'untrusted', block: null } });
+    const beside = await report(repositoryReport({ state: 'untrusted', signatures: [expired, unknown] }));
+    expect(text(beside.querySelector('[data-testid="signature-state"]')!)).toContain('No trust anchor knows this signer.');
+    const blocked = sigstoreEntry({ id: 13, trust: { ...trust, state: 'blocked', block } });
+    const both = await report(repositoryReport({ state: 'untrusted', signatures: [expired, blocked] }));
+    expect(text(both.querySelector('[data-testid="signature-blocked-sentence"]')!)).toContain('The key was copied.');
+  });
+
+  it('R-SIG-007 the end date of a signature that has not passed stands beside its sentence', async () => {
+    const root = await report(repositoryReport({ signatures: [sigstoreEntry({ scheme: 'notation-jws', expiry: '2031-01-01T00:00:00Z' })] }));
+    expect(text(root.querySelector('[data-testid="signature-entry"] .sig-sentence')!)).toBe('The signature matches the content. A trust anchor knows the signer.');
+    expect(root.querySelector('[data-testid="signature-expiry"] time')!.getAttribute('datetime')).toBe('2031-01-01T00:00:00Z');
+  });
+
   it('R-SIG-020 an untrusted signer beside a blocked one keeps the sentence that no anchor knows it', async () => {
     const block = { id: 3, kind: 'fingerprint' as const, reason: 'The key was copied.', createdAt: '2026-11-21T09:30:00Z' };
     const blocked = sigstoreEntry({ trust: { state: 'blocked', anchors: [], block, computedAt: '2026-11-21T09:31:00Z', stale: false } });

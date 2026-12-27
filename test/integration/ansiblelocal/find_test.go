@@ -110,6 +110,16 @@ func TestR_ANS_057_CollectionsAreFoundAsOnGalaxy(t *testing.T) {
 	if first := a.JSON(t)["items"].([]any)[0].(map[string]any); first["signature"] != "verified_internal" {
 		t.Errorf("the badge of a verified version: %v", first)
 	}
+	// Past the end date its signer set, the version is neither found as signed nor shown as verified (signatures.md Q-SIG-28240).
+	e.st.Exec(`UPDATE signatures SET signer = '{"expiry":"2020-01-01T00:00:00Z"}'`)
+	if got := list("signed=true"); len(got) != 0 {
+		t.Errorf("signed past the signature's end date: %v", got)
+	}
+	a = e.st.Do(apiRep, "GET", "/api/v1/packages?format=ansible&namespace=acme", e.tokC, nil)
+	if first := a.JSON(t)["items"].([]any)[0].(map[string]any); first["signature"] != nil {
+		t.Errorf("the badge past the signature's end date: %v", first)
+	}
+	e.st.Exec(`UPDATE signatures SET signer = NULL`)
 	// The filter deprecated reads the same latest version as signed, and both stand beside the namespace and the ranked text (R-API-085).
 	e.st.Exec(`INSERT INTO ansible_collection_deprecations (repo_id, name) VALUES ($1, 'acme.net'), ($1, 'other.docker')`, e.repoID())
 	if got := list("namespace=acme&deprecated=true&signed=true&q=docker&sort=relevance"); !slices.Equal(got, []string{"acme.net"}) {

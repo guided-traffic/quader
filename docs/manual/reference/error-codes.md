@@ -247,7 +247,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>159 codes</summary>
+<summary>160 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -260,6 +260,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `already_released` | **Already released.** A release already passes the blob; withdraw it first to grant another. |
 | `already_synced` | **Already kept in sync.** The repository keeps this package or sub-section in sync already; the answer names the sync. Change its bounds instead. |
 | `anchor_exists` | **Trust anchor exists.** An anchor with this key exists in the scope. Choose another key, or change the existing anchor. |
+| `anchor_limit_reached` | **Trust anchor limit reached.** The project holds 32 trust anchors, the most a project holds; remove one first. |
 | `anchor_managed` | **Trust anchor managed.** The anchor is shipped with Quader or declared in the Helm configuration: its material cannot be changed or removed through the API. A shipped anchor can only be switched off and on; an anchor of the Helm configuration changes there. |
 | `ansible_version_exists` | **Collection version exists.** The version is stored in the repository with other bytes. A version is immutable: publish the changed collection under a new version. |
 | `ansible_version_tombstoned` | **Collection version deleted.** The version was deleted and its number is not accepted again until an administrator clears its tombstone. |

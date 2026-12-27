@@ -57,7 +57,7 @@ describe('A refused image index names each platform\'s decision (R-SIG-074, R-SI
     );
     expect(rows(root)).toEqual([
       'linux/amd64 Passes A signature this repository accepts verifies it.',
-      'linux/arm64 Refused here No trust anchor this repository accepts knows the signer of its publisher\'s or its build\'s signature.',
+      'linux/arm64 Refused here No trust anchor this repository accepts knows the signer of its publisher\'s or its build\'s signature, or the signature is past the end date its signer set.',
     ]);
     // The digest is a detail (R-UI-283): not in the row's words, behind the platform's checksums button.
     expect(block.querySelector('[data-decision="pass"] quader-hash-details button')?.getAttribute('aria-label')).toBe('Checksums of linux/amd64');

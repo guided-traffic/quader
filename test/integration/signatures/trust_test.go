@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/signatures/shipped"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -305,8 +306,8 @@ func TestR_SIG_011_TheJobChecksASignatureAndTrustFollowsTheAnchors(t *testing.T)
 // TestR_SIG_019_ProjectAnchorsApplyInTheirProjectOnly: with the switch off the Owner of web is refused; an auditor cannot change the
 // switch; an administrator switches it on; the Owner's OpenPGP anchor makes the release key's signature internal in web and leaves the
 // same bytes and signature in another project untrusted; the administrator lists every project's anchors; switched off again, the
-// project anchor stays listed, not applied, and the signature reads untrusted (R-SIG-008, R-SIG-019 to R-SIG-021). Integration, about
-// 4 s, bytes.
+// project anchor stays listed, not applied, and the signature reads untrusted (R-SIG-008, R-SIG-019 to R-SIG-021). A project holds 32
+// anchors, a further one is 409 anchor_limit_reached while another project takes it. Integration, about 4 s, bytes.
 func TestR_SIG_019_ProjectAnchorsApplyInTheirProjectOnly(t *testing.T) {
 	e := newTrustEnv(t)
 	k := newReleaseKey(t)
@@ -352,6 +353,29 @@ func TestR_SIG_019_ProjectAnchorsApplyInTheirProjectOnly(t *testing.T) {
 	if l := e.call("GET", "/api/v1/projects/web/signatures/anchors", e.tokOwen, nil, http.StatusOK); !strings.Contains(string(l.Body), `"Release key"`) {
 		t.Fatalf("web's anchor after the calls through ops: %s", l.Body)
 	}
+
+	// 30 copies of web's anchor, switched off, written by one statement: with the one Owen adds web holds the most it may.
+	e.st.Exec(`INSERT INTO signature_anchors (scope, project_id, key, title, kind, material, enabled)
+	           SELECT scope, project_id, 'fill-' || g, title, kind, material, false FROM signature_anchors, generate_series(1, 30) g WHERE id = $1`, a.ID)
+	further := func(key string) map[string]any {
+		return map[string]any{"key": key, "title": "Further key", "kind": "openpgp", "enabled": false, "openpgp": map[string]string{"keys": string(k.public)}}
+	}
+	last := e.call("POST", "/api/v1/projects/web/signatures/anchors", e.tokOwen, further("last"), http.StatusCreated)
+	if r := e.call("POST", "/api/v1/projects/web/signatures/anchors", e.tokOwen, further("one-more"), http.StatusConflict); !strings.Contains(string(r.Body), `"anchor_limit_reached"`) {
+		t.Fatalf("a 33rd anchor of the project: %s", r.Body)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM signature_anchors WHERE scope = 'project'`); n != 32 {
+		t.Fatalf("%d project anchors after the refusal, want 32", n)
+	}
+	e.call("POST", "/api/v1/projects/ops/signatures/anchors", e.tokRita, further("one-more"), http.StatusCreated)
+	var l32 struct {
+		ID int64 `json:"id"`
+	}
+	if err := json.Unmarshal(last.Body, &l32); err != nil {
+		t.Fatal(err)
+	}
+	e.call("DELETE", "/api/v1/projects/web/signatures/anchors/"+strconv.FormatInt(l32.ID, 10), e.tokOwen, nil, http.StatusNoContent)
+	e.call("POST", "/api/v1/projects/web/signatures/anchors", e.tokOwen, further("one-more"), http.StatusCreated)
 
 	settings = e.call("GET", "/api/v1/signatures/settings", e.tokRita, nil, http.StatusOK)
 	e.call("PATCH", "/api/v1/signatures/settings", e.tokRita, map[string]bool{"projectAnchors": false}, http.StatusOK, "If-Match", settings.Header.Get("ETag"))
@@ -462,6 +486,65 @@ func TestR_SIG_018_TheConfigurationsAnchorsAreAppliedByTheMigration(t *testing.T
 	if err == nil || !strings.Contains(err.Error(), "broken-ca") {
 		t.Fatalf("an invalid declaration: %v, want an error naming broken-ca", err)
 	}
+}
+
+// TestR_SIG_015_AnOwnRootIsComparedWithThePublicRootInUse: an administrator's own trust root that repeats the public timestamp authority
+// is created; one that names the authority under another root is 422 at the trusted root, created or as a change of the first, and as a
+// declaration it stops the migration with the anchor's key and the member named (R-SIG-015, R-SIG-018). The comparison itself is a unit
+// test (internal/signatures/anchors). Integration, about 1 s, the shipped trusted_root.json and one certificate.
+func TestR_SIG_015_AnOwnRootIsComparedWithThePublicRootInUse(t *testing.T) {
+	e := newTrustEnv(t)
+	repeated := shipped.Release().TrustedRoot
+	other := underAnotherRoot(t, repeated)
+	anchor := func(root []byte) map[string]any {
+		return map[string]any{
+			"key": "private-sigstore", "title": "Private Sigstore", "kind": "sigstore",
+			"sigstore": map[string]any{"issuer": "https://issuer.example.test", "identity": "ci", "trustRoot": "own", "trustedRoot": json.RawMessage(root)},
+		}
+	}
+	refusedAtRoot := func(what string, body []byte) {
+		t.Helper()
+		if !strings.Contains(string(body), `"/sigstore/trustedRoot"`) {
+			t.Errorf("%s: %s, want a refusal at /sigstore/trustedRoot", what, body)
+		}
+	}
+	refusedAtRoot("created", e.call("POST", "/api/v1/signatures/anchors", e.tokRita, anchor(other), http.StatusUnprocessableEntity).Body)
+	created := e.call("POST", "/api/v1/signatures/anchors", e.tokRita, anchor(repeated), http.StatusCreated)
+	var a struct {
+		ID int64 `json:"id"`
+	}
+	if err := json.Unmarshal(created.Body, &a); err != nil {
+		t.Fatal(err)
+	}
+	change := map[string]any{"sigstore": anchor(other)["sigstore"]}
+	refusedAtRoot("changed", e.call("PATCH", "/api/v1/signatures/anchors/"+strconv.FormatInt(a.ID, 10), e.tokRita, change, http.StatusUnprocessableEntity, "If-Match", "*").Body)
+
+	err := e.st.DeclareWith(func(c *config.Config) {
+		c.Signatures.Anchors = map[string]config.SignatureAnchor{"declared-sigstore": {Title: "Declared", Kind: "sigstore", Sigstore: &config.SignatureAnchorSigstore{
+			Issuer: "https://issuer.example.test", Identity: "ci", TrustRoot: "own", TrustedRoot: string(other),
+		}}}
+	})
+	if err == nil || !strings.Contains(err.Error(), "declared-sigstore") || !strings.Contains(err.Error(), "/sigstore/trustedRoot") {
+		t.Fatalf("the declaration: %v, want an error naming declared-sigstore and /sigstore/trustedRoot", err)
+	}
+}
+
+// underAnotherRoot is a trusted_root.json whose first timestamp authority ends its chain in a CA made by the test.
+func underAnotherRoot(t *testing.T, trustedRoot []byte) []byte {
+	t.Helper()
+	var doc map[string]any
+	if err := json.Unmarshal(trustedRoot, &doc); err != nil {
+		t.Fatal(err)
+	}
+	authority := doc["timestampAuthorities"].([]any)[0].(map[string]any)
+	chain := authority["certChain"].(map[string]any)["certificates"].([]any)
+	block, _ := pem.Decode([]byte(caPEM(t)))
+	chain[len(chain)-1] = map[string]any{"rawBytes": block.Bytes}
+	out, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
 }
 
 // caPEM is a CA certificate made by the test (ECDSA P-256), valid for a day.

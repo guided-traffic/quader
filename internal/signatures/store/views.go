@@ -141,9 +141,18 @@ func trustNames(ctx context.Context, qs *q.Queries, anchorIDs, blockIDs []int64)
 	return refs, blocks, nil
 }
 
+// trustStateOf is the trust state a reader is told: the row's, or expired for a valid signature past the end date its signer set, unless
+// its signer is blocked (R-SIG-008, Q-SIG-28240). The row stays as the trust job wrote it, and its anchors are still named.
+func trustStateOf(r q.SignatureViewsRow) string {
+	if r.Expired && signatures.State(r.State) == signatures.StateValid && r.TrustState != signatures.TrustBlocked {
+		return signatures.TrustExpired
+	}
+	return r.TrustState
+}
+
 func trustOfRow(r q.SignatureViewsRow, refs map[int64]signatures.AnchorRef, blocks map[int64]signatures.BlockRecord) *signatures.Trust {
 	t := &signatures.Trust{
-		State: r.TrustState, Epoch: r.TrustEpoch,
+		State: trustStateOf(r), Epoch: r.TrustEpoch,
 		ComputedAt: timeOf(r.TrustComputedAt.Valid, r.TrustComputedAt.Time), Stale: r.TrustEpoch < r.CurrentEpoch,
 		Anchors: make([]signatures.AnchorRef, 0, len(r.TrustAnchorIds)),
 	}
@@ -175,7 +184,7 @@ func (s *Store) Counts(ctx context.Context, vq signatures.ViewQuery) (map[[32]by
 		for _, r := range rows {
 			c := signatures.Counted{Role: r.Role, State: signatures.State(r.State)}
 			if r.HasTrust {
-				c.Trust, c.Stale = r.TrustState, r.TrustEpoch < r.CurrentEpoch
+				c.Trust, c.Stale = trustStateOf(r), r.TrustEpoch < r.CurrentEpoch
 			}
 			d := digest(r.SubjectSha256)
 			out[d] = append(out[d], c)

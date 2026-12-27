@@ -205,6 +205,9 @@ type LocalPackage struct {
 	Versions              []LocalVersion
 	// Readme and ReadmeFilename are those of the version the latest tag points to.
 	Readme, ReadmeFilename string
+	// Served are the signing identities whose registry signatures the statement read, ascending (signatures.md R-SIG-045, R-SIG-050):
+	// what Signatures of a version depends on besides the revision.
+	Served []int64
 }
 
 // LocalVersion is one version of a document: its stored manifest (R-NPM-007), the

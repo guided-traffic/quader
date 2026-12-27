@@ -314,8 +314,6 @@ object store is answered pending (Q-SIG-140). PostgreSQL down fails the download
   `npm audit signatures` needs the public Sigstore TUF repository before it asks Quader.
 - [H-1204](../spec/signatures.md#h-1204--after-a-retirement-a-cached-document-carries-a-signature-whose-key-the-keys-endpoint-no-longer-lists):
   after a retirement, a document a cache outside Quader still holds carries a signature whose key the keys endpoint no longer lists.
-- [H-1205](../spec/signatures.md#h-1205--between-a-change-of-the-identities-and-the-jobs-next-run-two-renditions-share-a-validator):
-  between a change of the identities and the job's next run, two renditions of an npm document share a validator.
 - [H-1185](../spec/signatures.md#h-1185--an-image-with-an-older-cosign-signature-gets-quaders-attestation-only-through-the-api): an image
   with an older cosign signature gets Quader's attestation only through the API.
 - [H-1186](../spec/signatures.md#h-1186--a-policy-engine-that-demands-a-log-or-a-timestamp-cannot-verify-quaders-attestations): a policy
@@ -355,28 +353,6 @@ knows reads **Verified · internal** in that project, public images through its 
 scope "project" and who added it; no other project and no direct read of `upstream` is affected. What makes it real: a compromised Owner
 account or a careless Owner, and readers who take the badge for the installation's statement.
 
-### H-2476 · A project's anchors are not counted, and each costs the installation's one trust job
-
-Component: project anchors (R-SIG-019, [anchors.go](../../internal/signatures/store/anchors.go) `CreateAnchor`) and the trust job
-([trust.go](../../internal/signatures/job/trust.go)). Subject: the recomputation of trust rows for every project. Dormant until the
-administrator switches project anchors on. An anchor's material is at most 1 MiB, but a project may hold any number. Since project anchors
-left the integrity check (R-SIG-016) they no longer cost a check its 5 s; each run of the trust job still parses every Sigstore root once
-and, for each signature that reaches the project, every OpenPGP certificate again (`VerifyDigest` reads the armored text per call). One
-Owner's hundreds of anchors make the installation's trust runs slower, and every project waits longer for a recomputation
-([H-1175](#h-1175--the-shown-trust-lags-a-change-of-anchors-by-the-recomputation)). What makes it real: a careless or hostile Owner while the
-switch is on.
-
-### H-2477 · An installation's own trust root that knows the public timestamp authority under another chain turns its timestamps invalid
-
-Component: the save check of a Sigstore anchor's own root ([sigstore.go](../../internal/signatures/anchors/sigstore.go) `logIDsMatch`) and
-the timestamp proof of the integrity check ([proofs.go](../../internal/signatures/scheme/sigstore/proofs.go) `proveStamp`). Subject: every
-Sigstore bundle with an RFC 3161 timestamp in the installation. Live for anchors of the installation: an administrator's
-(`security-settings:write`) and the Helm values'. A root that knows a timestamp authority decides it: when one root names the public
-authority's leaf with a chain of its own, the authority's timestamps do not verify against it and the signature reads `invalid
-(timestamp_invalid)` in every project. At save a root's transparency logs are checked against their keys, its timestamp authorities are
-not. Removing or changing the anchor checks its invalid verdicts again. What makes it real: a mistaken root pasted by an administrator, or
-an administrator's account taken over.
-
 ### H-1168 · A revoked certificate stays verified until an administrator blocks its signer
 
 Component: the trust step (R-SIG-007, R-SIG-008, the owner's decision Q-SIG-7). Subject: every reader of signatures of a certificate a CA
@@ -392,13 +368,15 @@ expired before Quader saw it reads as not valid at its time, and a signature mad
 the key's anchor is judged by the key's validity at the receipt. Quader errs to the strict side here; what it does not do is prove a time it
 did not witness. What makes it real: a remote created long after the upstream signed its content.
 
-### H-2478 · A Notation signature's signed expiry is shown and never judged
+### H-5175 · A Bastion serves a gated artifact for up to ten minutes after its signature's end date
 
-Component: the Notation schemes (`readSignerInfo` of [notation.go](../../internal/signatures/scheme/notation/notation.go)) and the trust
-step. Subject: readers and gates of signatures of `notation-jws` and `notation-cose`. Live from stage 1. The signed attribute `expiry` is
-stored for the details and read by nothing that decides: a signature its signer declared expired stays **Verified** and passes a gate, where
-`notation verify` refuses it. Q-SIG-7 decides about a certificate's expiry, not this attribute. What makes it real: a signer that limits
-its signatures' life by `--expiry` and relies on it.
+Component: the Bastion's artifact cache ([bastion.md](../spec/bastion.md) R-BAS-022) and the end date a Notation signature carries
+([Q-SIG-28240](../spec/signatures.md#q-sig-28240--a-signature-past-the-end-date-its-signer-set-is-judged-when-it-is-read)). Subject: callers of a
+Bastion who read an artifact of a repository with **Only artifacts with a verified signature** on. Live for an artifact whose only passing
+signature carries an end date. The main installation refuses it from that second on. A date that passes is no event, so the feed says nothing,
+and a Bastion that holds the artifact serves it until its next revalidation: `bastion.cache.artifact_revalidate_after`, 10 minutes by default,
+longer while the main installation cannot be reached ([H-385](../spec/bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period)).
+What makes it real: a signer that limits its signatures' life and readers behind a Bastion.
 
 ### H-1170 · Without internet the public Sigstore root is the release's snapshot
 

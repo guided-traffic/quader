@@ -17,6 +17,9 @@ const (
 	TrustInternal  = "internal"
 	TrustUntrusted = "untrusted"
 	TrustBlocked   = "blocked"
+	// TrustExpired is no stored state: a valid signature nobody blocked reads it once the end date its signer set has passed (Notation's
+	// signed expiry), whatever anchors know the signer (R-SIG-007, Q-SIG-28240).
+	TrustExpired = "expired"
 )
 
 // Counted is what the badge rule reads of one signature: its role, its integrity state, its trust state in the reader's scope ("" when
@@ -29,7 +32,7 @@ type Counted struct {
 }
 
 // Badge is the state of an artifact (R-SIG-009, Q-SIG-25): over the signatures of the roles publisher and provenance, in this order,
-// one internal is verified_internal, one public verified_public, one untrusted, blocked or no_key untrusted, one invalid invalid;
+// one internal is verified_internal, one public verified_public, one untrusted, expired, blocked or no_key untrusted, one invalid invalid;
 // otherwise not_checked (pending, failed), unsupported (unsupported, malformed) or none. A registry signature and an attestation never
 // decide it. A valid signature whose trust row is not computed yet reads untrusted. stale says a deciding trust row lags a change of
 // anchors (H-1175).

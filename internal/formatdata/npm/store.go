@@ -73,6 +73,8 @@ type Options struct {
 type RegistrySigning interface {
 	// Keys answers the keys document of a local repository: none while no identity is current.
 	Keys(ctx context.Context) ([]rows.RegistryKey, error)
+	// Served answers the identities whose signatures the documents carry, ascending: none while no identity is current.
+	Served(ctx context.Context) ([]int64, error)
 	// Published writes the work of signing the tarball of a published version in the publish's transaction.
 	Published(ctx context.Context, tx meta.Tx, itemID int64) error
 	// Restored writes, in the restore's transaction, the work of signing the restored tarballs that carry no served signature
@@ -96,6 +98,15 @@ func (s *Store) RegistryKeys(ctx context.Context) ([]rows.RegistryKey, error) {
 		return []rows.RegistryKey{}, nil
 	}
 	return s.o.Signing.Keys(ctx)
+}
+
+// ServedIdentities implements the read of the identities a document's validator names (R-SIG-050) through the signing the composition
+// root wired; a replica without it answers none.
+func (s *Store) ServedIdentities(ctx context.Context) ([]int64, error) {
+	if s.o.Signing == nil {
+		return []int64{}, nil
+	}
+	return s.o.Signing.Served(ctx)
 }
 
 // SignatureFetchQueue is the queue of the background fetch of a remote's signatures; *fetch.Queue of internal/signatures/fetch

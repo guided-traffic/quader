@@ -134,7 +134,7 @@ SELECT b.place::integer AS place, b.sha256, b.size,
 -- The fingerprint of every package by its format and name, over every repository that holds it (R-BAS-105): what changes a document
 -- of the package and is not a time. The versions and their trash, the package's revision (a change of its metadata), the findings
 -- with their status and what the page shows of them, the files' verdicts and releases, the Debian contents' state, the signatures with
--- their trust, the Ansible documentation built for the versions (its generator, its entries, its bytes and when it was built, which
+-- their trust and whether their signer's end date has passed (a write brings none, Q-SIG-28240), the Ansible documentation built for the versions (its generator, its entries, its bytes and when it was built, which
 -- moves only with a build and which its page shows) and the state of a role's documentation, a Terraform provider version's documentation set, the
 -- image scans' outcome, the runtimes the versions declare
 -- with the lines of the end-of-life data that have ended (R-VULN-056), and those lines for an OCI package with a chart that declares a
@@ -155,7 +155,8 @@ SELECT r.format, p.name,
                                      || ' ' || array_to_string(f.fixed_versions, ' ') || ' ' || COALESCE(f.cvss_score::text, ''), ',' ORDER BY f.id)
                      FROM vuln_finding f WHERE f.package_id = p.id), '') || '/' ||
          COALESCE(fl.files, '') || '/' ||
-         COALESCE((SELECT string_agg(s.id::text || ' ' || s.state || ' ' || COALESCE(st.state, ''), ',' ORDER BY s.id, st.state)
+         COALESCE((SELECT string_agg(s.id::text || ' ' || s.state || ' ' || COALESCE(st.state, '')
+                                     || CASE WHEN signature_expired(s.signer) THEN ' expired' ELSE '' END, ',' ORDER BY s.id, st.state)
                      FROM package_versions pv
                      JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL AND i.kind = 'file'
                      JOIN signatures s ON s.subject_sha256 = i.blob_sha256
@@ -254,7 +255,8 @@ SELECT v.name, v.version,
 SELECT (pr.key || '/' || r.key)::text AS repository,
        md5(COALESCE(string_agg(i.path || ' ' || encode(i.blob_sha256, 'hex') || ' ' || COALESCE(ms.state, '') || ' '
                                || (mr.sha256 IS NOT NULL)::text || ' '
-                               || COALESCE((SELECT string_agg(s.id::text || ' ' || s.state || ' ' || COALESCE(st.state, ''), ';'
+                               || COALESCE((SELECT string_agg(s.id::text || ' ' || s.state || ' ' || COALESCE(st.state, '')
+                                                              || CASE WHEN signature_expired(s.signer) THEN ' expired' ELSE '' END, ';'
                                                               ORDER BY s.id, st.state)
                                               FROM signatures s
                                               LEFT JOIN signature_trust st ON st.signature_id = s.id

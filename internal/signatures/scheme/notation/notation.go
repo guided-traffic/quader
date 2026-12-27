@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/notaryproject/notation-core-go/signature"
 	_ "github.com/notaryproject/notation-core-go/signature/cose" // registers the COSE envelope
@@ -105,11 +106,25 @@ func verifyError(err error) error {
 func readSignerInfo(si *signature.SignerInfo, rd *pki.Reading) {
 	rd.Signer.SigningScheme = string(si.SignedAttributes.SigningScheme)
 	rd.Signer.SigningAgent = si.UnsignedAttributes.SigningAgent
-	if !si.SignedAttributes.Expiry.IsZero() {
-		rd.Signer.Expiry = si.SignedAttributes.Expiry.UTC()
-	}
+	rd.Signer.Expiry = storable(si.SignedAttributes.Expiry)
 	rd.ClaimedAt = si.SignedAttributes.SigningTime.UTC()
 	rd.Signer.HashAlgorithm = pki.HashName(si.SignatureAlgorithm.Hash())
+}
+
+// storable is the end date a signer signed as the details keep it: in UTC, and one outside the years RFC 3339 writes (0 to 9999) as the
+// nearest moment in them, since the date is the signer's choice and one that cannot be written would lose the signer's other details.
+func storable(expiry time.Time) time.Time {
+	if expiry.IsZero() {
+		return time.Time{}
+	}
+	switch t := expiry.UTC(); {
+	case t.Year() > 9999:
+		return time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
+	case t.Year() < 0:
+		return time.Date(0, 1, 1, 0, 0, 0, 0, time.UTC)
+	default:
+		return t
+	}
 }
 
 // notaryPayload is a Notation payload: the descriptor of the signed artifact.

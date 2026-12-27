@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -148,6 +149,61 @@ func TestR_SIG_050_DistSignaturesIsRenderedFromTheRowsInEveryDocument(t *testing
 	r := rf.get("@acme%2fui/1.0.0")
 	if err := json.Unmarshal(r.Body.Bytes(), &one); err != nil || string(one.Dist.Signatures) != sigs {
 		t.Errorf("the version document: %d %s", r.Code, r.Body)
+	}
+}
+
+// TestR_SIG_050_ADocumentsValidatorNamesTheIdentitiesItsStatementRead: a change of the identities whose signatures the documents carry
+// changes the validator and the key of the rendition at once, before the job has raised the package's revision: a client that holds the
+// document of the old set gets the new one, never a 304, and a replica whose snapshot of the identities is behind sends the document it
+// read under the validator of what it read. Unit, milliseconds, bytes.
+func TestR_SIG_050_ADocumentsValidatorNamesTheIdentitiesItsStatementRead(t *testing.T) {
+	for name, tc := range map[string]struct {
+		path string
+		h    []string
+	}{
+		"full":        {"ui", nil},
+		"abbreviated": {"ui", []string{"Accept", "application/vnd.npm.install-v1+json"}},
+		"version":     {"ui/1.0.0", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rf := newRepo(t)
+			rf.publish("ui", "1.0.0")
+			signedBy := func(ids []int64, keyid string) {
+				rf.st.Served = ids
+				rf.st.SetSignatures(rf.h.Ref().ID, "ui", "1.0.0", []byte(`[{"keyid":"`+keyid+`","sig":"MEUCIQ=="}]`))
+			}
+			get := func(etag string) *formattest.Response {
+				t.Helper()
+				return rf.get(tc.path, append([]string{"If-None-Match", etag}, tc.h...)...)
+			}
+			signedBy([]int64{1, 2}, "SHA256:first")
+			old := get("").Header().Get("ETag")
+			if r := get(old); r.Code != http.StatusNotModified {
+				t.Fatalf("the same identities: %d, want 304", r.Code)
+			}
+
+			// Identity 1 is retired; the job has not raised the revision.
+			signedBy([]int64{2}, "SHA256:second")
+			rf.st.Snapshot = []int64{1, 2}
+			if r := get(`"none"`); r.Code != 200 || !strings.Contains(r.Body.String(), "SHA256:first") || r.Header().Get("ETag") != old {
+				t.Fatalf("a replica that knows of no change serves its rendition under its validator: %d %s %s", r.Code, r.Header().Get("ETag"), r.Body)
+			}
+			rf.st.Snapshot = nil
+			r := get(old)
+			renewed := r.Header().Get("ETag")
+			if r.Code != 200 || renewed == old || !strings.Contains(r.Body.String(), "SHA256:second") {
+				t.Fatalf("other identities under the same revision: %d %s, old %s: %s", r.Code, renewed, old, r.Body)
+			}
+			if r := get(renewed); r.Code != http.StatusNotModified {
+				t.Fatalf("the renewed document: %d, want 304", r.Code)
+			}
+
+			// A replica that has rendered nothing and whose snapshot is behind reads the new set.
+			rf.st.Snapshot = []int64{3}
+			if r := get(`"none"`); r.Code != 200 || r.Header().Get("ETag") != renewed || !strings.Contains(r.Body.String(), "SHA256:second") {
+				t.Fatalf("a snapshot that is behind: %d %s, want %s: %s", r.Code, r.Header().Get("ETag"), renewed, r.Body)
+			}
+		})
 	}
 }
 

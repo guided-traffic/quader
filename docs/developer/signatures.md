@@ -119,7 +119,7 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
 | `sigstore-bundle` and `cosign-legacy` (sigstore-go; the older layout converted to a bundle of version 0.1), the signature step with the hashes a key may be used with ([verifier.go](../../internal/signatures/scheme/sigstore/verifier.go), Q-SIG-8750), `HintNames` (the one rule by which a hint names a key) and `SignedBytes` (what an Ed25519 key signed, from the evidence), both used by the trust step too (Q-SIG-14380), `LoadRoot` and `Judge` for an identity anchor (its trust root says which proofs a bundle needs, Q-SIG-620) | [scheme/sigstore](../../internal/signatures/scheme/sigstore/sigstore.go) |
 | `pep740` (a PEP 740 attestation object converted to a bundle of version 0.3, its statement's one subject by the parsed file name) and the publisher statement, the integrity check's last step (R-SIG-080) | [pep740.go](../../internal/signatures/scheme/sigstore/pep740.go), [publisher.go](../../internal/signatures/scheme/sigstore/publisher.go) |
 | The virtual Sigstore of the tests: a Fulcio authority of its own and sigstore-go's virtual log, issuing a CI job's certificate, signing PEP 740 attestations, provenance objects and bundles of version 0.3, and its trusted root; `go run ./internal/tools/sigstorefixtures` writes with it the fixtures an integration area commits, so the area imports no Sigstore package | [sigstoretest](../../internal/signatures/scheme/sigstore/sigstoretest/sigstoretest.go), [internal/tools/sigstorefixtures](../../internal/tools/sigstorefixtures/main.go) |
-| `notation-jws`, `notation-cose` (notation-core-go, tspclient-go) | [scheme/notation](../../internal/signatures/scheme/notation/notation.go) |
+| `notation-jws`, `notation-cose` (notation-core-go, tspclient-go) | [scheme/notation](../../internal/signatures/scheme/notation/notation.go); the signed end date is read here and judged by the SQL function `signature_expired` in every statement that reads a verdict (Q-SIG-28240) |
 | `nuget-cms`: the CMS (its own reader on `encoding/asn1`, a signer named by issuer and serial number or by its key, Q-SIG-216), the content type and its attribute (Q-SIG-1252), the countersignatures, the timestamps, the unsigned-package hash; the real tools' signatures of the measurement in `testdata/` | [scheme/nugetcms](../../internal/signatures/scheme/nugetcms/nugetcms.go) |
 | `openpgp`: the committed digest, `VerifyDigest` for a key added later, the cleartext of an inline signature, which is the object's own message (Q-SIG-1251), Ansible's chain to every file, an RPM header, an R package's `SHA256` with every file held to it and its hidden files named (`r-sha256`, Q-CRAN-61, Q-CRAN-5270); packets of versions 3, 4 and 6 read through `internal/openpgp` (Q-RPM-89), none with a critical notation (Q-SIG-1250) | [scheme/openpgp](../../internal/signatures/scheme/openpgp/openpgp.go) |
 | `npm-registry`, `public-key`, and `Verify` of a stored digest | [scheme/rawkey](../../internal/signatures/scheme/rawkey/rawkey.go) |
@@ -334,10 +334,11 @@ package 2's ([below](#stage-3-package-2-releases-previews-and-the-api-built)); t
    project's scope, and the holder's in its own; the first refusal names the reason, else any pending one waits.
 4. **The rows.** `SignatureGateRows` reads the counting signatures (publisher, provenance) of the digests attached in the view with their
    trust row of the scope (the project's, else the installation's) and whether Quader issued the signature itself (`signatures.identity_id`
-   set, `Row.Issued`); `SignatureGateFetches` the state of a remote's background fetch.
+   set, `Row.Issued`) and is past the end date its signer set (`signature_expired`, `Row.Expired`); `SignatureGateFetches` the state of a remote's background fetch.
    `Snapshot.Subtract` takes from a row the anchors no longer in force or narrowed after it and applies a block created after it; a widening
    waits for the trust job.
-5. **The decision.** `Judge`: a signature Quader issued itself counts for nothing (R-SIG-062); one passing signature of one digest passes;
+5. **The decision.** `Judge`: a signature Quader issued itself counts for nothing (R-SIG-062); one past its end date is refused as
+   `untrusted`, whatever its trust row says (Q-SIG-28240); one passing signature of one digest passes;
    a pending check or a due fetch waits; else the first reason of `blocked`, `invalid`, `not_chosen`, `untrusted`, `not_checked`, else
    `missing`.
 
@@ -635,7 +636,8 @@ signatures answers); the decisions are Q-SIG-156 to Q-SIG-163 of the specificati
    identity's attachment of each, records the signature (`RecordIssued`), deletes the other rows it signed, and raises the package's
    revision and `time.modified` once with the signal `metadata_changed` (Q-SIG-157).
 3. **Serve.** `NPMLocalDocument` and `NPMLocalVersion` read, per version, the JSON array of the tarball's `issued` signatures of the scheme
-   `npm-registry` whose identity is current or previous while one is current (Q-SIG-159); `document.prepare` sets `dist.signatures` from it.
+   `npm-registry` whose identity is current or previous while one is current (Q-SIG-159), and those identities (`served`), which the
+   document's validator names (Q-SIG-28270); `document.prepare` sets `dist.signatures` from it.
    The keys endpoint of a local repository answers `signing.NPMKeys` of the snapshot (`npmSigningPort.Keys`); a virtual repository adds it
    once, for its first enabled local member.
 4. **Follow the identities.** Every run of the job calls `npmsign.Served` before any work: the served set of `signing.NPMServed` against
@@ -1067,6 +1069,4 @@ Notation's test certificate, an Ed25519 OpenPGP release key.
 - A format added later (ClamAV's definitions, [formats/clamav.md](../spec/formats/clamav.md)) declares its kinds and adds its row to the
   table of R-SIG-002 when it registers.
 - After a retirement, a cache outside the replica keeps a document whose signature names a key the keys endpoint dropped
-  ([H-1204](../spec/signatures.md#h-1204--after-a-retirement-a-cached-document-carries-a-signature-whose-key-the-keys-endpoint-no-longer-lists)),
-  and until the job's next run two renditions of a document can share a validator
-  ([H-1205](../spec/signatures.md#h-1205--between-a-change-of-the-identities-and-the-jobs-next-run-two-renditions-share-a-validator)).
+  ([H-1204](../spec/signatures.md#h-1204--after-a-retirement-a-cached-document-carries-a-signature-whose-key-the-keys-endpoint-no-longer-lists)).

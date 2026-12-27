@@ -9730,6 +9730,7 @@ func (e SignatureTrustRootSource) Valid() bool {
 // Defines values for SignatureTrustState.
 const (
 	SignatureTrustStateBlocked   SignatureTrustState = "blocked"
+	SignatureTrustStateExpired   SignatureTrustState = "expired"
 	SignatureTrustStateInternal  SignatureTrustState = "internal"
 	SignatureTrustStatePublic    SignatureTrustState = "public"
 	SignatureTrustStateUntrusted SignatureTrustState = "untrusted"
@@ -9739,6 +9740,8 @@ const (
 func (e SignatureTrustState) Valid() bool {
 	switch e {
 	case SignatureTrustStateBlocked:
+		return true
+	case SignatureTrustStateExpired:
 		return true
 	case SignatureTrustStateInternal:
 		return true
@@ -29365,7 +29368,8 @@ type SignatureBacklog struct {
 
 // SignatureBadgeState The state of an artifact (R-SIG-009, Q-SIG-25), the best of its signatures of the roles `publisher` and `provenance` in the
 // reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
-// signer not trusted** (no anchor knows the signer, no key of it is known, or it is blocked), `invalid` **Invalid signature**
+// signer not trusted** (no anchor knows the signer, no key of it is known, it is blocked, or the signature is past the end date
+// its signer set), `invalid` **Invalid signature**
 // (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
 // algorithm it does not accept, or an object that could not be read) and `none` (no signature).
 type SignatureBadgeState string
@@ -29427,7 +29431,8 @@ type SignatureCovering struct {
 
 	// State The state of an artifact (R-SIG-009, Q-SIG-25), the best of its signatures of the roles `publisher` and `provenance` in the
 	// reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
-	// signer not trusted** (no anchor knows the signer, no key of it is known, or it is blocked), `invalid` **Invalid signature**
+	// signer not trusted** (no anchor knows the signer, no key of it is known, it is blocked, or the signature is past the end date
+	// its signer set), `invalid` **Invalid signature**
 	// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
 	// algorithm it does not accept, or an object that could not be read) and `none` (no signature).
 	State SignatureBadgeState `json:"state"`
@@ -29473,11 +29478,13 @@ type SignatureEntry struct {
 	Detail *string `json:"detail,omitempty"`
 
 	// DockerReference The image reference an older cosign payload names; shown, judged by nothing (R-SIG-023).
-	DockerReference *string    `json:"dockerReference,omitempty"`
-	Expiry          *time.Time `json:"expiry,omitempty"`
-	Fingerprint     *string    `json:"fingerprint,omitempty"`
-	HashAlgorithm   *string    `json:"hashAlgorithm,omitempty"`
-	Id              int64      `json:"id"`
+	DockerReference *string `json:"dockerReference,omitempty"`
+
+	// Expiry The end date the signer set (Notation's signed expiry); once it has passed, the trust state is `expired` (R-SIG-007).
+	Expiry        *time.Time `json:"expiry,omitempty"`
+	Fingerprint   *string    `json:"fingerprint,omitempty"`
+	HashAlgorithm *string    `json:"hashAlgorithm,omitempty"`
+	Id            int64      `json:"id"`
 
 	// Identity A Sigstore certificate's identity (a URI or an e-mail), or a certificate's first alternative name.
 	Identity *string `json:"identity,omitempty"`
@@ -29622,7 +29629,8 @@ type SignatureFileReport struct {
 
 	// State The state of an artifact (R-SIG-009, Q-SIG-25), the best of its signatures of the roles `publisher` and `provenance` in the
 	// reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
-	// signer not trusted** (no anchor knows the signer, no key of it is known, or it is blocked), `invalid` **Invalid signature**
+	// signer not trusted** (no anchor knows the signer, no key of it is known, it is blocked, or the signature is past the end date
+	// its signer set), `invalid` **Invalid signature**
 	// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
 	// algorithm it does not accept, or an object that could not be read) and `none` (no signature).
 	State SignatureBadgeState `json:"state"`
@@ -29701,7 +29709,7 @@ type SignatureGateExample struct {
 	Package *string `json:"package"`
 	Path    string  `json:"path"`
 
-	// Reason Why a repository's gate refuses an artifact (R-SIG-062, R-SIG-068).
+	// Reason Why a repository's gate refuses an artifact (R-SIG-062, R-SIG-068); `untrusted` too for a signature past the end date its signer set (Q-SIG-28240).
 	Reason SignatureGateReason `json:"reason"`
 
 	// Repository The repository that holds the item (a member, for a virtual repository).
@@ -29754,7 +29762,7 @@ type SignatureGatePreview struct {
 	Refused  SignatureGateRefusedCounts `json:"refused"`
 }
 
-// SignatureGateReason Why a repository's gate refuses an artifact (R-SIG-062, R-SIG-068).
+// SignatureGateReason Why a repository's gate refuses an artifact (R-SIG-062, R-SIG-068); `untrusted` too for a signature past the end date its signer set (Q-SIG-28240).
 type SignatureGateReason string
 
 // SignatureGateRefusedCounts defines model for SignatureGateRefusedCounts.
@@ -30006,7 +30014,7 @@ type SignatureRefusal struct {
 	Package *string   `json:"package"`
 	Path    string    `json:"path"`
 
-	// Reason Why a repository's gate refuses an artifact (R-SIG-062, R-SIG-068).
+	// Reason Why a repository's gate refuses an artifact (R-SIG-062, R-SIG-068); `untrusted` too for a signature past the end date its signer set (Q-SIG-28240).
 	Reason     SignatureGateReason      `json:"reason"`
 	Release    *SignatureRefusalRelease `json:"release"`
 	Repository string                   `json:"repository"`
@@ -30102,7 +30110,8 @@ type SignatureRepositoryReport struct {
 
 	// State The state of an artifact (R-SIG-009, Q-SIG-25), the best of its signatures of the roles `publisher` and `provenance` in the
 	// reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
-	// signer not trusted** (no anchor knows the signer, no key of it is known, or it is blocked), `invalid` **Invalid signature**
+	// signer not trusted** (no anchor knows the signer, no key of it is known, it is blocked, or the signature is past the end date
+	// its signer set), `invalid` **Invalid signature**
 	// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
 	// algorithm it does not accept, or an object that could not be read) and `none` (no signature).
 	State SignatureBadgeState `json:"state"`
@@ -30159,7 +30168,8 @@ type SignatureStatus struct {
 
 	// State The state of an artifact (R-SIG-009, Q-SIG-25), the best of its signatures of the roles `publisher` and `provenance` in the
 	// reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
-	// signer not trusted** (no anchor knows the signer, no key of it is known, or it is blocked), `invalid` **Invalid signature**
+	// signer not trusted** (no anchor knows the signer, no key of it is known, it is blocked, or the signature is past the end date
+	// its signer set), `invalid` **Invalid signature**
 	// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
 	// algorithm it does not accept, or an object that could not be read) and `none` (no signature).
 	State SignatureBadgeState `json:"state"`
@@ -30181,7 +30191,7 @@ type SignatureTrust struct {
 	// Stale Computed under an older anchor epoch (R-SIG-012).
 	Stale bool `json:"stale"`
 
-	// State The trust of a valid signature in the reader's scope (R-SIG-008); `blocked` reads **Signed · signer not trusted** with the block's date and reason (Q-SIG-24).
+	// State The trust of a valid signature in the reader's scope (R-SIG-008); `expired` is a signature past the end date its signer set (the member `expiry` of its details), whatever anchors know the signer (Q-SIG-28240), and reads **Signed · signer not trusted** as `blocked` does, which adds the block's date and reason (Q-SIG-24).
 	State SignatureTrustState `json:"state"`
 }
 
@@ -30205,7 +30215,7 @@ type SignatureTrustRoot struct {
 // SignatureTrustRootSource `refreshed` the task stored a newer root; `release` the release's snapshot.
 type SignatureTrustRootSource string
 
-// SignatureTrustState The trust of a valid signature in the reader's scope (R-SIG-008); `blocked` reads **Signed · signer not trusted** with the block's date and reason (Q-SIG-24).
+// SignatureTrustState The trust of a valid signature in the reader's scope (R-SIG-008); `expired` is a signature past the end date its signer set (the member `expiry` of its details), whatever anchors know the signer (Q-SIG-28240), and reads **Signed · signer not trusted** as `blocked` does, which adds the block's date and reason (Q-SIG-24).
 type SignatureTrustState string
 
 // SignatureVersionReport defines model for SignatureVersionReport.

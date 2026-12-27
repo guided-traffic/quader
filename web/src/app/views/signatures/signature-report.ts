@@ -24,6 +24,7 @@ import {
   entryBadgeState,
   entryKind,
   entrySentence,
+  expiredSentence,
   isReceipt,
   knownKindsSentence,
   noPublisherSignature,
@@ -143,20 +144,23 @@ export class SignatureReport {
     const r = this.report();
     return r.state === 'unsupported' ? unsupportedWords(r.signatures) : null;
   });
-  protected readonly sentence = computed(() => this.refined()?.sentence ?? signatureStateSentence(this.report().state));
+  protected readonly sentence = computed(() => this.refined()?.sentence ?? (this.expired() ? expiredSentence() : signatureStateSentence(this.report().state)));
   /**
-   * The block that decides an untrusted badge (R-SIG-020): every signature that counts for the badge and reads not trusted is a blocked
-   * signer's, so the badge's sentence names the block instead of saying that no anchor knows the signer.
+   * The signatures that make an untrusted badge, where each fell for a reason of its own, a block (R-SIG-020) or the end date its signer
+   * set (R-SIG-007); empty where one of them has a signer no anchor knows, which is what the badge's own sentence says.
    */
-  protected readonly blockedBy = computed(() => {
+  private readonly fallen = computed(() => {
     const r = this.report();
-    if (r.state !== 'untrusted') return null;
+    if (r.state !== 'untrusted') return [];
     const counting = r.signatures.filter(
       (e) => (e.role === 'publisher' || e.role === 'provenance') && (e.state === 'valid' || e.state === 'no_key'),
     );
-    if (counting.length === 0 || counting.some((e) => e.trust?.state !== 'blocked')) return null;
-    return counting.find((e) => e.trust?.block)?.trust?.block ?? null;
+    return counting.every((e) => e.trust?.state === 'blocked' || e.trust?.state === 'expired') ? counting : [];
   });
+  /** The block that decides an untrusted badge: its sentence names the block instead of saying that no anchor knows the signer. */
+  protected readonly blockedBy = computed(() => this.fallen().find((e) => e.trust?.block)?.trust?.block ?? null);
+  /** Every signature that makes the untrusted badge is past the end date its signer set. */
+  protected readonly expired = computed(() => this.fallen().length > 0 && this.fallen().every((e) => e.trust?.state === 'expired'));
   protected readonly stateWord = computed(() => this.refined()?.word ?? signatureStateWord(this.report().state));
 
   /** The kinds the format declares that count for the badge (R-SIG-009), read only for an artifact without a signature. */

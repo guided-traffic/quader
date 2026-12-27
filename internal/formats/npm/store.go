@@ -40,6 +40,10 @@ type Store interface {
 	// RegistryKeys answers the keys of a local repository (signatures.md R-SIG-050): Quader's own, the same for every local
 	// repository; none while no signing identity is current (R-SIG-045).
 	RegistryKeys(ctx context.Context) ([]rows.RegistryKey, error)
+	// ServedIdentities answers the signing identities whose signatures the documents of a local repository carry, ascending, as the
+	// replica's snapshot of the identities knows them (signatures.md R-SIG-045): what a document's validator needs before its rows
+	// are read. The rows name the identities their own statement read (rows.LocalPackage).
+	ServedIdentities(ctx context.Context) ([]int64, error)
 
 	// VersionFacts reads, outside a transaction, what the immutability and the
 	// acknowledged-retry rules need of a version (R-NPM-007 step 4, R-NPM-008). It

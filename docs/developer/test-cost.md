@@ -8208,3 +8208,20 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `bastion` | `TestR_BAS_015_AVersionAnAdvisoryMarksMaliciousIsRefusedWithinTheFeedsBound` | 7.7 s, of them 0.9 s from the block to the refusal at both replicas | the world's packages of a few hundred bytes, one advisory of three rows | about 8 s on the shard of the area |
 
 No client and no end-to-end case. With 25 formats nothing grows: the block, the feed and the refusal are the same for every format, so npm shows them once.
+
+## 417. What the judged end date, the compared trust root, the bound of a project's anchors and npm's validator add (GAP-28, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/anchors` | `TestR_SIG_015_AnOwnRootDoesNotContradictThePublicTimestampAuthority` (ten cases) | 0.01 s | certificates the test makes, a few kilobytes | none measurable |
+| Unit, `internal/signatures`, `internal/signatures/gate`, `internal/signatures/scheme/notation` | six more cases in the tables of the badge and of the gate, one more signature read back | under 0.01 s | none; one signature the test makes | none measurable |
+| Unit, `internal/formats/npm` | `TestR_SIG_050_ADocumentsValidatorNamesTheIdentitiesItsStatementRead` | 0.05 s | a document of a few hundred bytes | none measurable |
+| Integration, area `signatures` | `TestR_SIG_015_AnOwnRootIsComparedWithThePublicRootInUse`; a subtest of `TestR_SIG_064_TheGateAtTheServePointOfFiles` for the end date; 32 anchors in `TestR_SIG_019_ProjectAnchorsApplyInTheirProjectOnly` | 1.6 s; 0.06 s; inside that test's 3.1 s | rows and generated certificates | about 2 s of the shard that runs the area |
+| Integration, areas `ansiblelocal` and `signing` | two reads more in a test each has | milliseconds | none more | none measurable |
+| Web unit | two cases in `signatures.spec.ts` | under 0.1 s | none | none measurable |
+| Renders | the state `expired` of `package-version-signatures-oci` | 6 pictures in English and 6 in German | the profile's answer changed in the browser | a few seconds of one leg of `ui-layout` |
+
+No client and no end-to-end case. With 25 formats nothing grows: the end date, the roots and the anchors know no format, and the validator is
+npm's own.

@@ -463,6 +463,11 @@ since is information in the details.
 - **Valid at its time:** a certificate's validity window holds the time; an OpenPGP key was created before and had not expired at the
   time; an npm key's `expires` lies after it (pacote compares it with the version's publish time; Quader with the time of this
   requirement). A certificate or key that expired since is a fact of the details ("certificate expired on …"), not a verdict.
+- **The end date a signer signed is a verdict** ([Q-SIG-28240](#q-sig-28240--a-signature-past-the-end-date-its-signer-set-is-judged-when-it-is-read)):
+  Notation signs an optional expiry with the signature. From that second on the signature reads `expired` (R-SIG-008) in every scope,
+  whatever proves when it was made and whichever anchor knows the signer; the details show the date as **Valid until**. Quader judges it
+  when it reads the signature, so no job has to run. No other scheme signs such a date; an end date outside the years 0 to 9999 is kept as
+  the nearest one a stored time can hold.
 - **A proof of the time is not every proof a trust root asks for:** a root that lists a log knows no signature without an entry of it,
   whatever timestamp the bundle carries ([Q-SIG-620](#q-sig-620--the-trust-root-says-what-a-sigstore-bundle-must-prove)).
 - **What a trust root knows** ([Q-SIG-114](#q-sig-114--a-trust-root-knows-a-log-by-its-key-id-and-an-authority-by-its-key)): a log by its
@@ -481,6 +486,10 @@ Acceptance criteria:
   time; a Notation signature with a timestamp by an authority under a `timestamping` anchor is valid at the stamped time after its
   certificate expired, and the same without the anchor falls back to the receipt and is not valid; an OpenPGP signature received after its
   key expired is not valid.
+- Unit (`internal/signatures/scheme/notation`, `TestR_SIG_007_TheSignedEndDateIsKept`, milliseconds): the read carries the end date the
+  signer signed, one of the year 12000 as the last a stored time holds, and none for a signature without one.
+- Integration (area `signatures`, a subtest of `TestR_SIG_064_TheGateAtTheServePointOfFiles`, under a second): a signature an anchor knows
+  passes the gate until its end date; past it the same row reads `expired`, the badge `untrusted`, and the download is refused.
 - Unit (`internal/signatures/scheme/sigstore`, `TestR_SIG_007_ARealEntryOfTheNewerLogByAP384KeyProvesItsTime`, 0.05 s, 43 KB): three genuine
   bundles of Sigstore's conformance suite, signed by a key on P-384 with an entry of the newer transparency log, are `valid` at their
   timestamp and their identity is known; one whose proof is changed is `invalid`.
@@ -524,6 +533,9 @@ CREATE TABLE signature_trust (
   | `internal` | an anchor of the Helm values, of the administrator or of the project knows it | **Verified · internal** |
   | `untrusted` | no anchor of the scope knows it, or the signature is `no_key` | **Signed · signer not trusted** |
   | `blocked` | a block of R-SIG-020 matches one of its `key_ids` or its identity, whatever anchors know it | **Signed · signer not trusted**, the details say "blocked by an administrator" (Q-SIG-24) |
+  | `expired` | a `valid` signature is past the end date its signer set (R-SIG-007), whatever anchors know it; a block goes first | **Signed · signer not trusted**, the details say **Signed · expired** |
+
+  `expired` is never stored: the row keeps what the anchors say, and the read adds the date (Q-SIG-28240).
 
   When shipped and own anchors both know a signer, `internal` wins: the installation's own statement is the more specific one (Q-SIG-25).
 - **A CA anchor's leaf carries `codeSigning` explicitly** ([Q-SIG-117](#q-sig-117--a-ca-anchors-leaf-carries-codesigning-explicitly)): Go's
@@ -563,7 +575,7 @@ four visible states, and the icon stands for what proves the publisher's origin.
   order, over the counting signatures in the reader's scope:
   1. one `internal`: **Verified · internal**;
   2. one `public`: **Verified · public**;
-  3. one `untrusted` or `blocked`: **Signed · signer not trusted**;
+  3. one `untrusted`, `blocked` or `expired`: **Signed · signer not trusted**;
   4. one `invalid`: **Invalid signature**;
   5. otherwise no icon, and the details say which: **Not checked yet** (`pending`, `failed`), **Scheme not supported** (`unsupported`,
      `malformed`), **Weak signature algorithm** in its place where every publisher's and provenance signature of these two states has the
@@ -925,13 +937,20 @@ CREATE TABLE signature_anchors (
 | **CA certificate** (`ca`) | 1 to 16 PEM certificates; a detail `use`: `codeSigning` (default) or `timestamping`; an optional subject restriction: attributes of the leaf's subject that must match exactly (`O`, `OU`, `CN`, `C`) and patterns of its alternative names | each parses, is a CA certificate or a pinned end-entity certificate (a certificate that is the signer itself), uses RSA of 2048 bits or more, ECDSA P-256 to P-521 or Ed25519 (a shorter RSA key answers `weak_key`), and is not expired at save; a `timestamping` anchor's leaf or CA allows `timeStamping`; at most 64 KiB |
 | **OpenPGP key** (`openpgp`) | 1 to 32 armored public certificates | each parses, holds no secret key material, has a signing key or subkey, uses RSA of 2048 bits or more, ECDSA, EdDSA or X25519/Ed25519, and is neither revoked nor expired at save (the rules of `deb.upstreamKeys`, [formats/debian.md](formats/debian.md) R-DEB-020; a key too weak to trust answers `weak_key`); at most 256 KiB |
 | **Public key** (`public-key`) | 1 to 32 PEM public keys ([Q-SIG-513](#q-sig-513--a-public-key-anchor-holds-up-to-32-keys)), each with an optional `keyid` (npm's `SHA256:<base64>`) and `expires` | each parses as ECDSA P-256 to P-521, RSA of 2048 bits or more (a shorter one answers `weak_key`), or Ed25519 |
-| **Sigstore identity** (`sigstore`) | the OIDC issuer (exact, `https://…`), the identity as an exact value or a pattern (RE2, anchored, at most 512 characters), and the trust root: `public` (the shipped public root, R-SIG-017) or a `trusted_root.json` of the private Sigstore ([Q-SIG-27](#q-sig-27--a-sigstore-identity-carries-its-trust-root)) | the issuer is an HTTPS URL; the pattern compiles; an own trust root parses as Sigstore's trusted root (sigstore-go `root.NewTrustedRootFromJSON`), holds at least one certificate authority and one log or timestamp authority, whose every log's ID is the one its key makes (the SHA-256 of the key's SubjectPublicKeyInfo, RFC 6962; for an Ed25519 log of signed notes the C2SP note key ID over its host), and is at most 1 MiB |
+| **Sigstore identity** (`sigstore`) | the OIDC issuer (exact, `https://…`), the identity as an exact value or a pattern (RE2, anchored, at most 512 characters), and the trust root: `public` (the shipped public root, R-SIG-017) or a `trusted_root.json` of the private Sigstore ([Q-SIG-27](#q-sig-27--a-sigstore-identity-carries-its-trust-root)) | the issuer is an HTTPS URL; the pattern compiles; an own trust root parses as Sigstore's trusted root (sigstore-go `root.NewTrustedRootFromJSON`), holds at least one certificate authority and one log or timestamp authority, whose every log's ID is the one its key makes (the SHA-256 of the key's SubjectPublicKeyInfo, RFC 6962; for an Ed25519 log of signed notes the C2SP note key ID over its host), names no timestamp authority of the public root under another chain (below), and is at most 1 MiB |
 
 - **What every anchor shows:** its title, its kind, its scope, the fingerprints of its material, the expiry of its certificates and keys,
   whether it is switched on, and the number of signatures it knows (read from `signature_trust.anchor_ids`): in the installation's scope,
   for a project's anchor in its project's.
 - An anchor's material is public data: no secret is accepted (a PEM block of a private key, an OpenPGP secret key answer 422
   `secret_material`).
+- **An own root agrees with the public one about a timestamp authority** ([Q-SIG-28250](#q-sig-28250--an-own-trust-root-is-held-to-the-public-roots-timestamp-authorities-when-it-is-saved)):
+  the integrity check asks every root of the installation that knows an authority, so a root that names the public authority's certificate
+  under another chain would turn that authority's timestamps `invalid` in every project. A create, a changed material and a declaration of
+  the Helm values are refused when an authority of the own root knows a leaf of the public root in use (the stored refresh, else the
+  release's) and would not verify it at the first and the last moment of the public entry's validity. A root that repeats the public entry,
+  and one with authorities of its own, are accepted. The comparison is made at save: a later refresh of the public root is not compared with
+  the anchors there are.
 - **What the table leaves open, decided** ([Q-SIG-121](#q-sig-121--the-bounds-and-checks-of-anchor-material-the-table-leaves-open)): a CA
   certificate with key usage set allows `certSign` (a CA) or `digitalSignature` (a pinned signer); a certificate with extended key use names
   the anchor's use (`codeSigning` or `timeStamping`) or any; at most 16 alternative-name patterns of at most 512 characters, wrapped
@@ -944,6 +963,11 @@ Acceptance criteria:
 
 - Unit (`internal/signatures/anchors`, milliseconds): each check of the table, with a valid and an invalid sample per row; a private key
   in any field answers `secret_material`.
+- Unit (`internal/signatures/anchors`, `TestR_SIG_015_AnOwnRootDoesNotContradictThePublicTimestampAuthority`, milliseconds): two generated
+  roots, the own one with the public authority's leaf under another chain, under its chain, with a shorter validity and with an authority of
+  its own; the shipped public root agrees with itself.
+- Integration (area `signatures`, `TestR_SIG_015_AnOwnRootIsComparedWithThePublicRootInUse`, about 1 s): the refusal at a create, a change
+  and a declaration, against the stored refresh and not the release's root.
 
 ### R-SIG-016 · Scopes and their precedence
 Priority: **P1** · Covers: quader-only
@@ -1133,6 +1157,9 @@ The owner's reading ([Q-SIG-16](#q-sig-16--the-eight-readings-of-the-request) r4
   owners may add trust anchors for their project**.
 - **On:** the Owner of a project maintains anchors of the scope `project` through `/api/v1/projects/{projectKey}/signatures/anchors`;
   they judge only signatures in the project's scope (R-SIG-008). They only add (R-SIG-016).
+- **A project holds at most 32 anchors** ([Q-SIG-28260](#q-sig-28260--a-project-holds-at-most-32-trust-anchors-a-constant)); one more answers
+  409 `anchor_limit_reached`. The trust job reads every anchor of a project for each of its signatures, and that job is the installation's
+  only one. The installation's own anchors are not counted.
 - **The administrator** (a holder of `security-settings:write`) lists every project's anchors (`GET /api/v1/signatures/anchors?scope=project`)
   and removes any of them; an auditor lists them.
 - **Off again:** the project anchors stay stored and stop applying: the trust job drops the project rows, and the anchors show "Not applied:
@@ -1145,7 +1172,8 @@ Acceptance criteria:
 - Integration (area `signatures`, `TestR_SIG_019_…`, about 3 s): with the switch off the Owner of `web` gets 403 `project_anchors_disabled`;
   an administrator switches it on (an auditor gets 403); the Owner adds an OpenPGP anchor, which makes the release key's signature of
   `files-internal` `internal` in `web` only; the administrator lists and removes it; switched off again, a stored project anchor stays
-  listed with `applied: false` and the signature reads `untrusted`.
+  listed with `applied: false` and the signature reads `untrusted`; the 33rd anchor of the project answers 409 `anchor_limit_reached`, and
+  one fits again once another was removed.
 
 ### R-SIG-020 · Blocking a signer
 Priority: **P1** · Covers: quader-only
@@ -1862,7 +1890,7 @@ The operations, in `api/openapi.yaml` under the tag `signatures` ([Q-SIG-44](#q-
 
 | Method | Path | What | Permission |
 |---|---|---|---|
-| GET | `/api/v1/packages/{packageId}/versions/{version}/signatures` (`?repository=`) | Per readable repository holding the version: `state` (the badge), `stale`, and every signature of its files and, for OCI, of its image and platforms: `role`, `scheme`, `state`, `reason`, `trust` (`public`, `internal`, `untrusted`, `blocked`) with the anchors' titles, `signer`, `issuer`, `identity`, `ci` (a CI job's claims from the certificate), `keyIds`, `claimedAt`, `provenAt`, `timeProof`, `receivedAt`, `certificateNotAfter`, `log` (index, integrated time), `predicateType`, `source`, `location`, `original` (a link to download the object); `attestations` (OCI); `covering` (Debian); `origin` (R-SIG-010) | `read` on a repository that holds it, or `content:metadata-read` |
+| GET | `/api/v1/packages/{packageId}/versions/{version}/signatures` (`?repository=`) | Per readable repository holding the version: `state` (the badge), `stale`, and every signature of its files and, for OCI, of its image and platforms: `role`, `scheme`, `state`, `reason`, `trust` (`public`, `internal`, `untrusted`, `blocked`, `expired`) with the anchors' titles, `signer`, `issuer`, `identity`, `ci` (a CI job's claims from the certificate), `keyIds`, `claimedAt`, `provenAt`, `timeProof`, `receivedAt`, `certificateNotAfter`, `log` (index, integrated time), `predicateType`, `source`, `location`, `original` (a link to download the object); `attestations` (OCI); `covering` (Debian); `origin` (R-SIG-010) | `read` on a repository that holds it, or `content:metadata-read` |
 | GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/signatures?path={path}` | The same for one stored file | as the item (R-STOR-016) |
 | GET | `/api/v1/signatures/objects/{sha256}` | The original bytes of a signature object, with its media type | `read` on a repository that holds an attachment of it, or `content:metadata-read`; `404` otherwise |
 | GET, PATCH | `/api/v1/signatures/settings` | `{"projectAnchors", "anchorEpoch", "version", "updatedAt", "updatedBy", "trustRoot": {"source", "fetchedAt", "tufVersion", "lastError"}, "backlog": {"pending", "stale"}}`; `PATCH {"projectAnchors": true}` with `If-Match` | read `settings:read`; write `security-settings:write` and a recent authentication |
@@ -1930,7 +1958,8 @@ default, details on demand" ([CLAUDE.md](../../CLAUDE.md)): the plain user sees 
   job its project, ref and pipeline, and **Download** of the original; a state's sentence ("The signature matches the content. No trust
   anchor knows this signer.", at a registry's signature the first sentence alone, "The signature does not match the content.", "Quader does
   not accept this signature: it relies on a key or a hash algorithm that is too weak to trust." for the reason `weak_algorithm`
-  ([Q-SIG-3440](#q-sig-3440--a-weak-key-is-called-weak-in-every-trust-anchor-and-a-weak-signatures-words-name-no-algorithm)), "Not
+  ([Q-SIG-3440](#q-sig-3440--a-weak-key-is-called-weak-in-every-trust-anchor-and-a-weak-signatures-words-name-no-algorithm)), "The signature matches the content but has expired: it is past the end date its signer set." for the trust state
+  `expired`, with that date as **Valid until** (R-SIG-007), "Not
   verified: the artifact holds files this signature does not cover." for `content_uncovered`, the files named in the technical details, and
   "Scheme not supported." for every other of `unsupported` (Q-SIG-542), "No signature found. Signatures this format knows: Notation,
   cosign."). A block shows its date and reason.
@@ -2588,7 +2617,9 @@ Priority: **P1** · Covers: quader-only
   (R-SIG-057).
 - **Which signatures a document serves changes** with a removal, a retirement, the first current identity after none, and a switch
   between a current identity with a P-256 key and one with another type (Q-SIG-53): the job raises
-  the revision of every npm package whose document changes (R-NPM-009), in batches of 1,000 packages.
+  the revision of every npm package whose document changes (R-NPM-009), in batches of 1,000 packages. Before the raise a document already
+  carries a validator of its own: it names the identities its statement read (R-NPM-013,
+  [Q-SIG-28270](#q-sig-28270--a-local-npm-documents-validator-names-the-identities-its-statement-read)).
 
 - **Built of this** (the identity's own states): the announce period, the switch by the job under the exclusive lock of every identity (`store.SwitchDue`), the shared hold of a signing transaction (`store.HoldCurrent`, refused once the identity is not current or has expired), the removal and the retirement with their events and journal entries, the keys document per state. The attestations' part (made again) is package 3's.
 - **Built** (package 2 of stage 2, the npm half): the documents serve the signatures of the current and the previous identities while one is current (`signing.NPMServed`, the statement of the document, [Q-SIG-159](#q-sig-159--a-document-serves-a-signature-by-its-identitys-state-read-in-the-documents-statement)); the job compares that set with the one it stored at its last look in every run, also with signing off and with no identity current, and raises the revision and `time.modified` of every package whose versions carry a signature of an identity that joined or left it, in transactions of 1,000 packages ([Q-SIG-160](#q-sig-160--the-job-compares-what-the-documents-serve-in-every-run-and-raises-the-revisions-itself)); the versions of a retired identity get work of the reason `retired` at priority 2, and the signature made again replaces the retired one's attachment of the version ([Q-SIG-162](#q-sig-162--a-signature-made-again-after-a-retirement-replaces-the-retired-ones-attachment)). The integration test shows the rotation, the retirement and the removal end to end (`TestR_SIG_050_QuaderSignsTheVersionsOfLocalNpmRepositories`, its subtests named R-SIG-048).
@@ -3474,6 +3505,7 @@ Priority: **P1** · Covers: BEYOND-019
   | trust `public` (**Verified · public**) | passes | passes when an anchor of its row is chosen | `not_chosen` |
   | trust `untrusted`, or integrity `no_key` (**Signed · signer not trusted**) | does not pass | does not pass | `untrusted` |
   | trust `blocked` (**Signed · signer not trusted**, blocked) | does not pass | does not pass | `blocked` |
+  | trust `expired`: past the end date its signer set (R-SIG-007) | does not pass, whatever anchor knows the signer | does not pass | `untrusted` |
   | integrity `invalid` (**Invalid signature**) | does not pass | does not pass | `invalid` |
   | integrity `unsupported`, `malformed` (**Scheme not supported**, **Weak signature algorithm**), or `failed` | does not pass | does not pass | `not_checked` |
   | integrity `pending`, or `valid` without a trust row of the scope yet (**Not checked yet**) | pending | pending | — (R-SIG-067) |
@@ -3500,7 +3532,8 @@ and beside a publisher's (passes).
 Acceptance criteria:
 
 - Unit (`internal/signatures/gate`, milliseconds): the table as signature sets to a decision and a reason, with any and with chosen anchors:
-  empty; one pending; one valid without a trust row; one internal; one public whose anchor is not chosen; one untrusted and one invalid; one
+  empty; one pending; one valid without a trust row; one internal; one internal past its end date, alone, beside a passing one and blocked;
+  one public whose anchor is not chosen; one untrusted and one invalid; one
   blocked beside one internal; one registry signature only; one of Quader's own attestations whose chain ends in an anchor; a release.
 
 ### R-SIG-063 · What the gate judges: the format names it
@@ -3980,7 +4013,7 @@ repositories have no gate (R-SIG-061).
   | `reason` | Text |
   |---|---|
   | `missing` | "Quader refused `<artifact>` of `<project>/<repo>`: it has no signature of its publisher or its build, and this repository serves only artifacts with a verified signature." |
-  | `untrusted` | "Quader refused `<artifact>` of `<project>/<repo>`: no trust anchor this repository accepts knows the signer of its publisher's or its build's signature." |
+  | `untrusted` | "Quader refused `<artifact>` of `<project>/<repo>`: no trust anchor this repository accepts knows the signer of its publisher's or its build's signature, or the signature is past the end date its signer set." |
   | `not_chosen` | "Quader refused `<artifact>` of `<project>/<repo>`: its publisher's or its build's signature is verified only by trust anchors this repository does not accept." |
   | `invalid` | "Quader refused `<artifact>` of `<project>/<repo>`: its publisher's or its build's signature does not match its content." |
   | `blocked` | "Quader refused `<artifact>` of `<project>/<repo>`: an administrator blocked the signer of its publisher's or its build's signature." |
@@ -4517,7 +4550,9 @@ Priority: **P1** · Covers: quader-only
   judges downloads.
 - **The Bastion** has no gate of its own, as for the malware gate (R-MAL-018): it serves every format, OCI and Debian included
   ([bastion.md](bastion.md#every-format) R-BAS-050 to R-BAS-060), caches only what the main installation served it, which passed the gate
-  there, and learns a narrowing at its next feed read, as the `content` entries of [bastion.md](bastion.md) R-BAS-015 (R-SIG-075).
+  there, and learns a narrowing at its next feed read, as the `content` entries of [bastion.md](bastion.md) R-BAS-015 (R-SIG-075). A
+  signature that reaches its end date is no event and yields no entry
+  ([H-5175](../security/artifact-signatures.md#h-5175--a-bastion-serves-a-gated-artifact-for-up-to-ten-minutes-after-its-signatures-end-date)).
 - **Stage 2:** the receipt attestation is made for a refused artifact as well, because it states what was received (R-SIG-053), and it
   carries no decision of the gate: the decision follows the anchors and changes with them, so a signed copy would contradict the screens
   after the next change, as the trust state would (Q-SIG-61). Quader issues no verification summary
@@ -6997,7 +7032,7 @@ which identities' signatures are on the wire; R-SIG-048 raises the revisions whe
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The statement that reads a document's rows joins each version's `issued` attachments to the signing identities and takes the scheme `npm-registry` of a current or previous identity while one is current (chosen) | | One snapshot: rows, revision and signatures agree; no write per signature on a change of the identities | Until the job raised the revisions (below), a replica that renders afresh serves the new set under the old revision ([H-1205](#h-1205--between-a-change-of-the-identities-and-the-jobs-next-run-two-renditions-share-a-validator)) |
+| (a) The statement that reads a document's rows joins each version's `issued` attachments to the signing identities and takes the scheme `npm-registry` of a current or previous identity while one is current (chosen) | | One snapshot: rows, revision and signatures agree; no write per signature on a change of the identities | Until the job raised the revisions (below), a replica that renders afresh serves the new set under the old revision; its validator says so ([Q-SIG-28270](#q-sig-28270--a-local-npm-documents-validator-names-the-identities-its-statement-read)) |
 | (b) A served flag on each signature, written on every change of the identities | | The document reads a column | A million writes per removal; the flag and the states can disagree |
 | (c) The format filters by the keyids of its snapshot and keys the rendition by them | | No revision raise for the replica's own cache | A Bastion and a virtual repository's merge follow revisions, not keyids, and would keep the old document |
 
@@ -9810,6 +9845,79 @@ content download and its copy refused them where `web` and `packages` serve them
 R-SIG-063; [architecture.md](architecture.md) R-ARCH-001's table. Code:
 [wire_management_host.go](../../internal/app/wire_management_host.go).
 
+### Q-SIG-28240 · A signature past the end date its signer set is judged when it is read
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: Notation signs an optional expiry. Quader showed it and let nothing depend on it: such a signature stayed **Verified** and passed a
+gate. The date passes without a write, so nothing wakes a job at that moment.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every statement that reads a trust row for a verdict compares the signed date with the database's clock; the API's trust state `expired`, the badge's and the gate's words of an untrusted signer (chosen) | Exact to the second on every replica; no row is written, no job runs; the row keeps what the anchors say | One comparison per signature read; a statement added later must call the same function |
+| (b) A stored state `expired` a job writes | A read stays as it was | A gate serves until the job has run; one more job, or one more duty of the installation's one trust job |
+| (c) The integrity verdict `invalid` | No new state | The bytes match, so the word is wrong; **Invalid signature** raises an alarm and an event for a planned end |
+| (d) A gate reason of its own | The refusal names the cause alone | A seventh reason in the preview's counts, the metric, the audit event, the API and every client text for one scheme's option |
+
+**Choice:** (a). The SQL function `signature_expired(signer)` is the one rule, of migration 00389. A block goes before it, because an
+administrator's act says more. The gate keeps the reason `untrusted`, whose sentence names both causes. **Applied in the spec:** R-SIG-007,
+R-SIG-008, R-SIG-009, R-SIG-035, R-SIG-062, R-SIG-068. Code: [signature_gate.sql](../../internal/meta/postgres/queries/signature_gate.sql),
+[views.go](../../internal/signatures/store/views.go) `trustStateOf`, [decide.go](../../internal/signatures/gate/decide.go) `judgeRow`.
+
+### Q-SIG-28250 · An own trust root is held to the public root's timestamp authorities when it is saved
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: a root that knows a timestamp authority decides its timestamps. An own root that names the public authority's certificate under a
+chain of its own would turn that authority's timestamps `invalid` in every project.
+
+| Option | For | Against |
+|---|---|---|
+| (a) At save, an own root whose authority knows a leaf of the public root in use must verify it as the public root does (chosen) | The mistake is named to who makes it, before anything reads `invalid`; the check itself stays as it is | A later refresh of the public root is not compared with the anchors there are |
+| (b) The integrity check takes a timestamp as proven when any root verifies it | Nothing to refuse | A root that refutes a timestamp loses its say; a forged one beside a private authority of the same key would be no finding any more |
+| (c) An own root's authorities judge only signatures of that root's certificates | Exact | The proof of the time is made before a certificate is judged; the whole order of the check changes |
+
+**Choice:** (a), for every scope: a project's root cannot decide a verdict (R-SIG-016), but the same mistake there makes its own anchor
+useless. **Applied in the spec:** R-SIG-015. Code:
+[sigstore_authority.go](../../internal/signatures/anchors/sigstore_authority.go) `AgreesWithPublicRoot`,
+[common.go](../../internal/signatures/store/common.go) `agreesWithPublicRoot`.
+
+### Q-SIG-28260 · A project holds at most 32 trust anchors, a constant
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: the trust job is one for the installation and reads every anchor of a project for each signature that reaches it. Nothing bounded
+their number.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 32 per project, a constant, counted in the transaction that adds the anchor (chosen) | Far above what a project's signers need; an OpenPGP or a key anchor holds up to 32 keys itself; exact under parallel requests | An Owner with more signers joins their keys in one anchor |
+| (b) A configuration key | An operator can raise it | A setting nobody would look for, against "simple by default" |
+| (c) No bound, a faster trust job | No refusal | Only moves the number at which one Owner slows every project |
+
+**Choice:** (a). The code is `anchor_limit_reached` (409); a key the project has already answers `anchor_exists` first. The anchors of the
+installation are an administrator's and are not counted. **Applied in the spec:** R-SIG-019. Code:
+[anchors.go](../../internal/signatures/store/anchors.go) `projectAnchorsFit`.
+
+### Q-SIG-28270 · A local npm document's validator names the identities its statement read
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: a document renders the signatures of the listed identities (Q-SIG-159), and the package's revision follows when the job has compared
+the served set (Q-SIG-160). Between the two, two renditions with different `dist.signatures` shared one `ETag`, and a client could be told
+`304` for bytes it did not hold.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The statement returns the listed identities with the rows, and the validator and the rendition's key hold them (chosen) | Rows and set are one snapshot; two sets never share a validator, on whichever replica | A change of the identities renews the validator of every local npm document once, also of packages without a signature |
+| (b) A digest of the signatures in the document | Only the packages that change | Known only after the rows are read, so a `304` would need the whole read |
+| (c) The replica's snapshot of the identities alone | No column | The statement may have read another set than the snapshot holds, which is the fault itself |
+
+**Choice:** (a). A conditional request is answered from the replica's snapshot of the identities; the answer of a read carries the set the
+read saw. A virtual repository's document needs nothing: its fingerprint covers the merged bytes. **Applied in the spec:** R-SIG-048;
+[formats/npm.md](formats/npm.md) R-NPM-013. Code: [npm_local.sql](../../internal/meta/postgres/queries/npm_local.sql),
+[handlers_document.go](../../internal/formats/npm/handlers_document.go).
+
 ### H-1176 · Without a current P-256 signing identity, `npm audit signatures` through a virtual npm repository reports local packages as missing a registry signature
 
 Component: the keys endpoint of a virtual npm repository (R-SIG-028, Q-SIG-34). Subject: a project whose virtual npm repository lists a local
@@ -9865,16 +9973,6 @@ job raises the revisions of the documents that carried its signatures (Q-SIG-160
 and npm aborts the whole run when a signature names a keyid the keys answer lacks (R-SIG-050); the keys document itself may be cached too, in
 which case the old signature still verifies. A retirement is for a key believed taken, so withdrawing the key at once is the point; what
 makes it real is a Bastion or a chained registry that serves the npm document from its cache while the retirement is minutes old.
-
-### H-1205 · Between a change of the identities and the job's next run, two renditions share a validator
-
-Component: the documents of a local npm repository (Q-SIG-159, Q-SIG-160). Subject: clients of a local or virtual npm repository in the
-seconds after a removal, a retirement or the first current identity after none. Live since stage 2's package 2. A document renders the
-signatures of the listed identities as its statement reads them, and the revision moves only when the job, which the change wakes, has
-compared the served set; meanwhile a replica that renders the package afresh serves the new set under the old revision while another
-replica's cached rendition keeps the old one, so a conditional request can be answered `304` for bytes that differ in `dist.signatures`. It
-ends with the raise, at most one run of the job after the change. What makes it real: a client that revalidates a document during that run
-and keeps it until its next change.
 
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 

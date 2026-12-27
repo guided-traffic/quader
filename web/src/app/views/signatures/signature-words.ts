@@ -41,15 +41,25 @@ export function signaturePromise(): string {
 /**
  * The badge of a state, or null for the three states that carry none (R-SIG-009). `parted` puts only the verdict of a verified state on
  * the pill and its scope after it as the note (Q-UI-2106): in a version's cell of the list of versions, where "Verifiziert · öffentlich"
- * as one pill was the column's least width and stacked the German table at 1,024 px.
+ * as one pill was the column's least width and stacked the German table at 1,024 px. `expired` says of an untrusted state that the
+ * signature is past the end date its signer set (R-SIG-007), whoever the signer is: only the details know it.
  */
-export function signatureBadge(state: SignatureBadgeState | null | undefined, parted = false): SignatureBadgeLook | null {
+export function signatureBadge(state: SignatureBadgeState | null | undefined, parted = false, expired = false): SignatureBadgeLook | null {
   switch (state) {
     case 'verified_public':
       return verified($localize`:@@sig.badge.verified-public:Verified · public`, $localize`:@@sig.badge.public-note:public`, parted);
     case 'verified_internal':
       return verified($localize`:@@sig.badge.verified-internal:Verified · internal`, $localize`:@@sig.badge.internal-note:internal`, parted);
     case 'untrusted':
+      if (expired) {
+        return {
+          word: $localize`:@@sig.badge.untrusted-word:Signed`,
+          note: $localize`:@@sig.badge.expired-note:expired`,
+          words: $localize`:@@sig.badge.expired:Signed · expired`,
+          icon: 'shield',
+          tone: 'neutral',
+        };
+      }
       // "Signiert · Signierer nicht vertrauenswürdig" is 269 px as one pill, wider than a file's cell at 390 px (Q-UI-1076).
       return {
         word: $localize`:@@sig.badge.untrusted-word:Signed`,
@@ -472,6 +482,11 @@ export function signatureReason(reason: string | null): string {
   }
 }
 
+/** What a signature past the end date its signer set reads as, whatever anchor knows the signer (R-SIG-007); the date is the fact Valid until. */
+export function expiredSentence(): string {
+  return $localize`:@@sig.entry.expired:The signature matches the content but has expired: it is past the end date its signer set.`;
+}
+
 /**
  * The sentence of one signature's state in the details (R-SIG-035); a blocked signer's is the block's own line. A signature held to its
  * publisher's statement says what the statement decided (R-SIG-083).
@@ -482,6 +497,7 @@ export function entrySentence(e: SignatureEntry): string {
   if (held !== null) return held;
   switch (e.state) {
     case 'valid':
+      if (e.trust?.state === 'expired') return expiredSentence();
       if (e.trust?.state === 'public' || e.trust?.state === 'internal') {
         return $localize`:@@sig.entry.trusted:The signature matches the content. A trust anchor knows the signer.`;
       }

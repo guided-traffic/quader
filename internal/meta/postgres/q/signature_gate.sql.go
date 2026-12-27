@@ -295,7 +295,7 @@ const signatureGateRows = `-- name: SignatureGateRows :many
 
 SELECT s.id, s.subject_sha256, s.state, s.key_ids,
        COALESCE(s.signer ->> 'oidcIssuer', '')::text AS oidc_issuer, COALESCE(s.signer ->> 'identity', '')::text AS identity,
-       (s.identity_id IS NOT NULL)::boolean AS issued,
+       (s.identity_id IS NOT NULL)::boolean AS issued, signature_expired(s.signer)::boolean AS expired,
        (t.signature_id IS NOT NULL)::boolean AS has_trust, COALESCE(t.state, '')::text AS trust_state,
        COALESCE(t.anchor_ids, '{}')::bigint[] AS trust_anchor_ids, COALESCE(t.anchor_epoch, 0)::bigint AS trust_epoch
   FROM signatures s
@@ -326,6 +326,7 @@ type SignatureGateRowsRow struct {
 	OidcIssuer     string
 	Identity       string
 	Issued         bool
+	Expired        bool
 	HasTrust       bool
 	TrustState     string
 	TrustAnchorIds []int64
@@ -337,7 +338,8 @@ type SignatureGateRowsRow struct {
 // The counting signatures (the roles publisher and provenance, R-SIG-062) of the subjects attached in the repositories of a gate's view,
 // with what the gate judges each by (R-SIG-066): the integrity state, the key IDs, the OIDC issuer and the identity of the signer, and the
 // trust row of the scope (the project's when one exists, else the installation's) with its anchors and the epoch it was computed under;
-// and whether Quader issued the signature itself (identity_id, stage 2), which never passes (R-SIG-062). The signature's id names what
+// whether Quader issued the signature itself (identity_id, stage 2), which never passes (R-SIG-062), and whether it is past the end date
+// its signer set, which never passes either (Q-SIG-28240). The signature's id names what
 // passed an artifact in the API's member gate (R-SIG-073).
 func (q *Queries) SignatureGateRows(ctx context.Context, arg SignatureGateRowsParams) ([]SignatureGateRowsRow, error) {
 	rows, err := q.db.Query(ctx, signatureGateRows, arg.ProjectID, arg.Subjects, arg.RepoIds)
@@ -356,6 +358,7 @@ func (q *Queries) SignatureGateRows(ctx context.Context, arg SignatureGateRowsPa
 			&i.OidcIssuer,
 			&i.Identity,
 			&i.Issued,
+			&i.Expired,
 			&i.HasTrust,
 			&i.TrustState,
 			&i.TrustAnchorIds,

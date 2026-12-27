@@ -220,7 +220,7 @@ WITH walk AS (
              JOIN signatures s ON s.subject_sha256 = lv.document_sha256
                                OR s.subject_sha256 IN (SELECT i.blob_sha256 FROM items i
                                                         WHERE i.version_id = lv.id AND i.kind = 'file' AND i.trashed_at IS NULL)
-            WHERE lv.id = g.latest_vid AND s.role IN ('publisher', 'provenance') AND s.state = 'valid'
+            WHERE lv.id = g.latest_vid AND s.role IN ('publisher', 'provenance') AND s.state = 'valid' AND NOT signature_expired(s.signer)
               AND EXISTS (SELECT 1 FROM signature_attachments a WHERE NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
                           AND a.signature_id = s.id AND a.repo_id = lp.repo_id)
               AND (SELECT t.state FROM signature_trust t
@@ -1191,7 +1191,8 @@ SELECT x.repo_id::bigint
 -- The versions among the given ones (package_version_listing ids) that carry a verified signature, with the best trust: internal before
 -- public (R-ANS-057, Q-ANS-122). The rule of R-SIG-009 for verified_internal and verified_public as PackageViewList's filter signed
 -- states it: a valid signature of the role publisher or provenance over one of the version's files (or its document), attached in its
--- repository, whose trust row in the repository's project (else the installation's) is internal or public. One statement for the page's
+-- repository and not past the end date its signer set (Q-SIG-28240), whose trust row in the repository's project (else the installation's)
+-- is internal or public. One statement for the page's
 -- latest versions; a version without one is not answered.
 SELECT lv.id AS version_id,
        (CASE WHEN bool_or(x.trust = 'internal') THEN 'verified_internal' ELSE 'verified_public' END)::text AS state
@@ -1205,7 +1206,7 @@ SELECT lv.id AS version_id,
                        WHERE t.signature_id = s.id AND (t.project_id IS NULL OR t.project_id = lr.project_id)
                        ORDER BY t.project_id NULLS LAST LIMIT 1) x
  WHERE lv.id = ANY(sqlc.arg(version_ids)::bigint[])
-   AND s.role IN ('publisher', 'provenance') AND s.state = 'valid'
+   AND s.role IN ('publisher', 'provenance') AND s.state = 'valid' AND NOT signature_expired(s.signer)
    AND EXISTS (SELECT 1 FROM signature_attachments a WHERE NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
                 AND a.signature_id = s.id AND a.repo_id = lp.repo_id)
    AND x.trust IN ('internal', 'public')

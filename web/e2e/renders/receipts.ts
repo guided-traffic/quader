@@ -126,6 +126,20 @@ export function issuedImage(served: 'referrer' | 'hides_signature'): (body: Sche
   });
 }
 
+/**
+ * The image signed with a Notation signature alone, whose end date, set by its signer, has passed (R-SIG-007): the anchor
+ * knows the signer, and the signature reads expired.
+ */
+export function expiredImage(body: Schema<'SignatureVersionReport'>): Schema<'SignatureVersionReport'> {
+  const repositories = body.repositories.map((r) => {
+    const signatures = r.signatures
+      .filter((s) => s.scheme === 'notation-jws')
+      .map((s): Entry => ({ ...s, expiry: later(s.provenAt ?? s.receivedAt, 3 * 3600), trust: s.trust ? { ...s.trust, state: 'expired' } : null }));
+    return { ...r, state: 'untrusted' as const, signatures, attestations: [] };
+  });
+  return { ...body, repositories };
+}
+
 /** A file's answer while its receipt waits for the checks (R-SIG-053): none listed yet, the details say that it follows. */
 export function pendingReceiptFile(body: Schema<'SignatureFileReport'>): Schema<'SignatureFileReport'> {
   return { ...body, receiptPending: true };

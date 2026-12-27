@@ -665,7 +665,7 @@ func (g *Gate) first(key string) bool {
 func reasonText(r Reason) string {
 	switch r {
 	case ReasonUntrusted:
-		return "no trust anchor this repository accepts knows the signer of its publisher's or its build's signature."
+		return "no trust anchor this repository accepts knows the signer of its publisher's or its build's signature, or the signature is past the end date its signer set."
 	case ReasonNotChosen:
 		return "its publisher's or its build's signature is verified only by trust anchors this repository does not accept."
 	case ReasonInvalid:

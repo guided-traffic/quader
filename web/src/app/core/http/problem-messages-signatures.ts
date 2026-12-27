@@ -9,6 +9,8 @@ export function describeSignatureProblem(code: string | null): string | null {
       return $localize`:@@problem.secret_material:This holds a private key. A trust anchor takes public material only: a certificate or a public key.`;
     case 'anchor_exists':
       return $localize`:@@problem.anchor_exists:A trust anchor with this key exists already. Choose another key.`;
+    case 'anchor_limit_reached':
+      return $localize`:@@problem.anchor_limit_reached:This project holds 32\u00a0trust anchors, the most a project can hold. Remove one first, or put several keys into one anchor.`;
     case 'anchor_managed':
       return $localize`:@@problem.anchor_managed:This trust anchor is shipped with Quader or declared in the Helm configuration; it cannot be changed here.`;
     case 'project_anchors_disabled':

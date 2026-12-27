@@ -83,6 +83,10 @@ VALUES (sqlc.arg(scope)::text, NULLIF(sqlc.arg(project_id)::text, '')::uuid, sql
 ON CONFLICT (scope, project_id, key) DO NOTHING
 RETURNING id;
 
+-- name: SignatureProjectAnchorCount :one
+-- The trust anchors a project holds, switched off or on (R-SIG-019).
+SELECT count(*) FROM signature_anchors WHERE scope = 'project' AND project_id = sqlc.arg(project_id)::text::uuid;
+
 -- name: SignatureAnchorUpdate :execrows
 -- The members of an anchor a change may set; its version rises.
 UPDATE signature_anchors
@@ -194,14 +198,15 @@ SELECT x.signature_id, x.repo_id, x.project_key, x.repo_key, x.format, x.path, x
 
 -- name: SignatureViews :many
 -- The signatures of the subjects (or npm's subject names) attached in the repositories asked, with their object's scheme, media type
--- and size, and their trust row in the scope: the project's row when one exists, else the installation's; with the current epoch; and
+-- and size, and their trust row in the scope: the project's row when one exists, else the installation's; with the current epoch; whether
+-- the signature is past the end date its signer set (Q-SIG-28240); and
 -- for a signature Quader made itself the identity that made it (R-SIG-055), and for its receipt attestation the bundle the API decodes
 -- (about 2.5 KiB, read for that signature alone) and where the job serves it (signing_attestations, 00105).
 SELECT s.id, s.object_sha256, s.part, s.subject_sha256, COALESCE(s.subject_name, '')::text AS subject_name, s.role,
        COALESCE(s.predicate_type, '')::text AS predicate_type, s.content_sha256, COALESCE(s.content_locator, '')::text AS content_locator,
        s.state, COALESCE(s.reason, '')::text AS reason, s.signer, s.key_ids, s.signed_digest, COALESCE(s.digest_alg, '')::text AS digest_alg,
        s.claimed_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof, s.received_at, s.checked_at, s.due, s.priority,
-       s.attempts, s.not_before,
+       s.attempts, s.not_before, signature_expired(s.signer)::boolean AS expired,
        o.scheme, COALESCE(o.media_type, '')::text AS media_type, o.size AS object_size,
        (t.signature_id IS NOT NULL)::boolean AS has_trust, COALESCE(t.project_id::text, '')::text AS trust_project_id,
        COALESCE(t.state, '')::text AS trust_state, COALESCE(t.anchor_ids, '{}')::bigint[] AS trust_anchor_ids,

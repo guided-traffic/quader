@@ -1178,6 +1178,18 @@ func (q *Queries) SignatureObjectHolders(ctx context.Context, sha256 []byte) ([]
 	return items, nil
 }
 
+const signatureProjectAnchorCount = `-- name: SignatureProjectAnchorCount :one
+SELECT count(*) FROM signature_anchors WHERE scope = 'project' AND project_id = $1::text::uuid
+`
+
+// The trust anchors a project holds, switched off or on (R-SIG-019).
+func (q *Queries) SignatureProjectAnchorCount(ctx context.Context, projectID string) (int64, error) {
+	row := q.db.QueryRow(ctx, signatureProjectAnchorCount, projectID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const signaturePublicProvenance = `-- name: SignaturePublicProvenance :many
 SELECT a.location::text AS path, COALESCE(s.predicate_type, '')::text AS predicate_type, (s.state = 'invalid')::boolean AS held,
        COALESCE(s.signer ->> 'oidcIssuer', '')::text AS issuer, COALESCE(s.signer ->> 'identity', '')::text AS identity, s.key_ids
@@ -2127,7 +2139,7 @@ SELECT s.id, s.object_sha256, s.part, s.subject_sha256, COALESCE(s.subject_name,
        COALESCE(s.predicate_type, '')::text AS predicate_type, s.content_sha256, COALESCE(s.content_locator, '')::text AS content_locator,
        s.state, COALESCE(s.reason, '')::text AS reason, s.signer, s.key_ids, s.signed_digest, COALESCE(s.digest_alg, '')::text AS digest_alg,
        s.claimed_at, s.proven_at, COALESCE(s.time_proof, '')::text AS time_proof, s.received_at, s.checked_at, s.due, s.priority,
-       s.attempts, s.not_before,
+       s.attempts, s.not_before, signature_expired(s.signer)::boolean AS expired,
        o.scheme, COALESCE(o.media_type, '')::text AS media_type, o.size AS object_size,
        (t.signature_id IS NOT NULL)::boolean AS has_trust, COALESCE(t.project_id::text, '')::text AS trust_project_id,
        COALESCE(t.state, '')::text AS trust_state, COALESCE(t.anchor_ids, '{}')::bigint[] AS trust_anchor_ids,
@@ -2188,6 +2200,7 @@ type SignatureViewsRow struct {
 	Priority           int16
 	Attempts           int32
 	NotBefore          pgtype.Timestamptz
+	Expired            bool
 	Scheme             string
 	MediaType          string
 	ObjectSize         int64
@@ -2209,7 +2222,8 @@ type SignatureViewsRow struct {
 }
 
 // The signatures of the subjects (or npm's subject names) attached in the repositories asked, with their object's scheme, media type
-// and size, and their trust row in the scope: the project's row when one exists, else the installation's; with the current epoch; and
+// and size, and their trust row in the scope: the project's row when one exists, else the installation's; with the current epoch; whether
+// the signature is past the end date its signer set (Q-SIG-28240); and
 // for a signature Quader made itself the identity that made it (R-SIG-055), and for its receipt attestation the bundle the API decodes
 // (about 2.5 KiB, read for that signature alone) and where the job serves it (signing_attestations, 00105).
 func (q *Queries) SignatureViews(ctx context.Context, arg SignatureViewsParams) ([]SignatureViewsRow, error) {
@@ -2251,6 +2265,7 @@ func (q *Queries) SignatureViews(ctx context.Context, arg SignatureViewsParams) 
 			&i.Priority,
 			&i.Attempts,
 			&i.NotBefore,
+			&i.Expired,
 			&i.Scheme,
 			&i.MediaType,
 			&i.ObjectSize,

@@ -138,6 +138,19 @@ func (p npmSigningPort) Keys(ctx context.Context) ([]rows.RegistryKey, error) {
 	return out, nil
 }
 
+// Served implements [npmdata.RegistrySigning]: signing.NPMServed over the snapshot, the rule the documents' statements read by.
+func (p npmSigningPort) Served(ctx context.Context) ([]int64, error) {
+	sg := part[signingArea](p.a.parts)
+	if sg.snapshot == nil {
+		return []int64{}, nil
+	}
+	ids, err := sg.snapshot.Identities(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return signing.NPMServed(ids), nil
+}
+
 // Published implements [npmdata.RegistrySigning]: the work of a publish at priority 0, written while signing is on and an identity is
 // current (Q-SIG-158); otherwise discovery signs the version later.
 func (p npmSigningPort) Published(ctx context.Context, tx meta.Tx, itemID int64) error {

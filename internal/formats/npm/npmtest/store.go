@@ -12,6 +12,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -71,6 +72,9 @@ type Store struct {
 	Describes []string
 	// Keys are the keys of a local repository RegistryKeys answers (signatures.md R-SIG-050); nil answers none.
 	Keys []rows.RegistryKey
+	// Served are the identities a document's statement reads signatures of, and Snapshot what ServedIdentities answers of the replica's
+	// snapshot of them (signatures.md R-SIG-050); a nil Snapshot answers Served, as a snapshot that has caught up does.
+	Served, Snapshot []int64
 	// signatures are the dist.signatures of a version a test set (SetSignatures), by repo/name/version.
 	signatures map[string][]byte
 
@@ -324,6 +328,7 @@ func (s *Store) LocalDocument(_ context.Context, repo int64, name string) (rows.
 	}
 	out := rows.LocalPackage{
 		PackageID: p.id, RevSeq: s.rev(p), CreatedAt: p.createdAt, ModifiedAt: p.modifiedAt, Tags: copyTags(p.tags),
+		Served: slices.Clone(s.Served),
 	}
 	for _, v := range p.versions {
 		if _, gone := s.tombstones[key(repo, name, v.version)]; gone {
@@ -502,6 +507,16 @@ func (s *Store) RegistryKeys(context.Context) ([]rows.RegistryKey, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]rows.RegistryKey{}, s.Keys...), nil
+}
+
+// ServedIdentities answers Snapshot, Served when unset (signatures.md R-SIG-050).
+func (s *Store) ServedIdentities(context.Context) ([]int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.Snapshot != nil {
+		return slices.Clone(s.Snapshot), nil
+	}
+	return slices.Clone(s.Served), nil
 }
 
 // Repositories answers the repository member of the stored manifests of published versions (signatures.md R-SIG-084).

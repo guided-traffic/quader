@@ -2,7 +2,7 @@
 <div class="sig-report fact-groups">
   <p class="sig-state" data-testid="signature-state">
     @if (r.state === 'verified_public' || r.state === 'verified_internal' || r.state === 'untrusted' || r.state === 'invalid') {
-      <quader-signature-badge [state]="r.state" [stale]="r.stale" [sentence]="true" />&ngsp;
+      <quader-signature-badge [state]="r.state" [stale]="r.stale" [expired]="expired()" [sentence]="true" />&ngsp;
     } @else {
       <strong>{{ stateWord() }}.</strong>&ngsp;
     }
@@ -104,7 +104,7 @@
           <!-- A registry's signature: what its check found, in the words of the file's fact (Q-UI-2590). -->
           &ngsp;<span [class]="m.tone" data-testid="signature-registry-entry"><span class="material-icons" aria-hidden="true">{{ m.icon }}</span>{{ m.word }}</span>
         } @else if (badgeOf(e); as b) {
-          &ngsp;<quader-signature-badge [state]="b" [stale]="e.trust?.stale ?? false" />
+          &ngsp;<quader-signature-badge [state]="b" [stale]="e.trust?.stale ?? false" [expired]="e.trust?.state === 'expired'" />
         }
       </p>
       @if (e.trust?.block; as block) {
@@ -166,6 +166,11 @@
         <dd>
           <time [attr.datetime]="time(e)">{{ time(e) | time }}</time>&ngsp;<span class="muted">· {{ proof(e) }}</span>
         </dd>
+        @if (e.expiry; as end) {
+          <!-- The end date the signer signed (R-SIG-007), not the certificate's: past it the signature has expired. -->
+          <dt i18n="@@sig.fact.expiry">Valid until</dt>
+          <dd data-testid="signature-expiry"><time [attr.datetime]="end">{{ end | time }}</time>&ngsp;<span class="muted" i18n="@@sig.fact.expiry-by">· set by the signer</span></dd>
+        }
         @if (certificate(e); as cert) {
           <dt i18n="@@sig.fact.certificate">Certificate</dt>
           <dd>{{ cert }}</dd>

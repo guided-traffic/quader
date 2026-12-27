@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -118,7 +119,7 @@ func anchorScopeRank(scope string) int {
 
 // CreateAnchor validates and stores an anchor of scope installation or project (R-SIG-015, R-SIG-019): a refused member is Invalid
 // (validation_failed) with the member's pointer and a field code of R-API-009 or secret_material; a taken key Conflict (anchor_exists); a
-// project anchor while the switch is off Forbidden (project_anchors_disabled). It records signature.anchor.created, raises the anchor
+// project's anchor beyond maxProjectAnchors Conflict (anchor_limit_reached); a project anchor while the switch is off Forbidden (project_anchors_disabled). It records signature.anchor.created, raises the anchor
 // epoch and wakes the trust job.
 func (s *Store) CreateAnchor(ctx context.Context, actor audit.Actor, in signatures.AnchorInput) (signatures.AnchorRecord, error) {
 	var fe fieldErrors
@@ -158,6 +159,9 @@ func (s *Store) CreateAnchor(ctx context.Context, actor audit.Actor, in signatur
 				return err
 			}
 		}
+		if err := asField(agreesWithPublicRoot(ctx, qs, in.Kind, material)); err != nil {
+			return err
+		}
 		ids, err := qs.SignatureAnchorInsert(ctx, q.SignatureAnchorInsertParams{
 			Scope: in.Scope, ProjectID: project, Key: in.Key, Title: in.Title, Kind: in.Kind, Material: material, Enabled: enabled,
 			Note: in.Note, Actor: principalOf(actor),
@@ -167,6 +171,11 @@ func (s *Store) CreateAnchor(ctx context.Context, actor audit.Actor, in signatur
 		}
 		if len(ids) == 0 {
 			return errs.E(errs.Conflict, errs.CodeAnchorExists, "An anchor with this key exists in the scope.")
+		}
+		if in.Scope == anchors.ScopeProject {
+			if err := projectAnchorsFit(ctx, qs, project); err != nil {
+				return err
+			}
 		}
 		if out, err = s.anchorRecord(ctx, qs, ids[0]); err != nil {
 			return err
@@ -208,6 +217,20 @@ func projectAnchorsOn(ctx context.Context, qs *q.Queries) error {
 	return nil
 }
 
+// projectAnchorsFit answers Conflict (anchor_limit_reached) when the project holds more than maxProjectAnchors with the one just stored
+// (R-SIG-019, Q-SIG-28260). The settings row projectAnchorsOn locked makes two concurrent writes count one after the other.
+func projectAnchorsFit(ctx context.Context, qs *q.Queries, project string) error {
+	n, err := qs.SignatureProjectAnchorCount(ctx, project)
+	if err != nil {
+		return err
+	}
+	if n > maxProjectAnchors {
+		return errs.E(errs.Conflict, errs.CodeAnchorLimitReached,
+			fmt.Sprintf("The project holds %d trust anchors, the most a project holds; remove one first.", maxProjectAnchors))
+	}
+	return nil
+}
+
 // UpdateAnchor changes an anchor under its version (0: no check) (R-SIG-016, R-SIG-034): a shipped anchor takes only Enabled, an anchor
 // of the Helm values nothing (Conflict anchor_managed); a project anchor while the switch is off is Forbidden. It records
 // signature.anchor.updated, journaled when the change narrows (switched off, or material whose fingerprints are not all kept,
@@ -228,6 +251,11 @@ func (s *Store) UpdateAnchor(ctx context.Context, actor audit.Actor, id int64, p
 		next, err := s.patched(cur, p)
 		if err != nil {
 			return err
+		}
+		if p.Material != nil {
+			if err := asField(agreesWithPublicRoot(ctx, qs, cur.Kind, next.Material)); err != nil {
+				return err
+			}
 		}
 		if next.Title == cur.Title && next.Note == cur.Note && next.Enabled == cur.Enabled && string(next.Material) == string(cur.Material) {
 			out, err = s.anchorRecord(ctx, qs, id)

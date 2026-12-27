@@ -165,11 +165,20 @@ func (f *Format) serveRendering(ctx context.Context, rq *formats.Request, w http
 	}
 	repo := rq.RepoRef()
 	links := rq.Host.Links(rq)
-	settings := fmt.Sprintf("%d/%t", rq.Repo.Version, rep.cfg.AbbreviatedTime)
-	inputs := func(rev int64) document.Inputs {
+	// The identities whose registry signatures the document carries are part of the key and of the validator beside the revision: the job
+	// raises the revision only after their set changed (signatures.md R-SIG-048, Q-SIG-28270). The replica's snapshot names them before the
+	// rows are read; the rows name the ones their own statement read.
+	served, err := st.ServedIdentities(ctx)
+	if err != nil {
+		return err
+	}
+	settings := func(served []int64) string {
+		return fmt.Sprintf("%d/%t/signed-by=%v", rq.Repo.Version, rep.cfg.AbbreviatedTime, served)
+	}
+	inputs := func(rev int64, served []int64) document.Inputs {
 		return document.Inputs{
 			Repo: repo.ID, Package: int64(row.Ref.ID), Rev: rev, Variant: rd.variant, BaseURL: links.Base(),
-			Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint, Settings: settings,
+			Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint, Settings: settings(served),
 		}
 	}
 	// The rows are filtered by the endpoint's rules (R-NPM-048); a tag names the version of the filtered document.
@@ -186,7 +195,7 @@ func (f *Format) serveRendering(ctx context.Context, rq *formats.Request, w http
 		h.Set("Cache-Control", cacheControl)
 	}
 
-	etag := inputs(int64(row.Ref.RevSeq)).ETag()
+	etag := inputs(int64(row.Ref.RevSeq), served).ETag()
 	if document.IfNoneMatch(rq.Header.Get("If-None-Match"), etag) {
 		// A validator of this revision: the rows are the ones the client holds. No
 		// rendering and no read of the rows; If-Modified-Since is not consulted
@@ -200,7 +209,7 @@ func (f *Format) serveRendering(ctx context.Context, rq *formats.Request, w http
 	key := formats.RenditionKey{
 		Repo: repo, Package: n.String(), RevSeq: row.Ref.RevSeq, Variant: rd.variant, Encoding: encodingOf(gzip),
 		BaseURL: links.Base(), Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint,
-		Settings: settings, RenderVersion: document.RenderVersion,
+		Settings: settings(served), RenderVersion: document.RenderVersion,
 	}
 	entry, hit := rq.Host.Renditions().Get(key)
 	if !hit && gzip {
@@ -229,8 +238,8 @@ func (f *Format) serveRendering(ctx context.Context, rq *formats.Request, w http
 		// <<< WP2.9 exposure
 		// The rows carry the revision they were read at, which may be newer than the
 		// lookup above when a write raced it: the rendering is keyed and validated by
-		// the revision of its own rows.
-		key.RevSeq, etag = formats.RevSeq(p.RevSeq), inputs(p.RevSeq).ETag()
+		// the revision and the identities of its own rows.
+		key.RevSeq, key.Settings, etag = formats.RevSeq(p.RevSeq), settings(p.Served), inputs(p.RevSeq, p.Served).ETag()
 		opts := f.optionsOf(rq, rep, n, links, &p)
 		opts.OmitReadme = !wiki
 		if opts.Provenance, err = provenanceOf(ctx, rq.Host, repo, n, &p); err != nil {
