@@ -21707,10 +21707,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-125 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+126 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 125 questions</summary>
+<summary>Q-HF: 126 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21839,6 +21839,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-2440](spec/formats/huggingface.md#q-hf-2440--a-listing-the-cache-dropped-during-a-transfer-is-read-again-from-the-stored-pages) | A listing the cache dropped during a transfer is read again from the stored pages | Decided by the development agent on 2026-12-25 | (a) The fill inspection reads the listing again from the pages the remote stores | — |
 | [Q-HF-3640](spec/formats/huggingface.md#q-hf-3640--a-front-matter-is-read-up-to-512-kib-and-100000-nodes) | A front matter is read up to 512 KiB and 100,000 nodes | Decided by the development agent on 2026-12-25 | (a) 512 KiB and 100,000 nodes for every card, the tree charged to the memory guard before it is built | — |
 | [Q-HF-7510](spec/formats/huggingface.md#q-hf-7510--a-former-name-is-answered-with-a-redirect-to-the-current-one) | A former name is answered with a redirect to the current one | Decided by the development agent on 2026-12-26 | (a) `307` to the same route under the current name; the remote stores the name alone under the former one | — |
+| [Q-HF-15490](spec/formats/huggingface.md#q-hf-15490--a-name-the-remote-learned-its-upstream-deleted-protects-no-commit) | A name the remote learned its upstream deleted protects no commit | Decided by the development agent on 2026-12-28 (GAP-71b) | (a) The newest statement about a name counts: refs confirmed after the name's own model info do not list it, or the upstream answered that the revision exists no longer while another document of the model was confirmed after that | — |
 
 </details>
 

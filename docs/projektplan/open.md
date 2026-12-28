@@ -1210,7 +1210,8 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    landed on
    2026-12-14: a cleanup rule never removes the
    commit a branch, a tag or a named revision of a Hugging Face remote's stored documents names, `main` included, read as the model's page
-   reads them (`formats.ProtectedRef`, R-HF-004, Q-HF-82, Q-HF-83, ADR-499); a deleted tag a client resolved keeps its last commit (H-3554).
+   reads them (`formats.ProtectedRef`, R-HF-004, Q-HF-82, Q-HF-83, ADR-499); a deleted tag a client resolved kept its last commit
+   (H-3554, closed by GAP-71b with chain 59).
    FC-26 landed on 2026-12-14: a Terraform provider's zip is a route of its own that declares its clients' digest check, so with
    signed links
    switched on the zip may go by a link of the object store while `SHA256SUMS` and its signatures always stream through Quader's check

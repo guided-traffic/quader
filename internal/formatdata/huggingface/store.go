@@ -191,9 +191,10 @@ func (s *Store) RefDocuments(ctx context.Context, repoID int64, rqs []rows.RefsQ
 		p.Models, p.Infos, p.Refs = append(p.Models, rq.Model), append(p.Infos, rq.Info), append(p.Refs, rq.Refs)
 		p.Lowers, p.Uppers = append(p.Lowers, rq.Revisions), append(p.Uppers, rq.Revisions+string(utf8.MaxRune))
 	}
-	found := map[string][]q.HuggingFaceStoredDocumentsRow{}
+	found, gone := map[string][]q.HuggingFaceStoredDocumentsRow{}, map[string]time.Time{}
 	err := s.db.InTx(ctx, func(tx meta.Tx) error {
 		clear(found)
+		clear(gone)
 		qs, err := txQueries(tx)
 		if err != nil {
 			return err
@@ -203,6 +204,9 @@ func (s *Store) RefDocuments(ctx context.Context, repoID int64, rqs []rows.RefsQ
 			found[r.Model] = append(found[r.Model], q.HuggingFaceStoredDocumentsRow{
 				Path: r.Path, Variant: r.Variant, ValidatedAt: r.ValidatedAt, BlobSha256: r.BlobSha256, Size: r.Size,
 			})
+			if r.GoneAt.Valid {
+				gone[r.Path] = r.GoneAt.Time
+			}
 		}
 		return err
 	})
@@ -217,6 +221,9 @@ func (s *Store) RefDocuments(ctx context.Context, repoID int64, rqs []rows.RefsQ
 		docs, err := s.documents(ctx, rq.Info, found[rq.Model], func(path, variant string) bool { return want(rq.Model, path, variant) })
 		if err != nil {
 			return nil, err
+		}
+		for i := range docs {
+			docs[i].GoneAt = gone[docs[i].Path]
 		}
 		out[rq.Model] = docs
 	}

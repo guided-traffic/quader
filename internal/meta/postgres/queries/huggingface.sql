@@ -47,12 +47,14 @@ SELECT e.path::text AS path,
 -- The metadata documents of the given models in the repository repo_id that name their commits (formats/huggingface.md R-HF-004): per
 -- model the model info (infos), the refs (refs) and the model infos at a revision, every path in [lowers, uppers); never the pages of a
 -- listing. A cleanup run's protections of a page of models read them in one statement (storage.md Q-STOR-829), outside a transaction of
--- the engine, as HuggingFaceStoredDocuments lists them, at most max_rows per model.
-SELECT x.model::text AS model, d.path::text AS path, d.variant::text AS variant, d.validated_at, d.blob_sha256, d.size::bigint AS size
+-- the engine, as HuggingFaceStoredDocuments lists them, at most max_rows per model; gone_at is when the upstream answered that a
+-- document it once served exists no longer, null while it does.
+SELECT x.model::text AS model, d.path::text AS path, d.variant::text AS variant, d.validated_at, d.blob_sha256, d.size::bigint AS size,
+       d.upstream_gone_at AS gone_at
   FROM (SELECT unnest(sqlc.arg(models)::text[]) AS model, unnest(sqlc.arg(infos)::text[]) AS info, unnest(sqlc.arg(refs)::text[]) AS refs,
                unnest(sqlc.arg(lowers)::text[]) AS lower, unnest(sqlc.arg(uppers)::text[]) AS upper) x
  CROSS JOIN LATERAL (
-       SELECT e.path, e.variant, e.validated_at, e.blob_sha256, b.size
+       SELECT e.path, e.variant, e.validated_at, e.blob_sha256, b.size, e.upstream_gone_at
          FROM remote_cache_entries e
          JOIN blobs b ON b.sha256 = e.blob_sha256
         WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.kind = 'metadata' AND e.variant = ''

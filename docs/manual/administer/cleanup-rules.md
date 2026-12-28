@@ -35,7 +35,7 @@ keep and why. A rule that deletes asks with these numbers before it is saved.
 ## What always stays
 
 The newest version of every package, a version an npm tag names, the newest version of each Debian suite, and a version someone kept.
-A Hugging Face remote keeps every commit a branch or tag names, and a version withheld since a restore waits for an administrator.
+A Hugging Face remote keeps every commit a branch or tag names, until it learns that the upstream deleted that name, and a version withheld since a restore waits for an administrator.
 On a local repository a deleted version goes to the trash can and is removed for good after its retention (14 days by default).
 On a remote repository a deleted version is fetched again on the next request, unless the upstream no longer has it.
 On a remote OCI or Ollama repository a rule deletes cached tags: a tag's layers go only where no other cached tag of the image or model

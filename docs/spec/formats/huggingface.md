@@ -364,7 +364,9 @@ revision reads the stored model info of `main` (unit `TestR_HF_004_TheDefaultBra
   tags whose commits the rules deliver, as every format's documents list only delivered versions ([delivery.go](../../../internal/formats/delivery.go)).
 - **Cleanup.** A cleanup rule (R-STOR-038) never removes a commit that a branch, a tag or a named revision resolves to in the remote's
   stored documents, `main` included: each name at the commit its newest stored document names (the refs, the model info of the default
-  branch, the model info at a revision), as the model's page shows it (Q-HF-40), with the protection `ref` and the name. The protection
+  branch, the model info at a revision), as the model's page shows it (Q-HF-40), with the protection `ref` and the name. A name the
+  remote learned the upstream deleted protects nothing
+  ([Q-HF-15490](#q-hf-15490--a-name-the-remote-learned-its-upstream-deleted-protects-no-commit)). The protection
   follows what the remote stored, not the Hub
   ([Q-HF-82](#q-hf-82--a-cleanup-rule-keeps-the-commit-each-name-resolves-to-in-the-remotes-stored-documents)); a model info at a commit,
   the ref a commit was stored through (Q-HF-42) and a listing protect nothing. The documents are read without the package's lock
@@ -374,7 +376,7 @@ revision reads the stored model info of `main` (unit `TestR_HF_004_TheDefaultBra
   | Upstream | What the remote stores after it read the name again | Protected by the name |
   |---|---|---|
   | `main` moves from A to B | the model info of `main` names B | B; A only while another name resolves to it |
-  | the tag `v1` of C is deleted; a client had resolved `v1` | the refs without `v1`; `revision/v1` held (Held above) | C, while the remote answers `v1` with it ([H-3554](#h-3554--a-name-the-upstream-deleted-keeps-its-last-commit-from-every-cleanup-rule)) |
+  | the tag `v1` of C is deleted; a client had resolved `v1` | the refs without `v1`, or the upstream's `404` for `revision/v1` and another document of the model confirmed after it; `revision/v1` held (Held above) | nothing; the remote answers `v1` with C while C's files are stored |
   | the tag `v1` of C is deleted; only the refs listed it | the refs without `v1` | nothing: the remote no longer resolves `v1` |
   | the model is deleted | every document held | every commit a stored name resolves to |
   | nothing read again since the move | the old documents | the old commits: the remote still answers with them |
@@ -3185,7 +3187,7 @@ and tags. The core keeps only a model's highest commit by its text (R-STOR-038),
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The names of the stored documents, each at the commit its newest document names, as the model's page shows them (chosen) | A moved name protects the commit the remote learned last; a deleted name protects its commit while the remote answers the name with it (Held) | Exactly the commits the remote answers a name with; one reading of the documents for the page and the rule, no request upstream | A name no client asked for since it moved keeps its old commit; a deleted name held keeps its commit from every rule ([H-3554](#h-3554--a-name-the-upstream-deleted-keeps-its-last-commit-from-every-cleanup-rule)) |
+| (a) The names of the stored documents, each at the commit its newest document names, as the model's page shows them (chosen) | A moved name protects the commit the remote learned last; a deleted name protects its commit while the remote answers the name with it (Held) | Exactly the commits the remote answers a name with; one reading of the documents for the page and the rule, no request upstream | A name no client asked for since it moved keeps its old commit; a deleted name held kept its commit from every rule (until [Q-HF-15490](#q-hf-15490--a-name-the-remote-learned-its-upstream-deleted-protects-no-commit)) |
 | (b) The stored refs alone | — | One document | `huggingface_hub` never reads the refs: `main` of a remote only `hf` reads is protected by nothing |
 | (c) The Hub's refs, read at the run | — | Always the Hub's names | A run that fails while the upstream does, and a held name the remote still answers loses its commit |
 
@@ -4331,6 +4333,33 @@ reads no dataset.
 
 **Choice:** (a). **Applied in the spec:** R-HF-050.
 
+### Q-HF-15490 · A name the remote learned its upstream deleted protects no commit
+
+Status: **Decided by the development agent** on 2026-12-28 (GAP-71b); it stands until the owner objects. **Built:** `dropDeleted` of
+[cleanup.go](../../../internal/formats/huggingface/cleanup.go), `gone_at` of the statement `HuggingFaceRefDocuments`
+([huggingface.sql](../../../internal/meta/postgres/queries/huggingface.sql)). Tests:
+`TestR_HF_004_ANameTheUpstreamDeletedKeepsNoCommit` (unit), the case "a deleted tag" of
+`TestR_HF_004_ACleanupRuleKeepsTheCommitMainNames` (integration).
+
+Context: a branch or tag a client had resolved stayed answered with its last commit after the upstream deleted it (Q-REPO-494), and
+[Q-HF-82](#q-hf-82--a-cleanup-rule-keeps-the-commit-each-name-resolves-to-in-the-remotes-stored-documents) kept that commit from every
+cleanup rule for good. A model whose branches the upstream rotates never freed one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The newest statement about a name counts: refs confirmed after the name's own model info do not list it, or the upstream answered that the revision exists no longer while another document of the model was confirmed after that (chosen) | Both signs are stored already, no request and no migration; the name is still answered while the files stay | A name nobody asks for again, of a model whose refs nobody reads, keeps its commit until one of the two happens |
+| (b) The upstream's `404` alone | One sign | A model that was deleted or closed answers `404` for each name, and a rule would then remove what the repository keeps for exactly that case |
+| (c) Drop a name after a time without a confirmation | Also frees a name nobody asks for | A pinned tag nobody read lately loses its files though the upstream still has it |
+| (d) Ask the upstream at the run | Always current | A run would fail with its upstream (Q-HF-82, option c) |
+
+**Choice:** (a). Never dropped: `main`, since the model info of the default branch goes by that name whatever the upstream calls it; every
+name of a model of which no document was confirmed since the answer. The refs' silence says nothing about a name that begins with `refs/`
+(a pull request) or that may be an abbreviated commit, since the refs list neither. A name the upstream creates again protects from the next
+read on. The model's page goes on showing the name, since the remote goes on answering it.
+
+Not verified: how huggingface.co answers for each kind of deleted name; the tests use this repository's stub, which answers `404`. An
+answer that is neither `404` nor `410` marks nothing, so the commit stays protected. **Applied in the spec:** R-HF-004.
+
 ## What this does not cover
 
 ### H-2930 · An anonymous remote shares the Hub's limit of one address
@@ -4375,14 +4404,6 @@ the remote read a branch again in that window, and the branch now names that com
 remote fetches them from the upstream at the next request, as it fetches every file it does not hold. Live for a Hugging Face remote with a
 rule. What makes it real: a branch moved back to a commit the remote holds, read within the milliseconds of a removal; the files are lost
 only when the upstream no longer serves the commit either.
-
-### H-3554 · A name the upstream deleted keeps its last commit from every cleanup rule
-
-Stage: R-HF-004 ([Q-HF-82](#q-hf-82--a-cleanup-rule-keeps-the-commit-each-name-resolves-to-in-the-remotes-stored-documents)). A branch or tag
-the upstream deleted, which a client had resolved by its model info, stays answered with its last commit (Held, Q-REPO-494), so a rule never
-frees that commit. Live for a Hugging Face remote with a rule. What makes it real: a model whose branches the upstream rotates (a
-`preview` per week) read through the remote; the commits stay until a person deletes their files (R-STOR-018) or the remote's cache is
-emptied.
 
 ### H-3637 · A shard whose files return to many xorbs in turn is refused
 

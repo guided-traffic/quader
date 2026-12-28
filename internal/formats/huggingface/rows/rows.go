@@ -17,7 +17,10 @@ const (
 type Document struct {
 	Path, Variant string
 	ValidatedAt   time.Time
-	Body          []byte
+	// GoneAt is when the upstream first answered that the document it once served exists no longer; zero while it does. Only
+	// RefDocuments reads it.
+	GoneAt time.Time
+	Body   []byte
 }
 
 // LatestQuery names, for a version of a model (its row id), the paths of the model's documents that name its default branch's commit:

@@ -22,8 +22,8 @@ func (tooLargePort) RefDocuments(context.Context, int64, []rows.RefsQuery, func(
 
 // TestR_HF_004_ACleanupRuleKeepsEveryCommitARefNames: a cleanup rule keeps every commit of a remote's model that a branch, a tag or a
 // named revision resolves to in the stored documents, each name at the commit its newest document names (Q-HF-82): main moved by the
-// default branch's model info the remote read after the refs protects its new commit, not its old one; the tag v1, gone from the refs the
-// remote read again, protects its last commit through its held model info; the model info of a commit, another model's documents and a
+// default branch's model info the remote read after the refs protects its new commit, not its old one; the tag v1, which the refs do not
+// list yet, protects its commit through the model info read after them; the model info of a commit, another model's documents and a
 // listing protect nothing. The models of a page are read at once and answer as each alone (formattest.CheckCleanupProtector, storage.md
 // Q-STOR-829). A class without stored refs protects nothing, and a read past its bounds fails instead of protecting nothing (storage.md
 // R-STOR-038). Unit, milliseconds, eight documents of a few hundred bytes.
@@ -36,7 +36,7 @@ func TestR_HF_004_ACleanupRuleKeepsEveryCommitARefNames(t *testing.T) {
 	st := &memStore{docs: []rows.Document{
 		{Path: RefsPath(testModel), ValidatedAt: hour, Body: []byte(refs)},
 		{Path: InfoPath(testModel), ValidatedAt: minute, Body: modelInfoDoc(testModel, newMain)},
-		{Path: RevisionInfoPath(testModel, "v1"), ValidatedAt: hour.Add(-time.Hour), Body: modelInfoDoc(testModel, tag)},
+		{Path: RevisionInfoPath(testModel, "v1"), ValidatedAt: hour.Add(time.Second), Body: modelInfoDoc(testModel, tag)},
 		{Path: RevisionInfoPath(testModel, "exp"), ValidatedAt: minute, Body: modelInfoDoc(testModel, exp)},
 		{Path: RevisionInfoPath(testModel, pinned), ValidatedAt: minute, Body: modelInfoDoc(testModel, pinned)},
 		{Path: ListingPath(testModel, pinned), ValidatedAt: minute, Body: listingDoc(commitFiles(pinned))},
@@ -61,4 +61,75 @@ func TestR_HF_004_ACleanupRuleKeepsEveryCommitARefNames(t *testing.T) {
 	if got, err := New().CleanupProtected(context.Background(), portsOf{tooLargePort{st}}, remote, []string{testModel}); errs.KindOf(err) != errs.TooLarge {
 		t.Errorf("a read past its bounds: %v, %v, want the error", got, err)
 	}
+}
+
+// TestR_HF_004_ANameTheUpstreamDeletedKeepsNoCommit: a branch or a tag protects its last commit from a cleanup rule until the remote
+// learned that the upstream deleted it (Q-HF-15490): the refs, read after the name's own model info, no longer list it, or the upstream
+// answered that the revision exists no longer while another document of the model was confirmed after that. A name of a model of which
+// nothing is confirmed any more, main, a pull request's ref the refs do not list, an abbreviated commit, and a name read again after
+// the deletion keep theirs. Unit, milliseconds, documents of a few hundred bytes.
+func TestR_HF_004_ANameTheUpstreamDeletedKeepsNoCommit(t *testing.T) {
+	c := func(d string) string { return strings.Repeat(d, 40) }
+	main, named := c("1"), c("2")
+	at := func(minutes int) time.Time {
+		return time.Date(2026, 12, 1, 12, minutes, 0, 0, time.UTC)
+	}
+	refs := func(minute int, names ...string) rows.Document {
+		body := `{"branches":[{"name":"main","ref":"refs/heads/main","targetCommit":"` + main + `"}`
+		for _, n := range names {
+			body += `,{"name":"` + n + `","ref":"refs/heads/` + n + `","targetCommit":"` + named + `"}`
+		}
+		return rows.Document{Path: RefsPath(testModel), ValidatedAt: at(minute), Body: []byte(body + `],"tags":[],"converts":[]}`)}
+	}
+	info := func(minute int) rows.Document {
+		return rows.Document{Path: InfoPath(testModel), ValidatedAt: at(minute), Body: modelInfoDoc(testModel, main)}
+	}
+	revision := func(name string, minute int) rows.Document {
+		return rows.Document{Path: RevisionInfoPath(testModel, name), ValidatedAt: at(minute), Body: modelInfoDoc(testModel, named)}
+	}
+	gone := func(d rows.Document, minute int) rows.Document {
+		d.GoneAt = at(minute)
+		return d
+	}
+	broken := refs(9)
+	broken.Body = []byte(`{"branches":`)
+	for _, tc := range []struct {
+		name string
+		docs []rows.Document
+		want string // the name that protects the commit, "" for none
+	}{
+		{"the refs read later do not list it", []rows.Document{revision("v1", 1), refs(2)}, ""},
+		{"the refs read before it do not list it", []rows.Document{revision("v1", 2), refs(1)}, "v1"},
+		{"the refs read later list it", []rows.Document{revision("v1", 1), refs(2, "v1")}, "v1"},
+		{"refs that do not parse say nothing", []rows.Document{revision("v1", 1), broken}, "v1"},
+		{"the upstream answers it no longer, main confirmed since", []rows.Document{gone(revision("v1", 1), 2), info(3)}, ""},
+		{"the same, still in the refs read before", []rows.Document{refs(1, "v1"), gone(revision("v1", 1), 2), info(3)}, ""},
+		{"the same, in the refs read again", []rows.Document{gone(revision("v1", 1), 2), refs(3, "v1")}, "v1"},
+		{"the upstream answers it no longer, nothing confirmed since", []rows.Document{info(1), gone(revision("v1", 1), 2)}, "v1"},
+		{"the upstream answers nothing of the model any longer", []rows.Document{gone(info(1), 3), gone(refs(1, "v1"), 3), gone(revision("v1", 1), 2)}, "v1"},
+		{"a pull request's ref, which the refs do not list", []rows.Document{revision("refs/pr/1", 1), refs(2)}, "refs/pr/1"},
+		{"an abbreviated commit, which the refs do not list", []rows.Document{revision("2222222", 1), refs(2)}, "2222222"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := New().CleanupProtected(context.Background(), portsOf{&memStore{docs: tc.docs}}, formats.RepoRef{ID: 4, Class: formats.Remote}, []string{testModel})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var names []string
+			for _, p := range got[testModel][named] {
+				names = append(names, p.Detail)
+			}
+			if s := strings.Join(names, " "); s != tc.want {
+				t.Errorf("the commit is protected by %q, want %q", s, tc.want)
+			}
+		})
+	}
+	t.Run("main stays protected when refs read later list no main", func(t *testing.T) {
+		other := refs(2)
+		other.Body = []byte(`{"branches":[{"name":"trunk","ref":"refs/heads/trunk","targetCommit":"` + named + `"}],"tags":[],"converts":[]}`)
+		got, err := New().CleanupProtected(context.Background(), portsOf{&memStore{docs: []rows.Document{info(1), other}}}, formats.RepoRef{ID: 4, Class: formats.Remote}, []string{testModel})
+		if err != nil || len(got[testModel][main]) != 1 {
+			t.Errorf("main's commit: %v, %v", got, err)
+		}
+	})
 }

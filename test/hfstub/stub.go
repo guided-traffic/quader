@@ -214,6 +214,22 @@ func (s *Server) MoveBranch(id, branch string) (string, error) {
 	return m.commits[i].SHA, nil
 }
 
+// DeleteTag makes the upstream delete a tag of a model or a dataset, named by its package name: the refs no longer list it and the
+// revision is unknown, as the Hub answers for a deleted name; the commit it named stays.
+func (s *Server) DeleteTag(id, tag string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m := s.models[id]
+	if m == nil {
+		return fmt.Errorf("model %s: %w", id, ErrUnknown)
+	}
+	if _, ok := m.refTags[tag]; !ok {
+		return fmt.Errorf("tag %s of %s: %w", tag, id, ErrUnknown)
+	}
+	delete(m.refTags, tag)
+	return nil
+}
+
 // Commit returns the commit a revision of a model or a dataset, named by its package name, names (a branch, a tag, a convert ref or a
 // SHA), with its files as the stub serves them.
 func (s *Server) Commit(id, rev string) (Commit, error) {

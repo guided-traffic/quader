@@ -235,8 +235,24 @@ func namingDocument(id string, atCommit bool) func(p, variant string) bool {
 // refsFrom are the branches and tags the given documents name, each name once, at the commit its newest document names. A document that does
 // not parse names nothing; the one error is that of a read m finds no room for.
 func refsFrom(m *workmem.Meter, docs []rows.Document) ([]screenRef, error) {
-	byName := map[string]screenRef{}
-	kinds := map[string]string{}
+	byName, kinds, err := namesOf(m, docs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]screenRef, 0, len(byName))
+	for _, r := range byName {
+		if k, ok := kinds[r.name]; ok {
+			r.kind = k
+		}
+		out = append(out, r)
+	}
+	return out, nil
+}
+
+// namesOf reads the names of the given documents as refsFrom says, by name, and beside them the names the stored refs list, each with
+// its kind: none where no refs are stored or they do not parse.
+func namesOf(m *workmem.Meter, docs []rows.Document) (byName map[string]screenRef, listed map[string]string, err error) {
+	byName, listed = map[string]screenRef{}, map[string]string{}
 	put := func(r screenRef) {
 		if old, ok := byName[r.name]; !ok || r.at.After(old.at) {
 			byName[r.name] = r
@@ -251,21 +267,21 @@ func refsFrom(m *workmem.Meter, docs []rows.Document) ([]screenRef, error) {
 				continue
 			}
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			for _, b := range r.Branches {
-				kinds[b.Name] = refBranch
+				listed[b.Name] = refBranch
 				put(screenRef{name: b.Name, kind: refBranch, commit: commitText(b.TargetCommit), at: d.ValidatedAt})
 			}
 			for _, t := range r.Tags {
-				kinds[t.Name] = refTag
+				listed[t.Name] = refTag
 				put(screenRef{name: t.Name, kind: refTag, commit: commitText(t.TargetCommit), at: d.ValidatedAt})
 			}
 			// A convert ref is a branch of the Hub's converter, named as a client asks for it (refs/convert/parquet, Q-HF-142); the
 			// screens name its commit by the convert (R-HF-049).
 			for _, c := range r.Converts {
 				name := convertRefName(c)
-				kinds[name] = refBranch
+				listed[name] = refBranch
 				put(screenRef{name: name, kind: refBranch, commit: commitText(c.TargetCommit), at: d.ValidatedAt})
 			}
 		case kindModelInfo, kindRevisionInfo:
@@ -283,14 +299,7 @@ func refsFrom(m *workmem.Meter, docs []rows.Document) ([]screenRef, error) {
 			put(screenRef{name: name, kind: kind, commit: commit, at: d.ValidatedAt})
 		}
 	}
-	out := make([]screenRef, 0, len(byName))
-	for _, r := range byName {
-		if k, ok := kinds[r.name]; ok {
-			r.kind = k
-		}
-		out = append(out, r)
-	}
-	return out, nil
+	return byName, listed, nil
 }
 
 // convertRefName is the name of a convert of the refs as a client asks for it: its ref, refs/convert/{name} where the upstream wrote none.
