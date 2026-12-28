@@ -1923,7 +1923,7 @@ owner, 2026-12-15: "(a) Inhalt gehört dem Autor").
 
 ### H-3306 · Quader renders no template of a chart it serves
 
-Component: the local and remote classes. Subject: the cluster a chart is installed into. Live for every chart once HELM-2 lands. Helm
+Component: the local and remote classes. Subject: the cluster a chart is installed into. Live for every chart. Helm
 renders the templates and applies them with the installing user's rights; Quader scans the archive for malware (R-MAL-013) and reads no
 manifest it would create. What makes it real: a malicious chart that the scanner's signatures do not know.
 

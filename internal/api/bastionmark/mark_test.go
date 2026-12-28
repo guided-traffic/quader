@@ -541,7 +541,7 @@ func TestR_BAS_013_SubjectHeader(t *testing.T) {
 // TestR_BAS_013_AHandlers401LeavesAnAcceptedTokenStanding: a handler's 401 to a token the authentication stage accepted is a
 // statement about the request (a login route that wants another form of it), not about the token, so the marking names the token as on
 // every other status. A 401 to no accepted token stays invalid: the stage refused the credential, there was none, or it is a session,
-// which a Bastion cannot use (R-BAS-013, Q-BAS-604, H-442).
+// which a Bastion cannot use (R-BAS-013, Q-BAS-604).
 func TestR_BAS_013_AHandlers401LeavesAnAcceptedTokenStanding(t *testing.T) {
 	for _, challenge := range []string{`Bearer realm="quader"`, `Bearer realm="quader", error="invalid_token"`, `Basic realm="quader"`, ""} {
 		for cred, want := range map[string]string{

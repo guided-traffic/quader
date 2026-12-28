@@ -104,17 +104,8 @@ marked, at most 256 exports and 256 imports, the rest counted. The module's laye
 
 ## What this does not cover
 
-### H-2118 · A chart's README is shown while a gate would refuse its package
-
-The README of a Helm chart is wiki content (R-AUTHZ-034), decided by the wiki's read and not by the checks of a download of the chart's
-package, which the configuration and the values are held by. A chart whose package the malware gate, a vulnerability block, the delivery
-rules or the signature gate refuses still shows its README to a caller who may read the wiki. Live since R-OCI-042; real for a chart
-blocked by a remote's rules or by a finding, whose README text a reader of the repository sees while Helm's pull is refused. The text is
-rendered and sanitized as every README is, so what it shows is the author's text, not executable content.
-
-*Kept on 2026-12-02 by the development agent (decision #17):* delivery rules and gates decide what is delivered, not what is read about
-(Q-CUR-267 of [remote-curation.md](../spec/remote-curation.md)). Whoever decides on the package needs its README, which is sanitized text
-and no artifact a client gets; the wiki's read still holds.
+- [H-2118](../spec/formats/oci.md#h-2118--a-charts-readme-is-shown-while-a-gate-would-refuse-its-package): a chart's README is shown while a
+  gate would refuse its package.
 
 ### H-2119 · A writer whom the registry lets read past the signature gate sees the configuration held
 

@@ -978,7 +978,7 @@ recognized Bastion request; no format code is involved, because the dispatcher k
 
   | Answer with the subject `invalid` | What it says of the credential |
   |---|---|
-  | `401`; on the link route the `404` (R-BAS-139) | rejected; without a credential, asked to sign in (H-442) |
+  | `401`; on the link route the `404` (R-BAS-139) | rejected; without a credential, asked to sign in |
   | any other status, such as a throttled address's `429` and an outage's `503` | nothing: it was not checked |
 
 - Details the table leaves open ([Q-BAS-71](#q-bas-71--the-mark-stage-is-an-edge-package-and-learns-the-caller-from-the-authentication-stage)):
@@ -7519,7 +7519,7 @@ flowchart LR
 `BastionCatalogueRepositoryFacts` of [bastion_catalogue.sql](../../internal/meta/postgres/queries/bastion_catalogue.sql). *Not built:* the
 feed entry of the kind `catalogue` (R-BAS-101): a Bastion learns of a change at its poll or at the round it runs after the builder's
 debounce (R-BAS-112, [Q-BAS-378](#q-bas-378--no-feed-entry-of-the-kind-catalogue-the-follow-up-round-after-the-builders-debounce-carries-a-change); [Q-BAS-369](#q-bas-369--the-builder-writes-no-feed-entry-yet-a-bastion-learns-a-change-at-its-poll),
-[H-2314](../security/bastion.md#h-2314--a-narrowing-reaches-a-bastions-pages-only-at-its-next-poll-after-the-run)). *Built on 2026-11-27
+[H-2314](../security/bastion.md#h-2314--a-narrowing-the-builder-renders-late-reaches-a-bastions-pages-at-the-next-poll)). *Built on 2026-11-27
 (W35-P9f):* the run at a start (`Builder.Drift`, the trigger's `drift`); the change area `bastion_configuration` among the triggers.
 *Built on 2026-11-27 (batch I):* the signal `bastion_base_url` of a contact among the triggers (Q-BAS-499). *Built on 2026-11-29:* the
 checks beside the fingerprint (`Facts.Checks`, the column `checks` of both statements); a unit's kept fingerprint is the two digests in
@@ -18679,9 +18679,9 @@ Q-LIM-302, [security/usage-and-limits.md](../security/usage-and-limits.md#a-bast
 ### Q-BAS-560 · The anonymous caller's 401 is learned by one check, and the Bastion answers the challenge from then on
 
 Status: **Decided by the development agent under the Bastion principles and the owner's D11** (internal processes must not fail: a rollout
-behind one NAT must not reach the miss limit through Quader's own overhead). It closes H-1420 and narrows H-442 and H-1242.
+behind one NAT must not reach the miss limit through Quader's own overhead). It closes H-1420 and narrows H-1242.
 
-Context: every `401` is marked `invalid` (H-442), so the Bastion kept nothing of the main installation's challenge to an anonymous caller
+Context: every `401` is marked `invalid`, so the Bastion kept nothing of the main installation's challenge to an anonymous caller
 and, while the main installation admits anonymous reads, forwarded Docker's first `HEAD` of a tag without a credential on every pull
 (H-1420). The plan also named keeping the token probe's `204 read-with-body` like a `403` or `404`; that probe is gone since interface
 version 8 (R-BAS-095), and the token request it preceded is forwarded once and kept nowhere, since each answer is a new token.
@@ -18709,7 +18709,7 @@ Tests (unit, `internal/bastion/engine`, milliseconds each, payloads of bytes):
 `TestR_BAS_085_AWarmDockerPullCostsTheTokenAndTheFirstReadOfItsRegistryToken` (3 requests before, 2 now),
 `TestR_BAS_022_TheAnonymousChallengeIsTheBastionsAfterTheFirst` and
 `TestR_BAS_022_AnAnonymousRefusalOfOnePathRefusesNoOtherOfARepositoryItReads`, which fails against option (b). **Applied in the spec:**
-R-BAS-019, R-BAS-022, H-442, H-1242; H-1420 closed; code: `learnShape` and `anonymousRefusal` in
+R-BAS-019, R-BAS-022, H-1242; H-1420 closed; code: `learnShape` and `anonymousRefusal` in
 [background.go](../../internal/bastion/engine/background.go), `errShapeNone` in [respond.go](../../internal/bastion/engine/respond.go),
 whose `401` now says "A credential that may read this repository is needed." instead of "anonymous access is off".
 
@@ -19551,7 +19551,7 @@ behind it whose token the Bastion had not seen got `429`.
 | Option | For | Against |
 |---|---|---|
 | (a) No: the subject names the accepted caller, the status is the verdict (chosen) | What the link route does (R-BAS-139); nothing changes on the wire | `invalid` means rejected only together with the status |
-| (b) No header when nothing was decided | The header states only what is known | A `401` without a credential stays `invalid` (H-442), so a reader needs the status anyway; an interface version for nothing anyone observes |
+| (b) No header when nothing was decided | The header states only what is known | A `401` without a credential stays `invalid`, so a reader needs the status anyway; an interface version for nothing anyone observes |
 | (c) A third value for "not decided" | Explicit | As (b), and an older Bastion refuses the marking |
 | (d) `invalid` instead of `anonymous` before the token service's verdict | The routes agree | More of what no reader acts on |
 
@@ -19573,7 +19573,7 @@ Measured once with real clients, a main installation and one Bastion replica as 
 
 What this left, first uses of one rejected token at the same time that each counted, is closed by [Q-BAS-600](#q-bas-600--one-rejected-credential-is-one-failed-authentication-per-answer-period).
 
-**Applied in the spec:** R-BAS-013, R-BAS-036, R-BAS-051, H-442; notes at Q-BAS-71 and Q-BAS-187; code: `ServeHTTP` in
+**Applied in the spec:** R-BAS-013, R-BAS-036, R-BAS-051; notes at Q-BAS-71 and Q-BAS-187; code: `ServeHTTP` in
 [request.go](../../internal/bastion/engine/request.go), `stepKeptInvalid` in [readflow.go](../../internal/bastion/engine/readflow.go).
 
 ### Q-BAS-600 · One rejected credential is one failed authentication per answer period
@@ -19754,7 +19754,7 @@ authentication. No other read route of a format answers `401` to an accepted tok
 
 **Choice:** (a). A handler's `401` to a caller the authentication stage accepted is a statement about the request, and the Bastion acts on
 the marking for a whole period. The line that stated `invalid` on every `401` was written for the anonymous caller who is asked to sign in,
-and stays for that one (H-442). It takes nothing from the timeout: a token that was accepted is no guess. A request carries one credential
+and stays for that one. It takes nothing from the timeout: a token that was accepted is no guess. A request carries one credential
 at most, so an accepted token's marking is never about another one.
 
 Measured once with a real Conan client, a main installation and one Bastion replica as processes (2026-12-24) [V]:
@@ -19767,7 +19767,7 @@ Measured once with a real Conan client, a main installation and one Bastion repl
 | The download again, the client's cache emptied | refused, the client asks for a login | downloaded |
 | 25 such requests to the login route, then another token the Bastion had not seen | not run | 25 forwarded, no timeout, `200` |
 
-**Applied in the spec:** R-BAS-013, R-BAS-052, H-442, [formats/conan.md](formats/conan.md) R-CONAN-008; a note at Q-BAS-71; code:
+**Applied in the spec:** R-BAS-013, R-BAS-052, [formats/conan.md](formats/conan.md) R-CONAN-008; a note at Q-BAS-71; code:
 `state.marking` in [mark.go](../../internal/api/bastionmark/mark.go); the Bastion's code is unchanged. Tests:
 [mark_test.go](../../internal/api/bastionmark/mark_test.go), [login_mark_test.go](../../internal/api/bastionmark/login_mark_test.go),
 [rejected_test.go](../../internal/bastion/engine/rejected_test.go), unit.
@@ -20459,15 +20459,14 @@ stack, a CNI that does not enforce the policy, or `networkPolicy.enabled: false`
 
 Stage: R-BAS-038 (stage 1, HAProxy Ingress). Subject: the callers behind one address, and the coarse protection of the Bastion.
 
-Dormant until a Bastion is installed with `edgeLimit.enabled`; then live on every one. HAProxy Ingress keys its limit on the source
-address of the TCP connection it accepts. Behind a load balancer that does not pass the client address on (no proxy protocol, no
-preserved source address), every caller shares the budget of the balancer's address: the limit then refuses everyone together or
-nobody. Callers behind one NAT share a budget as well. The limit has no burst allowance: a client whose rate is above
-`edgeLimit.requestsPerSecond` streams a second is refused while it stays above. Each controller replica keeps its own count, so where
-the controller's Service spreads an address's connections over N replicas, the address gets about N times each figure (measured on the
-dev edge's two replicas, 2026-12-04). What makes it real: an edge that terminates
-connections behind a balancer without the real address, which the chart cannot detect (NOTES.txt says so); the Bastion's own stage 2
-reads the forwarded address through `server.trusted_proxies` and is not affected. `edgeLimit.enabled: false` closes it.
+Live on every Bastion with the chart's default `edgeLimit.enabled: true`. HAProxy Ingress keys its limit on the source address of the TCP
+connection it accepts. Behind a load balancer that does not pass the client address on (no proxy protocol, no preserved source address),
+every caller shares the budget of the balancer's address: the limit then refuses everyone together or nobody. Callers behind one NAT share a
+budget as well. The limit has no burst allowance: a client whose rate is above `edgeLimit.requestsPerSecond` streams a second is refused
+while it stays above. Each controller replica keeps its own count, so where the controller's Service spreads an address's connections over N
+replicas, the address gets about N times each figure (measured on the dev edge's two replicas, 2026-12-04). What makes it real: an edge that
+terminates connections behind a balancer without the real address, which the chart cannot detect (NOTES.txt says so); the Bastion's own
+stage 2 reads the forwarded address through `server.trusted_proxies` and is not affected. `edgeLimit.enabled: false` closes it.
 
 ### H-434 · A controller that ignores the annotations turns the edge limit and routing off silently
 
@@ -20552,23 +20551,6 @@ documents; and a refused `WikiReadable`, path of `PathsAllowed` or row of the re
 fixture's cases do not reach, and a route that finds an optional file of its own package missing and answers `404` for state of that
 package the lookups do not see (a version withheld in the format's own rows).
 
-### H-442 · A `401` states the subject as `invalid` whether the credential was rejected or none was sent
-
-Stage: R-BAS-013, `Quader-Bastion-Subject` on a `401`. Subject: the Bastion's picture of its callers.
-
-Live on every `401` to no accepted token. The header cannot tell a rejected credential from an anonymous caller who must
-sign in (a repository that requires authentication, anonymous access off): both are `invalid`, because there is no credential the
-Bastion could use either way. A token the main installation accepted is not among them: since 2026-12-24 it stands on a handler's `401`
-([Q-BAS-604](#q-bas-604--a-handlers-401-to-an-accepted-token-states-the-token)). The authentication stage's `429` and `503` state `invalid` as well, although no credential was checked
-(R-BAS-013); the Bastion takes only a `401` for a rejection. A Bastion that counted `invalid` subjects as failed authentications would
-count the anonymous callers; the failed-authentication timeout of R-BAS-036 counts credentials the main installation rejected, which the Bastion
-knows from the request it sent (a credential present) and not from this header. What makes it real: a change of the Bastion that
-reads the header for that count. An anonymous registry
-token's `401` that says `insufficient_scope` is `anonymous` (R-BAS-052). Narrowed on 2026-12-03
-([Q-BAS-560](#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)): the read
-flow tells the anonymous caller's `401` by the request it sent, which carried no credential, and learns the anonymous shape by a check, so
-nothing of it rests on this header any more.
-
 ### H-446 · The connection to the main installation is not under the egress address policy
 
 Stage: R-BAS-044, `bastion.main.url`. Subject: where the Bastion token and the callers' credentials are sent.
@@ -20627,14 +20609,14 @@ size of `max_object_bytes` while artifacts of that size are common.
 Stage: R-BAS-022's answer to `Range` and `If-Range` from the cache, and R-BAS-032. Subject: the integrity of the bytes of a ranged
 download.
 
-Dormant: the engine does not use `Cache.OpenRange`. It answers a range through the verifying read of the whole object (Q-BAS-82, H-449), so a
-ranged download is verified. The gap is live for any consumer that calls `OpenRange`. The verifying reader checks the SHA-256
-of a whole object; a range is a part of it and cannot be checked against the digest (the carve-out of R-STOR-013). Whoever can write
-the bucket, or the volume of a replica, and replaces a cached object, makes a ranged reader receive the other bytes, where a whole
-read aborts and deletes the object. The package managers the Bastion serves read whole files. What makes it real: a client that
-resumes a download with `Range` after the object was replaced; the next whole read deletes the object. With a cache key (R-BAS-061) a range
-authenticates every segment it reads and refuses a replaced one, so it never yields bytes the Bastion did not write; it is still not checked
-against the digest, and damage outside its window is not seen.
+Live for the xorb reads of a kept Hugging Face file, which the engine serves through `Cache.OpenRange`
+([xet.go](../../internal/bastion/engine/xet.go)). Every other range is answered through the verifying read of the whole object (Q-BAS-82,
+H-449). The verifying reader checks the SHA-256 of a whole object; a range is a part of it and cannot be checked against the digest (the
+carve-out of R-STOR-013). Whoever can write the bucket, or the volume of a replica, and replaces a cached object, makes a ranged reader
+receive the other bytes, where a whole read aborts and deletes the object. What makes it real: a xorb read after the object was replaced;
+the next whole read deletes the object. With a cache key (R-BAS-061) a range authenticates every segment it reads and refuses a replaced
+one, so it never yields bytes the Bastion did not write; it is still not checked against the digest, and damage outside its window is not
+seen.
 
 ### H-452 · The entries of evicted bytes stay until they are read and are not counted in the cache size
 

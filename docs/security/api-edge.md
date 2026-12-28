@@ -179,13 +179,15 @@ nothing, and only each reader's own bounds hold (R-ARCH-028). Several large inde
 its memory limit; it restarts and its jobs run again, and no client request is served there. What makes it real: remotes whose
 upstreams, by size or on purpose, send indexes near their format's bound, mirrored at the same time.
 
-### H-3624 · A secret that is no Quader token relies on the mark of its property
+### H-3624 · A secret under a neutral name is compressed with its answer
 
-Component: `AnswerStage` ([answer_marks.go](../../internal/api/v1/answer_marks.go)). The check of an answer's bytes recognises tokens
-Quader issued only, and those in their own spelling (`qdr_`), not in the one of the Hugging Face routes; whether an answer of the
-management API carries that one was not checked. A secret of another shape in an answer of an operation whose schema does not mark it
-would be compressed. Dormant: the one such secret today, the device login's `device_code`, is marked. What makes it real: a new kind of
-secret in an answer without `x-quader-secret`.
+Component: `AnswerStage` ([answer_marks.go](../../internal/api/v1/answer_marks.go)), which leaves an answer with a secret uncompressed. It
+knows Quader's own tokens by their bytes (`qdr_`; whether an answer of the management API carries one in the spelling of the Hugging Face
+routes was not checked) and every other secret by its property's mark `x-quader-secret`.
+`TestR_AGENT_005_EverySecretOfTheAPIDocumentIsMarked` fails a property whose name or description says that it is a secret and that has no
+mark. What is left is a secret under a neutral name, such as `value`, whose description does not say so either. Dormant: no such property is
+known. What makes it real: a new one ([H-3936](agent.md#h-3936--a-secret-under-a-name-that-says-nothing-in-the-free-content-of-an-answer)
+is the same limit for the assistant).
 
 ### H-111 · The read and write budgets are per class, not per route
 

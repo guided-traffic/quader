@@ -2246,7 +2246,7 @@ project name someone registered upstream. A manual claim of the name (R-REPO-023
 ### H-3253 · Quader builds no source distribution and reads no build script
 
 Component: the local and remote classes. Subject: the client that installs an sdist, whose build backend runs code from the archive.
-Live for every sdist once PY-2 lands. Quader scans the archive for malware (R-MAL-013) and serves it; what `setup.py` or a build backend
+Live for every sdist. Quader scans the archive for malware (R-MAL-013) and serves it; what `setup.py` or a build backend
 does on the client is outside what any index checks. What makes it real: a malicious sdist that the scanner's signatures do not know.
 
 ### H-3261 · The project list of a local repository reads every live file's row

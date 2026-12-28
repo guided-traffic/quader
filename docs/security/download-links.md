@@ -96,20 +96,20 @@ charged in full. What makes it real: a caller that requests links faster than it
 ### H-1277 · A link's bytes are checked by the client alone
 
 Component: the declaration of R-STOR-071 and the clients. Subject: every client of a route that declares `Checks`. Dormant: live once the
-switch is on. Quader does not hold back the last bytes, does not compare the digest, does not mark a changed object `corrupt`
-(R-STOR-013), so a damaged or replaced object is delivered whole and is refused, if at all, by the client. The declarations rest on the
-source of the reference clients read on 2026-11-22 (containerd, `ansible-galaxy`) and on the end-to-end cases of R-STOR-074
+switch is on. Quader does not hold back the last bytes, does not compare the digest, does not mark a changed object `corrupt` (R-STOR-013),
+so a damaged or replaced object is delivered whole and is refused, if at all, by the client. The declarations rest on the source of the
+reference clients read on 2026-11-22 (containerd, `ansible-galaxy`) and on the end-to-end cases of R-STOR-074
 (`Test<Set>_R_STOR_071_ClientsCheckALink`), which overwrite a link's object in the bucket with bytes that unpack to the same files and
 require every client of the leg to refuse it. Run once on 2026-11-22 on a kind cluster: the Docker Engine and Podman refused the altered
 layer, `ansible-galaxy` of ansible-core 2.17 and 2.21 the altered collection. The npm leg's case showed Yarn 4.18.1 installing an altered
-tarball while npm 12, pnpm 12 and Yarn 1 refused it, so npm's tarball route declares nothing and every npm download streams through
-Quader's check
+tarball while npm 12, pnpm 12 and Yarn 1 refused it, so npm's tarball route declares nothing and every npm download streams through Quader's
+check
 ([Q-STOR-354](../spec/storage.md#q-stor-354--yarn-4-installs-a-tarball-whose-object-was-altered-so-npms-tarball-route-declares-nothing)).
-Cargo 1.100.1 refused an altered `.crate` on 2026-12-18 and Composer 2.11.4 an altered archive on 2026-12-19, each in its leg's case.
-CRI-O and the Docker Engine's older pull path were not run. pub's declaration rests on its source alone (the `archive_sha256` of the
-listing, [formats/pub.md](../spec/formats/pub.md)): no pub client has refused an altered archive yet. A client that a user
-configured to skip its check (an option of the client, an old version) gets unchecked bytes. What makes it real: a principal who can
-write the bucket (H-11), or a store that damages an object, together with a client that does not check.
+Each other declaring route has such a case in its leg, and its clients refused the altered file: Terraform's provider archives (2026-12-14),
+Cargo's `.crate` (2026-12-18), Composer's archives (2026-12-19), pub's (2026-12-20) and Hex's tarballs with Mix and rebar3 (2026-12-22).
+CRI-O and the Docker Engine's older pull path were not run. A client that a user configured to skip its check (an option of the client, an
+old version) gets unchecked bytes. What makes it real: a principal who can write the bucket (H-11), or a store that damages an object,
+together with a client that does not check.
 
 ### H-1278 · The object store's log names the signer, not who fetched the link
 

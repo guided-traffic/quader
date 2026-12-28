@@ -504,16 +504,16 @@ Quader's identity in `cosign verify` instead of `cosign verify-attestation` with
 
 ### H-1194 · A gate that accepts any anchor passes what any identity of the public Sigstore signed
 
-Component: the gate with `anchors: []` (R-SIG-061, R-SIG-062, Q-SIG-76) and the shipped anchor `sigstore-public`, whose identity pattern takes
-every issuer and identity (R-SIG-017). Subject: repositories whose gate accepts any anchor. Live where a gate is on; dormant where
-the administrator switched `sigstore-public` off or the repository chose anchors. Anyone can sign keyless with the public Sigstore with an
+Component: the gate with `anchors: []` (R-SIG-061, R-SIG-062, Q-SIG-76) and the shipped anchor `sigstore-public`, whose identity pattern
+takes every issuer and identity (R-SIG-017). Subject: repositories whose gate accepts any anchor. Live where a gate is on; dormant where the
+administrator switched `sigstore-public` off or the repository chose anchors. Anyone can sign keyless with the public Sigstore with an
 e-mail account or a CI job of a public forge, and an npm package published from such a job carries a provenance that verifies against it, so
 a writer of a gated local repository, or an upstream of a gated remote, passes the gate with a signature of an identity of its own. The
 setting says so beside the choice, and the details name the identity. What makes it real: a gate switched on with the default choice in the
-belief that it accepts only the installation's own signers. A format that keeps a publisher statement beside the signature (PyPI's
-provenance, npm's repository) narrows it: a signature whose certificate names another publisher than the statement is `invalid` and passes
-no gate (R-SIG-080), so another identity's signature passes only where no statement is held: every format but PyPI and npm, and those
-two as long as their detectors hand no statement, which neither does yet.
+belief that it accepts only the installation's own signers. npm and PyPI narrow it: npm holds a provenance to the repository its version
+names, PyPI an attestation to the publisher its index names, and a signature of another identity is `invalid` (R-SIG-080, R-SIG-084); a
+remote's npm version that names no repository is held to nothing. Every other format's gate passes any public identity. Accepted: the
+setting says so (Q-SIG-76).
 
 ### H-1195 · Under any anchor, a project Owner's own anchor passes the gate of its project's repositories
 

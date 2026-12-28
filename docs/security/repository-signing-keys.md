@@ -72,7 +72,7 @@ of a restore (below).
   `TestR_ARCH_021_APrivateKeyIsBoundToItsRow`). The column is in the sealed-column registry, so `quader admin secrets status`, the start-up
   canary and `secrets-reencrypt` cover it ([reseal.go](../../internal/repokeys/reseal.go)). A key sealed under another table does not open
 here: the migration that made this table took Debian's keys as retired
-([H-4010](../spec/repositories-and-proxy.md#h-4010--after-the-update-that-brings-r-repo-080-a-debian-repository-has-no-signing-key-until-a-manager-rotates)).
+([Q-REPO-641](../spec/repositories-and-proxy.md#q-repo-641--the-migration-takes-debians-keys-as-retired)).
 - **Where it is opened.** Only the custody's `Signers`, called by the data port of the format that signs, and the self-test of
   `ParseSecret` at generation and import hold the plain secret. A format's code never does: it gets a signature from its data port, or,
   where its own writer takes a `crypto.Signer`, a signer that is no key type ([repokeys.Opaque](../../internal/repokeys/signer.go):
@@ -186,7 +186,6 @@ withheld key is published after it; the restore's process holds no job registry 
 ## What this does not cover
 
 - [H-620](../spec/formats/debian.md#h-620--a-holder-of-the-stored-secret-key-ring-and-a-database-copy-can-sign-for-every-debian-repository): a holder of the stored-secret key ring and a database copy can sign for every repository with keys.
-- [H-4010](../spec/repositories-and-proxy.md#h-4010--after-the-update-that-brings-r-repo-080-a-debian-repository-has-no-signing-key-until-a-manager-rotates): after the update that brings the custody, a Debian repository has no signing key until a manager rotates.
 - [H-621](../spec/formats/debian.md#h-621--quader-cannot-tell-which-clients-still-trust-only-a-retired-key): Quader cannot tell which clients still trust only a retired key.
 - [H-4000](../spec/formats/rpm.md#h-4000--a-client-whose-key-file-is-older-than-the-promotion-fails-until-it-fetches-the-key): an RPM client whose key file is older than the promotion fails until it fetches the key.
 - [H-4002](../spec/formats/rpm.md#h-4002--a-client-in-fips-mode-may-refuse-an-ed25519-key): an RPM client in FIPS mode may refuse a generated Ed25519 key.

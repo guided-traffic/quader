@@ -2209,6 +2209,37 @@ text is held by the unit tests of R-CONDA-021, its route by the integration tier
 
 **Choice:** (a). **Applied in the spec:** R-CONDA-025.
 
+### Q-CONDA-73 · The setup names a preset only while it is on, each name in `custom_channels`
+
+Status: **Decided by the development agent** on 2026-12-18 (the rework of CONDA-13, at the orchestrator's decision that a snippet points
+a client at a preset only where the preset is on) — selected from the options below; it stands until the owner objects. It revises
+Q-CONDA-17's option (a) and supersedes Q-CONDA-71. Built: [setup.go](../../../internal/formats/conda/setup.go),
+[guide/configure.md](../../../internal/formats/conda/guide/configure.md), `UpstreamOn` of [setup.go](../../../internal/formats/setup.go)
+read by [setup_upstream.go](../../../internal/api/v1/setup_upstream.go); unit `TestR_CONDA_021_APresetThatIsOffIsNamedNowhere`,
+`TestR_CONDA_021_TheSetupNamesAPresetThatIsOnAndReadable`; case 3 of `TestR_CONDA_025_FiveClientCases`.
+
+Context: a setup snippet must work on every installation (the plain path first), and a new installation has every preset off
+(repositories-and-proxy.md R-REPO-068). Q-CONDA-17's snippets pointed every client at `upstream/conda-forge` whatever its state: with the
+preset off, a stock Miniforge (its own `channels: [conda-forge]`) failed in conda ("UnavailableInvalidChannel … The repository is
+disabled.") and in mamba ("Subdir conda-forge/noarch not loaded!") [V-run, 2026-12-18] (H-4169). No other format's setup knew whether a
+preset is on; the API now reads it for a format whose text names `.UpstreamOn`: a preset repository of the format in the project upstream
+that is switched on, not being deleted and not closed, and that the snippets' client may read (the reader for snippets with the reader's
+credential, an anonymous caller for snippets without one), so a snippet works for its reader and tells nobody of a preset they could not
+list. `channel_alias` is one setting for every name: it cannot send `conda-forge` to its preset while `bioconda` stays the client's, and it
+sends every name without a preset (`-c pytorch`) to a repository that does not exist.
+
+| Option | For | Against |
+|---|---|---|
+| (a) For each of `conda-forge` and `bioconda` whose preset is on: conda's and mamba's `custom_channels` at the project upstream, mamba's `mirrored_channels` of conda-forge, pixi's `[mirrors]`; a preset that is off is named nowhere (chosen) | Per preset, as the presets are switched; a name without a preset stays the client's; conda and mamba read `custom_channels` alike [V-run] | One more setting per preset; while conda-forge's preset is on mamba loads it on every command, as Miniforge's own `channels` makes it do anyway |
+| (b) `channel_alias` while every preset a name reaches is on, else nothing | One line, as before | conda-forge on and bioconda off names neither; every other bare name still fails while it is written |
+| (c) `channel_alias` while conda-forge's preset is on | One line | `-c bioconda` fails while bioconda's preset is off, and every other bare name fails |
+
+**Choice:** (a). While its preset is off a client reads conda-forge and bioconda where it would without Quader, from conda.anaconda.org;
+a configuration written while a preset was on still names it after an administrator switches it off, and the guide's troubleshooting
+says to write the setup again. The fact is the contract's `SetupData.UpstreamOn` ([architecture.md](../architecture.md) Q-ARCH-1353,
+[ADR-717](../../decisions.md#adr-717--the-format-contract-gains-the-preset-repositories-a-setup-may-name)). **Applied in the spec:**
+R-CONDA-016, R-CONDA-021, R-CONDA-025; H-4169 closed.
+
 ### Q-CONDA-74 · A virtual decides its members for a caller whose read depends on the name anywhere in each member
 
 Status: **Decided by the development agent** on 2026-12-18 (package CONDA-VN) — selected from the options below; it stands until the
@@ -2651,48 +2682,17 @@ of a `.conda` is never opened (Q-CONDA-25).
 
 ## What this does not cover
 
-
-### Q-CONDA-73 · The setup names a preset only while it is on, each name in `custom_channels`
-
-Status: **Decided by the development agent** on 2026-12-18 (the rework of CONDA-13, at the orchestrator's decision that a snippet points
-a client at a preset only where the preset is on) — selected from the options below; it stands until the owner objects. It revises
-Q-CONDA-17's option (a) and supersedes Q-CONDA-71. Built: [setup.go](../../../internal/formats/conda/setup.go),
-[guide/configure.md](../../../internal/formats/conda/guide/configure.md), `UpstreamOn` of [setup.go](../../../internal/formats/setup.go)
-read by [setup_upstream.go](../../../internal/api/v1/setup_upstream.go); unit `TestR_CONDA_021_APresetThatIsOffIsNamedNowhere`,
-`TestR_CONDA_021_TheSetupNamesAPresetThatIsOnAndReadable`; case 3 of `TestR_CONDA_025_FiveClientCases`.
-
-Context: a setup snippet must work on every installation (the plain path first), and a new installation has every preset off
-(repositories-and-proxy.md R-REPO-068). Q-CONDA-17's snippets pointed every client at `upstream/conda-forge` whatever its state: with the
-preset off, a stock Miniforge (its own `channels: [conda-forge]`) failed in conda ("UnavailableInvalidChannel … The repository is
-disabled.") and in mamba ("Subdir conda-forge/noarch not loaded!") [V-run, 2026-12-18] (H-4169). No other format's setup knew whether a
-preset is on; the API now reads it for a format whose text names `.UpstreamOn`: a preset repository of the format in the project upstream
-that is switched on, not being deleted and not closed, and that the snippets' client may read (the reader for snippets with the reader's
-credential, an anonymous caller for snippets without one), so a snippet works for its reader and tells nobody of a preset they could not
-list. `channel_alias` is one setting for every name: it cannot send `conda-forge` to its preset while `bioconda` stays the client's, and it
-sends every name without a preset (`-c pytorch`) to a repository that does not exist.
-
-| Option | For | Against |
-|---|---|---|
-| (a) For each of `conda-forge` and `bioconda` whose preset is on: conda's and mamba's `custom_channels` at the project upstream, mamba's `mirrored_channels` of conda-forge, pixi's `[mirrors]`; a preset that is off is named nowhere (chosen) | Per preset, as the presets are switched; a name without a preset stays the client's; conda and mamba read `custom_channels` alike [V-run] | One more setting per preset; while conda-forge's preset is on mamba loads it on every command, as Miniforge's own `channels` makes it do anyway |
-| (b) `channel_alias` while every preset a name reaches is on, else nothing | One line, as before | conda-forge on and bioconda off names neither; every other bare name still fails while it is written |
-| (c) `channel_alias` while conda-forge's preset is on | One line | `-c bioconda` fails while bioconda's preset is off, and every other bare name fails |
-
-**Choice:** (a). While its preset is off a client reads conda-forge and bioconda where it would without Quader, from conda.anaconda.org;
-a configuration written while a preset was on still names it after an administrator switches it off, and the guide's troubleshooting
-says to write the setup again. The fact is the contract's `SetupData.UpstreamOn` ([architecture.md](../architecture.md) Q-ARCH-1353,
-[ADR-717](../../decisions.md#adr-717--the-format-contract-gains-the-preset-repositories-a-setup-may-name)). **Applied in the spec:**
-R-CONDA-016, R-CONDA-021, R-CONDA-025; H-4169 closed.
 ### H-4040 · A project with the key `t` cannot carry a channel conda reads
 
-Component: the channel URL (R-CONDA-002). Subject: a project keyed `t`. Live once CONDA-6 lands. conda takes `/t/<key>` of
-`/api/conda/t/<key>` as an anaconda token and reads another channel [V-run]; mamba and pixi are not affected [I]. What makes it real: a
-project keyed `t`; the setup says so and the project's key cannot be changed for one format.
+Component: the channel URL (R-CONDA-002). Subject: a project keyed `t`. Live. conda takes `/t/<key>` of `/api/conda/t/<key>` as an anaconda
+token and reads another channel [V-run]; mamba and pixi are not affected [I]. What makes it real: a project keyed `t`; the setup says so and
+the project's key cannot be changed for one format.
 
 ### H-4041 · A client without shards reads a large remote's classic index whole
 
-Component: the remote's classic index (R-CONDA-013). Subject: conda before 26.5.0 through a remote of conda-forge. Live once CONDA-7
-lands. Each change of the index costs such a client 62 MB for linux-64 and 31 MB for noarch [V-live], as it does without Quader. What makes
-it real: old installers in a team.
+Component: the remote's classic index (R-CONDA-013). Subject: conda before 26.5.0 through a remote of conda-forge. Live. Each change of the
+index costs such a client 62 MB for linux-64 and 31 MB for noarch [V-live], as it does without Quader. What makes it real: old installers in
+a team.
 
 ### H-4042 · A remote stores a file its upstream's index does not list without checking it
 
@@ -2731,10 +2731,9 @@ rattler's policy `Require` fails on such a record through Quader. What makes it 
 
 ### H-4048 · Anaconda's acceptance header does not reach Anaconda through a remote
 
-Component: a remote of `repo.anaconda.com` (Q-CONDA-13). Subject: a team with Anaconda's licence that enters the URL. Live once CONDA-7
-lands. conda's terms plugin sends `Anaconda-ToS-Accept` only to `repo.anaconda.com` [V-doc], so Anaconda sees Quader's requests without it.
-What makes it real: Anaconda refusing requests without the header; Anaconda's channels are presets (Q-CONDA-13), so such remotes are a
-click away.
+Component: a remote of `repo.anaconda.com` (Q-CONDA-13). Subject: a team with Anaconda's licence that enters the URL. Live. conda's terms
+plugin sends `Anaconda-ToS-Accept` only to `repo.anaconda.com` [V-doc], so Anaconda sees Quader's requests without it. What makes it real:
+Anaconda refusing requests without the header; Anaconda's channels are presets (Q-CONDA-13), so such remotes are a click away.
 
 ### H-4049 · A local index above an eighth of the rendition budget is rendered on every request
 
@@ -2770,7 +2769,7 @@ of Quader's that judged a package by what its extraction yields would make it ma
 ### H-4052 · A file whose version only conda's order reads is refused
 
 Component: the names of R-CONDA-003 (Q-CONDA-24). Subject: a version with a capital letter, `-` or `*`, which `VersionOrder` folds or
-reads and CEP-26 forbids. Dormant until CONDA-6 and CONDA-7 call the reader. The upload is refused `400`, a remote's fill of such a file
+reads and CEP-26 forbids. Live. The upload is refused `400`, a remote's fill of such a file
 from an older channel `502`. Measured once, on 2026-12-17, against
 `https://conda.anaconda.org/conda-forge/noarch/repodata.json.zst` (30,539,303 bytes): of its 40,002 distinct versions in 406,250 records,
 Quader's parser refuses none, and conda 26.9.4's `VersionOrder` refuses none; no version holds a capital letter, `-` or `*`, the longest

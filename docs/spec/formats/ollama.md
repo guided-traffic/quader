@@ -1355,7 +1355,7 @@ virtual repository asks no remote for any tag of it.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The tag or digest the push names, then `latest` while that is not served (chosen) | Sees a model without `latest` by the tag a push names, and every model with `latest` whatever tag is pushed | Two probes for a name no remote serves; a model without `latest` that no remote stores a tag of is still missed when the first push names a tag the upstream lacks (H-3226, Q-OLL-63) |
+| (a) The tag or digest the push names, then `latest` while that is not served (chosen) | Sees a model without `latest` by the tag a push names, and every model with `latest` whatever tag is pushed | Two probes for a name no remote serves; a model without `latest` that no remote stores a tag of is still missed when the first push names a tag the upstream lacks (H-4397, Q-OLL-63) |
 | (b) The manifest of `latest` alone | One request; the tag Ollama pulls when none is named, as the lookup of Q-OLL-30 asks | A model without `latest` is not seen |
 | (c) The pushed tag alone | The very tag | A first push of a tag the upstream lacks claims a served name and hides its tags |
 | (d) Every first version undetermined, so only a holder of `manage` pushes it | Nothing passes unseen | A team's first push of every model of its own needs `manage` |
@@ -1442,7 +1442,7 @@ been fetched.
 
 ### Q-OLL-63 · A tag the remote stores serves the name in the shadowing check
 
-Status: **Decided by the development agent** on 2026-12-15 (package SW-10, H-3226 narrowed) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-15 (package SW-10, H-4397 narrowed) — selected from the options below; it stands
 until the owner objects. **Built.**
 
 Context: the shadowing check reads a remote member's stored package document first (R-REPO-048 steps 1 and 2) and probes its upstream
@@ -1601,7 +1601,7 @@ model offers no download into the cache …" of `remote-upstream.spec.ts`. **App
 
 ### Q-OLL-69 · The shadowing check reads the tags page ollama.com lists, after the manifests
 
-Status: **Decided by the development agent** on 2026-12-19 (package OLL-SHADOW, revising Q-OLL-51 for the preset `ollama`, H-3226
+Status: **Decided by the development agent** on 2026-12-19 (package OLL-SHADOW, revising Q-OLL-51 for the preset `ollama`, H-4397
 narrowed) — selected from the options below. **Superseded on 2026-12-20 by the owner's decision
 [Q-OLL-75](#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else):** the check reads no page, and `ShadowList`,
 `ReadShadowList`, the contract's `ShadowLister` and the engine's `probeList` are gone
@@ -1610,7 +1610,7 @@ The entry stays for the record.
 
 Context: the lookup reads ollama.com's tags page since Q-OLL-65; the shadowing check still asked the registry for the pushed tag and
 `latest` alone (Q-OLL-51). A first push of `glm-5.4:mytag` into a local repository beside an ollama.com remote passed the check although
-ollama.com serves `glm-5.4` (as `glm-5.4:cloud`), and claimed the name (H-3226).
+ollama.com serves `glm-5.4` (as `glm-5.4:cloud`), and claimed the name (H-4397).
 
 ```mermaid
 flowchart LR
@@ -1633,7 +1633,7 @@ flowchart LR
 
 **Choice:** (a). A page that cannot be read is undetermined, handled as an undetermined probe: a holder of `manage` decides, every other
 writer gets 503 `shadow_check_unavailable`. Another upstream lists no tags and reads nothing more (H-3114). **Applied in the spec:**
-R-OLL-015, Q-OLL-51, H-3226; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048.
+R-OLL-015, Q-OLL-51, H-4397; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048.
 
 ### Q-OLL-70 · A tags page that links no tag of the name does not serve it
 
@@ -1646,10 +1646,10 @@ a markup the reader no longer understands ([H-4258](#h-4258--the-tags-ollamacom-
 
 | Option | For | Against |
 |---|---|---|
-| (a) Not served (chosen) | The manifest probes ran already; a redesign of ollama.com does not turn every first push into 503 | After a redesign the check is as blind as before Q-OLL-69, without an error (H-3226, H-4258) |
+| (a) Not served (chosen) | The manifest probes ran already; a redesign of ollama.com does not turn every first push into 503 | After a redesign the check is as blind as before Q-OLL-69, without an error (H-4397, H-4258) |
 | (b) Undetermined | Nothing passes unseen | A redesign makes every writer's first push of a new name beside the remote answer 503 until a release reads the new markup |
 
-**Choice:** (a). **Applied in the spec:** H-3226, H-4258.
+**Choice:** (a). **Applied in the spec:** H-4397, H-4258.
 
 ### Q-OLL-71 · A model names up to 10,000 layers, and a download stores them all
 
@@ -2093,20 +2093,6 @@ Component: the signed token request (R-OLL-011, ADR-401). Subject: a remote whos
 token request before each request to an upstream whose challenge it remembers, and the format signs it then, so each such request reads the
 key's row and opens it once, although the token is asked for once and reused. What makes it real: an upstream that challenges every
 request, such as another Quader with private models; it costs a database read per upstream request, not a token request.
-
-### H-3226 · A model without `latest` that the remote never fetched is seen only by the tag a push names
-
-A tag the remote member stores serves the name ([Q-OLL-63](#q-oll-63--a-tag-the-remote-stores-serves-the-name-in-the-shadowing-check)).
-Otherwise a push's check asks for the pushed tag and `latest`, a configuration change's for `latest` alone, at every upstream: the
-check reads no page of ollama.com since the owner's decision of 2026-12-20
-([Q-OLL-75](#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else)). Live, by the protocol. At the preset
-`ollama` the gap is [H-4397](../../security/repository-model.md#h-4397--a-public-ollama-model-without-latest-is-claimed-by-the-first-push-of-another-tag)
-of the shadowing check's security page.
-
-Component: the shadowing check's probe of a remote member (R-OLL-015, Q-OLL-51). Subject: a writer without `manage` who pushes the first
-version of a name through a local repository that a virtual repository holds beside a remote; an administrator whose configuration change
-the check reads (Q-REPO-502). What makes it real: a GGUF repository on Hugging Face, or a model of ollama.com's library such as
-`glm-5.4`, without `latest`, pushed under its name by another tag.
 
 ### H-4258 · The tags ollama.com lists are read from a web page
 

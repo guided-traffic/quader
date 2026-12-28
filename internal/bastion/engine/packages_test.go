@@ -143,7 +143,7 @@ func (s *pkgSite) doFn(f mainclient.Forward) (*mainclient.Response, error) {
 	s.mu.Unlock()
 	if signIn {
 		// The coarse check refused the anonymous caller: the challenge, marked invalid like every 401, with the route's repository
-		// and no shape (R-BAS-013, H-442); its realm is the Bastion's, as the main installation renders it for the host it answers
+		// and no shape (R-BAS-013); its realm is the Bastion's, as the main installation renders it for the host it answers
 		// for (R-BAS-017).
 		return resp(http.StatusUnauthorized, marking(iface.ClassPass, "", pkgRepo, iface.Subject{Kind: iface.SubjectInvalid}),
 			http.Header{"Www-Authenticate": {registryChallengeOfTheBastion + appScope}}, ""), nil

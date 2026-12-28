@@ -7345,6 +7345,18 @@ filter `deprecated` finds it ([api-and-ui.md](../api-and-ui.md) R-API-085, Q-API
 without the mark, since the upstream's catalogue does not carry a chart's configuration ([api-and-ui.md](../api-and-ui.md) H-2165). Live
 for every deprecated chart a remote has not pulled.
 
+### H-2118 · A chart's README is shown while a gate would refuse its package
+
+The README of a Helm chart is wiki content (R-AUTHZ-034), decided by the wiki's read and not by the checks of a download of the chart's
+package, which the configuration and the values are held by. A chart whose package the malware gate, a vulnerability block, the delivery
+rules or the signature gate refuses still shows its README to a caller who may read the wiki. Live since R-OCI-042; real for a chart
+blocked by a remote's rules or by a finding, whose README text a reader of the repository sees while Helm's pull is refused. The text is
+rendered and sanitized as every README is, so what it shows is the author's text, not executable content.
+
+*Kept on 2026-12-02 by the development agent (decision #17):* delivery rules and gates decide what is delivered, not what is read about
+(Q-CUR-267 of [remote-curation.md](../remote-curation.md)). Whoever decides on the package needs its README, which is sanitized text
+and no artifact a client gets; the wiki's read still holds.
+
 ### H-4285 · The package list's filters and its sort grade still read a build cache as an image's latest
 
 `latestVersion` passes over a build cache through the format's `ViewLatestNamer` (R-OCI-053); the list's own latest of its filters

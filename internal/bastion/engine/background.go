@@ -26,7 +26,7 @@ func (e *engine) refreshShape(q *rq, shape *answerVal) {
 // credential the answer did not accept gets no check (recordAnswers keeps that answer), and neither does an answer that says
 // nothing about rights (a limit's 429, a failure), nor one whose marking carried the shape (recordAnswers kept it); a marking that
 // names another caller carried none of this one's (Q-BAS-15530). A 401 to a request the Bastion sent without a credential is the
-// anonymous caller's, whatever subject its marking states (H-442): its check answers the anonymous shape on the repository, which
+// anonymous caller's, whatever subject its marking states (R-BAS-013): its check answers the anonymous shape on the repository, which
 // every anonymous caller shares, and a none answers their challenge at the Bastion from then on (Q-BAS-560).
 func (e *engine) learnShape(q *rq, status int, m iface.Marking) {
 	accepted := m.Subject.Kind == iface.SubjectToken || m.Subject.Kind == iface.SubjectAnonymous || anonymousRefusal(q, status)

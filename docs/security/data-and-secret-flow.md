@@ -647,21 +647,6 @@ credential in a form not on that list: cut by a line break, in another encoding,
 - What makes it real: an upstream, or a proxy in front of it, whose error page reflects the `Authorization` header in such a form. The
   caller is one who typed the credential or may set the repository's address; the report it copies carries what the page showed.
 
-### H-2060 · An address stored before rule 7 keeps its query
-
-Stage: the `upstream_url` of `items` and `remote_cache_entries`, written by fills before R-OPS-013 rule 7
-([Q-OPS-426](../spec/operations-and-observability.md#q-ops-426--an-address-of-another-system-keeps-its-path-and-the-names-of-its-query-a-value-only-where-quader-wrote-it)),
-and what was made of it then: the events `artifact.cached` in the audit trail and its export, the provenance statements Quader signed,
-and log lines already collected. Subject: the signed address a download was redirected to (a Galaxy's `validate_token`, an object
-store's presigned address), readable in the item's and the cache's answers by whoever may read the repository's metadata.
-
-- **Live on the installations that fetched through a redirect before the change** (the owner's installation, the development profiles).
-  No migration rewrites the rows (pre-alpha, no migration paths); a row is rewritten when its path is fetched again. A signed address
-  opens its file only for its life, minutes to days (seven days at most for an S3 presigned address); a signed statement and an audit
-  row keep the text after that.
-- What makes it real: a reader of those answers or of the audit export within the address's life, for an upstream reached with a stored
-  account whose content is not public.
-
 ### H-2061 · A credential in a relative address under a name off the list is shown in free text
 
 Stage: `Scrubber.String` of [redact.go](../../internal/observability/redact.go). Rule 7 rewrites the query of an absolute `http` or

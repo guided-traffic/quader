@@ -1783,7 +1783,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    APK-5, CONDA-7, CONDA-8, CONDA-10 and CARGO-3 to CARGO-6 (H-4109 and H-4116 closed by the owner's word); at night RPM-7, RPM-8, APK-9,
    CONDA-9, CARGO-7 and CARGO-8. To check, from
    RPM-4's builder and not verified: Debian's hook may read `deb_binaries` after the cascade of a permanent delete has removed them. For the owner after the release that brings RPM-1: each Debian local and virtual repository of his installation signs
-   nothing until a manager creates and promotes a next key ([H-4010](../spec/repositories-and-proxy.md#h-4010--after-the-update-that-brings-r-repo-080-a-debian-repository-has-no-signing-key-until-a-manager-rotates)). The owner decided Q-APK-16 the same day: "Ja, OpenWrt nehmen wir mit rein" (in the format `apk`). The owner decided Q-CONDA-13 the
+   nothing until a manager creates and promotes a next key (H-4010, no gap of the product since GAP-81). The owner decided Q-APK-16 the same day: "Ja, OpenWrt nehmen wir mit rein" (in the format `apk`). The owner decided Q-CONDA-13 the
    same day: Anaconda's `main`, `r` and `msys2` are presets with a note and a link to Anaconda's terms, switched on only after a
    confirmation the API requires and the audit log records ("Anaconda-Dialog genau so wie du es beschrieben hast ! Perfekt"; CONDA-8). Open for the owner, from CT-3: a staged **Test connection** on a saved CI issuer's Keys tab, since an
    issuer declared in the chart's values cannot be tested today; not built without his word. AG-6 runs the manual's search for agents at `quader-docs.guided-traffic.com/mcp` since 2026-12-16; its privacy
@@ -2090,7 +2090,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   `latest`; `glm-5.4` has no `latest`, only `glm-5.4:cloud`, a cloud model whose manifest has no layers and whose config names
   `remote_host` ollama.com (its 60.2K downloads are pulls of that 302-byte stub). OLL-LOOKUP reads the tags from ollama.com and marks a
   cloud model (chain 24; it also writes a parameter count with its word, "744B parameters", which before read like a size, on every
-  model's page; the shadowing check of Q-OLL-51 and H-3226 could read the same tag list, a follow-up package once the list has
+  model's page; the shadowing check of Q-OLL-51 and H-4397 could read the same tag list, a follow-up package once the list has
   proved itself, a failed page read then being undetermined, never a refusal); LOOKUP-AUDIT tries every other format's presets with the names a person copies from the upstream's site or install
   command, one request each, and fixes what fails (NuGet measured only, its builders are in the files; chain 25). What it left, in the
   order it is worked: GITLAB-TLS (chain 26: the GitLab registry preset failed only on macOS, where Go 1.27 lets `SSL_CERT_FILE` replace
@@ -2408,7 +2408,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   - H-1290's rest: a miss streamed before its commit failed has sent the counted mark already; SW-25 kept it, bounded by the
     revalidation (Q-BAS-578).
     H-3678: a fresh replica before a main installation of another release knows its own release's formats until the handshake.
-  - H-3226's rest: a model without `latest` the remote never fetched is seen by the pushed tag only (no upstream lists tags,
+  - H-4397, which holds H-3226's rest: a model without `latest` the remote never fetched is seen by the pushed tag only (no upstream lists tags,
     H-3114); accepted.
   - SW-13: the runner pod of `npm-ha` reached its 28 GiB in the Valkey outage of 12-14 (k6's virtual users suspected; the next
     nightly's `pod-memory.csv` shows it).

@@ -46758,9 +46758,10 @@ dual-stack networks; what would end it is a tie between the two families, which 
 
 ### H-2224 · The worker's start asks every version of the formats whether it was read
 
-Stage: R-API-086, the task `describe`'s entry. When every version was read, the check at a worker's start walks the versions of npm,
-NuGet, Debian and Ansible Galaxy by their ids to find none left: one index probe each, about 50 ms for 50,000 versions, a second for a
-million. Live at every start of a worker; what makes it real is an installation with millions of versions.
+Stage: R-API-086, the task `describe`'s entry. When every version was read, the check at a worker's start walks the versions of every
+format that names dependencies (`dependencySources` of [wire_remote_describe.go](../../internal/app/wire_remote_describe.go)) by their ids
+to find none left, and those of the formats that declare runtimes (`runtimeSources`) a second time: one index probe each, about 50 ms for
+50,000 versions, a second for a million. Live at every start of a worker; what makes it real is an installation with millions of versions.
 
 ### H-2240 · An open screen keeps its build until its next navigation
 

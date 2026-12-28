@@ -4553,7 +4553,7 @@ The runs of 2026-11-07 each ran on this cluster after `make image`; `TestBackupD
 - Scenarios 2, 5, 7 and 10 of R-BAK-029 run without a cluster (`scenario_*_test.go`), against the shared integration stack and the real S3 store; scenario 1 also runs there, with generic files.
 - A kill at steps 2 and 4 of a restore: the load is a transaction of milliseconds on the drill's data, so a pod cannot be killed there reliably from outside. The binary is killed at steps 2, 3 and 4 by
   `TestR_BAK_021_KillNine` (integration).
-- Hand-written journal objects (R-AUTHZ-031, [H-567](../spec/backup-and-restore.md#h-567--hand-written-journal-objects-are-tried-at-replay-level-not-through-the-restore-job-on-a-cluster)) and the restore across two releases and across PostgreSQL 16 and 18
+- Hand-written journal objects (R-AUTHZ-031, held by the integration tests `TestR_HA_054_*`) and the restore across two releases and across PostgreSQL 16 and 18
   (R-BAK-023, [H-568](../spec/backup-and-restore.md#h-568--the-restore-across-releases-and-across-postgresql-major-versions-is-not-run-by-the-drill)) are not run on the cluster.
 - The exposure rules of E5.12 are judged in the restored database, not through the second endpoint: the restored installation has no endpoint `customers` (values-restore.yaml configures the default
   endpoint only), so no request reaches a rule there.

@@ -4101,7 +4101,7 @@ Code: `MarkerWatch`, `Fence` and `WithGuardFence` in [fence.go](../../internal/b
 Status: **Decided by the development agent** — the rule from the sweep's plan of 2026-12-14 ("refused while the predecessor's heartbeat
 is fresh"); the details below were decided when it was built and stand until the owner objects.
 
-Context: once deletions resume, the orphan sweep deletes what a still running old installation uploaded after the restore (H-2800).
+Context: once deletions resume, the orphan sweep deletes what a still running old installation uploaded after the restore.
 Nothing it wrote shows that it still runs: the writer check of Q-BAK-123 lists every object once, during the restore.
 
 | Option | What it means | For | Against |
@@ -4538,19 +4538,6 @@ Component: `backup_run`, the API of R-API-050 and the alerts of R-BAK-014. Subje
 
 Component: `quader admin post-restore` and the journal replay (R-HA-025 step 4, R-HA-054). Subject: the restored installation after a platform restore. Post-restore runs `quader admin storage verify` over every live blob and prints the count of referenced blobs whose objects are missing (Q-HA-213); a check that could not run is a line of the output, and the operator then runs the command before resuming deletions. A replay records its changes in its output lines and in one `system.restore.journal_replayed` event, not in one audit event per object (Q-AUTHZ-232), so the audit trail of a restored installation does not say which policy a replay suspended; the output of the run does. Entries naming `ownershipDomain` and the other settings that live in the configuration file are not replayed (R-AUTHZ-031). Live in the MVP in every platform restore. Mitigation: keep the output of the post-restore run, and read the suspended lines.
 
-### H-567 · Hand-written journal objects are tried at replay level, not through the restore Job on a cluster
-
-Component: the end-to-end suite (E5.12, R-BAK-024, R-HA-054, R-AUTHZ-031). Subject: the claim that an object written into the journal by
-hand is not replayed and that no entry grants access. `TestR_HA_054_AForgedEntryIsNotAppliedAndTheEntryItReplacedIs` overwrites and plants objects in
-a versioned bucket and runs the command against PostgreSQL; `TestR_HA_054_ForgedEntriesCannotEscalate` and the handler tests replay signed
-entries whose content is wrong. The cluster drill replays only entries the shipper wrote. Mitigation: what the cluster would add is the
-Job's mount of the key ring, which the chart tests hold and every drill uses.
-
 ### H-568 · The restore across releases and across PostgreSQL major versions is not run by the drill
 
 Component: the end-to-end suite (R-BAK-023 criteria, R-BAK-029 scenario 6). Subject: that a backup taken by release N−1 is restored by release N and that a backup taken on PostgreSQL 16 restores onto 18. The drill backs up and restores with one image and one PostgreSQL version. The compatibility of the schema steps is checked by the checksums of R-BAK-020 check 2 and `TestR_BAK_023_*`/`TestR_BAK_020_Preconditions` (an edited migration refuses with exit 6); the CI matrix of R-HA-013 runs the integration tier on both versions but does not restore a backup across them. Before the first stable release a changed migration file needs a new database anyway (Q-ARCH-340), so a cross-release restore has no meaning yet.
-
-### H-2800 · Resume deletions does not check that the old installation is stopped
-
-Component: **Resume deletions** on Settings › Storage and `quader admin maintenance resume-deletions` (Q-BAK-130). **Closed on
-2026-12-14** by Q-BAK-135: the resume is refused while a displaced installation's sign of life is younger than 10 minutes.

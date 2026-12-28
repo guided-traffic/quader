@@ -2284,8 +2284,7 @@ Q-STOR-2210, Q-STOR-8750; [api-and-ui.md](../api-and-ui.md) R-API-029.
 
 ### H-4060 · A dependency written without `registry =` is a crates.io dependency outside Quader
 
-Component: the setup (R-CARGO-022). Subject: a crate of the organization that names another of its crates without `registry =`. Live once
-CARGO-3 lands. Through the replacement of crates-io it resolves to the organization's crate, but Cargo publishes the dependency as
+Component: the setup (R-CARGO-022). Subject: a crate of the organization that names another of its crates without `registry =`. Live. Through the replacement of crates-io it resolves to the organization's crate, but Cargo publishes the dependency as
 crates.io's and records it so in `Cargo.lock` [V-run]; a machine without the replacement fetches crates.io's crate of that name. What makes
 it real: a name the organization uses that is free or taken on crates.io, and one machine or CI image without the replacement. The guide's
 `registry =` and `publish = [...]` close it per crate.
@@ -2300,7 +2299,7 @@ the virtual's.
 ### H-4062 · A public repository's hidden crates cannot be read with Cargo
 
 Component: `auth-required` (R-CARGO-003, Q-CARGO-67). Subject: a public repository with a path or name rule that hides crates from
-anonymous readers. Dormant until CARGO-3 lands. `auth-required` is `false`, so Cargo sends no token on reads, and the hidden crates are
+anonymous readers. Live for such a repository. `auth-required` is `false`, so Cargo sends no token on reads, and the hidden crates are
 absent for members too. What makes it real: a public repository that also holds restricted crates; a private repository beside it closes
 it.
 

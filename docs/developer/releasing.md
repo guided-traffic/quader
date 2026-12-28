@@ -356,8 +356,8 @@ publishes no provenance file. The cache of those archives in CI is not in place 
 
 The container scan gates the release, and it scans everything in the image: Quader's own binary on the distroless base. Until
 2026-11-21 the image also carried the analyser of the image scanning, the upstream release archive at its pin, a binary Quader does
-not build; since R-HA-070 the scanner pods copy the analyser from its own image (`TRIVY_IMAGE`), which this job does not scan
-([H-1003](../security/image-scanning.md#h-1003--the-analyser-is-an-upstream-build-with-the-vulnerabilities-of-its-day)); the job
+not build; since R-HA-070 the scanner pods of Trivy copy it from its own image (`TRIVY_IMAGE`), which this job does not scan
+([H-1003](../security/image-scanning.md#h-1003--with-trivy-the-analyser-is-the-publishers-build-with-the-flaws-of-its-day)); the job
 `upstream-image-scan` scans it and reports without gating ([the images the chart runs](#the-images-the-chart-runs)). When the
 vulnerability database learns of a finding in a binary of the image Quader does not build, the gate turns red on a commit that changed
 nothing, and stays red until upstream releases a new build. [.trivyignore.yaml](../../.trivyignore.yaml) is the place for such a
@@ -376,7 +376,7 @@ finding, and only for it:
 The file holds no entry since 2026-11-21. Its first entry (2026-11-19 to 2026-11-21) was CVE-2026-97054, a finding of `net/http`'s
 server in the analyser built upstream with Go 1.27.3, at `usr/local/bin/trivy`, which the release image no longer has; Quader runs the
 analyser as a command for one scan and never as a server, and the finding stays with the pinned analyser
-([image-scanning.md](../security/image-scanning.md#h-1003--the-analyser-is-an-upstream-build-with-the-vulnerabilities-of-its-day)).
+([image-scanning.md](../security/image-scanning.md#h-1003--with-trivy-the-analyser-is-the-publishers-build-with-the-flaws-of-its-day)).
 
 ### Accepted advisories of govulncheck
 

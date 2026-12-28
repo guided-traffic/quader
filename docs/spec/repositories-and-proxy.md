@@ -17411,15 +17411,6 @@ stored file answers. The client receives no byte for the whole transfer and the 
 after a fill failed or was cut. R-REPO-078 leaves it as it is: the request waits for a background fetch as long as it moves (rule 1),
 else for its own whole transfer and commit.
 
-### H-4010 · After the update that brings R-REPO-080 a Debian repository has no signing key until a manager rotates
-
-The migration takes every Debian key into `repo_signing_keys` as retired, its private key erased
-([Q-REPO-641](#q-repo-641--the-migration-takes-debians-keys-as-retired)). From then on each Debian local and virtual repository's build
-fails with `no_signing_key`, its last generation stays served with the signatures it carries, and `signing-key.asc` serves no certificate,
-so a client set up afterwards has nothing to trust until a manager creates a next key and promotes it (R-DEB-017); clients that kept the
-old key fail at the first generation the new key signs. Live once, on an installation that held Debian repositories before the update;
-real for the owner's installation, which is pre-alpha and has no users.
-
 ### H-4742 · A take-over of a large file that is not staged fetches it from its first byte again
 
 Component: R-REPO-078 rule 1. Subject: a file above one part that a background fetch (a mirror pass, a download ahead, a probe's download)

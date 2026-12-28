@@ -2869,7 +2869,7 @@ R-BAK-029:
   it from the stub upstream once.
 
 Acceptance criterion run against PostgreSQL and the object store (the test above), because objects written by hand are
-not planted on a cluster ([backup-and-restore.md](../backup-and-restore.md#h-567--hand-written-journal-objects-are-tried-at-replay-level-not-through-the-restore-job-on-a-cluster) H-567):
+not planted on a cluster:
 - After B, `Acme.Widgets` 3.2.0 is pushed, and a journal object written by hand names 3.2.0 with the
   SHA-512 of another package and a time between B's snapshot and the push. After B is restored and
   the journal replayed, a push of either package as 3.2.0 answers 409 `nuget_version_deleted`, and

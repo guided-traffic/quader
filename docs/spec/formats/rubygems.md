@@ -2576,17 +2576,17 @@ R-GEMS-019, R-GEMS-020.
 
 ### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
 
-Component: the setup (R-GEMS-023). Subject: a person or CI job that installs with `gem` from a private repository. Live once GEMS-4 lands.
+Component: the setup (R-GEMS-023). Subject: a person or CI job that installs with `gem` from a private repository. Live.
 RubyGems sends credentials only from the source URL [V-doc], which `gem sources` writes to `~/.gemrc` and prints; any process that reads
 the home directory or the command's output has the token. What makes it real: `gem` used on a shared machine or in a CI log. Bundler, the
 guide's first path, keeps the token in its configuration or the environment.
 
 ### H-4232 · A version the upstream yanked stays resolvable from a remote that stored it
 
-Component: the remote (R-GEMS-016). Subject: a version of a public gem a remote stored before the upstream yanked it. Live once GEMS-6
-lands. RubyGems' index has no yank flag, so a held line is offered to new resolutions too, not only to a lockfile; a gem yanked for
-malicious code keeps being installable through the remote. What makes it real: a yank upstream for a security reason. The malware gate,
-advisories and delivery rules decide; the owner's Q-REPO-494 keeps what the cache holds.
+Component: the remote (R-GEMS-016). Subject: a version of a public gem a remote stored before the upstream yanked it. Live. RubyGems' index
+has no yank flag, so a held line is offered to new resolutions too, not only to a lockfile; a gem yanked for malicious code keeps being
+installable through the remote. What makes it real: a yank upstream for a security reason. The malware gate, advisories and delivery rules
+decide; the owner's Q-REPO-494 keeps what the cache holds.
 
 ### H-4233 · A gem's signing certificate is shown, not judged
 
@@ -2606,15 +2606,15 @@ time. What makes it real: the gate switched on over a remote of rubygems.org who
 
 ### H-4234 · The month's recalculation of rubygems.org's `versions` costs one whole fetch
 
-Component: the remote (R-GEMS-016). Subject: every remote of rubygems.org. Dormant until GEMS-2 lands. On the first refresh after the
+Component: the remote (R-GEMS-016). Subject: every remote of rubygems.org. Live. On the first refresh after the
 upstream rewrites the file, the tail does not match and the engine fetches 25 MB; each virtual over the remote then writes its build anew,
 and each Bundler client fetches it whole once. What makes it real: the first day of each month, about 25 MB per remote and per client.
 
 ### H-4235 · A large local repository's `versions` is fetched whole by each changed client
 
-Component: the local's compact index (R-GEMS-005, Q-GEMS-16). Subject: a local repository read directly, not through a virtual. Live once
-GEMS-4 lands. A rendered `versions` ignores `Range`, so after any change a client fetches it whole. What makes it real: a local of tens of
-thousands of gems read directly by many clients; at a few hundred gems the file is a few kilobytes.
+Component: the local's compact index (R-GEMS-005, Q-GEMS-16). Subject: a local repository read directly, not through a virtual. Live. A
+rendered `versions` ignores `Range`, so after any change a client fetches it whole. What makes it real: a local of tens of thousands of gems
+read directly by many clients; at a few hundred gems the file is a few kilobytes.
 
 ### H-5156 · A virtual's `versions` names a gem whose last version is gone until the month's rewrite
 
@@ -2638,15 +2638,6 @@ held to nothing but the upstream's TLS; it carries `gem.unchecked`, and Bundler,
 it real: a private gem server that serves only the classic index, or a compromised one. A remote of rubygems.org names every checksum.
 A `.gem` that Quader does not read either is known by its path alone
 ([H-5024](#h-5024--a-gem-a-remote-stored-unread-is-a-version-without-facts)).
-
-### H-4241 · `versions` names a version a delivery rule refuses
-
-Component: the remote (R-GEMS-015, Q-GEMS-43). Subject: a remote with a rule on a version, not on a whole gem. Live since GEMS-6. `versions`
-is filtered by name alone, so it still lists the refused version and the upstream's MD5 of the gem's info file; the info file is served
-without the version's line, its MD5 differs, and Bundler asks it on every run (one request per such gem, answered `304`). The version
-is not installable: its `.gem` is `403`. What makes it real: a rule that refuses one version of a gem every project uses. **Closed on
-2026-12-19** by package GEMS-9: a remote with rules serves the built index, whose line leaves the refused version out and carries the 32
-zeros (R-GEMS-020, Q-GEMS-25).
 
 ### H-4841 · A build over a very large upstream takes more memory than a default worker has
 

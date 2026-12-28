@@ -1194,6 +1194,10 @@ value, and every rule of the password (sent when it must, a removal in the scree
 
 ## What this does not cover
 
+Not built: the resources [What a pipeline provisions](#what-a-pipeline-provisions) marks as later; validate-only writes, which would let a
+plan ask the server whether a change would be accepted; a provisioning choice declared in the values file, for a first pipeline without a
+person's sign-in.
+
 ### H-2983 · The Terraform state holds the installation's configuration
 
 Component: the state of a provisioning pipeline. Subject: whoever reads the state backend reads the configuration the pipeline
@@ -1231,11 +1235,6 @@ again; nothing refuses it, and the pipeline's log shows it as an ordinary change
 provider's first resources (R-TFP-005, R-TFP-006); the notice of Q-TFP-12 is built (R-TFP-013, TFP-8). What makes it real is a restriction in the screen without the matching change of the code, for example after a member's account was compromised.
 What protects: the restricting act's notice (Q-TFP-12), the drift in the plan of the pipeline's log, and the audit event of the
 re-grant, whose actor is the job (Q-AUTHZ-447).
-
-- Resources beyond the first cut (the table above): cleanup rules, identities, global policies, role bindings, CI issuers, limits,
-  endpoints, webhooks, settings.
-- Validate-only writes, which would let a plan ask the server whether a change would be accepted.
-- A provisioning choice declared in the values file for a first pipeline without a person's sign-in.
 
 ### H-3031 · An object the pipeline imported or never changed carries no marker
 
@@ -1286,7 +1285,9 @@ the entry, the member or the grant drops out of the read. The code names it by n
 writes it again for the new principal. Live since `quader_project_member` (TFP-3), for policies and mappings since TFP-5; what makes it
 real is whoever may create a group or a service account of a deleted one's name (an administrator; a login provider's claims and SCIM
 create groups) before the pipeline's next run. What shows it: the re-grant as an add in the plan of the pipeline's log, and its audit event,
-whose actor is the job (Q-AUTHZ-447).
+whose actor is the job (Q-AUTHZ-447). The module `quader-project` writes its members the same way (R-TFP-011,
+[Q-TFP-42](#q-tfp-42--the-module-names-principals-by-name)): a group of its `owners` deleted and created again is an Owner again after
+the next apply.
 
 ### H-3034 · Whoever may create a release tag in the GitHub repository publishes a provider into the installation
 
@@ -1299,6 +1300,3 @@ tags, and a `ref_protected: true` leaf in the mapping instead of `allow_unprotec
 exchange and of the upload, whose actor is the job.
 The owner decided on 2026-12-11 to leave it so: write access to the repository is the boundary
 ([decisions.md](../projektplan/decisions.md#2026-12-11--five-answers-the-model-check-llamacpps-token-the-release-tag-a-windows-job-a-modules-bytes)).
-whose actor is the job (Q-AUTHZ-447). The module `quader-project` writes its members the same way (R-TFP-011,
-[Q-TFP-42](#q-tfp-42--the-module-names-principals-by-name)): a group of its `owners` deleted and created again is an Owner again after
-the next apply.

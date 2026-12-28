@@ -309,17 +309,19 @@ review of every change of a `settings.schema.json` is the remaining guard.
 
 ### H-329 · A format that reads a member without `rq.Member` skips the per-member read check
 
-Component: the read stores and the package writer of the formats host, scoped by `formats.RepositoryAllowed` ([scope.go](../../internal/formats/scope.go),
-Q-ARCH-260). Subject: the members of a virtual repository a caller may not read. The scope of a request is its repository and every member below it, so a store
-refuses a repository outside that set (a format cannot name another tenant's repository by id: `TestR_ARCH_009_TheStoresRefuseARepositoryOutsideTheRequest`) and a
-package writer is bound to the request's or the event's repository. The scope does not remember which members the format obtained through `rq.Member`, because
-the engines hand members to a format themselves (`ServeCheck`, `LocalDocument`, `Merge`) and those calls would fail. A search that iterates `rq.Repo.Members()`
-and reads each through the stores therefore reads members the caller has no grant on: the stores answer, and R-AUTHZ-009 rule 2 (a caller lists only what they may
-read) is skipped. Dormant: npm's one loop over `rq.Repo.Members()` (the audit forwarder, [handlers_audit.go](../../internal/formats/npm/handlers_audit.go)) derives each member with `rq.Member` and authorizes it before it reads; NuGet's merged search (R-NUGET-018) fans out over the members of `Resolver.Plan`,
-which leaves out every member the caller cannot read, and `TestR_NUGET_018_SearchMergesTheLocalMembers` ("a caller sees what the members it may read hold")
-pins a caller without a grant on one member, so the gap stays dormant. The same search reads `rq.Repo.Members()` for one thing, the include and exclude
-patterns of the members of the plan (`memberPatterns` in [search_virtual.go](../../internal/formats/nuget/search_virtual.go), Q-NUGET-77), and reads no
-store through that list. What makes it real: a handler that iterates `rq.Repo.Members()` and reads the stores of what it finds.
+Component: the read stores and the package writer of the formats host, scoped by `formats.RepositoryAllowed`
+([scope.go](../../internal/formats/scope.go), Q-ARCH-260). Subject: the members of a virtual repository a caller may not read. The stores
+take the request's repository and every member below it, and refuse any other (`TestR_ARCH_009_TheStoresRefuseARepositoryOutsideTheRequest`).
+They do not know whether the caller may read a member, and `rq.Member` does not ask: it only makes the request for the member. The right is
+asked by the resolver's plan, which leaves out every member the caller cannot read, by `Host.Authorize`, or path by path. A handler that
+walks `rq.Repo.Members()` and does none of the three skips R-AUTHZ-009 rule 2.
+
+- **Dormant.** Every format with a virtual class walks its members. Read on 2026-12-28: a walk that lists or serves goes through one of the
+  three, or reads the members' settings alone; NuGet's search is held by `TestR_NUGET_018_SearchMergesTheLocalMembers`.
+- Some walks read every member for every caller, and their answer names no member: whether a local member holds a Go module (Q-GO-39), a VS
+  Code extension (Q-VSX-32) or a version of an RPM package that an exposure rule decides, and the union of what npm's remote members
+  publish as registry keys and Composer's announce as lists.
+- What makes it real: a new handler that walks the members, reads their stores and puts what it finds into an answer.
 
 ### H-274 · A stored claim that does not parse protects nothing
 
@@ -413,18 +415,18 @@ refuses them all, because it is an identifier with reserved namespaces.
 
 ### H-4397 · A public Ollama model without `latest` is claimed by the first push of another tag
 
-Component: the shadowing check's probe of an Ollama remote member at the preset `ollama` (R-REPO-048, formats/ollama.md R-OLL-015,
-Q-OLL-51). Subject: a writer without `manage` who pushes the first version of a name through a local repository that a virtual
-repository holds beside such a remote; an administrator whose configuration change the check reads (Q-REPO-502).
+Component: the shadowing check's probe of an Ollama remote member (R-REPO-048, formats/ollama.md R-OLL-015, Q-OLL-51), whatever its
+upstream. Subject: a writer without `manage` who pushes the first version of a name through a local repository that a virtual repository
+holds beside such a remote; an administrator whose configuration change the check reads (Q-REPO-502).
 
-- **Live since 2026-12-20, by the owner's decision.** The check asks registry.ollama.ai for the pushed tag and `latest` and reads no page
-  of ollama.com ([Q-OLL-75](../spec/formats/ollama.md#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else)).
-  A public model that has neither, such as `glm-5.4`, whose one tag is `cloud`, is not served to the check: the push passes, the auto
-  claim keeps the name local, and the virtual repository serves the team's model under the public name.
+- **Live, by the protocol**, which lists no tags. The check asks the upstream for the pushed tag and `latest`, a configuration change's for
+  `latest` alone, and reads no page of ollama.com (the owner's decision of 2026-12-20,
+  [Q-OLL-75](../spec/formats/ollama.md#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else)). A model that has
+  neither is not seen: `glm-5.4` of ollama.com's library, whose one tag is `cloud`, or a GGUF repository on Hugging Face without `latest`.
+  The push passes, the auto claim keeps the name local, and the virtual repository serves the team's model under the public name.
 - **What protects**: a tag of the name the remote stores serves it (Q-OLL-63), so a model a client pulled through the remote is seen;
   claims and pin rules hold as for every format.
-- What makes it real: a team that pushes a model under a public name of ollama.com's library without `latest`, before anyone pulled it
-  through the remote.
+- What makes it real: a team that pushes a model under such a name before anyone pulled it through the remote.
 
 ### H-4665 · An offline Debian or RPM remote whose stored index only the upstream would make readable refuses a first upload beside it
 

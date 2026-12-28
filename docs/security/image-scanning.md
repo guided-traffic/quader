@@ -207,7 +207,7 @@ from its own image into a volume the scanner mounts read-only (2026-11-21); the 
   ([H-1182](#h-1182--a-node-pulls-the-analysers-image-from-a-third-partys-registry-when-a-scanner-pod-starts)). Shown in a pod of the kind
   cluster on 2026-11-21: the copy as user 65532 under these restrictions, and the scanner's analysis and detection with the copied binary
   ([developer page](../developer/vulnerabilities.md#the-analyser-from-its-own-image-r-ha-070)).
-- **What the other gaps become.** [H-1003](#h-1003--the-analyser-is-an-upstream-build-with-the-vulnerabilities-of-its-day) stays, with the
+- **What the other gaps become.** [H-1003](#h-1003--with-trivy-the-analyser-is-the-publishers-build-with-the-flaws-of-its-day) stays, with the
   publisher's image of the pin in place of the release archive: the release's container scan no longer sees the analyser, which Renovate
   raises by digest and, for a new version, by a reviewed pull request (Q-HA-381); its accepted finding at `usr/local/bin/trivy` went with
   the path (2026-11-21), the finding itself stays with the analyser.
@@ -274,12 +274,13 @@ for every well-known repository), or a mirror reached by a redirect within the e
 
 ### H-814 · The first pull of a remote image is served before it is scanned
 
-A scan is asynchronous, and a pull-through serves the manifest it fetched. Unless the repository sets `onMissingData: block`, the first client
-of a new image gets it before any finding exists. The setting refuses it instead, at the cost of a failed first pull, whose text tells the
-client that the image is not scanned yet and to try again in a minute (R-VULN-016, Q-VULN-272). The refused read starts the image's download,
-by tag and by digest and with `remote.downloadOnProbe` off too, so the scan has its layers
-([Q-REPO-8570](../spec/repositories-and-proxy.md#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image)). Who can cause it: a caller who may read and fill the remote. What bounds it: one
-upstream request of the caller per start, one download of an image at a time, the queue, the remote's ceiling. What is left under the setting:
+Live for every remote that does not set `onMissingData: block`. A scan is asynchronous, and a pull-through serves the manifest it fetched.
+The first client of a new image gets it before any finding exists. The setting refuses it instead, at the cost of a failed first pull, whose
+text tells the client that the image is not scanned yet and to try again in a minute (R-VULN-016, Q-VULN-272). The refused read starts the
+image's download, by tag and by digest and with `remote.downloadOnProbe` off too, so the scan has its layers
+([Q-REPO-8570](../spec/repositories-and-proxy.md#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image)). Who can cause
+it: a caller who may read and fill the remote. What bounds it: one upstream request of the caller per start, one download of an image at a
+time, the queue, the remote's ceiling. What is left under the setting:
 
 - A caller who may not fill the remote starts nothing, and reads the same text. The image comes once a caller who may fill asks.
 - A start that the caller's limits or a full queue refused is made by the next try.
@@ -288,20 +289,21 @@ upstream request of the caller per start, one download of an image at a time, th
 
 ### H-815 · The database has no malicious-package source
 
-`kind` is always `vulnerability`, so `blockMalicious` never blocks an image; a block is a triager's decision. An image built to carry malware
+Live wherever images are scanned. `kind` is always `vulnerability`, so `blockMalicious` never blocks an image; a block is a triager's decision. An image built to carry malware
 is reported only where a CVE describes it.
 
 ### H-816 · A narrowed read grant does not reach an image's findings
 
 A finding's version is a digest, and a grant narrowed to a tag is decided by the tag's path, so a caller whose read of a repository is
-narrowed by version sees no findings of its images (fail closed). The format has no such grants today (exposure rules are deferred, Q-OCI-23);
-the reader of a repository or of a package sees them.
+narrowed by version sees no findings of its images (fail closed). Dormant: the format has no such grants (its exposure rules are deferred,
+Q-OCI-23); the reader of a repository or of a package sees them.
 
 ### H-817 · One job scans at a time
 
-One `vuln-image-scan` job runs across the installation, with `concurrency` calls to the scanners at once (2 by default). A backlog of many
-images after a new analyser version is worked off at the pace of that one job and of the scanners' capacity; a new database costs no
-analysis, only detections in the scanners' slots, which analyses share (R-VULN-048 says how long a cycle takes).
+Live wherever images are scanned. One `vuln-image-scan` job runs across the installation, with `concurrency` calls to the scanners at once
+(2 by default). A backlog of many images after a new analyser version is worked off at the pace of that one job and of the scanners'
+capacity; a new database costs no analysis, only detections in the scanners' slots, which analyses share (R-VULN-048 says how long a cycle
+takes).
 
 ### H-872 · The database allowance of the chart is a constant
 
@@ -320,34 +322,31 @@ sized exactly to the check and a database that grows past 2 GiB, or past the who
 
 ### H-873 · A refused scan waits an hour after the limit is raised
 
-A scan refused with `spool_too_small` is due again after an hour. An operator who raises `vulnScannerTrivy.spool.sizeLimit`, or lowers
-`max_image_size`, sees the images scanned within that hour, not at once; a rescan of the repository (R-VULN-011) brings them forward. What
-makes it real: the first install of a scanner or a pool with a spool that is too small.
+Live after such a change. A scan refused with `spool_too_small` is due again after an hour. An operator who raises the scanner's
+`spool.sizeLimit` (`vulnScannerGrype`, with Trivy `vulnScannerTrivy`), or lowers `max_image_size`, sees the images scanned within that hour,
+not at once; a rescan of the repository (R-VULN-011) brings them forward. What makes it real: the first install of a scanner or a pool with
+a spool that is too small.
 
-### H-1003 · The analyser is an upstream build with the vulnerabilities of its day
+### H-1003 · With Trivy the analyser is the publisher's build, with the flaws of its day
 
-Component: the analyser every scanner pod runs, the binary of the publisher's image `TRIVY_IMAGE` of `tools/versions.env` by its index
-digest, copied by the init container `trivy` ([R-HA-070](../spec/ha-and-helm.md#r-ha-070--the-analyser-from-its-own-image-and-the-database-in-the-scanner-pod)).
-Subject: the scanner pods and what they hold (above). Live. Quader does not build the analyser: a vulnerability of the Go release or of a
-library it was built with stays in every scanner pod until the publisher releases a new build and the pin is raised, whatever Quader's
-own toolchain is. Renovate raises a new digest of the same version by itself and opens a new version for review
-([Q-HA-381](../spec/ha-and-helm.md#q-ha-381--one-pin-by-digest-the-charts-value-held-equal-by-a-chart-test-and-one-renovate-group-that-reviews-a-new-version)).
-Since 2026-11-21 the release image carries no analyser, so the release's container scan, which scans that image, no longer sees one.
-Since 2026-11-23 the job `upstream-image-scan` of Test and Release scans `TRIVY_IMAGE` by its digest on every push and pull request and
-reports its findings of CRITICAL or HIGH that have a fix in the job summary, with a warning, and in the artifact `trivy-upstream-report`
-([Q-ARCH-596](../spec/architecture.md#q-arch-596--the-images-the-chart-runs-are-scanned-in-a-job-of-their-own-that-reports-and-gates-nothing),
-[releasing.md](../developer/releasing.md#the-images-the-chart-runs)). It gates nothing: a reported finding stays in every scanner pod until
-the publisher's new build and the raise of the pin. Its first scan, on 2026-11-23, found none in the analyser's binary and six in the
-image's `git` packages, which the scanner pods do not run. What it leaves out: a finding below HIGH, as the container scan does. Known on
-2026-11-19 and still in the pinned build, of MEDIUM and therefore not in that report: CVE-2026-97054, in the HTTP/1 server of `net/http`
-(the build of upstream is Go 1.27.3); Quader runs the
-analyser as a command for one analysis or one detection, with an empty environment, no listener and no network use of its own (see
-above), so a server-side finding does not apply; until 2026-11-21 it was accepted in [.trivyignore.yaml](../../.trivyignore.yaml) at the
-analyser's path of the release image, which no longer exists. What is not covered: a finding in the analyser's parsers, which read the
-image an attacker pushed, applies in full and is bounded only by the limits outside the analyser that this page describes and by what the
-scanner's pod holds; and nothing tells an installation which analyser build its scanner pods run beyond the image's digest in the pod's
-spec and the version each scanner reports on the System page. What makes it real: a parser flaw of the pinned build that an image reaches,
-before the publisher fixes it and the pin follows.
+Component: with `config.vulnerabilities.images.scanner.tool: trivy`, the analyser of every scanner pod: the binary of the publisher's image
+`TRIVY_IMAGE` by its digest, copied by the init container `trivy`
+([R-HA-070](../spec/ha-and-helm.md#r-ha-070--the-analyser-from-its-own-image-and-the-database-in-the-scanner-pod)). Subject: the scanner
+pods and what they hold (above).
+
+- **Dormant with the default tool, live with Trivy.** Grype's analyser is `quader-grype`, a build of Quader's in the release image, which
+  the container scan and `govulncheck` read as they read Quader's own binary.
+- A flaw of the publisher's build stays in the pods until the publisher releases a new one and the pin is raised. Renovate raises a new
+  digest by itself and opens a new version for review
+  ([Q-HA-381](../spec/ha-and-helm.md#q-ha-381--one-pin-by-digest-the-charts-value-held-equal-by-a-chart-test-and-one-renovate-group-that-reviews-a-new-version)).
+  The job `upstream-image-scan` scans the image on every push and reports what is CRITICAL or HIGH and has a fix; it gates nothing
+  ([Q-ARCH-596](../spec/architecture.md#q-arch-596--the-images-the-chart-runs-are-scanned-in-a-job-of-their-own-that-reports-and-gates-nothing),
+  [releasing.md](../developer/releasing.md#the-images-the-chart-runs)).
+- A finding of a server does not apply, such as CVE-2026-97054 (MEDIUM, `net/http`), which the pinned build has: Quader runs the analyser
+  as a command, without a listener. A flaw of the parsers, which read an image somebody pushed, applies in full; the limits outside the
+  analyser that this page describes and what the pod holds bound it.
+- What makes it real: such a flaw, reached by an image before the publisher's fix and the raise of the pin. Accepted, as for ClamAV
+  ([H-1109](malware-scanning.md#h-1109--clamd-is-the-publishers-build-with-the-flaws-of-its-day)).
 
 ### H-1035 · A taken-over analyser holds the scanner's pair
 

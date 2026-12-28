@@ -2260,9 +2260,9 @@ makes it real: a team that keeps its modules in its forge and adds no publish jo
 
 ### H-3382 · Local modules are in no checksum database
 
-Component: the local class (R-GO-006). Subject: the first fetch of a local module by a client. Live once GO-2 lands. With the path in
-`GONOSUMDB` the client trusts the first answer and `go.sum` only pins it from then on. What makes it real: a publish by a caller who
-should not publish; R-GO-007 keeps a published version from changing, and FULL.md's block F parks a checksum database for hosted modules.
+Component: the local class (R-GO-006). Subject: the first fetch of a local module by a client. Live. With the path in `GONOSUMDB` the client
+trusts the first answer and `go.sum` only pins it from then on. What makes it real: a publish by a caller who should not publish; R-GO-007
+keeps a published version from changing, and FULL.md's block F parks a checksum database for hosted modules.
 
 ### H-3383 · A module path no claim covers is merged from every member, and probed upstream
 

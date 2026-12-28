@@ -2296,7 +2296,7 @@ route matching is class-independent, so one path holds one route of every class.
 ### Q-RPM-45 · A change of the folder depth is checked and applied in the repository's update
 
 Status: **Decided by the development agent** on 2026-12-17 while building RPM-5 — selected from the options below; it stands until the
-owner objects. It closes H-4011.
+owner objects.
 
 Context: `rpm.depth` is a setting of the repository document (R-RPM-002); the platform saves it in one transaction and calls the
 repository hooks inside it. An upload reads the depth when it starts and commits its row later; between the two the depth can change.
@@ -4506,9 +4506,9 @@ the repository stay as they are.
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
 
-Component: the rotation (R-RPM-008). Subject: a host set up with the snippet of R-RPM-025 before the next key was announced. Live once
-RPM-5 lands. After the promotion dnf fails with "Signing key not found" or "Bad GPG signature" [V-run] until the key file is fetched
-again. What makes it real: a promotion without the announcement period, or hosts outside configuration management.
+Component: the rotation (R-RPM-008). Subject: a host set up with the snippet of R-RPM-025 before the next key was announced. Live. After the
+promotion dnf fails with "Signing key not found" or "Bad GPG signature" [V-run] until the key file is fetched again. What makes it real: a
+promotion without the announcement period, or hosts outside configuration management.
 
 ### H-4001 · Fedora's and EPEL's metadata are unsigned; their remotes trust TLS
 
@@ -4575,12 +4575,6 @@ date against it. Live since RPM-6. The section **Indexes** shows the revision, w
 What makes it real: a mirror that is behind, or a TLS interception the outbound trust store accepts. What would end it: a rule for a
 revision that goes back, which must let an upstream take a faulty release back.
 
-### H-4011 · A change of the folder depth is taken without its check
-
-Component: the folder depth (R-RPM-002). Subject: a local repository whose `rpm.depth` an administrator raises while packages lie above
-the new depth. **Closed on 2026-12-17** by package RPM-5: a repository hook checks the change in the update's transaction and refuses it
-with `409 rpm_depth_conflict` (Q-RPM-45).
-
 ### H-4012 · A change of the folder depth holds the repository while it moves every row
 
 Component: the change of the depth (R-RPM-002, Q-RPM-45). Subject: a local repository with many packages whose `rpm.depth` changes. The
@@ -4594,7 +4588,7 @@ tens of thousands of packages while a CI uploads into it.
 
 Component: the reader and the renderer (R-RPM-003, R-RPM-005). Subject: a package built by rpm before 4.12 (RHEL 7 and older) that
 declares a weak dependency as a requirement with the flag `MISSINGOK` or in the tags `OLDSUGGESTS` and `OLDENHANCES`: Quader lists the
-first as a requirement and drops the others, as `createrepo_c` built without its legacy option does. Live once RPM-4 lands. What makes it
+first as a requirement and drops the others, as `createrepo_c` built without its legacy option does. Live. What makes it
 real: old packages republished into a local repository; dnf then insists on a dependency the packager meant as optional.
 
 ### H-4986 · A repository whose metadata name another server is not served
@@ -4606,12 +4600,6 @@ generation. The shadowing check (R-RPM-018) stays unknown for such a root, so a 
 without `manage`. The connection test reads `repomd.xml` alone, so it passes where only `primary` names the address. Live since SRF-RPMBASE-1.
 What makes it real: a vendor's repository built that way; none of the presets' is. What would end it: the packages at a base below the
 remote's URL read as paths of the remote, or a rebuild of the metadata (option (b) of Q-RPM-212).
-
-### H-4987 · A zchunk list of packages is passed on unexamined
-
-Component: the examination of a remote's metadata (R-RPM-016). Subject: `primary_zck`, `filelists_zck` and `other_zck`, which dnf5 and zypper
-prefer. **Closed on 2026-12-24** by package SRF-RPMZCK-1: they are read and examined as the other lists
-([Q-RPM-214](#q-rpm-214--the-zchunk-form-of-a-list-is-read-by-a-reader-of-its-own)).
 
 ### H-5002 · A form of `primary` stored while no snapshot held it is served as stored
 
@@ -4639,7 +4627,7 @@ installation, a virtual repository over the remote ends it: Quader writes its ro
 
 Component: the merge of groups (R-RPM-020, Q-RPM-40). Subject: a virtual over a local member that defines a group a remote member also
 defines (`core`, `standard`): the first member's group is served whole, so `dnf group install` installs the packages of one member's
-list. Live once RPM-8 lands. What makes it real: a team that adds its packages to a distribution's group instead of a group of its own.
+list. Live. What makes it real: a team that adds its packages to a distribution's group instead of a group of its own.
 
 ### H-4017 · A build holds one root's metadata in memory
 

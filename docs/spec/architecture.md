@@ -14492,7 +14492,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: the chart runs two images Quader does not build, the analyser's `TRIVY_IMAGE` (R-HA-070) and ClamAV's `CLAMAV_IMAGE`
 (R-MAL-027), and since the release image no longer carries the analyser nothing in the pipeline scanned either
-([H-1003](../security/image-scanning.md#h-1003--the-analyser-is-an-upstream-build-with-the-vulnerabilities-of-its-day),
+([H-1003](../security/image-scanning.md#h-1003--with-trivy-the-analyser-is-the-publishers-build-with-the-flaws-of-its-day),
 [H-1109](../security/malware-scanning.md#h-1109--clamd-is-the-publishers-build-with-the-flaws-of-its-day)). Scanned on 2026-11-23
 with the pinned analyser: 6 findings of HIGH with a fix in the analyser's image, 70 in the ClamAV image, none in Quader's power to fix.
 

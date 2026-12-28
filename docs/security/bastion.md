@@ -351,8 +351,7 @@ backstop; a Bastion sends none. The code is
   outage's `503`, a session cookie): no name, no group. Only the `401` rejects a credential (R-BAS-013). A token that was accepted stands
   on a handler's `401`, so a login route's refusal does not make a Bastion refuse a valid token
   ([Q-BAS-604](../spec/bastion.md#q-bas-604--a-handlers-401-to-an-accepted-token-states-the-token)). A handler's `401`
-  that means the token has ended is answered on writes only, which a Bastion refuses itself; the feed's `token` entry ends its answers. [H-442](../spec/bastion.md#h-442--a-401-states-the-subject-as-invalid-whether-the-credential-was-rejected-or-none-was-sent)
-  records what `invalid` does not say.
+  that means the token has ended is answered on writes only, which a Bastion refuses itself; the feed's `token` entry ends its answers.
 
 ## What the request flow enforces
 
@@ -658,7 +657,7 @@ The main installation renders what its anonymous caller reads into the documents
 | The strip | Who uploaded (which the anonymous answer withholds already, [Q-SIG-2240](../spec/signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file)), the kind of account a receipt states (its details there read "Uploaded", its bytes state the kind), who released or triaged, a CI job's claims, an internal anchor's title, a state code, an upstream that is no public registry, a principal's reference and every download count leave every document before it is kept ([H-2309](#h-2309--the-strip-knows-the-members-the-main-installation-writes-today)) | R-BAS-106, Q-BAS-364 |
 | Nothing names the main installation | Every link is the Bastion's; an origin of the main installation in any text becomes the Bastion's base URL; a link of the management API becomes the Bastion's data path or nothing ([H-2308](#h-2308--a-bare-host-name-of-the-main-installation-in-author-text-is-not-rewritten)) | R-BAS-107, Q-BAS-363, Q-BAS-365 |
 | The base URL is the installation's word | A registration's documents are rendered only on a base URL `server.additional_base_urls` lists; what a Bastion reports alone never decides a host the documents name | R-BAS-104 |
-| A narrowing is a change | A level lowered, a grant removed, a block set or a repository disabled changes the fingerprint or the public set (a disabled repository, which the management API still lists, is left out of it), and the next run deletes what fell out; the run starts 5 s after the change ([H-2311](#h-2311--a-narrowing-stays-in-the-catalogue-until-the-next-run), [H-2314](#h-2314--a-narrowing-reaches-a-bastions-pages-only-at-its-next-poll-after-the-run)) | R-BAS-105 |
+| A narrowing is a change | A level lowered, a grant removed, a block set or a repository disabled changes the fingerprint or the public set (a disabled repository, which the management API still lists, is left out of it), and the next run deletes what fell out; the run starts 5 s after the change ([H-2311](#h-2311--a-narrowing-stays-in-the-catalogue-until-the-next-run), [H-2314](#h-2314--a-narrowing-the-builder-renders-late-reaches-a-bastions-pages-at-the-next-poll)) | R-BAS-105 |
 
 ## The public catalogue at the Bastion
 
@@ -830,9 +829,6 @@ marked [derived] are calculated from the defaults, not measured.
   address that sends rejected Bastion tokens is refused its valid one for a minute;
 - [H-441](../spec/bastion.md#h-441--absent-rests-on-the-notes-of-the-cores-lookups-not-on-the-routes): the class `absent` rests on the
   notes of the core's lookups;
-- [H-442](../spec/bastion.md#h-442--a-401-states-the-subject-as-invalid-whether-the-credential-was-rejected-or-none-was-sent): a `401`
-  to no accepted token states the subject as `invalid`, rejected or not sent (the read flow no longer rests on it: it tells the anonymous caller's `401` by the
-  request it sent, [Q-BAS-560](../spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on));
 - [H-446](../spec/bastion.md#h-446--the-connection-to-the-main-installation-is-not-under-the-egress-address-policy): the
   connection to the main installation is not under the egress address policy;
 - [H-447](../spec/bastion.md#h-447--a-background-refresh-keeps-the-token-string-beyond-its-request): a background refresh keeps the
@@ -1324,18 +1320,14 @@ catalogue is built on, so that an enable finds it current (R-BAS-133); its route
 served from them. A deleted registration takes its rows at once (the foreign key), its documents with the next sweep. Live for a disabled
 registration as long as it is disabled: the rows exist, read by nobody.
 
-### H-2314 · A narrowing reaches a Bastion's pages only at its next poll after the run
+### H-2314 · A narrowing the builder renders late reaches a Bastion's pages at the next poll
 
-Stage: the change list (R-BAS-101, Q-BAS-369). Subject: a deletion the builder wrote. The builder writes no feed entry of the kind
-`catalogue` yet, so a Bastion learns of it at its next read of the change list (P7's poll, 10 s by default), not within the feed's seconds.
-Live once P7 serves pages: a lowered level is visible on a Bastion's pages for the debounce, the run and up to one poll. What holds: the
-Bastion's downloads are decided at the main installation; P7 revisits the feed entry. *Revisited by W-35's P7 on 2026-11-26
-([Q-BAS-378](../spec/bastion.md#q-bas-378--no-feed-entry-of-the-kind-catalogue-the-follow-up-round-after-the-builders-debounce-carries-a-change)):*
-a narrowing of access arrives at the Bastion as a feed entry of the kinds `grants`, `settings`, `principal` or `content` within the feed's
-seconds, and the replica runs a round at once and a second one 8 s later, after the builder's debounce and its run, so the deletion reaches
-its pages without waiting for the poll (measured in the integration suite: a project lowered to private was gone from two Bastions' pages
-7 s after the change). What waits for the poll is a change the feed carries no entry for: a publish (`package.published` has none,
-R-BAS-015) and a narrowing the builder renders later than 8 s after its entry (a run of a large registration).
+Component: the change list (R-BAS-101, Q-BAS-369). Subject: a package's page a narrowing took from the public. The feed's entry of a
+narrowing starts a round of the replica at once and a second one 8 s later, after the builder's debounce and run
+([Q-BAS-378](../spec/bastion.md#q-bas-378--no-feed-entry-of-the-kind-catalogue-the-follow-up-round-after-the-builders-debounce-carries-a-change)).
+A run that ends later than that writes its deletion after the second round, and the page stays until the replica's next poll (10 s by
+default). Live for a registration whose run takes longer than about 3 s. Accepted: a download is decided at the main installation, so only
+the page is late.
 
 ### H-2315 · A replica holds the catalogue's map of paths and its index in memory
 
@@ -1780,15 +1772,17 @@ there is `partial`.
 
 ### H-3648 · A xorb served during its file's fill leaves before the file is verified
 
-Component: the Bastion's Xet read (R-BAS-021, R-BAS-054, [Q-BAS-572](../spec/bastion.md#q-bas-572--a-xorb-leaves-the-bastion-unverified-and-without-a-withheld-tail)).
-Subject: the integrity of the bytes a Hugging Face client receives. A xorb read from a running fill, or from a body the cache did not take,
-is synthesized from bytes whose SHA-256 is checked only when the fill ends; there is no withheld tail. A transfer changed between the main
-installation and the Bastion (a fault, or someone inside the TLS connection) reaches hf_xet, which checks no hash of Quader's synthesized
-xorbs ([formats/huggingface.md](../spec/formats/huggingface.md#h-3517--a-hf_xet-that-checks-hashes-on-download-refuses-quaders-synthesized-xorbs) H-3517);
-the fill then fails and drops the entry, so the next reader is served the right bytes. A kept entry is verified at its commit and on
-every read (R-STOR-013), so what it serves is not affected. Live for the first reader of every Xet-read file through a Bastion. What makes
-it real: a corrupted or altered transfer on the connection to the main installation, which TLS (R-BAS-030) makes unlikely; the client's own
-check of the downloaded file's SHA-256 against the commit's listing, where it makes one, catches it.
+Component: the Bastion's Xet read (R-BAS-021, R-BAS-054,
+[Q-BAS-572](../spec/bastion.md#q-bas-572--a-xorb-leaves-the-bastion-unverified-and-without-a-withheld-tail)). Subject: the integrity of the
+bytes a Hugging Face client receives. A xorb read from a running fill, or from a body the cache did not take, is synthesized from bytes
+whose SHA-256 is checked only when the fill ends; there is no withheld tail. A transfer changed between the main installation and the
+Bastion (a fault, or someone inside the TLS connection) reaches hf_xet, which checks no hash of Quader's synthesized xorbs
+([formats/huggingface.md](../spec/formats/huggingface.md#h-3517--a-hf_xet-that-checks-hashes-on-download-refuses-quaders-synthesized-xorbs)
+H-3517); the fill then fails and drops the entry, so the next reader is served the right bytes. A kept entry was verified at its commit; a
+xorb read of it is a range and is not checked against the digest again
+([H-451](../spec/bastion.md#h-451--a-ranged-read-of-a-cached-artifact-is-not-verified)). Live for the first reader of every Xet-read file
+through a Bastion. What makes it real: a corrupted or altered transfer on the connection to the main installation, which TLS (R-BAS-030)
+makes unlikely; the client's own check of the downloaded file's SHA-256 against the commit's listing, where it makes one, catches it.
 
 ### H-3649 · A Xet-read file above the Bastion's largest object is read from the main installation for every xorb
 

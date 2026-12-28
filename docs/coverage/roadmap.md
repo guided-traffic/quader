@@ -1374,7 +1374,6 @@ so the journal ships with the backup, not after it (Q-ROAD-2).
   journal, killed during the replay). The CI bullets run in the same cycle on kind (`backup_ci_test.go`, Q-BAK-60): a mapping disabled after the snapshot is
   replayed `applied` and the later mappings of its tier `suspended`, a fresh token matches no mapping, and a single-use subject token issued before the restore finished
   answers `subject_token_predates_restore` (a later one is exchanged once). Not run on the cluster: the hand-written journal objects
-  ([H-567](../spec/backup-and-restore.md#h-567--hand-written-journal-objects-are-tried-at-replay-level-not-through-the-restore-job-on-a-cluster))
   and a narrowing the comparator cannot prove for a CI mapping; the integration tier covers them (`TestR_CI_020_*`, `TestR_EP_020_*`, `TestR_HA_054_ForgedEntriesCannotEscalate`).
 
 - **E5.13** Vulnerability scanning under the failure suite ([vulnerability-scanning.md](../spec/vulnerability-scanning.md)):

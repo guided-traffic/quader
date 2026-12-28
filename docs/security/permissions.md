@@ -706,7 +706,6 @@ A token with a scope element that lists the key of a virtual repository reads wh
 its owner reads them (Q-AUTHZ-163, Q-AUTHZ-164). Live today for every such token, including those the client setup page creates. What makes it real:
 
 - An administrator holding `repositories:write-config` adds a member to the virtual repository after the token was issued: the token then reads that member's content through the virtual repository, within the owner's rights and no further. Nothing records the members a token was created with and the token list does not show the reach.
-- Tokens that already named a virtual repository by key when this rule was introduced gained the members' reach once, at deploy, without a re-issue and without an audit event.
 - The lift also lets the populate check fill the cache from the upstream on the token's behalf, for remote members with `cacheFillAction` `read`: such a token causes upstream requests and cache entries that it could not cause before.
 - The key of the member that served a request reaches the token through the `Quader-Resolved-From` header and the resolution explanation ([artifact.go](../../internal/virtual/artifact.go), [engine.go](../../internal/virtual/engine.go), [explain.go](../../internal/virtual/explain.go)), although the token's creator may not hold `repositories:read-config`.
 
