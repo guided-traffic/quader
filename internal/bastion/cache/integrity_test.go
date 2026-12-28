@@ -180,18 +180,6 @@ func TestR_BAS_032_AnObjectThatVanishesBetweenLookupAndOpenIsAMissAndItsEntryIsR
 	}
 }
 
-func TestR_BAS_032_ARangeIsReadWithoutVerification(t *testing.T) {
-	r := newRig(t)
-	ctx := context.Background()
-	data := payload(15, 300)
-	r.fillObject(EntryArtifact, data)
-	e := r.entry(EntryArtifact, data)
-	rc, err := r.OpenRange(ctx, e, 100, 50)
-	if err != nil || !bytes.Equal(readAllT(t, rc), data[100:150]) {
-		t.Fatalf("range: %v", err)
-	}
-}
-
 func TestR_BAS_032_AnEntryOfAnUnknownKindOrAddressIsNotStored(t *testing.T) {
 	r := newRig(t)
 	ctx := context.Background()

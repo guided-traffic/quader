@@ -593,7 +593,7 @@ func TestR_BAS_061_ARangeIsAuthenticatedPerSegmentAndDamageOutsideItsWindowIsNot
 	r.fillObject(EntryArtifact, data)
 	e := r.entry(EntryArtifact, data)
 	for _, c := range []struct{ off, n int64 }{{65530, 20}, {100, -1}, {70*kib - 10, 50}, {0, 1}, {70 * kib, 5}} {
-		rc, err := r.OpenRange(ctx, e, c.off, c.n)
+		rc, err := r.OpenRange(ctx, "/range", e, c.off, c.n)
 		if err != nil {
 			t.Fatalf("range %d,%d: %v", c.off, c.n, err)
 		}
@@ -608,14 +608,14 @@ func TestR_BAS_061_ARangeIsAuthenticatedPerSegmentAndDamageOutsideItsWindowIsNot
 	}
 	obj := r.objectFile(EntryArtifact, e.SHA256)
 	flipByte(t, obj, int(frameSize(idK))+65564+100)
-	rc, err := r.OpenRange(ctx, e, 10, 20)
+	rc, err := r.OpenRange(ctx, "/range", e, 10, 20)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := readAllT(t, rc); !bytes.Equal(got, data[10:30]) {
 		t.Fatal("a range of the first segment did not read its window")
 	}
-	rc, err = r.OpenRange(ctx, e, 66000, 10)
+	rc, err = r.OpenRange(ctx, "/range", e, 66000, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

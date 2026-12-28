@@ -286,6 +286,9 @@ func (e *engine) fillSpool(q *rq, resp *mainclient.Response, pre []byte, sha str
 		e.passThroughRest(q, resp, pre, resp.Body, class)
 		return
 	}
+	if q.xorb != nil {
+		fill.ForRanges() // the file's further xorbs are ranges of it (R-BAS-032)
+	}
 	// The fill takes over the request to the main installation, the response and the flight.
 	end, ok := func() {}, true
 	if q.hold != nil {

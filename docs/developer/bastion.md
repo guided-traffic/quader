@@ -1426,7 +1426,7 @@ whose body the test controls byte by byte, a request count per kind), `fakeMain`
 
 ## The cache backends (package 5)
 
-Specification: R-BAS-030 to R-BAS-032 and R-BAS-089, decisions Q-BAS-87 to Q-BAS-90 and Q-BAS-301 to Q-BAS-305, gaps H-451 to H-453,
+Specification: R-BAS-030 to R-BAS-032 and R-BAS-089, decisions Q-BAS-87 to Q-BAS-90, Q-BAS-301 to Q-BAS-305 and Q-BAS-60700, gaps H-452, H-453,
 H-2270, H-2271 and H-2290. The consumers (engine, download buffer) hold
 a `*cache.Cache` from `cache.New(ctx, cfg.Cache, signer, cache.Options{…})`; the audit spool and the raw operations are on
 `Cache.Backend()`.
@@ -1455,9 +1455,24 @@ and `DeleteObject`; the default is the artifact area, and the wrong area is a mi
 | `StoreEntry(ctx, cacheKey, entry)` | signs (HMAC over every field and the cache key) and stores; write the entry after `Commit` |
 | `LookupEntry(ctx, cacheKey)` | `ErrNotFound` is a miss: no entry, a failed signature (entry deleted, `evictions{stale}`), bytes gone (entry deleted, `evictions{missing}`), a size that differs from the entry's (counted corrupt, object deleted); any other error is the backend's: serve a miss |
 | `Open(ctx, cacheKey, entry)` | full read through the verifying reader; the last 64 KiB are released only after the SHA-256 and size matched; a mismatch returns `ErrCorrupt` from `Read`, deletes the object and the entry of the key, counts `quader_bastion_cache_corrupt_total`; a body longer than the entry is refused at once |
-| `OpenRange` | a range, not verified against the digest (H-451); with a cache key every segment of its window is authenticated and a refusal deletes the object |
+| `OpenRange(ctx, cacheKey, entry, off, n)` | a verified range (the xorbs' read): no byte of a segment leaves before its SHA-256 matched, or with a cache key before the stored format authenticated it. A refusal is `ErrCorrupt`, from `OpenRange` for the first segment and from `Read` for a later one, and deletes the object and the entry |
+| `Fill.ForRanges()` | before the first `Write` of a fill whose bytes will be read by ranges: takes the segments' digests beside the SHA-256. The engine calls it for a xorb's fill |
 | `Touch(ctx, entry)` | the access marker, at most once per `access_resolution` per replica and content address; best effort. Called for a serve from the cache only, never by a fill: the marker is also the protection of R-BAS-098 (Q-BAS-460). A commit forgets the throttle of its address (`forgetTouch`, Q-BAS-464) |
 | `SweepOnce(ctx, src)`, `RunSweeper(ctx, src)` | the sweep of R-BAS-031 and its loop: the loop lists at start, then sweeps on its timer and whenever a fill asks (`sweeps{trigger}`); a sweep sets the running estimate from its listings, publishes `cache_bytes`, counts `evictions{size}`; `src` is a `LeaseSource` (`shared.State` is one), which offers the sweep lease only while the replicas share state, so the cache does not import `shared` |
+
+**The segments of a ranged read** ([segments.go](../../internal/bastion/cache/segments.go), R-BAS-032, [Q-BAS-60700](../spec/bastion.md#q-bas-60700--a-ranged-read-of-a-kept-object-is-checked-against-segment-digests-taken-from-one-verified-read)). `segmentStore` holds, per area
+and content address, the SHA-256 of each 256 KiB of an object, at most 16 MiB of digests per replica. They describe the content address, so
+a refill, an eviction or a replaced object changes nothing about them.
+
+```mermaid
+flowchart LR
+  R[OpenRange] --> K{cache key?}
+  K -->|yes| F[the stored format's segments]
+  K -->|no| H{digests held?}
+  H -->|yes| S[segmentReader: read, hash, release]
+  H -->|no| W["one whole read through Open;<br/>concurrent callers wait"] --> S
+  G[Fill.ForRanges] --> H
+```
 
 **The spool budget** ([spool.go](../../internal/bastion/cache/spool.go), [Q-BAS-131](../spec/bastion.md#q-bas-131--the-bytes-of-the-fills-in-progress-are-bounded-and-the-chart-sizes-the-volumes-from-the-bound)).
 `bastion.cache.spool_max_bytes` (2 GiB, at least `max_object_bytes`) bounds the bytes that all fills in progress of a replica hold in temporary storage:

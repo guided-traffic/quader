@@ -22,6 +22,7 @@ type Fill struct {
 	c     *Cache
 	kind  EntryKind
 	limit int64
+	size  int64 // as announced, -1 for none
 
 	mu   sync.Mutex
 	keep bool
@@ -29,8 +30,10 @@ type Fill struct {
 	w    *syncwrite.Writer // over f: flushes every 32 MiB
 	name string
 	h    hash.Hash
-	n    int64
-	done bool
+	// segments takes the digests of the segments beside h (ForRanges); nil for a fill without them.
+	segments *segmentHasher
+	n        int64
+	done     bool
 	// reserved is what the fill holds of the spool budget; the file's removal gives it back.
 	reserved int64
 	// refused is set when the spool budget refused a write: the fill gave its bytes back at once, so that the
@@ -55,7 +58,7 @@ func (c *Cache) NewFill(kind EntryKind, size int64) (*Fill, error) {
 	c.expect(kind, size)
 	// The fill is flushed every 32 MiB while it arrives (Q-STOR-486): an object of up to 2 GiB would otherwise leave its dirty pages in
 	// the Bastion's memory until the machine's write-back.
-	return &Fill{c: c, kind: kind, limit: limit, f: f, w: syncwrite.NewWriter(f, syncwrite.Every), name: f.Name(), h: sha256.New()}, nil
+	return &Fill{c: c, kind: kind, limit: limit, size: size, f: f, w: syncwrite.NewWriter(f, syncwrite.Every), name: f.Name(), h: sha256.New()}, nil
 }
 
 // Keep makes the temporary file outlive [Fill.Commit], so that a caller can still answer from it when the
@@ -65,6 +68,17 @@ func (f *Fill) Keep() {
 	f.mu.Lock()
 	f.keep = true
 	f.mu.Unlock()
+}
+
+// ForRanges makes the fill take the digests of the object's segments beside its SHA-256, so that the ranged reads of the committed
+// bytes on this replica need no whole read of them first ([Cache.OpenRange]). Call it before the first Write. It changes nothing for a
+// fill without an announced size, or with a cache key, whose stored format authenticates the segments.
+func (f *Fill) ForRanges() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.size >= 0 && f.size <= f.limit && f.c.back.seal == nil {
+		f.segments = newSegmentHasher(f.size)
+	}
 }
 
 // Reader returns the bytes written so far from the start. It is valid until [Fill.Abort], and after
@@ -101,6 +115,9 @@ func (f *Fill) Write(p []byte) (int, error) {
 		f.reserved -= short
 	}
 	f.h.Write(p[:n])
+	if f.segments != nil {
+		_, _ = f.segments.Write(p[:n])
+	}
 	f.n += int64(n)
 	if err != nil {
 		return n, f.c.back.fail(metrics.OpPut, err)
@@ -152,6 +169,9 @@ func (f *Fill) Commit(ctx context.Context, sha string) error {
 	}
 	if err := f.c.back.commitFile(WithArea(ctx, f.kind), sha, f.n, f.name, got); err != nil {
 		return err
+	}
+	if f.segments != nil && f.n == f.size {
+		f.c.segments.put(segmentKey(f.kind, sha), f.segments.digests())
 	}
 	f.c.committed(f.kind, stored)
 	f.c.forgetTouch(sha)

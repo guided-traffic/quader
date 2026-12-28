@@ -88,7 +88,7 @@ func TestR_BAS_061_ACacheWithAKeyOnTheBucket(t *testing.T) {
 	if got, err := b.read(tarball); err != nil || !bytes.Equal(got, art) {
 		t.Fatalf("the second replica's hit: %d bytes, %v", len(got), err)
 	}
-	rc, err := b.OpenRange(ctx, ea, 65530, 20)
+	rc, err := b.OpenRange(ctx, tarball, ea, 65530, 20)
 	if err != nil {
 		t.Fatal(err)
 	}

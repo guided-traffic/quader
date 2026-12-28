@@ -1639,7 +1639,7 @@ sequenceDiagram
   C->>B: GET …/xorbs/{sha}/1?grant, Range
   B->>M: conditional GET, If-None-Match sha
   M-->>B: 304 (grant verified)
-  B-->>C: 206 xorb 1 from the kept file
+  B-->>C: 206 xorb 1 from the kept file, each segment verified (R-BAS-032)
 ```
 
 Acceptance criteria:
@@ -2288,6 +2288,20 @@ Priority: **MVP** · Covers: quader-only
 - Artifact bytes are stored under their SHA-256 and verified while they are served, with R-STOR-013's verifying reader and its
   hold-back: a mismatch aborts the transfer, deletes the object and its entries, and counts
   `quader_bastion_cache_corrupt_total`.
+- **A range read from the store by itself**, which is a xorb of a kept file (R-BAS-021), is verified too
+  ([Q-BAS-60700](#q-bas-60700--a-ranged-read-of-a-kept-object-is-checked-against-segment-digests-taken-from-one-verified-read)). The first such read of an object on a replica reads the whole object through the verifying reader and keeps the SHA-256 of each
+  of its segments. That range and every later one reads the segments its window touches, and no byte of a segment leaves before the
+  segment's SHA-256 matched; a mismatch is handled as above, and one found before the first byte is a miss, so the caller is served from
+  the main installation. A fill made for a xorb takes the segments' digests while it is verified, so its replica needs no whole read. With a
+  cache key the stored format authenticates the segments (R-BAS-061) and none of this is read or kept. Not configurable:
+
+  | Bound | Value |
+  |---|---|
+  | Segment | 256 KiB; doubled for an object above 32 GiB until its digests fit in 4 MiB |
+  | Digests in memory | 32 bytes per segment, at most 4 MiB per object and 16 MiB per replica; the least recently used object's go first, and its next ranged read reads it whole again |
+  | Concurrent first reads of one object | One whole read per replica; the others wait for it. When its caller leaves, a waiting one starts it again |
+  | What the first caller waits for | The whole read, before the status line; a range of at most 64 KiB of any other artifact waits for the same (Q-BAS-82, [H-449](#h-449--a-range-request-costs-a-read-of-the-whole-object)) |
+  | Limits | Admitted by the subject's download limits before anything is read; charged the bytes it receives, as every range |
 - Every record a replica serves from is signed with HMAC-SHA-256 under the key of `secrets.signingKey`, over every field and the cache
   key: entries (and documents' digests in them), negative entries, the stored configuration (R-BAS-093), the catalogue's state record
   (R-BAS-110) and the answers in Valkey. A record that fails its signature, or carries none, is ignored and deleted. A holder of write
@@ -2302,6 +2316,11 @@ Acceptance criteria:
 
 - Replacing a cached tarball's object in the bucket with other bytes makes the next download abort before its last 64 KiB, and
   the following one fetch from the main installation.
+- A kept Hugging Face file whose object was replaced yields no byte of the replacement to a xorb read: found before the first byte, the
+  caller is served from the main installation, found later, the transfer is cut; the object is deleted and counted. Unit
+  (`internal/bastion/engine`, `internal/bastion/cache`, milliseconds, files of up to 700 KiB):
+  `TestR_BAS_032_AXorbOfAReplacedFileIsServedFromTheMainInstallation`, `TestR_BAS_032_ARangeOfAReplacedObjectIsRefused`,
+  `TestR_BAS_032_TheFirstRangeReadsTheObjectWholeAndLaterOnesTheirSegments`.
 - An entry rewritten in the bucket to point at another content address, and an answer written into Valkey by hand, are ignored.
 - A configuration without `bastion.signing_key_file` is refused with every backend, naming the key; a record without a signature is a miss.
 
@@ -2342,9 +2361,9 @@ what the Bastion may read: never the main installation's object store (Q-BAS-10)
     deleted at once.
 - **Reads.** An artifact is read as [storage.md](storage.md) R-STOR-082 says, its content address and the size its stored size gives as the
   copy's digest and size, so that steps 1 to 6 of R-STOR-077 run before the first byte; then R-BAS-032's verification against its content
-  address and hold-back. A ranged read of a cached artifact reads the record, then only the segments of its window, each authenticated
-  (which narrows [H-451](#h-451--a-ranged-read-of-a-cached-artifact-is-not-verified): still not checked against the digest, but no byte that
-  was not written by the Bastion). A refusal of the record, a segment or the digest, for any reason and `unknown_key` included (the tree of
+  address and hold-back. A ranged read of a cached artifact reads the record, which binds the content address, then only the segments of its
+  window, each authenticated, so no byte leaves that the Bastion did not write for that address; damage outside the window is not seen
+  ([H-1300](../security/stored-content-format.md#h-1300--a-ranged-read-does-not-see-damage-outside-its-window)). A refusal of the record, a segment or the digest, for any reason and `unknown_key` included (the tree of
   an identifier holds only what its key wrote), deletes the object and the entry that found it, as a corrupt object today; an entry or a
   file of the spool that is refused, or bound to another name, is deleted, the entry as one that fails its signature.
 - **The spool of fills.** With a key the volume backend spools its fills on the pod's temporary volume, as the bucket backend does, and
@@ -4144,8 +4163,8 @@ address, committed, the last 64 KiB of every transfer withheld until then. Three
   The defaults of `max_object_bytes` and `spool_max_bytes` (2 GiB each) stay; a layer above them is passed through on every request, and
   the manual's sizing of the cache names images and Hugging Face models
   ([Q-BAS-575](#q-bas-575--a-bastion-keeps-a-hugging-face-file-above-2-gib-only-when-its-operator-sizes-the-cache-for-it)).
-- **A xorb** of a Hugging Face file (R-BAS-021) is synthesized from the spool as it grows and leaves without a withheld tail; a kept entry
-  was verified when it was committed (*added on 2026-12-14 by FC-45,* [Q-BAS-572](#q-bas-572--a-xorb-leaves-the-bastion-unverified-and-without-a-withheld-tail),
+- **A xorb** of a Hugging Face file (R-BAS-021) is synthesized from the spool as it grows and leaves without a withheld tail; from a
+  kept entry each segment is verified before its bytes leave (R-BAS-032) (*added on 2026-12-14 by FC-45,* [Q-BAS-572](#q-bas-572--a-xorb-leaves-the-bastion-unverified-and-without-a-withheld-tail),
   [H-3648](../security/bastion.md#h-3648--a-xorb-served-during-its-files-fill-leaves-before-the-file-is-verified)). With the defaults a
   Xet-read file (above 50 GB) is above `max_object_bytes`, so every xorb is passed through; the defaults stay (Q-BAS-575)
   ([H-3649](../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb)).
@@ -11482,8 +11501,8 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a).
 
 **Rationale:** the spool of R-BAS-030 is a directory of the backend (the volume's `tmp`, or the pod's), which only the cache knows;
-a fill that is committed by a rename on the volume costs no second write. A range read is not verified (R-STOR-013's carve-out,
-H-451). The development agent would revisit it if a third consumer needed the raw backend.
+a fill that is committed by a rename on the volume costs no second write. A range read is verified by the segments' digests
+(*since 2026-12-28,* [Q-BAS-60700](#q-bas-60700--a-ranged-read-of-a-kept-object-is-checked-against-segment-digests-taken-from-one-verified-read)). The development agent would revisit it if a third consumer needed the raw backend.
 
 **Applied in the spec:** nothing beyond what R-BAS-021, R-BAS-030 and R-BAS-032 state; the interface is on [docs/developer/bastion.md](../developer/bastion.md).
 
@@ -19039,7 +19058,7 @@ Context: an artifact a Bastion fills reaches a caller with the last 64 KiB of it
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A xorb's bytes leave as they arrive, from a running fill and from a passed-through body; a kept entry was verified when it was committed (chosen) | As the main installation's own xorb leaves (R-HF-034) | Parallel xorbs do not wait for the whole file | A transfer cut or changed between the main installation and the Bastion reaches the client before the fill fails ([H-3648](../security/bastion.md#h-3648--a-xorb-served-during-its-files-fill-leaves-before-the-file-is-verified)) |
+| (a) A xorb's bytes leave as they arrive, from a running fill and from a passed-through body; a kept entry is verified segment by segment ([Q-BAS-60700](#q-bas-60700--a-ranged-read-of-a-kept-object-is-checked-against-segment-digests-taken-from-one-verified-read)) (chosen) | As the main installation's own xorb leaves (R-HF-034) | Parallel xorbs do not wait for the whole file | A transfer cut or changed between the main installation and the Bastion reaches the client before the fill fails ([H-3648](../security/bastion.md#h-3648--a-xorb-served-during-its-files-fill-leaves-before-the-file-is-verified)) |
 | (b) Hold each xorb's last 64 KiB until the file is verified | R-BAS-054 for xorbs | No unverified byte | Every xorb of a file waits for the whole file's fill |
 
 **Choice:** (a). A fill that fails drops the entry; the next xorb is fetched again. **Applied in the spec:** R-BAS-054.
@@ -20405,6 +20424,30 @@ commits exactly, at a price every write pays; what (c) leaves open is
 R-OPS-015, Q-OPS-43; [architecture.md](architecture.md) R-ARCH-018. Code: `meta.StageAudit` of [meta.go](../../internal/meta/meta.go),
 `Writer.RecordAllTx` of [recorder.go](../../internal/audit/recorder.go).
 
+### Q-BAS-60700 · A ranged read of a kept object is checked against segment digests taken from one verified read
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-4b) — selected from the options below; it stands until the owner
+objects.
+
+Context: a xorb of a kept file is the one range the engine reads from the store by itself (Q-BAS-570). The object's SHA-256 says nothing
+about a part of it. Every xorb request is validated by the main installation (R-BAS-021), so "once per validation" would be once per xorb.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The whole verifying read before the ranged read, once per validation | No state | Simple | A whole read per xorb request; the range is opened after the check, so what is served is not what was checked |
+| (b) The first ranged read verifies the whole object and keeps the SHA-256 of its segments; every range is checked against them (chosen) | At most 16 MiB of digests per replica | The bytes that leave are the bytes checked, however long ago the whole read was; one whole read per object and replica | The first ranged read waits for it; up to one segment more is read at each end of a window |
+| (c) The digests stored beside the object, signed | A new kind of record | No whole read after a restart | A stored format and its sweep, for a read that happens once |
+| (d) A cache key required where xorbs are served | The stored format authenticates every segment | Nothing new | Off by default by the owner's choice (R-BAS-061, ADR-245) |
+
+**Choice:** (b).
+
+**Rationale:** digests are of the content address, so they never go stale and nothing has to invalidate them: a refill of the same address
+has the same segments. A fill made for a xorb computes them beside its own SHA-256, so the reader that brought the file in does not wait
+for a second read of it. With a cache key the segments are authenticated already.
+
+**Applied in the spec:** R-BAS-032, R-BAS-054, R-BAS-061, Q-BAS-90, Q-BAS-572. Code: [segments.go](../../internal/bastion/cache/segments.go),
+`Cache.OpenRange` of [store.go](../../internal/bastion/cache/store.go), `Fill.ForRanges` of [fill.go](../../internal/bastion/cache/fill.go).
+
 ## What this does not cover
 
 ### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
@@ -20599,7 +20642,7 @@ that closes it other than the refresh itself; a caller whose answer expires with
 Stage: R-BAS-022 and R-BAS-032 (Q-BAS-82). Subject: the bandwidth between a replica and its cache backend.
 
 Live on every Bastion with cached artifacts. The bytes of a range are verified against the content address, so the object is read to its
-end for any range. A caller who may read a large cached artifact can ask for many small ranges and make the replica read the object
+end for any range; a xorb's range costs that once per object and replica (R-BAS-032). A caller who may read a large cached artifact can ask for many small ranges and make the replica read the object
 each time; with the bucket backend that is egress from the bucket. The per-address limits (R-BAS-035) bound the rate, not the volume.
 What makes it real: a reader of a large object and a client that ranges through it; `bastion.cache.max_object_bytes` bounds the object.
 
@@ -20621,20 +20664,6 @@ With the volume backend the spool is a directory of the cache volume: the chart 
 the spool, but nothing watches what else a volume holds, and a volume (`emptyDir`) filled by something else is still evicted. What makes
 it real: several concurrent fills of objects near `max_object_bytes` (two of 1.5 GiB pass 2 GiB), or `spool_max_bytes` set to the
 size of `max_object_bytes` while artifacts of that size are common.
-
-### H-451 · A ranged read of a cached artifact is not verified
-
-Stage: R-BAS-022's answer to `Range` and `If-Range` from the cache, and R-BAS-032. Subject: the integrity of the bytes of a ranged
-download.
-
-Live for the xorb reads of a kept Hugging Face file, which the engine serves through `Cache.OpenRange`
-([xet.go](../../internal/bastion/engine/xet.go)). Every other range is answered through the verifying read of the whole object (Q-BAS-82,
-H-449). The verifying reader checks the SHA-256 of a whole object; a range is a part of it and cannot be checked against the digest (the
-carve-out of R-STOR-013). Whoever can write the bucket, or the volume of a replica, and replaces a cached object, makes a ranged reader
-receive the other bytes, where a whole read aborts and deletes the object. What makes it real: a xorb read after the object was replaced;
-the next whole read deletes the object. With a cache key (R-BAS-061) a range authenticates every segment it reads and refuses a replaced
-one, so it never yields bytes the Bastion did not write; it is still not checked against the digest, and damage outside its window is not
-seen.
 
 ### H-452 · The entries of evicted bytes stay until they are read and are not counted in the cache size
 

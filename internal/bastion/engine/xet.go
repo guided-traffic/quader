@@ -133,9 +133,10 @@ func (e *engine) sourceAsk(q *rq) (iface.SourceAsk, string) {
 
 // serveXorb answers a xorb request from the file of size bytes the Bastion keeps (Q-BAS-570), as the main installation answers it
 // (formats/huggingface.md R-HF-034): the one range of the caller's Range with 206, or the whole xorb with 200, the headers between
-// its chunks written here and the chunks' bytes read by one range of the file through open. The bytes leave unverified and without a
-// withheld tail, as the main installation's own xorb leaves (Q-BAS-572). It returns false, with nothing written, when the bytes
-// cannot be opened, so the caller treats the copy as gone.
+// its chunks written here and the chunks' bytes read by one range of the file through open. No tail is
+// withheld, as for the main installation's own xorb: what open yields leaves at once, unverified from a running fill, segment by
+// segment verified from a kept file (Q-BAS-572, Q-BAS-60700). It returns false, with nothing written, when the bytes cannot be opened,
+// so the caller treats the copy as gone.
 func (e *engine) serveXorb(q *rq, size int64, open func(ctx context.Context, off, length int64) (io.ReadCloser, error), label string, cached bool) bool {
 	n := q.xorb.n
 	if n >= xet.SynthXorbCount(size) {
@@ -187,13 +188,11 @@ func (e *engine) serveXorb(q *rq, size int64, open func(ctx context.Context, off
 	return true
 }
 
-// serveXorbEntry answers a xorb request from the kept file (a hit, or after the main installation's 304).
+// serveXorbEntry answers a xorb request from the kept file (a hit, or after the main installation's 304) by a verified ranged read
+// (R-BAS-032). A file found to be replaced before the first byte is false, as one whose bytes are gone: the caller fetches it again.
 func (e *engine) serveXorbEntry(q *rq, ent cache.Entry, result string) bool {
 	open := func(ctx context.Context, off, length int64) (io.ReadCloser, error) {
-		rc, err := e.d.Cache.OpenRange(ctx, ent, off, length)
-		if errors.Is(err, cache.ErrNotFound) {
-			e.dropEntry(ctx, q.cacheKey)
-		}
+		rc, err := e.d.Cache.OpenRange(ctx, q.cacheKey, ent, off, length)
 		if err != nil {
 			return nil, err
 		}

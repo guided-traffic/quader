@@ -107,7 +107,7 @@ func TestR_BAS_030_OnlyTheFiveOperationsAreUsedAndTheLayoutIsTheSpecs(t *testing
 	if _, err := r.read("/a"); err != nil {
 		t.Fatal(err)
 	}
-	rc, err := r.OpenRange(ctx, ea, 100, 50)
+	rc, err := r.OpenRange(ctx, "/a", ea, 100, 50)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -137,6 +137,8 @@ type Cache struct {
 	// listMu orders the first listing of the start and of the first commit, so that only one of them lists. gap is [sweepGap].
 	listMu sync.Mutex
 	gap    time.Duration
+	// segments holds the digests a ranged read is checked against, without a cache key (R-BAS-032).
+	segments *segmentStore
 
 	// started is when the cache was built; the sweep of other layouts runs in the sweeps of the first hour after it
 	// and as long as a sweep still finds something (R-BAS-061, Q-BAS-215).
@@ -200,6 +202,7 @@ func build(b *backend, signer *Signer, cfg config.BastionCache, o Options) *Cach
 	c := &Cache{
 		back: b, signer: signer, cfg: cfg, catalogue: max(o.CatalogueMaxBytes, 0), m: o.Metrics, log: o.Logger, now: o.Now, hold: o.HoldBack, touched: map[string]time.Time{},
 		spool: newSpoolBudget(int64(cfg.SpoolMaxBytes)), started: o.Now(), est: newEstimate(weight), sweepNow: make(chan struct{}, 1), gap: sweepGap,
+		segments: newSegmentStore(segmentStoreBytes),
 	}
 	arts, docs := c.limits()
 	c.m.CacheCapacity.WithLabelValues(metrics.AreaArtifacts).Set(float64(arts))
@@ -346,13 +349,7 @@ func (c *Cache) corrupt(ctx context.Context, e Entry, keyHash string, cause erro
 // cache key every segment is authenticated before its bytes reach the verifying reader, and a record or a segment
 // that the stored format refuses is [ErrCorrupt] as well: before the first byte from Open, later from Read.
 func (c *Cache) Open(ctx context.Context, cacheKey string, e Entry) (io.ReadCloser, error) {
-	rc, err := c.back.GetObject(WithArea(ctx, e.Kind), e.SHA256, 0, -1)
-	if errors.Is(err, ErrNotFound) {
-		c.drop(ctx, KeyHash(cacheKey), metrics.EvictMissing, "an entry's bytes are gone")
-	}
-	if errors.Is(err, ErrCorrupt) {
-		c.corrupt(ctx, e, KeyHash(cacheKey), err)
-	}
+	rc, err := c.openObject(ctx, cacheKey, e, 0, -1)
 	if err != nil {
 		return nil, err
 	}
@@ -361,19 +358,58 @@ func (c *Cache) Open(ctx context.Context, cacheKey string, e Entry) (io.ReadClos
 	}), nil
 }
 
-// OpenRange opens length bytes of an entry's object from offset (length -1 is to the end). A range cannot be
-// verified against the digest, as in R-STOR-013; the digest of a whole read is checked by the next [Cache.Open]
-// (H-451). With a cache key every segment of the window is authenticated before its bytes leave, and a refusal is
-// [ErrCorrupt] and deletes the object (R-BAS-061).
-func (c *Cache) OpenRange(ctx context.Context, e Entry, offset, length int64) (io.ReadCloser, error) {
+// openObject opens a part of an entry's stored bytes; bytes that are gone, or that the stored format refuses, take the entry of
+// cacheKey with them.
+func (c *Cache) openObject(ctx context.Context, cacheKey string, e Entry, offset, length int64) (io.ReadCloser, error) {
 	rc, err := c.back.GetObject(WithArea(ctx, e.Kind), e.SHA256, offset, length)
+	if errors.Is(err, ErrNotFound) {
+		c.drop(ctx, KeyHash(cacheKey), metrics.EvictMissing, "an entry's bytes are gone")
+	}
 	if errors.Is(err, ErrCorrupt) {
-		c.corrupt(ctx, e, "", err)
+		c.corrupt(ctx, e, KeyHash(cacheKey), err)
 	}
-	if err != nil || c.back.seal == nil {
-		return rc, err
+	return rc, err
+}
+
+// OpenRange opens length bytes from offset (length -1 is to the end) of an entry found under cacheKey, verified as [Cache.Open]
+// verifies a whole read (R-BAS-032, Q-BAS-60700). Without a cache key every segment of the window is checked against the digests of
+// the object's segments, which the first ranged read of the object takes from one verified read of all of it, before OpenRange
+// returns. With a cache key the stored format authenticates the segments (R-BAS-061). Either way no byte of a segment that is refused
+// leaves: OpenRange returns [ErrCorrupt] for the first segment, or Read for a later one, and the object and the entry are deleted and
+// counted. [ErrNotFound] says the bytes are gone; the entry is deleted.
+func (c *Cache) OpenRange(ctx context.Context, cacheKey string, e Entry, offset, length int64) (io.ReadCloser, error) {
+	if offset < 0 || length < -1 {
+		return nil, fmt.Errorf("%w: range %d,%d", ErrInvalid, offset, length)
 	}
-	return &judgedRange{rc: rc, onCorrupt: func(cause error) { c.corrupt(ctx, e, "", cause) }}, nil
+	if c.back.seal != nil {
+		rc, err := c.openObject(ctx, cacheKey, e, offset, length)
+		if err != nil {
+			return nil, err
+		}
+		return &judgedRange{rc: rc, onCorrupt: func(cause error) { c.corrupt(ctx, e, KeyHash(cacheKey), cause) }}, nil
+	}
+	end := e.Size
+	if length >= 0 && length < end-offset {
+		end = offset + length
+	}
+	if offset >= end {
+		return http.NoBody, nil
+	}
+	d, err := c.segmentsOf(ctx, cacheKey, e)
+	if err != nil {
+		return nil, err
+	}
+	from := offset - offset%d.length
+	rc, err := c.openObject(ctx, cacheKey, e, from, min((end-1)/d.length*d.length+d.length, e.Size)-from)
+	if err != nil {
+		return nil, err
+	}
+	r := newSegmentReader(rc, d, offset, end, func(cause error) { c.corrupt(ctx, e, KeyHash(cacheKey), cause) })
+	if r.fill(); r.err != nil {
+		_ = rc.Close()
+		return nil, r.err
+	}
+	return r, nil
 }
 
 // judgedRange hands the first refusal of a sealed range to onCorrupt.

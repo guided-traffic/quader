@@ -256,3 +256,61 @@ func TestR_BAS_021_AXorbIsKeptAsTheFileWhateverNamesIt(t *testing.T) {
 		}
 	}
 }
+
+// TestR_BAS_032_AXorbOfAReplacedFileIsServedFromTheMainInstallation: a kept file whose object was replaced in the store gives a xorb no
+// byte of the replacement. Found in a later segment, the transfer is cut after the good ones and the next xorb is served from the main
+// installation, which keeps the file again; found before the first byte, the xorb itself is served from there. Unit tier,
+// milliseconds; one file of 600 KiB, three segments.
+func TestR_BAS_032_AXorbOfAReplacedFileIsServedFromTheMainInstallation(t *testing.T) {
+	h := newHarness(t, options{})
+	file := bytes.Repeat([]byte("quader xet "), 600<<10/11)
+	sum := sha(file)
+	etag := `"` + sum + `"`
+	h.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+		sub := tokenSubject("gr", nil)
+		if f.IfNoneMatch == etag {
+			return resp(http.StatusNotModified, marking(iface.ClassArtifact, iface.ReadFull, xetRepo, sub), http.Header{"Etag": {etag}}, ""), nil
+		}
+		return resp(http.StatusOK, marking(iface.ClassArtifact, iface.ReadFull, xetRepo, sub),
+			http.Header{"Etag": {etag}, "Content-Type": {"application/octet-stream"}}, string(file)), nil
+	}
+	_, _, xorbBytes := xet.SynthXorbSpan(int64(len(file)), 0)
+	link := xetBase() + "xorbs/" + sum + "/0?" + grantQuery(epoch.Add(time.Hour))
+	whole := xorbOfFile(t, file, 0, 0, xorbBytes-1)
+	good := func(when string, requests int) {
+		t.Helper()
+		if w := h.get(link); w.Code != http.StatusOK || !bytes.Equal(w.Body.Bytes(), whole) {
+			t.Fatalf("%s: %d, %d bytes, the file's own: %v", when, w.Code, w.Body.Len(), bytes.Equal(w.Body.Bytes(), whole))
+		}
+		if n := h.main.count(); n != requests {
+			t.Fatalf("%s: %d requests, want %d", when, n, requests)
+		}
+	}
+	replace := func(at int) {
+		t.Helper()
+		other := bytes.Clone(file)
+		other[at] ^= 0xff
+		h.cache.putRaw(sum, other)
+	}
+	kept := func() {
+		t.Helper()
+		eventuallyTrue(t, 10*time.Second, "the fill's entry", func() bool { return h.cache.entryCount() == 1 })
+	}
+	good("the fill", 1)
+	kept()
+	// The fill left the segments' digests, so the last segment is found when it is reached and no whole read precedes the xorb.
+	replace(len(file) - 1)
+	w, done := serveAsync(h, link)
+	if !waitDone(t, done) {
+		t.Error("the transfer was not cut")
+	}
+	_, got := w.got()
+	if n := len(got); n == 0 || n >= len(whole) || !bytes.Equal(got, whole[:n]) {
+		t.Fatalf("the cut transfer: %d bytes of %d", n, len(whole))
+	}
+	good("after the cut", 3) // the conditional request of the cut transfer, then a miss
+	kept()
+	good("the kept file", 4)
+	replace(0)
+	good("replaced, found before the first byte", 6) // the conditional request, then the file
+}

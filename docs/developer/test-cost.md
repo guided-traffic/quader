@@ -8812,3 +8812,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No integration, client or end-to-end case. With 25 formats nothing grows: the cache is tested once, and a format that keeps readings adds a
 case for its weights.
+
+## 459. What the verified ranged read of a Bastion's cache adds (GAP-4b, 2026-12-28)
+
+A xorb of a kept file is read segment by segment, each verified before its bytes leave (bastion.md R-BAS-032, Q-BAS-60700). Measured on the
+development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/cache` | `segments_test.go`: a replaced object, the windows and the reads they cost, concurrent first reads, a short object and a failed transfer, the bounds; one case of `integrity_test.go` less | 0.10 s together, 0.46 s under the race detector | one object of 700 KiB | `test`: under 1 s |
+| Unit, `internal/bastion/engine` | `TestR_BAS_032_AXorbOfAReplacedFileIsServedFromTheMainInstallation` | 0.02 s | one file of 600 KiB | `test`: none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats nothing grows: the cache reads the bytes of every format alike.
