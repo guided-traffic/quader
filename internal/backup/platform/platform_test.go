@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,15 +18,14 @@ import (
 type fakeBucket struct {
 	status     string
 	statusErr  error
-	days       int
-	limited    bool
+	rules      []s3.NoncurrentExpiry
 	lifecycleE error
 }
 
 func (f fakeBucket) VersioningStatus(context.Context) (string, error) { return f.status, f.statusErr }
 
-func (f fakeBucket) NoncurrentExpiryDays(context.Context) (int, bool, error) {
-	return f.days, f.limited, f.lifecycleE
+func (f fakeBucket) NoncurrentExpiries(context.Context) ([]s3.NoncurrentExpiry, error) {
+	return f.rules, f.lifecycleE
 }
 
 func mode(m string, err error) func(context.Context) (string, error) {
@@ -139,15 +139,50 @@ func TestR_HA_023_PlatformChecks(t *testing.T) {
 			b    fakeBucket
 			want platform.Status
 		}{
-			{fakeBucket{status: "Enabled", limited: false}, platform.StatusOK},
-			{fakeBucket{status: "Enabled", limited: true, days: 7}, platform.StatusOK},
-			{fakeBucket{status: "Enabled", limited: true, days: 30}, platform.StatusOK},
-			{fakeBucket{status: "Enabled", limited: true, days: 3}, platform.StatusFailed},
+			{fakeBucket{status: "Enabled"}, platform.StatusOK},
+			{fakeBucket{status: "Enabled", rules: []s3.NoncurrentExpiry{{Days: 7}}}, platform.StatusOK},
+			{fakeBucket{status: "Enabled", rules: []s3.NoncurrentExpiry{{Days: 30}}}, platform.StatusOK},
+			{fakeBucket{status: "Enabled", rules: []s3.NoncurrentExpiry{{Days: 3}}}, platform.StatusFailed},
 			{fakeBucket{status: "Enabled", lifecycleE: s3.ErrProtectionUnknown}, platform.StatusUnknown},
 		}
 		for i, c := range cases {
 			if got := run(t, platform.Checker{ArchiveMode: mode("on", nil), Buckets: one(c.b), Settings: s})[platform.CheckNoncurrentExpiry]; got != c.want {
 				t.Errorf("case %d = %s, want %s", i, got, c.want)
+			}
+		}
+	})
+
+	t.Run("a rule for a prefix counts when it reaches the connection's blobs or journal, and the detail names the prefix", func(t *testing.T) {
+		s := platform.Settings{ObjectVersioning: true, RecoveryWindow: 7 * day, GracePeriod: day}
+		const blobs, keyed, jrn = "quader/sha256/", "quader/keyed/", "quader/_journal/"
+		cases := []struct {
+			name, prefix string
+			rules        []s3.NoncurrentExpiry
+			want         platform.Status
+			detail       string
+		}{
+			{"another application's prefix", "quader", []s3.NoncurrentExpiry{{Prefix: "logs/", Days: 1}}, platform.StatusOK, "no lifecycle rule"},
+			{"a name that only begins like the connection's", "quader", []s3.NoncurrentExpiry{{Prefix: "quader-old/", Days: 1}}, platform.StatusOK, "no lifecycle rule"},
+			{"staging objects and probes", "quader", []s3.NoncurrentExpiry{{Prefix: "quader/_uploads/", Days: 1}, {Prefix: "quader/_probe/", Days: 1}}, platform.StatusOK, "no lifecycle rule"},
+			{"the blobs", "quader", []s3.NoncurrentExpiry{{Prefix: blobs, Days: 1}}, platform.StatusFailed, "below " + blobs},
+			{"the keyed blobs", "quader", []s3.NoncurrentExpiry{{Prefix: keyed, Days: 1}}, platform.StatusFailed, "below " + keyed},
+			{"the journal", "quader", []s3.NoncurrentExpiry{{Prefix: jrn, Days: 1}}, platform.StatusFailed, "below " + jrn},
+			{"a part of the blobs", "quader", []s3.NoncurrentExpiry{{Prefix: blobs + "ab/", Days: 1}}, platform.StatusFailed, "below " + blobs + "ab/"},
+			{"a part of the connection's prefix", "quader", []s3.NoncurrentExpiry{{Prefix: "qua", Days: 1}}, platform.StatusFailed, "below qua"},
+			{"a short rule beside a long one for the whole bucket", "quader", []s3.NoncurrentExpiry{{Days: 30}, {Prefix: blobs, Days: 1}}, platform.StatusFailed, "after 1 days"},
+			{"a short rule elsewhere beside a long one for the whole bucket", "quader", []s3.NoncurrentExpiry{{Prefix: "logs/", Days: 1}, {Days: 30}}, platform.StatusOK, "after 30 days"},
+			{"a connection at the bucket's root", "", []s3.NoncurrentExpiry{{Prefix: "sha256/", Days: 1}}, platform.StatusFailed, "below sha256/"},
+		}
+		for _, c := range cases {
+			rep, err := platform.Checker{ArchiveMode: mode("on", nil), Settings: s, Buckets: []platform.ConnectionBucket{
+				{Connection: "default", Prefix: c.prefix, Bucket: fakeBucket{status: "Enabled", rules: c.rules}},
+			}}.Run(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			i := slices.IndexFunc(rep.Results, func(r platform.Result) bool { return r.Check == platform.CheckNoncurrentExpiry })
+			if i < 0 || rep.Results[i].Status != c.want || !strings.Contains(rep.Results[i].Detail, c.detail) {
+				t.Errorf("%s: results %+v, want %s with %q", c.name, rep.Results, c.want, c.detail)
 			}
 		}
 	})

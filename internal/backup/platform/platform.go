@@ -14,12 +14,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/s3"
+	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -76,14 +80,40 @@ type Settings struct {
 // Bucket reads the protection settings of the blob bucket. *s3.Client implements it.
 type Bucket interface {
 	VersioningStatus(ctx context.Context) (string, error)
-	NoncurrentExpiryDays(ctx context.Context) (days int, limited bool, err error)
+	NoncurrentExpiries(ctx context.Context) ([]s3.NoncurrentExpiry, error)
 }
 
 // ConnectionBucket is the bucket of one object-store connection, which the bucket checks read (R-HA-023, backup-and-restore.md
 // R-BAK-030).
 type ConnectionBucket struct {
 	Connection string
-	Bucket     Bucket
+	// Prefix is the connection's key prefix, without a slash at its end; empty is the bucket's root.
+	Prefix string
+	Bucket Bucket
+}
+
+// restoredKeys are the prefixes of the keys a restore to an earlier point may need an older version of: the connection's blobs
+// (storage.md R-STOR-001, R-STOR-086) and its revocation journal (R-HA-054). Staging objects and probes are not among them.
+func (b ConnectionBucket) restoredKeys() []string {
+	journalKeys := journal.Dir + "/"
+	if b.Prefix != "" {
+		journalKeys = b.Prefix + "/" + journalKeys
+	}
+	return []string{blob.KeyPrefix(b.Prefix), blobcrypt.KeyedPrefix(b.Prefix), journalKeys}
+}
+
+// shortestExpiry returns the rule that expires noncurrent versions of the connection's restored keys first; ok is false when no
+// rule matches one of them. A rule matches when its prefix contains such a family of keys or lies within one.
+func (b ConnectionBucket) shortestExpiry(rules []s3.NoncurrentExpiry) (first s3.NoncurrentExpiry, ok bool) {
+	for _, r := range rules {
+		reaches := slices.ContainsFunc(b.restoredKeys(), func(k string) bool {
+			return strings.HasPrefix(k, r.Prefix) || strings.HasPrefix(r.Prefix, k)
+		})
+		if reaches && (!ok || r.Days < first.Days) {
+			first, ok = r, true
+		}
+	}
+	return first, ok
 }
 
 // Checker runs the checks.
@@ -170,18 +200,26 @@ func checkBucket(ctx context.Context, b ConnectionBucket, s Settings) ([]Result,
 		add(CheckObjectVersioning, StatusFailed, "bucket versioning is %s, but backup.object_versioning asserts it", status)
 	}
 	if s.RecoveryWindow > 0 {
-		days, limited, err := b.Bucket.NoncurrentExpiryDays(ctx)
+		rules, err := b.Bucket.NoncurrentExpiries(ctx)
 		switch {
 		case errors.Is(err, s3.ErrProtectionUnknown):
 			add(CheckNoncurrentExpiry, StatusUnknown, "the credential may not read the bucket's lifecycle rules")
+			return out, nil
 		case err != nil:
 			return nil, err
+		}
+		rule, limited := b.shortestExpiry(rules)
+		where := ""
+		if rule.Prefix != "" {
+			where = " below " + rule.Prefix
+		}
+		switch {
 		case !limited:
-			add(CheckNoncurrentExpiry, StatusOK, "no lifecycle rule expires noncurrent versions")
-		case time.Duration(days)*24*time.Hour >= s.RecoveryWindow:
-			add(CheckNoncurrentExpiry, StatusOK, "noncurrent versions expire after %d days, the recovery window is %s", days, s.RecoveryWindow)
+			add(CheckNoncurrentExpiry, StatusOK, "no lifecycle rule expires noncurrent versions of the connection's blobs or journal")
+		case time.Duration(rule.Days)*24*time.Hour >= s.RecoveryWindow:
+			add(CheckNoncurrentExpiry, StatusOK, "noncurrent versions%s expire after %d days, the recovery window is %s", where, rule.Days, s.RecoveryWindow)
 		default:
-			add(CheckNoncurrentExpiry, StatusFailed, "noncurrent versions expire after %d days, before the recovery window of %s ends", days, s.RecoveryWindow)
+			add(CheckNoncurrentExpiry, StatusFailed, "noncurrent versions%s expire after %d days, before the recovery window of %s ends", where, rule.Days, s.RecoveryWindow)
 		}
 	}
 	return out, nil

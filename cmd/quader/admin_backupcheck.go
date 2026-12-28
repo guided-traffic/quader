@@ -104,7 +104,7 @@ func checkBuckets(ctx context.Context, cfg *config.Config) ([]platform.Connectio
 		if err != nil {
 			return nil, err
 		}
-		buckets = append(buckets, platform.ConnectionBucket{Connection: el.ID, Bucket: client})
+		buckets = append(buckets, platform.ConnectionBucket{Connection: el.ID, Prefix: el.KeyPrefix(), Bucket: client})
 	}
 	return buckets, nil
 }

@@ -3748,7 +3748,9 @@ The platform layer is recommended, not required; its checks and rules are MVP (Q
   history, and versioning can restore the objects.
 - `quader admin backup check` reports, without changing anything:
   - bucket versioning (`GetBucketVersioning`) and lifecycle rules (`GetLifecycleConfiguration`) of each connection,
-    when its credential may read them; otherwise "unknown"; the gauge carries the label `connection` for these two checks;
+    when its credential may read them; otherwise "unknown"; the gauge carries the label `connection` for these two checks. A rule counts
+    when it reaches the connection's blobs or revocation journal
+    ([Q-HA-27140](#q-ha-27140--a-lifecycle-rule-counts-when-it-reaches-the-connections-blobs-or-journal));
   - `SHOW archive_mode` on the database;
   - whether `storage.gc.grace_period` covers `backup.recovery_window` (R-HA-024).
 
@@ -15562,11 +15564,20 @@ design.
 
 Component: the task `backup-check` and `quader admin backup check` (R-HA-023). Subject: whether a point-in-time restore would work.
 `archive_outcome` raises `QuaderBackupCheckFailed` when the archive command fails ([platform.go](../../internal/backup/platform/platform.go)).
-Neither check shows that a base backup exists or that a restore has been tried; a noncurrent-version rule that matches only a prefix of
-the bucket counts as one that matches the bucket.
+No check shows that a base backup exists, how old the newest one is, or that a restore has been tried.
 
-Live whenever `backup.recovery_window` is declared. What makes it real: base backups that stopped while WAL archiving goes on. The restore
-drill of R-HA-025 is the only check of the outcome, and it is not run by the installation.
+PostgreSQL itself cannot tell (tried on 18.7, 2026-12-28):
+
+| Base backup | What the primary shows of it afterwards |
+|---|---|
+| taken from the primary | its backup history file in `pg_wal`, which only a role with `pg_monitor` may list |
+| taken from a standby, CloudNativePG's default | nothing |
+| none, a `pg_basebackup` only seeded a standby | the same file as the first row |
+
+The answer is in the archive or with the backup tool, and Quader holds a credential for neither.
+
+Live whenever `backup.recovery_window` is declared. What makes it real: base backups that stopped while WAL archiving goes on. What helps:
+an alert of the backup tool on its newest base backup, and the restore drill of R-HA-025, which the installation does not run by itself.
 
 ### H-791 · The Sentinel alert is tested as a rule, not as an alert of a running installation
 
@@ -15921,3 +15932,22 @@ Neither was ended. One slot alone, without a limit that presses, held 519 MiB of
 
 **Applied in the spec:** R-HA-068, [malware-scanning.md](malware-scanning.md) R-MAL-007 and R-MAL-027. Tests:
 `TestR_MAL_007_OneFigureHoldsWhatAWalkMayHold`, `TestR_HA_068_TheMalwareScannerAndClamd`, `TestMemoryLimit`.
+
+### Q-HA-27140 · A lifecycle rule counts when it reaches the connection's blobs or journal
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: `noncurrent_expiry` (R-HA-023) took the shortest rule of the bucket, whatever keys the rule was for.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every rule counts | As it was | Nothing to read | A short rule for another application's prefix, or for Quader's own staging objects, raises `QuaderBackupCheckFailed` although no restore needs what it deletes |
+| (b) Only a rule for the whole bucket counts | A rule with a prefix is left out | Simple | A short rule for `quader/sha256/` deletes what a restore needs, and the check says ok |
+| (c) A rule counts when its prefix reaches the blobs (`sha256/`, `keyed/`) or the revocation journal (`_journal/`) of the connection (chosen) | The shortest of those decides, and the result names its prefix | Fails when a restore to a point in the window could miss an object, and not for other keys | A rule narrowed by a tag or a size counts as if it were not |
+
+**Choice:** (c).
+
+**Rationale:** these are the keys a restore to an earlier point reads older versions of (R-HA-025, R-HA-054). The development agent would revisit
+this if Quader tagged its objects.
+
+**Applied in the spec:** R-HA-023; `internal/backup/platform`, `internal/blob/s3/protection.go`.

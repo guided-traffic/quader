@@ -31,7 +31,7 @@ const backupCheckTimeout = 2 * time.Minute
 func (a *App) wireBackupCheck(conns *blob.Connections, clients map[string]*s3.Client) {
 	var buckets []platform.ConnectionBucket
 	for _, c := range conns.List() {
-		buckets = append(buckets, platform.ConnectionBucket{Connection: c.ID(), Bucket: clients[c.ID()]})
+		buckets = append(buckets, platform.ConnectionBucket{Connection: c.ID(), Prefix: c.Prefix(), Bucket: clients[c.ID()]})
 	}
 	a.checkBucket.set(buckets)
 }

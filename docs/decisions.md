@@ -21100,10 +21100,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-322 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+323 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 322 questions</summary>
+<summary>Q-HA: 323 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21429,6 +21429,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-8270](spec/ha-and-helm.md#q-ha-8270--the-two-largest-model-checks-count-in-a-workers-memory) | The two largest model checks count in a worker's memory | Decided by the development agent on 2026-12-25 in building package SRF-MODELHEAVYCOUNT-1 | (b). | — |
 | [Q-HA-12860](spec/ha-and-helm.md#q-ha-12860--a-call-under-a-slow-valkey-is-held-to-command_timeout-by-the-time-the-process-ran) | A call under a slow Valkey is held to `command_timeout` by the time the process ran | Decided by the development agent on 2026-12-26 | (b). | — |
 | [Q-HA-19320](spec/ha-and-helm.md#q-ha-19320--the-malware-scanners-memory-limit-holds-its-slots-at-the-bounds-of-the-walk) | The malware scanner's memory limit holds its slots at the bounds of the walk | Decided by the development agent on 2026-12-27 in building package SRF-SCANMEMPEAK-1 | (a) One figure per slot from the walk's bounds, a default limit that holds the default slots, and a chart that refuses a limit its slots do not fit; (b) Two windows instead of three | [ADR-221](#adr-221--the-malware-scanner-is-a-kind-of-the-role-scanner-with-clamd-beside-it-and-reads-one-blob-by-its-digest) |
+| [Q-HA-27140](spec/ha-and-helm.md#q-ha-27140--a-lifecycle-rule-counts-when-it-reaches-the-connections-blobs-or-journal) | A lifecycle rule counts when it reaches the connection's blobs or journal | Decided by the development agent | (c) A rule counts when its prefix reaches the blobs (`sha256/`, `keyed/`) or the revocation journal (`_journal/`) of the connection | — |
 
 </details>
 

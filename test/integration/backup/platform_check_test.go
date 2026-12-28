@@ -50,8 +50,8 @@ func TestR_HA_023_PlatformCheckAgainstTheStack(t *testing.T) {
 		if _, err := client.VersioningStatus(ctx); err != nil && !errors.Is(err, s3.ErrProtectionUnknown) {
 			t.Errorf("VersioningStatus: %v", err)
 		}
-		if _, _, err := client.NoncurrentExpiryDays(ctx); err != nil && !errors.Is(err, s3.ErrProtectionUnknown) {
-			t.Errorf("NoncurrentExpiryDays: %v", err)
+		if _, err := client.NoncurrentExpiries(ctx); err != nil && !errors.Is(err, s3.ErrProtectionUnknown) {
+			t.Errorf("NoncurrentExpiries: %v", err)
 		}
 	})
 

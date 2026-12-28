@@ -125,7 +125,7 @@ helm upgrade quader quader/quader -n quader -f values.yaml \
 ```
 
 Set the same zero on every pool. An interrupted restore resumes in the Job's next pod; `restore.extraArgs: [--check]` only checks.
-After an exit that is not retried, fix the cause, delete the Job and repeat the install as `helm upgrade`: it resumes.
+After an exit without retry, fix the cause, delete the Job and repeat the install as `helm upgrade`: it resumes.
 
 | Exit | Means |
 |---|---|
@@ -152,9 +152,9 @@ With the old installation stopped, `--set restore.existingBlobs=reuse` keeps the
 
 ## Restore to a point in time
 
-This needs PostgreSQL archived to a bucket other than the connections', and each connection's bucket versioned or a
+This needs PostgreSQL archived outside the connections' buckets, and each connection's bucket versioned or a
 `storage.gc.grace_period` that covers the window. Declare `config.backup.recovery_window` and `object_versioning`: with neither, Quader
-does not start. The daily task `backup-check` checks both (`QuaderBackupCheckFailed`).
+does not start. The daily `backup-check` checks both (`QuaderBackupCheckFailed`), not base backups' age: your backup tool must.
 
 1. Upgrade with `postRestore.hold=true` and every role and pool at zero, delete running backup Jobs, wait 30 seconds.
 2. Recover PostgreSQL into a new cluster at *t* (CloudNativePG: `bootstrap.recovery` with `recoveryTarget.targetTime`).
@@ -177,7 +177,7 @@ kubectl -n quader exec deploy/quader-worker -- \
 Both restores replay the **revocation journal** (`_journal/revocations/` in the buckets): revoked tokens, disabled accounts, removed
 memberships, bindings, narrowed policies and removed files stay removed. The replay never grants access or deletes.
 The last upgrade applies the Helm values again: restore with them in force.
-Only in these lines, a part of a name that looks like a credential reads `[REDACTED]`.
+Only in these lines, a name's part that looks like a credential reads `[REDACTED]`.
 
 | Line | Means | Do |
 |---|---|---|

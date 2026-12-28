@@ -8538,3 +8538,16 @@ Q-AUTHZ-9100). Measured on the development machine (`darwin/arm64`) with other w
 | Renders, on the development machine only | the state `filters-repository` of `search-results-files` | about 1 s a reader | the seed's repositories | none |
 
 No client and no end-to-end case. With 25 formats nothing grows: the lists are the same for every format.
+
+## 441. What the checks of a restore, of a rotated store secret and of the lifecycle rules add (GAP-11, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`, the Linux case in the Go image) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/blob/s3` | `TestR_STOR_031_ARotatedSecretSignsTheNextRequests`, `TestR_STOR_031_TheSignerFollowsTheSecretKey`, `TestR_HA_023_TheLifecycleRulesThatExpireNoncurrentVersions` | 0.03 s | requests without a body to a server in the process | none measurable |
+| Unit, `internal/backup/platform` | one subtest of eleven rules | none measurable | none | none |
+| Unit, `internal/meta/postgres` | `TestR_BAK_013_TheRestoresSessionOpensOrFailsWithinItsBudget`; on Linux `TestR_HA_015_TheRestoresConnectionDetectsAVanishedServer` | 0.2 s | none | none measurable |
+| Integration, `postgres` | `TestR_BAK_013_ACancelledRestoreEndsWhileTheDatabaseDoesNotAnswer`, a statement and a `COPY` | 0.5 s | a few rows | `integration`: about 1 s |
+
+No client and no end-to-end case. With 25 formats nothing grows: the store, the restore's session and the checks know no format.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
@@ -24,27 +25,46 @@ func (c *Client) VersioningStatus(ctx context.Context) (string, error) {
 	return string(out.Status), nil
 }
 
-// NoncurrentExpiryDays returns the shortest period after which an enabled lifecycle rule expires noncurrent versions
-// (GetBucketLifecycleConfiguration). limited is false when no enabled rule expires them, so deleted objects are kept.
-func (c *Client) NoncurrentExpiryDays(ctx context.Context) (days int, limited bool, err error) {
+// NoncurrentExpiry is one enabled lifecycle rule that expires noncurrent versions.
+type NoncurrentExpiry struct {
+	// Prefix is what the keys the rule matches begin with; empty is every key of the bucket.
+	Prefix string
+	// Days is how long an object stays after it became noncurrent.
+	Days int
+}
+
+// NoncurrentExpiries returns the enabled lifecycle rules that expire noncurrent versions (GetBucketLifecycleConfiguration); none
+// when deleted objects are kept. A rule that is narrowed by a tag or a size is returned as if it were not: it may match an object
+// below its prefix.
+func (c *Client) NoncurrentExpiries(ctx context.Context) ([]NoncurrentExpiry, error) {
 	out, err := c.API.GetBucketLifecycleConfiguration(ctx, &awss3.GetBucketLifecycleConfigurationInput{Bucket: &c.Bucket})
 	if err != nil {
 		var ae smithy.APIError
 		if errors.As(err, &ae) && ae.ErrorCode() == "NoSuchLifecycleConfiguration" {
-			return 0, false, nil
+			return nil, nil
 		}
-		return 0, false, protectionErr("GetBucketLifecycleConfiguration", err)
+		return nil, protectionErr("GetBucketLifecycleConfiguration", err)
 	}
+	var res []NoncurrentExpiry
 	for _, r := range out.Rules {
 		if r.Status != types.ExpirationStatusEnabled || r.NoncurrentVersionExpiration == nil || r.NoncurrentVersionExpiration.NoncurrentDays == nil {
 			continue
 		}
-		d := int(*r.NoncurrentVersionExpiration.NoncurrentDays)
-		if !limited || d < days {
-			days, limited = d, true
-		}
+		res = append(res, NoncurrentExpiry{Prefix: rulePrefix(r), Days: int(*r.NoncurrentVersionExpiration.NoncurrentDays)})
 	}
-	return days, limited, nil
+	return res, nil
+}
+
+// rulePrefix is the prefix of a lifecycle rule: its filter's, that of the filter's conjunction, or the rule's own member, where
+// an older configuration has it.
+func rulePrefix(r types.LifecycleRule) string {
+	switch {
+	case r.Filter != nil && r.Filter.Prefix != nil:
+		return *r.Filter.Prefix
+	case r.Filter != nil && r.Filter.And != nil && r.Filter.And.Prefix != nil:
+		return *r.Filter.And.Prefix
+	}
+	return aws.ToString(r.Prefix) //nolint:staticcheck // SA1019: stores still answer with the deprecated member
 }
 
 func protectionErr(op string, err error) error {
