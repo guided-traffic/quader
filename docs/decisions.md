@@ -18188,10 +18188,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-518 questions on [spec/architecture.md](spec/architecture.md).
+519 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 518 questions</summary>
+<summary>Q-ARCH: 519 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18713,6 +18713,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-48930](spec/architecture.md#q-arch-48930--a-pax-header-is-refused-in-the-forms-that-readers-of-a-tar-do-not-read-alike) | A PAX header is refused in the forms that readers of a tar do not read alike | Decided by the development agent on 2026-12-28 | the forms in which readers differ and the keys that change size or content are refused, all else is admitted; CRAN admits no extension header, and an Alpine package's own members only the types `0` to `7`. | — |
 | [Q-ARCH-56650](spec/architecture.md#q-arch-56650--a-link-is-followed-through-the-other-links-of-its-archive-and-refused-when-its-way-leaves-it) | A link is followed through the other links of its archive and refused when its way leaves it | Decided by the development agent on 2026-12-28 | a link is followed through the links of its archive and refused when its way leaves the archive or cannot be followed; the last step of its target is not followed. | — |
 | [Q-ARCH-64480](spec/architecture.md#q-arch-64480--a-gating-jobs-bound-covers-the-sum-of-its-steps-bounds) | A gating job's bound covers the sum of its steps' bounds | Decided by the development agent on 2026-12-28 | (a), for `lint` and the gating jobs that run only make targets after the same set-up steps: `gosec`, `govulncheck`, `cyclomatic-complexity`, `generate`, `workflows` and `release-tooling`. | — |
+| [Q-ARCH-64490](spec/architecture.md#q-arch-64490--the-landers-gate-asks-for-the-terraform-cli-before-its-first-check) | The lander's gate asks for the Terraform CLI before its first check | Decided by the development agent on 2026-12-28 | (a). | — |
 
 </details>
 

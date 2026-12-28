@@ -22,6 +22,7 @@ STOP=1 make lander-gate IT=...         # stop at the first failed check
 
 | Order | Check | Needs |
 |---|---|---|
+| 0 | When `IT` names the area `tfprovider`: the pinned Terraform CLI is an executable file; if not, the gate stops at once with exit 2 and names it | `make terraform`, or a copy of `.bin/terraform-<pin>` from another worktree ([Q-ARCH-64490](../../docs/spec/architecture.md#q-arch-64490--the-landers-gate-asks-for-the-terraform-cli-before-its-first-check)) |
 | 1 | `make build`, `make web-ci`, `make generate-check`, `make lint`, `make cyclo`, `make versions-check` | the pinned tools ([workstation.md](../../docs/developer/workstation.md)) |
 | 2 | `go run ./internal/tools/coverage -check` and `-links` | nothing |
 | 3 | `make web-test` (with the pipeline's `WEB_TEST_MEMORY=10Gi`, so 3 workers as in CI), `make web-lint`, `make web-i18n-check`, `make ui-layout-test`, `make ui-states` | Playwright's browsers |

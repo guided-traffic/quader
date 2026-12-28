@@ -22531,6 +22531,25 @@ the unit tests, the smaller checks beside them, and Semantic Release itself.
 are left ([workflows_test.go](../../internal/tools/ciworkflows/workflows_test.go));
 [releasing.md](../developer/releasing.md#the-steps-that-download-in-the-gating-jobs).
 
+### Q-ARCH-64490 · The lander's gate asks for the Terraform CLI before its first check
+
+Status: **Decided by the development agent on 2026-12-28** (package BUNDLE-LOADTESTS-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: the integration area `tfprovider` runs the pinned Terraform CLI from the checkout's `.bin`. `make integration-run` fetches it; the
+gate calls `test/integration/run.sh`, which does not, so a checkout without the file failed that area after every check before it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The gate looks for the file at its start when `IT` names the area, and stops with exit 2 and one sentence when it is missing (chosen)** | Known in the first second; the gate fetches nothing | The lander provides the file by hand |
+| (b) The gate runs `make terraform` | Nothing to do by hand | A landing then depends on a download |
+| (c) The gate leaves the area out | The rest runs | A check that was asked for is missing from a green gate |
+
+**Choice:** (a). **Rationale:** a missing tool is no finding about the change, so it belongs before the checks. The path is the one the area
+looks for: `TF_ACC_TERRAFORM_PATH`, else `.bin/terraform-<TERRAFORM_VERSION of tools/versions.env>`.
+
+**Applied:** `terraform_cli` of [gate.sh](../../hack/lander/gate.sh); [hack/lander/README.md](../../hack/lander/README.md#the-gate).
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

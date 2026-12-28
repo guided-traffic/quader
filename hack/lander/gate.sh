@@ -11,7 +11,7 @@
 #   STOP  1 stops at the first failed check instead of running the rest
 #
 # One log per check in .out/lander/<check>.log and one line per check in .out/lander/gate.txt of the checkout:
-# "<check> ok|FAILED(<exit>)|skipped <seconds>s".
+# "<check> ok|FAILED(<exit>)|skipped <seconds>s". Exit 2, before the first check: an area of IT lacks a tool the gate does not fetch.
 set -uo pipefail
 
 cd "${1:-.}" || exit 2
@@ -23,6 +23,28 @@ mkdir -p "$out"
 summary="$out/gate.txt"
 : >"$summary"
 failed=0
+
+# The area tfprovider runs the pinned Terraform CLI, and the gate fetches nothing: a checkout without it is told so here and not when
+# the area runs, after every check before it. The file is the one the area looks for (test/integration/tfprovider/main_test.go).
+terraform_cli() {
+  local area pin cli
+  for area in $IT; do
+    case "$area" in
+      */tfprovider | */tfprovider/ | */tfprovider/... | */test/integration/...) ;;
+      *) continue ;;
+    esac
+    pin="$(sed -n 's/^TERRAFORM_VERSION=//p' tools/versions.env)"
+    cli="${TF_ACC_TERRAFORM_PATH:-$PWD/.bin/terraform-$pin}"
+    if [ -f "$cli" ] && [ -x "$cli" ]; then return 0; fi
+    echo "the area tfprovider needs the Terraform CLI $cli, which is not an executable file: run make terraform, or copy it from another worktree's .bin"
+    return 1
+  done
+}
+
+if ! missing="$(terraform_cli)"; then
+  echo "$missing" | tee -a "$summary" >&2
+  exit 2
+fi
 
 check() {
   local name="$1" start rc result
