@@ -4,6 +4,7 @@ package rpmlocal
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -20,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/klauspost/compress/zstd"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
@@ -91,6 +93,32 @@ func (e *env) waitNoBuild() {
 		}
 	}
 	e.t.Fatal("a build of the repository still runs or waits after 30 s")
+}
+
+// holdRow locks the row of the package at path in a transaction of its own, so that whatever writes the row waits until release.
+func (e *env) holdRow(path string) (release func()) {
+	e.t.Helper()
+	conn, err := pgx.Connect(e.t.Context(), testenv.PgDSN(e.t, e.st.Database()))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	release = sync.OnceFunc(func() { _ = conn.Close(context.Background()) })
+	e.t.Cleanup(release)
+	for _, sql := range []string{"BEGIN", "SELECT 1 FROM quader.rpm_packages WHERE path = '" + path + "' FOR UPDATE"} {
+		if _, err := conn.Exec(e.t.Context(), sql); err != nil {
+			e.t.Fatal(err)
+		}
+	}
+	return release
+}
+
+// moveWaits waits until the job that moves the packages after a change of the folder depth stands at a row holdRow locked.
+func (e *env) moveWaits() {
+	e.t.Helper()
+	testenv.WaitFor(e.t, "the move at the held row", 20*time.Second, func() bool {
+		return e.st.Number(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+			AND query LIKE '%UPDATE rpm_packages%'`) > 0
+	})
 }
 
 // waitRetried is waitRoot after a build a test made fail: until the job's retry has published, the unit may read failed.
@@ -515,14 +543,23 @@ func TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild(t *testing.T) {
 }
 
 // TestR_RPM_002_AChangeOfTheFolderDepth: a depth above which a package lies is refused naming how many; a depth that every package
-// allows moves them to the new roots, which the next build lists, and the old root's files stay until rpm.metadata_keep has passed
-// (R-RPM-002, R-RPM-012). One installation, two packages of a few hundred bytes.
+// allows is saved while the move of the packages waits behind another transaction. Until the move has ended the old root's metadata stand
+// and no build publishes the new root; an upload and a restore go to the new root, and a <NEVRA> that has not moved yet is refused there.
+// Then the new root lists every package, and the old root's files stay until rpm.metadata_keep has passed. A move that fails publishes
+// nothing and says so on the new root, and the next build goes on with it (R-RPM-002, R-RPM-010, R-RPM-012, R-RPM-013). One installation,
+// four packages of a few hundred bytes.
 func TestR_RPM_002_AChangeOfTheFolderDepth(t *testing.T) {
 	e := newEnv(t)
 	e.primaryKey()
 	status(t, e.put(e.tokA, root+"/hello-1.0-1.noarch.rpm", small("hello")), http.StatusCreated, "")
 	status(t, e.put(e.tokA, root+"/sub/dir/world-1.0-1.noarch.rpm", small("world")), http.StatusCreated, "")
+	status(t, e.put(e.tokA, root+"/sub/dir/back-1.0-1.noarch.rpm", small("back")), http.StatusCreated, "")
+	if a := e.st.Do(e.r, http.MethodDelete, e.api("/items?path=")+url.QueryEscape(root+"/sub/dir/back-1.0-1.noarch.rpm"), e.admin, nil); a.Status != http.StatusNoContent {
+		t.Fatalf("delete = %d %s", a.Status, a.Body)
+	}
 	e.waitRoot(root)
+	e.waitNoBuild()
+	_, before := e.metadata(root)
 	depth := func(d int) testenv.Answer {
 		return e.st.Do(e.r, http.MethodPatch, e.api(""), e.admin, map[string]any{"rpm": map[string]any{"depth": d}},
 			"Content-Type", "application/merge-patch+json", "If-Match", "*")
@@ -532,23 +569,68 @@ func TestR_RPM_002_AChangeOfTheFolderDepth(t *testing.T) {
 	if a.Status != http.StatusConflict || !bytes.Contains(a.Body, []byte("rpm_depth_conflict")) || !bytes.Contains(a.Body, []byte("1 package lies above the depth 3")) {
 		t.Fatalf("depth 3 = %d %s", a.Status, a.Body)
 	}
+	release := e.holdRow(root + "/hello-1.0-1.noarch.rpm")
 	if a := depth(1); a.Status != http.StatusOK {
 		t.Fatalf("depth 1 = %d %s", a.Status, a.Body)
 	}
+	e.moveWaits()
+	if now := e.get(e.tokC, root+"/repodata/repomd.xml"); now.Status != http.StatusOK || !bytes.Equal(now.Body, before) {
+		t.Errorf("the old root's repomd.xml while the packages move = %d", now.Status)
+	}
+	status(t, e.put(e.tokA, "el10/hello-1.0-1.noarch.rpm", small("hello")), http.StatusConflict, "rpm_nevra_exists")
+	status(t, e.put(e.tokA, "el10/new-1.0-1.noarch.rpm", small("new")), http.StatusCreated, "")
+	if a := e.st.Do(e.r, http.MethodPost, "/api/v1/trash-can/restorations", e.admin, map[string]any{"operationId": e.operation()}); a.Status != http.StatusOK || !bytes.Contains(a.Body, []byte(`"restored":1`)) {
+		t.Errorf("the restore while the packages move = %d %s", a.Status, a.Body)
+	}
+	if n := e.rows("a.root = 'el10' AND a.state = 'live'"); n != 2 {
+		t.Errorf("%d packages lie in the new root while the others move, want the uploaded and the restored one", n)
+	}
+	if us := e.units("", 0); len(us) != 2 || us[0].Unit != "el10" || us[0].State != "pending" || us[0].Generation != 0 || us[1].Generation != 1 {
+		t.Errorf("the roots while the packages move: %+v, want el10 pending without a generation and the old root with its first", us)
+	}
+	release()
 	e.waitRoot("el10")
-	if got := e.listed("el10"); !slices.Equal(got, []string{"x86_64/hello-1.0-1.noarch.rpm", "x86_64/sub/dir/world-1.0-1.noarch.rpm"}) {
-		t.Fatalf("el10's primary lists %v", got)
+	e.sumsHold("the move")
+	want := []string{
+		"new-1.0-1.noarch.rpm", "x86_64/hello-1.0-1.noarch.rpm", "x86_64/sub/dir/back-1.0-1.noarch.rpm", "x86_64/sub/dir/world-1.0-1.noarch.rpm",
+	}
+	got := e.listed("el10")
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Fatalf("el10's primary lists %v, want %v", got, want)
 	}
 	status(t, e.get(e.tokC, root+"/repodata/repomd.xml"), http.StatusOK, "")
 	if us := e.units("", 0); len(us) != 1 || us[0].Unit != "el10" {
 		t.Fatalf("the index state lists %+v, want el10 alone", us)
 	}
 
-	// rpm.metadata_keep passes for the old root; a reindex ends it.
+	// A package that cannot move holds the build back: the new root says so, and the root the clients read stands.
+	_, before = e.metadata("el10")
+	e.st.Exec(`ALTER TABLE rpm_packages ADD COLUMN kept_xml bytea`)
+	e.st.Exec(`UPDATE rpm_packages SET kept_xml = primary_xml, primary_xml = '\x00' WHERE name = 'world'`)
+	if a := depth(0); a.Status != http.StatusOK {
+		t.Fatalf("depth 0 = %d %s", a.Status, a.Body)
+	}
+	testenv.WaitFor(t, "the root that says its build failed", 20*time.Second, func() bool {
+		us := e.units("", 0)
+		return len(us) > 0 && us[0].Unit == "" && us[0].State == "failed" && us[0].Reason == "build_error"
+	})
+	if now := e.get(e.tokC, "el10/repodata/repomd.xml"); now.Status != http.StatusOK || !bytes.Equal(now.Body, before) {
+		t.Errorf("the old root's repomd.xml after a move that failed = %d", now.Status)
+	}
+	status(t, e.get(e.tokC, "repodata/repomd.xml"), http.StatusNotFound, "")
+	e.st.Exec(`UPDATE rpm_packages SET primary_xml = kept_xml WHERE name = 'world'`)
+
+	// rpm.metadata_keep passes for the first root; a reindex moves the packages and ends it.
 	e.st.Exec(`UPDATE rpm_roots SET retired_at = now() - interval '2 hours' WHERE retired_at IS NOT NULL`)
 	if a := e.st.Do(e.r, http.MethodPost, e.api("/reindex"), e.admin, nil); a.Status >= 300 {
 		t.Fatalf("reindex = %d %s", a.Status, a.Body)
 	}
+	e.waitRetried("")
+	if n := e.rows("a.root = ''"); n != 4 {
+		t.Errorf("%d of the 4 packages lie at the top at the depth 0", n)
+	}
+	e.sumsHold("the move after a failure")
 	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(250 * time.Millisecond) {
 		if e.get(e.tokC, root+"/repodata/repomd.xml").Status == http.StatusNotFound {
 			return

@@ -2227,7 +2227,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     15.6's published `repomd.xml.key` expired on 2026-06-19, the preset's copy was renewed to 2030-05-26).
   - RPM-CUT: H-4182 narrowed (a cut above the cache's bound, and every cut after an hour, is cut again; a cut of BaseOS took 4.58 s and
     allocated 1,148 MB in all, EPEL 12.10 s and 2,293 MB with a peak of about 150 MiB of heap, measured; about seven concurrent cuts
-    reach the heap gate, derived); the right to fill is decided per root, not per package (R-RPM-019). Another format moves an expensive
+    reach the heap gate, derived), closed by GAP-56: a replica runs at most three cuts at a time; the right to fill is decided per root, not per package (R-RPM-019). Another format moves an expensive
     rendition to `RenditionCache.Load` when it is next touched, no sweep.
   - EP-FIX: not run: real apk, freshclam and go clients against an endpoint with rules, a Go virtual on one, a fill of `latest` and the
     tiles by a caller who may deploy, the explanation endpoint.
@@ -2235,7 +2235,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     the cause is open); `admin-system` and `admin-settings-malware` take about 204 s as admin, watched.
 
 - **What RPM-EP, SUSE-KEYS and NAME-INDEX left** (their builders, 2026-12-18; landed with chain 15):
-  - RPM-EP: H-4136's rest and H-4182 (RPM-CUT in §1); a virtual's cut takes no package from a later member where the merge took it from
+  - RPM-EP: H-4136's rest and H-4182 (RPM-CUT in §1; closed by GAP-56); a virtual's cut takes no package from a later member where the merge took it from
     a remote that has not cached it (Q-RPM-96's Against, nothing fails); what the cut's two statements cost on a large cache is not
     measured; the kit's ceiling (KIT-CEIL in §1); apk's `APKINDEX` on an endpoint with rules (APK-EP in §1).
   - SUSE-KEYS: openSUSE's Backports key for SLE 15 (`8A49EB0325DB7AE0`) expires on 2027-05-09; `TestR_RPM_017_TheKeysOfThePresets`

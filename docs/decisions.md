@@ -14956,7 +14956,7 @@ larger bound for one entry: one root's file would push out a large share of ever
 generation per root built by the job, as Debian's: a second signed generation and its retention (Q-RPM-98 (b)).
 
 **Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-012, Q-ARCH-1360; [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-019,
-R-RPM-029, Q-RPM-98, Q-RPM-99, H-4182; [spec/endpoints.md](spec/endpoints.md) R-EP-018.
+R-RPM-029, Q-RPM-98, Q-RPM-99, Q-RPM-35381; [spec/endpoints.md](spec/endpoints.md) R-EP-018.
 
 ### ADR-726 · The format contract gains the paths an endpoint decides on the repository
 
@@ -23550,10 +23550,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-135 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+137 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 135 questions</summary>
+<summary>Q-RPM: 137 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23692,6 +23692,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-27610](spec/formats/rpm.md#q-rpm-27610--a-remote-names-the-folders-it-holds-with-their-revision-and-a-refusal) | A remote names the folders it holds, with their revision and a refusal | Decided by the development agent on 2026-12-28 (package GAP-31) | (a) The list `upstream` of `GET …/index`, as Debian's remotes answer it (Q-DEB-30090), with the member `rpm` of a root | — |
 | [Q-RPM-27620](spec/formats/rpm.md#q-rpm-27620--the-setup-of-a-remote-without-keys-says-what-its-metadata-rests-on) | The setup of a remote without keys says what its metadata rests on | Decided by the development agent on 2026-12-28 (package GAP-31) | (a), by what the remote stores; the setup asks no upstream. | [ADR-935](#adr-935--the-format-contract-gains-a-remotes-units-in-the-setup-and-a-probe-asked-in-folders) |
 | [Q-RPM-27630](spec/formats/rpm.md#q-rpm-27630--the-connection-test-of-a-trees-top-takes-a-folder-of-the-tree) | The connection test of a tree's top takes a folder of the tree | Decided by the development agent on 2026-12-28 (package GAP-31) | (a) `path` of the test ([Q-REPO-546](spec/repositories-and-proxy.md#q-repo-546--the-upstream-test-of-a-format-without-package-names-can-try-one-file-below-the-url)) opened to RPM, for `repodata/repomd.xml` in a folder and nothing else | [ADR-935](#adr-935--the-format-contract-gains-a-remotes-units-in-the-setup-and-a-probe-asked-in-folders) |
+| [Q-RPM-35380](spec/formats/rpm.md#q-rpm-35380--a-change-of-the-folder-depth-is-checked-at-once-and-the-index-job-moves-the-packages) | A change of the folder depth is checked at once, and the index job moves the packages | Decided by the development agent on 2026-12-28 (package GAP-56) | (a) The update checks, creates the new roots and enqueues the repository's index job, which moves the rows, 500 a transaction, before it builds | — |
+| [Q-RPM-35381](spec/formats/rpm.md#q-rpm-35381--a-replica-runs-at-most-three-cuts-at-a-time) | A replica runs at most three cuts at a time | Decided by the development agent on 2026-12-28 (package GAP-56) | (a) Three cuts at a time per replica; a further one waits as long as its request does | [ADR-725](#adr-725--the-rendition-cache-renders-a-key-once-while-in-flight) |
 
 </details>
 

@@ -12,6 +12,23 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const rpmAddRoots = `-- name: RpmAddRoots :exec
+INSERT INTO rpm_roots (repo_id, root)
+SELECT $1::bigint, unnest($2::text[])
+ON CONFLICT (repo_id, root) DO NOTHING
+`
+
+type RpmAddRootsParams struct {
+	RepoID int64
+	Roots  []string
+}
+
+// Creates the rows of the roots a change of the folder depth gives a repository, as waiting for a build; one that has a row keeps it.
+func (q *Queries) RpmAddRoots(ctx context.Context, arg RpmAddRootsParams) error {
+	_, err := q.db.Exec(ctx, rpmAddRoots, arg.RepoID, arg.Roots)
+	return err
+}
+
 const rpmApplyBuild = `-- name: RpmApplyBuild :execrows
 UPDATE rpm_roots
    SET built_seq = $1::bigint, generation = generation + 1, published_at = to_timestamp($2::bigint),
@@ -250,6 +267,35 @@ func (q *Queries) RpmFailRoot(ctx context.Context, arg RpmFailRootParams) error 
 	return err
 }
 
+const rpmHoldingRoots = `-- name: RpmHoldingRoots :many
+SELECT r.root
+  FROM rpm_roots r
+ WHERE r.repo_id = $1::bigint
+   AND EXISTS (SELECT FROM rpm_packages p WHERE p.repo_id = r.repo_id AND p.root = r.root AND p.state = 'live')
+ ORDER BY r.root
+`
+
+// The roots of a repository that hold a live package: one that is no root of the folder depth waits for the move (Q-RPM-35380).
+func (q *Queries) RpmHoldingRoots(ctx context.Context, repoID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, rpmHoldingRoots, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var root string
+		if err := rows.Scan(&root); err != nil {
+			return nil, err
+		}
+		items = append(items, root)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rpmIndexRepository = `-- name: RpmIndexRepository :many
 SELECT r.id, p.key AS project, r.key, r.class,
        COALESCE(CASE WHEN (r.config #>> '{rpm,depth}') ~ '^[0-9]{1,4}$' THEN (r.config #>> '{rpm,depth}')::int END, 0)::int AS depth
@@ -347,8 +393,8 @@ SELECT COALESCE(CASE WHEN (config #>> '{rpm,depth}') ~ '^[0-9]{1,4}$' THEN (conf
 `
 
 // The folder depth of a repository under a key share lock of its row, in the transaction of an upload: a change of the depth takes the
-// row FOR UPDATE (RpmLockForDepth), so an upload commits either before it, and is moved with every other package, or after it with the
-// new depth (Q-RPM-45). A key share lock does not conflict with the updates of the row that other uploads make (their claims, R-REPO-023).
+// row FOR UPDATE (RpmLockForDepth), so an upload commits either before it, and is checked with every other package, or after it with the
+// new depth (Q-RPM-45). A batch of the move and a restore take it too (Q-RPM-35380). A key share lock does not conflict with the updates of the row that other uploads make (their claims, R-REPO-023).
 func (q *Queries) RpmLockDepth(ctx context.Context, id int64) (int32, error) {
 	row := q.db.QueryRow(ctx, rpmLockDepth, id)
 	var depth int32
@@ -365,43 +411,6 @@ SELECT id FROM repositories WHERE id = $1::bigint FOR UPDATE
 func (q *Queries) RpmLockForDepth(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, rpmLockForDepth, id)
 	return err
-}
-
-const rpmPrimaryFrames = `-- name: RpmPrimaryFrames :many
-SELECT item_id, primary_xml
-  FROM rpm_packages
- WHERE repo_id = $1::bigint AND item_id = ANY($2::bigint[])
-`
-
-type RpmPrimaryFramesParams struct {
-	RepoID  int64
-	ItemIds []int64
-}
-
-type RpmPrimaryFramesRow struct {
-	ItemID     int64
-	PrimaryXml []byte
-}
-
-// The primary frames of the packages given.
-func (q *Queries) RpmPrimaryFrames(ctx context.Context, arg RpmPrimaryFramesParams) ([]RpmPrimaryFramesRow, error) {
-	rows, err := q.db.Query(ctx, rpmPrimaryFrames, arg.RepoID, arg.ItemIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []RpmPrimaryFramesRow{}
-	for rows.Next() {
-		var i RpmPrimaryFramesRow
-		if err := rows.Scan(&i.ItemID, &i.PrimaryXml); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const rpmPutDocument = `-- name: RpmPutDocument :one
@@ -451,7 +460,7 @@ type RpmRerootParams struct {
 	KeptBytes    []int64
 }
 
-// Moves package rows to their roots at a new folder depth with their relocated primary frames and the sizes of those; the update's
+// Moves package rows, one batch, to their roots at the folder depth with their relocated primary frames and the sizes of those; the update's
 // trigger marks the old and the new roots changed and moves the rows' sizes from the ones to the others.
 func (q *Queries) RpmReroot(ctx context.Context, arg RpmRerootParams) error {
 	_, err := q.db.Exec(ctx, rpmReroot,
@@ -466,23 +475,31 @@ func (q *Queries) RpmReroot(ctx context.Context, arg RpmRerootParams) error {
 }
 
 const rpmRerootRows = `-- name: RpmRerootRows :many
-SELECT item_id, path, root, nevra, state, kept_bytes
+SELECT item_id, path, root, nevra, state, primary_bytes, filelists_bytes, other_bytes, kept_bytes,
+       octet_length(primary_xml)::bigint AS primary_frame, octet_length(filelists_xml)::bigint AS filelists_frame,
+       octet_length(other_xml)::bigint AS other_frame
   FROM rpm_packages
  WHERE repo_id = $1::bigint
  ORDER BY path
 `
 
 type RpmRerootRowsRow struct {
-	ItemID    int64
-	Path      string
-	Root      string
-	Nevra     string
-	State     string
-	KeptBytes int64
+	ItemID         int64
+	Path           string
+	Root           string
+	Nevra          string
+	State          string
+	PrimaryBytes   int64
+	FilelistsBytes int64
+	OtherBytes     int64
+	KeptBytes      int64
+	PrimaryFrame   int64
+	FilelistsFrame int64
+	OtherFrame     int64
 }
 
-// Every package row of a repository, live and in the trash: what a change of the folder depth checks and moves. Their frames are read a
-// batch at a time (RpmPrimaryFrames).
+// Every package row of a repository, live and in the trash, with what it counts in a root and without its frames: what a change of the
+// folder depth checks.
 func (q *Queries) RpmRerootRows(ctx context.Context, repoID int64) ([]RpmRerootRowsRow, error) {
 	rows, err := q.db.Query(ctx, rpmRerootRows, repoID)
 	if err != nil {
@@ -498,7 +515,13 @@ func (q *Queries) RpmRerootRows(ctx context.Context, repoID int64) ([]RpmRerootR
 			&i.Root,
 			&i.Nevra,
 			&i.State,
+			&i.PrimaryBytes,
+			&i.FilelistsBytes,
+			&i.OtherBytes,
 			&i.KeptBytes,
+			&i.PrimaryFrame,
+			&i.FilelistsFrame,
+			&i.OtherFrame,
 		); err != nil {
 			return nil, err
 		}
@@ -832,6 +855,55 @@ func (q *Queries) RpmRootsAmong(ctx context.Context, arg RpmRootsAmongParams) ([
 	return items, nil
 }
 
+const rpmRowsToMove = `-- name: RpmRowsToMove :many
+SELECT item_id, path, root, kept_bytes, primary_xml
+  FROM rpm_packages
+ WHERE repo_id = $1::bigint AND root = $2::text AND state = 'live'
+ ORDER BY nevra
+ LIMIT $3::bigint
+`
+
+type RpmRowsToMoveParams struct {
+	RepoID  int64
+	Root    string
+	MaxRows int64
+}
+
+type RpmRowsToMoveRow struct {
+	ItemID     int64
+	Path       string
+	Root       string
+	KeptBytes  int64
+	PrimaryXml []byte
+}
+
+// The next live packages of a root the folder depth left, with their primary frames: one batch of the move.
+func (q *Queries) RpmRowsToMove(ctx context.Context, arg RpmRowsToMoveParams) ([]RpmRowsToMoveRow, error) {
+	rows, err := q.db.Query(ctx, rpmRowsToMove, arg.RepoID, arg.Root, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RpmRowsToMoveRow{}
+	for rows.Next() {
+		var i RpmRowsToMoveRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.Path,
+			&i.Root,
+			&i.KeptBytes,
+			&i.PrimaryXml,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rpmSupersedeGenerations = `-- name: RpmSupersedeGenerations :exec
 UPDATE rpm_root_generations SET superseded_at = now()
  WHERE repo_id = $1::bigint AND root = $2::text AND generation < $3::bigint
@@ -848,4 +920,50 @@ type RpmSupersedeGenerationsParams struct {
 func (q *Queries) RpmSupersedeGenerations(ctx context.Context, arg RpmSupersedeGenerationsParams) error {
 	_, err := q.db.Exec(ctx, rpmSupersedeGenerations, arg.RepoID, arg.Root, arg.Generation)
 	return err
+}
+
+const rpmTrashedToMove = `-- name: RpmTrashedToMove :many
+SELECT item_id, path, root, kept_bytes, primary_xml
+  FROM rpm_packages
+ WHERE repo_id = $1::bigint AND item_id = $2::bigint AND state = 'trashed'
+`
+
+type RpmTrashedToMoveParams struct {
+	RepoID int64
+	ItemID int64
+}
+
+type RpmTrashedToMoveRow struct {
+	ItemID     int64
+	Path       string
+	Root       string
+	KeptBytes  int64
+	PrimaryXml []byte
+}
+
+// The row of an item in the trash with its primary frame, which moves to its root at its restore.
+func (q *Queries) RpmTrashedToMove(ctx context.Context, arg RpmTrashedToMoveParams) ([]RpmTrashedToMoveRow, error) {
+	rows, err := q.db.Query(ctx, rpmTrashedToMove, arg.RepoID, arg.ItemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RpmTrashedToMoveRow{}
+	for rows.Next() {
+		var i RpmTrashedToMoveRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.Path,
+			&i.Root,
+			&i.KeptBytes,
+			&i.PrimaryXml,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

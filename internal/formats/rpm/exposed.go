@@ -37,7 +37,8 @@ import (
 // of the root, observed once per period (Q-RPM-99): a build, a change of the rules or of the caller's fill right, and a key change, which
 // starts a build (R-RPM-007), each give new entries; nothing is stored, and no job runs. Each entry is rendered once while in flight
 // (formats.RenditionCache.Load, Q-ARCH-1360); each cut file is kept on its own, under its path, which names its digest, and one above the
-// cache's bound for one entry (an eighth of cache.rendition_bytes) is cut again at the next request of it (H-4182).
+// cache's bound for one entry (an eighth of cache.rendition_bytes) is cut again at the next request of it. At most maxCuts cuts run at once
+// on a replica; a further one waits for its turn (Q-RPM-35381).
 //
 //	repomd.xml, .asc     ─▶ the published repomd.xml ─▶ the cut of its three files ─▶ ExposedRepoMD ─▶ SignRepoMD   (key tree/<sha>[/cached-<members, state>])
 //	<sha>-<type>.xml.zst ─▶ the cut file kept under its path                                                        (key file/<path>)
@@ -46,6 +47,10 @@ import (
 
 // exposedRenderVersion is the version of the entries the rendition cache keeps; a change of their encoding raises it.
 const exposedRenderVersion = 2
+
+// maxCuts bounds the cuts one replica runs at once (Q-RPM-35381): one of a root of 26,820 packages leaves up to 108 MiB of its heap live,
+// and three of them take half of what the heap gate leaves the role packages beside its full caches (R-ARCH-005).
+const maxCuts = 3
 
 // maxRepoMDBytes bounds the published repomd.xml an endpoint's generation reads: Quader writes a few kilobytes.
 const maxRepoMDBytes = 1 << 20
@@ -69,6 +74,7 @@ func (f *Format) serveCut(ctx context.Context, rq *formats.Request, w http.Respo
 	if err != nil || !x.cuts() {
 		return false, err
 	}
+	x.slots = f.cuts
 	if rp.file == RepoMD || rp.file == RepoMDSig {
 		tree, at, err := x.current(ctx)
 		if err != nil {
@@ -122,6 +128,8 @@ type exposer struct {
 	// they cache by member key, each path with its SHA-256, read at the first cut of the request.
 	state string
 	held  map[string]map[string]string
+	// slots are the format's, of which every cut takes one (maxCuts).
+	slots chan struct{}
 }
 
 // newExposer is the exposer of a root for the request's caller on its endpoint: the endpoint's view, and of a virtual repository the
@@ -418,8 +426,15 @@ func (x *exposer) cut(ctx context.Context, gen [3]string, sums map[string]string
 	return x.expose(ctx, gen)
 }
 
-// expose cuts a generation: the files the remote members not filled cache are read first.
+// expose cuts a generation: the files the remote members not filled cache are read first. It waits for a slot as long as its caller
+// does, and nothing it holds a slot for waits for another one.
 func (x *exposer) expose(ctx context.Context, gen [3]string) ([]build.File, error) {
+	select {
+	case x.slots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	defer func() { <-x.slots }()
 	if err := x.readHeld(ctx); err != nil {
 		return nil, err
 	}

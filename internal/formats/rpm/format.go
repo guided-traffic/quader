@@ -70,13 +70,16 @@ type Format struct {
 	routes  []formats.Route
 	remote  formats.RemoteAdapter
 	virtual formats.VirtualAdapter
+	// cuts holds a slot for each cut of a root's metadata that runs (exposed.go). The format is one value of the process, whose heap the
+	// slots bound.
+	cuts chan struct{}
 }
 
 var _ formats.Format = (*Format)(nil)
 
 // New creates the format with the classes registered by the class_*.go files, in the order local, remote, virtual.
 func New() *Format {
-	f := &Format{}
+	f := &Format{cuts: make(chan struct{}, maxCuts)}
 	classes.mu.Lock()
 	for _, c := range []formats.Class{formats.Local, formats.Remote, formats.Virtual} {
 		setup, ok := classes.by[c]

@@ -95,10 +95,11 @@ func (x *Indexer) sleep(ctx context.Context, d time.Duration) error {
 	return indexjob.Sleep(ctx, d)
 }
 
-// Build runs one build of a local repository, or of a virtual one (buildVirtual, R-RPM-021): every root with changes (every root when full) at the repository's folder depth is rendered from its rows, its
-// repomd.xml signed by the primary key and published, each root in one transaction of its own. A root that a change of the folder depth
-// left (Q-RPM-46) is retired: its files stay for rpm.metadata_keep, then go with its row; the build enqueues the one that ends it. A root
-// whose build fails keeps its published generation and gets the state failed with the reason; the first failure is returned so that the
+// Build runs one build of a local repository, or of a virtual one (buildVirtual, R-RPM-021). It first moves the packages a change of the
+// folder depth left in other roots (Q-RPM-35380). Then every root with changes (every root when full) at the repository's folder depth is
+// rendered from its rows, its repomd.xml signed by the primary key and published, each root in one transaction of its own. A root that a
+// change of the folder depth left (Q-RPM-46) is retired: its files stay for rpm.metadata_keep, then go with its row; the build enqueues the
+// one that ends it. A root whose build fails keeps its published generation and gets the state failed with the reason; the first failure is returned so that the
 // job is retried. A repository without a primary key publishes nothing and fails its roots with no_signing_key, which a key change fixes
 // by enqueueing a build again (R-RPM-006).
 func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) error {
@@ -110,22 +111,13 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) e
 	if repo.ref.Class == "virtual" {
 		return x.buildVirtual(ctx, repo, args)
 	}
-	var due []q.RpmDueRootsRow
-	var nowUs int64
-	err = x.Store.run(ctx, nil, func(qs *q.Queries) (err error) {
-		if due, err = qs.RpmDueRoots(ctx, q.RpmDueRootsParams{RepoID: repoID, Every: args.Full}); err != nil {
-			return err
-		}
-		nowUs, err = qs.RpmDatabaseNow(ctx)
-		return err
-	})
+	repo, due, now, err := x.settledRoots(ctx, repo, args.Full)
 	if err != nil || len(due) == 0 {
 		if err == nil {
 			indexjob.Built(x.Observe, repo.ref.Class, indexbuild.OutcomeUnchanged, time.Now())
 		}
 		return err
 	}
-	now := time.UnixMicro(nowUs).UTC()
 	var todo, retire []q.RpmDueRootsRow
 	for _, d := range due {
 		if atDepth(d.Root, repo.depth) {
@@ -144,6 +136,64 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) e
 		}
 	}
 	return first
+}
+
+// settledRoots moves the rows a change of the folder depth left in other roots (moveRows), and returns the repository with its depth, the
+// roots a build reads and the database's time, read in one snapshot that no unmoved row is in: a change of the depth that commits after
+// the move sends it back to the move, so no build publishes a root of a depth whose packages have not all arrived.
+func (x *Indexer) settledRoots(ctx context.Context, repo buildRepo, full bool) (at buildRepo, due []q.RpmDueRootsRow, now time.Time, err error) {
+	repoID := repo.ref.ID
+	for {
+		if err := x.Store.moveRows(ctx, repoID); err != nil {
+			return repo, nil, now, x.moveFailed(ctx, repo, err)
+		}
+		var moving bool
+		err := x.Store.o.DB.InTx(ctx, func(tx meta.Tx) error {
+			at, due = repo, nil
+			if err := indexjob.Snapshot(ctx, tx); err != nil {
+				return err
+			}
+			qs, err := txQueries(tx)
+			if err != nil {
+				return err
+			}
+			rs, err := qs.RpmIndexRepository(ctx, repoID)
+			if err != nil || len(rs) == 0 {
+				moving = false
+				return err
+			}
+			at.depth = int(rs[0].Depth)
+			if _, moving, err = unmoved(ctx, qs, repoID, at.depth); err != nil || moving {
+				return err
+			}
+			if due, err = qs.RpmDueRoots(ctx, q.RpmDueRootsParams{RepoID: repoID, Every: full}); err != nil {
+				return err
+			}
+			us, err := qs.RpmDatabaseNow(ctx)
+			now = time.UnixMicro(us).UTC()
+			return err
+		})
+		if err != nil || !moving {
+			return at, due, now, err
+		}
+	}
+}
+
+// moveFailed records on every root that waits for a build why the packages could not move, which holds the builds back, and returns err so
+// that the job is retried.
+func (x *Indexer) moveFailed(ctx context.Context, repo buildRepo, err error) error {
+	x.log().Error("the packages could not move to the roots of the folder depth", "repository", repo.name, "error", err)
+	var due []q.RpmDueRootsRow
+	rerr := x.Store.run(ctx, nil, func(qs *q.Queries) (err error) {
+		due, err = qs.RpmDueRoots(ctx, q.RpmDueRootsParams{RepoID: repo.ref.ID})
+		return err
+	})
+	reason := reasonOf(err)
+	err = errors.Join(err, rerr)
+	for _, d := range due {
+		err = errors.Join(err, x.Store.failRoot(ctx, repo.ref.ID, d.Root, d.ChangeSeq, reason))
+	}
+	return err
 }
 
 // retireRoots retires the roots a build no longer lists (Q-RPM-46) and enqueues the build that ends them once their keep has passed.

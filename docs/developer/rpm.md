@@ -66,9 +66,10 @@ same three triggers (Q-RPM-4250). A backup's load runs with the triggers off, so
 |---|---|---|
 | an upload | `RootTakes`, then `PutPackage` | before the commit without a lock, then in the commit after the statement |
 | a restore from the trash | `Restore` | in its transaction; a journal's replay is not refused |
-| a change of the folder depth | `depthFits` | after the rows have moved, in the update's transaction |
+| a change of the folder depth | `depthFits` | in the update's transaction, over what each new root will list |
 
-The three and their sentences are in [formatdata/rpm/bounds.go](../../internal/formatdata/rpm/bounds.go).
+The three and their sentences are in [formatdata/rpm/bounds.go](../../internal/formatdata/rpm/bounds.go). While a change of the depth moves
+the rows, `rootTakes` also counts what will still move into the root.
 
 ## The build
 
@@ -76,7 +77,8 @@ The three and their sentences are in [formatdata/rpm/bounds.go](../../internal/f
 flowchart LR
   ch["upload, delete, document,<br/>key or depth change"] -->|"Raiser.Add, Enqueue<br/>(rpm.index_delay)"| q[["queue index:&lt;repo&gt;"]]
   q --> b["rpm-index: Indexer.Build"]
-  b -->|"RpmDueRoots"| due{"root at the depth?"}
+  b --> mv["settledRoots: moveRows,<br/>500 rows a transaction,<br/>until every root is at the depth"]
+  mv -->|"RpmDueRoots"| due{"root at the depth?"}
   due -- yes --> r["readRoot: REPEATABLE READ<br/>frames, documents, generations"]
   r --> g["build.Render, DetachSign<br/>primary key (Signers)"]
   g --> p["indexjob.Publish: files, built_seq,<br/>generation, removals"]
@@ -86,8 +88,8 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [formatdata/rpm/index.go](../../internal/formatdata/rpm/index.go) | The job kind `rpm-index` on `indexjob`, the raiser of the roots' sequences, `Reindex` and `KeepsIndex` (a local and a virtual repository, Q-RPM-102), `EnqueueFullBuilds` (the restore's fixup), the index state's `Roots` and `WaitRoot` |
-| [formatdata/rpm/build.go](../../internal/formatdata/rpm/build.go) | `Indexer.Build`: the due roots, each read in a snapshot of its own and published in a transaction of its own (Q-RPM-47); the date by `indexbuild.PickDate`, the signature by the primary key, the retention, the retirement of a root the depth left (Q-RPM-46); `BeforeCommit`, the tests' fault injection |
-| [formatdata/rpm/depth.go](../../internal/formatdata/rpm/depth.go), [documents.go](../../internal/formatdata/rpm/documents.go) | `DepthChanged` in the update's transaction (Q-RPM-45): `reroot` checks every row without its frames, `relocateRows` moves them, one batch of frames held at a time; the documents' statements and `LockDepth` |
+| [formatdata/rpm/build.go](../../internal/formatdata/rpm/build.go) | `Indexer.Build`: `settledRoots` (the move, then the depth and the due roots in one snapshot), the due roots, each read in a snapshot of its own and published in a transaction of its own (Q-RPM-47); the date by `indexbuild.PickDate`, the signature by the primary key, the retention, the retirement of a root the depth left (Q-RPM-46); `BeforeCommit`, the tests' fault injection |
+| [formatdata/rpm/depth.go](../../internal/formatdata/rpm/depth.go), [documents.go](../../internal/formatdata/rpm/documents.go) | `DepthChanged` in the update's transaction: `reroot` checks every row without its frames, then the new roots and the job; `moveRows` in the job ([Q-RPM-35380](../spec/formats/rpm.md#q-rpm-35380--a-change-of-the-folder-depth-is-checked-at-once-and-the-index-job-moves-the-packages)); `moveTrashed` at a restore; the documents' statements and `LockDepth` |
 | [formats/rpm/build/build.go](../../internal/formats/rpm/build/build.go) | The leaf: the root of a path at a depth, a generation's files and `repomd.xml` from frames and documents, the retention's decision for a retired root |
 | [repodata/attached.go](../../internal/formats/rpm/repodata/attached.go) | The three document kinds, `CheckAttached`, `RelocatePrimary` (a stored entry at its new `href`) |
 | [app/wire_rpm_index.go](../../internal/app/wire_rpm_index.go) | The indexer's wiring, the index state service `rpmIndex`, the repository hook that calls `DepthChanged`; `rpmIndex.Upstream`, what a remote holds of its upstream (Q-RPM-27610) |
@@ -95,7 +97,9 @@ flowchart LR
 
 **Locks.** An upload or a document write reads the depth in its transaction under `FOR KEY SHARE` of the repository's row, which the
 claims' updates of the row do not block; `DepthChanged` takes the row `FOR UPDATE`, so it waits for those writes and the next ones see the
-new depth. A `FOR SHARE` there deadlocked fifty parallel uploads with the auto-claim's update of the same row.
+new depth. Each batch of the move and a restore from the trash hold the same `FOR KEY SHARE`, so a second change of the depth waits for one
+batch and an upload waits for none but the batch that writes its root. A `FOR SHARE` there deadlocked fifty parallel uploads with the
+auto-claim's update of the same row.
 
 **Versions.** A version is the `<EVR>` (R-RPM-004); `Classify` names the version `<version>-<release>` of the file name, which has no
 epoch, and the row and the version screens carry the `<EVR>` with it. In a remote the version of a stored package is its row's, else its
@@ -387,8 +391,9 @@ keys; `cacheState` reads it once per `virtual.mergedMetadataTtlSeconds`, in peri
 
 **Cost.** The first request of a cut per replica reads the published `primary`, `filelists` and `other`, renders the cut and signs it:
 4.4 to 12.1 s and 1.1 to 2.3 GB allocated in total, at most about 150 MiB held at once (EPEL), for every package of a root of 1,887 to
-26,820 packages (measured, [H-4182](../spec/formats/rpm.md#h-4182--a-cut-file-above-the-caches-bound-and-every-cut-after-an-hour-is-cut-again)).
-Concurrent requests of one key wait for it. Each cut file is kept under its path; the list of a generation carries the bytes of a file
+26,820 packages (measured, [Q-RPM-35381](../spec/formats/rpm.md#q-rpm-35381--a-replica-runs-at-most-three-cuts-at-a-time)).
+Concurrent requests of one key wait for it. A replica runs at most `maxCuts` (3) at a time: `expose` takes a slot of the `Format` value under
+the request's context. Each cut file is kept under its path; the list of a generation carries the bytes of a file
 the cache did not keep (above an eighth of `cache.rendition_bytes`), so requests in flight share it and a later one cuts again. A build,
 a rule change, a key change, another set of members not filled and a change of their caches (at most once per period) give new keys;
 every entry lives at most an hour.
@@ -496,7 +501,7 @@ trained dictionary, written by [make-zchunk-fixtures.sh](../../internal/formats/
 | Unit | `repodata`, `formats/rpm` (SRF-RPMZCKSAME-1): what `repomd.xml` holds each file to (`TestR_RPM_016_BothFormsOfPrimary…`), the scan with a checksum of each type over five forms of one text and three of another (`TestR_RPM_016_AListIsHeldToTheText…`), 14 roots at both fills (`TestR_RPM_016_TheTwoFormsOfPrimary…`) | the fixtures of 1 to 4 KB | 0.03 each at most |
 | Unit | `formats/rpm` (SRF-RPMPRIMARYDB-1): createrepo_c's database passes as each SQLite form, in four compressions, under a name with its digest and without, held to its checksum; `repomd.xml` keeps its entries (`TestR_RPM_016_TheSQLiteFormOfAList…`) | one fixture of 2.4 KB, 104 KB decompressed | 0.04 |
 | Integration | `rpmremote` (SRF-RPMBASE-1): a `primary` that names another server is `502` naming it, twice, and not stored (the subtest "R-RPM-016 a primary that sends dnf to another server …") | the stub's `primary` with a base, 2 KB | 0.13 |
-| Unit | `repodata`, `formats/rpm`, `formatdata/rpm` (SRF-RPMROOTSUM-1): a root's bounds, two full roots read back and merged (`TestR_RPM_009_TheBoundsOfARoot…`, `TestR_RPM_009_TwoFullRootsMerge`); an upload and a restore into a full folder, the sentences (`TestR_RPM_009_AFullFolderTakesNoPackage`, `…SaysWhatHelps`); a member's file and a merged list past their bounds (`TestR_RPM_021_AListTooLarge…`); a change of the depth over a batch boundary (`TestR_RPM_002_ADepthChangeHoldsOneBatch…`) | entries of some hundred bytes, under lowered bounds | 0.04 each at most |
+| Unit | `repodata`, `formats/rpm`, `formatdata/rpm` (SRF-RPMROOTSUM-1): a root's bounds, two full roots read back and merged (`TestR_RPM_009_TheBoundsOfARoot…`, `TestR_RPM_009_TwoFullRootsMerge`); an upload and a restore into a full folder, the sentences (`TestR_RPM_009_AFullFolderTakesNoPackage`, `…SaysWhatHelps`); a member's file and a merged list past their bounds (`TestR_RPM_021_AListTooLarge…`); the rows a change of the depth moves (`TestR_RPM_002_AMovedRowIsTheOne…`) | entries of some hundred bytes, under lowered bounds | 0.04 each at most |
 | Integration | `rpmlocal`, `postgres`, `backup` (SRF-RPMROOTSUM-1): the sums after every write, the refusals, an upload that waits while the folder fills, a replay (`TestR_RPM_009_AFullFolderRefuses`); the migration's step and the triggers (`TestR_RPM_012_TheSumsOfARoot`); the sums of a restored root (a subtest of `TestR_BAK_021_RestoreEndToEnd`) | packages of a few hundred bytes; a row's recorded size fills the folder | 3.3, 0.3 and under 0.1 |
 | Unit and kit | `formats/rpm`, `repodata`, `rpm/build` (RPM-8): the member path's kinds, a merged file of the fixtures' elements relocated and read back, a `location`'s other attributes dropped, a `filelists` element without `pkgid` refused, a merged generation (`TestR_RPM_019_*`), the probes through a virtual (`TestR_REPO_065_WhatAProbeOfRPMIsThroughAVirtualRepository`), the member route's refusal in the kit | the createrepo_c goldens, elements of a few dozen bytes | each under 0.01 |
 | Integration | `rpmvirtual` (RPM-8): the roots of both members, a local `<NEVRA>` first, the member paths, the gate, the merged advisories and modules, the virtual's own key, a claim, a remote member's changed `repomd.xml`, the upload through the deployment target and `405` without one, a path of `rpm.paths` the stub lacks settling the shadowing check once; a reindex of the virtual (`202`, the job succeeds, a new generation of a root no member holds) and `422` for the remote member (RPM-REINDEX) (`TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_*`) | the stub with an advisory and a module file, five packages of a few hundred bytes | 13.2 and 21.6 the package on two local runs, the second beside a lint; the test 12.0 and 20.3; the reindex's subtest 0.6 |

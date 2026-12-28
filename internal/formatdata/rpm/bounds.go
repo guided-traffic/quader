@@ -3,6 +3,8 @@ package rpm
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
@@ -14,13 +16,7 @@ import (
 
 // RootTakes implements the port.
 func (s *Store) RootTakes(ctx context.Context, repoID int64, root string, added repodata.RootSums) error {
-	return s.run(ctx, nil, func(qs *q.Queries) error {
-		has, err := rootSums(ctx, qs, repoID, root)
-		if err != nil {
-			return err
-		}
-		return full(root, has.Add(added))
-	})
+	return s.run(ctx, nil, func(qs *q.Queries) error { return rootTakes(ctx, qs, repoID, root, added) })
 }
 
 // rootHolds refuses the write of the caller's transaction that took a root past its bounds. The trigger has counted the write and holds
@@ -30,22 +26,34 @@ func (s *Store) rootHolds(ctx context.Context, qs *q.Queries, repoID int64, root
 	if s.o.Replay {
 		return nil
 	}
-	has, err := rootSums(ctx, qs, repoID, root)
+	return rootTakes(ctx, qs, repoID, root, repodata.RootSums{})
+}
+
+// rootTakes refuses added in a root that would then list more than its bounds. While a change of the folder depth moves the repository's
+// rows, the root counts what will still move into it (Q-RPM-35380): the roots below it whole, as their rows' sums. Of a root above it only
+// a part moves there, which is counted row by row where the whole would refuse.
+func rootTakes(ctx context.Context, qs *q.Queries, repoID int64, root string, added repodata.RootSums) error {
+	rs, err := qs.RpmRootSums(ctx, q.RpmRootSumsParams{RepoID: repoID, Root: root})
 	if err != nil {
 		return err
 	}
-	return full(root, has)
-}
-
-// rootSums reads what a root lists; one without a row lists nothing.
-func rootSums(ctx context.Context, qs *q.Queries, repoID int64, root string) (repodata.RootSums, error) {
-	arg := q.RpmRootSumsParams{RepoID: repoID}
-	arg.Root.String, arg.Root.Valid = root, true
-	rs, err := qs.RpmRootSums(ctx, arg)
-	if err != nil || len(rs) == 0 {
-		return repodata.RootSums{}, err
+	has, above := added, false
+	for _, r := range rs {
+		has = has.Add(movedSums(sumsOf(r), r.Root, root))
+		above = above || len(r.Root) < len(root)
 	}
-	return sumsOf(rs[0]), nil
+	if err := full(root, has); err == nil || !above {
+		return err
+	}
+	m, err := qs.RpmRootSumsMoving(ctx, q.RpmRootSumsMovingParams{RepoID: repoID, Root: root})
+	if err != nil {
+		return err
+	}
+	return full(root, added.Add(repodata.RootSums{
+		Packages: m.Packages, Kept: m.KeptBytes,
+		Entries: [3]int64{m.PrimaryBytes, m.FilelistsBytes, m.OtherBytes},
+		Frames:  [3]int64{m.PrimaryFrameBytes, m.FilelistsFrameBytes, m.OtherFrameBytes},
+	}))
 }
 
 func sumsOf(r q.RpmRootSumsRow) repodata.RootSums {
@@ -72,15 +80,11 @@ func full(root string, has repodata.RootSums) error {
 		errs.WithExtension("root", root), errs.WithExtension("list", e.List), errs.WithExtension("limit", e.Limit))
 }
 
-// depthFits refuses a change of the folder depth, whose rows have moved in the caller's transaction, that joined folders to a root past
-// its bounds.
-func depthFits(ctx context.Context, qs *q.Queries, repoID int64, depth int) error {
-	rs, err := qs.RpmRootSums(ctx, q.RpmRootSumsParams{RepoID: repoID})
-	if err != nil {
-		return err
-	}
-	for _, r := range rs {
-		if err := joins(r.Root, depth, sumsOf(r)); err != nil {
+// depthFits refuses a change of the folder depth that would join folders to a root past its bounds: roots are what each root of the new
+// depth will list.
+func depthFits(roots map[string]repodata.RootSums, depth int) error {
+	for _, root := range slices.Sorted(maps.Keys(roots)) {
+		if err := joins(root, depth, roots[root]); err != nil {
 			return err
 		}
 	}
@@ -131,13 +135,4 @@ func wouldHold(e repodata.Excess) string {
 		return fmt.Sprintf("%s would take %d bytes as stored", listName(e), e.Has)
 	}
 	return fmt.Sprintf("%s would hold %d bytes", listName(e), e.Has)
-}
-
-// movedKept is what a reader keeps of a package's row once its location is href: the location is all of it a move changes.
-func movedKept(r q.RpmRerootRowsRow, href string) int64 {
-	before := r.Path
-	if r.Root != "" {
-		before = r.Path[len(r.Root)+1:]
-	}
-	return r.KeptBytes + repodata.PackageRow{Location: href}.KeptBytes() - repodata.PackageRow{Location: before}.KeptBytes()
 }

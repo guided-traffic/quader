@@ -50,7 +50,7 @@ func (s *Store) DeleteDocument(ctx context.Context, tx meta.Tx, repoID int64, ro
 }
 
 // LockDepth reads a repository's folder depth in tx under a key share lock of its row (Q-RPM-45): a change of the depth takes the row
-// FOR UPDATE (DepthChanged), so a write that read the depth commits before the change, which then moves it with every other row, or
+// FOR UPDATE (DepthChanged), so a write that read the depth commits before the change, which then checks it with every other row, or
 // after it, seeing the new depth here.
 func (s *Store) LockDepth(ctx context.Context, tx meta.Tx, repoID int64) (int, error) {
 	var depth int32

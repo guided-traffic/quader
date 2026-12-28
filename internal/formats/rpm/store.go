@@ -22,10 +22,11 @@ import (
 type Store interface {
 	// Package reads the row of a path in any state, without its frames; found is false for a path that holds no package.
 	Package(ctx context.Context, tx formats.Tx, repoID int64, path string) (p rows.Package, found bool, err error)
-	// NEVRAPath names the path of the live package of a root with a <NEVRA> (R-RPM-010); found is false when the root holds none.
+	// NEVRAPath names the path of the live package of a root with a <NEVRA> (R-RPM-010), one that still moves there after a change of the
+	// folder depth included; found is false when the root holds none.
 	NEVRAPath(ctx context.Context, tx formats.Tx, repoID int64, root, nevra string) (path string, found bool, err error)
 	// RootTakes answers 409 rpm_root_full for a root whose lists would pass the bounds of Quader's own readers with what a package adds
-	// (Q-RPM-4250). It reads one row and locks nothing: PutPackage and Restore decide.
+	// (Q-RPM-4250). It locks nothing: PutPackage and Restore decide.
 	RootTakes(ctx context.Context, repoID int64, root string, added repodata.RootSums) error
 	// PutPackage records a stored package file as live in tx, with its frames and sizes. A root it would take past the bounds of RootTakes
 	// is refused as there.
@@ -40,8 +41,8 @@ type Store interface {
 	Left(ctx context.Context, tx formats.Tx, repoID int64, paths []string) error
 	// IndexHold reports whether a root's metadata are withheld.
 	indexhold.Port
-	// Trashed reads the row of an item in the trash, without its frames, in tx; Restore makes it live again, and
-	// refuses a full root as PutPackage does.
+	// Trashed reads the row of an item in the trash, without its frames, in tx, with the root it lies in at the repository's folder depth;
+	// Restore makes it live again in that root, and refuses a full one as PutPackage does.
 	Trashed(ctx context.Context, tx formats.Tx, repoID, itemID int64) (p rows.Package, found bool, err error)
 	Restore(ctx context.Context, tx formats.Tx, repoID, itemID int64) error
 	// VersionFiles counts the rows of a package version (a name and an <EVR>, in every root and architecture), live and in the trash, in

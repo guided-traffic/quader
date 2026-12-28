@@ -143,8 +143,8 @@ DELETE FROM rpm_root_files
 
 -- name: RpmLockDepth :one
 -- The folder depth of a repository under a key share lock of its row, in the transaction of an upload: a change of the depth takes the
--- row FOR UPDATE (RpmLockForDepth), so an upload commits either before it, and is moved with every other package, or after it with the
--- new depth (Q-RPM-45). A key share lock does not conflict with the updates of the row that other uploads make (their claims, R-REPO-023).
+-- row FOR UPDATE (RpmLockForDepth), so an upload commits either before it, and is checked with every other package, or after it with the
+-- new depth (Q-RPM-45). A batch of the move and a restore take it too (Q-RPM-35380). A key share lock does not conflict with the updates of the row that other uploads make (their claims, R-REPO-023).
 SELECT COALESCE(CASE WHEN (config #>> '{rpm,depth}') ~ '^[0-9]{1,4}$' THEN (config #>> '{rpm,depth}')::int END, 0)::int AS depth
   FROM repositories WHERE id = sqlc.arg(id)::bigint FOR KEY SHARE;
 
@@ -154,18 +154,42 @@ SELECT COALESCE(CASE WHEN (config #>> '{rpm,depth}') ~ '^[0-9]{1,4}$' THEN (conf
 SELECT id FROM repositories WHERE id = sqlc.arg(id)::bigint FOR UPDATE;
 
 -- name: RpmRerootRows :many
--- Every package row of a repository, live and in the trash: what a change of the folder depth checks and moves. Their frames are read a
--- batch at a time (RpmPrimaryFrames).
-SELECT item_id, path, root, nevra, state, kept_bytes
+-- Every package row of a repository, live and in the trash, with what it counts in a root and without its frames: what a change of the
+-- folder depth checks.
+SELECT item_id, path, root, nevra, state, primary_bytes, filelists_bytes, other_bytes, kept_bytes,
+       octet_length(primary_xml)::bigint AS primary_frame, octet_length(filelists_xml)::bigint AS filelists_frame,
+       octet_length(other_xml)::bigint AS other_frame
   FROM rpm_packages
  WHERE repo_id = sqlc.arg(repo_id)::bigint
  ORDER BY path;
 
--- name: RpmPrimaryFrames :many
--- The primary frames of the packages given.
-SELECT item_id, primary_xml
+-- name: RpmAddRoots :exec
+-- Creates the rows of the roots a change of the folder depth gives a repository, as waiting for a build; one that has a row keeps it.
+INSERT INTO rpm_roots (repo_id, root)
+SELECT sqlc.arg(repo_id)::bigint, unnest(sqlc.arg(roots)::text[])
+ON CONFLICT (repo_id, root) DO NOTHING;
+
+-- name: RpmHoldingRoots :many
+-- The roots of a repository that hold a live package: one that is no root of the folder depth waits for the move (Q-RPM-35380).
+SELECT r.root
+  FROM rpm_roots r
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint
+   AND EXISTS (SELECT FROM rpm_packages p WHERE p.repo_id = r.repo_id AND p.root = r.root AND p.state = 'live')
+ ORDER BY r.root;
+
+-- name: RpmRowsToMove :many
+-- The next live packages of a root the folder depth left, with their primary frames: one batch of the move.
+SELECT item_id, path, root, kept_bytes, primary_xml
   FROM rpm_packages
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND item_id = ANY(sqlc.arg(item_ids)::bigint[]);
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text AND state = 'live'
+ ORDER BY nevra
+ LIMIT sqlc.arg(max_rows)::bigint;
+
+-- name: RpmTrashedToMove :many
+-- The row of an item in the trash with its primary frame, which moves to its root at its restore.
+SELECT item_id, path, root, kept_bytes, primary_xml
+  FROM rpm_packages
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND item_id = sqlc.arg(item_id)::bigint AND state = 'trashed';
 
 -- name: RpmDocumentCount :one
 -- The attached documents of a repository: each lies at a root of the depth it was uploaded at, so a change of the depth leaves them
@@ -173,7 +197,7 @@ SELECT item_id, primary_xml
 SELECT count(*)::bigint FROM rpm_root_files WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
 -- name: RpmReroot :exec
--- Moves package rows to their roots at a new folder depth with their relocated primary frames and the sizes of those; the update's
+-- Moves package rows, one batch, to their roots at the folder depth with their relocated primary frames and the sizes of those; the update's
 -- trigger marks the old and the new roots changed and moves the rows' sizes from the ones to the others.
 UPDATE rpm_packages p
    SET root = u.root, primary_xml = u.primary_xml, primary_bytes = u.primary_bytes, kept_bytes = u.kept_bytes

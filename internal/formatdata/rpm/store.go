@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
+	"github.com/guided-traffic/quader/internal/formats/rpm/build"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -200,9 +202,13 @@ func (s *Store) Trash(ctx context.Context, tx meta.Tx, repoID, itemID int64) (bo
 	return len(roots) > 0, err
 }
 
-// Restore implements the port; the update's trigger marks the root changed and counts the package.
+// Restore implements the port; the update's trigger marks the root changed and counts the package. A row a change of the folder depth
+// left in another root moves to its root first (Q-RPM-35380).
 func (s *Store) Restore(ctx context.Context, tx meta.Tx, repoID, itemID int64) error {
 	return s.changing(ctx, tx, repoID, func(qs *q.Queries) error {
+		if err := moveTrashed(ctx, qs, repoID, itemID); err != nil {
+			return err
+		}
 		roots, err := qs.RpmSetState(ctx, q.RpmSetStateParams{State: rows.StateLive, RepoID: repoID, ItemID: itemID})
 		if err != nil || len(roots) == 0 {
 			return err
@@ -235,16 +241,25 @@ func (s *Store) Left(ctx context.Context, tx meta.Tx, repoID int64, paths []stri
 	})
 }
 
-// Trashed implements the port.
+// Trashed implements the port: under the lock of the folder depth, which holds until the restore of tx commits, so that the root it names
+// is the one Restore puts the package into.
 func (s *Store) Trashed(ctx context.Context, tx meta.Tx, repoID, itemID int64) (rows.Package, bool, error) {
 	var out rows.Package
 	var found bool
 	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		depth, err := qs.RpmLockDepth(ctx, repoID)
+		if err != nil {
+			return err
+		}
 		rs, err := qs.RpmTrashedPackage(ctx, q.RpmTrashedPackageParams{RepoID: repoID, ItemID: itemID})
 		if err != nil || len(rs) == 0 {
 			return err
 		}
-		out, found = rowOf(q.RpmPackageRow(rs[0])), true
+		out = rowOf(q.RpmPackageRow(rs[0]))
+		out.Root, _, found = build.RootOf(out.Path, int(depth))
+		if !found {
+			return fmt.Errorf("rpm: %s lies above the folder depth %d", out.Path, depth)
+		}
 		return nil
 	})
 	return out, found, err

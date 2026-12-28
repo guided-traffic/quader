@@ -18477,19 +18477,19 @@ renders in flight as well, and `Host.RenderWaiters` lets a format's test hold it
 
 Context: a document missing from a replica's rendition cache is rendered by every request that misses it, so many clients after a build
 or a rule change render it many times. RPM's cut of a root's metadata takes seconds and gigabytes there
-([formats/rpm.md](formats/rpm.md) H-4182). A document above an eighth of `cache.rendition_bytes` is not stored.
+([formats/rpm.md](formats/rpm.md#q-rpm-35381--a-replica-runs-at-most-three-cuts-at-a-time) Q-RPM-35381). A document above an eighth of `cache.rendition_bytes` is not stored.
 
 | Option | For | Against |
 |---|---|---|
 | (a) `Load(ctx, key, render)` on the contract's `RenditionCache`: a hit, else the render in flight for the key, else a render of its own that concurrent `Load`s of the key wait for and share, a document above the bound included; an error shared, not stored (chosen) | Every format can use it, for one call where it calls `Get` and `Put`; the join is per key, so nested renders of other keys do not wait on each other | A method of the contract; a format that keeps `Get` and `Put` joins nothing |
 | (b) A join of its own in RPM's cut | No contract change | Each format that renders something dear repeats it |
-| (c) No join | Nothing to build | Concurrent first requests each render (H-4182) |
+| (c) No join | Nothing to build | Concurrent first requests each render |
 
 **Choice:** (a). A waiter whose leader's context ended renders under its own, since a client that went away says nothing about the
 document; a render that panics fails its waiters and panics in its leader's request. A cache of no budget joins as well. The bound of
 one entry stays an eighth of the budget: the largest cut file measured, 17.6 MB of a root of 26,820 packages, lies below it at the
 default budget, and a larger bound would let one root's file push out a fifth or more of every other format's documents; an installation
-that serves larger roots raises `cache.rendition_bytes` (H-4182). The method is an addition, recorded in
+that serves larger roots raises `cache.rendition_bytes` (Q-RPM-35381). The method is an addition, recorded in
 [ADR-725](../decisions.md#adr-725--the-rendition-cache-renders-a-key-once-while-in-flight): `ContractVersion` stays. **Applied in the
 spec:** R-ARCH-012 and R-ARCH-008's contract block.
 

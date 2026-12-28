@@ -2,10 +2,8 @@ package rpm
 
 import (
 	"bytes"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"slices"
 	"strings"
 	"testing"
 
@@ -33,29 +31,41 @@ func render(t *testing.T, href string) repodata.Entries {
 	return e
 }
 
-// row is a package row at path whose entry names it href.
+// row is a package row at path whose entry names it href, sized as its upload counted it.
 func row(t *testing.T, id int64, path, href, nevra, state string) q.RpmRerootRowsRow {
 	t.Helper()
+	s := render(t, href).Sums()
 	return q.RpmRerootRowsRow{
 		ItemID: id, Path: path, Root: strings.TrimSuffix(strings.TrimSuffix(path, href), "/"), Nevra: nevra, State: state,
-		KeptBytes: render(t, href).Size.Kept,
+		PrimaryBytes: s.Entries[0], FilelistsBytes: s.Entries[1], OtherBytes: s.Entries[2], KeptBytes: s.Kept,
+		PrimaryFrame: s.Frames[0], FilelistsFrame: s.Frames[1], OtherFrame: s.Frames[2],
 	}
 }
 
-// TestR_RPM_002_ADepthChangeIsChecked: a change of the folder depth moves every row, live and trashed, to its root at the new depth; it
-// is refused with rpm_depth_conflict naming how many packages lie above the new depth, and when two live packages of one <NEVRA> would
-// share a new root. Two rows, no frame. Milliseconds.
+// TestR_RPM_002_ADepthChangeIsChecked: a change of the folder depth is refused with rpm_depth_conflict naming how many packages, live or
+// in the trash, lie above the new depth, and when two live packages of one <NEVRA> would share a new root. A taken one counts in each new
+// root what its live packages will list there: the sizes of the entries rendered at the new location, and a frame no smaller than the one
+// that stands or is written. Two rows, no frame. Milliseconds.
 func TestR_RPM_002_ADepthChangeIsChecked(t *testing.T) {
+	const at = "hello-1.0-1.noarch.rpm"
 	rs := []q.RpmRerootRowsRow{
-		row(t, 1, "el10/x86_64/hello-1.0-1.noarch.rpm", "hello-1.0-1.noarch.rpm", "hello-0:1.0-1.noarch", rows.StateLive),
-		row(t, 2, "el10/x86_64/sub/hello-1.0-1.noarch.rpm", "sub/hello-1.0-1.noarch.rpm", "hello-0:1.0-1.noarch", rows.StateTrashed),
+		row(t, 1, "el10/x86_64/"+at, at, "hello-0:1.0-1.noarch", rows.StateLive),
+		row(t, 2, "el10/x86_64/sub/"+at, "sub/"+at, "hello-0:1.0-1.noarch", rows.StateTrashed),
 	}
-	out, err := reroot(rs, 1)
-	if err != nil || len(out) != 2 || out[0].root != "el10" || out[1].root != "el10" ||
-		out[0].href != "x86_64/hello-1.0-1.noarch.rpm" || out[1].href != "x86_64/sub/hello-1.0-1.noarch.rpm" {
-		t.Fatalf("reroot to depth 1 = %+v, %v", out, err)
+	for depth, c := range map[int]struct{ root, href string }{0: {"", "el10/x86_64/" + at}, 1: {"el10", "x86_64/" + at}, 2: {"el10/x86_64", at}} {
+		out, err := reroot(rs, depth)
+		if err != nil || len(out) != 1 {
+			t.Fatalf("reroot to depth %d = %+v, %v; want one root", depth, out, err)
+		}
+		got, want := out[c.root], render(t, c.href).Sums()
+		if got.Packages != 1 || got.Entries != want.Entries || got.Kept != want.Kept || got.Frames[1] != want.Frames[1] || got.Frames[2] != want.Frames[2] {
+			t.Errorf("the root %q of the depth %d counts %+v, want %+v", c.root, depth, got, want)
+		}
+		if got.Frames[0] < want.Frames[0] {
+			t.Errorf("the root %q of the depth %d counts a frame of %d bytes, below the %d written", c.root, depth, got.Frames[0], want.Frames[0])
+		}
 	}
-	_, err = reroot(rs, 3)
+	_, err := reroot(rs, 3)
 	if codeOf(err) != errs.CodeRPMDepthConflict || !strings.Contains(err.Error(), "1 package lies above the depth 3") {
 		t.Fatalf("reroot to depth 3: %v; want the conflict naming 1 package", err)
 	}
@@ -65,62 +75,34 @@ func TestR_RPM_002_ADepthChangeIsChecked(t *testing.T) {
 	}
 }
 
-// frameTable answers relocateRows with one frame for every item but gone, and keeps what it wrote. It fails a read of a batch before the
-// one before it was written.
-type frameTable struct {
-	t       *testing.T
-	frame   []byte
-	gone    int64
-	open    bool
-	batches []int
-	last    q.RpmRerootParams
-}
-
-func (f *frameTable) RpmPrimaryFrames(_ context.Context, arg q.RpmPrimaryFramesParams) ([]q.RpmPrimaryFramesRow, error) {
-	if f.open {
-		f.t.Error("the frames of a second batch are read while the first is held")
-	}
-	f.open = true
-	var out []q.RpmPrimaryFramesRow
-	for _, id := range arg.ItemIds {
-		if id != f.gone {
-			out = append(out, q.RpmPrimaryFramesRow{ItemID: id, PrimaryXml: f.frame})
+// TestR_RPM_002_AMovedRowIsTheOneAnUploadWrites: a batch of the move writes each row with the root, the frame and the sizes of a package
+// rendered at its new location, to a shallower and to a deeper depth, and refuses a row above the depth. One frame. Milliseconds.
+func TestR_RPM_002_AMovedRowIsTheOneAnUploadWrites(t *testing.T) {
+	const name = "hello-1.0-1.noarch.rpm"
+	path := "el10/x86_64/" + name
+	for _, c := range []struct {
+		from, href string
+		depth      int
+		root, to   string
+	}{
+		{"el10/x86_64", name, 1, "el10", "x86_64/" + name},
+		{"el10/x86_64", name, 0, "", path},
+		{"", path, 2, "el10/x86_64", name},
+	} {
+		old := render(t, c.href)
+		got, err := relocated(1, c.depth, []q.RpmRowsToMoveRow{{ItemID: 7, Path: path, Root: c.from, KeptBytes: old.Size.Kept, PrimaryXml: old.Primary}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := render(t, c.to)
+		if len(got.ItemIds) != 1 || got.ItemIds[0] != 7 || got.Roots[0] != c.root || !bytes.Equal(got.Frames[0], want.Primary) ||
+			got.PrimaryBytes[0] != want.Size.Primary || got.KeptBytes[0] != want.Size.Kept {
+			t.Errorf("from %q to the depth %d: the root %q with %d and %d bytes; want %q with %d and %d, and the frame rendered there",
+				c.from, c.depth, got.Roots[0], got.PrimaryBytes[0], got.KeptBytes[0], c.root, want.Size.Primary, want.Size.Kept)
 		}
 	}
-	return out, nil
-}
-
-func (f *frameTable) RpmReroot(_ context.Context, arg q.RpmRerootParams) error {
-	f.open, f.last = false, arg
-	f.batches = append(f.batches, len(arg.ItemIds))
-	return nil
-}
-
-// TestR_RPM_002_ADepthChangeHoldsOneBatchOfFrames: the rows move a batch at a time, the next batch's frames read once the one before is
-// written; a moved row's frame, size and kept bytes are those of a package rendered at its new location (Q-RPM-4250), and a row removed
-// meanwhile is left out. 501 rows that share one frame of a few hundred bytes, some 10 ms.
-func TestR_RPM_002_ADepthChangeHoldsOneBatchOfFrames(t *testing.T) {
-	const at, to = "hello-1.0-1.noarch.rpm", "x86_64/hello-1.0-1.noarch.rpm"
-	rs := slices.Repeat([]q.RpmRerootRowsRow{row(t, 0, "el10/x86_64/"+at, at, "hello-0:1.0-1.noarch", rows.StateTrashed)}, rerootBatch+1)
-	for i := range rs {
-		rs[i].ItemID = int64(i)
-	}
-	moves, err := reroot(rs, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	table := &frameTable{t: t, frame: render(t, at).Primary, gone: 7}
-	if err := relocateRows(t.Context(), table, 1, moves); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(table.batches, []int{rerootBatch - 1, 1}) {
-		t.Errorf("the batches wrote %v rows", table.batches)
-	}
-	want, got := render(t, to), table.last
-	if got.ItemIds[0] != rerootBatch || got.Roots[0] != "el10" || !bytes.Equal(got.Frames[0], want.Primary) ||
-		got.PrimaryBytes[0] != want.Size.Primary || got.KeptBytes[0] != want.Size.Kept {
-		t.Errorf("the last row moved to %q with %d and %d bytes; want el10 with %d and %d, and the frame rendered there",
-			got.Roots[0], got.PrimaryBytes[0], got.KeptBytes[0], want.Size.Primary, want.Size.Kept)
+	if _, err := relocated(1, 3, []q.RpmRowsToMoveRow{{Path: path}}); err == nil {
+		t.Error("a row above the depth moved")
 	}
 }
 

@@ -7,8 +7,6 @@ package q
 
 import (
 	"context"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const rpmDescribe = `-- name: RpmDescribe :many
@@ -79,18 +77,27 @@ func (q *Queries) RpmDropPackages(ctx context.Context, arg RpmDropPackagesParams
 const rpmNEVRAPath = `-- name: RpmNEVRAPath :many
 SELECT path
 FROM rpm_packages
-WHERE repo_id = $1::bigint AND root = $2::text AND nevra = $3::text AND state = 'live'
+WHERE repo_id = $1::bigint AND nevra = $2::text AND state = 'live'
+  AND root = ANY(ARRAY(SELECT $3::text
+                       UNION ALL
+                       SELECT r.root FROM rpm_roots r
+                        WHERE r.repo_id = $1::bigint AND r.packages > 0
+                          AND ($3::text = '' OR r.root = '' OR starts_with(r.root, $3::text || '/')
+                               OR starts_with($3::text, r.root || '/'))))
+  AND ($3::text = '' OR starts_with(path, $3::text || '/'))
 `
 
 type RpmNEVRAPathParams struct {
 	RepoID int64
-	Root   string
 	Nevra  string
+	Root   string
 }
 
-// The path of the live package of a root with a <NEVRA> (R-RPM-010).
+// The path of the live package with a <NEVRA> that lies in a root, or will once the move of a change of the folder depth has reached it
+// (R-RPM-010, Q-RPM-35380): a row below the root that still stands in a root of an earlier depth. Without such a move no other root of
+// the repository lies above or below this one, and the first arm of the array is all of it.
 func (q *Queries) RpmNEVRAPath(ctx context.Context, arg RpmNEVRAPathParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, rpmNEVRAPath, arg.RepoID, arg.Root, arg.Nevra)
+	rows, err := q.db.Query(ctx, rpmNEVRAPath, arg.RepoID, arg.Nevra, arg.Root)
 	if err != nil {
 		return nil, err
 	}
@@ -251,13 +258,16 @@ func (q *Queries) RpmRaiseChangeSeq(ctx context.Context, repoID int64) error {
 const rpmRootSums = `-- name: RpmRootSums :many
 SELECT root, packages, primary_bytes, filelists_bytes, other_bytes, kept_bytes, primary_frame_bytes, filelists_frame_bytes, other_frame_bytes
   FROM rpm_roots
- WHERE repo_id = $1::bigint AND ($2::text IS NULL OR root = $2::text)
+ WHERE repo_id = $1::bigint
+   AND (root = $2::text
+        OR packages > 0 AND ($2::text = '' OR root = '' OR starts_with(root, $2::text || '/')
+                             OR starts_with($2::text, root || '/')))
  ORDER BY root
 `
 
 type RpmRootSumsParams struct {
 	RepoID int64
-	Root   pgtype.Text
+	Root   string
 }
 
 type RpmRootSumsRow struct {
@@ -272,7 +282,9 @@ type RpmRootSumsRow struct {
 	OtherFrameBytes     int64
 }
 
-// What the live packages of a repository's roots list together, as the triggers of migration 00361 keep it: of one root, or of all.
+// What the live packages of a root list together, as the triggers of migration 00361 keep it, and what those of the roots above and below
+// it list: these hold packages only while the move of a change of the folder depth has not reached them, which it takes to this root
+// (Q-RPM-35380). One statement, so a package that moves meanwhile counts once.
 func (q *Queries) RpmRootSums(ctx context.Context, arg RpmRootSumsParams) ([]RpmRootSumsRow, error) {
 	rows, err := q.db.Query(ctx, rpmRootSums, arg.RepoID, arg.Root)
 	if err != nil {
@@ -301,6 +313,55 @@ func (q *Queries) RpmRootSums(ctx context.Context, arg RpmRootSumsParams) ([]Rpm
 		return nil, err
 	}
 	return items, nil
+}
+
+const rpmRootSumsMoving = `-- name: RpmRootSumsMoving :one
+SELECT count(*)::bigint AS packages, COALESCE(sum(m.primary_bytes + m.shift), 0)::bigint AS primary_bytes,
+       COALESCE(sum(m.filelists_bytes), 0)::bigint AS filelists_bytes, COALESCE(sum(m.other_bytes), 0)::bigint AS other_bytes,
+       COALESCE(sum(m.kept_bytes + m.shift), 0)::bigint AS kept_bytes,
+       COALESCE(sum(m.primary_frame + GREATEST(m.shift, 0)), 0)::bigint AS primary_frame_bytes,
+       COALESCE(sum(m.filelists_frame), 0)::bigint AS filelists_frame_bytes, COALESCE(sum(m.other_frame), 0)::bigint AS other_frame_bytes
+  FROM (SELECT p.primary_bytes, p.filelists_bytes, p.other_bytes, p.kept_bytes, octet_length(p.primary_xml) AS primary_frame,
+               octet_length(p.filelists_xml) AS filelists_frame, octet_length(p.other_xml) AS other_frame,
+               CASE WHEN p.root = '' THEN 0 ELSE octet_length(p.root) + 1 END
+                 - CASE WHEN $1::text = '' THEN 0 ELSE octet_length($1::text) + 1 END AS shift
+          FROM rpm_packages p
+         WHERE p.repo_id = $2::bigint AND p.state = 'live'
+           AND ($1::text = '' OR starts_with(p.path, $1::text || '/'))) m
+`
+
+type RpmRootSumsMovingParams struct {
+	Root   string
+	RepoID int64
+}
+
+type RpmRootSumsMovingRow struct {
+	Packages            int64
+	PrimaryBytes        int64
+	FilelistsBytes      int64
+	OtherBytes          int64
+	KeptBytes           int64
+	PrimaryFrameBytes   int64
+	FilelistsFrameBytes int64
+	OtherFrameBytes     int64
+}
+
+// What a root will list once a move has ended, counted row by row: read only where RpmRootSums, which counts a root above this one whole,
+// would refuse a package. A row counts with the location it will have, longer or shorter by shift; its frame never as shorter.
+func (q *Queries) RpmRootSumsMoving(ctx context.Context, arg RpmRootSumsMovingParams) (RpmRootSumsMovingRow, error) {
+	row := q.db.QueryRow(ctx, rpmRootSumsMoving, arg.Root, arg.RepoID)
+	var i RpmRootSumsMovingRow
+	err := row.Scan(
+		&i.Packages,
+		&i.PrimaryBytes,
+		&i.FilelistsBytes,
+		&i.OtherBytes,
+		&i.KeptBytes,
+		&i.PrimaryFrameBytes,
+		&i.FilelistsFrameBytes,
+		&i.OtherFrameBytes,
+	)
+	return i, err
 }
 
 const rpmSetState = `-- name: RpmSetState :many

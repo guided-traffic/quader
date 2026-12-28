@@ -8481,3 +8481,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `apklocal` | no case more: the next key of the co-signing case is asked for through the stack's setup helper | as before | as before | none |
 
 No client and no end-to-end case. With 25 formats nothing grows: the custody is one for every format.
+
+## 437. What the move after a change of the folder depth and the bound on cuts add (GAP-56, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/rpm` | `TestR_RPM_002_AMovedRowIsTheOneAnUploadWrites`, in place of the test over a batch boundary | under 0.01 s | a few entries of some hundred bytes | none measurable |
+| Unit, `internal/formats/rpm` | `TestR_RPM_029_AReplicaRunsABoundedNumberOfCutsAtOnce` | under 0.1 s | one package, five views of its root | none measurable |
+| Integration, `rpmlocal` | steps in `TestR_RPM_002_AChangeOfTheFolderDepth`: a held move, a failed one | 0.9 s | packages of a few hundred bytes | about 1 s in `integration` |
+| Integration, `rpmlocal` | steps in `TestR_RPM_009_AFullFolderRefuses`: the bounds during a move | 0.3 s | rows with a recorded size | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: only RPM has a folder depth, and the bound is RPM's.

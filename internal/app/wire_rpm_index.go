@@ -202,7 +202,7 @@ var rpmHook struct{ store atomic.Pointer[rpmdata.Store] }
 
 // rpmRepositoryHook takes a change of an RPM repository in the transaction of the update. A change of a local repository's folder depth
 // (formats/rpm.md R-RPM-002, Q-RPM-45): the data port checks the stored packages against the new depth, refusing the update with 409
-// rpm_depth_conflict, or moves them to their new roots and enqueues the build. A change of a virtual repository (its members, pin rules
+// rpm_depth_conflict, or enqueues the build, which moves them to their new roots first (Q-RPM-35380). A change of a virtual repository (its members, pin rules
 // or rpm.paths) enqueues its build, and a change of a member (its patterns, delivery rules or upstream keys) the builds of the virtual
 // repositories that list it (R-RPM-021); a change that leaves what the repository serves (repository.ServingChanged) enqueues none.
 type rpmRepositoryHook struct{}

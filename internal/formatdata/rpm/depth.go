@@ -3,6 +3,7 @@ package rpm
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 
@@ -15,16 +16,18 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// rerootBatch is how many rows one statement of a change of the folder depth moves, and how many frames the change holds.
+// rerootBatch is how many rows one transaction of a move takes to their new root, and how many frames it holds.
 const rerootBatch = 500
 
 // DepthChanged takes a change of a local repository's folder depth in the transaction of the repository's update (R-RPM-002, Q-RPM-45).
 // It refuses with 409 rpm_depth_conflict when a stored package, live or in the trash, lies above the new depth, when two live packages of
 // one <NEVRA> would share a new root (R-RPM-010), when the packages of a new root would list more than Quader's readers take of one
-// (Q-RPM-4250), or when a root holds an attached document, which belongs to the root of the depth it was uploaded at. It takes the repository's row FOR UPDATE first, so it waits for the uploads that read the old depth and the next
-// ones wait for it (LockDepth). Otherwise every row moves to its root at the new depth with its primary entry's location relocated, a batch
-// of them at a time, every existing root is marked changed, and the build is enqueued without delay: it builds the new roots and retires
-// the old ones (Q-RPM-46).
+// (Q-RPM-4250), or when a root holds an attached document, which belongs to the root of the depth it was uploaded at. It takes the
+// repository's row FOR UPDATE first, so it waits for the uploads that read the old depth and the next ones wait for it (LockDepth).
+//
+// It moves no row (Q-RPM-35380): it creates the new roots, marks every root changed and enqueues the build without delay, which moves the
+// live rows a batch at a time (moveRows) before it builds the new roots and retires the old ones (Q-RPM-46). A row in the trash moves at
+// its restore.
 func (s *Store) DepthChanged(ctx context.Context, tx meta.Tx, repoID int64, depth int) error {
 	qs, err := txQueries(tx)
 	if err != nil {
@@ -46,97 +49,161 @@ func (s *Store) DepthChanged(ctx context.Context, tx meta.Tx, repoID int64, dept
 	if err != nil {
 		return err
 	}
-	moves, err := reroot(rs, depth)
+	roots, err := reroot(rs, depth)
 	if err != nil {
 		return err
 	}
-	if err := relocateRows(ctx, qs, repoID, moves); err != nil {
-		return err
-	}
-	if err := depthFits(ctx, qs, repoID, depth); err != nil {
+	if err := depthFits(roots, depth); err != nil {
 		return err
 	}
 	if err := qs.RpmRaiseChangeSeq(ctx, repoID); err != nil {
 		return err
 	}
+	if err := qs.RpmAddRoots(ctx, q.RpmAddRootsParams{RepoID: repoID, Roots: orEmpty(slices.Sorted(maps.Keys(roots)))}); err != nil {
+		return err
+	}
 	return indexjob.Enqueue(ctx, tx, s.o.Jobs, IndexJobKind, repoID, 0)
 }
 
-// move is a row's place at the new depth: its root, its location below it and what a reader keeps of it there.
-type move struct {
-	item             int64
-	path, root, href string
-	kept             int64
-}
-
-// reroot computes where the rows lie at depth, or the conflict that refuses the change.
-func reroot(rs []q.RpmRerootRowsRow, depth int) ([]move, error) {
-	out := make([]move, 0, len(rs))
+// reroot computes the roots of the rows at depth with what their live rows will list there, or the conflict that refuses the change.
+func reroot(rs []q.RpmRerootRowsRow, depth int) (map[string]repodata.RootSums, error) {
+	roots := map[string]repodata.RootSums{}
 	var above []string
 	live := map[[2]string]string{}
 	for _, r := range rs {
-		root, href, ok := build.RootOf(r.Path, depth)
+		root, _, ok := build.RootOf(r.Path, depth)
 		if !ok {
 			above = append(above, r.Path)
 			continue
 		}
-		if r.State == rows.StateLive {
-			key := [2]string{root, r.Nevra}
-			if other, dup := live[key]; dup {
-				return nil, errs.E(errs.Conflict, errs.CodeRPMDepthConflict, fmt.Sprintf(
-					"At the depth %d the packages %s and %s would share the root %q with one name, epoch, version, release and architecture; delete one of them first.",
-					depth, other, r.Path, root))
-			}
-			live[key] = r.Path
+		if r.State != rows.StateLive {
+			continue
 		}
-		out = append(out, move{item: r.ItemID, path: r.Path, root: root, href: href, kept: movedKept(r, href)})
+		key := [2]string{root, r.Nevra}
+		if other, dup := live[key]; dup {
+			return nil, errs.E(errs.Conflict, errs.CodeRPMDepthConflict, fmt.Sprintf(
+				"At the depth %d the packages %s and %s would share the root %q with one name, epoch, version, release and architecture; delete one of them first.",
+				depth, other, r.Path, root))
+		}
+		live[key] = r.Path
+		roots[root] = roots[root].Add(movedSums(repodata.RootSums{
+			Packages: 1, Kept: r.KeptBytes,
+			Entries: [3]int64{r.PrimaryBytes, r.FilelistsBytes, r.OtherBytes},
+			Frames:  [3]int64{r.PrimaryFrame, r.FilelistsFrame, r.OtherFrame},
+		}, r.Root, root))
 	}
 	if len(above) > 0 {
 		return nil, errs.E(errs.Conflict, errs.CodeRPMDepthConflict, fmt.Sprintf(
 			"%d %s above the depth %d, the first %s; delete them first, or choose a depth no deeper than their folders.",
 			len(above), lie(len(above)), depth, strconv.Quote(above[0])))
 	}
-	return out, nil
+	return roots, nil
 }
 
-// frames is what relocateRows needs of the queries.
-type frames interface {
-	RpmPrimaryFrames(ctx context.Context, arg q.RpmPrimaryFramesParams) ([]q.RpmPrimaryFramesRow, error)
-	RpmReroot(ctx context.Context, arg q.RpmRerootParams) error
+// unmoved is the first root that holds live packages and is none of the folder depth: the move of a change of the depth has not ended.
+func unmoved(ctx context.Context, qs *q.Queries, repoID int64, depth int) (root string, found bool, err error) {
+	roots, err := qs.RpmHoldingRoots(ctx, repoID)
+	if err != nil {
+		return "", false, err
+	}
+	i := slices.IndexFunc(roots, func(r string) bool { return !atDepth(r, depth) })
+	if i < 0 {
+		return "", false, nil
+	}
+	return roots[i], true, nil
 }
 
-// relocateRows moves the rows with their relocated primary entries, rerootBatch of them at a time: it reads a batch's frames, writes the
-// batch and holds none of them afterwards. A row removed for good since reroot saw it has no frame and is left out.
-func relocateRows(ctx context.Context, qs frames, repoID int64, moves []move) error {
-	for batch := range slices.Chunk(moves, rerootBatch) {
-		at := make(map[int64]move, len(batch))
-		ids := make([]int64, 0, len(batch))
-		for _, m := range batch {
-			at[m.item] = m
-			ids = append(ids, m.item)
-		}
-		fs, err := qs.RpmPrimaryFrames(ctx, q.RpmPrimaryFramesParams{RepoID: repoID, ItemIds: ids})
-		if err != nil {
-			return err
-		}
-		arg := q.RpmRerootParams{RepoID: repoID}
-		for _, f := range fs {
-			m := at[f.ItemID]
-			frame, size, err := repodata.RelocatePrimary(f.PrimaryXml, m.href)
+// moveRows moves every live row that lies in no root of the repository's folder depth to its root (Q-RPM-35380): rerootBatch rows in
+// each transaction, which holds the depth it reads (LockDepth), so that a second change of the depth waits for one batch and the next
+// batch follows it. An upload into a root waits for at most the batch that writes it. A run that stops leaves what it moved, and the next
+// one goes on from there.
+func (s *Store) moveRows(ctx context.Context, repoID int64) error {
+	for {
+		var left bool
+		err := s.run(ctx, nil, func(qs *q.Queries) error {
+			depth, err := qs.RpmLockDepth(ctx, repoID)
 			if err != nil {
-				return fmt.Errorf("rpm: the entry of %s cannot move to the root %q: %w", m.path, m.root, err)
+				return err
 			}
-			arg.ItemIds = append(arg.ItemIds, m.item)
-			arg.Roots = append(arg.Roots, m.root)
-			arg.Frames = append(arg.Frames, frame)
-			arg.PrimaryBytes = append(arg.PrimaryBytes, size)
-			arg.KeptBytes = append(arg.KeptBytes, m.kept)
-		}
-		if err := qs.RpmReroot(ctx, arg); err != nil {
+			var root string
+			if root, left, err = unmoved(ctx, qs, repoID, int(depth)); err != nil || !left {
+				return err
+			}
+			rs, err := qs.RpmRowsToMove(ctx, q.RpmRowsToMoveParams{RepoID: repoID, Root: root, MaxRows: rerootBatch})
+			if err != nil {
+				return err
+			}
+			arg, err := relocated(repoID, int(depth), rs)
+			if err != nil {
+				return err
+			}
+			return qs.RpmReroot(ctx, arg)
+		})
+		if err != nil || !left {
 			return err
 		}
 	}
-	return nil
+}
+
+// relocated is the write that moves rows to their roots at depth, with their primary entries relocated.
+func relocated(repoID int64, depth int, rs []q.RpmRowsToMoveRow) (q.RpmRerootParams, error) {
+	arg := q.RpmRerootParams{RepoID: repoID}
+	for _, r := range rs {
+		root, href, ok := build.RootOf(r.Path, depth)
+		if !ok {
+			return arg, fmt.Errorf("rpm: %s lies above the folder depth %d", r.Path, depth)
+		}
+		frame, size, err := repodata.RelocatePrimary(r.PrimaryXml, href)
+		if err != nil {
+			// Not wrapped: the transaction would take the end of a damaged frame for a lost connection and run again until its retries end.
+			return arg, fmt.Errorf("rpm: the entry of %s cannot move to the root %q: %s", r.Path, root, err.Error())
+		}
+		arg.ItemIds = append(arg.ItemIds, r.ItemID)
+		arg.Roots = append(arg.Roots, root)
+		arg.Frames = append(arg.Frames, frame)
+		arg.PrimaryBytes = append(arg.PrimaryBytes, size)
+		arg.KeptBytes = append(arg.KeptBytes, r.KeptBytes+longer(r.Root, root))
+	}
+	return arg, nil
+}
+
+// moveTrashed moves the row of an item in the trash to its root at the folder depth, in the transaction that restores it: a change of the
+// depth leaves the trash where it is.
+func moveTrashed(ctx context.Context, qs *q.Queries, repoID, itemID int64) error {
+	depth, err := qs.RpmLockDepth(ctx, repoID)
+	if err != nil {
+		return err
+	}
+	rs, err := qs.RpmTrashedPackage(ctx, q.RpmTrashedPackageParams{RepoID: repoID, ItemID: itemID})
+	if err != nil || len(rs) == 0 || atDepth(rs[0].Root, int(depth)) {
+		return err
+	}
+	ms, err := qs.RpmTrashedToMove(ctx, q.RpmTrashedToMoveParams{RepoID: repoID, ItemID: itemID})
+	if err != nil || len(ms) == 0 {
+		return err
+	}
+	arg, err := relocated(repoID, int(depth), []q.RpmRowsToMoveRow{q.RpmRowsToMoveRow(ms[0])})
+	if err != nil {
+		return err
+	}
+	return qs.RpmReroot(ctx, arg)
+}
+
+// longer is how many bytes the location of a package grows by when its row moves from one root above it to another: what the one names of
+// its path more than the other. It is negative for a root deeper than the one before.
+func longer(from, to string) int64 {
+	return int64(len(build.Under(from, "")) - len(build.Under(to, "")))
+}
+
+// movedSums is what packages of the root from count in the root to: the location is all of an entry a move changes, and it holds no byte
+// XML escapes. What a frame of another length compresses to is known only once it is written, so a longer location counts in full and a
+// shorter one not at all.
+func movedSums(s repodata.RootSums, from, to string) repodata.RootSums {
+	d := s.Packages * longer(from, to)
+	s.Entries[repodata.Primary] += d
+	s.Kept += d
+	s.Frames[repodata.Primary] += max(d, 0)
+	return s
 }
 
 func lie(n int) string {

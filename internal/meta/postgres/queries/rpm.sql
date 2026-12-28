@@ -16,10 +16,19 @@ FROM rpm_packages
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND item_id = sqlc.arg(item_id)::bigint AND state = 'trashed';
 
 -- name: RpmNEVRAPath :many
--- The path of the live package of a root with a <NEVRA> (R-RPM-010).
+-- The path of the live package with a <NEVRA> that lies in a root, or will once the move of a change of the folder depth has reached it
+-- (R-RPM-010, Q-RPM-35380): a row below the root that still stands in a root of an earlier depth. Without such a move no other root of
+-- the repository lies above or below this one, and the first arm of the array is all of it.
 SELECT path
 FROM rpm_packages
-WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text AND nevra = sqlc.arg(nevra)::text AND state = 'live';
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND nevra = sqlc.arg(nevra)::text AND state = 'live'
+  AND root = ANY(ARRAY(SELECT sqlc.arg(root)::text
+                       UNION ALL
+                       SELECT r.root FROM rpm_roots r
+                        WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.packages > 0
+                          AND (sqlc.arg(root)::text = '' OR r.root = '' OR starts_with(r.root, sqlc.arg(root)::text || '/')
+                               OR starts_with(sqlc.arg(root)::text, r.root || '/'))))
+  AND (sqlc.arg(root)::text = '' OR starts_with(path, sqlc.arg(root)::text || '/'));
 
 -- name: RpmPutPackage :exec
 -- Records a stored package file as live with its frames and the sizes of its entries (R-RPM-009, Q-RPM-4250).
@@ -32,11 +41,32 @@ VALUES (sqlc.arg(item_id)::bigint, sqlc.arg(repo_id)::bigint, sqlc.arg(version_i
         sqlc.arg(primary_bytes)::bigint, sqlc.arg(filelists_bytes)::bigint, sqlc.arg(other_bytes)::bigint, sqlc.arg(kept_bytes)::bigint);
 
 -- name: RpmRootSums :many
--- What the live packages of a repository's roots list together, as the triggers of migration 00361 keep it: of one root, or of all.
+-- What the live packages of a root list together, as the triggers of migration 00361 keep it, and what those of the roots above and below
+-- it list: these hold packages only while the move of a change of the folder depth has not reached them, which it takes to this root
+-- (Q-RPM-35380). One statement, so a package that moves meanwhile counts once.
 SELECT root, packages, primary_bytes, filelists_bytes, other_bytes, kept_bytes, primary_frame_bytes, filelists_frame_bytes, other_frame_bytes
   FROM rpm_roots
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND (sqlc.narg(root)::text IS NULL OR root = sqlc.narg(root)::text)
+ WHERE repo_id = sqlc.arg(repo_id)::bigint
+   AND (root = sqlc.arg(root)::text
+        OR packages > 0 AND (sqlc.arg(root)::text = '' OR root = '' OR starts_with(root, sqlc.arg(root)::text || '/')
+                             OR starts_with(sqlc.arg(root)::text, root || '/')))
  ORDER BY root;
+
+-- name: RpmRootSumsMoving :one
+-- What a root will list once a move has ended, counted row by row: read only where RpmRootSums, which counts a root above this one whole,
+-- would refuse a package. A row counts with the location it will have, longer or shorter by shift; its frame never as shorter.
+SELECT count(*)::bigint AS packages, COALESCE(sum(m.primary_bytes + m.shift), 0)::bigint AS primary_bytes,
+       COALESCE(sum(m.filelists_bytes), 0)::bigint AS filelists_bytes, COALESCE(sum(m.other_bytes), 0)::bigint AS other_bytes,
+       COALESCE(sum(m.kept_bytes + m.shift), 0)::bigint AS kept_bytes,
+       COALESCE(sum(m.primary_frame + GREATEST(m.shift, 0)), 0)::bigint AS primary_frame_bytes,
+       COALESCE(sum(m.filelists_frame), 0)::bigint AS filelists_frame_bytes, COALESCE(sum(m.other_frame), 0)::bigint AS other_frame_bytes
+  FROM (SELECT p.primary_bytes, p.filelists_bytes, p.other_bytes, p.kept_bytes, octet_length(p.primary_xml) AS primary_frame,
+               octet_length(p.filelists_xml) AS filelists_frame, octet_length(p.other_xml) AS other_frame,
+               CASE WHEN p.root = '' THEN 0 ELSE octet_length(p.root) + 1 END
+                 - CASE WHEN sqlc.arg(root)::text = '' THEN 0 ELSE octet_length(sqlc.arg(root)::text) + 1 END AS shift
+          FROM rpm_packages p
+         WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.state = 'live'
+           AND (sqlc.arg(root)::text = '' OR starts_with(p.path, sqlc.arg(root)::text || '/'))) m;
 
 -- name: RpmSetState :many
 -- Moves the row of an item to the trash or back (R-RPM-013); returns its root when it had one.

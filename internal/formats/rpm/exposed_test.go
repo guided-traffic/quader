@@ -3,10 +3,14 @@ package rpm
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -184,6 +188,99 @@ func TestR_RPM_029_AnEndpointWithRulesServesTheRootCutToWhatItExposes(t *testing
 	}
 	if r, _ := ho.Serve(ctx, http.MethodGet, "repodata/"+RepoMD, nil, false); r.Code != http.StatusOK || len(twinOf(ho).exposed.signed) != 0 {
 		t.Fatalf("an endpoint without rules: %d, %d signatures", r.Code, len(twinOf(ho).exposed.signed))
+	}
+}
+
+// heldView exposes every package, and holds a cut at each one until release is closed; most is the largest number of cuts held at once.
+type heldView struct {
+	entered chan struct{}
+	release chan struct{}
+	held    atomic.Int32
+	most    atomic.Int32
+}
+
+func (v *heldView) Package(string) bool {
+	n := v.held.Add(1)
+	for m := v.most.Load(); n > m && !v.most.CompareAndSwap(m, n); m = v.most.Load() {
+	}
+	v.entered <- struct{}{}
+	<-v.release
+	v.held.Add(-1)
+	return true
+}
+
+func (*heldView) Version(string, string) bool { return true }
+
+// TestR_RPM_029_AReplicaRunsABoundedNumberOfCutsAtOnce: of two cuts more than maxCuts of different views, maxCuts run and the others wait
+// until one ends (Q-RPM-35381); meanwhile a cut the replica keeps is served, and a caller who leaves ends its wait; every cut gives its
+// slot back, one that failed too. No order of the goroutines changes what is asserted. Milliseconds; one package of a few hundred bytes.
+func TestR_RPM_029_AReplicaRunsABoundedNumberOfCutsAtOnce(t *testing.T) {
+	f := New()
+	h := formattest.NewHost(f, hostOptions())
+	if err := uploaded("quader-hello-1.0-1.noarch.rpm", pkg("quader-hello", "1.0", "1", "noarch"))(h); err != nil {
+		t.Fatal(err)
+	}
+	if err := publish(time.Unix(1_700_000_000, 0))(h); err != nil {
+		t.Fatal(err)
+	}
+	const file = "repodata/" + RepoMD
+	rp, ok := parsePath(file)
+	if !ok {
+		t.Fatal("repomd.xml is no path")
+	}
+	cut := func(ctx context.Context, fingerprint string, v formats.ExposureView) error {
+		rq, err := h.NewRequest(ctx, http.MethodGet, file, nil)
+		if err != nil {
+			return err
+		}
+		rq.Endpoint = formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: fingerprint, Exposure: v}
+		_, err = f.serveCut(ctx, rq, httptest.NewRecorder(), rp)
+		return err
+	}
+	open := &heldView{entered: make(chan struct{}, 8), release: make(chan struct{})}
+	close(open.release)
+	if err := cut(t.Context(), "kept", open); err != nil || len(open.entered) != 1 {
+		t.Fatalf("the first cut: %v", err)
+	}
+
+	const all = maxCuts + 2
+	v := &heldView{entered: make(chan struct{}, all), release: make(chan struct{})}
+	done := make(chan error, all)
+	for i := range all {
+		go func() { done <- cut(t.Context(), fmt.Sprint("view-", i), v) }()
+	}
+	for range maxCuts {
+		<-v.entered
+	}
+	if n := len(f.cuts); n != maxCuts {
+		t.Errorf("%d cuts run with %d slots taken", maxCuts, n)
+	}
+	soon, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	if err := cut(soon, "kept", open); err != nil || len(open.entered) != 1 {
+		t.Errorf("a cut the replica keeps, beside %d others: %v, cut %d times", maxCuts, err, len(open.entered))
+	}
+	gone, leave := context.WithCancel(t.Context())
+	leave()
+	if err := cut(gone, "gone", open); !errors.Is(err, context.Canceled) {
+		t.Errorf("a caller who left while its cut waited: %v", err)
+	}
+	close(v.release)
+	for range all {
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}
+	if n := v.most.Load(); n != maxCuts {
+		t.Errorf("%d cuts ran at once, want %d", n, maxCuts)
+	}
+
+	h.PutItem(wholeFile(t, h, "primary"), build.MediaZstd, []byte("no zstd"))
+	if err := cut(t.Context(), "damaged", open); err == nil {
+		t.Error("a published file that does not read was cut")
+	}
+	if n := len(f.cuts); n != 0 {
+		t.Errorf("%d slots are taken after the last cut", n)
 	}
 }
 

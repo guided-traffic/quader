@@ -47,8 +47,9 @@ func fillTo(path string) (string, []any) {
 // TestR_RPM_009_AFullFolderRefuses: the sums a root keeps are those of its live rows after uploads, a trash, a restore, a deletion for
 // good and a change of the folder depth; an upload, one that ran beside the write that filled the folder, a restore and a change of the
 // depth that would take the folder's list of files past its bound answer 409 and store nothing, and a restore's replay brings a file back
-// all the same (R-RPM-002, R-RPM-009, R-RPM-013, Q-RPM-4250). A row's recorded size fills the folder: no list of that size exists. One
-// installation, five packages of a few hundred bytes, about 2 s.
+// all the same. While a change of the depth still moves the packages, an upload is held to what its folder will list (R-RPM-002, R-RPM-009,
+// R-RPM-013, Q-RPM-4250, Q-RPM-35380). A row's recorded size fills the folder: no list of that size exists. One installation, seven
+// packages of a few hundred bytes, about 4 s.
 func TestR_RPM_009_AFullFolderRefuses(t *testing.T) {
 	e := newEnv(t)
 	path := func(root, name string) string { return root + "/" + name + "-1.0-1.noarch.rpm" }
@@ -112,6 +113,42 @@ func TestR_RPM_009_AFullFolderRefuses(t *testing.T) {
 		}
 		e.sumsHold(fmt.Sprintf("the change to the depth %d", d))
 	}
+	// A job moves the packages after a save, and the next save does not wait for it.
+	settled := func(what, where string) {
+		t.Helper()
+		testenv.WaitFor(t, what, 20*time.Second, func() bool { return e.rows("a.state = 'live' AND "+where) == 3 })
+		e.sumsHold(what)
+	}
+	const apart, joined = "a.root IN ('el10/x86_64', 'el10/aarch64')", "a.root = ''"
+	settled("the packages in their roots at the depth 2", apart)
+
+	// While the packages wait for the move, a root counts what will lie in it: of the full root above it only its own packages, of the
+	// roots below it all.
+	change := func(d int) {
+		t.Helper()
+		if a := depth(d); a.Status != http.StatusOK {
+			t.Fatalf("depth %d = %d %s", d, a.Status, a.Body)
+		}
+	}
+	change(0)
+	settled("the packages at the top at the depth 0", joined)
+	fill(path(root, "b"))
+	release := e.holdRow(path(arm, "c"))
+	change(2)
+	e.moveWaits()
+	status(t, e.put(e.tokA, path(arm, "x"), small("x")), http.StatusCreated, "")
+	status(t, e.put(e.tokA, path(root, "longer-than-c"), small("longer-than-c")), http.StatusConflict, "rpm_root_full")
+	remove(path(arm, "x"))
+	release()
+	settled("the packages apart again", apart)
+	release = e.holdRow(path(arm, "c"))
+	change(0)
+	e.moveWaits()
+	status(t, e.put(e.tokA, "x-1.0-1.noarch.rpm", small("x")), http.StatusConflict, "rpm_root_full")
+	release()
+	settled("the packages at the top again", joined)
+	change(2)
+	settled("the packages apart for the rest", apart)
 
 	// stored is everything a refused upload of d could leave.
 	stored := func() string {

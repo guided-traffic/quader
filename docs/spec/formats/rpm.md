@@ -160,7 +160,9 @@ repository's update (`DepthChanged` of [depth.go](../../../internal/formatdata/r
 it left (`retireRoot` of [build.go](../../../internal/formatdata/rpm/build.go), Q-RPM-46); unit `TestR_RPM_002_ADepthChangeIsChecked`,
 integration `TestR_RPM_002_AChangeOfTheFolderDepth`. Built (2026-12-17, package RPM-6): the dot files of a tree (Q-RPM-54). Built
 (2026-12-25, package SRF-RPMROOTSUM-1): the bounds of a folder at the change, `depthFits` of
-[bounds.go](../../../internal/formatdata/rpm/bounds.go).
+[bounds.go](../../../internal/formatdata/rpm/bounds.go). Built (2026-12-28, package GAP-56): the index job moves the packages
+([Q-RPM-35380](#q-rpm-35380--a-change-of-the-folder-depth-is-checked-at-once-and-the-index-job-moves-the-packages)); unit
+`TestR_RPM_002_AMovedRowIsTheOneAnUploadWrites`.
 
 - **A path** is at most 16 directories and a file, at most 1,024 bytes; each segment 1 to 255 bytes of letters, digits and `._+~^-`,
   starting with a letter, a digit or `_` (Q-RPM-41). Any other path answers `404` `rpm_not_found` before anything is read.
@@ -177,10 +179,11 @@ integration `TestR_RPM_002_AChangeOfTheFolderDepth`. Built (2026-12-17, package 
 - **A change of the depth** is taken when every stored package, live or in the trash can, lies at least as deep as the new depth, and
   refused with `409` `rpm_depth_conflict` naming how many do not and the first of them. It is refused as well while a root holds an attached
   document (R-RPM-011), which belongs to the root it was uploaded at, when two live packages of one `<NEVRA>` would share a new root
-  (R-RPM-010), and when the packages of a new root would pass a root's bounds (R-RPM-009). A taken change moves every package's row to its new root with the location of its `primary` entry rewritten (no package file
-  is read, no entry held uncompressed, the entries of 500 packages held at a time), builds every new root at once and retires the old roots: their files stay served for
-  `rpm.metadata_keep` and then go (Q-RPM-46). An upload that read the old depth and commits after the change answers `409`
-  `rpm_depth_conflict` and is uploaded again (Q-RPM-45). Clients then need their `baseurl` changed; the settings page says so before it
+  (R-RPM-010), and when the packages of a new root would pass a root's bounds (R-RPM-009). A taken change is saved at once. The repository's
+  index job then moves the packages' rows to their new roots, 500 in a transaction, with the location of each `primary` entry rewritten (no
+  package file is read), builds every new root and retires the old ones: their files stay served for `rpm.metadata_keep` and then go
+  (Q-RPM-46). Uploads go on meanwhile, into the new roots (Q-RPM-35380). One that read the old depth and commits after the change answers
+  `409` `rpm_depth_conflict` and is uploaded again (Q-RPM-45). Clients then need their `baseurl` changed; the settings page says so before it
   saves (R-RPM-026).
 - Variables of the `baseurl` (`$releasever`, `$basearch`) are the client's: a layout `el<release>/<arch>/` with depth 2 lets one
   `.repo` file serve every host (`baseurl=<repo>/el$releasever/$basearch/`); the guide shows it (R-RPM-025).
@@ -196,14 +199,16 @@ Acceptance criteria:
   any other file, `10/.hidden/x`, `el10/repodata/.x` and `.rpm` are no path;
   `PUT el10/hello-1.0-1.noarch.rpm` answers `422` `rpm_path_depth`.
 - Unit (`formatdata/rpm`, `TestR_RPM_002_ADepthChangeIsChecked`; `rpm/repodata`, `TestR_RPM_002_RelocatePrimary`): a package above the
-  new depth and two live packages of one `<NEVRA>` that would share a root refuse the change; a taken change moves live and trashed rows
-  to their new root, and a relocated entry is the one `Render` writes for the new `href` and counts as many bytes. The entries of a
-  second batch are read once the first is written (`TestR_RPM_002_ADepthChangeHoldsOneBatchOfFrames`).
+  new depth and two live packages of one `<NEVRA>` that would share a root refuse the change; a taken change names the new
+  roots with what they will list, and a relocated entry is the one `Render` writes for the new `href` and counts as many bytes. A moved row
+  is the one an upload to the new root writes (`TestR_RPM_002_AMovedRowIsTheOneAnUploadWrites`).
 - Integration `rpmlocal` (`TestR_RPM_002_AChangeOfTheFolderDepth`): both packages are listed in `el10/x86_64/repodata/`; a change to
   depth 3 answers `409` naming 1 package; a change to depth 1 builds `el10/repodata/`, whose `primary` names `x86_64/…`; the old root's
-  `repomd.xml` answers `200` until the retention passed and `404` after it, and the index state lists `el10` alone.
+  `repomd.xml` answers `200` until the retention passed and `404` after it, and the index state lists `el10` alone. While the move
+  waits, the change is already answered, an upload lands in the new root, one of an unmoved package's `<NEVRA>` answers `409` `rpm_nevra_exists`, and a restore lands in
+  the new root; a move that fails leaves the new roots `failed` with the reason, and a reindex ends it.
 - Integration `rpmlocal` (`TestR_RPM_009_AFullFolderRefuses`): a change that would join a full root with another answers `409`
-  `rpm_depth_conflict` and moves no row.
+  `rpm_depth_conflict` and moves no row; during a move an upload counts what will still move into its folder.
 
 ### R-RPM-003 · An RPM file and what Quader reads of it
 Priority: **P2** · Covers: quader-only
@@ -456,7 +461,7 @@ sequenceDiagram
 - **A folder has a size** ([Q-RPM-4250](#q-rpm-4250--a-local-root-lists-no-more-than-quaders-readers-take-of-one-root)): what a root's live
   packages list together stays within what Quader's own readers take of one root. An upload that would pass a bound answers `409`
   `rpm_root_full` and stores nothing; the line names the folder, the list, both numbers, that the limit is Quader's own, and what helps:
-  deleting packages, or another folder. At its nearest bound a folder holds 2.4 times the packages of Fedora 43 `Everything`.
+  deleting packages, or another folder. While a change of the depth moves packages, a folder counts those still to come (Q-RPM-35380). At its nearest bound a folder holds 2.4 times the packages of Fedora 43 `Everything`.
 
   | A root's live packages | At most |
   |---|---|
@@ -583,7 +588,8 @@ sequenceDiagram
 - **The job** `rpm-index`, keyed `index:<repository id>`, coalesced, enqueued in the pre-commit step of every change of a root (an
   upload, a delete, an attached file, a key change, a depth change) with the delay `rpm.index_delay`; a key change and a depth change
   enqueue without delay. There is no switch: every change is indexed (PKG-RPM-003).
-- **A build** lists the roots whose `change_seq` exceeds their `built_seq` (every root for a reindex) and builds each by itself
+- **A build** first moves the packages a change of the depth left in other roots (Q-RPM-35380). It then
+  lists the roots whose `change_seq` exceeds their `built_seq` (every root for a reindex) and builds each by itself
   (Q-RPM-47): it reads the root's row, its live packages' frames in the order of their paths, its attached documents and its generations
   in a `REPEATABLE READ` snapshot of its own, writes the root's files (R-RPM-005), signs `repomd.xml` (R-RPM-006) and hands them to the
   publication port, which commits them in one transaction with the root's `built_seq` and generation: a reader sees a root's previous
@@ -651,7 +657,8 @@ rebuild, `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`.
   to the trash can with its last live file. A purge deletes the item, and its row goes with it by the item's foreign key; the root is
   marked again.
 - A restore from the trash can puts it back at its path, refused with `409` `rpm_nevra_exists` while another path of the root holds its
-  `<NEVRA>` and with `409` `rpm_root_full` while the root is full (R-RPM-009); where the whole version was published again, the platform
+  `<NEVRA>` and with `409` `rpm_root_full` while the root is full (R-RPM-009); after a change of the
+  depth it lies in the new root; where the whole version was published again, the platform
   skips the files before that with `version_republished` (R-STOR-023). A refused package stays in the trash can, and the restore's answer
   names it with its code. The replay of a restore after a backup's repeats what the source took and refuses nothing for its size.
 
@@ -1457,8 +1464,10 @@ lists a remote member's package only where the member caches it (Q-RPM-96), `Cac
 not fill lists a remote member's package once its cache holds it` of `rpmvirtual`. Built (2026-12-18, package RPM-CUT): the cut follows
 the members' caches once per period (Q-RPM-99), and each entry is rendered once while in flight on a replica (`RenditionCache.Load`,
 [architecture.md](../architecture.md) Q-ARCH-1360); unit `TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenItsCacheHoldsIt`,
-`TestR_ARCH_012_ARenditionInFlightIsRenderedOnce`. A client cannot tell an endpoint's cut from the whole tree by its signature
-(H-4178); a cut file above the cache's bound is cut again (H-4182).
+`TestR_ARCH_012_ARenditionInFlightIsRenderedOnce`. Built (2026-12-28, package GAP-56): a replica runs at most three cuts at a time, and a
+further one waits ([Q-RPM-35381](#q-rpm-35381--a-replica-runs-at-most-three-cuts-at-a-time)); unit
+`TestR_RPM_029_AReplicaRunsABoundedNumberOfCutsAtOnce`. A client cannot tell an endpoint's cut from the whole tree by its signature
+(H-4178); a cut file above the cache's bound is cut again (Q-RPM-35381).
 
 ```mermaid
 flowchart LR
@@ -2306,7 +2315,7 @@ repository hooks inside it. An upload reads the depth when it starts and commits
 
 | Option | For | Against |
 |---|---|---|
-| (a) A repository hook in the update's transaction takes the repository's row `FOR UPDATE`, refuses with `409 rpm_depth_conflict` (a package above the depth, two live packages of one `<NEVRA>` in a new root, an attached document), or moves every row to its new root with its `primary` entry's location rewritten and enqueues the build; an upload's commit takes the row `FOR KEY SHARE` and refuses with `409 rpm_depth_conflict` when the depth it read is not the row's (chosen) | The setting and the rows change together or not at all; no build reads a half-moved repository; a key share lock does not conflict with the claims' updates of the row, so uploads do not wait for each other | The update holds the row while it rewrites every package's row (H-4012) |
+| (a) A repository hook in the update's transaction takes the repository's row `FOR UPDATE`, refuses with `409 rpm_depth_conflict` (a package above the depth, two live packages of one `<NEVRA>` in a new root, an attached document), or moves every row to its new root with its `primary` entry's location rewritten and enqueues the build; an upload's commit takes the row `FOR KEY SHARE` and refuses with `409 rpm_depth_conflict` when the depth it read is not the row's (chosen) | The setting and the rows change together or not at all; no build reads a half-moved repository; a key share lock does not conflict with the claims' updates of the row, so uploads do not wait for each other | The update holds the row while it rewrites every package's row; since Q-RPM-35380 the index job moves the rows |
 | (b) A job moves the rows after the setting is saved | The update answers at once | Between the save and the job the rows lie in roots of the old depth: builds of that time publish roots nobody asked for, and a refusal comes after the setting already changed |
 | (c) Refuse a change of the depth while the repository holds packages | No move at all | A repository grown at depth 0 cannot split by release and architecture without re-uploading every package |
 
@@ -3017,7 +3026,7 @@ index at the request through the data port (R-APK-018).
 
 | Option | For | Against |
 |---|---|---|
-| (a) At the request: the published generation's three files cut by the endpoint's view, a `repomd.xml` of them signed through the data port, kept per replica in the rendition cache by the source's digests, the endpoint and its exposure fingerprint (chosen) | No table, job or migration; a build, a rule change and a key change each give new keys; the generations the retention keeps are cut alike | The first request per replica cuts and signs; the private key is opened on the request path; a file above an eighth of `cache.rendition_bytes` is cut again at each request; concurrent first requests each cut (H-4182) |
+| (a) At the request: the published generation's three files cut by the endpoint's view, a `repomd.xml` of them signed through the data port, kept per replica in the rendition cache by the source's digests, the endpoint and its exposure fingerprint (chosen) | No table, job or migration; a build, a rule change and a key change each give new keys; the generations the retention keeps are cut alike | The first request per replica cuts and signs; the private key is opened on the request path; a file above an eighth of `cache.rendition_bytes` is cut again at each request; concurrent first requests of different cuts take turns, three at a time (Q-RPM-35381) |
 | (b) A build per endpoint and root on the shared job frame, stored beside the repository's | The cost is paid once per change | A generation per endpoint, root and rule change, stored and retained; a rule change starts builds of every root |
 | (c) The whole tree on every endpoint | Nothing to build | An endpoint lists packages it hides: R-EP-018 refused |
 
@@ -3083,7 +3092,7 @@ cached-only index its build writes (Q-DEB-148). RPM's endpoint already cuts and 
 
 | Option | For | Against |
 |---|---|---|
-| (a) The cut keeps a remote member's package only where the member caches the file at its member path with the SHA-256 the element names; the cached files are one statement for every member at a cut, and what the members cache of the root, a count and a sum of ids per member, one statement at a request of `repomd.xml` and part of the cut's key (chosen) | The rule of R-EP-018 on every endpoint with rules that does not fill, with the cut and the signature Q-RPM-93 already makes; no table, job or migration; a fill through another endpoint is listed at the next request | A statement per request of `repomd.xml`; every change of a member's cache of the root makes the next request cut again (H-4182); a package whose `<NEVRA>` the merge took from an uncached remote member is not listed even when a later member caches it, since the cut follows the published merge (Q-RPM-25) |
+| (a) The cut keeps a remote member's package only where the member caches the file at its member path with the SHA-256 the element names; the cached files are one statement for every member at a cut, and what the members cache of the root, a count and a sum of ids per member, one statement at a request of `repomd.xml` and part of the cut's key (chosen) | The rule of R-EP-018 on every endpoint with rules that does not fill, with the cut and the signature Q-RPM-93 already makes; no table, job or migration; a fill through another endpoint is listed at the next request | A statement per request of `repomd.xml`; every change of a member's cache of the root makes the next request cut again; a package whose `<NEVRA>` the merge took from an uncached remote member is not listed even when a later member caches it, since the cut follows the published merge (Q-RPM-25) |
 | (b) The build writes a cached-only generation beside the virtual's, as Debian's Q-DEB-148, and the endpoint cuts that one | The cached-only metadata are built once per change for every endpoint | A second signed generation per root and its retention; the build follows the members' caches, so it runs at every change of one or at a period, and the cut still runs on top for the rules |
 | (c) Match the path alone, not the SHA-256 | No digest compared | A cached file of other bytes than the element names is listed, and dnf refuses it by its checksum |
 | (d) Keep listing every package and document the `404` | Nothing to build | The rule of R-EP-018 stays broken for RPM on every further endpoint |
@@ -3093,7 +3102,7 @@ cleanup of the member's cache, change no input of the virtual's build (R-RPM-021
 key: the count of their live package files below the root and the sum of the files' ids, which changes when one enters, leaves or comes
 back from the trash with its id. An element whose checksum is not a SHA-256 is matched by its path alone. A caller who may not fill on an
 endpoint that fills, and every caller on an endpoint with `exposure: all` that does not fill, read the same cut since Q-RPM-98; the
-state is read once per period since Q-RPM-99. **Applied in the spec:** R-RPM-019, R-RPM-029, H-4182; [endpoints.md](../endpoints.md)
+state is read once per period since Q-RPM-99. **Applied in the spec:** R-RPM-019, R-RPM-029; [endpoints.md](../endpoints.md)
 R-EP-018.
 
 ### Q-RPM-98 · A caller who may not fill a remote member reads the cut on every endpoint
@@ -3130,7 +3139,7 @@ is not listed, after it it is; three state reads for three periods), the subtest
 `rpmvirtual` (a period of one second).
 
 Context: Q-RPM-96 read the members' cache state, one statement, at every request of `repomd.xml`, and every package file that entered or
-left a member's cache of the root made the next request cut and sign again (H-4182). Debian looks at its remote members' caches once per
+left a member's cache of the root made the next request cut and sign again. Debian looks at its remote members' caches once per
 check, every `virtual.mergedMetadataTtlSeconds` (7,200 s by default), and builds a new cached-only index at most then (Q-DEB-148).
 
 | Option | For | Against |
@@ -3140,7 +3149,7 @@ check, every `virtual.mergedMetadataTtlSeconds` (7,200 s by default), and builds
 | (c) At every request, as before | A fill is listed at once | A statement per request of `repomd.xml`, a cut and a signature per change of a cache |
 
 **Choice:** (a). Periods counted from the epoch end at the same instant on every replica, so replicas move to a new state together.
-**Applied in the spec:** R-RPM-029, H-4182.
+**Applied in the spec:** R-RPM-029.
 
 ### Q-RPM-97 · openSUSE's preset carries SUSE's and openSUSE's Backports keys
 
@@ -3855,7 +3864,7 @@ three lists [V, measured 2026-12-25]:
 
 Status: **Decided by the development agent on 2026-12-25** (package SRF-RPMROOTSUM-1) — selected from the options below; it stands until
 the owner objects. **Built:** `RootLimits`, `RootSums` and `Excess` of [root.go](../../../internal/formats/rpm/repodata/root.go), `RootTakes`,
-`rootHolds` and `depthFits` of [bounds.go](../../../internal/formatdata/rpm/bounds.go), the sums of migration
+`rootTakes`, `rootHolds` and `depthFits` of [bounds.go](../../../internal/formatdata/rpm/bounds.go), the sums of migration
 [00361_rpm_root_sums.sql](../../../internal/meta/postgres/migrations/00361_rpm_root_sums.sql), `data` and `merge` of
 [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go); tests: R-RPM-009, R-RPM-012, R-RPM-013, R-RPM-021.
 
@@ -4505,6 +4514,73 @@ the repository stay as they are.
 **Applied in the spec:** R-RPM-018; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-024, Q-REPO-546;
 [api-and-ui.md](../api-and-ui.md) Q-UI-28110; [decisions.md](../../decisions.md) ADR-935.
 
+### Q-RPM-35380 · A change of the folder depth is checked at once, and the index job moves the packages
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-56) — selected from the options below; it stands until the owner
+objects. Built: `DepthChanged` and `moveRows` of [depth.go](../../../internal/formatdata/rpm/depth.go), `settledRoots` of
+[build.go](../../../internal/formatdata/rpm/build.go), `rootTakes` of [bounds.go](../../../internal/formatdata/rpm/bounds.go). Tests:
+`TestR_RPM_002_ADepthChangeIsChecked`, `TestR_RPM_002_AMovedRowIsTheOneAnUploadWrites` (unit),
+`TestR_RPM_002_AChangeOfTheFolderDepth`, `TestR_RPM_009_AFullFolderRefuses` (integration `rpmlocal`).
+
+Context: the update moved every package's row inside its transaction (Q-RPM-45), 500 per statement, each `primary` entry decompressed and
+compressed again. It held the repository's row meanwhile: uploads waited, and in a large repository the save ran into the request's
+timeout and changed nothing.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The update checks, creates the new roots and enqueues the repository's index job, which moves the rows, 500 a transaction, before it builds (chosen) | One job per repository runs at a time, so no build meets a half-moved repository; the index state, the wait for it, the retry and the reason of a failure are those of every build; no table, no job kind | The builds of the repository wait for the move |
+| (b) A job kind of its own, which the build waits for | The move has a state of its own | An order between two jobs, a state row, and a second place that shows a failure |
+| (c) In the update, as before | The setting and the rows change together | The save and the uploads wait for every row, and a large repository cannot change its depth |
+
+**Choice:** (a). That a move is due is not stored: it is due while a root that is none of the depth holds a live package.
+
+| While the packages move | What holds |
+|---|---|
+| An upload | Goes into the new root. It waits for at most one batch, and is refused for the `<NEVRA>` of a package that has not moved yet and for a bound the root passes once all have |
+| The metadata | The old roots stay served as published; the new ones are pending until the build after the last batch |
+| The trash can | Stays; a package moves to its root when it is restored |
+| A second change of the depth | Waits for one batch; the move goes on to the newer depth |
+| A move that fails or stops | Keeps the batches it wrote. The waiting roots read `failed` with the reason, and the job's retry or a reindex goes on |
+
+The check still reads a line per package under the lock of the repository's row, without the entries. It counts a location that grows in
+full for the stored file, so it refuses a little before that bound. **Applied in the spec:** R-RPM-002, R-RPM-009, R-RPM-012, R-RPM-013,
+Q-RPM-45.
+
+### Q-RPM-35381 · A replica runs at most three cuts at a time
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-56) — selected from the options below; it stands until the owner
+objects. Built: `maxCuts` and `expose` of [exposed.go](../../../internal/formats/rpm/exposed.go). Test:
+`TestR_RPM_029_AReplicaRunsABoundedNumberOfCutsAtOnce` (unit).
+
+Context: requests of one cut share it (Q-ARCH-1360), but cuts of different roots, endpoints or sets of members not filled ran side by side
+without a bound, and nothing charged their memory. One cut of every package of a root [V-run, 2026-12-18] (one run on an Apple M1 Ultra
+beside other builds; "allocated" is the total over the cut):
+
+| Root | Packages | Cut `primary` | Cut `filelists` | Cut `other` | Time | Allocated in total |
+|---|---|---|---|---|---|---|
+| Rocky Linux 9 BaseOS x86_64 | 1,887 | 10.9 MB | 0.9 MB | 0.6 MB | 4.58 s | 1,148 MB |
+| Rocky Linux 9 AppStream x86_64 | 7,852 | 2.1 MB | 12.4 MB | 1.2 MB | 4.37 s | 1,489 MB |
+| EPEL 9 Everything x86_64 | 26,820 | 5.8 MB | 17.6 MB | 2.5 MB | 12.10 s | 2,293 MB |
+
+At EPEL's size a cut leaves at most 113 MB (108 MiB) of heap live. At the chart's default the role `packages` has about 680 MiB between its
+full caches and the heap gate, which then answers new requests `503` (R-ARCH-005).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Three cuts at a time per replica; a further one waits as long as its request does (chosen) | About half of the 680 MiB, so a root of twice EPEL's size still fits; the CPU of a burst is bounded too | A burst of different cuts takes its turns |
+| (b) One at a time | The least memory | A small root's reader waits for a large root's cut |
+| (c) Six at a time | The most that fits by EPEL's numbers | Nothing left for a larger root or for other requests |
+| (d) A charge by the root's size against the memory slots | Exact for small and large roots | The live heap per package is measured for one root only; a second user of the slots' budget |
+| (e) The cut stored beside its generation | Each is made once for all replicas | A signed generation per endpoint and set, its retention and clean-up (Q-RPM-93 (b)) |
+
+**Choice:** (a). A request that joins a cut takes no turn of its own, and one that ends while it waits gives its place up.
+
+**What stays by design.** A cut file above an eighth of `cache.rendition_bytes` (32 MiB of the default 256 MiB) is not kept, so a request
+that meets none in flight cuts again; and an entry lives at most an hour, so each replica cuts a root again hourly for each endpoint and set.
+A `filelists` reaches 32 MiB at about 20,000 to 50,000 packages (derived). An operator of larger roots raises the budget
+([the manual's sizing](../../manual/formats/rpm.md#size-the-cache-for-large-roots)). **Applied in the spec:** R-RPM-029;
+[architecture.md](../architecture.md) Q-ARCH-1360.
+
 ## What this does not cover
 
 ### H-4001 · Fedora's and EPEL's metadata are unsigned; their remotes trust TLS
@@ -4561,15 +4637,6 @@ answers with a `repomd.xml` of last month and its valid signature. A key verifie
 date against it. Live since RPM-6. The section **Indexes** shows the revision, whose date then goes back (Q-RPM-27610); nothing refuses it.
 What makes it real: a mirror that is behind, or a TLS interception the outbound trust store accepts. What would end it: a rule for a
 revision that goes back, which must let an upstream take a faulty release back.
-
-### H-4012 · A change of the folder depth holds the repository while it moves every row
-
-Component: the change of the depth (R-RPM-002, Q-RPM-45). Subject: a local repository with many packages whose `rpm.depth` changes. The
-update's transaction rewrites every package's row, 500 per statement with each `primary` entry decompressed and compressed again. In
-memory it holds one such batch of entries and a line per package. Meanwhile it holds the repository's row `FOR UPDATE`: uploads to the
-repository wait for it, and a statement that outlasts the request's statement timeout rolls the whole update back, which then changes
-nothing. Live since RPM-5. Not measured; a few thousand rows take seconds [I]. What makes it real: a change of the depth on a repository of
-tens of thousands of packages while a CI uploads into it.
 
 ### H-4986 · A repository whose metadata name another server is not served
 
@@ -4682,39 +4749,4 @@ the CVEs they fix in `related` and none in `upstream`. `related` is not read, si
 there, so such a finding is never flagged as exploited, has no EPSS score and is not found by its CVE. Live since RPM-9, dormant on
 2026-12-18: none of their CVEs was in the catalog [V]. What makes it real: the catalog listing one of them. What would end it: Rocky
 Linux's export naming them in `upstream`, as its other 5,372 records do; the next full sync reads them then, with no change of Quader.
-### H-4182 · A cut file above the cache's bound, and every cut after an hour, is cut again
-
-Component: the cut (R-RPM-029, Q-RPM-93, Q-RPM-96, Q-RPM-98). Subject: a replica that serves a local or a virtual root cut for an
-endpoint with rules or a caller who may not fill. Concurrent requests share one cut ([architecture.md](../architecture.md)
-Q-ARCH-1360), and the members' caches are read once per period (Q-RPM-99). What is left: a cut file above an eighth of
-`cache.rendition_bytes` (32 MiB of the default 256 MiB) is not kept, so each request of it that does not meet one in flight cuts its
-generation again; and every entry of the rendition cache expires within an hour, so each replica cuts and signs each root again hourly
-per endpoint and set of members not filled. One cut of every package of a root [V-run, 2026-12-18] (one run on an Apple M1 Ultra
-beside other builds, the published files recompressed with zstd as Quader stores them; "allocated" is the total of the cut, not what it
-holds at once):
-
-| Root | Packages | Cut `primary` | Cut `filelists` | Cut `other` | Time | Allocated in total |
-|---|---|---|---|---|---|---|
-| Rocky Linux 9 BaseOS x86_64 | 1,887 | 10.9 MB | 0.9 MB | 0.6 MB | 4.58 s | 1,148 MB |
-| Rocky Linux 9 AppStream x86_64 | 7,852 | 2.1 MB | 12.4 MB | 1.2 MB | 4.37 s | 1,489 MB |
-| EPEL 9 Everything x86_64 | 26,820 | 5.8 MB | 17.6 MB | 2.5 MB | 12.10 s | 2,293 MB |
-
-What one cut holds at once, measured once on EPEL's [V-run, 2026-12-18]: the heap in use rose by at most 149 MiB over the cut (sampled
-every 2 ms), and the heap a collection left live was at most 113 MB (`GODEBUG=gctrace=1`; the run's maximum, the preparation of the
-inputs included, so an upper bound). The heap gate reads the live heap. Against the chart's default of the role `packages` (memory limit
-2 GiB, Go limit 0.85 of it, 1,741 MiB): the gate closes at 0.8 of the Go limit, 1,393 MiB, and full default caches with the replica's
-own memory hold 712 MiB, which leaves about 680 MiB. One cut of EPEL's size fits, and so do six at once (derived, not measured); about
-seven at once of different keys reach the gate, which then answers new requests 503 until the live heap falls below 1,219 MiB. The
-memory slots do not charge a cut's heap, and the join of Q-ARCH-1360 collapses only one key. One cut's 149 MiB stays far below the
-container's limit.
-
-No measured file reaches the bound. Derived from these: a `filelists` of 0.7 to 1.6 KB per package reaches 32 MiB at about 20,000 to
-50,000 packages, a `primary` of 0.2 KB per package at about 150,000 and one as heavy as BaseOS's (5.8 KB, its kernel modules'
-provides) at about 5,800. Live since RPM-EP. What makes it real: a root of the size of Fedora's `Everything` (about 75,000 packages
-[I]), whose cut `filelists` dnf 4 fetches, at the default budget; many large roots cut for many endpoints and sets, each costing
-seconds of CPU an hour; and since Q-RPM-98 more callers get a cut: a root of EPEL's size read at once, on one replica at the chart's
-default limit, by callers who may not fill through about seven endpoints or with as many sets of members not filled, as after a build
-or a rule change, or by those keys falling due within the same hour. What would end it: a budget of `cache.rendition_bytes` eight times
-the largest cut file, which an operator sets ([the manual's sizing](../../manual/formats/rpm.md#size-the-cache-for-large-roots));
-a bound on the cuts a replica runs at once; or a cut stored beside the generation it is cut from (Q-RPM-93 (b)).
 

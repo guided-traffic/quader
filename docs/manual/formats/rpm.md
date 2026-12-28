@@ -9,14 +9,14 @@ Install and upload RPM packages with dnf, yum and zypper, and cache the reposito
 | Virtual | its members' packages merged per folder and signed with its own key; a remote member's folders only as **Paths of remote members** name them | a `.repo` file per folder; an upload goes to its deployment target |
 
 A client reads a repository at a folder, not at its address. A local repository's **Folder depth** (0 by default, at most 8) says how
-many levels down a folder has its index: with 2, `el10/x86_64` is a folder and lists a package uploaded to `el10/x86_64/debug/`. A folder
-holds about twice a whole Fedora release. A version is named by its `<EVR>`:
-`1.3.0-1.el10`, with an epoch `2:1.4.0-3.el9`.
+many levels down a folder has its index: with 2, `el10/x86_64` is a folder and lists a package uploaded to `el10/x86_64/debug/`. Changing
+it moves the packages in the background; uploads go on. A folder holds about twice a Fedora release. A version is named by its
+`<EVR>`: `1.3.0-1.el10`, with an epoch `2:1.4.0-3.el9`.
 
 ## Configure the client
 
 **Set up client** has two tabs: **DNF**, also for yum, and **zypper**. **Folder** offers the
-repository's folders, the one published last in the field; any other can be typed with dnf's variables (`$releasever`, `$basearch`). The
+repository's folders, the one published last in the field; type any other with dnf's variables (`$releasever`, `$basearch`). The
 snippet fetches the repository's key into `/etc/pki/rpm-gpg/`, writes the `.repo` file readable by root alone and adds the
 token from `QUADER_TOKEN`, never on a command line.
 
@@ -110,20 +110,21 @@ property `rpm.unread`.
 An endpoint with exposure rules ([Endpoints](../operate/endpoints.md#exposure-rules)) serves a folder's metadata with only the packages and
 versions it exposes, signed with the repository's key, so `.repo` and key file stay.
 
-- Versions compare as rpm compares them: `<2.0` hides every release of 2.0, `>=1:0` keeps epoch 1 and above.
+- Versions compare as in rpm: `<2.0` hides every release of 2.0, `>=1:0` keeps epoch 1 and above.
 - A hidden package answers `404`. Groups, advisories and modules are not served there: `dnf group list` and `dnf updateinfo` find none.
 - A remote is exposed whole; to offer part of a distribution, narrow a virtual repository over it.
 - Without cache fill (the default of a further endpoint) a virtual repository lists only cached remote packages.
-  One fetched through the default endpoint shows up within the virtual repository's
-  `virtual.mergedMetadataTtlSeconds`, at most an hour, at dnf's next metadata refresh.
+  One fetched through the default endpoint shows up within `virtual.mergedMetadataTtlSeconds`, at most an
+  hour, at dnf's next refresh.
 
-On any endpoint, a reader who may not fill a remote member (`remote.cacheFillAction: deploy` without Deploy on it) gets metadata that list
+On any endpoint, a reader who may not fill a remote member (`remote.cacheFillAction: deploy` without Deploy on it) sees
 the member's cached packages only. Groups, advisories and modules stay where the endpoint has no rules.
 
 ### Size the cache for large roots
 
-The metadata such an endpoint or reader gets are cut at the request. A replica keeps a cut file only up to an eighth of
-`config.cache.rendition_bytes`; above it every request cuts again, for seconds of CPU. Set it to eight times the largest cut file (2026-12-18, every package kept):
+Such metadata are cut at the request. A replica keeps a cut file only up to an eighth of
+`config.cache.rendition_bytes`; above it every request cuts again, for seconds of CPU. Set it to eight times the largest cut
+file (2026-12-18, every package kept):
 
 | Root | Packages | Largest cut file | Budget that keeps it |
 |---|---|---|---|
@@ -132,8 +133,8 @@ The metadata such an endpoint or reader gets are cut at the request. A replica k
 | EPEL 9 | 26,820 | `filelists`, 17.6 MB | about 141 MB |
 
 The default of 256 MiB keeps all three; every format and endpoint shares it. More needs a larger
-`packages.resources.limits.memory`; the chart refuses a limit the caches would fill. A cut of EPEL's size holds about 150 MiB of heap.
-Against `503 server_busy`, add `packages` replicas or memory
+`packages.resources.limits.memory`; the chart refuses a limit the caches would fill. A cut of EPEL's size holds about 150 MiB of heap;
+a replica makes three at a time. Against `503 server_busy`, add `packages` replicas or memory
 ([Scale the roles](../operate/maintenance.md#scale-the-roles)).
 
 ## Vulnerabilities and cleanup
