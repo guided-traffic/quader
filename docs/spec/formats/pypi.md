@@ -546,8 +546,9 @@ the banner's word is the platform's (Q-UI-2148).
   ([Q-PYPI-64](#q-pypi-64--a-copy-out-of-a-remote-refuses-a-release-whose-page-the-upstream-did-not-renew)). The message says why, whose
   failure it was and whether copying again can help, in `text` and in the member `fetch`
   ([Q-PYPI-7170](#q-pypi-7170--a-copy-says-why-the-page-was-not-renewed-through-the-one-classification-and-the-refusal-is-a-conflict)). A wheel whose `.metadata`
-  did not come is copied without it (H-3770). A release with a file an upload would refuse (`pypi.unread`) is refused with
-  `upload_would_be_refused`, the file and the reason
+  did not come is copied without it: the target's page lists it without `core-metadata`, so uv and pip download the whole wheel to resolve
+  it, and a later copy does not add it to a file the target holds. A release with a file an upload would refuse (`pypi.unread`) is refused
+  with `upload_would_be_refused`, the file and the reason
   ([Q-STOR-2210](../storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
 
 ```mermaid
@@ -633,10 +634,11 @@ sequenceDiagram
   upload's first file writes: the version's attributes and its rows of the runtime and the dependencies (`PutVersionFacts`, R-PYPI-021,
   R-PYPI-023), the file's properties and Requires-Python (`OnCommit` of the fill, not `OnFill`, which runs for the page). A file whose
   metadata the reader refuses, or whose metadata names another project or version, is stored as it came, with the facts its file name
-  tells and the property `pypi.unread`, the code an upload of it answers; a copy of its release is refused (R-PYPI-012) until a later release reads the
-  stored file and takes it ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed));
-  that read asks for no provenance again. A file the remote holds that the upstream's page
-  no longer lists stays on the remote's page (Q-REPO-494).
+  tells and the property `pypi.unread`, the code an upload of it answers: no summary, no Requires-Python, its version matched against
+  advisories by its name and version alone, its bytes held to the page's SHA-256 where the page names one (H-3250); a copy of its release is
+  refused (R-PYPI-012) until a later release reads the stored file and takes it
+  ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)); that read asks for
+  no provenance again. A file the remote holds that the upstream's page no longer lists stays on the remote's page (Q-REPO-494).
 - **The mark of a version the index no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored simple page names the versions of its files, so a held version
   none of its files names is marked and one it names again loses the mark; the index's 404 or 410 for the page marks every held version
   of the project.
@@ -1098,6 +1100,11 @@ behind the port `CheckAttestations` (signatures.md R-SIG-081); `TestR_PYPI_026_T
   "Attestation 1: signed by the workflow release.yml of acme/other, not of acme/tools (publisher_mismatch)." The audit event is the
   platform's `signature.attestation_refused` (R-SIG-083).
 - **Signatures off** (Q-SIG-459): the host answers that nothing was checked; the file is stored without provenance.
+- **Only from a GitHub or GitLab CI job, and the one that signed.** Attestations in an upload through a person's or a service account's token
+  or a CI job of the kind `bitbucket` or `generic` are refused with `publisher_unknown`, from another job than the signing one with
+  `publisher_mismatch`. A team that signs in one job and uploads from another, or uploads by hand, leaves them out (R-PYPI-030). Google
+  Cloud's and CircleCI's publishers are read in a remote's provenance (R-SIG-080), but Quader's CI federation has no issuer of those
+  kinds, so none of their uploads carries attestations.
 - **The same bytes again** (R-PYPI-010) with attestations: the checks run, and a refusal refuses the request; a pass changes nothing, so
   the file keeps the provenance of its first upload, or none (Q-PYPI-45).
 - **Through a virtual repository** the deploy target's upload runs the same checks (R-PYPI-018). A deploy through `/files/` carries no
@@ -1845,7 +1852,7 @@ policy of trusted identities are specified for the platform's signatures ([signa
 whose protocol carries such an attestation takes them; one that cannot comes back to the owner as a decision of its own. The policy of
 trusted identities per repository is the repository's own grants: an attestation is held to the CI job whose upload the repository
 accepted ([signatures.md](../signatures.md) Q-SIG-451), and the formats without a publisher statement are the plan's question to the
-owner. **Applied in the spec:** R-PYPI-026 to R-PYPI-030, H-3251, H-3310, H-3312.
+owner. **Applied in the spec:** R-PYPI-026 to R-PYPI-030, H-3251, H-3310.
 
 ### Q-PYPI-58 · A copied release takes the companions the source holds
 
@@ -1938,12 +1945,12 @@ wheel to resolve it (H-3544). A copy links blobs the source holds and writes non
 
 | Option | For | Against |
 |---|---|---|
-| (a) The closure fetches each missing `.metadata` through the remote's upstream, as a download ahead does, before it names the companions (chosen) | The bytes the upstream announces, held to the page's digest (`BeforeArtifact`); the remote keeps them; no new path in the copy | Background requests during a copy, bounded to 30 s; an upstream that cannot be reached leaves the wheel listed as before (H-3770) |
+| (a) The closure fetches each missing `.metadata` through the remote's upstream, as a download ahead does, before it names the companions (chosen) | The bytes the upstream announces, held to the page's digest (`BeforeArtifact`); the remote keeps them; no new path in the copy | Background requests during a copy, bounded to 30 s; an upstream that cannot be reached leaves the wheel listed as before (R-PYPI-012) |
 | (b) The target extracts `METADATA` from the stored wheel | No upstream | A zip needs ranged reads of the blob, which the data port does not make (R-PYPI-021); the copy gains a write of a new blob |
 | (c) The remote's fill stores the `METADATA` it reads of the wheel as the `.metadata` | Every remote holds it, also offline | A fill that commits a companion is new to the remote engine; the stored bytes are Quader's, not the upstream's |
 
 **Choice:** (a). Only a wheel's core metadata is fetched; an sdist has none, and a provenance stays the background job's (R-PYPI-029). The
-target's row names the digest of the companion the copy brought. **Applied in the spec:** R-PYPI-012, H-3544 (closed), H-3770;
+target's row names the digest of the companion the copy brought. **Applied in the spec:** R-PYPI-012, H-3544 (closed);
 [decisions.md](../../decisions.md) ADR-580.
 
 ### Q-PYPI-63 · A remote records its upstream's yank at each fill
@@ -2008,7 +2015,7 @@ or validated during the copy's renewal (so a period of 0 renews and copies); a p
 no page of yanks nothing, as before. Only a page past its period is renewed, so the copy asks the upstream for the page as a client's read
 does. The refusal is a closure item's (Q-OCI-336): the version is reported refused with the code and nothing of it copied; its class and
 its reason are [Q-PYPI-7170](#q-pypi-7170--a-copy-says-why-the-page-was-not-renewed-through-the-one-classification-and-the-refusal-is-a-conflict)'s. A wheel's `.metadata` the upstream does not send refuses nothing: the copy is
-correct without it, and only resolution is slower (H-3770). **Applied in the spec:** R-PYPI-012; [decisions.md](../../decisions.md) ADR-580.
+correct without it, and only resolution is slower. **Applied in the spec:** R-PYPI-012; [decisions.md](../../decisions.md) ADR-580.
 
 ```mermaid
 flowchart LR
@@ -2193,14 +2200,6 @@ page that was not renewed no `.metadata` is fetched, since the release is refuse
 
 ## What this does not cover
 
-### H-3770 · A copy out of a remote the upstream does not answer lists a wheel without core metadata
-
-Component: the closure (R-PYPI-012, Q-PYPI-62, Q-PYPI-64). Subject: a wheel copied out of a remote that has not stored its `.metadata`,
-while the upstream does not send it within the closure's 30 s and the project's page is within its period. Live since SW-9. The wheel is
-copied, and the target's page lists it without `core-metadata`, so uv and pip download the whole wheel to resolve it; a later copy does
-not add it to a version the target holds. Not a security gap: the files, their digests and the yank are the upstream's. What makes it
-real: promoting a release of large wheels while the upstream is away; copying it once more after the upstream answers does not help.
-
 ### H-3250 · A remote's file whose upstream page has no SHA-256 is stored unverified
 
 Component: the remote's fill (R-PYPI-013). Subject: a file of an upstream index that lists no hash, which PEP 503 allows in HTML and PEP
@@ -2225,15 +2224,6 @@ the publisher pypi.org now names, and the file reads **Verified · public** with
 publisher of the project's earlier versions. What makes it real: a takeover of a project's account on the upstream. The details name the
 publisher of each file, and a signature gate with a chosen Sigstore identity anchor (R-SIG-061, a pattern such as
 `https://github.com/pypa/.*`) refuses a file of another publisher.
-
-### H-3312 · Attestations are taken only from a GitHub or GitLab CI job's upload
-
-Component: the upload's check (R-PYPI-026, [signatures.md](../signatures.md) R-SIG-082). Subject: an upload with attestations through a
-person's token, a service account, a CI job of the kind `bitbucket` or `generic`, or from a job other than the one that signed. Live
-since PY-10. Such an upload answers `400 attestation_invalid` (`publisher_unknown` or `publisher_mismatch`), as pypi.org refuses
-attestations of anyone but a Trusted Publisher [V-doc]; the guide says to leave them out (R-PYPI-030). Google Cloud and CircleCI publishers,
-whose kinds the platform reads in a remote's provenance (R-SIG-080), cannot upload with attestations: Quader's CI federation has no issuer of
-those kinds. What makes it real: a team that signs in one job and uploads from another, or uploads from a laptop.
 
 ### H-3252 · A project no claim covers is merged from every member
 
@@ -2265,15 +2255,6 @@ file pypi.org's administrators removed, a malicious upload among them, that a re
 file it holds on its page when the upstream's page no longer lists it (Q-REPO-494), so a lock file that names it still installs, and so
 does a client that resolves the project anew. The malware gate (R-MAL-013) decides the file as any other, by its signatures. What makes it
 real: a removal for malware that the scanner's signatures do not know yet. Deleting the file from the remote closes it for that file.
-
-### H-3273 · A remote's file is described by metadata Quader reads from the file, not by the page
-
-Component: the fill's read of a cached file's core metadata (R-PYPI-013, [remote_fill.go](../../../internal/formats/pypi/remote_fill.go)).
-Subject: a wheel or sdist whose metadata the reader refuses (an archive over the bounds of R-PYPI-005, metadata that names another
-project or version than the file name). Live since PY-4. Such a file is stored as the upstream sent it, bound by the page's SHA-256, with
-no facts: no summary, no Requires-Python, and its version is matched against advisories by its name and version alone. Its property
-`pypi.unread` says why, and no copy takes it into a local repository (Q-STOR-2210). What makes it
-real: an upstream file whose metadata disagrees with its name, which pypi.org refuses at upload and a private index may not.
 
 ### H-3893 · A direct reference in a distribution's metadata is fetched from where it points
 

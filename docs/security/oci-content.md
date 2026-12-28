@@ -32,7 +32,8 @@ perspective.
   job, is judged as one removal: the item store tells the hook (`ItemsEvent.InScope`) which referencing manifests belong to it, so a blob
   is not refused for a manifest the same delete takes in another event.
 - Before it deletes the rows of the files of a removal the item store lets the format take its locks (`LockRemoval`): the package rows of
-  the image names, in name order. Pushes lock the item first (H-608); the transaction runner retries the loser of a cycle.
+  the image names, in name order. Pushes lock the item first ([R-OCI-018](../spec/formats/oci.md#r-oci-018--deletion)); the transaction
+  runner retries the loser of a cycle.
 - Every removed manifest writes the audit event `oci.manifest.deleted` in the transaction of the removal. The journal's entry stands on
   `artifact.deleted` and names every file the removal took, its cascade included, by path and digest (Q-ARCH-1532).
 
@@ -93,7 +94,6 @@ The blob phase runs on the frame [layersweep](../../internal/formatdata/layerswe
   foreign layer beyond what the row records, or an index entry of a foreign type, is not seen by that check.
 
 - [H-2576](../spec/bastion.md#h-2576--a-bastion-reports-its-cache-hits-per-registration-and-content-not-per-replica-and-file): a Bastion's reports are per registration, so the window's sweep holds back while they are overdue or lost a download, but not while one replica alone cannot report or its end was not noticed yet; a pull through that replica then does not count as a use of an untagged image.
-- [H-608](../spec/formats/oci.md#h-608--pushes-and-removals-take-their-locks-in-different-orders-and-rely-on-the-retry): pushes and removals take their locks in different orders and rely on the retry.
 - [H-645](../spec/formats/oci.md#h-645--a-list-with-more-than-10000-consecutive-tags-or-names-the-caller-may-not-read-is-refused): a list with more than 10,000 consecutive tags or catalog names the caller may not read is refused.
 - [H-653](../spec/formats/oci.md#h-653--the-cascade-of-a-retention-run-is-not-held-to-a-subjects-grants): the cascade of a retention run is not held to a subject's grants.
 

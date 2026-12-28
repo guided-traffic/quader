@@ -818,6 +818,13 @@ The content-management category of the distribution specification is supported (
   (`ItemsEvent.Cascade`, Q-OCI-24, [Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)). The trash writes `oci.manifest.deleted`
   ([Q-STOR-760](../storage.md#q-stor-760--the-trash-is-the-deletion-a-purge-frees-what-an-operation-holds)); the purge removes the rows,
   records nothing more, and leaves alone a manifest that was pushed again or lies there from another deletion ([Q-STOR-757](../storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again)).
+- **A push and a removal at once.** A push locks the item of its path first and the name's package row after it; a removal and the sweep
+  of R-OCI-019 take the package row first ([Q-OCI-61](#q-oci-61--a-push-is-checked-before-it-is-stored-and-again-in-the-commit-transaction-on-rows-held-against-a-removal)).
+  A removal of blobs alone takes no package row before the blobs' rows, and a delete job's batch of blobs takes it later, when the cascade
+  reaches the manifests that name them. A tag moved and deleted at the same moment, or a new manifest pushed by tag and by digest at once,
+  can therefore wait on each other. PostgreSQL ends the cycle and the transaction runner repeats the loser up to three times
+  ([architecture.md](../architecture.md) R-ARCH-019), counted by `quader_db_retries_total{kind="serialization"}`; a push that loses every
+  round answers `500`, and the client pushes again.
 - A removal that has no request (a retention run, the purge of the trash, `/files/` through a job) runs the same hook with the same
   cascade, recorded as the system actor `removal` (Q-OCI-24).
 - The refusals and the cascade are the hook's (Q-OCI-73): a manifest an index of the name lists, and a blob a manifest references, are
@@ -1497,6 +1504,10 @@ and the content page of [R-UI-052](../api-and-ui.md#r-ui-052--repository-content
   The first two are the conditions under which the remote address serves the tag from its cache, so the screen lists what a pull of the tag
   would answer without asking the upstream. An image name with no listed tag is not listed: a name whose manifests were fetched by digest only
   has no tag to show.
+- **The list is what the cache holds, not an inventory of the upstream.** A tag nobody pulled and no mirror pass fetched is not listed
+  though the upstream has it, and a tag whose entry the cleanup of unused cache content removed (R-REPO-046) leaves the list though its
+  blobs may remain. No tag is added to it from the upstream's tag list (Q-OCI-216), which the tab **Upstream** offers
+  ([remote-curation.md](../remote-curation.md)).
 - **Where it is read.** The listing reads the cache entries; the fill transaction, the mirror pass and the eviction write nothing for it
   (Q-OCI-215). A pull that stores a tag, a mirror pass that fetches its tag documents (R-REPO-050) and an eviction of the entry change the listing
   in the statement that changes the cache.
@@ -1509,7 +1520,7 @@ and the content page of [R-UI-052](../api-and-ui.md#r-ui-052--repository-content
 - **A tag that moved, expired or vanished upstream** (Q-OCI-216). A tag shows the digest of the document the cache holds: a moved tag
   shows its old digest until a request revalidates it and the fill stores the new document (R-OCI-022), then the new one, with a new
   time. An entry past its metadata period is still listed (it is still served stale, R-REPO-029). A tag the upstream answered 404 or 410 for at
-  revalidation, or whose entry was evicted (R-REPO-046), is not listed.
+  revalidation stays listed, as it stays served (Q-REPO-494); a tag whose entry was evicted (R-REPO-046) is not listed.
 - **The mark of a tag the registry no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored tag list names every tag of the name (unless it is truncated)
   and a tag's manifest its own tag, so a held tag the whole list leaves out is marked and one either names again loses the mark; the
   registry's 404 or 410 for a tag's manifest marks that tag. A person's screen of the image renews the tag list and, on a tag's screen,
@@ -2074,9 +2085,10 @@ whose version page shows the same blocks ([api-and-ui.md](../api-and-ui.md) Q-UI
   the description and the address as annotations already); the version page shows them where every format shows them, the
   dependencies as a list. `deprecated` alone is read with every summary, outside the gated configuration: a deprecated chart carries the
   mark and the banner every format's deprecated version carries ("Deprecated.") in every list, the switch, the search suggestions and on
-  its page, and the filter `deprecated` finds it ([api-and-ui.md](../api-and-ui.md) R-API-085, Q-API-444). The Kubernetes version
-  (`kubeVersion`) is read the same way by the grades, a local tag's and a remote's alike: it is the runtime of the chart's grade, which
-  names Kubernetes with its end of life beside N/A ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-056,
+  its page, and the filter `deprecated` finds it ([api-and-ui.md](../api-and-ui.md) R-API-085, Q-API-444). The tab Upstream shows no mark
+  for a chart the remote has not cached: the registry's catalogue carries no chart's configuration. The Kubernetes version (`kubeVersion`)
+  is read the same way by the grades, a local tag's and a remote's alike: it is the runtime of the chart's grade, which names Kubernetes
+  with its end of life beside N/A ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-056,
   [Q-VULN-340](../vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename)).
 - **Its README and its `values.yaml`** are read once from the content layer the repository holds, never unpacked to disk, by the
   bounded reader of untrusted archives (R-ARCH-028) in the leaf `internal/formats/chartarchive`, which the format `helm` shares
@@ -2282,17 +2294,19 @@ sections), `clientsOfKind` of [clients.ts](../../../web/src/app/features/setup/c
   token realm on `localhost`, a Docker-internal name, or a host that resolves to a private, loopback or link-local address, and from
   v1.2.11 allows one on the registry's own authority (host and port), cloud metadata addresses never. Quader's realm is on the authority the
   request arrived on (R-OCI-003, "Realm"), so Model Runner v1.2.11 and later signs in to a Quader on a private network, also
-  anonymously; earlier versions do not
-  ([H-3140](#h-3140--docker-model-runner-before-v1211-cannot-sign-in-to-a-quader-on-a-private-network)). Every version speaks plain HTTP
-  to a registry named `localhost` or `*.local` ([H-3195](#h-3195--docker-model-runner-speaks-plain-http-to-a-registry-named-localhost)).
+  anonymously; earlier versions do not and pull nothing from it, and no setting of Quader changes that, because the realm must be on the
+  address the client resolves. Every version speaks plain HTTP to a registry named `localhost` or `*.local`, with no switch to HTTPS [V,
+  `Scheme` of `pkg/distribution/oci/reference/reference.go`]: a Quader served over HTTPS under such a name is named by another of its names,
+  the base URL's host or an additional base URL ([endpoints.md](../endpoints.md) R-EP-003), and the realm follows that name.
 - **Model Runner's mirror**: `MODEL_RUNNER_REGISTRY_MIRRORS` sends Docker Hub's names to a mirror whose `/v2/` is the URL's path plus
   `/v2` [V]; only a bound host of a Docker Hub remote ([R-OCI-029](#r-oci-029--bound-hosts-the-docker-engine-mirror)) serves `/v2/` at its
   root, so the guide names that, and Set up client of a remote repository with a bound host adds the snippet
   `export MODEL_RUNNER_REGISTRY_MIRRORS=https://<bound host>` beside the sign-in.
 - **The guide** (R-UI-049) gains a part "Models": the packagings, the four clients, Model Runner's minimum version and mirror, and that a
   model is no image to the vulnerability scanning.
-- Not a client of this format: RamaLama reads a ModelPack artifact only from a public repository (H-3142); its `car` and `raw` images go
-  through Podman, which is one.
+- Not a client of this format: RamaLama v0.26.0 reads a ModelPack artifact only from a public repository, because its reader of artifacts
+  asks the realm for a token without a credential [V, `ramalama/transports/oci/oci_artifact.py`] and a private repository answers `401`; its
+  `car` and `raw` images go through Podman, which is one.
 
 Acceptance criteria: unit (`internal/formats/oci`, milliseconds, `TestR_OCI_050_TheModelClientsSnippets`) the snippets of the four
 clients on a host and a bound host, the Bastion's case; unit (`TestR_OCI_050_TheRealmIsOnTheAuthorityTheRequestArrivedOn`) the
@@ -2341,7 +2355,7 @@ As few clients as show a difference on the wire, each at the cheapest tier that 
 
 | Client | What it does differently on the wire | Already answered [V] | Tier |
 |---|---|---|---|
-| Model Runner v1.2.11 (`dmr`) | containerd's resolver and pusher; a token asked ahead for `pull,push` with Basic; the realm guard; 5 layers at once; `Range` resume | the realm on the request's authority (R-OCI-003); sessions (R-OCI-011); 206 (R-OCI-010) | e2e set `oci`: one pod, `dmr serve` and the rendered snippets of `docker-model` with `dmr` for `docker model` (the same command tree [V]); a Docker model and a ModelPack (`--format cncf`) of a 112-byte GGUF pushed, pulled and listed through a private repository, the installation named `oci-models.quader.localhost` (H-3195) |
+| Model Runner v1.2.11 (`dmr`) | containerd's resolver and pusher; a token asked ahead for `pull,push` with Basic; the realm guard; 5 layers at once; `Range` resume | the realm on the request's authority (R-OCI-003); sessions (R-OCI-011); 206 (R-OCI-010) | e2e set `oci`: one pod, `dmr serve` and the rendered snippets of `docker-model` with `dmr` for `docker model` (the same command tree [V]); a Docker model and a ModelPack (`--format cncf`) of a 112-byte GGUF pushed, pulled and listed through a private repository, the installation named `oci-models.quader.localhost` (R-OCI-050) |
 | `kit` v1.17.0 | 100 MiB `PATCH` chunks only above 100 MiB; otherwise oras-go's | the strict `Content-Range` and the `Range` of each answer (Q-OCI-111) | fixture (unit) and the chunk sequence replayed in process (integration, R-OCI-051) |
 | `modctl` v0.2.3 and `main` | none: oras-go's `HEAD`, monolithic push, manifest by digest then by tag | the conformance suite's push and pull (R-OCI-035) | fixtures of both spellings (unit) |
 | `oras` v1.4.0 | none beyond OCI 1.1: the empty config, `artifactType`, referrers with `OCI-Subject` | the conformance suite | fixtures of a file and a folder (unit) |
@@ -2612,7 +2626,9 @@ Status: **Built** (OC-6, 2026-12-13): [exposure.go](../../../internal/formats/oc
   tag's manifest, an index's children, their configs and layers, the referrers of a reached manifest, the attachment tags of a reached digest.
   The set is computed from the name's manifest, reference and tag rows once per name, package revision and exposure fingerprint, and kept as
   a rendition (`endpointView.reach`); each of the three reads stops at 100,000 rows (H-3341). A target a stored manifest names counts whether it is
-  stored or not, so a remote fetches a reached layer; a remote's referrer counts once it is stored (H-3371).
+  stored or not, so a remote fetches a reached layer. A remote's referrer counts once it is stored: until a client's pull or the background
+  signature fetch (R-SIG-026) stores it, a pull of it by digest answers as for what does not exist and the referrers list leaves it out,
+  which exposes less and never more.
 - **Filtered**: the tags list, the referrers list (a subject that is not exposed lists none), the catalog (names a rule admits,
   [Q-OCI-332](#q-oci-332--the-catalog-names-the-names-a-rule-admits)) and the package screens (their read scope decides each tag as a
   version). A virtual repository filters each member's part with its own rules.
@@ -3570,7 +3586,7 @@ downloads of an artifact, not of a tag document.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The entry as stored: digest of the document, `fetched_at` as the time, an expired entry listed, a gone-marked or evicted entry not (chosen) | The screen says what a pull would answer from the cache | No request on a read; the same rule the remote address applies (R-REPO-029) | A tag that moved upstream shows its old digest until a request revalidates it |
+| (a) The entry as stored: digest of the document, `fetched_at` as the time, an expired entry listed, an evicted entry not (chosen) | The screen says what a pull would answer from the cache | No request on a read; the same rule the remote address applies (R-REPO-029) | A tag that moved upstream shows its old digest until a request revalidates it |
 | (b) Revalidate on a read of the list | Always current | Current | A GET of the API asks the upstream for every tag: unbounded fan-out on a read, against the egress and the circuit rules |
 | (c) List an expired entry only while it is fresh | The period decides | Looks newer | A tag that is still served stale would vanish and reappear |
 | (d) The time is the first fetch of the tag | Stable | The pushed-time semantics of a local tag | The cache keeps one entry per tag, and the first fetch is not kept; a moved tag would show a time older than its document |
@@ -3578,11 +3594,13 @@ downloads of an artifact, not of a tag document.
 **Choice:** (a). A tag is not a pre-release. **Revised on 2026-11-19 (W-24):** `downloadCount` was 0 because the counts belonged to a lead item, which a
 tag entry has none of; since Q-OCI-222 a tag's downloads are the pulls of its manifest, by the tag or by its digest, counted on the manifest item the
 fill entered beside the entry, and a tag is listed once one was counted or the repository is in mirror mode (Q-OCI-222, R-API-081).
+**Revised on 2026-12-02 by [Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted):** a
+tag the upstream deleted was not listed; it stays served, so it stays listed.
 
 **Rationale:** (a) is what a client asking the remote address gets, and it needs no request. The development agent would revisit it if the owner wants
 the tag's pulls counted (a counter on the entry), or a "checked" column from `validated_at`.
 
-**Applied in the spec:** R-OCI-036. Tests: `TestR_OCI_036_AMovedTagShowsTheNewDigestAndNoSecondVersion`, `TestR_OCI_036_AGoneOrEvictedTagIsNotListed`.
+**Applied in the spec:** R-OCI-036. Tests: `TestR_OCI_036_AMovedTagShowsTheNewDigestAndNoSecondVersion`, `TestR_OCI_036_AGoneTagIsListedAndAnEvictedOneIsNot`.
 
 ### Q-OCI-221 · The size of an image index is the sum of the platforms the repository holds, partial while some are missing, not known while none is
 
@@ -4090,7 +4108,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a).
 
-**Rationale:** `FOR SHARE` on the item rows makes the removal of a named blob wait for the push's transaction; the hook takes the package row (`EnsureLocked`) before it locks the items it names. The order of all locks of a push is not one order: the item store has locked the item of the path first (the tag item of a push by tag, the manifest item of a push by digest), then the hook takes the package row, then the companion manifest item and the named items. A removal that takes the package row first and the item after it (the tag delete, the sweep) inverts the order against a push of the same tag, and a tag push and a digest push of the same new manifest invert it against each other; the database breaks such a cycle (40P01) and the transaction runner retries the loser (H-608). A removal must take the package row before it deletes the items a manifest names and read the references again after it has the lock. The development agent would revisit it if the second query shows in the latency of pushes of large indexes, or if retries of a cycle show in the metrics.
+**Rationale:** `FOR SHARE` on the item rows makes the removal of a named blob wait for the push's transaction; the hook takes the package row (`EnsureLocked`) before it locks the items it names. The order of all locks of a push is not one order: the item store has locked the item of the path first (the tag item of a push by tag, the manifest item of a push by digest), then the hook takes the package row, then the companion manifest item and the named items. A removal that takes the package row first and the item after it (the tag delete, the sweep) inverts the order against a push of the same tag, and a tag push and a digest push of the same new manifest invert it against each other; the database breaks such a cycle (40P01) and the transaction runner retries the loser (R-OCI-018). A removal must take the package row before it deletes the items a manifest names and read the references again after it has the lock. The development agent would revisit it if the second query shows in the latency of pushes of large indexes, or if retries of a cycle show in the metrics.
 
 **Applied in the spec:** [R-OCI-013](#r-oci-013--pushing-manifests-and-tags) steps 4 and 8.
 
@@ -7046,16 +7064,6 @@ repository. A multi-platform image pushes its children by digest before its inde
 the resolver again until the first tag exists. The answer is correct each time; the cost is one resolution per push of the first
 manifests of a name. Live today; real for multi-platform builds into a fresh name behind a virtual repository with remote members.
 
-### H-608 · Pushes and removals take their locks in different orders and rely on the retry
-
-A push locks the item of its path before the hook takes the package row; the removals of R-OCI-018 and the sweep of R-OCI-019 take the
-package row first, before they delete the rows of the items (`LockRemoval`, Q-OCI-61). A push that moves a tag the same moment the tag is
-deleted, and a tag push and a digest push of the same new manifest, can therefore form a cycle. The database detects it (40P01), the
-transaction runner retries the loser, and the tests (the concurrent pushes of one new manifest by tag and by digest) end 201 for every
-push; a retry that runs out answers 503 and the client pushes again. A removal of blobs takes no package row (a name that holds only
-blobs has none): the rows of the blobs arbitrate. The delete job meets the same cycle from the other side: in a batch that holds only blobs, the manifests in the job's scope are removed through the cascade, and their `LockRemoval` takes the package row after the blob rows are locked, while a push takes the package row first and the rows after; the database ends that cycle too and the runner retries. Live today; real for CI that pushes the same new image by two routes at once. Not
-measured: how often a retry happens under load.
-
 ### H-645 · A list with more than 10,000 consecutive tags or names the caller may not read is refused
 
 The tags list and the catalog read on until they have found `n` entries the caller may read, and a `Link` may name only a listed entry.
@@ -7075,14 +7083,6 @@ credential, fail the job with the 403 or the 401 a request would get ([storage.m
 by policy, and the cascade of the OCI hook (a removed manifest takes its tags and referrers) is not decided for anyone. Live, and by
 design: the untagged retention of `oci-sweep` removes manifests with their cascade, and a cleanup rule removes tags through the item
 store (`RemoveIn` of [run.go](../../../internal/cleanup/run.go)), both as the system actor, which has no grant a cascade could exceed.
-
-### H-828 · The tags a remote lists are the tags its cache holds, not the tags its upstream has
-
-A remote lists the tag documents it stored. A tag nobody pulled, and no mirror pass fetched, is not listed though the upstream has it; a tag
-whose entry the cleanup of unused cache content removed (R-REPO-046, `unusedRetentionHours` above 0) is not listed though its blobs may remain;
-a tag that vanished upstream is listed until a request revalidates it and the upstream answers 404 or 410 (R-REPO-029). The list is not a view of
-the registry. Live today; real for a user who reads the page as an inventory of the upstream, or who sets an unused-retention period and expects
-the page to keep naming the images. Listing what the upstream has would need its tags list (R-OCI-024) on a read, which Q-OCI-216 option (b) refuses.
 
 ### H-829 · The package list of a remote reads every tag entry of an image to count it
 
@@ -7104,37 +7104,11 @@ fill ([api-and-ui.md](../api-and-ui.md#h-1683--the-version-list-of-a-package-sev
 **Kept** (the development agent, 2026-12-03): 0.41 s for a list with 100,000 tags of one image is paid by that list alone, while a kept count
 would have to follow every rule of what a caller may see (H-1683), the listing rules of a remote's tags that change with a download included.
 
-### H-3140 · Docker Model Runner before v1.2.11 cannot sign in to a Quader on a private network
-
-Component: the client (R-OCI-050). Subject: a user of Model Runner v1.2.10 or earlier, which Docker Desktop may still bundle [I: its
-version was not read]. Model Runner refuses a token realm whose host is `localhost` or resolves to a private, loopback or link-local
-address [V, `transport.go` at v1.2.10], and every registry token, an anonymous one included, comes from the realm: such a Model Runner
-pulls nothing from a Quader inside a company network. v1.2.11 (2026-11-27, a tag and Docker Hub's `docker/model-runner:v1.2.11`; the last
-GitHub release is v1.2.10) allows a realm on the registry's own authority, which Quader's is. Live from L4 on. What makes it real: a team
-on an older Model Runner and a Quader reached by a private address. Nothing on Quader's side helps: the realm must be on the address the
-client resolves.
-
 ### H-3141 · A tar layer's entries are not listed
 
 Component: the files of a model (R-OCI-049). Subject: a reader of a KitOps model, whose default layer is an uncompressed tar of the
 model's folder, and of Docker's `dir.tar`. Live from L4 on: the tab Files lists the tar by its path and size, not the files inside it; the
 model check reads them (R-MAL-046). What makes it real: a person who looks for one file of a model folder on the page.
-
-### H-3142 · RamaLama reads a ModelPack artifact only from a public repository
-
-Component: the client. Subject: a user of RamaLama v0.26.0 who pulls a ModelPack artifact: RamaLama's own reader of artifacts asks the
-realm for a token without a credential [V, `ramalama/transports/oci/oci_artifact.py`]. Live: a private repository answers 401 to it. Podman's
-pull of its `car` and `raw` images signs in as Podman does. What makes it real: a team that keeps its models private and uses RamaLama's
-artifact path.
-
-### H-3195 · Docker Model Runner speaks plain HTTP to a registry named localhost
-
-Component: the client (R-OCI-050). Subject: a user whose Quader is served over HTTPS and reached as `localhost:<port>` (a local
-evaluation, a port forward, a tunnel) or by a name ending in `.local`. Model Runner v1.2.11 picks the scheme by the name, `http` for
-those two, with no switch to HTTPS [V, `Scheme` of `pkg/distribution/oci/reference/reference.go`]; the TLS listener answers nothing it reads
-(the e2e set `oci` saw `EOF` on 2026-12-12). Live from L4 on. What makes it real: an HTTPS Quader under such a name. The user names the
-installation by another of its names (its base URL's host or an additional base URL, [endpoints.md](../endpoints.md) R-EP-003), as the set does with
-`oci-models.quader.localhost`; Quader's realm follows that name (R-OCI-003).
 
 ### H-3341 · The exposure of a digest is computed over a bounded part of a name's references
 
@@ -7162,15 +7136,6 @@ below about 74 MiB a name at the bound is walked again on every request.
 The WebAssembly client `wkg` is proven by a recording of its push and pull taken once (R-OCI-054, Q-OCI-313), not by the client in a CI run:
 a later `wkg` release that changes its requests is not noticed until a user reports it. Live since R-OCI-054 is built (OC-3, the recording of
 v0.16.3); real at the first `wkg` release that changes its upload or its sign-in.
-
-### H-3371 · A remote's referrer is not exposed until it is stored
-
-Component: R-OCI-057 on a remote repository. A referrer of an exposed image that the remote has not stored yet is not in the name's rows,
-so it is not reached: a pull of it by digest and the referrers list answer as for what does not exist until a client's pull or the
-background signature fetch (R-SIG-026) stores it, and the next revision of the name counts it. A child or a layer a stored manifest names is
-reached whether stored or not. A tag document the remote refreshes without a new revision is decided with the set computed before it,
-which can hide the refreshed tag's new content until the name's next revision; it never exposes more. Live since OC-6; real for a client
-that verifies a signature through an endpoint with rules before any pull through the default endpoint stored it.
 
 ### Q-OCI-100 · Everything below `/v2/` is one handler and one match, on the patterns `/v2` and `/v2/{rest...}`
 
@@ -7337,13 +7302,6 @@ Stage: R-OCI-042, [helm.md](helm.md) R-HELM-022. Subject: a chart in an OCI repo
 repository (`https://…/api/helm/…`), and a chart in a Helm repository that names one at `oci://`. **Used by** stays within one format: both
 charts list the dependency as text, and the chart it means does not list its user. Live for an installation that keeps charts in both kinds
 of repository and lets them depend on each other; what would end it is a dependency row that names the format it leads to.
-
-### H-2117 · A deprecated chart is not marked in the tab Upstream before it is cached
-
-A chart's `deprecated` marks its version page, the table of versions, the switch, the package lists and the search suggestions, and the
-filter `deprecated` finds it ([api-and-ui.md](../api-and-ui.md) R-API-085, Q-API-444); the tab Upstream lists a tag a remote has not cached
-without the mark, since the upstream's catalogue does not carry a chart's configuration ([api-and-ui.md](../api-and-ui.md) R-API-085). Live
-for every deprecated chart a remote has not pulled.
 
 ### H-2118 · A chart's README is shown while a gate would refuse its package
 

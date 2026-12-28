@@ -4794,7 +4794,7 @@ uploading token (`UploadJob` of [upload.go](../../internal/signatures/store/uplo
   Owner keep already (R-SIG-015 to R-SIG-019). No list of trusted publishers per repository or per project is built.
 - **Refused:** attestations in an upload of a user's or a service account's token, or of a CI job of the kind `bitbucket` or `generic`,
   answer the format's refusal with `publisher_unknown`, unread; an upload without attestations is unchanged
-  ([formats/pypi.md](formats/pypi.md) H-3312).
+  ([formats/pypi.md](formats/pypi.md) R-PYPI-026).
 - **A remote's** statement is its upstream's ([formats/pypi.md](formats/pypi.md) R-PYPI-029); a virtual repository's, its member's.
 
 Acceptance criteria:
@@ -8089,14 +8089,14 @@ claims.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Quader writes the statement from the CI job that uploaded; the trust roots are the anchors that exist; no setting (chosen) | R-SIG-082's table | The plain path is unchanged; the repository's grants already say which CI jobs may publish to it, so the policy per repository is those grants; pypi.org's own rule | An attestation made in another job than the upload is refused (H-3312) |
+| (a) Quader writes the statement from the CI job that uploaded; the trust roots are the anchors that exist; no setting (chosen) | R-SIG-082's table | The plain path is unchanged; the repository's grants already say which CI jobs may publish to it, so the policy per repository is those grants; pypi.org's own rule | An attestation made in another job than the upload is refused (R-PYPI-026) |
 | (b) A list of trusted publishers per repository in its details, empty meaning (a) | A field of the repository document | A repository can name its publishers apart from its grants | A second place that says who may publish; a setting nobody asked for; about 2 builder-days |
 | (c) The same list per project, as R-SIG-037's anchors | A section of the project's settings | One list for a project's repositories | As (b), and governed by the administrator's switch |
 | (d) No statement: a repository's gate with chosen identity anchors decides | R-SIG-061 as built | Nothing to build | An upload's check would hold an attestation to nothing; without a gate any public identity passes |
 
 **Choice:** (a). The catalog's three settings are not built: an attestation is accepted whenever it passes, the accepted identity is the
 uploading job's, and the publisher is written from that job. **Applied in the spec:** R-SIG-082; [formats/pypi.md](formats/pypi.md)
-Q-PYPI-38, H-3312.
+Q-PYPI-38.
 
 ### Q-SIG-452 · An upload's attestations are checked in the replica that serves the upload, while it waits
 

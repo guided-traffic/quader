@@ -15,7 +15,7 @@ import (
 // R-OCI-050, R-OCI-003 "Realm": the realm of the challenge is on the authority the request arrived on, host and port: the default
 // endpoint's base URL with a port of its own (the dev installation's localhost:<port>), a further endpoint's host and a host bound to a
 // repository (the dev installation's oci-mirror.quader.localhost:<port>). Model Runner from v1.2.11 accepts a realm on a private address
-// or on localhost only on the registry's own authority (H-3140), so this is what lets it sign in to a Quader inside a network.
+// or on localhost only on the registry's own authority, so this is what lets it sign in to a Quader inside a network.
 func TestR_OCI_050_TheRealmIsOnTheAuthorityTheRequestArrivedOn(t *testing.T) {
 	s := config.Server{
 		Listen: ":8080", OpsListen: ":8081", BaseURL: "https://localhost:8443", MaxInFlight: 16, ReplicaHeader: "authenticated",

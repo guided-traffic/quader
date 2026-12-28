@@ -514,7 +514,7 @@ func TestR_PUB_016_AnArchiveIsStoredOnlyWhenItWasReadToItsEnd(t *testing.T) {
 // TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing: an archive whose pubspec.yaml alone Quader does not read (it nests too deep) is
 // stored with the minimal row of its listing's facts, the listing's pubspec, the stored SHA-256, the publish time and the retraction, no
 // text, and the property pub.unread with the reader's code, so that the remote holds it when the upstream drops it; one whose version the
-// stored listing does not name records nothing (Q-PUB-44, H-4327). In-memory host, archives of a few hundred bytes.
+// stored listing does not name records nothing (Q-PUB-44). In-memory host, archives of a few hundred bytes.
 func TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing(t *testing.T) {
 	ctx := context.Background()
 	deep := []string{"deep: " + strings.Repeat("[", pubspec.MaxDepth) + strings.Repeat("]", pubspec.MaxDepth)}

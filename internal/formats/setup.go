@@ -236,7 +236,7 @@ type SetupData struct {
 	BoundHost string
 	// BoundHostPrivate is true when BoundHost resolves, on the server, to an address that is not public (loopback, a private or a
 	// link-local range, shared address space): Ollama reads a model's files from such a host only through a proxy (formats/ollama.md
-	// R-OLL-019, H-3110). The API resolves the host only for a format whose templates or guide name this field; false otherwise and
+	// R-OLL-019). The API resolves the host only for a format whose templates or guide name this field; false otherwise and
 	// when the name does not resolve.
 	BoundHostPrivate bool
 	// LocalPrefixes are the prefixes, as the format cuts them ([PackagePrefixer]), of the packages the repository's local members hold

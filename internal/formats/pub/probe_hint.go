@@ -21,7 +21,7 @@ import (
 // fails the test's stage Format, and the screen says it in its language by the code (connection-test-words.ts).
 //
 //	a web page with 2xx, 404 or 410                                         ─▶ HintHostedURLExpected
-//	404 or 410 that is no web page                                          ─▶ HintPackageAbsent (H-4320)
+//	404 or 410 that is no web page                                          ─▶ HintPackageAbsent
 //	2xx that is no listing of meta with a version and an absolute archive_url ─▶ HintListingUnreadable
 //	a listing whose archive_url is on a host the repository may not reach    ─▶ HintArchiveHostNotAllowed
 //	a listing of meta, a refusal, a 5xx                                     ─▶ none

@@ -73,8 +73,7 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
 - A manifest or a tag that reaches the repository by any road other than the protocol (a raw deploy, the items API) is refused by the
   hook in the transaction (`OnCommit`); a blob item whose path digest is not the SHA-256 of its content is refused the same way.
 - Pushes and removals take the package row and the item rows in different orders; the database ends the cycle and the runner retries
-  ([H-608](../spec/formats/oci.md#h-608--pushes-and-removals-take-their-locks-in-different-orders-and-rely-on-the-retry), linked from
-  [oci-content.md](oci-content.md)).
+  ([R-OCI-018](../spec/formats/oci.md#r-oci-018--deletion)).
 
 ## What a pull serves
 

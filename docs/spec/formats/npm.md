@@ -1787,11 +1787,11 @@ description, the keywords, the licences, the dependencies, the runtimes, the aut
   streaming it, keeps the entries and times of the versions the repository holds, and reads the tarball of each version that has no row
   yet. It holds no transaction while it reads a blob, and it writes no event, no dist-tag, no claim and no tombstone. A row that exists
   keeps the tarball's facts and takes the entry's manifest, deprecation and time again.
-- **When it runs.** The commit of a cached tarball queues it in the fill's transaction; the row exists seconds later, and a package page
-  that is open reads it again by itself (R-UI-213). The fill that replaces a package's stored document (R-NPM-024) queues it while the
-  repository holds a live version of the package, so a deprecation the upstream adds later reaches the screens with the next document.
-  A revalidation the upstream answers `304` stores no document and queues nothing. A person's package or version screen renews a stored
-  document past its period in the background, so that fill and this job follow the screen
+- **When it runs.** The commit of a cached tarball queues it in the fill's transaction; the row exists seconds later, longer while the
+  queue `index` is busy with index builds, and a package page that is open reads it again by itself (R-UI-213). The fill that replaces a
+  package's stored document (R-NPM-024) queues it while the repository holds a live version of the package, so a deprecation the upstream
+  adds later reaches the screens with the next document. A revalidation the upstream answers `304` stores no document and queues nothing. A
+  person's package or version screen renews a stored document past its period in the background, so that fill and this job follow the screen
   ([Q-NPM-128](#q-npm-128--a-remotes-screen-renews-the-package-document-its-versions-are-described-from)).
 - **A job that failed.** The task `describe` ([operations-and-observability.md](../operations-and-observability.md) R-OPS-019)
   queues the job for every package of an npm (and Debian, R-DEB-037) remote that holds a version without its row: a version whose job
@@ -1805,8 +1805,9 @@ description, the keywords, the licences, the dependencies, the runtimes, the aut
   jobs coalesce per package, so a run over a described store queues nothing.
 - **Before the row.** A version without its row names its content by its stored tarball's SHA-256 and is incomplete: its page shows
   the README, the licences and the manifest's facts of the oldest copy of the identical tarball the reader may read (a local publish of
-  the same bytes, another remote), and none where no copy has them ([api-and-ui.md Q-UI-2413](../api-and-ui.md#q-ui-2413--an-incomplete-copy-is-described-by-a-complete-copy-of-the-same-content)).
-  A local package and the public one of its name and version are other bytes and lend nothing.
+  the same bytes, another remote), and none where no copy has them, which is what the first screen of a version cached a moment ago shows
+  ([api-and-ui.md Q-UI-2413](../api-and-ui.md#q-ui-2413--an-incomplete-copy-is-described-by-a-complete-copy-of-the-same-content)). A local
+  package and the public one of its name and version are other bytes and lend nothing.
 - **What does not change.** A cached version stays a cached version: no `npm_packages` row, no dist-tags of the repository's own (the
   served document is the upstream's, R-NPM-025), no tombstone, and the code of the local class (the documents of R-NPM-010, the dist-tag
   writes, the unpublish, the signing of R-SIG-050) reads the rows of local repositories only. The row goes with its version when the
@@ -2138,8 +2139,8 @@ What the clients do with a tarball URL dependency, read in their sources on 2026
 | Yarn 4 (`plugin-http` `TarballHttpFetcher`) | fetches through `httpUtils.get` | **no**: only `networkSettings` (proxy, CA, client certificate) | the locator `name@<URL>` and its checksum |
 
 A lockfile written before the rewrite keeps the upstream URL and fetches it directly until the dependency is resolved again. Yarn 4
-installs a rewritten dependency only where an anonymous caller may read the virtual repository and the remote
-([H-3603](#h-3603--yarn-4-fetches-a-rewritten-external-dependency-without-a-credential)).
+installs a rewritten dependency only where an anonymous caller may read the virtual repository and the remote,
+and gets `401` or `404` otherwise; leave the list empty for a repository Yarn 4 installs from.
 
 Configuration (`npm` section of a virtual repository):
 
@@ -2173,7 +2174,9 @@ R-REPO-016) on an npm local repository runs the npm rebuild as the job `npm-rein
 from the blob store, recomputes `file_count`, `unpacked_size`, `has_install_script`, `has_shrinkwrap` and the readme source (with the
 server's members of the stored manifest npm's clients read), re-checks the dist-tag invariants of R-NPM-016, rebuilds the search vector
 (R-NPM-037), and increments `packages.rev_seq` of every changed package. It never changes a stored integrity value; a tarball whose
-bytes no longer match it is reported, and blob damage is handled by storage.md's integrity checks. A remote or a virtual repository
+bytes no longer match it, or whose blob has no readable copy, counts as `damaged` and is left as stored. The job's result and the
+repository page are the only places that name it: the reindex writes no audit event, metric or alert for it. Finding and marking a
+damaged copy is the work of the blob store's integrity scrub ([storage.md](../storage.md) R-STOR-027). A remote or a virtual repository
 answers `422 not_applicable`; a virtual repository's merged cache is dropped by the cache invalidation (R-REPO-045). The repository page
 offers it as **Package metadata**, the section NuGet's reindex has (R-UI-213).
 
@@ -6920,34 +6923,12 @@ entries were not shipped; or a restore while the upstream is unreachable. Mitiga
 without the journal, repeat the `npm.unpublish`, `npm.dist_tag.set`, `npm.dist_tag.delete` and `npm.deprecate` events of the
 audit log stream between the snapshot and the restore.
 
-### H-2091 · The row of a cached version is written seconds after its fill
-
-Component: the job `npm-remote-describe` (R-NPM-050). Subject: the first screen of a version that was cached a moment ago. Between the
-commit of the tarball and the run of the job the version is listed with no description, licence or README; the page reads it again by
-itself while it is open (R-UI-213). Live; the time is the pick-up of a job of the queue `index` (seconds), longer while that queue is
-busy with index builds.
-
 ### H-3531 · A search whose hits are decided name by name reads at most 50,000 matches
 
 Component: the search (R-NPM-037, Q-NPM-100). Subject: a search through a virtual repository or a remote, by a caller whose read is
 decided per name, on an endpoint with exposure rules, or of a repository with patterns. Such a request reads the matches of its members
 up to 50,000 and answers 400 "The search matches too many packages to decide which you may see. Narrow the search." beyond, also when
 the caller would see few of them. Live; reached by a text of one or two letters, or of qualifiers only, over a large remote cache.
-
-### H-3571 · A tarball whose bytes lack their integrity is reported only in the reindex's result
-
-Component: the npm reindex (R-NPM-035). Subject: an operator who relies on it to find damaged packages. Live: a version whose stored
-bytes do not have their `integrity`, or whose blob has no readable copy, is counted as `damaged` and named (up to 20) in the job's result
-and on the repository page, with no audit event, metric or alert, and it keeps being served as it is. Finding and marking a damaged copy
-is the blob store's ([storage.md](../storage.md) integrity checks); the reindex only reports what it met.
-
-### H-3603 · Yarn 4 fetches a rewritten external dependency without a credential
-
-Component: the external dependency rewrite (R-NPM-034). Subject: Yarn 4 users of a virtual repository whose `externalDependencies` names a
-remote. Live while the list is set: Yarn 4's `plugin-http` fetches a tarball URL with no npm credential (npm and pnpm send the registry's),
-so an install of a package with a rewritten dependency gets 404 or 401 unless an anonymous caller may read the virtual repository and the
-remote, where without the rewrite Yarn would fetch the upstream directly. Leave the list empty for repositories Yarn 4 installs from
-([security/npm.md](../../security/npm.md#external-dependencies)).
 
 ### H-3604 · A rewritten dependency names the remote to every reader of the virtual repository
 

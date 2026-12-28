@@ -7,7 +7,7 @@ package e2e
 // deploy/dev/ollamastub.yaml), copies it and pushes it to a local repository with its key registered as alice's, and pulls the pushed model
 // through a virtual repository over both. Each repository is the root of a bound host of the default endpoint (values-dev.yaml
 // endpoints.default.hostRoots), the host the model's name starts with, and the server reaches it only through the CONNECT proxy of the test
-// upstream (H-3110). Every step asserts what the client did: the manifest it wrote, the bytes of every blob it stored, the repository that
+// upstream (R-OLL-019). Every step asserts what the client did: the manifest it wrote, the bytes of every blob it stored, the repository that
 // holds the model, and which hosts its tunnels and Quader's fetches reached. The protocol's sequences, the grammar and every refusal are the
 // integration tier's (test/integration/ollamalocal, ollamaremote, ollamavirtual); this set holds what only the real client shows: the
 // handshake it signs, the grant its parts read with, the public-address rule its proxy passes, the manifest it writes back on a push.
@@ -331,7 +331,7 @@ func (e *olEnv) pull(t *testing.T, host, name, tag string) (map[string][]byte, s
 func olOnlyTunnelsTo(t testing.TB, tunnels map[string]int, host string) {
 	t.Helper()
 	if len(tunnels) != 1 || tunnels[host+" 200"] == 0 {
-		t.Errorf("the server's tunnels through the proxy: %v, want only %s answered 200: every request of the server goes through its HTTPS_PROXY (H-3110)", tunnels, host)
+		t.Errorf("the server's tunnels through the proxy: %v, want only %s answered 200: every request of the server goes through its HTTPS_PROXY (R-OLL-019)", tunnels, host)
 	}
 }
 

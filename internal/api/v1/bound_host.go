@@ -10,7 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
-// The question whether a bound host is private (formats/ollama.md R-OLL-019, H-3110): Ollama refuses to read a model's files from a
+// The question whether a bound host is private (formats/ollama.md R-OLL-019): Ollama refuses to read a model's files from a
 // host that resolves to an address that is not public, unless a proxy applies, so the setup and the guide of such a host say how the
 // Ollama server gets one. The server answers it by resolving the host as its own resolver does; a client may resolve it otherwise (a
 // split horizon), which the page cannot know.

@@ -37,7 +37,7 @@ cat ~/.ollama/id_ed25519.pub                   # macOS
 # Windows: C:\Users\<username>\.ollama\id_ed25519.pub
 {{end}}`
 
-// proxyTemplate is shown when the bound host resolves to an address that is not public (H-3110): Ollama reads a model's files from such
+// proxyTemplate is shown when the bound host resolves to an address that is not public (R-OLL-019): Ollama reads a model's files from such
 // a host only through a proxy of the server process.
 const proxyTemplate = `{{if and .BoundHost .BoundHostPrivate}}# {{.BoundHost}} resolves to a private address: Ollama reads a model's
 # files from it only through a proxy. Give the Ollama server HTTPS_PROXY,

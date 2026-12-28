@@ -229,8 +229,6 @@ The gaps of the spec pages whose mechanism this page describes:
 
 - [H-35](../spec/formats/nuget.md#h-35--cached-nuget-packages-are-not-checked-against-an-upstream-digest): cached NuGet packages are not checked against an upstream digest.
   A v2 upstream's packages are checked against the SHA-512 their entries announce.
-- [H-4198](../spec/formats/nuget.md#h-4198--a-powershell-gallery-version-whose-announced-hash-is-wrong-is-refused): a PowerShell Gallery
-  version whose announced hash is wrong is refused.
 - [H-4199](../spec/formats/nuget.md#h-4199--chocolateys-limits-count-against-quaders-outgoing-address): Chocolatey's limits count against
   Quader's outgoing address; its preset's pace holds the minute, not the hour.
 

@@ -686,7 +686,7 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'poetry.publish':
       return text($localize`:@@setup.caption.poetry-publish:Uploads what \`poetry build\` wrote, with the token Poetry keeps for \`quader\`.`);
     // Ollama has no registry setting and no token: a model's name starts with the bound host, and the server's key signs in
-    // (formats/ollama.md R-OLL-019). The key matters to a signed-in reader only; the proxy to a host at a private address (H-3110).
+    // (formats/ollama.md R-OLL-019). The key matters to a signed-in reader only; the proxy to a host at a private address.
     case 'ollama.configure.key':
       return text($localize`:@@setup.caption.ollama-key:Prints the key the Ollama server signs in with; register it under User settings, Ollama keys.`, null, true);
     case 'ollama.configure.proxy':

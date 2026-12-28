@@ -183,10 +183,10 @@ func TestOCIClients(t *testing.T) {
 // model` (the same command tree). The configure snippet's `docker login` signs it in (Model Runner reads $HOME/.docker/config.json, so
 // the scenario's directory is its home); the publish snippet pushes a Docker model of a 112-byte GGUF to a private repository, the same
 // command with --format cncf a ModelPack; the install snippet and a pull of the ModelPack bring both back through `dmr serve`, and `dmr
-// list` names both. Model Runner speaks plain HTTP to a registry named localhost (H-3195), so the commands name the installation by its
+// list` names both. Model Runner speaks plain HTTP to a registry named localhost (R-OCI-050), so the commands name the installation by its
 // second name of the profile oci, oci-models.quader.localhost (deploy/dev/lib.sh), as a Quader on a private network is named: the
 // pusher and the daemon ask for their tokens at the realm on that name's authority (R-OCI-003), which Model Runner's realm guard admits
-// for a loopback address from v1.2.11 on (H-3140). What a model's push makes of the version (its kind, packaging and facts) is tested in
+// for a loopback address from v1.2.11 on (R-OCI-050). What a model's push makes of the version (its kind, packaging and facts) is tested in
 // process (test/integration/oci, R-OCI-047). E2E, a few seconds per command, the GGUF twice; the set oci, no leg of its own.
 func TestOCI_R_OCI_052_ModelRunnerPushesAndPullsAModel(t *testing.T) {
 	fx := ociFx(t)

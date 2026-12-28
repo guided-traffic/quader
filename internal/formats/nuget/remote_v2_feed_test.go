@@ -273,7 +273,7 @@ func TestR_NUGET_045_AV2SearchOfARemoteKeepsAwayWhatTheCallerMayNotSee(t *testin
 }
 
 // TestR_NUGET_045_ASearchInTheOtherProtocolAnswersFromWhatTheRemoteHolds: a v2 search of a remote of a v3 upstream and a v3 search of
-// a remote of a v2 upstream ask no upstream and answer the versions the remote holds (Q-NUGET-232, H-4203).
+// a remote of a v2 upstream ask no upstream and answer the versions the remote holds (Q-NUGET-232).
 func TestR_NUGET_045_ASearchInTheOtherProtocolAnswersFromWhatTheRemoteHolds(t *testing.T) {
 	asked := 0
 	queries := func(context.Context, *formats.Request, formats.Query) (*formats.QueryResult, error) {

@@ -187,7 +187,7 @@ software a measurement package fetches itself (LO-4, LO-13).
 | Row | Waits on | What ends the wait | Who acts then |
 |---|---|---|---|
 | 15 | Renovate's weekly run (`renovate.json:8-10`, "before 6am on monday": next 2026-12-21) | the pull requests of the groups `internal-secrets-operator` (1.6.21), `haproxy-ingress` (0.16.4) and `envoy-gateway` (v1.10.1) | the development agent edits `DEV_HAPROXY_INGRESS_CHART_SHA256` and `DEV_ENVOY_GATEWAY_CHART_SHA256` in `tools/versions.env` in those pull requests (the secret generator has no archive pin) |
-| 46 | Ollama's registry: no upstream lists a name's tags (H-3114) | a registry API that lists a model's tags | the development agent, at Q-OLL-63's check |
+| 46 | Ollama's registry: no upstream lists a name's tags (R-OLL-016) | a registry API that lists a model's tags | the development agent, at Q-OLL-63's check |
 | 60 | the node `k8s-main-delta` of his cluster (NotReady since 2026-12-12, with Valkey, Sentinel and PostgreSQL pods stuck terminating) | the node Ready, or he says it is gone | the development agent pins Valkey and PostgreSQL to the dev pins' digests in `apps/quader` of his Flux repository. If the node needs his hands, that part is his act |
 | 83 | an upstream Debian release that names other bytes for one path in `SHA256` and `SHA512` (Q-DEB-164) | such a release seen on a remote | the development agent reads it; Quader keeps the SHA-256 copy |
 | 91 | PyPI provenance carrying a Rekor v2 entry (inclusion proof, no promise) or a signed timestamp | the first such provenance from `pypi.org`, or a release of the attestation format with a timestamp field | the development agent accepts an RFC 3161 timestamp as the time source, with `sigstore-go`'s verifier already in `go.mod:49`. **Not verified:** whether PEP 740's attestation object can carry a timestamp at all |
@@ -202,7 +202,7 @@ software a measurement package fetches itself (LO-4, LO-13).
 **External waits**
 - P5, H-3336 (Helm's logo): ends when Quader is sold or run as a paid service, or the Linux Foundation or the CNCF asks; then he asks
   for written permission, or the development agent replaces one line of `FORMAT_ICONS` with Quader's own icon.
-- P60, H-3603 (Yarn 4 and a rewritten tarball URL): ends with a Yarn release whose `plugin-http` sends a registry's credential; then
+- P60 (Yarn 4 and a rewritten tarball URL, R-NPM-034): ends with a Yarn release whose `plugin-http` sends a registry's credential; then
   the development agent removes the manual's "leave the list empty for Yarn 4" and adds a Yarn case to the npm set.
 - Q34 (runner capacity at two thirds): ends when his node `k8s-main-delta` is back (about 2026-12-19); then the §3 line goes.
 

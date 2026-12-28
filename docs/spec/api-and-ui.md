@@ -47148,7 +47148,7 @@ Status: **Decided by the development agent on 2026-12-20** (package PUB-11) — 
 objects. Built: `totalText` of [remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts).
 
 Context: the tab **Upstream** said "11,235 hits; the upstream shows at most the first 5,250" where the upstream counts its hits. pub.dev and
-rubygems.org count none and end at 10 and 30 ([formats/pub.md](formats/pub.md) H-4330): the server marks the list as cut, and the tab showed
+rubygems.org count none and end at 10 and 30 ([formats/pub.md](formats/pub.md) R-PUB-017): the server marks the list as cut, and the tab showed
 the ten names of a search for `http` as if they were all.
 
 | Option | For | Against |

@@ -86,7 +86,7 @@ func (r *Running) DialContext(ctx context.Context, network, addr string) (net.Co
 func (r *Running) Close() error { return r.srv.Close() }
 
 // Proxy is the stub's CONNECT proxy listening on a plain TCP socket: the HTTPS_PROXY of an Ollama server that reads quader at an
-// address that is not public (formats/ollama.md H-3110, Q-OLL-15).
+// address that is not public (formats/ollama.md R-OLL-019, Q-OLL-15).
 type Proxy struct {
 	// URL is the proxy's address, "http://host:port", the value of HTTPS_PROXY.
 	URL string

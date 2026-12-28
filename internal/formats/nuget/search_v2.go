@@ -44,7 +44,7 @@ const v2SearchPath = V2FeedSegment + "/Search()"
 
 // maxV2SearchAsks bounds the requests one page of a v2 search sends to the upstream (Q-NUGET-240): an upstream may answer fewer
 // entries than $top asks (the galleries' FindPackagesById answers 40 and 100 a page), so a page is asked again from where the
-// upstream's answer ended, and the bound keeps one client's page within the requests an upstream's limits allow (H-4205).
+// upstream's answer ended, and the bound keeps one client's page within the requests an upstream's limits allow (R-NUGET-045).
 const maxV2SearchAsks = 8
 
 // maxV2SearchBytes bounds what one page of a v2 search reads of its upstream's answers together, inflated (Q-NUGET-3840): PSResourceGet's

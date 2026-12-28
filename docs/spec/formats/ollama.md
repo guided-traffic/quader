@@ -60,7 +60,7 @@ verified.
 | On a 401 the client reads `realm`, `service` and `scope` of `WWW-Authenticate: Bearer …`, refuses a realm whose host (with port) is not the request's, and sends `GET <realm>?nonce&scope&service&ts` (query sorted) with `Authorization: <base64 SSH public key>:<base64 ed25519 signature>` over `GET,<that URL>,<base64(hex(sha256("")))>`, signed with `~/.ollama/id_ed25519` of the server process; it reads `{"token":…}` and repeats the request once with `Bearer` | [V-code] `server/auth.go`, `auth.Sign` | R-OLL-006 |
 | Ollama sends no Basic credential and no token of its own: the only credential it can present is its key's signature | [V-code] `makeRequest` (Basic only from `Username`/`Password`, which nothing sets) | R-OLL-006 |
 | A GGUF blob is pulled by `HEAD` (its `Content-Length`), one discovery `GET` with `Bearer` (30 s, same-origin redirects followed; the final answer must be 200 or 3xx and carry `Location`; a 200's body is closed unread), then up to 16 parallel `GET`s with `Range: bytes=a-b` of 100 MB to 1,000 MB each to that `Location`, **without `Authorization`**, reused for every part and every retry; a part stalled for 30 s is retried without limit; the SHA-256 is checked at the end | [V-code] `server/download.go` | R-OLL-007 |
-| The discovery's `Location` and every part are checked by the public-address rule: the target must resolve to public addresses unless it is one of `ollama.com`, `ollama.ai`, `hf.co`, `huggingface.co`, `cloudflarestorage.com` (or below), an `HTTPS_PROXY` of the server process applies to it, or `--insecure` is given; the registry's own host is not exempt. `--insecure` also makes the registry `http://` | [V-code] `transfer.ValidateRedirectTarget`, `NewRedirectClient`; proxies since 2026-10-16 (#19065) | R-OLL-019, [H-3110](#h-3110--a-quader-at-a-private-address-needs-a-proxy-for-ollama-pull) |
+| The discovery's `Location` and every part are checked by the public-address rule: the target must resolve to public addresses unless it is one of `ollama.com`, `ollama.ai`, `hf.co`, `huggingface.co`, `cloudflarestorage.com` (or below), an `HTTPS_PROXY` of the server process applies to it, or `--insecure` is given; the registry's own host is not exempt. `--insecure` also makes the registry `http://` | [V-code] `transfer.ValidateRedirectTarget`, `NewRedirectClient`; proxies since 2026-10-16 (#19065) | R-OLL-019 |
 | A tensor model's blob (and a model list's child and the config of a `requires` check) goes through `transfer`: a `GET` that drains a 200's body and keeps the URL, or follows a same-host 3xx, then a `GET` with `Bearer` (same host only) and `Range: bytes=n-` to resume; a target on another host passes the public-address rule | [V-code] `transfer/download.go` `resolve` | R-OLL-007, [H-3111](#h-3111--a-tensor-models-blob-is-read-twice) |
 | A model list `application/vnd.ollama.manifest.list.v2+json` names children `{mediaType, digest, runner, format}` without `size` (runners `mlx`, `llamacpp`, `ggml`); the client picks one and fetches it **as a blob** (`HEAD` then `GET` of `/blobs/<digest>`) | [V-code] `manifest/manifest.go`, `pullSelectedManifest` | R-OLL-004 |
 | A GGUF push: `HEAD` of each blob (404 uploads); `POST /blobs/uploads/` (with `?mount=<digest>&from=<ns>/<model>` when the layer has `from`), 201 mounted, else `Docker-Upload-Location` or `Location`; `PATCH` parts of 100 MB to 1 GB with `Content-Range: <start>-<end>` (no `bytes=`) and `X-Redirect-Uploads: 1`, serial unless the server answers 307; `PUT ?digest=<d>&etag=<md5>-<n>` with no body; then `PUT /manifests/<tag>` | [V-code] `server/upload.go` | R-OLL-008, R-OLL-009 |
@@ -68,7 +68,7 @@ verified.
 | A tensor push: `POST /blobs/uploads/?digest=<d>` with no body, `X-Redirect-Uploads: 2` and `X-Content-Length`; 201 means stored, 202 with a location opens a session; an optional `X-Direct-Upload-URL`; `PATCH` parts, a bodyless `PUT ?digest=`; a list is pushed after its children, which go up as blobs, with `Content-Type: application/vnd.ollama.manifest.list.v2+json` | [V-code] `transfer/upload.go` | R-OLL-008, R-OLL-009 |
 | A manifest is `application/vnd.docker.distribution.manifest.v2+json` with a config `application/vnd.docker.container.image.v1+json` and layers `application/vnd.ollama.image.{model, projector, adapter, embed, template, system, license, params, messages, tensor, json, draft}` (and the older `prompt`), each layer with optional `from` and `name`, the manifest with optional `runner` and `format`. The config holds `model_format`, `model_family`, `model_families`, `model_type` (shown as the parameter size), `file_type` (the quantisation), `capabilities`, `context_length`, `requires`, `renderer`, `parser` and others | [V-code] `manifest/`, `types/model/config.go` | R-OLL-004, R-OLL-018 |
 | `registry.ollama.ai` answers a manifest to a client that is not Ollama with 200, `application/vnd.docker.distribution.manifest.v2+json`, no `Docker-Content-Digest`, `Vary: Accept, User-Agent`; to an Ollama `User-Agent` with 401 `Bearer realm="https://registry.ollama.ai/v2/token",service="ollama",scope="-"`. `/v2/`, `tags/list` and `_catalog` answer 404; an unknown model or tag 404 `{"errors":[{"code":"MANIFEST_UNKNOWN",…}]}`; a blob `HEAD` 200 with `Content-Length`, its `GET` 307 to Cloudflare R2 with `X-Amz-Expires=86400`. The largest single blobs read: `deepseek-r1:671b` 404,430,186,848 bytes, `llama3.1:405b` 243,069,610,720, `gpt-oss:120b` 65,369,800,832, `llama3.3:70b` 42,520,398,528, `qwen3:32b` 20,201,240,160; all six manifests read were plain manifests, none a list | [V-live] | R-OLL-011 to R-OLL-013 |
-| `hf.co/v2/…` answers 307 to `huggingface.co/v2/…`; there a manifest answers 200 with `Content-Type: application/json; charset=utf-8` and `mediaType` in the document; the GGUF layer's digest is the file's LFS SHA-256 and its blob answers 307 to `/<org>/<repo>/resolve/main/<file>.gguf`, then 302 to the CDN; generated blobs (config, template, params) answer 200 with the body and `Location: ?__sign=<token>`; a name in another case answers 307 to the canonical case; a private repository challenges with a realm on another host, which Ollama refuses (issue #15661, open) | [V-live]; [V-doc] the Hub's Ollama page | R-OLL-014, [H-3113](#h-3113--a-private-model-of-hugging-face-is-not-read) |
+| `hf.co/v2/…` answers 307 to `huggingface.co/v2/…`; there a manifest answers 200 with `Content-Type: application/json; charset=utf-8` and `mediaType` in the document; the GGUF layer's digest is the file's LFS SHA-256 and its blob answers 307 to `/<org>/<repo>/resolve/main/<file>.gguf`, then 302 to the CDN; generated blobs (config, template, params) answer 200 with the body and `Location: ?__sign=<token>`; a name in another case answers 307 to the canonical case; a private repository challenges with a realm on another host, which Ollama refuses (issue #15661, open) | [V-live]; [V-doc] the Hub's Ollama page | R-OLL-014 |
 | The server's public key: `~/.ollama/id_ed25519.pub` (macOS), `/usr/share/ollama/.ollama/id_ed25519.pub` (Linux service), `C:\Users\<username>\.ollama\id_ed25519.pub` (Windows); a server variable is set with `launchctl setenv`, `systemctl edit ollama.service` or the user's environment; `HTTPS_PROXY` is the documented proxy variable | [V-doc] `docs/faq.mdx` | R-OLL-019 |
 
 ## Requirements
@@ -593,7 +593,9 @@ Hugging Face serves an Ollama registry of its GGUF repositories, built on the fl
   CDN (R-OLL-013). Quader builds nothing: the conversion of a chat template into Ollama's template is the Hub's.
 - The GGUF's digest is its LFS SHA-256, so a file that a Hugging Face remote stored and the layer that this remote stores are one object
   [V-live, R-STOR-005].
-- A private Hugging Face repository is not read ([H-3113](#h-3113--a-private-model-of-hugging-face-is-not-read)).
+- A private Hugging Face repository is not read: the Hub challenges with a realm on another host, which R-OLL-011 refuses as Ollama does,
+  and the remote's key is an Ollama key, no account of the Hub. A remote of the format `huggingface` reads such a repository with a token
+  ([formats/huggingface.md](huggingface.md) R-HF-009).
 
 Acceptance criteria:
 
@@ -689,6 +691,13 @@ tags only a lookup lists …".
   | `name`, the page unreadable or without a tag and nothing kept, or another upstream | the manifest of `latest`, or of the filter where it is a tag (Q-OLL-30) | that tag where the upstream has it |
   | `name:tag` | the manifest of the tag | that tag |
 
+  No registry answers a tags list [V-live]. At Hugging Face's preset and at any other upstream the catalogue therefore shows the held tags
+  and `latest`, and finds another only when it is typed, also where the provider's site lists more.
+
+  The tags page of ollama.com is a website, not an API. When its markup stops linking the tags, a lookup lists none of it and says no
+  error: it goes on with the tags the last lookup kept (Q-OLL-76), or with `latest` where none are kept. A row whose words change loses the
+  fact they told, and its tag stays. The tests read recorded pages and do not notice a redesign.
+
   What the lookup says of a tag comes from the most exact place it read, and nothing is guessed
   ([Q-OLL-73](#q-oll-73--a-lookup-says-each-tags-size-and-formats-from-the-most-exact-place-it-read)):
 
@@ -699,16 +708,19 @@ tags only a lookup lists …".
   | Context window, inputs (`contextWindow`, `inputs`) | | as the page writes them | none |
 
   Tags of one manifest, by the 12 digits of the digest the page shows, share what is known of it, and so do a list's child and the tag
-  whose manifest it is. A held tag's facts come from the stored manifest and the rows of a list's stored children, without a request. The
-  tab Upstream shows them as the column **Size**, the badges **GGUF** and **MLX**, and the context window and inputs once for the model
-  where its tags agree ([remote-curation.md](../remote-curation.md#q-cur-305--a-versions-size-is-a-column-and-its-download-a-button-at-the-rows-end)
-  Q-CUR-305, [api-and-ui.md](../api-and-ui.md#q-ui-2427--a-models-formats-are-badges-of-its-tag-what-every-tag-shares-is-said-once)
-  Q-UI-2427). A model whose manifest names no layer has no size, and is flagged
-  `cloud` where its config, read from the registry and checked against its digest, names a `remote_host` (Q-OLL-66); a cloud tag's row
-  offers no download into the cache, its Cache column says **Not stored** alone ([remote-curation.md](../remote-curation.md) R-CUR-024,
-  Q-OLL-68). Hugging Face's
-  preset answers `latest` with its default quantisation, so a repository's name without a tag is found [V-live 2026-12-18:
-  `hf.co/bartowski/Llama-3.2-1B-Instruct-GGUF`, asked in lower case, answered after a redirect on the same host].
+  whose manifest it is. A listed tag the lookup did not read, one beyond `latest` and the four reads of Q-OLL-74, shows the page's rounded
+  size and no format unless the row carries the mark MLX. Where such a tag is a list, a download stores every child, and the "about" of its
+  preview (R-CUR-010) counts one client's pull; a tag that is typed or filtered is read. A held tag's facts come from the stored manifest
+  and the rows of a list's stored children, without a request. The tab Upstream shows them as the column **Size**, the badges **GGUF** and
+  **MLX**, and the context window and inputs once for the model where its tags agree
+  ([remote-curation.md](../remote-curation.md#q-cur-305--a-versions-size-is-a-column-and-its-download-a-button-at-the-rows-end) Q-CUR-305,
+  [api-and-ui.md](../api-and-ui.md#q-ui-2427--a-models-formats-are-badges-of-its-tag-what-every-tag-shares-is-said-once) Q-UI-2427). A model
+  whose manifest names no layer has no size, and is flagged `cloud` where its config, read from the registry and checked against its digest,
+  names a `remote_host` (Q-OLL-66), so a cloud model whose tag is not named `cloud` or `*-cloud` is flagged only once its manifest is read;
+  a cloud tag's row offers no download into the cache, its Cache column says **Not stored** alone
+  ([remote-curation.md](../remote-curation.md) R-CUR-024, Q-OLL-68). Hugging Face's preset answers `latest` with its default quantisation,
+  so a repository's name without a tag is found [V-live 2026-12-18: `hf.co/bartowski/Llama-3.2-1B-Instruct-GGUF`, asked in lower case,
+  answered after a redirect on the same host].
 - **A tag whose manifest the reader refuses** (R-OLL-004) is there, and the lookup says what is wrong with it: a lookup of that tag, or
   of a name of which nothing else is known, answers 502 `upstream_failed` with the reader's reason; in a list the tag's row carries the
   reason (`refused` of the API) and offers no download; a download of it fails with the reason
@@ -733,10 +745,12 @@ whose GGUF of 2 KiB is above the worker's ClamAV limit of 1 KiB and decided by `
 shows with the screens (OL-5).
 
 - **Malware** ([malware-scanning.md](../malware-scanning.md) R-MAL-045): every blob, a config, a layer, a list's child, has its verdict;
-  `GET` and `HEAD` of a blob and of a manifest by digest are gated, a manifest by tag is not. A GGUF layer (`model`, `projector`,
-  `adapter`, `draft`) is read by the model check (R-MAL-044: the GGUF header, every key and tensor info, the code of its chat template), so a GGUF above ClamAV's limits
-  that the check reads whole is `clean` by `malware-model-check`; the text layers (`template`, `system`, `license`, `params`,
-  `messages`) and the config go to ClamAV. A `tensor` layer is checked as R-MAL-044 reads its content.
+  `GET` and `HEAD` of a blob and of a manifest by digest are gated, a manifest by tag is not. Ollama asks for a blob with `HEAD` first,
+  whose answer has no body: a pull the gate refuses or holds ends with the status alone (`403`, `503`), and the screens show the reason. A
+  GGUF layer (`model`, `projector`, `adapter`, `draft`) is read by the model check (R-MAL-044: the GGUF header, every key and tensor info,
+  the code of its chat template), so a GGUF above ClamAV's limits that the check reads whole is `clean` by `malware-model-check`; the text
+  layers (`template`, `system`, `license`, `params`, `messages`) and the config go to ClamAV. A `tensor` layer is checked as R-MAL-044 reads
+  its content.
 - **Vulnerabilities.** A model is never sent to the image scanner: the scanner takes manifests of repositories of the format `oci`
   (R-VULN-033), and an Ollama repository is not one. Every Ollama version is `not_covered`.
 
@@ -830,9 +844,10 @@ ollama push ollama.quader.example.com/team/llama3.2:3b
 - **A private network.** When the bound host resolves to an address that is not public, the screen says that Ollama refuses to read
   a model's file from it unless a proxy applies, and shows how the server gets `HTTPS_PROXY` (and that the host must not be in
   `NO_PROXY`): `systemctl edit ollama.service` with `Environment="HTTPS_PROXY=http://proxy.example.com:3128"` (Linux),
-  `launchctl setenv HTTPS_PROXY …` and a restart of the app (macOS), the user's environment (Windows), `-e HTTPS_PROXY=…` (container)
-  ([H-3110](#h-3110--a-quader-at-a-private-address-needs-a-proxy-for-ollama-pull)). Whether the host is private is the screen's
-  question to the server, which resolves it.
+  `launchctl setenv HTTPS_PROXY …` and a restart of the app (macOS), the user's environment (Windows), `-e HTTPS_PROXY=…` (container).
+  Quader cannot answer differently, because every answer it could give names its own host. Without a proxy such a Quader serves a GGUF only
+  to a pull with `--insecure`, which speaks `http://`; an Ollama older than its change of 2026-10-16 (#19065) has no exemption for a proxy
+  [V-code]. Whether the host is private is the screen's question to the server, which resolves it.
 - **No bound host.** The screen says that Ollama reaches a repository only through a host bound to it, names the `host_roots` value an
   administrator adds, and shows no command.
 - **Cache fill on the host's endpoint.** A further endpoint has `cache_fill: false` by default (endpoints.md R-EP-019), so a remote, or
@@ -1167,7 +1182,7 @@ Status: **Decided by the development agent** on 2026-12-11 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) The held tags, and a tag the person types, looked up with one manifest request (chosen) | No upstream lists tags [V-live]; one request per question | A person must know a tag ([H-3114](#h-3114--an-upstreams-tags-are-listed-only-at-the-preset-ollama)) |
+| (a) The held tags, and a tag the person types, looked up with one manifest request (chosen) | No upstream lists tags [V-live]; one request per question | A person must know a tag (R-OLL-016) |
 | (b) Read the tags from ollama.com's web pages | A list | A page is no API: it changes without notice, and it exists for one upstream |
 
 **Choice:** (a). **Applied in the spec:** R-OLL-016. *Revised on 2026-12-18 for the preset `ollama`* by
@@ -1189,7 +1204,7 @@ Status: **Decided by the development agent** on 2026-12-11 — selected from the
 
 Status: **Decided by the development agent** on 2026-12-11 — selected from the options below; it stands until the owner objects.
 
-Context: the cluster's Quader resolves to a private address, so Ollama reads a GGUF from it only through a proxy (H-3110).
+Context: the cluster's Quader resolves to a private address, so Ollama reads a GGUF from it only through a proxy (R-OLL-019).
 
 | Option | Cost [I] | For | Against |
 |---|---|---|---|
@@ -1285,7 +1300,7 @@ objects. *Revised on 2026-12-18 (package OLL-LOOKUP):* at the preset `ollama` th
 for its size; this choice holds for every other upstream and where the page lists nothing.
 
 Context: R-OLL-016 looks a typed tag up with one manifest request. A person who types only a model's name, of a model the remote never
-fetched, would find nothing: no upstream lists tags (H-3114).
+fetched, would find nothing: no upstream lists tags (R-OLL-016).
 
 | Option | For | Against |
 |---|---|---|
@@ -1350,7 +1365,7 @@ Status: **Decided by the development agent** on 2026-12-12, building OL-4; revis
 option (b), left a model without `latest` unseen — selected from the options below; it stands until the owner objects.
 
 Context: the shadowing check of R-REPO-048 probes a remote member for the name's package document, `<name>/_tags`. No upstream answers a
-tags list (H-3114). The first push of a name claims it (R-REPO-023), so the question is the name's, not the tag's: once claimed, the
+tags list (R-OLL-016). The first push of a name claims it (R-REPO-023), so the question is the name's, not the tag's: once claimed, the
 virtual repository asks no remote for any tag of it.
 
 | Option | For | Against |
@@ -1510,7 +1525,7 @@ flowchart LR
 
 | Option | For | Against |
 |---|---|---|
-| (a) Read the model's tags page on ollama.com, its links of the model's own name only; where it cannot be read, ask for `latest` (chosen) | A name finds every tag a person sees on ollama.com, with one request; a page that changes lists nothing and the lookup is what it was | A website, not an API: a new markup empties the list without an error ([H-4258](#h-4258--the-tags-ollamacom-lists-are-read-from-a-web-page)) |
+| (a) Read the model's tags page on ollama.com, its links of the model's own name only; where it cannot be read, ask for `latest` (chosen) | A name finds every tag a person sees on ollama.com, with one request; a page that changes lists nothing and the lookup is what it was | A website, not an API: a new markup empties the list without an error (R-OLL-016) |
 | (b) Probe a list of usual tags (`latest`, `cloud`, sizes) | Asks only the registry | Guesses; a request per guess; misses every other tag |
 | (c) Keep Q-OLL-30 | Nothing to build | A model without `latest` is not found by its name, the owner's case |
 
@@ -1520,7 +1535,7 @@ without a credential and follow a redirect only on its own host, and a client's 
 nothing more for a client than before. The capabilities name it in `hosts`. Since the owner's decision of 2026-12-20 the page is read at
 a person's lookup alone ([Q-OLL-75](#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else)).
 
-**Choice:** (a). **Applied in the spec:** R-OLL-016, the row Upstream presets of R-OLL-001, H-3114. **Revised on 2026-12-20** (package
+**Choice:** (a). **Applied in the spec:** R-OLL-016, the row Upstream presets of R-OLL-001. **Revised on 2026-12-20** (package
 OLL-FACTS): of each row the size, the context window, the inputs, the cut digest and the mark MLX are read too
 ([Q-OLL-73](#q-oll-73--a-lookup-says-each-tags-size-and-formats-from-the-most-exact-place-it-read)).
 
@@ -1572,7 +1587,7 @@ The catalogue spends 30 upstream requests per person and minute (R-CUR-008); lla
 
 | Option | For | Against |
 |---|---|---|
-| (a) The manifest of `latest` where listed (of a listed filter tag instead), and of at most four tags that are either named as cloud models by the page (`cloud`, `*-cloud`) or held and no larger than a config (chosen) | Two to six requests a lookup; the tag `ollama pull <name>` takes keeps its size; glm-5.4's and gpt-oss's cloud tags are marked | A listed tag besides those has no size until it is typed or filtered; a cloud tag ollama.com names otherwise is marked only when read ([H-4258](#h-4258--the-tags-ollamacom-lists-are-read-from-a-web-page)) |
+| (a) The manifest of `latest` where listed (of a listed filter tag instead), and of at most four tags that are either named as cloud models by the page (`cloud`, `*-cloud`) or held and no larger than a config (chosen) | Two to six requests a lookup; the tag `ollama pull <name>` takes keeps its size; glm-5.4's and gpt-oss's cloud tags are marked | A listed tag besides those has no size until it is typed or filtered; a cloud tag ollama.com names otherwise is marked only when read (R-OLL-016) |
 | (b) Every listed tag's manifest | Every size | 63 requests for llama3.2: twice a person's budget a minute |
 | (c) No manifest beyond the page | One request | The default tag's size and every cloud mark lost |
 
@@ -1632,7 +1647,7 @@ flowchart LR
 | (d) Keep Q-OLL-51 | Nothing to build | The owner's case: a model without `latest` is claimed by the first push of another tag |
 
 **Choice:** (a). A page that cannot be read is undetermined, handled as an undetermined probe: a holder of `manage` decides, every other
-writer gets 503 `shadow_check_unavailable`. Another upstream lists no tags and reads nothing more (H-3114). **Applied in the spec:**
+writer gets 503 `shadow_check_unavailable`. Another upstream lists no tags and reads nothing more (R-OLL-016). **Applied in the spec:**
 R-OLL-015, Q-OLL-51, H-4397; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048.
 
 ### Q-OLL-70 · A tags page that links no tag of the name does not serve it
@@ -1642,14 +1657,14 @@ Status: **Decided by the development agent** on 2026-12-19 (package OLL-SHADOW) 
 nothing decides on one. The entry stays for the record.
 
 Context: ollama.com answers 404 for a model it does not have; a page of 200 that links no `/<name>:<tag>` is either a model without tags or
-a markup the reader no longer understands ([H-4258](#h-4258--the-tags-ollamacom-lists-are-read-from-a-web-page)).
+a markup the reader no longer understands (R-OLL-016).
 
 | Option | For | Against |
 |---|---|---|
-| (a) Not served (chosen) | The manifest probes ran already; a redesign of ollama.com does not turn every first push into 503 | After a redesign the check is as blind as before Q-OLL-69, without an error (H-4397, H-4258) |
+| (a) Not served (chosen) | The manifest probes ran already; a redesign of ollama.com does not turn every first push into 503 | After a redesign the check is as blind as before Q-OLL-69, without an error (H-4397, R-OLL-016) |
 | (b) Undetermined | Nothing passes unseen | A redesign makes every writer's first push of a new name beside the remote answer 503 until a release reads the new markup |
 
-**Choice:** (a). **Applied in the spec:** H-4397, H-4258.
+**Choice:** (a). **Applied in the spec:** H-4397, R-OLL-016.
 
 ### Q-OLL-71 · A model names up to 10,000 layers, and a download stores them all
 
@@ -1739,7 +1754,7 @@ stands until the owner objects. **Built:** `complete` of [facts.go](../../../int
 
 | Option | For | Against |
 |---|---|---|
-| (a) The bound of four stays; what it buys is ordered by what a person would miss most, and a filter leaves out the tags it hides (chosen) | No lookup sends more than one could before; `muse-glimmer-1.5` is told whole with three reads | A model of GGUF tags alone costs up to six requests instead of two, of the 30 a person has a minute; a tag after the fourth keeps the page's facts ([H-4394](#h-4394--a-listed-tag-the-lookup-did-not-read-may-hold-two-formats)) |
+| (a) The bound of four stays; what it buys is ordered by what a person would miss most, and a filter leaves out the tags it hides (chosen) | No lookup sends more than one could before; `muse-glimmer-1.5` is told whole with three reads | A model of GGUF tags alone costs up to six requests instead of two, of the 30 a person has a minute; a tag after the fourth keeps the page's facts (R-OLL-016) |
 | (b) The four for cloud tags alone | Two requests for most models | The list `latest`, the tag most people pull, has no exact size |
 | (c) Every unmarked tag | Every format | 63 requests for llama3.2 |
 
@@ -2049,42 +2064,12 @@ says. The restore of the earlier deletion is then refused with the missing file'
 real: the trash can switched off within its retention, and a name pushed again and deleted whole in that time. Read from a unit test on the
 memory host, not from a running installation.
 
-### H-3110 · A Quader at a private address needs a proxy for `ollama pull`
-
-Component: Ollama's GGUF download (R-OLL-007). Subject: every installation whose bound host resolves to an address that is not public.
-Live. Ollama checks the `Location` of a blob and every part against public addresses, and exempts the registry's own host only from the
-first requests [V-code]; it reads a GGUF from such a Quader only when its `HTTPS_PROXY` applies to the host or with `--insecure`, which
-makes the registry `http://`. A client older than the change of 2026-10-16 (#19065) has no proxy exemption [V-code, commit log]. Quader
-cannot answer differently: every answer it could give names its own host. The setup screen says so (R-OLL-019). What makes it real: an
-Ollama server without a proxy in the same network as a Quader that is not on public addresses.
-
 ### H-3111 · A tensor model's blob is read twice
 
 Component: Ollama's `transfer` download (R-OLL-007). Subject: a tensor model, a list's child, the config of a `requires` check. Live with
 the first such model. `resolve` drains a 200's body before it reads the blob again with a range; only a redirect to another host avoids it,
 and Quader redirects nowhere (Q-OLL-5). A GGUF's discovery likewise costs what the replica sent before Ollama closed the body. What makes
 it real: tensor models of several GB; each costs twice its size in egress and in the replica's reads.
-
-### H-3112 · Ollama prints only the status for a blob refused at its `HEAD`
-
-Component: the malware gate on a blob's `HEAD` (R-OLL-017). Subject: a user pulling a model with a blob the gate refuses or holds. Live
-under the gate. Ollama's first request for a blob is a `HEAD`, whose answer has no body, so the pull ends with `403:` or `503:` and no
-reason; the screens show it. What makes it real: an infected or pending layer.
-
-### H-3113 · A private model of Hugging Face is not read
-
-Component: the Hugging Face preset (R-OLL-014). Subject: a team whose GGUF repositories on the Hub are private. Live. The Hub challenges
-with a realm on another host, which Ollama refuses (#15661, open) and Quader's remote refuses by the same rule (R-OLL-011); the remote's
-key is an Ollama key, not a Hub account. What makes it real: private GGUF repositories; the Hugging Face format reads them with a token
-(formats/huggingface.md R-HF-009).
-
-### H-3114 · An upstream's tags are listed only at the preset `ollama`
-
-Component: the upstream catalogue (R-OLL-016). Subject: a person browsing a remote of Hugging Face's preset or of another registry. Live.
-No registry answers a tags list or `/v2/` [V-live]; ollama.com's tags page serves the preset `ollama`
-([Q-OLL-65](#q-oll-65--a-lookup-by-name-lists-the-tags-ollamacom-shows-of-the-model)), read at a person's lookup alone (Q-OLL-75). Elsewhere the catalogue shows the tags the
-remote holds and `latest`, and finds another only when it is typed; no mirror pass can walk a namespace at any upstream. What makes it
-real: a GGUF repository's quantisations on Hugging Face, which its site lists and the lookup does not.
 
 ### H-3199 · Every request to an upstream that challenges reads and opens the remote's key
 
@@ -2093,16 +2078,6 @@ Component: the signed token request (R-OLL-011, ADR-401). Subject: a remote whos
 token request before each request to an upstream whose challenge it remembers, and the format signs it then, so each such request reads the
 key's row and opens it once, although the token is asked for once and reused. What makes it real: an upstream that challenges every
 request, such as another Quader with private models; it costs a database read per upstream request, not a token request.
-
-### H-4258 · The tags ollama.com lists are read from a web page
-
-Component: the lookup at the preset `ollama` (R-OLL-016, Q-OLL-65, Q-OLL-67). Subject: a person looking up a model by its name. Live.
-The page is a website, not an API: a markup that stops linking `/<name>:<tag>` lists nothing, and the lookup falls back to `latest`
-without an error, so a model without `latest` is again found only by a typed tag. A row whose words change loses the fact they told
-(the size, the context window, the inputs, the mark MLX), and the tag stays. A cloud model whose tag ollama.com does not name `cloud` or `*-cloud` is marked only
-once its manifest is read (a typed tag, a held one, its version page). A run plans from what the last lookup kept (Q-OLL-76), so a change
-reaches it at the next lookup. What makes it real: a redesign of ollama.com; the unit tests run on pages recorded on 2026-12-18 and
-2026-12-20 and cannot see one.
 
 ### H-4393 · A model of thousands of layers can run into the endpoint's rate class
 
@@ -2116,10 +2091,3 @@ credential faster than 25 layers a second, or a pull right after a push by the s
 Measured on 2026-12-26 with tiny layers under Standard: a push of 1,531, its second run and a pull of them by another person finish; the
 pull right after the push by the same person got a `429` after 2,929 requests. `package_write` counts no blob upload
 ([Q-LIM-4170](../usage-and-limits.md#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload)).
-
-### H-4394 · A listed tag the lookup did not read may hold two formats
-
-Component: the lookup at the preset `ollama` (Q-OLL-74) and the preview of a download (R-CUR-010). Subject: a person who reads the list of
-a model with more than five tags, or previews a download of every version. Live. Such a tag has the page's rounded size, which is one
-client's pull, and no format, as ollama.com's page does not say that a tag is a list. Where it is one, the download stores both models and
-the preview's "about" counts one. What makes it real: a model with several lists among its tags. A tag typed or filtered is read.

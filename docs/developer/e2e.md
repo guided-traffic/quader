@@ -4951,7 +4951,7 @@ redirect to on `ollamastub-r2.<ns>.svc`, both on 443 with one certificate of the
 `ollamastub-proxy.<ns>.svc:3128`.
 
 Ollama reads a blob only from a public address unless its `HTTPS_PROXY` applies to the host
-([H-3110](../spec/formats/ollama.md#h-3110--a-quader-at-a-private-address-needs-a-proxy-for-ollama-pull)), and the cluster's Quader is
+([formats/ollama.md](../spec/formats/ollama.md) R-OLL-019), and the cluster's Quader is
 private. The pod's server therefore runs with `HTTPS_PROXY` at the stub's proxy, which opens every tunnel at the in-cluster edge
 (`-proxy-to`) whatever host the `CONNECT` names; the edge reads the bound host from the client's SNI. No name of `*.quader.localhost`
 resolves in the cluster and none needs to. The proxy counts each tunnel with its target, so a step proves which bound host the client

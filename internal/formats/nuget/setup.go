@@ -161,7 +161,7 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 // credential, names it too); a push carries the token as the API key. Both are parameters of a cmdlet,
 // in the PowerShell process, never a program's argument. PowerShellGet's forms (Register-PSRepository, Install-Module,
 // Install-Script, Publish-Module) are written only for a repository readable without a credential, which is the only kind it
-// can read (H-4196), in every credential mode: for any other the template renders nothing and the API leaves the snippet out.
+// can read (R-NUGET-050), in every credential mode: for any other the template renders nothing and the API leaves the snippet out.
 //
 // The Chocolatey CLI keeps the source's credential itself after `choco source add`; its password and its API key are arguments
 // of the program, which the page says beside them, as for dotnet and nuget.exe.

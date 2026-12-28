@@ -1553,7 +1553,7 @@ export async function answerPub(p: Page): Promise<void> {
 
 /**
  * A pub remote of pub.dev (the seed's, answered in the browser as the server answers): the field with pub.dev's search and its hint; a
- * search for http with its hits, the package of that exact name first and the sentence of a list cut at ten names (H-4330, Q-UI-2429); a dart pub add line pasted,
+ * search for http with its hits, the package of that exact name first and the sentence of a list cut at ten names (R-PUB-017, Q-UI-2429); a dart pub add line pasted,
  * read as http, its versions as pub writes them, a retracted one marked, each covered by the advisories of OSV's ecosystem Pub and none
  * blocked; and a package pub.dev does not have.
  */

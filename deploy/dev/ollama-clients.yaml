@@ -2,7 +2,7 @@
 # the pinned release, the process that pulls and pushes, trusting the dev CA through SSL_CERT_FILE. It reaches the bound hosts of the set's
 # repositories (ollama-remote, ollama-local and ollama-virtual .quader.localhost, values-dev.yaml) only through the CONNECT proxy of the
 # test upstream that HTTPS_PROXY names, which dials the in-cluster edge: those names resolve nowhere in the cluster, and the proxy is what
-# lets Ollama read a blob from a host at a private address (H-3110). Its key, ~/.ollama/id_ed25519, is made at the server's first start;
+# lets Ollama read a blob from a host at a private address (R-OLL-019). Its key, ~/.ollama/id_ed25519, is made at the server's first start;
 # the tests register its public half as an Ollama key of alice.
 #
 # The pod runs without privileges in a namespace of its own (deploy/dev/e2e.sh starts and deletes the format's client pods by their

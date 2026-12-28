@@ -1288,7 +1288,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
    (R-GENERIC-013, Q-GENERIC-50). RS-21: Terraform's discovery and an Ollama pull work through a Bastion on a bound host (R-BAS-057,
    R-AUTH-050, interface version 26; H-3000 and H-3118 closed); RS-22: an anonymous `/v2/_catalog` at a Bastion is answered from the
    public catalogue, never forwarded (R-BAS-099, Q-BAS-563 to Q-BAS-565, ADR-524). What they left: Yarn 4 sends no credentials for a
-   tarball URL, so a private generic remote fails with Yarn (H-3603); a mistyped key of `externalDependencies` is skipped silently
+   tarball URL, so a private generic remote fails with Yarn (R-NPM-034); a mistyped key of `externalDependencies` is skipped silently
    (Q-NPM-112); H-3600 (a redirected file has no digest until stored);
    §2's two items of FC-41.
    FC-23, RS-26, FC-11 and RS-4 landed the same day. FC-23: a Bastion's list of a Hugging Face model's commits names each by its
@@ -2411,7 +2411,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     revalidation (Q-BAS-578); a sentence of the rule since GAP-83.
     H-3678: a fresh replica before a main installation of another release knows its own release's formats until the handshake.
   - H-4397, which holds H-3226's rest: a model without `latest` the remote never fetched is seen by the pushed tag only (no upstream lists tags,
-    H-3114); accepted.
+    R-OLL-016); accepted.
   - SW-13: the runner pod of `npm-ha` reached its 28 GiB in the Valkey outage of 12-14 (k6's virtual users suspected; the next
     nightly's `pod-memory.csv` shows it).
 

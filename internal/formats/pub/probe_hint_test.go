@@ -32,7 +32,7 @@ func reaches(hosts ...string) func(*url.URL) bool {
 }
 
 // TestR_PUB_017_TheHintNamesAHostedURLAndTheArchiveHost: a site's page gives the hint that a hosted URL is what PUB_HOSTED_URL takes, a
-// 404 of meta's listing that the upstream holds no meta (H-4320), an answer that is no listing of meta with a version and its archive's
+// 404 of meta's listing that the upstream holds no meta, an answer that is no listing of meta with a version and its archive's
 // address that it is none, and a listing whose archives are on a host the repository may not reach that the host is to be added; pub.dev's
 // listing cut at 64 KiB, one whose archive host is an extra host, a refusal and a server's failure give none (R-PUB-017, Q-PUB-22). Unit,
 // microseconds; bodies of a few hundred bytes, the cut listing 4 KiB.

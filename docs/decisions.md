@@ -4251,7 +4251,7 @@ client's rule into the data of every format.
 `ContractVersion` stays 21.
 
 **Context.** Ollama reads a model's files from a host that resolves to an address that is not public only through a proxy of its server
-([H-3110](spec/formats/ollama.md#h-3110--a-quader-at-a-private-address-needs-a-proxy-for-ollama-pull)). The setup and the guide must say so
+([formats/ollama.md](spec/formats/ollama.md) R-OLL-019). The setup and the guide must say so
 for such a host and only for it; a template cannot resolve a name.
 
 **Decision.**
@@ -8505,7 +8505,7 @@ sequenceDiagram
 
 **Consequences.** A promotion out of a remote resolves from `.metadata` and is yanked as on pypi.org; the remote also serves the fetched
 `.metadata` later without its upstream. A copy may take up to 30 s longer while the upstream is slow; while it does not answer, a release
-whose page is within its period is copied without the `.metadata` the remote lacks (H-3770), and one whose page is past it is refused.
+whose page is within its period is copied without the `.metadata` the remote lacks (R-PYPI-012), and one whose page is past it is refused.
 Another format whose copy needs what only its upstream says may take the same road.
 
 **Alternatives considered.** Recording the upstream's yank on the remote's version rows at each page fill: a write per fill, and a
@@ -8514,7 +8514,7 @@ blob written by the copy. Storing the wheel's `METADATA` as the `.metadata` at t
 does not have, and bytes that are Quader's, not the upstream's. A method of the format contract for the copy's upstream: one format needs
 it, and the data port already carries a background upstream for other formats.
 
-**Spec:** [formats/pypi.md](spec/formats/pypi.md) R-PYPI-012, Q-PYPI-61, Q-PYPI-62, Q-PYPI-64, H-3543, H-3544, H-3770;
+**Spec:** [formats/pypi.md](spec/formats/pypi.md) R-PYPI-012, Q-PYPI-61, Q-PYPI-62, Q-PYPI-64, H-3543, H-3544;
 [storage.md](spec/storage.md) R-STOR-119.
 
 ### ADR-595 · A PyPI remote records its upstream's yank on its version rows at each fill
@@ -12456,8 +12456,8 @@ commit transaction and on its connection. The locks of a push are not in one ord
 the package row (the hook), then the companion manifest item and the items the manifest names. A removal takes the package row first and
 must read the references again once it has it; it inverts the order against a push of the same tag, and a tag push inverts it against a
 digest push of the same new manifest. The database breaks the cycle (40P01) and the transaction runner retries the loser; this is
-a constraint on the deletion work package (the tag delete, the sweep) and recorded as
-[H-608](spec/formats/oci.md#h-608--pushes-and-removals-take-their-locks-in-different-orders-and-rely-on-the-retry).
+a constraint on the deletion work package (the tag delete, the sweep) and stated in
+[R-OCI-018](spec/formats/oci.md#r-oci-018--deletion).
 
 **Alternatives considered.** A check before the commit only (a removal in the gap leaves a manifest over a missing blob); a check in
 the hook only (the body is spooled and written before the client hears of a missing layer); the standard decoder for the manifest
@@ -15078,7 +15078,7 @@ An addition: `ContractVersion` stays where it stands.
 **Context.** A version page asks for its command with the credential mode none (R-API-030), and the API then clears
 `SetupData.RequiresAuth`, so a template cannot tell a repository that asks for a credential from one that does not. PSResourceGet keeps
 no credential with its registration and needs `-Credential $cred` on every read of such a repository; PowerShellGet reads none of them
-(H-4196). Rendered for the page, the PowerShell forms of a private repository lost `-Credential $cred`, which ends in a 401, and offered
+(R-NUGET-050). Rendered for the page, the PowerShell forms of a private repository lost `-Credential $cred`, which ends in a 401, and offered
 `Install-Module`, which finds nothing.
 
 **Decision.**
@@ -15202,7 +15202,7 @@ upstream. A model whose config names a `remote_host` is a cloud model: flagged `
 without a size. A pull of one passes as any model's.
 
 **Consequences.** A name finds what ollama.com shows; a listed tag has a size only once its manifest is read. The format depends on a
-web page's markup: a redesign empties the list without an error (formats/ollama.md H-4258). The catalogue's flags gain `cloud`; no
+web page's markup: a redesign empties the list without an error (formats/ollama.md R-OLL-016). The catalogue's flags gain `cloud`; no
 migration, no field of the API.
 
 **Alternatives considered.** Probing a list of usual tags (guesses, a request each); every listed tag's manifest (63 requests for
@@ -15210,7 +15210,7 @@ llama3.2, twice a person's budget a minute); ollama.com as an `extraHosts` entry
 tag's name (ollama.com's habit, not a fact).
 
 **Spec:** [spec/formats/ollama.md](spec/formats/ollama.md) R-OLL-001, R-OLL-012, R-OLL-016, R-OLL-018, Q-OLL-13, Q-OLL-30, Q-OLL-65 to
-Q-OLL-68, H-3114, H-4258; [spec/api-and-ui.md](spec/api-and-ui.md) Q-UI-2387, Q-UI-2388; [spec/remote-curation.md](spec/remote-curation.md)
+Q-OLL-68; [spec/api-and-ui.md](spec/api-and-ui.md) Q-UI-2387, Q-UI-2388; [spec/remote-curation.md](spec/remote-curation.md)
 R-CUR-007.
 
 ### ADR-751 · A format's catalogue reads the text of a lookup, and says when it answers from the indexes it read
@@ -22615,7 +22615,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-213](spec/formats/oci.md#q-oci-213--a-test-name-carries-the-id-of-a-requirement-when-it-proves-a-whole-acceptance-criterion-of-it) | A test name carries the ID of a requirement when it proves a whole acceptance criterion of it | Decided by the development agent | (a) A name carries an ID when the test proves at least one whole criterion (one bullet of "Acceptance criteria") of that requirement; mechanism tests name the ID in a comment with the reason | [ADR-189](#adr-189--the-oci-conformance-suite-and-the-protocol-criteria-run-against-replicas-of-the-whole-application) |
 | [Q-OCI-214](spec/formats/oci.md#q-oci-214--the-protocol-criteria-run-in-testintegrationoci-against-replicas-of-the-whole-application) | The protocol criteria run in `test/integration/oci` against replicas of the whole application | Decided by the development agent | (a) The protocol criteria go into `oci`, as subtests of one installation with three replicas, a plain HTTP client and a request pinned to a replica; `ocilocal`, `ociremote`, `ocivirtual` and `registry` keep theirs; the `/api/oci/` fixture stays for the tests that stage a lock or a guard | [ADR-189](#adr-189--the-oci-conformance-suite-and-the-protocol-criteria-run-against-replicas-of-the-whole-application) |
 | [Q-OCI-215](spec/formats/oci.md#q-oci-215--the-tags-of-a-remote-are-listed-from-its-cache-entries-by-a-database-view-not-from-version-rows) | The tags of a remote are listed from its cache entries by a database view, not from version rows | Decided by the development agent | (c) A database view over the cache entries that presents a remote's tags as version rows, read by the same statements | — |
-| [Q-OCI-216](spec/formats/oci.md#q-oci-216--a-listed-tag-of-a-remote-shows-the-document-the-cache-holds-its-time-is-the-fetch-its-downloads-are-0) | A listed tag of a remote shows the document the cache holds; its time is the fetch, its downloads are 0 | Decided by the development agent | (a) The entry as stored: digest of the document, `fetched_at` as the time, an expired entry listed, a gone-marked or evicted entry not | — |
+| [Q-OCI-216](spec/formats/oci.md#q-oci-216--a-listed-tag-of-a-remote-shows-the-document-the-cache-holds-its-time-is-the-fetch-its-downloads-are-0) | A listed tag of a remote shows the document the cache holds; its time is the fetch, its downloads are 0 | Decided by the development agent | (a) The entry as stored: digest of the document, `fetched_at` as the time, an expired entry listed, an evicted entry not | — |
 | [Q-OCI-220](spec/formats/oci.md#q-oci-220--the-refusal-of-a-registry-token-names-the-scope-and-tells-a-token-without-administrator-rights-why-an-administrator-is-refused) | The refusal of a registry token names the scope, and tells a token without administrator rights why an administrator is refused | Decided by the development agent | (a), for a refusal of a registry token on a route that needs a scope (the 401 `insufficient_scope` of the enforcement point). | — |
 | [Q-OCI-221](spec/formats/oci.md#q-oci-221--the-size-of-an-image-index-is-the-sum-of-the-platforms-the-repository-holds-partial-while-some-are-missing-not-known-while-none-is) | The size of an image index is the sum of the platforms the repository holds, partial while some are missing, not known while none is | Decided by the development agent | (a) The sum over the platforms held, read when the size is read; partial (marked) while some are missing, not known while none is; attestations left out of the count | [ADR-205](#adr-205--the-format-contract-declares-what-a-fetch-of-a-version-is-and-a-size-may-be-partial-or-not-known-the-contract-is-at-version-5) |
 | [Q-OCI-222](spec/formats/oci.md#q-oci-222--a-pull-of-a-tag-is-the-download-of-its-manifest-by-the-tag-or-by-its-digest-and-a-remote-lists-a-tag-once-one-was-counted) | A pull of a tag is the download of its manifest by the tag or by its digest, and a remote lists a tag once one was counted | Decided by the development agent | (a) The fetch of a tag is a `GET` of its manifest by the tag or by its digest (`FetchDocument`): the tag item and the manifest item under the digest, which a remote's `GET` by tag counts through `ItemStore.RecordDownload`; a remote lists a tag once its manifest item has a download, or the repository is in mirror mode | [ADR-205](#adr-205--the-format-contract-declares-what-a-fetch-of-a-version-is-and-a-size-may-be-partial-or-not-known-the-contract-is-at-version-5) |

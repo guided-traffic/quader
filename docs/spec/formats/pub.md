@@ -326,8 +326,11 @@ The format's `WriteError` renders every refusal in the form the client prints (Q
   prints of either [V-run]; the sentence is one line of ASCII, `"` and `\` escaped. `401` is answered only to a request without a
   credential or with one Quader refuses, since the client deletes the token on a `401` [V-doc]; a valid token without the permission is
   `403` where the repository shows its existence, and `404` where it hides it, as every format answers (R-AUTHZ-016, the default of
-  `authz.hide_existence`). A `403` of the dispatcher's check of a route's action names `deploy` at the three requests of a publish. The sentence of a `401` names `dart pub token add <repo>` and the token page of the person's settings (`ui/user-settings/tokens`);
-  of a `403` the missing permission and the repository.
+  `authz.hide_existence`). A `403` of the dispatcher's check of a route's action names `deploy` at the three requests of a publish.
+  Before the sentence of a `403` the client prints its own advice to change the credentials [V-run], also where the refusal is not about the
+  token, as the malware gate's and a Bastion's `read_only`; no status but these two lets it print a reason on a read. The sentence of a
+  `401` names `dart pub token add <repo>` and the token page of the person's settings (`ui/user-settings/tokens`); of a `403` the missing
+  permission and the repository.
 - **The upload's `POST`** answers a refusal with `<?xml version="1.0" encoding="UTF-8"?><Error><Code><code></Code><Message><sentence></Message></Error>`,
   `application/xml`, the only body the client prints there [V-doc, V-run]; `<` and `&` do not occur in a sentence. A `401` or `403` of the
   upload takes the challenge as above, which the client reads before the body [V-doc].
@@ -453,8 +456,9 @@ recorded form, unit `TestR_PUB_009_AVersionIsRecordedInItsCanonicalForm`).
 3. **`GET api/packages/versions/finalize/<name>/<version>`** answers `200 {"success": {"message": "<name> <version> is published in
    <p>/<r>."}}` when the version is there and the caller may read it, else `404` with the JSON body, which the client prints [V-run].
 
-- The version is published at the upload: a client stopped before the finalize leaves it published (H-4323), which the repository
-  specification allows [V-doc]. The upload's retry by the client sends the same bytes again, which R-PUB-010 answers as a success.
+- The version is published at the upload: a client stopped before the finalize leaves it published, though it printed no success, which the
+  repository specification allows [V-doc]. Publishing the same archive again succeeds and says so. The upload's retry by the client sends
+  the same bytes again, which R-PUB-010 answers as a success.
 - The malware gate and the signatures' receipt run on the committed archive as on every format's (R-MAL-013, R-SIG-044).
 
 Acceptance criteria:
@@ -683,11 +687,13 @@ what it stored.
   A `502` stores nothing. The last two begin with Quader's refusal, name the path and say which entry and rule, and the failed download is
   Quader's and not retried (Q-PUB-63, R-UI-299).
 - **A stored archive whose pubspec Quader does not read** has the minimal row of its listing's entry (Q-PUB-44): the name and version of
-  its path, the listing's pubspec, retraction and publish time, the stored SHA-256, no README, CHANGELOG, license or SDK constraint, and the
-  property `pub.unread` with the code of the pubspec's refusal (`pub_invalid_archive`, `pub_invalid_name`, `pub_invalid_version`). The
-  search's attributes, the dependencies and the screens read the listing's pubspec as they read an archive's (R-PUB-021). The row holds it
-  when the upstream drops the version (R-PUB-015); an archive whose version the stored listing no longer names when it is committed records
-  no row (H-4327). A later release reads the stored archive again and replaces the row by the archive's own when it takes the pubspec
+  its path, the listing's pubspec, which nothing checked against the archive's, its retraction and publish time, the stored SHA-256, no
+  README, CHANGELOG, license or SDK constraint, and the property `pub.unread` with the code of the pubspec's refusal (`pub_invalid_archive`,
+  `pub_invalid_name`, `pub_invalid_version`). The search's attributes, the dependencies and the screens read the listing's pubspec as they
+  read an archive's (R-PUB-021). The row holds it when the upstream drops the version (R-PUB-015); an archive whose version the stored
+  listing no longer names when it is committed records no row, so it is not held when the upstream drops it. While the upstream lists the
+  version it is served as every other, and it is not copied into a local repository (R-PUB-013). A later release reads the stored archive
+  again and replaces the row by the archive's own when it takes the pubspec
   ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)).
 
 Acceptance criteria:
@@ -719,12 +725,14 @@ in canonical form, Q-PUB-2380).
   listing as `application/json` [V-live 2026-12-20] and Quader's own pub repository with its listing (Q-PUB-3). The stage reads the probe's
   64 KiB from the start of the listing as far as they reach (Q-PUB-45): the listing of `meta` with at least one version and an absolute
   `archive_url`. Its facts: `latest`, the version of the listing's `latest`, else the highest it read; `versions`, their number, where the
-  answer came whole; `archiveHost`, the host of the first archive it read.
+  answer came whole; `archiveHost`, the host of the first archive it read. A listing longer than 64 KiB, pub.dev's among them (76,034 bytes
+  [V-live 2026-12-20]), gives no count, and an archive's host it names only further on is not checked: a version there is refused at its
+  first fill (`502 foreign_host_denied`, R-PUB-014). The newest version stands at the start, so its archive's host is checked.
 
   | Answer | Hint (the stage fails) |
   |---|---|
   | a web page with `2xx`, `404` or `410` | `pub_hosted_url_expected`: a hosted pub repository's URL is the one `PUB_HOSTED_URL` takes, such as `https://pub.dev/` |
-  | `404` or `410` that is no web page | `pub_probe_package_absent`: the upstream holds no package `meta` (H-4320) |
+  | `404` or `410` that is no web page | `pub_probe_package_absent`: the upstream holds no package `meta`; one that holds only its own packages (another Quader's local repository, a private pub server) fails the stage, and the remote still serves what it holds |
   | `2xx` that is no listing of `meta` with a version and an absolute `archive_url` | `pub_listing_unreadable` |
   | a listing whose archives are on a host the repository may not reach | `pub_archive_host_not_allowed`, naming the host to add to the extra hosts; or plain http from an https upstream, which no fetch follows (H-4326, [Q-ARCH-1384](../architecture.md#q-arch-1384--the-contract-gains-the-repositorys-host-rule-in-a-probes-answer-and-the-search-hint-pubsearch-as-additions)) |
   | a listing of `meta` on a host the repository reaches, a refusal, a `5xx` | none: the stages' own verdicts |
@@ -738,8 +746,8 @@ in canonical form, Q-PUB-2380).
   `api/search` with `404`, `405`, `406`, `410` or `501`, or with JSON that is no page of names, has no search for the engine's cache
   period, with the hint `noSearch`; another status is `502 upstream_error`. A page names more than ten names only through its `next`,
   which the search marks as cut and the tab says
-  ([Q-UI-2429](../api-and-ui.md#q-ui-2429--a-search-cut-by-an-upstream-that-counts-no-hits-says-how-far-it-reaches), H-4330). No levels:
-  pub names have none.
+  ([Q-UI-2429](../api-and-ui.md#q-ui-2429--a-search-cut-by-an-upstream-that-counts-no-hits-says-how-far-it-reaches)): a common word matches
+  far more packages, and the lookup by exact name finds any of them. No levels: pub names have none.
 - **The shadowing check** (R-REPO-048) asks the remote members' listings of the name: the format's `PackageDocumentPath`, no code of
   its own. It is dormant until pub's virtual class (PUB-9): the integration test writes the virtual repository as data.
 - **The mirror** (`MirrorLister`) offers `names` alone: the include patterns without a wildcard are the names (Q-PUB-24); each pass fills
@@ -1122,7 +1130,7 @@ api-and-ui.md (PUB-8, made); R-API-030's token variable, R-API-085's words and t
   upstream's own URL (R-PUB-002). An archive whose listing names no SHA-256 is stored as its upstream served it and carries
   `pub.unchecked`; it is fetched only from the address the listing names, on the upstream's origin or an `extraHosts` entry, and the
   connection test names a host outside them before a fill meets it (R-PUB-017). An archive whose pubspec Quader does not read carries
-  `pub.unread`, and its row holds only what the listing says of it (Q-PUB-44, H-4327).
+  `pub.unread`, and its row holds only what the listing says of it (Q-PUB-44, R-PUB-016).
 - **A version never changes** once published (R-PUB-010): every `pubspec.lock` `sha256` stays true, and a deleted version cannot come back
   with other bytes for 90 days.
 - **Credentials.** `401` is answered only to a missing or refused credential, since the client deletes a token on `401` (R-PUB-005). The
@@ -1247,7 +1255,7 @@ client prints a JSON error of the finalize and only an XML error of the upload [
 
 | Option | For | Against |
 |---|---|---|
-| (a) The upload spools, checks and commits in one request, refusals in the XML the client prints; the finalize names the version and confirms it; 100 MiB at most (chosen) | One request does what every other format's publish does, with the platform's ingestion as it is; no state between requests; the client prints every refusal | A client stopped before the finalize leaves the version published (H-4323) |
+| (a) The upload spools, checks and commits in one request, refusals in the XML the client prints; the finalize names the version and confirms it; 100 MiB at most (chosen) | One request does what every other format's publish does, with the platform's ingestion as it is; no state between requests; the client prints every refusal | A client stopped before the finalize leaves the version published (R-PUB-009) |
 | (b) The upload stages the archive in an upload session (R-STOR-011), the finalize checks and commits | The specification's intent; refusals as "Message from server" | A session bound to a package the request has not read yet; state across replicas; a retried finalize after a commit needs the outcome kept |
 | (c) The upload stages a pending version that the finalize makes visible | Nothing visible before the finalize | A state of a version no other format has, a sweep of pending versions, a pending archive in `/files/` |
 
@@ -1448,7 +1456,7 @@ token [V-live]. `meta` is a dependency of Flutter's SDK and of most packages; pu
 
 | Option | For | Against |
 |---|---|---|
-| (a) `api/packages/meta`, read as a listing, its archive's host checked (chosen) | Every mirror and proxy of pub.dev holds it; the test shows a real listing and the archive host a remote needs | An upstream of one's own packages only fails the stage (H-4320) |
+| (a) `api/packages/meta`, read as a listing, its archive's host checked (chosen) | Every mirror and proxy of pub.dev holds it; the test shows a real listing and the archive host a remote needs | An upstream of one's own packages only fails the stage (R-PUB-017) |
 | (b) `api/packages/versions/new` | Every server answers it | `401` without a token, which fails the test of an anonymous upstream |
 | (c) A package the administrator names in the test | Fits any upstream | A field in the test that no other format with package names has; a change of R-REPO-024 for one format |
 
@@ -1726,7 +1734,7 @@ pubspec past a bound, an entry the reader refuses. RubyGems stores such a `.gem`
 
 | Option | For | Against |
 |---|---|---|
-| (a) Stored as it came, without a version's row; a pubspec that names another package or version than the path stays `502` (chosen) | A version the upstream serves and every client installs is installable through Quader; the checksum held it | No row: the version is not held when the upstream drops it, and an unchecked one carries no mark (H-4327) |
+| (a) Stored as it came, without a version's row; a pubspec that names another package or version than the path stays `502` (chosen) | A version the upstream serves and every client installs is installable through Quader; the checksum held it | No row: the version is not held when the upstream drops it, and an unchecked one carries no mark |
 | (b) `502`, nothing stored | Everything a remote stores has a row | A version of a public package fails through Quader for a rule of Quader's publish |
 
 **Choice:** (a). **Applied in the spec:** R-PUB-016. Narrowed by Q-PUB-44 (PUB-7): such an archive gets its listing's row; and by
@@ -1770,14 +1778,14 @@ a version after the remote stored it, and may drop it later; a retracted version
 Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
 Built: PUB-7, `InspectFill` and `commitFill` of [fill.go](../../../internal/formats/pub/fill.go).
 
-Context: Q-PUB-41 stored such an archive without a row, so the remote did not hold its version when the upstream dropped it (H-4327). A
+Context: Q-PUB-41 stored such an archive without a row, so the remote did not hold its version when the upstream dropped it. A
 version's row needs a pubspec of 2 B to 1 MiB ([00319_pub.sql](../../../internal/meta/postgres/migrations/00319_pub.sql) [V]); the
 stored listing carries each version's pubspec, within the same bound (`maxPubspecBytes` of
 [rewrite.go](../../../internal/formats/pub/rewrite.go) [V]), and it is the pubspec dart pub reads in a resolution.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The row of the stored listing's entry, the item property `pub.unread` with the reader's code; no migration (chosen) | The version is held when dropped and listed on the screens; the mark stands where `pub.unchecked` stands; no schema change | The row's pubspec is the listing's, not checked against the archive's; no README, CHANGELOG, license or SDK constraint (H-4327) |
+| (a) The row of the stored listing's entry, the item property `pub.unread` with the reader's code; no migration (chosen) | The version is held when dropped and listed on the screens; the mark stands where `pub.unchecked` stands; no schema change | The row's pubspec is the listing's, not checked against the archive's; no README, CHANGELOG, license or SDK constraint (R-PUB-016) |
 | (b) A column `unread` of `pub_versions` | The row says it itself | A migration for a mark the item's properties already carry |
 | (c) Q-PUB-41 as it stands, no row | Nothing new | The version is lost to the remote when the upstream drops it |
 
@@ -1796,7 +1804,7 @@ with `name` and `latest` [V-live 2026-12-20].
 
 | Option | For | Against |
 |---|---|---|
-| (a) Read the cut listing from its start: `name`, `latest` and each version read whole; `versions` named only for a whole answer (chosen) | No change of the probe every format shares; the name, the newest version and its archive's host stand at the start | The count is missing for pub.dev; an archive named beyond 64 KiB is not checked (H-4331) |
+| (a) Read the cut listing from its start: `name`, `latest` and each version read whole; `versions` named only for a whole answer (chosen) | No change of the probe every format shares; the name, the newest version and its archive's host stand at the start | The count is missing for pub.dev; an archive named beyond 64 KiB is not checked (R-PUB-017) |
 | (b) A larger bound of the probe for pub | The whole listing | A change of the shared probe and the contract for one format; the listing grows with each release of `meta` |
 | (c) Another package with a short listing | Read whole | No other package is held by every mirror and proxy of pub.dev as `meta` is (Q-PUB-22) |
 
@@ -1829,7 +1837,7 @@ answers with its own lines and the sentence of the challenge [V-doc, V-run] (the
 
 | Option | For | Against |
 |---|---|---|
-| (a) `403` with the sentence in the challenge and the body, as the malware gate's refusal (chosen) | The person reads which quota is full; one request, no retries | The client prints its credential advice first (H-4324); a status other than every other format's |
+| (a) `403` with the sentence in the challenge and the body, as the malware gate's refusal (chosen) | The person reads which quota is full; one request, no retries | The client prints its credential advice first (R-PUB-005); a status other than every other format's |
 | (b) The platform's `507` | One status for every format | Seven uploads of the same archive in about 30 s before the client gives up |
 | (c) `413` | Not retried | Says the archive is too large, which is not the cause |
 
@@ -1882,7 +1890,7 @@ Context: R-PUB-019 named `403`. The decision point refuses a write to such a vir
 | Option | For | Against |
 |---|---|---|
 | (a) `405` with pub's sentence, as JSON at `versions/new` and as XML at the upload (chosen) | One rule for every format; the client prints the sentence as the server's message | — |
-| (b) `403` with the sentence in the challenge | The status the specification had | The client first advises another token (H-4324), which changes nothing here |
+| (b) `403` with the sentence in the challenge | The status the specification had | The client first advises another token (R-PUB-005), which changes nothing here |
 
 **Choice:** (a). **Applied in the spec:** R-PUB-019.
 
@@ -2308,33 +2316,12 @@ a newer advisory left the time as it was, though the answer had changed.
 
 ## What this does not cover
 
-### H-4320 · An upstream without the package `meta` fails the connection test
-
-Component: the connection test (R-PUB-017). Subject: a remote whose upstream holds only its own packages (another Quader's local, a
-private pub server). Live since PUB-7. The stage Format asks `api/packages/meta`, which such an upstream answers `404`; the hint says
-why, and the remote still serves what the upstream holds. What makes it real: a remote of a partner's private repository. A test that
-takes a package to try would need a change of R-REPO-024.
-
 ### H-4322 · `dart pub token add` keeps the token in a file of the user's configuration
 
 Component: the setup (R-PUB-025). Subject: a person or CI job that stores a token with `dart pub token add`. Live. The
 client writes it in plain text into `pub-tokens.json` of Dart's configuration directory [V-doc]; any process that reads the home directory
 has it. What makes it real: a shared machine or a CI image that keeps the home directory. The guide's CI form `--env-var` stores only the
 variable's name, and so do the snippets unless a token is pasted into them (Q-PUB-55).
-
-### H-4323 · A version is published before the client's finalize
-
-Component: publishing (R-PUB-009). Subject: a `dart pub publish` stopped between the upload and the finalize. Live. The
-upload commits; the client never prints the success, and the person may think the publish failed. What makes it real: a CI job cancelled
-in that second. A second `dart pub publish` of the same archive succeeds (R-PUB-010) and prints it.
-
-### H-4324 · The client prints its own credential advice before a refusal's reason
-
-Component: errors (R-PUB-005, R-PUB-023). Subject: every `403` the client receives, a malware refusal and a Bastion's read-only refusal
-included. Live. The client prints "Insufficient permissions to the resource at the … package repository. You can modify
-credentials using: dart pub token add …" before Quader's sentence [V-run]; for a refusal that is not about the token the first lines
-mislead. What makes it real: a malware block or a publish to a Bastion. Quader's sentence follows and says what happened; no status other
-than `401` and `403` lets the client print a reason on a read.
 
 ### H-4325 · Flutter's SDK downloads are not served by the format
 
@@ -2348,15 +2335,6 @@ Component: the remote (R-PUB-014). Subject: a remote of an upstream that names a
 CDN). Live since PUB-6. Such an archive is not fetched until the host is an `extraHosts` entry; the connection test's stage Format
 names the host (R-PUB-017). What makes it real: a private pub server that redirects archives to its bucket. pub.dev keeps its archives on
 its own origin [V-live].
-
-### H-4327 · A remote's archive Quader does not read has only its listing's row
-
-Component: the remote (R-PUB-016, Q-PUB-44). Subject: an archive read to its end whose `pubspec.yaml` alone Quader does not take, on any
-remote. Live since PUB-6, narrowed by PUB-7 and to the pubspec by Q-PUB-62. Its row's pubspec is the listing's, which nothing checked
-against the archive's, and it has no README, CHANGELOG, license or SDK constraint, so the version's page shows none. An archive whose
-version the stored listing stops naming between its fetch and its commit records no row and is not held when the upstream drops it. What
-makes it real: a package on pub.dev whose pubspec is larger than the reader's bound or uses YAML the reader refuses. While the upstream
-lists the version it is served as every other. It is not copied into a local repository (R-PUB-013).
 
 ### H-5026 · A remote does not serve an archive that is past a bound or a rule of Quader's
 
@@ -2383,21 +2361,6 @@ and the answer to the client names `0.0.1` (Q-PUB-61). The catalogue names such 
 `0.0.01`: the preview of a download and the verdicts of the tab **Upstream** do not count it as stored, and an exposure rule reaches it by
 a range or a pattern, not by its number. The delivery rules decide it in either spelling. What makes it real: a private pub server that
 lists a version as its pubspec writes it.
-
-### H-4330 · A search of pub.dev reaches its first ten names
-
-Component: the catalogue's search (R-PUB-017, Q-PUB-23). Subject: a person who curates a remote of pub.dev and searches a common word.
-Live since PUB-7. The search reads the first page of `api/search`, ten names on pub.dev [V-live 2026-12-20], and marks the list as cut
-where the page names a next one; a package the text names exactly is answered first wherever it ranks. What makes it real: a word
-such as `http` or `flutter`, which hundreds of packages match. The lookup by exact name finds any package.
-
-### H-4331 · The connection test reads the first 64 KiB of the listing of `meta`
-
-Component: the stage Format (R-PUB-017, Q-PUB-45). Subject: an upstream whose listing of `meta` is longer than 64 KiB, pub.dev's
-included (76,034 bytes [V-live 2026-12-20]). Live since PUB-7. The stage names no count of versions for it, and checks the host of the
-archives the first 64 KiB name; an archive named further on, on a host the repository may not reach, passes the test and is refused at
-its first fill (`502 foreign_host_denied`, R-PUB-014). What makes it real: an upstream that keeps the archives of some versions on
-another host. The newest version stands at the start of the listing and its archive's host is checked.
 
 ### H-4382 · Two remote members with different archives of one version
 

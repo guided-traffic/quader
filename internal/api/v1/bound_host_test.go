@@ -9,7 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
-// TestR_OLL_019_WhetherABoundHostIsPrivate: the setup's question whether a bound host resolves to an address that is not public (H-3110),
+// TestR_OLL_019_WhetherABoundHostIsPrivate: the setup's question whether a bound host resolves to an address that is not public (R-OLL-019),
 // answered from the resolver's addresses, a literal address without one, and false for a host that does not resolve; and only a format
 // whose text names the field has its host resolved.
 func TestR_OLL_019_WhetherABoundHostIsPrivate(t *testing.T) {
