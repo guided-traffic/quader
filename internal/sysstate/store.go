@@ -20,7 +20,7 @@ import (
 )
 
 // The system_state keys of this package (R-OPS-024, R-OPS-025, R-UI-251; the theme's, R-UI-294, is KeyTheme, the
-// release check's, R-OPS-1080, are KeyReleaseCheck and KeyReleaseCheckResult).
+// release check's, R-OPS-1080, are KeyReleaseCheck and KeyReleaseCheckResult; the contact address's, R-REPO-11280, is KeyUpstreamContact).
 const (
 	KeyBanner      = "banner"
 	KeyMaintenance = "maintenance_mode"
@@ -164,6 +164,8 @@ type State struct {
 	Maintenance Maintenance
 	TimeFormat  TimeFormat
 	Theme       Theme
+	// UpstreamContact is the contact address for the public registries that ask for one, "" for none (R-REPO-11280).
+	UpstreamContact string
 }
 
 // Store reads and changes the banner and the maintenance mode.
@@ -300,6 +302,9 @@ func readState(ctx context.Context, qs *q.Queries) (State, error) {
 	}
 	if !ValidTimeFormat(st.TimeFormat.TimeFormat) {
 		st.TimeFormat = TimeFormat{TimeFormat: FactoryTimeFormat}
+	}
+	if st.UpstreamContact, err = readUpstreamContact(ctx, qs); err != nil {
+		return st, err
 	}
 	st.Theme.Theme, err = readTheme(ctx, qs)
 	return st, err

@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -61,6 +62,9 @@ type Options struct {
 	// Offline reports the global offline mode, the configuration's key or the runtime switch (R-REPO-031): offline.Switch.On. Nil
 	// reads proxy.global_offline alone.
 	Offline func() bool
+	// Contact is the installation's contact address in force, "" for none (R-REPO-11280): read at every request to a registry whose
+	// provider asks for one, so it must return at once. Nil sends none.
+	Contact func() string
 	// SecretsDir is config_as_code.secrets_dir.
 	SecretsDir string
 	// Accounts are the accounts of the project upstream the replica's configuration declares (R-REPO-077): a repository with an entry
@@ -506,6 +510,27 @@ func (c *Clients) secretOf(id int64, key string, rows []repository.StoredSecret,
 	return nil, errors.New("the repository has no stored value for " + field)
 }
 
+// contact answers the installation's contact address for the requests of a remote on the host of a preset whose provider asks every
+// client for one (R-REPO-11280), nil for any other remote. It goes to the registry alone, over https: to the upstream's origin and to the
+// catalogue hosts of the preset whose URL the remote has. An extraHosts entry, a redirect's target and every other host get none.
+func (c *Clients) contact(facts catalog.Facts, origin *url.URL, normalizedURL string) func(*url.URL) string {
+	if c.o.Contact == nil || !facts.PresetAsksContact(normalizedURL) {
+		return nil
+	}
+	var hosts []string
+	if p, ok := facts.PresetFor(normalizedURL); ok {
+		for _, h := range p.CatalogueHosts {
+			hosts = append(hosts, h.Pattern)
+		}
+	}
+	return func(u *url.URL) string {
+		if outbound.SameOrigin(origin, u) || (strings.EqualFold(u.Scheme, "https") && outbound.HostIn(hosts, u.Hostname())) {
+			return c.o.Contact()
+		}
+		return ""
+	}
+}
+
 // build applies the settings to an outbound client, with the redirect rule of the format's catalog entry ("" for none). user is the
 // username from a declared account's file, nil for the settings'.
 func (c *Clients) build(key, format string, s repository.RemoteSettings, sec, user *secretValue, custom []customHeader, src sources) (*Client, error) {
@@ -527,6 +552,7 @@ func (c *Clients) build(key, format string, s repository.RemoteSettings, sec, us
 		}
 	}
 	entry, _ := c.cat.Lookup(format)
+	contact := c.contact(entry.Facts, origin, s.URL)
 	opts := func(header time.Duration) []outbound.ClientOption {
 		o := []outbound.ClientOption{
 			outbound.WithConnectTimeout(time.Duration(s.ConnectTimeoutMs) * time.Millisecond),
@@ -534,6 +560,7 @@ func (c *Clients) build(key, format string, s repository.RemoteSettings, sec, us
 			outbound.WithMaxRedirects(c.o.Proxy.MaxRedirects),
 			outbound.WithLogAttrs(slog.String("repo", key)),
 			outbound.WithHopPolicy(policy),
+			outbound.WithContact(contact),
 		}
 		if entry.RedirectsHeldToHosts {
 			o = append(o, outbound.WithRedirectCheck(func(req *http.Request, _ []*http.Request) error {

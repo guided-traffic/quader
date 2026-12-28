@@ -20,6 +20,8 @@ func upstreamPresets() []catalog.UpstreamPreset {
 				{Pattern: "codeberg.org"},
 			},
 			CatalogueHosts: []catalog.PresetHost{{Pattern: "packagist.org"}},
+			// Packagist's API documentation asks every client for a User-Agent that includes mailto=<address> [V-doc].
+			AsksContact: true,
 		},
 		{
 			ID: "drupal", DisplayName: "Drupal", URL: "https://packages.drupal.org/8/",

@@ -17,6 +17,8 @@ export type TimeFormatSetting = Schema<'TimeFormatSetting'>;
 /** The running and the newest released version of Quader and the daily check (R-OPS-1080). */
 export type ReleaseCheck = Schema<'ReleaseCheck'>;
 export type ReleaseCheckInput = Schema<'ReleaseCheckInput'>;
+export type UpstreamContact = Schema<'UpstreamContact'>;
+export type UpstreamContactInput = Schema<'UpstreamContactInput'>;
 /** The installation's theme (R-UI-294) and whether the configuration declares it. */
 export type ThemeSetting = Schema<'ThemeSetting'>;
 export type ThemeSettingInput = Schema<'ThemeSettingInput'>;
@@ -64,6 +66,10 @@ export abstract class SystemApi {
   abstract releaseCheck(): Promise<ReleaseCheck>;
   /** `PUT /api/v1/system/release-check`: the daily check on or off, 409 `managed_by_config` while the configuration declares it. */
   abstract setReleaseCheck(input: ReleaseCheckInput): Promise<ReleaseCheck>;
+  /** `GET /api/v1/system/upstream-contact` (R-REPO-11280): the contact address, empty for none, and the registries that receive it. */
+  abstract upstreamContact(): Promise<UpstreamContact>;
+  /** `PUT /api/v1/system/upstream-contact`; an empty address clears it, 422 at `/address` for what is no plain e-mail address. */
+  abstract setUpstreamContact(input: UpstreamContactInput): Promise<UpstreamContact>;
 }
 
 @Injectable()
@@ -132,6 +138,14 @@ export class HttpSystemApi extends SystemApi {
 
   async setReleaseCheck(input: ReleaseCheckInput): Promise<ReleaseCheck> {
     return (await this.client.putJson<ReleaseCheck>('/api/v1/system/release-check', input)).body;
+  }
+
+  async upstreamContact(): Promise<UpstreamContact> {
+    return (await this.client.get('/api/v1/system/upstream-contact')).body;
+  }
+
+  async setUpstreamContact(input: UpstreamContactInput): Promise<UpstreamContact> {
+    return (await this.client.putJson<UpstreamContact>('/api/v1/system/upstream-contact', input)).body;
   }
 }
 

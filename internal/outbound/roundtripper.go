@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,6 +26,7 @@ type roundTripper struct {
 	attrs   []slog.Attr
 	base    http.RoundTripper
 	hop     HopPolicy
+	contact func(*url.URL) string // WithContact; nil names none
 	// bare is the pool whose handshakes never present the client certificate, and cert decides which requests use it; both nil for
 	// a client without a certificate to withhold (Q-REPO-594).
 	bare http.RoundTripper
@@ -71,7 +73,7 @@ func (rt *roundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 		base = rt.bare
 	}
 	if out.Header.Get("User-Agent") == "" {
-		out.Header.Set("User-Agent", rt.f.userAgent())
+		out.Header.Set("User-Agent", rt.userAgent(out.URL))
 	}
 	if own := rt.f.hop.Get(); own != "" && rt.purpose == PurposeRemote {
 		// The loop mark (R-REPO-025): the installation refuses this request if it comes back to it.
@@ -100,6 +102,18 @@ func (rt *roundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	resp.Body = &trackedBody{ReadCloser: resp.Body, rec: rec, status: resp.StatusCode}
 	return resp, nil
+}
+
+// userAgent is Quader's User-Agent for a request to u, with the contact address WithContact answers for it as an RFC 9110 comment.
+func (rt *roundTripper) userAgent(u *url.URL) string {
+	own := rt.f.userAgent()
+	if rt.contact == nil {
+		return own
+	}
+	if address := rt.contact(u); address != "" {
+		return own + " (mailto=" + address + ")"
+	}
+	return own
 }
 
 // headTooLarge marks the transport's refusal of an answer's head past [MaxResponseHeadBytes] with [ErrResponseHeadTooLarge]; any other

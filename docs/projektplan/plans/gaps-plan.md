@@ -656,7 +656,7 @@ Proofs of an alert and of Podman's mirror, and two measurements written down.
 
 A preset sends what its upstream asks (Packagist's contact, Anaconda's terms header).
 
-- **Closes:** [H-4225](../../spec/formats/composer.md#h-4225--the-project-upstreams-packagist-sends-packagist-no-contact), [H-4048](../../spec/formats/conda.md#h-4048--anacondas-acceptance-header-does-not-reach-anaconda-through-a-remote).
+- **Closes:** H-4225 (closed by GAP-79a with chain 60), [H-4048](../../spec/formats/conda.md#h-4048--anacondas-acceptance-header-does-not-reach-anaconda-through-a-remote).
 - **Change:** `upstream/packagist` sends a contact from an installation setting. A remote of `repo.anaconda.com` made from the preset whose terms were accepted (Q-CONDA-13) sends `Anaconda-ToS-Accept`.
 - **First step, answered on 2026-12-28:** Anaconda's channel does not refuse a request without the header today. A whole file and other channels were not asked.
 - **Decided by the deciding agent on 2026-12-28:** two parts. GAP-79a: one contact address of the installation, which an administrator sets under **Settings** › **General** and which is empty by default, goes with the requests to the own hosts of a registry whose preset says that it asks every client for one, today Packagist's, and to no other host. It closes H-4225. GAP-79b, Anaconda's header, is the owner's choice ([open.md](../open.md#4--waiting-for-the-owner)).

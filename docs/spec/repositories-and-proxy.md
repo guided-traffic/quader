@@ -2886,6 +2886,7 @@ in the OpenAPI document under the tag `upstream`, listed in [api-and-ui.md](api-
     "lastDownloadAt": "2026-11-25T09:58:40Z", "lastFailure": null
   },
   "accountRaisesLimit": true,
+  "asksContact": false,
   "listedBy": 3,
   "listedByProjects": 2,
   "listedByNames": ["ops/docker-all", "web/docker-all", "web/docker-build"],
@@ -2912,7 +2913,8 @@ in the OpenAPI document under the tag `upstream`, listed in [api-and-ui.md](api-
   ([operations-and-observability.md](operations-and-observability.md) R-OPS-051), on every answer but `listUpstreamRepositories`, `null`
   when none of them is the repository's. `accountRaisesLimit` is true while the preset whose address the repository has says that its
   vendor allows a caller with an account more requests (today Docker Hub and Hugging Face) and the repository sends no credential
-  ([api-and-ui.md](api-and-ui.md) Q-UI-1160); `listedBy` is the number of virtual repositories that reach it through their member lists,
+  ([api-and-ui.md](api-and-ui.md) Q-UI-1160); `asksContact` is true while the repository's address is on the host of a preset whose provider
+  asks every client for a contact address (R-REPO-11280); `listedBy` is the number of virtual repositories that reach it through their member lists,
   nested ones included, or name it in their pin rules (Q-REPO-590), and `listedByProjects` the number of their projects, on every item;
   `listedByNames` names them by qualified name in byte order, at most 100, and the first three on `listUpstreamRepositories` (the item above
   is that of `getUpstreamRepository`), and `listedBy` minus their number is the number of the others ([api-and-ui.md](api-and-ui.md)
@@ -3265,6 +3267,10 @@ Priority: **MVP** · Covers: RMT-004
   [Q-LIM-17251](usage-and-limits.md#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling)). It is no member of the remote's
   document: `GET …/limits/ceilings` shows it. Registration refuses a negative one and two presets of one host whose values differ. One preset
   carries one: Docker Hub, 380 upstream requests an hour.
+- **A preset's ask for a contact.** A preset whose provider's documentation asks every client for a contact address says so
+  (`UpstreamPreset.AsksContact`), and a remote on its host sends the installation's (R-REPO-11280). Registration refuses it on a URL that is
+  not `https`, and two presets of one host that differ in it. The item of the project `upstream` carries it for its address
+  (`asksContact`). One preset has it: Packagist.
 - **Mirror bound.** Every preset's URL is a well-known upstream for R-REPO-052 ([Q-REPO-323](#q-repo-323--every-preset-is-a-well-known-upstream-for-the-mirror-bound)).
 - **A preset's terms.** A preset whose provider attaches terms to its use carries them (`UpstreamPreset.Terms`: the URL of the provider's
   terms and the kind of note that says what they ask, worded and translated by the UI); `GET /api/v1/formats` serves them with the preset.
@@ -4838,6 +4844,7 @@ lower case ([Q-REPO-584](#q-repo-584--a-sensitive-headers-value-is-kept-under-th
 - A sensitive value is a secret field (R-REPO-033).
 - Custom headers are treated like credentials: they are not sent to other origins on redirects unless
   `forwardAuthOnRedirect` is on (R-REPO-039).
+- A custom `User-Agent` replaces Quader's own, and the installation's contact address in it (R-REPO-11280), at the hosts that receive it.
 
 Acceptance criteria:
 
@@ -5312,6 +5319,53 @@ Acceptance criteria:
   preset's pace, keeps an administrator's, none included, and the reset brings the product's back.
 - Unit (`internal/repository`): an omitted pace is the preset's and `null` is none, in a document
   (`TestR_REPO_3270_AnOmittedPaceIsThePresetsAndNullIsNone`) and in a merge patch (`TestR_REPO_3270_AMergePatchTakesThePaceAway`).
+
+### R-REPO-11280 · The installation's contact address for registries that ask for one
+Priority: **P1** · Covers: quader-only
+
+Status: **Built** (GAP-79a, 2026-12-28): the setting in [upstream_contact.go](../../internal/sysstate/upstream_contact.go), its API in
+[upstream_contact_api.go](../../internal/api/v1/upstream_contact_api.go), the header in
+[roundtripper.go](../../internal/outbound/roundtripper.go), which requests carry it in `Clients.contact` of
+[clients.go](../../internal/proxy/upstream/clients.go).
+
+Some registries ask every client for an address their operators can write to when its requests cause a problem. **An installation has one
+contact address. An administrator sets it once, and Quader sends it only to the hosts of a registry whose provider asks every client for
+one** ([Q-REPO-77070](#q-repo-77070--the-contact-address-is-a-setting-of-the-installation-and-goes-only-to-a-registry-that-asks)).
+
+- **Which registries ask** is a fact of the preset (R-REPO-062). Today one does: Packagist.
+- **The setting** is the `system_state` key `upstream_contact`, empty by default. `GET` and `PUT /api/v1/system/upstream-contact`
+  (`settings:read`, `settings:write`) read and set `address`; the answer names the `registries` that receive it. The empty string clears it.
+  A change is the audit event `system.upstream_contact_changed` with `from` and `to`; the stored value again changes nothing. The screen is
+  **Settings › General** (R-UI-033).
+- **Its form** is one plain e-mail address: ASCII, at most 254 bytes, before the `@` a dot-atom of RFC 5322 of at most 64 bytes, after it a
+  domain of at least two labels. A display name, a quoted local part, a comment, an address literal or white space inside is
+  `422 validation_failed` with the reason `email` at `/address`: the address goes into a header's comment, where a parenthesis, a backslash
+  or a line break would change what is sent. White space around it is cut.
+- **The header** is `User-Agent: quader/<version> (mailto=<address>)`. Without an address it is `quader/<version>`, as to every other host.
+- **Which requests** carry it, of any remote of the format, a team's own included, and of its connection test:
+
+  | The remote's `url` | The request goes to | The contact |
+  |---|---|---|
+  | `https`, on the host of a preset that asks | the upstream's origin | sent |
+  | the preset's own | a catalogue host of the preset, over `https` | sent |
+  | either | an `extraHosts` entry, a redirect's target elsewhere, anything over `http` | not sent |
+  | on another host, or `http` | any | not sent |
+
+- **A remote's own `User-Agent`** (R-REPO-036) replaces Quader's, with its contact, at the hosts that receive the custom headers.
+- **A change reaches every replica** with the change log's next poll, at the latest after 30 s; no client is built again. A replica that
+  cannot read the setting keeps the last address it knows, and sends none before its first read.
+
+What the setting does not do: [H-5190](../security/egress.md#h-5190--the-contact-address-is-not-confirmed).
+
+Acceptance criteria:
+
+- Unit (`internal/proxy/upstream`): the origin and the catalogue host receive the contact; the extra host, a redirect's target, a request
+  over `http` and a remote on another host receive `quader/<version>`; a remote's own `User-Agent` stays; a changed address is the next
+  request's; without an address the header is unchanged (`TestR_REPO_11280_TheContactGoesOnlyToTheRegistryThatAsks`).
+- Unit (`internal/sysstate`): the forms taken and refused, and a follower that keeps its address when a read fails.
+- Integration (`api`): set on one replica, read from every other, one event a change, `422` at `/address`, `403` without the capability
+  (the case of R-REPO-11280 in [system_state_test.go](../../test/integration/api/system_state_test.go)). `upstream`: `upstream/packagist`
+  has `asksContact`, not while its address is another host's.
 
 ### R-REPO-041 · Integrity verification against upstream digests
 Priority: **MVP** · Covers: RMT-022
@@ -17495,6 +17549,51 @@ At most 1,000 versions of a package are kept, in the plan's order; the log and t
 host, as the pass's error text does. The reasons are a closed list of the format contract (`discover.SkipReason`), so that a screen says them
 in the reader's language. **Applied in the spec:** R-REPO-053 (the data model), R-REPO-056, R-REPO-058, [formats/oci.md](formats/oci.md)
 Q-OCI-182.
+
+### Q-REPO-77070 · The contact address is a setting of the installation, and goes only to a registry that asks
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-79a) — selected from the options below; it stands until the owner
+objects. **Built:** R-REPO-11280, the preset's mark by
+[ADR-943](../decisions.md#adr-943--a-formats-preset-says-that-its-provider-asks-every-client-for-a-contact).
+
+Context: Packagist's API documentation asks every client for a `User-Agent` that includes `mailto=<address>`, and says that it may block
+addresses otherwise ([formats/composer.md](formats/composer.md) R-COMPOSER-018). The contact is the operator's to give (Q-COMPOSER-23), but
+there was no place to give it: a team's own remote took a header written by hand, and `upstream/packagist` takes none, since its headers are
+the product's (R-REPO-069).
+
+Where the contact comes from:
+
+| Option | For | Against |
+|---|---|---|
+| **(A1) A setting of the installation, set on the screen and through the API, empty by default (chosen)** | One address for every registry that asks, now and later; set without a rollout; audited | One more section in **Settings › General** |
+| (A2) A configuration key and chart value, no screen | The smallest build | Who switches Packagist on in the browser needs whoever holds the Helm release, for an e-mail address |
+| (A3) Both, the configuration's value winning | An installation run from git declares it | Two ways to set one address, for a value nobody asked to pin; can be added later |
+| (A4) A field on the page of `upstream/packagist`, or `remote.headers` opened there | Set where it is used | A team's remote still needs the header by hand; `remote.headers` is a credential-like member that R-REPO-069 fixed on purpose |
+| (A5) A value that exists: the base URL, the imprint, an administrator's own address | Nothing to set | The base URL is no mailbox, the imprint is free text, and a person's address must never leave by itself |
+| (A6) Nothing | Nothing to build | The one preset whose provider asks for a contact cannot give one |
+
+Which requests carry it:
+
+| Option | For | Against |
+|---|---|---|
+| **(B1) Of every remote on the host of a preset that asks: to its origin and that preset's catalogue hosts, over `https` (chosen)** | The registry sees one contact whichever repository asks, and nobody else sees it; an address override to another host sends none | A team's own remote of Packagist sends the installation's address without its Owner's act; an administrator entered it for exactly this host |
+| (B2) Only of `upstream/packagist` | The narrowest | The same installation asks with and without a contact |
+| (B3) Every request of every remote | No mark on a preset | The address would go to every upstream, archive host and redirect target, none of which asked |
+| (B4) Every host a Packagist remote reaches | One rule per client | The same disclosure to five hosts that did not ask |
+
+**Choice:** (A1) and (B1). What follows:
+
+- **The form** is `quader/<version> (mailto=<address>)`: the product first, then an RFC 9110 comment that holds the text the provider asks
+  for. A bare `mailto=<address>` is no valid product.
+- **There is no default**, and the screen does not offer the signed-in administrator's address: saving it would send a person's address to a
+  third party with every request.
+- **A remote's own header wins** where it is sent (R-REPO-036): who wrote one keeps it.
+- **Only the form is checked.** Quader sends no mail, so it cannot confirm a mailbox
+  ([H-5190](../security/egress.md#h-5190--the-contact-address-is-not-confirmed)).
+
+**Applied in the spec:** R-REPO-11280, R-REPO-036, R-REPO-062; [formats/composer.md](formats/composer.md) R-COMPOSER-018, Q-COMPOSER-23;
+[api-and-ui.md](api-and-ui.md) R-API-037, R-UI-033, R-UI-188;
+[operations-and-observability.md](operations-and-observability.md), the table of audit events.
 
 ## What this does not cover
 

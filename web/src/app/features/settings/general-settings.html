@@ -205,6 +205,43 @@
     </quader-disclosure>
   }
 
+  @if (storedContact()) {
+    <!-- The address Quader names to the registries that ask every client for one, and to no other host (R-REPO-11280). -->
+    <quader-disclosure i18n-heading="@@general.contact" heading="Contact address for public registries" [hint]="contactSummary()">
+      <form data-agent-form="putUpstreamContact" (submit)="saveContact($event)" novalidate>
+        @if (contactNotice(); as e) {
+          <quader-error-notice [error]="e" />
+        }
+        <fieldset class="form-grid" [disabled]="!canWrite()">
+          <legend class="visually-hidden" i18n="@@general.contact.legend">Contact address settings</legend>
+          <quader-text-field
+            width="name"
+            i18n-label="@@general.contact.address"
+            label="Contact address"
+            name="upstreamContact"
+            type="email"
+            [(value)]="contactAddress"
+            [refusal]="contactError()" pointer="/address"
+          />
+          <quader-agent-mark [on]="contactMarks.has('address')" />
+        </fieldset>
+        <p class="muted" i18n="@@general.contact.note">
+          Some public registries ask every client for an address they can write to when its requests cause them a problem, and may block a
+          client that sends none. Quader adds this address to its requests to these registries and to no other: {{ contactRegistries() }}.
+          Use a shared mailbox: the registry's operators see the address with every request. Left empty, Quader sends none.
+        </p>
+        @if (canWrite()) {
+          <div class="row-actions">
+            <button class="btn btn-confirm" type="submit" [disabled]="savingContact() || !contactDirty()" [quaderBusy]="savingContact()">
+              <ng-container i18n="@@general.save-changes">Save changes</ng-container>
+              <span class="visually-hidden" i18n="@@general.contact.save-for"> (contact address)</span>
+            </button>
+          </div>
+        }
+      </form>
+    </quader-disclosure>
+  }
+
   @if (stored(); as s) {
     <quader-disclosure
       i18n-heading="@@general.banner"

@@ -4115,6 +4115,7 @@ settings screens (R-UI-031 to R-UI-034) call:
 | Maintenance (read-only) mode | `GET`, `PUT /api/v1/system/maintenance` | [operations-and-observability.md](operations-and-observability.md) |
 | The installation's theme (Cold, Warm), declared by YAML `ui.default_theme` or set here and by Terraform's `quader_default_theme` | `GET`, `PUT /api/v1/system/theme` | R-UI-294 |
 | The daily check for newer versions, declared by YAML `system.release_check` or set here | `GET`, `PUT /api/v1/system/release-check` | [operations-and-observability.md](operations-and-observability.md) R-OPS-1080 |
+| The contact address for the public registries that ask every client for one | `GET`, `PUT /api/v1/system/upstream-contact` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-11280 |
 | The assistant: its model endpoint, its docs search, its limits per user | `GET`, `PATCH /api/v1/settings/agent`; the test `POST /api/v1/settings/agent/test` | [agent.md](agent.md) R-AGENT-001, R-AGENT-009, R-AGENT-020 |
 
 Rule for all settings documents: a value set in YAML or its environment override (INV-15) is shown
@@ -7069,12 +7070,15 @@ Priority: **MVP** · Covers: UI-044
 
 `/admin/settings/general` (the sidebar's **Settings › General**, where `/admin/settings` leads, Q-UI-326) shows the public base URL and its source (`GET /api/v1/system/info`,
 read-only field, R-OPS-005) at the top, then the visibility (R-UI-053), the installation's default form of a time (R-UI-251), its theme
-(R-UI-294), the banner and the maintenance mode as sections
+(R-UI-294), the check for newer versions, the contact address, the banner and the maintenance mode as sections
 with a **Save changes** each
 ([Q-UI-222](#q-ui-222--which-settings-pages-are-one-column-now-and-what-a-sections-save-button-is-called)); the maintenance section opens by
 itself while the mode is on. The banner is `/api/v1/system/banner` (enabled, severity, plain text) and the
-maintenance mode `/api/v1/system/maintenance`. The form of a time is R-UI-250 and R-UI-251, the theme R-UI-293 and R-UI-294. Server name, logo and login notice are
-P2 on [operations-and-observability.md](operations-and-observability.md).
+maintenance mode `/api/v1/system/maintenance`. **Contact address for public registries** is `/api/v1/system/upstream-contact`
+([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-11280): one e-mail field without a placeholder, folded with the address or
+"Not set" as its hint; its note says why a registry asks, names the registries that receive the address, says that their operators see it
+with every request and that empty sends none. The form of a time is R-UI-250 and R-UI-251, the theme R-UI-293 and R-UI-294. Server name,
+logo and login notice are P2 on [operations-and-observability.md](operations-and-observability.md).
 
 Acceptance criteria:
 
@@ -11813,7 +11817,10 @@ Priority: **MVP** · Covers: quader-only
      asks "The account goes to registry-1.docker.io only. Enter it again for the new address, or remove it." with the account fields
      and **Remove account**, and sends both in one request. For `scanner-trivy` a muted line under **Upstream URL** says "The registry
      must serve the image aquasec/trivy-db. For a registry that names it otherwise, see the image scanning's database setting." with a
-     link to the manual's page of that setting ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-044 says what to change).
+     link to the manual's page of that setting ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-044 says what to change). For a
+     registry whose item has `asksContact` the line there says "Packagist asks every client for a contact address. Quader sends the one set
+     in General settings.", with a link to them for a reader of the settings; the page never shows the address
+     ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-11280).
   3. **Account**, open: **Authentication** (None, Username and password, Bearer token), **Username**, **Password or token**
      (write-only, Q-UI-123), the line that names where the credential goes (R-UI-082), **Test connection** (`upstream-test` of the
      saved repository after the save; the unsaved test of R-REPO-024 before it), **Save account** and **Remove account**. A muted

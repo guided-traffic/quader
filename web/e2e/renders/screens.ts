@@ -2982,6 +2982,42 @@ async function* managedTheme(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * The contact address of Settings › General (R-REPO-11280): the section open with none set, an entry the server refuses at its field,
+ * the address saved, and the folded section that names it. The save is answered in the browser, so the profile sends no address.
+ */
+async function* contactAddress(page: Page): AsyncGenerator<string> {
+  const form = page.locator('form[data-agent-form="putUpstreamContact"]');
+  const section = page.locator('main quader-disclosure').filter({ has: form });
+  const field = form.locator('input[name="upstreamContact"]');
+  await section.locator('.toggle').click();
+  await expect(section.locator('.toggle')).toHaveAttribute('aria-expanded', 'true');
+  await settleAct(page);
+  yield 'open';
+  await field.fill('ops');
+  await form.locator('button[type="submit"]').click();
+  await expect(form.locator('.field-error')).toBeVisible();
+  await settleAct(page);
+  yield 'refused';
+  const address = 'registry-contact@acme.example';
+  await page.route('**/api/v1/system/upstream-contact', (route) =>
+    route.request().method() === 'PUT'
+      ? answer<'UpstreamContact'>(route, { address, registries: [{ id: 'packagist', displayName: 'Packagist' }] })
+      : route.fallback(),
+  );
+  await field.fill(address);
+  await form.locator('button[type="submit"]').click();
+  await expect(form.locator('button[type="submit"]')).toBeDisabled();
+  await expect(form.locator('.field-error')).toHaveCount(0);
+  await settleAct(page);
+  yield 'saved';
+  await section.locator('.toggle').click();
+  await expect(section.locator('.toggle')).toHaveAttribute('aria-expanded', 'false');
+  await settleAct(page);
+  yield 'folded';
+  await page.unroute('**/api/v1/system/upstream-contact');
+}
+
+/**
  * The caller's visibility choices with the level Internal restricted, answered in the browser from the real answer, so that whether
  * the caller is an administrator stays the server's (R-UI-141). The page is loaded again, because the forms read the choices once.
  */
@@ -8911,6 +8947,8 @@ export const screens: readonly Screen[] = [
   // their place beside it, a notice with an action and an error.
   { id: 'admin-upstream-toasts', path: '/ui/admin/upstream', kinds: ['admin'], walk: toastsWalk, de: true },
   { id: 'admin-upstream-registry', path: '/ui/admin/upstream/debian', kinds: admins },
+  // A registry whose provider asks every client for a contact address (R-UI-188): the line under its address; the registry above has none.
+  { id: 'admin-upstream-registry-contact', path: '/ui/admin/upstream/packagist', kinds: ['admin'], de: true },
   // A registry whose provider attaches terms (R-REPO-062, Q-UI-2322): the mark on the switch's line, its note open, and the dialog
   // its switch opens.
   {
@@ -9162,6 +9200,22 @@ export const screens: readonly Screen[] = [
     de: true,
     only: narrowAndWide,
     states: { managed: { widths: narrowAndWide, dark: narrowAndWide } },
+  },
+  // The contact address for the public registries that ask for one (R-REPO-11280): none, refused at its field, saved, and folded.
+  {
+    id: 'admin-settings-general-contact',
+    path: '/ui/admin/settings/general',
+    kinds: ['admin'],
+    walk: contactAddress,
+    expected: [{ match: /^PUT \/api\/v1\/system\/upstream-contact answered 422$/, why: 'the walk saves an entry that is no e-mail address' }],
+    de: true,
+    only: narrowAndWide,
+    states: {
+      open: { widths: narrowAndWide, dark: narrowAndWide },
+      refused: { widths: narrowAndWide, dark: narrowAndWide },
+      saved: { widths: narrowAndWide, dark: narrowAndWide },
+      folded: { widths: narrowAndWide, dark: narrowAndWide },
+    },
   },
   // The malware scanning's page (R-MAL-023): every state of the administrator's, and the auditor's read-only page with the link to the finds.
   { id: 'admin-settings-malware', path: '/ui/admin/settings/malware', kinds: admins, walk: malwareSettings, de: true },

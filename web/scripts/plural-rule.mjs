@@ -40,6 +40,8 @@ export const NO_COUNT = new Map([
   ['storage.tile.problems.worst-reads', "a connection's ID, no count"],
   ['user.delete-text', "a user's name, no count"],
   ['storage.tile.problems.worst-start-check', "a connection's ID, no count"],
+  ['wellknown.contact.link', "a registry's name, no count"],
+  ['wellknown.contact.plain', "a registry's name, no count"],
 ]);
 
 /**

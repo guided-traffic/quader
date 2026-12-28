@@ -1,5 +1,5 @@
 import { personName } from '../../shared/person-name';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, LOCALE_ID, computed, inject, signal } from '@angular/core';
 import { ApiError } from '../../api/problem';
 import {
   Banner as BannerModel,
@@ -8,6 +8,7 @@ import {
   SystemApi,
   SystemInfo,
   ThemeSetting,
+  UpstreamContact,
 } from '../../api/system-api';
 import { BannerStore } from '../../core/banner-store';
 import { Notifier } from '../../core/notifier';
@@ -52,11 +53,17 @@ type Severity = 'info' | 'warning' | 'critical';
 const MESSAGE_MAX = 2000;
 const MAINTENANCE_MESSAGE_MAX = 500;
 
+/** The longest contact address the API accepts (R-REPO-11280). */
+const CONTACT_MAX = 254;
+
 /** The members of a banner's save that stand at a field of the form: a refusal of only these needs no notice beside them. */
 export const BANNER_FIELDS: readonly string[] = ['/severity', '/title', '/message'];
 
 /** The members of a maintenance mode's save that stand at a field of the form. */
 export const MODE_FIELDS: readonly string[] = ['/message', '/retryAfterSeconds'];
+
+/** The member of a contact address's save that stands at the form's field. */
+export const CONTACT_FIELDS: readonly string[] = ['/address'];
 
 /**
  * General settings (R-UI-033): the public base URL and where it comes from (read only, `GET /api/v1/system/info`), the installation's
@@ -64,7 +71,8 @@ export const MODE_FIELDS: readonly string[] = ['/message', '/retryAfterSeconds']
  * `/api/v1/settings/visibility`), the system banner
  * (R-OPS-025), the default form of a time (R-UI-251, `/api/v1/system/time-format`), the installation's theme (R-UI-294,
  * `/api/v1/system/theme`, read-only where the configuration declares it, with the notice of the pipeline that set it), the daily check for newer versions (R-OPS-1080,
- * `/api/v1/system/release-check`, read-only as the theme is) and the read-only maintenance mode (R-OPS-024). The banner and the mode are two documents with a save each, so a
+ * `/api/v1/system/release-check`, read-only as the theme is), the contact address for the public registries that ask every client for one
+ * (R-REPO-11280, `/api/v1/system/upstream-contact`) and the read-only maintenance mode (R-OPS-024). The banner and the mode are two documents with a save each, so a
  * change of one never carries an unsaved edit of the other. Switching the mode on asks first, because it refuses every write of every
  * user until it is switched off. After a save the notice shows on this screen at once; on every other screen it appears with the
  * next read of the banner store, within a minute (R-UI-033).
@@ -121,6 +129,7 @@ export class GeneralSettings {
   protected readonly session = inject(SessionStore);
   private readonly times = inject(TimeFormatStore);
   private readonly themes = inject(ThemeStore);
+  private readonly locale = inject(LOCALE_ID);
 
   /** The stored default form of a time and the one chosen in the field (R-UI-251). */
   protected readonly storedTimeFormat = signal<TimeFormat | null>(null);
@@ -162,6 +171,23 @@ export class GeneralSettings {
     this.storedReleaseCheck() ? $localize`:@@general.release.summary-on:Once a day` : $localize`:@@general.release.summary-off:Off`,
   );
   protected readonly releaseCheckDeclaredReason = $localize`:@@general.release.declared:Set in the Helm configuration (config.system.release_check).`;
+
+  /** The contact address for the registries that ask for one (R-REPO-11280): as stored with their names, and the field. */
+  protected readonly storedContact = signal<UpstreamContact | null>(null);
+  protected readonly contactAddress = signal('');
+  protected readonly contactError = signal<ApiError | null>(null);
+  /** As the banner's: a refusal of the address stands at its field. */
+  protected readonly contactNotice = computed(() => noticeBeside(this.contactError(), CONTACT_FIELDS));
+  protected readonly savingContact = signal(false);
+  protected readonly contactDirty = computed(() => {
+    const stored = this.storedContact();
+    return stored !== null && this.contactAddress().trim() !== stored.address;
+  });
+  protected readonly contactSummary = computed(() => this.storedContact()?.address || $localize`:@@general.contact.summary-none:Not set`);
+  /** The only registries that receive the address, by their names. */
+  protected readonly contactRegistries = computed(() =>
+    new Intl.ListFormat(this.locale, { type: 'conjunction' }).format((this.storedContact()?.registries ?? []).map((r) => r.displayName)),
+  );
 
   protected readonly info = signal<SystemInfo | null>(null);
   protected readonly stored = signal<BannerModel | null>(null);
@@ -292,7 +318,7 @@ export class GeneralSettings {
   protected readonly modeMessageHint = $localize`:@@general.mode.message-hint:Shown to every user and sent with every refused write. At most ${MAINTENANCE_MESSAGE_MAX}:max:\u00a0characters.`;
 
   /**
-   * The assistant's fills of the page's four forms (R-AGENT-011, R-AGENT-014), each saved with its own button. A field the user may
+   * The assistant's fills of the page's forms (R-AGENT-011, R-AGENT-014), each saved with its own button. A field the user may
    * not change takes nothing, and the model reads why.
    */
   private readonly settingsWrite = (): string | null => (this.canWrite() ? null : lacks('settings:write'));
@@ -328,6 +354,11 @@ export class GeneralSettings {
     { enabled: flag(this.chosenReleaseCheck) },
     { closed: () => (this.releaseCheckDeclared() ? this.releaseCheckDeclaredReason : this.settingsWrite()) },
   );
+  protected readonly contactMarks = agentFill(
+    'putUpstreamContact',
+    { address: text(this.contactAddress, { max: CONTACT_MAX }) },
+    { closed: this.settingsWrite },
+  );
   protected readonly bannerMarks = agentFill(
     'putSystemBanner',
     {
@@ -357,13 +388,14 @@ export class GeneralSettings {
   /** Reads the page; its notice's Retry reads it again, the visibility with it, and the failure stays until the answer (R-UI-216). */
   protected async load(): Promise<void> {
     try {
-      const [info, banner, mode, times, theme, release] = await Promise.all([
+      const [info, banner, mode, times, theme, release, contact] = await Promise.all([
         this.api.info(),
         this.api.banner(),
         this.api.maintenance(),
         this.api.timeFormat(),
         this.api.theme(),
         this.api.releaseCheck(),
+        this.api.upstreamContact(),
       ]);
       this.loadError.set(null);
       this.info.set(info);
@@ -372,6 +404,7 @@ export class GeneralSettings {
       this.adoptTimeFormat(times.timeFormat);
       this.adoptTheme(theme);
       this.adoptReleaseCheck(release);
+      this.adoptContact(contact);
     } catch (e) {
       this.loadError.set(asApiError(e));
     }
@@ -557,6 +590,32 @@ export class GeneralSettings {
       this.releaseCheckError.set(asApiError(e));
     } finally {
       this.savingReleaseCheck.set(false);
+    }
+  }
+
+  private adoptContact(contact: UpstreamContact): void {
+    this.storedContact.set(contact);
+    this.contactAddress.set(contact.address);
+  }
+
+  protected async saveContact(event: Event): Promise<void> {
+    event.preventDefault();
+    if (!this.contactDirty() || this.savingContact()) return;
+    this.savingContact.set(true);
+    this.contactError.set(null);
+    try {
+      const saved = await this.api.setUpstreamContact({ address: this.contactAddress().trim() });
+      this.adoptContact(saved);
+      this.contactMarks.clear();
+      this.notifier.status(
+        saved.address
+          ? $localize`:@@general.contact.saved:Contact address saved.`
+          : $localize`:@@general.contact.cleared:Contact address removed.`,
+      );
+    } catch (e) {
+      this.contactError.set(asApiError(e));
+    } finally {
+      this.savingContact.set(false);
     }
   }
 

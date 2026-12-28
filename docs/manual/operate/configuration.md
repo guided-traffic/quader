@@ -88,8 +88,9 @@ local administrator, sessions and clients.
 
 ![Admin area, Settings, Authentication: the runtime settings and the read-only status that comes from the Helm configuration](../shots/auth-settings.light.webp)
 
-**Admin area › Settings › General** holds the default and the restricted visibility levels ([Permissions](../administer/permissions.md)),
-the time format, the theme and [the check for newer versions](../administer/dashboard.md#the-check-for-newer-versions). An endpoint's
+**Admin area › Settings › General** holds the default and restricted visibility levels ([Permissions](../administer/permissions.md)), the
+time format and theme, [the version check](../administer/dashboard.md#the-check-for-newer-versions) and
+[the contact address](../administer/outbound-proxies.md#a-contact-address-for-registries-that-ask). An endpoint's
 listener, hosts and credentials are configuration, its exposure rules data ([Endpoints](endpoints.md)).
 
 ## The installation's theme

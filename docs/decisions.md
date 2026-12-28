@@ -17646,6 +17646,28 @@ would let readings and documents push each other out. A cache per format, regist
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-009, R-ARCH-018, R-ARCH-032; [formats/cran.md](spec/formats/cran.md) Q-CRAN-13290;
 [formats/conda.md](spec/formats/conda.md) Q-CONDA-28080, Q-CONDA-28090.
 
+### ADR-943 · A format's preset says that its provider asks every client for a contact
+
+**Status:** Decided by the development agent on 2026-12-28, building package GAP-79a
+([Q-REPO-77070](spec/repositories-and-proxy.md#q-repo-77070--the-contact-address-is-a-setting-of-the-installation-and-goes-only-to-a-registry-that-asks));
+it stands until the owner objects. An addition: `ContractVersion` stays 39.
+
+**Context.** Packagist asks every client for a contact address in its `User-Agent`. The installation has one, and it may go only to a
+registry that asks. Which registry asks is known where its preset is written, in the format.
+
+**Decision.** `UpstreamPreset.AsksContact` marks the preset, and `Facts.PresetAsksContact` answers for the host of an `https` URL. The proxy
+engine adds the address to the requests; the format does nothing else. Registration refuses the mark on a URL that is not `https`, and two
+presets of one host that differ in it.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records both. Composer's `packagist` has the mark. A further registry that asks is
+one field, set once its provider's documentation has been read.
+
+**Alternatives considered.** The header in the format's `UpstreamRequest`: the format would read a setting of the installation, and the
+search, the discovery and the connection test would each need it again. A list of hosts in the engine: it would name a format's registry
+outside the format.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-11280, R-REPO-062.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -20210,7 +20232,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-20](spec/formats/composer.md#q-composer-20--a-remote-follows-the-dist-url-as-written-no-download-templates) | A remote follows the `dist` URL as written; no download templates | Decided by the development agent on 2026-12-18 | (a) The entry's URL, the hosts in `extraHosts`, the presets carrying their hosts | — |
 | [Q-COMPOSER-21](spec/formats/composer.md#q-composer-21--shasum-the-upstreams-checked-the-stored-archives-stated) | `shasum`: the upstream's checked, the stored archive's stated | Decided by the development agent on 2026-12-18 | (a) Check a given `shasum` under R-REPO-041's policy, `require` not applicable as the digest is SHA-1; state the stored archive's SHA-1 once stored | — |
 | [Q-COMPOSER-22](spec/formats/composer.md#q-composer-22--two-presets-packagist-and-drupal) | Two presets: Packagist and Drupal | Decided by the development agent on 2026-12-18 | (a) `packagist` (default) and `drupal` (`/8/`) | — |
-| [Q-COMPOSER-23](spec/formats/composer.md#q-composer-23--no-terms-on-either-preset-a-contact-in-the-user-agent-is-the-operators) | No terms on either preset; a contact in the `User-Agent` is the operator's | Decided by the development agent on 2026-12-18 | (a) No `Terms`; the remote's guide names the custom `User-Agent` header for a contact | — |
+| [Q-COMPOSER-23](spec/formats/composer.md#q-composer-23--no-terms-on-either-preset-a-contact-in-the-user-agent-is-the-operators) | No terms on either preset; a contact in the `User-Agent` is the operator's | Decided by the development agent on 2026-12-18 | (a), amended by [Q-REPO-77070](spec/repositories-and-proxy.md#q-repo-77070--the-contact-address-is-a-setting-of-the-installation-and-goes-only-to-a-registry-that-asks): the operator gives the contact once, for the installation. | — |
 | [Q-COMPOSER-24](spec/formats/composer.md#q-composer-24--a-virtual-repository-the-first-member-wins-a-version) | A virtual repository: the first member wins a version | Decided by the development agent on 2026-12-18 | (a) The union by normalized version after claims, the first member in the resolution order wins a version | — |
 | [Q-COMPOSER-25](spec/formats/composer.md#q-composer-25--quader-answers-security-advisories-from-its-own-data-no-forward-mode) | Quader answers `security-advisories` from its own data; no forward mode | Decided by the development agent on 2026-12-18 | (a) `local` or `off`; `local` by default while advisory data is on | — |
 | [Q-COMPOSER-26](spec/formats/composer.md#q-composer-26--drupals-records-match-the-same-names-drupal--is-attributed-to-drupals-database) | Drupal's records match the same names; `DRUPAL-` is attributed to Drupal's database | Decided by the development agent on 2026-12-18 | (a) Read the qualifier `https://packages.drupal.org/8` under the plain names; attribute `DRUPAL-` to Drupal's database, MIT, linked at drupal.org | — |
@@ -23261,10 +23283,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-422 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+423 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 422 questions</summary>
+<summary>Q-REPO: 423 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23690,6 +23712,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-69030](spec/repositories-and-proxy.md#q-repo-69030--the-replay-of-a-claims-entry-asks-for-the-names-it-carries-and-decides-an-automatic-claim-as-a-first-publish-does) | The replay of a claims entry asks for the names it carries, and decides an automatic claim as a first publish does | Decided by the development agent on 2026-12-28 | (a) twice. | — |
 | [Q-REPO-69060](spec/repositories-and-proxy.md#q-repo-69060--what-a-connection-test-holds-is-charged-to-the-replicas-memory-guard) | What a connection test holds is charged to the replica's memory guard | Decided by the development agent on 2026-12-28 | (a). | [ADR-939](#adr-939--a-connection-tests-verifier-charges-what-it-builds) |
 | [Q-REPO-69110](spec/repositories-and-proxy.md#q-repo-69110--the-versions-a-mirror-left-out-are-rows-of-their-own-replaced-by-the-packages-next-plan) | The versions a mirror left out are rows of their own, replaced by the package's next plan | Decided by the development agent on 2026-12-28 | (a). | [ADR-320](#adr-320--a-mirror-plan-names-the-versions-it-leaves-out) |
+| [Q-REPO-77070](spec/repositories-and-proxy.md#q-repo-77070--the-contact-address-is-a-setting-of-the-installation-and-goes-only-to-a-registry-that-asks) | The contact address is a setting of the installation, and goes only to a registry that asks | Decided by the development agent on 2026-12-28 | (A1) and (B1). | [ADR-943](#adr-943--a-formats-preset-says-that-its-provider-asks-every-client-for-a-contact) |
 
 </details>
 

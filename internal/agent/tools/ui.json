@@ -1968,6 +1968,12 @@
    ]
   },
   {
+   "id": "putUpstreamContact",
+   "sources": [
+    "web/src/app/features/settings/general-settings.html"
+   ]
+  },
+  {
    "id": "putWorkerSlots",
    "sources": [
     "web/src/app/features/system/worker-load.ts"

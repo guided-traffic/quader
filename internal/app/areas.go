@@ -113,6 +113,8 @@ type infra struct {
 	// offline is the global offline mode of remote repositories, the configuration's key and the runtime switch (R-REPO-031), which
 	// the remote engine, the mirror passes and the upstream test ask per request.
 	offline *offline.Switch
+	// contact is the installation's contact address in force for the public registries that ask for one (R-REPO-11280).
+	contact *sysstate.UpstreamContactFollower
 }
 
 // The results of the domain steps. A member is nil only in a type that a role

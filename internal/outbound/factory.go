@@ -245,6 +245,7 @@ type clientSettings struct {
 	hop            HopPolicy          // WithHopPolicy
 	noPrivate      bool               // WithoutPrivateAddresses
 	streamWindow   int                // WithStreamReceiveWindow; 0 keeps the transport's 4 MiB
+	contact        func(*url.URL) string
 }
 
 // WithTimeout sets the client's overall timeout including the body. The default
@@ -321,6 +322,13 @@ func WithClientCertificate(c tls.Certificate) ClientOption {
 	return func(s *clientSettings) { s.clientCert = append(s.clientCert, c) }
 }
 
+// WithContact names a contact address in Quader's own User-Agent, as "quader/<version> (mailto=<address>)", on each request for whose
+// URL contact answers one; "" adds nothing (repositories-and-proxy.md R-REPO-11280). It is asked for every hop of a redirect with that
+// hop's URL. A request that carries a User-Agent already keeps it. The address must have the form sysstate.ValidContactAddress accepts.
+func WithContact(contact func(*url.URL) string) ClientOption {
+	return func(s *clientSettings) { s.contact = contact }
+}
+
 // WithLogAttrs adds fixed fields to the upstream log records of this client,
 // for example slog.String("repo", key).
 func WithLogAttrs(attrs ...slog.Attr) ClientOption {
@@ -352,14 +360,14 @@ func (f *Factory) defaults(purpose string) clientSettings {
 // Client returns an HTTP client for the purpose. The client owns a connection
 // pool: build one per purpose (or per remote repository) at start-up or when
 // the remote's settings change, and keep it. The client sends
-// User-Agent: quader/<version>, does not decompress responses (Accept-Encoding
+// User-Agent: quader/<version> (WithContact adds an address), does not decompress responses (Accept-Encoding
 // is the caller's choice), and verifies TLS against the factory's trust store.
 func (f *Factory) Client(purpose string, opts ...ClientOption) *http.Client {
 	s := f.defaults(purpose)
 	for _, o := range opts {
 		o(&s)
 	}
-	rt := &roundTripper{f: f, purpose: purpose, attrs: s.logAttrs, hop: s.hop, base: f.base(purpose, s)}
+	rt := &roundTripper{f: f, purpose: purpose, attrs: s.logAttrs, hop: s.hop, contact: s.contact, base: f.base(purpose, s)}
 	// What a connection test reads of the client (conntest.go): a fresh copy with the same options, the address check its dialer
 	// applies, its trust store and whether it holds a client certificate.
 	rt.again = func() *http.Client { return f.Client(purpose, opts...) }
@@ -667,7 +675,7 @@ func callFrom(ctx context.Context) Call {
 	return c
 }
 
-// userAgent returns the User-Agent every client sends.
+// userAgent returns the User-Agent every client sends; roundTripper.userAgent adds the contact address where one is asked for.
 func (f *Factory) userAgent() string {
 	return "quader/" + strings.TrimPrefix(f.version, "v")
 }

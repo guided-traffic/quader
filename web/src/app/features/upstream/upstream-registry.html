@@ -282,9 +282,24 @@
               (valueChange)="url.set($event)"
             />
             <quader-agent-mark [on]="addressMarks.has('url')" />
+            <!-- A registry that asks every client for a contact receives the installation's, and says so where its address stands (R-REPO-11280). -->
+            @if (r.asksContact) {
+              <p class="hint url-note" data-testid="asks-contact">
+                @if (readsSettings()) {
+                  <ng-container i18n="@@wellknown.contact.link"
+                    >{{ r.displayName }} asks every client for a contact address. Quader sends the one set in
+                    <a routerLink="/admin/settings/general">General settings</a>.</ng-container
+                  >
+                } @else {
+                  <ng-container i18n="@@wellknown.contact.plain"
+                    >{{ r.displayName }} asks every client for a contact address. Quader sends the one set in General settings.</ng-container
+                  >
+                }
+              </p>
+            }
             <!-- What scanner-trivy's registry must serve, with the setting for one that names the database otherwise (R-UI-188). -->
             @if (imageScanning()) {
-              <p class="hint scanner-link" i18n="@@wellknown.scanner.hint">
+              <p class="hint url-note" i18n="@@wellknown.scanner.hint">
                 The registry must serve the image aquasec/trivy-db. For a registry that names it otherwise, see
                 <a [href]="docHref('security/vulnerability-sources', 'container-images')" target="_blank" rel="noopener">the image scanning's database setting</a>.
               </p>

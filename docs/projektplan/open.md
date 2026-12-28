@@ -2164,8 +2164,8 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     untrusted-markup policy (Q-NUGET-254, Q-NUGET-255), and found Az's 104 dependencies correct.
   - COMPOSER-4: H-4224 closed by COMPOSER-5 (chain 32). No virtual class yet (COMPOSER-8). `composerremote 10` in `weights.txt` is a local run's figure.
   - COMPOSER-READ: `composer require vendor/pkg 1.2.3` reads the name only (left).
-  - COMPOSER-5 (chain 32): Packagist asks for a contact in the `User-Agent`, and the project `upstream`'s `packagist` cannot send one
-    (H-4225; the builder recommends an operator setting over a header per registry); `composer search` through Quader itself still finds
+  - COMPOSER-5 (chain 32): Packagist asks for a contact in the `User-Agent`; the project `upstream`'s `packagist` sends one since
+    GAP-79a (chain 60, H-4225 closed), once an administrator has set it; `composer search` through Quader itself still finds
     nothing (R-COMPOSER-002); every catalogue call reads `packages.json` from the upstream again (about 10 ms each), not looked into.
   - COMPOSER-6: Composer sends `packages[0]=…` (PHP's `http_build_query`), not the `packages[]` the spec said; the handler reads both,
     found by running Composer 2.10.2 against the rendering. The answer is rendered per request without a cache (Q-COMPOSER-43);

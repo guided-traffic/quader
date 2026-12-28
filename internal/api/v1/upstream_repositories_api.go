@@ -107,7 +107,7 @@ func (s *Server) toUpstream(r *http.Request, it repository.UpstreamItem) gen.Ups
 			},
 		},
 		Account: genAccount(it.Account), AccountRaisesLimit: it.AccountRaisesLimit, Bastions: s.genBastions(it.Bastions),
-		Terms: genTerms(it.Terms),
+		Terms: genTerms(it.Terms), AsksContact: it.AsksContact,
 	}
 	for _, f := range it.Fixed {
 		out.Fixed = append(out.Fixed, gen.UpstreamRepositoryFixed(f))

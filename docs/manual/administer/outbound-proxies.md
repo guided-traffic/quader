@@ -60,6 +60,20 @@ Quader checks the address a request goes to before it hands the request to a pro
 (`CONNECT`), so the proxy sees the host and port, not the request. A proxy at an `https://` address must show a certificate Quader trusts
 ([TLS and certificates](../operate/tls-and-certificates.md)) and gets no client certificate: a proxy that insists on one cannot be used.
 
+## A contact address for registries that ask
+
+**Who:** holders of `settings:write`
+**Where:** **Admin area › Settings › General › Contact address for public registries**
+
+Packagist asks every client for an address it can write to when its requests cause a problem, and may block a client that sends none.
+Enter one plain address, such as `registry-contact@example.com` *(example)*; empty, the default, sends none.
+
+- It goes to Packagist's own hosts with every request, also from a team's own remote of Packagist, and to no other host.
+- Use a shared mailbox: Packagist's operators see the address. Quader does not check that it exists.
+- A remote with a custom header `User-Agent` *(example: `acme-build (mailto=ops@acme.example)`)* sends that instead.
+- A registry that asks says so under **Address** on [its page](upstream-registries.md#address-and-account). The audit log records each
+  change.
+
 ## Stop every remote at once
 
 In an incident, such as a compromised upstream, stop every remote repository from contacting its upstream with one switch. Stored

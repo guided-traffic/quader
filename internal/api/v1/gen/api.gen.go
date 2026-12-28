@@ -32779,6 +32779,31 @@ type UpstreamCatalogueSearchHint string
 // UpstreamCatalogueSizes defines model for UpstreamCatalogue.Sizes.
 type UpstreamCatalogueSizes string
 
+// UpstreamContact defines model for UpstreamContact.
+type UpstreamContact struct {
+	// Address The contact address, empty for none.
+	Address string `json:"address"`
+
+	// Registries The well-known registries whose providers ask every client for a contact, in the formats' order: the only ones that receive
+	// the address.
+	Registries []UpstreamContactRegistry `json:"registries"`
+}
+
+// UpstreamContactInput defines model for UpstreamContactInput.
+type UpstreamContactInput struct {
+	// Address The contact address; the empty string clears it.
+	Address string `json:"address"`
+}
+
+// UpstreamContactRegistry defines model for UpstreamContactRegistry.
+type UpstreamContactRegistry struct {
+	// DisplayName A product name, not translated.
+	DisplayName string `json:"displayName"`
+
+	// Id The registry's key in the project `upstream`.
+	Id string `json:"id"`
+}
+
 // UpstreamDownloadFinished A download from an upstream that ended, one unit (R-OPS-049, R-OPS-051).
 type UpstreamDownloadFinished struct {
 	By *UpstreamDownloadPrincipal `json:"by"`
@@ -33303,6 +33328,10 @@ type UpstreamRepository struct {
 	// Address The stored address (`remote.url`, `remote.extraHosts`, for an APT archive the keys of `deb.upstreamKeys`), whether it differs
 	// from the product's, and the product's (R-REPO-069, R-REPO-073).
 	Address UpstreamRepositoryAddressInfo `json:"address"`
+
+	// AsksContact The provider of the registry at the repository's address asks every client for a contact address (Packagist): Quader sends it
+	// the installation's, once one is set (`GET /api/v1/system/upstream-contact`, R-REPO-11280). It never holds the address.
+	AsksContact bool `json:"asksContact"`
 
 	// Bastions The Bastions that distribute the repository beyond the main installation's network (bastion.md R-BAS-134, Q-REPO-491), by
 	// name; empty for none. `visibility` is the main installation's level: a repository leaves the network through a Bastion only
@@ -40093,6 +40122,9 @@ type PutSystemThemeJSONRequestBody = ThemeSettingInput
 // PutSystemTimeFormatJSONRequestBody defines body for PutSystemTimeFormat for application/json ContentType.
 type PutSystemTimeFormatJSONRequestBody = TimeFormatSetting
 
+// PutUpstreamContactJSONRequestBody defines body for PutUpstreamContact for application/json ContentType.
+type PutUpstreamContactJSONRequestBody = UpstreamContactInput
+
 // PutWorkerSlotsJSONRequestBody defines body for PutWorkerSlots for application/json ContentType.
 type PutWorkerSlotsJSONRequestBody = WorkerSlots
 
@@ -42990,6 +43022,12 @@ type ServerInterface interface {
 	// PutSystemTimeFormat Set the installation's default form of a time
 	// (PUT /api/v1/system/time-format)
 	PutSystemTimeFormat(w http.ResponseWriter, r *http.Request)
+	// GetUpstreamContact The contact address for the public registries that ask for one
+	// (GET /api/v1/system/upstream-contact)
+	GetUpstreamContact(w http.ResponseWriter, r *http.Request)
+	// PutUpstreamContact Set the contact address for the public registries that ask for one
+	// (PUT /api/v1/system/upstream-contact)
+	PutUpstreamContact(w http.ResponseWriter, r *http.Request)
 	// ListUpstreamDownloads The running downloads from the upstreams of remote repositories and the last 100 finished
 	// (GET /api/v1/system/upstream-downloads)
 	ListUpstreamDownloads(w http.ResponseWriter, r *http.Request)
@@ -70468,6 +70506,34 @@ func (siw *ServerInterfaceWrapper) PutSystemTimeFormat(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetUpstreamContact operation middleware
+func (siw *ServerInterfaceWrapper) GetUpstreamContact(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUpstreamContact(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutUpstreamContact operation middleware
+func (siw *ServerInterfaceWrapper) PutUpstreamContact(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutUpstreamContact(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListUpstreamDownloads operation middleware
 func (siw *ServerInterfaceWrapper) ListUpstreamDownloads(w http.ResponseWriter, r *http.Request) {
 
@@ -74458,6 +74524,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/theme", wrapper.PutSystemTheme)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/release-check", wrapper.GetReleaseCheck)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/release-check", wrapper.PutReleaseCheck)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/upstream-contact", wrapper.GetUpstreamContact)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/upstream-contact", wrapper.PutUpstreamContact)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/info", wrapper.GetSystemInfo)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/replicas", wrapper.ListReplicas)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/workers", wrapper.GetWorkerLoad)

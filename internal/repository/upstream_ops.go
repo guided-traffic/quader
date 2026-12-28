@@ -63,6 +63,9 @@ type UpstreamItem struct {
 	// Terms are those of the provider of the upstream the repository's address is on (R-REPO-062), nil for one without: the list and
 	// the registry's page show their note and link.
 	Terms *catalog.PresetTerms
+	// AsksContact is whether the provider of the registry at the repository's address asks every client for a contact address: Quader
+	// sends it the installation's (R-REPO-11280).
+	AsksContact bool
 }
 
 // UpstreamClients is whether an administrator switched the clients of a system repository on (R-REPO-075). The address the item
@@ -415,6 +418,9 @@ func (s *Service) upstreamItem(row q.Repository, facts map[int64]q.UpstreamRepos
 		it.Account = UpstreamAccount{AuthMode: a.AuthMode, Source: AccountSourceConfiguration, Configuration: conf}
 	}
 	it.AccountRaisesLimit = d.Class == Remote && accountRaisesLimit(s.cat, row.Format, rs.URL, it.Account.AuthMode != AuthNone)
+	if e, ok := s.cat.Lookup(row.Format); ok && d.Class == Remote {
+		it.AsksContact = e.PresetAsksContact(rs.URL)
+	}
 	if u, ok := s.termsOf(rs.URL); ok && d.Class == Remote {
 		it.Terms = &u.terms
 	}

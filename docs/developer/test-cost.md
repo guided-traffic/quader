@@ -8824,3 +8824,18 @@ development machine (`darwin/arm64`) with other work running beside it [V].
 | Unit, `internal/bastion/engine` | `TestR_BAS_032_AXorbOfAReplacedFileIsServedFromTheMainInstallation` | 0.02 s | one file of 600 KiB | `test`: none measurable |
 
 No integration case, no client and no end-to-end case. With 25 formats nothing grows: the cache reads the bytes of every format alike.
+
+## 460. What the contact address for registries adds (GAP-79a, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy/upstream` | `TestR_REPO_11280_TheContactGoesOnlyToTheRegistryThatAsks` | 0.2 s | answers of a few bytes from servers in process | none measurable |
+| Unit, `internal/sysstate`, `internal/outbound`, `internal/formats/catalog`, `internal/formats/composer` | the address's forms and the follower; one case more in `TestFactoryTimeouts`; two refusals of a registration; which preset asks | under 0.01 s each | none | none measurable |
+| Integration `api` | one subtest of `TestR_OPS_025_SystemBanner`, on its three replicas | 0.07 s | one row | `integration`: none measurable |
+| Integration `upstream` | one subtest of `TestR_REPO_073_TheOperationsOfTheWellKnownRepositories` | under 0.1 s | the test's own rows | `integration`: none measurable |
+| Unit, web | two cases of `general-settings.spec.ts`, one of `upstream-registry.spec.ts` | under 0.5 s together | answers of a few rows | `web`: under 0.5 s |
+| Renders, on the development machine and in `ui-layout` | `admin-settings-general-contact` (four states), `admin-upstream-registry-contact` | 7.7 s and 2.8 s, about 11 s a language | the profile's own answers | `ui-layout`: the same |
+
+No client and no end-to-end case. With 25 formats nothing grows: a further registry that asks is one field of its preset and one assertion.

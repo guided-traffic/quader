@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -169,6 +170,35 @@ func TestFactoryTimeouts(t *testing.T) {
 		resp.Body.Close()
 		if got != "quader/0.3.0" {
 			t.Errorf("User-Agent = %q", got)
+		}
+	})
+
+	t.Run("R-REPO-11280 a contact address stands in Quader's own User-Agent alone", func(t *testing.T) {
+		var got []string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got = append(got, r.Header.Get("User-Agent")) }))
+		defer srv.Close()
+		c := New(allowLoopback(), WithVersion("v0.3.0")).Client(PurposeRemote, WithContact(func(u *url.URL) string {
+			if u.Path == "/asks" {
+				return "ops@example.test"
+			}
+			return ""
+		}))
+		for _, r := range []struct{ path, own string }{{"/asks", ""}, {"/silent", ""}, {"/asks", "acme-build"}} {
+			req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+r.path, nil)
+			if r.own != "" {
+				req.Header.Set("User-Agent", r.own)
+			}
+			resp, err := c.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			if req.Header.Get("User-Agent") != r.own {
+				t.Errorf("%s: the caller's request was changed to %q", r.path, req.Header.Get("User-Agent"))
+			}
+		}
+		if want := []string{"quader/0.3.0 (mailto=ops@example.test)", "quader/0.3.0", "acme-build"}; !slices.Equal(got, want) {
+			t.Errorf("sent %q, want %q", got, want)
 		}
 	})
 

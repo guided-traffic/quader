@@ -2794,6 +2794,7 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | `system.banner_changed` | T | — | R-OPS-025 | `changes` |
 | `system.time_format_changed` | T | — | R-UI-251 | `from`, `to` |
 | `system.release_check_changed` | T | — | R-OPS-1080 | `from`, `to` |
+| `system.upstream_contact_changed` | T | — | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-11280 | `from`, `to` |
 | `system.log_levels_changed` | T | — | R-OPS-012 | `levels`, `expires_at` |
 | `system.task_triggered` | T | — | Manual task run, garbage collection, storage-summary refresh (a reindex records its job instead, R-REPO-016) | `task`, `job_id`, `parameters` |
 | `system.support_bundle_created`, `system.support_bundle_downloaded`, `system.support_bundle_deleted` | T | — | R-OPS-027 | `bundle_id`, `include` |

@@ -235,6 +235,19 @@ describe("A well-known repository's page (R-UI-188)", () => {
     expect(pace.value).toBe('many');
   });
 
+  it('R-REPO-11280 a registry that asks for a contact says so under its address, with the link for a reader of the settings alone', async () => {
+    const asks = (a: FakeUpstreamApi): void => a.set('quay', { asksContact: true });
+    const line = (root: HTMLElement): HTMLElement | null => root.querySelector('[data-testid="asks-contact"]');
+    const admin = await render('quay', { setup: asks });
+    expect(text(line(admin.root)!)).toBe('Quay asks every client for a contact address. Quader sends the one set in General settings.');
+    expect(line(admin.root)!.querySelector('a')!.getAttribute('href')).toBe('/admin/settings/general');
+    const reader = await render('quay', { capabilities: ['repositories:read'], setup: asks });
+    expect(text(line(reader.root)!)).toContain('Quader sends the one set in General settings.');
+    expect(line(reader.root)!.querySelector('a')).toBeNull();
+    const other = await render('docker-hub');
+    expect(line(other.root)).toBeNull();
+  });
+
   it('R-UI-188 scanner-trivy says its use and its fixed level in words, with no switch and no level to choose', async () => {
     const { root } = await render('scanner-trivy');
     expect(text(root)).toContain('In use by the image scanning. Its visibility is always Private.');

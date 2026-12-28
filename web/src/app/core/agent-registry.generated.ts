@@ -321,6 +321,7 @@ export const AGENT_FORMS = [
   'putSystemMaintenance',
   'putSystemTheme',
   'putSystemTimeFormat',
+  'putUpstreamContact',
   'putWorkerSlots',
   'quickSetupRepositories',
   'reindexRepository',

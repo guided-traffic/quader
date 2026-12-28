@@ -89,6 +89,14 @@ func (a *App) wireInfra(ctx context.Context, keys keysArea, pg postgresArea, au 
 	})); err != nil {
 		return infra{}, err
 	}
+	// The contact address for the registries that ask for one: the request path reads the follower's copy and never the database
+	// (R-REPO-11280).
+	in.contact = sysstate.NewUpstreamContactFollower(sysstate.UpstreamContactFollowerOptions{
+		Store: in.sys, Caches: in.caches, Log: a.log.With("component", "proxy"),
+	})
+	if err := a.startComponent(ctx, in.contact); err != nil {
+		return infra{}, err
+	}
 	// A worker runs as many jobs of each long queue as the instance administrator chose, and follows a change without a restart
 	// (R-ARCH-016, Q-ARCH-1485).
 	if co.worker != nil {

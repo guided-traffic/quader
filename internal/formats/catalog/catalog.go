@@ -338,6 +338,11 @@ type UpstreamPreset struct {
 	// registry's allowance for an address without an account that callers without a sign-in may spend. The presets of one host name
 	// the same one.
 	AnonymousRequestsPerHour int
+	// AsksContact marks a registry whose provider asks every client to name a contact address in its User-Agent, as Packagist does
+	// (formats/composer.md R-COMPOSER-018): a remote on the preset's host sends it the installation's, once an administrator set one
+	// (R-REPO-11280). It is set only for a provider whose documentation asks, since the address goes to whoever runs the registry. Its
+	// URL is https, and the presets of one host all ask or none does.
+	AsksContact bool
 }
 
 // MaxUpstreamRequestsPerMinute is the largest pace of a remote (R-REPO-3270); the smallest is 1.
@@ -414,6 +419,13 @@ func (f Facts) PresetPace(url string) int { return f.presetOnHost(url).UpstreamR
 // (UpstreamPreset.AnonymousRequestsPerHour), 0 for a host without one.
 func (f Facts) PresetAnonymousCeiling(url string) int {
 	return f.presetOnHost(url).AnonymousRequestsPerHour
+}
+
+// PresetAsksContact reports whether url is an https URL on the host of a preset whose provider asks every client for a contact address
+// (UpstreamPreset.AsksContact).
+func (f Facts) PresetAsksContact(url string) bool {
+	u, err := neturl.Parse(url)
+	return err == nil && strings.EqualFold(u.Scheme, "https") && f.presetOnHost(url).AsksContact
 }
 
 // presetOnHost is the format's first preset on the host of url, the zero value for a host of none.
@@ -1055,6 +1067,9 @@ func checkPresets(f Facts) error {
 		}
 		if n := p.AnonymousRequestsPerHour; n < 0 || n != f.PresetAnonymousCeiling(p.URL) {
 			return fmt.Errorf("%q: the upstream preset %q names an anonymous ceiling below none or another than its host's", f.ID, p.ID)
+		}
+		if p.AsksContact != f.PresetAsksContact(p.URL) {
+			return fmt.Errorf("%q: the upstream preset %q asks for a contact address without an https URL, or differs in it from another of its host", f.ID, p.ID)
 		}
 		ids[p.ID], urls[p.URL] = true, true
 		if p.Default {

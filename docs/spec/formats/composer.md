@@ -86,6 +86,7 @@ the requirement names.
 | repo.packagist.org's `p2/monolog/monolog.json`: minified, 86,451 bytes, 93 versions, 228,192 bytes expanded; each version with `source` (GitHub, `.git`) and `dist` (`api.github.com/…/zipball/<sha>`, `shasum` empty), `published-time`, `time`, `support`, `funding`; a document-level `security-advisories` of partial advisories; `~dev.json` 9,602 bytes, `dev-main` with `default-branch` and a branch alias; `If-Modified-Since` `304`; an unknown package `404 text/html` of 35 bytes. The largest read: `laravel/framework` 1,032,331 bytes minified, 7,469,525 expanded | [V-live] | R-COMPOSER-005, R-COMPOSER-014 |
 | An `api.github.com` zipball answers `302` to `codeload.github.com`, which serves `application/zip` (218,887 bytes for one monolog commit, the same SHA-1 on two fetches, one top-level directory `Seldaek-monolog-e371dd2/`); the two requests left `x-ratelimit-used: 0`. A gitlab.com archive (`…/repository/archive.zip?sha=<ref>`) answered `200 application/zip` directly | [V-live] | R-COMPOSER-016, H-4210, H-4213 |
 | packages.drupal.org/8: `metadata-url` `/files/packages/8/p2/%package%.json` (host-relative), `available-package-patterns: ["drupal/*"]`, `search`, `security-advisories` `{metadata: true, api-url: …/8/security-advisories}`, a `warning` that Composer 1 is unsupported; `drupal/token` minified, 24 versions, `dist` on `ftp.drupal.org` (`token-8.x-1.18.zip`, `reference` `8.x-1.18`) with a SHA-1 `shasum`, `published-time` | [V-live] | R-COMPOSER-016, R-COMPOSER-018 |
+| Packagist's API documentation asks every client for a `User-Agent` header that includes `mailto=<address>`, so that its operators can write when the client's requests cause a problem, and says that blocking its address may otherwise be the only choice | [V-doc] packagist.org's API documentation, read on 2026-12-28 | R-COMPOSER-018 |
 | wpackagist.org's `packages.json` has `providers-url` and yearly `provider-includes` and no `metadata-url`, `cache-control: no-cache` | [V-live] | Q-COMPOSER-22 |
 | OSV's ecosystem `Packagist`: `all.zip` of 11,594,873 bytes, 7,651 records: 6,718 `GHSA-`, 932 `DRUPAL-` (837 of them under the ecosystem `Packagist:https://packages.drupal.org/8`, 95 under `Packagist`), 1 `MAL-`; ranges `ECOSYSTEM` (14,017), `SEMVER` (94), explicit `versions[]`; every `DRUPAL-` record links `https://www.drupal.org/sa-<rest of its id in lower case>`; its source repository, DrupalSecurityTeam/drupal-advisory-database, states the MIT licence | [V-live] | R-COMPOSER-026, Q-COMPOSER-26 |
 
@@ -745,9 +746,11 @@ and [semver_test.go](../../../internal/formats/composer/semver/semver_test.go); 
 
   Neither carries terms (Q-COMPOSER-23): Packagist publishes no terms of service (`/terms` and `/tos` answer `404` [V-live]) and its API
   documentation asks for a contact in the `User-Agent`, at most 10 concurrent requests and revalidation by `If-Modified-Since` [V-live];
-  Drupal.org's terms of service (updated 16 July 2025) restrict no mirror or proxy [V-live]. An operator's own remote of Packagist sends
-  a contact as the custom header `User-Agent` (R-REPO-036), which the manual's remote page says; Quader's own is `quader/<version>`,
-  [factory.go](../../../internal/outbound/factory.go) [V]; the project `upstream`'s `packagist` cannot (H-4225).
+  Drupal.org's terms of service (updated 16 July 2025) restrict no mirror or proxy [V-live].
+- **Packagist's contact.** The preset `packagist` asks for one (`AsksContact`): every remote of `repo.packagist.org`, `upstream/packagist`
+  included, sends the address set in **Settings › General** as `quader/<version> (mailto=<address>)` to `repo.packagist.org`, and one with
+  the preset's URL also to `packagist.org`. The archive hosts get `quader/<version>`. Without an address none gets more. A remote's own
+  `User-Agent` header wins at the hosts it goes to ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-11280, R-REPO-036).
 - **The connection test** (R-UI-288) ends with the format's probe, `GET <url>packages.json`: it passes when the answer is a JSON object with a
   `metadata-url`. A passing stage Format names where the documents and the search are (`metadataUrl`, `searchUrl`, a path from `/` on the
   probe's host; `none` without a search; [ADR-761](../../decisions.md#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint)).
@@ -1587,7 +1590,9 @@ warning that it may block addresses otherwise [V-live]; Drupal.org's terms restr
 | (a) No `Terms`; the remote's guide names the custom `User-Agent` header for a contact (chosen) | Nothing to confirm where nothing is restricted; the contact is the operator's to give, never Quader's | A remote without it sends `quader/<version>` with no contact |
 | (b) Terms for Packagist's best practices | A dialog before use | A confirmation of practices that are no terms; Quader revalidates and bounds its flights already |
 
-**Choice:** (a). **Applied in the spec:** R-COMPOSER-018.
+**Choice:** (a), amended by
+[Q-REPO-77070](../repositories-and-proxy.md#q-repo-77070--the-contact-address-is-a-setting-of-the-installation-and-goes-only-to-a-registry-that-asks):
+the operator gives the contact once, for the installation. **Applied in the spec:** R-COMPOSER-018.
 
 ### Q-COMPOSER-24 · A virtual repository: the first member wins a version
 
@@ -2241,13 +2246,6 @@ seen in the documents read [V-live].
 Component: the virtual repository (R-COMPOSER-019). Subject: a package a local holds under a name its claims do not cover, while a remote
 member serves the same name. **Live** until a claim exists: a public version can be resolved for an internal name (dependency confusion);
 the first upload of a name a remote serves is a `manage` holder's decision (R-REPO-048), a later public version is not stopped.
-
-### H-4225 · The project `upstream`'s Packagist sends Packagist no contact
-
-Component: the presets (R-COMPOSER-018, Q-COMPOSER-23). Subject: `upstream/packagist`, whose page takes an address and an account but no
-custom header. **Live** once it is switched on: its requests carry `quader/<version>` and no contact, which Packagist's API documentation
-asks for [V-live]. What makes it real: Packagist limiting or blocking an installation it cannot reach; a team's own remote of Packagist
-can send one (R-REPO-036).
 
 ### H-4284 · An archive the screen cannot read and whose `composer.json` names no version cannot be uploaded on the screen
 

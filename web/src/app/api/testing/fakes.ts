@@ -46,6 +46,8 @@ import {
   SystemApi,
   SystemInfo,
   SystemOverview,
+  UpstreamContact,
+  UpstreamContactInput,
   WorkerLoad,
   WorkerQueue,
   WorkerSlots,
@@ -675,6 +677,21 @@ export class FakeSystemApi extends SystemApi {
     if (this.writeError) throw this.writeError;
     this.releaseResult = sampleReleaseCheck(input.enabled ? {} : { enabled: false, state: 'off', newest: null, checkedAt: null });
     return structuredClone(this.releaseResult);
+  }
+
+  /** The contact address for the registries that ask for one (R-REPO-11280), none as a fresh installation has it. */
+  contactResult: UpstreamContact = { address: '', registries: [{ id: 'packagist', displayName: 'Packagist' }] };
+  contactWrites: UpstreamContactInput[] = [];
+
+  override async upstreamContact(): Promise<UpstreamContact> {
+    return structuredClone(this.contactResult);
+  }
+
+  override async setUpstreamContact(input: UpstreamContactInput): Promise<UpstreamContact> {
+    this.contactWrites.push(structuredClone(input));
+    if (this.writeError) throw this.writeError;
+    this.contactResult = { ...this.contactResult, address: input.address };
+    return structuredClone(this.contactResult);
   }
 
   override async maintenance(): Promise<MaintenanceMode> {

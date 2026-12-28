@@ -131,6 +131,44 @@ describe('General settings (R-UI-033)', () => {
     expect([...root.querySelectorAll('button[type="submit"]')].map(text).join('|')).not.toMatch(/\(check for newer versions\)/);
   });
 
+  it('R-REPO-11280 an administrator sets the contact address, and the section names the registries that receive it', async () => {
+    const { fixture, root, api } = await render();
+    const form = root.querySelector<HTMLFormElement>('form[data-agent-form="putUpstreamContact"]')!;
+    const field = form.querySelector<HTMLInputElement>('input[name="upstreamContact"]')!;
+    const saveContact = button(root, /^\s*Save changes\s+\(contact address\)\s*$/);
+    expect(field.value).toBe('');
+    expect(field.placeholder).toBe('');
+    expect(text(form)).toContain('to these registries and to no other: Packagist.');
+    expect(text(root)).toContain('Not set');
+    expect(saveContact.disabled).toBe(true);
+    typeInto(root, 'Contact address', ' ops@acme.example ');
+    await settle(fixture);
+    saveContact.click();
+    await settle(fixture);
+    expect(api.contactWrites).toEqual([{ address: 'ops@acme.example' }]);
+    expect(field.value).toBe('ops@acme.example');
+    expect(text(root)).not.toContain('Not set');
+    expect(saveContact.disabled).toBe(true);
+    await expectAccessible(root);
+  });
+
+  it('R-REPO-11280 a refused contact address is named at its field and stays in it', async () => {
+    const { fixture, root, api } = await render();
+    const form = root.querySelector<HTMLFormElement>('form[data-agent-form="putUpstreamContact"]')!;
+    api.writeError = new ApiError(
+      422,
+      { code: 'validation_failed', errors: [{ pointer: '/address', code: 'invalid_value', reason: 'email', detail: 'Enter an e-mail address.' }] },
+      null,
+    );
+    typeInto(root, 'Contact address', 'ops');
+    await settle(fixture);
+    button(root, /^\s*Save changes\s+\(contact address\)\s*$/).click();
+    await settle(fixture);
+    expect(text(form.querySelector('.field-error')!)).toBe('Enter an e-mail address.');
+    expect(form.querySelector('quader-error-notice')).toBeNull();
+    expect(form.querySelector<HTMLInputElement>('input[name="upstreamContact"]')!.value).toBe('ops');
+  });
+
   it('R-UI-033 names a base URL that was derived from the request as development only', async () => {
     const { root } = await render({
       setup: (api) => {

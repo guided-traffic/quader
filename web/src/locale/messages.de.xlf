@@ -6886,9 +6886,18 @@
         <target>Prüfung auf neuere Versionen ein- oder ausgeschaltet</target>
       </segment>
     </unit>
-    <unit id="audit.action.system.deletions_paused">
+    <unit id="audit.action.system.upstream_contact_changed">
       <notes>
         <note category="location">src/app/features/audit/audit-labels.ts:543</note>
+      </notes>
+      <segment>
+        <source>Contact address for public registries changed</source>
+        <target>Kontaktadresse für öffentliche Registrys geändert</target>
+      </segment>
+    </unit>
+    <unit id="audit.action.system.deletions_paused">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:545</note>
       </notes>
       <segment>
         <source>Deletions paused</source>
@@ -6897,7 +6906,7 @@
     </unit>
     <unit id="audit.action.system.deletions_resumed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:545</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:547</note>
       </notes>
       <segment>
         <source>Deletions resumed</source>
@@ -6906,7 +6915,7 @@
     </unit>
     <unit id="audit.action.system.job.cancelled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:547</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:549</note>
       </notes>
       <segment>
         <source>Job cancelled</source>
@@ -6915,7 +6924,7 @@
     </unit>
     <unit id="audit.action.system.log_levels_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:549</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:551</note>
       </notes>
       <segment>
         <source>Temporary log levels changed</source>
@@ -6924,7 +6933,7 @@
     </unit>
     <unit id="audit.action.system.worker_slots_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:551</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:553</note>
       </notes>
       <segment>
         <source>Work at once on each worker changed</source>
@@ -6933,7 +6942,7 @@
     </unit>
     <unit id="audit.action.system.maintenance_mode_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:553</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:555</note>
       </notes>
       <segment>
         <source>Maintenance mode changed</source>
@@ -6942,7 +6951,7 @@
     </unit>
     <unit id="audit.action.system.restore.journal_replayed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:555</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:557</note>
       </notes>
       <segment>
         <source>Revocation journal replayed after a restore</source>
@@ -6951,7 +6960,7 @@
     </unit>
     <unit id="audit.action.system.restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:557</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:559</note>
       </notes>
       <segment>
         <source>Installation restored</source>
@@ -6960,7 +6969,7 @@
     </unit>
     <unit id="audit.action.system.storage.blob_damaged">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:559</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:561</note>
       </notes>
       <segment>
         <source>Stored content found damaged</source>
@@ -6969,7 +6978,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:561</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:563</note>
       </notes>
       <segment>
         <source>Object-store connection seen for the first time</source>
@@ -6978,7 +6987,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_drained">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:563</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:565</note>
       </notes>
       <segment>
         <source>Object-store connection drained</source>
@@ -6987,7 +6996,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_forgotten">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:565</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:567</note>
       </notes>
       <segment>
         <source>Object-store connection forgotten</source>
@@ -6996,7 +7005,7 @@
     </unit>
     <unit id="audit.action.system.storage.key_generation_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:567</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:569</note>
       </notes>
       <segment>
         <source>New generation of a storage key drawn</source>
@@ -7005,7 +7014,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_destroyed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:569</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:571</note>
       </notes>
       <segment>
         <source>Storage keys of a retired connection destroyed</source>
@@ -7014,7 +7023,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_exported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:571</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:573</note>
       </notes>
       <segment>
         <source>Storage keys exported</source>
@@ -7023,7 +7032,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:573</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:575</note>
       </notes>
       <segment>
         <source>Storage keys imported</source>
@@ -7032,7 +7041,7 @@
     </unit>
     <unit id="audit.action.system.storage.versions_restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:575</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:577</note>
       </notes>
       <segment>
         <source>Deleted storage objects restored</source>
@@ -7041,7 +7050,7 @@
     </unit>
     <unit id="audit.action.system.support_bundle_created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:577</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:579</note>
       </notes>
       <segment>
         <source>Support bundle created</source>
@@ -7050,7 +7059,7 @@
     </unit>
     <unit id="audit.action.system.support_bundle_downloaded">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:579</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:581</note>
       </notes>
       <segment>
         <source>Support bundle downloaded</source>
@@ -7059,7 +7068,7 @@
     </unit>
     <unit id="audit.action.system.support_bundle_deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:581</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:583</note>
       </notes>
       <segment>
         <source>Support bundle deleted</source>
@@ -7068,7 +7077,7 @@
     </unit>
     <unit id="audit.action.system.task_triggered">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:583</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:585</note>
       </notes>
       <segment>
         <source>Maintenance task started</source>
@@ -7077,7 +7086,7 @@
     </unit>
     <unit id="audit.action.token.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:585</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:587</note>
       </notes>
       <segment>
         <source>Token created</source>
@@ -7086,7 +7095,7 @@
     </unit>
     <unit id="audit.action.token.expiring">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:587</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:589</note>
       </notes>
       <segment>
         <source>Token about to expire</source>
@@ -7095,7 +7104,7 @@
     </unit>
     <unit id="audit.action.token.rejected">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:589</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:591</note>
       </notes>
       <segment>
         <source>Token rejected</source>
@@ -7104,7 +7113,7 @@
     </unit>
     <unit id="audit.action.token.revoked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:591</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:593</note>
       </notes>
       <segment>
         <source>Token revoked</source>
@@ -7113,7 +7122,7 @@
     </unit>
     <unit id="audit.action.token.rotated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:593</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:595</note>
       </notes>
       <segment>
         <source>Token rotated</source>
@@ -7122,7 +7131,7 @@
     </unit>
     <unit id="audit.action.user.avatar.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:595</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:597</note>
       </notes>
       <segment>
         <source>Avatar removed</source>
@@ -7131,7 +7140,7 @@
     </unit>
     <unit id="audit.action.user.avatar.set">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:597</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:599</note>
       </notes>
       <segment>
         <source>Avatar set</source>
@@ -7140,7 +7149,7 @@
     </unit>
     <unit id="audit.action.user.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:599</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:601</note>
       </notes>
       <segment>
         <source>User created</source>
@@ -7149,7 +7158,7 @@
     </unit>
     <unit id="audit.action.user.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:601</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:603</note>
       </notes>
       <segment>
         <source>User deleted</source>
@@ -7158,7 +7167,7 @@
     </unit>
     <unit id="audit.action.user.external_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:603</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:605</note>
       </notes>
       <segment>
         <source>User&apos;s external flag changed</source>
@@ -7167,7 +7176,7 @@
     </unit>
     <unit id="audit.action.user.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:605</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:607</note>
       </notes>
       <segment>
         <source>User disabled</source>
@@ -7176,7 +7185,7 @@
     </unit>
     <unit id="audit.action.user.dormancy_warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:607</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:609</note>
       </notes>
       <segment>
         <source>User close to dormancy</source>
@@ -7185,7 +7194,7 @@
     </unit>
     <unit id="audit.action.user.enabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:609</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:611</note>
       </notes>
       <segment>
         <source>User enabled</source>
@@ -7194,7 +7203,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_missing">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:611</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:613</note>
       </notes>
       <segment>
         <source>Group claim missing at sign-in</source>
@@ -7203,7 +7212,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_returned">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:613</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:615</note>
       </notes>
       <segment>
         <source>Group claim back at sign-in</source>
@@ -7212,7 +7221,7 @@
     </unit>
     <unit id="audit.action.user.groups.result_skipped">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:615</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:617</note>
       </notes>
       <segment>
         <source>Invalid group name skipped at sign-in</source>
@@ -7221,7 +7230,7 @@
     </unit>
     <unit id="audit.action.user.groups.synced">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:617</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:619</note>
       </notes>
       <segment>
         <source>Group memberships synchronised</source>
@@ -7230,7 +7239,7 @@
     </unit>
     <unit id="audit.action.user.rename_conflict">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:619</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:621</note>
       </notes>
       <segment>
         <source>User rename conflict</source>
@@ -7239,7 +7248,7 @@
     </unit>
     <unit id="audit.action.user.renamed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:621</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:623</note>
       </notes>
       <segment>
         <source>User renamed</source>
@@ -7248,7 +7257,7 @@
     </unit>
     <unit id="audit.action.user.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:623</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:625</note>
       </notes>
       <segment>
         <source>User changed</source>
@@ -7257,7 +7266,7 @@
     </unit>
     <unit id="audit.action.vulnerability.advisory.kind_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:625</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:627</note>
       </notes>
       <segment>
         <source>Advisory kind changed</source>
@@ -7266,7 +7275,7 @@
     </unit>
     <unit id="audit.action.vulnerability.claimed_name_match">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:627</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:629</note>
       </notes>
       <segment>
         <source>Advisory matches a claimed package name</source>
@@ -7275,7 +7284,7 @@
     </unit>
     <unit id="audit.action.vulnerability.download_blocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:629</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:631</note>
       </notes>
       <segment>
         <source>Download blocked by a finding</source>
@@ -7284,7 +7293,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.reopened">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:631</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:633</note>
       </notes>
       <segment>
         <source>Finding reopened</source>
@@ -7293,7 +7302,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.status_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:633</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:635</note>
       </notes>
       <segment>
         <source>Finding status changed</source>
@@ -7302,7 +7311,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:635</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:637</note>
       </notes>
       <segment>
         <source>Advisory sync failed</source>
@@ -7311,7 +7320,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:637</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:639</note>
       </notes>
       <segment>
         <source>Advisory data imported</source>
@@ -7320,7 +7329,7 @@
     </unit>
     <unit id="audit.category.auth">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:669</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:671</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -7329,7 +7338,7 @@
     </unit>
     <unit id="audit.category.token">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:671</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:673</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -7338,7 +7347,7 @@
     </unit>
     <unit id="audit.category.identity">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:673</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:675</note>
       </notes>
       <segment>
         <source>Identities</source>
@@ -7347,7 +7356,7 @@
     </unit>
     <unit id="audit.category.authz">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:675</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:677</note>
       </notes>
       <segment>
         <source>Authorization</source>
@@ -7356,7 +7365,7 @@
     </unit>
     <unit id="audit.category.repository">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:677</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:679</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -7365,7 +7374,7 @@
     </unit>
     <unit id="audit.category.content">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:679</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:681</note>
       </notes>
       <segment>
         <source>Content</source>
@@ -7374,7 +7383,7 @@
     </unit>
     <unit id="audit.category.system">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:681</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:683</note>
       </notes>
       <segment>
         <source>System</source>
@@ -7383,7 +7392,7 @@
     </unit>
     <unit id="audit.category.config">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:683</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:685</note>
       </notes>
       <segment>
         <source>Configuration</source>
@@ -7392,7 +7401,7 @@
     </unit>
     <unit id="audit.category.webhook">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:685</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:687</note>
       </notes>
       <segment>
         <source>Webhooks</source>
@@ -7401,7 +7410,7 @@
     </unit>
     <unit id="audit.outcome.success">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:694</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:696</note>
       </notes>
       <segment>
         <source>Success</source>
@@ -7410,7 +7419,7 @@
     </unit>
     <unit id="audit.outcome.failure">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:696</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:698</note>
       </notes>
       <segment>
         <source>Failure</source>
@@ -7419,7 +7428,7 @@
     </unit>
     <unit id="audit.outcome.denied">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:698</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:700</note>
       </notes>
       <segment>
         <source>Denied</source>
@@ -7428,7 +7437,7 @@
     </unit>
     <unit id="audit.outcome.warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:700</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:702</note>
       </notes>
       <segment>
         <source>Warning</source>
@@ -24345,8 +24354,8 @@
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:57,59</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:105,107</note>
         <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:149,151</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:367,369</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:476,478</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:382,384</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:491,493</note>
       </notes>
       <segment>
         <source>Discard changes</source>
@@ -40981,7 +40990,7 @@
         <note category="location">src/app/features/repositories/conflict-fields.ts:23</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:599,601</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:96,98</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:312,313</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:327,328</note>
       </notes>
       <segment>
         <source>Receives the credential</source>
@@ -41118,8 +41127,8 @@
         <note category="location">src/app/features/repositories/upstream-settings.ts:144</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:317,318</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:37,38</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:407,408</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:438,439</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:422,423</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:453,454</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -41132,7 +41141,7 @@
         <note category="location">src/app/features/repositories/upstream-settings.ts:145</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:336,338</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:45</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:446</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:461</note>
       </notes>
       <segment>
         <source>Username</source>
@@ -41145,7 +41154,7 @@
         <note category="location">src/app/features/repositories/upstream-settings.ts:146</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:358,360</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:55,56</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:457,458</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:472,473</note>
       </notes>
       <segment>
         <source>Password or token</source>
@@ -41160,7 +41169,7 @@
         <note category="location">src/app/features/repositories/upstream-settings.ts:574,575</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:76,77</note>
         <note category="location">src/app/features/upstream/registry-presets.ts:214</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:294,295</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:309,310</note>
       </notes>
       <segment>
         <source>Further hosts</source>
@@ -41205,7 +41214,7 @@
         <note category="location">src/app/features/repositories/conflict-fields.ts:104</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:159</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:722,724</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:336,337</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:351,352</note>
       </notes>
       <segment>
         <source>Requests to the upstream per minute, at most</source>
@@ -54934,7 +54943,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:277,278</note>
         <note category="location">src/app/features/repositories/repository-visibility.ts:68,69</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:270</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:272</note>
       </notes>
       <segment>
         <source>Visibility</source>
@@ -54976,7 +54985,7 @@
         <note category="location">src/app/features/repositories/repository-detail.html:354,356</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:609,611</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:106,109</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:322,324</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:337,339</note>
       </notes>
       <segment>
         <source>No further host.</source>
@@ -54986,7 +54995,7 @@
     <unit id="wellknown.account.heading">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:357,358</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:378,379</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:393,394</note>
       </notes>
       <segment>
         <source>Account</source>
@@ -55059,8 +55068,8 @@
     <unit id="repo.settings.details">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:745</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:510</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:529</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:525</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:544</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -55097,7 +55106,7 @@
     <unit id="repo.detail.created">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:760,761</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:562,563</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:577,578</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -55107,7 +55116,7 @@
     <unit id="repo.detail.updated">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.html:764,765</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:566,567</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:581,582</note>
       </notes>
       <segment>
         <source>Last changed</source>
@@ -62442,7 +62451,7 @@
     <unit id="upstream.password.stored">
       <notes>
         <note category="location">src/app/features/repositories/upstream-settings.ts:381,383</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:922</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:924</note>
       </notes>
       <segment>
         <source>A password is stored and is not shown. Leave the field empty to keep it; type one to replace it.</source>
@@ -62507,7 +62516,7 @@
     <unit id="upstream.test">
       <notes>
         <note category="location">src/app/features/repositories/upstream-settings.ts:446,447</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:472,473</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:487,488</note>
       </notes>
       <segment>
         <source>Test connection</source>
@@ -62617,7 +62626,7 @@
       <notes>
         <note category="location">src/app/features/repositories/upstream-settings.ts:580,582</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:82,84</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:298,300</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:313,315</note>
       </notes>
       <segment>
         <source>Host pattern</source>
@@ -62628,7 +62637,7 @@
       <notes>
         <note category="location">src/app/features/repositories/upstream-settings.ts:602</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:99</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:316,317</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:331,332</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -62639,7 +62648,7 @@
       <notes>
         <note category="location">src/app/features/repositories/upstream-settings.ts:613,614</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:109,111</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:326,328</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:341,343</note>
       </notes>
       <segment>
         <source>Add host</source>
@@ -62694,7 +62703,7 @@
     <unit id="upstream.pace.hint">
       <notes>
         <note category="location">src/app/features/repositories/upstream-settings.ts:737,739</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:338,340</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:353,355</note>
       </notes>
       <segment>
         <source>Requests beyond it wait for their turn, and what is stored is served at once. Remotes of the same upstream host share it. Empty: no limit.</source>
@@ -62911,7 +62920,7 @@
     <unit id="upstream.credential-hosts">
       <notes>
         <note category="location">src/app/features/repositories/upstream-settings.ts:1301</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:395</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:397</note>
       </notes>
       <segment>
         <source>The credential is sent to <ph id="0" equiv="hosts" disp="list"/>.</source>
@@ -72567,8 +72576,9 @@
         <note category="location">src/app/features/settings/general-settings.html:124,125</note>
         <note category="location">src/app/features/settings/general-settings.html:167,168</note>
         <note category="location">src/app/features/settings/general-settings.html:199,200</note>
-        <note category="location">src/app/features/settings/general-settings.html:270,271</note>
-        <note category="location">src/app/features/settings/general-settings.html:347,348</note>
+        <note category="location">src/app/features/settings/general-settings.html:236,237</note>
+        <note category="location">src/app/features/settings/general-settings.html:307,308</note>
+        <note category="location">src/app/features/settings/general-settings.html:384,385</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -72746,9 +72756,54 @@
         <target> (Prüfung auf neuere Versionen)</target>
       </segment>
     </unit>
+    <unit id="general.contact">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.html:210,211</note>
+      </notes>
+      <segment>
+        <source>Contact address for public registries</source>
+        <target>Kontaktadresse für öffentliche Registrys</target>
+      </segment>
+    </unit>
+    <unit id="general.contact.legend">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.html:216,217</note>
+      </notes>
+      <segment>
+        <source>Contact address settings</source>
+        <target>Einstellungen der Kontaktadresse</target>
+      </segment>
+    </unit>
+    <unit id="general.contact.address">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.html:220,222</note>
+      </notes>
+      <segment>
+        <source>Contact address</source>
+        <target>Kontaktadresse</target>
+      </segment>
+    </unit>
+    <unit id="general.contact.note">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.html:229,232</note>
+      </notes>
+      <segment>
+        <source> Some public registries ask every client for an address they can write to when its requests cause them a problem, and may block a client that sends none. Quader adds this address to its requests to these registries and to no other: <ph id="0" equiv="INTERPOLATION" disp="{{ contactRegistries() }}"/>. Use a shared mailbox: the registry&apos;s operators see the address with every request. Left empty, Quader sends none. </source>
+        <target> Manche öffentlichen Registrys verlangen von jedem Client eine Adresse, an die sie schreiben können, wenn dessen Anfragen ihnen Probleme machen, und sperren womöglich einen Client, der keine sendet. Quader fügt diese Adresse nur seinen Anfragen an diese Registrys hinzu: <ph id="0" equiv="INTERPOLATION" disp="{{ contactRegistries() }}"/>. Nehmen Sie ein gemeinsames Postfach: Die Betreiber der Registry sehen die Adresse bei jeder Anfrage. Bleibt das Feld leer, sendet Quader keine. </target>
+      </segment>
+    </unit>
+    <unit id="general.contact.save-for">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.html:237,239</note>
+      </notes>
+      <segment>
+        <source> (contact address)</source>
+        <target> (Kontaktadresse)</target>
+      </segment>
+    </unit>
     <unit id="general.banner">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:212</note>
+        <note category="location">src/app/features/settings/general-settings.html:249</note>
       </notes>
       <segment>
         <source>Banner</source>
@@ -72757,7 +72812,7 @@
     </unit>
     <unit id="general.banner.intro">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:213,215</note>
+        <note category="location">src/app/features/settings/general-settings.html:250,252</note>
       </notes>
       <segment>
         <source>Shown at the top of every screen for every user, including the sign-in page, within a minute after you save.</source>
@@ -72766,7 +72821,7 @@
     </unit>
     <unit id="general.banner.legend">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:220,221</note>
+        <note category="location">src/app/features/settings/general-settings.html:257,258</note>
       </notes>
       <segment>
         <source>Banner settings</source>
@@ -72775,7 +72830,7 @@
     </unit>
     <unit id="general.banner.enabled">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:222,223</note>
+        <note category="location">src/app/features/settings/general-settings.html:259,260</note>
       </notes>
       <segment>
         <source>Show the banner</source>
@@ -72784,7 +72839,7 @@
     </unit>
     <unit id="general.banner.severity">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:226,228</note>
+        <note category="location">src/app/features/settings/general-settings.html:263,265</note>
       </notes>
       <segment>
         <source>Severity</source>
@@ -72793,7 +72848,7 @@
     </unit>
     <unit id="general.banner.title">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:236,238</note>
+        <note category="location">src/app/features/settings/general-settings.html:273,275</note>
       </notes>
       <segment>
         <source>Title (optional)</source>
@@ -72802,7 +72857,7 @@
     </unit>
     <unit id="general.banner.message">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:244,246</note>
+        <note category="location">src/app/features/settings/general-settings.html:281,283</note>
       </notes>
       <segment>
         <source>Banner message</source>
@@ -72811,7 +72866,7 @@
     </unit>
     <unit id="general.banner.preview">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:255,257</note>
+        <note category="location">src/app/features/settings/general-settings.html:292,294</note>
       </notes>
       <segment>
         <source>Preview of the message</source>
@@ -72820,7 +72875,7 @@
     </unit>
     <unit id="general.banner.save-for">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:271,273</note>
+        <note category="location">src/app/features/settings/general-settings.html:308,310</note>
       </notes>
       <segment>
         <source> (banner)</source>
@@ -72829,7 +72884,7 @@
     </unit>
     <unit id="general.mode">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:282,283</note>
+        <note category="location">src/app/features/settings/general-settings.html:319,320</note>
       </notes>
       <segment>
         <source>Maintenance mode</source>
@@ -72838,7 +72893,7 @@
     </unit>
     <unit id="general.mode.intro">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:287,290</note>
+        <note category="location">src/app/features/settings/general-settings.html:324,327</note>
       </notes>
       <segment>
         <source> In read-only mode every write is refused with 503 and the message below, for example during a storage migration or an incident. Downloads, sign-in, creating and revoking tokens, and this switch keep working. </source>
@@ -72847,7 +72902,7 @@
     </unit>
     <unit id="general.mode.state-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:294,295</note>
+        <note category="location">src/app/features/settings/general-settings.html:331,332</note>
       </notes>
       <segment>
         <source>Read-only mode is on.</source>
@@ -72856,7 +72911,7 @@
     </unit>
     <unit id="general.mode.since">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:297</note>
+        <note category="location">src/app/features/settings/general-settings.html:334</note>
       </notes>
       <segment>
         <source>Since</source>
@@ -72865,7 +72920,7 @@
     </unit>
     <unit id="general.mode.by">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:300</note>
+        <note category="location">src/app/features/settings/general-settings.html:337</note>
       </notes>
       <segment>
         <source>by</source>
@@ -72874,7 +72929,7 @@
     </unit>
     <unit id="general.mode.state-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:305,307</note>
+        <note category="location">src/app/features/settings/general-settings.html:342,344</note>
       </notes>
       <segment>
         <source>Normal mode: writes are accepted.</source>
@@ -72883,7 +72938,7 @@
     </unit>
     <unit id="general.mode.legend">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:314,315</note>
+        <note category="location">src/app/features/settings/general-settings.html:351,352</note>
       </notes>
       <segment>
         <source>Maintenance mode settings</source>
@@ -72892,7 +72947,7 @@
     </unit>
     <unit id="general.mode.enabled">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:316,317</note>
+        <note category="location">src/app/features/settings/general-settings.html:353,354</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode</source>
@@ -72901,7 +72956,7 @@
     </unit>
     <unit id="general.mode.message">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:322,323</note>
+        <note category="location">src/app/features/settings/general-settings.html:359,360</note>
       </notes>
       <segment>
         <source>Maintenance message</source>
@@ -72910,7 +72965,7 @@
     </unit>
     <unit id="general.mode.cache-fill">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:330,331</note>
+        <note category="location">src/app/features/settings/general-settings.html:367,368</note>
       </notes>
       <segment>
         <source>Remote repositories keep filling their cache</source>
@@ -72919,7 +72974,7 @@
     </unit>
     <unit id="general.mode.retry-after">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:335,336</note>
+        <note category="location">src/app/features/settings/general-settings.html:372,373</note>
       </notes>
       <segment>
         <source>Retry after (seconds)</source>
@@ -72928,7 +72983,7 @@
     </unit>
     <unit id="general.mode.save-for">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:348,350</note>
+        <note category="location">src/app/features/settings/general-settings.html:385,387</note>
       </notes>
       <segment>
         <source> (maintenance mode)</source>
@@ -72937,7 +72992,7 @@
     </unit>
     <unit id="general.theme.declared">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:152</note>
+        <note category="location">src/app/features/settings/general-settings.ts:161</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.ui.default_theme).</source>
@@ -72946,7 +73001,7 @@
     </unit>
     <unit id="general.release.summary-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:162</note>
+        <note category="location">src/app/features/settings/general-settings.ts:171</note>
       </notes>
       <segment>
         <source>Once a day</source>
@@ -72955,7 +73010,7 @@
     </unit>
     <unit id="general.release.summary-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:162</note>
+        <note category="location">src/app/features/settings/general-settings.ts:171</note>
       </notes>
       <segment>
         <source>Off</source>
@@ -72964,16 +73019,25 @@
     </unit>
     <unit id="general.release.declared">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:164</note>
+        <note category="location">src/app/features/settings/general-settings.ts:173</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.system.release_check).</source>
         <target>In der Helm-Konfiguration festgelegt (config.system.release_check).</target>
       </segment>
     </unit>
+    <unit id="general.contact.summary-none">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.ts:186</note>
+      </notes>
+      <segment>
+        <source>Not set</source>
+        <target>Nicht gesetzt</target>
+      </segment>
+    </unit>
     <unit id="general.visibility.default-restricted">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:215</note>
+        <note category="location">src/app/features/settings/general-settings.ts:241</note>
       </notes>
       <segment>
         <source>A restricted level cannot be the default.</source>
@@ -72982,7 +73046,7 @@
     </unit>
     <unit id="general.visibility.restrict-default">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:221</note>
+        <note category="location">src/app/features/settings/general-settings.ts:247</note>
       </notes>
       <segment>
         <source>This is the default project visibility, which cannot be restricted.</source>
@@ -72991,7 +73055,7 @@
     </unit>
     <unit id="general.visibility.summary-internal">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:228</note>
+        <note category="location">src/app/features/settings/general-settings.ts:254</note>
       </notes>
       <segment>
         <source>New projects are internal.</source>
@@ -73000,7 +73064,7 @@
     </unit>
     <unit id="general.visibility.summary-public">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:231</note>
+        <note category="location">src/app/features/settings/general-settings.ts:257</note>
       </notes>
       <segment>
         <source>New projects are public.</source>
@@ -73009,7 +73073,7 @@
     </unit>
     <unit id="general.visibility.summary-private">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:234</note>
+        <note category="location">src/app/features/settings/general-settings.ts:260</note>
       </notes>
       <segment>
         <source>New projects are private.</source>
@@ -73018,7 +73082,7 @@
     </unit>
     <unit id="general.visibility.summary-restricted">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:239</note>
+        <note category="location">src/app/features/settings/general-settings.ts:265</note>
       </notes>
       <segment>
         <source>Restricted to administrators: <ph id="0" equiv="levels" disp="names"/>.</source>
@@ -73027,7 +73091,7 @@
     </unit>
     <unit id="general.mode.summary-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:246</note>
+        <note category="location">src/app/features/settings/general-settings.ts:272</note>
       </notes>
       <segment>
         <source>Read-only mode is on: every write is refused.</source>
@@ -73036,7 +73100,7 @@
     </unit>
     <unit id="general.mode.summary-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:247</note>
+        <note category="location">src/app/features/settings/general-settings.ts:273</note>
       </notes>
       <segment>
         <source>Refuse every write during a migration or an incident.</source>
@@ -73045,7 +73109,7 @@
     </unit>
     <unit id="general.banner.severity.info">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:251</note>
+        <note category="location">src/app/features/settings/general-settings.ts:277</note>
       </notes>
       <segment>
         <source>Notice</source>
@@ -73054,7 +73118,7 @@
     </unit>
     <unit id="general.banner.severity.warning">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:252</note>
+        <note category="location">src/app/features/settings/general-settings.ts:278</note>
       </notes>
       <segment>
         <source>Warning</source>
@@ -73063,7 +73127,7 @@
     </unit>
     <unit id="general.banner.severity.critical">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:253</note>
+        <note category="location">src/app/features/settings/general-settings.ts:279</note>
       </notes>
       <segment>
         <source>Critical</source>
@@ -73072,7 +73136,7 @@
     </unit>
     <unit id="general.base-url.config">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:287</note>
+        <note category="location">src/app/features/settings/general-settings.ts:313</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.server.base_url).</source>
@@ -73081,7 +73145,7 @@
     </unit>
     <unit id="general.base-url.request">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:288</note>
+        <note category="location">src/app/features/settings/general-settings.ts:314</note>
       </notes>
       <segment>
         <source>Derived from the request, because config.server.base_url is not set. This is for development only.</source>
@@ -73090,7 +73154,7 @@
     </unit>
     <unit id="general.banner.message-hint">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:291</note>
+        <note category="location">src/app/features/settings/general-settings.ts:317</note>
       </notes>
       <segment>
         <source>Plain text. A link is written [text](https://example.com). Other links stay text. At most <ph id="0" equiv="max" disp="MESSAGE_MAX"/> characters.</source>
@@ -73099,7 +73163,7 @@
     </unit>
     <unit id="general.mode.message-hint">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:292</note>
+        <note category="location">src/app/features/settings/general-settings.ts:318</note>
       </notes>
       <segment>
         <source>Shown to every user and sent with every refused write. At most <ph id="0" equiv="max" disp="MAINTENANCE_MESSAGE_MAX"/> characters.</source>
@@ -73108,7 +73172,7 @@
     </unit>
     <unit id="general.visibility.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:410</note>
+        <note category="location">src/app/features/settings/general-settings.ts:443</note>
       </notes>
       <segment>
         <source>Visibility settings saved.</source>
@@ -73117,7 +73181,7 @@
     </unit>
     <unit id="general.time-format.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:499</note>
+        <note category="location">src/app/features/settings/general-settings.ts:532</note>
       </notes>
       <segment>
         <source>Time format saved.</source>
@@ -73126,7 +73190,7 @@
     </unit>
     <unit id="general.theme.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:528</note>
+        <note category="location">src/app/features/settings/general-settings.ts:561</note>
       </notes>
       <segment>
         <source>Theme saved.</source>
@@ -73135,7 +73199,7 @@
     </unit>
     <unit id="general.release.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:553</note>
+        <note category="location">src/app/features/settings/general-settings.ts:586</note>
       </notes>
       <segment>
         <source>The check for newer versions is on.</source>
@@ -73144,16 +73208,34 @@
     </unit>
     <unit id="general.release.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:554</note>
+        <note category="location">src/app/features/settings/general-settings.ts:587</note>
       </notes>
       <segment>
         <source>The check for newer versions is off.</source>
         <target>Die Prüfung auf neuere Versionen ist ausgeschaltet.</target>
       </segment>
     </unit>
+    <unit id="general.contact.saved">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.ts:612</note>
+      </notes>
+      <segment>
+        <source>Contact address saved.</source>
+        <target>Kontaktadresse gespeichert.</target>
+      </segment>
+    </unit>
+    <unit id="general.contact.cleared">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.ts:613</note>
+      </notes>
+      <segment>
+        <source>Contact address removed.</source>
+        <target>Kontaktadresse entfernt.</target>
+      </segment>
+    </unit>
     <unit id="general.banner.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:600</note>
+        <note category="location">src/app/features/settings/general-settings.ts:659</note>
       </notes>
       <segment>
         <source>Banner saved.</source>
@@ -73162,7 +73244,7 @@
     </unit>
     <unit id="general.mode.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:630</note>
+        <note category="location">src/app/features/settings/general-settings.ts:689</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode is on.</source>
@@ -73171,7 +73253,7 @@
     </unit>
     <unit id="general.mode.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:631</note>
+        <note category="location">src/app/features/settings/general-settings.ts:690</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode is off.</source>
@@ -73180,7 +73262,7 @@
     </unit>
     <unit id="general.mode.confirm-title">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:643</note>
+        <note category="location">src/app/features/settings/general-settings.ts:702</note>
       </notes>
       <segment>
         <source>Switch to read-only maintenance mode?</source>
@@ -73189,7 +73271,7 @@
     </unit>
     <unit id="general.mode.confirm-1">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:645</note>
+        <note category="location">src/app/features/settings/general-settings.ts:704</note>
       </notes>
       <segment>
         <source>Every user&apos;s writes are refused with 503 until you switch the mode off again: publishing, pushing, deleting and every change of the configuration.</source>
@@ -73198,7 +73280,7 @@
     </unit>
     <unit id="general.mode.confirm-2">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:646</note>
+        <note category="location">src/app/features/settings/general-settings.ts:705</note>
       </notes>
       <segment>
         <source>Downloads, sign-in, creating and revoking tokens, and this switch keep working.</source>
@@ -73207,7 +73289,7 @@
     </unit>
     <unit id="general.mode.confirm">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:648</note>
+        <note category="location">src/app/features/settings/general-settings.ts:707</note>
       </notes>
       <segment>
         <source>Switch on</source>
@@ -89796,7 +89878,7 @@
     <unit id="wellknown.account.remove">
       <notes>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:64,65</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:488,490</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:503,505</note>
       </notes>
       <segment>
         <source>Remove account</source>
@@ -90426,7 +90508,7 @@
     <unit id="wellknown.col.virtual">
       <notes>
         <note category="location">src/app/features/upstream/upstream-registries.ts:518</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:534,535</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:549,550</note>
       </notes>
       <segment>
         <source>Virtual</source>
@@ -90445,7 +90527,7 @@
     <unit id="wellknown.col.size">
       <notes>
         <note category="location">src/app/features/upstream/upstream-registries.ts:524</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:538,539</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:553,554</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -90723,9 +90805,27 @@
         <target>Das ist Quaders Adresse.</target>
       </segment>
     </unit>
+    <unit id="wellknown.contact.link">
+      <notes>
+        <note category="location">src/app/features/upstream/upstream-registry.html:290,291</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ r.displayName }}"/> asks every client for a contact address. Quader sends the one set in <pc id="1" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/admin/settings/general&quot;&gt;" dispEnd="&lt;/a&gt;">General settings</pc>.</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ r.displayName }}"/> verlangt von jedem Client eine Kontaktadresse. Quader sendet die aus den <pc id="1" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/admin/settings/general&quot;&gt;" dispEnd="&lt;/a&gt;">Allgemeinen Einstellungen</pc>.</target>
+      </segment>
+    </unit>
+    <unit id="wellknown.contact.plain">
+      <notes>
+        <note category="location">src/app/features/upstream/upstream-registry.html:295,296</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ r.displayName }}"/> asks every client for a contact address. Quader sends the one set in General settings.</source>
+        <target><ph id="0" equiv="INTERPOLATION" disp="{{ r.displayName }}"/> verlangt von jedem Client eine Kontaktadresse. Quader sendet die aus den Allgemeinen Einstellungen.</target>
+      </segment>
+    </unit>
     <unit id="wellknown.scanner.hint">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:288,290</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:303,305</note>
       </notes>
       <segment>
         <source> The registry must serve the image aquasec/trivy-db. For a registry that names it otherwise, see <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [href]=&quot;docHref(&apos;security/vulnerability-sources&apos;, &apos;container-images&apos;)&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;" dispEnd="&lt;/a&gt;">the image scanning&apos;s database setting</pc>. </source>
@@ -90734,7 +90834,7 @@
     </unit>
     <unit id="wellknown.hosts.hint">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:295,296</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:310,311</note>
       </notes>
       <segment>
         <source>Hosts the registry&apos;s documents and its login may lead to. Only a host that receives the credential gets it.</source>
@@ -90743,7 +90843,7 @@
     </unit>
     <unit id="wellknown.keys.heading">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:349,350</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:364,365</note>
       </notes>
       <segment>
         <source>Archive keys</source>
@@ -90752,7 +90852,7 @@
     </unit>
     <unit id="wellknown.keys.hint">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:350,351</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:365,366</note>
       </notes>
       <segment>
         <source>The keys that sign the archive&apos;s indexes. Quader checks every index it fetches against them.</source>
@@ -90761,7 +90861,7 @@
     </unit>
     <unit id="wellknown.address.save">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:365,366</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:380,381</note>
       </notes>
       <segment>
         <source>Save address</source>
@@ -90770,7 +90870,7 @@
     </unit>
     <unit id="wellknown.address.reset">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:370,372</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:385,387</note>
       </notes>
       <segment>
         <source>Reset to Quader&apos;s address</source>
@@ -90779,7 +90879,7 @@
     </unit>
     <unit id="wellknown.account.hint">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:379,380</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:394,395</note>
       </notes>
       <segment>
         <source>An account counts the pulls of every project against this account&apos;s allowance, and whoever can read this registry pulls with it.</source>
@@ -90788,7 +90888,7 @@
     </unit>
     <unit id="wellknown.account.removed-by-update">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:383,384</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:398,399</note>
       </notes>
       <segment>
         <source>The account was removed when Quader&apos;s address moved to another host on <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;at&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ at | time: &apos;date&apos; }}"/></pc>; enter it again.</source>
@@ -90797,7 +90897,7 @@
     </unit>
     <unit id="wellknown.account.source">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:397,398</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:412,413</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -90806,7 +90906,7 @@
     </unit>
     <unit id="wellknown.account.source-helm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:401,402</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:416,417</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -90815,7 +90915,7 @@
     </unit>
     <unit id="wellknown.account.secret">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:403</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:418</note>
       </notes>
       <segment>
         <source>Secret</source>
@@ -90824,7 +90924,7 @@
     </unit>
     <unit id="wellknown.account.files">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:409,410</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:424,425</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -90833,7 +90933,7 @@
     </unit>
     <unit id="wellknown.account.last-download">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:412,413</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:427,428</note>
       </notes>
       <segment>
         <source>Last download</source>
@@ -90842,7 +90942,7 @@
     </unit>
     <unit id="wellknown.account.last-failure">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:416,418</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:431,433</note>
       </notes>
       <segment>
         <source>Last failed download</source>
@@ -90851,7 +90951,7 @@
     </unit>
     <unit id="wellknown.account.save">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:474,475</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:489,490</note>
       </notes>
       <segment>
         <source>Save account</source>
@@ -90860,7 +90960,7 @@
     </unit>
     <unit id="wellknown.details.hint-local">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:511,513</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:526,528</note>
       </notes>
       <segment>
         <source>Its settings page and its dates.</source>
@@ -90869,8 +90969,8 @@
     </unit>
     <unit id="wellknown.details.narrowing">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:515,517</note>
-        <note category="location">src/app/features/upstream/upstream-registry.html:540,542</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:530,532</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:555,557</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -90879,7 +90979,7 @@
     </unit>
     <unit id="wellknown.details.settings-link">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:517,519</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:532,534</note>
       </notes>
       <segment>
         <source>The repository&apos;s settings page</source>
@@ -90888,7 +90988,7 @@
     </unit>
     <unit id="wellknown.details.hint">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:530,531</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:545,546</note>
       </notes>
       <segment>
         <source>Who lists the registry, the size of its cache, its settings for teams, its limits and its dates.</source>
@@ -90897,7 +90997,7 @@
     </unit>
     <unit id="wellknown.details.narrowing-link">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:542,544</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:557,559</note>
       </notes>
       <segment>
         <source>Offline and the administrator&apos;s notes</source>
@@ -90906,7 +91006,7 @@
     </unit>
     <unit id="wellknown.details.limits">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:544,546</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:559,561</note>
       </notes>
       <segment>
         <source>Download limits</source>
@@ -90915,7 +91015,7 @@
     </unit>
     <unit id="wellknown.details.limits-link">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:546,548</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:561,563</note>
       </notes>
       <segment>
         <source>The repository&apos;s limits, on its settings page</source>
@@ -90924,7 +91024,7 @@
     </unit>
     <unit id="upstream.registry.loading">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.html:555,558</note>
+        <note category="location">src/app/features/upstream/upstream-registry.html:570,573</note>
       </notes>
       <segment>
         <source>Loading the registry.</source>
@@ -90933,7 +91033,7 @@
     </unit>
     <unit id="clamav.setup.certificate-further">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:252</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:254</note>
       </notes>
       <segment>
         <source>Further endpoints that admit client certificates: <ph id="0" equiv="addresses" disp="further.join(&apos;, &apos;)"/>.</source>
@@ -90942,7 +91042,7 @@
     </unit>
     <unit id="clamav.setup.without">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:264</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:266</note>
       </notes>
       <segment>
         <source>Without freshclam</source>
@@ -90951,7 +91051,7 @@
     </unit>
     <unit id="clamav.setup.copy-script">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:265</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:267</note>
       </notes>
       <segment>
         <source>Copy the script</source>
@@ -90960,7 +91060,7 @@
     </unit>
     <unit id="clamav.setup.copy-certificate">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:266</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:268</note>
       </notes>
       <segment>
         <source>Copy the setup</source>
@@ -90969,7 +91069,7 @@
     </unit>
     <unit id="clamav.setup.copy">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:267</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:269</note>
       </notes>
       <segment>
         <source>Copy the line</source>
@@ -90978,7 +91078,7 @@
     </unit>
     <unit id="clamav.setup.line-label">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:268</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:270</note>
       </notes>
       <segment>
         <source>Line of freshclam.conf</source>
@@ -90987,7 +91087,7 @@
     </unit>
     <unit id="clamav.setup.authenticate">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:269</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:271</note>
       </notes>
       <segment>
         <source>Authenticate</source>
@@ -90996,7 +91096,7 @@
     </unit>
     <unit id="clamav.updater.repository">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:313</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:315</note>
       </notes>
       <segment>
         <source>No updater runs: this installation takes its definitions from <ph id="0" equiv="repository" disp="repo"/>.</source>
@@ -91005,7 +91105,7 @@
     </unit>
     <unit id="clamav.updater.off">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:317</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:319</note>
       </notes>
       <segment>
         <source>The malware scan is off, so the definitions are not updated.</source>
@@ -91014,7 +91114,7 @@
     </unit>
     <unit id="clamav.updater.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:318</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:320</note>
       </notes>
       <segment>
         <source>No updater reports: the definitions are not updated.</source>
@@ -91023,7 +91123,7 @@
     </unit>
     <unit id="wellknown.account.remove.helm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:364</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:366</note>
       </notes>
       <segment>
         <source>Set in secrets.upstreamAccounts of the Helm configuration: change or remove it there.</source>
@@ -91032,7 +91132,7 @@
     </unit>
     <unit id="wellknown.cache.progress">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:548</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:550</note>
       </notes>
       <segment>
         <source>Deleting the cache</source>
@@ -91041,7 +91141,7 @@
     </unit>
     <unit id="wellknown.cache.title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:572</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:574</note>
       </notes>
       <segment>
         <source>Delete the cache of <ph id="0" equiv="name" disp="r.displayName"/>?</source>
@@ -91050,7 +91150,7 @@
     </unit>
     <unit id="wellknown.cache.confirm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:574</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:576</note>
       </notes>
       <segment>
         <source>Delete cache</source>
@@ -91059,7 +91159,7 @@
     </unit>
     <unit id="wellknown.cache.done">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:597</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:599</note>
       </notes>
       <segment>
         <source>The cache is deleted.</source>
@@ -91068,7 +91168,7 @@
     </unit>
     <unit id="wellknown.address.held">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:747</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:749</note>
       </notes>
       <segment>
         <source>The account of this registry comes from the Helm configuration, so an address that sends it to other hosts is changed there too.</source>
@@ -91077,7 +91177,7 @@
     </unit>
     <unit id="wellknown.address.saved">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:764</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:766</note>
       </notes>
       <segment>
         <source>Address saved.</source>
@@ -91086,8 +91186,8 @@
     </unit>
     <unit id="wellknown.address.reset-done">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:782</note>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:803</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:784</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:805</note>
       </notes>
       <segment>
         <source>The address is Quader&apos;s again.</source>
@@ -91096,7 +91196,7 @@
     </unit>
     <unit id="wellknown.reset.title">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:794</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:796</note>
       </notes>
       <segment>
         <source>Reset the address and remove the account?</source>
@@ -91105,7 +91205,7 @@
     </unit>
     <unit id="wellknown.reset.text">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:795</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:797</note>
       </notes>
       <segment>
         <source>The account goes to <ph id="0" equiv="hosts" disp="hosts"/> only, and Quader&apos;s address uses other hosts. The reset removes it; enter it again afterwards if Quader&apos;s address needs one.</source>
@@ -91114,7 +91214,7 @@
     </unit>
     <unit id="wellknown.reset.confirm">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:796</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:798</note>
       </notes>
       <segment>
         <source>Reset and remove the account</source>
@@ -91123,7 +91223,7 @@
     </unit>
     <unit id="wellknown.account.saved">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:855</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:857</note>
       </notes>
       <segment>
         <source>Account saved.</source>
@@ -91132,7 +91232,7 @@
     </unit>
     <unit id="wellknown.account.removed">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:870</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:872</note>
       </notes>
       <segment>
         <source>Account removed.</source>
@@ -91141,7 +91241,7 @@
     </unit>
     <unit id="wellknown.listed.none">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:932</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:934</note>
       </notes>
       <segment>
         <source>No virtual repository lists it.</source>
@@ -91150,7 +91250,7 @@
     </unit>
     <unit id="wellknown.listed.one">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:933</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:935</note>
       </notes>
       <segment>
         <source>1 virtual repository lists it.</source>
@@ -91159,7 +91259,7 @@
     </unit>
     <unit id="wellknown.listed.many-one-project">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:935</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:937</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> virtual repositories in 1 project list it.</source>
@@ -91168,7 +91268,7 @@
     </unit>
     <unit id="wellknown.listed.many">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:936</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:938</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> virtual repositories in <ph id="1" equiv="projects" disp="projects"/> projects list it.</source>
@@ -91177,7 +91277,7 @@
     </unit>
     <unit id="wellknown.listed.other">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:942</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:944</note>
       </notes>
       <segment>
         <source>And 1 more virtual repository.</source>
@@ -91186,7 +91286,7 @@
     </unit>
     <unit id="wellknown.listed.others">
       <notes>
-        <note category="location">src/app/features/upstream/upstream-registry.ts:943</note>
+        <note category="location">src/app/features/upstream/upstream-registry.ts:945</note>
       </notes>
       <segment>
         <source>And <ph id="0" equiv="count" disp="n"/> more virtual repositories.</source>

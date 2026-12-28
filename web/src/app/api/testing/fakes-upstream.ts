@@ -99,6 +99,7 @@ export function presetRepository(format: string, p: UpstreamPreset, over: Partia
     storedFiles: 0,
     storedBytes: 0,
     configVersion: 1,
+    asksContact: false,
     // The item carries the terms of its address, as the server's does (Q-API-597).
     ...(p.terms ? { terms: p.terms } : {}),
     ...over,
@@ -144,6 +145,7 @@ export function scannerTrivy(over: Partial<UpstreamRepository> = {}): UpstreamRe
     storedFiles: 0,
     storedBytes: 0,
     configVersion: 1,
+    asksContact: false,
     ...over,
   };
 }
@@ -178,6 +180,7 @@ export function clamavRepository(over: Partial<UpstreamRepository> = {}): Upstre
     storedFiles: 0,
     storedBytes: 0,
     configVersion: 1,
+    asksContact: false,
     ...over,
   };
 }

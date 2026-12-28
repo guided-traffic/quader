@@ -23,6 +23,8 @@ package audit
 //   - system.theme_changed: the installation's theme was changed (R-UI-294); the data are the theme before and after.
 //   - system.release_check_changed: the look-up of the newest released version was switched on or off (R-OPS-1080); the data are the
 //     switch before and after.
+//   - system.upstream_contact_changed: the contact address for the public registries that ask for one was changed (R-REPO-11280); the
+//     data are the address before and after, "" for none.
 
 // Names of the maintenance events, for the producers.
 const (
@@ -31,6 +33,7 @@ const (
 	EventTimeFormatChanged       = "system.time_format_changed"
 	EventThemeChanged            = "system.theme_changed"
 	EventReleaseCheckChanged     = "system.release_check_changed"
+	EventUpstreamContactChanged  = "system.upstream_contact_changed"
 	EventDeletionsPaused         = "system.deletions_paused"
 	EventDeletionsResumed        = "system.deletions_resumed"
 	EventStorageVersionsRestored = "system.storage.versions_restored"
@@ -60,6 +63,11 @@ func init() {
 	Register(EventType{
 		Name: EventReleaseCheckChanged, Category: CategorySystem, Mode: Transactional,
 		Schema: `{"type":"object","properties":{"from":{"type":"boolean"},"to":{"type":"boolean"}},` +
+			`"required":["from","to"],"additionalProperties":false}`,
+	})
+	Register(EventType{
+		Name: EventUpstreamContactChanged, Category: CategorySystem, Mode: Transactional,
+		Schema: `{"type":"object","properties":{"from":{"type":"string","maxLength":254},"to":{"type":"string","maxLength":254}},` +
 			`"required":["from","to"],"additionalProperties":false}`,
 	})
 	Register(EventType{

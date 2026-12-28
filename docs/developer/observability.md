@@ -312,7 +312,7 @@ spans carry statements with placeholders only.
 ## Outbound requests
 
 All outbound HTTP goes through [internal/outbound](../../internal/outbound). Its factory adds, per request:
-`User-Agent: quader/<version>`, a client span, a `traceparent` only with `tracing.propagate_to_upstreams`, one
+`User-Agent: quader/<version>` (with `outbound.WithContact` the contact address behind it, R-REPO-11280), a client span, a `traceparent` only with `tracing.propagate_to_upstreams`, one
 `log: upstream` record (R-OPS-011: `purpose`, `repo`, `subscription`, `url` by `Scrubber.RequestURL` (each hop of a redirect is a record of its own, and a redirect's target keeps no value of its query; the client span's `url.full` is the same text), `status`, `error`,
 `request_bytes`, `response_bytes`, `duration_ms` including the body, `attempt`, `on_behalf_of`, `collapsed_waiters`;
 pass `on_behalf_of`, `attempt`, `repo`, `collapsed_waiters` and, for `purpose=remote`, `flight_role`, `cache_status` and

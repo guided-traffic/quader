@@ -495,6 +495,7 @@ export interface DocPages {
     | 'where-the-system-repositories-show'
     | 'who-reads-a-registry';
   'administer/outbound-proxies':
+    | 'a-contact-address-for-registries-that-ask'
     | 'a-remote-repositorys-proxy'
     | 'stop-every-remote-at-once'
     | 'the-settings-page'

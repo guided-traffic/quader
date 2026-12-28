@@ -245,6 +245,21 @@ a worker reads the public chart repository's index once a day, and the dashboard
 | What a forged index can do | Show a wrong newest version. The release notes' link is made by Quader and leads to its own releases |
 | Turn it off | `config.system.release_check: never`, or **Settings › General › Check for newer versions** (`settings:write`, audited as `system.release_check_changed`) |
 
+## The contact address for registries that ask
+
+Empty by default. Some registries ask every client for an address their operators can write to; an administrator sets one for the
+installation ([R-REPO-11280](../spec/repositories-and-proxy.md#r-repo-11280--the-installations-contact-address-for-registries-that-ask-for-one),
+`Clients.contact` of [clients.go](../../internal/proxy/upstream/clients.go)).
+
+| | |
+|---|---|
+| Destination | The hosts of a registry whose provider asks, over `https` alone. Today Packagist: `repo.packagist.org` and `packagist.org`. No archive host, no redirect's target elsewhere, no other upstream |
+| What is sent | `User-Agent: quader/<version> (mailto=<address>)` with every request, of a team's own remote of the registry too |
+| Who sees it | The registry's operators and whoever serves and logs for them, for as long as they keep it: use a shared mailbox, not a person's. In Quader, holders of `settings:read` and readers of the audit log |
+| What an entry can do | Nothing to the header: only a plain e-mail address is stored, and one without that form is not sent (`ValidContactAddress` of [upstream_contact.go](../../internal/sysstate/upstream_contact.go)) |
+| A restored copy | An installation restored from a backup sends the address too |
+| Turn it off | Empty the field in **Settings › General › Contact address for public registries** (`settings:write`, audited as `system.upstream_contact_changed`) |
+
 ## Requests of the upstream catalogue
 
 Built ([remote-curation.md](remote-curation.md)): the catalogue of a remote reaches the upstream, its `extraHosts` and the
@@ -533,3 +548,13 @@ purpose `agent_model`, and over https only through `oidc_discovery` and `jwks`.
 - Narrowed: both tests are on the per-user budget of the upstream tests (`api.upstream_tests`, 60 an hour); the request log records them.
   What makes it real: an installation whose cluster restricts no egress of its pods ([H-516](#h-516--the-chart-restricts-no-egress-of-its-pods)).
   The upstream tests have the same form since CT-2; their own gap is [H-282](#h-282--the-upstream-test-tells-its-caller-what-it-sees-of-an-address).
+
+### H-5190 · The contact address is not confirmed
+
+Stage: the setting `putUpstreamContact` ([upstream_contact.go](../../internal/sysstate/upstream_contact.go)). Subject: a holder of
+`settings:write`.
+
+- **Live** once an address is set: Quader checks its form and sends no mail, so a mistyped address, or somebody else's, is sent as it is, and
+  nothing in Quader shows it.
+- What makes it real: a registry's operators who write to it. They reach nobody, or the wrong person, and the installation learns nothing of
+  the problem. The setting and the event `system.upstream_contact_changed` name the address and who set it.

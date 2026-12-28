@@ -883,6 +883,83 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/system/upstream-contact:
+    get:
+      operationId: getUpstreamContact
+      tags: [system]
+      summary: The contact address for the public registries that ask for one
+      description: |
+        The address Quader names to the public registries whose providers ask every client for a contact, and those registries
+        (R-REPO-11280). An empty `address` is none: the registries then see Quader's name and version alone.
+      x-quader-ci: provisioning
+      x-quader-permission:
+        permission: settings:read
+      responses:
+        "200":
+          description: The address and the registries it goes to.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpstreamContact"
+              example:
+                address: registry-contact@example.com
+                registries: [{id: packagist, displayName: Packagist}]
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    put:
+      operationId: putUpstreamContact
+      tags: [system]
+      summary: Set the contact address for the public registries that ask for one
+      description: |
+        Sets the installation's contact address (R-REPO-11280). Quader adds it to its `User-Agent`, as `(mailto=<address>)`, on requests
+        over `https` to the hosts of the registries in `registries`, and to no other host; the registries' operators see it with every
+        request. The empty string clears it. It is one plain e-mail address of at most 254 bytes, without a display name, a quoted part or
+        a comment, and white space around it is cut; anything else answers `422 validation_failed` at `/address`. Quader sends no mail, so
+        the address is not confirmed. Writes `system.upstream_contact_changed`, and only when the address changed. Refused in read-only
+        maintenance mode like every other write.
+      x-quader-ci: provisioning
+      x-quader-permission:
+        permission: settings:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpstreamContactInput"
+            example: {address: registry-contact@example.com}
+      responses:
+        "200":
+          description: The address after the change and the registries it goes to.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpstreamContact"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/system/info:
     get:
       operationId: getSystemInfo
@@ -36649,6 +36726,42 @@ components:
       properties:
         enabled:
           type: boolean
+    UpstreamContact:
+      type: object
+      required: [address, registries]
+      additionalProperties: false
+      properties:
+        address:
+          type: string
+          maxLength: 254
+          description: The contact address, empty for none.
+        registries:
+          type: array
+          description: |
+            The well-known registries whose providers ask every client for a contact, in the formats' order: the only ones that receive
+            the address.
+          items:
+            $ref: "#/components/schemas/UpstreamContactRegistry"
+    UpstreamContactRegistry:
+      type: object
+      required: [id, displayName]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          description: The registry's key in the project `upstream`.
+        displayName:
+          type: string
+          description: A product name, not translated.
+    UpstreamContactInput:
+      type: object
+      required: [address]
+      additionalProperties: false
+      properties:
+        address:
+          type: string
+          maxLength: 254
+          description: The contact address; the empty string clears it.
     ThemeSetting:
       type: object
       required: [theme, declared]
@@ -45303,7 +45416,7 @@ components:
         distribute the repository, as the repository document's member (R-BAS-134), read here so that the page and the list show the
         distribution mark beside the level (R-UI-271); an administrator chooses them in the repository's settings. `warnings` are those
         of the write that answered.
-      required: [key, name, format, kind, displayName, state, inUse, clients, visibility, bastions, fixed, address, account, listedBy, listedByProjects, listedByNames, storedFiles, storedBytes, configVersion, accountRaisesLimit]
+      required: [key, name, format, kind, displayName, state, inUse, clients, visibility, bastions, fixed, address, account, listedBy, listedByProjects, listedByNames, storedFiles, storedBytes, configVersion, accountRaisesLimit, asksContact]
       properties:
         key:
           type: string
@@ -45355,6 +45468,11 @@ components:
           description: |
             An account would lift the upstream's request limit: the preset whose address the repository has says that its vendor allows
             a caller with an account more (Docker Hub), and the repository sends no credential (Q-UI-1160).
+        asksContact:
+          type: boolean
+          description: |
+            The provider of the registry at the repository's address asks every client for a contact address (Packagist): Quader sends it
+            the installation's, once one is set (`GET /api/v1/system/upstream-contact`, R-REPO-11280). It never holds the address.
         terms:
           $ref: "#/components/schemas/UpstreamPresetTerms"
         listedByNames:

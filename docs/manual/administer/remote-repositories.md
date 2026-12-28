@@ -43,7 +43,7 @@ The group **Upstream** of the creation form and the settings page:
 A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). Cache
 periods start at the format's values. A registry whose provider attaches terms shows a red **!** that names and links them.
 Saving such an address (or one on `repo.anaconda.com`) asks you to confirm them, audited. Packagist asks for a
-contact: add the custom header `User-Agent` *(example: `acme-build ops@acme.example`)*.
+contact: an administrator [sets one](outbound-proxies.md#a-contact-address-for-registries-that-ask).
 
 **The password is write-only.** Sealed when saved, never shown again: leave the field empty to keep it, replace it, or
 tick **Remove the stored password**. A new URL or receiving host needs it typed again; a new URL or further host, a recent sign-in.

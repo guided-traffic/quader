@@ -183,6 +183,8 @@ export class UpstreamRegistry {
   protected readonly levelError = signal<string | null>(null);
 
   protected readonly canWrite = computed(() => this.session.has('repositories:write-config'));
+  /** General settings, where the contact address is set, opens for a reader of the settings alone (R-REPO-11280). */
+  protected readonly readsSettings = computed(() => this.session.has('settings:read'));
   protected readonly system = computed(() => this.item()?.kind === 'system');
   /** scanner-trivy, whose registry must serve the image scanning's database image (R-UI-188). */
   protected readonly imageScanning = computed(() => this.system() && systemWork(this.item()?.key) === 'image-scanning');

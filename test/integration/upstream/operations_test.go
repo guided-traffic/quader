@@ -322,6 +322,22 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 			t.Errorf("after the reset %v", addr)
 		}
 	})
+	t.Run("R-REPO-11280 a registry whose provider asks for a contact says so at its own address, and at no other", func(t *testing.T) {
+		f := f.at(t)
+		asks := func(key string) any { return f.do(f.admin, "GET", items+"/"+key, nil).JSON(t)["asksContact"] }
+		if asks("packagist") != true || asks("npmjs") != false {
+			t.Fatalf("packagist %v, npmjs %v", asks("packagist"), asks("npmjs"))
+		}
+		moved := f.do(f.admin, "PUT", items+"/packagist/address", map[string]any{"url": "https://composer.example.org/"}, "If-Match", "*")
+		wantStatus(t, moved, 200, "")
+		if moved.JSON(t)["asksContact"] != false {
+			t.Errorf("a mirror's address still asks: %s", moved.Body)
+		}
+		reset := f.do(f.admin, "DELETE", items+"/packagist/address", nil, "If-Match", moved.Header.Get("ETag"))
+		if reset.JSON(t)["asksContact"] != true {
+			t.Errorf("after the reset: %d %s", reset.Status, reset.Body)
+		}
+	})
 	t.Run("R-REPO-069 an account is stored without its secret and removed; a reference is refused", func(t *testing.T) {
 		f := f.at(t)
 		// Q-REPO-487: an account from a file is the configuration's (R-REPO-077), so the operation takes a value only.

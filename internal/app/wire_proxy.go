@@ -29,12 +29,12 @@ type proxyArea struct {
 // files: the replica that answers a repository's read shows its own state, and readiness never depends on it.
 func (a *App) wireProxy(ctx context.Context, in infra, repo repositoryArea, inv invalidationArea) (proxyArea, error) {
 	if err := requireInputs(AreaProxy, given("repository service", repo.service), given("repository snapshot", repo.snapshot),
-		given("invalidation service", inv.svc)); err != nil {
+		given("invalidation service", inv.svc), given("upstream contact", in.contact)); err != nil {
 		return proxyArea{}, err
 	}
 	clients, err := upstream.New(upstream.Options{
 		Factory: in.out, Store: repository.NewSecretStore(in.db), Ring: in.ring, Caches: in.caches,
-		Proxy: a.cfg.Proxy, Offline: a.globalOffline(in), SecretsDir: a.cfg.ConfigAsCode.SecretsDir, SafetyTTL: a.cfg.Cache.SnapshotSafetyTTL,
+		Proxy: a.cfg.Proxy, Offline: a.globalOffline(in), Contact: in.contact.Address, SecretsDir: a.cfg.ConfigAsCode.SecretsDir, SafetyTTL: a.cfg.Cache.SnapshotSafetyTTL,
 		Accounts: configuredAccounts(a.cfg),
 		// A declared account's rotation in the audit trail (R-REPO-077, Q-REPO-495).
 		Credentials: repository.NewCredentialLedger(in.db, in.ring, in.rec, a.log.With("component", "proxy")),

@@ -239,6 +239,8 @@ type fixtureOpts struct {
 	log      *slog.Logger
 	// entries are registered in the test catalog beside its own formats: a real format's entry, whose test a case runs whole.
 	entries []catalog.Entry
+	// contact is Options.Contact.
+	contact func() string
 }
 
 func newFixture(t *testing.T, o fixtureOpts) *fixture {
@@ -263,7 +265,7 @@ func newFixture(t *testing.T, o fixtureOpts) *fixture {
 	f.clients, err = New(Options{
 		Factory: factory, Store: f.store, Ring: f.ring, Caches: f.caches, Catalog: cat,
 		Proxy: o.proxy, SecretsDir: f.dir, SafetyTTL: time.Minute, Interfaces: o.interfaces, Now: o.now,
-		Accounts: o.accounts, Log: o.log,
+		Accounts: o.accounts, Log: o.log, Contact: o.contact,
 	})
 	if err != nil {
 		t.Fatal(err)

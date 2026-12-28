@@ -171,6 +171,42 @@ func TestR_OPS_025_SystemBanner(t *testing.T) {
 			t.Errorf("events: %s", got)
 		}
 	})
+
+	t.Run("R-REPO-11280 the contact address: none until an administrator sets one, read by who reads the settings on every replica", func(t *testing.T) {
+		e := e.at(t)
+		const path = "/api/v1/system/upstream-contact"
+		reader := e.reader.header()
+		if a := send(t, c, "GET", path, nil, reader...); a.Status != 200 || a.JSON(t)["address"] != "" ||
+			!strings.Contains(string(a.Body), `"registries":[{"displayName":"Packagist","id":"packagist"}]`) {
+			t.Fatalf("never set: %d %s", a.Status, a.Body)
+		}
+		if a := send(t, c, "GET", path, nil, alice...); a.Status != 403 {
+			t.Errorf("alice reads: %d %s", a.Status, a.Body)
+		}
+		if a := send(t, c, "PUT", path, map[string]any{"address": "ops@acme.example"}, reader...); a.Status != 403 {
+			t.Errorf("a reader sets: %d %s", a.Status, a.Body)
+		}
+		for name, body := range map[string]map[string]any{
+			"a display name": {"address": "Ops <ops@acme.example>"}, "a comment": {"address": "ops@acme.example (x)"}, "absent": {},
+		} {
+			if a := send(t, c, "PUT", path, body, admin...); a.Status != 422 || !strings.Contains(string(a.Body), `"pointer":"/address"`) {
+				t.Errorf("%s: %d %s", name, a.Status, a.Body)
+			}
+		}
+		for range 2 {
+			if a := send(t, c, "PUT", path, map[string]any{"address": "ops@acme.example"}, admin...); a.Status != 200 || a.JSON(t)["address"] != "ops@acme.example" {
+				t.Fatalf("%d %s", a.Status, a.Body)
+			}
+		}
+		everyReplica(c, func(i int) {
+			if a := send(t, c, "GET", path, nil, reader...); a.JSON(t)["address"] != "ops@acme.example" {
+				t.Errorf("replica %d: %s", i, a.Body)
+			}
+		})
+		if got := e.stack.Text(`SELECT count(*)::text || ' ' || max(details->>'from') || '>' || max(details->>'to') FROM audit_event WHERE action = 'system.upstream_contact_changed'`); got != "1 >ops@acme.example" {
+			t.Errorf("events: %s", got)
+		}
+	})
 }
 
 func TestR_OPS_024_ReadOnlyMaintenanceMode(t *testing.T) {

@@ -267,6 +267,11 @@ func preset(id, url string, def bool, hosts ...PresetHost) UpstreamPreset {
 	return UpstreamPreset{ID: id, DisplayName: "Registry " + id, URL: url, Default: def, ExtraHosts: hosts}
 }
 
+func withContact(p UpstreamPreset) UpstreamPreset {
+	p.AsksContact = true
+	return p
+}
+
 // TestR_REPO_062_RegisterRefusesPresetsThatBreakTheRules: a format's upstream presets are refused at registration on a format
 // without the remote class, without a default or with two, with an id or a URL twice, with an id out of its shape, without a
 // name or a URL, with a host pattern twice in one preset, and with a probe path that is not relative to its URL; the test of a preset's
@@ -294,10 +299,13 @@ func TestR_REPO_062_RegisterRefusesPresetsThatBreakTheRules(t *testing.T) {
 		"two presets of one host, one with terms": remoteWith("probe-termshost", a,
 			withTerms(b, PresetTerms{URL: "https://t.example/", Note: TermsNoteAnaconda, Version: "2025-07-15"}),
 			preset("gamma", "https://b.example.com/other/", false)),
-		"a pace below none":                      remoteWith("probe-paceneg", a, withPace(b, -1)),
-		"a pace above a remote's":                remoteWith("probe-pacemax", a, withPace(b, MaxUpstreamRequestsPerMinute+1)),
-		"two presets of one host, one of a pace": remoteWith("probe-pacehost", a, withPace(b, 20), preset("gamma", "https://b.example.com/other/", false)),
-		"an anonymous ceiling below none":        remoteWith("probe-ceilneg", a, withCeiling(b, -1)),
+		"a pace below none":                          remoteWith("probe-paceneg", a, withPace(b, -1)),
+		"a pace above a remote's":                    remoteWith("probe-pacemax", a, withPace(b, MaxUpstreamRequestsPerMinute+1)),
+		"two presets of one host, one of a pace":     remoteWith("probe-pacehost", a, withPace(b, 20), preset("gamma", "https://b.example.com/other/", false)),
+		"an anonymous ceiling below none":            remoteWith("probe-ceilneg", a, withCeiling(b, -1)),
+		"a preset that asks for a contact over http": remoteWith("probe-askhttp", a, withContact(preset("beta", "http://b.example.com/", false))),
+		"two presets of one host, one that asks for a contact": remoteWith("probe-askhost", a, withContact(b),
+			preset("gamma", "https://b.example.com/other/", false)),
 		"two presets of one host, one of an anonymous ceiling": remoteWith("probe-ceilhost", a, withCeiling(b, 20),
 			preset("gamma", "https://b.example.com/other/", false)),
 	}
