@@ -125,7 +125,8 @@ func TestR_CONDA_010_TheCompressorOfAStreamedIndexIsCharged(t *testing.T) {
 			return New().serveClassic(ctx, &formats.Request{Request: &http.Request{Method: method, Header: http.Header{}}}, w, doc, true, zst)
 		}},
 		{"a remote's index filtered for the caller", stream, func(ctx context.Context, method string, zst bool, w http.ResponseWriter) error {
-			return serveFiltered(ctx, method, w, noarch, doc, true, zst, every)
+			_, k := kind(zst)
+			return filteredDoc(doc, true, condaPath{subdir: noarch, kind: k}, every).stream(ctx, method, w, "")
 		}},
 		{"a virtual's index merged for the caller", stream, func(ctx context.Context, method string, zst bool, w http.ResponseWriter) error {
 			v := &vview{subdir: noarch, c: &vchoice{}}

@@ -3958,7 +3958,11 @@ addressed directly itself, or no member where a global claim covers the name (fo
 every row, none or only the rows `MayRead` allows can be read; `MayRead` decides a version as its package, on the package
 document's path (Q-AUTHZ-255), so a format's document filters versions by the endpoint's exposure view alone; `CompileRows` states
 `MayRead` for one repository as the filter a statement of the format's data port applies (`internal/rowfilter`,
-[api-and-ui.md](api-and-ui.md) Q-API-489), `NoCompiledRows` the answer of a scope that has none.
+[api-and-ui.md](api-and-ui.md) Q-API-489), and `ReadSet` the same as a value for a document filtered by the package: a `ReadSet` has the
+`Fingerprint` that `RenditionKey.ReadSet` carries and `Reads(name)`, the filter it stands for
+([Q-ARCH-80570](#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry),
+[ADR-944](../decisions.md#adr-944--a-read-scope-states-a-callers-read-of-a-repository-as-a-value)); `NoCompiledRows` answers both for a
+scope that has neither.
 
 The delivery rules of a remote repository are the contract's own service over the snapshot ([remote-curation.md](remote-curation.md)
 R-CUR-003, ADR-277): `Delivery` returns the compiled rule set of the request's repository (`*rules.Set` of
@@ -5182,12 +5186,14 @@ Priority: **MVP** · Covers: FMT-011
 - After a publish has returned 2xx, the next metadata read on any replica MUST include the new
   version.
 - The rendering is cached in the rendition cache under (repository, package, `rev_seq`, variant,
-  base URL, encoding, rendering settings, render version). Each request reads the current `rev_seq`
+  base URL, encoding, endpoint and exposure, read set, rendering settings, render version). Each request reads the current `rev_seq`
   with one indexed query, so a cached rendering can never outlive a commit, whether or not a
   notification has arrived. Its `Load` renders a key once while it is in flight on a replica, and
   concurrent requests of the key share the result (Q-ARCH-1360). [formats/npm.md](formats/npm.md) and [formats/nuget.md](formats/nuget.md)
   apply this rule. A rendering that is the caller's view, rendered from the rows at every request, may be keyed by the
-  digest of its whole input in place of `rev_seq` (Hex's signed registry, [formats/hex.md](formats/hex.md) Q-HEX-117).
+  digest of its whole input in place of `rev_seq` (Hex's signed registry, [formats/hex.md](formats/hex.md) Q-HEX-117). A document filtered by
+  the names the caller reads is kept only under the caller's read set
+  ([Q-ARCH-80570](#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry)).
   - The rendering settings are the format's `quader.yaml` keys that change the bytes and the serving
     repository's `config_version`. The render version is a constant of the format that a release
     increments whenever it changes the rendered bytes (npm: `npmRenderVersion`).
@@ -22694,6 +22700,39 @@ small budgets.
 **Applied in the spec:** R-ARCH-005, the configuration of R-ARCH-018, [ha-and-helm.md](ha-and-helm.md) R-HA-029 and R-HA-036. Code: `ReadingBytes` of
 [cache.go](../../internal/config/cache.go), `cacheBudgets` of [memory.go](../../internal/app/memory.go),
 [_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl); tests `TestMemoryLimit`, `TestChart`.
+
+### Q-ARCH-80570 · A caller's read of a repository is a value a rendition key can carry
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-53a) — selected from the options below; it stands until the owner
+objects. **Built:** `Fingerprint` of [rowfilter.go](../../internal/rowfilter/rowfilter.go), `ReadSet` of
+[virtual.go](../../internal/formats/virtual.go) and its one implementation in [formathost/virtual.go](../../internal/formathost/virtual.go),
+`RenditionKey.ReadSet` of [host.go](../../internal/formats/host.go).
+
+Context: a document filtered by the packages a caller reads was made for each request, because no key could say for whom else it holds. The
+decision point already states a caller's read of a repository as data, the compiled rows
+([api-and-ui.md](api-and-ui.md) Q-API-489).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `ReadScope.ReadSet`, implemented by the host over the compiled rows (chosen)** | A format sees no pattern; the host notes a Bastion's record as it does for `MayRead` (R-BAS-081); the kit can name a caller's read set | One method more on the contract |
+| (b) A function of `internal/formats` over `CompileRows` | No contract change | That package cannot note a Bastion's record, and each format would hash for itself |
+| (c) The grants' epoch in the key | Nothing to compile | Every change of any grant of the installation drops every such document |
+
+**Choice:** (a). What keeps one caller's document from another:
+
+| Rule | Held by |
+|---|---|
+| The filter that renders is the evaluation of the value the fingerprint is of, so one fingerprint is one filter | `readSet`; `TestR_API_029_ReadScopeAgreesWithTheDecisionPoint` finds no fingerprint with two decision tables |
+| The canonical form sorts what is joined by "or" and by "and" and keeps the rewrite rules in their order | `TestR_API_029_AFingerprintNamesWhatAFilterDecides` |
+| The fingerprint comes from the subject's decision on the request's own index, never from the request | `ReadScope.ReadSet` is the one place that makes one |
+| Where the rows are not compiled (a CI identity, an exposure rule with a version range) there is no fingerprint, and nothing is kept | `TestR_ARCH_012_TheReadSetOfACallerIsAValue` |
+| A filtered document is never put under a key without a read set | the format, as [developer/formats.md](../developer/formats.md#keeping-a-document-filtered-for-its-caller) says |
+
+A removed grant changes the key when it changes every other decision of the replica (R-AUTHZ-028). The kept documents share
+`cache.rendition_bytes` with every other rendering and leave as the least recently used or after an hour.
+
+**Applied in the spec:** R-ARCH-008, R-ARCH-012; [formats/conda.md](formats/conda.md) Q-CONDA-36150 is the first user; [bastion.md](bastion.md)
+R-BAS-081.
 
 ## What this does not cover
 

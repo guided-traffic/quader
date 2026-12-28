@@ -135,7 +135,7 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 	e.repo("conda-fresh", "main", nil)
 	e.st.DeliveryRule("conda-rules", testenv.VersionRule(hello10.Name, hello10.Version, "block"))
 	e.st.DeliveryRule("conda-rules", testenv.PackageRule(tool.Name, "block"))
-	narrow := e.narrowed(hello10.Name, "conda-remote", "conda-fresh", "conda-related")
+	narrow, sameGrant := e.narrowed(hello10.Name, "conda-remote", "conda-fresh", "conda-related")
 	nobody := e.st.Token(e.st.User("nobody"), scope.Default())
 	e.start()
 	up := e.stub.Channel("main")
@@ -390,8 +390,27 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 			t.Errorf("the shard of a name the caller may not read: %d, want 404", a.Status)
 		}
 		want := []string{condatest.FileName(hello10), condatest.FileName(hello11)}
-		if a := as("noarch/repodata.json"); !slices.Equal(classicFiles(t, a), want) || a.Header.Get("ETag") != "" {
-			t.Errorf("the caller's classic index lists %v with the ETag %q, want %v and none", classicFiles(t, a), a.Header.Get("ETag"), want)
+		if a := as("noarch/repodata.json"); !slices.Equal(classicFiles(t, a), want) {
+			t.Errorf("the caller's classic index lists %v, want %v", classicFiles(t, a), want)
+		}
+		// The filtered index is kept under the caller's read set: a revalidation is 304, and another user of the grant has its validator.
+		e.stub.Reset()
+		for _, name := range []string{"repodata_shards.msgpack.zst", "repodata.json", "repodata.json.zst"} {
+			p := "/api/conda/" + project + "/conda-remote/noarch/" + name
+			a := e.st.Do(e.r, http.MethodGet, p, narrow, nil)
+			etag := a.Header.Get("ETag")
+			if a.Status != http.StatusOK || etag == "" || etag == e.get("conda-remote", "noarch/"+name).Header.Get("ETag") {
+				t.Errorf("%s: %d with the ETag %q, want one that is not the whole index's", name, a.Status, etag)
+			}
+			if a := e.st.Do(e.r, http.MethodGet, p, narrow, nil, "If-None-Match", etag); a.Status != http.StatusNotModified {
+				t.Errorf("%s revalidated: %d, want 304", name, a.Status)
+			}
+			if b := e.st.Do(e.r, http.MethodGet, p, sameGrant, nil); b.Header.Get("ETag") != etag || !bytes.Equal(a.Body, b.Body) {
+				t.Errorf("%s: another user of the same grant got the ETag %q, want %q and the same index", name, b.Header.Get("ETag"), etag)
+			}
+		}
+		if n := e.stub.Counts().Total(); n != 0 {
+			t.Errorf("the callers' indexes asked the upstream %d times", n)
 		}
 		if got := classicFiles(t, e.get("conda-remote", "noarch/repodata.json")); len(got) <= len(want) {
 			t.Errorf("the administrator's classic index lists %v, the whole channel", got)
@@ -463,14 +482,14 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 	})
 }
 
-// narrowed is the token of a user who may read only the names of the repositories that match include (R-AUTHZ-005).
-func (e *tenv) narrowed(include string, repos ...string) string {
+// narrowed is the tokens of two users who may read only the names of the repositories that match include, by one grant (R-AUTHZ-005).
+func (e *tenv) narrowed(include string, repos ...string) (one, other string) {
 	e.t.Helper()
-	who := e.st.User("narrow")
-	e.st.Policy("narrow", []string{"read"}, repos, who)
+	a, b := e.st.User("narrow"), e.st.User("narrow-too")
+	e.st.Policy("narrow", []string{"read"}, repos, a, b)
 	e.st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)
 		SELECT id, 'package', 'include', $1 FROM authz_policy WHERE name = 'narrow'`, include)
-	return e.st.Token(who, scope.Default())
+	return e.st.Token(a, scope.Default()), e.st.Token(b, scope.Default())
 }
 
 // sum is a name's hash in an index, zeroes when it lists none.

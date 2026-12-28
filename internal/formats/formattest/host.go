@@ -89,6 +89,9 @@ type HostOptions struct {
 	Files formats.FileHandover
 	// Allow decides Authorize; nil allows every target.
 	Allow func(formats.Target) error
+	// Reader is the request's caller as its read scope sees it, for a test of what a format makes for a caller whose read depends on the
+	// package; nil leaves the scope to Allow and the endpoint, and it states no read set.
+	Reader func() Reader
 	// Admit is the admission of the download limits that Host.Serve runs for a GET of a Download route before the status line
 	// (usage-and-limits.md R-LIM-021, R-LIM-036); nil admits. Check 16 refuses with it.
 	Admit func(ctx context.Context, rq *formats.Request) error
@@ -146,6 +149,15 @@ type HostOptions struct {
 	ExposureRules []authz.ExposureRuleInput
 	// members are the Hosts of a virtual repository's Members where each holds its items, rows and upstream itself (check 21).
 	members []*Host
+}
+
+// Reader is a caller of the kit's read scope ([HostOptions].Reader).
+type Reader struct {
+	// Reads decides a package; nil reads the whole repository.
+	Reads func(pkg string) bool
+	// Set is the fingerprint of the caller's read set (formats.ReadSet); "" is a caller whose scope states none, as the production host's
+	// for a CI identity. A test gives one Set to one Reads.
+	Set string
 }
 
 // Host is the in-memory implementation of formats.Host: an item store, the
@@ -260,7 +272,8 @@ func (h *Host) Absence() (absent bool, missed []string) {
 // Authorize, whether it allowed or refused; a question of WikiReadable; a path of PathsAllowed, with the package the format's
 // Classify places it in; a row of the read scope's MayRead.
 type Decision struct {
-	// Via names the call: "Authorize", "WikiReadable", "PathsAllowed" or "MayRead".
+	// Via names the call: "Authorize", "WikiReadable", "PathsAllowed", "MayRead" (a row of the read scope or of a read set) or "ReadSet"
+	// (the fingerprint of a read set, which stands for every name).
 	Via string
 	// Package is the package the decision named, "" for a package-less one; Version and Path are the rest of its coordinate.
 	Package, Version, Path string
@@ -926,7 +939,12 @@ func (Resolver) ReadScope(_ context.Context, rq *formats.Request, _ []qname.Repo
 	if !ok {
 		return nil, notSupported()
 	}
-	return kitScope{h: h}, nil
+	s := kitScope{h: h}
+	if h.opts.Reader != nil {
+		r := h.opts.Reader()
+		s.reader = &r
+	}
+	return s, nil
 }
 
 // Plan implements formats.Resolver for a remote repository addressed directly, as the production host does: the repository itself. The kit
@@ -959,10 +977,15 @@ func (r Resolver) KeepsAway(ctx context.Context, rq *formats.Request, member for
 type kitScope struct {
 	formats.NoCompiledRows
 	h *Host
+	// reader replaces both (HostOptions.Reader).
+	reader *Reader
 }
 
 func (s kitScope) Shape(qname.Repo) formats.ReadShape {
-	if s.h.opts.Allow == nil && !s.h.opts.Endpoint.Rules {
+	if s.reader != nil && s.reader.Reads != nil {
+		return formats.ReadRows
+	}
+	if s.reader != nil || s.h.opts.Allow == nil && !s.h.opts.Endpoint.Rules {
 		return formats.ReadAll
 	}
 	return formats.ReadRows
@@ -975,7 +998,30 @@ func (s kitScope) MayRead(repo qname.Repo, pkg, version string) bool {
 	return ok
 }
 
+// ReadSet implements formats.ReadScope with the read set of the options' Reader.
+func (s kitScope) ReadSet(repo qname.Repo) (formats.ReadSet, bool) {
+	if s.reader == nil || s.reader.Set == "" {
+		return nil, false
+	}
+	return kitReadSet{scope: s, repo: repo}, true
+}
+
+type kitReadSet struct {
+	scope kitScope
+	repo  qname.Repo
+}
+
+func (r kitReadSet) Fingerprint() string {
+	r.scope.h.noteDecision(Decision{Via: "ReadSet", Allowed: true})
+	return r.scope.reader.Set
+}
+
+func (r kitReadSet) Reads(name string) bool { return r.scope.MayRead(r.repo, name, "") }
+
 func (s kitScope) mayRead(_ qname.Repo, pkg, version string) bool {
+	if s.reader != nil {
+		return s.reader.Reads == nil || s.reader.Reads(pkg)
+	}
 	read := []formats.Action{formats.ActionRead}
 	if s.h.exposure != nil && s.h.ceiling(formats.Target{Package: pkg, Version: version, Path: s.h.exposure.DocumentPath(pkg), Actions: read}) != nil {
 		return false

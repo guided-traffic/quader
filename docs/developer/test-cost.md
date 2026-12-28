@@ -8876,3 +8876,18 @@ Measured on the development machine (`darwin/arm64`) with the race detector and 
 | Unit, `internal/proxy` | two tests of `staged_window_test.go` | 0.06 s in all | 256 KiB a request, one body of 448 KiB | none measurable |
 
 Nothing in the integration tier, no client and no end-to-end case. With 25 formats nothing grows: the spool and the engine are tested once.
+
+## 464. What a filtered index kept under the caller's read set adds (GAP-53a, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/rowfilter` | `TestR_API_029_AFingerprintNamesWhatAFilterDecides` | under 0.01 s | filters of a few patterns | none measurable |
+| Unit, `internal/authz` | one subtest more and one check more in `TestR_API_029_ReadScopeAgreesWithTheDecisionPoint`: names as an upstream writes Conda's, one fingerprint for one decision table | under 0.01 s | 17 names | none measurable |
+| Unit, `internal/formathost` | `TestR_ARCH_012_TheReadSetOfACallerIsAValue`, `TestR_BAS_081_ReadSetsAreNotedAsTheRowsTheyStandFor`, over a decision point of one repository | under 0.01 s together | one policy | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_015_AFilteredIndexIsKeptPerReadSet`: three indexes with and without delivery rules, two of them waiting 0.25 s for a build | 0.5 s | two packages of under a kilobyte | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_015_CallersOfOneReadSetShareARender`, `TestR_CONDA_015_AFilteredIndexThatIsNotHeldIsStreamed`, `TestR_CONDA_015_AShardIsDecidedAsTheIndexListsIt` | 0.07 s together | the same two packages, the bound lowered | none measurable |
+| Integration, `condaremote` | twelve reads more in the case of a caller who may read one name, and a second user | under 1 s | the stub's channel of a few names | none measurable |
+
+No client and no end-to-end case. With 25 formats: the read set is tested once; a format that keeps a filtered document adds one unit case.

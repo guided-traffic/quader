@@ -222,10 +222,27 @@ type ReadScope interface {
 	// (internal/rowfilter, api-and-ui.md Q-API-489), so the database returns only the versions the caller may read; ok is false
 	// where the decision point decides the rows in Go (an exposure rule with a version range, a CI subject).
 	CompileRows(repo qname.Repo) (rowfilter.Repo, bool)
+	// ReadSet is what the caller reads of the packages of one repository as a value, for a document filtered by the package that is kept
+	// for every caller who reads the same ([RenditionKey].ReadSet, architecture.md Q-ARCH-80570); ok is false where CompileRows is, and
+	// such a caller's document is made at its request and kept for no one.
+	ReadSet(repo qname.Repo) (ReadSet, bool)
 }
 
-// NoCompiledRows is the CompileRows of a ReadScope whose rows are always decided by MayRead.
+// ReadSet is what a caller reads of the packages of one repository, as a value.
+type ReadSet interface {
+	// Fingerprint is the same for two read sets only when Reads answers alike for every name. It names no package and no pattern. It
+	// stands for the decision of every name, so asking it is a decision that names no package (bastion.md R-BAS-081).
+	Fingerprint() string
+	// Reads is MayRead(repo, name, "") for every name. The empty string is none and is not read; MayRead takes it for a question about the
+	// repository.
+	Reads(name string) bool
+}
+
+// NoCompiledRows is the CompileRows and the ReadSet of a ReadScope whose rows are always decided by MayRead.
 type NoCompiledRows struct{}
+
+// ReadSet implements [ReadScope]: never stated.
+func (NoCompiledRows) ReadSet(qname.Repo) (ReadSet, bool) { return nil, false }
 
 // CompileRows implements [ReadScope]: never compiled.
 func (NoCompiledRows) CompileRows(qname.Repo) (rowfilter.Repo, bool) { return rowfilter.Repo{}, false }

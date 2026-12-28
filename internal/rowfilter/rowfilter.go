@@ -4,6 +4,7 @@
 // a name its document's path and its other spelling. The decision point compiles it (authz.RowCompiler), the package view and the
 // NuGet search pass it to their statements as one JSON value, and the database's functions readable_packages and row_readable
 // (migration 00193) evaluate it. Evaluator is the same evaluation in Go: the tests hold the decision point, this evaluation and the database's to one answer.
+// A caller's read set (formats.ReadSet) filters a document by it and names it in the rendition cache by its Fingerprint.
 //
 // A filter of a repository is readable when one of its alternatives holds; an alternative holds when each of its factors has a set
 // that holds; a set holds when the name, the document's path and the version pass each of its dimensions. An alternative without
@@ -11,7 +12,9 @@
 package rowfilter
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
@@ -119,6 +122,40 @@ func (r Repo) Versioned() bool {
 		}
 	}
 	return false
+}
+
+// Fingerprint names what the filter decides: two filters of one fingerprint are one evaluation, so they allow the same rows (architecture.md
+// Q-ARCH-80570). It hashes the filter with its alternatives, the factors of each and the sets of each factor sorted and each once, since they
+// are joined by "or", "and" and "or": the order the grants were met in does not show. The rules stay in their order, as the first that
+// matches decides. Two wordings of one decision may have two fingerprints.
+func (r Repo) Fingerprint() [sha256.Size]byte {
+	text := "rowfilter 1\n" + rulesText(r.Document) + rulesText(r.Spelling) + sorted(r.Alts, func(a [][]Set) string {
+		return sorted(a, func(f []Set) string { return sorted(f, Set.text) })
+	})
+	return sha256.Sum256([]byte(text))
+}
+
+// text is the set written so that no two sets share it: each expression quoted.
+func (s Set) text() string {
+	return fmt.Sprintf("{%q %q %q %q %q %q %t}", s.NameInclude, s.NameExclude, s.PathInclude, s.PathExclude, s.VersionInclude, s.VersionExclude, s.Spelled)
+}
+
+func rulesText(rs Rules) string {
+	var b strings.Builder
+	for _, w := range rs {
+		fmt.Fprintf(&b, "{%q %q}", w.Pattern, w.Replacement)
+	}
+	return "[" + b.String() + "]"
+}
+
+// sorted writes the elements of in sorted by their text, each once.
+func sorted[T any](in []T, text func(T) string) string {
+	out := make([]string, len(in))
+	for i, v := range in {
+		out[i] = text(v)
+	}
+	slices.Sort(out)
+	return "[" + strings.Join(slices.Compact(out), "") + "]"
 }
 
 // marked is a repository's filter as the statements take it, with the member v of a versioned one.

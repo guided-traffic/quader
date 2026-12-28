@@ -188,6 +188,13 @@ To keep a bad version from callers, an operator uses what decides a version: a t
   A listing that belongs to a request through a virtual repository (NuGet's merged search) names the addressed repository, and every row
   is decided as a read through it: the exposure of the virtual repository and the lift of a token scope that names it apply, and a
   repository it does not reach reads as nothing (Q-AUTHZ-168, `TestR_AUTHZ_009_AReadScopeThroughAVirtualRepositoryAgreesWithTheDecisionPoint`).
+- A document filtered by the names a caller reads (a Conda remote's indexes) is kept for the callers of one read set only: its key carries
+  the fingerprint of the caller's compiled decision on the repository, and the evaluation of that same decision filters the document. Two
+  callers share it only when their own renders would give the same bytes. The fingerprint is made at each request from the subject and the
+  current grants, never read from the request, so a removed grant ends the sharing when it ends every other read; a `304` confirms only a
+  copy of the caller's present key. A caller whose decision is not compiled, a CI identity among them, gets a document of its own, of which
+  nothing is kept ([Q-ARCH-80570](../spec/architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry),
+  `TestR_CONDA_015_AFilteredIndexIsKeptPerReadSet`, `TestR_ARCH_012_TheReadSetOfACallerIsAValue`).
 - The repositories of one project (`GET /api/v1/projects/{projectKey}/repositories`) answer an empty page only to a caller that sees
   the project: a holder of `projects:read` or `repositories:read-config`, a member (within its token's scope), or a caller that reads
   one of its repositories whatever the filters. To anyone else a project that exists and one that does not both answer 404 with the

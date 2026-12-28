@@ -36082,6 +36082,9 @@ and answers to `internal/authz/testdata/compiled_rows.json`; `TestR_API_029_Comp
 same answers; the conformance kit holds each format's rewrite rules to `PackageDocumentPath` (check 10). The formats' contract gains the two
 optional interfaces and `ReadScope.CompileRows` (additions, ContractVersion stays,
 [ADR-328](../decisions.md#adr-328--a-format-states-its-documents-paths-and-its-names-other-spellings-as-rewrite-rules-and-a-read-scope-compiles-its-rows)). No setting.
+The compiled form has a third user beside the package view and NuGet's search: a caller's read set, which filters a document in Go and
+names it in the rendition cache ([architecture.md](architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry)
+Q-ARCH-80570).
 
 **Rationale:** a narrowed read is the common case of an enterprise installation (a team reads its own packages of a shared remote), and the
 refusal above 200 000 versions made the product unusable exactly where it is large. The decision point stays the one place that decides:

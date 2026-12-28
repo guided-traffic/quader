@@ -11,14 +11,13 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
-	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
 // What a client reads of a built classic index (R-CONDA-018, Q-CONDA-57): the build of the request's members, as stored, the `.json`
-// decompressed while it is sent; a caller whose read depends on the name gets it filtered while it is sent, as the member each name is
-// taken from shows it. A request whose members are not the build's (a caller who may not read one of them, or members changed since the
+// decompressed while it is sent; a caller whose read depends on the name gets it filtered, as the member each name is taken from shows it
+// (kept.go). A request whose members are not the build's (a caller who may not read one of them, or members changed since the
 // build) is served by the merge of the request (handlers_virtual.go, H-4130).
 
 // buildRetry is the Retry-After of a request that found no build in time, or one whose build failed.
@@ -101,54 +100,40 @@ func subsequence(a, b []int64) bool {
 }
 
 // serveBuild answers a request of a subdir's classic index from its build: the .zst as it is stored and repodata.json decompressed while
-// it is sent, with a validator of the build; through keep, for a caller whose read depends on the name, filtered while it is sent and
-// without a validator.
+// it is sent, with a validator of the build; through keep, for a caller of a virtual repository whose read depends on the name, filtered
+// while it is sent and without a validator.
 func serveBuild(ctx context.Context, rq *formats.Request, w http.ResponseWriter, b rows.Build, cp condaPath, keep func(condapkg.FileName) bool) error {
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return err
 	}
+	if keep != nil {
+		return filteredBuild(st, b, cp, keep).stream(ctx, rq.Method, w, "")
+	}
 	wantZst := cp.kind == kindRepodataZst
-	etag := ""
-	if keep == nil {
-		form := "-built-json"
-		if wantZst {
-			form = "-built-zst"
-		}
-		etag = docETag(b.Doc.SHA256, form)
-		if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
-			return notModified(w, etag, b.BuiltAt)
-		}
+	form := "-built-json"
+	if wantZst {
+		form = "-built-zst"
 	}
-	release, err := streamRoom(ctx, rq.Method, wantZst && keep != nil)
-	if err != nil {
-		return err
+	etag := docETag(b.Doc.SHA256, form)
+	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
+		return notModified(w, etag, b.BuiltAt)
 	}
-	defer release()
 	indexHeaders(w, etag, b.BuiltAt)
 	h := w.Header()
-	h.Set("Content-Type", mediaRepodata)
+	h.Set("Content-Type", classicMedia(wantZst))
 	if wantZst {
-		h.Set("Content-Type", mediaRepodataZst)
-		if keep == nil {
-			h.Set("Content-Length", strconv.FormatInt(b.Doc.Size, 10))
-		}
+		h.Set("Content-Length", strconv.FormatInt(b.Doc.Size, 10))
 	}
 	if rq.Method == http.MethodHead {
 		w.WriteHeader(http.StatusOK)
 		return nil
 	}
-	open := storedOpener(st, b.Doc, true)
-	if keep != nil {
-		w.WriteHeader(http.StatusOK)
-		_, err = writeMerged(ctx, w, cp.subdir, []repodata.Member{{Open: open, Keep: keep}}, wantZst)
-		return err
-	}
 	var rc io.ReadCloser
 	if wantZst {
 		rc, err = st.OpenDocument(ctx, b.Doc)
 	} else {
-		rc, err = open(ctx)
+		rc, err = storedOpener(st, b.Doc, true)(ctx)
 	}
 	if err != nil {
 		h.Del("Content-Length")

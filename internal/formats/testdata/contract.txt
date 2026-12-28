@@ -528,6 +528,7 @@ formats.NewVersion: field LeadItem *ItemRef
 formats.NewVersion: field Prerelease bool
 formats.NewVersion: field Version string
 formats.NoCompiledRows: method CompileRows(qname.Repo) (rowfilter.Repo, bool)
+formats.NoCompiledRows: method ReadSet(qname.Repo) (ReadSet, bool)
 formats.Origin: method String() string
 formats.Origin: type uint8
 formats.OwnershipWrite: field FirstVersion bool
@@ -639,7 +640,10 @@ formats.RankedVersion: field Rank int
 formats.RawDeployer: method RawDeploy(context.Context, *Request, Digests) (Deployed, error)
 formats.ReadScope: method CompileRows(qname.Repo) (rowfilter.Repo, bool)
 formats.ReadScope: method MayRead(qname.Repo, string, string) bool
+formats.ReadScope: method ReadSet(qname.Repo) (ReadSet, bool)
 formats.ReadScope: method Shape(qname.Repo) ReadShape
+formats.ReadSet: method Fingerprint() string
+formats.ReadSet: method Reads(string) bool
 formats.ReadShape: type uint8
 formats.ReadingCache: method Load(context.Context, ReadingKey, func(context.Context) (any, int64, error)) (any, error)
 formats.ReadingCache: method Put(ReadingKey, any, int64)
@@ -766,6 +770,7 @@ formats.RenditionKey: field Encoding string
 formats.RenditionKey: field Endpoint string
 formats.RenditionKey: field Exposure string
 formats.RenditionKey: field Package string
+formats.RenditionKey: field ReadSet string
 formats.RenditionKey: field RenderVersion int
 formats.RenditionKey: field Repo RepoRef
 formats.RenditionKey: field RevSeq RevSeq

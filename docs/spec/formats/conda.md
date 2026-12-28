@@ -620,7 +620,7 @@ without channel relations (SRF-CONDARELATIONS-1): [relations.go](../../../intern
   stored once (Q-CONDA-9). `.zst` is served as stored; `repodata.json` by decompressing the stored document while it is sent, never whole
   in memory, through `RemoteDocument.Open` ([remote.go](../../../internal/formats/remote.go) [V]). An upstream without `.zst` is fetched as `repodata.json` and stored as it came;
   its `.zst` then answers `404`, which every client takes [V-run]. A remote with a delivery rule serves the build of its stored index
-  under the rules (R-CONDA-018).
+  under the rules (R-CONDA-018). A caller whose read depends on the name gets either filtered, with an `ETag` of its own (R-CONDA-015).
 - **An index that names other channels is not served as stored** (Q-CONDA-83, Q-CONDA-84): it is sent as a copy without its
   `channel_relations`, every other byte as the upstream wrote it; `.zst` is compressed again while it is sent. The copy has an `ETag` of its
   own and no `Content-Length`. `virtual_package_detectors` stays, except in an index Quader writes (Q-CONDA-87). A replica looks once per
@@ -694,7 +694,10 @@ integration `condaremote`. CONDA-8, Q-CONDA-47: the caller's filter, `remoteFilt
 `condaremote`. CONDA-14, Q-CONDA-68: such a caller's fetch, `remoteFilter`'s `WithRepositoryFill` and `populate.on` of
 [formathost/remote.go](../../../internal/formathost/remote.go); unit
 `TestR_AUTHZ_008_AFillOfADocumentOfEveryNameIsDecidedForTheCallerAnywhereInTheRepository`,
-`TestR_AUTHZ_008_AFillForACallerWhoseReadDependsOnTheNameIsDecidedAnywhereInTheRepository`, integration `condaremote`).
+`TestR_AUTHZ_008_AFillForACallerWhoseReadDependsOnTheNameIsDecidedAnywhereInTheRepository`, integration `condaremote`.
+GAP-53a, Q-CONDA-36150: the kept filtered indexes, `viewedIndex` of [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go),
+[kept.go](../../../internal/formats/conda/kept.go); unit `TestR_CONDA_015_AFilteredIndexIsKeptPerReadSet`,
+`TestR_CONDA_015_CallersOfOneReadSetShareARender`, `TestR_CONDA_015_AFilteredIndexThatIsNotHeldIsStreamed`, integration `condaremote`).
 
 The delivery rules of R-CUR-001 decide by name, and by version only for the names a `package` rule with a range or a `version` rule names.
 So a remote filters its indexes without reading every shard (Q-CONDA-11):
@@ -707,13 +710,15 @@ So a remote filters its indexes without reading every shard (Q-CONDA-11):
 - **A shard** of a name the rules refuse whole answers the refusal of R-CUR-004; an upstream shard of a name whose versions are filtered
   is not served by its upstream hash.
 - **The classic index** of a remote with a rule is the build of the stored one, its records filtered the same way (R-CONDA-018); a
-  caller whose read depends on the name gets the build filtered while it is sent.
+  caller whose read depends on the name gets the build filtered.
 - **A version the upstream dropped** stays served by its file while the remote holds it; no index lists it (Q-CONDA-46): a lock
   file's URL still installs it, a client that resolves from the index does not find it.
 - **A file** of a version the rules refuse answers the refusal at the serve point (R-CUR-003 point 2), as every format's.
-- **A caller whose read depends on the name** (R-AUTHZ-005) gets the shard index without the names it may not read, rendered for it from
-  the one the remote serves and kept for no one (H-4113); the classic index by a streaming filter of the stored one, without an `ETag`
-  (H-4044); a shard only when the caller may read every name it lists, else `404` as for a hash no index names (Q-CONDA-47). Such a caller
+- **A caller whose read depends on the name** (R-AUTHZ-005) gets the shard index and the classic index the remote serves without the names
+  it may not read, and a shard only when it may read every name it lists, else `404` as for a hash no index names (Q-CONDA-47). Both indexes
+  are kept in the rendition cache for every caller who reads the same names by the same rules, and an unchanged one is `304` from its key
+  alone; one the cache does not keep is filtered while it is sent, with the same `ETag` (Q-CONDA-36150, H-4044). A caller whose read the
+  decision point states no read set for gets both made for it at each request, the classic one without an `ETag` (H-4113). Every such caller
   makes the remote fetch an index or a shard it has not stored when it may fill the remote anywhere: the populate check of R-AUTHZ-008 is
   asked on the repository, not on the document's path, which no grant by name covers (Q-CONDA-68).
 - A remote without rules and a caller who reads the whole repository pay nothing: the upstream's index is served as stored (R-ARCH-027).
@@ -723,8 +728,12 @@ Acceptance criteria:
 - Kit check 23 over the format. Integration (`condaremote`): a `version` rule that blocks one of two versions; the index's entry for that
   name has a new hash whose shard lists one version, the classic index too; a name blocked whole is not in the index and its shard is
   refused; a caller who may read one name sees that name alone in the shard index and in the classic index, reads its shard, and gets
-  `404` for another name's shard; through a remote that stores nothing, that caller makes it fetch the indexes and the shard, each once,
+  `404` for another name's shard; each index answers `304` to its `ETag`, another user of the same grant gets the same `ETag`, and neither
+  asks the upstream; through a remote that stores nothing, that caller makes it fetch the indexes and the shard, each once,
   and a caller who reads no name of it gets `404` and makes it fetch nothing.
+- Unit (`conda`), with and without delivery rules, for the shard index and both forms of the classic one: two callers of one read set, one
+  render; another read set, its own names and another `ETag`; a `304` without the stored index being opened; past the bound of a held index
+  the bytes and the `ETag` a held one has.
 
 ### R-CONDA-016 · Remote: presets, the connection test, the probe, the catalogue and the shadowing check
 Priority: **P2** · Covers: PKG-CONDA-011
@@ -1886,12 +1895,12 @@ upstream's files, most of which it does not hold, and a Conda grant narrows by n
 
 | Option | For | Against |
 |---|---|---|
-| (a) The name decides: `MayRead(repo, name, "")` of the caller's read scope over the index the remote serves, the rules' rendering included; a shard is served when the caller may read every name it lists (chosen) | One question per name, no row read; the caller's index names the hashes of the index everyone gets, so every shard it asks for exists | The filtered shard index is rendered per request (H-4113) |
+| (a) The name decides: `MayRead(repo, name, "")` of the caller's read scope over the index the remote serves, the rules' rendering included; a shard is served when the caller may read every name it lists (chosen) | One question per name, no row read; the caller's index names the hashes of the index everyone gets, so every shard it asks for exists | The filtered indexes are renderings of their own (kept since Q-CONDA-36150) |
 | (b) The local filter, over the files the remote holds | One filter for both classes | Lists only what was fetched: a caller never sees a version nobody fetched yet |
 | (c) `404` for such a caller, as CONDA-7 did | Nothing to build | Name-scoped grants on a remote are useless |
 
 **Choice:** (a). A shard of a name the caller may not read answers `404`, as a hash no index names: a `403` would tell the caller that the
-name is in the channel. The classic index for such a caller carries no `ETag` and answers no `304`, since its bytes are made per caller.
+name is in the channel. The validators of the filtered indexes are Q-CONDA-36150's.
 
 ### Q-CONDA-48 · The connection test's hint has four codes and names Anaconda's terms only on a refusal
 
@@ -2833,6 +2842,45 @@ passes the bound itself is read per file, as before (H-5015).
 
 **Applied in the spec:** R-CONDA-014; H-5015. Test: `TestR_CONDA_014_AnIndexPastOneReadingIsKeptInParts`.
 
+### Q-CONDA-36150 · A filtered index is kept under the caller's read set
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-53a) — selected from the options below; it stands until the owner
+objects. **Built:** `callerView` and `remoteFilter` of [filter.go](../../../internal/formats/conda/filter.go), `viewedIndex` of
+[handlers_remote.go](../../../internal/formats/conda/handlers_remote.go), [kept.go](../../../internal/formats/conda/kept.go), on
+[Q-ARCH-80570](../architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry).
+
+Context: a caller whose read depends on the name gets a remote's indexes filtered (Q-CONDA-47). Each was made at each request and kept for
+no one: the shard index was rendered before a `304` could be answered, the classic index had no `ETag`. Quader asks
+for a revalidation of these indexes on every use (R-CONDA-006, R-CONDA-007).
+
+| Where a filtered index is kept | For | Against |
+|---|---|---|
+| **(a) The rendition cache, the validator the key's hash (chosen)** | A `304` on every replica from the key alone, whatever the index's size; counted in `cache.rendition_bytes`, least recently used out first | An index past the cache's bound is filtered at each download |
+| (b) The cache of what formats keep parsed (Q-ARCH-72510) | None over (a) | Bytes for a client would push readings out |
+| (c) A stored document per read set | Any size, kept over a restart | A table, a bound, a clean-up and a job for it, and grants written into a format's rows |
+
+| What the key names a caller's names by | For | Against |
+|---|---|---|
+| **(a) The fingerprint of the read set, whose own evaluation filters the index (chosen)** | Known before a name is read; one fingerprint is one filter, so a kept index is what the caller's own render would give; it moves with a grant, a group, a level, a token scope and an exposure rule | Two wordings of the same names are two entries; a caller without a read set has no key |
+| (b) The fingerprint, with `MayRead` as the filter | No change of what filters | Sharing would rest on two code paths agreeing |
+| (c) The digest of the names shown | Shared exactly where the names are the same | Every name is decided, and a classic index read, before the lookup |
+| (d) The subject and the grants' epoch | Simple | No two users share, and each change of any grant empties it |
+
+**Choice:** (a) and (a). The key holds the source (the stored document's digest with the rules' fingerprint, or the build's digest), the form,
+the endpoint with its exposure, the render versions and the read set. Nothing is invalidated: a change of any of them is another key.
+
+| A request of such a caller | Answer |
+|---|---|
+| `If-None-Match` names the key's `ETag` | `304`; no index is opened |
+| The rendering is kept | It, with its length |
+| It is not, and fits what a request holds of an index (32 MiB, and an eighth of the cache's budget to be kept) | Rendered once for every request that waits for it, kept, sent |
+| It does not fit, or the replica has no memory free to hold it | Filtered while it is sent, with the `ETag` and without a length; the key is marked, so that the next request does not try to hold it |
+| The scope states no read set | Made for the caller: the shard index with the `ETag` of its bytes, the classic index without one. Nothing is kept |
+
+Held and streamed bytes come from one writer and one compressor, so the strong `ETag` holds for both.
+
+**Applied in the spec:** R-CONDA-013, R-CONDA-015; H-4044, H-4113.
+
 ## What this does not cover
 
 ### H-4040 · A project with the key `t` cannot carry a channel conda reads
@@ -2853,12 +2901,13 @@ Component: the remote's fill (R-CONDA-014). Subject: a file outside the index, s
 Live with CONDA-7. Stored as its upstream sent it and marked `conda.unverified` (Q-CONDA-41). What makes it real: an upstream that serves bytes its index does
 not describe; a lock file's own `sha256` still catches it at the client.
 
-### H-4044 · A caller whose read depends on the name gets a large classic index filtered per request
+### H-4044 · A filtered classic index the cache does not keep is filtered at each download
 
 Component: R-CONDA-015, R-CONDA-017. Subject: a caller granted some names of a remote or virtual of conda-forge's size, reading the classic
-index. Live with CONDA-8. The filter streams the stored index, or the build (R-CONDA-018), for each such request, seconds of CPU [I].
-What makes it real:
-name-scoped grants on a large remote together with clients that read no shards.
+index. Live with CONDA-8, narrowed on 2026-12-28 (Q-CONDA-36150). Through a remote an unchanged index is `304`, and one within the bound is
+kept; one past it is filtered at each download of a changed index, seconds of CPU [I]. Through a virtual the build (R-CONDA-018) is
+filtered at each request, without an `ETag`. What makes it real: name-scoped grants on a large remote together with clients that read no
+shards.
 
 ### H-4046 · Conda packages get no advisories
 
@@ -2954,12 +3003,13 @@ anywhere in the repository, so such a caller makes the remote fetch an index or 
 stays the names it reads, and a file is decided on its name. What makes it real: a frozen mirror with `deploy` granted by name to other
 names than `read`.
 
-### H-4113 · A caller whose read depends on the name gets the shard index rendered per request
+### H-4113 · A caller without a read set gets a remote's filtered indexes made per request
 
-Component: the caller's filter (R-CONDA-015, Q-CONDA-47). Subject: such callers of a remote of conda-forge's size. Live with CONDA-8. Each
-request decodes the shard index the remote serves, drops the names the caller may not read, and encodes and compresses it again, kept for
-no one; milliseconds per subdir [I]. What makes it real: many name-scoped clients reading shard indexes at once; a caller who reads the
-whole repository is served the kept rendering.
+Component: the caller's filter (R-CONDA-015, Q-CONDA-36150). Subject: a caller whose read of a remote depends on the name and is decided row
+by row: a CI identity whose grant names packages, a caller on an endpoint whose exposure rule has a version range or leaves pre-releases
+out. Live with CONDA-8, narrowed on 2026-12-28 to these callers. Each request renders the shard index again, milliseconds per subdir [I],
+and filters the classic index while it is sent, without an `ETag`. What makes it real: such callers of a remote of conda-forge's size. What
+would close it: the decision point stating their reads as it states the others' ([api-and-ui.md](../api-and-ui.md) Q-API-489).
 
 ### H-4130 · A caller who may not read every member of a virtual gets its classic index merged per request
 

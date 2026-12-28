@@ -3,14 +3,12 @@ package conda
 import (
 	"context"
 	"encoding/hex"
-	"io"
 	"net/http"
 	"strconv"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
@@ -21,7 +19,7 @@ import (
 //	                records taken out and the rest written as a new shard, listed by its own hash; every other name keeps its upstream hash
 //	shard <hex>  ─▶ of a name refused whole: the refusal; the upstream shard of a filtered name: 404; a filtered shard: from the rendering
 //	classic      ─▶ the build of R-CONDA-018 (build.go), stored as a blob and served to every caller; a caller's narrower read
-//	                filters the build while it is sent
+//	                filters the build (kept.go)
 //	file         ─▶ the engine's refusal before the upstream is asked (R-CUR-003)
 //
 // A remote without rules and a system read pay nothing: the stored index is served as stored (R-ARCH-027).
@@ -186,36 +184,6 @@ func classicKeep(set *rules.Set, filter nameFilter) func(condapkg.FileName) bool
 		return func(fn condapkg.FileName) bool { return filter(fn.Name) }
 	}
 	return func(fn condapkg.FileName) bool { return filter(fn.Name) && set.Decide(fn.Name, fn.Version).Delivered }
-}
-
-// writeFilteredClassic writes the stored classic index doc filtered while it is sent: the records keep lets pass, as the upstream wrote
-// them, compressed when zst. A remote without rules uses it for a caller's narrower read (H-4044); under rules the build of
-// R-CONDA-018 is what is filtered. Nothing is kept: the stored index is read twice per request (repodata.Merge).
-func writeFilteredClassic(ctx context.Context, w io.Writer, subdir string, doc *formats.RemoteDocument, storedZst, zst bool, keep func(condapkg.FileName) bool) error {
-	out := w
-	var zw io.WriteCloser
-	if zst {
-		var err error
-		if zw, err = repodata.NewCompressor(w); err != nil {
-			return err
-		}
-		out = zw
-	}
-	cw := repodata.NewWriter(out, subdir)
-	member := repodata.Member{
-		Open: func(ctx context.Context) (io.ReadCloser, error) { return openDoc(ctx, doc, storedZst) },
-		Keep: keep,
-	}
-	if _, err := repodata.Merge(ctx, cw, []repodata.Member{member}, nil, untrusted.DefaultLimits()); err != nil {
-		return err
-	}
-	if err := cw.Close(); err != nil {
-		return err
-	}
-	if zw != nil {
-		return zw.Close()
-	}
-	return nil
 }
 
 // shardReadable decides a shard of a remote for a caller whose read depends on the package (R-CONDA-015, Q-CONDA-47): the shard of a name

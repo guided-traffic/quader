@@ -5591,7 +5591,9 @@ Priority: **P1** · Covers: quader-only
   (`bastionmain.NotePackage(ctx, pkg)`), with no format code ([Q-BAS-241](#q-bas-241--how-the-main-installation-learns-a-responses-package)):
   `Host.Authorize`, whether it allows or refuses; `Host.WikiReadable`; each path of `Host.PathsAllowed`, through the format's `Classify`;
   and each `MayRead` row of the read scope that `formathost/virtual.go` hands out (a format asks the wiki through `Host.WikiReadable`,
-  [Q-BAS-265](#q-bas-265--the-read-scope-a-format-meets-has-mayread-rows-only)).
+  [Q-BAS-265](#q-bas-265--the-read-scope-a-format-meets-has-mayread-rows-only)). A name asked of a read set
+  ([architecture.md](architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry) Q-ARCH-80570) is such
+  a row; its fingerprint stands for every name and is a decision that names no package.
 - **The response's package is P** exactly when at least one decision named P, every decision named P, and none named no package. The record
   is read at the status line, as `absent` and `counted` are.
 - **What a format owes** is kit check 21 (R-BAS-086): every decision of a content route before its status line; a response that draws on
@@ -5607,7 +5609,7 @@ Acceptance criteria:
 
 - Unit (`internal/formathost`, `internal/bastionmain`): `Authorize(P)` twice yields P; `Authorize(P)` and `MayRead(Q)` yield none;
   `Authorize(P)` and a package-less `Authorize` yield none; a refused `Authorize(Q)` after P yields none; `PathsAllowed` over paths of P
-  yields P; `WikiReadable(P)` yields P.
+  yields P; `WikiReadable(P)` yields P; a read set asked for P yields P, one asked for its fingerprint none.
 - Unit (`internal/api/bastionmark`, every format registered), through the dispatcher's registry handler with tokens from the real signer:
   `GET /v2/web/docker-local/app/blobs/sha256:…` is marked `Quader-Bastion-Package: app`, equal to the enforcement point's image, also on a
   bound host; a `/files/` download, npm's root and npm's search carry no package.
@@ -14207,6 +14209,9 @@ format) has `Shape` and `MayRead` only: a format asks whether it may show a wiki
 | (b) Add `MayReadWiki` to `formats.ReadScope` and note it | A wiki row per package in a listing | Mirrors the decision point | A contract member no format uses, and a decision check 21 would not record |
 
 **Choice:** (a). **Applied in the spec:** R-BAS-081; code: `readScope.MayRead` in [virtual.go](../../internal/formathost/virtual.go).
+
+**Amended (2026-12-28, Q-ARCH-80570):** the scope also hands out a `ReadSet`. Its names are noted as `MayRead` rows; its fingerprint is noted
+when it is asked for, not when the set is handed out, so a request that decides one name by it keeps that name's package (`readSet`).
 
 ### Q-BAS-270 · A package answer that ended with its shape answer is renewed by the check
 

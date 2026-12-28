@@ -79,7 +79,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
 | [handover.go](../../internal/formats/handover.go) | `FileHandover` (`Remote` is the upstream URL of a remote of the request's project the hand-over serves; `ServeFile` answers the request with a file of a `/files/` format's remote or virtual repository, decided for the caller there), `NoFileHandover`, `CleanPath` (a path built for another route, checked as that route will) and `CheckPath` (a decoded name from a body, checked before it is stored as a request's path is); the dispatcher implements it ([dispatch/handover.go](../../internal/api/dispatch/handover.go), R-NPM-034) |
 | [hooks.go](../../internal/formats/hooks.go) | The storage-hook types: `RepoRef`, `ItemRef`, `CommitEvent` (`Reread` says that the file was stored before and is read again, Q-STOR-8750), `ItemsEvent`, `Inspection`, `PackageWriter`, `OwnershipWrite` |
 | [remote.go](../../internal/formats/remote.go) | `RemoteAdapter`, `RemoteFetcher` and their types, among them `RemoteDocument`, read whole by `Bytes` or as a stream by `Open` (Q-REPO-649), `Exchange` and `ErrOffline` for a request outside the cache (Q-NPM-62), `Query`/`QueryResult` for the pass-through of a `Volatile` request with the engine's cached answer (`RemoteAdapter.UpstreamQuery` builds the request; Q-ARCH-270) `Gate`, the artifact gate as a method of the fetcher (Q-ARCH-272), and `IntegrityMismatch`, the security event of a stored artifact the format found contradicted (ADR-636), and `MayAsk` with `FillEvent.Held` and `RecordReplaced` for a stored file the upstream replaced (ADR-920), and `MetadataSince` for a stored document a changed setting refuses (ADR-925) (the engine is internal/proxy, bridged by [internal/formathost/remote.go](../../internal/formathost/remote.go)); `DocumentRowsDropper` with `RemovedDocuments`: the rows a fill parsed from the documents `remote-cache-cleanup` removes, dropped in its transaction, stated by `Descriptor.DocumentRows` (Q-STOR-787) |
-| [virtual.go](../../internal/formats/virtual.go) | `VirtualAdapter` (with `ArtifactPrefix`, Q-ARCH-272), `MemberDocument`, `Resolver` (with `Plan`, `KeepsAway` and `ReadScope` for a format that fans out over the members, Q-ARCH-271) and their types |
+| [virtual.go](../../internal/formats/virtual.go) | `VirtualAdapter` (with `ArtifactPrefix`, Q-ARCH-272), `MemberDocument`, `Resolver` (with `Plan`, `KeepsAway` and `ReadScope` for a format that fans out over the members, Q-ARCH-271) and their types; `ReadSet`, a caller's read of a repository as a value (Q-ARCH-80570) |
 | [exposure.go](../../internal/formats/exposure.go) | `ExposureAdapter` (the version syntax and the dimensions), `ExposureView` (`Package`, `Version`) |
 | [inpackage.go](../../internal/formats/inpackage.go) | `inPackage`, the test of a path pattern inside a package that `CatalogEntry` derives into `catalog.Entry.InPackage` from the format's `Classify` and `PackageDocumentPath` (Q-AUTHZ-255) |
 | [setup.go](../../internal/formats/setup.go) | `Client`, `SetupTemplate` (with `VersionSpec` and `InString`), `SetupData`, the four spellings of the token reference (`SetupTokenRef`, `SetupTokenRefWin`, `SetupTokenRefPS`, `SetupTokenRefProp`) and `SetupPackageRef` with its parts `SetupPackageHeadRef` and `SetupPackageLeafRef` (before and after the name's last `/` or `:`), `SetupVersionRef` |
@@ -322,8 +322,8 @@ removal with the audited refusal of the first file not held (Q-AUTHZ-257).
 
 A version is decided as its package (Q-AUTHZ-255): a format filters a document's versions by the endpoint's exposure view only, and states
 no rule of its own for path patterns: `CatalogEntry` derives the test the writers refuse a pattern inside a package by from its
-`Classify` and `PackageDocumentPath` ([inpackage.go](../../internal/formats/inpackage.go)). In the kit, `formattest.Resolver` answers `ReadScope` from the host's `Allow`; a test's own resolver
-embeds it. An allowed write decision is remembered with the request and recorded in the transaction of the write
+`Classify` and `PackageDocumentPath` ([inpackage.go](../../internal/formats/inpackage.go)). In the kit, `formattest.Resolver` answers `ReadScope` from the host's `Allow`, or from `HostOptions.Reader`, which names the packages a
+caller reads and its read set; a test's own resolver embeds it. An allowed write decision is remembered with the request and recorded in the transaction of the write
 (`Ingest().Commit` and `Host.Write`), where the generic layer records its own (R-AUTHZ-029). Before that transaction opens, the host
 authenticates the request's credential again (`Options.Credentials`, Q-AUTH-612), takes the subject with the groups the principal holds
 now as the request's, and decides every remembered write again on a new index
@@ -533,7 +533,8 @@ A format that needs a path family INV-6 does not have, or a host root beyond the
 **Read shapes per package: kit check 21.** A Bastion will serve a reader of one package that package's documents and artifacts from its
 cache ([R-BAS-080 to R-BAS-088](../spec/bastion.md#read-shapes-per-package); the check is built, the Bastion's and the marking's sides are
 not yet). The main installation learns the package of a response from the rights decisions your handlers make through the host, with no code
-of yours: `Host.Authorize` with `Target.Package`, `Host.WikiReadable`, `Host.PathsAllowed` and the `MayRead` rows of the read scope
+of yours: `Host.Authorize` with `Target.Package`, `Host.WikiReadable`, `Host.PathsAllowed` and the `MayRead` rows of the read scope (a
+read set's names are rows, its fingerprint is a decision without a package)
 ([R-BAS-081](../spec/bastion.md#r-bas-081--the-package-of-a-response)). Kit check 21
 ([R-BAS-086](../spec/bastion.md#r-bas-086--what-a-format-owes-kit-check-21), [checks_package.go](../../internal/formats/formattest/checks_package.go))
 holds three duties:
@@ -813,6 +814,30 @@ ix, err := formats.LoadReading(ctx, rq.Host.Readings(),
 |---|---|---|
 | CRAN | `index`, `archive`, `catalogue-index`, `catalogue-archive` | [cran.md](cran.md#the-remote) |
 | Conda | `shard-index`, `classic-files`, `choice` | [conda.md](conda.md) |
+
+## Keeping a document filtered for its caller
+
+A document that leaves out the packages its caller may not read is kept only under the caller's read set
+([Q-ARCH-80570](../spec/architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry)):
+
+```go
+set, ok := scope.ReadSet(rq.Repo.Name) // scope: Resolver().ReadScope, of the shape ReadRows
+if !ok {
+	// render with scope.MayRead for this request; keep nothing
+}
+key.ReadSet, key.Endpoint, key.Exposure = set.Fingerprint(), rq.Endpoint.Name, rq.Endpoint.ExposureFingerprint
+// ETag: a hash of every field of key. If-None-Match first, then:
+body, err := rq.Host.Renditions().Load(ctx, key, func(ctx context.Context) ([]byte, error) { return render(set.Reads) })
+```
+
+| Rule | Why |
+|---|---|
+| `set.Reads` filters, never `MayRead` beside the fingerprint | One fingerprint is one filter only when that filter is what renders |
+| Ask `Fingerprint` only for an answer that is keyed | It is a decision without a package (R-BAS-081); a request of one package asks `Reads` alone |
+| No read set, nothing kept | There is no key that says for whom else the document holds |
+| Past the bound of a held document: stream with the same `ETag` | A `304` needs no kept bytes; the writer must give held and streamed the same bytes |
+
+Conda's remote is the first user ([conda.md](conda.md), `kept.go`).
 
 ## Conformance kit
 

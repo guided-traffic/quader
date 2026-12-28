@@ -3,8 +3,11 @@ package formathost
 import (
 	"cmp"
 	"context"
+	"encoding/hex"
 	"net/http"
 	"net/url"
+	"slices"
+	"sync"
 
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/rowfilter"
@@ -13,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/packages"
@@ -247,7 +251,25 @@ func (r *resolver) ReadScope(ctx context.Context, rq *formats.Request, repos []q
 	if err != nil {
 		return nil, err
 	}
-	return readScope{rs: rs, ctx: ctx, notes: bastionmain.NotesPackages(ctx)}, nil
+	return readScope{rs: rs, ctx: ctx, notes: bastionmain.NotesPackages(ctx), names: func(repo qname.Repo) (catalog.Names, bool) {
+		return r.namesOf(rq, repo)
+	}}, nil
+}
+
+// namesOf is the name rule of the format of the request's repository or of a member of it, nil for a format without one; ok is false for
+// any other repository.
+func (r *resolver) namesOf(rq *formats.Request, repo qname.Repo) (catalog.Names, bool) {
+	format := ""
+	if rq.Repo.Name == repo {
+		format = rq.Repo.Format
+	} else if i := slices.IndexFunc(rq.Repo.Members(), func(m repository.Repository) bool { return m.Name == repo }); i >= 0 {
+		format = rq.Repo.Members()[i].Format
+	}
+	f, ok := r.find(format)
+	if !ok {
+		return nil, false
+	}
+	return f.Descriptor().Names, true
 }
 
 // readScope converts the decision point's shapes to the contract's. On a recognized Bastion request (notes) each MayRead row is
@@ -257,6 +279,8 @@ type readScope struct {
 	rs    authz.ReadScope
 	ctx   context.Context
 	notes bool
+	// names finds the name rule of a repository's format (resolver.namesOf).
+	names func(repo qname.Repo) (catalog.Names, bool)
 }
 
 func (s readScope) Shape(repo qname.Repo) formats.ReadShape {
@@ -278,7 +302,11 @@ func (s readScope) CompileRows(repo qname.Repo) (rowfilter.Repo, bool) {
 }
 
 func (s readScope) MayRead(repo qname.Repo, pkg, version string) bool {
-	ok := s.rs.MayRead(repo, pkg, version)
+	return s.note(pkg, s.rs.MayRead(repo, pkg, version))
+}
+
+// note records a row's decision on a recognized Bastion request and returns it.
+func (s readScope) note(pkg string, ok bool) bool {
 	if s.notes {
 		bastionmain.NotePackage(s.ctx, pkg)
 		if !ok {
@@ -286,6 +314,48 @@ func (s readScope) MayRead(repo qname.Repo, pkg, version string) bool {
 		}
 	}
 	return ok
+}
+
+// ReadSet implements [formats.ReadScope]: the compiled row decision as a value (Q-ARCH-80570). It is the one place that makes a fingerprint.
+func (s readScope) ReadSet(repo qname.Repo) (formats.ReadSet, bool) {
+	filter, ok := s.CompileRows(repo)
+	if !ok {
+		return nil, false
+	}
+	names, ok := s.names(repo)
+	if !ok {
+		return nil, false
+	}
+	return readSet{scope: s, filter: filter, names: names, evaluator: sync.OnceValue(filter.Evaluator)}, true
+}
+
+// readSet is a caller's read of one repository: what it answers is the evaluation of filter and nothing else, so two of one fingerprint
+// answer alike. The expressions are compiled at the first name: an answer that needs the fingerprint alone compiles none.
+type readSet struct {
+	scope     readScope
+	filter    rowfilter.Repo
+	names     catalog.Names
+	evaluator func() *rowfilter.Evaluator
+}
+
+func (r readSet) Fingerprint() string {
+	if r.scope.notes {
+		bastionmain.NotePackage(r.scope.ctx, "") // a document kept under the fingerprint draws on every name (R-BAS-081)
+	}
+	sum := r.filter.Fingerprint()
+	return hex.EncodeToString(sum[:])
+}
+
+// Reads evaluates the filter on the name as the format stores it, the form the filter is stated over and MayRead folds a name to; a
+// string the format takes for no name is compared as it is, as MayRead compares it.
+func (r readSet) Reads(name string) bool {
+	stored := name
+	if r.names != nil {
+		if n, ok := r.names.Normalize(name); ok {
+			stored = n
+		}
+	}
+	return r.scope.note(name, name != "" && r.evaluator().Allows(stored, ""))
 }
 
 // DeployTarget implements [formats.Resolver].

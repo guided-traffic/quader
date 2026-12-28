@@ -19,11 +19,12 @@ const renditionSafetyTTL = time.Hour
 
 // renditions is the per-replica cache of rendered documents (R-ARCH-012, C-12).
 // The key carries everything a rendition depends on - the package's revision, the
-// variant, the base URL, the endpoint and its exposure fingerprint, the settings
-// and the render version - so a change of any of them is a different key and no
-// invalidation exists to miss. It is size-weighted by cache.rendition_bytes, and a
-// document above an eighth of the budget is not stored. Load renders a key once
-// while it is in flight (Q-ARCH-1360).
+// variant, the base URL, the endpoint and its exposure fingerprint, the read set
+// of a filtered document (Q-ARCH-80570), the settings and the render version - so
+// a change of any of them is a different key and no invalidation exists to miss.
+// It is size-weighted by cache.rendition_bytes, and a document above an eighth of
+// the budget is not stored. Load renders a key once while it is in flight
+// (Q-ARCH-1360).
 type renditions struct {
 	c      *cache.Cache[formats.RenditionKey, []byte]
 	budget int64

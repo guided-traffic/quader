@@ -203,12 +203,13 @@ func renderShardIndex(ctx context.Context, st Store, repoID int64, subdir string
 // noarch is the subdir every channel has, empty or not (R-CONDA-006, R-CONDA-007).
 const noarch = "noarch"
 
-// keyETag is the strong validator of an index: a hash of its rendition's key, and of its body when the caller's read decided its rows.
+// keyETag is the strong validator of an index: a hash of its rendition's key, and of its body when the caller's read decided its rows and
+// no read set in the key names it.
 func keyETag(k formats.RenditionKey, body []byte) string {
 	h := sha256.New()
 	for _, s := range []string{
 		strconv.FormatInt(k.Repo.ID, 10), strconv.FormatInt(int64(k.RevSeq), 10), k.Variant, k.Encoding, k.BaseURL, k.Endpoint, k.Exposure,
-		k.Settings, strconv.Itoa(k.RenderVersion),
+		k.ReadSet, k.Settings, strconv.Itoa(k.RenderVersion),
 	} {
 		_, _ = io.WriteString(h, s)
 		_, _ = h.Write([]byte{0})

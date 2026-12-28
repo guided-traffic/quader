@@ -1,0 +1,167 @@
+package formathost
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/bastionmain"
+	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/qname"
+)
+
+// probeFacts is the format of the read set tests: it compares names as written and its packages have no document, as Conda's.
+var probeFacts = catalog.Facts{
+	ID: "probe", Classes: []catalog.Class{catalog.Remote}, Layout: "probe", PatternSubject: catalog.SubjectName, PackageNames: true,
+	NoPackageDocument: "a package of the format has no document",
+}
+
+type writtenNames struct{}
+
+func (writtenNames) Normalize(n string) (string, bool) { return n, n != "" }
+
+type readSetFormat struct{ portFormat }
+
+func (readSetFormat) Descriptor() formats.Descriptor {
+	return formats.Descriptor{Facts: probeFacts, ContractVersion: formats.ContractVersion, Names: writtenNames{}}
+}
+
+// readSetSource is the decision point's snapshot of the remote it/key, whose names lib* the group dev reads, except *-dev.
+type readSetSource struct{}
+
+func (readSetSource) Snapshot(context.Context) (*authz.Snapshot, error) {
+	return &authz.Snapshot{
+		Started:  time.Now(),
+		Projects: []q.AuthzBuildProjectsRow{{ID: "p1", Key: "it"}},
+		Repositories: []q.AuthzBuildRepositoriesRow{{
+			ID: 42, Key: "key", Class: "remote", Format: "probe", Config: []byte(`{}`), ProjectID: "p1", ProjectKey: "it",
+			VisibilityArtifacts: "private", VisibilityWiki: "private",
+		}},
+		Policies:  []q.AuthzBuildPoliciesRow{{ID: "libs", Name: "libs", ResourceType: "repository"}},
+		Selectors: []q.AuthzBuildSelectorsRow{{PolicyID: "libs", Kind: "key", RepositoryID: 42}},
+		Patterns: []q.AuthzBuildPatternsRow{
+			{PolicyID: "libs", Dimension: "package", Mode: "include", Pattern: "lib*"},
+			{PolicyID: "libs", Dimension: "package", Mode: "exclude", Pattern: "*-dev"},
+		},
+		Entries: []q.AuthzBuildEntriesRow{{PolicyID: "libs", PrincipalID: "g-dev", PrincipalKind: "group", PrincipalName: "dev", Actions: []string{"read"}}},
+	}, nil
+}
+
+func (readSetSource) Epochs(context.Context) (authz.Label, error) { return authz.Label{}, nil }
+
+type noChanges struct{}
+
+func (noChanges) AddListener(cluster.Listener)           {}
+func (noChanges) AreaState(string) (int64, time.Time)    { return 0, time.Time{} }
+func (noChanges) FreshWithin(time.Duration) bool         { return true }
+func (noChanges) Notify(meta.Tx, string, int, any) error { return nil }
+
+// readSetHost asks the host over a real decision point for the read set of a subject on it/key.
+func readSetHost(t *testing.T) func(context.Context, authz.Subject) (formats.ReadSet, bool) {
+	t.Helper()
+	reg := catalog.NewRegistry()
+	reg.Register(catalog.Entry{Facts: probeFacts, Names: writtenNames{}})
+	e, err := authz.New(authz.Options{
+		Source: readSetSource{}, Changes: noChanges{}, Formats: reg, Config: config.Authz{Cache: config.AuthzCache{MaxStaleness: 10 * time.Second}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	res, err := NewResolver(struct{ VirtualEngine }{}, e, func(id string) (formats.Format, bool) { return readSetFormat{}, id == "probe" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func(ctx context.Context, sub authz.Subject) (formats.ReadSet, bool) {
+		rq := testRequest(formats.Metadata)
+		rq.Repo.Class, rq.Subject, rq.Index = formats.Remote, sub, e.Index()
+		s, err := res.ReadScope(ctx, rq, []qname.Repo{rq.Repo.Name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s.ReadSet(rq.Repo.Name)
+	}
+}
+
+func devUser(id string) authz.Subject {
+	return authz.Subject{Kind: principal.KindUser, ID: id, Name: id, Groups: []principal.GroupRef{{ID: "g-dev", Name: "dev"}}}
+}
+
+// TestR_ARCH_012_TheReadSetOfACallerIsAValue: two callers of the same grants have one fingerprint, a token scope that narrows the read
+// has another, and the set reads what the decision point decides; a CI identity, whose rows are not compiled, has none.
+func TestR_ARCH_012_TheReadSetOfACallerIsAValue(t *testing.T) {
+	ask := readSetHost(t)
+	set := func(sub authz.Subject) formats.ReadSet {
+		t.Helper()
+		s, ok := ask(t.Context(), sub)
+		if !ok {
+			t.Fatalf("%s has no read set", sub.ID)
+		}
+		return s
+	}
+	mia, tom, scoped := set(devUser("mia")), set(devUser("tom")), devUser("mia")
+	scoped.Scope = &scope.Scope{Repositories: []scope.Grant{{
+		Repositories: []string{"it/key"}, Packages: scope.Patterns{Include: []string{"libssl"}}, Actions: []string{"read"},
+	}}}
+	narrow := set(scoped)
+	if mia.Fingerprint() != tom.Fingerprint() {
+		t.Error("two users of one group have two fingerprints")
+	}
+	if narrow.Fingerprint() == mia.Fingerprint() {
+		t.Error("a token of a narrower scope has its owner's fingerprint")
+	}
+	for name, want := range map[string][2]bool{
+		"libssl": {true, true}, "libxml2": {true, false}, "libssl-dev": {}, "numpy": {}, "LIBSSL": {}, "": {},
+	} {
+		if got := [2]bool{mia.Reads(name), narrow.Reads(name)}; got != want {
+			t.Errorf("%q: the user and the token read %v, want %v", name, got, want)
+		}
+	}
+	if _, ok := ask(t.Context(), authz.Subject{Kind: principal.KindCI, ID: "ci", Mappings: []string{"ci:gitlab/acme"}}); ok {
+		t.Error("a CI identity has a read set")
+	}
+}
+
+// TestR_BAS_081_ReadSetsAreNotedAsTheRowsTheyStandFor: on a recognized Bastion request a name asked of a read set is noted as a row of
+// the read scope, a hidden one makes a 404 mean less, and the fingerprint, which stands for every name, is a decision without a package.
+func TestR_BAS_081_ReadSetsAreNotedAsTheRowsTheyStandFor(t *testing.T) {
+	ask := readSetHost(t)
+	for _, c := range []struct {
+		name   string
+		use    func(formats.ReadSet)
+		pkg    string
+		absent bool
+	}{
+		{"one name", func(s formats.ReadSet) { s.Reads("libssl") }, "libssl", true},
+		{"a hidden name", func(s formats.ReadSet) { s.Reads("numpy") }, "numpy", false},
+		{"two names", func(s formats.ReadSet) { s.Reads("libssl"); s.Reads("libxml2") }, "", true},
+		{"the fingerprint", func(s formats.ReadSet) { _ = s.Fingerprint() }, "", true},
+		{"the fingerprint and a name", func(s formats.ReadSet) { _ = s.Fingerprint(); s.Reads("libssl") }, "", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ctx, rec := bastionmain.WithAbsence(t.Context())
+			bastionmain.NoteMissing(ctx)
+			s, ok := ask(ctx, devUser("mia"))
+			if !ok {
+				t.Fatal("no read set")
+			}
+			c.use(s)
+			if got := rec.Package(); got != c.pkg {
+				t.Errorf("package %q, want %q", got, c.pkg)
+			}
+			if got := rec.Absent(); got != c.absent {
+				t.Errorf("absent %v, want %v", got, c.absent)
+			}
+		})
+	}
+}

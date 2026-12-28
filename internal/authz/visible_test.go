@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"maps"
 	"os"
 	"slices"
@@ -100,6 +101,8 @@ func TestR_API_029_ReadScopeShapes(t *testing.T) {
 // DecideOn answers for every row wherever it compiles, over every pattern form of
 // R-AUTHZ-005 in grants, token scopes, exposure rules and both spellings of a name,
 // and the forms it leaves to Go are the ones the comment of rows_compiled.go names.
+// Two compiled forms of one repository with one fingerprint decide every row alike
+// (architecture.md Q-ARCH-80570), whichever subject, scope and endpoint made them.
 // The compiled filters and their answers are written to testdata/compiled_rows.json,
 // which the integration test TestR_API_029_CompiledRowsAgreeInTheDatabase holds
 // PostgreSQL's row_readable to; -update-compiled-rows rewrites the file.
@@ -169,6 +172,27 @@ func TestR_API_029_ReadScopeAgreesWithTheDecisionPoint(t *testing.T) {
 		})
 	})
 	writeCompiledCases(t, cases)
+	// The names of an upstream's index are no names Quader stored: the compiled form decides them as MayRead does, also one the format
+	// takes for no name, over a format that compares names as written and gives a package no document, as Conda's (R-CONDA-015).
+	t.Run("the names an upstream's Conda index writes", func(t *testing.T) {
+		f := newFixture().repo("channel", "remote", "apt", `{"remote":{"url":"https://channel.test"}}`)
+		f.policy(policyDef{name: "alice-c", selectors: []string{"channel"}, pkgInc: []string{"lib*", "_*", "py?"}, pkgExc: []string{"lib*-dev"}, entries: map[string][]string{idAlice: {"read"}}})
+		f.policy(policyDef{name: "bob-c", selectors: []string{"channel"}, pkgExc: []string{"zope.*", "7*"}, entries: map[string][]string{idBob: {"read"}}})
+		agree(t, newTestEngine(t, f, func(o *Options) { o.Formats = testRegistry() }), &compiledCases{}, agreement{
+			keys: []string{"channel"}, endpoints: []string{""}, addressed: []string{""}, versions: []string{""},
+			subjects: map[string]Subject{
+				"alice": aliceSub, "bob": bobSub,
+				"scoped bob": tokenScop(bobSub, scope.Scope{Repositories: []scope.Grant{
+					{Repositories: []string{"it/channel"}, Packages: scope.Patterns{Include: []string{"*.*", "*-*"}}, Actions: []string{"read"}},
+				}}),
+			},
+			pkgs: []string{
+				"libgcc", "libgcc-ng", "libxml2-dev", "_libgcc_mutex", "_openmp_mutex", "py4", "py.4", "python_abi", "ca-certificates", "zope.interface",
+				"7zip", "ruamel.yaml.clib", "font-ttf-dejavu-sans-mono", "LibGCC", "Zope.Interface", "lib/gcc", "lib gcc",
+			},
+			goOnly: func(string, string, string, string) bool { return false },
+		})
+	})
 }
 
 // compiledRowsFixture holds a repository for each form a compiled row decision has to state:
@@ -242,6 +266,8 @@ func agree(t *testing.T, e *Engine, cases *compiledCases, a agreement) {
 	t.Helper()
 	ctx := context.Background()
 	checked, compiled := 0, 0
+	// decides is the first decision table met of a repository's fingerprint.
+	decides := map[string]string{}
 	for _, name := range slices.Sorted(maps.Keys(a.subjects)) {
 		for _, ep := range a.endpoints {
 			for _, via := range a.addressed {
@@ -289,6 +315,11 @@ func agree(t *testing.T, e *Engine, cases *compiledCases, a agreement) {
 					}
 					if ok {
 						compiled++
+						set := fmt.Sprintf("%s %x", k, filter.Fingerprint())
+						if first, met := decides[set]; met && first != string(readable) {
+							t.Errorf("%s on %q via %q: the fingerprint of %s stands for %s and for %s", name, ep, via, k, first, readable)
+						}
+						decides[set] = string(readable)
 						cases.add(compiledCase{Filter: filter, Names: a.pkgs, Versions: a.versions, Readable: string(readable)})
 					}
 				}

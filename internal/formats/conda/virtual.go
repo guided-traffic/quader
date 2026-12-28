@@ -265,7 +265,7 @@ func (f *Format) readHeld(ctx context.Context, m *vmember, subdir string) error 
 
 // held is what a remote holds of one subdir: its shard index, else its classic index, else nothing.
 func (f *Format) held(ctx context.Context, mrq *formats.Request, subdir string) (vheld, error) {
-	s, err := f.servedIndex(ctx, mrq, subdir, "")
+	s, err := f.servedIndex(ctx, mrq, subdir)
 	if err := noFill(err); err != nil {
 		return vheld{}, err
 	}
