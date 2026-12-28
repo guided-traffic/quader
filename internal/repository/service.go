@@ -713,7 +713,7 @@ func (s *Service) updatedHooks(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 // written above a level that is being lowered (R-AUTHZ-033 rule 3, Q-AUTHZ-282). A repository being deleted answers 409, and a
 // version precondition that does not hold answers stale.
 func lockForUpdate(ctx context.Context, qs *q.Queries, name qname.Repo, pre Precondition) (q.Repository, string, error) {
-	shares, err := qs.RepositoryProjectShare(ctx, name.Project)
+	shares, err := shareProject(ctx, qs, name.Project)
 	if err != nil {
 		return q.Repository{}, "", err
 	}
@@ -770,7 +770,7 @@ func (s *Service) updatedDocument(ctx context.Context, tx meta.Tx, qs *q.Queries
 		return Document{}, nil, nil, err
 	}
 	// <<< M2 virtual
-	if err := s.checkDebKeysKept(ctx, qs, v, id, cur, &nd); err != nil {
+	if err := s.checkDebKeysKept(ctx, qs, v, id, qname.Repo{Project: project, Key: cur.Key}, cur, &nd); err != nil {
 		return Document{}, nil, nil, err
 	}
 	if err := s.checkInTx(ctx, qs, v, project, cur, &nd); err != nil {

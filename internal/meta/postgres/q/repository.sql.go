@@ -370,7 +370,7 @@ type LockRepositoryByNameParams struct {
 // The row lock serialises the writers of one repository; a reader needs none. It is also the exclusive side of the key share that a
 // first publish (HoldRepositoryForPublish, HoldExposureRowsForPublish; Q-ARCH-1118, Q-REPO-624) and a fill (ProxyRepositoryKeyShare,
 // Q-REPO-720) hold to their commit on the settings they decided by. FOR NO KEY UPDATE would let a save pass both, so the lock is not
-// weakened without another order for them (Q-ARCH-41250). A caller takes it through takeRepository, which words a wait that ran out.
+// weakened without another order for them (Q-ARCH-41250). A caller takes it through lockRow, which words a wait that ran out.
 func (q *Queries) LockRepositoryByName(ctx context.Context, arg LockRepositoryByNameParams) ([]Repository, error) {
 	rows, err := q.db.Query(ctx, lockRepositoryByName, arg.Project, arg.Key)
 	if err != nil {

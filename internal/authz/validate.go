@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -277,7 +278,7 @@ type txProjects struct{ qs *q.Queries }
 
 // ProjectID implements [ProjectLookup].
 func (t txProjects) ProjectID(ctx context.Context, key string) (string, error) {
-	rows, err := t.qs.AuthzProjectByKey(ctx, key)
+	rows, err := postgres.TakeRows(ctx, postgres.ProjectWait(key), func() ([]string, error) { return t.qs.AuthzProjectByKey(ctx, key) })
 	if len(rows) > 0 {
 		return rows[0], err
 	}

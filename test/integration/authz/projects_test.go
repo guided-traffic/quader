@@ -441,6 +441,55 @@ func TestR_AUTHZ_028_AMemberChangeReachesAnotherReplica(t *testing.T) {
 	})
 }
 
+// TestR_ARCH_019_AGrantThatWaitsForAChangeOfWhatItNamesSaysSo: a policy that names a repository by its key, and an account of a
+// repository, share the rows of the project and the repository; one that cannot take them within the request's statement bound (500 ms
+// here) answers which it waited for, 503, and stores nothing. A second connection holds the row. Integration tier, about 2 s, a few rows.
+func TestR_ARCH_019_AGrantThatWaitsForAChangeOfWhatItNamesSaysSo(t *testing.T) {
+	p := newProjectEnv(t)
+	bounded := meta.WithStatementTimeout(context.Background(), 500*time.Millisecond)
+	web := "web"
+	manager := principal.NewManager(principal.ManagerOptions{DB: p.a.db, Notifier: p.a.changes, Recorder: p.a.rec, BreakGlassName: "breakglass"})
+	bind := func() error {
+		_, _, err := p.a.svc.Create(bounded, p.root, authz.PolicyInput{
+			Name: "web/waits", Project: &web, Resources: authz.Resources{Repositories: []string{"web-files"}},
+			Entries: []authz.Entry{{Principal: "user:carol", Actions: []string{"read"}}},
+		})
+		return err
+	}
+	account := func() error {
+		return p.a.db.InTx(bounded, func(tx meta.Tx) error {
+			_, err := manager.CreateRepositoryServiceAccountTx(bounded, tx, principal.Caller{},
+				qname.Repo{Project: "web", Key: "web-files"}, principal.NewServiceAccount{Name: "waits"}, nil)
+			return err
+		})
+	}
+	const (
+		projectRow = `SELECT 1 FROM quader.project WHERE key = 'web' FOR UPDATE`
+		repoRow    = `SELECT 1 FROM quader.repositories WHERE key = 'web-files' FOR UPDATE`
+	)
+	for _, tc := range []struct {
+		name, hold   string
+		do           func() error
+		code, detail string
+	}{
+		{"R-AUTHZ-004 a policy, for its project", projectRow, bind, errs.CodeChangeInProgress, "The project web is being changed or deleted"},
+		{"R-AUTHZ-004 a policy, for a repository it names", repoRow, bind, errs.CodeRepositoryBusy, "The repository web/web-files is being changed"},
+		{"R-AUTH-046 an account, for its repository", repoRow, account, errs.CodeRepositoryBusy, "The repository web/web-files is being changed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := p.at(t)
+			testenv.HoldLocks(t, p.cfg.Name, tc.hold)
+			err := tc.do()
+			if e, ok := errs.As(err); !ok || e.Code != tc.code || e.RetryAfter <= 0 || !strings.HasPrefix(e.Detail, tc.detail) {
+				t.Fatalf("answered %v: want %s with Retry-After and %q", err, tc.code, tc.detail)
+			}
+			if n := p.number(`SELECT (SELECT count(*) FROM authz_policy WHERE name = 'web/waits') + (SELECT count(*) FROM principal WHERE name LIKE '%/waits')`); n != 0 {
+				t.Fatalf("the refused write stored %d rows", n)
+			}
+		})
+	}
+}
+
 // TestR_REPO_060_AMoveTakesTheRepositoryOutOfItsProjectsRoles: a move refused while a policy of the source project
 // names the repository, then done; the source project's roles stop reaching it on the other replica, the target's
 // reach it, and a global key selector follows it (R-AUTHZ-004).

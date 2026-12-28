@@ -4484,6 +4484,7 @@ export interface paths {
          *     the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
          *     counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
          *     own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+         *     A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
          */
         post: operations["createProjectRepository"];
         delete?: never;
@@ -4688,6 +4689,7 @@ export interface paths {
          *     counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
          *     The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
          *     `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
+         *     A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
          */
         put: operations["replaceRepository"];
         post?: never;
@@ -4711,6 +4713,7 @@ export interface paths {
          *     `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
          *     The delete waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
          *     `503 repository_busy` with `Retry-After`, and nothing is deleted (R-REPO-013, Q-ARCH-41250).
+         *     A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
          */
         delete: operations["deleteRepository"];
         options?: never;
@@ -4736,6 +4739,7 @@ export interface paths {
          *     counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
          *     The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
          *     `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
+         *     A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
          */
         patch: operations["updateRepository"];
         trace?: never;
@@ -4881,7 +4885,8 @@ export interface paths {
          *     `If-Match`: the path names the source. It records `repository.moved` in the source project and `repository.moved_in` in the target project (Q-REPO-233), notifies `authz`
          *     and `repo_config`, and moves the repository's `ETag`. The caller holds `repositories:write-config`, or is an
          *     Owner of both projects: a target project the caller is no member of answers `404`, one where its role is
-         *     below Owner `403`.
+         *     below Owner `403`. The move waits for uploads and downloads that are being stored in the repository; when they do not end in
+         *     time, the answer is `503 repository_busy` with `Retry-After`, and nothing is moved (R-REPO-060, Q-ARCH-48850).
          */
         post: operations["moveRepository"];
         delete?: never;
@@ -6846,6 +6851,8 @@ export interface paths {
          *     on an endpoint in mode `all` is saved with the warning `endpoint_not_in_rules_mode`. At most
          *     1,000 rules per endpoint (`409 exposure_rule_limit_reached`); an inert endpoint takes no new
          *     rule (`409 endpoint_not_configured`). Audited as `endpoint.exposure.created`.
+         *     A write that waits too long for another write of the endpoint's rules answers `503 change_in_progress` with `Retry-After`, and
+         *     nothing is stored (Q-ARCH-48850).
          */
         post: operations["createExposureRule"];
         delete?: never;
@@ -6872,6 +6879,8 @@ export interface paths {
          *     are ignored. `If-Match` is required (`428` without it, `412` with `currentEtag` for a stale
          *     one). `name` and `repository` are immutable (`422`). Audited as `endpoint.exposure.updated`
          *     with the states before and after, which the revocation journal carries (R-EP-020).
+         *     A write that waits too long for another write of the endpoint's rules answers `503 change_in_progress` with `Retry-After`, and
+         *     nothing is stored (Q-ARCH-48850).
          */
         put: operations["replaceExposureRule"];
         post?: never;
@@ -6880,6 +6889,8 @@ export interface paths {
          * @description Deletes the rule; `If-Match` is honoured when sent (`412` for a stale one). A rule of an inert
          *     endpoint can be deleted. Audited as `endpoint.exposure.deleted`, which the revocation journal
          *     carries (R-EP-020).
+         *     A write that waits too long for another write of the endpoint's rules answers `503 change_in_progress` with `Retry-After`, and
+         *     nothing is deleted (Q-ARCH-48850).
          */
         delete: operations["deleteExposureRule"];
         options?: never;
@@ -6889,6 +6900,8 @@ export interface paths {
          * @description A JSON merge patch (RFC 7396) on the stored rule, with the rules of the replacement:
          *     `If-Match` required, `name` and `repository` immutable, the whole result validated. The rule
          *     editor sends `PUT`; the patch serves a toggle of `enabled` from the rule table (Q-EP-18).
+         *     A write that waits too long for another write of the endpoint's rules answers `503 change_in_progress` with `Retry-After`, and
+         *     nothing is stored (Q-ARCH-48850).
          */
         patch: operations["patchExposureRule"];
         trace?: never;
@@ -8486,6 +8499,8 @@ export interface paths {
          *     covers is held by a local member of a virtual repository the claim was in effect in, answers
          *     `409 shadowing_unconfirmed` with the names that another member would then serve, and stores
          *     nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502).
+         *     A write that waits too long for another write answers `503 change_in_progress` or, for one of the repository itself,
+         *     `503 repository_busy`, each with `Retry-After`, and nothing is stored (Q-ARCH-48850).
          *
          *     A manual claim may carry a reservation, `{"owners": [...]}` (R-AUTHZ-018 rule 1): the owner
          *     identities of R-AUTHZ-018 (`user:`, `group:`, `sa:`, `ci:<issuer>/<mapping>`,
@@ -14099,7 +14114,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`. */
+        /** @description RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`. */
         Problem: {
             /**
              * @description The relative URI `/api/v1/problems/<code>`; `about:blank` on a problem a Bastion answers or one rendered for a forward
@@ -14122,6 +14137,11 @@ export interface components {
             errors?: components["schemas"]["FieldError"][];
             /** @description Extension of `precondition_failed`: the current ETag of the resource (R-API-012). */
             currentEtag?: string;
+            /**
+             * @description Extension of `change_in_progress`: what the change waited for, for example `project`, `endpoint_rules`, `virtual_membership` or `auto_claims`; more values may follow (Q-ARCH-48850).
+             * @example virtual_membership
+             */
+            waitedFor?: string;
             job?: components["schemas"]["JobReference"];
             /** @description Extension of `repository_in_use` (409 of a move): the objects of the source project that name the repository, and for an Owner without `repositories:write-config` the global policies that name it by key (R-REPO-060, Q-REPO-232). */
             references?: components["schemas"]["RepositoryReference"][];

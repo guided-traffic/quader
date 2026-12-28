@@ -99,7 +99,7 @@ func (s *Service) DeleteTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 	if err != nil {
 		return DeleteResult{}, err
 	}
-	shares, err := qs.RepositoryProjectShare(ctx, name.Project)
+	shares, err := shareProject(ctx, qs, name.Project)
 	if err != nil {
 		return DeleteResult{}, err
 	}

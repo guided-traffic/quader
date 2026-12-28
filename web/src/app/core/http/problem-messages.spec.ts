@@ -88,6 +88,23 @@ describe('describeProblem', () => {
     });
   });
 
+  it('R-UI-042 a wait for another change and each state of the installation say what happened and what helps, never that the server may be starting', () => {
+    const sentences: Record<string, string> = {
+      change_in_progress: 'Another change that this one has to wait for was still being saved, so this one could not be made in time. Nothing was changed. Try again in a moment.',
+      database_timeout:
+        "This request did not finish in time: the database was slow, or another change was in its way. Try again in a moment. If it keeps happening, an administrator should look at the database's load.",
+      handler_timeout:
+        'The server took too long over this request and stopped it. A change it had begun may have been kept or not: look at the current state before you try again.',
+      database_unavailable: 'Quader cannot reach its database right now. Try again in a moment. If it stays, an administrator should check the database.',
+      object_store_unavailable: 'Quader cannot reach its file storage right now. Try again in a moment. If it stays, an administrator should check the object store.',
+      server_busy: 'The server is handling as many requests as it can right now. Try again in a moment.',
+      shutting_down: 'This server is being restarted. Try again in a moment.',
+    };
+    for (const [code, text] of Object.entries(sentences)) {
+      expect(describeProblem(new ApiError(503, { code, detail: 'The server says more.' }, 'rid-1', 1))).toEqual({ text, known: true });
+    }
+  });
+
   it('R-UI-042 a lost connection and a rate limit with a wait time are described', () => {
     expect(describeProblem(new ApiError(0, null, null)).text).toContain('could not be reached');
     expect(describeProblem(new ApiError(429, { code: 'rate_limited' }, null, 7)).text).toContain('7');

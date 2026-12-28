@@ -698,7 +698,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 503 Service Unavailable
 
 <details>
-<summary>26 codes</summary>
+<summary>27 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -706,8 +706,9 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `bastion_disabled` | **Bastion disabled.** An administrator has disabled the Bastion's registration: the main installation answers none of its forwards, checks and catalogue reads until it is enabled again. It concerns the Bastion, not the caller, and the Bastion never passes it on. |
 | `break_glass_rotating` | **The local administrator's password is being rotated.** The local administrator's password was rotated and the server that answered does not hold the new one yet; local login resumes once it does, so retry after the Retry-After period. |
 | `busy` | **Busy.** A Bastion's budget of concurrent requests behind it is used up; retry after the Retry-After. |
+| `change_in_progress` | **Change in progress.** The request had to wait for another change that was still being saved, and its time ran out; the detail says which, and the member waitedFor names it: a project, an endpoint's rules, the virtual repositories, the namespace claims. Nothing was stored and nothing is wrong with the request; send it again after the Retry-After period. |
 | `content_unavailable` | **Content unavailable.** No stored copy of the file can be read now: it is missing (retry: it can come back through a restore or a repair), or a remote repository could not fetch its damaged or missing copy again from its upstream. |
-| `database_timeout` | **Database timeout.** A statement exceeded its time limit (statement\_timeout or lock\_timeout); retry after the Retry-After period. |
+| `database_timeout` | **Database timeout.** A statement exceeded its time limit (statement\_timeout or lock\_timeout); retry after the Retry-After period. A wait for another change that Quader can name answers repository\_busy or change\_in\_progress instead. |
 | `database_unavailable` | **Database unavailable.** PostgreSQL cannot be reached; retry after the Retry-After period. |
 | `fetch_queue_timeout` | **Fetch queue timeout.** All upstream fetch slots (proxy.max\_concurrent\_fetches, limits.maxConcurrentFetches) stayed busy for proxy.queue\_timeout\_seconds; or the caller's own requests hold the part of them one caller may hold (proxy.max\_caller\_fetch\_percent), which the message says: the caller retries when one of its downloads has ended, and an administrator can raise the setting. Retry-After is 5 s, or 1 s when another caller was waiting for the same file, which is then fetched for them. |
 | `handler_timeout` | **Handler timeout.** The request did not finish within api.handler\_timeout (25 seconds by default) and was cut off; what it had changed by then may have been kept or rolled back. Work that can take longer runs as a job. |
@@ -715,7 +716,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `not_ready` | **Not ready.** A Bastion's web interface has nothing to show yet: the replica started without a kept state and has not read one. Retry after the Retry-After. |
 | `object_store_unavailable` | **Object store unavailable.** The S3-compatible object store cannot be reached. |
 | `provider_unavailable` | **Login provider unavailable.** The identity provider's discovery document could not be loaded yet; retry after the Retry-After period. |
-| `repository_busy` | **Repository busy.** Writes in the repository, or in one served together with it, were still open when the request's time for them ran out, so its settings were not changed or it was not deleted. Nothing was stored and nothing is wrong with the request; send it again after the Retry-After period. |
+| `repository_busy` | **Repository busy.** The request had to wait for the repository, or for one served together with it, and its time ran out: a change waited for writes that were open in it, or a write or a change waited for another change of it. Nothing was stored and nothing is wrong with the request; send it again after the Retry-After period. |
 | `server_busy` | **Server busy.** The replica is at server.max\_in\_flight or another concurrency bound; retry after the Retry-After period, the request can succeed on another replica. |
 | `shadow_check_unavailable` | **Shadowing check unavailable.** Whether a remote repository serves this package name could not be determined, for example because its upstream is unreachable or its circuit is open, and the caller does not hold manage. Retry after the Retry-After period; nothing was stored. |
 | `shutting_down` | **Shutting down.** The replica is draining; retry on another replica. |

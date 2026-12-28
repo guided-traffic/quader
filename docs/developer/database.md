@@ -628,12 +628,16 @@ repository, on purpose ([Q-ARCH-41250](../spec/architecture.md#q-arch-41250--a-s
 | `FOR KEY SHARE`, on purpose | a first publish's pre-commit step (`HoldRepositoryForPublish`, `HoldExposureRowsForPublish`), a fill of a format with checked settings (`ProxyRepositoryKeyShare`), RPM's index depth (`RpmLockDepth`), an addressed upload (`UploadLockAddressed`), the usage fold (`FoldUpsertRepositoryUsage`) | the holders of the last line only |
 | `FOR SHARE` | a binding (`AuthzBindRepository`), an identity's repository (`IdentityRepositoryShare`), the members of a virtual save (`LockRepositoriesByKeys`), the remote cache's cleanup (`RemoteCacheDeletable`), Debian's upstream keys (`DebRemoteUpstreamKeysShared`) | every update of the row |
 | `FOR NO KEY UPDATE` | claims, their replay, a remote download, the repository's keys, an upload, the cascade of a lowered project | every update and share, no key share |
-| `FOR UPDATE` | the update, the delete, the writes of the well-known repositories (`LockRepositoryByName`, `LockRepositoriesForWrite`), the replay, a move, RPM's change of depth, a single lowered repository, the virtual repositories a delete detaches, an endpoint's rules | all of them |
+| `FOR UPDATE` | the update, the delete, the writes of the well-known repositories (`LockRepositoryByName`, `LockRepositoriesForWrite`), the replay, a move, RPM's change of depth (inside the update, which holds the row already), a single lowered repository, the virtual repositories a delete detaches | all of them |
 
-- `takeRepository` ([busy.go](../../internal/repository/busy.go)) takes the rows of an update, a delete and the well-known repositories,
-  and the repository locks a virtual save takes before them. On a request the wait ends at `database.request_statement_timeout` (5 s by
-  default), or earlier when the wait for one holder reaches `database.session.lock_timeout`, and answers `503 repository_busy`. A job
-  keeps the session's bounds and the database's error.
+- On a request the wait ends at `database.request_statement_timeout` (5 s by default), or earlier when the wait for one holder reaches
+  `database.session.lock_timeout`, and answers `503 repository_busy`. A job keeps the session's bounds and the database's error.
+- **The rule for every lock of an order** ([Q-ARCH-48850](../spec/architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)):
+  a statement that only takes a lock runs through `LockWait.Take` or `postgres.TakeRows`
+  ([lockwait.go](../../internal/meta/postgres/lockwait.go)), with `RepositoryWait`, `ProjectWait` or `ChangeWait` and a clause that says
+  what is being changed. A statement that also works does not: its end is `database_timeout`. The clause names nothing the caller may not
+  read. The repository's locks are in [busy.go](../../internal/repository/busy.go); the advisory locks word their own
+  ([coordination.md](coordination.md#leases-and-lock-categories)).
 - `FOR NO KEY UPDATE` is all the update's own columns need, and it would let the save pass the deliberate key shares:
   `TestR_REPO_048_FirstPublishMeetsAConfigurationChange` fails with it.
 

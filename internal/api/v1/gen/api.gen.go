@@ -26325,7 +26325,7 @@ type PreferencesPatch struct {
 	TimeFormat *string `json:"timeFormat,omitempty"`
 }
 
-// Problem RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// Problem RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type Problem struct {
 	// Code Stable snake_case identifier; clients match on it.
 	Code string `json:"code"`
@@ -26350,6 +26350,9 @@ type Problem struct {
 	// Type The relative URI `/api/v1/problems/<code>`; `about:blank` on a problem a Bastion answers or one rendered for a forward
 	// of a Bastion (bastion.md R-BAS-099).
 	Type string `json:"type"`
+
+	// WaitedFor Extension of `change_in_progress`: what the change waited for, for example `project`, `endpoint_rules`, `virtual_membership` or `auto_claims`; more values may follow (Q-ARCH-48850).
+	WaitedFor *string `json:"waitedFor,omitempty"`
 }
 
 // ProblemType defines model for ProblemType.
@@ -27235,6 +27238,9 @@ type RemoteDownloadPreviewProblem struct {
 	// Type The relative URI `/api/v1/problems/<code>`; `about:blank` on a problem a Bastion answers or one rendered for a forward
 	// of a Bastion (bastion.md R-BAS-099).
 	Type string `json:"type"`
+
+	// WaitedFor Extension of `change_in_progress`: what the change waited for, for example `project`, `endpoint_rules`, `virtual_membership` or `auto_claims`; more values may follow (Q-ARCH-48850).
+	WaitedFor *string `json:"waitedFor,omitempty"`
 }
 
 // RemoteDownloadProgress The progress of a running row's run (remote-curation.md Q-CUR-337): the running download of the run as the top bar's list answers
@@ -28160,7 +28166,7 @@ type RepositoryBatchDeleted struct {
 		Job *JobReference `json:"job,omitempty"`
 		Key string        `json:"key"`
 
-		// Problem RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+		// Problem RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 		Problem *Problem `json:"problem,omitempty"`
 
 		// Status `202` the deletion job runs, `204` the virtual repository is gone, else the refusal's status.
@@ -35202,61 +35208,61 @@ type TerraformFingerprint = string
 // UpstreamRepositoryKey defines model for UpstreamRepositoryKey.
 type UpstreamRepositoryKey = string
 
-// BadGateway RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// BadGateway RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type BadGateway = Problem
 
-// BadRequest RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// BadRequest RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type BadRequest = Problem
 
-// BastionInterfaceMismatch RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// BastionInterfaceMismatch RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type BastionInterfaceMismatch = Problem
 
-// BastionTokenInvalid RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// BastionTokenInvalid RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type BastionTokenInvalid = Problem
 
-// BastionUnavailableOrDisabled RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// BastionUnavailableOrDisabled RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type BastionUnavailableOrDisabled = Problem
 
-// Conflict RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// Conflict RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type Conflict = Problem
 
-// DebNotImplemented RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// DebNotImplemented RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type DebNotImplemented = Problem
 
-// Forbidden RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// Forbidden RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type Forbidden = Problem
 
-// Internal RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// Internal RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type Internal = Problem
 
-// NotFound RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// NotFound RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type NotFound = Problem
 
-// NotImplemented RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// NotImplemented RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type NotImplemented = Problem
 
-// PayloadTooLarge RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// PayloadTooLarge RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type PayloadTooLarge = Problem
 
-// PreconditionFailed RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// PreconditionFailed RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type PreconditionFailed = Problem
 
-// PreconditionRequired RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// PreconditionRequired RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type PreconditionRequired = Problem
 
-// TooManyRequests RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// TooManyRequests RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type TooManyRequests = Problem
 
-// Unauthenticated RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// Unauthenticated RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type Unauthenticated = Problem
 
-// Unavailable RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// Unavailable RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type Unavailable = Problem
 
-// Unprocessable RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// Unprocessable RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type Unprocessable = Problem
 
-// UnsupportedMediaType RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// UnsupportedMediaType RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type UnsupportedMediaType = Problem
 
 // ListAgentUsageParams defines parameters for ListAgentUsage.

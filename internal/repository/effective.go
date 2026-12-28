@@ -253,14 +253,14 @@ func lockMembership(ctx context.Context, tx meta.Tx) error {
 // before the save reads or waits for the save's commit. The virtual repositories above are read under the lock of virtual membership,
 // which every change of a member list takes, so they do not change before the commit. Taking them before the row keeps the order
 // of the lock of virtual membership, which a publish waited for without holding a row the save takes.
-func lockVirtualSave(ctx context.Context, tx meta.Tx, qs *q.Queries, id int64) error {
-	_, err := lockVirtualSaves(ctx, tx, qs, []int64{id})
+func lockVirtualSave(ctx context.Context, tx meta.Tx, qs *q.Queries, id int64, busy string) error {
+	_, err := lockVirtualSaves(ctx, tx, qs, []int64{id}, busy)
 	return err
 }
 
 // lockVirtualSaves is lockVirtualSave for several virtual repositories in one call, so their locks are taken in one ascending order.
-// It returns the virtual repositories it locked: ids and those above them.
-func lockVirtualSaves(ctx context.Context, tx meta.Tx, qs *q.Queries, ids []int64) ([]int64, error) {
+// It returns the virtual repositories it locked: ids and those above them. busy words a wait for them that runs out (servedTogether).
+func lockVirtualSaves(ctx context.Context, tx meta.Tx, qs *q.Queries, ids []int64, busy string) ([]int64, error) {
 	above, err := qs.VirtualsAbove(ctx, ids)
 	if err != nil {
 		return nil, err
@@ -276,7 +276,7 @@ func lockVirtualSaves(ctx context.Context, tx meta.Tx, qs *q.Queries, ids []int6
 	for i, l := range locks {
 		taken[i] = l.ID
 	}
-	return taken, cluster.LockRepositories(ctx, tx, locks)
+	return taken, cluster.LockRepositories(ctx, tx, locks, busy)
 }
 
 // lockForDelete takes, before the row of the repository name, the locks of the saves its delete stands for (Q-REPO-624): for a virtual
@@ -300,11 +300,7 @@ func lockForDelete(ctx context.Context, tx meta.Tx, qs *q.Queries, name qname.Re
 	if err := lockMembership(ctx, tx); err != nil {
 		return nil, err
 	}
-	var taken []int64
-	err = takeRepository(ctx, servedTogether(name), func() (err error) {
-		taken, err = lockVirtualSaves(ctx, tx, qs, ids)
-		return err
-	})
+	taken, err := lockVirtualSaves(ctx, tx, qs, ids, servedTogether(name))
 	return lockedDelete(taken), err
 }
 
@@ -344,15 +340,12 @@ func lockForWrite(ctx context.Context, tx meta.Tx, qs *q.Queries, name qname.Rep
 	if err != nil {
 		return q.Repository{}, "", err
 	}
-	save := func(id int64) error {
-		return takeRepository(ctx, servedTogether(name), func() error { return lockVirtualSave(ctx, tx, qs, id) })
-	}
 	virtual := len(ids) > 0
 	if virtual {
 		if err := lockMembership(ctx, tx); err != nil {
 			return q.Repository{}, "", err
 		}
-		if err := save(ids[0]); err != nil {
+		if err := lockVirtualSave(ctx, tx, qs, ids[0], servedTogether(name)); err != nil {
 			return q.Repository{}, "", err
 		}
 	}
@@ -363,5 +356,5 @@ func lockForWrite(ctx context.Context, tx meta.Tx, qs *q.Queries, name qname.Rep
 	if err := lockMembership(ctx, tx); err != nil {
 		return q.Repository{}, "", err
 	}
-	return row, level, save(row.ID)
+	return row, level, lockVirtualSave(ctx, tx, qs, row.ID, servedTogether(name))
 }

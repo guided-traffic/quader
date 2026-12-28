@@ -660,9 +660,12 @@ const (
 	// CodeVirtualCycle and CodeVirtualTooDeep refuse a member list of nested virtual repositories (R-REPO-018).
 	CodeVirtualCycle   = "virtual_cycle"
 	CodeVirtualTooDeep = "virtual_too_deep"
-	// CodeRepositoryBusy: a save or a delete could not take the repository within the request's bound, because writes in it were open
-	// (Q-ARCH-41250).
+	// CodeRepositoryBusy: a change could not take the repository's row, or the locks of what is served together with it, within the
+	// request's bound (Q-ARCH-41250, Q-ARCH-48850).
 	CodeRepositoryBusy = "repository_busy"
+	// CodeChangeInProgress: a change could not take any other lock of Quader's own order within the request's bound; the member
+	// waitedFor names it (Q-ARCH-48850).
+	CodeChangeInProgress = "change_in_progress"
 	// The signing keys of a repository whose format signs its index (R-REPO-080, R-API-089).
 	CodeSigningKeyUnsupported = "signing_key_unsupported"
 	CodeSigningKeyState       = "signing_key_state"
@@ -1556,7 +1559,7 @@ var registry = []CodeInfo{
 	{CodeHuggingFaceTooManyRefs, Unprocessable, "Too many branches and tags", "A Hugging Face model or dataset holds at most 10,000 branches and tags, and the new name or the restore from the trash would bring it above that. Delete branches or tags it no longer needs, then try again. Nothing was changed."},
 	{CodeShuttingDown, Unavailable, "Shutting down", "The replica is draining; retry on another replica."},
 	{CodeServerBusy, Unavailable, "Server busy", "The replica is at server.max_in_flight or another concurrency bound; retry after the Retry-After period, the request can succeed on another replica."},
-	{CodeDatabaseTimeout, Unavailable, "Database timeout", "A statement exceeded its time limit (statement_timeout or lock_timeout); retry after the Retry-After period."},
+	{CodeDatabaseTimeout, Unavailable, "Database timeout", "A statement exceeded its time limit (statement_timeout or lock_timeout); retry after the Retry-After period. A wait for another change that Quader can name answers repository_busy or change_in_progress instead."},
 	{CodeHandlerTimeout, Unavailable, "Handler timeout", "The request did not finish within api.handler_timeout (25 seconds by default) and was cut off; what it had changed by then may have been kept or rolled back. Work that can take longer runs as a job (R-API-015)."},
 	{CodeMisdirectedRequest, Misdirected, "Misdirected request", "The host of the request is not one this endpoint answers for. Send the request to the endpoint that serves the host, on a new connection."},
 
@@ -1814,7 +1817,8 @@ var registry = []CodeInfo{
 	//
 	// >>> M1 repository
 	{CodeRepositoryDisabled, NotFound, "Repository disabled", "The repository is disabled and takes no part in resolution, download or deploy; the management API still works."},
-	{CodeRepositoryBusy, Unavailable, "Repository busy", "Writes in the repository, or in one served together with it, were still open when the request's time for them ran out, so its settings were not changed or it was not deleted. Nothing was stored and nothing is wrong with the request; send it again after the Retry-After period."},
+	{CodeRepositoryBusy, Unavailable, "Repository busy", "The request had to wait for the repository, or for one served together with it, and its time ran out: a change waited for writes that were open in it, or a write or a change waited for another change of it. Nothing was stored and nothing is wrong with the request; send it again after the Retry-After period."},
+	{CodeChangeInProgress, Unavailable, "Change in progress", "The request had to wait for another change that was still being saved, and its time ran out; the detail says which, and the member waitedFor names it: a project, an endpoint's rules, the virtual repositories, the namespace claims. Nothing was stored and nothing is wrong with the request; send it again after the Retry-After period."},
 	{CodeRepositoryReferenced, Conflict, "Repository referenced", "Virtual repositories list this repository as a member or deployment target; delete with detach=true or remove the references first."},
 	{CodeVirtualCycle, Unprocessable, "Virtual repository cycle", "The virtual repository at the pointer contains, directly or through its own virtual members, the virtual repository being saved; a virtual repository never contains itself."},
 	{CodeVirtualTooDeep, Unprocessable, "Virtual repositories nested too deep", "Through the virtual member at the pointer, more virtual repositories would stand inside each other than repositories.max_virtual_depth allows."},

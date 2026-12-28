@@ -298,6 +298,12 @@ or computed key), or the shared form outside `internal/backup/` and the transact
 arguments to the parenthesis that closes it, counting nested ones and skipping SQL string literals, so `hashtextextended(… sqlc.arg(…) …)`
 is read whole; a call whose parenthesis does not close in the source fails.
 
+A new object type of `LockConfig`, or a new category, brings the words of its wait: a clause in `configObjects`
+([lock_list.go](../../internal/cluster/lock_list.go)) or a `postgres.LockWait` in `locks.go`. On a request a wait that runs out is
+`503 repository_busy` for the repository locks and `503 change_in_progress` for every other
+([Q-ARCH-48850](../spec/architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes));
+`TestR_ARCH_019_EveryAdvisoryLockWordsItsWait` holds each to it.
+
 No key is hashed. A lock whose subject is a name within a repository (a Debian remote's release directory, a Go module path's fold)
 takes `cluster.LockRepositoryName`: the name's row of `lock_names` (migration 00291, transient in a backup) gives the second key, and the
 first lock of a name inserts the row in its own transaction, where a second transaction's insert of the same name waits for the first's

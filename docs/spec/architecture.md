@@ -6326,8 +6326,11 @@ Priority: **MVP** · Covers: HA-062
     not answer is an outage (a pooler's queue during a switchover), and the read runs again within `database.retry.max_elapsed`
     ([Q-ARCH-1082](#q-arch-1082--a-read-past-its-statement-bound-asks-the-database-whether-it-answers-before-it-ends)). A transaction that sets its own `SET LOCAL statement_timeout` afterwards (the
     grant-index build) has that one. A request whose requirement names a longer bound sets it on its own context; none does today.
-    A repository's save or delete whose wait for the writes open in it meets the bound answers `503` `repository_busy`
-    ([Q-ARCH-41250](#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out)).
+    A statement of a request that only takes a lock of Quader's own order (a row by its key, an advisory lock) and that the database ends
+    answers that wait and not `database_timeout`: `503` with `Retry-After`, nothing stored, and the code `repository_busy` for a
+    repository ([Q-ARCH-41250](#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out)),
+    `change_in_progress` for any other change ([Q-ARCH-48850](#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)), which names
+    the locks this holds for.
     Jobs and the replica's own loops carry no bound and run under `database.session.statement_timeout` (30 s by default).
 - **Connection count** (INV-12). A `web` replica opens `main` only. A `worker` replica opens `main`
   and `lease`. There is no listener session and no lock pool (Q-ARCH-14, Q-ARCH-6).
@@ -17045,10 +17048,68 @@ going on and what helps.
 other and `lock_timeout` bounds each of these waits alone, so the wait for several ends at the statement's bound. A job keeps the
 session's bounds and the database's error. It holds for the row of an update, a delete and the writes of the well-known repositories
 (`LockRepositoryByName`, `LockRepositoriesForWrite`), and for the repository locks a virtual repository's save and a delete take before
-it (`lockVirtualSaves`), where such a write meets a first publish into a member. Code: `takeRepository` in
-[busy.go](../../internal/repository/busy.go). **Applied in the spec:** R-ARCH-019, R-REPO-011, R-REPO-013,
-R-API-009. Tests: `TestR_REPO_011_AChangeThatCannotTakeItsRepositoryInTimeSaysSo` (area `repository`),
-`TestR_REPO_011_OnlyALockWaitThatRanOutIsRepositoryBusy` (unit).
+it (`lockVirtualSaves`), where such a write meets a first publish into a member; more waits for a change follow it since
+[Q-ARCH-48850](#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes). Code:
+`lockRow` in [busy.go](../../internal/repository/busy.go), `LockWait` in [lockwait.go](../../internal/meta/postgres/lockwait.go).
+**Applied in the spec:** R-ARCH-019, R-REPO-011, R-REPO-013, R-API-009. Tests:
+`TestR_REPO_011_AChangeThatCannotTakeItsRepositoryInTimeSaysSo` (area `repository`), `TestR_ARCH_019_OnlyALockWaitThatRanOutIsBusy` (unit).
+
+### Q-ARCH-48850 · A change that waits too long for another one says so, in one of two codes
+
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner objects.
+
+Context: [Q-ARCH-41250](#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out)
+gave the wait of a save or a delete for its repository a code of its own. Every other wait for a lock of Quader's own order (a project's
+row, the saves of virtual repositories, the namespace claims, an endpoint's rules, a move) still ended as `503 database_timeout`, which
+sends an administrator to a database that is well. In the browser six codes of 503 had no sentence and showed the status's, "The server is
+not ready to answer. It may be starting or in maintenance."
+
+**1. Where a wait is told from a fault.**
+
+| Option | For | Against |
+|---|---|---|
+| (a) At the statement that only takes a lock, by the code that takes it (chosen) | Exact: the statement finds its rows by key and does nothing else, so its end by the database is the wait. The advisory locks are taken in one file and word theirs once | A row lock nobody worded stays `database_timeout`, so that code's sentence names both causes |
+| (b) In the mapping of the transaction: every `lock_timeout` is a wait | One place | On a request most waits end at the statement's bound, which says nothing of a lock |
+| (c) In the mapping, by the context PostgreSQL attaches | One place, both ends | The text follows the server's `lc_messages`; an advisory lock carries none |
+| (d) In the mapping, by the statement's text | One place | A locking statement that scans would be called busy when it is slow, and an administrator loses the signal |
+
+**2. How many codes.**
+
+| Option | For | Against |
+|---|---|---|
+| (a) `repository_busy`, and one `change_in_progress` with the member `waitedFor` (chosen) | What a person does is the same for all: try again. A lock added later needs a clause and no code | The translated sentence names no project and no endpoint; the server's sentence, among the facts under it, does |
+| (b) A code per thing | The translated sentence names it | A code per lock, through the registry, the API description, the provider, the manual and two languages, for an answer that never differs |
+| (c) `repository_busy` for all | No new code | False for a project, an endpoint and the virtual repositories |
+
+**Choice:** (a) and (a). Both codes are 503 with `Retry-After`, not 409, for the reason of Q-ARCH-41250: nothing is wrong with the
+request. The states of the installation get their sentences in the same change, since the fault is the same: a 503 that says
+something else than what happened.
+
+**Rationale:** what happened is Quader's own order between two changes, and the code that takes the lock is the only place that knows it
+for certain.
+
+**Built:** `postgres.LockWait` ([lockwait.go](../../internal/meta/postgres/lockwait.go)) tells a wait that ran out on a request and words
+it: "`<clause>`, so the change could not be made within 5.0 s. Nothing was stored; try again in a moment." A job, which carries no bound,
+keeps the database's error, and so does a statement that also works. A row lock that is not in the table has no words yet and answers
+`database_timeout`: among them the member rows a virtual repository's save shares, a repository's row in an upload or a remote's download, and
+the project's or the account's row in a change of it.
+
+| Code | `waitedFor` | What was waited for |
+|---|---|---|
+| `repository_busy` | none | a repository's row (a save, a delete, a move, a change of claims, the virtual repositories a delete detaches, a grant or an account that names the repository), and the repository locks of what is served together with it |
+| `change_in_progress` | `project` | a change or the deletion of the project |
+| `change_in_progress` | `endpoint_rules` | another write of the endpoint's exposure rules |
+| `change_in_progress` | `virtual_membership`, `auto_claims`, `config_documents`, `bastion_registrations` | the configuration lock of that name |
+| `change_in_progress` | `deb_remote_coordinates`, `deb_remote_directory`, `go_module_fold` | another write of the same Debian index or Go module path |
+
+The advisory locks word their wait in [locks.go](../../internal/cluster/locks.go): a configuration lock without its clause cannot be taken.
+In the browser `change_in_progress`, `database_timeout`, `handler_timeout`, `database_unavailable`, `object_store_unavailable`,
+`server_busy` and `shutting_down` have their sentences in
+[problem-messages.ts](../../web/src/app/core/http/problem-messages.ts). **Applied in the spec:** R-ARCH-019, R-API-009, R-UI-216,
+R-REPO-009, R-REPO-011, R-REPO-013, R-REPO-018, R-REPO-023, R-REPO-060, R-EP-016. Tests: `TestR_ARCH_019_OnlyALockWaitThatRanOutIsBusy`,
+`TestR_ARCH_019_EveryAdvisoryLockWordsItsWait` (unit); `TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor` (area `repository`),
+`TestR_ARCH_019_AGrantThatWaitsForAChangeOfWhatItNamesSaysSo` (area `authz`), a case of `TestR_EP_016_EndpointAndExposureAPI` (area
+`endpoints`); `problem-messages.spec.ts`.
 
 ### Q-ARCH-1129 · The Terraform provider builds its own HTTP client
 

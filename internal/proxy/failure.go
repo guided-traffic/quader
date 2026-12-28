@@ -507,6 +507,7 @@ func codeRows() map[string]codeRow {
 
 		errs.CodeObjectStoreUnavail: {class: remotecuration.ClassStorage, step: remotecuration.StepStore, fixed: true},
 		errs.CodeDatabaseTimeout:    {class: remotecuration.ClassStorage, step: remotecuration.StepStore, fixed: true},
+		errs.CodeChangeInProgress:   {class: remotecuration.ClassStorage, step: remotecuration.StepStore, fixed: true},
 		errs.CodeQuotaExceeded:      {class: remotecuration.ClassStorage, step: remotecuration.StepStore, fixed: true},
 
 		errs.CodeNotCachedOffline:       {class: remotecuration.ClassCircuitOpen, step: remotecuration.StepRequest},

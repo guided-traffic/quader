@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
@@ -623,7 +624,10 @@ func bindKeySelectors(ctx context.Context, qs *q.Queries, rp *resolvedPolicy) ([
 		if sel.kind != selKey {
 			continue
 		}
-		rows, err := qs.AuthzBindRepository(ctx, q.AuthzBindRepositoryParams{Project: sel.project, Key: sel.key})
+		wait := postgres.RepositoryWait("The repository " + qname.Repo{Project: sel.project, Key: sel.key}.String() + " is being changed")
+		rows, err := postgres.TakeRows(ctx, wait, func() ([]q.AuthzBindRepositoryRow, error) {
+			return qs.AuthzBindRepository(ctx, q.AuthzBindRepositoryParams{Project: sel.project, Key: sel.key})
+		})
 		if err != nil {
 			return nil, err
 		}

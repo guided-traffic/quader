@@ -15,7 +15,7 @@ import (
 // that lock) waits for this transaction, so the new repository is counted or the project is gone. A
 // project that does not exist answers 404 like a missing repository.
 func lockProject(ctx context.Context, qs *q.Queries, project string) (id, level string, err error) {
-	rows, err := qs.RepositoryProjectShare(ctx, project)
+	rows, err := shareProject(ctx, qs, project)
 	if err != nil {
 		return "", "", err
 	}

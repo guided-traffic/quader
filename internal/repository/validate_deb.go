@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // The rules of the Debian format's member of a document that the document alone decides (R-DEB-020): the upstream keys of a remote are
@@ -253,11 +254,11 @@ func debKeysRemoved(cur, nd *Document) []string {
 // checkDebKeysKept refuses an update that takes the last upstream key from a remote Debian repository that is a member of a virtual
 // repository (R-DEB-020): the virtual repository would sign content nobody verified. The document rules refuse the same for a mirror
 // (validateDeb).
-func (s *Service) checkDebKeysKept(ctx context.Context, qs *q.Queries, v *validation, id int64, cur, nd *Document) error {
+func (s *Service) checkDebKeysKept(ctx context.Context, qs *q.Queries, v *validation, id int64, name qname.Repo, cur, nd *Document) error {
 	if nd.Format != debFormat || nd.Class != Remote || debKeysOf(debMemberMap(nd.Deb)) != "" || debKeysOf(debMemberMap(cur.Deb)) == "" {
 		return nil
 	}
-	refs, err := qs.ListReferencingVirtuals(ctx, id)
+	refs, err := lockReferencing(ctx, qs, id, name)
 	if err != nil {
 		return err
 	}

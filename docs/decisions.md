@@ -18183,10 +18183,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-514 questions on [spec/architecture.md](spec/architecture.md).
+515 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 514 questions</summary>
+<summary>Q-ARCH: 515 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18704,6 +18704,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-41240](spec/architecture.md#q-arch-41240--the-shared-tar-reader-asks-its-context-before-every-read-of-decompressed-bytes) | The shared tar reader asks its context before every read of decompressed bytes | Decided by the development agent on 2026-12-27 | (a), for every compression in one place. | — |
 | [Q-ARCH-41250](spec/architecture.md#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out) | A save or a delete keeps waiting for the writes open in its repository, and says so when the wait runs out | Decided by the development agent on 2026-12-27 | (a) Keep `FOR UPDATE`; a wait that runs out answers a code of its own | — |
 | [Q-ARCH-48830](spec/architecture.md#q-arch-48830--a-flush-of-any-write-only-buffer-waits-for-the-one-that-is-writing) | A flush of any write-only buffer waits for the one that is writing | Decided by the development agent on 2026-12-28 | (a) One type, a slot a flush holds from before it takes its batch until the batch is written, dropped or back; all six use it | — |
+| [Q-ARCH-48850](spec/architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes) | A change that waits too long for another one says so, in one of two codes | Decided by the development agent on 2026-12-28 | (a) At the statement that only takes a lock, by the code that takes it; (a) At the statement that only takes a lock, by the code that takes it | — |
 
 </details>
 

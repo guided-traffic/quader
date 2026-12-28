@@ -1401,6 +1401,8 @@ Priority: **MVP** · Covers: quader-only
 - Endpoints themselves are file configuration (INV-15) and have no write operation. `{endpoint}` is
   a configured endpoint or an inert name that still has rules, whose rules can be read and deleted.
 - Every successful write answers `Quader-Authz-Epoch` (R-API-052, R-AUTHZ-032).
+- The writes of one endpoint's rules run one after the other. One that waits too long answers 503 `change_in_progress` with `Retry-After`
+  and stores nothing ([Q-ARCH-48850](architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)).
 - `check-exposure` transfers no content and contacts no upstream; for a remote repository it reports
   the cached versions only. A request that names a package of a format with versions and no
   `versions` (absent or empty) judges the versions the repository stores of the package, and for a

@@ -1082,7 +1082,7 @@ func lockFirstPublish(ctx context.Context, tx meta.Tx) error {
 			tx.SetValue(firstPublishLocksKey{}, firstPublishLocks{repos: l.repos, taken: true})
 			return nil
 		}
-		if err := cluster.LockRepositories(ctx, tx, missing); err != nil {
+		if err := cluster.LockRepositories(ctx, tx, missing, repositoriesInUse); err != nil {
 			return err
 		}
 		for _, m := range missing {

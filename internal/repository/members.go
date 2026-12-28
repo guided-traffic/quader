@@ -149,7 +149,7 @@ func lockAddedMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, project st
 		locks[i] = cluster.RepositoryLock{ID: id, Exclusive: true}
 	}
 	a.locked = ids
-	return a, cluster.LockRepositories(ctx, tx, locks)
+	return a, cluster.LockRepositories(ctx, tx, locks, "A repository this change adds as a member, or one served together with it, is being written to")
 }
 
 // held reports a member the save adds whose row lockMembers locked under another id than the one whose repository lock it took: the
@@ -453,7 +453,7 @@ func (s *Service) notifyPins(tx meta.Tx, r Repository) error {
 func (s *Service) detachReferences(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, project string, detach bool,
 	locked lockedDelete,
 ) error {
-	refs, err := qs.ListReferencingVirtuals(ctx, row.ID)
+	refs, err := lockReferencing(ctx, qs, row.ID, qname.Repo{Project: project, Key: row.Key})
 	if err != nil {
 		return err
 	}

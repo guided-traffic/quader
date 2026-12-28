@@ -37,12 +37,32 @@ func LockCategories() []string {
 	}
 }
 
-// configObjectNames are the names of the registered objects of LockConfig.
-var configObjectNames = map[int32]string{
-	ConfigVirtualMembership:    "virtual_membership",
-	ConfigDocuments:            "config_documents",
-	ConfigBastionRegistrations: "bastion_registrations",
-	ConfigAutoClaims:           "auto_claims",
+// configObject is a registered object of LockConfig: its name, and what a request that waited for its lock in vain is told is going on
+// (postgres.LockWait).
+type configObject struct {
+	name string
+	// busy is the clause of LockConfigObject.
+	busy string
+	// busyShared is the clause of LockConfigObjectShared, which waits for the exclusive holders only; empty for a lock nobody shares.
+	busyShared string
+}
+
+// configObjects are the registered objects of LockConfig.
+var configObjects = map[int32]configObject{
+	ConfigVirtualMembership: {
+		name: "virtual_membership",
+		busy: "Another virtual repository is being saved or deleted, and these changes are made one after the other",
+	},
+	ConfigDocuments: {name: "config_documents", busy: "A configuration document is being applied"},
+	ConfigBastionRegistrations: {
+		name: "bastion_registrations",
+		busy: "Another Bastion is being registered, and Bastions are registered one after the other",
+	},
+	ConfigAutoClaims: {
+		name:       "auto_claims",
+		busy:       "Packages are being published for the first time or other namespace claims are being changed, which a change of claims waits for",
+		busyShared: "Namespace claims are being changed",
+	},
 }
 
 // LockItem is one held or awaited advisory lock.
@@ -149,8 +169,8 @@ func lockItemOf(r q.ListAdvisoryLocksRow) (LockItem, bool) {
 		it.Category = LockCategoryMigration
 	case LockConfig:
 		it.Category = LockCategoryConfig
-		if n, ok := configObjectNames[object]; known && ok {
-			it.Key = n
+		if o, ok := configObjects[object]; known && ok {
+			it.Key = o.name
 		}
 	case LockRepository:
 		it.Category = LockCategoryRepository

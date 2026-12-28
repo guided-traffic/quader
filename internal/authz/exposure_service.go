@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -677,6 +678,18 @@ func (s *ExposureService) writableEndpoint(ctx context.Context, qs *q.Queries, e
 	return nil
 }
 
+// rulesWait is the wait for the rows of an endpoint's rules, which another write of its rules holds.
+func rulesWait(endpoint string) postgres.LockWait {
+	return postgres.ChangeWait(postgres.WaitedForEndpointRules, "The rules of the endpoint "+endpoint+" are being changed by another request")
+}
+
+// lockRule locks the rule for its replacement or its deletion.
+func lockRule(ctx context.Context, qs *q.Queries, endpoint, name string) error {
+	return rulesWait(endpoint).Take(ctx, func() error {
+		return qs.EndpointsLockRule(ctx, q.EndpointsLockRuleParams{Endpoint: endpoint, Name: name})
+	})
+}
+
 // Create stores a new rule in the caller's transaction (the idempotent
 // operation of the handler, R-API-014) and notifies the change area authz there.
 // onEpoch, when set, receives the authz epoch of the write just before the
@@ -693,7 +706,11 @@ func (s *ExposureService) Create(ctx context.Context, tx meta.Tx, actor Subject,
 	if err != nil {
 		return ExposureRule{}, err
 	}
-	n, err := qs.EndpointsLockRuleCount(ctx, endpoint)
+	var n int64
+	err = rulesWait(endpoint).Take(ctx, func() (err error) {
+		n, err = qs.EndpointsLockRuleCount(ctx, endpoint)
+		return err
+	})
 	if err != nil {
 		return ExposureRule{}, err
 	}
@@ -748,7 +765,7 @@ func (s *ExposureService) Replace(ctx context.Context, actor Subject, endpoint, 
 		if err := s.writableEndpoint(ctx, qs, endpoint); err != nil {
 			return err
 		}
-		if err := qs.EndpointsLockRule(ctx, q.EndpointsLockRuleParams{Endpoint: endpoint, Name: name}); err != nil {
+		if err := lockRule(ctx, qs, endpoint, name); err != nil {
 			return err
 		}
 		current, err := s.load(ctx, qs, endpoint, name)
@@ -812,7 +829,7 @@ func (s *ExposureService) Delete(ctx context.Context, actor Subject, endpoint, n
 		if _, err := s.requireEndpoint(ctx, qs, endpoint); err != nil {
 			return err
 		}
-		if err := qs.EndpointsLockRule(ctx, q.EndpointsLockRuleParams{Endpoint: endpoint, Name: name}); err != nil {
+		if err := lockRule(ctx, qs, endpoint, name); err != nil {
 			return err
 		}
 		current, err := s.load(ctx, qs, endpoint, name)

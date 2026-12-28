@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/textfold"
@@ -213,7 +214,9 @@ func (m *Manager) createServiceAccount(ctx context.Context, tx meta.Tx, c Caller
 	stored := qname.Object{Project: project, Name: in.Name}.String()
 	var projectID string
 	if project != "" {
-		rows, err := qs.IdentityProjectShare(ctx, project)
+		rows, err := postgres.TakeRows(ctx, postgres.ProjectWait(project), func() ([]q.IdentityProjectShareRow, error) {
+			return qs.IdentityProjectShare(ctx, project)
+		})
 		if err != nil {
 			return ServiceAccount{}, err
 		}

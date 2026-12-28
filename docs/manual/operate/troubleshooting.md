@@ -53,7 +53,7 @@ client that shows the server's message shows the ID.
 | Code | Means | Do |
 |---|---|---|
 | `database_unavailable`, `database_timeout`, `authz_stale` | PostgreSQL did not answer, a statement ran out of time, or the permission index may be stale | Retry; an administrator: [Runbook](runbook.md#replicas-jobs-and-postgresql) |
-| `repository_busy` | Writes open in the repository outlasted `database.request_statement_timeout`; nothing was changed | Retry; if it stays, later |
+| `repository_busy`, `change_in_progress` | Open writes or another change outlasted `database.request_statement_timeout`; nothing was changed | Retry; if busy, later |
 | `object_store_unavailable` | The object store cannot be reached | [Runbook](runbook.md#object-store-and-storage) |
 | `content_unavailable` | No stored copy just now, or a remote could not fetch a damaged or missing copy again; the message says which and whose failure it was. A mirror's pass or a download that fetched such a copy again says so first | [Lost objects](maintenance.md#when-a-dependency-is-unavailable) |
 | `server_busy`, `shutting_down` | The replica is at its limit, or draining | Retry; [scale](maintenance.md#scale-the-roles) if it stays |

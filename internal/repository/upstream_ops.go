@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/wellknown"
@@ -632,10 +633,10 @@ func lockUpstreamRows(ctx context.Context, tx meta.Tx, keys []string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := qs.RepositoryProjectShare(ctx, wellknown.ProjectKey); err != nil {
+	if _, err := shareProject(ctx, qs, wellknown.ProjectKey); err != nil {
 		return err
 	}
-	return takeRepository(ctx, "A repository of the project "+wellknown.ProjectKey, func() error {
+	return postgres.RepositoryWait("A repository of the project "+wellknown.ProjectKey+" is being written to").Take(ctx, func() error {
 		return qs.LockRepositoriesForWrite(ctx, q.LockRepositoriesForWriteParams{Project: wellknown.ProjectKey, Keys: keys})
 	})
 }

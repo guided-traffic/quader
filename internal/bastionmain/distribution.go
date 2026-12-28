@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/textfold"
 )
@@ -56,7 +57,9 @@ func lockTarget(ctx context.Context, qs *q.Queries, name, project string) (distr
 	if len(regs) == 0 {
 		return distributionTarget{}, notFound()
 	}
-	projects, err := qs.BastionDistributionProjectShare(ctx, project)
+	projects, err := postgres.TakeRows(ctx, postgres.ProjectWait(project), func() ([]q.BastionDistributionProjectShareRow, error) {
+		return qs.BastionDistributionProjectShare(ctx, project)
+	})
 	if err != nil {
 		return distributionTarget{}, err
 	}

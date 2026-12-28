@@ -8351,3 +8351,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `debremote` | `TestR_DEB_019_TheRollbackFloorBelongsToTheAddressItWasVerifiedFrom`, three cases on one installation; 1.5 s of it is the answer the stub holds while the address changes | 7.9 s, of which 2.5 s after the installation's start | releases of about 2 KB | the same in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: only a Debian remote has a floor.
+
+## 428. What the words for a wait behind another change add (2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/meta/postgres` | `TestR_ARCH_019_OnlyALockWaitThatRanOutIsBusy`, in place of the test of section 418 in `internal/repository` | under 0.01 s | none | none measurable |
+| Unit, `internal/cluster` | `TestR_ARCH_019_EveryAdvisoryLockWordsItsWait` | under 0.01 s | none | none measurable |
+| Integration, `repository` | `TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor`: eight waits of 500 ms | 7.2 s, 6 of them the waits | a few rows, no payload | about 7 s in `integration` |
+| Integration, `authz` | `TestR_ARCH_019_AGrantThatWaitsForAChangeOfWhatItNamesSaysSo`: three waits of 500 ms | 2.1 s | a few rows | about 2 s in `integration` |
+| Integration, `endpoints` | one subtest of `TestR_EP_016_EndpointAndExposureAPI`: two waits of 1 s, one replica more | 2.9 s | one rule | about 3 s in `integration` |
+| Unit, `web/` | one case more in `problem-messages.spec.ts` | under 0.01 s | none | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the locks know no format.

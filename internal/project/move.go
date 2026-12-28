@@ -86,7 +86,10 @@ func (s *service) MoveRepository(ctx context.Context, actor authz.Subject, from 
 		if err != nil {
 			return err
 		}
-		rows, err := qs.ProjectRepositoryLock(ctx, q.ProjectRepositoryLockParams{Project: from.Project, Key: from.Key})
+		rows, err := postgres.TakeRows(ctx, postgres.RepositoryWait("The repository "+from.String()+" is being written to"),
+			func() ([]q.ProjectRepositoryLockRow, error) {
+				return qs.ProjectRepositoryLock(ctx, q.ProjectRepositoryLockParams{Project: from.Project, Key: from.Key})
+			})
 		if err != nil {
 			return err
 		}

@@ -523,6 +523,36 @@ func TestR_EP_016_EndpointAndExposureAPI(t *testing.T) {
 		}
 	})
 
+	t.Run("R-EP-016 a write of an endpoint's rules that waits too long for another one says so and changes nothing", func(t *testing.T) {
+		e := e.at(t)
+		// A replica of its own, so that no other request of the test runs under the short bound.
+		h := e.stack.Start(t, testenv.ReplicaOptions{Name: "api-short", Endpoints: endpointsJSON, Env: []string{"QUADER_DATABASE_REQUEST_STATEMENT_TIMEOUT=1s"}})
+		const rules = "/api/v1/endpoints/customers/exposure-rules"
+		write := func(method, path, body string) answer {
+			return e.send(h.Addr("default"), "quader.test", method, path, e.opsPAT, []byte(body), "If-Match", "*")
+		}
+		release := testenv.HoldLocks(t, e.stack.Database(), `SELECT 1 FROM quader.endpoint_exposure_rule WHERE endpoint = 'customers' AND name = 'f-one' FOR UPDATE`)
+		for _, w := range [][3]string{
+			{"DELETE", rules + "/f-one", ""},
+			{"POST", rules, `{"name":"waits","repository":"it/generic-local"}`},
+		} {
+			a := write(w[0], w[1], w[2])
+			p := a.JSON(t)
+			detail, _ := p["detail"].(string)
+			if a.Status != 503 || p["code"] != errs.CodeChangeInProgress || p["waitedFor"] != "endpoint_rules" || a.Header.Get("Retry-After") != "1" ||
+				!strings.HasPrefix(detail, "The rules of the endpoint customers are being changed by another request, so the change could not be made within ") {
+				t.Fatalf("%s: %d Retry-After %q %s: want 503 change_in_progress for the endpoint's rules", w[0], a.Status, a.Header.Get("Retry-After"), a.Body)
+			}
+		}
+		release()
+		if a := e.api("GET", rules+"/f-one", nil); a.Status != 200 {
+			t.Fatalf("the refused delete: %d %s", a.Status, a.Body)
+		}
+		if a := e.api("GET", rules+"/waits", nil); a.Status != 404 {
+			t.Fatalf("the refused create: %d %s", a.Status, a.Body)
+		}
+	})
+
 	t.Run("R-EP-016 an auditor reads and gets 403 on writes; an inert endpoint's rules are read and deleted", func(t *testing.T) {
 		e := e.at(t)
 		r := e.pick()

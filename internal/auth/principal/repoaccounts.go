@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/textfold"
@@ -104,7 +105,10 @@ func (m *Manager) CreateRepositoryServiceAccountTx(ctx context.Context, tx meta.
 
 func (m *Manager) createRepositoryAccount(ctx context.Context, tx meta.Tx, c Caller, repo qname.Repo, in NewServiceAccount, acts []string) (ServiceAccount, error) {
 	qs := Queries(tx)
-	rows, err := qs.IdentityRepositoryShare(ctx, q.IdentityRepositoryShareParams{Project: repo.Project, Key: repo.Key})
+	rows, err := postgres.TakeRows(ctx, postgres.RepositoryWait("The repository "+repo.String()+" is being changed"),
+		func() ([]q.IdentityRepositoryShareRow, error) {
+			return qs.IdentityRepositoryShare(ctx, q.IdentityRepositoryShareParams{Project: repo.Project, Key: repo.Key})
+		})
 	if err != nil {
 		return ServiceAccount{}, err
 	}

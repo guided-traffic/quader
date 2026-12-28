@@ -99,6 +99,19 @@ export function describeProblem(error: ApiError): ProblemText {
     case 'unavailable':
     case 'authz_stale':
       return known($localize`:@@problem.unavailable:The service is temporarily unavailable.`);
+    // The installation's own states: each says what happened, whose it was and what helps, never the sentence of a server that starts (Q-ARCH-48850).
+    case 'database_timeout':
+      return known($localize`:@@problem.database_timeout:This request did not finish in time: the database was slow, or another change was in its way. Try again in a moment. If it keeps happening, an administrator should look at the database's load.`);
+    case 'handler_timeout':
+      return known($localize`:@@problem.handler_timeout:The server took too long over this request and stopped it. A change it had begun may have been kept or not: look at the current state before you try again.`);
+    case 'database_unavailable':
+      return known($localize`:@@problem.database_unavailable:Quader cannot reach its database right now. Try again in a moment. If it stays, an administrator should check the database.`);
+    case 'object_store_unavailable':
+      return known($localize`:@@problem.object_store_unavailable:Quader cannot reach its file storage right now. Try again in a moment. If it stays, an administrator should check the object store.`);
+    case 'server_busy':
+      return known($localize`:@@problem.server_busy:The server is handling as many requests as it can right now. Try again in a moment.`);
+    case 'shutting_down':
+      return known($localize`:@@problem.shutting_down:This server is being restarted. Try again in a moment.`);
     case 'internal':
       return known($localize`:@@problem.internal:Something went wrong on the server.`);
     // >>> M1 ui-a
@@ -111,6 +124,9 @@ export function describeProblem(error: ApiError): ProblemText {
     case 'repository_busy':
       // Quader's own order of a save and the writes in the repository, not the database's failure (Q-ARCH-41250).
       return known($localize`:@@problem.repository_busy:The repository is being written to, so the change could not be made in time. Nothing was changed. Try again in a moment.`);
+    case 'change_in_progress':
+      // The order of two changes; what was being changed stands in the server's sentence, under the technical details (Q-ARCH-48850).
+      return known($localize`:@@problem.change_in_progress:Another change that this one has to wait for was still being saved, so this one could not be made in time. Nothing was changed. Try again in a moment.`);
     case 'repository_referenced':
       return known($localize`:@@problem.repository_referenced:Other repositories still include this one.`);
     case 'invalid_certificate':

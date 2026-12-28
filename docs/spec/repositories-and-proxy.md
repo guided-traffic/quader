@@ -523,7 +523,7 @@ Priority: **MVP** · Covers: REPO-053, RMT-002, API-052
 |---|---|
 | Request | `POST /api/v1/projects/{projectKey}/repositories`, body: the configuration document; omitted settings take their defaults, format defaults included |
 | Success | 201, `Location: /api/v1/projects/<projectKey>/repositories/<key>`, `ETag: "<config_version>"`, body: the stored document as R-REPO-010 returns it, plus `warnings` |
-| Errors | 400 `malformed_request`; 401; 403; 404 for a project that does not exist or that the caller cannot see; 409 `already_exists` (the key is taken in the project); 422 (R-REPO-008) |
+| Errors | 400 `malformed_request`; 401; 403; 404 for a project that does not exist or that the caller cannot see; 409 `already_exists` (the key is taken in the project); 422 (R-REPO-008); 503 `change_in_progress` with `Retry-After`, as an update (R-REPO-011) |
 | Permission | `repositories:write-config`, or the role `owner` in the project ([R-AUTHZ-026](authorization.md), Q-AUTHZ-173) |
 
 - Create is never an upsert. Configuration, relational rows, sealed secrets and the audit event are
@@ -654,7 +654,7 @@ Priority: **MVP** · Covers: REPO-054, RMT-002, API-054
 |---|---|
 | Request | `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}` with `Content-Type: application/merge-patch+json` ([RFC 7396](https://www.rfc-editor.org/rfc/rfc7396)); or `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}` with a complete document (omitted settings revert to defaults). `If-Match: "<config_version>"` required (428 without it; `If-Match: *` for a deliberate blind write). |
 | Success | 200, new `ETag`, body: the stored document plus `warnings` |
-| Errors | 400; 401; 403; 404; 409 managed by configuration as code ([R-OPS-029](operations-and-observability.md)); 409 `shadowing_unconfirmed` without the confirmation of its names in `confirmShadowing` (R-REPO-048 "Configuration changes"); 412 `precondition_failed` with `currentEtag` ([api-and-ui.md](api-and-ui.md) R-API-009); 422 (R-REPO-008); 428 `precondition_required`; 503 `repository_busy` with `Retry-After` when the writes open in the repository did not end in time ([Q-ARCH-41250](architecture.md#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out)) |
+| Errors | 400; 401; 403; 404; 409 managed by configuration as code ([R-OPS-029](operations-and-observability.md)); 409 `shadowing_unconfirmed` without the confirmation of its names in `confirmShadowing` (R-REPO-048 "Configuration changes"); 412 `precondition_failed` with `currentEtag` ([api-and-ui.md](api-and-ui.md) R-API-009); 422 (R-REPO-008); 428 `precondition_required`; 503 `repository_busy` with `Retry-After` when the writes open in the repository did not end in time ([Q-ARCH-41250](architecture.md#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out)), 503 `change_in_progress` when a change of the project or of another virtual repository did not ([Q-ARCH-48850](architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)) |
 | Permission | as create (R-REPO-009); the authorization members (`cacheFillAction`, `packageOwnership`, `ownershipDomain`, `hideExistence`) per [R-AUTHZ-012](authorization.md); a session's write that raises a level or widens needs a recent sign-in, 401 `reauthentication_required` ([Q-AUTHZ-1300](authorization.md#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write)) |
 
 - Merge-patch semantics: arrays (members, patterns, headers, pin rules) are replaced as a whole;
@@ -775,7 +775,7 @@ Priority: **MVP** · Covers: REPO-063, RMT-002, API-063
 |---|---|
 | Request | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}?detach=true\|false&confirmShadowing=<confirmation>` |
 | Success | 204 for a virtual repository (no content); 202 with a job reference for local and remote repositories; repeated while the job runs: 202 with the same job |
-| Errors | 401; 403; 404; 409 `repository_referenced` naming the referencing virtual repositories, when `detach` is false; 409 `shadowing_unconfirmed` without the confirmation of the names its claims leave to other members (below); 409 managed by configuration as code; 409 `managed_by_product` for a repository of the project `upstream` (R-REPO-069); 503 `repository_busy` with `Retry-After`, as an update (R-REPO-011) |
+| Errors | 401; 403; 404; 409 `repository_referenced` naming the referencing virtual repositories, when `detach` is false; 409 `shadowing_unconfirmed` without the confirmation of the names its claims leave to other members (below); 409 managed by configuration as code; 409 `managed_by_product` for a repository of the project `upstream` (R-REPO-069); 503 `repository_busy` or `change_in_progress` with `Retry-After`, as an update (R-REPO-011) |
 | Permission | as create (R-REPO-009) |
 
 - A repository is listed only by virtual repositories of its own project, and a repository of the project `upstream` by those of
@@ -846,7 +846,7 @@ operation of its own ([Q-REPO-217](#q-repo-217--a-repository-moves-to-another-pr
 |---|---|
 | Request | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/move`, body `{"project": "<target project key>"}`; no `If-Match`: the path names the source |
 | Success | 200, `Location: /api/v1/projects/<target>/repositories/<repoKey>`, the new `ETag`, `Quader-Authz-Epoch`; body: the document as R-REPO-010 returns it at the new address |
-| Errors | 400 `malformed_request`; 401; 403; 404 for a source repository or a target project the caller cannot see; 409 `repository_in_use` naming the objects of the source project that name the repository in the problem member `references`, `[{"kind": "virtual_member", "name": "npm-all"}]`; 409 `already_exists` when the target project has the key, also for a repository being deleted there; 409 managed by configuration as code ([R-OPS-029](operations-and-observability.md)); 409 `managed_by_product` when the source or the target is the project `upstream` (R-REPO-069) |
+| Errors | 400 `malformed_request`; 401; 403; 404 for a source repository or a target project the caller cannot see; 409 `repository_in_use` naming the objects of the source project that name the repository in the problem member `references`, `[{"kind": "virtual_member", "name": "npm-all"}]`; 409 `already_exists` when the target project has the key, also for a repository being deleted there; 409 managed by configuration as code ([R-OPS-029](operations-and-observability.md)); 409 `managed_by_product` when the source or the target is the project `upstream` (R-REPO-069); 503 `repository_busy` with `Retry-After` when the writes open in the repository did not end in time ([Q-ARCH-48850](architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)) |
 | Permission | `repositories:write-config`, or the role `owner` in both the source and the target project ([authorization.md](authorization.md) R-AUTHZ-026); recent authentication ([api-and-ui.md](api-and-ui.md) R-API-007) |
 
 - **Only while nothing of the source project names it.** The move is refused with 409 `repository_in_use` while a virtual
@@ -1350,7 +1350,9 @@ with the code at the top and `errors[]` at `/virtual/members/<i>` ([Q-API-554](a
   `virtual_too_deep`. A cycle MUST be refused at save time with 422 `virtual_cycle`. Membership
   changes MUST be serialized with the transaction-scoped advisory lock `pg_advisory_xact_lock(4, 1)`
   (category `config`, object type 1 = virtual membership; [architecture.md](architecture.md)
-  R-ARCH-017), so two concurrent updates cannot form a cycle that neither transaction sees.
+  R-ARCH-017), so two concurrent updates cannot form a cycle that neither transaction sees. A save that waits too long for another
+  one answers 503 `change_in_progress` with `Retry-After` and stores nothing
+  ([Q-ARCH-48850](architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)).
 - A nested virtual repository keeps its rules for its subtree: a request reaches a member only if
   every virtual repository on the member's chain admits it (R-REPO-005) and the caller passes each
   one's gate ([R-AUTHZ-009](authorization.md)); each virtual repository's pin rules restrict its own
@@ -1892,6 +1894,9 @@ API:
   holds automatic claims, is 422 `out_of_range` at the list; a pattern a list names twice is `duplicate` at its index. Every write
   within the limits below is stored and recorded in full, whatever its size
   ([Q-REPO-5220](#q-repo-5220--a-change-of-claims-is-recorded-whatever-its-size-in-as-many-events-as-it-needs)).
+- A write of claims that waits too long for another write answers 503 `change_in_progress` or, for one of the repository itself, 503
+  `repository_busy`, each with `Retry-After`, and stores nothing
+  ([Q-ARCH-48850](architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)).
 
 Configuration:
 

@@ -6,14 +6,18 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/project"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -324,6 +328,124 @@ func TestR_REPO_011_AChangeThatCannotTakeItsRepositoryInTimeSaysSo(t *testing.T)
 			t.Fatalf("the held publish: %v", held.err)
 		}
 	})
+}
+
+// TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor: a change that cannot take a lock of Quader's own order within the request's
+// statement bound (500 ms here) answers what it waited for, 503 with Retry-After, never database_timeout, stores nothing, and passes
+// once the lock is free. Each lock is held by a second connection, so no pause decides an order. Integration tier, about 5 s, a few
+// rows.
+func TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor(t *testing.T) {
+	e := newEnv(t)
+	a := e.newReplica("change-in-progress", replicaOpts{poll: 300 * time.Millisecond, catalog: pkgCatalog()})
+	bounded := meta.WithStatementTimeout(context.Background(), 500*time.Millisecond)
+	e.exec("INSERT INTO project (id, key, display_name) VALUES (gen_random_uuid(), 'other', 'other')")
+	a.mustCreate("wait-member", "local", "pkgfmt", "")
+	a.mustCreate("wait-virtual", "virtual", "pkgfmt", `"virtual":{"members":["wait-member"]}`)
+	a.mustCreate("wait-local", "local", "pkgfmt", "")
+	a.mustCreate("wait-gone", "local", "pkgfmt", "")
+	a.mustCreate("wait-lists", "virtual", "pkgfmt", `"virtual":{"members":["wait-gone","wait-member"]}`)
+	a.mustCreate("wait-moves", "local", "pkgfmt", "")
+	describe := func(key string) func() error {
+		return func() error {
+			_, err := a.svc.Patch(bounded, caller, qr(key), repository.MatchAny(), mergePatch(`{"description":"changed"}`))
+			return err
+		}
+	}
+	policies := authz.NewService(authz.ServiceOptions{DB: a.db, Changes: a.changes, Recorder: a.rec})
+	moves := project.New(project.Options{DB: a.db, Changes: a.changes, Policies: policies, Recorder: a.rec})
+	const row = `SELECT 1 FROM quader.repositories WHERE key = $1 FOR UPDATE`
+	local := e.scalar(`SELECT id FROM repositories WHERE key = 'wait-local'`)
+	inTx := func(fn func(meta.Tx) error) func() error {
+		return func() error { return a.db.InTx(bounded, fn) }
+	}
+
+	for _, tc := range []struct {
+		name string
+		hold string // the statement whose locks another change holds
+		args []any
+		do   func() error
+		code string
+		// waitedFor is the member of change_in_progress, detail a part of the server's sentence.
+		waitedFor, detail string
+	}{
+		{
+			"R-REPO-018 a save of a virtual repository, for another one's", `SELECT pg_advisory_xact_lock(4, 1)`, nil,
+			describe("wait-virtual"), "change_in_progress", "virtual_membership", "Another virtual repository is being saved",
+		},
+		{
+			"R-REPO-011 a save, for a change of its project", `SELECT 1 FROM quader.project WHERE key = $1 FOR UPDATE`,
+			[]any{"it"},
+			describe("wait-local"), "change_in_progress", "project", "The project it is being changed or deleted",
+		},
+		{
+			"R-REPO-023 a write of claims, for the first publishes", `SELECT pg_advisory_xact_lock_shared(4, 5)`, nil,
+			func() error {
+				_, err := a.svc.PutClaims(bounded, caller, qr("wait-local"), repository.MatchAny(), repository.ClaimInput{}, nil)
+				return err
+			}, "change_in_progress", "auto_claims", "Packages are being published for the first time",
+		},
+		{
+			"R-REPO-023 a write of claims, for a save of its repository", row,
+			[]any{"wait-local"},
+			func() error {
+				_, err := a.svc.PutClaims(bounded, caller, qr("wait-local"), repository.MatchAny(), repository.ClaimInput{}, nil)
+				return err
+			}, "repository_busy", "", "The repository it/wait-local is being changed",
+		},
+		{
+			"R-REPO-013 a delete with detach, for the writes through a virtual repository that lists it", row,
+			[]any{"wait-lists"},
+			func() error { _, err := a.svc.Delete(bounded, caller, qr("wait-gone"), true); return err },
+			"repository_busy", "", "A virtual repository that lists it/wait-gone is being written to",
+		},
+		{
+			"R-REPO-060 a move, for the writes open in the repository", row,
+			[]any{"wait-moves"},
+			func() error {
+				_, _, err := moves.MoveRepository(bounded, authz.Subject{Name: "test"}, qr("wait-moves"), "other", false)
+				return err
+			}, "repository_busy", "", "The repository it/wait-moves is being written to",
+		},
+		{
+			"R-GO-003 a publish, for another version of the module", `INSERT INTO quader.lock_names (category, repo_id, name)
+				SELECT 8, id, 'example.org/m' FROM quader.repositories WHERE key = $1`,
+			[]any{"wait-local"},
+			inTx(func(tx meta.Tx) error {
+				return cluster.LockRepositoryName(bounded, tx, cluster.LockGoModuleFold, local, "example.org/m")
+			}), "change_in_progress", "go_module_fold", "Another version of the same Go module is being stored",
+		},
+		{
+			"R-DEB-025 a cached package, for an index of the repository", `SELECT pg_advisory_xact_lock(6, id::int) FROM quader.repositories WHERE key = $1`,
+			[]any{"wait-local"},
+			inTx(func(tx meta.Tx) error {
+				return cluster.LockRepositoryKey(bounded, tx, cluster.LockDebRemoteCoordinates, local, false)
+			}), "change_in_progress", "deb_remote_coordinates", "Another package or index of the same Debian repository is being stored",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := e.at(t)
+			versions := func() int64 {
+				return e.scalar(`SELECT sum(config_version + claims_version) + count(*) FILTER (WHERE lifecycle = 'active') FROM repositories`)
+			}
+			before := versions()
+			release := testenv.HoldLocks(t, e.db, tc.hold, tc.args...)
+			err := tc.do()
+			ee, ok := errs.As(err)
+			if !ok || ee.Code != tc.code || ee.Status() != 503 || ee.RetryAfter <= 0 || !strings.Contains(ee.Detail, tc.detail) {
+				t.Fatalf("answered %v: want 503 %s with Retry-After and %q", err, tc.code, tc.detail)
+			}
+			if got, _ := ee.Extensions["waitedFor"].(string); got != tc.waitedFor {
+				t.Errorf("waitedFor %q: want %q", got, tc.waitedFor)
+			}
+			if got := versions(); got != before {
+				t.Fatalf("the refused change stored something: the versions are %d, were %d", got, before)
+			}
+			release()
+			if err := tc.do(); err != nil {
+				t.Fatalf("the change after the other one ended: %v", err)
+			}
+		})
+	}
 }
 
 // replayed applies one journal entry the way the replayer does, in a transaction of its own through the handler of the event, with

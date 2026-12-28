@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -549,7 +550,9 @@ func (s *Service) putClaimsTx(ctx context.Context, tx meta.Tx, c Caller, name qn
 	if err != nil {
 		return ClaimSet{}, err
 	}
-	rows, err := qs.LockRepositoryForClaims(ctx, q.LockRepositoryForClaimsParams{Project: name.Project, Key: name.Key})
+	rows, err := postgres.TakeRows(ctx, changing(name), func() ([]q.Repository, error) {
+		return qs.LockRepositoryForClaims(ctx, q.LockRepositoryForClaimsParams{Project: name.Project, Key: name.Key})
+	})
 	if err != nil {
 		return ClaimSet{}, err
 	}

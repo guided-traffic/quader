@@ -58,8 +58,8 @@ const (
 	LockGoModuleFold int32 = 8
 )
 
-// Object types of LockConfig. A new one gets its name in configObjectNames (lock_list.go), which the lock diagnostics show and
-// LockConfigObject accepts.
+// Object types of LockConfig. A new one gets its name, which the lock diagnostics show, and the words of a wait for it in configObjects
+// (lock_list.go); LockConfigObject accepts no other.
 const (
 	// ConfigVirtualMembership serialises virtual-membership changes: the saves of virtual repositories, whose cycle check and
 	// nesting depth read the whole graph (R-REPO-018). A first publish does not take it; it is ordered with a save by the
@@ -79,11 +79,14 @@ const (
 	ConfigAutoClaims int32 = 5
 )
 
+// Every function below that takes an advisory lock words its own wait (postgres.LockWait): on a request, a wait that runs out is 503
+// repository_busy for the repository locks and 503 change_in_progress for every other lock, never the database's timeout (Q-ARCH-48850).
+
 // LockConfigObject takes the transaction-scoped configuration lock of an
 // object type as the first statement of a configuration transaction. It ends
 // with the transaction and works through a transaction-mode pooler.
 func LockConfigObject(ctx context.Context, tx meta.Tx, object int32) error {
-	return lockConfig(ctx, tx, object, "SELECT pg_advisory_xact_lock($1::int, $2::int)")
+	return lockConfig(ctx, tx, object, false)
 }
 
 // LockConfigObjectShared takes the configuration lock of an object type in the shared mode: the transactions that share it do not
@@ -91,19 +94,26 @@ func LockConfigObject(ctx context.Context, tx meta.Tx, object int32) error {
 // first publish shares the lock of the auto claims, so that a write of manual claims is ordered with it while the first publishes
 // run side by side (Q-REPO-624). It ends with the transaction.
 func LockConfigObjectShared(ctx context.Context, tx meta.Tx, object int32) error {
-	return lockConfig(ctx, tx, object, "SELECT pg_advisory_xact_lock_shared($1::int, $2::int)")
+	return lockConfig(ctx, tx, object, true)
 }
 
-func lockConfig(ctx context.Context, tx meta.Tx, object int32, stmt string) error {
-	if _, ok := configObjectNames[object]; !ok {
-		return fmt.Errorf("cluster: %d is not a registered configuration lock object", object)
+func lockConfig(ctx context.Context, tx meta.Tx, object int32, shared bool) error {
+	o, ok := configObjects[object]
+	if !ok || shared && o.busyShared == "" {
+		return fmt.Errorf("cluster: %d is not a registered configuration lock object of this mode (shared: %t)", object, shared)
 	}
 	ptx, ok := postgres.Unwrap(tx)
 	if !ok {
 		return errors.New("cluster: the transaction does not come from the PostgreSQL store")
 	}
-	_, err := ptx.Exec(ctx, stmt, LockConfig, object)
-	return err
+	stmt, clause := "SELECT pg_advisory_xact_lock($1::int, $2::int)", o.busy
+	if shared {
+		stmt, clause = "SELECT pg_advisory_xact_lock_shared($1::int, $2::int)", o.busyShared
+	}
+	return postgres.ChangeWait(o.name, clause).Take(ctx, func() error {
+		_, err := ptx.Exec(ctx, stmt, LockConfig, object)
+		return err
+	})
 }
 
 // RepositoryLock is one lock of LockRepository a transaction asks for: the repository's id and whether exclusively.
@@ -115,8 +125,9 @@ type RepositoryLock struct {
 // LockRepositories takes the repository locks of locks (LockRepository), each once in the strongest mode asked for and in
 // ascending id order, so that two transactions that take theirs in one call never wait for each other in a cycle. A lock the
 // transaction holds already in a mode is taken again, which PostgreSQL counts and ends with the transaction as well. They work
-// through a transaction-mode pooler.
-func LockRepositories(ctx context.Context, tx meta.Tx, locks []RepositoryLock) error {
+// through a transaction-mode pooler. busy is the clause a wait that runs out is answered with (postgres.RepositoryWait), from the caller,
+// who knows the subject.
+func LockRepositories(ctx context.Context, tx meta.Tx, locks []RepositoryLock, busy string) error {
 	if len(locks) == 0 {
 		return nil
 	}
@@ -136,17 +147,31 @@ func LockRepositories(ctx context.Context, tx meta.Tx, locks []RepositoryLock) e
 	if !ok {
 		return errors.New("cluster: the transaction does not come from the PostgreSQL store")
 	}
-	for _, id := range ids {
-		stmt := "SELECT pg_advisory_xact_lock_shared($1::int, $2::int)"
-		if mode[id] {
-			stmt = "SELECT pg_advisory_xact_lock($1::int, $2::int)"
+	return postgres.RepositoryWait(busy).Take(ctx, func() error {
+		for _, id := range ids {
+			stmt := "SELECT pg_advisory_xact_lock_shared($1::int, $2::int)"
+			if mode[id] {
+				stmt = "SELECT pg_advisory_xact_lock($1::int, $2::int)"
+			}
+			if _, err := ptx.Exec(ctx, stmt, LockRepository, int32(id)); err != nil { //nolint:gosec // checked above: 1 to math.MaxInt32
+				return err
+			}
 		}
-		if _, err := ptx.Exec(ctx, stmt, LockRepository, int32(id)); err != nil { //nolint:gosec // checked above: 1 to math.MaxInt32
-			return err
-		}
-	}
-	return nil
+		return nil
+	})
 }
+
+// The waits for the locks keyed by a repository's id or by a name in it. A name's lock may insert the name's row first, whose foreign key
+// waits for a change of the repository, so their clauses say both.
+var (
+	waitDebRemoteCoordinates = postgres.ChangeWait(LockCategoryDebRemoteCoordinates, "Another package or index of the same Debian repository is being stored")
+	nameLockWaits            = map[int32]postgres.LockWait{
+		LockDebRemoteDirectory: postgres.ChangeWait(LockCategoryDebRemoteDirectory,
+			"The same directory of the Debian repository, or the repository itself, is being changed"),
+		LockGoModuleFold: postgres.ChangeWait(LockCategoryGoModuleFold,
+			"Another version of the same Go module is being stored, or the repository is being changed"),
+	}
+)
 
 // LockRepositoryKey takes the lock of a category whose second key is a repository's id (LockDebRemoteCoordinates), shared or exclusive, to the
 // end of the transaction. It works through a transaction-mode pooler.
@@ -165,8 +190,10 @@ func LockRepositoryKey(ctx context.Context, tx meta.Tx, category int32, repoID i
 	if exclusive {
 		stmt = "SELECT pg_advisory_xact_lock($1::int, $2::int)"
 	}
-	_, err := ptx.Exec(ctx, stmt, category, int32(repoID)) //nolint:gosec // checked above: 1 to math.MaxInt32
-	return err
+	return waitDebRemoteCoordinates.Take(ctx, func() error {
+		_, err := ptx.Exec(ctx, stmt, category, int32(repoID)) //nolint:gosec // checked above: 1 to math.MaxInt32
+		return err
+	})
 }
 
 // lockByName takes the lock of a name's row of lock_names, if the row exists; insertName inserts the row.
@@ -180,13 +207,19 @@ const (
 // the name inserts: no key hashes the name (R-ARCH-017). An insert that meets the row of a transaction that is not committed waits for
 // it, as the lock would. It works through a transaction-mode pooler.
 func LockRepositoryName(ctx context.Context, tx meta.Tx, category int32, repoID int64, name string) error {
-	if category != LockDebRemoteDirectory && category != LockGoModuleFold {
+	wait, ok := nameLockWaits[category]
+	if !ok {
 		return fmt.Errorf("cluster: category %d is not keyed by a name", category)
 	}
 	ptx, ok := postgres.Unwrap(tx)
 	if !ok {
 		return errors.New("cluster: the transaction does not come from the PostgreSQL store")
 	}
+	return wait.Take(ctx, func() error { return lockName(ctx, ptx, category, repoID, name) })
+}
+
+// lockName takes the lock of the name's row, which it inserts when it is missing.
+func lockName(ctx context.Context, ptx pgx.Tx, category int32, repoID int64, name string) error {
 	for range 2 {
 		var done string
 		err := ptx.QueryRow(ctx, lockByName, category, repoID, name).Scan(&done)

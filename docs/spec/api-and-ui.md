@@ -567,7 +567,8 @@ one violation. The pages name an entry by its rule: the `reason` of an `invalid_
 | 502 | `upstream_error` | A synchronous action that calls an upstream or issuer failed |
 | 503 | `unavailable` | A dependency is unreachable or maintenance mode refuses the write; `Retry-After` set. An unavailable Valkey never causes it: every use of Valkey has a fallback ([architecture.md](architecture.md) R-ARCH-031) |
 | 503 | `handler_timeout` | A synchronous handler did not answer within `api.handler_timeout` (R-API-017) |
-| 503 | `repository_busy` | A save or a delete of a repository waited too long for the writes open in it; nothing was changed; `Retry-After` set (R-REPO-011, [Q-ARCH-41250](architecture.md#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out)) |
+| 503 | `change_in_progress` | A change waited too long for another one that is not one repository's own; the member `waitedFor` names it; nothing was changed; `Retry-After` set ([Q-ARCH-48850](architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)) |
+| 503 | `repository_busy` | A change waited too long for a repository, or for one served together with it: for the writes open in it, or for another change of it; nothing was changed; `Retry-After` set (R-REPO-011, [Q-ARCH-41250](architecture.md#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out)) |
 | 503 | `authz_stale` | The replica could not confirm a grant index that is current, or at least as new as `Quader-Authz-Min-Epoch`, within the wait of [authorization.md](authorization.md) R-AUTHZ-028; the request was refused and changed nothing; `Retry-After` set (R-AUTHZ-016, R-AUTHZ-032) |
 
 Success statuses used: 200, 201 (with `Location`), 202 (with `Location` of the job), 204, 304.
@@ -12657,6 +12658,9 @@ the toast's **Details** in [failure-dialog.ts](../../web/src/app/shared/failure-
   not signed in (401), no permission (403), does not exist (404), waited too long (408), too large (413), too many requests (429); the
   server failed (another 5xx); the server refused the request (another 4xx); an answer that could not be read; a failure of the page's
   own code. Never the bare status as the only words. The sentence is the notice's alert; the facts below it are not announced.
+- **A state of the installation says which one** ([Q-ARCH-48850](architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)): the database
+  or the file storage out of reach, a request past its time, a server at its limit or restarting, another change in the way. Each sentence
+  says what happened, whose it was and what helps; the status's sentence, "The server is not ready to answer", is for a 503 without one.
 - **The facts of the answer, visible without a click**
   ([Q-UI-1182](#q-ui-1182--the-facts-stand-under-the-sentence-what-can-be-long-is-folded)), each only where the answer had it: the
   status with its reason phrase (`502 Bad Gateway`, from RFC 9110's table: HTTP/2 carries none), or **No answer**; the call (method,

@@ -3197,7 +3197,7 @@ type PolicyResources struct {
 	Repositories *[]string `json:"repositories,omitempty"`
 }
 
-// Problem RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// Problem RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type Problem struct {
 	// Code Stable snake_case identifier; clients match on it.
 	Code string `json:"code"`
@@ -3222,6 +3222,9 @@ type Problem struct {
 	// Type The relative URI `/api/v1/problems/<code>`; `about:blank` on a problem a Bastion answers or one rendered for a forward
 	// of a Bastion (bastion.md R-BAS-099).
 	Type string `json:"type"`
+
+	// WaitedFor Extension of `change_in_progress`: what the change waited for, for example `project`, `endpoint_rules`, `virtual_membership` or `auto_claims`; more values may follow (Q-ARCH-48850).
+	WaitedFor *string `json:"waitedFor,omitempty"`
 }
 
 // Project A project (R-AUTHZ-026). `version` is the ETag source; it moves with `displayName` and `description` only.
@@ -4433,43 +4436,43 @@ type TerraformFingerprint = string
 // UpstreamRepositoryKey defines model for UpstreamRepositoryKey.
 type UpstreamRepositoryKey = string
 
-// BadRequest RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// BadRequest RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type BadRequest = Problem
 
-// Conflict RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// Conflict RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type Conflict = Problem
 
-// Forbidden RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// Forbidden RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type Forbidden = Problem
 
-// Internal RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// Internal RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type Internal = Problem
 
-// NotFound RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// NotFound RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type NotFound = Problem
 
-// PayloadTooLarge RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// PayloadTooLarge RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type PayloadTooLarge = Problem
 
-// PreconditionFailed RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// PreconditionFailed RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type PreconditionFailed = Problem
 
-// PreconditionRequired RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// PreconditionRequired RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type PreconditionRequired = Problem
 
-// TooManyRequests RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// TooManyRequests RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type TooManyRequests = Problem
 
-// Unauthenticated RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// Unauthenticated RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type Unauthenticated = Problem
 
-// Unavailable RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// Unavailable RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type Unavailable = Problem
 
-// Unprocessable RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// Unprocessable RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type Unprocessable = Problem
 
-// UnsupportedMediaType RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+// UnsupportedMediaType RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
 type UnsupportedMediaType = Problem
 
 // CreateCiMappingParams defines parameters for CreateCiMapping.
@@ -5476,6 +5479,7 @@ type ClientInterface interface {
 	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
 	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 	// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5511,6 +5515,7 @@ type ClientInterface interface {
 	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
 	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 	// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5537,6 +5542,7 @@ type ClientInterface interface {
 	// `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	// The delete waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
 	// `503 repository_busy` with `Retry-After`, and nothing is deleted (R-REPO-013, Q-ARCH-41250).
+	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
 	// Corresponds with DELETE /api/v1/projects/{projectKey}/repositories/{repoKey} (the `DeleteRepository` operationId).
 	DeleteRepository(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *DeleteRepositoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5575,6 +5581,7 @@ type ClientInterface interface {
 	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
 	// The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
 	// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
+	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5602,6 +5609,7 @@ type ClientInterface interface {
 	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
 	// The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
 	// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
+	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
@@ -6486,6 +6494,7 @@ func (c *Client) PatchProjectPermissionPolicyWithApplicationMergePatchPlusJSONBo
 // the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
 // counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 // own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
 // Takes any type of body and a specified content type.
 //
@@ -6531,6 +6540,7 @@ func (c *Client) CreateProjectRepositoryWithBody(ctx context.Context, projectKey
 // the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
 // counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 // own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -6567,6 +6577,7 @@ func (c *Client) CreateProjectRepository(ctx context.Context, projectKey Project
 // `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 // The delete waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
 // `503 repository_busy` with `Retry-After`, and nothing is deleted (R-REPO-013, Q-ARCH-41250).
+// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
 // Corresponds with DELETE /api/v1/projects/{projectKey}/repositories/{repoKey} (the `DeleteRepository` operationId).
 func (c *Client) DeleteRepository(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *DeleteRepositoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -6625,6 +6636,7 @@ func (c *Client) GetRepository(ctx context.Context, projectKey ProjectKey, repoK
 // counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
 // The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
 // `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
+// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
 // Takes any type of body and a specified content type.
 //
@@ -6662,6 +6674,7 @@ func (c *Client) UpdateRepositoryWithBody(ctx context.Context, projectKey Projec
 // counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
 // The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
 // `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
+// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
@@ -9281,6 +9294,7 @@ type ClientWithResponsesInterface interface {
 	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
 	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 	// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -9316,6 +9330,7 @@ type ClientWithResponsesInterface interface {
 	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
 	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 	// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -9342,6 +9357,7 @@ type ClientWithResponsesInterface interface {
 	// `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	// The delete waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
 	// `503 repository_busy` with `Retry-After`, and nothing is deleted (R-REPO-013, Q-ARCH-41250).
+	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -9384,6 +9400,7 @@ type ClientWithResponsesInterface interface {
 	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
 	// The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
 	// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
+	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -9411,6 +9428,7 @@ type ClientWithResponsesInterface interface {
 	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
 	// The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
 	// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
+	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14620,6 +14638,7 @@ func (c *ClientWithResponses) PatchProjectPermissionPolicyWithApplicationMergePa
 // the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
 // counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 // own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14661,6 +14680,7 @@ func (c *ClientWithResponses) CreateProjectRepositoryWithBodyWithResponse(ctx co
 // the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
 // counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 // own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14693,6 +14713,7 @@ func (c *ClientWithResponses) CreateProjectRepositoryWithResponse(ctx context.Co
 // `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 // The delete waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
 // `503 repository_busy` with `Retry-After`, and nothing is deleted (R-REPO-013, Q-ARCH-41250).
+// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14747,6 +14768,7 @@ func (c *ClientWithResponses) GetRepositoryWithResponse(ctx context.Context, pro
 // counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
 // The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
 // `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
+// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14780,6 +14802,7 @@ func (c *ClientWithResponses) UpdateRepositoryWithBodyWithResponse(ctx context.C
 // counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
 // The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
 // `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
+// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //
