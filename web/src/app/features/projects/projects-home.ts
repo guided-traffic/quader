@@ -5,7 +5,7 @@ import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { collectAll } from '../../api/pagination';
-import { Project, ProjectRole, ProjectsApi } from '../../api/projects-api';
+import { Project, ProjectRole, ProjectsApi, VisibilityLevel } from '../../api/projects-api';
 import { DisclosureMemory } from '../../core/disclosure-memory';
 import { ProjectContext } from '../../core/project-context';
 import { isUpstreamProject, projectDescription, upstreamFirst } from '../../core/upstream-project';
@@ -19,12 +19,16 @@ import { NoValue } from '../../shared/ui/no-value';
 import { RowDescription } from '../../shared/ui/row-description';
 import { ProjectLevel, ProjectMark } from '../../shared/ui/project-mark';
 import { PageHeader } from '../../shared/ui/page-header';
+import { levelName } from '../../shared/ui/visibility-icon';
 import { QuotaSize, sizeCellTitle } from '../../shared/quota/quota-size';
 import { ProjectDialog } from './project-dialog';
 import { projectRoleLabel } from './project-roles';
 
 /** The remembered choice of the start page's column Owners, kept as an opened Details section is (Q-UI-967, Q-UI-1041). */
 const OWNERS_ID = 'projects.owners';
+
+/** The levels in the order the choice **Visibility** offers them, from the most restrictive. */
+const LEVELS: readonly VisibilityLevel[] = ['private', 'internal', 'public'];
 
 /**
  * The start page (Q-UI-129, R-UI-166): the list of the projects the caller may see (`GET /api/v1/projects`), under its one heading
@@ -35,7 +39,8 @@ const OWNERS_ID = 'projects.owners';
  * caller reads (`logicalBytes`, R-STOR-049, Q-STOR-545; the owner, 2026-12-03), with the meter of its share where the project has a
  * storage quota (R-STOR-029), read again while the list is seen (R-UI-213). A holder of
  * `projects:read` gets the Owners on demand (the owner's T-25, Q-UI-1041): **Show Owners** in the head adds the column, and the choice
- * is kept for the viewer as an opened Details section is (Q-UI-967).
+ * is kept for the viewer as an opened Details section is (Q-UI-967). Where the projects seen differ in their level, the head's choice
+ * **Visibility** keeps those of one level (Q-UI-51530).
  */
 @Component({
   selector: 'quader-projects-home',
@@ -47,8 +52,19 @@ const OWNERS_ID = 'projects.owners';
       }
     </quader-page-header>
 
-    <!-- The head of the list (Q-UI-420): the search by key or name, and the list's one filter beside it; no drawer for one choice. -->
+    <!-- The head of the list (Q-UI-420): the search by key or name, and the list's few choices beside it, without a drawer. -->
     <quader-list-head class="end-beside" [searchLabel]="searchLabel" [search]="q()" (searchChange)="q.set($event)" [filters]="false">
+      @if (offersLevels()) {
+        <label headEnd class="level-choice">
+          <span i18n="@@projects.col.visibility">Visibility</span>
+          <select class="select-input" data-testid="projects-visibility" (change)="setLevel($any($event.target).value)">
+            <option value="" [selected]="level() === null" i18n="@@projects-home.level.any">Any</option>
+            @for (l of levels; track l) {
+              <option [value]="l" [selected]="level() === l">{{ levelLabel(l) }}</option>
+            }
+          </select>
+        </label>
+      }
       @if (session.authenticated() && hasOthers()) {
         <quader-checkbox headEnd [checked]="onlyMine()" (checkedChange)="onlyMine.set($event)">
           <ng-container i18n="@@projects-home.mine">Your projects</ng-container>
@@ -136,6 +152,16 @@ const OWNERS_ID = 'projects.owners';
     </quader-data-table>
   `,
   styleUrl: '../../shared/access/access.scss',
+  styles: `
+    .level-choice {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--quader-space-2);
+    }
+    .level-choice .select-input {
+      inline-size: auto;
+    }
+  `,
 })
 export class ProjectsHome {
   protected readonly context = inject(ProjectContext);
@@ -212,14 +238,29 @@ export class ProjectsHome {
   }
   /** The caller sees projects it is no member of: the filter has something to do. */
   protected readonly hasOthers = computed(() => this.context.projects().some((p) => p.role === undefined));
+  protected readonly levels = LEVELS;
+  protected readonly levelLabel = levelName;
+  /** The level the list keeps, null for every one. */
+  protected readonly level = signal<VisibilityLevel | null>(null);
+  protected setLevel(value: string): void {
+    this.level.set(LEVELS.find((l) => l === value) ?? null);
+  }
+  /** The projects seen have more than one level, or one is chosen: the choice has something to do. The built-in project has no level. */
+  protected readonly offersLevels = computed(
+    () => this.level() !== null || new Set(this.context.projects().filter((p) => !isUpstreamProject(p.key)).map((p) => p.visibility)).size > 1,
+  );
   /**
    * The built-in project `upstream` first whenever it is shown (the owner's Q-UI-837), then the caller's projects, then the others
-   * its level admits, each group in key order. A search that does not match `upstream` takes it out like any project.
+   * its level admits, each group in key order. A search that does not match `upstream` takes it out like any project, and so does a chosen
+   * level: it has none of its own (Q-API-52000).
    */
   protected readonly shown = computed<readonly Project[]>(() => {
     const q = this.q().trim().toLowerCase();
     const source = this.onlyMine() ? (valueOf(this.mine) ?? []) : this.context.projects();
-    const matching = source.filter((p) => !q || p.key.includes(q) || p.displayName.toLowerCase().includes(q));
+    const level = this.level();
+    const matching = source.filter(
+      (p) => (!q || p.key.includes(q) || p.displayName.toLowerCase().includes(q)) && (level === null || (p.visibility === level && !isUpstreamProject(p.key))),
+    );
     return upstreamFirst([...matching.filter((p) => p.role !== undefined), ...matching.filter((p) => p.role === undefined)], (p) => p.key);
   });
   protected readonly builtIn = isUpstreamProject;

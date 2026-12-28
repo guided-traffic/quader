@@ -50,6 +50,12 @@
   - paragraph: Find a project and explore the repositories and packages it holds.
   - search "Filter projects":
     - searchbox "Filter projects"
+  - text: Visibility
+  - combobox "Visibility":
+    - option "Any" [selected]
+    - option "Private"
+    - option "Internal"
+    - option "Public"
   - checkbox "Your projects"
   - text: Your projects
   - table "Your projects":

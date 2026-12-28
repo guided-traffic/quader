@@ -116,6 +116,43 @@ describe('Start page', () => {
     }
   });
 
+  it('R-UI-041 keeps the projects of one level, without the built-in one', async () => {
+    const key = (tr: Element) => tr.querySelector('.secondary')!.textContent!.trim();
+    const { root, fixture } = await renderScreen(ProjectsHome, {
+      setup: (g) => {
+        (g(ProjectsApi) as FakeProjectsApi).projects = [
+          sampleProject(),
+          sampleProject({ key: 'docs', displayName: 'Docs', visibility: 'public' }),
+          sampleProject({ key: 'upstream', displayName: 'Upstream', visibility: 'public', owners: [] }),
+        ];
+      },
+    });
+    await settle(fixture);
+    const select = root.querySelector<HTMLSelectElement>('[data-testid="projects-visibility"]')!;
+    expect(select.labels![0]!.textContent).toContain('Visibility');
+    const choose = async (value: string) => {
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      await settle(fixture);
+      return [...root.querySelectorAll('tbody tr')].map(key);
+    };
+    expect(await choose('public')).toEqual(['docs']);
+    expect(await choose('internal')).toEqual([]);
+    expect(text(root)).toContain('No project matches.');
+    expect(await choose('')).toEqual(['upstream', 'docs', 'web']);
+    await expectAccessible(root);
+  });
+
+  it('R-UI-041 offers no choice of a level where every project seen has the same one', async () => {
+    const { root, fixture } = await renderScreen(ProjectsHome, {
+      setup: (g) => {
+        (g(ProjectsApi) as FakeProjectsApi).projects = [sampleProject(), sampleProject({ key: 'upstream', displayName: 'Upstream', visibility: 'public', owners: [] })];
+      },
+    });
+    await settle(fixture);
+    expect(root.querySelector('[data-testid="projects-visibility"]')).toBeNull();
+  });
+
   it('R-UI-095 an anonymous visitor sees the public projects without a role column', async () => {
     const { root, fixture } = await renderScreen(ProjectsHome, {
       setup: (get) => ((get(SessionApi) as FakeSessionApi).whoamiResult = new ApiError(401, null, null)),

@@ -118,6 +118,16 @@ SELECT count(*)::bigint
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND trashed_at IS NULL
    AND (path = sqlc.arg(path)::text OR (path >= sqlc.arg(lo)::text AND (sqlc.arg(hi)::text = '' OR path < sqlc.arg(hi)::text)));
 
+-- name: CountSubtreeUpTo :one
+-- The live items at a path and below it, counted no further than up_to: whether a subtree is larger than a bound costs no more than the
+-- bound. Same bounds as CountSubtree.
+SELECT count(*)::bigint
+  FROM (SELECT 1
+          FROM items
+         WHERE repo_id = sqlc.arg(repo_id)::bigint AND trashed_at IS NULL
+           AND (path = sqlc.arg(path)::text OR (path >= sqlc.arg(lo)::text AND (sqlc.arg(hi)::text = '' OR path < sqlc.arg(hi)::text)))
+         LIMIT sqlc.arg(up_to)::bigint) AS counted;
+
 -- name: HasGeneratedInSubtree :one
 -- Whether a generated item is at a path or below it that the delete of the subtree may not take: one of no version, or of a version whose
 -- lead item stays outside the subtree. A client's delete of such a subtree answers 409 generated_item (R-STOR-018); a generated item of a

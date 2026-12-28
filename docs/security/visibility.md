@@ -218,6 +218,11 @@ told that an administrator could set a level nobody can. The forms read the same
 (R-API-076); what they show is a courtesy, the write decides. A refusal writes no audit event of its own; the change of the setting
 writes `settings.visibility.changed` with both sets before and after.
 
+A restriction closes nothing that has the level (Q-AUTHZ-285): a repository an Owner made `public` before stays `public`, and its Owner
+may keep it so. An administrator finds such objects with `GET /api/v1/projects?visibility=public` and
+`GET /api/v1/repositories?visibility=public`, or with the choice **Visibility** of the two lists, and lowers them; a lowered project
+lowers its repositories (R-AUTHZ-033 rule 3).
+
 A restore keeps what was tightened after the backup: the replay lowers the default level again, restricts a level again, and marks a
 person external who had become so through a group ([backup-and-restore.md](backup-and-restore.md#what-a-wrong-entry-can-do-and-how-an-administrator-recovers)).
 
@@ -352,15 +357,6 @@ endpoint that accepts personal tokens, or a Bastion, which since the owner's dec
 installation does (Q-BAS-148): a Bastion on the internet is a door to every `internal` repository for such a token. The token's scope
 narrows it (R-AUTHZ-013); revoking the token ends it within the revocation bound and, at a Bastion, the feed's poll interval. What
 makes it real: a leaked personal token and a door reachable from where it leaked.
-
-### H-1001 · Restricting a level closes nothing that has it
-
-Component: the restricted levels of R-AUTHZ-037 (rule 2, Q-AUTHZ-285). Subject: projects and repositories that had a level when an
-administrator restricted it. Live on every restriction: a repository an Owner made `public` before `public` was restricted stays
-`public`, and its Owner may keep it so; only a new choice is refused. `GET /api/v1/settings/visibility` lists what is `public`
-(`publicObjects`, the first 100 of each kind), and `GET /api/v1/repositories?visibility=internal` the repositories at `internal`; the
-projects list has no filter by level, so an `internal` project is found only by reading each. What closes it: the administrator lowers the projects or the repositories (a project's lowering cascades, R-AUTHZ-033 rule 3).
-What makes it real: content opened by an Owner before the restriction that the administrator meant to close with it.
 
 ### H-1052 · A technical token or a private CI's token reads every `internal` repository, not only what it was made for
 

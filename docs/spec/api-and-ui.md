@@ -2791,7 +2791,8 @@ Owned by [authorization.md](authorization.md) R-AUTHZ-033 and R-AUTHZ-035:
   ([authorization.md](authorization.md) R-AUTHZ-008).
 - **Lists.** `GET /api/v1/repositories` and the project's list accept `visibility=` (one or more levels, comma-separated),
   matched against the artifacts level, and carry `visibility` in the summary view; `GET /api/v1/projects` carries each
-  project's `visibility` and accepts `membership=true` (R-API-047).
+  project's `visibility` and accepts `visibility=` in the same form ([Q-API-52000](#q-api-52000--the-projects-list-filters-by-level-and-leaves-the-built-in-project-out))
+  and `membership=true` (R-API-047).
 - Schemas: `VisibilityLevel`, `RepositoryVisibility` (`artifacts`, `wiki`), `ProjectVisibilityRequest`,
   `ProjectVisibilityResult` (the project and `lowered`), the member `visibility` of `Project` and `Repository`.
 
@@ -4403,7 +4404,7 @@ and groups are members with a role, [Q-AUTHZ-206](authorization.md#q-authz-206--
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| GET | `/api/v1/projects?membership=` | Every project for `projects:read`; otherwise the caller's memberships, each with the caller's role, and the projects whose level admits the caller, without a role; `membership=true` lists the memberships only ([Q-AUTHZ-277](authorization.md#q-authz-277--a-project-is-seen-by-whom-its-level-admits-and-its-members-stay-with-its-members)); each item carries `visibility` | any caller; anonymous while `publicContent` is true |
+| GET | `/api/v1/projects?membership=&visibility=` | Every project for `projects:read`; otherwise the caller's memberships, each with the caller's role, and the projects whose level admits the caller, without a role; `membership=true` lists the memberships only ([Q-AUTHZ-277](authorization.md#q-authz-277--a-project-is-seen-by-whom-its-level-admits-and-its-members-stay-with-its-members)); each item carries `visibility` | any caller; anonymous while `publicContent` is true |
 | POST | `/api/v1/projects` | Create a project; `visibility` defaults to the installation's `defaultLevel` (R-API-056) | `projects:write` (`admin`); recent authentication |
 | GET | `/api/v1/projects/{projectKey}` | Read, with `visibility` | `projects:read`, a member, or a caller the project's level admits; anonymous while `publicContent` is true |
 | PUT | `/api/v1/projects/{projectKey}/visibility` | Set the project's level, `{"level": "internal"}`; lowering lowers the repositories above it (R-API-057) | `projects:write`; recent authentication |
@@ -8054,7 +8055,7 @@ the model gives the screens:
   (R-UI-054), and a caller with exactly one project starts in it; inside a project the project switcher at the top of the side bar changes it. There is no project filter in the top
   bar, and no list of a project's content is narrowed by a stored choice.
 - Start page: the project (its mark, its display name and its key under it, R-UI-102), description, the visibility, the caller's
-  role (for a member), the number of repositories (those the caller reads, [Q-STOR-545](storage.md#q-stor-545--a-projects-figures-count-the-repositories-the-caller-reads)) and of members (the dash for a caller who may not list them, [authorization.md](authorization.md) R-AUTHZ-026); the head's search by key or name and **Your projects** (R-UI-100).
+  role (for a member), the number of repositories (those the caller reads, [Q-STOR-545](storage.md#q-stor-545--a-projects-figures-count-the-repositories-the-caller-reads)) and of members (the dash for a caller who may not list them, [authorization.md](authorization.md) R-AUTHZ-026); the head's search by key or name, the choice **Visibility** where the projects have more than one level ([Q-UI-51530](#q-ui-51530--the-projects-list-has-a-choice-of-the-visibility-where-its-levels-differ)), and **Your projects** (R-UI-100).
   It is the one list of projects: the admin area has none (the owner's T-25,
   [Q-UI-1040](#q-ui-1040--projects-and-repositories-leave-the-admin-area-the-main-area-holds-what-they-held)). Every reader, an
   anonymous visitor included, sees the column **Size** at the row's end, always (the owner, 2026-12-03: "Die größe aller Artefakte
@@ -10687,7 +10688,7 @@ page as the auditor: "Unter projects macht "recently opened" irgendwie keinen Si
 Nutzer eher "neues" finden oder Artefakte erkunden."
 
 - `/projects` (and `/` for a caller with no or several projects, Q-UI-129) shows one heading, the `<h1>` **Projects**, and the list
-  of projects under it: the list's head (**Filter projects**, **Your projects**) and the table of R-UI-041. No second heading, no
+  of projects under it: the list's head (**Filter projects**, **Visibility**, **Your projects**) and the table of R-UI-041. No second heading, no
   section of recently opened repositories, no address field and no **Set up client**; the page asks for nothing but the projects.
 - The sentence under the title says what the page is for. A signed-in caller with projects reads "Find a project and explore the
   repositories and packages it holds."; a signed-in caller without a project reads no sentence, because the empty list says how to
@@ -41063,7 +41064,8 @@ info sign" (2026-11-12, 2026-11-27); it stands until the owner objects. [storage
 changed (a field left empty is no value; a key without values is removed), so that a folder's change below it changes only the keys the
 person changed. A key below a reserved namespace, in any letter case, and a key with an invisible character are refused under their row
 before the server is asked ([storage.md](storage.md) Q-STOR-872); a stored key is not judged again, so that the other keys can be saved. The server's refusal stays in the
-dialog, whole. The box for everything below names no count of the items it reaches (H-2831).
+dialog, whole. The box for everything below says how many files and folders the change reaches
+([Q-UI-51531](#q-ui-51531--the-box-for-everything-below-says-how-much-it-reaches)).
 
 ### Q-UI-1842 · Property sets are a page of Settings with a page per set
 
@@ -41083,8 +41085,8 @@ Status: **Decided by the development agent** under "details on demand"; it stand
 R-STOR-021, Q-STOR-625.
 
 A local or a remote repository's settings have the closed section **Property sets** after Storage quota: a box per set with its keys, and
-**Save changes** for a holder of `manage`; never a step of the creation flow. A reader of `repositories:read-config` sees every set; a
-project's Owner without it sees and may remove the assigned ones (H-2830).
+**Save changes** for a holder of `manage`; never a step of the creation flow. Whoever may change the choice, and a reader of
+`repositories:read-config`, sees every set ([storage.md](storage.md) Q-STOR-51500); any other reader sees the assigned ones.
 [repository-property-sets.ts](../../web/src/app/features/property-sets/repository-property-sets.ts).
 
 
@@ -49728,3 +49730,48 @@ names a repository is never shown another's (Q-ANS-5391). The changelog's head n
 
 **Applied in the spec:** R-UI-060; [formats/ansible.md](formats/ansible.md) R-ANS-036, R-ANS-053.
 
+
+### Q-API-52000 · The projects list filters by level and leaves the built-in project out
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-66) — selected from the options below; it stands until the
+owner objects. Built: `ListProjects` of [projects_api.go](../../internal/api/v1/projects_api.go). Test:
+`TestR_API_057_TheProjectsAreFilteredByTheirLevel` (unit).
+
+Context: an administrator who restricts a level looks for what still has it. The repositories could be asked by level, the projects not.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `visibility=` as the repositories take it; the built-in project `upstream` matches no level (chosen) | One form for both lists. The level stored for `upstream` admits nobody ([authorization.md](authorization.md) Q-AUTHZ-301), and the lists show none for it | `upstream` is missing from every filtered list |
+| (b) `upstream` matches the stored `public` | The stored value | A search for public projects would name one that is not |
+
+**Choice:** (a). The filter works on the projects the caller sees, together with `q` and `membership`. **Applied in the spec:** R-API-047,
+R-API-057.
+
+### Q-UI-51530 · The projects list has a choice of the visibility where its levels differ
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-66) — selected from the options below; it stands until the
+owner objects. Built: [projects-home.ts](../../web/src/app/features/projects/projects-home.ts).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A labelled choice in the head: **Any**, **Private**, **Internal**, **Public**; shown where the projects seen have more than one level (chosen) | One click; no control that changes nothing | One more control in the head of a larger installation |
+| (b) The drawer **Filters** | The pattern of the long lists | A drawer for one choice |
+| (c) The column **Visibility** sorts | No control | A large installation still reads through the list |
+
+**Choice:** (a). It works on the projects the page holds, with the search and **Your projects**; the built-in project is left out once a level
+is chosen (Q-API-52000). **Applied in the spec:** R-UI-041, R-UI-166.
+
+### Q-UI-51531 · The box for everything below says how much it reaches
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-66) — selected from the options below; it stands until the
+owner objects. Built: [properties-dialog.ts](../../web/src/app/features/properties/properties-dialog.ts).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The count is read when the box is ticked and stands under it; **Save properties** waits for it (chosen) | The person sees the size of the change before it is saved; a folder nobody changes below is never counted | A wait after the tick, up to that of the change itself |
+| (b) The count beside the box from the start | Seen before the tick | Every folder's editor counts |
+| (c) A question after **Save properties** | Nobody overlooks it | One more dialog for every small folder |
+
+**Choice:** (a). The sentence counts the files and folders below; the folder itself is named. Past the bound of one change it says so and
+**Save properties** stays off while the box is ticked. A failed count is shown whole and holds nothing back: the server decides the change.
+**Applied in the spec:** Q-UI-1841; [storage.md](storage.md) R-STOR-020.

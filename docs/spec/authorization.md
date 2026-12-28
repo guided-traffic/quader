@@ -2684,7 +2684,7 @@ Both halves are built: the effective read (#113, Q-AUTHZ-361) and the explanatio
     {"principal": "group:team-web", "kind": "group", "name": "team-web", "id": null, "displayName": null, "avatarUrl": null,
      "project": null, "actions": ["annotate", "deploy", "read"],
      "sources": [{"kind": "policy", "name": "team-web-publish", "project": "web"}, {"kind": "role", "project": "web", "role": "developer"}],
-     "publish": "owner", "covers": null, "conditional": false}
+     "publish": "owner", "ownerIdentities": [], "covers": null, "conditional": false}
   ]
 }
 ```
@@ -2699,6 +2699,10 @@ Both halves are built: the effective read (#113, Q-AUTHZ-361) and the explanatio
     nobody owns or reserves), `owner` (an owner of the name, or of the reservation that decides a name without owners and versions,
     itself or through an owning group it is a member of), `not-owner` (the name has other owners, lies under another's
     reservation, or needs `manage`: claimed without owners, or versions without a claim). `null` for a remote or virtual repository.
+  - `ownerIdentities`, for a CI mapping, are the CI projects (`ci:<issuer>:repo:<id>`, R-CI-015) through which its `publish` is
+    `owner`: those among the owners that decide the name whose issuer is the mapping's and whose jobs its condition can admit. Only
+    their jobs publish. Empty for every other principal and for a mapping that is an owner itself
+    ([Q-AUTHZ-17000](#q-authz-17000--a-ci-mapping-is-an-owner-through-the-ci-projects-its-jobs-can-come-from)).
   - `namespace` (a namespace of the format, as the page of a name names it, R-UI-220) asks for a new name of it: `ownership`
     carries the most specific reservation that covers every name of it, and each principal's `covers` says whether its actions
     reach every name (`all`, proven) or only some (`some`: a pattern that narrows inside it, or one that cannot be proven to cover
@@ -9601,6 +9605,26 @@ so an owner who is no member had the generated avatar of its reference.
 none. A reservation's owners carry them for whoever reads the name rules, who holds `manage`. They are the user's as of now, and the
 answers are not stored, so a changed picture does not move the `ETag` of the name rules. **Applied in the spec:** R-AUTHZ-019.
 
+### Q-AUTHZ-17000 · A CI mapping is an owner through the CI projects its jobs can come from
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-66) — selected from the options below; it stands until the
+owner objects. **Built:** `ownerIdentitiesOf` of [effective.go](../../internal/authz/effective.go), `Node.MayAdmit` of
+[condition.go](../../internal/ci/claims/condition.go). Tests: `TestR_AUTHZ_024_ThePublishVerdict`,
+`TestR_AUTHZ_024_AMappingOwnsThroughItsCIProjects`, `TestR_CI_010_MayAdmitJudgesTheOneClaimItKnows` (unit), a subtest of the integration area `ci`.
+
+Context: a grant with `ownership: bind_project` claims a name for the job's CI project, which is no principal. The effective read listed the
+mapping as `not-owner`, although the jobs of that project publish.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `owner` for the mapping with the CI projects named beside it, where the mapping's condition can admit them (chosen) | The row says that and through which project its jobs publish; a mapping for another project stays `not-owner` | The condition is read for the project's ID alone |
+| (b) A row of its own per CI project | One verdict per row | It is no principal and holds nothing: its actions are the mapping's |
+| (c) `owner` for every mapping of the issuer | No condition is read | False for each mapping pinned to another project |
+
+**Choice:** (a). A condition excludes a project where no job with the project's ID can match it. One that tests the project's path excludes
+nothing, so the row can name a project whose jobs the mapping refuses. A project that reaches the repository only
+through a mapping's groups has no row of its own, as before: the group is listed. **Applied in the spec:** R-AUTHZ-024.
+
 ## What this does not cover
 
 ### H-21 · A generic repository has no reservation, and a reservation is per repository
@@ -9654,13 +9678,6 @@ reaches the group's role in the project, the role Owner included, and what an en
 | the same | the login of an Owner who never signed in (Q-AUTHZ-550 keeps an account in use from it) | `user.updated` with the identity added |
 
 No event says that a project's Owners changed. A group bound to a system role is guarded against the last two (R-AUTHZ-011).
-
-### H-2650 · The effective read cannot say which CI job owns a name
-
-A writing CI inline grant with `ownership: bind_project` claims a name for the job's project identity (`ci:<issuer>:repo:<id>`,
-R-CI-015), which is no principal: the effective read (R-AUTHZ-024) lists the mapping, but its `publish` is `owner` only where the
-mapping itself owns the name. Where a project identity owns it, the mapping reads `not-owner`, although the jobs of that one project
-may publish. Live for every name a CI pipeline published under `bind_project`; the name's `ownership.owners` names the identity.
 
 ### H-3010 · A narrowed choice is bound by the project of the path
 

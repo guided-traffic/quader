@@ -228,24 +228,61 @@ type PropertiesRequest struct {
 	Change    properties.Change
 }
 
+// mayAnnotate decides a change of the properties at path, before anything of the change is looked at: a virtual repository is 422
+// not_applicable, told only to a caller who may read it, and `annotate` on the path is needed. The count of a change asks it as well.
+func (s *Service) mayAnnotate(ctx context.Context, c Caller, repoKey qname.Repo, path string) (target, authz.Decision, error) {
+	if path == "" {
+		return target{}, authz.Decision{}, rootHasNoProperties()
+	}
+	t := s.locate(ctx, repoKey, path, false)
+	if t.err == nil && t.repo.Class == repository.Virtual {
+		// Read first: a caller who may not read the virtual repository learns nothing of its class.
+		if _, err := c.decide(ctx, repoKey, path, t.class, authz.KindMetadata, authz.Read); err != nil {
+			return target{}, authz.Decision{}, err
+		}
+		return target{}, authz.Decision{}, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
+			"A virtual repository holds no items, so its properties are read only; change them in the member that holds the item (resolvedFrom of the read).")
+	}
+	dec, err := c.decide(ctx, repoKey, path, t.class, authz.KindWrite, authz.Annotate)
+	return t, dec, err
+}
+
+// annotateEach decides `annotate` on every item a recursive change at path writes; the refusal names the path the request named, since
+// the refused item may be one the caller cannot read (R-AUTHZ-016).
+func (s *Service) annotateEach(c Caller, repo repository.Repository, repoKey qname.Repo, path string) func(ctx context.Context, paths []string) error {
+	classify := s.classifier(repo)
+	return func(ctx context.Context, paths []string) error {
+		ok, err := c.allowedPaths(ctx, repoKey, authz.Annotate, paths, classify)
+		if err != nil {
+			return err
+		}
+		if slices.Contains(ok, false) {
+			return errForbidden(authz.Annotate, repoKey, path)
+		}
+		return nil
+	}
+}
+
+// PropertiesReach counts the items a recursive change of properties at path writes now (R-STOR-020, Q-STOR-51501), decided as the
+// change is: who may not make the change is refused as the change is, and learns no number.
+func (s *Service) PropertiesReach(ctx context.Context, c Caller, repoKey qname.Repo, path string) (items.PropertiesReach, error) {
+	t, _, err := s.mayAnnotate(ctx, c, repoKey, path)
+	if err != nil {
+		return items.PropertiesReach{}, err
+	}
+	repo, err := t.resolved(false)
+	if err != nil {
+		return items.PropertiesReach{}, err
+	}
+	return s.items.PropertiesReach(ctx, items.RepoOf(repo), path, s.annotateEach(c, repo, repoKey, path))
+}
+
 // ChangeProperties writes a change of properties (R-STOR-020): `annotate` on the path is decided first, then the repository's class
 // (a virtual one is 422 not_applicable), the reserved namespaces (422 reserved_property), and in the store's transaction `annotate` on every item
 // the change writes (with recursive, the subtree). The maintenance mode's refusal applies as to every write. It returns the number
 // of items changed.
 func (s *Service) ChangeProperties(ctx context.Context, c Caller, req PropertiesRequest) (int, error) {
-	if req.Path == "" {
-		return 0, rootHasNoProperties()
-	}
-	t := s.locate(ctx, req.Repo, req.Path, false)
-	if t.err == nil && t.repo.Class == repository.Virtual {
-		// Read first: a caller who may not read the virtual repository learns nothing of its class.
-		if _, err := c.decide(ctx, req.Repo, req.Path, t.class, authz.KindMetadata, authz.Read); err != nil {
-			return 0, err
-		}
-		return 0, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
-			"A virtual repository holds no items, so its properties are read only; change them in the member that holds the item (resolvedFrom of the read).")
-	}
-	dec, err := c.decide(ctx, req.Repo, req.Path, t.class, authz.KindWrite, authz.Annotate)
+	t, dec, err := s.mayAnnotate(ctx, c, req.Repo, req.Path)
 	if err != nil {
 		return 0, err
 	}
@@ -259,30 +296,17 @@ func (s *Service) ChangeProperties(ctx context.Context, c Caller, req Properties
 	if err := req.Change.CheckReserved(s.Reserved()); err != nil {
 		return 0, err
 	}
-	classify := s.classifier(repo)
-	return s.items.ChangeProperties(ctx, items.PropertyChange{
+	change := items.PropertyChange{
 		Repo: repo, Path: req.Path, Recursive: req.Recursive, Change: req.Change,
 		Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint,
-		Check: func(ctx context.Context, paths []string) error {
-			if !req.Recursive {
-				return nil // the path itself was decided above
-			}
-			ok, err := c.allowedPaths(ctx, req.Repo, authz.Annotate, paths, classify)
-			if err != nil {
-				return err
-			}
-			for _, allowed := range ok {
-				if !allowed {
-					// The path the request named: the refused item may be one the caller cannot read (R-AUTHZ-016).
-					return errForbidden(authz.Annotate, req.Repo, req.Path)
-				}
-			}
-			return nil
-		},
 		Extra: func(ctx context.Context, tx meta.Tx) error {
 			return c.recorder(req.Repo, req.Path, t.class, dec, authz.Annotate)(ctx, tx)
 		},
-	})
+	}
+	if req.Recursive { // else the path itself was decided above
+		change.Check = s.annotateEach(c, repo, req.Repo, req.Path)
+	}
+	return s.items.ChangeProperties(ctx, change)
 }
 
 func rootHasNoProperties() error {

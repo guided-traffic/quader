@@ -68,6 +68,7 @@ type Items interface {
 	HitVersions(ctx context.Context, ids []int64) (map[int64]items.HitVersion, error)
 	Properties(ctx context.Context, itemID int64, keys []string) (properties.Set, error)
 	ChangeProperties(ctx context.Context, spec items.PropertyChange) (int, error)
+	PropertiesReach(ctx context.Context, repo items.RepoRef, path string, check func(ctx context.Context, paths []string) error) (items.PropertiesReach, error)
 	DeclareSidecar(ctx context.Context, spec items.SidecarSpec) (items.SidecarResult, error)
 	ApplyPendingSidecars(ctx context.Context, tx meta.Tx, it items.Ref, uploader string, ttl time.Duration, sp *items.Spooled) error
 }

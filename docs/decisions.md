@@ -17826,10 +17826,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-293 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+294 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 293 questions</summary>
+<summary>Q-API: 294 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18126,6 +18126,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-36300](spec/api-and-ui.md#q-api-36300--the-links-of-a-file-are-a-paged-list-those-nobody-revoked-first) | The links of a file are a paged list, those nobody revoked first | Decided by the development agent on 2026-12-28 | (a) The cursor list of R-API-010, links nobody revoked first | — |
 | [Q-API-44100](spec/api-and-ui.md#q-api-44100--a-projects-members-are-a-paged-list-with-a-search-the-best-match-first) | A project's members are a paged list with a search, the best match first | Decided by the development agent on 2026-12-28 (package GAP-69) | (a) The cursor list of R-API-010 with `q` | — |
 | [Q-API-51940](spec/api-and-ui.md#q-api-51940--the-list-by-content-takes-a-text-one-of-its-tags-holds) | The list by content takes a text one of its tags holds | Decided by the development agent on 2026-12-28 (package GAP-70) | (a) `q` on the list by content, asked per image of the tags the caller may read | — |
+| [Q-API-52000](spec/api-and-ui.md#q-api-52000--the-projects-list-filters-by-level-and-leaves-the-built-in-project-out) | The projects list filters by level and leaves the built-in project out | Decided by the development agent on 2026-12-28 (package GAP-66) | (a) `visibility=` as the repositories take it; the built-in project `upstream` matches no level | — |
 
 </details>
 
@@ -18958,10 +18959,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-211 questions on [spec/authorization.md](spec/authorization.md).
+212 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 211 questions</summary>
+<summary>Q-AUTHZ: 212 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19176,6 +19177,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-1300](spec/authorization.md#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write) | A repository write that widens asks for a recent sign-in inside the write | Decided by the development agent | (a) The write asks when the document widens | — |
 | [Q-AUTHZ-9100](spec/authorization.md#q-authz-9100--an-owners-id-display-name-and-avatar-are-told-to-whom-a-project-names-its-people) | An owner's ID, display name and avatar are told to whom a project names its people | Decided by the development agent on 2026-12-28 (package GAP-69) | (a) `id`, `displayName` and `avatarUrl` by the rule of [Q-AUTHZ-470](spec/authorization.md#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members) | — |
 | [Q-AUTHZ-9160](spec/authorization.md#q-authz-9160--a-lowered-default-level-and-a-restricted-level-are-journaled-and-replayed) | A lowered default level and a restricted level are journaled and replayed | Decided by the development agent on 2026-12-28 (package GAP-1b) | (a) An entry only for what narrows, replayed onto the restored settings | — |
+| [Q-AUTHZ-17000](spec/authorization.md#q-authz-17000--a-ci-mapping-is-an-owner-through-the-ci-projects-its-jobs-can-come-from) | A CI mapping is an owner through the CI projects its jobs can come from | Decided by the development agent on 2026-12-28 (package GAP-66) | (a) `owner` for the mapping with the CI projects named beside it, where the mapping's condition can admit them | — |
 
 </details>
 
@@ -24089,10 +24091,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-423 questions on [spec/storage.md](spec/storage.md).
+425 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 423 questions</summary>
+<summary>Q-STOR: 425 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24519,6 +24521,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-36060](spec/storage.md#q-stor-36060--a-deploy-by-checksum-is-a-download-of-its-source) | A deploy by checksum is a download of its source | Decided by the development agent on 2026-12-27 | (a) Recorded as every download is, once the deploy stored a file: the count always, `artifact.downloaded` with `audit.record_downloads` | — |
 | [Q-STOR-36070](spec/storage.md#q-stor-36070--a-copy-out-of-a-remote-reads-the-upstreams-list-first-and-takes-the-documents-its-format-names) | A copy out of a remote reads the upstream's list first, and takes the documents its format names | Decided by the development agent on 2026-12-27 (package GAP-58) | (a) The format names an upstream's list, which the copy reads through the format's route before it asks the format again; a closure names a stored document, which becomes an item of the target | [ADR-933](#adr-933--a-copier-may-ask-the-upstream-which-files-a-version-has-and-the-format-contract-rises-to-39) |
 | [Q-STOR-43600](spec/storage.md#q-stor-43600--a-flush-of-a-buffer-waits-for-the-batch-its-loop-is-writing) | A flush of a buffer waits for the batch its loop is writing | Decided by the development agent on 2026-12-28 | (a), the same in both buffers; since [Q-ARCH-48830](spec/architecture.md#q-arch-48830--a-flush-of-any-write-only-buffer-waits-for-the-one-that-is-writing) in every write-only buffer, by one type. | — |
+| [Q-STOR-51500](spec/storage.md#q-stor-51500--whoever-chooses-a-repositorys-sets-sees-every-set-without-its-repositories) | Whoever chooses a repository's sets sees every set, without its repositories | Decided by the development agent on 2026-12-28 (package GAP-66) | (a) A list of its own at the repository, for a holder of `manage` there | — |
+| [Q-STOR-51501](spec/storage.md#q-stor-51501--the-count-of-a-recursive-change-is-asked-before-it-and-stops-at-the-bound) | The count of a recursive change is asked before it and stops at the bound | Decided by the development agent on 2026-12-28 (package GAP-66) | (a) An operation of its own that decides and counts as the change does | — |
 
 </details>
 
@@ -24687,10 +24691,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1300 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1302 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1300 questions</summary>
+<summary>Q-UI: 1302 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25993,6 +25997,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-43630](spec/api-and-ui.md#q-ui-43630--the-person-field-asks-the-members-read-and-the-members-screen-reads-every-page) | The person field asks the members read, and the members screen reads every page | Decided by the development agent on 2026-12-28 (package GAP-69) | (a) The field asks for one page of 20 with the typed text; the members screen reads every page and keeps its search, its sort and its number in the browser | — |
 | [Q-UI-51470](spec/api-and-ui.md#q-ui-51470--filter-tags-asks-the-server-only-for-an-image-with-more-tags-than-its-row-names) | Filter tags asks the server only for an image with more tags than its row names | Decided by the development agent on 2026-12-28 (package GAP-70) | (a) The browser filters as before; the server is asked where a row of the page says "+ more" | — |
 | [Q-UI-51480](spec/api-and-ui.md#q-ui-51480--a-versions-changelog-is-the-one-of-the-first-readable-repository-that-keeps-one-and-says-whose-it-is) | A version's changelog is the one of the first readable repository that keeps one, and says whose it is | Decided by the development agent on 2026-12-28 (package GAP-70) | (a) The documentation's repository first, then the others the reader may read, local before remote; the tree names the one it is from | — |
+| [Q-UI-51530](spec/api-and-ui.md#q-ui-51530--the-projects-list-has-a-choice-of-the-visibility-where-its-levels-differ) | The projects list has a choice of the visibility where its levels differ | Decided by the development agent on 2026-12-28 (package GAP-66) | (a) A labelled choice in the head: **Any**, **Private**, **Internal**, **Public**; shown where the projects seen have more than one level | — |
+| [Q-UI-51531](spec/api-and-ui.md#q-ui-51531--the-box-for-everything-below-says-how-much-it-reaches) | The box for everything below says how much it reaches | Decided by the development agent on 2026-12-28 (package GAP-66) | (a) The count is read when the box is ticked and stands under it; **Save properties** waits for it | — |
 | [Q-UI-51540](spec/api-and-ui.md#q-ui-51540--the-walk-of-a-debian-versions-maintainer-scripts-opens-each-script-once-the-screen-stands-still) | The walk of a Debian version's maintainer scripts opens each script once the screen stands still | Decided by the development agent on 2026-12-28 | (a). | — |
 
 </details>

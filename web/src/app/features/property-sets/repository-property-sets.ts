@@ -17,7 +17,7 @@ import { agentFill } from '../../shared/agent-fill-map';
 interface SetsRead {
   /** The sets assigned to the repository. */
   readonly assigned: readonly RepositoryPropertySet[];
-  /** Every set the reader may choose from: all of the installation's for a reader of them, else the assigned ones. */
+  /** Every set the reader may see: all of the installation's for who chooses here or reads them all, else the assigned ones. */
   readonly offered: readonly RepositoryPropertySet[];
   /** Whether `offered` is every set of the installation. */
   readonly all: boolean;
@@ -26,7 +26,8 @@ interface SetsRead {
 /**
  * The repository settings' closed section **Property sets** (storage.md R-STOR-021, Q-UI-1843): the sets whose keys the editor
  * of this repository's properties offers, each a box with its keys, and **Save changes** for a holder of `manage`. Every set of the
- * installation is listed to a reader of them (`repositories:read-config`); anyone else sees and may remove the assigned ones (H-2830).
+ * installation is listed to who chooses here (Q-STOR-51500) and to a reader of them all (`repositories:read-config`); anyone else sees the
+ * assigned ones.
  * A detail on demand: read once it is opened, never a step of the creation flow.
  */
 @Component({
@@ -48,7 +49,11 @@ interface SetsRead {
       } @else if (value(); as v) {
         @if (v.offered.length === 0) {
           <p class="hint" data-testid="repo-propsets-none">
-            <ng-container i18n="@@repo.propsets.none">No property set exists yet.</ng-container>
+            @if (v.all) {
+              <ng-container i18n="@@repo.propsets.none">No property set exists yet.</ng-container>
+            } @else {
+              <ng-container i18n="@@repo.propsets.none-assigned">This repository has no property sets.</ng-container>
+            }
             @if (v.all && canDefine()) {
               &ngsp;<a routerLink="/admin/settings/property-sets/new" i18n="@@repo.propsets.define">New property set</a>
             }
@@ -75,7 +80,7 @@ interface SetsRead {
             </div>
             @if (!v.all) {
               <p class="hint" data-testid="repo-propsets-assigned-only" i18n="@@repo.propsets.assigned-only">
-                Only the sets of this repository are listed. An administrator offers more in Settings › Property sets.
+                Only the sets of this repository are listed.
               </p>
             }
             @if (saveFailure(); as f) {
@@ -124,9 +129,10 @@ export class RepositoryPropertySets {
   protected readonly canDefine = computed(() => this.session.has('repositories:write-config'));
   private readonly readsAll = computed(() => this.session.has('repositories:read-config'));
 
-  private readonly params = computed(() => (this.open() ? { repository: this.repository(), all: this.readsAll() } : undefined));
-  private readonly load = async (p: { readonly repository: string; readonly all: boolean }): Promise<SetsRead> => {
-    const [assigned, every] = await Promise.all([this.api.repositorySets(p.repository), p.all ? this.api.sets() : Promise.resolve(null)]);
+  private readonly params = computed(() => (this.open() ? { repository: this.repository(), chooses: this.canChange(), all: this.readsAll() } : undefined));
+  private readonly load = async (p: { readonly repository: string; readonly chooses: boolean; readonly all: boolean }): Promise<SetsRead> => {
+    const offered = p.chooses ? this.api.availableSets(p.repository) : p.all ? this.api.sets() : Promise.resolve(null);
+    const [assigned, every] = await Promise.all([this.api.repositorySets(p.repository), offered]);
     return { assigned, offered: every ?? assigned, all: every !== null };
   };
   protected readonly read = resource({ params: () => this.params(), loader: ({ params }) => this.load(params) });

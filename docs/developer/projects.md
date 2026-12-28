@@ -54,7 +54,8 @@ remote repositories are applied by the repository service to a `Restricted` call
   operations share; it imports neither the engine nor the repository package.
 - **The projects a caller sees.** `listProjects` and `getProject` are declared `public: true` and decided in the handler
   ([projects_api.go](../../internal/api/v1/projects_api.go), `projectSight.listed`): `projects:read` sees every project, a member its own with
-  the role, any caller the projects its level admits without one; `membership=true` keeps the memberships; a project the caller may not
+  the role, any caller the projects its level admits without one; `membership=true` keeps the memberships, `visibility` the levels named, never the built-in
+  project (Q-API-52000); a project the caller may not
   see is 404 and a caller without a credential gets 401 while nothing is public (Q-API-249). A read of one project that is public in its
   declaration goes through `projectInSight`, which holds the order: the anonymous gate, the project, the caller's sight (Q-AUTHZ-469).
   The Owners, the creator and the last editor are named where `projectReads.people` says so, `null` otherwise, and the pipeline's

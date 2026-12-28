@@ -3244,6 +3244,7 @@ Priority: **P1** · Covers: ART-021, ART-022, ART-023, ART-024, ART-025
   | `GET` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&keys=a&keys=b` | — | `200 {"path": …, "properties": {"stage": ["qa"]}, "reservedPrefixes": [...], "fileKeys": [...]}`; `properties` is `{}` when none |
   | `PATCH` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&recursive=false` | `application/merge-patch+json` ([RFC 7396](https://www.rfc-editor.org/rfc/rfc7396)): `{"stage": "qa", "targets": ["linux", "darwin"], "obsolete": null}` | `204`; a string or array replaces the key's values (an empty array removes the key), `null` removes the key, absent keys stay |
   | `DELETE` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&keys=a&keys=b&recursive=false` | — | `204` |
+  | `GET` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties/reach?path=` | — | `200 {"path": …, "items": 214, "limit": 100000, "tooMany": false}`: how many items a change with `recursive=true` writes now ([Q-STOR-51501](#q-stor-51501--the-count-of-a-recursive-change-is-asked-before-it-and-stops-at-the-bound)) |
 
 - `keys` is repeated once per key (`keys=qa.status&keys=build.number`), the multi-value rule of
   [api-and-ui.md](api-and-ui.md) R-API-011 as settled in R-API-026. A comma-separated list is not
@@ -3254,7 +3255,7 @@ Priority: **P1** · Covers: ART-021, ART-022, ART-023, ART-024, ART-025
 - A recursive change applies to the item and every item below it in one transaction, leaving the files Quader generates as they are,
   and is refused with `422 property_subtree_too_large` (members `items`, `limit`) when the subtree exceeds
   `storage.properties.max_recursive_items`; an item past the values bound rolls the change back with `422 property_values_exceeded`
-  (members `path`, `limit`).
+  (members `path`, `limit`). `…/properties/reach` counts those items beforehand, up to the bound, and is refused where the change is.
 - A change moves `items.updated_at` and nothing else: no package revision and no format document changes (the formats' own writes
   below their namespace, `packages.Writer.SetProperties`, do). A storage quota never refuses it (R-STOR-029). It writes one
   `artifact.properties_changed` per request, whatever the number of items
@@ -3302,6 +3303,7 @@ Priority: **P1** · Covers: ART-026
   | `GET`, `POST` | `/api/v1/property-sets` | `repositories:read-config`, `repositories:write-config` | list, create (`409 already_exists` for a name a set has) |
   | `GET`, `PUT`, `DELETE` | `/api/v1/property-sets/{name}` | `repositories:read-config`, `repositories:write-config` | the set's body carries its `repositories` (`<projectKey>/<repoKey>`); `PUT` needs `If-Match`; `DELETE` answers `409 property_set_in_use` (member `repositories`) while repositories are assigned |
   | `GET` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `read` on the repository | the repository's sets, for the editor: name, description and definitions, not the other repositories they are assigned to ([Q-STOR-873](#q-stor-873--a-repositorys-own-list-of-property-sets-does-not-name-the-sets-other-repositories)) |
+  | `GET` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets/available` | `manage` on the repository | every set of the installation, what the repository can choose from, in the same shape: no set names its repositories; empty for a virtual repository ([Q-STOR-51500](#q-stor-51500--whoever-chooses-a-repositorys-sets-sees-every-set-without-its-repositories)) |
   | `PUT` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `manage` on the repository | `{"sets": [names]}` replaces the repository's choice and answers as the `GET`; each set added or removed takes a new revision; a virtual repository answers `422 not_applicable` |
 
 - Audit: `property_set.created`, `property_set.updated`, `property_set.deleted`, `property_set.repositories_changed` (R-OPS-016).
@@ -17022,6 +17024,43 @@ limits. The share of the spool stays one for all anonymous uploads (R-STOR-004,
 [H-14](#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole)): it protects a replica's disk,
 which many addresses together could fill. What an anonymous caller fetches counts on its address. **Applied in the spec:** R-STOR-011, Q-STOR-176.
 
+### Q-STOR-51500 · Whoever chooses a repository's sets sees every set, without its repositories
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-66) — selected from the options below; it stands until the
+owner objects. Built: `ListAvailableRepositoryPropertySets` of [properties_api.go](../../internal/api/v1/properties_api.go). Test: a subtest
+of `TestR_STOR_020_ItemProperties` (integration, area `files`).
+
+Context: the list of the sets needs `repositories:read-config`, since each set names its repositories in every project. A project's Owner
+could remove a set from a repository and could not see one to add.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A list of its own at the repository, for a holder of `manage` there (chosen) | One permission and one shape, the one the repository's own list has; the question is decided on the repository as its write is | One more operation |
+| (b) `/api/v1/property-sets` for whoever manages any repository, `repositories` empty for them | No new operation | "Any repository" is no decision of the engine; one member with two meanings |
+| (c) A parameter of the repository's own list | No new address | One operation with two permissions |
+
+**Choice:** (a). The names, descriptions and keys of all sets are told to every holder of `manage` on a repository: an administrator defines
+them for the repositories' use. Which repositories have a set stays with `repositories:read-config`
+([Q-STOR-873](#q-stor-873--a-repositorys-own-list-of-property-sets-does-not-name-the-sets-other-repositories)).
+**Applied in the spec:** R-STOR-021.
+
+### Q-STOR-51501 · The count of a recursive change is asked before it and stops at the bound
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-66) — selected from the options below; it stands until the
+owner objects. Built: `PropertiesReach` of [files/properties.go](../../internal/files/properties.go) and
+[items/properties.go](../../internal/items/properties.go). Test: a subtest of `TestR_STOR_020_ItemProperties` (integration, area `files`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) An operation of its own that decides and counts as the change does (chosen) | The number is the one the change writes and its audit event names; the count of a folder of millions costs no more than the bound | It decides `annotate` on every item, as the change does right after |
+| (b) A dry run of the change | One operation | A read behind a write's address, with a body that means nothing |
+| (c) The number of items in a folder's description | Every reader has it | Each reader sees another number (R-AUTHZ-016), so it is no statement about the change |
+
+**Choice:** (a). The refusal is the change's own: without `annotate` on an item below the path it is `403` and names no number, so the count
+tells nothing of items the caller may not read. Past `storage.properties.max_recursive_items` the answer says so with `tooMany` and the
+bound, not with the exact number, which only a count of the whole folder gives. The number is of the moment: the change counts again.
+**Applied in the spec:** R-STOR-020.
+
 ### H-4810 · A file that a copy adds to a held PyPI file or gem is stored and not named
 
 Component: the copiers of PyPI and RubyGems ([pypi/copy.go](../../internal/formats/pypi/copy.go),
@@ -17100,21 +17139,6 @@ fetches `<file>.sha1` after each download of a generic repository a Bastion dist
 (2026-12-06). The answer is Quader's rendering of the blob row and carries no content address, so the Bastion keeps nothing and forwards
 every such read; the file itself it serves from its cache. What makes it real: many builds behind a Bastion that fetch the checksum files
 of a large file set; each read is some 100 bytes and one decision on the main installation. Not measured.
-
-### H-2830 · A project's Owner chooses a repository's sets only among those it already has
-
-Component: the section **Property sets** of a repository's settings (R-STOR-021, Q-STOR-625, [api-and-ui.md](api-and-ui.md) Q-UI-1843).
-Subject: a holder of `manage` on a repository without `repositories:read-config` (a project's Owner). Live today: `GET /api/v1/property-sets`
-needs `repositories:read-config`, since each set names its repositories in every project, so such a reader is shown the repository's own
-sets, without their repositories (Q-STOR-873), and may remove one, but cannot see a set to add; an administrator adds it in the set's page
-or the repository's settings. Closed when all sets can be listed that way to whoever manages a repository.
-
-### H-2831 · A folder's change below it names no count before it is saved
-
-Component: **Also apply to everything below** of the editor of a folder's properties (R-STOR-020, [api-and-ui.md](api-and-ui.md)
-Q-UI-1841). Subject: whoever changes a large folder. Live today: no operation counts a folder's subtree, so the box says what it does but not
-how many items it reaches; a change past `storage.properties.max_recursive_items` is refused whole with `422 property_subtree_too_large`
-and its count, which the dialog shows. Closed when the API answers the count of a subtree.
 
 ### H-2926 · A fill holds the whole file in the spool of the replica that fetches it
 

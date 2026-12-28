@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, resource, signal } from '@angular/core';
+import { formatNumber } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, LOCALE_ID, computed, inject, resource, signal } from '@angular/core';
 import { AgentForms, AgentMark, AgentMarks, FillOutcome } from '../../shared/agent-fill';
-import { PropertiesApi, PropertyDefinition } from '../../api/properties-api';
+import { ItemPropertiesReach, PropertiesApi, PropertyDefinition } from '../../api/properties-api';
 import { ApiError } from '../../api/problem';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
@@ -43,7 +44,8 @@ const newId = (): number => nextRowId++;
  * **Edit properties** of a file, a folder or a version's file (storage.md R-STOR-020, Q-UI-1841): a row per key with its
  * values; a key a property set of the repository defines takes the set's form (one of its values, or several), and the sets' keys not
  * yet set are offered under the rows, each with its default in the field (R-STOR-021). A folder's change can reach everything below it
- * (`recursive`). Saves one merge patch of what changed and closes with `true`; a refusal stays in the dialog, whole.
+ * (`recursive`): once its box is ticked, the number of files and folders below stands under it before anything is saved, and a change past
+ * the bound of one change cannot be saved (Q-UI-51531). Saves one merge patch of what changed and closes with `true`; a refusal stays in the dialog, whole.
  */
 @Component({
   selector: 'quader-properties-dialog',
@@ -176,6 +178,17 @@ const newId = (): number => nextRowId++;
           <quader-checkbox [checked]="recursive()" [help]="recursiveHelp" [about]="recursiveName" (checkedChange)="recursive.set($event)"
             ><ng-container i18n="@@props.dialog.recursive">Also apply to everything below</ng-container></quader-checkbox
           >
+          @if (recursive()) {
+            <div class="props-reach" role="status" data-testid="props-reach">
+              @if (reachFailure(); as f) {
+                <quader-error-notice [error]="f" (retry)="reachFailure.retry()" />
+              } @else if (reach(); as r) {
+                <p [class.field-error]="r.tooMany" [class.hint]="!r.tooMany">{{ reachText(r) }}</p>
+              } @else {
+                <quader-loading i18n="@@props.dialog.reach-loading">Counting what is below this folder.</quader-loading>
+              }
+            </div>
+          }
         </div>
       }
       @if (failure(); as f) {
@@ -184,7 +197,7 @@ const newId = (): number => nextRowId++;
     </div>
     <div class="dialog-actions">
       <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@props.dialog.cancel">Cancel</button>
-      <button class="btn btn-confirm" type="button" data-testid="props-save" [disabled]="busy() || !changed() || invalid()" [quaderBusy]="busy()" (click)="save()">
+      <button class="btn btn-confirm" type="button" data-testid="props-save" [disabled]="busy() || !changed() || invalid() || held()" [quaderBusy]="busy()" (click)="save()">
         <ng-container i18n="@@props.dialog.save">Save properties</ng-container>
       </button>
     </div>
@@ -293,6 +306,13 @@ const newId = (): number => nextRowId++;
     .props-recursive {
       margin-block-start: var(--quader-space-4);
     }
+    /* Under the box's words, not under the box. */
+    .props-reach {
+      margin-inline-start: calc(1rem + var(--quader-space-2));
+    }
+    .props-reach p {
+      margin-block: var(--quader-space-1) 0;
+    }
   `,
 })
 export class PropertiesDialog {
@@ -317,6 +337,15 @@ export class PropertiesDialog {
   });
   protected readonly suggestions = computed(() => suggestionsOf(this.sets(), this.rows()));
   protected readonly recursive = signal(false);
+  /** What the change writes below the folder, counted once the box is ticked and again with each tick (Q-UI-51531). */
+  private readonly reachRead = resource({
+    params: () => (this.data.folder && this.recursive() ? { path: this.data.path } : undefined),
+    loader: ({ params }) => this.api.reach(this.data.repository, params.path),
+  });
+  protected readonly reach = computed(() => valueOf(this.reachRead) ?? null);
+  protected readonly reachFailure = failureOf(this.reachRead);
+  /** Saving waits for the count and stays off past the bound; a count that failed holds nothing back, the server decides the change. */
+  protected readonly held = computed(() => this.recursive() && this.reachFailure() === null && (this.reach()?.tooMany ?? true));
   protected readonly busy = signal(false);
   protected readonly failure = signal<ApiError | null>(null);
 
@@ -371,6 +400,19 @@ export class PropertiesDialog {
   protected readonly keyLabel = $localize`:@@props.dialog.key:Key`;
   protected readonly recursiveName = $localize`:@@props.dialog.recursive:Also apply to everything below`;
   protected readonly recursiveHelp = $localize`:@@props.dialog.recursive-help:The keys you change here are set or removed on every file and folder below this folder as well. The others keep their own properties.`;
+
+  private readonly locale = inject(LOCALE_ID);
+  /** The count in a sentence: the folder itself is named, the files and folders below it counted. */
+  protected reachText(r: ItemPropertiesReach): string {
+    const n = (v: number): string => formatNumber(v, this.locale, '1.0-0');
+    if (r.tooMany) {
+      return $localize`:@@props.dialog.reach-too-many:Too many files and folders for one change: the most is ${n(r.limit)}:limit:. Change a folder further down.`;
+    }
+    const below = r.items - 1;
+    if (below === 0) return $localize`:@@props.dialog.reach-none:Nothing is below this folder.`;
+    if (below === 1) return $localize`:@@props.dialog.reach-one:Changes this folder and 1\u00a0file or folder below it.`;
+    return $localize`:@@props.dialog.reach-many:Changes this folder and ${n(below)}:count:\u00a0files and folders below it.`;
+  }
 
   private update(f: (rows: PropertyRow[]) => PropertyRow[]): void {
     this.edited.set(f([...this.rows()]));
@@ -457,7 +499,7 @@ export class PropertiesDialog {
   }
 
   protected async save(): Promise<void> {
-    if (this.busy() || !this.changed() || this.invalid()) return;
+    if (this.busy() || !this.changed() || this.invalid() || this.held()) return;
     this.busy.set(true);
     this.failure.set(null);
     try {

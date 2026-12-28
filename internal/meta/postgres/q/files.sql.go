@@ -40,6 +40,38 @@ func (q *Queries) CountSubtree(ctx context.Context, arg CountSubtreeParams) (int
 	return column_1, err
 }
 
+const countSubtreeUpTo = `-- name: CountSubtreeUpTo :one
+SELECT count(*)::bigint
+  FROM (SELECT 1
+          FROM items
+         WHERE repo_id = $1::bigint AND trashed_at IS NULL
+           AND (path = $2::text OR (path >= $3::text AND ($4::text = '' OR path < $4::text)))
+         LIMIT $5::bigint) AS counted
+`
+
+type CountSubtreeUpToParams struct {
+	RepoID int64
+	Path   string
+	Lo     string
+	Hi     string
+	UpTo   int64
+}
+
+// The live items at a path and below it, counted no further than up_to: whether a subtree is larger than a bound costs no more than the
+// bound. Same bounds as CountSubtree.
+func (q *Queries) CountSubtreeUpTo(ctx context.Context, arg CountSubtreeUpToParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countSubtreeUpTo,
+		arg.RepoID,
+		arg.Path,
+		arg.Lo,
+		arg.Hi,
+		arg.UpTo,
+	)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteGeneratedItem = `-- name: DeleteGeneratedItem :many
 DELETE FROM items
  WHERE repo_id = $1::bigint AND path = $2::text AND trashed_at IS NULL AND kind = 'file' AND generated

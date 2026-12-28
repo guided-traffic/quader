@@ -572,7 +572,9 @@ evaluator.
   (`readCheckState` without a lock), `OwnershipHasVersions`, for a namespace `repository.CoveringAll` over
   `ReservedClaimPatterns`, the mappings (`AuthzEffectiveCIMappings`), the principals' rows (`AuthzEffectivePrincipals`; a row
   that is not active and the local administrator are left out) and the memberships of the holders in the owning groups
-  (`AuthzEffectiveMemberships`, only where a group owns). `publishVerdict` applies `judge`'s order to each holder.
+  (`AuthzEffectiveMemberships`, only where a group owns). `publishVerdict` applies `judge`'s order to each holder; a CI mapping is an
+  owner also through the CI projects among the owners that its issuer and its condition can admit (`ownerIdentitiesOf`,
+  `claims.Node.MayAdmit`, Q-AUTHZ-17000).
 - **Cost.** The pass is linear in the repository's grants, members and bindings; the transaction holds at most eight statements (five for
   a namespace). Nothing is cached, nothing audited.
 

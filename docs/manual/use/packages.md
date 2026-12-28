@@ -47,7 +47,8 @@ An image's row shows its tags, highest first, and signature badge. Images with o
 
 **Details** at the end name the package's owners in each local repository that checks ownership: only they and whoever
 manages the repository publish its next version. An owner who may publish, or a manager, adds or removes owners; only a manager
-releases the last. They also open **Who may publish the next version**: everyone with the right, and why. A namespace's page names a reservation's owners and lists who may start a new name.
+releases the last. They open **Who may publish the next version**: who, why, and which CI project's jobs. A namespace's page names a
+reservation's owners and who may start a new name.
 
 ## A version's page
 

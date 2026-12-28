@@ -228,6 +228,13 @@ describe('The words of who may publish (owners-model)', () => {
     expect(verdictText(holder('user:a', { publish: 'not-owner' }), read, 'package')).toBe('Only through someone who manages the repository');
     expect(verdictText(holder('user:a', { publish: 'owner' }), read, 'namespace')).toBe('As an owner of the reservation');
     expect(verdictText(holder('user:a', { publish: 'bypass' }), read, 'package')).toBe('Administrator');
+    // A CI mapping owns through a project: the project is named by the path its owner entry was recorded with, not by its number.
+    const jobs = holder('ci:gitlab:web', { publish: 'owner', ownerIdentities: ['ci:gitlab:repo:4712'] });
+    const owner = { owner: 'ci:gitlab:repo:4712', display: 'web/portal', id: null, displayName: null, avatarUrl: null, reason: 'added' as const, addedAt: '2026-11-02T09:00:00Z', addedBy: null };
+    const owned = effective(LOCAL, [], { ownership: { checked: true, state: 'claimed', versions: true, owners: [owner], reservation: null } });
+    expect(verdictText(jobs, owned, 'package')).toBe('Only the jobs of web/portal, an owner');
+    expect(verdictText(jobs, owned, 'namespace')).toBe('Only the jobs of web/portal, an owner of the reservation');
+    expect(verdictText(jobs, read, 'package')).toBe('Only the jobs of ci:gitlab:repo:4712, an owner');
     expect(sourceText({ kind: 'policy', name: 'global-publish' }, false)).toEqual({ text: 'Policy global-publish', link: null });
     expect(sourceText({ kind: 'policy', name: 'global-publish' }, true).link).toEqual(['/admin', 'permissions', 'global-publish']);
     expect(sourceText({ kind: 'ci-inline', ordinal: 0 }, true).text).toBe('Grant 1 of the CI mapping');

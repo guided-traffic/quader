@@ -108,7 +108,7 @@ func (s *Server) ListProjects(w http.ResponseWriter, r *http.Request, _ gen.List
 		httpserver.Problem(w, r, err)
 		return
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"q", "membership"}, Sorts: []string{"key", "-key"}}, s.o.API.Paging)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"q", "membership", "visibility"}, Sorts: []string{"key", "-key"}}, s.o.API.Paging)
 	if err == nil && lq.After != nil && len(lq.After) != 1 {
 		err = invalidCursor()
 	}
@@ -121,6 +121,10 @@ func (s *Server) ListProjects(w http.ResponseWriter, r *http.Request, _ gen.List
 		default:
 			err = unreadParam("membership", errs.ReasonType, "must be true or false")
 		}
+	}
+	var levels []string
+	if err == nil {
+		levels, err = levelFilter(lq)
 	}
 	if err == nil {
 		err = s.anonymousGate(r.Context())
@@ -142,7 +146,7 @@ func (s *Server) ListProjects(w http.ResponseWriter, r *http.Request, _ gen.List
 	page := func(matches func(project.Project) bool) (rows []project.Project, found bool) {
 		rows = make([]project.Project, 0, lq.FetchLimit())
 		for _, p := range projectOrder(list, lq.Desc) {
-			if !sight.listed(sub, p, membership) || !matches(p) {
+			if !sight.listed(sub, p, membership) || !hasLevel(p, levels) || !matches(p) {
 				continue
 			}
 			found = true
@@ -173,6 +177,12 @@ func (s *Server) ListProjects(w http.ResponseWriter, r *http.Request, _ gen.List
 	}
 	out := NewPage(lq, rows, func(p project.Project) []string { return []string{p.Key} })
 	WritePage(w, r, MapPage(out, func(p project.Project) gen.Project { return toProject(p, sight.roles[p.Key], rd) }))
+}
+
+// hasLevel reports whether the project has one of the levels; no level asks for every project. The built-in project upstream has none of
+// its own: the level stored for it admits nobody (Q-AUTHZ-301), so a list by level leaves it out (Q-API-52000).
+func hasLevel(p project.Project, levels []string) bool {
+	return len(levels) == 0 || !wellknown.IsProject(p.Key) && slices.Contains(levels, p.Visibility)
 }
 
 // projectOrder is the order of the list of projects (Q-UI-837): the built-in project upstream first, whatever the sort, then the

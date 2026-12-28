@@ -132,6 +132,56 @@ func TestR_API_047_ListProjectsNarrowsToTheCaller(t *testing.T) {
 	})
 }
 
+// TestR_API_057_TheProjectsAreFilteredByTheirLevel: visibility keeps the levels named, repeated or with commas, among the projects the
+// caller sees, together with q and the names like it; the built-in project upstream has no level of its own and is in no such list
+// (Q-API-52000). Unit tier, milliseconds.
+func TestR_API_057_TheProjectsAreFilteredByTheirLevel(t *testing.T) {
+	list := fakeProjects{all: []project.Project{
+		{Key: "docs", DisplayName: "Documentation", Visibility: "public"},
+		{Key: "shop", DisplayName: "Shop", Visibility: "public"},
+		{Key: "upstream", DisplayName: "Upstream", Visibility: "public"},
+		{Key: "web", DisplayName: "Web platform", Visibility: "internal"},
+		{Key: "work", DisplayName: "Workshop", Visibility: "private"},
+	}}
+	ask := func(t *testing.T, c projectCaller, query string) string {
+		t.Helper()
+		s := newSetup(t, func(o *Options) {
+			o.Access, o.Authz.Projects, o.API.Config = c, list, apiConfigForTest()
+		}, authed)
+		w := s.get("/api/v1/projects?" + query)
+		if w.Code != 200 {
+			return w.Body.String()
+		}
+		return keysOf(decodePage(t, w.Body.String()))
+	}
+	auditor := projectCaller{caps: map[string]bool{"projects:read": true}}
+	member := projectCaller{members: map[string]authz.ProjectRole{"work": authz.ProjectRoleReader}}
+	for _, c := range []struct {
+		name, query, want string
+		caller            projectCaller
+	}{
+		{"without it every project", "", "upstream,docs,shop,web,work", auditor},
+		{"one level", "visibility=public", "docs,shop", auditor},
+		{"two levels, repeated", "visibility=private&visibility=internal", "web,work", auditor},
+		{"two levels, with a comma", "visibility=private,internal", "web,work", auditor},
+		{"with the text", "visibility=public&q=shop", "shop", auditor},
+		{"names like the text keep the level", "visibility=public&q=documentatoin", "docs", auditor},
+		{"a level nothing like the text has", "visibility=private&q=documentatoin", "", auditor},
+		{"with the memberships", "visibility=private,public&membership=true", "work", member},
+	} {
+		t.Run("R-API-057 "+c.name, func(t *testing.T) {
+			if got := ask(t, c.caller, c.query); got != c.want {
+				t.Errorf("%s: %s, want %s", c.query, got, c.want)
+			}
+		})
+	}
+	t.Run("R-API-057 a text that is no level is refused", func(t *testing.T) {
+		if got := ask(t, auditor, "visibility=open"); !strings.Contains(got, `"visibility"`) || !strings.Contains(got, `"code":"validation_failed"`) {
+			t.Errorf("%s", got)
+		}
+	})
+}
+
 func TestR_AUTHZ_026_GetProjectIsNotFoundForAnotherProject(t *testing.T) {
 	web := projectCaller{members: map[string]authz.ProjectRole{"web": authz.ProjectRoleOwner}, owns: map[string]bool{"web": true}}
 	s := projectsSetup(t, web)

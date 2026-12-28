@@ -10,8 +10,10 @@ import { repositoryBase } from './upstream-catalogue-api';
 export type ItemProperties = Schema<'ItemProperties'>;
 /** A property set as the API answers it. */
 export type PropertySet = Schema<'PropertySet'>;
-/** A set as a repository it is assigned to shows it: no other repository of the set is named. */
+/** A set as a repository shows it, one of its own or one it can choose: the set's repositories are not named. */
 export type RepositoryPropertySet = Schema<'RepositoryPropertySet'>;
+/** How many items a recursive change writes: the item and what is below it, `tooMany` past the `limit` of one change. */
+export type ItemPropertiesReach = Schema<'ItemPropertiesReach'>;
 /** A property set as a create or a replace sends it. */
 export type PropertySetInput = Schema<'PropertySetInput'>;
 /** One property of a set: its key, its value type (`any`, `single`, `multi`), its default and its allowed values. */
@@ -38,11 +40,15 @@ export abstract class PropertiesApi {
   abstract read(repository: string, path: string): Promise<ItemProperties>;
   /** `PATCH …/properties?path=&recursive=`: a merge patch; `recursive` changes every item below a folder too. */
   abstract change(repository: string, path: string, patch: PropertiesPatch, recursive: boolean): Promise<void>;
+  /** `GET …/properties/reach?path=`: how many items `change` with `recursive` writes now, refused as the change is (Q-STOR-51501). */
+  abstract reach(repository: string, path: string): Promise<ItemPropertiesReach>;
   /** The sets assigned to a repository, with their definitions: what the editor offers. */
   abstract repositorySets(repository: string): Promise<readonly RepositoryPropertySet[]>;
   /** Replaces the sets assigned to a repository by `names`; answers them. */
   abstract setRepositorySets(repository: string, names: readonly string[]): Promise<readonly RepositoryPropertySet[]>;
-  /** Every set of the installation, by name. */
+  /** Every set of the installation as the repository can choose it; needs `manage` on the repository (Q-STOR-51500). */
+  abstract availableSets(repository: string): Promise<readonly RepositoryPropertySet[]>;
+  /** Every set of the installation, by name, with its repositories. */
   abstract sets(): Promise<readonly PropertySet[]>;
   abstract set(name: string): Promise<LoadedPropertySet>;
   abstract create(input: PropertySetInput): Promise<LoadedPropertySet>;
@@ -66,6 +72,14 @@ export class HttpPropertiesApi extends PropertiesApi {
 
   async change(repository: string, path: string, patch: PropertiesPatch, recursive: boolean): Promise<void> {
     await this.client.mergePatch<void>(`${repositoryBase(repository)}/properties`, patch, { path, ...(recursive ? { recursive: true } : {}) });
+  }
+
+  async reach(repository: string, path: string): Promise<ItemPropertiesReach> {
+    return (await this.client.getJson<ItemPropertiesReach>(`${repositoryBase(repository)}/properties/reach`, { params: { path } })).body;
+  }
+
+  async availableSets(repository: string): Promise<readonly RepositoryPropertySet[]> {
+    return (await this.client.getJson<{ readonly items: readonly RepositoryPropertySet[] }>(`${repositoryBase(repository)}/property-sets/available`)).body.items;
   }
 
   async repositorySets(repository: string): Promise<readonly RepositoryPropertySet[]> {

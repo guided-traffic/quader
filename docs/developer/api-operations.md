@@ -393,7 +393,7 @@ operation in this one table.
 
 | Method and path | Operation | Permission |
 |---|---|---|
-| `GET /api/v1/projects` | `listProjects` | public; the handler narrows the list: a holder of `projects:read` sees every project, any other caller its own projects and those its level admits (`internal` for an internal subject, `public` for everyone, R-AUTHZ-033) |
+| `GET /api/v1/projects` | `listProjects` | public; the handler narrows the list: a holder of `projects:read` sees every project, any other caller its own projects and those its level admits (`internal` for an internal subject, `public` for everyone, R-AUTHZ-033); `visibility` filters what is left (Q-API-52000) |
 | `POST /api/v1/projects` | `createProject` | `projects:write`; `owners` names the first Owners (users and groups) · recent sign-in |
 | `GET /api/v1/projects/{projectKey}` | `getProject` | public; readable with `projects:read`, by a member of the project and by any caller the project's level admits (R-AUTHZ-035 rule 8), `404` for anyone else |
 | `GET /api/v1/projects/{projectKey}/storage-quota` | `getProjectStorageQuota` | public; a member of the project or `projects:read` (`403` for another caller who sees the project); the project's storage quota and gross size (storage.md R-STOR-029) |
@@ -685,7 +685,9 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/properties` | `getItemProperties` | action `read` on `path.projectKey`/`path.repoKey`; through a virtual repository the serving member's item ([R-STOR-020](../spec/storage.md#r-stor-020--item-properties)) |
 | `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}/properties` | `patchItemProperties` | action `read` on `path.projectKey`/`path.repoKey`; the files service decides `annotate` on the path and, with `recursive`, on every item below it (a virtual repository answers `422 not_applicable`) |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/properties` | `deleteItemProperties` | action `read` on `path.projectKey`/`path.repoKey`; `annotate` as the merge patch |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/properties/reach` | `getItemPropertiesReach` | action `read` on `path.projectKey`/`path.repoKey`; `annotate` on the path and every item below it, as the merge patch with `recursive` |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `listRepositoryPropertySets` | action `read` on `path.projectKey`/`path.repoKey` |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets/available` | `listAvailableRepositoryPropertySets` | action `manage` on `path.projectKey`/`path.repoKey` |
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `setRepositoryPropertySets` | action `manage` on `path.projectKey`/`path.repoKey` |
 | `GET /api/v1/property-sets` | `listPropertySets` | `repositories:read-config` |
 | `POST /api/v1/property-sets` | `createPropertySet` | `repositories:write-config` · idempotent |

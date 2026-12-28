@@ -10603,6 +10603,7 @@ paths:
                     actions: [annotate, delete, deploy, manage, overwrite, read]
                     sources: [{kind: role, project: web, role: maintainer}]
                     publish: manage
+                    ownerIdentities: []
                     covers: null
                     conditional: false
                   - principal: "group:team-web"
@@ -10615,6 +10616,7 @@ paths:
                     actions: [annotate, deploy, read]
                     sources: [{kind: policy, name: team-web-publish, project: web}, {kind: role, project: web, role: developer}]
                     publish: owner
+                    ownerIdentities: []
                     covers: null
                     conditional: false
                   - principal: "group:team-mobile"
@@ -10627,6 +10629,7 @@ paths:
                     actions: [deploy, read]
                     sources: [{kind: policy, name: team-mobile-publish}]
                     publish: not-owner
+                    ownerIdentities: []
                     covers: null
                     conditional: false
         "400":
@@ -10904,6 +10907,17 @@ paths:
           description: "`true` keeps the projects the caller is a member of (R-API-047, R-API-057)."
           schema:
             type: boolean
+        - name: visibility
+          in: query
+          description: |
+            Keeps the projects whose level is one of these (R-API-057); repeat the parameter, or separate values with commas. The
+            built-in project `upstream` has no level of its own and is left out (Q-API-52000).
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/VisibilityLevel"
+          style: form
+          explode: true
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -16580,6 +16594,67 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/properties/reach:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - name: repoKey
+        in: path
+        required: true
+        schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
+          type: string
+      - name: path
+        in: query
+        required: true
+        description: The item's path; the repository root has no properties (`400 invalid_path`).
+        schema:
+          type: string
+    get:
+      operationId: getItemPropertiesReach
+      tags: [properties]
+      summary: Count what a recursive change of properties writes
+      description: |
+        How many items a change with `recursive=true` at `path` writes now (R-STOR-020, Q-STOR-51501): the item itself and every item
+        below it, without the files Quader generates. The count stops at the bound of one change,
+        `storage.properties.max_recursive_items`: past it `tooMany` is `true`, `items` is the bound, and the change would answer
+        `422 property_subtree_too_large`. It is refused as the change is: `403` without `annotate` on the path or on an item below it,
+        `422 not_applicable` for a virtual repository, `409 generated_item` for a file Quader generates. The declaration below decides
+        `read`, as for the change.
+      x-quader-permission:
+        action: read
+        repository: path.repoKey
+        project: path.projectKey
+        path: query.path
+      responses:
+        "200":
+          description: The count.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemPropertiesReach"
+              example:
+                path: tools/widget
+                items: 214
+                limit: 100000
+                tooMany: false
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
@@ -16662,6 +16737,46 @@ paths:
           $ref: "#/components/responses/UnsupportedMediaType"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets/available:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - name: repoKey
+        in: path
+        required: true
+        schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
+          type: string
+    get:
+      operationId: listAvailableRepositoryPropertySets
+      tags: [properties]
+      summary: List the property sets a repository can choose
+      description: |
+        Every property set of the installation, by name, for whoever chooses a repository's sets (R-STOR-021, Q-STOR-51500): the name,
+        the description and the definitions. The repositories a set is assigned to are on `/api/v1/property-sets` alone. A virtual
+        repository takes no set, so its list is empty. Needs `manage` on the repository.
+      x-quader-permission:
+        action: manage
+        repository: path.repoKey
+        project: path.projectKey
+      responses:
+        "200":
+          description: The sets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepositoryPropertySetList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -43996,7 +44111,7 @@ components:
       type: object
       description: One principal that holds actions on the coordinate.
       additionalProperties: false
-      required: [principal, kind, name, id, displayName, avatarUrl, project, actions, sources, publish, covers, conditional]
+      required: [principal, kind, name, id, displayName, avatarUrl, project, actions, sources, publish, ownerIdentities, covers, conditional]
       properties:
         principal:
           type: string
@@ -44034,13 +44149,22 @@ components:
           description: >-
             For a local repository, what a publish of the next version of the name (for a namespace: of a new name of it) meets:
             `bypass` (a system role with `content:bypass`), `manage` (`deploy` and `manage`), `owner` (`deploy`, and an owner of the
-            name or of the reservation that decides it, directly or through an owning group), `free` (`deploy` on a name nobody owns or
+            name or of the reservation that decides it, directly, through an owning group or, for a CI mapping, through the CI projects
+            of `ownerIdentities`), `free` (`deploy` on a name nobody owns or
             reserves, or where ownership is not checked), `not-owner` (`deploy`, but the name has other owners, lies under another's
             reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual repository.
           oneOf:
             - type: string
               enum: [bypass, manage, owner, free, not-owner, none]
             - type: "null"
+        ownerIdentities:
+          type: array
+          description: >-
+            For a CI mapping whose `publish` is `owner` only through CI projects: those projects among the owners that decide the name,
+            as `ci:<issuer>:repo:<repository id>`. Only their jobs publish; every other job of the mapping is refused. Empty for every
+            other principal, and for a mapping that is an owner itself.
+          items:
+            type: string
         covers:
           description: >-
             For a namespace: `all` when every action reaches every name of it, `some` when some reach only some names (a pattern that
@@ -46240,6 +46364,25 @@ components:
         resolvedFrom:
           type: string
           description: Through a virtual repository, the member that holds the item (as `Quader-Resolved-From` names it); absent otherwise.
+    ItemPropertiesReach:
+      type: object
+      description: How many items a recursive change of properties writes (R-STOR-020).
+      required: [path, items, limit, tooMany]
+      properties:
+        path:
+          type: string
+          description: The path asked.
+        items:
+          type: integer
+          format: int64
+          description: The item itself and every item below it that the change writes; `limit` when `tooMany` is `true`.
+        limit:
+          type: integer
+          format: int64
+          description: The most items one change writes, `storage.properties.max_recursive_items`.
+        tooMany:
+          type: boolean
+          description: More items than `limit` are at the path and below it; a recursive change there is refused.
     PropertiesPatch:
       type: object
       description: |
@@ -46532,7 +46675,7 @@ components:
             $ref: "#/components/schemas/PropertySet"
     RepositoryPropertySet:
       type: object
-      description: A property set as a repository it is assigned to shows it (R-STOR-021), without the set's other repositories.
+      description: A property set as a repository shows it, its own or one it can choose (R-STOR-021), without the repositories it is assigned to.
       required: [name, description, properties]
       properties:
         name:

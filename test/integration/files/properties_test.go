@@ -30,6 +30,8 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 	e.user("writer")
 	e.user("reader")
 	e.user("deployer")
+	e.user("partly")
+	e.user("keeper")
 	val := apitest.New(t, v1.EmbeddedYAML())
 	r := e.newReplica("a", replicaOpts{validate: val, storage: func(s *config.Storage) {
 		s.Properties.MaxRecursiveItems, s.Properties.MaxValuesPerItem = 3, 5
@@ -37,6 +39,10 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 	r.createRepository("gen", nil)
 	e.grant(r, "props", []string{"gen"}, authz.PatternLists{}, map[string][]string{
 		"user:writer": {"read", "annotate", "deploy", "overwrite"}, "user:reader": {"read"}, "user:deployer": {"read", "deploy"},
+		"user:partly": {"read"}, "user:keeper": {"read", "manage"},
+	})
+	e.grant(r, "props-partly", []string{"gen"}, authz.PatternLists{Include: []string{"a/**"}, Exclude: []string{"a/b/three.bin"}}, map[string][]string{
+		"user:partly": {"annotate"},
 	})
 	waitFor(t, "the policy", 10*time.Second, func() bool { return r.get("reader", "/api/v1/projects/it/repositories/gen").status == 200 })
 	for _, p := range []string{"a/one.bin", "a/two.bin", "a/b/three.bin"} {
@@ -129,6 +135,42 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 		}
 	})
 
+	t.Run("R-STOR-020 the reach of a recursive change is the change's own number, up to the bound, refused as the change is", func(t *testing.T) {
+		r := r.at(t)
+		type answer struct {
+			Path         string
+			Items, Limit int64
+			TooMany      bool
+		}
+		reach := func(query string) (got answer) {
+			t.Helper()
+			res := r.get("writer", props+"/reach"+query)
+			if err := json.Unmarshal(res.body, &got); err != nil || res.status != 200 {
+				t.Fatalf("GET reach%s: %d %s", query, res.status, res.body)
+			}
+			return got
+		}
+		if got := reach("?path=a/b"); got.Path != "a/b" || got.Items != 2 || got.Limit != 3 || got.TooMany {
+			t.Errorf("a folder with one file: %+v", got)
+		}
+		if got := reach("?path=a/one.bin"); got.Items != 1 || got.TooMany {
+			t.Errorf("a file: %+v", got)
+		}
+		// Five items are at a and below it: the count stops at the bound, where the change is refused.
+		if got := reach("?path=a"); got.Items != 3 || got.Limit != 3 || !got.TooMany {
+			t.Errorf("past the bound: %+v", got)
+		}
+		// Who may not make the change learns no number: a reader, and one whom a single item below the folder is refused.
+		problemOf(t, r.get("reader", props+"/reach?path=a/b"), 403, "forbidden")
+		refused := problemOf(t, r.get("partly", props+"/reach?path=a/b"), 403, "forbidden")
+		if text, _ := json.Marshal(refused); strings.Contains(string(text), "three.bin") {
+			t.Errorf("the refusal names the item below: %s", text)
+		}
+		problemOf(t, patch("partly", "?path=a/b&recursive=true", `{"team":"web"}`), 403, "forbidden")
+		problemOf(t, r.get("writer", props+"/reach?path="), 400, "invalid_path")
+		problemOf(t, r.get("writer", props+"/reach?path=a/none"), 404, "not_found")
+	})
+
 	t.Run("R-STOR-009 a deploy carries properties by its header and its matrix parameters, with annotate", func(t *testing.T) {
 		r := r.at(t)
 		res := r.put("writer", "/files/it/gen;build.number=17;targets=linux,darwin/c/x.bin", "x",
@@ -191,6 +233,7 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 		}
 		res := r.do("admin", "PATCH", virt+"?path=acme", strings.NewReader(`{"team":"x"}`), "Content-Type", "application/merge-patch+json")
 		problemOf(t, res, 422, "not_applicable")
+		problemOf(t, r.get("admin", virt+"/reach?path=acme"), 422, "not_applicable")
 	})
 
 	t.Run("R-STOR-021 property sets: create, assign, refuse a delete while assigned, delete", func(t *testing.T) {
@@ -230,6 +273,24 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 			}
 		}
 		ownSets("GET", r.get("reader", "/api/v1/projects/it/repositories/gen/property-sets"))
+		// Whoever manages the repository sees every set to choose from, one no repository has as well, and no set's repositories.
+		if res := r.postJSON("admin", sets, map[string]any{"name": "spare", "properties": []map[string]any{}}); res.status != 201 {
+			t.Fatalf("%d %s", res.status, res.body)
+		}
+		var offered struct{ Items []map[string]any }
+		res = r.get("keeper", "/api/v1/projects/it/repositories/gen/property-sets/available")
+		if err := json.Unmarshal(res.body, &offered); err != nil || res.status != 200 || len(offered.Items) != 2 ||
+			offered.Items[0]["name"] != "build" || offered.Items[1]["name"] != "spare" {
+			t.Fatalf("what a manager chooses from: %d %s", res.status, res.body)
+		}
+		if got := slices.Sorted(maps.Keys(offered.Items[0])); !slices.Equal(got, []string{"description", "name", "properties"}) {
+			t.Errorf("an offered set answers the members %v", got)
+		}
+		problemOf(t, r.get("keeper", sets), 403, "forbidden")
+		problemOf(t, r.get("writer", "/api/v1/projects/it/repositories/gen/property-sets/available"), 403, "forbidden")
+		if res := r.get("admin", "/api/v1/projects/it/repositories/npm-virtual/property-sets/available"); res.status != 200 || string(res.body) != "{\"items\":[]}\n" {
+			t.Errorf("a virtual repository: %d %q", res.status, res.body)
+		}
 		m := problemOf(t, r.do("admin", "DELETE", sets+"/build", nil), 409, "property_set_in_use")
 		if !reflect.DeepEqual(m["repositories"], []any{"it/gen", "it/npm-local"}) {
 			t.Errorf("the problem names %v", m["repositories"])

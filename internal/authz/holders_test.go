@@ -151,8 +151,51 @@ func TestR_AUTHZ_024_ThePublishVerdict(t *testing.T) {
 		{"reservation without owners", deploy, EffectiveOwnership{Checked: true, Reservation: &EffectiveReservation{}}, nil, PublishNotOwner},
 		{"free", deploy, EffectiveOwnership{Checked: true, State: StateReleased}, nil, PublishFree},
 	} {
-		if got := publishVerdict(c.h, c.own, c.inGroups); got != c.want {
-			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		if got, ids := publishVerdict(c.h, c.own, c.inGroups, nil); got != c.want || ids != nil {
+			t.Errorf("%s: %s %v, want %s", c.name, got, ids, c.want)
+		}
+	}
+}
+
+// TestR_AUTHZ_024_AMappingOwnsThroughItsCIProjects: a CI mapping with deploy is an owner through the CI projects among the deciding owners
+// that its issuer and its condition admit, and the verdict names them (Q-AUTHZ-17000). Unit tier, milliseconds.
+func TestR_AUTHZ_024_AMappingOwnsThroughItsCIProjects(t *testing.T) {
+	mapping := Holder{PrincipalID: idAlice, Actions: SetOf(Read, Deploy)}
+	project := func(issuer, id string) Owner {
+		return Owner{Owner: "ci:" + issuer + ":repo:" + id, ciIssuerID: issuer, ciRepositoryID: id}
+	}
+	named := func(owners ...Owner) EffectiveOwnership {
+		return EffectiveOwnership{Checked: true, State: StateClaimed, Versions: true, Owners: owners}
+	}
+	from := func(cond string) *jobOrigin {
+		match, err := claims.ParseCondition([]byte(cond))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &jobOrigin{issuerID: "lab", project: claims.ClaimRef{"project_id"}, match: match}
+	}
+	group := from(`{"claim": "namespace_id", "equals": "7"}`)
+	for _, c := range []struct {
+		name   string
+		h      Holder
+		own    EffectiveOwnership
+		origin *jobOrigin
+		want   string
+		ids    []string
+	}{
+		{"a condition on the group", mapping, named(project("lab", "101")), group, PublishOwner, []string{"ci:lab:repo:101"}},
+		{"pinned to the owner", mapping, named(project("lab", "101")), from(`{"claim": "project_id", "equals": "101"}`), PublishOwner, []string{"ci:lab:repo:101"}},
+		{"pinned to another project", mapping, named(project("lab", "101")), from(`{"claim": "project_id", "equals": "202"}`), PublishNotOwner, nil},
+		{"two owning projects, one admitted", mapping, named(project("lab", "101"), project("lab", "202")), from(`{"claim": "project_id", "in": ["202", "303"]}`), PublishOwner, []string{"ci:lab:repo:202"}},
+		{"another issuer's project", mapping, named(project("hub", "101")), group, PublishNotOwner, nil},
+		{"the mapping is an owner itself", mapping, named(Owner{principalID: idAlice}, project("lab", "101")), group, PublishOwner, nil},
+		{"a holder that is no mapping", mapping, named(project("lab", "101")), nil, PublishNotOwner, nil},
+		{"the right is missing", Holder{Actions: SetOf(Read)}, named(project("lab", "101")), group, PublishNone, nil},
+		{"a reservation for the project", mapping, EffectiveOwnership{Checked: true, State: StateUnclaimed, Reservation: &EffectiveReservation{Owners: []Owner{project("lab", "101")}}}, group, PublishOwner, []string{"ci:lab:repo:101"}},
+		{"versions without a claim under it", mapping, EffectiveOwnership{Checked: true, State: StateUnclaimed, Versions: true, Reservation: &EffectiveReservation{Owners: []Owner{project("lab", "101")}}}, group, PublishNotOwner, nil},
+	} {
+		if got, ids := publishVerdict(c.h, c.own, nil, c.origin); got != c.want || !slices.Equal(ids, c.ids) {
+			t.Errorf("%s: %s %v, want %s %v", c.name, got, ids, c.want, c.ids)
 		}
 	}
 }

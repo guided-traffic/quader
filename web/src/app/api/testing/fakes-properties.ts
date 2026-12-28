@@ -1,6 +1,6 @@
 import { Injectable, Provider } from '@angular/core';
 import { ApiError } from '../problem';
-import { ItemProperties, LoadedPropertySet, PropertiesApi, PropertiesPatch, PropertySet, PropertySetInput, RepositoryPropertySet } from '../properties-api';
+import { ItemProperties, ItemPropertiesReach, LoadedPropertySet, PropertiesApi, PropertiesPatch, PropertySet, PropertySetInput, RepositoryPropertySet } from '../properties-api';
 
 /** The namespaces the fake reserves, as an installation with the six formats does (Q-STOR-620). */
 export const FAKE_RESERVED = ['ansible.', 'clamav.', 'deb.', 'npm.', 'nuget.', 'oci.', 'quader.', 'terraform.'];
@@ -38,6 +38,10 @@ export class FakePropertiesApi extends PropertiesApi {
   readonly missing = new Set<string>();
   /** The installation's sets; a repository has those whose `repositories` name it. */
   sets_: PropertySet[] = [propertySet()];
+  /** How many items lie below a folder, by `<repository>\n<path>`; none for a folder not named. */
+  readonly below = new Map<string, number>();
+  /** The most items one recursive change writes. */
+  limit = 100_000;
   failure: ApiError | null = null;
   readonly calls: { op: string; repository?: string; path?: string; body?: unknown; recursive?: boolean }[] = [];
 
@@ -71,6 +75,13 @@ export class FakePropertiesApi extends PropertiesApi {
     this.items.set(key, now);
   }
 
+  async reach(repository: string, path: string): Promise<ItemPropertiesReach> {
+    this.calls.push({ op: 'reach', repository, path });
+    this.fail();
+    const items = 1 + (this.below.get(`${repository}\n${path}`) ?? 0);
+    return { path, items: Math.min(items, this.limit), limit: this.limit, tooMany: items > this.limit };
+  }
+
   /** A repository's own answer: name, description and definitions, as the server gives it. */
   private ofRepository(repository: string): readonly RepositoryPropertySet[] {
     return this.sets_.filter((s) => s.repositories.includes(repository)).map(({ name, description, properties }) => ({ name, description, properties }));
@@ -80,6 +91,12 @@ export class FakePropertiesApi extends PropertiesApi {
     this.calls.push({ op: 'repositorySets', repository });
     this.fail();
     return this.ofRepository(repository);
+  }
+
+  async availableSets(repository: string): Promise<readonly RepositoryPropertySet[]> {
+    this.calls.push({ op: 'availableSets', repository });
+    this.fail();
+    return this.sets_.map(({ name, description, properties }) => ({ name, description, properties }));
   }
 
   async setRepositorySets(repository: string, names: readonly string[]): Promise<readonly RepositoryPropertySet[]> {

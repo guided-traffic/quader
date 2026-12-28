@@ -120,8 +120,8 @@ A project has one level; a repository one for its **artifacts** and one for its 
 **Who:** administrators (`security-settings:write`)
 
 1. **Admin area › Settings › General**, section **Visibility**.
-2. Under **Restricted visibility levels**, tick **Public**: only administrators can then choose it.
-3. **Save changes**. **Public now** lists what stays public until lowered.
+2. Under **Restricted visibility levels**, tick **Public**: only administrators then choose it.
+3. **Save changes**. **Public now** lists what stays public; the lists' filter **Visibility** finds all.
 
 **Default project visibility** cannot be a restricted level.
 

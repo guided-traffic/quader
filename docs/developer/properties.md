@@ -31,11 +31,13 @@ format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, 
 - **The decisions** ([files/properties.go](../../internal/files/properties.go)): a read decides `read` like the item's description; a
   write decides `annotate` on the path, then on every item of a recursive change inside the store's transaction (`Check`). A virtual
   repository's read takes `servingItem`, as its download does (its own generated item, else `servingMember`: the routing's members, local
-  first, then the remotes' caches, each read decided through it, no upstream); its write is `422 not_applicable`.
+  first, then the remotes' caches, each read decided through it, no upstream); its write is `422 not_applicable`. `PropertiesReach` counts
+  a recursive change beforehand and shares the change's decision (`mayAnnotate`, `annotateEach`), so the two never disagree.
 - **The rows** ([items/properties.go](../../internal/items/properties.go)): `ChangeProperties` counts the subtree before it opens the
   transaction (`CountSubtree`), reads it again inside, skips generated files, removes the named keys and adds the set values in two
   statements for all items, refuses an item past the values bound, and moves `updated_at`. No package's `rev_seq` and no document
-  change. `deployProperties` is the commit's step.
+  change. `PropertiesReach` counts with `CountSubtreeUpTo`, which stops one past the bound, and reads the rows only below it.
+  `deployProperties` is the commit's step.
 - **Audit**: `artifact.properties_changed` once per request; `artifact.deployed` names a deploy's properties
   ([events_properties.go](../../internal/audit/events_properties.go)).
 - **The sets** ([properties/sets/sets.go](../../internal/properties/sets/sets.go)): create, replace (`If-Match`), delete (`409` while
@@ -54,14 +56,14 @@ format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, 
 | [files/properties.go](../../internal/files/properties.go) | the read, the write, the virtual read |
 | [items/properties.go](../../internal/items/properties.go) | the rows, the bounds, the event |
 | [formathost/properties.go](../../internal/formathost/properties.go) | the header on every format's upload, merged with `Request.Matrix` |
-| [v1/properties_api.go](../../internal/api/v1/properties_api.go) | the ten operations of the tag `properties`; a repository's own list answers `RepositoryPropertySet`, without the set's repositories (Q-STOR-873) |
+| [v1/properties_api.go](../../internal/api/v1/properties_api.go) | the operations of the tag `properties`; a repository's own list and the list of what it can choose answer `RepositoryPropertySet`, without the set's repositories (Q-STOR-873, Q-STOR-51500) |
 | [queries/properties.sql](../../internal/meta/postgres/queries/properties.sql) | every statement |
 
 ## The screens
 
 | File | Responsibility |
 |---|---|
-| [properties-api.ts](../../web/src/app/api/properties-api.ts) | the ten operations for the screens; `mergePatch` of [client.ts](../../web/src/app/api/client.ts) sends a patch without `ETag` |
+| [properties-api.ts](../../web/src/app/api/properties-api.ts) | the operations for the screens; `mergePatch` of [client.ts](../../web/src/app/api/client.ts) sends a patch without `ETag` |
 | [item-properties.ts](../../web/src/app/features/properties/item-properties.ts) | the block **Properties**: read when shown and while seen (`live()`), own keys and **Set by Quader**, `annotate` checked through the session, the read through a virtual holder on `404` |
 | [properties-dialog.ts](../../web/src/app/features/properties/properties-dialog.ts), [property-rules.ts](../../web/src/app/features/properties/property-rules.ts) | the editor and its rules: rows, the sets' forms and defaults, the merge patch of what changed. `keyProblem` and `reservedPrefixOf` repeat the server's `CheckKey` and `Reserved.Owner`: change both |
 | [version-properties-act.ts](../../web/src/app/features/properties/version-properties-act.ts) | the block in a version's tab Details, provided at `VERSION_PROPERTIES` of [acts.ts](../../web/src/app/views/acts.ts) by `providePackageActs`; the version's lead file is `PackageFile.lead`, its keys of one file (`fileKeys`, a format's `Descriptor.FileProperties`) left out (Q-UI-2065) |
@@ -77,8 +79,8 @@ npm tarball ([properties.ts](../../web/e2e/renders/properties.ts)).
 | Tier | What | Data | Time |
 |---|---|---|---|
 | unit `internal/properties` | key and value rules with their look-alikes, reserved namespaces, merge patch, `keys`, header (with the fuzz seeds), matrix | strings | < 1 s |
-| integration `test/integration/files` `TestR_STOR_020_ItemProperties` | the API, `recursive` against bounds of 3 items and 5 values, reserved keys, deploy by header and matrix, `annotate` refused, a virtual repository's read and `422`, the property sets and what a repository's own list leaves out; on its stack the deploy by checksum ([files.md](files.md)) | three files of a few bytes | about 1 s |
-| web unit `features/properties`, `features/property-sets` | the rules and the merge patch, the block (own and reserved keys, no read while closed, no edit without `annotate`, the read through a virtual repository), the editor (a set's key with its default, a reserved key refused, the server's refusal, a folder's `recursive`), the sets' list, a set's page and a repository's section | fixtures | about 2 s |
+| integration `test/integration/files` `TestR_STOR_020_ItemProperties` | the API, `recursive` against bounds of 3 items and 5 values, reserved keys, deploy by header and matrix, `annotate` refused, a virtual repository's read and `422`, the count of a recursive change with its bound and its refusals, the property sets, what a repository's own list leaves out and what a manager can choose from; on its stack the deploy by checksum ([files.md](files.md)) | three files of a few bytes | about 1 s |
+| web unit `features/properties`, `features/property-sets` | the rules and the merge patch, the block (own and reserved keys, no read while closed, no edit without `annotate`, the read through a virtual repository), the editor (a set's key with its default, a reserved key refused, the server's refusal, a folder's `recursive` with its count), the sets' list, a set's page and a repository's section | fixtures | about 2 s |
 | dialog states `properties.states.spec.ts` | the editor of a file, of a folder, a reserved key and the server's refusal, at 390 and 1440 px | fixtures | about 7 s per language |
 | renders | `properties-file`, `-folder`, `-version`, `-virtual`, `admin-property-sets`, `admin-property-set-editor`, `repository-settings-property-sets` | the seed's two sets and three items | seven screens of the layout legs |
 

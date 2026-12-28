@@ -48,6 +48,7 @@ export function holder(principal: string, over: Partial<EffectivePrincipal> = {}
     actions: ['annotate', 'deploy', 'read'],
     sources: [{ kind: 'role', project: 'web', role: 'developer' }],
     publish: 'free',
+    ownerIdentities: [],
     covers: null,
     conditional: false,
     ...over,

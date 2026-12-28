@@ -55,6 +55,23 @@ describe('the editor of properties in a browser (R-STOR-020, R-STOR-021, R-UI-04
     );
   });
 
+  it('a folder with more below it than one change reaches', async () => {
+    const folder = { ...file, path: 'releases', folder: true };
+    await expectState('properties-dialog-folder-too-many', async () => {
+      const { panel } = await openDialog(PropertiesDialog, {
+        width: '44rem',
+        maxWidth: '95vw',
+        data: folder,
+        setup: (get) => {
+          sets(get);
+          (get(PropertiesApi) as FakePropertiesApi).below.set(`${folder.repository}\n${folder.path}`, 250_000);
+        },
+      });
+      panel.querySelector<HTMLInputElement>('.props-recursive input[type="checkbox"]')!.click();
+      await quiet();
+    });
+  });
+
   it('a key below a reserved namespace, refused under its field', async () => {
     await expectState('properties-dialog-reserved', async () => {
       const { panel } = await openDialog(PropertiesDialog, { width: '44rem', maxWidth: '95vw', data: { ...file, own: [] }, setup: sets });

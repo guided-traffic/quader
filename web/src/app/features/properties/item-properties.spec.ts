@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { ApiError } from '../../api/problem';
 import { PropertiesApi } from '../../api/properties-api';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
@@ -138,7 +139,6 @@ describe('The properties of a file, a folder and a version (R-STOR-020)', () => 
     key.value = 'review';
     key.dispatchEvent(new Event('input'));
     await settle(fixture);
-    const { ApiError } = await import('../../api/problem');
     fake(get).failure = new ApiError(422, { code: 'property_values_exceeded', detail: 'The item holds more than 1,000 values.' }, 'req-1');
     button(d, 'Save properties').click();
     await settle(fixture);
@@ -183,5 +183,62 @@ describe('The properties of a file, a folder and a version (R-STOR-020)', () => 
     button(d, 'Save properties').click();
     await settle(fixture);
     expect(fake(get).calls.find((c) => c.op === 'change')).toMatchObject({ path: 'fonts', body: { release: ['2026.12'] }, recursive: true });
+  });
+
+  it('R-STOR-020 says how many files and folders the change reaches once the box is ticked, and saves none past the bound', async () => {
+    const { root, fixture, get } = await render({ inputs: { path: 'fonts', folder: true } });
+    const api = fake(get);
+    const below = `${api.calls.find((c) => c.op === 'read')!.repository}\nfonts`;
+    button(root, /Edit properties/).click();
+    await settle(fixture);
+    const d = dialog();
+    button(d, /Add property/).click();
+    await settle(fixture);
+    for (const [selector, v] of [['.props-key-input', 'release'], ['.props-value-input', '2026.12']] as const) {
+      const input = d.querySelector<HTMLInputElement>(selector)!;
+      input.value = v;
+      input.dispatchEvent(new Event('input'));
+    }
+    const box = d.querySelector<HTMLInputElement>('.props-recursive input[type="checkbox"]')!;
+    const toggle = async () => {
+      box.click();
+      await settle(fixture);
+      return d.querySelector('[data-testid="props-reach"]');
+    };
+    expect(d.querySelector('[data-testid="props-reach"]')).toBeNull();
+    expect(text((await toggle())!)).toBe('Nothing is below this folder.');
+    expect(await toggle()).toBeNull();
+    api.below.set(below, 1);
+    expect(text((await toggle())!)).toBe('Changes this folder and 1 file or folder below it.');
+    await toggle();
+    api.below.set(below, 1240);
+    expect(text((await toggle())!)).toBe('Changes this folder and 1,240 files and folders below it.');
+    expect(button(d, 'Save properties').disabled).toBe(false);
+    await toggle();
+    api.below.set(below, 100_000);
+    expect(text((await toggle())!)).toContain('Too many files and folders for one change: the most is 100,000.');
+    expect(button(d, 'Save properties').disabled).toBe(true);
+    // The folder alone can still be changed.
+    await toggle();
+    expect(button(d, 'Save properties').disabled).toBe(false);
+  });
+
+  it('R-STOR-020 a count that cannot be read is shown with its cause and does not hold the change back', async () => {
+    const { root, fixture, get } = await render({ inputs: { path: 'fonts', folder: true } });
+    button(root, /Edit properties/).click();
+    await settle(fixture);
+    const d = dialog();
+    button(d, /Add property/).click();
+    await settle(fixture);
+    for (const [selector, v] of [['.props-key-input', 'release'], ['.props-value-input', '2026.12']] as const) {
+      const input = d.querySelector<HTMLInputElement>(selector)!;
+      input.value = v;
+      input.dispatchEvent(new Event('input'));
+    }
+    fake(get).failure = new ApiError(503, { code: 'service_unavailable' }, 'req-1');
+    d.querySelector<HTMLInputElement>('.props-recursive input[type="checkbox"]')!.click();
+    await settle(fixture);
+    expect(d.querySelector('[data-testid="props-reach"] quader-error-notice')).not.toBeNull();
+    expect(button(d, 'Save properties').disabled).toBe(false);
   });
 });

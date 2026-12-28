@@ -6222,6 +6222,38 @@ export interface paths {
         patch: operations["patchItemProperties"];
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/properties/reach": {
+        parameters: {
+            query: {
+                /** @description The item's path; the repository root has no properties (`400 invalid_path`). */
+                path: string;
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Count what a recursive change of properties writes
+         * @description How many items a change with `recursive=true` at `path` writes now (R-STOR-020, Q-STOR-51501): the item itself and every item
+         *     below it, without the files Quader generates. The count stops at the bound of one change,
+         *     `storage.properties.max_recursive_items`: past it `tooMany` is `true`, `items` is the bound, and the change would answer
+         *     `422 property_subtree_too_large`. It is refused as the change is: `403` without `annotate` on the path or on an item below it,
+         *     `422 not_applicable` for a virtual repository, `409 generated_item` for a file Quader generates. The declaration below decides
+         *     `read`, as for the change.
+         */
+        get: operations["getItemPropertiesReach"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets": {
         parameters: {
             query?: never;
@@ -6248,6 +6280,32 @@ export interface paths {
          *     the repository's sets as `GET` does.
          */
         put: operations["setRepositoryPropertySets"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets/available": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the property sets a repository can choose
+         * @description Every property set of the installation, by name, for whoever chooses a repository's sets (R-STOR-021, Q-STOR-51500): the name,
+         *     the description and the definitions. The repositories a set is assigned to are on `/api/v1/property-sets` alone. A virtual
+         *     repository takes no set, so its list is empty. Needs `manage` on the repository.
+         */
+        get: operations["listAvailableRepositoryPropertySets"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -19904,8 +19962,10 @@ export interface components {
             /** @description The actions the sources give together. */
             actions: ("annotate" | "delete" | "deploy" | "manage" | "overwrite" | "read")[];
             sources: components["schemas"]["EffectiveSource"][];
-            /** @description For a local repository, what a publish of the next version of the name (for a namespace: of a new name of it) meets: `bypass` (a system role with `content:bypass`), `manage` (`deploy` and `manage`), `owner` (`deploy`, and an owner of the name or of the reservation that decides it, directly or through an owning group), `free` (`deploy` on a name nobody owns or reserves, or where ownership is not checked), `not-owner` (`deploy`, but the name has other owners, lies under another's reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual repository. */
+            /** @description For a local repository, what a publish of the next version of the name (for a namespace: of a new name of it) meets: `bypass` (a system role with `content:bypass`), `manage` (`deploy` and `manage`), `owner` (`deploy`, and an owner of the name or of the reservation that decides it, directly, through an owning group or, for a CI mapping, through the CI projects of `ownerIdentities`), `free` (`deploy` on a name nobody owns or reserves, or where ownership is not checked), `not-owner` (`deploy`, but the name has other owners, lies under another's reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual repository. */
             publish: ("bypass" | "manage" | "owner" | "free" | "not-owner" | "none") | null;
+            /** @description For a CI mapping whose `publish` is `owner` only through CI projects: those projects among the owners that decide the name, as `ci:<issuer>:repo:<repository id>`. Only their jobs publish; every other job of the mapping is refused. Empty for every other principal, and for a mapping that is an owner itself. */
+            ownerIdentities: string[];
             /** @description For a namespace: `all` when every action reaches every name of it, `some` when some reach only some names (a pattern that narrows inside it, or one Quader cannot prove to cover it); `null` for a coordinate. */
             covers: ("all" | "some") | null;
             /** @description Some actions come from a CI inline grant that renders from a job's claims; only the jobs whose claims render to the coordinate hold them. */
@@ -21355,6 +21415,23 @@ export interface components {
             /** @description Through a virtual repository, the member that holds the item (as `Quader-Resolved-From` names it); absent otherwise. */
             resolvedFrom?: string;
         };
+        /** @description How many items a recursive change of properties writes (R-STOR-020). */
+        ItemPropertiesReach: {
+            /** @description The path asked. */
+            path: string;
+            /**
+             * Format: int64
+             * @description The item itself and every item below it that the change writes; `limit` when `tooMany` is `true`.
+             */
+            items: number;
+            /**
+             * Format: int64
+             * @description The most items one change writes, `storage.properties.max_recursive_items`.
+             */
+            limit: number;
+            /** @description More items than `limit` are at the path and below it; a recursive change there is refused. */
+            tooMany: boolean;
+        };
         /**
          * @description A JSON merge patch of an item's properties (RFC 7396): a string sets the key to that one value, an array of strings to those
          *     values (an empty one removes the key), `null` removes the key. A key is 1 to 255 characters without control characters and
@@ -21490,7 +21567,7 @@ export interface components {
         PropertySetList: {
             items: components["schemas"]["PropertySet"][];
         };
-        /** @description A property set as a repository it is assigned to shows it (R-STOR-021), without the set's other repositories. */
+        /** @description A property set as a repository shows it, its own or one it can choose (R-STOR-021), without the repositories it is assigned to. */
         RepositoryPropertySet: {
             name: string;
             description: string;
@@ -40916,6 +40993,7 @@ export interface operations {
                      *             }
                      *           ],
                      *           "publish": "manage",
+                     *           "ownerIdentities": [],
                      *           "covers": null,
                      *           "conditional": false
                      *         },
@@ -40945,6 +41023,7 @@ export interface operations {
                      *             }
                      *           ],
                      *           "publish": "owner",
+                     *           "ownerIdentities": [],
                      *           "covers": null,
                      *           "conditional": false
                      *         },
@@ -40967,6 +41046,7 @@ export interface operations {
                      *             }
                      *           ],
                      *           "publish": "not-owner",
+                     *           "ownerIdentities": [],
                      *           "covers": null,
                      *           "conditional": false
                      *         }
@@ -41255,6 +41335,11 @@ export interface operations {
                 sort?: "key" | "-key";
                 /** @description `true` keeps the projects the caller is a member of (R-API-047, R-API-057). */
                 membership?: boolean;
+                /**
+                 * @description Keeps the projects whose level is one of these (R-API-057); repeat the parameter, or separate values with commas. The
+                 *     built-in project `upstream` has no level of its own and is left out (Q-API-52000).
+                 */
+                visibility?: components["schemas"]["VisibilityLevel"][];
                 /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
@@ -45847,6 +45932,50 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    getItemPropertiesReach: {
+        parameters: {
+            query: {
+                /** @description The item's path; the repository root has no properties (`400 invalid_path`). */
+                path: string;
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "path": "tools/widget",
+                     *       "items": 214,
+                     *       "limit": 100000,
+                     *       "tooMany": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ItemPropertiesReach"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     listRepositoryPropertySets: {
         parameters: {
             query?: never;
@@ -45918,6 +46047,36 @@ export interface operations {
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listAvailableRepositoryPropertySets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryPropertySetList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

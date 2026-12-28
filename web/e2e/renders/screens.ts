@@ -624,7 +624,7 @@ const projectFilter = async (drawer: Locator): Promise<void> => {
 
 /**
  * The start page as it opens, with the column Size (R-UI-041), then with **Show Owners** ticked (Q-UI-1041), which the browser keeps for
- * the viewer; seen by the administrator and the auditor, who are members of no project.
+ * the viewer, then with the projects of one level (Q-UI-51530); seen by the administrator and the auditor, who are members of no project.
  */
 async function* projectDetails(page: Page): AsyncGenerator<string> {
   // By place, not by words: the German pass walks it too. The head's last check box is the Owners', after Your projects.
@@ -643,6 +643,12 @@ async function* projectDetails(page: Page): AsyncGenerator<string> {
   await expect(heads).toHaveCount(8);
   yield 'details';
   await box.uncheck();
+  // The projects of one level, without the built-in one, which has none of its own (Q-UI-51530).
+  const level = page.locator('main [data-testid="projects-visibility"]');
+  await level.selectOption('public');
+  await expect(page.locator('main tbody tr')).toHaveCount(1);
+  yield 'public';
+  await level.selectOption('');
 }
 
 /** The repository list of the main project with two filters set: a format and a class. */
@@ -9045,7 +9051,7 @@ export const screens: readonly Screen[] = [
   { id: 'admin-settings-signatures', path: '/ui/admin/settings/signatures', kinds: admins, walk: signatureSettings, tables: 'quader-data-table', de: true, states: { 'anchors-expired': { widths: narrowAndWide }, 'anchor-expiry-tip': { widths: narrowAndWide, dark: [1440] } } },
   // >>> download-links
   // Settings › Property sets (storage.md R-STOR-021, Q-UI-1842): the list, a set's editor, and a repository's choice in its settings,
-  // every set for the administrator, the assigned ones for an Owner who may not read the others (Q-UI-1843, H-2830).
+  // every set for whoever may change the choice, an administrator and an Owner alike (Q-UI-1843, Q-STOR-51500).
   { id: 'admin-property-sets', path: '/ui/admin/settings/property-sets', kinds: admins, de: true },
   { id: 'admin-property-set-editor', path: `/ui/admin/settings/property-sets/${buildSet}`, kinds: admins, walk: setEditor, de: true },
   { id: 'repository-settings-property-sets', path: `${P}/repositories/assets/settings`, kinds: owners, walk: repositorySets, de: true },

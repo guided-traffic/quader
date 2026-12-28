@@ -18,7 +18,8 @@ Open **Details** of a file or a folder, or the tab **Details** of a package vers
 that describe one file alone stand on that file only: a Terraform provider zip's `terraform.os`, `terraform.arch` and `terraform.h1`, and
 the `terraform.subdirectory` of a module a remote fetched from GitHub.
 The keys Quader and the format write stand under **Set by Quader**. **Edit properties** opens the editor: change a value, add a key, or take
-a key of the repository's property sets with one click; a folder's change can reach everything below it. Through a virtual repository you
+a key of the repository's property sets with one click. **Also apply to everything below** in a folder's editor says how many files and
+folders the change reaches before you save. Through a virtual repository you
 see the member's properties, named, and change them in that member. The files of the system repositories `clamav`, `scanner-grype` and `scanner-trivy`,
 which Quader writes for its own work, show none.
 
@@ -29,6 +30,7 @@ which Quader writes for its own work, show none.
 | Read | `GET …/repositories/<repository>/properties?path=<path>`; `keys=a&keys=b` for some of them |
 | Set, replace, remove | `PATCH …/properties?path=<path>` with a merge patch: `{"qa.status": "passed", "targets": ["linux", "darwin"], "old": null}` |
 | A whole folder | add `recursive=true`: the folder and everything below it, in one step |
+| Count it first | `GET …/properties/reach?path=<path>`: `items` that the change writes, `tooMany` when they are more than one change may |
 | At upload | the header `Quader-Properties: ci.run="8812", targets=("linux" "darwin")` on any upload, or `/files/<project>/<repository>;build.number=17/<path>`; for Maven also in the deploy URL, `/api/maven/<project>/<repository>;build.number=17` |
 
 ## Find files by a property
@@ -60,7 +62,7 @@ The value must match whole; you see only files you may list, never those in the 
 
 An administrator defines property sets in **Settings › Property sets** or through `/api/v1/property-sets`: the keys a team uses, each
 free, one of a list, or several of a list, with a default. A repository's manager chooses its sets in the repository's settings, section
-**Property sets** (`PUT …/repositories/<repository>/property-sets`); a project's Owner sees there only the sets the repository has. A set
+**Property sets** (`PUT …/repositories/<repository>/property-sets`, the choice from `GET …/property-sets/available`). A set
 checks nothing on its own: the editor offers its keys, in its form, with the default in the field.
 
 The API is in the reference ([properties](../reference/api.md#properties)), the codes in [Error codes](../reference/error-codes.md).

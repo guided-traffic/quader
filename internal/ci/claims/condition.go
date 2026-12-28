@@ -760,6 +760,44 @@ func (n Node) PinnedValues(ref ClaimRef) []string {
 	return nil
 }
 
+// MayAdmit reports whether the condition can match a job whose referenced claim has the value, whatever the job's other claims are: false
+// only where the leaves on that claim exclude it. A leaf on another claim of the same thing, a project's path beside its ID, excludes
+// nothing.
+func (n Node) MayAdmit(ref ClaimRef, value string) bool {
+	may, _ := n.outcomes(ref, value)
+	return may
+}
+
+// outcomes are the results the node can have for a job whose referenced claim has the value and whose other claims are not known.
+func (n Node) outcomes(ref ClaimRef, value string) (matches, fails bool) {
+	switch {
+	case n.EveryJob:
+		return true, false
+	case n.IsLeaf():
+		if !n.reads(ref) {
+			return true, true
+		}
+		ok := n.test([]string{value}, true)
+		return ok, !ok
+	case n.Not != nil:
+		m, f := n.Not.outcomes(ref, value)
+		return f, m
+	case len(n.All) > 0:
+		matches = true
+		for _, ch := range n.All {
+			m, f := ch.outcomes(ref, value)
+			matches, fails = matches && m, fails || f
+		}
+		return matches, fails
+	}
+	fails = true // an any, or a node that tests nothing and matches nothing
+	for _, ch := range n.Any {
+		m, f := ch.outcomes(ref, value)
+		matches, fails = matches || m, fails && f
+	}
+	return matches, fails
+}
+
 // RequiresTrue reports whether the top-level `all` (or the root leaf) contains `{"claim": <ref>, "equals": true}`:
 // the protected-ref rule of R-CI-011 on the issuer's protection claim.
 func (n Node) RequiresTrue(ref ClaimRef) bool {

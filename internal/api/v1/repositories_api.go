@@ -967,19 +967,29 @@ func (s *Server) configScope(ctx context.Context) (*configScope, error) {
 	return c, nil
 }
 
+// levelFilter reads the filter visibility of a list, one or more levels (R-API-057).
+func levelFilter(lq ListQuery) ([]string, error) {
+	levels := splitValues(lq.Filter["visibility"])
+	for _, l := range levels {
+		if _, ok := authz.ParseLevel(l); !ok {
+			return nil, refusedParam(errs.NotOneOf("visibility", "private", "internal", "public"))
+		}
+	}
+	return levels, nil
+}
+
 // repositoryFilter reads the filters of the list.
 func repositoryFilter(lq ListQuery) (repository.ListFilter, string, error) {
 	f := repository.ListFilter{
 		Classes: splitValues(lq.Filter["class"]), Formats: splitValues(lq.Filter["format"]),
-		Query: lq.First("q"), State: lq.First("state"), Visibility: splitValues(lq.Filter["visibility"]),
+		Query: lq.First("q"), State: lq.First("state"),
+	}
+	var err error
+	if f.Visibility, err = levelFilter(lq); err != nil {
+		return f, "", err
 	}
 	if p := lq.First("project"); p != "" {
 		f.Projects = []string{p}
-	}
-	for _, l := range f.Visibility {
-		if _, ok := authz.ParseLevel(l); !ok {
-			return f, "", refusedParam(errs.NotOneOf("visibility", "private", "internal", "public"))
-		}
 	}
 	for _, c := range f.Classes {
 		if c != "local" && c != "remote" && c != "virtual" {

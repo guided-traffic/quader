@@ -107,6 +107,7 @@ function holder(principal: string, over: Partial<Schema<'EffectivePrincipal'>>):
     actions: ['annotate', 'deploy', 'read'],
     sources: [{ kind: 'role', project: mainProject, role: 'developer' }],
     publish: 'not-owner',
+    ownerIdentities: [],
     covers: null,
     conditional: false,
     ...over,
@@ -116,7 +117,7 @@ function holder(principal: string, over: Partial<Schema<'EffectivePrincipal'>>):
 /**
  * Twelve principals who may publish in a larger installation, answered in the browser (nothing is written on the server): owners, a
  * holder of manage, an administrator, people and groups with long names through roles and policies, a CI mapping whose grant renders
- * from a job's claims; ten rows and then Show all.
+ * from a job's claims and whose jobs of one CI project publish, since that project owns the name; ten rows and then Show all.
  */
 const twelve: Schema<'EffectivePermissions'> = {
   repository: `${mainProject}/${namesReserved.repo}`,
@@ -131,7 +132,10 @@ const twelve: Schema<'EffectivePermissions'> = {
     checked: true,
     state: 'claimed',
     versions: true,
-    owners: [{ owner: 'user:priya', display: 'priya', id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e0010', displayName: 'Priya Raman', avatarUrl: null, reason: 'first-publish', addedAt: '2026-11-02T09:00:00Z', addedBy: null }],
+    owners: [
+      { owner: 'user:priya', display: 'priya', id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e0010', displayName: 'Priya Raman', avatarUrl: null, reason: 'first-publish', addedAt: '2026-11-02T09:00:00Z', addedBy: null },
+      { owner: 'ci:gitlab-internal:repo:4712', display: 'web-platform/customer-portal-frontend', id: null, displayName: null, avatarUrl: null, reason: 'added', addedAt: '2026-11-09T09:00:00Z', addedBy: 'user:priya' },
+    ],
     reservation: null,
   },
   principals: [
@@ -153,6 +157,8 @@ const twelve: Schema<'EffectivePermissions'> = {
     holder(`ci:gitlab-internal/${mainProject}/web-frontend-release-tags`, {
       sources: [{ kind: 'ci-inline', ordinal: 0, template: ['web-frontend/npm-*', '@acme/{{ project_path_slug }}-*'] }],
       conditional: true,
+      publish: 'owner',
+      ownerIdentities: ['ci:gitlab-internal:repo:4712'],
     }),
     holder('ci:github-acme/portal-cli-release', { sources: [{ kind: 'ci-inline', ordinal: 1 }] }),
   ],

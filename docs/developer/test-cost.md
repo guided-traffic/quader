@@ -8658,3 +8658,22 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `web/` | one code more in the case of the reasons in `server-texts.spec.ts` | none measurable | none | none |
 
 No client, no integration case and no end-to-end case. With 25 formats nothing grows: the charge of a connection test is one for every format.
+
+## 449. What the reach of a folder's change, the choice of sets and the filter by level add (GAP-66, 2026-12-28)
+
+A recursive change of properties is counted before it is saved, a repository's manager sees every property set, the projects are filtered
+by their level, and the effective read names the CI project that owns a name (storage.md Q-STOR-51500 and Q-STOR-51501, api-and-ui.md
+Q-API-52000, Q-UI-51530 and Q-UI-51531, authorization.md Q-AUTHZ-17000). Measured on the development machine (`darwin/arm64`) with other
+work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_API_057_TheProjectsAreFilteredByTheirLevel` | 0.12 s | five projects, in memory | none measurable |
+| Unit, `internal/authz`, `internal/ci/claims` | `TestR_AUTHZ_024_AMappingOwnsThroughItsCIProjects`, `TestR_CI_010_MayAdmitJudgesTheOneClaimItKnows` | under 0.01 s each | conditions of one or two claims | none measurable |
+| Integration `files` | one subtest of `TestR_STOR_020_ItemProperties` (the count) and steps in its subtest of the property sets | 0.14 s and under 0.3 s | the test's own files of a few bytes, two more users | `integration`: under 0.5 s |
+| Integration `ci` | one subtest of `TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt` | 0.15 s | the test's own package | `integration`: under 0.2 s |
+| Unit, web | two cases each of `item-properties.spec.ts` and `projects-home.spec.ts`, one of `property-sets.spec.ts` | 0.3 s together | answers of a few rows | `web`: under 0.5 s |
+| States in a browser, web | one case of `properties.states.spec.ts`, in both languages | 1.8 s each | one folder | `ui-layout-fixtures`: about 4 s |
+| Renders, on the development machine only | the state `public` of `projects-details` | about 1 s a reader | the seed's projects | none |
+
+No client and no end-to-end case. With 25 formats nothing grows: properties, projects and owners are the same for every format.

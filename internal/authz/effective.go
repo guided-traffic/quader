@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/ci/profile"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -28,7 +29,8 @@ const (
 	PublishBypass = "bypass"
 	// PublishManage: deploy and manage on the coordinate.
 	PublishManage = "manage"
-	// PublishOwner: deploy, and an owner of the name, or of the reservation that decides a name without owners.
+	// PublishOwner: deploy, and an owner of the name, or of the reservation that decides a name without owners; a CI mapping also
+	// through the CI projects its jobs can come from.
 	PublishOwner = "owner"
 	// PublishFree: deploy on a name nobody owns or reserves, or where ownership is not checked.
 	PublishFree = "free"
@@ -83,6 +85,9 @@ type EffectivePrincipal struct {
 	Conditional bool
 	// Publish is the verdict for a local repository, "" for a remote or a virtual one.
 	Publish string
+	// OwnerIdentities are the CI projects a CI mapping is PublishOwner through (ci:<issuer>:repo:<id>): only their jobs publish. Nil for
+	// every other principal and for a mapping that is an owner itself.
+	OwnerIdentities []string
 }
 
 // Effective is the answer of the effective read.
@@ -141,12 +146,12 @@ func (o *Ownership) Effective(ctx context.Context, idx *Index, sub Subject, eq E
 		if out.Ownership, err = o.effectiveOwnership(ctx, qs, r, hq); err != nil {
 			return err
 		}
-		mappings, err := effectiveMappings(ctx, qs, r)
+		mappings, origins, err := effectiveMappings(ctx, qs, r)
 		if err != nil {
 			return err
 		}
 		hs, _ := o.e.HoldersOn(idx, hq, mappings)
-		out.Principals, err = effectivePrincipals(ctx, qs, r, hs, out.Ownership)
+		out.Principals, err = effectivePrincipals(ctx, qs, r, hs, out.Ownership, origins)
 		return err
 	})
 	return out, err
@@ -221,27 +226,42 @@ func reservationOwnersOf(ctx context.Context, qs *q.Queries, repoID int64, patte
 	return res.owners, nil
 }
 
-// effectiveMappings reads the inline grants of the CI mappings that may reach a repository of r's project. A stored specification
-// that does not parse grants nothing (fail closed).
-func effectiveMappings(ctx context.Context, qs *q.Queries, r *repoInfo) ([]CIMappingGrants, error) {
+// jobOrigin is where the jobs of a CI mapping can come from: its issuer, the claim that names a job's project there and the mapping's
+// condition.
+type jobOrigin struct {
+	issuerID string
+	project  claims.ClaimRef
+	match    claims.Node
+}
+
+// effectiveMappings reads the inline grants of the CI mappings that may reach a repository of r's project, and by principal ID where
+// their jobs can come from. A stored specification that does not parse grants nothing (fail closed), a condition that does not parse
+// admits no job.
+func effectiveMappings(ctx context.Context, qs *q.Queries, r *repoInfo) ([]CIMappingGrants, map[string]*jobOrigin, error) {
 	rows, err := qs.AuthzEffectiveCIMappings(ctx, r.projectID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := make([]CIMappingGrants, 0, len(rows))
+	origins := map[string]*jobOrigin{}
 	for _, row := range rows {
 		var spec claims.Spec
 		if json.Unmarshal(row.Grants, &spec) != nil || len(spec.Inline) == 0 {
 			continue
 		}
 		out = append(out, CIMappingGrants{PrincipalID: row.PrincipalID, ProjectID: row.ProjectID, ProjectKey: row.ProjectKey, Inline: spec.Inline})
+		if match, err := claims.ParseCondition(row.Match); err == nil {
+			roles := profile.Of(row.IssuerKind, row.IssuerRecipe, nil, row.RepositoryClaim, nil, nil).Roles
+			origins[row.PrincipalID] = &jobOrigin{issuerID: row.IssuerID, project: roles.RepositoryID, match: match}
+		}
 	}
-	return out, nil
+	return out, origins, nil
 }
 
 // effectivePrincipals turns the holders into the answer's rows: a principal that is not active (a disabled user, a disabled CI
-// mapping) holds no working credential and is left out, as is the local administrator; each row gets its publish verdict.
-func effectivePrincipals(ctx context.Context, qs *q.Queries, r *repoInfo, hs []Holder, own EffectiveOwnership) ([]EffectivePrincipal, error) {
+// mapping) holds no working credential and is left out, as is the local administrator; each row gets its publish verdict, a CI
+// mapping's with where its jobs come from (origins, by principal ID).
+func effectivePrincipals(ctx context.Context, qs *q.Queries, r *repoInfo, hs []Holder, own EffectiveOwnership, origins map[string]*jobOrigin) ([]EffectivePrincipal, error) {
 	ids := make([]string, len(hs))
 	for i, h := range hs {
 		ids[i] = h.PrincipalID
@@ -272,7 +292,7 @@ func effectivePrincipals(ctx context.Context, qs *q.Queries, r *repoInfo, hs []H
 			p.ID, p.DisplayName, p.AvatarSHA256 = row.ID, row.DisplayName, row.AvatarSha256
 		}
 		if r.Class == repository.Local {
-			p.Publish = publishVerdict(h, own, member[h.PrincipalID])
+			p.Publish, p.OwnerIdentities = publishVerdict(h, own, member[h.PrincipalID], origins[h.PrincipalID])
 		}
 		out = append(out, p)
 	}
@@ -338,33 +358,54 @@ func deciding(own EffectiveOwnership) []Owner {
 
 // publishVerdict applies R-AUTHZ-018 and the reservation to what the holder holds, in judge's order: content:bypass; no deploy;
 // manage; ownership not checked; a name with owners; a name without owners and versions that a reservation decides; a free name;
-// every other name without owners needs manage (rule 3, rule 6). inGroups are the owning groups the holder is a member of.
-func publishVerdict(h Holder, own EffectiveOwnership, inGroups map[string]bool) string {
+// every other name without owners needs manage (rule 3, rule 6). inGroups are the owning groups the holder is a member of, origin is
+// where a CI mapping's jobs come from, nil for every other holder. identities are the CI projects the verdict PublishOwner rests on, nil
+// where the holder is an owner itself.
+func publishVerdict(h Holder, own EffectiveOwnership, inGroups map[string]bool, origin *jobOrigin) (verdict string, identities []string) {
 	switch {
 	case h.Bypass:
-		return PublishBypass
+		return PublishBypass, nil
 	case !h.Actions.Has(Deploy):
-		return PublishNone
+		return PublishNone, nil
 	case h.Actions.Has(Manage):
-		return PublishManage
+		return PublishManage, nil
 	case !own.Checked:
-		return PublishFree
+		return PublishFree, nil
 	case len(own.Owners) > 0:
-		return ownerOr(h, own.Owners, inGroups)
+		return ownerOr(h, own.Owners, inGroups, origin)
 	case own.State == StateClaimed || own.Versions:
-		return PublishNotOwner
+		return PublishNotOwner, nil
 	case own.Reservation != nil:
-		return ownerOr(h, own.Reservation.Owners, inGroups)
+		return ownerOr(h, own.Reservation.Owners, inGroups, origin)
 	}
-	return PublishFree
+	return PublishFree, nil
 }
 
-// ownerOr is PublishOwner when the holder, or an owning group it is a member of, is one of the owners, else PublishNotOwner.
-func ownerOr(h Holder, owners []Owner, inGroups map[string]bool) string {
+// ownerOr is PublishOwner when the holder, or an owning group it is a member of, is one of the owners, or when a CI project its jobs can
+// come from is (ownerIdentitiesOf), else PublishNotOwner.
+func ownerOr(h Holder, owners []Owner, inGroups map[string]bool, origin *jobOrigin) (verdict string, identities []string) {
 	for _, ow := range owners {
 		if ow.principalID != "" && (ow.principalID == h.PrincipalID || inGroups[ow.principalID]) {
-			return PublishOwner
+			return PublishOwner, nil
 		}
 	}
-	return PublishNotOwner
+	if ids := ownerIdentitiesOf(origin, owners); len(ids) > 0 {
+		return PublishOwner, ids
+	}
+	return PublishNotOwner, nil
+}
+
+// ownerIdentitiesOf are the CI projects among the owners that jobs of the mapping can come from (Q-AUTHZ-17000): those of its issuer that
+// its condition does not exclude. A job of one publishes whatever the ownership mode of the grant is (ciOwnFacts.owns).
+func ownerIdentitiesOf(origin *jobOrigin, owners []Owner) []string {
+	if origin == nil {
+		return nil
+	}
+	var out []string
+	for _, ow := range owners {
+		if ow.ciIssuerID != "" && ow.ciIssuerID == origin.issuerID && origin.match.MayAdmit(origin.project, ow.ciRepositoryID) {
+			out = append(out, ow.Owner)
+		}
+	}
+	return out
 }

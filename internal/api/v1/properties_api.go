@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/properties"
 	"github.com/guided-traffic/quader/internal/properties/sets"
@@ -135,6 +136,28 @@ func (s *Server) changeProperties(r *http.Request, svc *files.Service, repoKey q
 	return err
 }
 
+// GetItemPropertiesReach implements GET …/repositories/{repoKey}/properties/reach (R-STOR-020): how many items a recursive change writes.
+func (s *Server) GetItemPropertiesReach(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, params gen.GetItemPropertiesReachParams) {
+	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
+	svc, err := s.filesService()
+	var path string
+	if err == nil {
+		path, err = itemPropertiesPath(params.Path)
+	}
+	var reach items.PropertiesReach
+	if err == nil {
+		var c files.Caller
+		if c, err = s.filesCaller(r, repoKey); err == nil {
+			reach, err = svc.PropertiesReach(r.Context(), c, repoKey, path)
+		}
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	writeJSON(w, r, http.StatusOK, gen.ItemPropertiesReach{Path: path, Items: reach.Items, Limit: reach.Limit, TooMany: reach.TooMany})
+}
+
 // propertySets returns the sets' service, or the 503 of a replica without it.
 func (s *Server) propertySets() (*sets.Service, error) {
 	if s.o.PropertySets == nil {
@@ -160,8 +183,8 @@ func propertyDefinitions(in []sets.Definition) []gen.PropertyDefinition {
 	return out
 }
 
-// repositoryPropertySetList is a repository's own answer to its readers and its managers (Q-STOR-873): what the editor offers, and
-// neither the other repositories a set is assigned to nor its revision, which are the administrator's.
+// repositoryPropertySetList is a repository's own answer to its readers and its managers (Q-STOR-873, Q-STOR-51500): what the editor
+// offers, and neither the repositories a set is assigned to nor its revision, which are the administrator's.
 func repositoryPropertySetList(in []sets.Set) gen.RepositoryPropertySetList {
 	out := gen.RepositoryPropertySetList{Items: make([]gen.RepositoryPropertySet, len(in))}
 	for i, set := range in {
@@ -353,6 +376,25 @@ func (s *Server) ListRepositoryPropertySets(w http.ResponseWriter, r *http.Reque
 	var list []sets.Set
 	if err == nil {
 		list, err = svc.ForRepository(r.Context(), repo.NumericID())
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	writeJSON(w, r, http.StatusOK, repositoryPropertySetList(list))
+}
+
+// ListAvailableRepositoryPropertySets implements GET …/repositories/{repoKey}/property-sets/available (Q-STOR-51500): every set of the
+// installation as the repository's own list shows one, for whoever chooses its sets. A virtual repository takes none.
+func (s *Server) ListAvailableRepositoryPropertySets(w http.ResponseWriter, r *http.Request, projectKey, repoKey string) {
+	svc, err := s.propertySets()
+	var repo repository.Repository
+	if err == nil {
+		repo, err = s.repositoryOfSets(r, qname.Repo{Project: projectKey, Key: repoKey})
+	}
+	var list []sets.Set
+	if err == nil && repo.Class != repository.Virtual {
+		list, err = svc.List(r.Context())
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

@@ -29,9 +29,11 @@ SELECT DISTINCT member_id::text AS member_id, group_id::text AS group_id
 -- name: AuthzEffectiveCIMappings :many
 -- The CI mappings whose tokens may carry inline grants on a repository of the project (R-CI-013, R-AUTHZ-024): enabled, with an
 -- active principal, of the system tier or of the project's tier on an issuer available to projects (CiMappingsActive), with at least
--- one inline grant. The grants are the stored specification (claims.Spec), templates unrendered.
+-- one inline grant. The grants are the stored specification (claims.Spec), templates unrendered. The issuer's ID, its kind, recipe and
+-- repository claim and the mapping's condition say which CI projects its jobs can come from (Q-AUTHZ-17000).
 SELECT m.principal_id::text AS principal_id, coalesce(m.project_id::text, '')::text AS project_id,
-       coalesce(pr.key, '')::text AS project_key, m.grants
+       coalesce(pr.key, '')::text AS project_key, m.grants, m.match, i.id::text AS issuer_id, i.kind AS issuer_kind,
+       coalesce(i.recipe, '')::text AS issuer_recipe, coalesce(i.repository_claim, '{}')::text[] AS repository_claim
   FROM ci_mappings m
   JOIN principal p ON p.id = m.principal_id
   JOIN ci_issuers i ON i.id = m.issuer_id

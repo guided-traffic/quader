@@ -63,15 +63,31 @@ export function publishes(p: EffectivePrincipal): boolean {
 }
 
 /**
+ * The CI projects through which a CI mapping owns the name, by the path the owner was recorded with: only their jobs publish
+ * (Q-AUTHZ-17000). Empty for every other principal.
+ */
+export function owningProjects(p: EffectivePrincipal, read: EffectivePermissions): string {
+  const owners = [...read.ownership.owners, ...(read.ownership.reservation?.owners ?? [])];
+  return p.ownerIdentities.map((id) => owners.find((o) => o.owner === id)?.display || id).join(', ');
+}
+
+/**
  * The cell **May publish**. For a package the next version (`package`), for the page of a name a new name of it (`namespace`); a
  * principal that may not is told who can change that: an owner of the name, a holder of `manage` where the name has none left.
  */
 export function verdictText(p: EffectivePrincipal, read: EffectivePermissions, target: 'package' | 'namespace'): string {
   switch (p.publish) {
-    case 'owner':
+    case 'owner': {
+      const projects = owningProjects(p, read);
+      if (projects) {
+        return target === 'namespace'
+          ? $localize`:@@owners.verdict.reservation-owner-jobs:Only the jobs of ${projects}:projects:, an owner of the reservation`
+          : $localize`:@@owners.verdict.owner-jobs:Only the jobs of ${projects}:projects:, an owner`;
+      }
       return target === 'namespace'
         ? $localize`:@@owners.verdict.reservation-owner:As an owner of the reservation`
         : $localize`:@@owners.verdict.owner:As an owner`;
+    }
     case 'manage':
       return $localize`:@@owners.verdict.manage:Manages the repository`;
     case 'bypass':

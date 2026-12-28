@@ -109,13 +109,15 @@ export async function* fileProperties(page: Page): AsyncGenerator<string> {
   yield 'editor';
 }
 
-/** A folder's Details with the keys every file below it carries, then the editor with the box for everything below ticked. */
+/** A folder's Details with the keys every file below it carries, then the editor with the box for everything below ticked and its count. */
 export async function* folderProperties(page: Page): AsyncGenerator<string> {
   await openDetails(page);
   await page.locator('main [data-testid="props-own"]').scrollIntoViewIfNeeded();
   yield 'details';
   await openEditor(page);
   await page.locator('quader-properties-dialog .props-recursive input[type="checkbox"]').check();
+  // The number of files and folders the change reaches, read once the box is ticked (Q-UI-51531).
+  await expect(page.locator('quader-properties-dialog [data-testid="props-reach"] p')).toBeVisible();
   yield 'editor';
 }
 

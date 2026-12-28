@@ -4,6 +4,7 @@ package ci
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -71,7 +72,8 @@ func explainedMapping(e *ciEnv, m ciMapping) {
 // ordinal with ownership bind_project, and the name's owners refuse it (deny.ownership, 403, the owner ci:gitlab-main:repo:101); for
 // a name nobody owns, the ownership step says the publish claims it. The job's token itself is refused, as on the management API. The
 // mapping without a token reads through its policy and its templated grant is conditional. A user without policies:read is refused
-// before the mapping is looked up; a revoked token answers 401. Integration tier (ci), nine requests, no package bytes of its own,
+// before the mapping is looked up; a revoked token answers 401. The effective read names project A as the one through which the mapping
+// owns the name (Q-AUTHZ-17000). Integration tier (ci), eleven requests, no package bytes of its own,
 // about 0.2 s.
 func explainACIToken(t *testing.T, e *ciEnv, a *testenv.Replica, m ciMapping, projectA, projectB, gone ciToken) {
 	ask := func(t *testing.T, token string, body map[string]any) (explanation, testenv.Answer) {
@@ -133,6 +135,42 @@ func explainACIToken(t *testing.T, e *ciEnv, a *testenv.Replica, m ciMapping, pr
 		if deploy.Result != "conditional" || len(deploy.Sources) != 1 || len(deploy.Sources[0].Template) == 0 {
 			t.Fatalf("deploy %+v", deploy)
 		}
+	})
+
+	t.Run("R-AUTHZ-024 the effective read names the CI project through which the mapping owns the name", func(t *testing.T) {
+		e := e.at(t)
+		verdict := func(what, want string, identities ...string) {
+			t.Helper()
+			var got struct {
+				Principals []struct {
+					Principal       string   `json:"principal"`
+					Publish         string   `json:"publish"`
+					OwnerIdentities []string `json:"ownerIdentities"`
+				} `json:"principals"`
+			}
+			r := e.as(a, e.opsPAT, "GET", "/api/v1/authz/effective?repository=it/npm-internal&package=%40acme-billing%2Fclient", nil)
+			if err := json.Unmarshal(r.Body, &got); err != nil || r.Status != 200 {
+				t.Fatalf("%s: %d %s", what, r.Status, r.Body)
+			}
+			for _, p := range got.Principals {
+				if p.Principal != m.ref() {
+					if len(p.OwnerIdentities) != 0 {
+						t.Errorf("%s: %s owns through %v", what, p.Principal, p.OwnerIdentities)
+					}
+					continue
+				}
+				if p.Publish != want || p.OwnerIdentities == nil || !slices.Equal(p.OwnerIdentities, append([]string{}, identities...)) {
+					t.Errorf("%s: %s through %v, want %s through %v", what, p.Publish, p.OwnerIdentities, want, identities)
+				}
+				return
+			}
+			t.Fatalf("%s: the mapping is not listed: %s", what, r.Body)
+		}
+		verdict("every project of the issuer", "owner", "ci:"+ciIssuerName+":repo:101")
+		const setMatch = `UPDATE ci_mappings SET match = $2::text::jsonb WHERE id = $1::uuid`
+		e.exec(setMatch, m.id, `{"claim":"project_id","equals":"202"}`)
+		verdict("pinned to another project", "not-owner")
+		e.exec(setMatch, m.id, `{"claim":"project_id","present":true}`)
 	})
 
 	t.Run("R-AUTHZ-024 the gate and a revoked token", func(t *testing.T) {

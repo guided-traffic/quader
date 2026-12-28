@@ -141,6 +141,47 @@ func (s *Store) ChangeProperties(ctx context.Context, spec PropertyChange) (int,
 	return changed, nil
 }
 
+// PropertiesReach is how many items a recursive change of properties writes.
+type PropertiesReach struct {
+	// Items is the item at the path and every item below it that the change writes; the bound where TooMany.
+	Items int64
+	// Limit is the most items one change writes (storage.properties.max_recursive_items).
+	Limit int64
+	// TooMany says that more items than Limit are at the path and below it: the change is refused.
+	TooMany bool
+}
+
+// PropertiesReach counts what ChangeProperties with Recursive would write at the path now (Q-STOR-51501), with the change's rows and its
+// check. The count of a subtree past the bound stops one past it, and none of its rows is read or checked.
+func (s *Store) PropertiesReach(ctx context.Context, repo RepoRef, path string, check func(ctx context.Context, paths []string) error) (PropertiesReach, error) {
+	if path == "" {
+		return PropertiesReach{}, rootHasNoProperties()
+	}
+	out := PropertiesReach{Limit: s.maxRecursiveItems()}
+	var rows []subtreeRow
+	err := s.read(ctx, func(qs *q.Queries) error {
+		lo, hi := subtreeBounds(path)
+		n, err := qs.CountSubtreeUpTo(ctx, q.CountSubtreeUpToParams{RepoID: repo.ID, Path: path, Lo: lo, Hi: hi, UpTo: out.Limit + 1})
+		if err != nil {
+			return err
+		}
+		if n > out.Limit {
+			out.Items, out.TooMany = out.Limit, true
+			return nil
+		}
+		rows, err = s.propertyRows(ctx, qs, repo.ID, path, true, out.Limit)
+		return err
+	})
+	if err != nil || out.TooMany {
+		return out, err
+	}
+	if err := checkRows(ctx, check, rows); err != nil {
+		return PropertiesReach{}, err
+	}
+	out.Items = int64(len(rows))
+	return out, nil
+}
+
 // propertyRows reads the items a change writes, in path order, in the change's transaction: the item at the path, locked against a
 // concurrent write of it, or the subtree without its generated items.
 func (s *Store) propertyRows(ctx context.Context, qs *q.Queries, rid int64, path string, recursive bool, bound int64) ([]subtreeRow, error) {

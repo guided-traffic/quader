@@ -20935,13 +20935,16 @@ type EffectivePrincipal struct {
 	// Name The stored name; a project's service account carries its project (`web/deployer`).
 	Name string `json:"name"`
 
+	// OwnerIdentities For a CI mapping whose `publish` is `owner` only through CI projects: those projects among the owners that decide the name, as `ci:<issuer>:repo:<repository id>`. Only their jobs publish; every other job of the mapping is refused. Empty for every other principal, and for a mapping that is an owner itself.
+	OwnerIdentities []string `json:"ownerIdentities"`
+
 	// Principal The principal reference (R-AUTHZ-002).
 	Principal string `json:"principal"`
 
 	// Project The project of a project's service account.
 	Project *string `json:"project"`
 
-	// Publish For a local repository, what a publish of the next version of the name (for a namespace: of a new name of it) meets: `bypass` (a system role with `content:bypass`), `manage` (`deploy` and `manage`), `owner` (`deploy`, and an owner of the name or of the reservation that decides it, directly or through an owning group), `free` (`deploy` on a name nobody owns or reserves, or where ownership is not checked), `not-owner` (`deploy`, but the name has other owners, lies under another's reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual repository.
+	// Publish For a local repository, what a publish of the next version of the name (for a namespace: of a new name of it) meets: `bypass` (a system role with `content:bypass`), `manage` (`deploy` and `manage`), `owner` (`deploy`, and an owner of the name or of the reservation that decides it, directly, through an owning group or, for a CI mapping, through the CI projects of `ownerIdentities`), `free` (`deploy` on a name nobody owns or reserves, or where ownership is not checked), `not-owner` (`deploy`, but the name has other owners, lies under another's reservation, or needs `manage`), `none` (no `deploy`). `null` for a remote or a virtual repository.
 	Publish *EffectivePrincipalPublish `json:"publish"`
 	Sources []EffectiveSource          `json:"sources"`
 }
@@ -22287,6 +22290,21 @@ type ItemProperties struct {
 
 	// ResolvedFrom Through a virtual repository, the member that holds the item (as `Quader-Resolved-From` names it); absent otherwise.
 	ResolvedFrom *string `json:"resolvedFrom,omitempty"`
+}
+
+// ItemPropertiesReach How many items a recursive change of properties writes (R-STOR-020).
+type ItemPropertiesReach struct {
+	// Items The item itself and every item below it that the change writes; `limit` when `tooMany` is `true`.
+	Items int64 `json:"items"`
+
+	// Limit The most items one change writes, `storage.properties.max_recursive_items`.
+	Limit int64 `json:"limit"`
+
+	// Path The path asked.
+	Path string `json:"path"`
+
+	// TooMany More items than `limit` are at the path and below it; a recursive change there is refused.
+	TooMany bool `json:"tooMany"`
 }
 
 // ItemStats defines model for ItemStats.
@@ -28491,7 +28509,7 @@ type RepositoryMalwareSettings struct {
 	OnlyChecked *bool `json:"onlyChecked,omitempty"`
 }
 
-// RepositoryPropertySet A property set as a repository it is assigned to shows it (R-STOR-021), without the set's other repositories.
+// RepositoryPropertySet A property set as a repository shows it, its own or one it can choose (R-STOR-021), without the repositories it is assigned to.
 type RepositoryPropertySet struct {
 	Description string               `json:"description"`
 	Name        string               `json:"name"`
@@ -36722,6 +36740,10 @@ type ListProjectsParams struct {
 	// Membership `true` keeps the projects the caller is a member of (R-API-047, R-API-057).
 	Membership *bool `form:"membership,omitempty" json:"membership,omitempty"`
 
+	// Visibility Keeps the projects whose level is one of these (R-API-057); repeat the parameter, or separate values with commas. The
+	// built-in project `upstream` has no level of its own and is left out (Q-API-52000).
+	Visibility *[]VisibilityLevel `form:"visibility,omitempty" json:"visibility,omitempty"`
+
 	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
@@ -37780,6 +37802,12 @@ type PatchItemPropertiesParams struct {
 
 	// Path The canonical path of a file or folder, without a leading or trailing slash. The repository root has no properties
 	// (`400 invalid_path`).
+	Path string `form:"path" json:"path"`
+}
+
+// GetItemPropertiesReachParams defines parameters for GetItemPropertiesReach.
+type GetItemPropertiesReachParams struct {
+	// Path The item's path; the repository root has no properties (`400 invalid_path`).
 	Path string `form:"path" json:"path"`
 }
 
@@ -42190,12 +42218,18 @@ type ServerInterface interface {
 	// PatchItemProperties Set and remove properties of a file or folder
 	// (PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}/properties)
 	PatchItemProperties(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params PatchItemPropertiesParams)
+	// GetItemPropertiesReach Count what a recursive change of properties writes
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/properties/reach)
+	GetItemPropertiesReach(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params GetItemPropertiesReachParams)
 	// ListRepositoryPropertySets List the property sets of a repository
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets)
 	ListRepositoryPropertySets(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string)
 	// SetRepositoryPropertySets Choose the property sets of a repository
 	// (PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets)
 	SetRepositoryPropertySets(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string)
+	// ListAvailableRepositoryPropertySets List the property sets a repository can choose
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets/available)
+	ListAvailableRepositoryPropertySets(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string)
 	// GetRepositoryReindex Read the newest reindex of a repository
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex)
 	GetRepositoryReindex(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
@@ -52445,6 +52479,19 @@ func (siw *ServerInterfaceWrapper) ListProjects(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// ------------- Optional query parameter "visibility" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "visibility", r.URL.Query(), &params.Visibility, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "visibility"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "visibility", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "limit" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
@@ -61495,6 +61542,57 @@ func (siw *ServerInterfaceWrapper) PatchItemProperties(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetItemPropertiesReach operation middleware
+func (siw *ServerInterfaceWrapper) GetItemPropertiesReach(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetItemPropertiesReachParams
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetItemPropertiesReach(w, r, projectKey, repoKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRepositoryPropertySets operation middleware
 func (siw *ServerInterfaceWrapper) ListRepositoryPropertySets(w http.ResponseWriter, r *http.Request) {
 
@@ -61556,6 +61654,41 @@ func (siw *ServerInterfaceWrapper) SetRepositoryPropertySets(w http.ResponseWrit
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetRepositoryPropertySets(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAvailableRepositoryPropertySets operation middleware
+func (siw *ServerInterfaceWrapper) ListAvailableRepositoryPropertySets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAvailableRepositoryPropertySets(w, r, projectKey, repoKey)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -74349,8 +74482,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/properties", wrapper.DeleteItemProperties)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/properties", wrapper.GetItemProperties)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/properties", wrapper.PatchItemProperties)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/properties/reach", wrapper.GetItemPropertiesReach)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets", wrapper.ListRepositoryPropertySets)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets", wrapper.SetRepositoryPropertySets)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets/available", wrapper.ListAvailableRepositoryPropertySets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/property-sets", wrapper.ListPropertySets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/property-sets", wrapper.CreatePropertySet)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/property-sets/{name}", wrapper.DeletePropertySet)

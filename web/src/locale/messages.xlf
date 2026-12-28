@@ -9648,7 +9648,7 @@
       <notes>
         <note category="location">src/app/features/bastions/bastion-projects.ts:90,91</note>
         <note category="location">src/app/features/limits/limits-projects-tab.ts:58,59</note>
-        <note category="location">src/app/features/projects/projects-home.ts:69,70</note>
+        <note category="location">src/app/features/projects/projects-home.ts:85,86</note>
       </notes>
       <segment>
         <source>Loading the projects.</source>
@@ -28969,7 +28969,7 @@
     <unit id="projects.col.project">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:105</note>
-        <note category="location">src/app/features/projects/projects-home.ts:251</note>
+        <note category="location">src/app/features/projects/projects-home.ts:292</note>
         <note category="location">src/app/features/search/search-results.ts:544</note>
       </notes>
       <segment>
@@ -29032,9 +29032,25 @@
         <source>claimed by a first publish</source>
       </segment>
     </unit>
+    <unit id="owners.verdict.reservation-owner-jobs">
+      <notes>
+        <note category="location">src/app/features/packages/owners-model.ts:84</note>
+      </notes>
+      <segment>
+        <source>Only the jobs of <ph id="0" equiv="projects" disp="projects"/>, an owner of the reservation</source>
+      </segment>
+    </unit>
+    <unit id="owners.verdict.owner-jobs">
+      <notes>
+        <note category="location">src/app/features/packages/owners-model.ts:85</note>
+      </notes>
+      <segment>
+        <source>Only the jobs of <ph id="0" equiv="projects" disp="projects"/>, an owner</source>
+      </segment>
+    </unit>
     <unit id="owners.verdict.reservation-owner">
       <notes>
-        <note category="location">src/app/features/packages/owners-model.ts:73</note>
+        <note category="location">src/app/features/packages/owners-model.ts:88</note>
       </notes>
       <segment>
         <source>As an owner of the reservation</source>
@@ -29042,7 +29058,7 @@
     </unit>
     <unit id="owners.verdict.owner">
       <notes>
-        <note category="location">src/app/features/packages/owners-model.ts:74</note>
+        <note category="location">src/app/features/packages/owners-model.ts:89</note>
       </notes>
       <segment>
         <source>As an owner</source>
@@ -29050,7 +29066,7 @@
     </unit>
     <unit id="owners.verdict.manage">
       <notes>
-        <note category="location">src/app/features/packages/owners-model.ts:76</note>
+        <note category="location">src/app/features/packages/owners-model.ts:92</note>
       </notes>
       <segment>
         <source>Manages the repository</source>
@@ -29058,7 +29074,7 @@
     </unit>
     <unit id="owners.verdict.bypass">
       <notes>
-        <note category="location">src/app/features/packages/owners-model.ts:78</note>
+        <note category="location">src/app/features/packages/owners-model.ts:94</note>
       </notes>
       <segment>
         <source>Administrator</source>
@@ -29066,7 +29082,7 @@
     </unit>
     <unit id="owners.verdict.free">
       <notes>
-        <note category="location">src/app/features/packages/owners-model.ts:80</note>
+        <note category="location">src/app/features/packages/owners-model.ts:96</note>
       </notes>
       <segment>
         <source>Yes</source>
@@ -29074,7 +29090,7 @@
     </unit>
     <unit id="owners.verdict.not-reserved">
       <notes>
-        <note category="location">src/app/features/packages/owners-model.ts:84</note>
+        <note category="location">src/app/features/packages/owners-model.ts:100</note>
       </notes>
       <segment>
         <source>Only if named in the reservation</source>
@@ -29082,8 +29098,8 @@
     </unit>
     <unit id="owners.verdict.manage-only">
       <notes>
-        <note category="location">src/app/features/packages/owners-model.ts:85</note>
-        <note category="location">src/app/features/packages/owners-model.ts:89</note>
+        <note category="location">src/app/features/packages/owners-model.ts:101</note>
+        <note category="location">src/app/features/packages/owners-model.ts:105</note>
       </notes>
       <segment>
         <source>Only through someone who manages the repository</source>
@@ -29091,7 +29107,7 @@
     </unit>
     <unit id="owners.verdict.not-owner">
       <notes>
-        <note category="location">src/app/features/packages/owners-model.ts:88</note>
+        <note category="location">src/app/features/packages/owners-model.ts:104</note>
       </notes>
       <segment>
         <source>Only if added as an owner</source>
@@ -29099,7 +29115,7 @@
     </unit>
     <unit id="owners.verdict.none">
       <notes>
-        <note category="location">src/app/features/packages/owners-model.ts:92</note>
+        <note category="location">src/app/features/packages/owners-model.ts:108</note>
       </notes>
       <segment>
         <source>No</source>
@@ -29107,7 +29123,7 @@
     </unit>
     <unit id="owners.covers.all">
       <notes>
-        <note category="location">src/app/features/packages/owners-model.ts:98</note>
+        <note category="location">src/app/features/packages/owners-model.ts:114</note>
       </notes>
       <segment>
         <source>Every name</source>
@@ -29115,7 +29131,7 @@
     </unit>
     <unit id="owners.covers.some">
       <notes>
-        <note category="location">src/app/features/packages/owners-model.ts:98</note>
+        <note category="location">src/app/features/packages/owners-model.ts:114</note>
       </notes>
       <segment>
         <source>Some names</source>
@@ -29123,7 +29139,7 @@
     </unit>
     <unit id="owners.source.role">
       <notes>
-        <note category="location">src/app/features/packages/owners-model.ts:116</note>
+        <note category="location">src/app/features/packages/owners-model.ts:132</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="role" disp="role"/> in <ph id="1" equiv="project" disp="s.project ?? &apos;&apos;"/></source>
@@ -29131,7 +29147,7 @@
     </unit>
     <unit id="owners.source.policy">
       <notes>
-        <note category="location">src/app/features/packages/owners-model.ts:121</note>
+        <note category="location">src/app/features/packages/owners-model.ts:137</note>
       </notes>
       <segment>
         <source>Policy <ph id="0" equiv="name" disp="name"/></source>
@@ -29139,7 +29155,7 @@
     </unit>
     <unit id="owners.source.account">
       <notes>
-        <note category="location">src/app/features/packages/owners-model.ts:124</note>
+        <note category="location">src/app/features/packages/owners-model.ts:140</note>
       </notes>
       <segment>
         <source>The repository&apos;s service account</source>
@@ -29147,7 +29163,7 @@
     </unit>
     <unit id="owners.source.system-role">
       <notes>
-        <note category="location">src/app/features/packages/owners-model.ts:126</note>
+        <note category="location">src/app/features/packages/owners-model.ts:142</note>
       </notes>
       <segment>
         <source>System role <ph id="0" equiv="role" disp="s.role ?? &apos;&apos;"/></source>
@@ -29155,7 +29171,7 @@
     </unit>
     <unit id="owners.source.ci-inline">
       <notes>
-        <note category="location">src/app/features/packages/owners-model.ts:128</note>
+        <note category="location">src/app/features/packages/owners-model.ts:144</note>
       </notes>
       <segment>
         <source>Grant <ph id="0" equiv="n" disp="(s.ordinal ?? 0) + 1"/> of the CI mapping</source>
@@ -35156,7 +35172,7 @@
     <unit id="projects.built-in">
       <notes>
         <note category="location">src/app/features/projects/project-switcher.ts:78,79</note>
-        <note category="location">src/app/features/projects/projects-home.ts:86,88</note>
+        <note category="location">src/app/features/projects/projects-home.ts:102,104</note>
         <note category="location">src/app/features/search/search-results.ts:303,305</note>
       </notes>
       <segment>
@@ -35190,112 +35206,16 @@
     </unit>
     <unit id="projects-home.add">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:46,48</note>
+        <note category="location">src/app/features/projects/projects-home.ts:51,53</note>
       </notes>
       <segment>
         <source>New project</source>
       </segment>
     </unit>
-    <unit id="projects-home.mine">
-      <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:54,55</note>
-      </notes>
-      <segment>
-        <source>Your projects</source>
-      </segment>
-    </unit>
-    <unit id="projects-home.owners">
-      <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:60,61</note>
-      </notes>
-      <segment>
-        <source>Show Owners</source>
-      </segment>
-    </unit>
-    <unit id="projects-home.heading">
-      <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:147</note>
-      </notes>
-      <segment>
-        <source>Projects</source>
-      </segment>
-    </unit>
-    <unit id="projects-home.hint-anonymous">
-      <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:154</note>
-      </notes>
-      <segment>
-        <source>The projects with public content. Sign in to see your own.</source>
-      </segment>
-    </unit>
-    <unit id="projects-home.hint">
-      <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:156</note>
-      </notes>
-      <segment>
-        <source>Find a project and explore the repositories and packages it holds.</source>
-      </segment>
-    </unit>
-    <unit id="projects.search">
-      <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:196</note>
-      </notes>
-      <segment>
-        <source>Filter projects</source>
-      </segment>
-    </unit>
-    <unit id="projects-home.empty-filtered">
-      <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:229</note>
-      </notes>
-      <segment>
-        <source>No project matches.</source>
-      </segment>
-    </unit>
-    <unit id="projects-home.empty-anonymous">
-      <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:231</note>
-      </notes>
-      <segment>
-        <source>No project is public. Sign in to see your projects.</source>
-      </segment>
-    </unit>
-    <unit id="projects-home.empty">
-      <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:232</note>
-      </notes>
-      <segment>
-        <source>You are not a member of a project yet. An Owner of a project adds you with a role.</source>
-      </segment>
-    </unit>
-    <unit id="projects-home.caption-public">
-      <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:237</note>
-      </notes>
-      <segment>
-        <source>Public projects</source>
-      </segment>
-    </unit>
-    <unit id="projects-home.caption">
-      <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:238</note>
-      </notes>
-      <segment>
-        <source>Your projects</source>
-      </segment>
-    </unit>
-    <unit id="projects-home.col.description">
-      <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:253</note>
-        <note category="location">src/app/features/search/search-results.ts:545</note>
-      </notes>
-      <segment>
-        <source>Description</source>
-      </segment>
-    </unit>
     <unit id="projects.col.visibility">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:255</note>
+        <note category="location">src/app/features/projects/projects-home.ts:59,60</note>
+        <note category="location">src/app/features/projects/projects-home.ts:296</note>
         <note category="location">src/app/features/repositories/repository-class.ts:28</note>
         <note category="location">src/app/features/search/search-results.ts:546</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:513</note>
@@ -35305,9 +35225,114 @@
         <source>Visibility</source>
       </segment>
     </unit>
+    <unit id="projects-home.level.any">
+      <notes>
+        <note category="location">src/app/features/projects/projects-home.ts:61,62</note>
+      </notes>
+      <segment>
+        <source>Any</source>
+      </segment>
+    </unit>
+    <unit id="projects-home.mine">
+      <notes>
+        <note category="location">src/app/features/projects/projects-home.ts:70,71</note>
+      </notes>
+      <segment>
+        <source>Your projects</source>
+      </segment>
+    </unit>
+    <unit id="projects-home.owners">
+      <notes>
+        <note category="location">src/app/features/projects/projects-home.ts:76,77</note>
+      </notes>
+      <segment>
+        <source>Show Owners</source>
+      </segment>
+    </unit>
+    <unit id="projects-home.heading">
+      <notes>
+        <note category="location">src/app/features/projects/projects-home.ts:173</note>
+      </notes>
+      <segment>
+        <source>Projects</source>
+      </segment>
+    </unit>
+    <unit id="projects-home.hint-anonymous">
+      <notes>
+        <note category="location">src/app/features/projects/projects-home.ts:180</note>
+      </notes>
+      <segment>
+        <source>The projects with public content. Sign in to see your own.</source>
+      </segment>
+    </unit>
+    <unit id="projects-home.hint">
+      <notes>
+        <note category="location">src/app/features/projects/projects-home.ts:182</note>
+      </notes>
+      <segment>
+        <source>Find a project and explore the repositories and packages it holds.</source>
+      </segment>
+    </unit>
+    <unit id="projects.search">
+      <notes>
+        <note category="location">src/app/features/projects/projects-home.ts:222</note>
+      </notes>
+      <segment>
+        <source>Filter projects</source>
+      </segment>
+    </unit>
+    <unit id="projects-home.empty-filtered">
+      <notes>
+        <note category="location">src/app/features/projects/projects-home.ts:270</note>
+      </notes>
+      <segment>
+        <source>No project matches.</source>
+      </segment>
+    </unit>
+    <unit id="projects-home.empty-anonymous">
+      <notes>
+        <note category="location">src/app/features/projects/projects-home.ts:272</note>
+      </notes>
+      <segment>
+        <source>No project is public. Sign in to see your projects.</source>
+      </segment>
+    </unit>
+    <unit id="projects-home.empty">
+      <notes>
+        <note category="location">src/app/features/projects/projects-home.ts:273</note>
+      </notes>
+      <segment>
+        <source>You are not a member of a project yet. An Owner of a project adds you with a role.</source>
+      </segment>
+    </unit>
+    <unit id="projects-home.caption-public">
+      <notes>
+        <note category="location">src/app/features/projects/projects-home.ts:278</note>
+      </notes>
+      <segment>
+        <source>Public projects</source>
+      </segment>
+    </unit>
+    <unit id="projects-home.caption">
+      <notes>
+        <note category="location">src/app/features/projects/projects-home.ts:279</note>
+      </notes>
+      <segment>
+        <source>Your projects</source>
+      </segment>
+    </unit>
+    <unit id="projects-home.col.description">
+      <notes>
+        <note category="location">src/app/features/projects/projects-home.ts:294</note>
+        <note category="location">src/app/features/search/search-results.ts:545</note>
+      </notes>
+      <segment>
+        <source>Description</source>
+      </segment>
+    </unit>
     <unit id="projects.col.role">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:258</note>
+        <note category="location">src/app/features/projects/projects-home.ts:299</note>
         <note category="location">src/app/features/search/search-results.ts:549</note>
       </notes>
       <segment>
@@ -35316,7 +35341,7 @@
     </unit>
     <unit id="projects.help.role">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:259</note>
+        <note category="location">src/app/features/projects/projects-home.ts:300</note>
         <note category="location">src/app/features/search/search-results.ts:550</note>
       </notes>
       <segment>
@@ -35325,7 +35350,7 @@
     </unit>
     <unit id="projects.col.owners">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:262</note>
+        <note category="location">src/app/features/projects/projects-home.ts:303</note>
       </notes>
       <segment>
         <source>Owners</source>
@@ -35333,7 +35358,7 @@
     </unit>
     <unit id="projects.col.repositories">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:263</note>
+        <note category="location">src/app/features/projects/projects-home.ts:304</note>
         <note category="location">src/app/features/search/search-results.ts:553</note>
       </notes>
       <segment>
@@ -35342,7 +35367,7 @@
     </unit>
     <unit id="projects.col.members">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:264</note>
+        <note category="location">src/app/features/projects/projects-home.ts:305</note>
         <note category="location">src/app/features/search/search-results.ts:554</note>
       </notes>
       <segment>
@@ -35351,7 +35376,7 @@
     </unit>
     <unit id="projects.col.size">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:267</note>
+        <note category="location">src/app/features/projects/projects-home.ts:308</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -35359,7 +35384,7 @@
     </unit>
     <unit id="projects.help.size">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:270</note>
+        <note category="location">src/app/features/projects/projects-home.ts:311</note>
       </notes>
       <segment>
         <source>The gross size of the artifacts in the project&apos;s repositories you can read: every file in full, also where the store keeps one copy for several.</source>
@@ -35441,7 +35466,7 @@
     </unit>
     <unit id="props.dialog.title">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:53,54</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:55,56</note>
       </notes>
       <segment>
         <source>Edit properties</source>
@@ -35449,7 +35474,7 @@
     </unit>
     <unit id="props.dialog.empty">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:59,61</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:61,63</note>
       </notes>
       <segment>
         <source>No properties yet. Add one, or take one of the property sets below.</source>
@@ -35457,8 +35482,8 @@
     </unit>
     <unit id="props.dialog.key">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:78</note>
-        <note category="location">src/app/features/properties/properties-dialog.ts:371</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:80</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:400</note>
       </notes>
       <segment>
         <source>Key</source>
@@ -35466,7 +35491,7 @@
     </unit>
     <unit id="props.dialog.add-value">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:126,127</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:128,129</note>
       </notes>
       <segment>
         <source>Add value</source>
@@ -35474,7 +35499,7 @@
     </unit>
     <unit id="props.dialog.add">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:154,155</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:156,157</note>
       </notes>
       <segment>
         <source>Add property</source>
@@ -35482,7 +35507,7 @@
     </unit>
     <unit id="props.dialog.sets-loading">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:160,161</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:162,163</note>
       </notes>
       <segment>
         <source>Loading the property sets.</source>
@@ -35490,7 +35515,7 @@
     </unit>
     <unit id="props.dialog.suggest">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:163,164</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:165,166</note>
       </notes>
       <segment>
         <source>From the property sets</source>
@@ -35498,16 +35523,24 @@
     </unit>
     <unit id="props.dialog.recursive">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:177,178</note>
-        <note category="location">src/app/features/properties/properties-dialog.ts:372</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:179,180</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:401</note>
       </notes>
       <segment>
         <source>Also apply to everything below</source>
       </segment>
     </unit>
+    <unit id="props.dialog.reach-loading">
+      <notes>
+        <note category="location">src/app/features/properties/properties-dialog.ts:188,190</note>
+      </notes>
+      <segment>
+        <source>Counting what is below this folder.</source>
+      </segment>
+    </unit>
     <unit id="props.dialog.cancel">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:186,187</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:199,200</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -35515,7 +35548,7 @@
     </unit>
     <unit id="props.dialog.save">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:188,190</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:201,203</note>
       </notes>
       <segment>
         <source>Save properties</source>
@@ -35523,15 +35556,47 @@
     </unit>
     <unit id="props.dialog.recursive-help">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:373</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:402</note>
       </notes>
       <segment>
         <source>The keys you change here are set or removed on every file and folder below this folder as well. The others keep their own properties.</source>
       </segment>
     </unit>
+    <unit id="props.dialog.reach-too-many">
+      <notes>
+        <note category="location">src/app/features/properties/properties-dialog.ts:409</note>
+      </notes>
+      <segment>
+        <source>Too many files and folders for one change: the most is <ph id="0" equiv="limit" disp="n(r.limit)"/>. Change a folder further down.</source>
+      </segment>
+    </unit>
+    <unit id="props.dialog.reach-none">
+      <notes>
+        <note category="location">src/app/features/properties/properties-dialog.ts:412</note>
+      </notes>
+      <segment>
+        <source>Nothing is below this folder.</source>
+      </segment>
+    </unit>
+    <unit id="props.dialog.reach-one">
+      <notes>
+        <note category="location">src/app/features/properties/properties-dialog.ts:413</note>
+      </notes>
+      <segment>
+        <source>Changes this folder and 1 file or folder below it.</source>
+      </segment>
+    </unit>
+    <unit id="props.dialog.reach-many">
+      <notes>
+        <note category="location">src/app/features/properties/properties-dialog.ts:414</note>
+      </notes>
+      <segment>
+        <source>Changes this folder and <ph id="0" equiv="count" disp="n(below)"/> files and folders below it.</source>
+      </segment>
+    </unit>
     <unit id="props.dialog.value-n">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:448</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:490</note>
       </notes>
       <segment>
         <source>Value <ph id="0" equiv="n" disp="j + 1"/> of <ph id="1" equiv="key" disp="r.key"/></source>
@@ -35539,7 +35604,7 @@
     </unit>
     <unit id="props.dialog.value-of">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:448</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:490</note>
       </notes>
       <segment>
         <source>Value of <ph id="0" equiv="key" disp="r.key"/></source>
@@ -35547,7 +35612,7 @@
     </unit>
     <unit id="props.dialog.remove-value">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:452</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:494</note>
       </notes>
       <segment>
         <source>Remove value <ph id="0" equiv="n" disp="j + 1"/> of <ph id="1" equiv="key" disp="r.key"/></source>
@@ -35555,7 +35620,7 @@
     </unit>
     <unit id="props.dialog.remove">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:456</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:498</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="key" disp="r.key"/></source>
@@ -35563,7 +35628,7 @@
     </unit>
     <unit id="props.dialog.remove-row">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:456</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:498</note>
       </notes>
       <segment>
         <source>Remove property <ph id="0" equiv="n" disp="i + 1"/></source>
@@ -35571,7 +35636,7 @@
     </unit>
     <unit id="props.key.empty">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:477</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:519</note>
         <note category="location">src/app/features/property-sets/property-set-editor.ts:651</note>
       </notes>
       <segment>
@@ -35580,7 +35645,7 @@
     </unit>
     <unit id="props.key.long">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:479</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:521</note>
         <note category="location">src/app/features/property-sets/property-set-editor.ts:653</note>
       </notes>
       <segment>
@@ -35589,7 +35654,7 @@
     </unit>
     <unit id="props.key.character">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:481</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:523</note>
         <note category="location">src/app/features/property-sets/property-set-editor.ts:655</note>
       </notes>
       <segment>
@@ -35598,7 +35663,7 @@
     </unit>
     <unit id="props.key.reserved">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:484</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:526</note>
       </notes>
       <segment>
         <source>Keys below <ph id="0" equiv="prefix" disp="prefix"/> are set by Quader.</source>
@@ -35606,7 +35671,7 @@
     </unit>
     <unit id="props.key.twice">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:487</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:529</note>
       </notes>
       <segment>
         <source>This key is set above.</source>
@@ -35614,7 +35679,7 @@
     </unit>
     <unit id="props.value.long">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:492</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:534</note>
         <note category="location">src/app/features/property-sets/property-set-editor.ts:665</note>
       </notes>
       <segment>
@@ -35623,7 +35688,7 @@
     </unit>
     <unit id="props.value.character">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:492</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:534</note>
       </notes>
       <segment>
         <source>A value has no control characters but tab.</source>
@@ -36082,9 +36147,9 @@
     </unit>
     <unit id="repo.propsets.heading">
       <notes>
-        <note category="location">src/app/features/property-sets/repository-property-sets.ts:39,40</note>
-        <note category="location">src/app/features/property-sets/repository-property-sets.ts:167</note>
-        <note category="location">src/app/features/property-sets/repository-property-sets.ts:168</note>
+        <note category="location">src/app/features/property-sets/repository-property-sets.ts:40,41</note>
+        <note category="location">src/app/features/property-sets/repository-property-sets.ts:173</note>
+        <note category="location">src/app/features/property-sets/repository-property-sets.ts:174</note>
       </notes>
       <segment>
         <source>Property sets</source>
@@ -36092,7 +36157,7 @@
     </unit>
     <unit id="repo.propsets.hint">
       <notes>
-        <note category="location">src/app/features/property-sets/repository-property-sets.ts:41,43</note>
+        <note category="location">src/app/features/property-sets/repository-property-sets.ts:42,44</note>
       </notes>
       <segment>
         <source>The keys the editor of this repository&apos;s properties offers.</source>
@@ -36100,15 +36165,23 @@
     </unit>
     <unit id="repo.propsets.none">
       <notes>
-        <note category="location">src/app/features/property-sets/repository-property-sets.ts:51,52</note>
+        <note category="location">src/app/features/property-sets/repository-property-sets.ts:53,54</note>
       </notes>
       <segment>
         <source>No property set exists yet.</source>
       </segment>
     </unit>
+    <unit id="repo.propsets.none-assigned">
+      <notes>
+        <note category="location">src/app/features/property-sets/repository-property-sets.ts:55,57</note>
+      </notes>
+      <segment>
+        <source>This repository has no property sets.</source>
+      </segment>
+    </unit>
     <unit id="repo.propsets.define">
       <notes>
-        <note category="location">src/app/features/property-sets/repository-property-sets.ts:53,56</note>
+        <note category="location">src/app/features/property-sets/repository-property-sets.ts:58,61</note>
       </notes>
       <segment>
         <source>New property set</source>
@@ -36116,15 +36189,15 @@
     </unit>
     <unit id="repo.propsets.assigned-only">
       <notes>
-        <note category="location">src/app/features/property-sets/repository-property-sets.ts:78,80</note>
+        <note category="location">src/app/features/property-sets/repository-property-sets.ts:83,85</note>
       </notes>
       <segment>
-        <source> Only the sets of this repository are listed. An administrator offers more in Settings › Property sets. </source>
+        <source> Only the sets of this repository are listed. </source>
       </segment>
     </unit>
     <unit id="repo.propsets.save">
       <notes>
-        <note category="location">src/app/features/property-sets/repository-property-sets.ts:86</note>
+        <note category="location">src/app/features/property-sets/repository-property-sets.ts:91</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -36132,7 +36205,7 @@
     </unit>
     <unit id="repo.propsets.loading">
       <notes>
-        <note category="location">src/app/features/property-sets/repository-property-sets.ts:92,94</note>
+        <note category="location">src/app/features/property-sets/repository-property-sets.ts:97,99</note>
       </notes>
       <segment>
         <source>Loading the property sets.</source>
@@ -36140,7 +36213,7 @@
     </unit>
     <unit id="repo.propsets.note-none">
       <notes>
-        <note category="location">src/app/features/property-sets/repository-property-sets.ts:173</note>
+        <note category="location">src/app/features/property-sets/repository-property-sets.ts:179</note>
       </notes>
       <segment>
         <source>None</source>
@@ -36148,7 +36221,7 @@
     </unit>
     <unit id="repo.propsets.saved">
       <notes>
-        <note category="location">src/app/features/property-sets/repository-property-sets.ts:203</note>
+        <note category="location">src/app/features/property-sets/repository-property-sets.ts:209</note>
       </notes>
       <segment>
         <source>The property sets of the repository are saved.</source>

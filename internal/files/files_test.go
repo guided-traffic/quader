@@ -432,3 +432,7 @@ func (s *store) Properties(context.Context, int64, []string) (properties.Set, er
 }
 
 func (s *store) ChangeProperties(context.Context, items.PropertyChange) (int, error) { return 0, nil }
+
+func (s *store) PropertiesReach(context.Context, items.RepoRef, string, func(context.Context, []string) error) (items.PropertiesReach, error) {
+	return items.PropertiesReach{}, nil
+}

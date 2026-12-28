@@ -104,7 +104,7 @@ func effectivePrincipalRep(p authz.EffectivePrincipal) gen.EffectivePrincipal {
 	out := gen.EffectivePrincipal{
 		Principal: p.Ref, Kind: gen.EffectivePrincipalKind(p.Kind), Name: p.Name, DisplayName: optString(p.DisplayName),
 		Project: optString(p.Project), Conditional: p.Conditional, Actions: make([]gen.EffectivePrincipalActions, 0, 6),
-		Sources: make([]gen.EffectiveSource, 0, len(p.Sources)),
+		Sources: make([]gen.EffectiveSource, 0, len(p.Sources)), OwnerIdentities: append([]string{}, p.OwnerIdentities...),
 	}
 	if p.ID != "" {
 		id := uuidOf(p.ID)

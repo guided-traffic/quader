@@ -109,9 +109,24 @@ describe("A repository's property sets in its settings (R-STOR-021)", () => {
     expect(fake(get).calls.find((c) => c.op === 'setRepositorySets')?.body).toEqual(['release']);
   });
 
-  it('R-STOR-021 lists only the assigned sets to a reader who may not read every set', async () => {
-    const { root, fixture } = await renderScreen(RepositoryPropertySets, {
+  it('R-STOR-021 offers every set to who may change the choice without a right on the installation, and never asks for the sets\' repositories', async () => {
+    const { root, fixture, get } = await renderScreen(RepositoryPropertySets, {
       inputs: { repository: 'web-frontend/assets', canChange: true },
+      capabilities: [],
+      setup: (g) => fake(g).sets_.push(propertySet({ name: 'release', repositories: [] })),
+    });
+    root.querySelector<HTMLButtonElement>('quader-disclosure button[aria-expanded]')!.click();
+    await settle(fixture);
+    expect([...root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((b) => b.checked)).toEqual([true, false]);
+    expect(root.querySelector('[data-testid="repo-propsets-assigned-only"]')).toBeNull();
+    const ops = fake(get).calls.map((c) => c.op);
+    expect(ops).toContain('availableSets');
+    expect(ops).not.toContain('sets');
+  });
+
+  it('R-STOR-021 lists only the assigned sets to a reader who may not change them', async () => {
+    const { root, fixture } = await renderScreen(RepositoryPropertySets, {
+      inputs: { repository: 'web-frontend/assets', canChange: false },
       capabilities: [],
       setup: (g) => fake(g).sets_.push(propertySet({ name: 'release', repositories: [] })),
     });
