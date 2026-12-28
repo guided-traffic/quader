@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	rubygemsdata "github.com/guided-traffic/quader/internal/formatdata/rubygems"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemtest"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/mirror"
@@ -181,6 +182,9 @@ func catalogueCases(t *testing.T, e *tenv, pusher string) {
 
 	t.Run("R-GEMS-018 R-UI-288 the connection test asks the source and the index host", func(t *testing.T) {
 		e := e.at(t)
+		// The push of the case before queued the build of gems-v's index, which fetches the versions gems-shadow has not stored yet from the
+		// index host once (R-GEMS-020). It has run before the index host's requests are counted.
+		e.st.WaitJobsOfKind(t, rubygemsdata.IndexJobKind)
 		test := func(u string, further ...any) map[string]stage {
 			return testStages(t, e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/upstream-tests", e.admin, map[string]any{
 				"format": "rubygems", "remote": map[string]any{"url": u, "extraHosts": append([]any{}, further...)},
