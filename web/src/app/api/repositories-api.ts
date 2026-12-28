@@ -147,7 +147,7 @@ export abstract class RepositoriesApi {
   abstract get(ref: string): Promise<Versioned<Repository | RepositoryConsumerView>>;
   /**
    * `POST /api/v1/projects/{project}/repositories`: the repository is created in the project (R-REPO-001). `confirmShadowing`
-   * is the `confirmation` of a refusal `shadowing_unconfirmed`: it confirms exactly the names that refusal listed (R-REPO-048,
+   * is the `confirmation` of a refusal `shadowing_unconfirmed`: it covers the names that refusal listed (R-REPO-048,
    * Q-REPO-502). `termsAccepted` is the `version` of the terms of a refusal `upstream_terms_required`: a remote that uses an upstream
    * whose provider attaches terms asks first (R-REPO-062, Q-REPO-652).
    */

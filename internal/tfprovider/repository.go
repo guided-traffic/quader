@@ -42,7 +42,8 @@ const (
 	attrDetach           = "detach"
 	attrTimeouts         = "timeouts"
 	attrDelete           = "delete"
-	confirmationPattern  = `^[0-9a-f]{64}$`
+	confirmationPattern  = `^[0-9a-f]{64}(\.[0-9A-Za-z_-]+)?$`
+	confirmationMax      = 2048
 	mediaMergePatch      = "application/merge-patch+json"
 	mediaJSON            = "application/json"
 )
@@ -100,10 +101,14 @@ func repositorySchema(fs []field) schema.Schema {
 			Description: "The format, a name of GET /api/v1/formats; a change creates a new repository. Only this format's block may be set.",
 		},
 		attrConfirmShadowing: schema.StringAttribute{
-			Optional:   true,
-			Validators: []validator.String{stringvalidator.RegexMatches(regexp.MustCompile(confirmationPattern), "the confirmation of a 409 shadowing_unconfirmed")},
-			Description: "The confirmation a 409 shadowing_unconfirmed named: the write that follows lets local packages shadow exactly " +
-				"those names in a virtual repository (R-REPO-048). Sent with every write; a write that shadows nothing ignores it.",
+			Optional: true,
+			Validators: []validator.String{
+				stringvalidator.UTF8LengthAtMost(confirmationMax),
+				stringvalidator.RegexMatches(regexp.MustCompile(confirmationPattern), "the confirmation of a 409 shadowing_unconfirmed"),
+			},
+			Description: "The confirmation a 409 shadowing_unconfirmed named: the write that follows lets local packages shadow the names " +
+				"that answer listed, and those the value sent before covered, in a virtual repository (R-REPO-048). Sent with every write; " +
+				"a write that shadows nothing ignores it.",
 		},
 		attrDetach: schema.BoolAttribute{
 			Optional: true,

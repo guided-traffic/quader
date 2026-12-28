@@ -4,11 +4,15 @@ package api
 
 import (
 	"net/http"
+	"regexp"
 	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
+
+// confirmationForm is the pattern of ConfirmShadowing in api/openapi.yaml.
+var confirmationForm = regexp.MustCompile(`^[0-9a-f]{64}(\.[0-9A-Za-z_-]+)?$`)
 
 // TestR_REPO_048_ADeleteThatLeavesAClaimedNameToAnotherMemberAsksFirst is the delete's shadowing check through the management API
 // on a replica of the role api, which has no remote engine (Q-REPO-530): the delete of a local repository whose claim decided a name
@@ -46,7 +50,7 @@ func TestR_REPO_048_ADeleteThatLeavesAClaimedNameToAnotherMemberAsksFirst(t *tes
 	body := refused.JSON(t)
 	shadowed, _ := body["shadowed"].([]any)
 	token, _ := body["confirmation"].(string)
-	if !slices.Equal(shadowed, []any{"acme-x"}) || len(token) != 64 || lifecycle() != "active" {
+	if !slices.Equal(shadowed, []any{"acme-x"}) || !confirmationForm.MatchString(token) || lifecycle() != "active" {
 		t.Fatalf("shadowed %v confirmation %q lifecycle %s", shadowed, token, lifecycle())
 	}
 	if again := del("del-1", "&confirmShadowing="+token); again.Status != http.StatusUnprocessableEntity || again.Code(t) != "idempotency_key_reused" {

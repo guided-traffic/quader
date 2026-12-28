@@ -4569,9 +4569,12 @@ type CreateProjectRepositoryParams struct {
 	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
-	// member did not answer in time, and `confirmation`, and stores nothing. The value is that `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
-	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
-	// `confirmation`. A change that shadows nothing ignores it.
+	// member did not answer in time, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
+	// covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
+	// (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
+	// (`repository.remote_package_shadowed`); for a name not listed before, the answer is `409` again with the names and a
+	// `confirmation` that covers them too. Where packages came or went beside the change, and over very many names, it covers exactly
+	// the two lists of its answer. A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
@@ -4595,9 +4598,12 @@ type DeleteRepositoryParams struct {
 	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
-	// member did not answer in time, and `confirmation`, and stores nothing. The value is that `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
-	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
-	// `confirmation`. A change that shadows nothing ignores it.
+	// member did not answer in time, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
+	// covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
+	// (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
+	// (`repository.remote_package_shadowed`); for a name not listed before, the answer is `409` again with the names and a
+	// `confirmation` that covers them too. Where packages came or went beside the change, and over very many names, it covers exactly
+	// the two lists of its answer. A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
@@ -4623,9 +4629,12 @@ type UpdateRepositoryParams struct {
 	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
-	// member did not answer in time, and `confirmation`, and stores nothing. The value is that `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
-	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
-	// `confirmation`. A change that shadows nothing ignores it.
+	// member did not answer in time, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
+	// covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
+	// (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
+	// (`repository.remote_package_shadowed`); for a name not listed before, the answer is `409` again with the names and a
+	// `confirmation` that covers them too. Where packages came or went beside the change, and over very many names, it covers exactly
+	// the two lists of its answer. A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`

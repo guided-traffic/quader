@@ -596,8 +596,9 @@ stored state first, at most `ConfigShadowProbes` probes), outside every transact
 asks under a context cancelled at that end (`askUntil`) and answers `ShadowLate` for what is
 open then; only the request's own end is an error. The names of a format with a `NameServer` are asked per pair: read without waiting
 while the index is read, else one wait for all of them (Q-REPO-45760). A change
-that shadows answers 409 `shadowing_unconfirmed` with every name and `shadowToken` of them, unless `Caller.ConfirmShadowing` is that
-token: a confirmation covers exactly the names it was given for. The same check runs around two writes that are no configuration
+that shadows answers 409 `shadowing_unconfirmed` with every name, unless `Caller.ConfirmShadowing` covers each of them:
+`confirmShadowing` ([shadow_confirmation.go](../../internal/repository/shadow_confirmation.go), Q-REPO-53370) compares the value with
+the run's lists and makes the next one, which carries on what the sent one covered. The same check runs around two writes that are no configuration
 update: `shadowSwitchOn` of [upstream_ops.go](../../internal/repository/upstream_ops.go) (the switch-on of well-known repositories,
 one `shadowScope` over all a **Switch all on** changes) and `claimsBaseline` of [claims.go](../../internal/repository/claims.go) (a
 claim removed or narrowed: the claim index before the write in `shadowBase.claims`, the names its patterns cover, and for a `global`

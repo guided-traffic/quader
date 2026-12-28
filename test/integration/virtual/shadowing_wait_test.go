@@ -3,37 +3,71 @@
 package virtual
 
 import (
+	"crypto/sha512"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"sync/atomic"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent: a remote member is added beside a local one while its upstream accepts the
-// request of its index and never answers it. The change is answered with 409 shadowing_unconfirmed inside the handler's bound, the names
-// unchecked and counted as late, and the same change with the confirmation is stored (R-REPO-048 "Configuration changes", Q-REPO-45760).
-// Integration tier: one replica of the whole server with the harness's handler's bound of 5 s, two charts of about 200 bytes, two waits
-// of 2.5 s. The asking takes half of what the first run of the write left, and the second run needs its time again: 5 s leaves each run
-// 1.6 s, and on a machine that builds beside the test a run took 0.9 s. What the bound does to each kind of question is the unit test of
-// internal/virtual, that a cut probe counts toward no circuit the engine's (integration area proxy).
+// shadowRefusal is the body of a 409 shadowing_unconfirmed.
+type shadowRefusal struct {
+	Code          string   `json:"code"`
+	Shadowed      []string `json:"shadowed"`
+	Unchecked     []string `json:"unchecked"`
+	UncheckedLate int      `json:"uncheckedLate"`
+	Confirmation  string   `json:"confirmation"`
+}
+
+// TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent: a remote member is added beside a local one while its upstream does not
+// answer. The change is answered with 409 shadowing_unconfirmed inside the handler's bound, the names without an answer unchecked and
+// counted as late, and the same change with the confirmation is stored (R-REPO-048 "Configuration changes", Q-REPO-45760), also when
+// the upstream leaves another of the listed names without an answer by then (Q-REPO-53370).
+// Integration tier: one replica of the whole server with the harness's handler's bound of 5 s, two charts and two npm packages of about
+// 200 bytes, four waits of 2.5 s. The asking takes half of what the first run of the write left, and the second run needs its time
+// again: 5 s leaves each run 1.6 s, and on a machine that builds beside the test a run took 0.9 s. What the bound does to each kind of
+// question is the unit test of internal/virtual, what a confirmation covers that of internal/repository, that a cut probe counts toward
+// no circuit the engine's (integration area proxy).
 func TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent(t *testing.T) {
 	silent := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 	t.Cleanup(silent.Close)
+	// The npm upstream serves every package but the one it is silent about.
+	var unanswered atomic.Value
+	unanswered.Store("acme-app")
+	npm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := r.URL.Path[1:]
+		if name == unanswered.Load() {
+			<-r.Context().Done()
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"name":"` + name + `","dist-tags":{"latest":"2.0.0"},"versions":{"2.0.0":{"name":"` + name + `","version":"2.0.0",` +
+			`"dist":{"tarball":"http://` + r.Host + `/` + name + `/-/` + name + `-2.0.0.tgz","shasum":"da39a3ee5e6b4b0d3255bfef95601890afd80709"}}}}`))
+	}))
+	t.Cleanup(npm.Close)
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "virtualsilent", Env: []string{
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
 	}})
-	st.Repository("helm-local", "local", "helm", `{"local":{"autoClaim":false}}`)
-	remote, err := json.Marshal(map[string]any{"remote": map[string]any{"url": silent.URL + "/", "authMode": "none", "connectTimeoutMs": 5000, "readTimeoutMs": 60000}})
-	if err != nil {
-		t.Fatal(err)
+	for format, url := range map[string]string{"helm": silent.URL, "npm": npm.URL} {
+		st.Repository(format+"-local", "local", format, `{"local":{"autoClaim":false}}`)
+		// The row is stored as written here, without the defaults of a save: no limits would be one fetch at a time, and the silent name
+		// would hold back the other one.
+		remote, err := json.Marshal(map[string]any{"remote": map[string]any{
+			"url": url + "/", "authMode": "none", "connectTimeoutMs": 5000, "readTimeoutMs": 60000, "limits": map[string]int{"maxConcurrentFetches": 8},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		st.Repository(format+"-remote", "remote", format, string(remote))
+		st.Repository(format+"-all", "virtual", format, "")
 	}
-	st.Repository("helm-remote", "remote", "helm", string(remote))
-	st.Repository("helm-all", "virtual", "helm", "")
 	ops := st.User("ops")
 	st.Bind("admin", ops)
 	token := st.Token(ops, scope.Scope{Inherit: true, Admin: true})
@@ -44,32 +78,71 @@ func TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent(t *testing.T) {
 		if a := st.Do(r, http.MethodPut, "/files/"+testenv.DefaultProject+"/helm-local/charts/"+n+"/"+n+"-1.0.0.tgz", token, chart); a.Status != http.StatusCreated {
 			t.Fatalf("PUT %s: %d %s", n, a.Status, a.Body)
 		}
+		if a := st.Do(r, http.MethodPut, "/api/npm/"+testenv.DefaultProject+"/npm-local/"+n, token, npmPublish(t, n), "Content-Type", "application/json"); a.Status != http.StatusCreated && a.Status != http.StatusOK {
+			t.Fatalf("npm publish %s: %d %s", n, a.Status, a.Body)
+		}
 	}
 
-	const repo = "/api/v1/projects/" + testenv.DefaultProject + "/repositories/helm-all"
-	change := func(query string) testenv.Answer {
-		return st.Do(r, http.MethodPatch, repo+query, token, []byte(`{"virtual":{"members":["helm-local","helm-remote"]}}`),
-			"Content-Type", "application/merge-patch+json", "If-Match", "*")
+	change := func(t *testing.T, format, query string) testenv.Answer {
+		return st.For(t).Do(r, http.MethodPatch, "/api/v1/projects/"+testenv.DefaultProject+"/repositories/"+format+"-all"+query, token,
+			[]byte(`{"virtual":{"members":["`+format+`-local","`+format+`-remote"]}}`), "Content-Type", "application/merge-patch+json", "If-Match", "*")
 	}
-	asked := change("")
-	var refusal struct {
-		Code          string   `json:"code"`
-		Shadowed      []string `json:"shadowed"`
-		Unchecked     []string `json:"unchecked"`
-		UncheckedLate int      `json:"uncheckedLate"`
-		Confirmation  string   `json:"confirmation"`
+	refused := func(t *testing.T, format string, shadowed, unchecked []string) string {
+		t.Helper()
+		a := change(t, format, "")
+		var got shadowRefusal
+		if err := json.Unmarshal(a.Body, &got); err != nil {
+			t.Fatal(err)
+		}
+		if a.Status != http.StatusConflict || got.Code != "shadowing_unconfirmed" || !slices.Equal(got.Shadowed, shadowed) ||
+			!slices.Equal(got.Unchecked, unchecked) || got.UncheckedLate != len(unchecked) {
+			t.Fatalf("the change: %d %s, want 409 shadowing_unconfirmed with %v shadowed and %v unchecked and late", a.Status, a.Body, shadowed, unchecked)
+		}
+		return got.Confirmation
 	}
-	if err := json.Unmarshal(asked.Body, &refusal); err != nil {
+	stored := func(t *testing.T, format, confirmation string) {
+		t.Helper()
+		if a := change(t, format, "?confirmShadowing="+confirmation); a.Status != http.StatusOK {
+			t.Fatalf("the confirmed change: %d %s, want 200", a.Status, a.Body)
+		}
+		if n := st.For(t).Number(`SELECT count(*) FROM virtual_members m JOIN repositories v ON v.id = m.virtual_id WHERE v.key = $1`, format+"-all"); n != 2 {
+			t.Errorf("%d members are stored, want 2", n)
+		}
+	}
+	t.Run("an index without an answer", func(t *testing.T) {
+		stored(t, "helm", refused(t, "helm", []string{}, names))
+	})
+	t.Run("another name without an answer when it is confirmed", func(t *testing.T) {
+		st := st.For(t)
+		confirmation := refused(t, "npm", names[1:], names[:1])
+		unanswered.Store(names[1])
+		stored(t, "npm", confirmation)
+		// The events are of the storing request's own check: acme-app is served now, acme-db unchecked.
+		for name, member := range map[string]string{names[0]: "exposure", names[1]: "unchecked"} {
+			if n := st.Number(`SELECT count(*) FROM quader.audit_event WHERE action = 'repository.remote_package_shadowed'
+				AND repository = $1 AND details->>'package' = $2 AND jsonb_array_length(details->$3) = 1`, testenv.DefaultProject+"/npm-local", name, member); n != 1 {
+				t.Errorf("%d events name %s under %s, want 1", n, name, member)
+			}
+		}
+	})
+}
+
+// npmPublish is the body of a publish of version 1.0.0 of the package.
+func npmPublish(t *testing.T, name string) []byte {
+	t.Helper()
+	id := map[string]any{"name": name, "version": "1.0.0"}
+	packed, _ := json.Marshal(id) // two strings always encode
+	tarball := targz(t, map[string]string{"package/package.json": string(packed)})
+	sum := sha512.Sum512(tarball)
+	id["dist"] = map[string]string{"integrity": "sha512-" + base64.StdEncoding.EncodeToString(sum[:])}
+	body, err := json.Marshal(map[string]any{
+		"_id": name, "name": name, "dist-tags": map[string]string{"latest": "1.0.0"}, "versions": map[string]any{"1.0.0": id},
+		"_attachments": map[string]any{name + "-1.0.0.tgz": map[string]any{
+			"content_type": "application/octet-stream", "data": base64.StdEncoding.EncodeToString(tarball), "length": len(tarball),
+		}},
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if asked.Status != http.StatusConflict || refusal.Code != "shadowing_unconfirmed" || len(refusal.Shadowed) != 0 ||
-		!slices.Equal(refusal.Unchecked, names) || refusal.UncheckedLate != len(names) {
-		t.Fatalf("the change: %d %s, want 409 shadowing_unconfirmed with %v unchecked and late", asked.Status, asked.Body, names)
-	}
-	if a := change("?confirmShadowing=" + refusal.Confirmation); a.Status != http.StatusOK {
-		t.Fatalf("the confirmed change: %d %s, want 200", a.Status, a.Body)
-	}
-	if n := st.Number(`SELECT count(*) FROM virtual_members m JOIN repositories v ON v.id = m.virtual_id WHERE v.key = 'helm-all'`); n != 2 {
-		t.Errorf("%d members are stored, want 2", n)
-	}
+	return body
 }

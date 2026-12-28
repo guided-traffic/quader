@@ -425,6 +425,11 @@ func TestR_TFP_004_AProblemBecomesTheDiagnostic(t *testing.T) {
 			409, body("issuer_managed_by_configuration", ""), "",
 		},
 		{
+			"a 409 of names that shadow gives the confirmation", "Local packages would shadow names; confirm them with confirm_shadowing",
+			"Shadowed: acme-app\nNot checked: acme-db\nTo confirm these names, beside those confirmed before, set confirm_shadowing = \"0a1b.Zm9v\" and apply again.",
+			409, body("shadowing_unconfirmed", `,"shadowed":["acme-app"],"unchecked":["acme-db"],"confirmation":"0a1b.Zm9v"`), "",
+		},
+		{
 			"another problem keeps its title and code", "Refused (project_not_empty)", "Quader answered 409 to create the project web. Because.",
 			409, body("project_not_empty", ""), "",
 		},

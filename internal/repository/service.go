@@ -253,8 +253,8 @@ type Caller struct {
 	// level but does not choose it anew.
 	MayChooseRestricted bool
 	// ConfirmShadowing is the request's confirmation of the shadowing a configuration change makes (confirmShadowing, R-REPO-048,
-	// Q-REPO-502): the token of the refusal shadowing_unconfirmed whose names the caller was shown. A change whose set differs
-	// from the one the token confirms answers 409 again with the new set; nothing is stored.
+	// Q-REPO-502): the confirmation of the refusal shadowing_unconfirmed whose names the caller was shown. A change that lists a name
+	// it does not cover answers 409 again (confirmShadowing, Q-REPO-53370); nothing is stored.
 	ConfirmShadowing string
 	// TermsAccepted is the request's confirmation of the terms a preset's provider attaches to the upstream the write lets a remote use
 	// (termsAccepted, R-REPO-062, Q-REPO-652): their version, as the refusal upstream_terms_required names it.

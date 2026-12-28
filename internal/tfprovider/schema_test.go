@@ -69,6 +69,7 @@ func TestR_TFP_004_TheValidatorsAreTheDocuments(t *testing.T) {
 	between := func(lo, hi *int) string { return length(lo) + ".." + length(hi) }
 	policy, entry, selectors := s["PermissionPolicyInput"].Properties, s["PolicyEntry"].Properties, s["PolicyResources"].Properties
 	mapping, grants, inline := s["CiMappingInput"].Properties, s["CiGrants"].Properties, s["CiInlineGrant"].Properties
+	confirmation := s["RepositoryBatchConfirmations"].mapValues(t)
 	claimGroups, user := s["CiGroupsFromClaim"].Properties, s["CiTriggeringUser"].Properties
 	var members []string
 	for k := range s["CiCondition"].Properties {
@@ -85,6 +86,9 @@ func TestR_TFP_004_TheValidatorsAreTheDocuments(t *testing.T) {
 		{"the levels", fmt.Sprint(s["VisibilityLevel"].Enum), fmt.Sprint(visibilityLevels())},
 		{"the roles", fmt.Sprint(s["ProjectRole"].Enum), fmt.Sprint(projectRoles())},
 		{"the principal's maximum", length(s["MemberInput"].Properties["principal"].MaxLength), fmt.Sprint(principalMax)},
+		// quader_repository (R-TFP-007).
+		{"a confirmation of shadowing", confirmation.Pattern, confirmationPattern},
+		{"a confirmation's maximum", length(confirmation.MaxLength), fmt.Sprint(confirmationMax)},
 		// quader_project_policy (R-TFP-009).
 		{"a policy's name", policy["name"].Pattern, policyNamePattern},
 		{"a policy's description", length(policy["description"].MaxLength), fmt.Sprint(policyDescriptionMax)},

@@ -2,9 +2,6 @@ package repository
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -295,10 +292,8 @@ func (s *Service) checkShadowing(ctx context.Context, tx meta.Tx, qs *q.Queries,
 		return nil
 	}
 	shadowed, unchecked, late := shadowLists(findings)
-	// The confirmation is compared in constant time, as every presented value is (R-AUTH-023); a different or empty value
-	// confirms nothing.
-	if token := shadowToken(shadowed, unchecked); subtle.ConstantTimeCompare([]byte(c.ConfirmShadowing), []byte(token)) != 1 {
-		return shadowingUnconfirmed(sc, after, shadowed, unchecked, late, token)
+	if ok, next := confirmShadowing(c.ConfirmShadowing, cands, shadowed, unchecked); !ok {
+		return shadowingUnconfirmed(sc, after, shadowed, unchecked, late, next)
 	}
 	return s.recordShadowed(ctx, tx, c, findings)
 }
@@ -585,26 +580,11 @@ func shadowLists(findings []*shadowFinding) (shadowed, unchecked []string, late 
 	return list(isShadowed), list(isUnchecked), len(isLate)
 }
 
-// shadowToken is the confirmation of exactly these two lists: the SHA-256 of the names, each list in order, in hex. A resend that
-// carries the token of another set (the routing or an upstream's answer changed since the refusal) is refused again with the
-// new set and its token, so a confirmation never covers a name its sender was not shown.
-func shadowToken(shadowed, unchecked []string) string {
-	h := sha256.New()
-	for _, n := range shadowed {
-		_, _ = h.Write([]byte("s\x00" + n + "\x00"))
-	}
-	for _, n := range unchecked {
-		_, _ = h.Write([]byte("u\x00" + n + "\x00"))
-	}
-	return hex.EncodeToString(h.Sum(nil))
-}
-
-// shadowingUnconfirmed is the refusal of a change that shadows, sent without the confirmation of this set: every name that would be
+// shadowingUnconfirmed is the refusal of a change that shadows, sent without a confirmation that covers it: every name that would be
 // shadowed and every name whose remote members could not be asked (the bounds of ShadowGuard leave the rest unchecked, never
-// unlisted), how many of those a remote member did not answer in time, and the token that confirms the names. Its sentence says what
-// answers for the names instead, by the cause of the change;
-// it names no remote member but the well-known repositories the caller switches on, which the request names itself.
-func shadowingUnconfirmed(sc shadowScope, after *snapshot, shadowed, unchecked []string, late int, token string) error {
+// unlisted), how many of those a remote member did not answer in time, and the confirmation that covers the names (confirmShadowing).
+// Its sentence says what answers for the names instead, by the cause of the change; it names no remote member but the well-known repositories the caller switches on, which the request names itself.
+func shadowingUnconfirmed(sc shadowScope, after *snapshot, shadowed, unchecked []string, late int, confirmation string) error {
 	detail := shadowSentence(sc, after)
 	if late > 0 {
 		detail += " A remote member did not answer in time for some of the names that are not checked; the change sent again in a moment, " +
@@ -612,7 +592,7 @@ func shadowingUnconfirmed(sc shadowScope, after *snapshot, shadowed, unchecked [
 	}
 	return errs.E(errs.Conflict, errs.CodeShadowingUnconfirmed, detail,
 		errs.WithExtension("shadowed", shadowed), errs.WithExtension("unchecked", unchecked), errs.WithExtension("uncheckedLate", late),
-		errs.WithExtension("confirmation", token))
+		errs.WithExtension("confirmation", confirmation))
 }
 
 // shadowSentence is the detail of the refusal by the change's cause: local packages in place of what serves the names today (a

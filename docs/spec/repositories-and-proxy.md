@@ -2177,15 +2177,23 @@ sequenceDiagram
   run, never a refusal of the change.
 - A change with names that shadow or are unchecked answers `409 shadowing_unconfirmed`, stores nothing, and lists them in
   `shadowed` and `unchecked` (every name, each list sorted), `uncheckedLate`, how many of the unchecked names are late, and
-  `confirmation`, the SHA-256 of the two lists. Sent again with
+  `confirmation`, one opaque string. Sent again with
   `confirmShadowing=<confirmation>` it is stored, and each name records `repository.remote_package_shadowed` in its transaction, with the
   pairs and `change`, the repository whose configuration or claims changed, or the well-known repository switched on. The decision is
   the caller's, who may make the change: `repositories:write-config`, which a project's Owner holds there
   ([authorization.md](authorization.md)), or for a claim of scope `members` `manage` on its repository, the same decision as the
   publish that shadows on the strength of `manage`.
-- A confirmation covers exactly the names its answer listed. Where the set differs when the change is sent again (the routing
-  changed, or a remote member that could not be asked answered), the resend answers 409 again with the new set and its
-  confirmation, and nothing is stored. The dialog of the screens lists every name of both lists, each in a bounded box that
+- A confirmation covers the names its answer listed, both lists as one set, and those the confirmation sent with that request
+  covered ([Q-REPO-53370](#q-repo-53370--a-confirmation-covers-the-names-its-sender-was-shown-in-whichever-list-and-answer)):
+
+  | A name the resend's own check lists | Outcome |
+  |---|---|
+  | Was listed before, in the same list or in the other one | Confirmed |
+  | Was not listed before | 409 again, nothing stored; the new confirmation covers it and all confirmed before |
+  | Any, where the two lists differ from the answer's and a package came or went among the names the check looks at | 409 again with both lists; the new confirmation covers them |
+
+  A name that was listed and needs no confirmation any more asks nothing. The audit records what the storing request's own check
+  found. The dialog of the screens lists every name of both lists, each in a bounded box that
   scrolls (R-UI-215), with the count in its heading; where names are late it adds "A remote repository did not answer in time. Cancel and
   try again in a moment: these names may be checked then." The answer's `detail` and the dialog say what answers for the names instead,
   by the cause: local packages in place of what serves them (a configuration change), the switched-on registry beside the local
@@ -13224,8 +13232,9 @@ from a virtual repository's other members (the development agent's follow-up und
 over all), and a write of claims that removes or narrows one. The routing before and after the write is compared in the write's
 transaction; the remote members are asked outside it, the stored documents first and at most 50 probes per change, and the write runs
 again with the answers. The answer lists every
-name, and its confirmation is the digest of those names, so a resend confirms exactly what its sender was shown (the owner, on the
-dialog's first preview: "Wie soll ein Leser sonst wissen welche Pakete er gerade absegnet"). No new setting. **Applied
+name, and its confirmation covers those names, so a resend confirms only what its sender was shown (the owner, on the
+dialog's first preview: "Wie soll ein Leser sonst wissen welche Pakete er gerade absegnet";
+[Q-REPO-53370](#q-repo-53370--a-confirmation-covers-the-names-its-sender-was-shown-in-whichever-list-and-answer)). No new setting. **Applied
 in the spec:** R-REPO-048 "Configuration changes", H-10; the API's `confirmShadowing` and `409 shadowing_unconfirmed`; the event
 `repository.remote_package_shadowed` (`change`, `unchecked`, `claimedBy`); `confirmShadowing` on `setUpstreamRepositoryState`,
 `switchOnAllUpstreamRepositories` and `putRepositoryClaims`. Code: [repository/shadowing.go](../../internal/repository/shadowing.go)
@@ -13263,6 +13272,43 @@ question counts as a stored read, and only an unread index as a probe, waited fo
 [name_servers.go](../../internal/formathost/name_servers.go). Tests: `TestR_REPO_048_TheAskingOfAConfigurationChangeEndsAtItsBound`,
 `TestR_REPO_048_AReadIndexAnswersEveryNameOfAConfigurationChange`, `TestR_REPO_048_OneBoundForTheAskingOfAConfigurationChange` (unit),
 `TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent` (integration `virtual`), `TestProbe` (integration `proxy`).
+
+### Q-REPO-53370 · A confirmation covers the names its sender was shown, in whichever list and answer
+
+Status: **Decided by the development agent** on 2026-12-28 (package SRF-SHADOWTOKENRETRY-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: the confirmation of Q-REPO-502 was the digest of the lists `shadowed` and `unchecked`. Every send asks the remote members again,
+and their answers move a name between the lists, or in and out of them, without the change having changed: a name its sender had
+confirmed was asked for again.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The digest of the two lists, as it was | The strictest reading | Asks again about names already confirmed |
+| (b) The digest of both lists as one set | Two lines | A name listed only this time still asks for all of them again, every time |
+| (c) The names shown, each answer's confirmation carrying on what was confirmed before (chosen) | A name is asked for once; nothing unseen is confirmed; each question adds a name, so they end | A longer value |
+| (d) Also the names the check found free, for a time | One question | Confirms names nobody was shown; a time in a value nobody signs |
+| (e) The request sends the names | Readable | Every endpoint, the delete's query and the provider change shape |
+| (f) The server keeps the confirmations | A short value | A refused request that writes, with a table and its cleanup |
+
+**Choice:** (c). The owner's rule is that nobody signs off a name unseen; the moment a remote member answered is no part of it.
+
+- **The value** is the digest of the two lists, a dot, and in base64url the key of the change's candidates (every name its check looks
+  at, listed or not) with one bit per candidate, deflated. The candidates come from stored rows, so a name listed only next time has
+  its position already. Over other candidates (a package came or went) the digest alone decides, the rule as it was.
+- **At most 2,048 characters**, since it travels in a URL and a Terraform configuration: 10,000 candidates fit whatever their
+  pattern, as many names as one check reads the stored state of. Beyond it the value is the digest alone. The inflate ends at the length
+  the server computes from its own candidates; a value of another form confirms nothing.
+- **A name shown as unchecked and found shadowed at the resend asks no second question:** confirming it was the choice not to wait for
+  the answer.
+- **No signature:** who may confirm may make the change, and what is stored and audited is the server's own check of that moment.
+
+**Applied in the spec:** R-REPO-048 "Configuration changes", R-TFP-007; the API's `confirmShadowing`. Code: `confirmShadowing` of
+[repository/shadow_confirmation.go](../../internal/repository/shadow_confirmation.go), the one place of every endpoint. Tests:
+`TestR_REPO_048_AConfirmationCoversTheNamesItsSenderWasShown`, `TestR_REPO_048_TheQuestionsOfAChangeEnd`,
+`TestR_REPO_048_AConfirmationOfOtherCandidatesCoversItsListsOnly`, `TestR_REPO_048_AValueThatIsNoConfirmationConfirmsNothing`,
+`TestR_REPO_048_TheLengthOfAConfirmationIsBounded` (unit), `TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent` (integration
+`virtual`).
 
 ### Q-REPO-503 · Every writer gives an upstream secret again where it would go somewhere new
 

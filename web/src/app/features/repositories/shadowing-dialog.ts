@@ -8,7 +8,7 @@ import { groupedCount } from './upstream/upstream-package';
 /**
  * What a refusal `shadowing_unconfirmed` names (R-REPO-048, Q-REPO-502): every name whose local package would replace, in a virtual
  * repository, what a remote member or another repository's claim serves today, every name whose remote members could not be asked,
- * how many of those a remote member did not answer in time, and the confirmation that covers exactly these names.
+ * how many of those a remote member did not answer in time, and the confirmation that covers these names and those confirmed before.
  */
 export interface ShadowingData {
   readonly shadowed: readonly string[];
@@ -203,9 +203,9 @@ export class ShadowingDialog {
 
 /**
  * Runs a configuration write; a refusal `shadowing_unconfirmed` opens the dialog and, confirmed, runs the write again with the
- * confirmation of the names shown (R-REPO-048, Q-REPO-502). Where the names changed by then, the server refuses again and the dialog
- * opens again with the new names. Every other failure is thrown as it came. The switch of a well-known registry asks the same way,
- * with `action` `switch-on`, and the delete of a repository whose claims kept names, with `action` `delete`. The write makes a
+ * confirmation of the names shown (R-REPO-048, Q-REPO-502). Where a name not shown before is listed by then, the server refuses again
+ * and the dialog opens again with the names. Every other failure is thrown as it came. The switch of a well-known registry asks the
+ * same way, with `action` `switch-on`, and the delete of a repository whose claims kept names, with `action` `delete`. The write makes a
  * request of its own each time it is called: one with an Idempotency-Key takes a new key, since the confirmation changes the query,
  * which the server refuses under a key it knows (R-API-014).
  */

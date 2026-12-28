@@ -98,8 +98,8 @@ func diagnose(diags *diag.Diagnostics, a answer, fields attrs) {
 	}
 }
 
-// shadowing is the detail of a 409 shadowing_unconfirmed (R-REPO-048): the names and the confirmation that confirms exactly them,
-// as the argument confirm_shadowing of the resource takes it (R-TFP-007).
+// shadowing is the detail of a 409 shadowing_unconfirmed (R-REPO-048): the names and the confirmation that covers them,
+// and those confirmed before, as the argument confirm_shadowing of the resource takes it (R-TFP-007).
 func shadowing(a answer) string {
 	var ext struct {
 		Confirmation string   `json:"confirmation"`
@@ -115,7 +115,7 @@ func shadowing(a answer) string {
 	if len(ext.Unchecked) > 0 {
 		text += "\nNot checked: " + strings.Join(ext.Unchecked, ", ")
 	}
-	return text + fmt.Sprintf("\nTo confirm exactly these names, set confirm_shadowing = %q and apply again.", ext.Confirmation)
+	return text + fmt.Sprintf("\nTo confirm these names, beside those confirmed before, set confirm_shadowing = %q and apply again.", ext.Confirmation)
 }
 
 // excerpt is the start of a body that is no problem, for a diagnostic.

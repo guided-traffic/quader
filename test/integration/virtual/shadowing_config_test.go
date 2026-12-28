@@ -96,7 +96,7 @@ func errToken(t *testing.T, err error) string {
 	t.Helper()
 	e, _ := errs.As(err)
 	token, _ := e.Extensions["confirmation"].(string)
-	if len(token) != 64 {
+	if len(token) < 64 {
 		t.Fatalf("no confirmation in %v", err)
 	}
 	return token
@@ -151,7 +151,7 @@ func TestR_REPO_048_ConfigurationChangesThatShadowAskFirst(t *testing.T) {
 		if m := membersOf(t, a, "all"); !slices.Equal(m, []string{"upstream"}) || len(rec.take()) != 0 {
 			t.Fatalf("the refused change stored members %v or audited", m)
 		}
-		// The confirmation covers the names shown: once the upstream serves internal-x as well, it confirms nothing.
+		// The confirmation covers the names shown: once the upstream serves internal-x as well, it is asked for.
 		token := errToken(t, err)
 		remote.SetPathProbe("upstream", "internal-x", virtual.ProbeResult{Outcome: virtual.Served})
 		again := a.patchDoc("all", token, setMembers("team-local", "upstream"))

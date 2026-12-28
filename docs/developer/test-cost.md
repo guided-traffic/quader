@@ -8314,3 +8314,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `proxy` | `TestProbe`: one subtest changed, one more, in which a remote waits its own 200 ms for two silent answers | 0.6 s together, 0.5 s of it the new one | one tarball of bytes | the same in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: the rule is the engine's and knows no format.
+
+## 425. What the names a confirmation covers add (SRF-SHADOWTOKENRETRY-1, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `shadow_confirmation_test.go`, five tests | 0.25 s together, nearly all of it the bound of the length | 50,000 short names in memory | none measurable |
+| Unit, `internal/tfprovider` | three rows more in two tests | none measurable | none | none measurable |
+| Integration, `virtual` | one case more in `TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent`, on its replica: two waits of 2.5 s | 5 to 6 s | two npm packages of about 200 bytes | the same in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: the confirmation knows names, no format.

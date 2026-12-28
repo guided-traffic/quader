@@ -1267,7 +1267,7 @@ func (s *Server) UpdateRepository(w http.ResponseWriter, r *http.Request, projec
 	}, func() ([]byte, *string, error) { return s.patchBody(w, r) })
 }
 
-// confirmed reads the query parameter confirmShadowing, the token of the refusal it confirms (R-REPO-048, Q-REPO-502).
+// confirmed reads the query parameter confirmShadowing, the confirmation of a refusal (R-REPO-048, Q-REPO-502).
 func confirmed(p *gen.ConfirmShadowing) string {
 	if p == nil {
 		return ""
