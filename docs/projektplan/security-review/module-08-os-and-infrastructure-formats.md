@@ -149,7 +149,7 @@ authorization on upload and delete.
   builder before the fix: 500 references to one package in a file of 3 KB took 2.5 MB, a list of 10,000 empty entries 3.8 MB
   before its refusal. The largest index known, Alpine's `community` with 22,543 packages, spends 40 MiB. The 64 bytes are read
   in apk-tools' source, not run. What stays: H-4035, the connection test reads an index uncharged; the decode of an uploaded v3
-  package and the copies a virtual's merge makes are uncharged too ([GAP-55](../plans/gaps-plan.md#gap-55--memory-guard-reads)).
+  package and the copies a virtual's merge makes are uncharged too (GAP-55 of [the gaps plan](../plans/gaps-plan.md)).
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/apk/adb/decode.go:98` (`ReadIndex`, `make` at line 120),
   `internal/formats/apk/adb/decode.go:145` (`info`, line 180), `internal/formats/apk/adb/adb.go:108`
