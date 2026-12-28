@@ -6334,8 +6334,10 @@ export interface paths {
         };
         /**
          * List the links of a file or a repository
-         * @description The links to stored files of the repository (R-API-088, storage.md R-STOR-112), newest first, at most 1,000: with `path`
-         *     the links of that file, without it every link of the repository whose file's path the caller may deploy to. Live, revoked,
+         * @description The links to stored files of the repository (R-API-088, storage.md R-STOR-112), those that are not revoked first, each half
+         *     newest first, page by page (R-API-010): with `path` the links of that file and their `total`, without it every link of the
+         *     repository whose file's path the caller may deploy to, without a total. One request reads a bounded number of the
+         *     repository's links, so a page may be short, or empty, while `nextCursor` is set. Live, revoked,
          *     ended with their file and those whose creator may no longer deploy there (`creatorWithoutAccess`, Q-STOR-647) are listed
          *     alike, each with its state, who created and revoked it, whether the caller created it, and how often it was downloaded. No
          *     entry has the link itself, so the answer is compressed (R-API-017): its creator is shown it again with
@@ -21639,6 +21641,12 @@ export interface components {
         };
         FileLinkList: {
             items: components["schemas"]["FileLink"][];
+            nextCursor: string | null;
+            /**
+             * Format: int64
+             * @description The links of the file, revoked ones included; present only with `path`.
+             */
+            total?: number;
         };
         ChildrenPage: {
             items: components["schemas"]["Child"][];
@@ -45977,6 +45985,10 @@ export interface operations {
             query?: {
                 /** @description The canonical path of a stored file; absent lists the repository's links. */
                 path?: string;
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
             };
             header?: never;
             path: {
@@ -45988,9 +46000,10 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The links. */
+            /** @description One page of links. */
             200: {
                 headers: {
+                    Link: components["headers"]["Link"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -46011,7 +46024,9 @@ export interface operations {
                      *           "downloads": 12,
                      *           "lastUsedAt": "2026-12-01T16:40:00Z"
                      *         }
-                     *       ]
+                     *       ],
+                     *       "nextCursor": null,
+                     *       "total": 1
                      *     }
                      */
                     "application/json": components["schemas"]["FileLinkList"];

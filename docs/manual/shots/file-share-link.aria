@@ -9,6 +9,7 @@
   - textbox "This installation (localhost:<port>)": https://localhost:<port>/files/-/qdr_lnk_<link>/portal-setup-<n>msi
   - button "Copy the link at This installation (localhost:<port>)"
 - heading "Links to this file" [level=<n>]
+- text: <n> links
 - button "Create link"
 - list:
   - listitem:

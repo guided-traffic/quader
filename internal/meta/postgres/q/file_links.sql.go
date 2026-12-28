@@ -266,6 +266,23 @@ func (q *Queries) FileLinksNoteUses(ctx context.Context, uses json.RawMessage) (
 	return result.RowsAffected(), nil
 }
 
+const fileLinksOfPathCount = `-- name: FileLinksOfPathCount :one
+SELECT count(*)::bigint FROM file_link WHERE repository_id = $1::bigint AND path = $2::text
+`
+
+type FileLinksOfPathCountParams struct {
+	RepositoryID int64
+	Path         string
+}
+
+// How many links a path of the repository has, revoked ones included.
+func (q *Queries) FileLinksOfPathCount(ctx context.Context, arg FileLinksOfPathCountParams) (int64, error) {
+	row := q.db.QueryRow(ctx, fileLinksOfPathCount, arg.RepositoryID, arg.Path)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const fileLinksOfRepository = `-- name: FileLinksOfRepository :many
 SELECT l.id::text AS id, l.item_id, l.path, l.hint, l.created_at,
        COALESCE(CASE cp.kind WHEN 'ci_mapping' THEN 'ci' ELSE cp.kind END || ':' || cp.name, '')::text AS created_by_name,
@@ -280,14 +297,20 @@ SELECT l.id::text AS id, l.item_id, l.path, l.hint, l.created_at,
  WHERE l.repository_id = $1::bigint
    AND ($2::text = '' OR l.path = $2::text)
    AND ($3::text = '' OR l.id = NULLIF($3::text, '')::uuid)
- ORDER BY l.created_at DESC, l.id DESC
- LIMIT $4::int
+   AND ($4::text = ''
+        OR ((l.revoked_at IS NULL), l.created_at, l.id)
+         < ((SELECT $5::boolean), $4::text::timestamptz, $6::text::uuid))
+ ORDER BY (l.revoked_at IS NULL) DESC, l.created_at DESC, l.id DESC
+ LIMIT $7::int
 `
 
 type FileLinksOfRepositoryParams struct {
 	RepositoryID int64
 	Path         string
 	ID           string
+	AfterAt      string
+	AfterLive    bool
+	AfterID      string
 	RowLimit     int32
 }
 
@@ -307,13 +330,20 @@ type FileLinksOfRepositoryRow struct {
 	FilePresent   bool
 }
 
-// A repository's links, or the links of one path of it (an empty path names all), newest first, with the names of who created and revoked them,
-// the creator's principal ID and whether the file is still there.
+// A page of a repository's links, or of the links of one path of it (an empty path names all): those nobody revoked first, each half newest
+// first (R-API-088), after the position of a link (an empty after_at reads from the first). With the names of who created and revoked them,
+// the creator's principal ID and whether the file is still there. The order is an index's: file_link_repository of one path,
+// file_link_repository_order of all (00393).
+// after_live stands in a SELECT of its own, so that the plan does not know its value: PostgreSQL estimates the comparison by its first
+// term, expects no row below false, and would read and sort every link after the cursor.
 func (q *Queries) FileLinksOfRepository(ctx context.Context, arg FileLinksOfRepositoryParams) ([]FileLinksOfRepositoryRow, error) {
 	rows, err := q.db.Query(ctx, fileLinksOfRepository,
 		arg.RepositoryID,
 		arg.Path,
 		arg.ID,
+		arg.AfterAt,
+		arg.AfterLive,
+		arg.AfterID,
 		arg.RowLimit,
 	)
 	if err != nil {

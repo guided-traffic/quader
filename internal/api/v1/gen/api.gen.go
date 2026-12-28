@@ -21549,7 +21549,11 @@ type FileLinkState string
 
 // FileLinkList defines model for FileLinkList.
 type FileLinkList struct {
-	Items []FileLink `json:"items"`
+	Items      []FileLink `json:"items"`
+	NextCursor *string    `json:"nextCursor"`
+
+	// Total The links of the file, revoked ones included; present only with `path`.
+	Total *int64 `json:"total,omitempty"`
 }
 
 // FilePackage The package and version a stored file belongs to, from the file's version row (R-API-028, R-STOR-016).
@@ -37545,6 +37549,12 @@ type ReplaceLimitCeilingsParams struct {
 type ListFileLinksParams struct {
 	// Path The canonical path of a stored file; absent lists the repository's links.
 	Path *string `form:"path,omitempty" json:"path,omitempty"`
+
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // CreateFileLinkParams defines parameters for CreateFileLink.
@@ -60094,6 +60104,32 @@ func (siw *ServerInterfaceWrapper) ListFileLinks(w http.ResponseWriter, r *http.
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
 		}
 		return
 	}

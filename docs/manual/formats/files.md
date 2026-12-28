@@ -134,7 +134,7 @@ The link's random part is the secret, so it also works for a private repository,
 | What | How |
 |---|---|
 | Share it | Copy the link at the address the recipient reaches: a Bastion's for someone outside your network |
-| See its use | The list shows each link's downloads and last use, and who made it |
+| See its use | The list counts the links and shows each one's downloads, last use and maker; **Load more** continues it |
 | Make one | **Create link** in the browser; a token or a pipeline makes none. A sign-in older than an hour is asked again |
 | Lost it | **Show link** shows a link you made again; another person's link is not shown to you |
 | End it | **Revoke** in the row's menu, yours or another's; deleting the file ends its links too |

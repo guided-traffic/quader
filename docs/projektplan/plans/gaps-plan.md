@@ -304,7 +304,7 @@ H-4973 stays as Q-GEMS-60 decided it: no real gem is known to be refused.
 | H-5010 | CLOSE | closed by GAP-94 with chain 52 |
 | [H-4955](../../spec/formats/conda.md#h-4955--a-member-quader-does-not-check-can-keep-pixi-from-a-package) | CLOSE | GAP-95 |
 | [H-5015](../../spec/formats/conda.md#h-5015--classic-indexes-past-a-replicas-bounds-are-read-again) | CLOSE | its first part GAP-96; the second is dormant |
-| [H-5025](../../security/file-links.md#h-5025--the-links-of-a-repository-are-not-counted-and-its-list-shows-the-newest-1000) | CLOSE | the list GAP-97; the missing bound is accepted |
+| [H-5025](../../security/file-links.md#h-5025--a-file-or-a-repository-may-have-any-number-of-links) | NARROW | the list by GAP-97 with chain 53; the missing bound is accepted and is its new title |
 | [H-4815](../../security/api-edge.md#h-4815--a-process-without-client-endpoints-has-no-memory-guard) | PLANNED | SRF-MEM-2 |
 | [H-4886](../../security/bastion.md#h-4886--the-bastion-tokens-of-several-registrations-add-up-in-a-replicas-work-memory) | PLANNED | SRF-CATSLOW-1 narrowed it with chain 49; what its new title says stays |
 | [H-4983](../../security/connected-accounts.md#h-4983--a-link-in-a-text-a-publisher-wrote-starts-a-connect-from-quaders-own-page) | PLANNED | SRF-READMEAUTH-1 |

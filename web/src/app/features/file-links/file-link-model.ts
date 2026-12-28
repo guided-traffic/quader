@@ -65,8 +65,3 @@ export function linkLive(link: Pick<FileLink, 'state'>): boolean {
 export function linkShowable(link: Pick<FileLink, 'state' | 'createdByCaller'>): boolean {
   return link.createdByCaller && link.state === 'active';
 }
-
-/** The links of a file as the dialog lists them: the live ones first, each group newest first as the API answers it. */
-export function linksInOrder(links: readonly FileLink[]): readonly FileLink[] {
-  return [...links.filter(linkLive), ...links.filter((l) => !linkLive(l))];
-}

@@ -6,9 +6,11 @@ import (
 	"context"
 	"encoding/base64"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -252,6 +254,11 @@ func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIs
 		t.Fatalf("the link after the foreign calls: %d", got.status)
 	}
 
+	t.Run("R-API-088 the links of a file are read page by page, those nobody revoked first", func(t *testing.T) {
+		a := a.at(t)
+		linksArePaged(t, a, maint)
+	})
+
 	// R-REPO-004: a disabled repository takes no part in download; its link answers as an unknown link does.
 	g := a.get("admin", "/api/v1/projects/it/repositories/generic-local")
 	if res := a.do("admin", http.MethodPatch, "/api/v1/projects/it/repositories/generic-local", strings.NewReader(`{"disabled":true}`),
@@ -260,4 +267,61 @@ func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIs
 	}
 	waitFor(t, "the repository disabled", 10*time.Second, func() bool { return a.get("maint", file).status == http.StatusNotFound })
 	same("a link of a disabled repository", a.get("", live["address"].(string)))
+}
+
+// linksArePaged: five links to generic-other's probe.bin, the second and the last made revoked, are read in pages of two: the three live
+// ones newest first, then the revoked ones newest first, each once, with the total of the file on every page; the repository's list reads
+// the same links without a total. The cursor of one list opens no other.
+func linksArePaged(t *testing.T, a *replica, session []string) {
+	const links = "/api/v1/projects/it/repositories/generic-other/links"
+	const ofFile = links + "?path=probe.bin"
+	var ids []string
+	for range 5 {
+		l := a.do("maint", http.MethodPost, ofFile, nil, session...).json(t)
+		ids = append(ids, l["id"].(string))
+	}
+	for _, i := range []int{1, 4} {
+		if res := a.do("maint", http.MethodDelete, links+"/"+ids[i], nil); res.status != http.StatusNoContent {
+			t.Fatalf("revoke link %d: %d %s", i, res.status, res.body)
+		}
+	}
+	want := []string{ids[3], ids[2], ids[0], ids[4], ids[1]}
+	var cursor string
+	for _, list := range []struct {
+		address string
+		total   any
+	}{{ofFile + "&limit=2", 5.0}, {links + "?limit=2", nil}} {
+		var got []string
+		var sizes []int
+		for next := ""; ; {
+			address := list.address
+			if next != "" {
+				address += "&cursor=" + url.QueryEscape(next)
+			}
+			res := a.get("maint", address)
+			if res.status != http.StatusOK {
+				t.Fatalf("%s: %d %s", address, res.status, res.body)
+			}
+			page := res.json(t)
+			items := page["items"].([]any)
+			sizes = append(sizes, len(items))
+			for _, it := range items {
+				got = append(got, it.(map[string]any)["id"].(string))
+			}
+			if page["total"] != list.total {
+				t.Errorf("%s: total %v, want %v", address, page["total"], list.total)
+			}
+			var more bool
+			if next, more = page["nextCursor"].(string); !more || len(sizes) == 5 {
+				break
+			}
+			cursor = next
+		}
+		if !slices.Equal(got, want) || !slices.Equal(sizes, []int{2, 2, 1}) {
+			t.Errorf("%s: pages of %v links %v, want three pages of %v", list.address, sizes, got, want)
+		}
+	}
+	if res := a.get("maint", ofFile+"&limit=2&cursor="+url.QueryEscape(cursor)); res.status != http.StatusBadRequest || !strings.Contains(res.text(), `"invalid_cursor"`) {
+		t.Errorf("the repository's cursor on the file's list: %d %s, want 400 invalid_cursor", res.status, res.body)
+	}
 }

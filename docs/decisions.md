@@ -17777,10 +17777,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-290 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+291 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 290 questions</summary>
+<summary>Q-API: 291 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18074,6 +18074,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-20901](spec/api-and-ui.md#q-api-20901--a-repositorys-bastions-say-whether-their-web-interface-is-on) | A repository's Bastions say whether their web interface is on | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-API-20960](spec/api-and-ui.md#q-api-20960--only-the-wait-for-the-keys-row-answers-that-the-first-request-is-still-running) | Only the wait for the key's row answers that the first request is still running | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-API-28600](spec/api-and-ui.md#q-api-28600--a-wait-for-an-index-ends-when-its-build-failed-and-none-is-due) | A wait for an index ends when its build failed and none is due | Decided by the development agent on 2026-12-28 | (c). | — |
+| [Q-API-36300](spec/api-and-ui.md#q-api-36300--the-links-of-a-file-are-a-paged-list-those-nobody-revoked-first) | The links of a file are a paged list, those nobody revoked first | Decided by the development agent on 2026-12-28 | (a) The cursor list of R-API-010, links nobody revoked first | — |
 
 </details>
 
@@ -24608,10 +24609,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1293 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1294 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1293 questions</summary>
+<summary>Q-UI: 1294 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25908,6 +25909,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-20610](spec/api-and-ui.md#q-ui-20610--a-lookup-names-the-levels-it-left-out-and-the-tab-reads-a-root-or-directory-it-does-not-list) | A lookup names the levels it left out, and the tab reads a root or directory it does not list | Decided by the development agent on 2026-12-27 | — | [ADR-931](#adr-931--a-miss-names-every-level-whose-index-is-not-read-and-the-format-contract-rises-to-38) |
 | [Q-UI-28100](spec/api-and-ui.md#q-ui-28100--an-rpm-remotes-folders-show-a-refusal-in-their-state) | An RPM remote's folders show a refusal in their state | Decided by the development agent on 2026-12-28 (package GAP-31) | (a) Columns of their own: **Folder**, **Revision**, **Last change**, **State** | — |
 | [Q-UI-28110](spec/api-and-ui.md#q-ui-28110--the-failed-test-of-a-trees-top-offers-a-folder-to-try) | The failed test of a tree's top offers a folder to try | Decided by the development agent on 2026-12-28 (package GAP-31) | (a) The offer of Q-UI-2009 under the failed stage, in the format's words: **Folder below the address**, **Try a folder** | — |
+| [Q-UI-35810](spec/api-and-ui.md#q-ui-35810--the-dialog-says-how-many-links-a-file-has-and-loads-more-on-demand) | The dialog says how many links a file has and loads more on demand | Decided by the development agent on 2026-12-28 (package GAP-97) | (a) The number beside the heading, **Load more** below the list | — |
 
 </details>
 

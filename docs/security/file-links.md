@@ -120,11 +120,12 @@ and an overwrite keeps the item, so its holder downloads the new bytes too, also
 creator may deploy to the path. That is the publisher's purpose (a stable download address); what makes it a risk: a link sent for one
 release of a file that later holds something its holder must not read. The publisher's lever is the revoke, or a new path per release.
 
-### H-5025 · The links of a repository are not counted, and its list shows the newest 1,000
+### H-5025 · A file or a repository may have any number of links
 
-Component: the links' rows and their list (`Create` and `List` of [filelinks.go](../../internal/filelinks/filelinks.go), R-STOR-112,
-R-API-088). Subject: whoever looks through a repository's links to revoke some. Live for every repository with more than 1,000 links. A person who may deploy creates links without a limit. Ended links are kept, and the list is cut at the newest 1,000, ended ones
-included, so a live link can stand behind newer ones and not be listed. The list of one file shows it, unless that file alone has more.
+Component: the links' rows (`Create` of [filelinks.go](../../internal/filelinks/filelinks.go), R-STOR-112). Subject: the publisher who
+looks through the links to revoke some, and the database's size. Live for every repository whose files can be shared by link. A person
+who may deploy creates links without a limit, and ended links are kept. The list hides none: it is read page by page, the links nobody revoked first
+([Q-API-36300](../spec/api-and-ui.md#q-api-36300--the-links-of-a-file-are-a-paged-list-those-nobody-revoked-first)).
 
 What limits it: only a person in a session creates a link, never a token or a CI job; each creation is an audit event; a link ends with
 its file and opens nothing while its creator may not deploy. A bound on live links would refuse a real use, a link per customer or ticket

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -106,10 +107,37 @@ func (s *PG) BySecret(ctx context.Context, hash [32]byte) (Found, bool, error) {
 }
 
 // List implements [Store].
-func (s *PG) List(ctx context.Context, repoID int64, path, id string, limit int) ([]Link, error) {
+func (s *PG) List(ctx context.Context, repoID int64, path string, after *Position, limit int) ([]Link, error) {
+	p := q.FileLinksOfRepositoryParams{RepositoryID: repoID, Path: path, RowLimit: int32(min(limit, math.MaxInt32))} //nolint:gosec // bounded here
+	if after != nil {
+		p.AfterLive, p.AfterAt, p.AfterID = !after.Revoked, after.CreatedAt.UTC().Format(time.RFC3339Nano), after.ID
+	}
+	return s.links(ctx, p)
+}
+
+// Count implements [Store].
+func (s *PG) Count(ctx context.Context, repoID int64, path string) (int64, error) {
+	var n int64
+	err := s.read(ctx, func(qs *q.Queries) (err error) {
+		n, err = qs.FileLinksOfPathCount(ctx, q.FileLinksOfPathCountParams{RepositoryID: repoID, Path: path})
+		return err
+	})
+	return n, err
+}
+
+// Get implements [Store].
+func (s *PG) Get(ctx context.Context, repoID int64, id string) (Link, bool, error) {
+	ls, err := s.links(ctx, q.FileLinksOfRepositoryParams{RepositoryID: repoID, ID: id, RowLimit: 1})
+	if err != nil || len(ls) == 0 {
+		return Link{}, false, err
+	}
+	return ls[0], true, nil
+}
+
+func (s *PG) links(ctx context.Context, p q.FileLinksOfRepositoryParams) ([]Link, error) {
 	var rows []q.FileLinksOfRepositoryRow
 	err := s.read(ctx, func(qs *q.Queries) (err error) {
-		rows, err = qs.FileLinksOfRepository(ctx, q.FileLinksOfRepositoryParams{RepositoryID: repoID, Path: path, ID: id, RowLimit: int32(min(limit, MaxListed))}) //nolint:gosec // bounded above
+		rows, err = qs.FileLinksOfRepository(ctx, p)
 		return err
 	})
 	if err != nil {

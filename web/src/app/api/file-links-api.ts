@@ -1,8 +1,9 @@
 import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient } from './client';
+import type { Page } from './pagination';
 import { repositoryUrl } from './refs';
 import { Schema } from './types';
-import { seg } from './query';
+import { cleanQuery, seg } from './query';
 
 /**
  * A link to one stored file as the list and the read show it (storage.md R-STOR-112, api-and-ui.md R-API-088): opens the file to whoever
@@ -22,8 +23,11 @@ export type FileLinkState = FileLink['state'];
  */
 @Injectable({ providedIn: 'root', useClass: forwardRef(() => HttpFileLinksApi) })
 export abstract class FileLinksApi {
-  /** `GET …/links?path=`: the file's links, newest first, without the link itself. */
-  abstract list(repository: string, path: string): Promise<readonly FileLink[]>;
+  /**
+   * `GET …/links?path=`: a page of the file's links with their `total`, those nobody revoked first, each half newest first, without the
+   * link itself.
+   */
+  abstract list(repository: string, path: string, cursor: string | null, limit: number): Promise<Page<FileLink>>;
   /** `POST …/links?path=`: a new link, with `url` and `address`. */
   abstract create(repository: string, path: string): Promise<RevealedFileLink>;
   /** `POST …/links/{id}/reveal`: the caller's own live link shown again, with `url` and `address`; another's is 403, an ended one 404. */
@@ -36,8 +40,8 @@ export abstract class FileLinksApi {
 export class HttpFileLinksApi extends FileLinksApi {
   private readonly client = inject(ApiClient);
 
-  override async list(repository: string, path: string): Promise<readonly FileLink[]> {
-    return (await this.client.getJson<Schema<'FileLinkList'>>(`${repositoryUrl(repository)}/links`, { params: { path } })).body.items;
+  override async list(repository: string, path: string, cursor: string | null, limit: number): Promise<Page<FileLink>> {
+    return (await this.client.getJson<Schema<'FileLinkList'>>(`${repositoryUrl(repository)}/links`, { params: cleanQuery({ path, cursor, limit }) })).body;
   }
 
   override async create(repository: string, path: string): Promise<RevealedFileLink> {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { FileLink } from '../../api/file-links-api';
 import { RepositoryDestinations } from '../../views/packages/destinations';
-import { linkAddresses, linkShowable, linkStateReason, linkStateWord, linksInOrder } from './file-link-model';
+import { linkAddresses, linkShowable, linkStateReason, linkStateWord } from './file-link-model';
 
-// The model of Share by link (api-and-ui.md R-UI-278): the addresses a link works at, the words of its states, and the order of a
-// file's links. Pure functions, microseconds.
+// The model of Share by link (api-and-ui.md R-UI-278): the addresses a link works at and the words of its states. Pure functions,
+// microseconds.
 
 const URL_MAIN = 'https://quader.internal.example/files/-/qdr_lnk_7Hq2000000000000000000000000000000000000002Xb9Qa/installer-2.4.1.msi';
 /** The link's path below a base URL, as the API's `address` carries it. */
@@ -47,15 +47,13 @@ describe('Share by link (R-UI-278)', () => {
     expect(linkAddresses(LIVE, null).map((a) => a.url)).toEqual([LIVE.url]);
   });
 
-  it('words the four states and lists the live links first, a paused one among them', () => {
+  it('words the four states', () => {
     expect(['active', 'creatorWithoutAccess', 'revoked', 'fileDeleted'].map((s) => linkStateWord(s as FileLink['state']))).toEqual([
       'Active',
       'Paused',
       'Revoked',
       'File deleted',
     ]);
-    const ordered = linksInOrder([link('a', 'revoked'), link('b', 'active'), link('c', 'fileDeleted'), link('e', 'creatorWithoutAccess'), link('d', 'active')]);
-    expect(ordered.map((l) => l.id)).toEqual(['b', 'e', 'd', 'a', 'c']);
   });
 
   it('R-UI-278 says why a link whose creator can no longer publish is paused, and nothing for another state', () => {

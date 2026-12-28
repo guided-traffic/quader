@@ -58,7 +58,7 @@ import {
   tarGz,
 } from './seed';
 import { fileCommands, folderUpload, rowFileCommands } from './file-commands';
-import { linkedFile, linkedFilePage, shareByLink, shareFromRow } from './file-links';
+import { linkedFile, linkedFilePage, manyLinks, manyLinksPage, shareByLink, shareFromRow } from './file-links';
 import { descriptionOpened, repositoryItems } from './descriptions';
 import { gradedPackage, manyVersionsPackage, publicGradedPackage, runtimeEndedPackage } from './advisories';
 import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen-upload';
@@ -8089,7 +8089,9 @@ export const screens: readonly Screen[] = [
   },
   { id: 'files-file-deployed-type', path: `${P}/repositories/assets/files/${genericNotes.folder}/${genericNotes.deployed}`, kinds: ['plain'] },
   // Share by link (R-UI-278, file-links.ts): a file's page with its links in every state, the caller's and others', the caller's shown again and one created; the act
-  // at the end of a file's row and of a version's file in npm, NuGet, Ansible and Debian; a plain user's page, which has none.
+  // at the end of a file's row and of a version's file in npm, NuGet, Ansible and Debian; a plain user's page, which has none. A file with
+  // more links than a page of the list: its first page, the page's end, then every link after Load more.
+  { id: 'files-share-link-many', path: manyLinksPage, kinds: ['power'], walk: manyLinks, de: true, only: narrowAndWide },
   { id: 'files-share-link', path: linkedFilePage, kinds: owners, walk: shareByLink, de: ['power'] },
   { id: 'files-share-link-plain', path: linkedFilePage, kinds: ['plain'] },
   { id: 'files-share-link-row', path: `${P}/repositories/assets/files/${linkedFile.folder}`, kinds: owners, walk: shareFromRow },

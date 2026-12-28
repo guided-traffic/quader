@@ -69,21 +69,26 @@ func (f *fakeStore) RevokeBySecret(_ context.Context, hash [32]byte, _ string, e
 	return Leaked{}, false, nil
 }
 
-func (f *fakeStore) List(_ context.Context, repoID int64, path, id string, _ int) ([]Link, error) {
-	var out []Link
-	for _, r := range f.rows {
-		if r.RepositoryID != repoID || (path != "" && r.Path != path) || (id != "" && r.ID != id) {
-			continue
-		}
-		l := Link{ID: r.ID, ItemID: r.ItemID, Path: r.Path, Hint: r.Hint, Downloads: f.uses[r.ID]}
-		if why, ok := f.revoked[r.ID]; ok {
-			now := time.Now()
-			l.RevokedAt, l.RevokedReason = &now, why
-		}
-		_, l.FilePresent = f.live[r.ItemID]
-		out = append(out, l)
+func (f *fakeStore) List(context.Context, int64, string, *Position, int) ([]Link, error) {
+	return nil, errors.New("the lists are the statement's (test/integration/files)")
+}
+
+func (f *fakeStore) Count(context.Context, int64, string) (int64, error) {
+	return int64(len(f.rows)), nil
+}
+
+func (f *fakeStore) Get(_ context.Context, repoID int64, id string) (Link, bool, error) {
+	r, ok := f.rows[id]
+	if !ok || r.RepositoryID != repoID {
+		return Link{}, false, nil
 	}
-	return out, nil
+	l := Link{ID: r.ID, ItemID: r.ItemID, Path: r.Path, Hint: r.Hint, Downloads: f.uses[r.ID]}
+	if why, ok := f.revoked[r.ID]; ok {
+		now := time.Now()
+		l.RevokedAt, l.RevokedReason = &now, why
+	}
+	_, l.FilePresent = f.live[r.ItemID]
+	return l, true, nil
 }
 
 func (f *fakeStore) Sealed(_ context.Context, repoID int64, id string, admin bool) (string, bool, error) {

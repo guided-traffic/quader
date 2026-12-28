@@ -3,14 +3,19 @@ package v1
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
@@ -45,10 +50,11 @@ func (linkRepos) ByName(_ context.Context, name qname.Repo) (repository.Reposito
 	return repository.Repository{ID: "7", Name: name, Class: repository.Local, Format: "generic"}, nil
 }
 
-// linkDecider allows deploy on every path to the principals of its set and nothing to anyone else.
+// linkDecider allows deploy on every path but those below withheld to the principals of its set and nothing to anyone else.
 type linkDecider struct {
 	authz.Decider
 	deployers map[string]bool
+	withheld  string
 }
 
 func (linkDecider) Begin(context.Context, authz.Subject, ...qname.Repo) (*authz.Index, error) {
@@ -61,8 +67,8 @@ func (linkDecider) Know(_ context.Context, idx *authz.Index, _ authz.Subject, _ 
 
 func (d linkDecider) PathsAllowedOn(_ context.Context, _ *authz.Index, sub authz.Subject, _ authz.Coordinate, a authz.Action, paths []string, _ authz.Classifier) ([]bool, error) {
 	out := make([]bool, len(paths))
-	for i := range paths {
-		out[i] = a == authz.Deploy && d.deployers[sub.ID]
+	for i, p := range paths {
+		out[i] = a == authz.Deploy && d.deployers[sub.ID] && (d.withheld == "" || !strings.HasPrefix(p, d.withheld))
 	}
 	return out, nil
 }
@@ -71,19 +77,19 @@ func (d linkDecider) PathsAllowedOn(_ context.Context, _ *authz.Index, sub authz
 // secret itself.
 type linkRows struct{ filelinks.Store }
 
-func (linkRows) List(_ context.Context, _ int64, _, id string, _ int) ([]filelinks.Link, error) {
+func (linkRows) Get(_ context.Context, _ int64, id string) (filelinks.Link, bool, error) {
 	l := filelinks.Link{
 		ID: linkID, ItemID: 42, Path: linkFile, Hint: "qdr_lnk_7Hq2", CreatedAt: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC),
 		CreatedBy: "user:alice", CreatorID: linkAlice, FilePresent: true,
 	}
 	switch id {
-	case "", l.ID:
-		return []filelinks.Link{l}, nil
+	case l.ID:
+		return l, true, nil
 	case linkEnded:
 		l.ID, l.Hint, l.FilePresent = linkEnded, "qdr_lnk_9Zr4", false
-		return []filelinks.Link{l}, nil
+		return l, true, nil
 	}
-	return nil, nil
+	return filelinks.Link{}, false, nil
 }
 
 func (linkRows) Sealed(context.Context, int64, string, bool) (string, bool, error) {
@@ -229,5 +235,142 @@ func TestR_API_088_OnlyASessionMakesAndRevealsALink(t *testing.T) {
 	}
 	if w, _ := call(alice, http.MethodPost, linkEnded); w.Code != http.StatusNotFound || strings.Contains(w.Body.String(), "secret") {
 		t.Errorf("the creator's reveal of a link that ended with its file: %d %s, want 404", w.Code, w.Body.String())
+	}
+}
+
+// linkTable is the table file_link in the order of the lists; reads counts the rows its lists answered.
+type linkTable struct {
+	filelinks.Store
+	rows  []filelinks.Link
+	reads int
+}
+
+func (t *linkTable) List(_ context.Context, _ int64, path string, after *filelinks.Position, limit int) ([]filelinks.Link, error) {
+	var out []filelinks.Link
+	passed := after == nil
+	for _, l := range t.rows {
+		if passed && (path == "" || l.Path == path) && len(out) < limit {
+			out = append(out, l)
+		}
+		passed = passed || l.Position() == *after
+	}
+	t.reads += len(out)
+	return out, nil
+}
+
+func (t *linkTable) Count(_ context.Context, _ int64, path string) (int64, error) {
+	var n int64
+	for _, l := range t.rows {
+		if l.Path == path {
+			n++
+		}
+	}
+	return n, nil
+}
+
+// TestR_API_088_TheLinksAreReadPageByPage: a file's links come a page at a time with the number of all of them on every page, and the last
+// page has no cursor; a caller who may not deploy to the file is shown no link and the number 0. The repository's links carry no number:
+// a request reads on over the links of paths the caller may not deploy to until its page is full, and one that read its budget answers
+// what it found, here nothing, and the position it reached, from where the next one goes on. A cursor of one list opens no other.
+func TestR_API_088_TheLinksAreReadPageByPage(t *testing.T) {
+	const links = "/api/v1/projects/it/repositories/files-local/links"
+	row := func(n int, path string, revoked bool) filelinks.Link {
+		l := filelinks.Link{
+			ID: fmt.Sprintf("0193a7c4-5e21-7c3a-9b1e-%012d", n), Path: path, Hint: "qdr_lnk_7Hq2", CreatorID: linkAlice, FilePresent: true,
+			CreatedAt: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC).Add(-time.Duration(n) * time.Second),
+		}
+		if revoked {
+			at := l.CreatedAt.Add(time.Hour)
+			l.RevokedAt, l.RevokedReason = &at, filelinks.ReasonRevoked
+		}
+		return l
+	}
+	table := &linkTable{}
+	s := New(Options{API: Services{Paging: edgetest.Paging(apiCfg())}})
+	linkOptions(t, linkAlice)(&s.o)
+	s.o.FileLinks = filelinks.New(filelinks.Options{Store: table, Ring: plainRing{}})
+	s.o.FilesDecider = linkDecider{deployers: map[string]bool{linkAlice: true}, withheld: "secret/"}
+	type page struct {
+		Items      []gen.FileLink `json:"items"`
+		NextCursor *string        `json:"nextCursor"`
+		Total      *int64         `json:"total"`
+	}
+	list := func(path, query string) (page, *httptest.ResponseRecorder) {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodGet, links+"?"+query, nil)
+		r.Pattern = "GET /api/v1/projects/{projectKey}/repositories/{repoKey}/links"
+		p := httpcaller.Principal{Kind: httpcaller.KindUser, ID: linkAlice, Name: "alice"}
+		r = r.WithContext(httpserver.WithResolved(httpcaller.WithPrincipal(r.Context(), p), httpserver.RequestInfo{BaseURL: "https://quader.example.com"}))
+		params := gen.ListFileLinksParams{}
+		if path != "" {
+			params.Path = &path
+		}
+		w := httptest.NewRecorder()
+		s.ListFileLinks(w, r, "it", "files-local", params)
+		var out page
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out, w
+	}
+	// walk reads a list to its end and answers the sizes of its pages and its links' numbers.
+	walk := func(path, query string, total *int64) (sizes, numbers []int) {
+		t.Helper()
+		for cursor := ""; len(sizes) < 9; {
+			q := query
+			if cursor != "" {
+				q += "&cursor=" + url.QueryEscape(cursor)
+			}
+			got, w := list(path, q)
+			if w.Code != http.StatusOK || (got.Total == nil) != (total == nil) || total != nil && *got.Total != *total {
+				t.Fatalf("%s: %d %s", q, w.Code, w.Body.String())
+			}
+			if hasLink := w.Header().Get("Link") != ""; hasLink != (got.NextCursor != nil) {
+				t.Errorf("%s: Link %q beside the cursor %v", q, w.Header().Get("Link"), got.NextCursor)
+			}
+			sizes = append(sizes, len(got.Items))
+			for _, l := range got.Items {
+				n, _ := strconv.Atoi(l.Id.String()[24:])
+				numbers = append(numbers, n)
+			}
+			if got.NextCursor == nil {
+				break
+			}
+			cursor = *got.NextCursor
+		}
+		return sizes, numbers
+	}
+
+	five := int64(5)
+	table.rows = []filelinks.Link{
+		row(2, linkFile, false), row(4, linkFile, false), row(5, "secret/key.bin", false), row(6, linkFile, false), row(1, linkFile, true), row(3, linkFile, true),
+	}
+	if sizes, numbers := walk(linkFile, "path="+linkFile+"&limit=2", &five); !slices.Equal(sizes, []int{2, 2, 1}) || !slices.Equal(numbers, []int{2, 4, 6, 1, 3}) {
+		t.Errorf("the file's links: pages of %v, links %v", sizes, numbers)
+	}
+	none := int64(0)
+	if sizes, _ := walk("secret/key.bin", "path=secret/key.bin", &none); !slices.Equal(sizes, []int{0}) {
+		t.Errorf("the links of a file the caller may not deploy to: pages of %v", sizes)
+	}
+	if sizes, numbers := walk("", "limit=2", nil); !slices.Equal(sizes, []int{2, 2, 1}) || !slices.Equal(numbers, []int{2, 4, 6, 1, 3}) {
+		t.Errorf("the repository's links: pages of %v, links %v", sizes, numbers)
+	}
+	first, _ := list("", "limit=2")
+	if _, w := list(linkFile, "path="+linkFile+"&cursor="+url.QueryEscape(*first.NextCursor)); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), errs.CodeInvalidCursor) {
+		t.Errorf("the repository's cursor on the file's list: %d %s", w.Code, w.Body.String())
+	}
+
+	// One link the caller may manage behind more than a request reads.
+	table.rows = nil
+	for n := range linkReadBudget + 10 {
+		table.rows = append(table.rows, row(n, "secret/key.bin", false))
+	}
+	table.rows = append(table.rows, row(linkReadBudget+10, linkFile, false))
+	table.reads = 0
+	if got, w := list("", "limit=2"); w.Code != http.StatusOK || len(got.Items) != 0 || got.NextCursor == nil || table.reads != linkReadBudget {
+		t.Errorf("a page whose budget ended: %d %s after %d rows, want an empty page with a cursor after %d", w.Code, w.Body.String(), table.reads, linkReadBudget)
+	}
+	if sizes, numbers := walk("", "limit=2", nil); !slices.Equal(sizes, []int{0, 1}) || !slices.Equal(numbers, []int{linkReadBudget + 10}) {
+		t.Errorf("the repository's links behind the budget: pages of %v, links %v", sizes, numbers)
 	}
 }

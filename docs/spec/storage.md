@@ -7371,7 +7371,8 @@ sequenceDiagram
 Priority: **P1** · Covers: quader-only
 
 **Built** on 2026-12-01 (package L1: [filelinks](../../internal/filelinks/filelinks.go) over the table of
-[00173_file_links.sql](../../internal/meta/postgres/migrations/00173_file_links.sql), the decisions in
+[00173_file_links.sql](../../internal/meta/postgres/migrations/00173_file_links.sql), its list's order by the indexes of
+[00393_file_link_order.sql](../../internal/meta/postgres/migrations/00393_file_link_order.sql), the decisions in
 [files/links.go](../../internal/files/links.go), the operations in [file_links_api.go](../../internal/api/v1/file_links_api.go), the
 revocation of a removed file's links in [items/delete.go](../../internal/items/delete.go), the events in
 [events_file_links.go](../../internal/audit/events_file_links.go)).
@@ -7405,7 +7406,9 @@ revocation of a removed file's links in [items/delete.go](../../internal/items/d
   refusal of an unknown link; it stays, listed as `creatorWithoutAccess`, and opens again when the access returns. A creator who is not a
   user, or unknown, opens nothing.
 - **The operations** ([api-and-ui.md](api-and-ui.md) R-API-088): create (`201` with `url` at the request's base URL and `address`, the path
-  for any base URL), list a file's or a repository's links (state `active`, `creatorWithoutAccess`, `revoked`, `fileDeleted`, who created
+  for any base URL), list a file's or a repository's links page by page, those nobody revoked first
+  ([Q-API-36300](api-and-ui.md#q-api-36300--the-links-of-a-file-are-a-paged-list-those-nobody-revoked-first); state
+  `active`, `creatorWithoutAccess`, `revoked`, `fileDeleted`, who created
   and revoked, whether the caller created it, downloads, last use), read one as the list shows it, show a live one again to its creator
   (`POST …/reveal`, with `url` and `address`), revoke one (`204`). Only the creation and the reveal answer the link, in a schema of their
   own, so the list and the read are compressed (R-API-017, [Q-API-576](api-and-ui.md#q-api-576--the-list-and-the-read-of-links-answer-a-schema-without-the-link)).
@@ -7440,7 +7443,8 @@ Acceptance criteria:
   file's delete end it with the refusal of an unknown link, a new upload to the path opens nothing of it, a link handed in anonymously at
   `POST /api/v1/tokens/revoke` is refused after with the event's reason `leaked`, the revocations are recorded with their journal entry and
   the list shows both states; a link whose creator leaves the group that gave it `deploy` is listed `creatorWithoutAccess` and answers as an
-  unknown link, another deploy holder's reveal of it is `403`, and it opens again when the creator is back (integration,
+  unknown link, another deploy holder's reveal of it is `403`, and it opens again when the creator is back; five links are listed in pages
+  of two (integration,
   `test/integration/files`; `TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted`, about 3 s with the
   stack's start, bytes).
 

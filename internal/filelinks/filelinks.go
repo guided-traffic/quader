@@ -52,9 +52,6 @@ const (
 	ReasonLeaked = "leaked"
 )
 
-// MaxListed bounds one list of links: a repository's links are listed newest first up to this many (R-API-088).
-const MaxListed = 1000
-
 // Sealer seals and opens the secret of a link; *secrets.KeyRing implements it.
 type Sealer interface {
 	Seal(c secrets.Column, row secrets.RowKey, plaintext []byte) (string, error)
@@ -109,6 +106,18 @@ type Link struct {
 // Active reports whether the link opens its file now.
 func (l Link) Active() bool { return l.RevokedAt == nil && l.FilePresent }
 
+// Position is a link's place in the order of the lists (R-API-088): the links nobody revoked first, each half newest first.
+type Position struct {
+	Revoked   bool
+	CreatedAt time.Time
+	ID        string
+}
+
+// Position is the link's place in the order of the lists.
+func (l Link) Position() Position {
+	return Position{Revoked: l.RevokedAt != nil, CreatedAt: l.CreatedAt, ID: l.ID}
+}
+
 // Use is the downloads one replica counted for a link since its last flush.
 type Use struct {
 	ID string
@@ -123,8 +132,13 @@ type Store interface {
 	Insert(ctx context.Context, r Row, ev audit.Event, admin bool) error
 	// BySecret finds a link by the SHA-256 of its secret; false for none.
 	BySecret(ctx context.Context, hash [32]byte) (Found, bool, error)
-	// List lists the repository's links, of one path when path is set, of one ID when id is set, newest first, at most limit.
-	List(ctx context.Context, repoID int64, path, id string, limit int) ([]Link, error)
+	// List lists the repository's links that come after the position (nil: from the first) in the order of [Position], of one path when
+	// path is set, at most limit.
+	List(ctx context.Context, repoID int64, path string, after *Position, limit int) ([]Link, error)
+	// Count is the number of links of a path, revoked ones included.
+	Count(ctx context.Context, repoID int64, path string) (int64, error)
+	// Get reads one link of the repository; false for none.
+	Get(ctx context.Context, repoID int64, id string) (Link, bool, error)
 	// Sealed reads the sealed secret of a live link of the repository; false for none. admin is as for Insert: without it the read fails
 	// with PublicRestricted while the installation restricts the level public, as a creation would (Q-STOR-646).
 	Sealed(ctx context.Context, repoID int64, id string, admin bool) (string, bool, error)
@@ -255,12 +269,20 @@ func (s *Service) Create(ctx context.Context, c Caller, t Target) (Created, erro
 	return Created{Link: l, Secret: secret}, nil
 }
 
-// List lists the links of a repository, or of one of its paths.
-func (s *Service) List(ctx context.Context, repoID int64, path string) ([]Link, error) {
+// List lists the links of a repository, or of one of its paths, that come after the position (nil: from the first), at most limit.
+func (s *Service) List(ctx context.Context, repoID int64, path string, after *Position, limit int) ([]Link, error) {
 	if s.o.Store == nil {
 		return nil, unavailable()
 	}
-	return s.o.Store.List(ctx, repoID, path, "", MaxListed)
+	return s.o.Store.List(ctx, repoID, path, after, limit)
+}
+
+// Count is the number of links of one path of a repository, revoked ones included.
+func (s *Service) Count(ctx context.Context, repoID int64, path string) (int64, error) {
+	if s.o.Store == nil {
+		return 0, unavailable()
+	}
+	return s.o.Store.Count(ctx, repoID, path)
 }
 
 // Get reads one link of a repository; false when the repository has none of the ID.
@@ -271,11 +293,7 @@ func (s *Service) Get(ctx context.Context, repoID int64, id string) (Link, bool,
 	if !isID(id) {
 		return Link{}, false, nil
 	}
-	ls, err := s.o.Store.List(ctx, repoID, "", id, 1)
-	if err != nil || len(ls) == 0 {
-		return Link{}, false, err
-	}
-	return ls[0], true, nil
+	return s.o.Store.Get(ctx, repoID, id)
 }
 
 // Reveal opens the secret of a live link of the repository again for its creator (Q-STOR-535, Q-STOR-646); false for a link that is

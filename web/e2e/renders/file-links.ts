@@ -1,7 +1,7 @@
 import { APIRequestContext, Browser, Page, expect } from '@playwright/test';
 import { authFile, edge } from './paths';
 import { answer, read } from './answer';
-import { Api, expectStatus, kinds, mainProject, patient } from './seed';
+import { Api, expectStatus, kinds, lit, mainProject, patient, psql, repoId } from './seed';
 
 /*
  * Share by link (R-UI-278, storage.md R-STOR-112): a file of the generic repository `assets` with a link in each state, which the dialog
@@ -9,7 +9,7 @@ import { Api, expectStatus, kinds, mainProject, patient } from './seed';
  * was uploaded again, the administrator's active one, and one paused because its creator, the auditor, is no longer a developer of the
  * project), and the dialog itself as it opens, with the caller's own link shown again and after Create link. A link is made by a person
  * signed in (Q-STOR-644): every link of the seed is made in its creator's session. The controls are found by their place, never by their
- * words: the German pass walks it.
+ * words: the German pass walks it. A second file has more links than a page of the dialog's list holds.
  */
 
 /** The file the links open: its folder, its name and its bytes. */
@@ -18,6 +18,12 @@ const linkedPath = `${linkedFile.folder}/${linkedFile.name}`;
 
 /** The page of the file. */
 export const linkedFilePage = `/ui/projects/${mainProject}/repositories/assets/files/${linkedPath}`;
+
+/** A file of the seed (seed.ts `files`) with a link for every customer over months: more than a page, four of them live. */
+const manyLinked = 'releases/design-system/2.5.0/design-system-2.5.0.tar.gz';
+export const manyLinksPage = `/ui/projects/${mainProject}/repositories/assets/files/${manyLinked}`;
+const manyLive = 4;
+const manyEnded = 68;
 
 interface SeededLink {
   readonly id: string;
@@ -33,8 +39,8 @@ interface SeededLink {
 const linksOf = `/api/v1/projects/${mainProject}/repositories/assets/links`;
 
 /** The file's links as the caller of `api` lists them. */
-async function listLinks(api: Api): Promise<readonly SeededLink[]> {
-  const res = await api.get(`${linksOf}?path=${encodeURIComponent(linkedPath)}`);
+async function listLinks(api: Api, path: string = linkedPath): Promise<readonly SeededLink[]> {
+  const res = await api.get(`${linksOf}?path=${encodeURIComponent(path)}`);
   if (res.status() === 404) return [];
   await expectStatus(res, [200], 'the links of the file');
   return ((await res.json()) as { items: SeededLink[] }).items;
@@ -45,6 +51,32 @@ async function createLink(api: Api, who: string, extra?: Record<string, string>)
   const res = await api.post(`${linksOf}?path=${encodeURIComponent(linkedPath)}`, undefined, extra);
   await expectStatus(res, [201], `create a link as ${who}`);
   return (await res.json()) as SeededLink;
+}
+
+/**
+ * The links of the file with many: the live ones made in the power user's session and set back to different months, the ended ones
+ * written as rows, since nothing opens them again and 136 calls would make them. A run that finds them changes nothing.
+ */
+export async function seedManyFileLinks(power: Api): Promise<void> {
+  if ((await listLinks(power, manyLinked)).length > 0) return;
+  for (let i = 0; i < manyLive; i++) {
+    const res = await power.post(`${linksOf}?path=${encodeURIComponent(manyLinked)}`, undefined);
+    await expectStatus(res, [201], `create a link to ${manyLinked}`);
+  }
+  const repo = repoId(mainProject, 'assets');
+  const user = (name: string): string => `(SELECT id FROM principal WHERE kind = 'user' AND name = ${lit(name)})`;
+  const by = `CASE WHEN n % 3 = 0 THEN ${user(kinds.admin)} ELSE ${user(kinds.power)} END`;
+  psql(`BEGIN;
+UPDATE file_link l SET created_at = now() - o.n * interval '37 days', downloads = o.n * 9, last_used_at = now() - o.n * interval '5 hours'
+  FROM (SELECT id, row_number() OVER (ORDER BY id) AS n FROM file_link WHERE repository_id = ${repo} AND path = ${lit(manyLinked)}) o
+ WHERE l.id = o.id;
+INSERT INTO file_link (id, repository_id, item_id, path, secret_sha256, hint, created_at, created_by, revoked_at, revoked_by, revoked_reason, downloads, last_used_at)
+SELECT gen_random_uuid(), ${repo}, (SELECT min(item_id) FROM file_link WHERE repository_id = ${repo} AND path = ${lit(manyLinked)}), ${lit(manyLinked)},
+       sha256(convert_to('renders ended link ' || n, 'UTF8')), 'qdr_lnk_' || substr(md5('ended ' || n), 1, 4),
+       now() - n * interval '3 days', ${by}, now() - n * interval '3 days' + interval '2 days', ${by}, 'revoked',
+       n * 7 % 23, CASE WHEN n * 7 % 23 > 0 THEN now() - n * interval '3 days' + interval '1 day' END
+  FROM generate_series(1, ${manyEnded}) AS n;
+COMMIT;`);
 }
 
 /** Waits until the live link's two downloads are counted; `admin` lists every creator's links. */
@@ -164,4 +196,23 @@ export async function* shareFromRow(page: Page): AsyncGenerator<string> {
   yield '';
   await openDialog(page, 'main [data-testid="share-link"]');
   yield 'dialog';
+}
+
+/**
+ * The dialog of a file with more links than a page: its first page with the count of all, the page's end with **Load more**, and the list
+ * after it with every link, from its start.
+ */
+export async function* manyLinks(page: Page): AsyncGenerator<string> {
+  await openDialog(page, 'main .file-actions [data-testid="share-link"]');
+  yield '';
+  const dialog = page.locator('quader-file-link-dialog');
+  const more = dialog.locator('[data-testid="links-more"]');
+  await more.scrollIntoViewIfNeeded();
+  yield 'end';
+  await more.click();
+  await expect(dialog.locator('.link-row')).toHaveCount(manyLive + manyEnded);
+  await expect(more).toHaveCount(0);
+  await dialog.locator('.lead').scrollIntoViewIfNeeded();
+  await page.waitForLoadState('networkidle');
+  yield 'more';
 }

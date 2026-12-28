@@ -41,7 +41,7 @@ import { seedDeprecations } from './deprecations';
 import { seedFacts } from './facts';
 import { seedUsedBy } from './used-by';
 import { seedRoleArchives, seedRoles } from './roles';
-import { LinkDownloads, seedFileLinks, seedForeignFileLinks } from './file-links';
+import { LinkDownloads, seedFileLinks, seedForeignFileLinks, seedManyFileLinks } from './file-links';
 import { seedOllamaKeys } from './ollama';
 import { seedSizes } from './sizes';
 import { seedCleanup } from './cleanup';
@@ -300,6 +300,7 @@ async function publishAsPowerUser(browser: Browser, admin: Api): Promise<LinkDow
       await seedFacts(context.request, edge, value);
       await seedUsedBy(context.request, edge, value);
       linkDownloads = await seedFileLinks(context.request, value, api);
+      await seedManyFileLinks(api);
       await seedOllamaKeys(api);
       // After the content: the deletions of the trash can's renders (trash.ts).
       await seedTrash(context.request, edge, value);

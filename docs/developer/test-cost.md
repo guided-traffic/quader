@@ -8404,3 +8404,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case more: `TestNuGetSymbolsDotnetSymbol` packs its pair with the SDK. With 25 formats nothing grows: only NuGet
 has symbol packages.
+
+## 432. What the pages of a file's links add (GAP-97, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_API_088_TheLinksAreReadPageByPage` | under 0.01 s | rows in memory | none measurable |
+| Integration, `files` | one subtest more in `TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted` | 0.1 s | five links to a file the test has | none measurable |
+| Unit, `web/` | five cases more in `file-link-dialog.spec.ts` | under 0.5 s | up to 60 rows in memory | none measurable |
+| Render | the key `files-share-link-many`, three states, wide and narrow, English and German | 7 s in each language | 72 links, 68 of them written as rows | the renders' shard: about that |
+
+No client and no end-to-end case. With 25 formats nothing grows: a link knows no format.

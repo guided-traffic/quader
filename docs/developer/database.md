@@ -931,6 +931,11 @@ rows older than `bastions.downloads.max_age`. Queries in
 endpoint the badge was asked on, part of the primary key. The kept rows go, since none says its endpoint; the next request of an address
 writes its row again. Queries in [status_badges.sql](../../internal/meta/postgres/queries/status_badges.sql).
 
+**00393_file_link_order** ([storage.md](../spec/storage.md) R-STOR-112, [api-and-ui.md](../spec/api-and-ui.md) R-API-088, Q-API-36300):
+two indexes of `file_link` for its paged lists, those nobody revoked first: `file_link_repository`, made anew over the repository and the
+path, and `file_link_repository_order` over the repository alone. Queries in
+[file_links.sql](../../internal/meta/postgres/queries/file_links.sql).
+
 **00209_runtime_end_of_life** ([vulnerability-scanning.md](../spec/vulnerability-scanning.md) R-VULN-038, R-VULN-056, Q-VULN-304):
 `runtime_eol_line` (`product`, `line`, `release_date`, `eol_from`, `latest`; the lines of the source `eol`, replaced as a whole by an
 import), `vuln_source_state.ended_digest` (the digest of the lines with whether each had ended on the day of the last comparison),

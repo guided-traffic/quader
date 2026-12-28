@@ -19,8 +19,12 @@ SELECT l.id::text AS id, l.hint, (l.revoked_at IS NOT NULL)::boolean AS revoked,
  WHERE l.secret_sha256 = sqlc.arg(secret_sha256)::bytea;
 
 -- name: FileLinksOfRepository :many
--- A repository's links, or the links of one path of it (an empty path names all), newest first, with the names of who created and revoked them,
--- the creator's principal ID and whether the file is still there.
+-- A page of a repository's links, or of the links of one path of it (an empty path names all): those nobody revoked first, each half newest
+-- first (R-API-088), after the position of a link (an empty after_at reads from the first). With the names of who created and revoked them,
+-- the creator's principal ID and whether the file is still there. The order is an index's: file_link_repository of one path,
+-- file_link_repository_order of all (00393).
+-- after_live stands in a SELECT of its own, so that the plan does not know its value: PostgreSQL estimates the comparison by its first
+-- term, expects no row below false, and would read and sort every link after the cursor.
 SELECT l.id::text AS id, l.item_id, l.path, l.hint, l.created_at,
        COALESCE(CASE cp.kind WHEN 'ci_mapping' THEN 'ci' ELSE cp.kind END || ':' || cp.name, '')::text AS created_by_name,
        COALESCE(l.created_by::text, '')::text AS created_by_id,
@@ -34,8 +38,15 @@ SELECT l.id::text AS id, l.item_id, l.path, l.hint, l.created_at,
  WHERE l.repository_id = sqlc.arg(repository_id)::bigint
    AND (sqlc.arg(path)::text = '' OR l.path = sqlc.arg(path)::text)
    AND (sqlc.arg(id)::text = '' OR l.id = NULLIF(sqlc.arg(id)::text, '')::uuid)
- ORDER BY l.created_at DESC, l.id DESC
+   AND (sqlc.arg(after_at)::text = ''
+        OR ((l.revoked_at IS NULL), l.created_at, l.id)
+         < ((SELECT sqlc.arg(after_live)::boolean), sqlc.arg(after_at)::text::timestamptz, sqlc.arg(after_id)::text::uuid))
+ ORDER BY (l.revoked_at IS NULL) DESC, l.created_at DESC, l.id DESC
  LIMIT sqlc.arg(row_limit)::int;
+
+-- name: FileLinksOfPathCount :one
+-- How many links a path of the repository has, revoked ones included.
+SELECT count(*)::bigint FROM file_link WHERE repository_id = sqlc.arg(repository_id)::bigint AND path = sqlc.arg(path)::text;
 
 -- name: FileLinkSealedSecret :many
 -- The sealed secret of a live link of the repository, for its creator, who is shown it again (Q-STOR-646).

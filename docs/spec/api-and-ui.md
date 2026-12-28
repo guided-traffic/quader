@@ -3503,7 +3503,7 @@ The publisher's operations of the links of [storage.md](storage.md) R-STOR-112, 
 | Operation | Answer | Decided on |
 |---|---|---|
 | `POST …/links?path=` (`createFileLink`) | `201`, a `RevealedFileLink`: `url` at the request's base URL, `address` (`/files/-/<link>/<name>`) for any base URL, a Bastion's included | a session with a recent sign-in, every token `403 session_required` ([storage.md](storage.md) Q-STOR-644); `deploy` on the path's coordinate; `security-settings:write` too while `public` is restricted (R-AUTHZ-037) |
-| `GET …/links?path=` (`listFileLinks`) | the file's links, or without `path` the repository's of the paths the caller may deploy to, newest first, at most 1,000; never the link | `deploy` on the path, or on the repository and then per path |
+| `GET …/links?path=` (`listFileLinks`) | a page (R-API-010) of the file's links with their `total`, or without `path` of the repository's of the paths the caller may deploy to, without a total; those nobody revoked first, each half newest first ([Q-API-36300](#q-api-36300--the-links-of-a-file-are-a-paged-list-those-nobody-revoked-first)); never the link | `deploy` on the path, or on the repository and then per path |
 | `GET …/links/{linkId}` (`getFileLink`) | one link as the list shows it; never the link | `deploy` on the link's file |
 | `POST …/links/{linkId}/reveal` (`revealFileLink`) | a live link as a `RevealedFileLink`, `url` and `address` again; a revoked one or one whose file is gone `404`, as its revoke ([Q-API-577](#q-api-577--the-reveal-of-a-link-that-ended-answers-404)) | its creator alone, in a session with a recent sign-in, holding the creation's rights now; another who may manage it `403 forbidden`, a token `403 session_required` ([storage.md](storage.md) Q-STOR-646) |
 | `DELETE …/links/{linkId}` (`revokeFileLink`) | `204`; a revoked one, one whose file is gone, or one the caller may not manage: `404` | `deploy` on the link's file, its creator or not |
@@ -3525,6 +3525,10 @@ Acceptance criteria:
   and no `address` member (unit, `internal/api/v1`, role `api`; `TestR_API_088_OnlyASessionMakesAndRevealsALink`, milliseconds).
 - The document compresses `listFileLinks` and `getFileLink` and leaves `createFileLink` and `revealFileLink` plain (unit,
   `internal/api/v1`; `TestR_API_088_OnlyTheAnswersThatRevealALinkStayUncompressed`, milliseconds).
+- A file's links come in pages with their total, none of either for a caller who may not deploy there; a page of the repository's links
+  reads on past paths the caller may not deploy to, and ends short with a cursor at its budget (unit, `internal/api/v1`;
+  `TestR_API_088_TheLinksAreReadPageByPage`, milliseconds). Against PostgreSQL, five links, two of them revoked, come in pages of two in
+  the order of the table, each once (a subtest of the integration test above).
 
 Built (2026-12-01, package L1): [file_links_api.go](../../internal/api/v1/file_links_api.go), the decisions of
 [files/links.go](../../internal/files/links.go).
@@ -15373,14 +15377,15 @@ gefunden werden können." A publisher makes and ends a link ([storage.md](storag
 - **The dialog.** One sentence of what a link does; **Create link**; the new link at once, for each address it works at with the copy
   button of the product: every deployment of a Bastion that distributes the repository first, the internet-facing ones, then this
   installation (the repository's member `bastions`, R-UI-271). Making a link needs a recent sign-in, which the session's re-authentication
-  asks as for any such act ([storage.md](storage.md) Q-STOR-644). Below, the file's links, the live ones first: the hint, the state
+  asks as for any such act ([storage.md](storage.md) Q-STOR-644). Below, how many links the file has and the links, a page at a time with
+  **Load more**, those nobody revoked first ([Q-UI-35810](#q-ui-35810--the-dialog-says-how-many-links-a-file-has-and-loads-more-on-demand)): the hint, the state
   (**Active**, **Paused**, **Revoked**, **File deleted**), who created it when, the downloads ("Not used yet") and the last use, who ended
   it when. A paused link says why: "The person who created it can no longer publish here. It opens again when they can."
   ([Q-UI-1865](#q-ui-1865--a-link-whose-creator-can-no-longer-publish-is-paused-with-the-sentence-why)). **Show link** shows the caller's
   own live link again with its addresses, and no other row has it; one that ended meanwhile shows the failure instead
   ([Q-API-577](#q-api-577--the-reveal-of-a-link-that-ended-answers-404)); **Revoke** behind the row's menu, on every live link, the caller's or
   another's, asks the product's confirmation ([Q-UI-1866](#q-ui-1866--show-link-only-on-the-callers-own-link-every-live-link-is-revoked)).
-  The list reads itself again every 30 seconds while the dialog is open (R-UI-213).
+  The pages shown are read again every 30 seconds while the dialog is open (R-UI-213).
 - **Not there.** An expiry, a link to a folder or a version, a budget per link, a landing page (Q-STOR-539).
 
 *Built on 2026-12-01 (package L4):* [file-links-api.ts](../../web/src/app/api/file-links-api.ts),
@@ -15392,13 +15397,16 @@ the place `FILE_LINK_ACT` of [acts.ts](../../web/src/app/views/acts.ts) in the f
 Acceptance criteria:
 
 - Unit ([file-link-model.spec.ts](../../web/src/app/features/file-links/file-link-model.spec.ts), microseconds): `Share by link (R-UI-278)`
-  (the Bastions' deployments first and once per host, this installation's address alone without destinations; the four states' words, the paused one's sentence; only the caller's own live link is shown again; the live links first).
+  (the Bastions' deployments first and once per host, this installation's address alone without destinations; the four states' words, the paused one's sentence; only the caller's own live link is shown again).
 - Unit ([file-link-dialog.spec.ts](../../web/src/app/features/file-links/file-link-dialog.spec.ts), the component in jsdom, under a second):
   **Show link** on the caller's own row alone, the menu on every live row, the paused row's word and sentence, and **Show link** shows the
-  link through the reveal, or the failure and no link when the link ended before it.
+  link through the reveal, or the failure and no link when the link ended before it; the first page with "Showing … of …" and **Load
+  more**, the whole list with its number, a new link listed and counted, a failed next page with **Retry** below the rows, and the pages
+  shown read again.
 - Rendered (rule 11, [file-links.ts](../../web/e2e/renders/file-links.ts)): `files-share-link` (the file's page, the dialog with a link in
   each state, the caller's and another's, one paused, the caller's shown again, one created; power and admin, German as power),
-  `files-share-link-plain` (no act), `files-share-link-row`, and a version's files of npm, NuGet, Ansible and Debian
+  `files-share-link-many` (72 links: the first page, its end with **Load more**, then all; power, German too), `files-share-link-plain`
+  (no act), `files-share-link-row`, and a version's files of npm, NuGet, Ansible and Debian
   (`package-version-*-share-link`); the manual's shot `file-share-link`.
 
 ### R-UI-279 · The CI view
@@ -45430,6 +45438,31 @@ last build may have published in between.
 
 **Applied in the spec:** R-API-090; [formats/debian.md](formats/debian.md) R-DEB-014.
 
+### Q-API-36300 · The links of a file are a paged list, those nobody revoked first
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-97) — selected from the options below; it stands until the
+owner objects. Built: `ListFileLinks` of [file_links_api.go](../../internal/api/v1/file_links_api.go), `FileLinksOfRepository` of
+[file_links.sql](../../internal/meta/postgres/queries/file_links.sql). Tests: `TestR_API_088_TheLinksAreReadPageByPage` (unit), a subtest
+of `TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted` (integration `files`).
+
+Context: the list of links was the one list of the API that was not paged (R-API-010), and revoked links stay in it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The cursor list of R-API-010, links nobody revoked first (chosen) | One shape for every list; every link can be reached; whoever revokes meets the links that can still open the file first | Two indexes; the repository's list reads on past links the caller may not manage |
+| (b) One answer that says it is not complete | Small | No way to the rest |
+| (c) One answer, links nobody revoked first | No cursor | Still not complete; a second shape of list stays |
+| (d) A list of live links and one of ended links | Each simple | Two operations for what one order gives |
+
+**Choice:** (a).
+
+| Asked | `total` | A page |
+|---|---|---|
+| with `path` | the file's links, revoked ones included: the path is decided once, so the number is what the caller may read; `0` where they may not deploy | full until the last |
+| without `path` | absent: it would count links on paths the caller may not manage | may be short or empty with a cursor: one request reads a bounded number of links (`linkReadBudget`) |
+
+**Applied in the spec:** R-API-088; [storage.md](storage.md) R-STOR-112.
+
 ### Q-API-630 · A filter by a repository no one has is the empty page of a hidden one
 
 Status: **Decided by the development agent** on 2026-12-24 (SR-083, SR-091) — selected from the options below; it stands until the owner
@@ -49539,3 +49572,17 @@ objects. Built: `triedWords` and `probePathOf` of
 
 **Choice:** (a). The person names the folder as a `.repo` file does (`10/BaseOS/x86_64/os`), never `repodata/repomd.xml`. **Use this key** tests the
 folder again. **Applied in the spec:** R-UI-288; [formats/rpm.md](formats/rpm.md) R-RPM-018, Q-RPM-27630.
+
+### Q-UI-35810 · The dialog says how many links a file has and loads more on demand
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-97) — selected from the options below; it stands until the owner
+objects. Built: [file-link-dialog.ts](../../web/src/app/features/file-links/file-link-dialog.ts).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The number beside the heading, **Load more** below the list (chosen) | The product's own way to page a list; a file with few links looks as before, with its number | A long list takes several clicks |
+| (b) Revoked links behind a disclosure | A shorter list | A click to see what ended, for every file; a long list of live links stays |
+| (c) A page of its own for a file's links | Room for a table with filters | A second place for a handful of links |
+
+**Choice:** (a). While pages are missing the number reads "Showing 50 of 72 links.", then "72 links". A new link and a revoke read the
+pages shown again in place, as the re-read every 30 seconds does. **Applied in the spec:** R-UI-278.

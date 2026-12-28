@@ -52,6 +52,7 @@ export const NEVER_ONE = new Map([
   ['bastion.replicas.ok-half', 'two addresses share the Bastion (sharing 2)'],
   ['bastion.replicas.ok-part', 'more than two addresses share the Bastion'],
   ['bastion.projects.all', 'shown when the projects are more than the rows shown'],
+  ['file-links.count.partial', 'shown while a next page exists, so the total is more than a page'],
   ['general.banner.message-hint', 'a bound of characters, a constant'],
   ['general.mode.message-hint', 'a bound of characters, a constant'],
   ['agent.settings.service-hint', 'a bound of characters, a constant (SERVICE_MAX, 64)'],
