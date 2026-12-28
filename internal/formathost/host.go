@@ -71,7 +71,7 @@ var _ ItemRemover = (*items.Store)(nil)
 type Deps struct {
 	// Formats finds a registered format; nil is formats.Lookup.
 	Formats func(id string) (formats.Format, bool)
-	// Bindings are the data ports; nil binds none.
+	// Bindings are the data ports and the replica's reading cache; nil binds none and keeps no reading.
 	Bindings  *Bindings
 	Ownership Ownership
 	AutoClaim AutoClaimer
@@ -277,6 +277,9 @@ func (h *Host) Resolver() formats.Resolver { return h.o.Resolver }
 
 // Renditions implements [formats.Host].
 func (h *Host) Renditions() formats.RenditionCache { return h.o.Renditions }
+
+// Readings implements [formats.Host].
+func (h *Host) Readings() formats.ReadingCache { return h.o.Bindings.Readings() }
 
 // FormatData implements [formats.Host].
 func (h *Host) FormatData(id formats.ID) any { return h.o.Bindings.Get(id) }

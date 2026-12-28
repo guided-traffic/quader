@@ -9,7 +9,6 @@ import (
 	"io"
 	"slices"
 	"strconv"
-	"sync"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -21,12 +20,13 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The virtual class (formats/conda.md R-CONDA-017, R-CONDA-019). A virtual repository takes each package name of a subdir whole from one
 // member (Q-CONDA-14): after the claims, pin rules and patterns (searchguard.KeepsPackage, R-REPO-023), the first member in the resolution order
 // whose index of the subdir or of noarch lists the name. The core resolves no path of it: the handlers (handlers_virtual.go) plan the
-// members, read what each holds of the subdir and noarch, and keep the choice per replica, keyed by the members' states:
+// members, read what each holds of the subdir and noarch, and keep the choice in the replica's reading cache, keyed by the members' states:
 //
 //	per member  ─▶ local: its revision; remote: the shard index it serves of the subdir and of noarch (else its classic index)
 //	key         ─▶ the members, their states, settings and delivery rules ─▶ a kept choice whose claim decisions still hold, or:
@@ -123,7 +123,7 @@ type vview struct {
 
 // vchoice is the choice of a subdir's names, as it is kept.
 type vchoice struct {
-	key string
+	key [32]byte
 	// picks are every name the members hold in the subdir or in noarch, each with its member.
 	picks map[string]vpick
 	// byHash finds a listed name by its shard's hash.
@@ -176,24 +176,29 @@ func (f *Format) virtualView(ctx context.Context, rq *formats.Request, subdir st
 	}
 	v.partial = slices.ContainsFunc(v.ms, func(m *vmember) bool { return m.failure != nil })
 	key := v.key(rq)
-	if !v.partial {
-		if c := f.choices.get(key); c != nil {
-			ok, err := v.valid(ctx, rq, c)
-			if err != nil {
-				return nil, err
-			}
-			if ok {
-				v.c = c
-				return v, nil
-			}
+	if v.partial {
+		v.c, err = f.choose(ctx, rq, v, key)
+		return v, err
+	}
+	kept, made := readingKey(readingChoice, "", key), false
+	if v.c, err = formats.LoadReading(ctx, rq.Host.Readings(), kept, func(ctx context.Context) (*vchoice, int64, error) {
+		made = true
+		c, err := f.choose(ctx, rq, v, key)
+		if err != nil {
+			return nil, 0, err
 		}
+		return c, c.bytes(), nil
+	}); err != nil || made {
+		return v, err
+	}
+	ok, err := v.valid(ctx, rq, v.c)
+	if err != nil || ok {
+		return v, err
 	}
 	if v.c, err = f.choose(ctx, rq, v, key); err != nil {
 		return nil, err
 	}
-	if !v.partial {
-		f.choices.put(v.c)
-	}
+	rq.Host.Readings().Put(kept, v.c, v.c.bytes())
 	return v, nil
 }
 
@@ -302,7 +307,7 @@ func memberRequest(rq *formats.Request, key qname.Repo) (*formats.Request, bool,
 
 // key is the key of the view's choice: the virtual repository, its settings, the endpoint, the subdir, and of each member in the
 // resolution order its id, tier, fill right, settings, delivery rules and state (a local's revision, a remote's documents).
-func (v *vview) key(rq *formats.Request) string {
+func (v *vview) key(rq *formats.Request) [32]byte {
 	h := sha256.New()
 	put := func(ss ...string) {
 		for _, s := range ss {
@@ -322,7 +327,7 @@ func (v *vview) key(rq *formats.Request) string {
 			}
 		}
 	}
-	return hex.EncodeToString(h.Sum(nil))
+	return [32]byte(h.Sum(nil))
 }
 
 // valid reports whether a kept choice's claim decisions are still the answers of the claims, pin rules and patterns.
@@ -359,23 +364,27 @@ func (p vpart) holds(name string) bool {
 
 // choose makes the choice of the view's subdir: each member's part read, each name chosen (pick), the shard index of a caller who reads
 // every member written when every member has shards.
-func (f *Format) choose(ctx context.Context, rq *formats.Request, v *vview, key string) (*vchoice, error) {
+func (f *Format) choose(ctx context.Context, rq *formats.Request, v *vview, key [32]byte) (*vchoice, error) {
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return nil, err
 	}
-	return choice(ctx, st, v, key, func(ctx context.Context, m *vmember, name string) (bool, error) {
+	return choice(ctx, st, v, key, f.maxNames, func(ctx context.Context, m *vmember, name string) (bool, error) {
 		return searchguard.KeepsPackage(ctx, rq, m.pm.Member, name)
 	})
 }
 
 // choice is the choice of the view's subdir with keeps as the claims, pin rules and patterns in effect (searchguard.KeepsPackage): the
-// request's, and the build's (build.go) with the repository model's.
-func choice(ctx context.Context, st Store, v *vview, key string, keeps func(ctx context.Context, m *vmember, name string) (bool, error)) (*vchoice, error) {
+// request's, and the build's (build.go) with the repository model's. It holds at most most names, all members together, and charges what
+// it makes to the replica's memory guard until it is made (Q-CONDA-28090).
+func choice(ctx context.Context, st Store, v *vview, key [32]byte, most int, keeps func(ctx context.Context, m *vmember, name string) (bool, error)) (*vchoice, error) {
 	c := &vchoice{key: key, shards: true}
+	work := workmem.NewMeter(ctx, classicChargeStep)
+	defer work.Release()
+	all := &choosing{subdir: v.subdir, names: map[string]bool{}, max: most, work: work}
 	parts := make([]vpart, len(v.ms))
 	for i, m := range v.ms {
-		p, changed, shards, err := v.part(ctx, st, m)
+		p, changed, shards, err := v.part(ctx, st, m, all)
 		if err != nil {
 			return nil, err
 		}
@@ -394,12 +403,15 @@ func choice(ctx context.Context, st Store, v *vview, key string, keeps func(ctx 
 		if err != nil {
 			return false, err
 		}
+		if err := work.Add(2 * decisionBytes); err != nil {
+			return false, err
+		}
 		asked[k] = a
 		c.decisions = append(c.decisions, decision{member: i, name: name, away: a})
 		return a, nil
 	}
 	var err error
-	if c.picks, err = pick(parts, away); err != nil {
+	if c.picks, err = pick(all.names, parts, away); err != nil {
 		return nil, err
 	}
 	c.byHash = map[[32]byte]string{}
@@ -422,19 +434,10 @@ type decisionKey struct {
 	name   string
 }
 
-// pick is the per-name source rule of a virtual repository (Q-CONDA-14): every name of the parts, each from the first part in the
+// pick is the per-name source rule of a virtual repository (Q-CONDA-14): every name of the parts (names), each from the first part in the
 // resolution order that holds it in the subdir or in noarch and that the claims, pin rules and patterns do not keep it away from (away).
 // A name no part may serve is chosen from none. away is asked only of a part that holds the name, and at most once per part.
-func pick(parts []vpart, away func(member int, name string) (bool, error)) (map[string]vpick, error) {
-	names := map[string]bool{}
-	for _, p := range parts {
-		for n := range p.sub {
-			names[n] = true
-		}
-		for n := range p.arch {
-			names[n] = true
-		}
-	}
+func pick(names map[string]bool, parts []vpart, away func(member int, name string) (bool, error)) (map[string]vpick, error) {
 	sorted := make([]string, 0, len(names))
 	for n := range names {
 		sorted = append(sorted, n)
@@ -462,9 +465,24 @@ func pick(parts []vpart, away func(member int, name string) (bool, error)) (map[
 }
 
 // part reads what a member holds of the view's subdir and of noarch: a local's current shards, a remote's served shard index or the names
-// of its classic index. changed is the newest time of its state; shards is false when a remote's index of either is a classic one.
-func (v *vview) part(ctx context.Context, st Store, m *vmember) (p vpart, changed time.Time, shards bool, err error) {
+// of its classic index, each name taken into all before the part holds it. changed is the newest time of its state; shards is false when a
+// remote's index of either is a classic one.
+func (v *vview) part(ctx context.Context, st Store, m *vmember, all *choosing) (p vpart, changed time.Time, shards bool, err error) {
 	p.sub = map[string][32]byte{}
+	sub := func(name string, sum [32]byte) error {
+		if err := all.take(name); err != nil {
+			return err
+		}
+		p.sub[name] = sum
+		return nil
+	}
+	arch := func(name string, _ [32]byte) error {
+		if err := all.take(name); err != nil {
+			return err
+		}
+		p.arch[name] = true
+		return nil
+	}
 	if v.subdir != noarch {
 		p.arch = map[string]bool{}
 	}
@@ -475,55 +493,54 @@ func (v *vview) part(ctx context.Context, st Store, m *vmember) (p vpart, change
 			}
 			return nil
 		}
-		if err := st.ShardIndex(ctx, m.pm.Member.ID, v.subdir, begin, func(e rows.ShardEntry) error {
-			p.sub[e.Name] = e.SHA256
-			return nil
-		}); err != nil {
+		if err := st.ShardIndex(ctx, m.pm.Member.ID, v.subdir, begin, func(e rows.ShardEntry) error { return sub(e.Name, e.SHA256) }); err != nil {
 			return vpart{}, time.Time{}, false, err
 		}
 		if p.arch != nil {
-			if err := st.ShardIndex(ctx, m.pm.Member.ID, noarch, begin, func(e rows.ShardEntry) error {
-				p.arch[e.Name] = true
-				return nil
-			}); err != nil {
+			if err := st.ShardIndex(ctx, m.pm.Member.ID, noarch, begin, func(e rows.ShardEntry) error { return arch(e.Name, e.SHA256) }); err != nil {
 				return vpart{}, time.Time{}, false, err
 			}
 		}
 		return p, changed, true, nil
 	}
 	shards = true
-	read := func(x vheld, subdir string, add func(name string, sum [32]byte)) error {
+	read := func(x vheld, subdir string, add func(name string, sum [32]byte) error) error {
 		switch x.how {
 		case heldShards:
-			ix, err := repodata.ReadShardIndex(x.index.body, shardLimits())
+			work := workmem.NewMeter(ctx, classicChargeStep)
+			defer work.Release()
+			ix, err := chargedIndex(work, x.index.body)
 			if err != nil {
-				return invalidUpstream("shard index", err)
+				return err
 			}
 			if ix.Info.CreatedAt.After(changed) {
 				changed = ix.Info.CreatedAt
 			}
 			for n, sum := range ix.Shards {
-				add(n, sum)
+				if err := add(n, sum); err != nil {
+					return err
+				}
 			}
 		case heldClassic:
 			shards = false
-			return classicNames(ctx, x, subdir, m.set, func(n string) { add(n, [32]byte{}) })
+			return classicNames(ctx, x, subdir, m.set, func(n string) error { return add(n, [32]byte{}) })
 		}
 		return nil
 	}
-	if err := read(m.sub, v.subdir, func(n string, sum [32]byte) { p.sub[n] = sum }); err != nil {
+	if err := read(m.sub, v.subdir, sub); err != nil {
 		return vpart{}, time.Time{}, false, err
 	}
 	if p.arch != nil {
-		if err := read(m.arch, noarch, func(n string, _ [32]byte) { p.arch[n] = true }); err != nil {
+		if err := read(m.arch, noarch, arch); err != nil {
 			return vpart{}, time.Time{}, false, err
 		}
 	}
 	return p, changed, shards, nil
 }
 
-// classicNames calls add with each name a remote's stored classic index lists of the versions its rules deliver, by a streaming scan.
-func classicNames(ctx context.Context, x vheld, subdir string, set *rules.Set, add func(string)) error {
+// classicNames calls add once with each name a remote's stored classic index lists of the versions its rules deliver, by a streaming scan
+// that add's error ends.
+func classicNames(ctx context.Context, x vheld, subdir string, set *rules.Set, add func(string) error) error {
 	rc, err := openDoc(ctx, x.classic, x.zst)
 	if err != nil || rc == nil {
 		return err
@@ -543,11 +560,10 @@ func classicNames(ctx context.Context, x vheld, subdir string, set *rules.Set, a
 		if err != nil || seen[fn.Name] || (set != nil && !set.Decide(fn.Name, fn.Version).Delivered) {
 			continue
 		}
-		if len(seen) == repodata.MaxMergedNames {
-			return invalidUpstream("classic index of "+subdir, repodata.ErrMergeTooLarge)
+		if err := add(fn.Name); err != nil {
+			return err
 		}
 		seen[fn.Name] = true
-		add(fn.Name)
 	}
 }
 
@@ -571,52 +587,4 @@ func (c *vchoice) listed() bool {
 		}
 	}
 	return false
-}
-
-// choiceCache keeps the choices of the virtual repositories a replica served last, by key. It holds at most choiceCacheNames names over all
-// its choices, at least the last one made; a member's new state is a new key, so nothing is ever stale but a claim decision, which
-// virtualView checks before it uses a kept choice.
-type choiceCache struct {
-	mu      sync.Mutex
-	entries []*vchoice // the most recently used last
-	names   int
-}
-
-// choiceCacheNames bounds the names the cache holds: a virtual repository over conda-forge holds about 25,000 in noarch [V-live].
-const choiceCacheNames = 200_000
-
-func (c *choiceCache) get(key string) *vchoice {
-	if c == nil {
-		return nil
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	for i, e := range c.entries {
-		if e.key == key {
-			c.entries = append(append(c.entries[:i:i], c.entries[i+1:]...), e)
-			return e
-		}
-	}
-	return nil
-}
-
-func (c *choiceCache) put(ch *vchoice) {
-	if c == nil {
-		return
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	for i, e := range c.entries {
-		if e.key == ch.key {
-			c.names -= len(e.picks)
-			c.entries = append(c.entries[:i:i], c.entries[i+1:]...)
-			break
-		}
-	}
-	c.entries = append(c.entries, ch)
-	c.names += len(ch.picks)
-	for len(c.entries) > 1 && c.names > choiceCacheNames {
-		c.names -= len(c.entries[0].picks)
-		c.entries = c.entries[1:]
-	}
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"path"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -48,7 +49,7 @@ func (a remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats
 	case !found:
 		return false, false, st.QueueIndexFill(ctx, q.Remote.ID)
 	}
-	x, err := a.f.storedSourceIndex(ctx, st, q.Remote.ID, d)
+	x, err := storedSourceIndex(ctx, h.Readings(), st, d)
 	if err != nil {
 		return false, false, err
 	}
@@ -56,9 +57,10 @@ func (a remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats
 }
 
 // storedSourceIndex is a remote's stored source index, parsed once per content and kept with the indexes the remote's routes parsed.
-func (f *Format) storedSourceIndex(ctx context.Context, st Store, repoID int64, d rows.StoredDocument) (*upstreamIndex, error) {
-	key := docKey{repo: repoID, path: d.Path, digest: d.SHA256}
-	return f.caches.indexes.load(ctx, key, func() (*upstreamIndex, error) { return openSourceIndex(ctx, st, d) })
+func storedSourceIndex(ctx context.Context, c formats.ReadingCache, st Store, d rows.StoredDocument) (*upstreamIndex, error) {
+	return loadIndex(ctx, c, contribDir{kind: dirSource}, path.Base(d.Path), d.SHA256, func(ctx context.Context) (*upstreamIndex, error) {
+		return openSourceIndex(ctx, st, d)
+	})
 }
 
 // openSourceIndex reads a stored source index whole, charged beside what readUpstreamIndex makes of it.

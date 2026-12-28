@@ -48,8 +48,11 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
   (`tiers.filesRoute`, [Q-GENERIC-46](../spec/formats/generic.md#q-generic-46--a-remote-member-of-the-files-protocol-is-filled-by-its-formats-route)).
 - **The contract is frozen** ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)): every change of its
   exported surface, an addition included, is an ADR, and [testdata/contract.txt](../../internal/formats/testdata/contract.txt) is
-  regenerated in the same change ([Changing the contract](#changing-the-contract)). `formats.ContractVersion` is 36; its comment in
+  regenerated in the same change ([Changing the contract](#changing-the-contract)). `formats.ContractVersion` is 39; its comment in
   [formats.go](../../internal/formats/formats.go) names each version with its ADR.
+- **A format keeps nothing parsed of its own.** What is worth keeping of a stored document from one request to the next goes through
+  `Host.Readings()` with `formats.LoadReading`: the key is the document's digest, the weight the bytes the reading holds, the budget
+  `cache.reading_bytes` ([Keeping what was parsed](#keeping-what-was-parsed)).
 - **Unbound seams fail closed.** `Claim` and `AutoClaim` refuse until the composition root binds the ownership rule and the namespace auto
   claim ([Q-ARCH-215](../spec/architecture.md#decisions)); it binds both ([wire_formats.go](../../internal/app/wire_formats.go)), so a format with package
   names publishes under the rule. `AutoClaim` returns the `AutoClaimResult` that the publish's audit event records.
@@ -69,6 +72,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
 | [scope.go](../../internal/formats/scope.go) | The repositories a request may name: `ServeRoute` puts them in the handler's context, `RepositoryAllowed` is the check of the stores and the package writer (Q-ARCH-260) |
 | [route.go](../../internal/formats/route.go) | `Route` (with `ClientDigest`, whether every client checks the route's body against a digest, R-STOR-071, `DownloadGrant`, whether the route's URLs take a download grant, R-EP-021, and `RegistryTokenGrant` and `DownloadGrantTTL`, a registry token's grant and the grants' life, R-EP-023, and `Constant`, the one answer of a path read without a credential, Q-ARCH-1500), `ConstantAnswer`, `RouteKind`, `Params`, `Template`, `MatchRoutes`, `Request`, `Refusal` (`WithRefusal`, `RefusalFrom`), `EndpointFacts`, `Target`, `PathKind`, `PathInfo` (with `NameFiltered`, a document of many names served filtered by name, Q-AUTHZ-456: Conda's indexes and shards, Cargo's search, Helm's `index.yaml`, RubyGems' `versions`, `names` and specs files, an Ansible remote's API root, role lookup and role search; not the signed indexes of Debian, RPM and apk, Q-AUTHZ-457) |
 | [host.go](../../internal/formats/host.go) | `Host` (with `PathsAllowed`, the listing form of `Authorize` for many paths, ADR-174, `DownloadGrants`, ADR-340, `Files`, ADR-525, `XetTokens`, ADR-535, and `TrustedPublishing`, ADR-909; `ItemStore.OpenRange` reads one range of a stored item) and its parts: `Ingestor`, `ItemStore`, `PackageStore`, `LinkBuilder` (its `RepositoryAt` reads a registry's address on any endpoint, Q-EP-3280), `RenditionCache` (its `Load` renders a key once while in flight, ADR-725) |
+| [readings.go](../../internal/formats/readings.go) | `ReadingCache` (`Load`, `Put`), `ReadingKey`, `LoadReading`, `ReadingsOf`, `NoReadings`: what a format keeps parsed of stored documents (ADR-942, [Keeping what was parsed](#keeping-what-was-parsed)) |
 | [grants.go](../../internal/formats/grants.go) | `DownloadGrants` (`URL(rq, rawURL)`: the absolute URL with a grant for the request's token, or unchanged where the request has none to give) and `NoDownloadGrants` (R-EP-021) |
 | [xet.go](../../internal/formats/xet.go) | `XetTokens` (`Issue`: a Xet token for the request's caller, narrowed to one repository and one model, ADR-535) and `NoXetTokens`; a route that takes the token sets `Route.XetToken` |
 | [trusted_publishing.go](../../internal/formats/trusted_publishing.go) | `TrustedPublishing` (`Audience`, `Admit`, `Exchange`: a client's native trusted publishing over the CI exchange, which the composition root builds), `TrustedExchange` (the format, the package, the repository it binds or none, the ID token, the lifetime), `TrustedToken` and `NoTrustedPublishing`; npm's and ovsx's exchange routes use it (R-NPM-022, R-VSX-027, ADR-909) |
@@ -99,7 +103,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
 | [internal/httpserver/content](../../internal/httpserver/content/content.go) | The content-header wrapper (`File`, `Index`, `Document`); `caller.ContentWriterFor` is the request-aware call |
 | [internal/packages](../../internal/packages/) | The generic package rows: `Store` (reads), `Writer` (writes, raises `rev_seq` once per package per transaction), `RestoredAt`; statements in [packages.sql](../../internal/meta/postgres/queries/packages.sql) |
 | [internal/api/dispatch](../../internal/api/dispatch/) | The dispatcher: [dispatcher.go](../../internal/api/dispatch/dispatcher.go) (routing and the request path), [errors.go](../../internal/api/dispatch/errors.go) (the error shape of a prefix), [bound.go](../../internal/api/dispatch/bound.go) (`BoundRepository(r, f)`, the bound paths), [registry_target.go](../../internal/api/dispatch/registry_target.go) (the match below `/v2/`, `RegistryBinding`), [files.go](../../internal/api/dispatch/files.go) and [files_read.go](../../internal/api/dispatch/files_read.go) (the deploy and the read `/files/` hands over) |
-| [internal/formathost](../../internal/formathost/) | The `Host` ([host.go](../../internal/formathost/host.go)), the item-store adapters ([ingest.go](../../internal/formathost/ingest.go)), the `PackageWriter` adapter and the ownership seams ([writer.go](../../internal/formathost/writer.go)), the storage hooks and the files seam ([hooks.go](../../internal/formathost/hooks.go)), the data-port bindings ([bind.go](../../internal/formathost/bind.go)), links, download grants ([grants.go](../../internal/formathost/grants.go)), renditions, per-request state, the stubs of a Host built without the engines ([stubs.go](../../internal/formathost/stubs.go); every call refuses, the shadowing check included), and the bridge from the virtual engine to `formats.Resolver` ([virtual.go](../../internal/formathost/virtual.go), [virtual.md](virtual.md)) |
+| [internal/formathost](../../internal/formathost/) | The `Host` ([host.go](../../internal/formathost/host.go)), the item-store adapters ([ingest.go](../../internal/formathost/ingest.go)), the `PackageWriter` adapter and the ownership seams ([writer.go](../../internal/formathost/writer.go)), the storage hooks and the files seam ([hooks.go](../../internal/formathost/hooks.go)), the data-port bindings ([bind.go](../../internal/formathost/bind.go)), links, download grants ([grants.go](../../internal/formathost/grants.go)), renditions, the reading cache ([readings.go](../../internal/formathost/readings.go)), the loads in flight both share ([flights.go](../../internal/formathost/flights.go)), per-request state, the stubs of a Host built without the engines ([stubs.go](../../internal/formathost/stubs.go); every call refuses, the shadowing check included), and the bridge from the virtual engine to `formats.Resolver` ([virtual.go](../../internal/formathost/virtual.go), [virtual.md](virtual.md)) |
 | [internal/app/wire_formats.go](../../internal/app/wire_formats.go) | The wiring: hooks and files seam at step 8, Host and dispatcher at step 9, the data-port bindings, the catalog freeze |
 | [internal/files/formats.go](../../internal/files/formats.go) | `files.Formats`, the seam the generic layer asks a format through: `Classify` for the coordinate of every decision and the patterns (R-EP-014), `ServeCheck` in `Stat` and `ServeFactsKey`, the rows the check decides on, which the lookup of `Stat` reads with the item (R-ARCH-027), `RawDeploy` in `Deploy`, `CheckRemoval` in the transaction of a delete, `Unexposed` for the files a rules endpoint does not expose by their digest (`PathExposer`, Q-EP-119) |
 
@@ -748,7 +752,7 @@ Hugging Face's Xet xorb, whose reconstruction route mints the grant as a Xet rou
 | Function | Moment | Does |
 |---|---|---|
 | `wireFormats` | step `formats` | freezes the catalog, binds and checks the data ports (`formatPorts` is where a format with side tables adds its constructor; `bindProcessHooks` binds the process's repository hooks after it), builds the hooks and the files seam; also on a worker, whose delete job runs the hooks |
-| `wireFormatHost` | step `formathost` (a role with a listener) | builds the package store, the rendition cache (`cache.rendition_bytes`), the `Host` with the proxy engine as its remote and the virtual engine as its resolver, and the dispatcher; refuses to start without the item store, the decision point, the repository reader, the exposure ceiling or the virtual engine |
+| `wireFormatHost` | step `formathost` (a role with a listener) | builds the package store, the rendition cache (`cache.rendition_bytes`), the `Host` with the proxy engine as its remote and the virtual engine as its resolver, and the dispatcher; the reading cache (`cache.reading_bytes`) is bound before it with the data ports (`Bindings.KeepReadings`, `wireFormatPorts`); refuses to start without the item store, the decision point, the repository reader, the exposure ceiling or the virtual engine |
 | `wirePackagesAPI` | step `packages-api` | the read model and the README renderer behind the package screens ([packages.md](packages.md)); a part that cannot be built stops the start-up |
 | `registerFormats` | step 9, from `startClient` | mounts the prefix of every format with routes on each endpoint's router, with its error shape |
 
@@ -768,6 +772,7 @@ cannot hold the host when it is created (Q-ARCH-210).
 | [formats_test.go](../../internal/formats/formats_test.go), [serve_test.go](../../internal/formats/serve_test.go) | `Register`'s start-up checks (R-ARCH-010), `MatchRoutes`, `Template`, `ServeRoute` (R-ARCH-007, R-ARCH-023, R-ARCH-028) |
 | [internal/httpserver/content](../../internal/httpserver/content/content_test.go) | The header sets of the three kinds and that the handler cannot weaken them |
 | [dispatcher_test.go](../../internal/api/dispatch/dispatcher_test.go), [apikey_test.go](../../internal/api/dispatch/apikey_test.go), [constant_test.go](../../internal/api/dispatch/constant_test.go) | Routing, the order of the checks, the class rules, the chain's refusals in the format's shape; `APIKeyRoute` names exactly the routes the dispatcher then serves that declare `APIKey`; a constant answer is the same for every name and refused by `Register` where it could vary; a query credential is named below its format's prefix alone ([query_credential_test.go](../../internal/api/dispatch/query_credential_test.go)) (fakes, no database) |
+| [readings_test.go](../../internal/formathost/readings_test.go) | The reading cache: the weight, the budget, a flush, one read per key in flight, the hand-over when the reading request ends |
 | [formathost_test.go](../../internal/formathost/formathost_test.go) | Data-port bindings (Q-ARCH-193), `Authorize`, the fail-closed `Claim`, links, renditions |
 | [format_enums_test.go](../../internal/api/v1/format_enums_test.go) | `TestR_ARCH_010_PerClassFormatEnums`: the OpenAPI enums equal the registry |
 | [checklist_test.go](../../internal/formats/all/checklist_test.go) | What a format's own package owes of [How to add a format](#how-to-add-a-format), read from its Go files: its registration, the unit tests of its probes and of its `CleanupProtector` (R-ARCH-010, R-REPO-065, R-STOR-038) |
@@ -778,6 +783,36 @@ cannot hold the host when it is created (Q-ARCH-210).
 
 [probeformat_test.go](../../test/integration/files/probeformat_test.go) is a complete small format (routes, hooks, data port, exposure adapter, error shape) and the
 best example to copy from.
+
+## Keeping what was parsed
+
+A client's install reads one index and then many files, each of which needs its entry. The parsed form is kept in one cache per replica,
+`format_readings` ([Q-ARCH-72510](../spec/architecture.md#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core)).
+
+```go
+ix, err := formats.LoadReading(ctx, rq.Host.Readings(),
+	formats.ReadingKey{Format: ID, Kind: "index", Variant: dir, Digest: doc.Digest},
+	func(ctx context.Context) (*index, int64, error) {
+		// opens the document, charges what it builds to the memory guard (workmem), parses
+		return ix, ix.bytes(), nil
+	})
+```
+
+| Part | Rule |
+|---|---|
+| `Digest` | The stored document's digest, of a document the caller's repository stores. Never the repository: remotes of one upstream share the reading |
+| `Variant` | Everything else the reading depends on: the directory, the form, a part. A dependency left out serves one reading for another |
+| The weight | The bytes the reading holds, its text included, as the memory guard counts them |
+| The value | Shared between requests: no caller changes it |
+| Invalidation | None: a changed document has another digest. The old reading goes with the budget, after one hour, or with the installation-wide flush |
+| A value no key can name whole | `Put` replaces it: a virtual Conda repository's choice under changed claims |
+| Code that has no `Host` | `formats.ReadingsOf(x)` of the upstream it is lent (`discover.Upstream`: the catalogue, the mirror) or of the data ports; what has no cache keeps nothing |
+| The charge | `Load` does not charge: the reader does, for as long as it builds. A reading above the budget is not kept and is read for every request |
+
+| Format | Kinds | Page |
+|---|---|---|
+| CRAN | `index`, `archive`, `catalogue-index`, `catalogue-archive` | [cran.md](cran.md#the-remote) |
+| Conda | `shard-index`, `classic-files`, `choice` | [conda.md](conda.md) |
 
 ## Conformance kit
 
@@ -898,7 +933,7 @@ class cannot pass vacuously ([generic's test](../../internal/formats/generic/con
 ### The in-memory host
 
 [`formattest.NewHost(f, HostOptions)`](../../internal/formats/formattest/host.go) implements `formats.Host`: items ([store.go](../../internal/formats/formattest/store.go)), package rows
-with `rev_seq`, links on a fixed base URL (`DefaultBaseURL`), renditions and notifications as logs, an authorization table (`Allow`, with every call recorded),
+with `rev_seq`, links on a fixed base URL (`DefaultBaseURL`), renditions, readings and notifications as logs, an authorization table (`Allow`, with every call recorded),
 the format's data port, and `Remote` and `Resolver` from the options (`MemRemote` is a ready remote over fixed documents; unset, they answer "not supported" like the
 production host before an engine is bound). `h.Decisions()` returns the rights decisions of the last request `ServeRequest` ran, in order, each with whether the status
 line was out (`ServeRequest` hands the route a writer that tells the host), for check 21. It mirrors production where a format can tell the difference:
@@ -919,8 +954,10 @@ line was out (`ServeRequest` hands the route a writer that tells the host), for 
   a hidden read is a missing resource, a write `endpoint_read_only`, and the endpoint's view (`Exposure`) is built from the same rules.
   `SetEndpoint(e, rules...)` (`UseEndpoint` in a test) changes both for the requests after it, so a test seeds through an endpoint
   without rules and reads through one with rules; an endpoint that brings its own view is refused, and `ServeRequest` panics on a
-  request whose endpoint with rules is not the host's. `ForgetRenditions` empties the rendition cache as a replica's is after its
+  request whose endpoint with rules is not the host's. `ForgetRenditions` empties the rendition cache and the reading cache as a replica's are after its
   start;
+- `Readings()` keeps every reading, whatever it weighs ([readings.go](../../internal/formats/formattest/readings.go)): `Held(kind)` says how
+  many of a kind it holds and what they weigh, `Forget` drops them;
 - `HostOptions.Members` are a virtual repository's members; checks 5 and 21 give the repositories a `Merge` case's parts name;
 - `Fill` commits a file as the engine's fill does, with the origin `fill` and the fill inspection, and runs `OnCommit`; the same content at the
   path is an identical commit that runs no hook. `FillHeld` is `Fill` of a file the engine held to digests: the hook reads them as

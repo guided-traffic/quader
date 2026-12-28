@@ -550,7 +550,7 @@ connection through an edge proxy that balances per request.
 
 | Per-replica state | Lifetime | Why it does not break INV-18 |
 |---|---|---|
-| Registered in-process caches (R-ARCH-018): the repository snapshot; the proxy's copies of the claim and pin-rule index, gone packages, circuit state, global offline switch and cache invalidations ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-023, R-REPO-029, R-REPO-031, R-REPO-045); the grant index; the identity caches `auth_tokens`, `auth_sessions`, `auth_principals` and `auth_settings` ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-023); the rendition cache; the README renderer's finished renderings (`readme_renderings`, [api-and-ui.md](api-and-ui.md) R-UI-008); the merged-metadata cache; the per-remote upstream HTTP clients with their connection pools (`proxy_upstream_clients`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-049, Q-REPO-89); the merged listings of Hugging Face commits (`huggingface_listings`, [formats/huggingface.md](formats/huggingface.md) Q-HF-18) and the content of its stored documents by their blob (`huggingface_documents`, Q-HF-54); the tiles of the Go checksum databases a remote proved (`gomod_sumdb_tiles`, [formats/go.md](formats/go.md) R-GO-012); the zip directories of stored VS Code extensions (`vsx_zip_directories`, [formats/vsx.md](formats/vsx.md) Q-VSX-16920); CI issuer keys; from M4b the advisory source state `vuln_source_state`, the rendered NuGet vulnerability page `vuln_nuget_page` and the version report of a caller without a credential `vuln_anonymous_version_report` ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-027, Q-VULN-302) | Until evicted, invalidated or `SafetyTTL` | Each is a copy of PostgreSQL state. It is self-validating (`rev_seq`, epochs) or kept within the propagation bound of R-ARCH-018, and a fill never re-inserts a value that a change has already invalidated (R-ARCH-018), so another replica gives the same answer from PostgreSQL. An epoch that went backwards or was reused after a PostgreSQL failover flushes the area on every replica, for every change area (R-ARCH-018, change-area step 5). |
+| Registered in-process caches (R-ARCH-018): the repository snapshot; the proxy's copies of the claim and pin-rule index, gone packages, circuit state, global offline switch and cache invalidations ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-023, R-REPO-029, R-REPO-031, R-REPO-045); the grant index; the identity caches `auth_tokens`, `auth_sessions`, `auth_principals` and `auth_settings` ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-023); the rendition cache; what the formats keep parsed of stored documents (`format_readings`, keyed by the document's digest, [Q-ARCH-72510](#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core)); the README renderer's finished renderings (`readme_renderings`, [api-and-ui.md](api-and-ui.md) R-UI-008); the merged-metadata cache; the per-remote upstream HTTP clients with their connection pools (`proxy_upstream_clients`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-049, Q-REPO-89); the merged listings of Hugging Face commits (`huggingface_listings`, [formats/huggingface.md](formats/huggingface.md) Q-HF-18) and the content of its stored documents by their blob (`huggingface_documents`, Q-HF-54); the tiles of the Go checksum databases a remote proved (`gomod_sumdb_tiles`, [formats/go.md](formats/go.md) R-GO-012); the zip directories of stored VS Code extensions (`vsx_zip_directories`, [formats/vsx.md](formats/vsx.md) Q-VSX-16920); CI issuer keys; from M4b the advisory source state `vuln_source_state`, the rendered NuGet vulnerability page `vuln_nuget_page` and the version report of a caller without a credential `vuln_anonymous_version_report` ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-027, Q-VULN-302) | Until evicted, invalidated or `SafetyTTL` | Each is a copy of PostgreSQL state. It is self-validating (`rev_seq`, epochs) or kept within the propagation bound of R-ARCH-018, and a fill never re-inserts a value that a change has already invalidated (R-ARCH-018), so another replica gives the same answer from PostgreSQL. An epoch that went backwards or was reused after a PostgreSQL failover flushes the area on every replica, for every change area (R-ARCH-018, change-area step 5). |
 | The last read advisory data state per ecosystem, kept beside the registered cache `vuln_source_state` ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-027, Q-VULN-72) | Replaced by every successful read of the state; kept while the read fails | The answer a caller gets when the refill is slow or failed, so that no download waits for the database. A copy of PostgreSQL state that only a repository with `onMissingData: block` reads, and only when no finding blocks already; its age shows through the state's synced time (`Stale`). It outlives the cache's `SafetyTTL` on purpose: a state read that fails says nothing about the data, and the download's own lookup reads PostgreSQL anyway. |
 | Metadata-bytes cache, keyed by blob digest ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025) | Until evicted | Self-validating: which digest a request serves is always read from PostgreSQL, and the key is the content address, so every replica serves the same bytes. |
 | Negative cache of unknown repository names, a project key with a repository key (R-ARCH-011 step 2) | Until evicted, at most `SafetyTTL` | A copy of a PostgreSQL miss. Every `repo_config` change evicts it on every replica within the bound of R-ARCH-018, so a new repository answers `404` on a replica only if that replica missed the name shortly before the creation, and for at most that bound ([api-and-ui.md](api-and-ui.md) R-API-052). |
@@ -1223,16 +1223,16 @@ a replica admits is bounded by its memory as well as by `max_in_flight`:
     charge, and only readers open together add. A request refuses nothing half way, and one that
     has ended, or a fetch that outlives it, settles nothing of its ticket.
   - **The caches count by what they hold.** The bytes of the replica's caches (the registry's
-    weighted sizes: the rendition cache, the two metadata caches, the pass-through cache and the
+    weighted sizes: the rendition cache, the reading cache, the two metadata caches, the pass-through cache and the
     smaller ones), read with every heap sample, are subtracted from 0.8 × `L`, not their byte
-    budgets (`cache.rendition_bytes`, `proxy.metadata_cache_bytes`,
-    `proxy.merged_metadata_cache_bytes`, `proxy.query_cache_bytes`: 648 MiB with the defaults,
-    Q-ARCH-243, Q-ARCH-270). A cache that is full takes what its budget says; one that is empty
+    budgets (`cache.rendition_bytes`, `cache.reading_bytes`, `proxy.metadata_cache_bytes`,
+    `proxy.merged_metadata_cache_bytes`, `proxy.query_cache_bytes`: 776 MiB with the defaults,
+    Q-ARCH-243, Q-ARCH-270, Q-ARCH-72520). A cache that is full takes what its budget says; one that is empty
     takes nothing. The growth of a cache after a request was admitted is the heap gate's (H-539).
   - **Slots.** `quader_http_memory_slots` is (0.8 × `L` − the caches' bytes) ÷ the request bytes,
     at least one, in downloads of a large object. With empty caches a 1 GiB container (`L` =
     870 MiB) has 1,114 slots, 256 MiB has 278, and the chart's 2 GiB 2,228; with the caches full
-    (648 MiB) 1 GiB has 77 and 2 GiB 1,191, which is what the chart checks (R-HA-029, Q-HA-70).
+    (776 MiB) 1 GiB has one and 2 GiB 986, which is what the chart checks (R-HA-029, Q-HA-70).
     `quader_http_memory_slots_in_use` is the charges in the same unit, rounded up.
   - **Work memory is charged before the work** ([Q-ARCH-1080](#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)).
     What a request's own work holds beside its download is charged to its ticket before the work
@@ -1358,7 +1358,7 @@ Acceptance criteria:
   (`test/integration/overload`, `TestMemoryAdmission`).
 - A replica with `runtime.memory_limit_bytes` of 1 GiB and the default caches, still empty, and 300
   concurrent downloads of a 1 MiB file whose clients do not read: none is shed, although the
-  caches' budgets (648 MiB) would have left 77 slots under Q-ARCH-240, and every download completes
+  caches' budgets (776 MiB) would have left one slot under Q-ARCH-240, and every download completes
   with its bytes (`TestBurstBesideEmptyCaches`).
 - A replica whose cgroup has the memory limit it was configured with starts a response only while the
   send buffers of the started responses (twice `server.send_buffer` each) and what the kernel holds
@@ -4242,6 +4242,7 @@ type Host interface {
 	Resolver() Resolver          // virtual resolution (repositories-and-proxy.md); Plan, KeepsAway and ReadScope serve a format that fans a request out over the members (Q-ARCH-271); Check decides the checks of the first stored hit without serving it (Q-SIG-241, ADR-256)
 	Links(rq *Request) LinkBuilder // absolute URLs on the response base URL of rq's endpoint and host (R-ARCH-006); Page links a screen of the web interface on the origin that serves it (ADR-642); RepositoryAt reads the repository a registry's address names (endpoints.md Q-EP-3280)
 	Renditions() RenditionCache  // rendered documents (R-ARCH-012), keyed by a struct the core hashes; Load renders a key once while in flight (Q-ARCH-1360)
+	Readings() ReadingCache      // what a format keeps parsed of stored documents, keyed by their content and weighed in bytes (R-ARCH-032, Q-ARCH-72510, ADR-942); a format keeps nothing parsed of its own
 	FormatData(id ID) any        // the data port bound to a format (Q-ARCH-193); nil without Descriptor.DataPort
 	RestoredAt(ctx context.Context) (time.Time, error) // system_state restored_at; zero until a restore ran
 	Vulnerabilities() VulnerabilityData // the scanning's data for the audit routes (R-VULN-017, R-VULN-018); NoVulnerabilityData until wired
@@ -4258,6 +4259,25 @@ type Host interface {
 	XetTokens() XetTokens // the Xet access token of the request's caller on one package (formats/huggingface.md R-HF-029, ADR-535); NoXetTokens until wired
 	TrustedPublishing() TrustedPublishing // the CI exchange of a client's trusted publishing (formats/vsx.md R-VSX-027, Q-ARCH-1502); NoTrustedPublishing until wired
 }
+
+// ReadingCache is what Host.Readings lends (Q-ARCH-72510): the replica's cache of what the formats keep parsed of stored documents. The
+// reader returns the value with the bytes it holds; one read per key runs at a time.
+type ReadingCache interface {
+	Load(ctx context.Context, k ReadingKey, read func(context.Context) (v any, bytes int64, err error)) (any, error)
+	Put(k ReadingKey, v any, bytes int64) // in place of what is there: for a reading that depends on something no key can name
+}
+
+// ReadingKey names a reading by its content: Variant is what it depends on besides the document's bytes.
+type ReadingKey struct {
+	Format  ID
+	Kind    string
+	Variant string
+	Digest  [32]byte
+}
+
+func LoadReading[V any](ctx context.Context, c ReadingCache, k ReadingKey, read func(context.Context) (V, int64, error)) (V, error) // Load, typed
+func ReadingsOf(lent any) ReadingCache // the cache of code that is lent an upstream or the data ports in place of a Host
+func NoReadings() ReadingCache         // keeps nothing
 
 // MemberRules is the delivery rule set of a remote member of the request's virtual repository, which a format's merge filters that
 // member's part by (remote-curation.md R-CUR-003); MemberDelivery finds it, MemberRules.Refusal names the member in the refusal of a
@@ -5963,6 +5983,9 @@ Caches:
 - Keys that make an entry self-validating are preferred over change messages: a source digest, a
   `rev_seq`, or an epoch counter like the one in [authorization.md](authorization.md). Change
   messages then only evict early.
+- **A format keeps nothing parsed of its own.** What is worth keeping of a stored document from one request to the next goes through
+  `Host.Readings()`, weighs its bytes and counts in `cache.reading_bytes`
+  ([Q-ARCH-72510](#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core)).
 - Caches live in the replica's memory. Valkey holds no shared copy of a cache that serves clients
   or decides access (R-ARCH-030, Q-ARCH-16).
 - **A fill never re-inserts an invalidated value.** A cache filled from PostgreSQL on a miss reads,
@@ -6195,6 +6218,7 @@ cluster:
   signal_coalesce_window: 50ms     # default (proposed)
 cache:
   rendition_bytes: 268435456       # default (proposed), 256 MiB per replica, rendered package documents
+  reading_bytes: 134217728         # default, 128 MiB per replica, what the formats keep parsed of stored documents (Q-ARCH-72520)
   snapshot_safety_ttl: 5m          # default (proposed), full reload of the repository snapshot
   unknown_repo_keys: 10000         # default (proposed), per replica: negative cache of unknown repository names (R-ARCH-011 step 2)
 ```
@@ -11210,7 +11234,7 @@ at a GC cycle, after the admitted requests have already allocated.
 **Rationale:** The caches are bounded by bytes already, so their budget is the memory they may take; reserving it is the only way the slot
 count is a promise and not an estimate. A start with budgets above 80 % of `L` admits one request at a time and logs an error (since
 [Q-HA-508](ha-and-helm.md#q-ha-508--the-chart-refuses-cache-budgets-that-reach-the-heap-gates-low-water-mark) the error comes already at the low-water mark); the chart
-refuses a pod that would have fewer than 64 slots. The development agent revisits this if a cache without a byte budget is added (it would
+refuses a pod that would have fewer than 64 slots. The reading cache is a fifth budget since [Q-ARCH-72520](#q-arch-72520--the-readings-have-a-budget-of-their-own-of-128-mib). The development agent revisits this if a cache without a byte budget is added (it would
 need one) or if measurements show a cache's overhead well above its budget.
 
 **Applied in the spec:** R-ARCH-005 (memory slots); [ha-and-helm.md](ha-and-helm.md) R-HA-029 and Q-HA-70 (the chart's check). Code:
@@ -22614,6 +22638,63 @@ are:
 [npmcache_test.go](../../internal/tools/ciworkflows/npmcache_test.go), whose `restoreCanEndItsJob` names the two restores that are left;
 [releasing.md](../developer/releasing.md#the-caches).
 
+### Q-ARCH-72510 · What a format keeps parsed of a stored document lives in one cache of the core
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-FORMATCACHE-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: CRAN and Conda each kept parsed indexes, archive lists and choices in caches of their own, bounded by counts of entries. The
+memory guard, the check at start and the chart's check count the registry's caches and did not know them.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One cache of the core, `format_readings`, that every format reaches through `Host.Readings()` (chosen)** | Counted by the guard, the check at start and the chart without a line a format writes; weighed in bytes; the installation-wide flush empties it; one implementation in place of several | One more service of the host; two formats move |
+| (b) Charge each kept reading to the work memory | No new cache | A work charge ends with its request, and a kept reading does not |
+| (c) Register the formats' caches as they are | A small change | They count entries and the registry counts bytes; the chart would have to know the formats' constants |
+| (d) Keep nothing and read per request | Nothing to count | An index is parsed again for every file a client fetches |
+
+**Choice:** (a). **Rationale:** a thing kept across requests is a cache, and the installation has one place where caches are bounded in
+bytes, counted and flushed. Behind the host the rule is one a format cannot leave out.
+
+How it works:
+
+- **The key is the content:** the format, the kind of the reading, what it depends on besides the bytes, and the stored document's digest.
+  The repository is not part of it, so the remotes of one upstream share a reading. A caller has the digest only from a document its own
+  repository stores and it was allowed to read, so a shared reading shows nobody anything. Nothing invalidates an entry: a changed document
+  has another digest, and the old reading leaves with the budget or after one hour.
+- **The weight is the bytes the reading holds,** told by the format that builds it, with 256 bytes for the entry. The formats' figures are on
+  their pages: [Q-CRAN-13290](formats/cran.md#q-cran-13290--a-kept-reading-weighs-what-its-reader-charged),
+  [Q-CONDA-28080](formats/conda.md#q-conda-28080--what-a-kept-reading-of-a-conda-index-is-keyed-by-and-weighs).
+- **One read per key runs at a time.** Who asks meanwhile waits and takes its answer. When the request that reads ends first, one of those
+  who wait reads in its place. The error of a read is shared and not kept.
+- **A reading above the budget is not kept,** and is read for every request that needs it, charged to that request's work memory.
+
+**Applied in the spec:** R-ARCH-009, R-ARCH-018, R-ARCH-032. Code: [readings.go](../../internal/formats/readings.go) (the contract,
+[ADR-942](../decisions.md#adr-942--the-host-lends-the-formats-one-cache-for-what-they-keep-parsed)), [readings.go](../../internal/formathost/readings.go) (the cache);
+tests `TestR_ARCH_032_AReadingIsKeptWithinItsBudget`, `TestR_ARCH_033_AReadingInFlightIsReadOnce`.
+
+### Q-ARCH-72520 · The readings have a budget of their own of 128 MiB
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-FORMATCACHE-1) — selected from the options below; it stands until
+the owner objects. The owner released the key and the chart's limit on 2026-12-25.
+
+Context: the cache of [Q-ARCH-72510](#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core) needs a
+bound in bytes that the guard and the chart's check know ([Q-ARCH-243](#q-arch-243--the-memory-slots-leave-the-caches-byte-budgets-aside)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A key of its own, `cache.reading_bytes`, 128 MiB by default (chosen)** | The pattern of the four budgets; a small installation cuts it and one with many R platforms raises it | One more key; the default memory limit of `api` rises ([Q-HA-43040](ha-and-helm.md#q-ha-43040--the-default-memory-limit-of-an-api-pod-is-2gi)) |
+| (b) Inside `cache.rendition_bytes` | No key | Readings and rendered documents push each other out, and a rendered document is refused above an eighth of that budget |
+| (c) 128 MiB without a key | No key | A server of 512 MiB could not cut it, and the chart would check a number no setting shows |
+| (d) 256 MiB | Room for more platforms | Twice the reserve on every serving pod for a need few installations have |
+
+**Choice:** (a). `0` keeps nothing; reads of one document at the same time are still joined. The Compose stack sets 32 MiB beside its other
+small budgets.
+
+**Applied in the spec:** R-ARCH-005, the configuration of R-ARCH-018, [ha-and-helm.md](ha-and-helm.md) R-HA-029 and R-HA-036. Code: `ReadingBytes` of
+[cache.go](../../internal/config/cache.go), `cacheBudgets` of [memory.go](../../internal/app/memory.go),
+[_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl); tests `TestMemoryLimit`, `TestChart`.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation
@@ -22793,7 +22874,7 @@ prefer anyone. A client that keeps as many requests open as the replica has slot
 downloads it reads at a trickle or uploads it sends at one, gets every other request answered `503`
 until its own end. `server.transfer_stall_timeout` ends a request that moves no byte for 60 s, not
 one that moves a byte now and then. The number to reach is the charge of a large download in slots, which the bytes in the caches lower (Q-ARCH-328):
-2,228 on the chart's 2 GiB container with empty caches, 1,191 with the default caches full, and 77 on 1 GiB with full caches, where `server.max_in_flight` alone allowed 4,096.
+2,228 on the chart's 2 GiB container with empty caches, 986 with the default caches full, and one on 1 GiB with full caches, where `server.max_in_flight` alone allowed 4,096.
 
 What makes it real: a listener reachable by an unauthenticated client, a repository readable
 anonymously or a token with `read`, and enough connections from one place. Rate limits (step 7)
@@ -22830,9 +22911,9 @@ Stage: the memory slots of R-ARCH-005 step 4 (Q-ARCH-328), on every client liste
 
 Live for every such installation whose caches are not yet full. Subject: the memory headroom of the replica between the high-water mark and the container limit.
 
-The charges count the bytes the caches held at the last heap sample (every 50 ms) and the requests admitted since. A cache that grows afterwards, because admitted requests fill it, takes memory the admission has already given to those requests: the sum can pass 0.8 × `L` by what the caches grow, at most their budgets less what they held (648 MiB with the defaults). The heap gate closes when the live heap reaches 0.8 × `L` and refuses new requests until it falls below 0.7 × `L`; the 20 % between the mark and `L` is what carries the replica meanwhile (the 15 % that R-HA-036 keeps between `L` and the container limit is the kernel's share since Q-ARCH-500, of which 20 % is left beyond its own mark). Before Q-ARCH-328 the full budgets were reserved, so the sum held by construction (Q-ARCH-243).
+The charges count the bytes the caches held at the last heap sample (every 50 ms) and the requests admitted since. A cache that grows afterwards, because admitted requests fill it, takes memory the admission has already given to those requests: the sum can pass 0.8 × `L` by what the caches grow, at most their budgets less what they held (776 MiB with the defaults). The heap gate closes when the live heap reaches 0.8 × `L` and refuses new requests until it falls below 0.7 × `L`; the 20 % between the mark and `L` is what carries the replica meanwhile (the 15 % that R-HA-036 keeps between `L` and the container limit is the kernel's share since Q-ARCH-500, of which 20 % is left beyond its own mark). Before Q-ARCH-328 the full budgets were reserved, so the sum held by construction (Q-ARCH-243).
 
-What makes it real: a burst of requests that fill the metadata caches while many downloads are held, on a container whose limit leaves less than the growth: the 1 GiB dev profile with the default 648 MiB of budgets. Mitigation today: the heap gate, the 64-slot floor of the chart's check (R-HA-029) computed with the full budgets, and smaller cache budgets. What would close it is a cache that charges its growth to the guard before it inserts (option (e) of Q-ARCH-328).
+What makes it real: a burst of requests that fill the metadata caches while many downloads are held, on a container whose limit leaves less than the growth: a 1 GiB container with the default 776 MiB of budgets. Mitigation today: the heap gate, the 64-slot floor of the chart's check (R-HA-029) computed with the full budgets, and smaller cache budgets. What would close it is a cache that charges its growth to the guard before it inserts (option (e) of Q-ARCH-328).
 
 ### H-517 · The cut into roles separates the login secrets, not the data credentials
 

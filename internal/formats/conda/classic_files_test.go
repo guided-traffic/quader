@@ -3,17 +3,15 @@ package conda
 import (
 	"context"
 	"encoding/hex"
-	"errors"
 	"io"
+	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
-	"testing/synctest"
-	"unsafe"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -21,20 +19,20 @@ import (
 // The gate of a remote whose upstream has no shard index, over a fake upstream that counts how often its classic index is opened. The
 // documents are a few hundred bytes.
 
-// classicHost is a host whose remote holds the classic index doc of noarch and nothing else; before, where set, runs in every open.
+// classicHost is a host whose remote holds the classic index doc of noarch and nothing else.
 type classicHost struct {
 	formats.Host
 	*formattest.MemRemote
-	repo   string // its ID
-	opened atomic.Int32
-	before func(context.Context) error
+	readings formattest.Readings
+	opened   atomic.Int32
 }
 
 func newClassicHost(doc string) *classicHost {
-	return &classicHost{repo: "7", MemRemote: &formattest.MemRemote{Docs: map[string][]byte{noarch + "/" + FileRepodata: []byte(doc)}, NegativeMisses: true}}
+	return &classicHost{MemRemote: &formattest.MemRemote{Docs: map[string][]byte{noarch + "/" + FileRepodata: []byte(doc)}, NegativeMisses: true}}
 }
 
-func (h *classicHost) Remote() formats.RemoteFetcher { return h }
+func (h *classicHost) Remote() formats.RemoteFetcher  { return h }
+func (h *classicHost) Readings() formats.ReadingCache { return &h.readings }
 
 func (h *classicHost) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, accept string) (*formats.RemoteDocument, error) {
 	doc, err := h.MemRemote.Metadata(ctx, rq, p, accept)
@@ -44,11 +42,6 @@ func (h *classicHost) Metadata(ctx context.Context, rq *formats.Request, p forma
 	open := doc.Open
 	doc.Open = func(ctx context.Context) (io.ReadCloser, error) {
 		h.opened.Add(1)
-		if h.before != nil {
-			if err := h.before(ctx); err != nil {
-				return nil, err
-			}
-		}
 		return open(ctx)
 	}
 	return doc, nil
@@ -56,7 +49,7 @@ func (h *classicHost) Metadata(ctx context.Context, rq *formats.Request, p forma
 
 // gate asks the gate of f for a file of noarch: the sha256 it announces in hex, "" for none, and the size it hands to the fetch.
 func (h *classicHost) gate(ctx context.Context, f *Format, file string) (sum string, size int64, err error) {
-	rq := &formats.Request{Host: h, Repo: &repository.Repository{ID: h.repo}}
+	rq := &formats.Request{Host: h, Repo: &repository.Repository{ID: "7"}}
 	p := formats.Path{Path: noarch + "/" + file}
 	d, err := f.Remote().BeforeArtifact(ctx, h, rq, p)
 	if err != nil {
@@ -99,55 +92,42 @@ func TestR_CONDA_014_AClassicIndexIsReadOnceForAllItsFiles(t *testing.T) {
 	}
 }
 
-// TestR_CONDA_014_AReplicaKeepsABoundedNumberOfClassicFiles: an index that lists more files than one may is read again for every file, and
-// its listed file is still found; indexes that fit together are read once each however they are asked for, and one more drops the one used
-// least recently.
-func TestR_CONDA_014_AReplicaKeepsABoundedNumberOfClassicFiles(t *testing.T) {
-	f := New()
-	f.classics = newClassicFiles(2, 6)
-	large := newClassicHost(classicOf("a-1-0.conda", "b-1-0.conda", "c-1-0.conda"))
-	for i, want := range []int32{2, 3} { // the first request also learns that the index is too large
-		if sum, _, err := large.gate(t.Context(), f, "c-1-0.conda"); err != nil || sum != sumOf("c") || large.opened.Load() != want {
-			t.Errorf("request %d of three files with room for two: %q, %v, opened %d times, want %d", i+1, sum, err, large.opened.Load(), want)
+// TestR_CONDA_014_AnIndexPastOneReadingIsKeptInParts: an index that lists more files than one reading holds is read once for each part of
+// it a file is asked of, the first request learning that it is too large (Q-CONDA-28100); a part that is too large itself is read again for
+// every file, and a listed file is found either way.
+func TestR_CONDA_014_AnIndexPastOneReadingIsKeptInParts(t *testing.T) {
+	const a, b = "a-1-0.conda", "b-1-0.conda"
+	partOfFile := func(file string) int { return partOf(fileHash(condapkg.Conda, file)) }
+	if partOfFile(a) == partOfFile(b) {
+		t.Fatal("the two files fall to one part")
+	}
+	besideA := func(name string) string { // another file of the part of a
+		for i := 0; ; i++ {
+			if file := name + "-" + strconv.Itoa(i) + "-0.conda"; partOfFile(file) == partOfFile(a) {
+				return file
+			}
 		}
 	}
-	f.classics = newClassicFiles(2, 6) // an index weighs one more than its files
-	var hosts []*classicHost
-	for _, repo := range []string{"1", "2", "3"} {
-		h := newClassicHost(classicOf("a-1-0.conda", "b-1-0.conda"))
-		h.repo = repo
-		hosts = append(hosts, h)
-	}
-	ask := func(h *classicHost, opened int32) {
-		t.Helper()
-		if sum, _, err := h.gate(t.Context(), f, "b-1-0.conda"); err != nil || sum != sumOf("b") || h.opened.Load() != opened {
-			t.Errorf("repository %s: %q, %v, opened %d times, want %d", h.repo, sum, err, h.opened.Load(), opened)
+	listed, unlisted := besideA("c"), besideA("x")
+	for _, c := range []struct {
+		name   string
+		files  []string
+		opened []int32 // after asking for a, a, b, b and a file no record names, of the part of a
+	}{
+		{"every part holds", []string{a, b}, []int32{2, 2, 3, 3, 3}},
+		{"the part of a does not", []string{a, b, listed}, []int32{3, 4, 5, 5, 6}},
+	} {
+		f, h := New(), newClassicHost(classicOf(c.files...))
+		f.maxListed = 1
+		for i, file := range []string{a, a, b, b, unlisted} {
+			want := sumOf(file)
+			if file == unlisted {
+				want = ""
+			}
+			if sum, _, err := h.gate(t.Context(), f, file); err != nil || sum != want || h.opened.Load() != c.opened[i] {
+				t.Errorf("%s, request %d, %s: %q, %v, opened %d times, want %d", c.name, i+1, file, sum, err, h.opened.Load(), c.opened[i])
+			}
 		}
-	}
-	for range 3 {
-		ask(hosts[0], 1)
-		ask(hosts[1], 1)
-	}
-	ask(hosts[2], 1) // drops the first
-	ask(hosts[1], 1)
-	ask(hosts[0], 2)
-}
-
-// TestR_CONDA_014_TheBoundsHoldAnacondaMain: five subdirs of Anaconda's main, as they were on 2026-12-24, are each kept, and
-// all of them at once, at 64 bytes a file.
-func TestR_CONDA_014_TheBoundsHoldAnacondaMain(t *testing.T) {
-	if n := unsafe.Sizeof(listedFile{}); n != 64 {
-		t.Errorf("a file takes %d bytes, want 64", n)
-	}
-	total := 0
-	for subdir, files := range map[string]int{"linux-64": 180_554, "win-64": 166_124, "linux-aarch64": 131_024, "osx-arm64": 121_266, "noarch": 12_220} {
-		if files > maxClassicIndexFiles {
-			t.Errorf("%s lists %d files, more than the %d of an index", subdir, files, maxClassicIndexFiles)
-		}
-		total += files + 1 // the weight of an index
-	}
-	if total > maxClassicFiles {
-		t.Errorf("the five weigh %d, more than the %d of a replica", total, maxClassicFiles)
 	}
 }
 
@@ -160,7 +140,7 @@ func TestR_CONDA_014_TheReadOfAClassicIndexIsCharged(t *testing.T) {
 	if e, ok := errs.As(err); !ok || e.Kind != errs.Unavailable || e.Code != errs.CodeServerBusy {
 		t.Errorf("a guard without room: %v, want its 503", err)
 	}
-	if n := len(f.classics.kept.entries); n != 0 || h.opened.Load() != 1 {
+	if n, _ := h.readings.Held(readingClassicFiles); n != 0 || h.opened.Load() != 1 {
 		t.Errorf("%d indexes kept of a refused read, opened %d times", n, h.opened.Load())
 	}
 	l.Refuse = false
@@ -178,9 +158,9 @@ func TestR_CONDA_014_AClassicIndexAnswersAsAScanOfIt(t *testing.T) {
 	rec := func(file, sum string) string { return `"` + file + `":{"sha256":"` + sumOf(sum) + `"}` }
 	doc := `{"packages":{` + rec("b-1-0.conda", "b") + `},"packages.conda":{` + rec("a-1-0.conda", "a") + `,` + rec("a-1-0.conda", "z") +
 		`,"c-1-0.conda":[],` + rec("d-1-0.conda", "d") + `}}`
-	for _, max := range []int{10, 1} { // kept, and scanned per request
+	for _, max := range []int{10, 1} { // read whole, and in parts
 		f, h := New(), newClassicHost(doc)
-		f.classics = newClassicFiles(max, 10)
+		f.maxListed = max
 		if sum, size, err := h.gate(t.Context(), f, "a-1-0.conda"); err != nil || sum != sumOf("a") || size != -1 {
 			t.Errorf("room for %d: the first record: %q, %d, %v", max, sum, size, err)
 		}
@@ -190,59 +170,5 @@ func TestR_CONDA_014_AClassicIndexAnswersAsAScanOfIt(t *testing.T) {
 				t.Errorf("room for %d: %s behind a record that is refused: %v, want a 502 that names it", max, file, err)
 			}
 		}
-	}
-}
-
-// TestR_CONDA_014_RequestsAtOnceReadAClassicIndexOnce: who asks while the index is read waits for that read; when the request that reads
-// ends, one of the others reads and the rest wait for it.
-func TestR_CONDA_014_RequestsAtOnceReadAClassicIndexOnce(t *testing.T) {
-	for _, c := range []struct {
-		name   string
-		leaves bool
-		opened int32
-	}{{"the reader stays", false, 1}, {"the reader leaves", true, 2}} {
-		t.Run(c.name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				f, h := New(), newClassicHost(classicOf("a-1-0.conda"))
-				release := make(chan struct{})
-				h.before = func(ctx context.Context) error {
-					select {
-					case <-release:
-						return nil
-					case <-ctx.Done():
-						return ctx.Err()
-					}
-				}
-				first, leave := context.WithCancel(t.Context())
-				defer leave()
-				var wg sync.WaitGroup
-				ask := func(ctx context.Context, want error) {
-					wg.Go(func() {
-						if sum, _, err := h.gate(ctx, f, "a-1-0.conda"); !errors.Is(err, want) || want == nil && sum != sumOf("a") {
-							t.Errorf("%q, %v; want the record or %v", sum, err, want)
-						}
-					})
-				}
-				var gone error
-				if c.leaves {
-					gone = context.Canceled
-				}
-				ask(first, gone)
-				synctest.Wait()
-				for range 9 {
-					ask(t.Context(), nil)
-				}
-				synctest.Wait()
-				if c.leaves {
-					leave()
-					synctest.Wait()
-				}
-				close(release)
-				wg.Wait()
-				if n := h.opened.Load(); n != c.opened {
-					t.Errorf("ten requests opened the index %d times, want %d", n, c.opened)
-				}
-			})
-		})
 	}
 }

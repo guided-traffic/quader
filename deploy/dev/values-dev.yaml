@@ -156,7 +156,7 @@ config:
   # other files are of a few KiB, so every other download stays plain HTTP (R-HF-008).
   huggingface:
     xet_read_threshold: 1MiB            # default 50GB
-  # The dev pods have 1Gi: smaller caches leave the memory slots to requests (Q-ARCH-243), about 860 instead of 90.
+  # The dev pods have 1Gi: smaller caches leave the memory slots to requests (Q-ARCH-243), 640 with every cache full.
   cache:
     rendition_bytes: 64MiB              # default 256MiB
   proxy:

@@ -173,7 +173,7 @@ func waitFlights(t *testing.T, rc formats.RenditionCache, k formats.RenditionKey
 	}
 }
 
-func flightsOf(rc formats.RenditionCache) *flights {
+func flightsOf(rc formats.RenditionCache) *flights[formats.RenditionKey, []byte] {
 	switch c := rc.(type) {
 	case *renditions:
 		return &c.flights

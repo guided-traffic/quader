@@ -1761,6 +1761,17 @@
     "cache": {
       "additionalProperties": false,
       "properties": {
+        "reading_bytes": {
+          "default": "128MiB",
+          "description": "Per replica: what the formats keep parsed of stored documents.",
+          "type": [
+            "string",
+            "integer"
+          ],
+          "x-quader-env": "QUADER_CACHE_READING_BYTES",
+          "x-quader-minimum": "0",
+          "x-quader-type": "bytes"
+        },
         "rendition_bytes": {
           "default": "256MiB",
           "description": "Per replica: rendered package documents.",

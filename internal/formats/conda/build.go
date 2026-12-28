@@ -282,10 +282,10 @@ func failBuild(ctx context.Context, st Store, b rows.Build, err error) error {
 		return err
 	}
 	reason := "The classic index could not be built."
-	if e, ok := errs.As(err); ok && e.Detail != "" {
+	if isMergeTooLarge(err) {
+		reason = mergeTooLarge
+	} else if e, ok := errs.As(err); ok && e.Detail != "" {
 		reason = e.Detail
-	} else if errors.Is(err, repodata.ErrMergeTooLarge) {
-		reason = "The members' classic indexes hold more names or records than one build merges."
 	}
 	return errors.Join(err, st.FailBuild(ctx, b.RepoID, b.Subdir, b.Fingerprint, reason))
 }
@@ -350,7 +350,7 @@ func virtualBuild(ctx context.Context, st Store, r BuildRepo, subdir string, sta
 		}
 		return r.KeepsPackage(ctx, m.pm.Member, name)
 	}
-	c, err := choice(ctx, st, v, "", keeps)
+	c, err := choice(ctx, st, v, [32]byte{}, repodata.MaxMergedNames, keeps)
 	if err != nil {
 		return nil, err
 	}

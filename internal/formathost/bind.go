@@ -21,6 +21,9 @@ import (
 type Bindings struct {
 	mu sync.RWMutex
 	by map[formats.ID]any
+	// readings is the replica's reading cache (KeepReadings); it lies here because every host of the process, the package view and the
+	// shadowing check are built over the bindings, and all of them read the same stored documents.
+	readings formats.ReadingCache
 }
 
 // NewBindings returns an empty set.
@@ -55,6 +58,26 @@ func (b *Bindings) Get(id formats.ID) any {
 // FormatData implements [formats.DataPorts]: the package view of a format reads its
 // side tables through it, before the Host exists (Q-ARCH-253).
 func (b *Bindings) FormatData(id formats.ID) any { return b.Get(id) }
+
+// KeepReadings gives the hosts over b the replica's reading cache ([NewReadingCache]).
+func (b *Bindings) KeepReadings(c formats.ReadingCache) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.readings = c
+}
+
+// Readings is the replica's reading cache ([formats.ReadingsOf]), one that keeps nothing where none was given.
+func (b *Bindings) Readings() formats.ReadingCache {
+	if b == nil {
+		return formats.NoReadings()
+	}
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	if b.readings == nil {
+		return formats.NoReadings()
+	}
+	return b.readings
+}
 
 // Check verifies the bindings against the descriptors of the given formats: every
 // DataPort has a binding that implements it, and no binding is left over. The

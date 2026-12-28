@@ -80,6 +80,8 @@ type Host interface {
 	Links(rq *Request) LinkBuilder
 	// Renditions is the per-replica cache of rendered documents (C-12).
 	Renditions() RenditionCache
+	// Readings is the per-replica cache of what the formats keep parsed of stored documents (architecture.md R-ARCH-032, ADR-942).
+	Readings() ReadingCache
 	// FormatData returns the data port bound to a format (C-3), nil for a format
 	// without Descriptor.DataPort. The format asserts its own port type.
 	FormatData(id ID) any

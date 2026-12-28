@@ -88,10 +88,9 @@ func (f *Format) handleVirtualShardIndex(ctx context.Context, rq *formats.Reques
 }
 
 // choiceETag is the strong validator of an answer of a choice: a hash of its key and of what distinguishes the answer.
-func choiceETag(key string, what []byte) string {
+func choiceETag(key [32]byte, what []byte) string {
 	h := sha256.New()
-	_, _ = io.WriteString(h, key)
-	_, _ = h.Write([]byte{0})
+	_, _ = h.Write(key[:])
 	_, _ = h.Write(what)
 	return `"` + hex.EncodeToString(h.Sum(nil)[:16]) + `"`
 }

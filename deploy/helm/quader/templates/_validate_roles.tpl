@@ -23,7 +23,7 @@ root context.
 {{- $osv := dig "sources" "osv" (dict) $vuln -}}
 {{- $osvOn := and (dig "enabled" true $vuln) (ne (dig "mode" "online" $osv) "off") -}}
 {{- $ratio := dig "runtime" "memory_limit_ratio" 0.85 $cfg | float64 -}}
-{{- $reserved := add (include "quader.bytes" (dig "cache" "rendition_bytes" "256MiB" $cfg) | int64) (include "quader.bytes" (dig "proxy" "metadata_cache_bytes" "128MiB" $cfg) | int64) (include "quader.bytes" (dig "proxy" "merged_metadata_cache_bytes" "256MiB" $cfg) | int64) (include "quader.bytes" (dig "proxy" "query_cache_bytes" "8MiB" $cfg) | int64) -}}
+{{- $reserved := add (include "quader.bytes" (dig "cache" "rendition_bytes" "256MiB" $cfg) | int64) (include "quader.bytes" (dig "cache" "reading_bytes" "128MiB" $cfg) | int64) (include "quader.bytes" (dig "proxy" "metadata_cache_bytes" "128MiB" $cfg) | int64) (include "quader.bytes" (dig "proxy" "merged_metadata_cache_bytes" "256MiB" $cfg) | int64) (include "quader.bytes" (dig "proxy" "query_cache_bytes" "8MiB" $cfg) | int64) -}}
 {{- $perRequest := include "quader.requestBytes" . | int64 -}}
 {{- $kernelPerRequest := include "quader.kernelRequestBytes" . | int64 -}}
 
@@ -131,7 +131,7 @@ than 64 requests cannot serve a handful of clients at once.
 {{- end -}}
 {{- $slots := floor (divf (subf (mulf 0.8 $ratio (include "quader.quantityBytes" $mem | float64)) $reserved) $perRequest) | int64 -}}
 {{- if lt $slots 64 -}}
-{{- fail (printf "quader: %s.resources.limits.memory (%v) admits %d concurrent requests, fewer than 64: (0.8 × config.runtime.memory_limit_ratio (%v) × the limit − %d bytes of cache budgets) / %d bytes per request (config.cache.rendition_bytes, config.proxy.metadata_cache_bytes, merged_metadata_cache_bytes and query_cache_bytes; config.storage.download.buffer_size and hold_back, config.storage.object_store.http.receive_window; R-ARCH-005); raise the limit or lower those values" $u.key $mem $slots $ratio $reserved $perRequest) -}}
+{{- fail (printf "quader: %s.resources.limits.memory (%v) admits %d concurrent requests, fewer than 64: (0.8 × config.runtime.memory_limit_ratio (%v) × the limit − %d bytes of cache budgets) / %d bytes per request (config.cache.rendition_bytes and reading_bytes, config.proxy.metadata_cache_bytes, merged_metadata_cache_bytes and query_cache_bytes; config.storage.download.buffer_size and hold_back, config.storage.object_store.http.receive_window; R-ARCH-005); raise the limit or lower those values" $u.key $mem $slots $ratio $reserved $perRequest) -}}
 {{- end -}}
 {{- /* The kernel's share (Q-ARCH-500): what the Go limit leaves of the container holds the send buffers of the requests. */ -}}
 {{- $kernelSlots := floor (divf (mulf 0.8 (subf 1.0 $ratio) (include "quader.quantityBytes" $mem | float64)) $kernelPerRequest) | int64 -}}
@@ -147,7 +147,7 @@ than 64 requests cannot serve a handful of clients at once.
 {{- /* Retained memory below the low-water mark (Q-HA-508): full caches and the replica's own memory must lie below 0.7 of the Go limit, or the heap gate, once closed, never opens again; the binary's startMemoryGuard logs the same threshold. */ -}}
 {{- $lowWater := mulf 0.7 $ratio (include "quader.quantityBytes" $mem | float64) | int64 -}}
 {{- if ge (add $reserved $own) $lowWater -}}
-{{- fail (printf "quader: %s.resources.limits.memory (%v) puts the heap gate's low-water mark at %d bytes, 0.7 × config.runtime.memory_limit_ratio (%v) × the limit, and the full caches (%d bytes of cache budgets) plus the replica's own %d bytes reach it: once the gate closes it never opens again and the replica answers every request 503 while it stays ready (R-ARCH-005); raise the limit to at least %d bytes or lower config.cache.rendition_bytes, config.proxy.metadata_cache_bytes, merged_metadata_cache_bytes and query_cache_bytes" $u.key $mem $lowWater $ratio $reserved $own (add1 (ceil (divf (add $reserved $own) (mulf 0.7 $ratio)) | int64))) -}}
+{{- fail (printf "quader: %s.resources.limits.memory (%v) puts the heap gate's low-water mark at %d bytes, 0.7 × config.runtime.memory_limit_ratio (%v) × the limit, and the full caches (%d bytes of cache budgets) plus the replica's own %d bytes reach it: once the gate closes it never opens again and the replica answers every request 503 while it stays ready (R-ARCH-005); raise the limit to at least %d bytes or lower config.cache.rendition_bytes, config.cache.reading_bytes, config.proxy.metadata_cache_bytes, merged_metadata_cache_bytes and query_cache_bytes" $u.key $mem $lowWater $ratio $reserved $own (add1 (ceil (divf (add $reserved $own) (mulf 0.7 $ratio)) | int64))) -}}
 {{- end -}}
 {{- else -}}
 {{- include "quader.validateWorkerMemory" (dict "root" $ "unit" $u "ratio" $ratio) -}}

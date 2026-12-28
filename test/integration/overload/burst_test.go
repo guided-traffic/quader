@@ -15,7 +15,7 @@ import (
 
 // TestBurstBesideEmptyCaches is the burst that Q-ARCH-240 shed (Q-ARCH-328): a
 // replica with a 1 GiB container and the default caches, whose budgets add up
-// to 648 MiB. It reserved them whole and admitted 77 downloads; the caches
+// to 776 MiB. It would reserve them whole and admit one download; the caches
 // are empty here, so the replica admits what its memory holds, and 300 held
 // downloads of 1 MiB (about 190 MiB) are all served. TestMemoryAdmission shows
 // that a real exhaustion is still shed.
@@ -33,13 +33,13 @@ func TestBurstBesideEmptyCaches(t *testing.T) {
 	const n = 300
 
 	t.Run("R-ARCH-005 the slots are not reduced by the caches' budgets while the caches are empty", func(t *testing.T) {
-		// 0.8 × 0.85 × 1 GiB over 640 KiB is 1,114; the budgets of the default caches would leave 77.
+		// 0.8 × 0.85 × 1 GiB over 640 KiB is 1,114; the budgets of the default caches would leave one.
 		if slots := r.metric(t, "quader_http_memory_slots"); slots < 1000 {
-			t.Fatalf("quader_http_memory_slots = %.0f, want about 1,114 (77 when the budgets were reserved)", slots)
+			t.Fatalf("quader_http_memory_slots = %.0f, want about 1,114 (one when the budgets are reserved)", slots)
 		}
 	})
 
-	t.Run("R-ARCH-005 300 downloads held at once are all served: nothing is shed although the budgets of the caches would have left 77 slots", func(t *testing.T) {
+	t.Run("R-ARCH-005 300 downloads held at once are all served: nothing is shed although the budgets of the caches would have left one slot", func(t *testing.T) {
 		const shedSeries = `quader_http_requests_shed_total{endpoint="default",reason="memory_slots"}`
 		base := r.completed(t)
 		downloads := make([]*slow, n)

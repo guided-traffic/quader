@@ -49,6 +49,7 @@ auth:
     show_on_login_page: true             # no sign-in provider is configured, so the form is the way in
 cache:
   rendition_bytes: 32MiB                 # default 256MiB; the caches are sized for the small memory limit of the server
+  reading_bytes: 32MiB                   # default 128MiB
 proxy:
   metadata_cache_bytes: 16MiB            # default 128MiB
   merged_metadata_cache_bytes: 32MiB     # default 256MiB

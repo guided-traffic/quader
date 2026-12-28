@@ -17622,6 +17622,29 @@ answer without a mark: a part would read as the whole list.
 **Spec:** [formats/nuget.md](spec/formats/nuget.md) R-NUGET-035, Q-NUGET-42900; [remote-curation.md](spec/remote-curation.md) R-CUR-008,
 R-CUR-009; [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-942 · The host lends the formats one cache for what they keep parsed
+
+**Status:** Decided by the development agent on 2026-12-28, building package SRF-FORMATCACHE-1
+([Q-ARCH-72510](spec/architecture.md#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core)); it
+stands until the owner objects. An addition: `ContractVersion` stays 39.
+
+**Context.** CRAN and Conda kept parsed indexes, archives and choices in caches of their own, bounded by counts. The memory guard, the
+check at start and the chart count the registry's caches in bytes and did not know them.
+
+**Decision.** `Host.Readings()` lends the replica's `ReadingCache`. `LoadReading` returns the kept reading under a `ReadingKey` (format,
+kind, variant, the document's digest) or reads it once for all who ask at the same time; the reader returns its bytes with it. `Put`
+replaces a reading that depends on something no key can name. `ReadingsOf` finds the cache for code that is lent an upstream or the data
+ports in place of a host; `NoReadings` keeps nothing.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the method, the two types and the three functions. The caches of the two
+formats are gone. A format that keeps something parsed in a field of its own goes against the contract; a review sees it, no check does.
+
+**Alternatives considered.** The rendition cache: it holds bytes with their headers, refuses a document above an eighth of its budget, and
+would let readings and documents push each other out. A cache per format, registered: each would need a budget the chart knows.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-009, R-ARCH-018, R-ARCH-032; [formats/cran.md](spec/formats/cran.md) Q-CRAN-13290;
+[formats/conda.md](spec/formats/conda.md) Q-CONDA-28080, Q-CONDA-28090.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -18296,10 +18319,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-520 questions on [spec/architecture.md](spec/architecture.md).
+522 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 520 questions</summary>
+<summary>Q-ARCH: 522 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18823,6 +18846,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-64480](spec/architecture.md#q-arch-64480--a-gating-jobs-bound-covers-the-sum-of-its-steps-bounds) | A gating job's bound covers the sum of its steps' bounds | Decided by the development agent on 2026-12-28 | (a), for `lint` and the gating jobs that run only make targets after the same set-up steps: `gosec`, `govulncheck`, `cyclomatic-complexity`, `generate`, `workflows` and `release-tooling`. | — |
 | [Q-ARCH-64490](spec/architecture.md#q-arch-64490--the-landers-gate-asks-for-the-terraform-cli-before-its-first-check) | The lander's gate asks for the Terraform CLI before its first check | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-ARCH-72460](spec/architecture.md#q-arch-72460--a-set-up-step-restores-no-cache-and-a-step-that-only-restores-a-cache-cannot-end-its-job) | A set-up step restores no cache, and a step that only restores a cache cannot end its job | Decided by the development agent on 2026-12-28 | (a) for the packages of `web/`, through [npm-cache](../.github/actions/npm-cache/action.yml), which holds the key, the path and the limit of a stalled download in one file. | — |
+| [Q-ARCH-72510](spec/architecture.md#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core) | What a format keeps parsed of a stored document lives in one cache of the core | Decided by the development agent on 2026-12-28 | (a). | [ADR-942](#adr-942--the-host-lends-the-formats-one-cache-for-what-they-keep-parsed) |
+| [Q-ARCH-72520](spec/architecture.md#q-arch-72520--the-readings-have-a-budget-of-their-own-of-128-mib) | The readings have a budget of their own of 128 MiB | Decided by the development agent on 2026-12-28 | (a). | — |
 
 </details>
 
@@ -20319,10 +20344,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-88 questions on [spec/formats/conda.md](spec/formats/conda.md).
+91 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 88 questions</summary>
+<summary>Q-CONDA: 91 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20414,15 +20439,18 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-12060](spec/formats/conda.md#q-conda-12060--the-content-of-a-conda-package-beside-info-stays-unread) | The content of a conda package beside `info/` stays unread | Decided by the development agent on 2026-12-27 (GAP-22b, not built) | (a) It stays a limit; both forms are read as far as `info/` | — |
 | [Q-CONDA-20050](spec/formats/conda.md#q-conda-20050--a-commits-shard-is-charged-before-its-transaction-and-a-streamed-indexs-compressor-before-the-status-line) | A commit's shard is charged before its transaction, and a streamed index's compressor before the status line | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-CONDA-20060](spec/formats/conda.md#q-conda-20060--the-connection-test-reads-the-shard-index-and-holds-the-places-it-names-to-the-remotes-hosts) | The connection test reads the shard index and holds the places it names to the remote's hosts | Decided by the development agent on 2026-12-28 | (a) A stage `index` that reads `noarch`'s shard index, judges both bases, and asks one shard where they lie on a further host | [ADR-939](#adr-939--a-connection-tests-verifier-charges-what-it-builds) |
+| [Q-CONDA-28080](spec/formats/conda.md#q-conda-28080--what-a-kept-reading-of-a-conda-index-is-keyed-by-and-weighs) | What a kept reading of a conda index is keyed by and weighs | Decided by the development agent on 2026-12-28 | (a). | [ADR-942](#adr-942--the-host-lends-the-formats-one-cache-for-what-they-keep-parsed) |
+| [Q-CONDA-28090](spec/formats/conda.md#q-conda-28090--a-virtuals-choice-is-bounded-in-names-charged-while-it-is-made-and-kept-within-the-readings-budget) | A virtual's choice is bounded in names, charged while it is made and kept within the readings' budget | Decided by the development agent on 2026-12-28 | (a). | [ADR-942](#adr-942--the-host-lends-the-formats-one-cache-for-what-they-keep-parsed) |
+| [Q-CONDA-28100](spec/formats/conda.md#q-conda-28100--a-classic-index-past-one-reading-is-kept-in-parts) | A classic index past one reading is kept in parts | Decided by the development agent on 2026-12-28 | (a). | — |
 
 </details>
 
 ### Q-CRAN
 
-83 questions on [spec/formats/cran.md](spec/formats/cran.md).
+84 questions on [spec/formats/cran.md](spec/formats/cran.md).
 
 <details>
-<summary>Q-CRAN: 83 questions</summary>
+<summary>Q-CRAN: 84 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20509,6 +20537,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CRAN-123](spec/formats/cran.md#q-cran-123--a-virtuals-index-past-the-matrixs-bound-is-refused-as-packagesrds-alone) | A virtual's index past the matrix's bound is refused as `PACKAGES.rds` alone | Decided by the development agent on 2026-12-23 in building package SRF-CRAN-1 | (a) `PACKAGES.rds` answers `502 upstream_item_too_large` with the bound (256 field names, 8,000,000 cells); `PACKAGES` and `PACKAGES.gz` are served with every entry and field | — |
 | [Q-CRAN-5270](spec/formats/cran.md#q-cran-5270--a-signature-that-leaves-files-of-the-package-out-is-not-verified-and-says-which) | A signature that leaves files of the package out is not verified, and says which | Decided by the development agent on 2026-12-26 | (a) The package is taken; its signature is `unsupported` with a reason of its own, `content_uncovered`, and the verifier's note names the files | — |
 | [Q-CRAN-5271](spec/formats/cran.md#q-cran-5271--a-direct-remote-lists-what-it-stores-to-a-caller-who-may-not-fill-it) | A direct remote lists what it stores to a caller who may not fill it | Decided by the development agent on 2026-12-26 | (a) The virtual's rule for the remote too, as a second rendition; the right asked anywhere in the repository | — |
+| [Q-CRAN-13290](spec/formats/cran.md#q-cran-13290--a-kept-reading-weighs-what-its-reader-charged) | A kept reading weighs what its reader charged | Decided by the development agent on 2026-12-28 | (a). | [ADR-942](#adr-942--the-host-lends-the-formats-one-cache-for-what-they-keep-parsed) |
 
 </details>
 
@@ -21217,10 +21246,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-325 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+326 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 325 questions</summary>
+<summary>Q-HA: 326 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21549,6 +21578,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-27140](spec/ha-and-helm.md#q-ha-27140--a-lifecycle-rule-counts-when-it-reaches-the-connections-blobs-or-journal) | A lifecycle rule counts when it reaches the connection's blobs or journal | Decided by the development agent | (c) A rule counts when its prefix reaches the blobs (`sha256/`, `keyed/`) or the revocation journal (`_journal/`) of the connection | — |
 | [Q-HA-35010](spec/ha-and-helm.md#q-ha-35010--the-age-of-the-newest-base-backup-comes-from-the-backup-tools-metric-read-by-two-alerts-of-the-chart) | The age of the newest base backup comes from the backup tool's metric, read by two alerts of the chart | Decided by the development agent | 1 (a) and 2 (c). | — |
 | [Q-HA-35020](spec/ha-and-helm.md#q-ha-35020--an-update-whose-object-is-already-within-its-after-state-is-in-effect) | An update whose object is already within its after-state is in effect | Decided by the development agent | (A) The rule gets a case: an object that grants nothing beyond the after-state is `already in effect` | — |
+| [Q-HA-43040](spec/ha-and-helm.md#q-ha-43040--the-default-memory-limit-of-an-api-pod-is-2gi) | The default memory limit of an `api` pod is 2Gi | Decided by the development agent on 2026-12-28 | (a), in `values.yaml`, for `api` in the three profiles, for `packages` in the profile `small`, which had 1280Mi as well, and in `ci/endpoints-pool.yaml`. | — |
 
 </details>
 

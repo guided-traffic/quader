@@ -9,7 +9,6 @@ import (
 	"io"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -90,6 +89,8 @@ type upstreamIndex struct {
 	files map[string]int
 	// newest is the highest version the index lists of each name.
 	newest map[string]version.Version
+	// bytes is what the index holds, by the reader's charge: the text once, entryBytes an entry and fieldBytes a field.
+	bytes int64
 }
 
 // lookup is the entry of a file, ok false for a file the index does not list.
@@ -131,23 +132,29 @@ func indexTooLarge(dir, what string, key errs.BoundKey, limit, count int64) erro
 }
 
 // What a reader charges the replica's memory for what it builds (architecture.md R-ARCH-005), estimates from the types' sizes: an entry
-// of an index with its place in the maps, a field of it, a package of archive.rds in the map.
+// of an index with its place in the maps, a field of it, a package of archive.rds in the map. What a kept reading weighs is counted with
+// the same figures.
 const (
 	entryBytes   = 512
 	fieldBytes   = 64
 	packageBytes = 64
+	// archivedFileBytes is a file of a kept archive.rds beside its path; the strict reader charges what it reads itself.
+	archivedFileBytes = 72
 	// chargeStep is how much is charged at a time.
 	chargeStep = 256 << 10
 )
 
-// chargedReader charges for a text as it is read: its values are kept, and the lines they are cut out of wait for the collector.
+// chargedReader charges for a text as it is read: its values are kept, and the lines they are cut out of wait for the collector. kept
+// counts the text once.
 type chargedReader struct {
-	r io.Reader
-	m *workmem.Meter
+	r    io.Reader
+	m    *workmem.Meter
+	kept *int64
 }
 
 func (c chargedReader) Read(p []byte) (int, error) {
 	n, err := c.r.Read(p)
+	*c.kept += int64(n)
 	if refused := c.m.Add(2 * int64(n)); refused != nil {
 		return 0, refused
 	}
@@ -182,7 +189,7 @@ func readIndexWithin(ctx context.Context, body io.Reader, gz bool, dir contribDi
 	m := workmem.NewMeter(ctx, chargeStep)
 	defer m.Release()
 	x := &upstreamIndex{dir: dir, files: map[string]int{}, newest: map[string]version.Version{}}
-	dr := dcf.NewReader(chargedReader{r: untrusted.WithContext(ctx, untrusted.Limit(r, b.bytes)), m: m}, dcf.Options{})
+	dr := dcf.NewReader(chargedReader{r: untrusted.WithContext(ctx, untrusted.Limit(r, b.bytes)), m: m, kept: &x.bytes}, dcf.Options{})
 	standard := int64(len(entryFields(dir.binary())))
 	columns := map[string]string{} // each name once: a record's own would hold the whole line it was cut out of
 	for n := int64(0); ; n++ {
@@ -202,9 +209,11 @@ func readIndexWithin(ctx context.Context, body io.Reader, gz bool, dir contribDi
 		if n >= b.entries {
 			return nil, indexTooLarge(dir.String(), "entries", errs.BoundCRANIndexEntries, b.entries, n+1)
 		}
-		if err := m.Add(entryBytes + fieldBytes*int64(len(rec.Fields))); err != nil {
+		built := entryBytes + fieldBytes*int64(len(rec.Fields))
+		if err := m.Add(built); err != nil {
 			return nil, err
 		}
+		x.bytes += built
 		for i, fd := range rec.Fields {
 			name, seen := columns[fd.Name]
 			if !seen {
@@ -332,6 +341,8 @@ func hexDigest(s string, n int) []byte {
 type upstreamArchive struct {
 	pkgs  map[string][]rds.ArchivedFile
 	files int
+	// bytes is what the archive holds: packageBytes a package, archivedFileBytes a file, and their text.
+	bytes int64
 }
 
 // has reports whether the archive lists the file of the name.
@@ -387,6 +398,10 @@ func readArchiveWithin(ctx context.Context, body io.Reader, lim rds.Limits) (*up
 		if !version.ValidName(p.Name) {
 			continue
 		}
+		out.bytes += packageBytes + int64(len(p.Name))
+		for _, f := range p.Files {
+			out.bytes += archivedFileBytes + int64(len(f.Path))
+		}
 		if held, twice := out.pkgs[p.Name]; twice {
 			p.Files = append(held, p.Files...)
 		}
@@ -396,140 +411,31 @@ func readArchiveWithin(ctx context.Context, body io.Reader, lim rds.Limits) (*up
 	return out, nil
 }
 
-// docKey names a stored document of a repository by its digest.
-type docKey struct {
-	repo   int64
-	path   string
-	digest [32]byte
-}
-
-// parsedCache keeps what a replica parsed of the stored documents it read last, by repository, path and the stored copy's digest: a
-// client's install reads an index and then many files, each of whose fetches needs it. A changed document is a new key, so nothing is
-// ever stale. It holds at most max of weight, at least the last value put. A document is parsed by one of those who ask for it at a time
-// (load), so that many at once hold it in memory once.
-type parsedCache[V any] struct {
-	mu      sync.Mutex
-	entries []parsedEntry[V] // the most recently used last
-	weight  int
-	max     int
-	of      func(V) int
-	running map[docKey]*parsing[V]
-}
-
-type parsedEntry[V any] struct {
-	key docKey
-	v   V
-}
-
-// parsing is one parse others may wait for: done is closed when it ended, whole says that v and err are its document's answer and not the
-// end of the request that ran it.
-type parsing[V any] struct {
-	done  chan struct{}
-	v     V
-	err   error
-	whole bool
-}
-
-// load is the value of k: the one kept, else what parse makes of the document, kept. Who asks while another parses k waits for that parse
-// and takes its answer, also its error; when the request that parses ends first, one of those who wait parses in its place. ctx ends the
-// wait and the caller's own parse.
-func (c *parsedCache[V]) load(ctx context.Context, k docKey, parse func() (V, error)) (V, error) {
-	for {
-		v, p, first := c.join(k)
-		if p == nil {
-			return v, nil
-		}
-		if first {
-			return c.run(ctx, k, p, parse)
-		}
-		select {
-		case <-ctx.Done():
-			return v, ctx.Err()
-		case <-p.done:
-			if p.whole {
-				return p.v, p.err
-			}
-		}
-	}
-}
-
-// join is the value kept of k, else the parse of it that runs, or one the caller is to run (first).
-func (c *parsedCache[V]) join(k docKey) (v V, p *parsing[V], first bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	for i, e := range c.entries {
-		if e.key == k {
-			c.entries = append(append(c.entries[:i:i], c.entries[i+1:]...), e)
-			return e.v, nil, false
-		}
-	}
-	if p, ok := c.running[k]; ok {
-		return v, p, false
-	}
-	p = &parsing[V]{done: make(chan struct{})}
-	if c.running == nil {
-		c.running = map[docKey]*parsing[V]{}
-	}
-	c.running[k] = p
-	return v, p, true
-}
-
-// run parses for the caller and for those who wait; a parse that panics leaves them to parse themselves.
-func (c *parsedCache[V]) run(ctx context.Context, k docKey, p *parsing[V], parse func() (V, error)) (V, error) {
-	defer func() {
-		c.mu.Lock()
-		delete(c.running, k)
-		c.mu.Unlock()
-		close(p.done)
-	}()
-	p.v, p.err = parse()
-	p.whole = p.err == nil || ctx.Err() == nil
-	if p.err == nil {
-		c.put(k, p.v)
-	}
-	return p.v, p.err
-}
-
-func (c *parsedCache[V]) put(k docKey, v V) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	for i, e := range c.entries {
-		if e.key.repo == k.repo && e.key.path == k.path {
-			c.weight -= c.of(e.v)
-			c.entries = append(c.entries[:i:i], c.entries[i+1:]...)
-			break
-		}
-	}
-	c.entries = append(c.entries, parsedEntry[V]{key: k, v: v})
-	c.weight += c.of(v)
-	for len(c.entries) > 1 && c.weight > c.max {
-		c.weight -= c.of(c.entries[0].v)
-		c.entries = c.entries[1:]
-	}
-}
-
-// The bounds of the parsed caches: CRAN's source index and four binary ones hold about 100,000 entries, its archive.rds 150,000 files.
+// What the remotes keep parsed of their stored documents, in the replica's reading cache ([formats.Host.Readings]): a client's install
+// reads an index and then many files, each of whose fetches needs it. A key holds the document's digest and what the reading depends on
+// besides its bytes, not the repository, so the remotes of one upstream share a reading (Q-CRAN-13290).
 const (
-	cachedEntries = 400_000
-	cachedFiles   = 600_000
-	// cachedListBytes holds the catalogue's lists of CRAN's source index and archive.rds, about 5 MB together, for a few remotes.
-	cachedListBytes = 32 << 20
+	readingIndex   = "index"             // *upstreamIndex, by the directory and the file, whose name says whether it is compressed
+	readingArchive = "archive"           // *upstreamArchive
+	readingNames   = "catalogue-index"   // *catalogueList of a source index, by the file
+	readingOld     = "catalogue-archive" // *catalogueList of archive.rds
 )
 
-// remoteCaches are the caches a format value keeps of its remotes' parsed documents.
-type remoteCaches struct {
-	indexes  parsedCache[*upstreamIndex]
-	archives parsedCache[*upstreamArchive]
-	// lists are the catalogue's lists of stored documents (catalogue.go), by size.
-	lists parsedCache[*catalogueList]
+// readingKey is the key of a reading of this format.
+func readingKey(kind, variant string, digest [32]byte) formats.ReadingKey {
+	return formats.ReadingKey{Format: ID, Kind: kind, Variant: variant, Digest: digest}
 }
 
-func newRemoteCaches() *remoteCaches {
-	return &remoteCaches{
-		indexes:  parsedCache[*upstreamIndex]{max: cachedEntries, of: func(x *upstreamIndex) int { return len(x.entries) + 1 }},
-		archives: parsedCache[*upstreamArchive]{max: cachedFiles, of: func(a *upstreamArchive) int { return a.files + 1 }},
-		lists:    parsedCache[*catalogueList]{max: cachedListBytes, of: func(l *catalogueList) int { return int(l.size) + 1 }},
-	}
+// loadIndex is the reading of the stored index with the digest that lies at file in the directory dir: the one the replica keeps, else
+// what read makes of it.
+func loadIndex(ctx context.Context, c formats.ReadingCache, dir contribDir, file string, digest [32]byte, read func(context.Context) (*upstreamIndex, error)) (*upstreamIndex, error) {
+	return formats.LoadReading(ctx, c, readingKey(readingIndex, dir.String()+"/"+file, digest), func(ctx context.Context) (*upstreamIndex, int64, error) {
+		x, err := read(ctx)
+		if err != nil {
+			return nil, 0, err
+		}
+		return x, x.bytes, nil
+	})
 }
 
 // indexDocument reads a contrib directory's index through the engine (fresh, revalidated or fetched): PACKAGES.gz, else PACKAGES after
@@ -552,7 +458,7 @@ func absentDoc(doc *formats.RemoteDocument) bool {
 }
 
 // upstreamIndexOf is a directory's stored upstream index, parsed; nil with the negative document when the upstream has none.
-func (f *Format) upstreamIndexOf(ctx context.Context, rq *formats.Request, dir contribDir) (*upstreamIndex, *formats.RemoteDocument, error) {
+func (*Format) upstreamIndexOf(ctx context.Context, rq *formats.Request, dir contribDir) (*upstreamIndex, *formats.RemoteDocument, error) {
 	doc, gz, err := indexDocument(ctx, rq, dir.String())
 	if err != nil || absentDoc(doc) {
 		return nil, doc, err
@@ -561,8 +467,7 @@ func (f *Format) upstreamIndexOf(ctx context.Context, rq *formats.Request, dir c
 	if gz {
 		name = FilePackagesGz
 	}
-	key := docKey{repo: rq.RepoRef().ID, path: dir.String() + "/" + name, digest: doc.Digest}
-	x, err := f.caches.indexes.load(ctx, key, func() (*upstreamIndex, error) {
+	x, err := loadIndex(ctx, rq.Host.Readings(), dir, name, doc.Digest, func(ctx context.Context) (*upstreamIndex, error) {
 		return readStored(ctx, doc, func(r io.Reader) (*upstreamIndex, error) { return readUpstreamIndex(ctx, r, gz, dir) })
 	})
 	if err != nil {
@@ -590,7 +495,7 @@ func readStored[V any](ctx context.Context, doc *formats.RemoteDocument, read fu
 const archivePath = dirSources + "/" + segMeta + "/" + FileArchiveRDS
 
 // upstreamArchiveOf is the stored upstream archive.rds, parsed; nil with the negative document when the upstream has none.
-func (f *Format) upstreamArchiveOf(ctx context.Context, rq *formats.Request) (*upstreamArchive, *formats.RemoteDocument, error) {
+func (*Format) upstreamArchiveOf(ctx context.Context, rq *formats.Request) (*upstreamArchive, *formats.RemoteDocument, error) {
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: archivePath}, "")
 	if errs.IsAbsent(err) {
 		return nil, nil, nil
@@ -598,9 +503,12 @@ func (f *Format) upstreamArchiveOf(ctx context.Context, rq *formats.Request) (*u
 	if err != nil || absentDoc(doc) {
 		return nil, doc, err
 	}
-	key := docKey{repo: rq.RepoRef().ID, path: archivePath, digest: doc.Digest}
-	a, err := f.caches.archives.load(ctx, key, func() (*upstreamArchive, error) {
-		return readStored(ctx, doc, func(r io.Reader) (*upstreamArchive, error) { return readUpstreamArchive(ctx, r) })
+	a, err := formats.LoadReading(ctx, rq.Host.Readings(), readingKey(readingArchive, "", doc.Digest), func(ctx context.Context) (*upstreamArchive, int64, error) {
+		a, err := readStored(ctx, doc, func(r io.Reader) (*upstreamArchive, error) { return readUpstreamArchive(ctx, r) })
+		if err != nil {
+			return nil, 0, err
+		}
+		return a, a.bytes, nil
 	})
 	if err != nil {
 		return nil, nil, err

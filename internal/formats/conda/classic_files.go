@@ -9,7 +9,7 @@ import (
 	"errors"
 	"io"
 	"slices"
-	"sync"
+	"strconv"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
@@ -20,19 +20,23 @@ import (
 
 // A remote whose upstream has no shard index holds a package file to its record in the stored classic index (R-CONDA-014), which has no
 // order a reader could use: a record is found by reading up to it, and a file without one by reading the whole. A replica reads each
-// stored index once and keeps what it needs of every record (Q-CONDA-85).
+// stored index once, or once a part, and keeps what it needs of every record in the reading cache (Q-CONDA-85, Q-CONDA-28100).
 
-// The bounds of what a replica keeps, 64 bytes a file (Q-CONDA-85, H-5015).
+// The bounds of one reading of a classic index (Q-CONDA-85, Q-CONDA-28100).
 const (
-	// maxClassicIndexFiles bounds the files of one index: one with more is read again for every file that is not stored.
-	maxClassicIndexFiles = 250_000
-	// maxClassicFiles bounds the files of all indexes over all repositories, 64 MB: past it the index used least recently is dropped.
-	// Five subdirs of Anaconda's main (linux-64, win-64, linux-aarch64, osx-arm64, noarch) list 611,188 together.
-	maxClassicFiles = 1_000_000
+	// maxListedFiles bounds the files of one reading.
+	maxListedFiles = 250_000
+	// classicParts is how many readings an index with more files is kept in, each of the files whose names' hashes fall to it. A part that
+	// passes the bound itself is read again for every file that is not stored (H-5015).
+	classicParts = 16
+	// wholeIndex is the reading of every file.
+	wholeIndex = -1
+	// listedFileBytes is what a listedFile takes.
+	listedFileBytes = 64
 )
 
 // The charge of a read to the replica's memory guard (architecture.md Q-ARCH-1080): what a record holds at most while its index is read,
-// the old and the new array of the growing list, and the step of the charge. What is kept of the read is not charged.
+// the old and the new array of the growing list, and the step of the charge. What is kept of the read counts in the reading cache.
 const (
 	classicRecordCharge = 160
 	classicChargeStep   = 1 << 20
@@ -55,7 +59,7 @@ type listedFiles struct {
 	files []listedFile // by name
 	// bad is the refusal the reader ended with, nil where it read the document to its end: files holds the records before it.
 	bad error
-	// over is set, and files empty, for an index that lists more files than a replica keeps.
+	// over is set, and files empty, where the index, or the part of it, lists more files than one reading holds.
 	over bool
 }
 
@@ -73,19 +77,26 @@ func (l *listedFiles) record(file condapkg.FileName) (fileRecord, error) {
 	return fileRecord{}, nil
 }
 
-// readListed reads the classic index r to its end, or to the first record past max, and charges work before it keeps a record: the
-// guard's refusal ends the read.
-func readListed(r io.Reader, max int, work *workmem.Meter) (*listedFiles, error) {
+// partOf is the part of an index a file falls to when the index is read in parts.
+func partOf(h [16]byte) int { return int(h[0]) % classicParts }
+
+// readListed reads the files of a part of the classic index r, or of all of it (wholeIndex), to its end or to the first record past max,
+// and charges work before it keeps a record: the guard's refusal ends the read.
+func readListed(r io.Reader, part, max int, work *workmem.Meter) (*listedFiles, error) {
 	out := &listedFiles{}
 	var busy error
 	err := eachRecord(r, func(e repodata.Entry) bool {
+		h := fileHash(e.Type, e.File)
+		if part != wholeIndex && partOf(h) != part {
+			return true
+		}
 		if out.over = len(out.files) == max; out.over {
 			return false
 		}
 		if busy = work.Add(classicRecordCharge); busy != nil {
 			return false
 		}
-		out.files = append(out.files, listedFile{name: fileHash(e.Type, e.File), record: classicFacts(e.Record)})
+		out.files = append(out.files, listedFile{name: h, record: classicFacts(e.Record)})
 		return true
 	})
 	switch {
@@ -122,85 +133,6 @@ func eachRecord(r io.Reader, visit func(repodata.Entry) bool) error {
 	}
 }
 
-// classicFiles are the files of the classic indexes a replica read last. An index is read by one of those who ask for it at a time.
-type classicFiles struct {
-	perIndex int // the files of one index that is kept
-	kept     *docCache[*listedFiles]
-	mu       sync.Mutex
-	reads    map[docKey]*indexRead
-}
-
-// newClassicFiles keeps indexes of at most perIndex files, and at most total files over all of them.
-func newClassicFiles(perIndex, total int) *classicFiles {
-	return &classicFiles{
-		perIndex: perIndex,
-		kept:     &docCache[*listedFiles]{max: total, weight: func(l *listedFiles) int { return len(l.files) + 1 }},
-		reads:    map[docKey]*indexRead{},
-	}
-}
-
-// indexRead is a read others may wait for: done is closed when it ended; answered says that files and err are the document's answer and
-// not the end of the request that read it.
-type indexRead struct {
-	done     chan struct{}
-	files    *listedFiles
-	err      error
-	answered bool
-}
-
-// load is what is kept under k, else what read makes of the document, kept. Who asks while another reads waits and takes its answer, also
-// its error; when the request that reads ends first, one of those who wait reads in its place. ctx ends the wait and the caller's own read.
-func (c *classicFiles) load(ctx context.Context, k docKey, read func() (*listedFiles, error)) (*listedFiles, error) {
-	for {
-		files, r, first := c.join(k)
-		switch {
-		case r == nil:
-			return files, nil
-		case first:
-			c.run(ctx, k, r, read)
-			return r.files, r.err
-		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-r.done:
-			if r.answered {
-				return r.files, r.err
-			}
-		}
-	}
-}
-
-// join is what is kept under k, else the read of it that runs, or one the caller is to run (first).
-func (c *classicFiles) join(k docKey) (files *listedFiles, r *indexRead, first bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if files, ok := c.kept.get(k); ok {
-		return files, nil, false
-	}
-	if r, ok := c.reads[k]; ok {
-		return nil, r, false
-	}
-	r = &indexRead{done: make(chan struct{})}
-	c.reads[k] = r
-	return nil, r, true
-}
-
-// run reads for the caller and for those who wait; a read that panics leaves them to read themselves.
-func (c *classicFiles) run(ctx context.Context, k docKey, r *indexRead, read func() (*listedFiles, error)) {
-	defer func() {
-		c.mu.Lock()
-		delete(c.reads, k)
-		c.mu.Unlock()
-		close(r.done)
-	}()
-	r.files, r.err = read()
-	r.answered = r.err == nil || ctx.Err() == nil
-	if r.err == nil {
-		c.kept.put(k, r.files)
-	}
-}
-
 // classicRecord is a file's record in the stored classic index of its subdir (R-CONDA-014): the .zst, else the plain document; a subdir
 // without either, or a file it does not list, leaves the file unlisted.
 func (f *Format) classicRecord(ctx context.Context, rq *formats.Request, cp condaPath) (fileRecord, error) {
@@ -208,17 +140,13 @@ func (f *Format) classicRecord(ctx context.Context, rq *formats.Request, cp cond
 	if err != nil || doc.Status.Negative || doc.Open == nil {
 		return fileRecord{}, err
 	}
-	k := docKey{repo: rq.RepoRef().ID, subdir: cp.subdir, digest: doc.Digest}
-	all, err := f.classics.load(ctx, k, func() (*listedFiles, error) {
-		rc, err := openDoc(ctx, doc, zst)
-		if err != nil {
-			return nil, err
-		}
-		defer rc.Close()
-		work := workmem.NewMeter(ctx, classicChargeStep)
-		defer work.Release()
-		return readListed(untrusted.WithContext(ctx, rc), f.classics.perIndex, work)
-	})
+	load := func(part int) (*listedFiles, error) {
+		return f.listedFiles(ctx, rq.Host.Readings(), cp.subdir, doc, zst, part)
+	}
+	all, err := load(wholeIndex)
+	if err == nil && all.over {
+		all, err = load(partOf(fileHash(cp.file.Type, cp.file.String())))
+	}
 	switch {
 	case err != nil:
 		return fileRecord{}, err
@@ -228,7 +156,32 @@ func (f *Format) classicRecord(ctx context.Context, rq *formats.Request, cp cond
 	return all.record(cp.file)
 }
 
-// scanClassic finds a file's record by reading the stored classic index doc up to it, for an index a replica does not keep.
+// listedFiles is the replica's reading of a part of the stored classic index doc, or of all of it (wholeIndex).
+func (f *Format) listedFiles(ctx context.Context, c formats.ReadingCache, subdir string, doc *formats.RemoteDocument, zst bool, part int) (*listedFiles, error) {
+	variant := subdir + "/" + FileRepodata
+	if zst {
+		variant = subdir + "/" + FileRepodataZst
+	}
+	if part != wholeIndex {
+		variant += "#" + strconv.Itoa(part)
+	}
+	return formats.LoadReading(ctx, c, readingKey(readingClassicFiles, variant, doc.Digest), func(ctx context.Context) (*listedFiles, int64, error) {
+		rc, err := openDoc(ctx, doc, zst)
+		if err != nil {
+			return nil, 0, err
+		}
+		defer rc.Close()
+		work := workmem.NewMeter(ctx, classicChargeStep)
+		defer work.Release()
+		l, err := readListed(untrusted.WithContext(ctx, rc), part, f.maxListed, work)
+		if err != nil {
+			return nil, 0, err
+		}
+		return l, l.bytes(), nil
+	})
+}
+
+// scanClassic finds a file's record by reading the stored classic index doc up to it, for a part no reading holds.
 func scanClassic(ctx context.Context, doc *formats.RemoteDocument, zst bool, file condapkg.FileName) (fileRecord, error) {
 	rc, err := openDoc(ctx, doc, zst)
 	if err != nil {

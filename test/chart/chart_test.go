@@ -1255,7 +1255,7 @@ func TestChart(t *testing.T) {
 	t.Run("R-HA-029 a serving pod needs a memory limit that admits at least 64 requests", func(t *testing.T) {
 		t.Parallel()
 		pool := filepath.Join(chartDir, "ci", "endpoints-pool.yaml")
-		noCaches := []string{"config.cache.rendition_bytes=0", "config.proxy.metadata_cache_bytes=0", "config.proxy.merged_metadata_cache_bytes=0", "config.proxy.query_cache_bytes=0"}
+		noCaches := []string{"config.cache.rendition_bytes=0", "config.cache.reading_bytes=0", "config.proxy.metadata_cache_bytes=0", "config.proxy.merged_metadata_cache_bytes=0", "config.proxy.query_cache_bytes=0"}
 		for _, c := range []struct {
 			name  string
 			files []string
@@ -1266,13 +1266,13 @@ func TestChart(t *testing.T) {
 			{"no memory limit", required(), []string{"packages.resources.limits=null"}, []string{"packages.resources.limits.memory is required", "quader-packages"}},
 			{"a limit too small for its requests", required(), []string{"packages.resources.limits.memory=48Mi"}, []string{"packages.resources.limits.memory (48Mi) admits 52 concurrent requests, fewer than 64"}},
 			{"a buffer too large for the limit", required(), []string{"api.resources.limits.memory=8Gi", "config.storage.download.buffer_size=32MiB"}, []string{"packages.resources.limits.memory (2Gi) admits 43 concurrent requests"}},
-			{"a buffer too large for a pool's limit", []string{pool}, []string{"api.resources.limits.memory=8Gi", "config.storage.download.buffer_size=16MiB"}, []string{"endpoints.customers.pool.resources.limits.memory (1280Mi) admits 53 concurrent requests"}},
+			{"a buffer too large for a pool's limit", []string{pool}, []string{"api.resources.limits.memory=8Gi", "endpoints.customers.pool.resources.limits.memory=1280Mi", "config.storage.download.buffer_size=16MiB"}, []string{"endpoints.customers.pool.resources.limits.memory (1280Mi) admits 53 concurrent requests"}},
 			{"a memory quantity the chart cannot read", required(), []string{"packages.resources.limits.memory=1.5Gi"}, []string{"not a memory quantity"}},
 			{"a kernel share too small for the send buffers (R-HA-029)", required(), []string{"packages.resources.limits.memory=64Mi"}, []string{"packages.resources.limits.memory (64Mi) writes 30 responses at once, fewer than 64", "the kernel's share", "262144 bytes of send buffer"}},
 			{"a limit whose slots leave the replica less than it holds itself (R-HA-036)", required(), []string{"packages.resources.limits.memory=376Mi"}, []string{"packages.resources.limits.memory (376Mi) leaves the replica 67024977 bytes beside its requests, less than the 67108864 bytes it holds itself", "config.runtime.memory_limit_ratio (0.85)", "raise the limit to at least 394758024 bytes"}},
-			{"autotuned send buffers charged at 4 MiB (R-HA-029)", required(), []string{"config.server.send_buffer=0"}, []string{"api.resources.limits.memory (1280Mi) writes 38 responses at once", "4 MiB with autotuning"}},
-			{"caches whose budgets leave too little for requests", required(), []string{"api.resources.limits.memory=8Gi", "config.cache.rendition_bytes=1GiB", "config.proxy.merged_metadata_cache_bytes=256MiB"}, []string{"packages.resources.limits.memory (2Gi) admits", "fewer than 64", "1484783616 bytes of cache budgets"}},
-			{"caches that keep a closed heap gate from opening (R-ARCH-005)", required(), []string{"api.resources.limits.memory=1Gi"}, []string{"api.resources.limits.memory (1Gi) puts the heap gate's low-water mark at 638876385 bytes", "679477248 bytes of cache budgets", "the replica's own 67108864 bytes", "raise the limit to at least 1254766576 bytes"}},
+			{"autotuned send buffers charged at 4 MiB (R-HA-029)", required(), []string{"config.server.send_buffer=0"}, []string{"api.resources.limits.memory (2Gi) writes 61 responses at once", "4 MiB with autotuning"}},
+			{"caches whose budgets leave too little for requests", required(), []string{"api.resources.limits.memory=8Gi", "config.cache.rendition_bytes=1GiB", "config.proxy.merged_metadata_cache_bytes=256MiB"}, []string{"packages.resources.limits.memory (2Gi) admits", "fewer than 64", "1619001344 bytes of cache budgets"}},
+			{"caches that keep a closed heap gate from opening (R-ARCH-005)", required(), []string{"api.resources.limits.memory=1280Mi"}, []string{"api.resources.limits.memory (1280Mi) puts the heap gate's low-water mark at 798595481 bytes", "813694976 bytes of cache budgets", "the replica's own 67108864 bytes", "raise the limit to at least 1480342590 bytes", "config.cache.reading_bytes"}},
 		} {
 			// the cases about the request bytes turn the caches off, so their counts are the requests' alone (Q-ARCH-243)
 			sets := c.sets
@@ -1289,8 +1289,8 @@ func TestChart(t *testing.T) {
 		for _, mem := range []string{"2G", "377Mi", "2000000000"} {
 			render(t, required(), append([]string{"packages.resources.limits.memory=" + mem}, noCaches...)...)
 		}
-		// the defaults: 2Gi for a packages pod and 1280Mi for an api pod with the caches at their default budgets, whose low-water mark
-		// (798,595,481 bytes) lies above the budgets and the replica's own 64 MiB (746,586,112 bytes, Q-HA-508)
+		// the defaults: 2Gi for a packages pod and for an api pod with the caches at their default budgets, whose low-water mark
+		// (1,277,752,770 bytes) lies above the budgets and the replica's own 64 MiB (880,803,840 bytes, Q-HA-508, Q-HA-43040)
 		render(t, required())
 	})
 

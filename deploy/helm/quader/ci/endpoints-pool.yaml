@@ -38,7 +38,7 @@ endpoints:
       replicaCount: 3
       resources:
         limits:
-          memory: 1280Mi
+          memory: 2Gi
     ingress:
       enabled: true
       className: traefik-external

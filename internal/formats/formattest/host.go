@@ -177,6 +177,7 @@ type Host struct {
 	vers      map[formats.VersionID]*verRec
 	props     map[int64]map[string]string
 	renders   map[formats.RenditionKey][]byte
+	readings  Readings
 	flights   map[formats.RenditionKey]*flight // the renders in flight, joined as formathost's cache joins them (Q-ARCH-1360)
 	authz     []AuthorizeCall
 	claims    []ClaimCall
@@ -479,15 +480,16 @@ func (h *Host) RecordedDownloads() []string {
 	return append([]string(nil), h.recorded...)
 }
 
-// ForgetRenditions empties the rendition cache, as a replica's is empty after its start or without the entry it evicted: a format's
-// test shows that what it serves does not depend on an entry it put.
+// ForgetRenditions empties the rendition cache and the reading cache, as a replica's are after its start or without the entry they
+// evicted: a format's test shows that what it serves does not depend on an entry it put.
 func (h *Host) ForgetRenditions() { h.forgetRenditions() }
 
-// forgetRenditions empties the rendition cache, for check 21's run of a case under another Allow function.
+// forgetRenditions empties both caches, for check 21's run of a case under another Allow function.
 func (h *Host) forgetRenditions() {
 	h.mu.Lock()
 	clear(h.renders)
 	h.mu.Unlock()
+	h.readings.Forget()
 }
 
 // forgetTargets clears what Authorize, CheckOwnership and Claim recorded, so that a check reads the targets of one
@@ -1002,6 +1004,9 @@ func (h *Host) Links(rq *formats.Request) formats.LinkBuilder {
 
 // Renditions implements formats.Host.
 func (h *Host) Renditions() formats.RenditionCache { return renditions{h} }
+
+// Readings implements formats.Host ([Readings]).
+func (h *Host) Readings() formats.ReadingCache { return &h.readings }
 
 // FormatData implements formats.Host.
 func (h *Host) FormatData(id formats.ID) any {

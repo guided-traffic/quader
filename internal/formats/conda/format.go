@@ -28,6 +28,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
+	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -52,18 +53,15 @@ type Format struct {
 	formats.Base
 	routes []formats.Route
 
-	// indexes are the stored shard indexes of remotes this replica read last, parsed (remote.go).
-	indexes *docCache[*remoteIndex]
-	// classics are the files the stored classic indexes of remotes this replica read last list (classic_files.go).
-	classics *classicFiles
 	// relations is where the classic indexes this replica served last name other channels (relations.go).
 	relations *relationsCache
 	// pending is what the gate of a remote read for the fetches it let through (remote.go).
 	pending *pendingFetches
-	// choices are the choices of the virtual repositories this replica served last (virtual.go).
-	choices *choiceCache
 	// bounds are the bounds of a local repository's indexes ([Format.SetBounds]).
 	bounds Bounds
+	// maxListed bounds the files of one reading of a classic index (maxListedFiles), maxNames the names of one choice of a virtual
+	// repository (repodata.MaxMergedNames); a test lowers them.
+	maxListed, maxNames int
 	// now is the clock the seven days of a replaced shard are counted on (shardsSince); a test sets it to its twin's.
 	now func() time.Time
 }
@@ -87,8 +85,7 @@ func (f *Format) SetBounds(b Bounds) { f.bounds = b }
 // New creates the format.
 func New() *Format {
 	f := &Format{
-		indexes: newIndexCache(), classics: newClassicFiles(maxClassicIndexFiles, maxClassicFiles), relations: &relationsCache{}, pending: &pendingFetches{},
-		choices: &choiceCache{}, bounds: DefaultBounds(),
+		relations: &relationsCache{}, pending: &pendingFetches{}, bounds: DefaultBounds(), maxListed: maxListedFiles, maxNames: repodata.MaxMergedNames,
 	}
 	f.routes = f.buildRoutes()
 	f.now = time.Now

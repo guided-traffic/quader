@@ -228,7 +228,11 @@ export interface DocPages {
     | 'on-a-customer-endpoint'
     | 'size-the-cache-for-large-roots'
     | 'vulnerabilities-and-cleanup';
-  'formats/conda': 'a-versions-page' | 'configure-the-client' | 'create-a-repository';
+  'formats/conda':
+    | 'a-versions-page'
+    | 'configure-the-client'
+    | 'create-a-repository'
+    | 'the-memory-for-package-lists';
   'formats/rubygems':
     | 'a-gems-and-a-versions-page'
     | 'configure-the-client'

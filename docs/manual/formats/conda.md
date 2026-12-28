@@ -64,6 +64,12 @@ virtual repository builds its channel's index again from its members; a local on
 A build leaves out an entry of an upstream's index that names another package than its file, or an address of its own: a client that
 reads the whole list does not find that file. The log says how many entries, of which member and subdir.
 
+### The memory for package lists
+
+A pod keeps what it read of the package lists of Conda and CRAN repositories within `config.cache.reading_bytes` (128 MiB). A list that
+does not fit is read again when a client needs it. With remotes for many platforms, raise the key together with the pods' memory limit:
+the chart refuses a limit that is too small for the caches and names the least one that passes.
+
 ## A version's page
 
 | Tab | What it shows |
@@ -88,4 +94,5 @@ lists every code.
 | `conda_file_exists` | the channel holds this file name with other bytes: publish a new build number |
 | `conda_name_full` | the package's list in this subdir is as large as Quader reads one: delete builds nobody needs, by hand or with a cleanup rule. The limit is Quader's own |
 | `upstream_error` (502) with "names a place of its own for its files" | the channel's index sends clients to another address for its packages, past Quader, so it is not kept; the answer names the member. A channel that offers wheels by address is one. If the address itself serves a channel, a remote can point there |
+| `unavailable` (503) with "hold more package names or records than Quader merges into one" | the members of a virtual repository hold too many packages in this subdir together: take a member out, or delete packages nobody needs from a local one. The limit is Quader's own |
 | `upstream_integrity_mismatch` | the upstream sent a file whose `sha256` or size is not its record's; nothing was kept |

@@ -497,6 +497,14 @@ func (u *passUpstream) Base() *url.URL { b := *u.base; return &b }
 // upstream is all the lister is given.
 func (u *passUpstream) RepositoryID() int64 { return u.repo.NumericID() }
 
+// Readings is the replica's reading cache for a format that is lent the upstream and no Host ([formats.ReadingsOf]).
+func (u *passUpstream) Readings() formats.ReadingCache {
+	if u.m == nil || u.m.h == nil {
+		return formats.NoReadings()
+	}
+	return u.m.h.Readings()
+}
+
 // Settings implements [discover.Upstream].
 func (u *passUpstream) Settings() json.RawMessage { return u.settings }
 

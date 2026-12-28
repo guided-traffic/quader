@@ -103,8 +103,8 @@ func TestR_REPO_065_WhatAProbeOfCondaIsThroughAVirtualRepository(t *testing.T) {
 }
 
 // TestR_CONDA_017_APackageBesideAProtectedPrefixIsServed: with a claim of acme-* a virtual repository takes the package acme from the
-// remote member, and none below the prefix; the second round reads the kept choice, whose decisions are asked again. In-memory host, two
-// packages of a few hundred bytes.
+// remote member, and none below the prefix; the second round reads the kept choice, whose decisions are asked again, and once the claim is
+// of another prefix the choice is made again and kept in its place. In-memory host, two packages of a few hundred bytes.
 func TestR_CONDA_017_APackageBesideAProtectedPrefixIsServed(t *testing.T) {
 	plain := condatest.Spec{Name: "acme", Version: "1.0", Build: "py_0", Noarch: "python"}
 	core := condatest.Spec{Name: "acme-core", Version: "1.0", Build: "py_0", Noarch: "python"}
@@ -115,22 +115,28 @@ func TestR_CONDA_017_APackageBesideAProtectedPrefixIsServed(t *testing.T) {
 	maps.Copy(up.Artifacts, c.Files)
 	member := formats.RepoRef{ID: 12, Name: qname.Repo{Project: "it", Key: "conda-forge"}, Class: formats.Remote, Format: ID}
 	o := hostOptions()
-	o.Class, o.RepoKey, o.Remote, o.Resolver = formats.Virtual, "all", up, formattest.Claimed{
-		Prefix: "acme-", Planned: []formats.PlannedMember{{Member: member, Tier: formats.TierRemote, MayFill: true}},
-	}
+	claim := &formattest.Claimed{Prefix: "acme-", Planned: []formats.PlannedMember{{Member: member, Tier: formats.TierRemote, MayFill: true}}}
+	o.Class, o.RepoKey, o.Remote, o.Resolver = formats.Virtual, "all", up, claim
 	o.Members = []repository.Repository{{
 		ID: "12", Name: member.Name, Class: member.Class, Format: string(ID), Lifecycle: repository.Active, Version: 1,
 	}}
 	h := formattest.NewHost(New(), o)
-	for range 2 {
-		for file, want := range map[string]int{noarch + "/" + condatest.FileName(plain): http.StatusOK, noarch + "/" + condatest.FileName(core): http.StatusNotFound} {
+	for _, round := range []struct {
+		prefix string
+		core   int
+	}{{"acme-", http.StatusNotFound}, {"acme-", http.StatusNotFound}, {"other-", http.StatusOK}, {"other-", http.StatusOK}} {
+		claim.Prefix = round.prefix
+		for file, want := range map[string]int{noarch + "/" + condatest.FileName(plain): http.StatusOK, noarch + "/" + condatest.FileName(core): round.core} {
 			r, err := h.Serve(t.Context(), http.MethodGet, file, nil, false)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if r.Code != want {
-				t.Errorf("%s: %d, want %d", file, r.Code, want)
+				t.Errorf("a claim of %s*: %s: %d, want %d", round.prefix, file, r.Code, want)
 			}
 		}
+	}
+	if n, bytes := h.Readings().(*formattest.Readings).Held(readingChoice); n != 1 || bytes <= 2*choiceNameBytes {
+		t.Errorf("%d choices of %d bytes are kept, want the one of the subdir with its two names", n, bytes)
 	}
 }

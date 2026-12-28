@@ -39,16 +39,15 @@ const Layout = "cran"
 type Format struct {
 	formats.Base
 	routes []formats.Route
-	// pending hands what a remote's gate read to the fetch it lets through; caches keep the remotes' parsed documents (remote.go).
+	// pending hands what a remote's gate read to the fetch it lets through (remote.go).
 	pending *pendingFetches
-	caches  *remoteCaches
 }
 
 var _ formats.Format = (*Format)(nil)
 
 // New creates the format.
 func New() *Format {
-	f := &Format{pending: &pendingFetches{}, caches: newRemoteCaches()}
+	f := &Format{pending: &pendingFetches{}}
 	f.routes = f.buildRoutes()
 	return f
 }

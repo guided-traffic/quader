@@ -3,13 +3,10 @@ package cran
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
-	"sync/atomic"
 	"testing"
-	"testing/synctest"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -74,68 +71,6 @@ func TestR_CRAN_015_EveryReadOfAnUpstreamsListIsCharged(t *testing.T) {
 		if err := read(full.In(t.Context())); !busy(err) {
 			t.Errorf("%s without room: %v, want the guard's refusal", name, err)
 		}
-	}
-}
-
-// TestR_CRAN_015_ADocumentIsParsedOnceAtATime: of ten who ask for one document at once one parses it and all take its answer, an error
-// too; when the request that parses ends, one of those who wait parses in its place (Q-CRAN-122). Milliseconds; no document.
-func TestR_CRAN_015_ADocumentIsParsedOnceAtATime(t *testing.T) {
-	key := docKey{repo: 1, path: "p"}
-	refused := errors.New("not one R reads")
-	for name, c := range map[string]struct {
-		first  bool // the first request ends while it parses
-		answer error
-		parses int32
-	}{"the value": {parses: 1}, "the error": {answer: refused, parses: 1}, "the first request ends": {first: true, parses: 2}} {
-		synctest.Test(t, func(t *testing.T) {
-			cache := &parsedCache[int]{max: 10, of: func(int) int { return 1 }}
-			var parses, answered atomic.Int32
-			ctx, cancel := context.WithCancel(t.Context())
-			release := make(chan struct{})
-			ask := func(ctx context.Context) (int, error) {
-				return cache.load(ctx, key, func() (int, error) {
-					parses.Add(1)
-					select {
-					case <-ctx.Done():
-						return 0, ctx.Err()
-					case <-release:
-						return 7, c.answer
-					}
-				})
-			}
-			first := make(chan error, 1)
-			go func() { _, err := ask(ctx); first <- err }()
-			synctest.Wait()
-			for range 9 {
-				go func() {
-					if v, err := ask(t.Context()); errors.Is(err, c.answer) && v == 7 {
-						answered.Add(1)
-					}
-				}()
-			}
-			synctest.Wait()
-			if c.first {
-				cancel()
-				synctest.Wait()
-			}
-			close(release)
-			synctest.Wait()
-			cancel()
-			err := <-first
-			want := c.answer
-			if c.first {
-				want = context.Canceled
-			}
-			if !errors.Is(err, want) {
-				t.Errorf("%s: the first got %v", name, err)
-			}
-			if parses.Load() != c.parses || answered.Load() != 9 {
-				t.Errorf("%s: %d parses and %d of 9 who waited answered, want %d and 9", name, parses.Load(), answered.Load(), c.parses)
-			}
-			if len(cache.running) != 0 {
-				t.Errorf("%s: %d parses still noted as running", name, len(cache.running))
-			}
-		})
 	}
 }
 

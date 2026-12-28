@@ -67,12 +67,14 @@ func retainedAtLowWater(budgets, goLimit int64) (retained, low int64, over bool)
 }
 
 // cacheBudgets is what the per-replica caches hold when they are full
-// (Q-ARCH-243): the rendition cache, the two metadata caches of the proxy and
-// virtual engines and the cache of pass-through answers. The guard charges the
+// (Q-ARCH-243): the rendition cache, what the formats keep parsed of stored
+// documents, the two metadata caches of the proxy and virtual engines and the
+// cache of pass-through answers. The guard charges the
 // bytes the caches hold now (cacheBytes); the budgets are the most they can
 // hold, which the chart's check of the slots and the warning at start use.
 func cacheBudgets(c *config.Config) int64 {
-	return int64(c.Cache.RenditionBytes) + int64(c.Proxy.MetadataCacheBytes) + int64(c.Proxy.MergedMetadataCacheBytes) + int64(c.Proxy.QueryCacheBytes)
+	return int64(c.Cache.RenditionBytes) + int64(c.Cache.ReadingBytes) + int64(c.Proxy.MetadataCacheBytes) +
+		int64(c.Proxy.MergedMetadataCacheBytes) + int64(c.Proxy.QueryCacheBytes)
 }
 
 // cacheBytes is the weighted size of the replica's caches now.
@@ -223,7 +225,7 @@ func (a *App) startMemoryGuard(ctx context.Context) *httpserver.MemoryGuard {
 	a.tele.metrics.MemorySlotsInUse(g.InUse)
 	watchHeapGate(a.health, g)
 	if retained, low, over := retainedAtLowWater(budgets, limit); over {
-		a.log.Error("the caches' byte budgets and the replica's own memory reach the heap gate's low-water mark: once the caches are full and the gate closes, every request answers 503 server_busy until the replica is restarted; lower cache.rendition_bytes, proxy.metadata_cache_bytes, proxy.merged_metadata_cache_bytes and proxy.query_cache_bytes or raise the memory limit",
+		a.log.Error("the caches' byte budgets and the replica's own memory reach the heap gate's low-water mark: once the caches are full and the gate closes, every request answers 503 server_busy until the replica is restarted; lower cache.rendition_bytes, cache.reading_bytes, proxy.metadata_cache_bytes, proxy.merged_metadata_cache_bytes and proxy.query_cache_bytes or raise the memory limit",
 			"cache_budget_bytes", budgets, "replica_own_bytes", replicaOwnBytes, "retained_bytes", retained, "low_water_bytes", low, "go_memory_limit_bytes", limit)
 	}
 	if left, short, least := ownMemoryLeft(limit); short {

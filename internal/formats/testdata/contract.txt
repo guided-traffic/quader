@@ -391,6 +391,7 @@ formats.Host: method Markup() Markup
 formats.Host: method Packages() PackageStore
 formats.Host: method PathsAllowed(context.Context, *Request, Action, []string) ([]bool, error)
 formats.Host: method ReadableAnonymously(context.Context, *Request) bool
+formats.Host: method Readings() ReadingCache
 formats.Host: method RecordRefusal(context.Context, *Request, *rules.Refusal)
 formats.Host: method Remote() RemoteFetcher
 formats.Host: method Renditions() RenditionCache
@@ -640,6 +641,12 @@ formats.ReadScope: method CompileRows(qname.Repo) (rowfilter.Repo, bool)
 formats.ReadScope: method MayRead(qname.Repo, string, string) bool
 formats.ReadScope: method Shape(qname.Repo) ReadShape
 formats.ReadShape: type uint8
+formats.ReadingCache: method Load(context.Context, ReadingKey, func(context.Context) (any, int64, error)) (any, error)
+formats.ReadingCache: method Put(ReadingKey, any, int64)
+formats.ReadingKey: field Digest [32]byte
+formats.ReadingKey: field Format ID
+formats.ReadingKey: field Kind string
+formats.ReadingKey: field Variant string
 formats.RedirectNamer: method NamesByRedirect(Path, string) bool
 formats.Reference: field Digest string
 formats.Reference: field Host string
@@ -1157,6 +1164,7 @@ formats.IsBoundRegistryRoute: func(*Route) bool
 formats.JoinViews: func(ExposureView, ExposureView) ExposureView
 formats.LeavesOut: func(context.Context, MemberDocument, error) bool
 formats.List: func() []Format
+formats.LoadReading: func(context.Context, ReadingCache, ReadingKey, func(context.Context) (V, int64, error)) (V, error)
 formats.Lookup: func(string) (Format, bool)
 formats.MatchRoutes: func([]Route, string, string) (*Route, Params, error)
 formats.MemberDelivery: func(*Request, RepoRef) *MemberRules
@@ -1165,6 +1173,7 @@ formats.NoCommandLineLogins: func() CommandLineLogins
 formats.NoDownloadGrants: func() DownloadGrants
 formats.NoFileHandover: func() FileHandover
 formats.NoMarkup: func() Markup
+formats.NoReadings: func() ReadingCache
 formats.NoSignatures: func(string, string) SignatureAdapter
 formats.NoTrustedPublishing: func() TrustedPublishing
 formats.NoUploadGrants: func() UploadGrants
@@ -1174,6 +1183,7 @@ formats.OwnVersions: func([]VersionRow) int
 formats.PrereleaseRuleOf: func(string) discover.PrereleaseRule
 formats.ProbeFiles: func(Probe) []discover.Item
 formats.ProbeFromPlan: func(discover.Plan, string) (Probe, bool)
+formats.ReadingsOf: func(any) ReadingCache
 formats.RefreshDocument: func(context.Context, PageRefresh) error
 formats.RefusalFrom: func(*http.Request) (Refusal, bool)
 formats.RefusalOf: func(*Request, *rules.Set, string, string, rc.Reason, rules.RefusalKind) error

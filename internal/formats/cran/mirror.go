@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/cran/version"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
@@ -19,7 +20,7 @@ import (
 // alone: the package names the include patterns name literally, to which the engine adds the packages the repository holds. A pattern
 // never mirrors a repository root: CRAN lists 26,163 names. A package's plan is the source index, read through Upstream.Document as R reads
 // it, and each source package it lists of the name; binaries and archived versions come with the clients that ask for them (H-4426).
-// Nothing here keeps state between calls but the parsed index, by its content.
+// Nothing here keeps state between calls but the parsed index, by its content, in the replica's reading cache.
 //
 //	names ─▶ the include patterns without a wildcard that are package names the scope admits, as written, sorted, Limit a page
 //	plan  ─▶ src/contrib/PACKAGES.gz, else PACKAGES (u.Document) ─▶ each source package of the name, newest first by R's order, at
@@ -120,22 +121,18 @@ func (a remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name
 
 // mirrorIndex is the upstream's source index as the remote holds it, PACKAGES.gz else PACKAGES, read through the pass's upstream and
 // parsed once per content; nil where the upstream has neither.
-func (f *Format) mirrorIndex(ctx context.Context, u discover.Upstream) (*upstreamIndex, error) {
+func (*Format) mirrorIndex(ctx context.Context, u discover.Upstream) (*upstreamIndex, error) {
 	for _, file := range []string{FilePackagesGz, FilePackages} {
-		path := dirSources + "/" + file
-		doc, found, err := u.Document(ctx, path, "")
+		doc, found, err := u.Document(ctx, dirSources+"/"+file, "")
 		if err != nil {
 			return nil, err
 		}
 		if !found {
 			continue
 		}
-		key := docKey{path: path, digest: sha256.Sum256(doc)}
-		if r, ok := u.(discover.RepositoryIDer); ok {
-			key.repo = r.RepositoryID()
-		}
-		return f.caches.indexes.load(ctx, key, func() (*upstreamIndex, error) {
-			return readUpstreamIndex(ctx, bytes.NewReader(doc), file == FilePackagesGz, contribDir{kind: dirSource})
+		dir := contribDir{kind: dirSource}
+		return loadIndex(ctx, formats.ReadingsOf(u), dir, file, sha256.Sum256(doc), func(ctx context.Context) (*upstreamIndex, error) {
+			return readUpstreamIndex(ctx, bytes.NewReader(doc), file == FilePackagesGz, dir)
 		})
 	}
 	return nil, nil

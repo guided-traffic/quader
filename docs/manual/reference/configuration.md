@@ -270,10 +270,11 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `cache`
 
 <details>
-<summary>3 keys</summary>
+<summary>4 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
+| `cache.reading_bytes` `QUADER_CACHE_READING_BYTES` | size, at least 0; default `128MiB` | Per replica: what the formats keep parsed of stored documents. |
 | `cache.rendition_bytes` `QUADER_CACHE_RENDITION_BYTES` | size, at least 0; default `256MiB` | Per replica: rendered package documents. |
 | `cache.snapshot_safety_ttl` `QUADER_CACHE_SNAPSHOT_SAFETY_TTL` | duration, at least 10s; default `5m` | Full reload of the repository snapshot. |
 | `cache.unknown_repo_keys` `QUADER_CACHE_UNKNOWN_REPO_KEYS` | integer, at least 0; default `10000` | Per replica: negative cache of unknown repository keys. |

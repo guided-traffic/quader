@@ -661,13 +661,13 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-CONDA-011
 
 Status: **Built** (CONDA-7): [remote_fill.go](../../../internal/formats/conda/remote_fill.go),
-[remote.go](../../../internal/formats/conda/remote.go); the kept reading of a classic index (SRL-CONDACACHE-1):
-[classic_files.go](../../../internal/formats/conda/classic_files.go); integration `condaremote`, unit `TestR_CONDA_014_*`.
+[remote.go](../../../internal/formats/conda/remote.go); the kept reading of a classic index (SRL-CONDACACHE-1, SRF-FORMATCACHE-1):
+[classic_files.go](../../../internal/formats/conda/classic_files.go), [readings.go](../../../internal/formats/conda/readings.go); integration `condaremote`, unit `TestR_CONDA_014_*`.
 
 - **Against its record** (Q-CONDA-10): before a fill the remote finds the file's record: the name of the file name (R-CONDA-003), that
   name's shard by the hash the stored shard index names (fetched if not stored), the record of the file in it; without a shard index, the
   record in the stored classic index, which a replica reads once per change and keeps as each file's `sha256` and size (Q-CONDA-85,
-  H-5015). The record's `sha256` and `size`, by these exact names, are the digests the fill is held to
+  Q-CONDA-28100, H-5015). What a replica keeps of either index counts in `cache.reading_bytes` (Q-CONDA-28080). The record's `sha256` and `size`, by these exact names, are the digests the fill is held to
   (`Digests`, `VerifyAnnouncedDigests`, R-REPO-041): a file whose bytes differ answers `502`, is not stored, and is the security event of
   an integrity mismatch.
 - **A file its upstream does not list** (a file conda-forge moved to a label, a lock file's URL of a file since removed) is fetched and
@@ -680,8 +680,9 @@ Acceptance criteria:
 - Integration (`condaremote`): a file whose stub record names another `sha256` `502`, nothing stored; a file of an upstream without shards
   checked against the classic record; an unlisted file stored and marked.
 - Unit (`conda`): listed and unlisted files of one stored classic index open it once, also ten asked for at once and when the request that
-  reads it ends; a changed one is opened again; an index past the bound is opened per file and still finds its record; indexes that fit
-  together are opened once each when asked for in turn; a read the memory guard refuses is `503` and is not kept.
+  reads it ends; a changed one is opened again; an index past the bound of one reading is kept in parts, and one whose part passes it is
+  opened per file and still finds its record; a read the memory guard refuses is `503` and is not kept
+  (`TestR_CONDA_014_AnIndexPastOneReadingIsKeptInParts`).
 
 ### R-CONDA-015 · Remote: delivery rules and the caller's read
 Priority: **P2** · Covers: PKG-CONDA-011
@@ -810,7 +811,8 @@ flowchart LR
 - **The choice** of a subdir is made from the members' indexes at the request (local: its rows; remote: its stored, delivered index, the
   shard index where it has one, else the classic one) and kept in the replica's memory under the members' states (their revisions, the
   digests of their stored indexes, their rules and whether the caller may fill them), and under the claims it asked, which every reuse
-  asks again (Q-CONDA-51); it reads no shard. A name is listed in the subdir's index when its member has it there; one its member has only
+  asks again (Q-CONDA-51, Q-CONDA-28080); it reads no shard. The names of all its members count toward the bound of names of R-CONDA-018's
+  merge; past it the answer is `503` with the reason. What the making holds is charged to the replica's memory guard (Q-CONDA-28090). A name is listed in the subdir's index when its member has it there; one its member has only
   in `noarch` is listed in `noarch` alone.
 - **The shard index** of a virtual lists each name with the hash of the chosen member's shard. A virtual serves a shard index when every
   member has one of the subdir; otherwise `404`, and clients read the classic index (R-CONDA-018).
@@ -894,7 +896,7 @@ sequenceDiagram
   [I] (conda-forge's noarch: 24,416 and 406,250 [V-live]); a merge past either fails, and the old build stays served.
 - **A local member** is read from its rows, a section per pass, never as a document (Q-CONDA-1590): its records are its uploads', each held
   to its file already, so they are written without the check above and count toward neither the 2,000,000 records nor `StreamBytes`. Its
-  names count toward the 500,000 (H-5082).
+  names count toward the 500,000 (H-5082), which bounds the choice of R-CONDA-017 as well (Q-CONDA-28090).
 - **When**: a request reads the remote members' classic indexes through their engines, then the fingerprint of the members' stored
   states (their revisions and stored indexes, their `serving_version` (R-REPO-011), rules and the format's claims). A build of the same fingerprint is served. One
   of an older state is served too, and the next build is asked for, at least `conda.virtual_index_interval` after the last (default
@@ -1753,7 +1755,9 @@ Context: the plan put the read path in CONDA-7 and the rules, the catalogue and 
 
 ### Q-CONDA-40 · A replica keeps the shard indexes it read and hands the gate's read to the fetch
 
-Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects. Since
+[Q-CONDA-28080](#q-conda-28080--what-a-kept-reading-of-a-conda-index-is-keyed-by-and-weighs) the indexes read are kept in the replica's
+reading cache, by their content; the hand-over from the gate to the fetch is unchanged.
 
 Context: an install reads one shard index and then many shards and files, each of which needs the index: a shard's name, a file's base
 and its record. The engine calls the format's gate (`BeforeArtifact`) with the request, and then, on the same replica, `UpstreamRequest`
@@ -1943,7 +1947,9 @@ carry their date (Q-CONDA-13 read them on 2026-12-17).
 ### Q-CONDA-51 · A virtual's choice of each name is kept in the replica's memory and asked again of the claims
 
 Status: **Decided by the development agent** on 2026-12-17 (package CONDA-10) — selected from the options below; it stands until the
-owner objects. Built: `virtualView`, `choiceCache` and `vchoice.valid` of [virtual.go](../../../internal/formats/conda/virtual.go).
+owner objects. Built: `virtualView` and `vchoice.valid` of [virtual.go](../../../internal/formats/conda/virtual.go). Since
+[Q-CONDA-28090](#q-conda-28090--a-virtuals-choice-is-bounded-in-names-charged-while-it-is-made-and-kept-within-the-readings-budget) the
+choice is kept in the replica's reading cache, bounded in bytes in place of names.
 
 Context: R-CONDA-017 had the shard index kept in the rendition cache. A shard and a file of a virtual need more than the index's bytes:
 the member each name is taken from and whether the subdir lists it. The claims that keep a member away are not part of a member's state.
@@ -2480,8 +2486,10 @@ R-CONDA-013.
 ### Q-CONDA-85 · A replica keeps which files a classic index lists
 
 Status: **Decided by the development agent** on 2026-12-24 (package SRL-CONDACACHE-1) — selected from the options below; it stands until
-the owner objects. It is the counterpart of Q-CONDA-40 for an upstream without a shard index. Built: `classicRecord` and `classicFiles` of
-[classic_files.go](../../../internal/formats/conda/classic_files.go).
+the owner objects. It is the counterpart of Q-CONDA-40 for an upstream without a shard index. Built: `classicRecord` and `listedFiles` of
+[classic_files.go](../../../internal/formats/conda/classic_files.go). The bound of all indexes and the reading per file of a large one are
+replaced by [Q-CONDA-28080](#q-conda-28080--what-a-kept-reading-of-a-conda-index-is-keyed-by-and-weighs) and
+[Q-CONDA-28100](#q-conda-28100--a-classic-index-past-one-reading-is-kept-in-parts); the 250,000 files stay the bound of one reading.
 
 Context: a file that is not stored is held to its record (R-CONDA-014). Without a shard index the stored classic index was decompressed and
 read up to that record for every file, and to its end for a name it does not list. Anaconda's channels, three of them presets, have no
@@ -2494,18 +2502,12 @@ shard index [V-live].
 | (c) Ask the engine's negative cache before the gate | A repeated missing name is cheap | A new name is not; the order changes for every format |
 | (d) Document it | No code | Every package of an honest install pays a scan |
 
-**Choice:** (a). It removes the repeated work instead of queueing it. An index with more than 250,000 files is remembered as too large and
-read per file, without a lock, for (b)'s reason (H-5015). A document the reader refuses at a record answers for the records before it, as
-a scan does.
-
-The bound of one index and the bound of all are apart because installs for several platforms alternate: under one bound of 250,000,
-`linux-64` and `win-64` of Anaconda's `main` (346,678 files) dropped each other, and each new file could cost a whole read. The five subdirs
-below, 611,188 files, fit together.
+**Choice:** (a). It removes the repeated work instead of queueing it. A document the reader refuses at a record answers for the records
+before it, as a scan does.
 
 A read charges 160 bytes a record to the replica's memory guard and gives them back when it ends
 ([Q-ARCH-1080](../architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)): the growing
-list holds its old and its new array for a moment. Without room the answer is `503 server_busy` and nothing is kept. The kept list is not
-charged, as the shard indexes of Q-CONDA-40 are not.
+list holds its old and its new array for a moment. Without room the answer is `503 server_busy` and nothing is kept.
 
 Measured on the development machine with Anaconda's `main` of 2026-12-24:
 
@@ -2760,6 +2762,77 @@ client then got `502 foreign_host_denied`.
 the index is charged to the memory guard before it is built (ADR-939): five times the decompressed size.
 **Applied in the spec:** R-CONDA-016.
 
+### Q-CONDA-28080 · What a kept reading of a conda index is keyed by and weighs
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-FORMATCACHE-1) — selected from the options below; it stands until
+the owner objects. It applies [Q-ARCH-72510](../architecture.md#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core)
+to this format. **Built:** [readings.go](../../../internal/formats/conda/readings.go).
+
+Context: the format kept shard indexes, classic files and choices in three caches of its own, bounded by counts of names and files. The
+replica's reading cache weighs bytes, so each reading has to say what it holds.
+
+| Reading | Made from | Key beside the document's digest | Weight |
+|---|---|---|---|
+| `shard-index` | a remote's stored shard index | the subdir | 128 bytes a name, and the name |
+| `classic-files` | a remote's stored classic index | the subdir, the form (`.json`, `.zst`) and the part (Q-CONDA-28100) | 64 bytes a file |
+| `choice` | the members of a virtual repository | the digest is of the members' states and the subdir (Q-CONDA-51) | 224 bytes a name, the name, 48 bytes an answer of the claims, and the rendered index |
+
+Every reading weighs 256 bytes for itself besides.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Weights by the sizes of the types and their maps, held against a measured heap once (chosen)** | A weight costs a walk over the names; the figures are in one place | An estimate: a map holds more just after it grew |
+| (b) The bytes of the stored document | Nothing to compute | A compressed index says little of what its reading holds |
+| (c) The charge of the read | One number for both | The read holds more than what stays of it |
+
+**Choice:** (a). The repository is not part of a key, so the remotes of one channel share a reading. The read of a shard index is charged
+to the replica's memory guard before it is decoded, as the read of a classic index was already.
+
+**Applied in the spec:** R-CONDA-014, R-CONDA-017. Tests: `TestR_CONDA_012_AKeptShardIndexWeighsItsBytes`.
+
+### Q-CONDA-28090 · A virtual's choice is bounded in names, charged while it is made and kept within the readings' budget
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-FORMATCACHE-1, SRF-CONDACHOICE-1) — selected from the options
+below; it stands until the owner objects. **Built:** `choice`, `part` and `pick` of [virtual.go](../../../internal/formats/conda/virtual.go),
+`choosing` of [readings.go](../../../internal/formats/conda/readings.go).
+
+Context: the choice of R-CONDA-017 reads the names of every member. The merge of R-CONDA-018 bounds the names it takes; the choice bounded
+those of a remote's classic index alone, and charged nothing.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The merge's bound of names for the choice too, all members together; the making charged to the memory guard; the choice kept in the reading cache (chosen)** | One number for the names of a subdir seen through a virtual repository; no rule at the upload | A local repository may store more names than a virtual one can show (H-5082) |
+| (b) A bound of names a subdir at the upload | Stops it at the source | A new refusal of an upload, for a repository no virtual one may ever read |
+| (c) The members past the bound left out | An answer | An index that lacks a member without a word |
+
+**Choice:** (a). Past the bound every read of the subdir through the virtual repository answers `503 unavailable` with the sentence the
+classic index gives: "The members' indexes hold more package names or records than Quader merges into one." It is a fact of the
+repository's members, not a failure of an upstream. Without room in the replica's memory the answer is `503 server_busy`, as at every
+charge. A choice above the budget is made for each request that needs it.
+
+**Applied in the spec:** R-CONDA-017, R-CONDA-018; H-5082. Test: `TestR_CONDA_017_AChoiceIsBoundedAndCharged`.
+
+### Q-CONDA-28100 · A classic index past one reading is kept in parts
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-FORMATCACHE-1, GAP-96) — selected from the options below; it stands
+until the owner objects. **Built:** `classicRecord`, `partOf` and `readListed` of
+[classic_files.go](../../../internal/formats/conda/classic_files.go).
+
+Context: one reading holds at most 250,000 files (Q-CONDA-85), so that one read has a bound. An index with more was read again for every
+file that was not stored.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) 16 parts by the hash of the file's name, each read when a file of it is first asked for and kept as a reading of its own (chosen)** | The bound of one reading stays; a part leaves the cache alone; nothing changes for a smaller index | The index is read once a part, at most 16 times a change, in place of once |
+| (b) A larger bound of one reading | One read | One read holds and charges as much more, and the next larger index passes it again |
+| (c) All parts filled in one read | One read | It holds what (b) holds |
+| (d) A file on the replica's disk | No memory | A second store with its own bound and clean-up for a rare index |
+
+**Choice:** (a). Which file falls to which part follows from its name alone, so a file is found, or found missing, in one part. A part that
+passes the bound itself is read per file, as before (H-5015).
+
+**Applied in the spec:** R-CONDA-014; H-5015. Test: `TestR_CONDA_014_AnIndexPastOneReadingIsKeptInParts`.
+
 ## What this does not cover
 
 ### H-4040 · A project with the key `t` cannot carry a channel conda reads
@@ -2935,14 +3008,14 @@ channel; a virtual repository with a remote of the base first, or both in the cl
 
 ### H-5015 · Classic indexes past a replica's bounds are read again
 
-Component: the gate of a remote without a shard index (R-CONDA-014, Q-CONDA-85). Subject: a classic index of more than 250,000 files, and
-indexes that together list more than 1,000,000. A stored file costs nothing of either.
+Component: the gate of a remote without a shard index (R-CONDA-014, Q-CONDA-85, Q-CONDA-28100). Subject: a stored classic index of which a
+file is asked for that is not stored. A stored file costs nothing of either. Each read is charged to the replica's memory guard.
 
-- **One large index**: live. It is read up to the record, or to its end, for every file that is not stored. What makes it real: a mirror of
-  conda-forge without a shard index, whose `noarch` lists 410,276 files [V-live, 2026-12-24].
-- **Many indexes**: dormant. The one used least recently is dropped and read again when a file of it is asked for. What makes it real: every
-  remote keeps its own reading, so several remotes of Anaconda's `main`, each used for several platforms, or a caller who asks for a file of
-  every subdir in turn.
+- **Readings past the budget**: live. A replica keeps readings within `cache.reading_bytes`, all formats together; the one used least
+  recently goes and is read again when a file of it is asked for. What makes it real: more channels and platforms in use on one replica
+  than the budget holds. Raising the key ends it.
+- **A part past the bound of one reading**: dormant. Such a part is read up to the record, or to its end, for every file. What makes it
+  real: an index with more than 250,000 files in one of its 16 parts.
 
 ### H-5021 · A channel's detectors do not reach a client of an index Quader writes
 
@@ -2953,10 +3026,10 @@ behind one of these indexes.
 
 ### H-5082 · A local member's names count toward the names of one merge
 
-Component: the merge of a virtual (R-CONDA-018, Q-CONDA-1590). Subject: a virtual whose members hold more than 500,000 names in one subdir
-together. Live. Its classic index cannot be built: the last build stays served, a virtual never built answers `503` with the reason, and
-clients that read shards are not affected. No upload says so, and whoever may `deploy` to a local member can bring it about; deleting names
-nobody needs ends it. What makes it real: a local repository of hundreds of thousands of names; conda-forge's noarch has 24,416 [V-live].
+Component: the choice and the merge of a virtual (R-CONDA-017, R-CONDA-018, Q-CONDA-1590, Q-CONDA-28090). Subject: a virtual whose members
+hold more names in one subdir together than one merge takes. Live. The subdir answers `503` with the reason; of its classic index the last
+build stays served. No upload says so, and whoever may `deploy` to a local member can bring it about; deleting names nobody needs, or
+taking the member out, ends it. What makes it real: a local repository with far more names than public channels have.
 
 ### H-5188 · A deletion and a restore write a name's shard outside the memory guard
 

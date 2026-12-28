@@ -47,15 +47,17 @@ type nameServers struct {
 	globalOffline func() bool
 }
 
-// bindingHost is the Host a NameServer is handed when the shadowing check runs: the data ports of the formats and nothing else. The
+// bindingHost is the Host a NameServer is handed when the shadowing check runs: the data ports of the formats, the reading cache and nothing else. The
 // check runs inside the virtual engine, which is built before the format host (the host's Resolver is the engine); a NameServer reads
-// the rows of its format's data port through FormatData, and every other method of the contract is absent here and panics if called.
+// the rows of its format's data port through FormatData, keeps what it parsed through Readings, and every other method of the contract is absent here and panics if called.
 type bindingHost struct {
 	formats.Host
 	b *Bindings
 }
 
 func (h bindingHost) FormatData(id formats.ID) any { return h.b.Get(id) }
+
+func (h bindingHost) Readings() formats.ReadingCache { return h.b.Readings() }
 
 // NewNameServers returns the virtual engine's name servers over the data ports of the formats. globalOffline is the remote engine's
 // global offline mode (R-REPO-031), which the question passes on as NameQuery.Offline with a remote's own offline mode. remotes asks the

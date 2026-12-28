@@ -21,7 +21,8 @@ func TestR_CONDA_017_ANameFromTheFirstMemberThatHasIt(t *testing.T) {
 		asked[decisionKey{member: i, name: name}]++
 		return i == 0 && name == "claimed", nil // a claim of the second member keeps the first away
 	}
-	got, err := pick(parts, away)
+	names := map[string]bool{"both": true, "claimed": true, "arch-first": true, "second": true}
+	got, err := pick(names, parts, away)
 	if err != nil {
 		t.Fatal(err)
 	}

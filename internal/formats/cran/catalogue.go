@@ -18,7 +18,7 @@ import (
 // of the remote's stored copy, else of the upstream's, which the catalogue keeps per replica, revalidates after its period and never
 // stores (R-CUR-008, Q-CUR-296): CRAN's archive.rds is 5.9 MB, which a lookup must not fetch again.
 //
-//	stored copy ─▶ its list, made once per content (parsedCache)
+//	stored copy ─▶ its list, made once per content (Host.Readings)
 //	none stored ─▶ discover.Kept: the list of the upstream's, kept per replica, revalidated with its ETag
 //
 //	Search(text)          ─▶ src/contrib's index ─▶ the names that hold the text, ignoring case: the one it spells first, then by name
@@ -146,7 +146,7 @@ func (f *Format) catalogueFiles(ctx context.Context, u discover.Upstream, name s
 		return nil, err
 	}
 	out := l.files(name)
-	arch, found, err := catalogueRead(ctx, u, archivePath, &f.caches.lists, func(b []byte) (*catalogueList, error) {
+	arch, found, err := catalogueRead(ctx, u, archivePath, readingOld, func(ctx context.Context, b []byte) (*catalogueList, error) {
 		a, err := readUpstreamArchive(ctx, bytes.NewReader(b))
 		if err != nil {
 			return nil, err
@@ -163,7 +163,7 @@ func (f *Format) catalogueFiles(ctx context.Context, u discover.Upstream, name s
 func (f *Format) catalogueIndex(ctx context.Context, u discover.Upstream) (*catalogueList, error) {
 	for _, file := range []string{FilePackagesGz, FilePackages} {
 		gz := file == FilePackagesGz
-		l, found, err := catalogueRead(ctx, u, dirSources+"/"+file, &f.caches.lists, func(b []byte) (*catalogueList, error) {
+		l, found, err := catalogueRead(ctx, u, dirSources+"/"+file, readingNames, func(ctx context.Context, b []byte) (*catalogueList, error) {
 			x, err := readUpstreamIndex(ctx, bytes.NewReader(b), gz, contribDir{kind: dirSource})
 			if err != nil {
 				return nil, err
@@ -178,25 +178,21 @@ func (f *Format) catalogueIndex(ctx context.Context, u discover.Upstream) (*cata
 }
 
 // catalogueRead is what the catalogue keeps of the document at path of the remote u is lent for: of the stored copy, kept once per
-// content in c, else of the upstream's, kept by the catalogue (discover.Kept). found is false when neither has it.
-func catalogueRead(ctx context.Context, u discover.Upstream, path string, c *parsedCache[*catalogueList],
-	parse func([]byte) (*catalogueList, error),
+// content as a reading of the kind, else of the upstream's, kept by the catalogue (discover.Kept). found is false when neither has it.
+func catalogueRead(ctx context.Context, u discover.Upstream, path, kind string, parse func(context.Context, []byte) (*catalogueList, error),
 ) (*catalogueList, bool, error) {
 	b, held, err := discover.Held(ctx, u, path, "")
 	if err != nil {
 		return nil, false, err
 	}
 	if held {
-		key := catalogueKey(u, path, b)
-		l, err := c.load(ctx, key, func() (*catalogueList, error) { return parse(b) })
+		l, err := formats.LoadReading(ctx, formats.ReadingsOf(u), readingKey(kind, path, sha256.Sum256(b)), func(ctx context.Context) (*catalogueList, int64, error) {
+			return sized(parse(ctx, b))
+		})
 		return l, err == nil, err
 	}
 	kept, found, err := discover.Kept(ctx, u, path, "", func(b []byte) (any, int64, error) {
-		l, err := parse(b)
-		if err != nil {
-			return nil, 0, err
-		}
-		return l, l.size, nil
+		return sized(parse(ctx, b))
 	})
 	if err != nil || !found {
 		return nil, false, err
@@ -290,11 +286,10 @@ func listOfArchive(a *upstreamArchive) *catalogueList {
 	return l
 }
 
-// catalogueKey keys a document the catalogue read by its repository, where the upstream names one, and its content.
-func catalogueKey(u discover.Upstream, path string, b []byte) docKey {
-	k := docKey{path: "catalogue:" + path, digest: sha256.Sum256(b)}
-	if r, ok := u.(discover.RepositoryIDer); ok {
-		k.repo = r.RepositoryID()
+// sized is a list with its size, as those who keep it count it.
+func sized(l *catalogueList, err error) (*catalogueList, int64, error) {
+	if err != nil {
+		return nil, 0, err
 	}
-	return k
+	return l, l.size, nil
 }

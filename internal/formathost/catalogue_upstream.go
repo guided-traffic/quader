@@ -148,6 +148,9 @@ func (c *catalogueUpstream) ExtraHosts() []string { return c.pu.ExtraHosts() }
 // RepositoryID implements [discover.RepositoryIDer].
 func (c *catalogueUpstream) RepositoryID() int64 { return c.pu.RepositoryID() }
 
+// Readings is the replica's reading cache ([formats.ReadingsOf]).
+func (c *catalogueUpstream) Readings() formats.ReadingCache { return c.pu.Readings() }
+
 func (c *catalogueUpstream) bound(max int64) int64 {
 	if max <= 0 || max > c.max {
 		return c.max

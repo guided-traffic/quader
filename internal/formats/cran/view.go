@@ -165,7 +165,7 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 // ViewCurrent implements [formats.ViewCurrenter] (R-CRAN-024, Q-CRAN-120): the version install.packages takes of the package through
 // each remote, the highest entry of the source index the remote stores. A remote that stores no index names none, and so does one whose
 // stored index cannot be read: the page shows its versions without a mark.
-func (f *Format) ViewCurrent(ctx context.Context, ports formats.DataPorts, pkg string, remotes []formats.RepoRef) (map[int64]string, error) {
+func (*Format) ViewCurrent(ctx context.Context, ports formats.DataPorts, pkg string, remotes []formats.RepoRef) (map[int64]string, error) {
 	out := map[int64]string{}
 	if len(remotes) == 0 {
 		return out, nil
@@ -182,7 +182,7 @@ func (f *Format) ViewCurrent(ctx context.Context, ports formats.DataPorts, pkg s
 		if !found {
 			continue
 		}
-		x, err := f.storedSourceIndex(ctx, st, r.ID, d)
+		x, err := storedSourceIndex(ctx, formats.ReadingsOf(ports), st, d)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, err

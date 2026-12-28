@@ -350,7 +350,7 @@ func TestEndpoints(t *testing.T) {
 
 	t.Run("R-EP-008 an endpoint pool renders its Deployment, disruption budget and a Service that selects only its pods", func(t *testing.T) {
 		t.Parallel()
-		_, docs := render(t, poolSet())
+		_, docs := render(t, poolSet(), "endpoints.customers.pool.resources.limits.memory=3Gi")
 		d := find(docs, "Deployment", "quader-packages-ep-customers")
 		if d == nil {
 			t.Fatal("Deployment quader-packages-ep-customers not rendered")
@@ -368,7 +368,7 @@ func TestEndpoints(t *testing.T) {
 		if at(d, "spec", "replicas") != 3 {
 			t.Errorf("pool replicas = %v, want the pool's replicaCount", at(d, "spec", "replicas"))
 		}
-		if str(at(pod, "containers", "0", "resources", "limits"), "memory") != "1280Mi" {
+		if str(at(pod, "containers", "0", "resources", "limits"), "memory") != "3Gi" {
 			t.Errorf("pool limits = %v, want the override", at(pod, "containers", "0", "resources", "limits"))
 		}
 		if got := str(at(pod, "containers", "0", "resources", "requests"), "cpu"); got != "1" {

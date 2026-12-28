@@ -8798,3 +8798,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: the host of an upload is one rule for every format, held by one test over the
 catalog.
+
+## 458. What one cache for the formats' readings adds (SRF-FORMATCACHE-1, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | `TestR_ARCH_032_AReadingIsKeptWithinItsBudget`, `TestR_ARCH_033_AReadingInFlightIsReadOnce`: the weight, the budget, a flush, one read per key and its hand-over | under 0.01 s together | values of a few bytes with a weight given | none measurable |
+| Unit, `internal/formats/cran` | `TestR_CRAN_015_RemotesOfOneContentShareItsReading`, `TestR_CRAN_015_AKeptReadingWeighsItsBytes`; `TestR_CRAN_015_ADocumentIsParsedOnceAtATime` is gone, `formathost` has it | under 0.01 s together | lists of about a kilobyte | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_012_AKeptShardIndexWeighsItsBytes`, `TestR_CONDA_014_AnIndexPastOneReadingIsKeptInParts`, `TestR_CONDA_017_AChoiceIsBoundedAndCharged`; three cases of the format's own cache are gone | under 0.01 s together | indexes of a few names, the bounds lowered | none measurable |
+| Chart, `test/chart` | no case more: those of R-HA-029 count the fifth budget | none | none | none |
+
+No integration, client or end-to-end case. With 25 formats nothing grows: the cache is tested once, and a format that keeps readings adds a
+case for its weights.

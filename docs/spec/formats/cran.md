@@ -609,6 +609,7 @@ checked") and `here` 1.0.0 from `Archive/` through a remote of `https://cloud.r-
 - **What a read holds counts against the replica's memory** (R-ARCH-005 step 4, [Q-CRAN-122](#q-cran-122--the-readers-of-an-upstreams-lists-charge-themselves-and-a-replica-parses-a-document-once-at-a-time)):
   the reader of an index and the one of `archive.rds` charge the memory guard while they build, whoever asks (a fill, a client, the
   catalogue, the mirror, the shadowing check). Requests that need one document at once wait for one parse of it. A replica without room answers `503 server_busy`.
+  What was read is kept by the document's content within `cache.reading_bytes` ([Q-CRAN-13290](#q-cran-13290--a-kept-reading-weighs-what-its-reader-charged)).
 - **Periods** (Q-CRAN-22): an index is fresh for 600 s and asked again with `If-None-Match` or `If-Modified-Since` where the upstream gave
   an `ETag` or a `Last-Modified` [V-live: CRAN does]; an absence (`404`) is kept 600 s. A directory the upstream does not serve is a
   `404` of the remote.
@@ -625,7 +626,8 @@ Acceptance criteria:
   `PACKAGES.gz` is `404`, a `404` remembered, a document that does not parse kept out, a file fetched once. Unit (`backup/fixup`): the
   purger `cran-remote` registered.
 - Unit (`cran`): `TestR_CRAN_015_EveryReadOfAnUpstreamsListIsCharged`, each way to a read charged, all of it given back, and refused as the
-  guard refuses; `TestR_CRAN_015_ADocumentIsParsedOnceAtATime`.
+  guard refuses; `TestR_CRAN_015_RemotesOfOneContentShareItsReading`, `TestR_CRAN_015_AKeptReadingWeighsItsBytes`. That one request
+  parses while the others wait is the core's (`TestR_ARCH_033_AReadingInFlightIsReadOnce`).
 
 ### R-CRAN-016 · Remote: the index it serves
 Priority: **P2** · Covers: PKG-CRAN-012
@@ -2528,7 +2530,8 @@ of Q-CRAN-42 hold the value, not what stays. A list's names come after its eleme
 ### Q-CRAN-122 · The readers of an upstream's lists charge themselves, and a replica parses a document once at a time
 
 Status: **Decided by the development agent** on 2026-12-23 in building package SRF-CRAN-1 — selected from the options below; it stands until
-the owner objects. Built: `readIndexWithin`, `readArchiveWithin` and `parsedCache.load` of [upstream.go](../../../internal/formats/cran/upstream.go).
+the owner objects. Built: `readIndexWithin` and `readArchiveWithin` of [upstream.go](../../../internal/formats/cran/upstream.go); the waiting is
+the core's since [Q-CRAN-13290](#q-cran-13290--a-kept-reading-weighs-what-its-reader-charged) (`Host.Readings()`).
 
 Context: a fill and the catalogue read an index and `archive.rds` without charging the replica's memory, and a client's request charged a
 multiple of the stored bytes. That multiple says nothing of a crafted stream: 141 bytes of gzip with one compact sequence made the reader
@@ -2599,6 +2602,33 @@ has had the narrower list since (Q-CRAN-81).
 
 **Choice:** (a). An index the remote never stored stays `403 populate_not_permitted`: an empty list would hide why. **Applied in the spec:**
 R-CRAN-016, R-CRAN-018.
+
+### Q-CRAN-13290 · A kept reading weighs what its reader charged
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-FORMATCACHE-1) — selected from the options below; it stands until
+the owner objects. It applies [Q-ARCH-72510](../architecture.md#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core)
+to this format. **Built:** `readingKey`, `loadIndex` and `chargedReader` of [upstream.go](../../../internal/formats/cran/upstream.go).
+
+Context: a replica keeps the parsed form of a remote's lists, because every file a client fetches needs its entry. The format kept them in
+caches of its own, bounded by counts. The replica's reading cache weighs bytes.
+
+| Reading | Made from | Key beside the document's digest | Weight |
+|---|---|---|---|
+| `index` | a directory's stored `PACKAGES.gz` or `PACKAGES` | the directory and the form | 512 bytes an entry, 64 a field, and the text |
+| `archive` | the stored `archive.rds` | none | what is kept of each package, 72 bytes a file, and the text |
+| `catalogue-index`, `catalogue-archive` | the same documents, as the catalogue's lists of names and versions (Q-CRAN-67) | the document's path | the list's own count of its bytes |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The reader's own charge for what stays: its figure for an entry and a field, and the bytes of the text (chosen)** | The figures the memory guard is charged with already (Q-CRAN-122) | An estimate: above the measured heap for an index, about equal for an archive |
+| (b) A count of entries and files | Simple | The budget and the memory guard count bytes |
+| (c) The bytes of the document | Nothing to compute | A document is compressed, and its fields repeat |
+
+**Choice:** (a). The repository is not part of a key, so the remotes of one upstream share a reading. The routes, the catalogue, the
+mirror, the shadowing check and the version page's mark (Q-CRAN-120) read through the one cache. An installation with many platforms whose
+lists do not fit together reads the one used least recently again; `cache.reading_bytes` keeps more.
+
+**Applied in the spec:** R-CRAN-015. Tests: `TestR_CRAN_015_RemotesOfOneContentShareItsReading`, `TestR_CRAN_015_AKeptReadingWeighsItsBytes`.
 
 ## What this does not cover
 

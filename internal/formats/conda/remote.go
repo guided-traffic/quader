@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The remote class (formats/conda.md R-CONDA-012 to R-CONDA-014). The remote engine owns the request path, the freshness, the collapsing
@@ -527,69 +528,9 @@ func (ix *remoteIndex) owners(sum [32]byte) []string {
 	return out
 }
 
-// docCache keeps what a replica read last of the stored indexes of one kind, by repository, subdir and the stored document's digest: a
-// client's install reads one index and then many shards and files, each of which needs the index (Q-CONDA-40, Q-CONDA-85). It holds at
-// most max of weight over all its entries, at least the last one read; a changed document is a new key, so nothing is ever stale.
-type docCache[V any] struct {
-	mu      sync.Mutex
-	entries []docEntry[V] // the most recently used last
-	held    int
-	max     int
-	weight  func(V) int
-}
-
-// indexCacheNames bounds the names of the shard indexes kept: conda-forge's noarch and linux-64 and bioconda's two [V-live] hold about
-// 50,000.
-const indexCacheNames = 200_000
-
-func newIndexCache() *docCache[*remoteIndex] {
-	return &docCache[*remoteIndex]{max: indexCacheNames, weight: func(ix *remoteIndex) int { return len(ix.shards) }}
-}
-
-type docEntry[V any] struct {
-	key docKey
-	v   V
-}
-
-type docKey struct {
-	repo   int64
-	subdir string
-	digest [32]byte
-}
-
-func (c *docCache[V]) get(k docKey) (v V, ok bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	for i, e := range c.entries {
-		if e.key == k {
-			c.entries = append(append(c.entries[:i:i], c.entries[i+1:]...), e)
-			return e.v, true
-		}
-	}
-	return v, false
-}
-
-func (c *docCache[V]) put(k docKey, v V) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	for i, e := range c.entries {
-		if e.key.repo == k.repo && e.key.subdir == k.subdir {
-			c.held -= c.weight(e.v)
-			c.entries = append(c.entries[:i:i], c.entries[i+1:]...)
-			break
-		}
-	}
-	c.entries = append(c.entries, docEntry[V]{key: k, v: v})
-	c.held += c.weight(v)
-	for len(c.entries) > 1 && c.held > c.max {
-		c.held -= c.weight(c.entries[0].v)
-		c.entries = slices.Delete(c.entries, 0, 1) // clears its place, so that what it held is let go
-	}
-}
-
 // storedIndex reads a subdir's shard index through the engine (fresh, revalidated or fetched); found is false when the upstream has
 // none.
-func (f *Format) storedIndex(ctx context.Context, rq *formats.Request, subdir string) (*remoteIndex, bool, error) {
+func (*Format) storedIndex(ctx context.Context, rq *formats.Request, subdir string) (*remoteIndex, bool, error) {
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: subdir + "/" + FileShardIndex}, "")
 	if err != nil {
 		return nil, false, err
@@ -597,20 +538,26 @@ func (f *Format) storedIndex(ctx context.Context, rq *formats.Request, subdir st
 	if doc.Status.Negative || doc.Bytes == nil {
 		return nil, false, nil
 	}
-	key := docKey{repo: rq.RepoRef().ID, subdir: subdir, digest: doc.Digest}
-	if ix, ok := f.indexes.get(key); ok {
-		return ix, true, nil
-	}
-	b, err := doc.Bytes(ctx)
+	ix, err := formats.LoadReading(ctx, rq.Host.Readings(), readingKey(readingShardIndex, subdir, doc.Digest), func(ctx context.Context) (*remoteIndex, int64, error) {
+		work := workmem.NewMeter(ctx, classicChargeStep)
+		defer work.Release()
+		if err := work.Add(doc.Size); err != nil {
+			return nil, 0, err
+		}
+		b, err := doc.Bytes(ctx)
+		if err != nil {
+			return nil, 0, err
+		}
+		read, err := chargedIndex(work, b)
+		if err != nil {
+			return nil, 0, err
+		}
+		ix := &remoteIndex{shards: read.Shards, base: read.Info.BaseURL, shardsBase: read.Info.ShardsBaseURL}
+		return ix, ix.bytes(), nil
+	})
 	if err != nil {
 		return nil, false, err
 	}
-	read, err := readStoredIndex(bytes.NewReader(b), int64(len(b)))
-	if err != nil {
-		return nil, false, err
-	}
-	ix := &remoteIndex{shards: read.Shards, base: read.Info.BaseURL, shardsBase: read.Info.ShardsBaseURL}
-	f.indexes.put(key, ix)
 	return ix, true, nil
 }
 

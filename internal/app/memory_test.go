@@ -76,12 +76,15 @@ func TestMemoryLimit(t *testing.T) {
 		}
 	})
 	t.Run("R-ARCH-005 full caches and the replica's own memory must stay below the heap gate's low-water mark", func(t *testing.T) {
-		budgets, ratio := int64(679477248), 0.85 // the default budgets: 256 + 128 + 256 + 8 MiB
-		if retained, low, over := retainedAtLowWater(budgets, int64(ratio*(1<<30))); !over || retained != 746586112 || low != 638876385 {
-			t.Errorf("1 GiB: retained %d, low-water mark %d, over %t; want over", retained, low, over)
+		budgets, ratio := cacheBudgets(loadCfg(t, "web", baseEnv(t, nil)).Config), 0.85
+		if budgets != 813694976 { // the default budgets: 256 + 128 + 128 + 256 + 8 MiB
+			t.Errorf("the default cache budgets are %d bytes, want 776 MiB", budgets)
 		}
-		if _, low, over := retainedAtLowWater(budgets, int64(ratio*(1280<<20))); over || low != 798595481 {
-			t.Errorf("1280 MiB, the chart's api limit: low-water mark %d, over %t; want below", low, over)
+		if retained, low, over := retainedAtLowWater(budgets, int64(ratio*(1280<<20))); !over || retained != 880803840 || low != 798595481 {
+			t.Errorf("1280 MiB: retained %d, low-water mark %d, over %t; want over", retained, low, over)
+		}
+		if _, low, over := retainedAtLowWater(budgets, int64(ratio*(2<<30))); over || low != 1277752770 {
+			t.Errorf("2 GiB, the chart's limit of a serving pod: low-water mark %d, over %t; want below", low, over)
 		}
 	})
 	t.Run("R-HA-036 the 0.2 of the Go limit the memory slots leave must hold the replica's own 64 MiB", func(t *testing.T) {
