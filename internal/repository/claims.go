@@ -768,8 +768,8 @@ func (s *Service) applyClaimChange(ctx context.Context, tx meta.Tx, qs *q.Querie
 	ch claimChangeSet,
 ) (int64, error) {
 	actor := c.principalID()
-	for _, p := range ch.removed {
-		if err := qs.DeleteClaim(ctx, q.DeleteClaimParams{RepoID: row.ID, Pattern: p}); err != nil {
+	if len(ch.removed) > 0 {
+		if err := qs.DeleteClaims(ctx, q.DeleteClaimsParams{RepoID: row.ID, Patterns: ch.removed}); err != nil {
 			return 0, err
 		}
 	}

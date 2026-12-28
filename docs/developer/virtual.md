@@ -278,12 +278,13 @@ R-NPM-033 withhold every name any claim or pin rule covers).
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `manage` on the repository, `x-quader-if-match: required` | replaces the manual set; `removeAuto` lists automatic claims to drop; 428 without `If-Match` (the shared step), 412 with `currentEtag` when stale; the tag of either form with the owners is taken (`claimsPrecondition`) |
 
 `Service.PutClaims(ctx, caller, key, pre, in, guard)` runs in one transaction under `(4, 5)` and the row `FOR NO KEY UPDATE`
-(`LockRepositoryForClaims`, which a publish's key share does not hold back): compare `claims_version`, count the two lists, validate
-(`invalid_pattern`, `invalid_value`, `out_of_range`, `not_applicable`), call `guard` when the request adds, keeps, narrows or removes a
-global claim, write, bump `claims_version`, record `repository.claims_changed` (with its journal entry) and notify `claims`. The handler passes
-`Server.globalClaimGuard`, which asks the request's access holder for `repositories:write-config` (Q-REPO-105). A write that changes
-nothing keeps the revision and records nothing. The response carries the warning `claim_overlaps` for a manual claim that overlaps a
-claim of another repository which is in effect together with it; its text does not name the other repository.
+(`LockRepositoryForClaims`, which a publish's key share does not hold back): compare `claims_version`, count the two lists,
+validate (`invalid_pattern`, `invalid_value`, `out_of_range`, `not_applicable`), call `guard` when the request adds, keeps,
+narrows or removes a global claim, write (one `DeleteClaims` for every claim it removes, then one statement a claim it adds), bump
+`claims_version`, record `repository.claims_changed` (with its journal entry) and notify `claims`. The handler passes
+`Server.globalClaimGuard`, which asks the request's access holder for `repositories:write-config` (Q-REPO-105). A write that
+changes nothing keeps the revision and records nothing. The response carries the warning `claim_overlaps` for a manual claim that
+overlaps a claim of another repository which is in effect together with it; its text does not name the other repository.
 
 ## Across a restore
 

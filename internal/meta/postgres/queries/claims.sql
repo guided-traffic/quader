@@ -103,9 +103,11 @@ SELECT r.id AS repo_id, c.pattern::text AS pattern, c.scope::text AS scope,
             OR (right(m.pattern, 1) = '*' AND starts_with(sqlc.arg(name)::text, rtrim(m.pattern, '*'))))) c
  WHERE r.format = sqlc.arg(format)::text AND r.id <> sqlc.arg(repo_id)::bigint AND r.lifecycle = 'active';
 
--- name: DeleteClaim :exec
+-- name: DeleteClaims :exec
+-- Every claim a write removes, in one statement, since the first publishes of the installation wait for the write's commit; the owners
+-- of a removed reservation go with it (ON DELETE CASCADE).
 DELETE FROM namespace_claims
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND pattern = sqlc.arg(pattern)::text;
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND pattern = ANY(sqlc.arg(patterns)::text[]);
 
 -- name: UpsertManualClaim :exec
 -- A manual claim replaces an automatic claim of the same pattern: the pattern

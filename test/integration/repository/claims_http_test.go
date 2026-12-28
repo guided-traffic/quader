@@ -411,6 +411,13 @@ func TestClaimsAPI(t *testing.T) {
 		if a := srv.do("lead", "PUT", path, `{"claims":[]}`, "If-Match", readerTag); a.status != 412 {
 			t.Errorf("PUT with the reader's tag: %d %s, want 412", a.status, a.body)
 		}
+		// A removed reservation takes its owners along.
+		if a := srv.do("lead", "PUT", path, `{"claims":[]}`, "If-Match", tag); a.status != 200 {
+			t.Errorf("PUT without the reservation: %d %s", a.status, a.body)
+		}
+		if claims, owners := e.scalar(`SELECT count(*) FROM namespace_claims WHERE pattern = '@acme/*'`), e.scalar(`SELECT count(*) FROM namespace_claim_owners`); claims != 0 || owners != 0 {
+			t.Errorf("%d claims and %d owners are left of the removed reservation", claims, owners)
+		}
 	})
 	t.Run("R-REPO-023 an account of another project answers as a missing one to a manager without identities:read", func(t *testing.T) {
 		srv := srv.at(t)

@@ -273,21 +273,6 @@ func (q *Queries) CountReservedClaims(ctx context.Context, repoID int64) (int64,
 	return column_1, err
 }
 
-const deleteClaim = `-- name: DeleteClaim :exec
-DELETE FROM namespace_claims
- WHERE repo_id = $1::bigint AND pattern = $2::text
-`
-
-type DeleteClaimParams struct {
-	RepoID  int64
-	Pattern string
-}
-
-func (q *Queries) DeleteClaim(ctx context.Context, arg DeleteClaimParams) error {
-	_, err := q.db.Exec(ctx, deleteClaim, arg.RepoID, arg.Pattern)
-	return err
-}
-
 const deleteClaimOwner = `-- name: DeleteClaimOwner :exec
 DELETE FROM namespace_claim_owners WHERE id = $1::text::uuid
 `
@@ -309,6 +294,23 @@ type DeleteClaimOwnersParams struct {
 // The owners of a claim that is no reservation any more.
 func (q *Queries) DeleteClaimOwners(ctx context.Context, arg DeleteClaimOwnersParams) error {
 	_, err := q.db.Exec(ctx, deleteClaimOwners, arg.RepoID, arg.Pattern)
+	return err
+}
+
+const deleteClaims = `-- name: DeleteClaims :exec
+DELETE FROM namespace_claims
+ WHERE repo_id = $1::bigint AND pattern = ANY($2::text[])
+`
+
+type DeleteClaimsParams struct {
+	RepoID   int64
+	Patterns []string
+}
+
+// Every claim a write removes, in one statement, since the first publishes of the installation wait for the write's commit; the owners
+// of a removed reservation go with it (ON DELETE CASCADE).
+func (q *Queries) DeleteClaims(ctx context.Context, arg DeleteClaimsParams) error {
+	_, err := q.db.Exec(ctx, deleteClaims, arg.RepoID, arg.Patterns)
 	return err
 }
 
