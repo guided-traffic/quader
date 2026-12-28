@@ -19,6 +19,7 @@ import (
 // twin is the in-memory twin of the data port: the rows of apk_packages by item in the order of their uploads, and the published
 // events.
 type twin struct {
+	formattest.Stamps
 	mu        sync.Mutex
 	rows      map[int64]rows.Package
 	order     []int64

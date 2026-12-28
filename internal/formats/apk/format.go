@@ -42,8 +42,6 @@ type Format struct {
 	routes []formats.Route
 	// port is the data port the composition root bound (Bind): the catalogue and the mirror are handed an upstream and no Host.
 	port atomic.Pointer[portBox]
-	// stamps date a virtual repository's merges on this replica (Q-APK-47).
-	stamps stampBook
 }
 
 var _ formats.Format = (*Format)(nil)

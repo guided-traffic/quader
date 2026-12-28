@@ -4,45 +4,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
-
-// stampBook dates the documents a replica renders (Q-COMPOSER-4): a document is dated when its bytes are made, to the second, and at
-// least a second after the date it gave the previous different bytes of the same document; the same bytes made again keep their date.
-// Composer revalidates by If-Modified-Since alone, in whole seconds, so every change this replica serves is newer for it. Another replica
-// dates by its own clock (H-4218). The book holds a digest and a date per document, nothing else.
-type stampBook struct {
-	mu sync.Mutex
-	at map[string]stamp
-}
-
-type stamp struct {
-	sum [32]byte
-	at  time.Time
-}
-
-// maxStamps bounds the book: past it the book starts afresh, and a document is dated by the clock alone once.
-const maxStamps = 1 << 14
-
-// date is the Last-Modified of the bytes whose SHA-256 is sum, made now for the document key.
-func (b *stampBook) date(key string, sum [32]byte, now time.Time) time.Time {
-	now = now.UTC().Truncate(time.Second)
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.at == nil || len(b.at) >= maxStamps {
-		b.at = map[string]stamp{}
-	}
-	last, ok := b.at[key]
-	switch {
-	case ok && last.sum == sum:
-		return last.at
-	case ok && !now.After(last.at):
-		now = last.at.Add(time.Second)
-	}
-	b.at[key] = stamp{sum: sum, at: now}
-	return now
-}
 
 // notModified decides a conditional request of a document with the validator etag and the date modified (R-COMPOSER-005, RFC 9110
 // section 13.2.2): If-None-Match first, which a Bastion sends, by the weak comparison; without it If-Modified-Since, which Composer

@@ -5673,7 +5673,7 @@ flowchart LR
 | Test | What it proves |
 |---|---|
 | `TestR_COMPOSER_023_ComposerClients` | Composer is the release the pin names; it reaches the edge with the certificate verified and stops on Quader's `401` |
-| `TestR_COMPOSER_023_ComposerCases`, case 1 | the upload snippet's `composer archive` and curl's `PUT` with the token on standard input; in a project with `preferred-install: source`, the configure snippet's `composer repo add` and `composer repo disable packagist.org`, the guide's `COMPOSER_AUTH`, the install snippet's `composer require` of the uploaded package, which requires the stub's; `composer.lock` names both on `composer-all` with the SHA-1 of the archive Quader serves and no `source`, both installed from their `dist`; `composer update` with the cache sends `If-Modified-Since` for both documents and gets `304` within one update per packages replica ([H-4218](../spec/formats/composer.md#h-4218--two-replicas-date-documents-by-their-own-clocks)); `composer install` from the lock with an empty cache |
+| `TestR_COMPOSER_023_ComposerCases`, case 1 | the upload snippet's `composer archive` and curl's `PUT` with the token on standard input; in a project with `preferred-install: source`, the configure snippet's `composer repo add` and `composer repo disable packagist.org`, the guide's `COMPOSER_AUTH`, the install snippet's `composer require` of the uploaded package, which requires the stub's; `composer.lock` names both on `composer-all` with the SHA-1 of the archive Quader serves and no `source`, both installed from their `dist`; `composer update` with the cache sends `If-Modified-Since` for both documents and gets `304` from whichever packages replica answers ([Q-COMPOSER-15390](../spec/formats/composer.md#q-composer-15390--one-table-dates-the-documents-for-every-replica)); `composer install` from the lock with an empty cache |
 | case 2 | a revoked token in `COMPOSER_AUTH`: Composer stops with "required authentication (HTTP 401)" and "You must be using the interactive console to authenticate" |
 | `TestR_COMPOSER_023_R_STOR_071_ComposerChecksALink` | R-STOR-071's case ([below](#the-signed-links-cases)): `composer require` of a fresh archive of `composer-links` through a link, then `composer install` of the altered object refused with "The checksum verification of the file failed" |
 
@@ -5742,7 +5742,7 @@ stub's of the same size.
 The virtual's build follows a push and a yank at once (Q-GEMS-19940). After the yank of a gem's last version it still names the gem until
 the month's rewrite ([H-5156](../spec/formats/rubygems.md#h-5156--a-virtuals-versions-names-a-gem-whose-last-version-is-gone-until-the-months-rewrite));
 the case asks for a reindex, which writes `versions` without it. The versions file comes from the stored build, one `ETag` on every replica, so the `304`
-does not depend on the replica (no effect of Composer's H-4218). What the classes, the merge, the build's appends, the names, the bounds
+does not depend on the replica. What the classes, the merge, the build's appends, the names, the bounds
 and every refusal do is tested once, in process, at the integration tier ([test/integration/rubygemslocal](../../test/integration/rubygemslocal),
 [rubygemsremote](../../test/integration/rubygemsremote), [rubygemsvirtual](../../test/integration/rubygemsvirtual)); the set shows only what
 `gem` and Bundler do with Quader's answers.

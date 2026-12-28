@@ -14,7 +14,7 @@ their own sections below: [Conformance kit](#conformance-kit) and [Untrusted con
 - **A format is a Go package that implements `formats.Format` and imports almost nothing.** The archtest allowlist
   ([imports.go](../../internal/archtest/imports.go), `formatAllowed`) lets a format import the contract, `formats/catalog`, `errs`, `config`,
   `observability` and the shared leaves that list names, each with the requirement that justifies it (`formats/untrusted`,
-  `formats/versionkey`, `formats/indexbuild`, `formats/indexhold`, `formats/searchguard`, `formats/yamlscan`, `workmem`, `upstreamurl` and more). Core types reach it as aliases of the contract (`formats.Action`, `formats.Path`, `formats.Tx`) and
+  `formats/versionkey`, `formats/indexbuild`, `formats/indexhold`, `formats/docstamp`, `formats/searchguard`, `formats/yamlscan`, `workmem`, `upstreamurl` and more). Core types reach it as aliases of the contract (`formats.Action`, `formats.Path`, `formats.Tx`) and
   as fields of the request (`rq.Subject`, `rq.Index`, `rq.Repo`), so it never names `authz`, `repository` or `meta`.
 
 **Memory of a read.** A format that builds more than a small, bounded structure from bytes it did not write charges it before it

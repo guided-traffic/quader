@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/formats/apk/adb"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
@@ -258,24 +257,6 @@ func TestR_APK_018_AMergedPackagesAdbPastItsFormatIsRefusedAlone(t *testing.T) {
 	mg, err = mergeDirectory(t.Context(), "acme/apk-virtual "+mergeDir, mergeDir, family, []mergePart{member(foo), member(foo)}, virtualSigner(), nil)
 	if err != nil || mg.tooLarge[1] || mg.files[1] == nil {
 		t.Errorf("a Packages.adb within the bound: %v, too large %v", err, mg.tooLarge)
-	}
-}
-
-// TestR_APK_018_AChangedMergeIsDatedAfterThePrevious: apk compares If-Modified-Since in whole seconds, so a merge whose bytes changed
-// within the second of the previous one is dated a second after it; the same bytes made again keep their date (Q-APK-47).
-func TestR_APK_018_AChangedMergeIsDatedAfterThePrevious(t *testing.T) {
-	var b stampBook
-	now := time.Date(2026, 12, 17, 12, 0, 0, 200e6, time.UTC)
-	first := b.date("1@d@x", [][]byte{[]byte("a"), nil}, now)
-	if same := b.date("1@d@x", [][]byte{[]byte("a"), nil}, now.Add(3*time.Second)); !same.Equal(first) {
-		t.Errorf("the same bytes are dated %v, want %v", same, first)
-	}
-	changed := b.date("1@d@x", [][]byte{[]byte("b"), nil}, now.Add(500*time.Millisecond))
-	if want := first.Add(time.Second); !changed.Equal(want) {
-		t.Errorf("a change in the same second is dated %v, want %v", changed, want)
-	}
-	if other := b.date("1@d@x", [][]byte{[]byte("b"), {}}, now); !other.After(changed) {
-		t.Errorf("a file that appeared is dated %v, not after %v", other, changed)
 	}
 }
 

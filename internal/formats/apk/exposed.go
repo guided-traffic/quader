@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -32,7 +31,7 @@ import (
 //	                                          ─▶ the asked file of the cut, its SHA-256 as ETag, dated as a merge (Q-APK-47)
 
 // exposedRenderVersion is part of a kept cut's key: a change of what the cut writes or of how it is kept raises it.
-const exposedRenderVersion = 1
+const exposedRenderVersion = 2
 
 // exposedKeep is what an endpoint lets into an index: on an endpoint with rules, the entries whose name and version its view exposes,
 // none where the view is missing (an endpoint with rules whose view cannot be read exposes nothing, R-EP-018); nil elsewhere.
@@ -83,18 +82,14 @@ func (f *Format) serveExposedIndex(ctx context.Context, rq *formats.Request, w h
 	if err != nil {
 		return err
 	}
-	when, files, ok := unpackCut(kept, len(family))
+	files, ok := unpackCut(kept, len(family))
 	if !ok {
 		return errs.E(errs.Internal, errs.CodeInternal, "A kept cut of "+ap.dir+" does not read.")
 	}
 	if files[at] == nil {
 		return gone
 	}
-	contentType := dirindex.MediaV3
-	if ap.file == IndexV2 {
-		contentType = dirindex.MediaV2
-	}
-	return writeDoc(rq, w, sha256.Sum256(files[at]), when, "", files[at], contentType)
+	return serveDated(ctx, rq, w, st, "", "", ap.file, files[at])
 }
 
 // exposedKey is a kept cut's key: the repository, its settings, the directory, the published files' SHA-256 and items, the key files that
@@ -124,7 +119,7 @@ func exposedKey(rq *formats.Request, dir string, src []*formats.Item, keys []row
 }
 
 // cutLocal reads the published files of the family, cuts them by the endpoint's view and signs them with the repository's keys, and
-// packs the cut with the time it is dated. The files are the repository's own, which the job signed; their signatures are not read.
+// packs the cut. The files are the repository's own, which the job signed; their signatures are not read.
 func (f *Format) cutLocal(ctx context.Context, rq *formats.Request, st Store, dir string, family []string, src []*formats.Item) ([]byte, error) {
 	files := make([]*indexFile, len(family))
 	work := workmem.NewMeter(ctx, workStep)
@@ -160,13 +155,7 @@ func (f *Format) cutLocal(ctx context.Context, rq *formats.Request, st Store, di
 	if err != nil {
 		return nil, err
 	}
-	when := f.stamps.date(cutStampKey(rq, dir, family), mg.files, time.Now())
-	return packCut(when, mg.files), nil
-}
-
-// cutStampKey names a directory's family on an endpoint in the replica's stamps (Q-APK-47): each endpoint's cut is dated on its own.
-func cutStampKey(rq *formats.Request, dir string, family []string) string {
-	return strconv.FormatInt(rq.RepoRef().ID, 10) + "@" + dir + "@" + family[0] + "@" + rq.Endpoint.Name + "@" + rq.Endpoint.ExposureFingerprint
+	return packCut(mg.files), nil
 }
 
 // readItem reads a published index, of one above MaxDocumentBytes a byte more, which readOwn refuses.
@@ -179,10 +168,9 @@ func readItem(ctx context.Context, h formats.Host, it formats.Item) ([]byte, err
 	return io.ReadAll(io.LimitReader(rc, MaxDocumentBytes+1))
 }
 
-// packCut is a cut as the rendition cache keeps it: the second it is dated, then each file as a length and its bytes, -1 for a file the
-// directory does not have.
-func packCut(when time.Time, files [][]byte) []byte {
-	out := binary.AppendVarint(nil, when.Unix())
+// packCut is a cut as the rendition cache keeps it: each file as a length and its bytes, -1 for a file the directory does not have.
+func packCut(files [][]byte) []byte {
+	var out []byte
 	for _, f := range files {
 		n := int64(len(f))
 		if f == nil {
@@ -195,17 +183,12 @@ func packCut(when time.Time, files [][]byte) []byte {
 }
 
 // unpackCut reads a kept cut of n files; ok is false for bytes packCut did not write.
-func unpackCut(kept []byte, n int) (time.Time, [][]byte, bool) {
-	unix, k := binary.Varint(kept)
-	if k <= 0 {
-		return time.Time{}, nil, false
-	}
-	kept = kept[k:]
+func unpackCut(kept []byte, n int) ([][]byte, bool) {
 	files := make([][]byte, 0, n)
 	for range n {
 		size, k := binary.Varint(kept)
 		if k <= 0 || size < -1 || size > int64(len(kept)-k) {
-			return time.Time{}, nil, false
+			return nil, false
 		}
 		kept = kept[k:]
 		if size < 0 {
@@ -215,5 +198,5 @@ func unpackCut(kept []byte, n int) (time.Time, [][]byte, bool) {
 		files = append(files, kept[:size:size])
 		kept = kept[size:]
 	}
-	return time.Unix(unix, 0).UTC(), files, len(kept) == 0
+	return files, len(kept) == 0
 }

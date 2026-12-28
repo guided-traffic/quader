@@ -1366,6 +1366,12 @@ type DebSuite struct {
 	DirtySince  pgtype.Timestamptz
 }
 
+type DocumentStamp struct {
+	Document []byte
+	Content  []byte
+	DatedAt  pgtype.Timestamptz
+}
+
 type DownloadLinkSetting struct {
 	ID              bool
 	Enabled         bool

@@ -18132,10 +18132,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-95 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+96 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 95 questions</summary>
+<summary>Q-APK: 96 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18185,7 +18185,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-44](spec/formats/alpine.md#q-apk-44--the-connection-test-reads-the-probes-index-within-bounds-of-its-own) | The connection test reads the probe's index within bounds of its own | Decided by the development agent on 2026-12-17 (package APK-4) | (a) At most 16 MiB of the answer and 64 MiB uncompressed | — |
 | [Q-APK-45](spec/formats/alpine.md#q-apk-45--a-virtual-merges-on-a-request-and-keeps-the-merge-in-the-replicas-rendition-cache-keyed-by-its-inputs) | A virtual merges on a request and keeps the merge in the replica's rendition cache, keyed by its inputs | Decided by the development agent on 2026-12-17 (package APK-5) | (a) Merged on a request, kept in the replica's rendition cache under a key of every input and the claims' answers | — |
 | [Q-APK-46](spec/formats/alpine.md#q-apk-46--one-member-per-name-and-version-across-both-index-files) | One member per name and version across both index files | Decided by the development agent on 2026-12-17 (package APK-5) | (a) The directory's `APKINDEX.tar.gz` and `Packages.adb` decided together: the first member that lists the name and version in either | — |
-| [Q-APK-47](spec/formats/alpine.md#q-apk-47--a-merged-index-is-dated-when-it-is-made-a-second-after-the-previous-one-it-replaced) | A merged index is dated when it is made, a second after the previous one it replaced | Decided by the development agent on 2026-12-17 (package APK-5) | (a) The second the replica made it, at least a second after the previous merge of the same files on the replica when the bytes differ; the same bytes keep their date | — |
+| [Q-APK-47](spec/formats/alpine.md#q-apk-47--a-merged-index-is-dated-when-it-is-made-a-second-after-the-previous-one-it-replaced) | A merged index is dated when it is made, a second after the previous one it replaced | Decided by the development agent on 2026-12-17 (package APK-5) | (a), amended by [Q-APK-45390](spec/formats/alpine.md#q-apk-45390--one-table-dates-the-merged-and-the-cut-indexes-for-every-replica): the date is the database's, not the replica's. | — |
 | [Q-APK-48](spec/formats/alpine.md#q-apk-48--a-virtual-repository-serves-no-adbasc) | A virtual repository serves no `.adb.asc` | Decided by the development agent on 2026-12-17 (package APK-5) | (a) `404` | — |
 | [Q-APK-49](spec/formats/alpine.md#q-apk-49--for-a-caller-who-may-not-fill-a-remote-member-its-part-lists-what-it-stored) | For a caller who may not fill a remote member, its part lists what it stored | Decided by the development agent on 2026-12-17 (package APK-5) | (a) Only the packages the member stored with the identity its index names | — |
 | [Q-APK-50](spec/formats/alpine.md#q-apk-50--the-shadowing-check-of-a-first-publish-reads-what-a-remote-member-stored) | The shadowing check of a first publish reads what a remote member stored | Decided by the development agent on 2026-12-17 (package APK-5) | (a) The rows of the member's stored indexes in any directory and its stored packages; the answer is always known | — |
@@ -18234,6 +18234,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-37452](spec/formats/alpine.md#q-apk-37452--a-noarch-package-of-a-feed-is-recorded-as-noarch) | A `noarch` package of a feed is recorded as `noarch` | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-APK-45340](spec/formats/alpine.md#q-apk-45340--what-a-v3-package-decodes-to-is-charged-until-its-request-ends) | What a v3 package decodes to is charged until its request ends | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-APK-45341](spec/formats/alpine.md#q-apk-45341--the-copies-of-a-merge-are-charged-by-their-sizes-before-they-are-made) | The copies of a merge are charged by their sizes, before they are made | Decided by the development agent on 2026-12-28 | (a). | — |
+| [Q-APK-45390](spec/formats/alpine.md#q-apk-45390--one-table-dates-the-merged-and-the-cut-indexes-for-every-replica) | One table dates the merged and the cut indexes for every replica | Decided by the development agent on 2026-12-28 | (a). | — |
 
 </details>
 
@@ -20095,17 +20096,17 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-COMPOSER
 
-58 questions on [spec/formats/composer.md](spec/formats/composer.md).
+59 questions on [spec/formats/composer.md](spec/formats/composer.md).
 
 <details>
-<summary>Q-COMPOSER: 58 questions</summary>
+<summary>Q-COMPOSER: 59 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
 | [Q-COMPOSER-1](spec/formats/composer.md#q-composer-1--a-format-of-its-own-at-apicomposer) | A format of its own at `/api/composer/` | Decided by the development agent on 2026-12-18 | (a) ID `composer`, directories `internal/formats/composer` and `internal/formatdata/composer`; a shared package's file for the format carries the word `composer` (`wire_composer_remote.go`, `<n>_composer.sql`) | — |
 | [Q-COMPOSER-2](spec/formats/composer.md#q-composer-2--composer-2s-metadata-only-no-composer-1-provider-files) | Composer 2's metadata only; no Composer 1 provider files | Decided by the development agent on 2026-12-18 | (a) Composer 2 only: `metadata-url` served and read; a remote of an upstream without one is refused with a hint | — |
 | [Q-COMPOSER-3](spec/formats/composer.md#q-composer-3--the-documents-are-minified-and-compressed-when-asked) | The documents are minified, and compressed when asked | Decided by the development agent on 2026-12-18 | (a) Minified as composer/metadata-minifier writes it, gzip when the request takes it, both cached as renditions | — |
-| [Q-COMPOSER-4](spec/formats/composer.md#q-composer-4--a-document-is-dated-the-second-it-was-made-a-second-after-the-different-one-before) | A document is dated the second it was made, a second after the different one before | Decided by the development agent on 2026-12-18 | (a) The second the replica rendered the bytes, at least a second after the date it gave the previous different bytes of the path; the same bytes keep their date | — |
+| [Q-COMPOSER-4](spec/formats/composer.md#q-composer-4--a-document-is-dated-the-second-it-was-made-a-second-after-the-different-one-before) | A document is dated the second it was made, a second after the different one before | Decided by the development agent on 2026-12-18 | (a), amended by [Q-COMPOSER-15390](spec/formats/composer.md#q-composer-15390--one-table-dates-the-documents-for-every-replica): the date is the database's, not the replica's. | — |
 | [Q-COMPOSER-5](spec/formats/composer.md#q-composer-5--the-root-document-names-the-metadata-the-advisories-and-the-filter-lists-only) | The root document names the metadata, the advisories and the filter lists only | Decided by the development agent on 2026-12-18 | (a) `packages: []`, `metadata-url`, `security-advisories` while answered, `filter` where a remote's upstream lists; no `notify-batch`, `available-packages`, `search`, `list` or `providers-api` | — |
 | [Q-COMPOSER-6](spec/formats/composer.md#q-composer-6--archive-addresses-a-locals-by-version-a-remotes-by-reference) | Archive addresses: a local's by version, a remote's by reference | Decided by the development agent on 2026-12-18 | (a) Local `<name>/<version>.zip` (a version never changes there and a local holds no dev version); remote `dist/<name>/<token>.<type>`, the token the upstream's `reference` or a hash of the upstream URL | — |
 | [Q-COMPOSER-7](spec/formats/composer.md#q-composer-7--composers-name-rule-the-name-in-lower-case-is-the-package) | Composer's name rule; the name in lower case is the package | Decided by the development agent on 2026-12-18 | (a) Composer's `hasPackageNamingError` rule, lower case only, one package per name | — |
@@ -20160,6 +20161,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-57](spec/formats/composer.md#q-composer-57--the-commit-of-an-archive-reads-its-document-without-a-charge) | The commit of an archive reads its document without a charge | Decided by the development agent on 2026-12-23 (package SRF-COMPOSER-1) | (a) No charge in the commit | — |
 | [Q-COMPOSER-7450](spec/formats/composer.md#q-composer-7450--a-versions-readme-is-read-once-and-kept-in-its-row) | A version's README is read once and kept in its row | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-COMPOSER-7451](spec/formats/composer.md#q-composer-7451--a-remote-marks-an-archive-quaders-reader-refuses-not-one-whose-composerjson-says-something-else) | A remote marks an archive Quader's reader refuses, not one whose `composer.json` says something else | Decided by the development agent on 2026-12-27 | (a). | — |
+| [Q-COMPOSER-15390](spec/formats/composer.md#q-composer-15390--one-table-dates-the-documents-for-every-replica) | One table dates the documents for every replica | Decided by the development agent on 2026-12-28 | (a), as a remote's documents had it. | — |
 
 </details>
 

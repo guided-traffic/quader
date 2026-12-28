@@ -255,6 +255,9 @@ func formatAllowed() []string {
 		// The answer of an index a job builds while it is withheld after a restore, over the contract alone: every such format refuses it
 		// with one check and one text (repositories-and-proxy.md R-REPO-081, Q-ARCH-1534).
 		"internal/formats/indexhold",
+		// The name a document made at the request is dated under, and the port that dates it for every replica, over the contract alone
+		// (formats/alpine.md Q-APK-45390, formats/composer.md Q-COMPOSER-15390).
+		"internal/formats/docstamp",
 		// The search guard's reading of a free text, over the contract alone: every format that forwards one asks about its words with it
 		// (remote-curation.md R-CUR-002).
 		"internal/formats/searchguard",

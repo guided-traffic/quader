@@ -163,19 +163,36 @@ func TestR_COMPOSER_002_To_R_COMPOSER_011_ALocalRepository(t *testing.T) {
 
 	t.Run("the raw path, the refusals and a version once", func(t *testing.T) {
 		e := e.at(t)
+		// The date is the table's, not this replica's (Q-COMPOSER-15390): moved an hour ahead there, it is the answer's.
+		e.st.Exec(`UPDATE document_stamps SET dated_at = dated_at + interval '1 hour'`)
+		before, _ := time.Parse(http.TimeFormat, dated)
+		before = before.Add(time.Hour)
+		dated := before.Format(http.TimeFormat)
+		if a := e.get(e.tokC, "p2/acme/hello.json", "If-Modified-Since", dated); a.Status != http.StatusNotModified || a.Header.Get("Last-Modified") != dated {
+			t.Fatalf("a document the table dates %q: %d dated %q", dated, a.Status, a.Header.Get("Last-Modified"))
+		}
+		// A new date deletes the dates older than 30 days.
+		for age, days := range map[string]int{"00": 31, "01": 29} {
+			e.st.Exec(`INSERT INTO document_stamps (document, content, dated_at)
+				VALUES (decode(repeat($1, 32), 'hex'), decode(repeat($1, 32), 'hex'), now() - make_interval(days => $2))`, age, days)
+		}
 		next := composertest.Spec{Name: "acme/hello", Version: "v1.1.0", Description: "Says hello again."}
 		a := e.send(http.MethodPut, files+"acme/hello/1.1.0.zip", e.tokA, basic, composertest.Archive(next))
 		status(t, a, http.StatusCreated, "")
-		// A change dates the document a second after the one before at the latest (R-COMPOSER-005, Q-COMPOSER-4).
+		// A change dates the document after the date before, by a second where the clock is behind it (R-COMPOSER-005, Q-COMPOSER-4).
 		a = e.get(e.tokC, "p2/acme/hello.json", "If-Modified-Since", dated)
 		vs, _ := document(t, a, "acme/hello")
 		if !slices.Equal(vs, []string{"1.1.0", "1.0.0"}) {
 			t.Fatalf("the document lists %v", vs)
 		}
-		before, _ := time.Parse(http.TimeFormat, dated)
-		after, err := time.Parse(http.TimeFormat, a.Header.Get("Last-Modified"))
-		if err != nil || !after.After(before) {
-			t.Fatalf("Last-Modified %q after an upload, %q before", a.Header.Get("Last-Modified"), dated)
+		if got, want := a.Header.Get("Last-Modified"), before.Add(time.Second).Format(http.TimeFormat); got != want {
+			t.Fatalf("Last-Modified %q after an upload, %q before, want %q", got, dated, want)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM document_stamps WHERE document = decode(repeat('00', 32), 'hex')`); n != 0 {
+			t.Error("a date of 31 days ago is still there after a new one")
+		}
+		if n := e.st.Number(`SELECT count(*) FROM document_stamps WHERE document = decode(repeat('01', 32), 'hex')`); n != 1 {
+			t.Error("a date of 29 days ago is gone")
 		}
 
 		other := composertest.Spec{Name: "acme/other"}

@@ -1906,8 +1906,8 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   - SBT-5 (chain 36): the nightly lane `format-maven` is to be measured again with sbt's case (about 50 to 63 seconds alone). That the
     setup snippets' ids differ between `setup.go` and the API (`sbt.credentials.configure` and `sbt.configure.credentials`) is the
     API's rule for every format (`snippetID`, Q-API-160), not a fault.
-  - COMPOSER-10 (chain 36): H-4218, each packages replica keeps its stamp book in memory, so after a switch of replica Composer gets
-    `200` where `304` would do until every replica rendered the document once (efficiency only); the set bounds its update loop.
+  - COMPOSER-10 (chain 36): each packages replica kept its stamp book in memory, so after a switch of replica Composer got `200`
+    where `304` would do (H-4218); closed by GAP-52 with chain 58, one table dates the documents for every replica.
   - RPM-REINDEX (chain 37): a virtual apk repository's index panel reads `apk_index_dirs`, which a virtual never has, and says no
     directory has packages yet (INDEX-PANEL). The npm and NuGet panel "Package metadata" keeps its own rule, which matches the API.
   - SPEC-STATUS-2 (chain 37): several conda `H-…` entries still say "Dormant until CONDA-6 lands", landed long ago; each needs its

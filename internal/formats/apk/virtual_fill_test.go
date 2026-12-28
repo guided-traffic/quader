@@ -1,12 +1,14 @@
 package apk
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -52,7 +54,15 @@ func TestR_APK_018_ACallerWhoMayNotFillARemoteMemberGetsWhatItStored(t *testing.
 // first, libfoo 1.0-r0.
 func storedHost(t *testing.T) (*formattest.Host, remotePkg) {
 	t.Helper()
-	foo, tool := newRemotePkg("libfoo", "1.0-r0", "x86_64"), newRemotePkg("tool", "3.0-r0", "x86_64")
+	o, foo, _ := storedOptions(t)
+	return formattest.NewHost(New(), o), foo
+}
+
+// storedOptions are the options of storedHost with the two packages its remote's indexes list; Hosts of one value share the data port, as
+// replicas share the database, and each keeps its own merges.
+func storedOptions(t *testing.T) (o formattest.HostOptions, foo, tool remotePkg) {
+	t.Helper()
+	foo, tool = newRemotePkg("libfoo", "1.0-r0", "x86_64"), newRemotePkg("tool", "3.0-r0", "x86_64")
 	member := formats.RepoRef{ID: 12, Name: qname.Repo{Project: "it", Key: "apk-remote"}, Class: formats.Remote, Format: ID}
 	config, err := json.Marshal(map[string]any{"apk": keyMember(upstreamKey())})
 	if err != nil {
@@ -61,19 +71,78 @@ func storedHost(t *testing.T) (*formattest.Host, remotePkg) {
 	up := &formattest.MemRemote{Docs: map[string][]byte{
 		remoteDir + "/" + IndexV2: indexV2("x86_64", upstreamKey(), foo, tool), remoteDir + "/" + IndexV3: indexV3(upstreamKey(), foo, tool),
 	}}
-	o := hostOptions()
+	o = hostOptions()
 	o.Class, o.RepoKey, o.Remote, o.Resolver = formats.Virtual, "apk-all", up, storedPlan{member: member}
 	o.Members = []repository.Repository{{
 		ID: "12", Name: member.Name, Class: member.Class, Format: string(ID), Lifecycle: repository.Active, Version: 1, Config: config,
 	}}
-	h := formattest.NewHost(New(), o)
-	if err := twinOf(h).PutPackage(context.Background(), nil, rows.Package{
-		ItemID: 1, RepoID: member.ID, Path: remoteDir + "/" + FileName("libfoo", "1.0-r0"), Dir: remoteDir, Arch: "x86_64",
-		PackageArch: "x86_64", Name: "libfoo", Version: "1.0-r0", Identity: foo.info.Hash, State: rows.StateLive,
-	}); err != nil {
+	if err := o.Data.(*twin).PutPackage(context.Background(), nil, storedRow(1, foo)); err != nil {
 		t.Fatal(err)
 	}
-	return h, foo
+	return o, foo, tool
+}
+
+// storedRow is the row of a package file the remote member of storedOptions stored.
+func storedRow(item int64, p remotePkg) rows.Package {
+	return rows.Package{
+		ItemID: item, RepoID: 12, Path: remoteDir + "/" + FileName(p.info.Name, p.info.Version), Dir: remoteDir, Arch: "x86_64",
+		PackageArch: "x86_64", Name: p.info.Name, Version: p.info.Version, Identity: p.info.Hash, State: rows.StateLive,
+	}
+}
+
+// TestR_APK_018_TwoReplicasDateAMergeAlike: two replicas over one database give a merged index one Last-Modified by the database's clock,
+// whichever made it first: the same bytes keep the date hours later and on the other replica, which answers 304 to a client that holds
+// them; a change is dated by the same clock, a second change within that second one second later; and a merge that returns to bytes a
+// replica still keeps is dated after the one a client holds, not when it was first made (Q-APK-47). In-memory hosts, two packages of
+// about 600 bytes.
+func TestR_APK_018_TwoReplicasDateAMergeAlike(t *testing.T) {
+	ctx := context.Background()
+	o, _, tool := storedOptions(t)
+	clock := time.Date(2026, 12, 1, 12, 0, 0, 200e6, time.UTC)
+	o.Now = func() time.Time { return clock }
+	a, b := formattest.NewHost(New(), o), formattest.NewHost(New(), o)
+	index := remoteDir + "/" + IndexV2
+	dated := func(when string, h *formattest.Host, want time.Time) []byte {
+		t.Helper()
+		r := must(get(h, index))
+		if got := r.Header().Get("Last-Modified"); r.Code != http.StatusOK || got != want.Format(http.TimeFormat) {
+			t.Fatalf("%s: %d dated %q, want %q", when, r.Code, got, want.Format(http.TimeFormat))
+		}
+		return r.Body.Bytes()
+	}
+	since := func(h *formattest.Host, at time.Time) int {
+		t.Helper()
+		return must(h.Serve(ctx, http.MethodGet, index, nil, false, func(rq *http.Request) {
+			rq.Header.Set("If-Modified-Since", at.Format(http.TimeFormat))
+		})).Code
+	}
+	first := clock.Truncate(time.Second)
+	one := dated("the first merge", a, first)
+	clock = clock.Add(3 * time.Hour)
+	if other := dated("the same merge on the other replica", b, first); !bytes.Equal(one, other) {
+		t.Fatal("two replicas made different bytes of one merge")
+	}
+	if code := since(b, first); code != http.StatusNotModified {
+		t.Errorf("the other replica answers %d to a client that holds the merge, want 304", code)
+	}
+
+	if err := o.Data.(*twin).PutPackage(ctx, nil, storedRow(2, tool)); err != nil {
+		t.Fatal(err)
+	}
+	second := clock.Truncate(time.Second)
+	dated("a change", b, second)
+	dated("the change on the other replica", a, second)
+
+	if err := o.Data.(*twin).RemovePackages(ctx, nil, 12, []int64{2}); err != nil {
+		t.Fatal(err)
+	}
+	if code := since(a, second); code != http.StatusOK {
+		t.Errorf("a client that holds the changed merge gets %d for the one before it, want 200", code)
+	}
+	back := dated("the merge before the change, which the replica keeps", a, second.Add(time.Second))
+	if !bytes.Equal(back, one) {
+		t.Error("the merge without the change is not the first one")
+	}
 }
 
 // TestR_APK_018_ATooLargeMergedPackagesAdbIsRefusedByName: a merged Packages.adb above what its format holds, here lowered below one

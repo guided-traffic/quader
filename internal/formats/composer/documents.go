@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -17,12 +16,13 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/composer/minify"
 	"github.com/guided-traffic/quader/internal/formats/composer/rows"
 	"github.com/guided-traffic/quader/internal/formats/composer/semver"
+	"github.com/guided-traffic/quader/internal/formats/docstamp"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // The documents of a repository (R-COMPOSER-002, R-COMPOSER-005): packages.json and the two documents of each package, rendered from the
 // rows at the request. A package's document is rendered once per revision of its package, caller's view and address, and kept in the
-// replica's rendition cache with its gzip form (Q-COMPOSER-3); its date is the stamp book's (Q-COMPOSER-4).
+// replica's rendition cache with its gzip form (Q-COMPOSER-3); its date is the database's (Q-COMPOSER-4, writeDoc).
 
 // mediaJSON is the media type of every document (R-COMPOSER-002).
 const mediaJSON = "application/json"
@@ -105,7 +105,7 @@ func (f *Format) handleMetadata(ctx context.Context, rq *formats.Request, w http
 	}
 	gz := key
 	gz.Encoding = encodingGzip
-	return f.writeDoc(ctx, w, rq, body, stampKey(rq, base, variant), &gz)
+	return f.writeDoc(ctx, w, rq, body, base, &gz)
 }
 
 // ofStability lists the versions of vs one of a package's two documents lists (R-COMPOSER-005): the dev versions (dev-<branch>,
@@ -128,14 +128,6 @@ func digestOf(vs []string) string {
 		_, _ = h.Write([]byte{0})
 	}
 	return hex.EncodeToString(h.Sum(nil))
-}
-
-// stampKey names a document in the stamp book (Q-COMPOSER-4): its repository and path, the endpoint and the view it is rendered for,
-// the address it names, and the caller's part of the versions.
-func stampKey(rq *formats.Request, base, variant string) string {
-	return strings.Join([]string{
-		strconv.FormatInt(rq.RepoRef().ID, 10), rq.Path.Path, rq.Endpoint.Name, rq.Endpoint.ExposureFingerprint, base, variant,
-	}, "\x00")
 }
 
 // renderDocument renders a package's document of the versions want (R-COMPOSER-005): {"minified": "composer/2.0", "packages":
@@ -228,13 +220,21 @@ func entryOf(v *rows.Version, repo string, abandoned json.RawMessage, lim untrus
 // timeText writes a time as Packagist writes time and published-time: RFC 3339 to the second, in UTC with the offset +00:00.
 func timeText(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05+00:00") }
 
-// writeDoc answers a GET or HEAD of a rendered document (R-COMPOSER-005): the date of its bytes, a weak ETag of them that both encodings
+// writeDoc answers a GET or HEAD of a rendered document whose links stand on base (R-COMPOSER-005): the date of its bytes, one for every
+// replica and one order of dates per path, endpoint and base, whoever asks (Q-COMPOSER-15390), a weak ETag of them that both encodings
 // share, 304 to a conditional request they meet (notModified), and the gzip form, from the rendition cache under gz, to a request that
 // takes it. gz nil serves the identity alone.
-func (f *Format) writeDoc(ctx context.Context, w http.ResponseWriter, rq *formats.Request, body []byte, stamp string, gz *formats.RenditionKey) error {
+func (f *Format) writeDoc(ctx context.Context, w http.ResponseWriter, rq *formats.Request, body []byte, base string, gz *formats.RenditionKey) error {
 	sum := sha256.Sum256(body)
 	etag := `W/"` + hex.EncodeToString(sum[:]) + `"`
-	modified := f.stamps.date(stamp, sum, time.Now())
+	st, err := hostPort(rq.Host)
+	if err != nil {
+		return err
+	}
+	modified, err := st.DocumentDate(ctx, docstamp.Of(rq, base, ""), sum)
+	if err != nil {
+		return err
+	}
 	h := w.Header()
 	h.Set("ETag", etag)
 	h.Set("Last-Modified", modified.Format(http.TimeFormat))
@@ -248,7 +248,6 @@ func (f *Format) writeDoc(ctx context.Context, w http.ResponseWriter, rq *format
 	}
 	out := body
 	if gz != nil && acceptsGzip(rq.Header.Get("Accept-Encoding")) {
-		var err error
 		if out, err = rq.Host.Renditions().Load(ctx, *gz, func(context.Context) ([]byte, error) { return gzipOf(body) }); err != nil {
 			return err
 		}
@@ -260,7 +259,7 @@ func (f *Format) writeDoc(ctx context.Context, w http.ResponseWriter, rq *format
 	if rq.Method == http.MethodHead {
 		return nil
 	}
-	_, err := w.Write(out)
+	_, err = w.Write(out)
 	return err
 }
 

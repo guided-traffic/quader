@@ -402,17 +402,12 @@ func TestR_COMPOSER_023_ComposerCases(t *testing.T) {
 			t.Errorf("vendor/composer/installed.json names %d packages installed from their dist, want both:\n%s", n, tailLines(installed, 40))
 		}
 
-		// Updates that keep the cache: Composer asks for each document with If-Modified-Since. Each packages replica dates the bytes
-		// the second it first renders them (Q-COMPOSER-4, H-4218), so an update that reaches a replica which has not rendered them yet
-		// gets a 200 with a later date; once every replica has, the same bytes answer 304 everywhere. With n replicas at most n answers
-		// of a document are 200s, so n+1 updates after the require get a 304 of each document.
-		replicas, err := strconv.Atoi(strings.TrimSpace(kn(t, "get", "deployment", "quader-packages", "-o", "jsonpath={.spec.replicas}")))
-		if err != nil {
-			t.Fatalf("the replicas of quader-packages: %v", err)
-		}
+		// Updates that keep the cache: Composer asks for each document with If-Modified-Since. The date of a document is one for every
+		// packages replica (Q-COMPOSER-15390). The first update may get a 200: the require stored the stub's archive, whose shasum the
+		// document names since. The second gets a 304 of each, whichever replica answers.
 		docs := []string{virtual + "p2/" + composerPkg + ".json", virtual + "p2/" + composerstub.E2EPackage + ".json"}
 		got304 := map[string]int{}
-		for run := 1; run <= replicas+1 && (got304[docs[0]] == 0 || got304[docs[1]] == 0); run++ {
+		for run := 1; run <= 2 && (got304[docs[0]] == 0 || got304[docs[1]] == 0); run++ {
 			update := composerMust(t, e.token, "cd "+composerWork+"/require/app && "+composerIn("require")+e.auth+"export COMPOSER_AUTH\ncomposer update --no-ansi -vvv 2>&1")
 			for _, doc := range docs {
 				if !strings.Contains(update, "Downloading "+doc+" if modified") {
@@ -426,7 +421,7 @@ func TestR_COMPOSER_023_ComposerCases(t *testing.T) {
 		}
 		for _, doc := range docs {
 			if got304[doc] == 0 {
-				t.Errorf("%d updates with the cache got no 304 of %s from %d replicas", replicas+1, doc, replicas)
+				t.Errorf("two updates with the cache got no 304 of %s", doc)
 			}
 		}
 

@@ -5,8 +5,8 @@
 // directory, signs them with its own key, lists a name and version once from the first member, keeps a claimed name of the local member
 // from the remote, serves a package from the member whose entry won, and an upload through it reaches the deploy target. Which member
 // wins in which file, what a part lets in and the byte-for-byte signing are the unit tests' (internal/formats/apk, merge_test.go). On an
-// endpoint with exposure rules that does not fill, the merge lists what the rules expose and, of the remote, what it stored (R-APK-025). The
-// stub runs in the test process on plain HTTP; packages of about 600 bytes, indexes of under 1 KiB, two RSA keys of 2048 bits imported.
+// endpoint with exposure rules that does not fill, the merge lists what the rules expose and, of the remote, what it stored (R-APK-025). A second
+// replica gives a merge the date the first gave it. The stub runs in the test process on plain HTTP; packages of about 600 bytes, indexes of under 1 KiB, two RSA keys of 2048 bits imported.
 //
 // What these tests do not prove, and who does: that apk installs through a virtual repository, which is the e2e set apk's (APK-10).
 package apkvirtual

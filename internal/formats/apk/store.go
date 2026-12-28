@@ -7,6 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
+	"github.com/guided-traffic/quader/internal/formats/docstamp"
 	"github.com/guided-traffic/quader/internal/formats/indexhold"
 )
 
@@ -49,6 +50,8 @@ type Store interface {
 	DirsLeft(ctx context.Context, tx formats.Tx, repoID int64, dirs []string) error
 	// IndexHold reports whether a directory's indexes are withheld.
 	indexhold.Port
+	// DocumentDate dates a merged or cut index for every replica (Q-APK-45390).
+	docstamp.Port
 	// Keys returns the key files of a repository's signing keys a client fetches, the primary first and the next key during a rotation
 	// (R-APK-011); none when the repository has neither.
 	Keys(ctx context.Context, repoID int64) ([]rows.KeyFile, error)

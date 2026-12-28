@@ -34,5 +34,5 @@ func (f *Format) handleRoot(ctx context.Context, rq *formats.Request, w http.Res
 	if err != nil {
 		return err
 	}
-	return f.writeDoc(ctx, w, rq, body, stampKey(rq, repo, "root"), nil)
+	return f.writeDoc(ctx, w, rq, body, repo, nil)
 }

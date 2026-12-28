@@ -19,6 +19,7 @@ import (
 // twin is the in-memory twin of the data port: the version rows in the order of their uploads, the published events, the abandoned
 // marks with their metadata_changed events, and a remote's stored documents by repository and path.
 type twin struct {
+	formattest.Stamps
 	mu        sync.Mutex
 	versions  []rows.Version
 	published []rows.Published
@@ -62,6 +63,7 @@ func newTwin() *twin { return &twin{now: time.Now} }
 
 // UseClock implements formattest.Clocked.
 func (t *twin) UseClock(now func() time.Time) {
+	t.Stamps.UseClock(now)
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.now = now

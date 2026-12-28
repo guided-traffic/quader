@@ -7,19 +7,19 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
+	"github.com/guided-traffic/quader/internal/formats/docstamp"
 	"github.com/guided-traffic/quader/internal/formats/indexhold"
 	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/observability"
@@ -145,13 +145,12 @@ type decisionKey struct {
 	name   string
 }
 
-// vresult is a directory's merge as it is served: the files of the family, which of them are refused as too large, the winners, when it
-// was made and whether it is partial.
+// vresult is a directory's merge as it is served: the files of the family, which of them are refused as too large, the winners and
+// whether it is partial.
 type vresult struct {
 	files    [][]byte
 	tooLarge []bool
 	winners  map[string]int
-	at       time.Time
 	partial  bool
 	m        *vmerge
 	// held is what a merge made for this request is charged for its files and winners; nil for a kept one, which the cache holds.
@@ -166,8 +165,8 @@ func (r *vresult) release() {
 }
 
 // handleVirtualIndex answers GET and HEAD of an index of a virtual repository (R-APK-018): the merge of its members' files of the
-// directory, signed with its own key, with the ETag of its SHA-256 and the time it was made as Last-Modified, which apk's
-// If-Modified-Since compares (Q-APK-47). A member's detached `.adb.asc` signs the member's file, not the merge: a virtual repository
+// directory, signed with its own key, with the ETag of its SHA-256 and the date of its bytes as Last-Modified, which apk's
+// If-Modified-Since compares (Q-APK-47, serveDated). A member's detached `.adb.asc` signs the member's file, not the merge: a virtual repository
 // serves none (Q-APK-48).
 func (f *Format) handleVirtualIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter, ap apkPath) error {
 	gone := errs.NotFoundBecause("the directory has no index " + rq.Path.Path)
@@ -195,11 +194,7 @@ func (f *Format) handleVirtualIndex(ctx context.Context, rq *formats.Request, w 
 	if res.partial {
 		status = statusPartial
 	}
-	contentType := dirindex.MediaV3
-	if ap.file == IndexV2 {
-		contentType = dirindex.MediaV2
-	}
-	return writeDoc(rq, w, sha256.Sum256(body), res.at, status, body, contentType)
+	return serveDated(ctx, rq, w, res.m.st, res.m.view(), status, ap.file, body)
 }
 
 // serveVirtualPackage answers GET and HEAD of a package file through a virtual repository (R-APK-019): from the member whose entry the
@@ -608,7 +603,7 @@ func (vm *vmerge) render(ctx context.Context) (_ *vresult, err error) {
 	for k, part := range mg.winners {
 		mg.winners[k] = owners[part]
 	}
-	res := &vresult{files: mg.files, tooLarge: mg.tooLarge, winners: mg.winners, at: vm.f.stamps.date(vm.stampKey(), mg.files, time.Now()), m: vm, held: held}
+	res := &vresult{files: mg.files, tooLarge: mg.tooLarge, winners: mg.winners, m: vm, held: held}
 	res.partial = slices.ContainsFunc(vm.ms, func(m *vmember) bool { return m.failure != nil })
 	if res.partial {
 		for _, m := range vm.ms {
@@ -621,55 +616,29 @@ func (vm *vmerge) render(ctx context.Context) (_ *vresult, err error) {
 	return res, nil
 }
 
-// stampKey names the directory's family of the virtual repository on the request's endpoint in the replica's stamps: each endpoint's
-// merge is dated on its own.
-func (vm *vmerge) stampKey() string {
-	return cutStampKey(vm.rq, vm.dir, vm.family)
+// view names the members the merge is made of and what the caller may do at each, part of the name its date is kept under (Q-APK-45390):
+// callers who read different members each keep an order of dates of their own.
+func (vm *vmerge) view() string {
+	var b strings.Builder
+	for _, m := range vm.ms {
+		fmt.Fprintf(&b, "%d/%t/%t ", m.pm.Member.ID, m.pm.MayFill, m.fetches)
+	}
+	return b.String()
 }
 
-// stampBook dates the merges a replica makes (Q-APK-47): a merge is dated when it is made, to the second, and at least a second after the
-// previous merge of the same files when its bytes differ, so that apk's If-Modified-Since, which compares whole seconds, sees every change
-// this replica serves; the same bytes made again keep their date. Another replica dates by its own clock (H-4119).
-type stampBook struct {
-	mu sync.Mutex
-	at map[string]stamp
-}
-
-type stamp struct {
-	sum [32]byte
-	at  time.Time
-}
-
-// maxStamps bounds the book: past it the book starts afresh, and a merge is dated by the clock alone once.
-const maxStamps = 1 << 14
-
-// date is the Last-Modified of the files made now for key.
-func (b *stampBook) date(key string, files [][]byte, now time.Time) time.Time {
-	h := sha256.New()
-	for _, f := range files {
-		sum := sha256.Sum256(f)
-		_, _ = h.Write(sum[:])
-		if f == nil {
-			_, _ = h.Write([]byte{0}) // a file no member has differs from one that lists nothing
-		}
+// serveDated answers an index made at a request, a virtual repository's merge or an endpoint's cut: dated through the data port when it is
+// served, not when it was made, since a kept one may be served again after other bytes were (Q-APK-47, Q-APK-45390).
+func serveDated(ctx context.Context, rq *formats.Request, w http.ResponseWriter, st Store, view, status, file string, body []byte) error {
+	sum := sha256.Sum256(body)
+	when, err := st.DocumentDate(ctx, docstamp.Of(rq, "", view), sum)
+	if err != nil {
+		return err
 	}
-	var sum [32]byte
-	copy(sum[:], h.Sum(nil))
-	now = now.UTC().Truncate(time.Second)
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.at == nil || len(b.at) >= maxStamps {
-		b.at = map[string]stamp{}
+	contentType := dirindex.MediaV3
+	if file == IndexV2 {
+		contentType = dirindex.MediaV2
 	}
-	last, ok := b.at[key]
-	switch {
-	case ok && last.sum == sum:
-		return last.at
-	case ok && !now.After(last.at):
-		now = last.at.Add(time.Second)
-	}
-	b.at[key] = stamp{sum: sum, at: now}
-	return now
+	return writeDoc(rq, w, sum, when, status, body, contentType)
 }
 
 // allFailed is the first failure when every member was left out and none holds a file: the answer of R-REPO-019 step 7.
@@ -803,7 +772,7 @@ func (vm *vmerge) log(ctx context.Context) *slog.Logger {
 	return observability.LoggerFrom(ctx)
 }
 
-// pack is a merge as the rendition cache keeps it: the time it was made, its decisions, its winners and its files, each a length and
+// pack is a merge as the rendition cache keeps it: its decisions, its winners and its files, each a length and
 // its bytes; a file no member has is a length of -1, one refused as too large -2, so that the refusal costs no second merge.
 func (vm *vmerge) pack(res *vresult) []byte {
 	var b bytes.Buffer
@@ -811,7 +780,6 @@ func (vm *vmerge) pack(res *vresult) []byte {
 		b.Write(binary.AppendVarint(nil, int64(len(p))))
 		b.Write(p)
 	}
-	put([]byte(strconv.FormatInt(res.at.Unix(), 10)))
 	var d strings.Builder
 	for _, x := range vm.decisions {
 		d.WriteString(strconv.Itoa(x.member))
@@ -875,19 +843,15 @@ func (vm *vmerge) unpack(ctx context.Context, kept []byte) (*vresult, bool, erro
 		sections = append(sections, kept[:n:n])
 		kept = kept[n:]
 	}
-	if len(sections) != 3+len(vm.family) {
+	if len(sections) != 2+len(vm.family) {
 		return nil, false, nil
 	}
-	unix, err := strconv.ParseInt(string(sections[0]), 10, 64)
-	if err != nil {
-		return nil, false, nil
-	}
-	ok, err := vm.valid(ctx, string(sections[1]))
+	ok, err := vm.valid(ctx, string(sections[0]))
 	if err != nil || !ok {
 		return nil, false, err
 	}
-	res := &vresult{at: time.Unix(unix, 0).UTC(), winners: map[string]int{}, m: vm}
-	for line := range strings.Lines(string(sections[2])) {
+	res := &vresult{winners: map[string]int{}, m: vm}
+	for line := range strings.Lines(string(sections[1])) {
 		i, k, found := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
 		at, err := strconv.Atoi(i)
 		if !found || err != nil || at < 0 || at >= len(vm.ms) {
@@ -895,7 +859,7 @@ func (vm *vmerge) unpack(ctx context.Context, kept []byte) (*vresult, bool, erro
 		}
 		res.winners[k] = at
 	}
-	res.files, res.tooLarge = sections[3:], tooLarge[3:]
+	res.files, res.tooLarge = sections[2:], tooLarge[2:]
 	return res, true, nil
 }
 

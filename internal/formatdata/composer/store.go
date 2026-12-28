@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/docstamp"
 	"github.com/guided-traffic/quader/internal/formats/composer/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -44,14 +45,17 @@ type Options struct {
 }
 
 // Store implements the data port of the format.
-type Store struct{ o Options }
+type Store struct {
+	o Options
+	docstamp.Stamps
+}
 
 // New creates the store.
 func New(o Options) (*Store, error) {
 	if o.DB == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "composer: the data port needs a database")
 	}
-	return &Store{o: o}, nil
+	return &Store{o: o, Stamps: docstamp.Stamps{DB: o.DB}}, nil
 }
 
 var errForeignTx = errors.New("composer: the transaction is not one of internal/meta/postgres")

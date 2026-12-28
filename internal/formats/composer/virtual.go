@@ -339,7 +339,7 @@ func firstPerVersion(all []ventry) []ventry {
 // the entries the caller may not read in the member each comes from (R-AUTHZ-009) and the versions the endpoint hides, each dist on the
 // virtual's address, minified, with the filter entries of the members whose entries it serves (R-COMPOSER-022). A package no member holds,
 // and one of which the caller reads nothing, is 404. The rendering is kept in the rendition cache by the merged bytes and the part the
-// caller reads; its date is the stamp book's, per document and part (Q-COMPOSER-4).
+// caller reads; its date is the document's (writeDoc).
 func (f *Format) handleVirtualMetadata(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name, dev := rq.Params.Get(paramName), rq.Params.Get(paramDev) == "1"
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
@@ -390,7 +390,7 @@ func (f *Format) handleVirtualMetadata(ctx context.Context, rq *formats.Request,
 	}
 	gz := key
 	gz.Encoding = encodingGzip
-	return f.writeDoc(ctx, w, rq, body, stampKey(rq, base, variant), &gz)
+	return f.writeDoc(ctx, w, rq, body, base, &gz)
 }
 
 // virtualDocument is the engine's merge of a package's document p, decoded, with its Cache-Status and its bytes. The decoded entries are

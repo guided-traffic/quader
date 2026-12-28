@@ -40,8 +40,6 @@ const mediaZip = "application/zip"
 type Format struct {
 	formats.Base
 	routes []formats.Route
-	// stamps dates the documents this replica renders (Q-COMPOSER-4).
-	stamps stampBook
 	// ports maps each bound data port to the metrics of its replica (Bind).
 	ports sync.Map
 }

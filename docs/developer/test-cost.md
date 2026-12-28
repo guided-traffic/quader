@@ -2855,8 +2855,8 @@ the cluster and the nightly's `format-composer`. Measured on the development mac
 
 With 25 formats the cost stays a constant of the format's own: one leg started by its own files alone, one image that no other leg loads,
 and one job in the nightly's lane that ended first. Every case runs in a `COMPOSER_HOME` and a cache of its own, so no case reads another's
-documents. The updates of case 1 depend on the number of packages replicas: each that has not rendered a document yet answers it once with
-`200` (H-4218), so the case runs at most one update per replica more, about half a second each. Not measured: the leg on an amd64 runner.
+documents. The updates of case 1 do not depend on the number of packages replicas, which share a document's date (section 450). Not
+measured: the leg on an amd64 runner.
 
 ## 60. What the RubyGems format's e2e leg adds (GEMS-11, 2026-12-19)
 
@@ -2876,8 +2876,8 @@ and the nightly's `format-rubygems`. Measured on the development machine (the cl
 
 With 25 formats the cost stays a constant of the format's own: one leg started by its own files alone, one image that no other leg loads,
 and one job in the nightly's lane that ended first. Every case runs in a `HOME` and a `GEM_HOME` of its own, so no case reads another's
-caches. The virtual's built index is written without the yanked gem's name by the reindex call after the yank (H-5156); the compact index answers showed no effect of the replicas (H-4218 is Composer's
-rendered documents). Not measured: the leg on an amd64 runner, its minutes in CI.
+caches. The virtual's built index is written without the yanked gem's name by the reindex call after the yank (H-5156); the compact index answers showed no effect of the replicas.
+Not measured: the leg on an amd64 runner, its minutes in CI.
 
 ## 61. What a Hugging Face dataset's names and routes add (HFDS-1, 2026-12-19)
 
@@ -8677,3 +8677,19 @@ work running beside it [V].
 | Renders, on the development machine only | the state `public` of `projects-details` | about 1 s a reader | the seed's projects | none |
 
 No client and no end-to-end case. With 25 formats nothing grows: properties, projects and owners are the same for every format.
+
+## 450. What one date for every replica adds (GAP-52, 2026-12-28)
+
+The date of apk's merged and cut indexes and of Composer's documents comes from one table by the database's clock
+([alpine.md](../spec/formats/alpine.md) Q-APK-45390, [composer.md](../spec/formats/composer.md) Q-COMPOSER-15390). Measured on the
+development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/apk` | `TestR_APK_018_TwoReplicasDateAMergeAlike`: two hosts over one store in memory; one test of the replaced rule is gone | 0.1 s | two packages of about 600 bytes | none measurable |
+| Unit, `internal/formats/composer` | `TestR_COMPOSER_005_TwoReplicasDateADocumentAlike`, as above; the old test of the dates lost what it says | under 0.01 s | rows of a few bytes | none measurable |
+| Integration, `apkvirtual` | a case of the test that stood, with a second replica | 0.4 s | none of its own | `integration`: about 0.4 s |
+| Integration, `composerlocal` | statements in a case that stood: the table's date in the answer, the second after it, the rows past their age | about 0.1 s | two rows of 64 bytes | none measurable |
+| Integration, `postgres` | `TestR_APK_018_TheReplicaThatDatesTheSameBytesSecondTakesTheFirstOnesDate` | 0.1 s | one cloned database, one row | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: a format that dates documents this way embeds the port.

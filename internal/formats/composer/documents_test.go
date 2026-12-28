@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/composer/minify"
 	"github.com/guided-traffic/quader/internal/formats/composer/rows"
 	"github.com/guided-traffic/quader/internal/formats/composer/semver"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -161,31 +162,10 @@ func TestR_COMPOSER_005_TheTwoDocumentsSplitByStability(t *testing.T) {
 	}
 }
 
-// TestR_COMPOSER_005_ADocumentIsDatedByItsBytes: a document's date is the second its bytes were made; the same bytes keep their date, a
-// change within the second is dated a second after the date before (Q-COMPOSER-4); If-Modified-Since at or after the date is 304, and
-// If-None-Match, which a Bastion sends, decides alone where it is present.
-func TestR_COMPOSER_005_ADocumentIsDatedByItsBytes(t *testing.T) {
-	var b stampBook
-	t0 := time.Date(2026, 12, 18, 9, 30, 0, 400_000_000, time.UTC)
-	a, c := sha256.Sum256([]byte("a")), sha256.Sum256([]byte("c"))
-	first := b.date("k", a, t0)
-	if !first.Equal(t0.Truncate(time.Second)) {
-		t.Fatalf("first date %v", first)
-	}
-	if got := b.date("k", a, t0.Add(5*time.Second)); !got.Equal(first) {
-		t.Errorf("the same bytes are dated %v, want %v", got, first)
-	}
-	changed := b.date("k", c, t0.Add(100*time.Millisecond))
-	if !changed.Equal(first.Add(time.Second)) {
-		t.Errorf("a change within the second is dated %v, want %v", changed, first.Add(time.Second))
-	}
-	if got := b.date("k", a, t0.Add(200*time.Millisecond)); !got.Equal(changed.Add(time.Second)) {
-		t.Errorf("a change back within the second is dated %v, want %v", got, changed.Add(time.Second))
-	}
-	if got := b.date("other", c, t0); !got.Equal(first) {
-		t.Errorf("another document is dated %v, want %v", got, first)
-	}
-
+// TestR_COMPOSER_005_AConditionalRequestIsDecidedByDateOrETag: If-Modified-Since at or after a document's date is 304, and If-None-Match,
+// which a Bastion sends, decides alone where it is present.
+func TestR_COMPOSER_005_AConditionalRequestIsDecidedByDateOrETag(t *testing.T) {
+	first := time.Date(2026, 12, 18, 9, 30, 0, 0, time.UTC)
 	etag := `W/"abc"`
 	req := func(h map[string]string) *http.Request {
 		r := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -212,6 +192,43 @@ func TestR_COMPOSER_005_ADocumentIsDatedByItsBytes(t *testing.T) {
 			t.Errorf("%v: notModified = %v", c.h, got)
 		}
 	}
+}
+
+// TestR_COMPOSER_005_TwoReplicasDateADocumentAlike: two replicas over one database give a document one Last-Modified by the database's
+// clock, whichever rendered it first: the same bytes keep the date hours later and on the other replica, which answers 304 to a client
+// that holds them; a change is dated by the same clock, and the return to the bytes before, within that second and on the replica that
+// still keeps them, one second later, so a client that holds the change is told of it (Q-COMPOSER-15390). Unit; documents of 2 KiB.
+func TestR_COMPOSER_005_TwoReplicasDateADocumentAlike(t *testing.T) {
+	p := documentPath(kitPackage, false)
+	up := &formattest.MemRemote{Docs: map[string][]byte{UpstreamDiscoveryPath: kitRoot, p: stubDocument()}}
+	clock := time.Date(2026, 12, 1, 12, 0, 0, 200e6, time.UTC)
+	o := hostOptions()
+	o.Class, o.RemoteURL, o.Remote, o.Now = formats.Remote, kitUpstream, up, func() time.Time { return clock }
+	a, b := formattest.NewHost(New(), o), formattest.NewHost(New(), o)
+	expect := func(when string, h *formattest.Host, since, want time.Time, code int) {
+		t.Helper()
+		r, err := send(h, http.MethodGet, p, nil, func(rq *http.Request) {
+			if !since.IsZero() {
+				rq.Header.Set("If-Modified-Since", since.Format(http.TimeFormat))
+			}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := r.Header().Get("Last-Modified"); r.Code != code || got != want.Format(http.TimeFormat) {
+			t.Errorf("%s: %d dated %q, want %d dated %q", when, r.Code, got, code, want.Format(http.TimeFormat))
+		}
+	}
+	first := clock.Truncate(time.Second)
+	expect("the first rendering", a, time.Time{}, first, http.StatusOK)
+	clock = clock.Add(3 * time.Hour)
+	expect("the same bytes on the other replica", b, first, first, http.StatusNotModified)
+	up.Docs[p] = bytes.Replace(stubDocument(), []byte(`"The kit."`), []byte(`"The kit, changed."`), 1)
+	second := clock.Truncate(time.Second)
+	expect("a change", b, first, second, http.StatusOK)
+	expect("the change on the other replica", a, second, second, http.StatusNotModified)
+	up.Docs[p] = stubDocument()
+	expect("the bytes before the change", a, second, second.Add(time.Second), http.StatusOK)
 }
 
 // TestR_COMPOSER_005_GzipWhereTheRequestTakesIt: Composer's Accept-Encoding takes gzip; a quality of zero refuses it, and a wildcard is not

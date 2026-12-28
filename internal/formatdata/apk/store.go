@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/docstamp"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -60,6 +61,7 @@ type Options struct {
 type Store struct {
 	o Options
 	indexjob.Holds
+	docstamp.Stamps
 }
 
 // New creates the store.
@@ -67,7 +69,7 @@ func New(o Options) (*Store, error) {
 	if o.DB == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "apk: the data port needs a database")
 	}
-	return &Store{o: o, Holds: indexjob.Holds{DB: o.DB}}, nil
+	return &Store{o: o, Holds: indexjob.Holds{DB: o.DB}, Stamps: docstamp.Stamps{DB: o.DB}}, nil
 }
 
 var errForeignTx = errors.New("apk: the transaction is not one of internal/meta/postgres")

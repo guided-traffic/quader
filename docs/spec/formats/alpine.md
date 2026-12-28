@@ -832,8 +832,9 @@ asks the upstream (R-REPO-032), each held to the keys of
 - **When it is made**: on a request, and kept in the replica's rendition cache under a key of everything it was made of: the members in
   their order with their settings' versions and fill rights, the SHA-256 of their files, their delivery rules, what a restricted member
   stored, the virtual's settings and key files, the endpoint and its exposure fingerprint (Q-APK-45, Q-APK-74). A kept merge is served while the claims, pin rules and patterns answer for each
-  of its names as they did, and made again otherwise. Its `ETag` is the SHA-256 of its bytes; its `Last-Modified` the second it was made,
-  at least a second after the previous merge of the same files when the bytes differ (Q-APK-47, H-4119); a client that holds it gets `304`.
+  of its names as they did, and made again otherwise. Its `ETag` is the SHA-256 of its bytes; its `Last-Modified` the second
+  the database dated these bytes, one date for every replica, at least a second after the bytes served before them when they differ
+  (Q-APK-47, Q-APK-45390); a client that holds it gets `304`.
 - **Its memory**: the members' entries (Q-APK-83), the copies a merge makes of them and the files it writes are charged to the replica's
   memory guard before they are made ([Q-APK-45341](#q-apk-45341--the-copies-of-a-merge-are-charged-by-their-sizes-before-they-are-made)).
   Without room the answer is `503 server_busy`, and no merge is kept.
@@ -845,10 +846,13 @@ Acceptance criteria:
   start most; a local and a remote of the stub, two imported RSA keys of 2,048 bits): both indexes of `v3.25/main/x86_64` list the local's
   and the remote's packages, verify with the virtual's key and not with a member's; the same name and version in both members is listed
   once, with the first member's identity; a remote directory the local lacks is served signed again, its index member byte for byte; a
-  client holding the merge gets `304`.
+  client holding the merge gets `304`; a second replica gives the same merge the date the table holds, and `304` to a client with that date.
+  `postgres`: two replicas that date the same new bytes one after the other end with the first one's date.
 - Unit (`internal/formats/apk`, milliseconds): [merge_test.go](../../../internal/formats/apk/merge_test.go): the winner across both files,
   a claim keeping a member's entries out, a file signed again byte for byte, an entry of another `pkgname-spec` and one with a line apk does
-  not read left out, a `Packages.adb` past its format's bound, the dating;
+  not read left out, a `Packages.adb` past its format's bound;
+  `TestR_APK_018_TwoReplicasDateAMergeAlike`: one date on two replicas over one store, a second later for other bytes, a later one for bytes
+  that come back;
   `TestR_APK_018_ATooLargeMergedPackagesAdbIsRefusedByName`: the answer, also from the kept merge;
   `TestR_APK_018_AnIndexIsSignedAgainByteForByte` in `apkindex` and `adb`;
   `TestR_APK_018_ACallerWhoMayNotFillARemoteMemberGetsWhatItStored` (0.12 s, two packages of about 600 bytes): for a caller who may not
@@ -1942,11 +1946,12 @@ a delivery rule or a key changes, and only the first of these has a time of its 
 
 | Option | For | Against |
 |---|---|---|
-| (a) The second the replica made it, at least a second after the previous merge of the same files on the replica when the bytes differ; the same bytes keep their date (chosen) | Every change this replica serves is newer for a client; a merge made again with the same bytes is not | Another replica dates by its own clock (H-4119) |
+| (a) The second the replica made it, at least a second after the previous merge of the same files on the replica when the bytes differ; the same bytes keep their date (chosen) | Every change this replica serves is newer for a client; a merge made again with the same bytes is not | Another replica dates by its own clock (ended by Q-APK-45390) |
 | (b) The newest `Last-Modified` of the members' files | One date for every replica | A claim, a rule or a key that changes the merge leaves the date, and apk keeps its old index |
 | (c) No `Last-Modified` | Never a wrong `304` | apk downloads the whole index on every update |
 
-**Choice:** (a). **Applied in the spec:** R-APK-018.
+**Choice:** (a), amended by [Q-APK-45390](#q-apk-45390--one-table-dates-the-merged-and-the-cut-indexes-for-every-replica): the date is the
+database's, not the replica's. **Applied in the spec:** R-APK-018.
 
 ### Q-APK-48 · A virtual repository serves no `.adb.asc`
 
@@ -2193,14 +2198,14 @@ verifies. A virtual already merges and signs at the request through the data por
 | (c) A build per endpoint and directory on the job frame | The cost is paid once per change | Pairs per endpoint and directory, stored and retained; a rule change starts builds of every directory |
 | (d) The whole directory on every endpoint | Nothing to build | An endpoint lists packages it hides: R-EP-018 refused |
 
-**Choice:** (a). The cut is dated as a virtual's merge (Q-APK-47), on a book per endpoint and fingerprint, so a cut of new bytes is newer
+**Choice:** (a). The cut is dated as a virtual's merge (Q-APK-47), per endpoint, so a cut of new bytes is newer
 for a client than the last. A local's cut goes through the cache's `Load`, so concurrent first requests of one key on a replica wait for
 one cut and one signature. A virtual's merge keeps `Get` and `Put`: a kept merge is served only after its claim decisions are asked again,
 and a merge a member was left out of is never kept, which a shared render would hand to every waiting request. A rule that exposes every entry serves the published files byte for byte, since a file every entry of which is
 kept is the same file (R-APK-018's rule of one whole file). Measured once on Alpine v3.25 `main` x86_64 (6,101 entries, 539 KB v2 and 694 KB
 v3, a 4,096-bit key, Apple M1 Ultra): both files kept whole 163 ms and about 31 MiB of heap above the start; half the names 190 ms and
 37 MiB; one package 78 ms and 20 MiB; the v2 file alone takes about a third of the time. **Applied in the spec:** R-APK-011, R-APK-018,
-R-APK-025, H-4119, H-4192; [endpoints.md](../endpoints.md) R-EP-018.
+R-APK-025, H-4192; [endpoints.md](../endpoints.md) R-EP-018.
 
 ### Q-APK-75 · A remote is exposed whole or not at all
 
@@ -2874,6 +2879,32 @@ is charged the same way. The job that builds a local directory's indexes runs ou
 
 **Applied in the spec:** R-APK-018.
 
+### Q-APK-45390 · One table dates the merged and the cut indexes for every replica
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-52) — selected from the options below; it stands until the owner
+objects. **Built:** `serveDated` of [virtual.go](../../../internal/formats/apk/virtual.go), `docstamp.Of`
+([docstamp.go](../../../internal/formats/docstamp/docstamp.go)), the table `document_stamps` (migration 00397). Amends Q-APK-47; closes the gap
+that each replica dated by its own clock.
+
+Context: each replica kept the dates of the merges it made. A client that moved between replicas got a full answer of bytes it held, or `304`
+for a change another replica had dated later. A merge a replica kept also kept its first date: after an answer without a member that failed,
+the full index came back with the date it had before, and the client kept the shorter one. A client may ask with a date of its own and not
+with the `Last-Modified` it was given, so a date must never be older than the moment its bytes replaced others.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A row per document in the database: the SHA-256 of the bytes last served and their date, by the database's clock; other bytes are dated anew, at least a second later (chosen)** | One order of dates for every replica; bytes that come back are newer than what was served in between | One read by key at each answer of an index, one write at a change |
+| (b) A row per document and content, each content with one date for good | No write when bytes come back | Bytes that come back carry their old date, and the client keeps the others |
+| (c) `304` only where the client's date is the document's | A date per content would do | A client that asks with a date of its own would never get `304` |
+
+**Choice:** (a). The date is asked at the answer, not when the merge is made, so a kept merge has none of its own and a package request asks
+for none. A document is a file of a directory on an endpoint and, for a virtual repository, the members the caller reads with the rights to fill
+them: callers of different views would otherwise take turns in dating one row and never get `304`
+([H-5185](#h-5185--a-caller-whose-view-of-a-virtual-directory-changes-may-keep-the-index-of-the-earlier-view)). The endpoint's rules are no
+part of it, so a rule that is taken back dates the cut anew. A row goes 30 days after its date; the same bytes are then dated anew, which
+costs a client one full answer. The table is `transient`: after a restore every document is dated anew. **Applied in the spec:** R-APK-018,
+R-APK-025, H-5185; [composer.md](composer.md) Q-COMPOSER-15390.
+
 ## What this does not cover
 
 ### H-5091 · The names in a v2 package's data member are not checked
@@ -2961,10 +2992,12 @@ member. Live with APK-5. The check reads what the remote stored; a name the upst
 the remote is not found, the publish passes, and the virtual repository's clients get the local package where they may have meant the
 upstream's. What makes it real: a local name equal to an upstream name in a directory nobody read through the remote yet.
 
-### H-4119 · Another replica dates a merged index by its own clock
+### H-5185 · A caller whose view of a virtual directory changes may keep the index of the earlier view
 
-Component: the dating of a merge (R-APK-018, Q-APK-47) and of an endpoint's cut (R-APK-025, Q-APK-74). Subject: an installation of several
-replicas behind one address. Live with APK-5, for the cuts since APK-EP.
-Each replica dates the merges it makes; a client whose last answer came from a replica whose merge is dated at or after the date another
-replica gives a changed merge gets `304` from that replica and keeps its old index until the next change. What makes it real: a change
-within the same second on two replicas, or clocks that differ by more than the time between two changes.
+Component: the dates of a virtual repository's merged indexes (R-APK-018, Q-APK-45390). Subject: a client whose caller gains or loses a
+member of the virtual repository or the right to fill one, or whose repository takes a member back it had before. Live with APK-5. Each
+view of the members has a date of its own, so the index of the new view can be older than the client's copy: a conditional request gets
+`304` and the client keeps the earlier view until the new one changes. A request without a date ends it. Nothing is served that the caller
+may not read: a package file is decided at each request. What makes it real: a client that asks with the date of its kept index right after
+the change of a grant. What would end it: one date for all views of a directory, which costs a full index at each request that follows one
+of another view.

@@ -6,6 +6,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/composer/rows"
+	"github.com/guided-traffic/quader/internal/formats/docstamp"
 )
 
 // Store is the format's data port (Q-ARCH-193): the tables composer_versions and composer_abandoned and a remote's stored documents,
@@ -13,6 +14,8 @@ import (
 // through it in the items' transaction; the upload, the documents and the package view read through it. Where a method takes a
 // transaction, a nil one reads in a transaction of its own.
 type Store interface {
+	// DocumentDate dates a rendered document for every replica (Q-COMPOSER-15390).
+	docstamp.Port
 	// Version reads the row of a version by the package's name and the normalized version, in any state; found is false for a version
 	// the repository never took.
 	Version(ctx context.Context, tx formats.Tx, repoID int64, name, normalized string) (v rows.Version, found bool, err error)

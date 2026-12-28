@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/formats/apk/adb"
@@ -84,7 +85,8 @@ func (e *env) stubKey() *rsa.PublicKey {
 // entry won, to a caller whose grants name packages from a member they may read it in, without a request for an index; the remote's directory
 // the local lacks is its index signed again, its index member byte for byte; on an endpoint whose rule exposes libfoo, tool and tool-doc and that fills no cache, the merge lists libfoo 1.0-r0 and the remote's stored tool 2.0-r0, not
 // tool-doc 2.0-r0, which its index lists but it never stored, signed with the virtual repository's key (R-APK-025); the virtual
-// repository's index state and reindex answer 422 not_applicable (Q-REPO-682). One installation,
+// repository's index state and reindex answer 422 not_applicable (Q-REPO-682); a second replica serves the merge with the first's bytes
+// and date (Q-APK-45390). One installation,
 // the stub's four packages and three of about 600 bytes built here, two keys of 2048 bits.
 func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t *testing.T) {
 	e := newEnv(t)
@@ -239,6 +241,29 @@ func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t 
 		if a.Status != http.StatusOK || !bytes.Equal(a.Body, e.stub.File(community+"/tool-2.0-r0.apk")) ||
 			a.Header.Get("Quader-Resolved-From") != project+"/"+remote {
 			t.Errorf("tool-2.0-r0 = %d from %q, want the remote's", a.Status, a.Header.Get("Quader-Resolved-From"))
+		}
+	})
+
+	t.Run("R-APK-018 another replica dates the merge alike", func(t *testing.T) {
+		e := e.at(t)
+		index := "/api/apk/" + project + "/" + virtual + "/" + apkstub.CommunityDir + "/APKINDEX.tar.gz"
+		here := e.st.Do(e.r, http.MethodGet, index, e.carol, nil)
+		dated, err := http.ParseTime(here.Header.Get("Last-Modified"))
+		if err != nil || here.Status != http.StatusOK {
+			t.Fatalf("the merge = %d dated %q", here.Status, here.Header.Get("Last-Modified"))
+		}
+		// An hour ago in the table: neither replica's clock gives that date.
+		e.st.Exec(`UPDATE document_stamps SET dated_at = dated_at - interval '1 hour'`)
+		want := dated.Add(-time.Hour).Format(http.TimeFormat)
+		other := e.st.Start(t, testenv.ReplicaOptions{Name: "web-2", Role: "web", Endpoints: customersEndpoint})
+		for name, r := range map[string]*testenv.Replica{"the other replica": other, "the first replica": e.r} {
+			a := e.st.Do(r, http.MethodGet, index, e.carol, nil)
+			if got := a.Header.Get("Last-Modified"); a.Status != http.StatusOK || got != want || !bytes.Equal(a.Body, here.Body) {
+				t.Errorf("%s: %d dated %q, the same bytes %t, want them dated %q", name, a.Status, got, bytes.Equal(a.Body, here.Body), want)
+			}
+			if a := e.st.Do(r, http.MethodGet, index, e.carol, nil, "If-Modified-Since", want); a.Status != http.StatusNotModified {
+				t.Errorf("%s answers %d to a client that holds the merge, want 304", name, a.Status)
+			}
 		}
 	})
 

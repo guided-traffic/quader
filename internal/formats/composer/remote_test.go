@@ -826,7 +826,7 @@ func TestR_COMPOSER_013_ARemotesVersionIsPromotedIntoALocal(t *testing.T) {
 }
 
 // TestR_COMPOSER_005_ARemotesChangedDocumentIsDatedAfterTheOneBefore: a remote's document whose upstream changed is dated after the
-// date its bytes before were given, also within the same second (Q-COMPOSER-4): the stamp book names the document, not the upstream's
+// date its bytes before were given, also within the same second (Q-COMPOSER-4): the date's key names the document, not the upstream's
 // digest, so Composer's If-Modified-Since never answers 304 to a change. Unit, about 5 ms; two documents of 2 KiB.
 func TestR_COMPOSER_005_ARemotesChangedDocumentIsDatedAfterTheOneBefore(t *testing.T) {
 	p := documentPath(kitPackage, false)

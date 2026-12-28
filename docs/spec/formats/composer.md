@@ -252,9 +252,9 @@ unit `TestR_COMPOSER_005_TheVersionsOfAListAreBoundedTogether`, `TestR_COMPOSER_
   renders, compresses and caches a document once per revision of its inputs (the rendition cache, `RenditionCache` of
   [host.go](../../../internal/formats/host.go) [V]); the platform's compression of JSON answers covers `/api/v1/` only
   ([answer_marks.go](../../../internal/api/v1/answer_marks.go) [V]).
-- **`Last-Modified`** (Q-COMPOSER-4): the second the replica rendered the document's bytes, at least one second after the date it gave the
-  previous different bytes of the same path; the same bytes keep their date. A request whose `If-Modified-Since` is at or after that date
-  answers `304`. Composer revalidates by date alone [V-doc].
+- **`Last-Modified`** (Q-COMPOSER-4, Q-COMPOSER-15390): the second the database dated the document's bytes, one date for every replica, at
+  least one second after the date of the different bytes served before them at the same path; the same bytes keep their date. A request whose
+  `If-Modified-Since` is at or after that date answers `304`. Composer revalidates by date alone [V-doc].
 - **A version's entry** is Composer's package array: for a local the keys of R-COMPOSER-015's local rule (Q-COMPOSER-15), for a remote the
   upstream's entry changed as R-COMPOSER-015 says; in every class `name`, `version`, `version_normalized`, `dist` (R-COMPOSER-006),
   `time` and `published-time` (RFC 3339; a local's the second its upload was stored, a remote's the upstream's), and `abandoned` while the
@@ -276,11 +276,13 @@ unit `TestR_COMPOSER_005_TheVersionsOfAListAreBoundedTogether`, `TestR_COMPOSER_
 Acceptance criteria:
 
 - Unit (`composer`): the renderer over rows: the two documents split by stability, the order, minified output that composer/metadata-minifier's
-  expand of a fixture turns back into the entries (vectors from its tests), the date rule (a change within the second is dated a second
-  later, the same bytes keep their date), `304` at and after the date; a small minified document whose versions together pass the bound of
+  expand of a fixture turns back into the entries (vectors from its tests), the date rule on two replicas over one store
+  (`TestR_COMPOSER_005_TwoReplicasDateADocumentAlike`: a change within the second is dated a second later, the same bytes keep their date),
+  `304` at and after the date; a small minified document whose versions together pass the bound of
   members or of text refused at the entry that passes it.
 - Integration (`composerlocal`): an unknown name `404` for both documents; a held name with only tagged versions answers `~dev` with an
-  empty list; `Accept-Encoding: gzip` answers gzip; `If-Modified-Since` of the answer's date `304`, after an upload `200` with a later date.
+  empty list; `Accept-Encoding: gzip` answers gzip; `If-Modified-Since` of the answer's date `304`, after an upload `200` with a later date;
+  a date moved in the table is the answer's, the change after it a second later, and a new date deletes those older than 30 days.
 
 ### R-COMPOSER-006 · The `dist` entry and Quader's archive addresses
 Priority: **P2** · Covers: PKG-COMPOSER-006, PKG-COMPOSER-007
@@ -1188,7 +1190,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
   add` and `composer repo disable packagist.org`, the token in `COMPOSER_AUTH` as Bearer, and the install snippet's `composer require` of
   the uploaded package, which requires the stub's; `composer.lock` names the virtual's `dist` URLs and the stored archives' SHA-1 for both,
   no `source`, and both are installed from their `dist`; `composer update` with the cache sends `If-Modified-Since` for every document and
-  gets `304` once every packages replica has dated the bytes (H-4218), at most one update per replica later; `composer install` from the lock
+  gets `304` from every packages replica (Q-COMPOSER-15390); `composer install` from the lock
   with an empty cache; (2) the same require with a revoked token in `COMPOSER_AUTH`: Composer stops on Quader's `401` without a prompt
   ("required authentication (HTTP 401)", "You must be using the interactive console to authenticate"; it prints no body of the answer).
   R-STOR-071's case: `composer require` of a fresh archive of a local repository through a `307` to a link of the object store, and after
@@ -1312,11 +1314,12 @@ reads dates the same way and its merged indexes take this rule ([alpine.md](alpi
 
 | Option | For | Against |
 |---|---|---|
-| (a) The second the replica rendered the bytes, at least a second after the date it gave the previous different bytes of the path; the same bytes keep their date (chosen) | Every change a replica serves is newer for a client; nothing to store; one rule for the three classes | Another replica dates by its own clock (H-4218) |
+| (a) The second the replica rendered the bytes, at least a second after the date it gave the previous different bytes of the path; the same bytes keep their date (chosen) | Every change a replica serves is newer for a client; nothing to store; one rule for the three classes | Another replica dates by its own clock (ended by Q-COMPOSER-15390) |
 | (b) The newest time among the inputs (the package's revision, the stored upstream document) | One date for every replica | A claim, a rule or an exposure that changes a document leaves its date, and Composer keeps the old document |
 | (c) No `Last-Modified` | Never a wrong `304` | Every run downloads every document of a tree again |
 
-**Choice:** (a). **Applied in the spec:** R-COMPOSER-005.
+**Choice:** (a), amended by [Q-COMPOSER-15390](#q-composer-15390--one-table-dates-the-documents-for-every-replica): the date is the
+database's, not the replica's. **Applied in the spec:** R-COMPOSER-005.
 
 ### Q-COMPOSER-5 · The root document names the metadata, the advisories and the filter lists only
 
@@ -2169,6 +2172,24 @@ entry may add the name or the version its archive leaves out.
 
 **Choice:** (a). **Applied in the spec:** R-COMPOSER-013, R-COMPOSER-016; [storage.md](../storage.md) Q-STOR-741, Q-STOR-2210, Q-STOR-8750.
 
+### Q-COMPOSER-15390 · One table dates the documents for every replica
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-52) — selected from the options below; it stands until the owner
+objects. **Built:** `writeDoc` of [documents.go](../../../internal/formats/composer/documents.go), `docstamp.Of`
+([docstamp.go](../../../internal/formats/docstamp/docstamp.go)), the table `document_stamps` (migration 00397). Amends Q-COMPOSER-4; closes the
+gap that two replicas dated documents by their own clocks.
+
+Context: each replica kept the dates of what it rendered, so `composer update` got a full answer of unchanged bytes from each replica it
+reached first, and a replica whose clock was behind could answer `304` to a change. What dates are kept, and why one per document and not one
+per content, is [alpine.md](alpine.md) Q-APK-45390. Open here: whether callers who read different parts of a package share its date.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One date per path, endpoint and address, whoever asks (chosen)** | A client is told of every change between two of its answers, also of its caller's access: a version that comes into reach shows at the next `composer update` | Callers who read different parts of one package by turns get full answers, a few kilobytes each, and each turn writes the row |
+| (b) One per caller's part as well, as each replica kept them for a local and a virtual repository | `304` for each of them | The new part can be older than the client's copy, which then stays until the package changes or the cache is cleared |
+
+**Choice:** (a), as a remote's documents had it. Callers seldom read different parts of one package. The endpoint's rules are no part of the key either. **Applied in the spec:** R-COMPOSER-005, R-COMPOSER-023.
+
 ## What this does not cover
 
 A version copied out of a remote states what its upstream's entry says, which nothing compared with the archive:
@@ -2203,16 +2224,6 @@ does for a repository without advisories; the screens say that the data is off o
 
 Component: the remote (R-COMPOSER-016). Subject: dev versions (`dev-main`), whose archive changes with every commit. **Live** where clients
 install dev branches through a remote: each commit installed is one stored archive under the one version until a cleanup rule removes it.
-
-### H-4218 · Two replicas date documents by their own clocks
-
-Component: the documents' `Last-Modified` (R-COMPOSER-005, Q-COMPOSER-4). Subject: an installation of several replicas behind one address.
-**Live** there: a replica whose clock is behind another's by more than the time between two changes can date a newer document earlier than
-the client's copy and answer `304`, until the next change of the document; a clock ahead costs a full answer only. As apk's merged
-indexes (H-4119). Each replica's book is its own, so a replica that renders bytes for the first time dates them then: a client that moves
-between replicas gets a full answer of unchanged bytes from each replica that had not rendered them yet, at most one per replica, and
-`304` after that (COMPOSER-10's set: the first `composer update` after the require got `200` for one of two documents, the second `304`
-for both, with three replicas [V-run, 2026-12-19]).
 
 ### H-4219 · A version an upstream's filter list marks is served to a client that does not block it
 

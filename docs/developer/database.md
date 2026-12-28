@@ -2411,3 +2411,22 @@ claims can cover one name. An automatic claim is one exact name, so it reads two
 [routing.go](../../internal/repository/routing.go) does; the planner writes it into the statement. Write the two arms as one `UNION ALL`,
 `LATERAL` to the repository: as a plain join the planner may read an index as a whole. A new statement of this kind joins
 `TestR_REPO_023_AStatementThatAsksForOneNameReadsNoOtherAutomaticClaim`. Expand phase only, nothing is filled.
+
+## One date per document for every replica (00397)
+
+[00397_document_stamps](../../internal/meta/postgres/migrations/00397_document_stamps.sql) adds `document_stamps`: the `Last-Modified` of a
+document a replica makes at the request, apk's merged and cut indexes and Composer's documents
+([Q-APK-45390](../spec/formats/alpine.md#q-apk-45390--one-table-dates-the-merged-and-the-cut-indexes-for-every-replica),
+[Q-COMPOSER-15390](../spec/formats/composer.md#q-composer-15390--one-table-dates-the-documents-for-every-replica)).
+
+| Column | What it is |
+|---|---|
+| `document` | The key: the SHA-256 of the repository, the path, the endpoint, the address and, for a virtual apk repository, the members as the caller reads them (`docstamp.Of`). No foreign key: a row holds digests and a date alone |
+| `content` | The SHA-256 of the bytes last served |
+| `dated_at` | The database's second in which these bytes were first served, at least a second after the date of the bytes before |
+
+An answer reads one row by its key. Other bytes write the row (`DocumentStampPut`), and the same transaction deletes at most 100 rows whose
+date is older than 30 days (`DocumentStampsPrune`), so no task cleans the table. Two replicas that date the same bytes at once end with one
+date. Export class `transient` (R-BAK-004). The statements are in
+[document_stamps.sql](../../internal/meta/postgres/queries/document_stamps.sql), run by
+[formatdata/docstamp](../../internal/formatdata/docstamp/docstamp.go). Expand phase only, nothing is filled.
