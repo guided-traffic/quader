@@ -18240,10 +18240,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-519 questions on [spec/architecture.md](spec/architecture.md).
+520 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 519 questions</summary>
+<summary>Q-ARCH: 520 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18766,6 +18766,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-56650](spec/architecture.md#q-arch-56650--a-link-is-followed-through-the-other-links-of-its-archive-and-refused-when-its-way-leaves-it) | A link is followed through the other links of its archive and refused when its way leaves it | Decided by the development agent on 2026-12-28 | a link is followed through the links of its archive and refused when its way leaves the archive or cannot be followed; the last step of its target is not followed. | — |
 | [Q-ARCH-64480](spec/architecture.md#q-arch-64480--a-gating-jobs-bound-covers-the-sum-of-its-steps-bounds) | A gating job's bound covers the sum of its steps' bounds | Decided by the development agent on 2026-12-28 | (a), for `lint` and the gating jobs that run only make targets after the same set-up steps: `gosec`, `govulncheck`, `cyclomatic-complexity`, `generate`, `workflows` and `release-tooling`. | — |
 | [Q-ARCH-64490](spec/architecture.md#q-arch-64490--the-landers-gate-asks-for-the-terraform-cli-before-its-first-check) | The lander's gate asks for the Terraform CLI before its first check | Decided by the development agent on 2026-12-28 | (a). | — |
+| [Q-ARCH-72460](spec/architecture.md#q-arch-72460--a-set-up-step-restores-no-cache-and-a-step-that-only-restores-a-cache-cannot-end-its-job) | A set-up step restores no cache, and a step that only restores a cache cannot end its job | Decided by the development agent on 2026-12-28 | (a) for the packages of `web/`, through [npm-cache](../.github/actions/npm-cache/action.yml), which holds the key, the path and the limit of a stalled download in one file. | — |
 
 </details>
 

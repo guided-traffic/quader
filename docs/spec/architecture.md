@@ -14920,7 +14920,8 @@ Helm and kubectl (their own hosts, bounded at 5 minutes); the charts of the dev 
 the ClamAV signatures and the vulnerability databases, which change. **Rationale:** the budget goes to what failed and what a leg repeats
 most. The development agent revisits an entry of this list when a run fails on its host.
 
-**Applied:** [releasing.md](../developer/releasing.md#what-the-jobs-fetch-and-what-is-cached).
+**Applied:** [releasing.md](../developer/releasing.md#what-the-jobs-fetch-and-what-is-cached). How the
+npm cache is restored, and that the release tooling has none, is [Q-ARCH-72460](#q-arch-72460--a-set-up-step-restores-no-cache-and-a-step-that-only-restores-a-cache-cannot-end-its-job).
 
 ### Q-ARCH-527 · The scanner builds no infrastructure area and resolves no secret file
 
@@ -22565,6 +22566,41 @@ gate calls `test/integration/run.sh`, which does not, so a checkout without the 
 looks for: `TF_ACC_TERRAFORM_PATH`, else `.bin/terraform-<TERRAFORM_VERSION of tools/versions.env>`.
 
 **Applied:** `terraform_cli` of [gate.sh](../../hack/lander/gate.sh); [hack/lander/README.md](../../hack/lander/README.md#the-gate).
+
+### Q-ARCH-72460 · A set-up step restores no cache, and a step that only restores a cache cannot end its job
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-NODESETUPHANG-1) — selected from the options below; it stands until
+the owner objects. It replaces what [Q-ARCH-526](#q-arch-526--what-stays-fetched-in-every-run-and-why) applied for the npm packages: how
+their cache is restored, and that the release tooling has one.
+
+Context: `actions/setup-node` restored the npm cache in the step that sets up Node.js. The job needs Node.js; it does not need the cache,
+because `npm ci` fetches from the registry what the cache lacks. A cache that answers slowly then failed a step that must succeed.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Set-up without a cache; the npm cache restored by a step of its own with a bound and `continue-on-error` (chosen for `web/`)** | A slow cache is a miss after 5 minutes at most, and the job goes on; the set-up fails only when Node.js cannot be installed; the lint's build cache is restored this way already ([Q-ARCH-1303](#q-arch-1303--the-lint-and-gosec-jobs-share-a-go-build-cache-of-the-day)) | One step more in each of these jobs |
+| (b) `continue-on-error` on the set-up step as it is | One line a job | A failed install of Node.js passes too, and the job runs with whatever Node.js the runner has |
+| (c) A larger bound of the set-up step | One number | Waits longer for something the job does not need |
+| (d) No npm cache (chosen for the release tooling) | Nothing to restore | For `web/`: every job fetches every package from the registry, and what that costs on the runners is not measured |
+| (e) One action for the set-up and the cache together | One step a job | A composite action's steps take no bound of their own, so both share one again |
+| (f) Leave it | Nothing to build | A slow cache ends jobs, and in `web` and `release-tooling` it holds the release |
+
+**Choice:** (a) for the packages of `web/`, through [npm-cache](../../.github/actions/npm-cache/action.yml), which holds the key, the path and
+the limit of a stalled download in one file. The job `web` alone saves, after its install succeeded; every other job only restores. (d) for
+`release-tooling`: it installs as Semantic Release does, which has no cache, and it asks the registry for the signatures in any case.
+
+**Rationale:** what a job can do without must not be able to end it. The rule holds for every step that only restores a cache. Left as they
+are:
+
+| What | Why |
+|---|---|
+| The restores of the lint's own cache and of the ClamAV database | They have a bound and can still end their job: it is not shown that golangci-lint, `freshclam` and `clamscan` take files unpacked in part for a miss |
+| The Go modules, the Go tools, the clients images, Docker Buildx | Their restore is part of an action that also does what the job needs, so the calling step must be able to fail |
+
+**Applied:** [npm-cache](../../.github/actions/npm-cache/action.yml), [release.yml](../../.github/workflows/release.yml),
+[performance.yml](../../.github/workflows/performance.yml), [e2e-leg.yml](../../.github/workflows/e2e-leg.yml); the tests of
+[npmcache_test.go](../../internal/tools/ciworkflows/npmcache_test.go), whose `restoreCanEndItsJob` names the two restores that are left;
+[releasing.md](../developer/releasing.md#the-caches).
 
 ## What this does not cover
 

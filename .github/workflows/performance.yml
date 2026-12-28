@@ -616,8 +616,15 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          package-manager-cache: false
+
+      # The npm cache only saves downloads: a restore that does not finish in its bound is a miss, and the install fetches from the
+      # registry (Q-ARCH-72460).
+      - name: Restore the npm cache of web/package-lock.json
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: ./.github/actions/npm-cache
 
       - name: Set up Go
         if: steps.leg.outputs.run == 'true'
@@ -1276,11 +1283,19 @@ jobs:
 
       - name: Set up Node.js (the Playwright journeys)
         if: matrix.browser && steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
         uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          package-manager-cache: false
+
+      # The npm cache only saves downloads: a restore that does not finish in its bound is a miss, and the install fetches from the
+      # registry (Q-ARCH-72460).
+      - name: Restore the npm cache of web/package-lock.json
+        if: matrix.browser && steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: ./.github/actions/npm-cache
 
       - name: Install the Playwright journeys and their browser
         timeout-minutes: 25
@@ -2875,11 +2890,19 @@ jobs:
 
       - name: Set up Node.js (the Playwright journey)
         if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
         uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          package-manager-cache: false
+
+      # The npm cache only saves downloads: a restore that does not finish in its bound is a miss, and the install fetches from the
+      # registry (Q-ARCH-72460).
+      - name: Restore the npm cache of web/package-lock.json
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: ./.github/actions/npm-cache
 
       - name: Install the Playwright journey and its browser
         timeout-minutes: 25
@@ -3116,11 +3139,19 @@ jobs:
 
       - name: Set up Node.js (the Playwright journeys)
         if: matrix.journeys == true && steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
         uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          package-manager-cache: false
+
+      # The npm cache only saves downloads: a restore that does not finish in its bound is a miss, and the install fetches from the
+      # registry (Q-ARCH-72460).
+      - name: Restore the npm cache of web/package-lock.json
+        if: matrix.journeys == true && steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: ./.github/actions/npm-cache
 
       - name: Install the Playwright journeys and their browser
         timeout-minutes: 25
@@ -3946,11 +3977,19 @@ jobs:
 
       - name: Set up Node.js (the browser journey of the upgrade)
         if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
         uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          package-manager-cache: false
+
+      # The npm cache only saves downloads: a restore that does not finish in its bound is a miss, and the install fetches from the
+      # registry (Q-ARCH-72460).
+      - name: Restore the npm cache of web/package-lock.json
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: ./.github/actions/npm-cache
 
       - name: Install the Playwright journey and its browser
         if: steps.leg.outputs.run == 'true'

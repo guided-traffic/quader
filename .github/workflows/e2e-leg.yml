@@ -187,11 +187,19 @@ jobs:
       # before the tests. The clients themselves run inside their clients images, with their own runtimes.
       - name: Set up Node.js for the browser journeys
         if: inputs.journeys && inputs.set == inputs.format && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
+        timeout-minutes: 5
         uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          package-manager-cache: false
+
+      # The npm cache only saves downloads: a restore that does not finish in its bound is a miss, and the install fetches from the
+      # registry (Q-ARCH-72460).
+      - name: Restore the npm cache of web/package-lock.json
+        if: inputs.journeys && inputs.set == inputs.format && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: ./.github/actions/npm-cache
 
       - name: Start the install of the browser journeys in the background
         if: inputs.journeys && inputs.set == inputs.format && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')

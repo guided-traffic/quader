@@ -1,0 +1,47 @@
+# The npm cache of web/package-lock.json (Q-ARCH-72460). It only saves downloads: npm ci fetches from the registry what the cache lacks.
+# So it is restored by a step of its own and not by actions/setup-node, whose step must succeed. The calling step carries
+# timeout-minutes and continue-on-error: true (a composite action's step takes no timeout-minutes): a restore that does not finish is a
+# miss, never a failed job.
+# With save: 'true', run in the job web only, after its make web-ci succeeded and only when the restore of the same job ran and found no
+# entry (the job's condition), npm's cache is saved under the lockfile's key.
+# Run after actions/setup-node, before the install.
+name: npm cache of the web workspace
+description: Restore npm's cache for web/package-lock.json, or save it under the lockfile's key
+inputs:
+  save:
+    description: "'true' saves npm's cache under the lockfile's key instead of restoring it"
+    required: false
+    default: 'false'
+outputs:
+  cache-hit:
+    description: "'true' when the restore found the lockfile's entry"
+    value: ${{ steps.restore.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - name: Locate npm's cache
+      id: locate
+      shell: bash
+      run: |
+        set -euo pipefail
+        dir="$(npm config get cache)"
+        echo "dir=$dir" >> "$GITHUB_OUTPUT"
+
+    # No restore-keys: an entry is one lockfile's, and a cache taken over from another would grow with every change.
+    - name: Restore the npm cache
+      id: restore
+      if: inputs.save != 'true'
+      uses: actions/cache/restore@v6
+      env:
+        # actions/cache waits 10 minutes on a stalled segment by default; a stalled restore is a miss after 3.
+        SEGMENT_DOWNLOAD_TIMEOUT_MINS: '3'
+      with:
+        path: ${{ steps.locate.outputs.dir }}
+        key: npm-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('web/package-lock.json') }}
+
+    - name: Save the npm cache
+      if: inputs.save == 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ steps.locate.outputs.dir }}
+        key: npm-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('web/package-lock.json') }}

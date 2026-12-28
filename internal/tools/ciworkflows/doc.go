@@ -11,7 +11,8 @@
 // every job that builds Go restores the complete module cache and downloads what is missing in a bounded step before it builds,
 // the Go tools come from .github/actions/go-tool, the client images of the acceptance suites come from
 // .github/actions/client-images in every leg whose sets start client pods (read from deploy/dev/e2e.sh), and the kind legs load the
-// Quader image of their run. The scripts behind them, client-images.sh and go-mod-download.sh, run here with go and docker stubbed.
+// Quader image of their run. A set-up step restores no cache, and a step that only restores one has a bound and cannot fail its job
+// (Q-ARCH-72460): the npm cache comes from .github/actions/npm-cache in a step of its own. The scripts behind them, client-images.sh and go-mod-download.sh, run here with go and docker stubbed.
 //
 // The integration packages run in the shards of the job integration (Q-ARCH-544, Q-ARCH-565): the Makefile is asked for the packages
 // of every shard of the matrix, each package runs in exactly one, no shard is empty, a letter past the matrix is refused, and the

@@ -120,6 +120,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
+          package-manager-cache: false
 
       - name: Install the pinned helm
         timeout-minutes: 5
@@ -636,8 +637,15 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          package-manager-cache: false
+
+      # The npm cache only saves downloads: a restore that does not finish in its bound is a miss, and the install fetches from the
+      # registry (Q-ARCH-72460).
+      - name: Restore the npm cache of web/package-lock.json
+        id: npm_cache
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: ./.github/actions/npm-cache
 
       - name: Set up Go
         timeout-minutes: 5
@@ -658,6 +666,15 @@ jobs:
       # disagree (E0.2: the Angular packages must match the lockfile).
       - name: make web-ci
         run: make web-ci
+
+      # After an install that succeeded; every other job only restores the entry (Q-ARCH-72460).
+      - name: Save the npm cache of web/package-lock.json
+        if: steps.npm_cache.outcome == 'success' && steps.npm_cache.outputs.cache-hit != 'true'
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: ./.github/actions/npm-cache
+        with:
+          save: 'true'
 
       # The type check of web/e2e holds the renders' answers to the API's schemas (Q-ARCH-1108): a mock that lost a member the API
       # made required fails here, not in a layout leg.
@@ -732,8 +749,14 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          package-manager-cache: false
+
+      # The npm cache only saves downloads: a restore that does not finish in its bound is a miss, and the install fetches from the
+      # registry (Q-ARCH-72460).
+      - name: Restore the npm cache of web/package-lock.json
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: ./.github/actions/npm-cache
 
       - name: Install the web workspace and the browsers
         timeout-minutes: 20
@@ -817,8 +840,14 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          package-manager-cache: false
+
+      # The npm cache only saves downloads: a restore that does not finish in its bound is a miss, and the install fetches from the
+      # registry (Q-ARCH-72460).
+      - name: Restore the npm cache of web/package-lock.json
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: ./.github/actions/npm-cache
 
       - name: Set up Go
         timeout-minutes: 5
@@ -1927,11 +1956,19 @@ jobs:
 
       - name: Set up Node.js (the Playwright journeys)
         if: matrix.browser
+        timeout-minutes: 5
         uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          package-manager-cache: false
+
+      # The npm cache only saves downloads: a restore that does not finish in its bound is a miss, and the install fetches from the
+      # registry (Q-ARCH-72460).
+      - name: Restore the npm cache of web/package-lock.json
+        if: matrix.browser
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: ./.github/actions/npm-cache
 
       # npm ci and the browser (playwright-install.sh: the browser alone where the runner has its libraries) install in the background of
       # the cluster's start and are waited for before the tests (.github/scripts/journeys-install.sh, Q-ARCH-1095).
@@ -2935,11 +2972,18 @@ jobs:
           commands: jq
 
       - name: Set up Node.js (the Playwright journey)
+        timeout-minutes: 5
         uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          package-manager-cache: false
+
+      # The npm cache only saves downloads: a restore that does not finish in its bound is a miss, and the install fetches from the
+      # registry (Q-ARCH-72460).
+      - name: Restore the npm cache of web/package-lock.json
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: ./.github/actions/npm-cache
 
       - name: Install the Playwright journey and its browser
         timeout-minutes: 25
@@ -3140,11 +3184,18 @@ jobs:
           commands: jq
 
       - name: Set up Node.js (the Playwright journeys)
+        timeout-minutes: 5
         uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          package-manager-cache: false
+
+      # The npm cache only saves downloads: a restore that does not finish in its bound is a miss, and the install fetches from the
+      # registry (Q-ARCH-72460).
+      - name: Restore the npm cache of web/package-lock.json
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: ./.github/actions/npm-cache
 
       - name: Install the Playwright journeys and their browser
         timeout-minutes: 25
@@ -3727,8 +3778,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: package-lock.json
+          package-manager-cache: false
 
       - name: Install build tools
         timeout-minutes: 9
@@ -3786,6 +3836,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
+          package-manager-cache: false
 
       # Without install scripts: no code of a package runs beside the App's token before the next step has checked the registry's
       # signatures (Q-ARCH-1683). make test-release-tooling installs the same way.

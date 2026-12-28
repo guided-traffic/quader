@@ -8693,3 +8693,13 @@ development machine (`darwin/arm64`) with other work running beside it [V].
 | Integration, `postgres` | `TestR_APK_018_TheReplicaThatDatesTheSameBytesSecondTakesTheFirstOnesDate` | 0.1 s | one cloned database, one row | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: a format that dates documents this way embeds the port.
+
+## 451. What the npm cache in a step of its own adds (SRF-NODESETUPHANG-1, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | the four tests of `npmcache_test.go`: no set-up of Node.js restores a cache, every job that installs the packages of `web/` restores the npm cache in its own step, a step that only restores a cache cannot end its job, the entry's key | at most 0.03 s each | the parsed workflows and one action file | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the formats' legs share one template.
