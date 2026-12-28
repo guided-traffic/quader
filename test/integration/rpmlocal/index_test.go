@@ -81,6 +81,18 @@ func (e *env) waitRoot(r string) unit {
 	return unit{}
 }
 
+// waitNoBuild waits until no build of the repository runs or waits: a root reads failed before the job of its build has ended.
+func (e *env) waitNoBuild() {
+	e.t.Helper()
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		if e.st.Number(`SELECT count(*) FROM job j JOIN repositories r ON j.dedup_key = 'index:' || r.id
+			WHERE r.key = $1 AND j.state IN ('queued', 'running', 'cancelling')`, repo) == 0 {
+			return
+		}
+	}
+	e.t.Fatal("a build of the repository still runs or waits after 30 s")
+}
+
 // waitRetried is waitRoot after a build a test made fail: until the job's retry has published, the unit may read failed.
 func (e *env) waitRetried(r string) {
 	e.t.Helper()
@@ -194,7 +206,7 @@ func small(name string) []byte {
 }
 
 // TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot: without a primary key an upload publishes nothing and the root
-// says no_signing_key; with it a build lists the packages of the root at any depth below it in files named by their SHA-256, signs
+// says no_signing_key, at once also to a wait (R-API-090); with it a build lists the packages of the root at any depth below it in files named by their SHA-256, signs
 // repomd.xml by the primary key, dated at least 30 s before the database's time and later than the previous revision; repomd.xml.key is
 // signing-key.asc; HEAD answers the length; a reader of one package reads its file but neither repomd.xml nor its signature; a group file is listed as group and group_zst, an advisory file until it is deleted, a
 // module file of another kind is refused; a deleted package leaves the next primary and a restore lists it again; a superseded primary
@@ -227,6 +239,22 @@ func TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot(t *test
 			t.Fatalf("the root's state %+v, want failed with no_signing_key", u)
 		}
 		status(t, e.get(e.tokC, root+"/repodata/repomd.xml"), http.StatusNotFound, "not_found")
+	})
+
+	t.Run("a wait for the failed root ends at once while no build is due", func(t *testing.T) {
+		e := e.at(t)
+		// The job that ends a retired root waits under the repository's key for rpm.metadata_keep (Q-RPM-46): it is no build this wait can
+		// see. The next step's key moves it to now, and its wait goes on to the publish.
+		e.waitNoBuild()
+		e.st.Exec(`INSERT INTO job (id, kind, queue, run_at, max_attempts, dedup_key, dedup_mode, target_kind, target_key)
+			SELECT gen_random_uuid(), 'rpm-index', 'index', now() + interval '1 hour', 5, 'index:' || id, 'coalesce', 'repository', id::text
+			  FROM repositories WHERE key = $1`, repo)
+		seq := e.changeSeq(root)
+		start := time.Now() // a wait that is held ends at nine tenths of the stack's handler bound of 5 s
+		us := e.units(root, seq)
+		if took := time.Since(start); len(us) != 1 || us[0].State != "failed" || us[0].Reason != "no_signing_key" || took > 3*time.Second {
+			t.Fatalf("the wait answered %+v after %s, want failed with no_signing_key at once", us, took)
+		}
 	})
 
 	var first repomd

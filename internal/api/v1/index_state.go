@@ -50,8 +50,9 @@ type DebUnitFacts struct {
 type IndexStateService interface {
 	// State lists the units of the repository.
 	State(ctx context.Context, repoID int64) ([]IndexUnitState, error)
-	// Wait returns the unit once its published number has reached seq, or after max with the state it has reached; found is false for
-	// a unit the repository does not have. It holds no transaction (Q-DEB-25).
+	// Wait returns the unit once its published number has reached seq, or with the state it has reached after max or as soon as no build
+	// can bring seq before (Q-API-628, Q-API-28600); found is false for a unit the repository does not have. It holds no transaction
+	// (Q-DEB-25).
 	Wait(ctx context.Context, repoID int64, unit string, seq int64, max time.Duration) (s IndexUnitState, found bool, err error)
 	// MaxWait is the format's index_wait_max (deb.index_wait_max).
 	MaxWait() time.Duration
@@ -244,8 +245,8 @@ func (s *Server) indexStateOf(ctx context.Context, projectKey, repoKey string) (
 }
 
 // GetIndexState implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index (R-API-090): the state of each unit of the
-// repository's index, and with waitFor the wait until every named unit has published the change number, or the format's index_wait_max
-// has passed, and in any case before the handler's bound (indexWaitEnd). The wait holds no transaction and no upload waits for it.
+// repository's index, and with waitFor the wait until every named unit has published the change number or no build can bring it in time, or
+// the format's index_wait_max has passed, and in any case before the handler's bound (indexWaitEnd). The wait holds no transaction and no upload waits for it.
 func (s *Server) GetIndexState(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey gen.RepoKey, params gen.GetIndexStateParams) {
 	var targets []indexbuild.WaitTarget
 	var err error

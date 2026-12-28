@@ -968,6 +968,28 @@ func (q *Queries) InsertJob(ctx context.Context, arg InsertJobParams) ([]Job, er
 	return items, nil
 }
 
+const jobKeyDue = `-- name: JobKeyDue :one
+SELECT (EXISTS (SELECT 1 FROM job
+                 WHERE dedup_key = $1::text AND state IN ('running', 'cancelling'))
+     OR EXISTS (SELECT 1 FROM job
+                 WHERE dedup_key = $1::text AND state = 'queued'
+                   AND run_at <= now() + make_interval(secs => $2::float8)))::bool AS due
+`
+
+type JobKeyDueParams struct {
+	DedupKey   string
+	WithinSecs float64
+}
+
+// Whether a job of the key runs, or waits to run within the given seconds (api-and-ui.md Q-API-28600). Each half reads one partial index
+// of the key.
+func (q *Queries) JobKeyDue(ctx context.Context, arg JobKeyDueParams) (bool, error) {
+	row := q.db.QueryRow(ctx, jobKeyDue, arg.DedupKey, arg.WithinSecs)
+	var due bool
+	err := row.Scan(&due)
+	return due, err
+}
+
 const jobQueueGauges = `-- name: JobQueueGauges :many
 SELECT kind::text AS kind, count(*)::bigint AS queued,
        COALESCE(max(EXTRACT(EPOCH FROM now() - run_at)) FILTER (WHERE run_at <= now()), 0)::float8 AS oldest_age_seconds

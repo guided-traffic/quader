@@ -220,8 +220,8 @@ func publishedAt(us int64) *time.Time {
 	return indexjob.MicrosTime(us)
 }
 
-// WaitDir returns a directory once its published number has reached seq, or after maxWait with the state it has reached; found is
-// false for a directory the repository does not have. It holds no transaction.
+// WaitDir returns a directory once its published number has reached seq, or with the state it has reached when the shared wait ends
+// (indexjob.Wait); found is false for a directory the repository does not have. It holds no transaction.
 func (s *Store) WaitDir(ctx context.Context, repoID int64, dir string, seq int64, maxWait time.Duration) (rows.Dir, bool, error) {
 	read := func(ctx context.Context) (rows.Dir, bool, error) {
 		ds, err := s.dirStates(ctx, repoID, &dir)
@@ -230,7 +230,8 @@ func (s *Store) WaitDir(ctx context.Context, repoID int64, dir string, seq int64
 		}
 		return ds[0], true, nil
 	}
-	return indexjob.Wait(ctx, read, func(d rows.Dir) (change, built int64) { return d.ChangeSeq, d.BuiltSeq }, seq, maxWait)
+	return indexjob.Wait(ctx, read, func(d rows.Dir) (change, built int64, state string) { return d.ChangeSeq, d.BuiltSeq, d.State },
+		indexjob.BuildDue(s.o.DB, repoID), seq, maxWait)
 }
 
 // failDir records a failed build of a directory: its published pair stays, its state says why (R-REPO-081).

@@ -71,6 +71,15 @@ SELECT * FROM job
  WHERE dedup_key = sqlc.arg(dedup_key)::text AND state = 'queued'
  LIMIT 1;
 
+-- name: JobKeyDue :one
+-- Whether a job of the key runs, or waits to run within the given seconds (api-and-ui.md Q-API-28600). Each half reads one partial index
+-- of the key.
+SELECT (EXISTS (SELECT 1 FROM job
+                 WHERE dedup_key = sqlc.arg(dedup_key)::text AND state IN ('running', 'cancelling'))
+     OR EXISTS (SELECT 1 FROM job
+                 WHERE dedup_key = sqlc.arg(dedup_key)::text AND state = 'queued'
+                   AND run_at <= now() + make_interval(secs => sqlc.arg(within_secs)::float8)))::bool AS due;
+
 -- name: LockWaitingJobByKey :many
 -- The waiting job of a coalesce key, locked: an enqueue that finds it changes its run time or its arguments (Q-ARCH-384), and two
 -- enqueues doing so wait for each other.

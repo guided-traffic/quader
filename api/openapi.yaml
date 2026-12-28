@@ -29004,7 +29004,8 @@ paths:
         of life, and for a virtual repository the release `Date` each remote member contributed, to a configuration reader). With
         `waitFor` (`<unit>:<changeSeq>[,…]`) the answer waits until every named unit's `publishedSeq` reaches its value or the format's
         `index_wait_max` has passed, at most nine tenths of `api.handler_timeout`, and reports the state either way; a number above
-        the unit's `changeSeq`, which no build publishes, is not waited for (Q-API-628). A virtual
+        the unit's `changeSeq`, which no build publishes, is not waited for (Q-API-628), and neither is a unit whose build has `failed`
+        while no build of the repository runs or is due before the wait's end (Q-API-28600). A virtual
         repository has no change number to wait for. The wait holds no transaction. A remote Debian repository, whose index is its
         upstream's, answers no unit and in `upstream` the suites it holds a release of, each with its end of life (Q-DEB-30090), and a remote RPM
         repository the roots it holds, each with its revision, when it was stored and why the upstream's newest metadata were refused

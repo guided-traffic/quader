@@ -455,8 +455,9 @@ to a repository manager; take over the handler `ListRepositoryCleanupRules` (cle
 - **Fixed:** 2026-12-24, by the change "waiting for an index with a change number that was never given out is answered at once"
   (package SRL-SLOWREADS-1; R-API-090, R-DEB-014, Q-API-628). A number above the unit's `changeSeq` answers the state after one
   read, for Debian, RPM and Alpine. A caller without a credential may still wait, against the recommendation below: a pipeline
-  step on a public repository does. What stays is H-5010: a reader can hold a request while a unit's build is pending or keeps
-  failing. How many such waits a replica holds was not measured.
+  step on a public repository does. What stayed was H-5010, a wait behind a build that keeps failing; GAP-94 closed it on
+  2026-12-28: such a wait ends at once when no build of the repository runs or is due before its end. How many waits a replica
+  holds was not measured.
 - **Module:** Management API handlers, files a to m
 - **Location:** `internal/api/v1/index_state.go:172` (`GetIndexState`, the loop at `:195`), `:232`
   (`indexWaitEnd`); `internal/formatdata/indexjob/units.go:45` (`Wait`, `pollEvery` 250 ms at `:41`);

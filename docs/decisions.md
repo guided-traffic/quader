@@ -17777,10 +17777,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-289 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+290 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 289 questions</summary>
+<summary>Q-API: 290 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18073,6 +18073,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-20900](spec/api-and-ui.md#q-api-20900--a-kept-badge-belongs-to-the-endpoint-it-was-asked-on) | A kept badge belongs to the endpoint it was asked on | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-API-20901](spec/api-and-ui.md#q-api-20901--a-repositorys-bastions-say-whether-their-web-interface-is-on) | A repository's Bastions say whether their web interface is on | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-API-20960](spec/api-and-ui.md#q-api-20960--only-the-wait-for-the-keys-row-answers-that-the-first-request-is-still-running) | Only the wait for the key's row answers that the first request is still running | Decided by the development agent on 2026-12-28 | (a). | — |
+| [Q-API-28600](spec/api-and-ui.md#q-api-28600--a-wait-for-an-index-ends-when-its-build-failed-and-none-is-due) | A wait for an index ends when its build failed and none is due | Decided by the development agent on 2026-12-28 | (c). | — |
 
 </details>
 

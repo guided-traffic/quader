@@ -2,6 +2,7 @@ package indexjob
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"testing"
@@ -100,7 +101,13 @@ func TestR_REPO_081_TheStateOfAUnit(t *testing.T) {
 // (250 ms), no data.
 func TestR_API_090_AWaitForANumberTheUnitHasNotBeenGivenEndsAtOnce(t *testing.T) {
 	type unit struct{ change, built int64 }
-	seqs := func(u unit) (change, built int64) { return u.change, u.built }
+	facts := func(u unit) (change, built int64, state string) {
+		return u.change, u.built, StateOf("", u.change, u.built)
+	}
+	due := func(context.Context, time.Duration) (bool, error) {
+		t.Error("the queue was asked about a unit whose build has not failed")
+		return false, nil
+	}
 	for _, c := range []struct {
 		name  string
 		rows  []unit // what the reads find, the last one from then on
@@ -118,10 +125,66 @@ func TestR_API_090_AWaitForANumberTheUnitHasNotBeenGivenEndsAtOnce(t *testing.T)
 				reads++
 				return c.rows[min(reads, len(c.rows))-1], true, nil
 			}
-			got, found, err := Wait(t.Context(), read, seqs, c.seq, 2*time.Second)
+			got, found, err := Wait(t.Context(), read, facts, due, c.seq, 2*time.Second)
 			if err != nil || !found || got != c.rows[len(c.rows)-1] || reads != c.reads {
 				t.Fatalf("Wait = %+v, %t, %v after %d reads; want %+v after %d", got, found, err, reads, c.rows[len(c.rows)-1], c.reads)
 			}
 		})
 	}
 }
+
+// TestR_API_090_AWaitEndsWhenTheBuildFailedAndNoneIsDue: a wait for a unit whose build has failed ends once no build runs or is due before
+// the wait's own end, with the row read after that answer; while one is, it goes on to the publish. The rows and the queue's answers are
+// given, so nothing depends on time but the poll. Unit, at most two ticks (500 ms), no data.
+func TestR_API_090_AWaitEndsWhenTheBuildFailedAndNoneIsDue(t *testing.T) {
+	const maxWait = time.Minute // a wait that misses its end fails the test's context instead of passing late
+	failed, published := unitRow{7, 6, StateFailed}, unitRow{7, 7, StateCurrent}
+	broken := errors.New("the queue cannot be read")
+	for _, c := range []struct {
+		name  string
+		rows  []unitRow // what the reads find, the last one from then on
+		due   []bool    // what the queue answers, one per question
+		err   error     // the queue's error instead
+		reads int
+	}{
+		{name: "none is due", rows: []unitRow{failed}, due: []bool{false}, reads: 2},
+		{name: "none is due, and the last one published before the queue was asked", rows: []unitRow{failed, published}, due: []bool{false}, reads: 2},
+		{name: "the failed build is run again and publishes", rows: []unitRow{failed, published}, due: []bool{true}, reads: 2},
+		{name: "the failed build is run again and fails for good", rows: []unitRow{failed}, due: []bool{true, false}, reads: 3},
+		{name: "the queue cannot be read", rows: []unitRow{failed}, err: broken, reads: 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			reads, asked := 0, 0
+			read := func(context.Context) (unitRow, bool, error) {
+				reads++
+				return c.rows[min(reads, len(c.rows))-1], true, nil
+			}
+			due := func(_ context.Context, within time.Duration) (bool, error) {
+				if within <= 0 || within > maxWait {
+					t.Errorf("the queue was asked about the next %s of a wait of %s", within, maxWait)
+				}
+				asked++
+				if c.err != nil {
+					return false, c.err
+				}
+				return c.due[min(asked, len(c.due))-1], nil
+			}
+			got, found, err := Wait(ctx, read, unitRow.facts, due, 7, maxWait)
+			want := c.rows[len(c.rows)-1]
+			if !errors.Is(err, c.err) || !found || got != want || reads != c.reads || asked != max(1, len(c.due)) {
+				t.Fatalf("Wait = %+v, %t, %v after %d reads and %d questions; want %+v, %v after %d and %d",
+					got, found, err, reads, asked, want, c.err, c.reads, max(1, len(c.due)))
+			}
+		})
+	}
+}
+
+// unitRow is a unit's row as a format's data port reads it.
+type unitRow struct {
+	change, built int64
+	state         string
+}
+
+func (u unitRow) facts() (change, built int64, state string) { return u.change, u.built, u.state }

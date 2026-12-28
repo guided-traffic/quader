@@ -14,8 +14,8 @@ import (
 type BuildStore interface {
 	// Suites lists the suites of a repository with their state: the index state read of R-DEB-014.
 	Suites(ctx context.Context, repoID int64) ([]rows.Suite, error)
-	// WaitPublished returns the suite once its built_seq has reached seq, or after max with the state it has reached
-	// (deb.index_wait_max): the waitFor of R-DEB-014. found is false for a suite the repository does not have.
+	// WaitPublished returns the suite once its built_seq has reached seq, or with the state it has reached after max
+	// (deb.index_wait_max) or as soon as no build can bring seq before: the waitFor of R-DEB-014. found is false for a suite the repository does not have.
 	WaitPublished(ctx context.Context, repoID int64, suite string, seq int64, max time.Duration) (s rows.Suite, found bool, err error)
 	// GenerationInputs reads, in the build's REPEATABLE READ snapshot tx, the suites whose change_seq exceeds their built_seq
 	// (every suite when full) with the paragraphs of their coordinates (R-DEB-010). A build never reads a package file.

@@ -3582,14 +3582,14 @@ sequenceDiagram
   CI->>API: PUT package → changeSeq n
   CI->>API: ?waitFor=stable:n
   API->>S: Wait(unit, n, until min(index_wait_max, 9/10 of the handler's time))
-  S-->>API: publishedSeq ≥ n, or the bound passed
+  S-->>API: publishedSeq ≥ n, no build can bring it, or the bound passed
   API-->>CI: 200 {"units": [...]}
 ```
 
 | Operation | Answer | Permission |
 |---|---|---|
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index` (`getIndexState`) | each unit of the index (a suite, a root, a directory) with `changeSeq`, `publishedSeq`, `generation`, `publishedAt`, `state`, a failure's `reason` and the fingerprints that signed it, plus the format's own members of the unit (Debian's components, release and members' releases; RPM's package count; apk's package count, Q-REPO-673) | `read` on the repository |
-| The same with `?waitFor=<unit>:<changeSeq>[,…]` | waits until each named unit's `publishedSeq` reaches its value or the format's `index_wait_max` passed, at most nine tenths of the handler's time (Q-DEB-167); a unit whose `changeSeq` is still below the number asked for is not waited for ([Q-API-628](#q-api-628--a-wait-for-a-number-the-unit-has-not-been-given-ends-at-once)); answers the state either way | `read` |
+| The same with `?waitFor=<unit>:<changeSeq>[,…]` | waits until each named unit's `publishedSeq` reaches its value or the format's `index_wait_max` passed, at most nine tenths of the handler's time (Q-DEB-167); a unit whose `changeSeq` is still below the number asked for is not waited for ([Q-API-628](#q-api-628--a-wait-for-a-number-the-unit-has-not-been-given-ends-at-once)), nor is a unit whose build has failed while no build of the repository runs or is due before the wait's end ([Q-API-28600](#q-api-28600--a-wait-for-an-index-ends-when-its-build-failed-and-none-is-due)); answers the state either way | `read` |
 
 - A Debian remote answers no unit and, in `upstream`, the suites it holds, each with the end of life of its release
   ([Q-DEB-30090](formats/debian.md#q-deb-30090--a-debian-remote-names-the-suites-it-holds-with-the-end-of-life-of-their-releases)); it has
@@ -3613,6 +3613,8 @@ Acceptance criteria:
   (integration `rpmlocal`).
 - A number above the unit's `changeSeq` is answered after one read of the unit, its own `changeSeq` once a build published it
   (`TestR_API_090_AWaitForANumberTheUnitHasNotBeenGivenEndsAtOnce`, unit).
+- A wait for a unit that is `failed` answers at once with the `reason` while no build is due, and goes on to the publish while one is
+  (`TestR_API_090_AWaitEndsWhenTheBuildFailedAndNoneIsDue`, unit; the root without a signing key, integration `rpmlocal`).
 
 ### R-API-058 · Operations that serve wiki content
 Priority: **MVP** · Covers: quader-only
@@ -45359,11 +45361,42 @@ answers after its commit, so the number it gave is never above the row's [V].
 
 | Option | For | Against |
 |---|---|---|
-| (a) The wait ends at once when the number lies above the unit's `changeSeq`, with `200` and the state, as a wait that ran out (chosen) | One condition at the one shared place, for every format; no new refusal | A unit whose build is outstanding or fails can still be waited for (H-5010) |
+| (a) The wait ends at once when the number lies above the unit's `changeSeq`, with `200` and the state, as a wait that ran out (chosen) | One condition at the one shared place, for every format; no new refusal | A unit whose build is outstanding or fails can still be waited for |
 | (b) `422` for such a number | Names the mistake | A new refusal; the answer is the state either way (R-API-090) |
 | (c) As (a), and only a signed-in caller may wait | Closes the rest | Refuses the pipeline step that waits without a credential on a public repository, for a rare remainder |
 
-**Choice:** (a). The gap that stays is [H-5010](../security/deb-index.md#h-5010--a-reader-can-hold-a-request-while-a-units-build-is-outstanding).
+**Choice:** (a). A unit whose build has failed for good is [Q-API-28600](#q-api-28600--a-wait-for-an-index-ends-when-its-build-failed-and-none-is-due).
+
+**Applied in the spec:** R-API-090; [formats/debian.md](formats/debian.md) R-DEB-014.
+
+### Q-API-28600 · A wait for an index ends when its build failed and none is due
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-94) — selected from the options below; it stands until the
+owner objects. Built: `Wait` and `BuildDue` of [units.go](../../internal/formatdata/indexjob/units.go), `DueTx` of
+[queue.go](../../internal/jobs/queue.go); Debian, RPM and Alpine share them. Tests:
+`TestR_API_090_AWaitEndsWhenTheBuildFailedAndNoneIsDue` (unit), a step of the root without a signing key (integration `rpmlocal`), the case
+`DueTx` of `TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob` (integration `coordination`).
+
+Context: `waitFor` went on to its bound for a unit whose build had failed, also where nothing would build it again: a repository without a
+signing key is built again only when a key comes. `failed` alone does not say that. The row keeps it from an earlier change until a build
+publishes, and the queue runs a failed build again, at most five attempts in all.
+
+| The unit is `failed`, and | The wait |
+|---|---|
+| a build runs, or is due before the wait's end: the next attempt, or the build of a newer change or key | goes on |
+| no build runs or is due by then | ends with `200`, `failed` and the `reason` |
+
+| Option | For | Against |
+|---|---|---|
+| (a) End whenever the state is `failed` | No question to the queue | Ends while the build of the change asked for is still queued, and between two attempts |
+| (b) A column with the number whose build failed | Ends only for the change asked for | A migration in three tables; still ends between two attempts |
+| **(c) End when the unit is `failed` and no build of the repository runs or is due before the wait's end (chosen)** | Ends exactly when waiting cannot change the answer; no migration | One indexed read of the queue with each read of a failed unit |
+| (d) (b), and a mark that the last attempt is over | The row says it all | A second record of what the queue knows, written by three formats |
+| (e) End whenever no build is due, failed or not | One rule | A pending unit whose build is not queued would end a wait with nothing that says why |
+
+**Choice:** (c). The queue knows whether another attempt comes. The answer stays `200` with the units: a caller compares `publishedSeq` and
+reads `state` and `reason`, and one that only wants the state has no error to handle. The unit is read once more after the queue, since its
+last build may have published in between.
 
 **Applied in the spec:** R-API-090; [formats/debian.md](formats/debian.md) R-DEB-014.
 

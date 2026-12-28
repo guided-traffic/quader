@@ -8366,3 +8366,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `web/` | one case more in `problem-messages.spec.ts` | under 0.01 s | none | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the locks know no format.
+
+## 429. What the end of a wait for a failed index build adds (GAP-94, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/indexjob` | `TestR_API_090_AWaitEndsWhenTheBuildFailedAndNoneIsDue`, five cases | 0.5 s, two ticks of the poll | none | none measurable |
+| Integration, `rpmlocal` | one step in the case of a local root's metadata | 0.02 s | one job row | none measurable |
+| Integration, `coordination` | one case, a transaction that is rolled back | 0.02 s | six job rows | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: every format that builds its index shares the wait.

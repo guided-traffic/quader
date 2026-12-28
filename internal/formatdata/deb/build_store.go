@@ -60,11 +60,12 @@ func (s buildStore) suite(ctx context.Context, repoID int64, suite string) (rows
 	return out, found, err
 }
 
-// WaitPublished returns the suite once its built_seq has reached seq, or after max with the state it has reached: the waitFor of
-// R-DEB-014 on the shared frame (indexjob.Wait).
+// WaitPublished returns the suite once its built_seq has reached seq, or with the state it has reached when no build can bring seq before
+// maxWait has passed: the waitFor of R-DEB-014 on the shared frame, which says when a wait ends (indexjob.Wait).
 func (s buildStore) WaitPublished(ctx context.Context, repoID int64, suite string, seq int64, maxWait time.Duration) (rows.Suite, bool, error) {
 	return indexjob.Wait(ctx, func(ctx context.Context) (rows.Suite, bool, error) { return s.suite(ctx, repoID, suite) },
-		func(s rows.Suite) (change, built int64) { return s.ChangeSeq, s.BuiltSeq }, seq, maxWait)
+		func(s rows.Suite) (change, built int64, state string) { return s.ChangeSeq, s.BuiltSeq, s.State },
+		indexjob.BuildDue(s.o.DB, repoID), seq, maxWait)
 }
 
 // GenerationInputs reads, in the build's snapshot tx, the suites whose change_seq exceeds their built_seq (every suite when full) with

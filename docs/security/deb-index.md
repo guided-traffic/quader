@@ -54,8 +54,11 @@ the repository as an APT source. The by-hash routes are decided the same way. A 
 its pool path answers 404.
 
 The index state read is open to every reader, and so is its wait (`waitFor`), here and for RPM and Alpine. A number the suite has not been
-given is answered at once ([Q-API-628](../spec/api-and-ui.md#q-api-628--a-wait-for-a-number-the-unit-has-not-been-given-ends-at-once)); any
-other wait ends at `deb.index_wait_max` and at nine tenths of the time `api.handler_timeout` leaves, and holds no transaction.
+given is answered at once ([Q-API-628](../spec/api-and-ui.md#q-api-628--a-wait-for-a-number-the-unit-has-not-been-given-ends-at-once)), and
+so is a suite whose build has failed while no build of the repository runs or is due
+([Q-API-28600](../spec/api-and-ui.md#q-api-28600--a-wait-for-an-index-ends-when-its-build-failed-and-none-is-due)). A wait for a build that
+is outstanding is what the read is for (R-API-090): it holds no transaction, ends at `deb.index_wait_max` and at nine tenths of the time
+`api.handler_timeout` leaves, and counts against the caller's rate limit and the in-flight limit.
 
 ## Who may write
 
@@ -88,14 +91,5 @@ usable key for example, stays at 503 rather than show the backup's list. The rep
 - [H-4751](backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies): whoever holds the key ring can sign a journal entry that lists a stored package file in another suite at the next restore.
 - [H-722](../spec/formats/debian.md#h-722--a-repository-whose-builds-fail-keeps-serving-its-last-generation): a repository whose builds fail keeps serving its last generation.
 - [H-5083](../spec/formats/debian.md#h-5083--the-build-of-a-local-suite-holds-its-indexes-in-memory): the build of a local suite holds its indexes in memory.
-
-### H-5010 · A reader can hold a request while a unit's build is outstanding
-
-Component: the wait of `GET …/index?waitFor=` ([units.go](../../internal/formatdata/indexjob/units.go), `Wait`) on a local Debian, RPM or Alpine
-repository. Subject: the replica's requests and the database. Any reader, without a credential on a public repository, can wait for
-the `changeSeq` the same answer names while the unit's build is pending or keeps failing (no usable key). Each such request is held for 22 s
-at the defaults and reads the unit's row four times a second. **Live today**, for seconds after a change and for as long as a unit's builds
-fail. The rate limits of the management API and the in-flight limit bound the requests. What makes it real: a public repository whose
-builds fail, and a caller who sends many waits in parallel. Not measured: how many waits a replica holds.
 
 The gaps of the signing keys and of their restore (H-620, H-621, H-622, H-627, H-735) are on [repository-signing-keys.md](repository-signing-keys.md#what-this-does-not-cover).

@@ -214,6 +214,45 @@ func TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob(t *testing.T) {
 		}
 	})
 
+	t.Run("DueTx: a job of the key runs, or waits to run within the time asked for", func(t *testing.T) {
+		// In one transaction that is rolled back, so no worker sees the jobs; the statements alone, milliseconds.
+		errRollback := errors.New("rolled back")
+		err := web.db.InTx(ctx, func(tx meta.Tx) error {
+			ptx, _ := postgres.Unwrap(tx)
+			due := func(key string, within time.Duration, want bool, when string) {
+				t.Helper()
+				if got, err := jobs.DueTx(ctx, tx, key, within); err != nil || got != want {
+					t.Errorf("%s: due within %s = %t, %v; want %t", when, within, got, err, want)
+				}
+			}
+			due("due:none", time.Hour, false, "a key without a job")
+			for _, state := range []string{"queued", "running", "cancelling", "succeeded", "failed", "cancelled"} {
+				if _, err := ptx.Exec(ctx, `INSERT INTO job (id, kind, state, run_at, dedup_key, dedup_mode)
+					VALUES (gen_random_uuid(), 'it.move', $1::job_state, now() + interval '1 hour', 'due:' || $1, 'coalesce')`, state); err != nil {
+					return err
+				}
+			}
+			for _, state := range []string{"running", "cancelling"} {
+				due("due:"+state, 0, true, "a "+state+" job")
+			}
+			for _, state := range []string{"succeeded", "failed", "cancelled"} {
+				due("due:"+state, 2*time.Hour, false, "a "+state+" job")
+			}
+			due("due:queued", 30*time.Second, false, "a job that waits for an hour")
+			due("due:queued", 2*time.Hour, true, "a job that waits for an hour")
+			// An enqueue that asks for the work sooner moves the one waiting job of the key, which is due from then on.
+			if _, err := jobs.EnqueueTx(ctx, tx, itMove, jobs.EnqueueSpec{DedupKey: "due:queued", Delay: 2 * time.Second}); err != nil {
+				return err
+			}
+			due("due:queued", 0, false, "the job moved to 2 s from now")
+			due("due:queued", 30*time.Second, true, "the job moved to 2 s from now")
+			return errRollback
+		})
+		if !errors.Is(err, errRollback) {
+			t.Fatal(err)
+		}
+	})
+
 	t.Run("the exclusive mode is unchanged: an earlier request returns the existing job as it is", func(t *testing.T) {
 		a, err := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: "it.excl", DedupKey: "x:1", Delay: time.Hour})
 		if err != nil || !a.Created {

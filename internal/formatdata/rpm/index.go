@@ -173,8 +173,8 @@ func (s *Store) rootStates(ctx context.Context, repoID int64, root *string) ([]r
 	return out, err
 }
 
-// WaitRoot returns a root once its published number has reached seq, or after maxWait with the state it has reached; found is false
-// for a root the repository does not have. It holds no transaction.
+// WaitRoot returns a root once its published number has reached seq, or with the state it has reached when the shared wait ends
+// (indexjob.Wait); found is false for a root the repository does not have. It holds no transaction.
 func (s *Store) WaitRoot(ctx context.Context, repoID int64, root string, seq int64, maxWait time.Duration) (rows.Root, bool, error) {
 	read := func(ctx context.Context) (rows.Root, bool, error) {
 		rs, err := s.rootStates(ctx, repoID, &root)
@@ -183,7 +183,8 @@ func (s *Store) WaitRoot(ctx context.Context, repoID int64, root string, seq int
 		}
 		return rs[0], true, nil
 	}
-	return indexjob.Wait(ctx, read, func(r rows.Root) (change, built int64) { return r.ChangeSeq, r.BuiltSeq }, seq, maxWait)
+	return indexjob.Wait(ctx, read, func(r rows.Root) (change, built int64, state string) { return r.ChangeSeq, r.BuiltSeq, r.State },
+		indexjob.BuildDue(s.o.DB, repoID), seq, maxWait)
 }
 
 // failRoot records a failed build of a root: its published generation stays, its state says why (R-REPO-081).

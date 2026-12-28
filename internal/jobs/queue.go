@@ -230,6 +230,17 @@ func runningTx(ctx context.Context, tx meta.Tx, key string) (j Job, ok bool, err
 	return fromRow(rows[0]), true, nil
 }
 
+// DueTx reports whether a job of a dedup key runs, or waits to run within the given time by the database's clock, read in the caller's
+// transaction: a caller that waits for what the job writes learns whether waiting that long can still bring it (Q-API-28600). Like
+// [EnqueueTx] it needs no queue.
+func DueTx(ctx context.Context, tx meta.Tx, key string, within time.Duration) (bool, error) {
+	ptx, ok := postgres.Unwrap(tx)
+	if !ok {
+		return false, errors.New("jobs: DueTx needs a transaction of internal/meta/postgres")
+	}
+	return q.New(ptx).JobKeyDue(ctx, q.JobKeyDueParams{DedupKey: key, WithinSecs: within.Seconds()})
+}
+
 // Active reports whether a job with the dedup key is queued or running (R-ARCH-016): a caller that would pay for an enqueue that
 // finds one asks first (a probe's background download, R-REPO-065).
 func (qu *Queue) Active(ctx context.Context, key string) (bool, error) {
