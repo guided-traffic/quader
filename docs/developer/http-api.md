@@ -446,9 +446,10 @@ transaction of its own. With it:
    credential's: **decide the caller's access before `Do`**. An operation whose right depends on rows asks it there without a lock and
    again in `Run` (`MayAddOwner` and `AddOwnerTx`).
 5. A duplicate that arrives while the first transaction is open blocks on the row for the lock timeout, then answers 409
-   `idempotency_in_progress` with `Retry-After: 1`.
+   `idempotency_in_progress` with `Retry-After: 1`. Only the claim's own statement decides this: a `lock_timeout` anywhere else in the
+   transaction is the operation's failure (6), so an operation returns the database's error as it is (Q-API-20960).
 6. `Run` returning an `*errs.Error` below 500 is stored as above (replayed like any outcome); any other error rolls everything
-   back and stores nothing.
+   back, stores nothing and is answered as without a key.
 7. A response with a secret sets `Outcome.SecretID`: the body is sent to this client and never stored; a replay calls
    `IdempotentOp.SecretReplay` (the identity area answers 409 `token_already_issued` with `tokenId`). A body that holds a Quader token
    without it is rolled back with a `500` (`holdsToken`), never stored.

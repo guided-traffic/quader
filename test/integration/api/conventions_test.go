@@ -3,9 +3,13 @@
 package api
 
 import (
+	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/api/v1/apitest"
 	"github.com/guided-traffic/quader/internal/auth/token"
@@ -38,12 +42,16 @@ func TestConventionsOnTheTestResource(t *testing.T) {
 	})
 }
 
+// errRollback ends a transaction a test held open without a commit.
+var errRollback = errors.New("rolled back by the test")
+
 // TestIdempotentCreate checks the cross-replica and concurrency rules of
 // R-API-014 and R-API-051 on the widget resource.
 func TestIdempotentCreate(t *testing.T) {
 	e := newEnv(t, true)
 	newWidgetTable(e)
-	nodes := []*node{e.newNode("web-1", nodeOpts{widgets: true}), e.newNode("web-2", nodeOpts{widgets: true}), e.newNode("web-3", nodeOpts{widgets: true})}
+	// The operations of web-2 wait 100 ms for a lock, not 5 s; the claim of a key waits its own second there as everywhere.
+	nodes := []*node{e.newNode("web-1", nodeOpts{widgets: true}), e.newNode("web-2", nodeOpts{widgets: true, lockTimeout: 100 * time.Millisecond}), e.newNode("web-3", nodeOpts{widgets: true})}
 	caller := e.alice.header()
 
 	t.Run("R-API-051 a key replayed through another replica returns the stored outcome", func(t *testing.T) {
@@ -191,6 +199,49 @@ func TestIdempotentCreate(t *testing.T) {
 		}
 		if n := e.scalar("SELECT count(*) FROM quader.widgets WHERE name = 'hold-1'"); n != 1 {
 			t.Fatalf("%d widgets, want 1", n)
+		}
+	})
+
+	t.Run("R-API-014 a lock wait that runs out inside the operation answers as without a key and is not stored", func(t *testing.T) {
+		e := e.at(t)
+		// An uncommitted widget of the same name: the operation's INSERT waits for it until its lock_timeout.
+		held, release, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+		go func() {
+			done <- nodes[0].widgets.db.InPgxTx(context.Background(), func(tx pgx.Tx) error {
+				if _, err := tx.Exec(context.Background(), "INSERT INTO widgets (id, name) VALUES (gen_random_uuid(), 'lock-wait')"); err != nil {
+					return err
+				}
+				close(held)
+				<-release
+				return errRollback
+			})
+		}()
+		select {
+		case <-held:
+		case err := <-done:
+			t.Fatalf("the open insert: %v", err)
+		}
+		letGo := sync.OnceValue(func() error { close(release); return <-done })
+		t.Cleanup(func() { _ = letGo() })
+
+		h := append(append([]string{}, caller...), "Idempotency-Key", "k-lock-wait")
+		body := map[string]any{"name": "lock-wait"}
+		plain := send(t, e.cluster(nodes[1]), "POST", "/test/widgets", body, caller...)
+		keyed := send(t, e.cluster(nodes[1]), "POST", "/test/widgets", body, h...)
+		if plain.Status != 503 || plain.Code(t) != "database_timeout" || keyed.Status != plain.Status || keyed.Code(t) != plain.Code(t) ||
+			keyed.Header.Get("Retry-After") != plain.Header.Get("Retry-After") {
+			t.Fatalf("without a key %d %s\nwith a key %d %s\nwant 503 database_timeout twice", plain.Status, plain.Body, keyed.Status, keyed.Body)
+		}
+		if n := e.scalar("SELECT count(*) FROM quader.api_idempotency_keys WHERE idem_key = 'k-lock-wait'"); n != 0 {
+			t.Fatal("the lock wait that ran out stored its outcome")
+		}
+		if err := letGo(); !errors.Is(err, errRollback) {
+			t.Fatalf("the open insert: %v", err)
+		}
+		retry := send(t, e.cluster(nodes[1]), "POST", "/test/widgets", body, h...)
+		again := send(t, e.cluster(nodes[2]), "POST", "/test/widgets", body, h...)
+		if retry.Status != 201 || retry.Header.Get("Idempotency-Replayed") != "" || again.Status != 201 || again.Header.Get("Idempotency-Replayed") != "true" {
+			t.Fatalf("the retry: %d %s\nits replay: %d replayed=%q", retry.Status, retry.Body, again.Status, again.Header.Get("Idempotency-Replayed"))
 		}
 	})
 

@@ -295,9 +295,9 @@ func IsUnavailable(err error) bool {
 }
 
 // IsLockTimeout reports a statement cancelled by lock_timeout (55P03), also
-// when the error travels as the cause of an *errs.Error. The idempotent create
-// of R-API-014 sets a short lock_timeout and reads this as "the first request
-// has not finished".
+// when the error travels as the cause of an *errs.Error. It does not say which
+// statement of a transaction waited: a caller that needs to know asks where the
+// statement is, as the claim of an Idempotency-Key does (R-API-014).
 func IsLockTimeout(err error) bool {
 	var pe *pgconn.PgError
 	return errors.As(err, &pe) && pe.Code == "55P03"

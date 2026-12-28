@@ -8238,3 +8238,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: the lock is the repository's, whatever its format. The measurement of
 [database.md](database.md#what-a-save-of-a-repository-waits-for) was run once and is no test.
+
+## 419. What telling the wait for a key's row from the operation's own adds (2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `api` | one subtest of `TestIdempotentCreate`, on the replicas it has: a create that waits for a lock, without and with a key | 0.24 s, 0.2 of them two lock waits of 100 ms | one row | about 0.3 s in `integration` |
+
+No client and no end-to-end case. With 25 formats nothing grows: the key's layer knows no format.

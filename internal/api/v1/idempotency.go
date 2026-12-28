@@ -32,7 +32,9 @@ import (
 //     is 422;
 //   - concurrent duplicate: its insert blocks on the first one's row for at most
 //     one second (lock_timeout), then replays, or answers 409
-//     idempotency_in_progress with Retry-After: 1;
+//     idempotency_in_progress with Retry-After: 1. Only this wait is "in
+//     progress": a lock the operation itself waits for in vain is the
+//     operation's failure, answered as without a key (Q-API-20960);
 //   - a 5xx or any other failure rolls the transaction back, row included, so a
 //     retry runs again; a 4xx outcome is stored and replayed.
 
@@ -214,9 +216,11 @@ func (i *Idempotency) run(w http.ResponseWriter, r *http.Request, req idemReques
 		bodyText string
 		replay   *stored
 		refusal  *errs.Error
+		// inFlight: the claim waited for the row of a first request that did not end in time.
+		inFlight bool
 	)
 	err := i.db.InTx(ctx, func(tx meta.Tx) error {
-		out, bodyText, replay, refusal = Outcome{}, "", nil, nil
+		out, bodyText, replay, refusal, inFlight = Outcome{}, "", nil, nil, false
 		ptx, ok := postgres.Unwrap(tx)
 		if !ok {
 			return errors.New("api: idempotency needs a transaction of internal/meta/postgres")
@@ -240,6 +244,7 @@ func (i *Idempotency) run(w http.ResponseWriter, r *http.Request, req idemReques
 			RequestSha256: req.sum, RetentionSecs: i.retention.Seconds(),
 		})
 		if err != nil {
+			inFlight = postgres.IsLockTimeout(err)
 			return err
 		}
 		if _, err := qs.SetLocalLockTimeout(ctx, session); err != nil {
@@ -300,7 +305,7 @@ func (i *Idempotency) run(w http.ResponseWriter, r *http.Request, req idemReques
 		return nil
 	})
 	switch {
-	case postgres.IsLockTimeout(err):
+	case inFlight:
 		return errs.E(errs.Conflict, errs.CodeIdempotencyInFlight,
 			"A request with this Idempotency-Key is still being processed; retry in a moment to receive its outcome.",
 			errs.WithRetryAfter(time.Second))

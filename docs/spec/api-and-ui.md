@@ -843,6 +843,9 @@ the server accepts 1 to 255 printable ASCII characters. The header is optional.
   occupy a replica's request pool, and the duplicates count against the `write` limit of R-API-016.
   A create transaction finishes far within the second; a first request that takes longer is
   answered for its duplicates by the 409, and their retries replay its outcome.
+- Only that wait is "in progress". A lock the operation itself waits for in vain is a failure of the operation: it answers what the
+  same request answers without a key and stores nothing, so a retry with the same key runs the operation
+  ([Q-API-20960](#q-api-20960--only-the-wait-for-the-keys-row-answers-that-the-first-request-is-still-running)).
 - The row is the only state, and it lives in PostgreSQL, so a retry behaves the same on every
   replica (INV-18). A first request whose replica is cut off during a drain or crash rolls back
   and stores nothing, and its retry, on whichever replica it reaches, runs again.
@@ -892,6 +895,8 @@ Acceptance criteria:
   the same key each answer 409 `idempotency_in_progress` with `Retry-After: 1` within 1.5 s, and
   `pg_stat_activity` shows no Quader connection waiting on a lock (`wait_event_type = 'Lock'`) for
   longer than 1.5 s. A retry after the first request committed replays its outcome.
+- A create with a key whose operation waits for a lock past `database.session.lock_timeout` answers the 503 it answers without a key;
+  `api_idempotency_keys` holds no row for the key, and the retry with it answers 201.
 
 ### R-API-015 · Long-running work as jobs
 Priority: **MVP** · Covers: ADMAPI-002, API-063
@@ -49428,6 +49433,33 @@ Context: the similar rung takes a text of one word (Q-API-500). A text of severa
 **Choice:** (a). The misspelled word typed alone finds the name. (c) is the way when it is asked for; H-5128 names it.
 
 **Applied in the spec:** Q-API-500 (unchanged).
+
+### Q-API-20960 · Only the wait for the key's row answers that the first request is still running
+
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
+objects. **Built:** `Idempotency.run` of [idempotency.go](../../internal/api/v1/idempotency.go).
+Test: `TestIdempotentCreate` of [conventions_test.go](../../test/integration/api/conventions_test.go) (integration `api`).
+
+Context: the claim of the key, the operation and its commit hooks are one transaction, and any lock wait that ran out in it answered
+409 `idempotency_in_progress`. A request that had waited for another change was told to fetch the outcome of a first request that did
+not exist.
+
+| Lock wait that ran out | Answer | Stored |
+|---|---|---|
+| The claim, on the row of a first request | 409 `idempotency_in_progress`, `Retry-After: 1` | by the first request |
+| The operation, or a commit hook of it | what the same request answers without a key, 503 `database_timeout` where the operation has no code of its own | no |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Note it where the claim's statement fails (chosen)** | Exact: the one statement the short wait is set for; no operation has to know of the key | — |
+| (b) Every operation hides the database's error from its cause | — | Every operation that takes a key has to, and the next one forgets; the log loses the database's code |
+| (c) Read the statement's name out of the error's text | No state | A decision by a string in a message |
+| (d) Claim the key in a transaction of its own | Its errors are the claim's alone | The claim and the change must commit together |
+
+**Choice:** (a). The question is whether the request waited for the first one's row, and only the claim's statement can answer it. The
+operation's failure is not stored, as no 5xx is: the wait changed nothing, and a stored 503 would be replayed to a retry that can succeed.
+
+**Applied in the spec:** R-API-014.
 
 ### Q-UI-13410 · Every suggestion that only resembles the text says Similar name
 

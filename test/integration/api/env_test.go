@@ -150,6 +150,8 @@ type nodeOpts struct {
 	env []string
 	// widgets registers the test resource on the replica.
 	widgets bool
+	// lockTimeout is database.session.lock_timeout of the test resource's pool; 0 keeps the stack's 5 s.
+	lockTimeout time.Duration
 }
 
 // node is one replica of the test.
@@ -179,7 +181,7 @@ func (e *env) newNode(name string, o nodeOpts) *node {
 	ro := testenv.ReplicaOptions{Name: name, Role: o.role, Env: o.env}
 	if o.widgets {
 		cfg := apiConfig()
-		db := e.openDB(name)
+		db := e.openDBWith(name, o.lockTimeout)
 		n.widgets = newWidgetAPI(db, v1.NewIdempotency(db, cfg.IdempotencyRetention), cfg)
 		ro.Extra = func(r *httpserver.Router) { n.widgets.register(r) }
 	}
@@ -190,10 +192,19 @@ func (e *env) newNode(name string, o nodeOpts) *node {
 // openDB opens a pool on the installation's database for the test resource,
 // which runs plain statements on a table that exists only in the test database.
 func (e *env) openDB(name string) *postgres.DB {
+	e.t.Helper()
+	return e.openDBWith(name, 0)
+}
+
+// openDBWith is openDB with a lock_timeout of its own; 0 keeps the stack's.
+func (e *env) openDBWith(name string, lockTimeout time.Duration) *postgres.DB {
 	t := e.t
 	t.Helper()
 	cfg := e.stack.DatabaseConfig()
 	cfg.Pool.MaxConns = 24
+	if lockTimeout > 0 {
+		cfg.Session.LockTimeout = lockTimeout
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	db, err := postgres.Open(ctx, cfg, name+"-widgets", "web", testenv.Quiet())
