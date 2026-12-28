@@ -358,6 +358,60 @@ func (q *Queries) VulnClaimHoldersForItem(ctx context.Context, arg VulnClaimHold
 	return items, nil
 }
 
+const vulnClaimableVersionsPage = `-- name: VulnClaimableVersionsPage :many
+SELECT p.repo_id::bigint AS repo_id, p.id::bigint AS package_id, p.name::text AS name, pv.id::bigint AS version_id, pv.version::text AS version
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+ WHERE pv.package_id = ANY($1::bigint[])
+   AND pv.id > $2::bigint
+   AND pv.trashed_at IS NULL
+   AND NOT pv.upstream
+ ORDER BY pv.id
+ LIMIT $3::int
+`
+
+type VulnClaimableVersionsPageParams struct {
+	PackageIds []int64
+	After      int64
+	MaxRows    int32
+}
+
+type VulnClaimableVersionsPageRow struct {
+	RepoID    int64
+	PackageID int64
+	Name      string
+	VersionID int64
+	Version   string
+}
+
+// One page of the live versions of the packages whose scope a claim decides, by version id after a cursor (R-VULN-010): a version that a
+// copy brought out of a remote is not among them, since no claim makes it internal (Q-VULN-9560).
+func (q *Queries) VulnClaimableVersionsPage(ctx context.Context, arg VulnClaimableVersionsPageParams) ([]VulnClaimableVersionsPageRow, error) {
+	rows, err := q.db.Query(ctx, vulnClaimableVersionsPage, arg.PackageIds, arg.After, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VulnClaimableVersionsPageRow{}
+	for rows.Next() {
+		var i VulnClaimableVersionsPageRow
+		if err := rows.Scan(
+			&i.RepoID,
+			&i.PackageID,
+			&i.Name,
+			&i.VersionID,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const vulnClaimedMatchesForItem = `-- name: VulnClaimedMatchesForItem :one
 WITH n AS (
     SELECT p.name, r.config
@@ -453,6 +507,53 @@ func (q *Queries) VulnClaimedMatchesForItem(ctx context.Context, arg VulnClaimed
 		&i.Stale,
 	)
 	return i, err
+}
+
+const vulnClaimedPackages = `-- name: VulnClaimedPackages :many
+SELECT d.id::bigint AS package_id
+  FROM (SELECT h.id
+          FROM unnest($1::text[]) AS n(name)
+         CROSS JOIN LATERAL (SELECT p.id, p.repo_id FROM packages p WHERE p.name = n.name OFFSET 0) h
+          JOIN repositories r ON r.id = h.repo_id
+         WHERE r.format = ANY($2::text[]) AND r.class = 'local' AND r.lifecycle = 'active'
+        UNION
+        SELECT h.id
+          FROM repositories r
+         CROSS JOIN unnest($3::text[]) AS x(prefix)
+         CROSS JOIN LATERAL (SELECT p.id FROM packages p
+                              WHERE p.repo_id = r.id AND p.name >= x.prefix AND p.name < x.prefix || chr(1114111) OFFSET 0) h
+         WHERE r.format = ANY($2::text[]) AND r.class = 'local' AND r.lifecycle = 'active') d
+ ORDER BY 1
+`
+
+type VulnClaimedPackagesParams struct {
+	Names    []string
+	Formats  []string
+	Prefixes []string
+}
+
+// The packages of the formats' local repositories that a claim covers (R-VULN-010, Q-VULN-32400): the exact names, and the names that
+// start with the literal of a wildcard claim. A name is one probe of packages_name; a prefix, which only a manual claim has, is one range
+// of the unique index (repo_id, name) per repository, so that it reads no package of another format. The database orders text by its
+// bytes (Q-HA-510). The OFFSET 0 keeps the planner from comparing every pattern with every package.
+func (q *Queries) VulnClaimedPackages(ctx context.Context, arg VulnClaimedPackagesParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, vulnClaimedPackages, arg.Names, arg.Formats, arg.Prefixes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var package_id int64
+		if err := rows.Scan(&package_id); err != nil {
+			return nil, err
+		}
+		items = append(items, package_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const vulnClearFullEvaluation = `-- name: VulnClearFullEvaluation :execrows

@@ -26104,10 +26104,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-273 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+274 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 273 questions</summary>
+<summary>Q-VULN: 274 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26384,6 +26384,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-16600](spec/vulnerability-scanning.md#q-vuln-16600--the-analysers-version-of-grype-names-the-libraries-that-read-an-image-and-the-revision-of-quaders-settings) | The analyser's version of Grype names the libraries that read an image and the revision of Quader's settings | Decided by the development agent on 2026-12-27 | (b): `0.124.0+syft.1.58.0.stereoscope.0.4.3.rpmdb.0.2.2.settings.1`. | — |
 | [Q-VULN-16610](spec/vulnerability-scanning.md#q-vuln-16610--a-debian-version-names-the-releases-of-its-suites-in-its-package-details) | A Debian version names the releases of its suites in its Package details | Decided by the development agent on 2026-12-27 (package GAP-30) | (a) A fact in **Package details**, below **Suites and components**: each release once with its verdict ("Debian 11: end of life since 31.08.2026, Debian 12: supported") | — |
 | [Q-VULN-24480](spec/vulnerability-scanning.md#q-vuln-24480--the-commits-evaluation-reads-the-exact-claim-of-the-name-and-the-manual-claims) | The commit's evaluation reads the exact claim of the name and the manual claims | Decided by the development agent on 2026-12-28 (package SRF-CLAIMSCAN-1) | (a) twice. | — |
+| [Q-VULN-32400](spec/vulnerability-scanning.md#q-vuln-32400--a-changed-claim-asks-the-evaluations-key-rule-which-advisories-name-the-claimed-packages) | A changed claim asks the evaluation's key rule which advisories name the claimed packages | Decided by the development agent on 2026-12-28 (package GAP-91) | (a). | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

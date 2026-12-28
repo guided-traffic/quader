@@ -60,6 +60,39 @@ SELECT p.repo_id::bigint AS repo_id, p.id::bigint AS package_id, p.name::text AS
    AND (sqlc.arg(repo_id)::bigint = 0 OR p.repo_id = sqlc.arg(repo_id)::bigint)
  ORDER BY p.repo_id, p.name, pv.id;
 
+-- name: VulnClaimedPackages :many
+-- The packages of the formats' local repositories that a claim covers (R-VULN-010, Q-VULN-32400): the exact names, and the names that
+-- start with the literal of a wildcard claim. A name is one probe of packages_name; a prefix, which only a manual claim has, is one range
+-- of the unique index (repo_id, name) per repository, so that it reads no package of another format. The database orders text by its
+-- bytes (Q-HA-510). The OFFSET 0 keeps the planner from comparing every pattern with every package.
+SELECT d.id::bigint AS package_id
+  FROM (SELECT h.id
+          FROM unnest(sqlc.arg(names)::text[]) AS n(name)
+         CROSS JOIN LATERAL (SELECT p.id, p.repo_id FROM packages p WHERE p.name = n.name OFFSET 0) h
+          JOIN repositories r ON r.id = h.repo_id
+         WHERE r.format = ANY(sqlc.arg(formats)::text[]) AND r.class = 'local' AND r.lifecycle = 'active'
+        UNION
+        SELECT h.id
+          FROM repositories r
+         CROSS JOIN unnest(sqlc.arg(prefixes)::text[]) AS x(prefix)
+         CROSS JOIN LATERAL (SELECT p.id FROM packages p
+                              WHERE p.repo_id = r.id AND p.name >= x.prefix AND p.name < x.prefix || chr(1114111) OFFSET 0) h
+         WHERE r.format = ANY(sqlc.arg(formats)::text[]) AND r.class = 'local' AND r.lifecycle = 'active') d
+ ORDER BY 1;
+
+-- name: VulnClaimableVersionsPage :many
+-- One page of the live versions of the packages whose scope a claim decides, by version id after a cursor (R-VULN-010): a version that a
+-- copy brought out of a remote is not among them, since no claim makes it internal (Q-VULN-9560).
+SELECT p.repo_id::bigint AS repo_id, p.id::bigint AS package_id, p.name::text AS name, pv.id::bigint AS version_id, pv.version::text AS version
+  FROM package_versions pv
+  JOIN packages p ON p.id = pv.package_id
+ WHERE pv.package_id = ANY(sqlc.arg(package_ids)::bigint[])
+   AND pv.id > sqlc.arg(after)::bigint
+   AND pv.trashed_at IS NULL
+   AND NOT pv.upstream
+ ORDER BY pv.id
+ LIMIT sqlc.arg(max_rows)::int;
+
 -- name: VulnPackageNamesPage :many
 -- One page of the distinct package names of the repositories of the formats after a cursor, in byte order: the batches of the
 -- full evaluation (1,000 names) and of a rescan (one repository when repo_id is not 0).

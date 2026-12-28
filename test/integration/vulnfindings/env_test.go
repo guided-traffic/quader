@@ -203,23 +203,10 @@ func (e *env) pending(id string) int64 {
 	return e.st.Number(`SELECT count(*) FROM vuln_pending_evaluation WHERE advisory_id = $1`, id)
 }
 
-// evaluateQueued requires that a change of the configuration queued the advisory and its evaluation, and runs that evaluation to the
-// end. The change delays it past the change-log bound (claimSettle); the replica here is the one that made the change, so the helper
-// waits until its snapshot and claim index applied the change log and takes the delay away.
+// evaluateQueued requires that a change of the configuration queued the advisory and runs its evaluation to the end.
 func (e *env) evaluateQueued(id string) {
 	e.t.Helper()
-	if got := e.pending(id); got != 1 {
-		e.t.Fatalf("the change queued %s %d times, want once", id, got)
-	}
-	job := e.st.Text(`SELECT COALESCE((SELECT id::text FROM job WHERE kind = $1 AND state = 'queued' LIMIT 1), '')`, vuln.KindEvaluate)
-	if job == "" {
-		e.t.Fatal("the change enqueued no evaluation")
-	}
-	if err := e.rep.App.Changes().PollNow(context.Background()); err != nil {
-		e.t.Fatal(err)
-	}
-	e.st.Exec(`UPDATE job SET run_at = now() WHERE id = $1::uuid`, job)
-	e.waitJob(job, vuln.KindEvaluate)
+	e.st.EvaluateQueued(e.t, e.rep, id)
 }
 
 // rescan runs vuln-rescan of a repository to the end.

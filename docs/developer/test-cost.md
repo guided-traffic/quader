@@ -8630,3 +8630,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `backup` | one read and one entry more in `TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase` | none measurable | one entry | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the claims and their replay know no format.
+
+## 447. What the evaluation after a changed claim adds for Debian and Alpine (GAP-91, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/vuln/evaluate` | `TestR_VULN_010_OnlyAnEcosystemWithKeysAnswersForAClaim` | none measurable | none | none |
+| Integration, `deblocal` | `TestR_VULN_010_AClaimChangeEvaluatesADebianPackageAgain` | 1.1 s | one package of 1 KiB, two advisory rows | `integration`: about 1 s |
+| Integration, `apklocal` | `TestR_VULN_010_AChangedMemberListEvaluatesAnAlpinePackageAgain` | 1.8 s | one package of 575 bytes, one advisory row | `integration`: about 2 s |
+| Integration, `vulnfindings` | `TestR_VULN_010_AClaimAsksForTheKeysOfTheVersionsItDecides`, without a replica | 0.2 s | 1,010 rows of a few bytes | `integration`: none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: a case belongs to a format whose advisories name another package than the
+stored one.

@@ -143,6 +143,30 @@ func (e *Eval) StoredVersions(ctx context.Context, formats, names []string, repo
 	return out, nil
 }
 
+// ClaimedPackages returns, by id, the packages of the formats' local repositories that have one of the names or start with one of the
+// prefixes.
+func (e *Eval) ClaimedPackages(ctx context.Context, formats, names, prefixes []string) ([]int64, error) {
+	ids, err := e.qs.VulnClaimedPackages(ctx, q.VulnClaimedPackagesParams{Names: nonNil(names), Prefixes: nonNil(prefixes), Formats: nonNil(formats)})
+	if err != nil {
+		return nil, fmt.Errorf("claimed packages: %w", err)
+	}
+	return ids, nil
+}
+
+// ClaimableVersionsPage returns up to limit live versions of the packages after the version id, in the order of their ids; without those a
+// copy brought out of a remote, which no claim concerns.
+func (e *Eval) ClaimableVersionsPage(ctx context.Context, packageIDs []int64, after int64, limit int) ([]StoredVersion, error) {
+	rows, err := e.qs.VulnClaimableVersionsPage(ctx, q.VulnClaimableVersionsPageParams{PackageIds: packageIDs, After: after, MaxRows: int32(limit)}) //nolint:gosec // a page size
+	if err != nil {
+		return nil, fmt.Errorf("versions of claimed packages: %w", err)
+	}
+	out := make([]StoredVersion, len(rows))
+	for i, r := range rows {
+		out[i] = StoredVersion{RepoID: r.RepoID, PackageID: r.PackageID, VersionID: r.VersionID, Name: r.Name, Version: r.Version}
+	}
+	return out, nil
+}
+
 // PackageNamesPage returns up to limit distinct package names after the cursor, in byte order.
 func (e *Eval) PackageNamesPage(ctx context.Context, formats []string, repoID int64, after string, limit int) ([]string, error) {
 	return e.qs.VulnPackageNamesPage(ctx, q.VulnPackageNamesPageParams{After: after, Formats: formats, RepoID: repoID, MaxRows: int32(limit)}) //nolint:gosec // a page size

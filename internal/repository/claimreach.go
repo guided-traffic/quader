@@ -21,6 +21,15 @@ import (
 // the names' scope.
 const claimSettle = 5 * time.Second
 
+// ClaimKeys knows the ecosystems whose advisories do not name the stored package a claim covers but a key of it, as the evaluation matches
+// it (R-VULN-009). The vulnerability scanning implements it.
+type ClaimKeys interface {
+	// KeyNames returns the names under which the advisories of the ecosystem name the stored versions of the claimed packages, those with
+	// one of the names or starting with one of the prefixes, in the local repositories of its formats. keyed is false for an ecosystem
+	// whose advisories name the stored package itself.
+	KeyNames(ctx context.Context, tx meta.Tx, ecosystem string, names, prefixes []string) (keyNames []string, keyed bool, err error)
+}
+
 // reevaluateClaimed queues, in the claim's transaction, the names of an added or removed claim: a name a claim makes internal loses
 // its public findings, one it no longer covers is matched again, and the claimed-name matches follow. A claim that changes its scope
 // is one of the added ones (diffClaims).
@@ -32,9 +41,9 @@ func (s *Service) reevaluateClaimed(ctx context.Context, tx meta.Tx, qs *q.Queri
 	return s.queueClaimedNames(ctx, tx, qs, format, patterns)
 }
 
-// queueClaimedNames queues the advisories that name a package one of the patterns covers and wakes the evaluation (R-VULN-010,
-// R-VULN-011), without waiting for the next change of an advisory. A format whose local repositories are matched in no ecosystem
-// queues nothing.
+// queueClaimedNames queues the advisories that name a package one of the patterns covers, or a key of its stored versions (ClaimKeys),
+// and wakes the evaluation (R-VULN-010, R-VULN-011), without waiting for the next change of an advisory. A format whose local
+// repositories are matched in no ecosystem queues nothing.
 func (s *Service) queueClaimedNames(ctx context.Context, tx meta.Tx, qs *q.Queries, format string, patterns []string) error {
 	eco := s.claimEcosystem(format)
 	if eco == "" || len(patterns) == 0 {
@@ -50,6 +59,15 @@ func (s *Service) queueClaimedNames(ctx context.Context, tx meta.Tx, qs *q.Queri
 			names = append(names, cp.literal)
 		} else {
 			prefixes = append(prefixes, cp.literal)
+		}
+	}
+	if s.claimKeys != nil {
+		keys, keyed, err := s.claimKeys.KeyNames(ctx, tx, eco, names, prefixes)
+		if err != nil {
+			return err
+		}
+		if keyed {
+			names, prefixes = keys, []string{}
 		}
 	}
 	n, err := qs.QueueAdvisoriesOfClaimedNames(ctx, q.QueueAdvisoriesOfClaimedNamesParams{Ecosystem: eco, Names: names, Prefixes: prefixes})

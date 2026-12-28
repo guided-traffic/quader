@@ -497,6 +497,9 @@ Files: [internal/vuln/match/affects.go](../../internal/vuln/match/affects.go) (t
   `reevaluateClaimed` (a manual claim, its scope), `reevaluateHolder` (`matchPublicAdvisories` to or from `always`), `finishDelete` (global claims), and
   `claimReachBefore` with `reevaluateReach` around every write of a member list (`saveVirtual`, `detachReferences`, `deleteNow`). A new path that writes
   `virtual_members` needs that pair.
+  Where the ecosystem has `Keys`, the port `repository.ClaimKeys` ([claimkeys.go](../../internal/vuln/evaluate/claimkeys.go), wired in
+  [wire_repository.go](../../internal/app/wire_repository.go)) replaces the claimed names by the key names of their stored versions, so an
+  ecosystem that gets `Keys` needs nothing here (Q-VULN-32400).
 - **The remote miss.** `Service.EvaluateMiss` returns the whole verdict (Q-VULN-38) and writes nothing. `Block.Provisional` says that the
   stored file may be judged otherwise; `GateMiss` hands it to the engine, which holds the fill (R-VULN-015). `Block.Assumed` says that the
   block rests on a version only the path's file name says (`MissKeys.Assumed`, an RPM no row names): `gate` refuses and counts nothing and

@@ -153,6 +153,9 @@ type Options struct {
 	// RequestCut returns when the request of a context is cut off, false for none: the shadowing check of a configuration change ends its
 	// asking before that (Q-REPO-45760). Nil is a service whose writes are never cut.
 	RequestCut func(context.Context) (time.Time, bool)
+	// ClaimKeys finds the advisories a change of a claim queues where they name a key of the stored package (claimreach.go). Nil is a
+	// service that writes no claim of such a format.
+	ClaimKeys ClaimKeys
 }
 
 // Service is the write and management-read side of the repository model:
@@ -188,6 +191,8 @@ type Service struct {
 	guard atomic.Pointer[ShadowGuard]
 	// malwareEnabled is Options.MalwareEnabled.
 	malwareEnabled bool
+	// claimKeys is Options.ClaimKeys.
+	claimKeys ClaimKeys
 	// requestCut is Options.RequestCut.
 	requestCut func(context.Context) (time.Time, bool)
 }
@@ -225,6 +230,7 @@ func NewService(o Options) (*Service, error) {
 		run: o.Runner, cat: catalog.Or(o.Catalog), rec: o.Recorder, notif: o.Notifier, jobs: o.Jobs,
 		hooks: o.Hooks, log: o.Log, batch: o.DeleteBatch, maxMembers: o.MaxVirtualMembers, maxDepth: o.MaxVirtualDepth, batchLimit: o.BatchLimit, publicOK: o.PublicAvailable,
 		accounts: o.UpstreamAccounts, readFile: o.ReadFile, malwareEnabled: o.MalwareEnabled, requestCut: o.RequestCut,
+		claimKeys: o.ClaimKeys,
 	}
 	s.Bind(o.Remote)
 	return s, nil

@@ -129,6 +129,45 @@ func TestR_VULN_009_ADebianPackageIsMatchedByItsSourcePackageInTheReleaseOfItsSu
 	}
 }
 
+// TestR_VULN_010_AClaimChangeEvaluatesADebianPackageAgain: a claim names the binary package, Debian's advisories name its source package
+// in a release, and a change of the claim evaluates the package again all the same (Q-VULN-401, Q-VULN-32400): the claim resolves the
+// finding, and its removal detects it again, without waiting for an advisory to change. An advisory of the source in a release the
+// package is not published in is not queued.
+//
+// Integration, in process against the stack; one package file of about 1 KiB, two advisory rows written in SQL.
+func TestR_VULN_010_AClaimChangeEvaluatesADebianPackageAgain(t *testing.T) {
+	e := newEnvOpts(t, envOpts{cfg: `{"local":{"autoClaim":false}}`, seed: func(e *env) {
+		e.addDebianAdvisory("DSA-9001-1", "1.0-2")
+		e.addDebianAdvisory("DSA-9003-1", "1.0-2")
+		e.st.Exec(`UPDATE vuln_affected SET name = 'trixie/' || $1::text WHERE advisory_id = 'DSA-9003-1'`, vulnSource)
+		e.st.Exec(`INSERT INTO vuln_source_state (source, ecosystem, state, synced_at) VALUES ('osv', 'Debian', 'complete', now())`)
+	}})
+	e.mustUpload(e.tokA, vulnLib+"_1.0-1+b1_amd64.deb", build(t, vulnLib, "1.0-1+b1", func(s *debgen.Spec) { s.Source = vulnSource + " (1.0-1)" }),
+		201, []string{"bookworm-security"})
+	status := func(when, want string) {
+		t.Helper()
+		if got := e.st.Text(`SELECT COALESCE(string_agg(advisory_id || ' ' || status, ','), '') FROM vuln_finding WHERE package_name = $1`, vulnLib); got != "DSA-9001-1 "+want {
+			t.Errorf("%s the findings of %s are %q, want DSA-9001-1 %s", when, vulnLib, got, want)
+		}
+	}
+	status("before a claim", "needs_triage")
+	claims := func(list ...any) {
+		t.Helper()
+		if a := e.st.Do(e.r, "PUT", "/api/v1/projects/"+project+"/repositories/"+repo+"/claims", e.tokAdmin,
+			map[string]any{"claims": append([]any{}, list...)}, "If-Match", "*"); a.Status != http.StatusOK {
+			t.Fatalf("put the claims %v: %d %s", list, a.Status, a.Body)
+		}
+		if got := e.st.Number(`SELECT count(*) FROM vuln_pending_evaluation WHERE advisory_id = 'DSA-9003-1'`); got != 0 {
+			t.Errorf("the claims %v queued the advisory of a release the package is not in", list)
+		}
+		e.st.EvaluateQueued(t, e.r, "DSA-9001-1")
+	}
+	claims(map[string]any{"pattern": vulnLib})
+	status("with the claim", "resolved")
+	claims()
+	status("without the claim", "needs_triage")
+}
+
 // coverage is the summary's coverage of the repository: how many are counted checked, and the reasons of those not covered with the
 // names each lists.
 func (e *env) coverage() (evaluated int, reasons map[string][]string) {

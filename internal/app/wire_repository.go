@@ -37,6 +37,8 @@ func (a *App) wireRepository(_ context.Context, in infra, ex exposureArea) (repo
 		DeleteBatch: a.cfg.Storage.Delete.BatchSize, Log: log, PublicAvailable: a.publicAvailable,
 		MaxVirtualMembers: a.cfg.Repositories.MaxVirtualMembers, MaxVirtualDepth: a.cfg.Repositories.MaxVirtualDepth, BatchLimit: a.cfg.Repositories.BatchLimit, UpstreamAccounts: configuredAccounts(a.cfg),
 		MalwareEnabled: a.cfg.Malware.Enabled, RequestCut: httpserver.BoundDeadline,
+		// The evaluation's own key rule, so that a change of a claim queues what the evaluation matches (Q-VULN-32400).
+		ClaimKeys: evaluate.NewClaimKeys(vulnEcosystems()),
 		// The authorization area records authz.settings.changed in the transaction of an update
 		// (R-AUTHZ-031) and endpoint.exposure.deleted for the rules a deletion takes with it (Q-EP-25);
 		// the policy hook moves the epoch and the policy versions the deletion changes (R-AUTHZ-028);

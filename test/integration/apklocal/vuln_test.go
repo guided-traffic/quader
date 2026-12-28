@@ -177,3 +177,43 @@ func TestR_APK_023_APackageIsMatchedByItsOriginInTheBranchOfItsPath(t *testing.T
 		t.Errorf("the report of a package in edge: %s %s, want not_covered and %s", ev, state, vuln.CheckNoRelease)
 	}
 }
+
+// TestR_VULN_010_AChangedMemberListEvaluatesAnAlpinePackageAgain: a claim names the package, Alpine's advisories name its origin in a
+// branch, and a change of where a claim is in effect evaluates the package again all the same (Q-VULN-401, Q-VULN-32400): the finding
+// resolves once the repository shares a virtual repository with the holder of a claim that covers the package, and is detected again once
+// the virtual repository is gone.
+//
+// Integration, in process against the stack; one package of about 575 bytes, one advisory written in SQL.
+func TestR_VULN_010_AChangedMemberListEvaluatesAnAlpinePackageAgain(t *testing.T) {
+	const advisory = "ALPINE-CVE-2026-9003"
+	e := newEnvCfg(t, `{"local":{"autoClaim":false}}`, func(st *testenv.Stack) {
+		st.Repository("apk-own", "local", "apk", "")
+		st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, 'libqta*', 'manual', 'members' FROM repositories WHERE key = 'apk-own'`)
+		st.Exec(`INSERT INTO vuln_advisory (ecosystem, id, canonical_id, modified, kind, aliases, summary, severity, severity_source, record_sha256)
+			VALUES ('Alpine', $1, $1, now(), 'vulnerability', '{}', 'a test advisory', 'high', 'cvss', '\x00')`, advisory)
+		st.Exec(`INSERT INTO vuln_affected (ecosystem, advisory_id, ord, name, ranges, versions, every_version, fixed)
+			VALUES ('Alpine', $1, 0, 'v3.25/`+vulnOrigin+`', '[{"type":"ECOSYSTEM","events":[{"introduced":"0"}]}]'::jsonb, '{}', false, '{}')`, advisory)
+		st.Exec(`INSERT INTO vuln_source_state (source, ecosystem, state, synced_at) VALUES ('osv', 'Alpine', 'complete', now())`)
+	})
+	status(t, e.put(e.tokA, "v3.25/main/x86_64/libqta-1.0-r0.apk",
+		apktest.Build(apktest.Spec{Name: "libqta", Version: "1.0-r0", Arch: "x86_64", Origin: vulnOrigin})), http.StatusCreated, "")
+	finding := func(when, want string) {
+		t.Helper()
+		if got := e.st.Text(`SELECT COALESCE(string_agg(advisory_id || ' ' || status, ','), '') FROM vuln_finding WHERE package_name = 'libqta'`); got != advisory+" "+want {
+			t.Errorf("%s the findings of libqta are %q, want %s %s", when, got, advisory, want)
+		}
+	}
+	finding("before the virtual repository", "needs_triage")
+
+	e.st.CreateRepository(e.r, e.admin, map[string]any{
+		"key": "apk-all", "class": "virtual", "format": "apk", "virtual": map[string]any{"members": []string{repo, "apk-own"}},
+	})
+	e.st.EvaluateQueued(t, e.r, advisory)
+	finding("once both share apk-all", "resolved")
+
+	if a := e.st.Do(e.r, http.MethodDelete, "/api/v1/projects/"+project+"/repositories/apk-all", e.admin, nil); a.Status != http.StatusNoContent {
+		t.Fatalf("delete apk-all: %d %s", a.Status, a.Body)
+	}
+	e.st.EvaluateQueued(t, e.r, advisory)
+	finding("once apk-all is deleted", "needs_triage")
+}
