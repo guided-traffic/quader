@@ -439,7 +439,7 @@ What a restore still loses is H-51.
 ## What this does not cover
 
 - [H-31](../spec/formats/npm.md#h-31--trusted-publishing-widens-the-set-of-credentials-that-can-publish): trusted publishing widens the set of credentials that can publish; live, the exchange is on by default.
-- [H-32](../spec/formats/npm.md#h-32--locally-published-npm-packages-carry-no-registry-signature): locally published packages carry no registry signature in an installation without a signing identity; with one, only in the moments before the job signs a version ([signatures.md](../spec/signatures.md) H-1183).
+- [H-32](../spec/formats/npm.md#h-32--locally-published-npm-packages-carry-no-registry-signature): locally published packages carry no registry signature in an installation without a signing identity; with one, only in the moments before the job signs a version ([signatures.md](../spec/signatures.md) R-SIG-050).
 - [H-33](../spec/formats/npm.md#h-33--takedown-delay-and-earlier-downloads): with the default, an upstream's takedown never reaches the cache and a malicious version none of the gates knows stays served; with `serveRemovedVersions` false a takedown takes effect after the metadata period; earlier downloads stay.
 - [H-34](../spec/formats/npm.md#h-34--audit-forwarding-discloses-the-dependency-set): audit forwarding discloses the dependency set.
 - [H-51](../spec/formats/npm.md#h-51--a-restore-loses-the-npm-versions-newer-than-the-backup-and-the-acts-its-journal-does-not-hold): a restore loses the npm versions newer than the backup and the acts its journal does not hold.

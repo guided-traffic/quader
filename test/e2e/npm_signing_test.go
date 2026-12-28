@@ -37,9 +37,9 @@ const (
 // TestNPMSignatures_R_SIG_050_NpmAuditSignaturesVerifiesALocalAndAnUpstreamPackage: with a signing identity of the installation, a
 // package npm publishes to npm-local through the virtual repository carries Quader's registry signature, and `npm audit signatures` in
 // a project that installed it and left-pad of the test upstream through that virtual repository exits 0 with both verified: Quader's
-// key and the upstream's in the union of the virtual repository's keys (R-SIG-050, H-1176). The identity is imported by the test and
+// key and the upstream's in the union of the virtual repository's keys (R-SIG-050). The identity is imported by the test and
 // removed at its end, so the other cases see an installation without one. npm reads a registry's keys from the public Sigstore TUF
-// repository first (H-1184): the client pod reaches it. End to end, about 6 s beside the publish and the install, a package of a few
+// repository first: the client pod reaches it. End to end, about 6 s beside the publish and the install, a package of a few
 // hundred bytes and left-pad's recorded tarball.
 func TestNPMSignatures_R_SIG_050_NpmAuditSignaturesVerifiesALocalAndAnUpstreamPackage(t *testing.T) {
 	fx := npmFx(t)

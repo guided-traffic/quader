@@ -305,17 +305,6 @@ object store is answered pending (Q-SIG-140). PostgreSQL down fails the download
 
 ## What this does not cover
 
-- [H-1176](../spec/signatures.md#h-1176--without-a-current-p-256-signing-identity-npm-audit-signatures-through-a-virtual-npm-repository-reports-local-packages-as-missing-a-registry-signature):
-  through a virtual npm repository, `npm audit signatures` reports local packages as missing a registry signature (closed by stage 2's
-  package 2 for an installation with a current signing identity).
-- [H-1183](../spec/signatures.md#h-1183--npm-audit-signatures-reports-a-local-version-as-missing-until-quader-has-signed-it):
-  `npm audit signatures` reports a local version as missing until Quader has signed it.
-- [H-1184](../spec/signatures.md#h-1184--npm-audit-signatures-needs-the-public-sigstore-tuf-repository-before-it-asks-quader):
-  `npm audit signatures` needs the public Sigstore TUF repository before it asks Quader.
-- [H-1204](../spec/signatures.md#h-1204--after-a-retirement-a-cached-document-carries-a-signature-whose-key-the-keys-endpoint-no-longer-lists):
-  after a retirement, a document a cache outside Quader still holds carries a signature whose key the keys endpoint no longer lists.
-- [H-1185](../spec/signatures.md#h-1185--an-image-with-an-older-cosign-signature-gets-quaders-attestation-only-through-the-api): an image
-  with an older cosign signature gets Quader's attestation only through the API.
 - [H-1215](#h-1215--a-remotes-and-a-virtuals-images-carry-quaders-attestation-only-through-the-api): a remote's and a virtual's images carry
   Quader's attestation only through the API.
 - [H-1216](#h-1216--a-retired-identitys-referrer-stays-among-an-images-referrers-until-the-job-made-it-again): a retired identity's
@@ -326,8 +315,6 @@ object store is answered pending (Q-SIG-140). PostgreSQL down fails the download
   picks a version the gate refuses.
 - [H-1200](../spec/signatures.md#h-1200--docker-and-ansible-galaxy-fail-a-first-pull-through-a-gated-remote-when-the-checks-outlast-the-wait):
   Docker and `ansible-galaxy` fail a first pull through a gated remote when the checks outlast the wait.
-- [H-1224](../spec/signatures.md#h-1224--a-virtual-repositorys-member-refused-and-the-version-list-show-one-gate-each): a virtual repository's
-  member `refused` and the version list show one gate each.
 
 ### H-1166 · The worker reads hostile signature containers in a process that holds secrets
 
@@ -657,7 +644,7 @@ client takes `ecdsa-sha2-nistp256` registry keys alone, so Quader lists no key a
 also none of a previous P-256 identity; its attestations are made as with P-256. A local repository then reads as a registry without keys,
 and `npm audit signatures` does not count its packages: nothing tells a client that a package went through Quader unchanged. Through a
 virtual repository with a remote of a registry with keys, those keys make npm report the local packages as missing, exit 1
-([H-1176](../spec/signatures.md#h-1176--without-a-current-p-256-signing-identity-npm-audit-signatures-through-a-virtual-npm-repository-reports-local-packages-as-missing-a-registry-signature)).
+([R-SIG-050](../spec/signatures.md#r-sig-050--npm-registry-signatures-of-local-packages-and-the-keys-endpoint)).
 The identity page and the key request say that npm packages are not signed with such a key. What makes it real: a CA whose code-signing
 profile issues P-384 only, and a consumer that relies on npm's registry signatures; a P-256 certificate of that CA, or the
 receipt attestation checked with cosign, is what remains.

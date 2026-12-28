@@ -1938,7 +1938,7 @@ decided by the development agent — it stands until the owner objects. Stage 2 
 repository) gets its own specification.
 
 **Context.** Debian was the only format Quader signed, with a key per repository. A local npm package carried no registry signature, so
-`npm audit signatures` reported it as missing through a virtual repository with a remote member (H-1176), and nothing let a consumer check
+`npm audit signatures` reported it as missing through a virtual repository with a remote member, and nothing let a consumer check
 that an artifact went through Quader and what its checks said. Three facts of the clients, read in their source on 2026-11-21, bound the
 design: npm accepts only P-256 registry keys, compares a version's publish time with its key's expiry and aborts the whole run on an expired
 or unknown key; npm verifies attestations only with a public log entry against the public Sigstore root; cosign 3 stops reading an older
@@ -1953,7 +1953,7 @@ or unknown key; npm verifies attestations only with a public log entry against t
 - A new key is announced before it signs; a lock refuses a signature after its key's switch; npm signatures of a previous key stay valid
   with its expiry; attestations are made again by the new identity; no keys are on npm's wire while no identity is current (R-SIG-048).
 - npm: every version of a local repository gets a registry signature, listed keys in the keyid form npmjs uses; remote and virtual
-  repositories keep their upstream's and their winning member's; H-1176 closes for an installation with an identity (R-SIG-050).
+  repositories keep their upstream's and their winning member's (R-SIG-050).
 - Every artifact a user's repository receives gets a receipt attestation: an in-toto statement with a predicate of Quader's own (receipt,
   origin, integrity states, the malware and vulnerability snapshots with their dates, no trust state) in a Sigstore bundle with a DSSE
   envelope and the leaf certificate, without a log or a timestamp, verifiable offline with `cosign verify-attestation --trusted-root`
@@ -1964,7 +1964,7 @@ or unknown key; npm verifies attestations only with a public log entry against t
 
 **Consequences.** `npm audit signatures` passes for local packages; a cluster can demand Quader's receipt of most images; the worker's key can
 make clients believe anything was received here (H-1187), an uploaded key can be opened by every role with the key ring (H-1188); the
-attestation's time is Quader's claim (H-1189); an image with an older cosign signature has its receipt only through the API (H-1185); about
+attestation's time is Quader's claim (H-1189); an image with an older cosign signature has its receipt only through the API (R-SIG-054); about
 2.5 KiB of PostgreSQL per attested artifact, written again per rotation.
 
 **Alternatives considered.** RSA or a second key for npm; signing in the role that answers the upload; re-signing remote npm packages; npm's
@@ -1985,7 +1985,7 @@ signatures stay P-256: while the current identity's key is of another type no np
 mich").** The key is ECDSA P-256 or P-384 only. An RSA key is refused at the request, at the import and from the Helm values; the CA that
 issues the certificate may have one (Q-SIG-2201, Q-SIG-2202, superseding Q-SIG-426 and Q-SIG-428).
 
-**Spec:** [signatures.md](spec/signatures.md) R-SIG-044 to R-SIG-060, Q-SIG-53 to Q-SIG-74, H-1176, H-1183 to H-1185, H-1189;
+**Spec:** [signatures.md](spec/signatures.md) R-SIG-044 to R-SIG-060, Q-SIG-53 to Q-SIG-74, H-1189;
 [ha-and-helm.md](spec/ha-and-helm.md) R-HA-071, Q-HA-385; [formats/npm.md](spec/formats/npm.md) R-NPM-027, H-32;
 [formats/oci.md](spec/formats/oci.md) R-OCI-016; [api-and-ui.md](spec/api-and-ui.md) R-UI-002, R-API-030;
 [operations-and-observability.md](spec/operations-and-observability.md) R-OPS-016; [README.md](spec/README.md) INV-4;
@@ -2140,7 +2140,7 @@ first hit checked and not served, nothing fetched. Ansible Galaxy's version docu
 goes into `X-NuGet-Warning`, Q-SIG-241).
 
 **Consequences.** A version document of a repository where a check applies costs that check's statements; an archive not stored yet is
-judged at its download only (H-1541). The engine's walk of the stored tiers is the one `Artifact` walks, so the document and the download
+judged at its download only (R-SIG-064). The engine's walk of the stored tiers is the one `Artifact` walks, so the document and the download
 name the same item.
 
 **Alternatives considered.** A `Serve` mode that stops after the checks (every other effect of `Serve` would have to learn to skip it); the

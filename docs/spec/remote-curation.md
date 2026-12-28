@@ -946,8 +946,10 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   package up by its exact name to ask for it." A lookup by exact name hides what the search hides: a package that is not delivered
   answers its name, its state and an open request with `note: notAllowed`, no version, no description and no README, and asks nothing of
   the upstream, so the person can still ask for it (R-CUR-015); its README answers `404`
-  ([Q-CUR-280](#q-cur-280--a-lookup-is-guarded-and-hides-from-a-reader-what-the-search-hides)). Those who may set rules see every hit and
-  every package's versions. In mode `allExceptBlocked` every reader sees every hit, a blocked one marked (Q-CUR-14).
+  ([Q-CUR-280](#q-cur-280--a-lookup-is-guarded-and-hides-from-a-reader-what-the-search-hides)). A Galaxy role whose allow names
+  `role/<id>`, the only name the rules know it by, therefore answers `notAllowed` when typed as `owner.name` and is found as `role/<id>`.
+  Those who may set rules see every hit and every package's versions. In mode `allExceptBlocked` every reader sees every hit, a blocked one
+  marked (Q-CUR-14).
 - **A page's `note` is a code** (`guarded`, `notAllowed`, `null`); the screen writes its sentence in the reader's language (R-CUR-018,
   [Q-CUR-281](#q-cur-281--the-explicit-act-passes-the-guard-and-the-notes-are-codes)).
 - A name in the answers is the format's normalized name; a version the canonical one (R-CUR-006); every text from the upstream is plain
@@ -1386,10 +1388,10 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   "holds", "hinted", "waits", "upstream", "failure", "accountRaisesLimit"}`, the repository's limit while it has one (R-CUR-011): `holds`
   while `until` lies ahead, `hinted` where the upstream named it, `upstream` the name of the format's preset whose address the remote has
   ("Docker Hub"), else the host of its address (to a reader the address is withheld from, the preset's name or `null`, [Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)), `failure` the last answer in a failure's form, and `accountRaisesLimit` true while that
-  preset says its vendor allows a caller with an account more (Docker Hub alone) and the remote sends no credential, neither a stored one
-  nor one the configuration of the answering replica declares ([api-and-ui.md](api-and-ui.md)
-  [Q-UI-1160](api-and-ui.md#q-ui-1160--a-limit-an-account-would-lift-offers-one-to-each-reader-where-that-reader-adds-it)). Every reader of the queue gets it; its
-  failure's upstream members only a holder of `manage` (above).
+  preset says its vendor allows a caller with an account more (today Docker Hub and Hugging Face) and the remote sends no credential,
+  neither a stored one nor one the configuration of the answering replica declares ([api-and-ui.md](api-and-ui.md)
+  [Q-UI-1160](api-and-ui.md#q-ui-1160--a-limit-an-account-would-lift-offers-one-to-each-reader-where-that-reader-adds-it)). Every reader of
+  the queue gets it; its failure's upstream members only a holder of `manage` (above).
 - The rows and bulks of a request's examination (origin `request`) are the deciders' (R-CUR-015, [Q-CUR-283](#q-cur-283--a-requests-examination-tells-only-the-deciders-what-the-upstream-has)): to
   another reader the list and its `counts` leave them out, and reading, retrying or cancelling one answers `404`.
 - Every operation shows and acts on the entries R-CUR-005 shows the caller, and `counts` counts them; `POST downloads/retry` retries only
@@ -1779,28 +1781,29 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     ([Q-CUR-165](#q-cur-165--a-level-the-upstream-does-not-have-says-so-with-the-formats-naming-rule-and-one-suggestion-built-from-it));
     **Download this sub-section…** at a level that lists
     packages, for those who decide. The results: **Package** (name, the description cut at two lines with **Show more** under it, R-UI-275),
-    **Latest**, **State** (**Allowed**, **Delivered**, **Blocked**, **Not allowed**, **Requested**), **Cache** (**Stored** where the
-    repository holds a version: the API answers no count, Q-CUR-61). A package opens in place: its head says only what no row above it
-    shows ([Q-UI-1192](api-and-ui.md#q-ui-1192--an-opened-upstream-package-says-its-state-once-the-row-shows-the-badge-the-head-the-rule)):
-    opened in a row, the rule that decided where one did ("Rule: @gitlab/*"), the row's **State** being the badge; looked up by name,
-    its description and its state with the rule. Then **Download every version…** at the left and the package's switch at the right
-    (R-CUR-024) for those who decide, **Request every version** for a reader; **Filter versions** (**Filter versions and npm tags** for a package with tags: the filter also finds a version by the name of a
-    tag that points at it, on any page,
+    **Latest** (what the upstream's search names: an npm registry's search can lag its documents, so for a while it differs from the
+    badge `latest` of the opened package, which is the document's; a level's rows of an npm scope have none), **State** (**Allowed**,
+    **Delivered**, **Blocked**, **Not allowed**, **Requested**), **Cache** (**Stored** where the repository holds a version: the API answers
+    no count, Q-CUR-61). A package opens in place: its head says only what no row above it shows
+    ([Q-UI-1192](api-and-ui.md#q-ui-1192--an-opened-upstream-package-says-its-state-once-the-row-shows-the-badge-the-head-the-rule)): opened
+    in a row, the rule that decided where one did ("Rule: @gitlab/*"), the row's **State** being the badge; looked up by name, its
+    description and its state with the rule. Then **Download every version…** at the left and the package's switch at the right (R-CUR-024)
+    for those who decide, **Request every version** for a reader; **Filter versions** (**Filter versions and npm tags** for a package with
+    tags: the filter also finds a version by the name of a tag that points at it, on any page,
     [Q-CUR-182](#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag)) and "Showing 100 of 3,893" with
-    **Load more**; per version **Version** (with its flags and the npm tags that name it as badges, `latest` first, at most three and
-    "+N more", each saying what it is in its tooltip,
+    **Load more**; per version **Version** (with its flags and the npm tags that name it as badges, `latest` first, at most three and "+N
+    more", each saying what it is in its tooltip,
     [Q-UI-1190](api-and-ui.md#q-ui-1190--an-npm-tag-is-a-badge-on-the-row-of-the-version-it-names-with-a-tooltip-that-says-what-it-is),
-    [Q-UI-1191](api-and-ui.md#q-ui-1191--a-version-shows-three-tags-and-n-more-whose-tooltip-names-the-others); a model's formats,
-    **GGUF** and **MLX**, as badges; the published time and an image's platforms under it), **Size** (exact, "about" where the upstream
-    rounded it, "unpacked" under npm's; a dash whose tooltip says that the upstream does not tell it), **Delivery** (the switch for those
-    who decide, the badge, the rule that decided under it; a reader's **Request**), **Cache** (**Stored**, **Stored for examination** with
-    **Discard**, **Waiting**, **Running**, **Failed** with its cause, **Not stored**, and the verdicts under it), and at the row's end the
-    button of the download into the cache, a table from 1,024 px on
+    [Q-UI-1191](api-and-ui.md#q-ui-1191--a-version-shows-three-tags-and-n-more-whose-tooltip-names-the-others); a model's formats, **GGUF**
+    and **MLX**, as badges; the published time and an image's platforms under it), **Size** (exact, "about" where the upstream rounded it,
+    "unpacked" under npm's; a dash whose tooltip says that the upstream does not tell it), **Delivery** (the switch for those who decide,
+    the badge, the rule that decided under it; a reader's **Request**), **Cache** (**Stored**, **Stored for examination** with **Discard**,
+    **Waiting**, **Running**, **Failed** with its cause, **Not stored**, and the verdicts under it), and at the row's end the button of the
+    download into the cache, a table from 1,024 px on
     ([Q-CUR-157](#q-cur-157--a-packages-versions-are-three-columns-the-facts-under-the-version-the-rule-under-the-delivery-the-verdicts-under-the-cache)
     as revised by [Q-CUR-201](#q-cur-201--a-versions-acts-stand-where-their-state-stands) and
-    [Q-CUR-305](#q-cur-305--a-versions-size-is-a-column-and-its-download-a-button-at-the-rows-end)). In a row of the results the column **State**
-    holds the package's switch beside its badge for those who decide.
-    The catalogue's states are sentences in a warning line
+    [Q-CUR-305](#q-cur-305--a-versions-size-is-a-column-and-its-download-a-button-at-the-rows-end)). In a row of the results the column
+    **State** holds the package's switch beside its badge for those who decide. The catalogue's states are sentences in a warning line
     ([Q-CUR-155](#q-cur-155--the-catalogues-own-states-are-sentences-of-the-screen-the-upstreams-own-sentences-stand-as-the-upstream-wrote-them)).
 - **The preview of a bulk** (a dialog): **Once** or **Keep in sync** first (R-CUR-027; with a sync chosen the sentence of the
   repository's interval and that a sync stores only what the rules deliver, the **First run**'s count, and instead of a set-up the
@@ -1894,15 +1897,16 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     Where `accountRaisesLimit` holds, a sentence after the limit's says that the upstream allows more requests with an account and where
     this reader adds one: an administrator of a well-known registry on its page or in the Helm values, with the link **Add an account**;
     the writer of a project's remote in its settings; every other reader whom to ask ([Q-UI-1160](api-and-ui.md#q-ui-1160--a-limit-an-account-would-lift-offers-one-to-each-reader-where-that-reader-adds-it)).
-    A waiting row reads "Rate limit until 06:47" in its column Status, and a bulk whose rows wait reads "Waits for Docker
-    Hub's rate limit until 06:47" under its versions, in the list of bulks and on its own line. A row that met the limit shows its
-    failure, the headers of the limit among its facts.
-    The screen shows what the API answers: where the API withholds the upstream's answer from the reader (`upstreamWithheld`, R-CUR-012),
-    an opened row and the limit's details show in its place one muted line, "The upstream's answer is shown to the repository's
-    Maintainers and Owners."; where nothing was withheld, no line
-    ([Q-CUR-268](#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row)).
-    Where the API withholds the address (`addressWithheld`), the sentence names the preset ("Docker Hub answered 503 Service
-    Unavailable, …") or "The upstream", the address's fact says who reads it, and a request is shown without it ([Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)).
+    For any other upstream, and an address that is no preset's, it says why the queue stands and names no account, also where one would
+    lift the limit. A waiting row reads "Rate limit until 06:47" in its column Status, and a bulk whose rows wait reads "Waits for Docker
+    Hub's rate limit until 06:47" under its versions, in the list of bulks and on its own line. A row that met the limit shows its failure,
+    the headers of the limit among its facts. The screen shows what the API answers: where the API withholds the upstream's answer from the
+    reader (`upstreamWithheld`, R-CUR-012), an opened row and the limit's details show in its place one muted line, "The upstream's answer
+    is shown to the repository's Maintainers and Owners."; where nothing was withheld, no line
+    ([Q-CUR-268](#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row)). Where the
+    API withholds the address (`addressWithheld`), the sentence names the preset ("Docker Hub answered 503 Service Unavailable, …") or "The
+    upstream", the address's fact says who reads it, and a request is shown without it
+    ([Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)).
 - **The settings page** (R-UI-087): a closed section **Delivery** (details on demand, R-UI-067) with the mode as two radio choices and
   their sentences, **Fetch for examination when someone asks** (on), **Remove what was examined and not allowed after [30] days**; for a
   mirror, `remote.mirror.include` joins the section Mirror as **Mirror only these packages**. As built (R5b): the section stands after **Mirror** on
@@ -2220,7 +2224,9 @@ the download; a switch on every version; the row's menu dissolved.
 - **A reader without `manage`** sees no switch: the badge, and **Request** in the delivery's cell where the version is not delivered,
   no block holds it and no request of it is open; **Request every version** in the head.
 - **After a switch** the row shows the server's answer at once, without a reload (R-UI-213); a refused write puts the switch back and
-  says every fact the answer carried (R-UI-216).
+  says every fact the answer carried (R-UI-216). The catalogue reads the replica's snapshot, which takes the write within R-CUR-006's
+  bound: the row keeps the answer until a read agrees with it, at most 30 s, and the views read fast meanwhile. A replica that lags longer
+  shows the earlier state again until it is rebuilt; the rule is written either way.
 - **The API** (R-CUR-005: as a rule's write):
 
   | Method and path | Body | Answer |
@@ -2271,12 +2277,13 @@ Priority: **P1** · Covers: SEC-007
   | `POST delivery-rules/allow-stored` | as a rule's write | `200` `{"created", "revision"}`; `409 conflict` in mode `onlyAllowed`; `422 too_many_rules` when the rules would exceed `proxy.delivery.max_rules` (nothing written) |
 
   `unruled` is read from the repository's `packages` rows in name order against the replica's rule set; `counted` is false when the
-  read stopped at `maxRules + 1` names. `allow-stored` decides in its own transaction, under the revision's row lock, against the mode
-  and the rules as stored: one statement per 10,000 rules inserts them, one event per rule
+  read stopped at `maxRules + 1` names. The dialog's count is this one, so with another decider at work `allow-stored` may write a few
+  rules more or fewer than it named; the status after the save says how many. `allow-stored` decides in its own transaction, under the
+  revision's row lock, against the mode and the rules as stored: one statement per 10,000 rules inserts them, one event per rule
   ([Q-CUR-208](#q-cur-208--every-rule-of-a-bulk-write-records-its-own-event)), one raise of the revision, one change of the area
   `repo_config`. No examination row changes: the mode delivers these packages already, and a version's block stays narrower than the
-  package's allow. Measured on the development machine against the integration stack (2026-11-25): the summary of 50,000 stored
-  packages in 0.25 s, `allow-stored` of 50,000 names with 50,000 events in 4.8 s, the replica's snapshot holding them 0.2 s later.
+  package's allow. Measured on the development machine against the integration stack (2026-11-25): the summary of 50,000 stored packages in
+  0.25 s, `allow-stored` of 50,000 names with 50,000 events in 4.8 s, the replica's snapshot holding them 0.2 s later.
 
 Acceptance criteria:
 
@@ -2397,6 +2404,8 @@ syncronisieren aber auch hier wieder.. ggf. AB einer bestimmten Version, oder bi
   moved is fetched with its new image, the earlier one staying
   ([Q-CUR-244](#q-cur-244--a-syncs-run-leaves-out-what-is-stored-as-a-version-row-an-oci-tag-is-queued-again),
   [Q-CUR-245](#q-cur-245--a-moved-tag-is-fetched-again-the-earlier-image-stays)). A sync removes nothing.
+  A tag that moves at every interval therefore adds an image at every interval, and each stays while the remote's
+  `remote.cache.unusedRetentionHours` is 0, the default (D11); above 0 the images no client used for that period go (R-STOR-045).
 - **What a run without news costs the upstream** (measured by the counting stubs, below): one read of the package's versions per sync and
   run (npm: one request of the package document, conditional where the stored one has a validator), and for OCI one `HEAD` of the
   manifest of every tag the run takes, beside the read of the tags; nothing is fetched.
@@ -2794,7 +2803,8 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
   A format's error with an unspecific code (`upstream_error`, `upstream_failed`, or no error of Quader's shape) takes its class from the
   attempt's last exchange: a success read whole is `upstream_invalid` at `parse`, with that exchange's address, status and bytes; an answer
   whose status is no success takes the class of its status (R-REPO-029's `classifyStatus`); no answer leaves the class to the transport's
-  error, as today. The circuit keeps counting a success the format refused as an answer: the upstream is reachable.
+  error, as today, and without one to the code's own (`upstream_error`, retried). Every fetch of a format is such an exchange, a Terraform
+  module's over SSH included. The circuit keeps counting a success the format refused as an answer: the upstream is reachable.
 - **An archive a client would write through one of its own links** ([architecture.md](architecture.md) Q-ARCH-1597) is `content_refused` at
   `parse`, Quader's refusal and not retried, whatever code the format's answer carries; the detail names the entry and the link.
 - **A body cut short** is `network` at `body`, code `upstream_body_short`, with `received` and `expected`.
@@ -4955,7 +4965,7 @@ Context: a tag's row revalidates the tag with a `HEAD` and compares its digest (
 the cache does not hold.
 
 **Choice:** the row's run fetches the new image and its layers, and the tag's entry names it; the earlier manifest and its layers stay,
-since a sync removes nothing. The space they take is the retention's (R-STOR-045, H-2031). **Applied in the spec:** R-CUR-027.
+since a sync removes nothing. The space they take is the retention's (R-STOR-045). **Applied in the spec:** R-CUR-027.
 Test: `TestR_CUR_027_ASyncFetchesATagThatMovedAgain`.
 
 ### Q-CUR-246 · A repository's syncs stop at a byte bound of their own
@@ -5419,7 +5429,7 @@ R-CUR-009. Code: `pkg`, `stored` and `Readme` of [the engine](../../internal/rem
 typed as `geerlingguy.docker`, stored as `role/10923`, Q-CUR-293) is checked again under the name the answer stores, so a reader in
 `onlyAllowed` sees no version of a package the rules do not deliver by that name
 (`TestR_CUR_009_ALookupHidesWhatTheRulesDoNotDeliverUnderTheNameTheAnswerStores`, unit, milliseconds). The check before the lookup
-still sees only the name typed ([H-4268](#h-4268--a-reader-in-onlyallowed-finds-a-role-whose-allow-names-its-id-only-by-that-id)).
+still sees only the name typed: to ask the upstream first would send it a name the rules do not deliver.
 
 ### Q-CUR-281 · The explicit act passes the guard, and the notes are codes
 
@@ -7445,15 +7455,13 @@ Code: `passOver` of [catalogue.go](../../internal/remotecuration/catalogue/catal
   [H-2020](../security/remote-curation.md#h-2020--a-restore-to-a-point-before-allow-stored-refuses-the-packages-it-allowed) and
   [H-2021](../security/remote-curation.md#h-2021--a-large-allow-stored-writes-as-many-audit-events-and-webhook-deliveries): the gaps of
   this page's mechanisms, on its security page.
-- [H-1975](#h-1975--the-rows-latest-and-the-opened-packages-latest-tag-come-from-two-answers): the column **Latest** and the badge
-  `latest` of an opened npm package read two answers of the registry.
-- [H-2030](#h-2030--a-syncs-reads-of-the-upstream-have-no-budget-over-time), [H-2031](#h-2031--a-moved-tags-earlier-images-stay),
-  [H-2033](#h-2033--the-byte-bound-of-the-syncs-is-read-at-a-look) and [H-2034](#h-2034--a-dispatch-without-the-remote-engine-does-not-see-that-a-repository-is-offline): the gaps of the downloads kept in
-  sync (R-CUR-027).
+- [H-2030](#h-2030--a-syncs-reads-of-the-upstream-have-no-budget-over-time),
+  [H-2033](#h-2033--the-byte-bound-of-the-syncs-is-read-at-a-look) and
+  [H-2034](#h-2034--a-dispatch-without-the-remote-engine-does-not-see-that-a-repository-is-offline): the gaps of the downloads kept in sync
+  (R-CUR-027).
 - [H-4481](../security/remote-curation.md#h-4481--the-starter-of-a-row-reads-an-internal-upstreams-words-without-reading-the-configuration) and
   [H-4482](../security/remote-curation.md#h-4482--a-secret-the-scrub-does-not-know-reaches-who-reads-the-upstreams-words): the gaps of a
-  failure's details (R-CUR-035, R-CUR-036), on the security page; [H-4483](#h-4483--a-fetch-that-is-no-exchange-of-the-engine-keeps-the-class-its-format-gives):
-  a fetch outside the engine keeps its format's class.
+  failure's details (R-CUR-035, R-CUR-036), on the security page.
 
 - [H-2200](#h-2200--a-debian-package-of-the-upstream-shows-no-long-description-homepage-or-relations) to
   [H-2203](#h-2203--a-collections-readme-reads-its-whole-docs-blob): what the tab Upstream shows of a package not stored (R-CUR-028).
@@ -7461,42 +7469,12 @@ Code: `passOver` of [catalogue.go](../../internal/remotecuration/catalogue/catal
   of the others (Q-CUR-343).
 - [H-5042](../security/remote-curation.md#h-5042--an-address-is-judged-by-the-repository-the-file-lies-in-now-not-by-the-remote-that-fetched-it):
   whose address a copied file, or a file from before a change of the upstream, shows (Q-CUR-344).
-- [H-2022](#h-2022--a-switchs-row-shows-the-servers-answer-for-at-most-30-s-while-the-catalogue-lags): a row shows a switch's answer
-  for at most 30 s while the catalogue's read of the replica's snapshot does not agree with it yet.
-- [H-2023](#h-2023--the-summary-counts-against-the-replicas-snapshot-allow-stored-against-the-stored-rules): the dialog's count and
-  what `allow-stored` writes are read at two moments, from two sources.
 - The conditions of a curation policy and their wizard (SEC-009 to SEC-011), curation across sites (SEC-040, REPL-061).
 - Rules of a local or a virtual repository.
 - PyPI and every other format that does not exist (R-CUR-023).
 - [H-4261](../security/remote-curation.md#h-4261--a-helm-index-the-catalogue-cannot-keep-is-read-whole-at-each-call) and
   [H-4265](../security/remote-curation.md#h-4265--a-failed-read-of-the-index-is-fetched-again-by-try-again-or-by-a-lookup-after-an-hour) on the
   security page.
-
-### H-2022 · A switch's row shows the server's answer for at most 30 s while the catalogue lags
-
-Component: the tab Upstream's switches (R-CUR-024, `UpstreamActions.settled`). Subject: a decider who turns a switch. Live, dormant while
-the snapshot's bound (H-132) stays under 30 s. The write answers the decision at once and the row shows it; the catalogue's next read
-comes from the replica's snapshot, which takes the write within its bound, so a read in between would show the state before the switch.
-The row keeps the answer until a read agrees with it, at most 30 s (`SETTLE_MS`), and the views read every few seconds meanwhile. A
-replica whose snapshot lags longer shows the old state again after 30 s, until it is rebuilt; the rule is written either way. What makes
-it real: a cluster whose change notifications are delayed by more than 30 s.
-
-### H-2023 · The summary counts against the replica's snapshot, allow-stored against the stored rules
-
-Component: the change of the mode (R-CUR-025). Subject: a decider who changes the mode while another changes rules. Live. The dialog's
-count is read against the replica's rule set when it opens; `allow-stored` reads the stored packages and rules again in its own
-transaction, so it may write a few rules more or fewer than the dialog named, and the status after the save says how many it wrote. What
-makes it real: two deciders at work on one repository at once.
-
-### H-1975 · The row's Latest and the opened package's `latest` tag come from two answers
-
-Component: the tab Upstream of an npm remote (R-CUR-018,
-[Q-UI-1190](api-and-ui.md#q-ui-1190--an-npm-tag-is-a-badge-on-the-row-of-the-version-it-names-with-a-tooltip-that-says-what-it-is)).
-Subject: a person who searches and opens a package whose `latest` moved minutes ago. Dormant until a registry's search lags its
-documents. A hit's **Latest** is the version the registry's search answers (`package.version` of `/-/v1/search`, `npm/catalogue.go`),
-the badge `latest` on an opened package's row is its document's dist-tag; the search's index is the registry's own and not the
-document, so the two can name different versions for as long as the index lags, and the screen does not say which is newer. A row of a
-level (an npm scope) has no **Latest** at all. What makes it real: a publish followed at once by a search for the package.
 
 ### H-2030 · A sync's reads of the upstream have no budget over time
 
@@ -7507,15 +7485,6 @@ of a sync at a time, the queue's running rows (`per_repository`) and the upstrea
 without news costs one read of the package's versions (and for OCI a `HEAD` per tag it takes). It does not spend
 `proxy.catalogue.requests_per_minute`, so 100 syncs of a section at the shortest interval are about 100 reads of the upstream every five
 minutes plus what a section's levels page. What makes it real: an upstream whose anonymous budget is smaller than that.
-
-### H-2031 · A moved tag's earlier images stay
-
-Component: a sync of an OCI image (Q-CUR-245). Subject: the storage of a repository that keeps a moving tag in sync. Live. A run that
-finds a tag moved stores the new image beside the old one; a sync removes nothing. Narrowed on 2026-12-05: a remote whose
-`remote.cache.unusedRetentionHours` is above 0 loses the earlier images once no client used them for that period (R-STOR-045), and the
-untagged-manifest retention of local repositories ([formats/oci.md](formats/oci.md) R-OCI-018) does the same for a pushed tag; a remote
-without a period keeps every image (D11), as the owner's rule for remotes wants. A tag that moves every interval adds an image every
-interval. What makes it real: a sync of `latest`-like version tags that a publisher rebuilds, for weeks, on a remote without a period.
 
 ### H-2033 · The byte bound of the syncs is read at a look
 
@@ -7529,15 +7498,6 @@ Component: the look of the dispatch at a due sync (R-CUR-027). Subject: an offli
 queue `dispatch` (Q-ARCH-1106), which a `worker` claims, and a worker builds the remote engine. A process that runs the task without it
 (a role that claims the queue `dispatch` and builds no engine) treats the repository as online: the run starts, its expansion fails or
 its rows end `skipped`, and the sync's last outcome reads `started`. What makes it real: such a role running the queue `dispatch`.
-
-### H-1884 · An account that lifts an upstream's limit is offered only where the preset says so
-
-Component: the limit's sentence on the tab Downloads ([api-and-ui.md](api-and-ui.md) [Q-UI-1160](api-and-ui.md#q-ui-1160--a-limit-an-account-would-lift-offers-one-to-each-reader-where-that-reader-adds-it)). Subject: a
-person whose remote of an upstream other than Docker Hub has no credential. Live. Since 2026-11-25 the sentence offers an account where the
-format's preset says that its vendor documents a higher limit with one (`AccountRaisesLimit`), today Docker Hub alone; a remote of another
-upstream that lifts its limit for an account, or of an address that is no preset's, says why the queue stands and not that a credential
-would let it go on. What makes it real: an upstream whose anonymous limit holds a bulk for hours and whose preset does not carry the
-fact.
 
 ### H-2200 · A Debian package of the upstream shows no long description, homepage or relations
 
@@ -7557,22 +7517,6 @@ NuGet feed whose template names another host, opened many times within the cache
 Component: the Ansible Galaxy catalogue (R-CUR-028). Subject: the catalogue's budget of bytes and the replica's memory. Live. The Galaxy
 serves the README of a version only inside its `docs-blob/`, which carries the documentation of every plugin (210 KiB for osism.sonic
 2.0.1, several MiB for the largest collections); it is read whole up to its 16 MiB bound, and only the README is kept.
-
-### H-4268 · A reader in `onlyAllowed` finds a role whose allow names its ID only by that ID
-
-Component: the lookup of the catalogue's API (R-CUR-009, Q-CUR-280, Q-ANS-169). Subject: a reader of a remote of the Galaxy in mode
-`onlyAllowed`. Live. The check before the lookup sees the name typed, and the engine is asked nothing for a name the rules do not deliver,
-so a role whose allow names `role/10923` answers `notAllowed` when the reader types `geerlingguy.docker` or pastes its Galaxy page; typed
-as `role/10923` it is found and titled `geerlingguy.docker`. Nothing is shown that the rules withhold. What makes it real: an allow written
-by a role's ID, which is the only way the rules name a role (H-856 of [ansible-remote.md](../security/ansible-remote.md)).
-
-### H-4483 · A fetch that is no exchange of the engine keeps the class its format gives
-
-Component: the classification of R-CUR-034 (Q-CUR-311). Subject: a row of a remote whose format fetches some files outside the engine's
-HTTP client: a Terraform remote's module from an SSH host, a Go remote's module from a version control system. Live for those formats.
-The engine records no exchange of such a fetch, so an unspecific code of the format stays `upstream_error` and is retried; the bound mark
-and the explicit rows still apply. What makes it real: a module source on an SSH host that answers something the format does not read.
-
 
 ### H-4538 · A bound of the shared readers carries no mark
 

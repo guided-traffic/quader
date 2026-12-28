@@ -1687,8 +1687,7 @@ carry the tarball's SHA-512.
 - **Held to the package's repository** (R-SIG-084, built): a provenance whose certificate names another source repository than the
   version's `repository` reads **Invalid signature**; what npm's clients get stays as above.
 - **Through a virtual repository with a remote member, a local package reads as missing a registry signature** to `npm audit signatures`
-  until stage 2 signs local packages, and in an installation without a signing identity after it
-  ([H-1176](#h-1176--without-a-current-p-256-signing-identity-npm-audit-signatures-through-a-virtual-npm-repository-reports-local-packages-as-missing-a-registry-signature)).
+  while Quader has not signed it (R-SIG-050).
 
 Acceptance criteria:
 
@@ -2297,7 +2296,7 @@ Stage 2 is specified in [Quader signs (stage 2)](#quader-signs-stage-2) and stag
 
 - **Stage 2, Quader signs** ([Q-SIG-10](#q-sig-10--quader-signs-as-a-registry), [Q-SIG-11](#q-sig-11--quader-issues-attestations),
   [Q-SIG-13](#q-sig-13--the-signing-identity)): the keys endpoint of R-SIG-028 is where Quader's npm key joins: a local repository's
-  `{"keys": []}` becomes the keys of the signing identity, and the virtual union with them closes H-1176 for an installation that has one
+  `{"keys": []}` becomes the keys of the signing identity, and the virtual union holds them for an installation that has one
   (R-SIG-050); `artifact_origins` (R-SIG-010), the integrity verdicts, the malware verdict and the vulnerability state are the facts of the
   receipt attestation, the trust verdicts are left out of it because they are recomputed (R-SIG-051); Quader's npm signature and its
   attestation are signatures of the roles `registry` and `attestation` in this page's store, attached with the new source `issued` and
@@ -2614,7 +2613,9 @@ Priority: **P1** · Covers: quader-only
 - **Retire** (`POST /api/v1/signing/identities/{id}/retire`, a previous identity; for a key believed taken): it leaves the keys list at
   once, none of its signatures is served, and the job makes each of its npm signatures and attestations again with the current identity
   (priority 2); until then those npm versions read as missing a signature. Retiring narrows trust and carries the journal flag
-  (R-SIG-057).
+  (R-SIG-057). A cache outside the replica (a Bastion, another registry's remote, npm's own) keeps a document with the retired signature
+  until it revalidates, and `npm audit signatures` aborts there on the key the keys endpoint no longer lists: a key believed taken is
+  withdrawn at once all the same.
 - **Which signatures a document serves changes** with a removal, a retirement, the first current identity after none, and a switch
   between a current identity with a P-256 key and one with another type (Q-SIG-53): the job raises
   the revision of every npm package whose document changes (R-NPM-009), in batches of 1,000 packages. Before the raise a document already
@@ -2700,8 +2701,9 @@ checked against npmjs's live key with `ssh-keygen` and `openssl`:
   base64 DER ECDSA signature, and every entry of `dist.signatures` must verify.
 - The keys come first from the public Sigstore TUF repository (the target `<host><path>/keys.json`); for a registry that is not there,
   npm warns ("Fetching verification keys using TUF failed. Fetching directly from …") and reads `<registry URL>-/npm/v1/keys`, once per
-  registry URL; 404 or 400 there means no keys. Any other failure of the TUF step aborts the run
-  ([H-1184](#h-1184--npm-audit-signatures-needs-the-public-sigstore-tuf-repository-before-it-asks-quader)).
+  registry URL; 404 or 400 there means no keys. Any other failure of the TUF step aborts the run, so a build
+  network without a route to `tuf-repo-cdn.sigstore.dev` cannot run the command, for a remote's packages as for local ones; whether a client
+  with a warm TUF cache can was not verified.
 - `keyid` is looked up as a string and never checked against the key; `keytype` and `scheme` are not read, and the documentation names
   only `ecdsa-sha2-nistp256`.
 - `expires` is compared with `time[<version>]` of the full document (2015-01-01 when `time` is absent); a signature of an expired key
@@ -2721,12 +2723,13 @@ What Quader does ([Q-SIG-58](#q-sig-58--npm-quader-signs-the-versions-of-local-r
 - **Not signed:** a remote's versions keep their upstream's `dist.signatures` byte for byte (R-SIG-028, unchanged); a virtual repository's
   version entry is its winning member's (R-NPM-030), with that member's signatures.
 - **When:** at priority 0, woken by the commit; within 2 s of the publish's answer on an idle installation (a target the package that
-  builds it measures). Until then the version has no signature and reads as missing
-  ([H-1183](#h-1183--npm-audit-signatures-reports-a-local-version-as-missing-until-quader-has-signed-it)). A restore from the trash writes
-  the same work in its transaction for each restored version without a served signature, such as one a retirement passed by while it lay
-  there; a copy is a publish and writes it as one ([Q-SIG-507](#q-sig-507--a-restore-and-a-copy-write-their-signing-work-at-once)).
-  Signing raises the package's revision and `modified_at` like a dist-tag change (R-NPM-009, R-NPM-012), once per package and job run, so
-  every replica's rendition and every virtual repository's merge carries it.
+  builds it measures). Until then the version has no signature and reads as missing, exit 1.
+  The same holds during the backlog after the first identity with a P-256 key (Q-SIG-429), up to the task's ten minutes for a version
+  published in the moment that identity became current (Q-SIG-158), and after a retirement (R-SIG-048). A restore from the trash writes the
+  same work in its transaction for each restored version without a served signature, such as one a retirement passed by while it lay there;
+  a copy is a publish and writes it as one ([Q-SIG-507](#q-sig-507--a-restore-and-a-copy-write-their-signing-work-at-once)). Signing raises
+  the package's revision and `modified_at` like a dist-tag change (R-NPM-009, R-NPM-012), once per package and job run, so every replica's
+  rendition and every virtual repository's merge carries it.
 - **What was published before the identity existed** is signed by discovery with the first current identity: a million versions are
   about a minute of one worker's CPU and a revision per package (an estimate).
 - **The keys endpoint** of a local repository (R-SIG-028's `{"keys": []}` replaced while an identity with a P-256 key is current) lists the
@@ -2746,9 +2749,11 @@ What Quader does ([Q-SIG-58](#q-sig-58--npm-quader-signs-the-versions-of-local-r
   2026-11-21 (`ssh-keygen -lf` of npmjs's current key gives its keyid `SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U`; the SHA-256 of
   the DER key does not). Go computes it with `ssh.FingerprintSHA256` of `golang.org/x/crypto/ssh`, a module already in the build.
   `expires` is ISO 8601 UTC with milliseconds. Every local npm repository of the installation lists the same keys.
-- **A virtual repository** answers the union of its members' keys by keyid (R-SIG-028, unchanged), which now holds Quader's keys for a
-  local member: [H-1176](#h-1176--without-a-current-p-256-signing-identity-npm-audit-signatures-through-a-virtual-npm-repository-reports-local-packages-as-missing-a-registry-signature)
-  closes for an installation with a signing identity. A remote in front of another Quader's local repository receives that installation's
+- **A virtual repository** answers the union of its members' keys by keyid (R-SIG-028, unchanged), which holds Quader's keys for a local
+  member while an identity with a P-256 key is current. Without one (none, or a key of another type, Q-SIG-53) the keys of a remote member
+  alone make npm expect signatures: it lists the local packages as missing one, exit 1, and verifies the upstream's. With one that does not
+  sign (`signing.enabled: false`, an expired certificate) the keys and the stored signatures stay served, and a version published meanwhile
+  reads as missing, through its local repository too. A remote in front of another Quader's local repository receives that installation's
   keys and signatures like any upstream's.
 - **What `npm audit signatures` then reports** for a project that installs `@acme/ui` of `npm-local` and `lodash` of npmjs through
   `npm-all`: "2 packages have verified registry signatures", exit 0.
@@ -2768,7 +2773,7 @@ What Quader does ([Q-SIG-58](#q-sig-58--npm-quader-signs-the-versions-of-local-r
   12 printed "npm warn Fetching verification keys using TUF failed. Fetching directly from https://localhost:18943/api/npm/e2e/npm-signed/.",
   "audited 2 packages in 1s" and "2 packages have verified registry signatures", exit 0. By npm's source, as read above, that fallback
   follows only a TUF answer without a target for the registry, and any other failure ends the run: the client pod reached the public TUF
-  repository (the traffic itself was not captured). H-1184 stays for a pod without that route.
+  repository (the traffic itself was not captured).
 
 Acceptance criteria:
 
@@ -2781,7 +2786,7 @@ Acceptance criteria:
 - End to end (the set `e2e (npm)`, one case, about 6 s, a package of a few hundred bytes): `npm publish` to `npm-local`, a wait until its
   document carries the signature, `npm install` through `npm-all` of it and of a package of the npm test upstream, and `npm audit
   signatures` exits 0 and reports both verified. The case needs the client pod to reach the public Sigstore TUF repository, or the npm
-  clients image to carry a warm TUF cache; which one works without the network is not verified (H-1184), and the package that builds it
+  clients image to carry a warm TUF cache; which one works without the network is not verified, and the package that builds it
   reads it.
 
 ### R-SIG-051 · The receipt attestation: an in-toto statement with a predicate of Quader's own
@@ -3022,9 +3027,10 @@ Priority: **P1** · Covers: quader-only
     2026-11-21). Quader's referrer is therefore written only where the repository's referrers answer for the digest is a real answer of
     the API (a local repository; a remote whose upstream answers the API) and no `.sig` or `.att` tag stands for the digest in the
     repository or, for a remote, upstream as the background fetch found it (R-SIG-026). When such a tag arrives later (a push, a fill, a
-    fetch), the job removes Quader's referrer. Such an image's attestation is served through the API alone, and its page says why
-    ([H-1185](#h-1185--an-image-with-an-older-cosign-signature-gets-quaders-attestation-only-through-the-api)). Notation is not affected:
-    it asks only for referrers of its own artifact type (notation-go's `ListSignatures`, read 2026-11-21).
+    fetch), the job removes Quader's referrer. Such an image's attestation is served through the API alone, and its page says why:
+    cosign's `verify-attestation` and a cluster engine that looks among the referrers do not find it, and an admission policy that demands
+    Quader's receipt of every image refuses it. Notation is not affected: it asks only for referrers of its own artifact type (notation-go's
+    `ListSignatures`, read 2026-11-21).
   - **local:** the referrers API lists it like any referrer (R-OCI-016).
   - **remote:** it is stored in the remote's cache under the image's name, and the referrers answer is the upstream's with Quader's
     referrers of the digest appended; an answer that is 404 stays 404 ([formats/oci.md](formats/oci.md) R-OCI-024), and the attestation
@@ -3696,8 +3702,9 @@ Priority: **P1** · Covers: BEYOND-019
   R-SIG-069 of the stored archive without serving it (`ItemStore.Check`; through a virtual repository `Resolver.Check`, which walks the
   stored tiers of [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-019 step 6 and fetches nothing), and answers their refusal or
   pending answer in its own error shape; the archive's download decides again. An archive no repository of the request stores yet (a remote's
-  first download) is judged at its download only
-  ([H-1541](#h-1541--ansible-galaxy-shows-only-the-status-of-a-refusal-of-an-archive-that-no-repository-stored-before)).
+  first download) is judged at its download only, and `ansible-galaxy` shows the status alone
+  (`HTTP Error 403: Forbidden` or `503: Service Unavailable`); the second install shows the text. The same holds while it reads the version
+  document from its own response cache.
 - **A writer reads to sign** ([Q-SIG-211](#q-sig-211--a-writer-of-the-repository-reads-through-the-gate-where-the-formats-signing-tools-read-the-artifact)):
   where a format's signing tools read the artifact from the repository before they push its signature, which is OCI (`cosign sign`
   `GET`s, `notation sign` `HEAD`s the manifest, by tag and by digest), a principal that may write (`deploy`) to the repository reads it
@@ -3987,7 +3994,7 @@ as it writes the malware gate's and the vulnerability block's:
 |---|---|---|
 | npm | `403`, `{"error": <text>, "message": <text>, "code": "signature_not_verified"}`; npm prints `E403` and the text | `503` with `Retry-After`; npm retries twice and prints `E503` and the text |
 | NuGet | `403`, one line `signature_not_verified: <text>`, and the text in the header `X-NuGet-Warning`, which `dotnet restore` prints as `warning : <text>` before each attempt's status line (Q-SIG-241) | `503` with `Retry-After` and the text in `X-NuGet-Warning`; the client retries at once, five times, and prints the warning each time |
-| OCI | `403`, `{"errors": [{"code": "DENIED", "message": <text>, "detail": null}]}`; Docker 29 asks by `HEAD`, then `GET`s the body and prints `error from registry: <text>`; the kubelet `denied: <text>`; Podman `denied: <text>` | `503`, `{"errors": [{"code": "UNAVAILABLE", …}]}` with `Retry-After`; Docker asks by `HEAD`, retries it once and prints only `503 Service Unavailable`; Podman `GET`s it, retries it and prints only the status ([H-1540](#h-1540--docker-podman-and-the-kubelet-show-no-text-while-a-signature-is-being-checked)) |
+| OCI | `403`, `{"errors": [{"code": "DENIED", "message": <text>, "detail": null}]}`; Docker 29 asks by `HEAD`, then `GET`s the body and prints `error from registry: <text>`; the kubelet `denied: <text>`; Podman `denied: <text>` | `503`, `{"errors": [{"code": "UNAVAILABLE", …}]}` with `Retry-After`; Docker asks by `HEAD`, retries it once and prints only `503 Service Unavailable`; Podman `GET`s it, retries it and prints only the status |
 | Ansible Galaxy | `403`, `{"errors": [{"status": "403", "code": "signature_not_verified", "title": …, "detail": <text>}]}`, at the archive and at its version document (Q-SIG-241); `ansible-galaxy` reads the document first and prints `(HTTP Code: 403, Message: <text> Code: signature_not_verified)` | `503` with `Retry-After`, at both; `ansible-galaxy` prints the document's text and does not retry |
 | generic (`/files/`) | `403` problem with `code`, `reason` and `sha256` | `503` problem with `Retry-After` |
 
@@ -3999,7 +4006,10 @@ Galaxy, which carry the malware gate's and the vulnerability block's answers too
 for `Retry-After`, and `ansible-galaxy` does not retry. Measured again on 2026-11-23 with Q-SIG-241 built: `dotnet restore` of the .NET SDK
 10.0.403 prints the refusal's and the pending answer's text as a warning before each attempt; `ansible-galaxy` 2.21.6 prints both from the
 version document and stops there (the pending one after the 25 s wait); Docker 29.9.3 (two `HEAD`s, 50 s) and Podman 5.8.9 (`GET`s, 104 s)
-print only `503 Service Unavailable` for a pending image, and Podman prints a refusal after `denied:`. Debian answers none of them: its
+print only `503 Service Unavailable` for a pending image, and Podman prints a refusal after `denied:`. The kubelet reports the `HEAD`'s
+status and backs off. None of the three says that a check runs or that a repeat will work; the image's page says **Not checked yet**.
+Another status would show the text and lie about the state (Q-SIG-241 (c)). It is met right after the push of a signature, during a backlog
+of the job `signature-verify` and at a slow fetch of a remote's signatures. Debian answers none of them: its
 repositories have no gate (R-SIG-061).
 
 - **The texts** name the addressed repository by its qualified name, never another repository, and no signer (a signer's name is text an
@@ -4316,13 +4326,15 @@ the repository's own gate decides now, a virtual repository's over the files of 
 attachments of every member the caller reads them through ([Q-SIG-500](#q-sig-500--a-virtual-repository-reads-the-attachments-of-every-member-the-caller-reads)); a member's own gate is in
 its own entry ([Q-SIG-203](#q-sig-203--the-members-refused-and-gate-are-each-repositorys-own-gate)); a version is refused when one of its
 artifacts is, pending when one is, and in the version list when the gate of one repository that holds it for the caller refuses it there
-([Q-SIG-203](#q-sig-203--the-members-refused-and-gate-are-each-repositorys-own-gate)); `refusedReason` is absent, not null, while the artifact
-passes; `gate` is absent while the repository's gate is off, so `onlyVerified` reads true where it is present; `passedBy` is
-`{"kind": "signature" | "release", "signature": <id> | null}` ([Q-SIG-204](#q-sig-204--passedby-names-its-kind-and-the-signatures-id)); the
-refusals' list sorts by the last refusal, newest first, with the cursor (last refusal, repository, digest); the releases' list answers at most
-1,000, newest first, without paging. The refused downloads' release names the reason, the releaser and the time. The platforms of an index
-are judged in the same assessment as the version's files, each at the manifest's path in the first holder that stores it, and decide nothing
-of the version's own decision ([signatures_gate_platforms.go](../../internal/api/v1/signatures_gate_platforms.go)).
+([Q-SIG-203](#q-sig-203--the-members-refused-and-gate-are-each-repositorys-own-gate)). A virtual repository's `refused` therefore does not
+include its holder's gate, nor the version list a virtual repository's own; a download through it meets both (R-SIG-065). `refusedReason` is
+absent, not null, while the artifact passes; `gate` is absent while the repository's gate is off, so `onlyVerified` reads true where it is
+present; `passedBy` is `{"kind": "signature" | "release", "signature": <id> | null}`
+([Q-SIG-204](#q-sig-204--passedby-names-its-kind-and-the-signatures-id)); the refusals' list sorts by the last refusal, newest first, with
+the cursor (last refusal, repository, digest); the releases' list answers at most 1,000, newest first, without paging. The refused
+downloads' release names the reason, the releaser and the time. The platforms of an index are judged in the same assessment as the version's
+files, each at the manifest's path in the first holder that stores it, and decide nothing of the version's own decision
+([signatures_gate_platforms.go](../../internal/api/v1/signatures_gate_platforms.go)).
 
 Acceptance criteria:
 
@@ -4375,12 +4387,12 @@ in the main view of a repository; a plain user sees why a download is refused wh
   virtual repository's post goes to its deployment target. The fact **Signature** of the Files tab and of the file's page says "Refused
   here" with the reason, and a refused file offers no **Download**, as a file the malware gate refuses
   ([api-and-ui.md](api-and-ui.md) Q-UI-882's form). An image lists its platforms with their decision; a platform that passes on its index
-  says "Signed through its image index". Under a refused index each platform says **Passes** (its digest to copy behind its checksums button, R-UI-283), **Refused here**
-  with its reason, **Not checked yet** or "Not fetched yet: decided when a client pulls it.", after "<n> of <m> platforms pass. A platform
-  that passes is still served when a client pulls it by its digest."; ten, and **Show all N platforms** grows the list in place. A pending
-  artifact shows nothing more than **Not checked yet**.
-  The gate's block names the accepted trust anchors to who reads the repository's configuration (Q-SIG-2080); any other reader has the
-  decision and its reason without that line.
+  says "Signed through its image index". The page of the tag's own file lists no platforms; each platform's manifest has a page with its
+  decision (Q-SIG-226). Under a refused index each platform says **Passes** (its digest to copy behind its checksums button, R-UI-283),
+  **Refused here** with its reason, **Not checked yet** or "Not fetched yet: decided when a client pulls it.", after "<n> of <m> platforms
+  pass. A platform that passes is still served when a client pulls it by its digest."; ten, and **Show all N platforms** grows the list in
+  place. A pending artifact shows nothing more than **Not checked yet**. The gate's block names the accepted trust anchors to who reads the
+  repository's configuration (Q-SIG-2080); any other reader has the decision and its reason without that line.
 - **Security dashboard › Signatures** (R-SIG-038) gains the list **Refused downloads** (`GET /api/v1/signatures/refusals`): repository,
   artifact, reason, last refusal, count; **Release for this repository** for the holder of R-SIG-070's rights, a dialog that names the one
   repository and the reason it refuses and asks for a reason; "No refused downloads." when empty. A closed section **Releases** lists every
@@ -4639,7 +4651,7 @@ ansible-core 2.21.6, cosign 3.1.4, Notation 1.3.2 and curl 8.14.1 (the commands,
 **Measured again on 2026-11-23** against the repairs of 2026-11-21 and Q-SIG-241, with the .NET SDK 10.0.403, ansible-core 2.21.6, Docker
 29.9.3, Podman 5.8.9, cosign 3.1.4, Notation 1.3.2 and npm 11.20.0 ([developer/signatures.md](../developer/signatures.md#defects-found)):
 every falsified line above holds no more but the pending image's, which no OCI client shows
-([H-1540](#h-1540--docker-podman-and-the-kubelet-show-no-text-while-a-signature-is-being-checked)). Q-SIG-241 adds one unit test of NuGet
+(R-SIG-068). Q-SIG-241 adds one unit test of NuGet
 (microseconds), two of Ansible Galaxy (milliseconds, the kit's documents and a collection of a few hundred bytes), one of the virtual engine
 (milliseconds) and one subtest in `ansiblelocal` (under a second); the unit run gains under 0.1 s, the shard with `ansiblelocal` under a
 second, no other leg anything, and with 25 formats nothing: a format whose client needs a document of its own adds one unit test.
@@ -5339,7 +5351,7 @@ Its entry in the decision log: [ADR-226](../decisions.md#adr-226--quader-detects
 ### Q-SIG-34 · The keys of a local, a remote and a virtual npm repository
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Put to the owner
-as a question, because a client's result changes ([H-1176](#h-1176--without-a-current-p-256-signing-identity-npm-audit-signatures-through-a-virtual-npm-repository-reports-local-packages-as-missing-a-registry-signature)).
+as a question, because a client's result changes (R-SIG-050).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5609,8 +5621,8 @@ may have keys of any type `crypto/x509` verifies. The rule is the signing identi
 document lists no key of that identity; the identity page says so. While the current identity's key is not P-256 the keys document is
 empty and no document serves Quader's npm signatures, also not those of a previous P-256 identity: npm would report every version
 published since as missing beside them. **Applied in the spec:** R-SIG-045, R-SIG-046, R-SIG-047, R-SIG-048, R-SIG-050, R-SIG-052,
-R-SIG-056, H-1176, [Q-SIG-425](#q-sig-425--the-key-requests-type-is-chosen-behind-more-options-p-256-in-the-field-p-384-to-choose) to Q-SIG-428, Q-SIG-2201, Q-SIG-2202; [ha-and-helm.md](ha-and-helm.md) R-HA-071;
-[artifact-signatures.md](../security/artifact-signatures.md) H-2886.
+R-SIG-056, [Q-SIG-425](#q-sig-425--the-key-requests-type-is-chosen-behind-more-options-p-256-in-the-field-p-384-to-choose) to Q-SIG-428,
+Q-SIG-2201, Q-SIG-2202; [ha-and-helm.md](ha-and-helm.md) R-HA-071; [artifact-signatures.md](../security/artifact-signatures.md) H-2886.
 
 ### Q-SIG-54 · Where the key lives in each way, and the Helm values win
 
@@ -5645,7 +5657,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The worker alone, by the job `signing` right after the commit (chosen) | | `packages`, which reads clients' uploads, and `api`, which serves the UI, never load the key; one place signs, as Debian's index build does | A just-published npm version is without its signature for about a second ([H-1183](#h-1183--npm-audit-signatures-reports-a-local-version-as-missing-until-quader-has-signed-it)) |
+| (a) The worker alone, by the job `signing` right after the commit (chosen) | | `packages`, which reads clients' uploads, and `api`, which serves the UI, never load the key; one place signs, as Debian's index build does | A just-published npm version is without its signature for about a second (R-SIG-050) |
 | (b) The role that answers the upload signs at the publish | | No window | The key in every `packages` and `api` pod, the processes that read hostile uploads |
 | (c) Both | | | Both exposures |
 
@@ -5788,7 +5800,7 @@ of the publisher fail with "no matching attestations". Notation asks only for it
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Always a referrer | | cosign and cluster engines find every image's attestation | A publisher's older cosign signature or attestation becomes unverifiable for stock cosign, through every repository that holds the image, against r7 ("nothing breaks an upstream signature") |
-| (b) A referrer only where the referrers answer is the API's own and no `.sig` or `.att` tag stands for the digest; otherwise the API; removed when such a tag arrives (chosen) | | Nothing of a publisher's breaks; most images carry the referrer | An image with an older cosign signature gets the attestation through the API only, and a cluster policy that demands both cannot be met with stock cosign ([H-1185](#h-1185--an-image-with-an-older-cosign-signature-gets-quaders-attestation-only-through-the-api)) |
+| (b) A referrer only where the referrers answer is the API's own and no `.sig` or `.att` tag stands for the digest; otherwise the API; removed when such a tag arrives (chosen) | | Nothing of a publisher's breaks; most images carry the referrer | An image with an older cosign signature gets the attestation through the API only, and a cluster policy that demands both cannot be met with stock cosign (R-SIG-054) |
 | (c) Never a referrer; the API only | | Nothing can break | No cluster engine finds an attestation, against "for an image as a referrer" (Q-SIG-11) |
 | (d) A referrer of a media type of Quader's own, which cosign does not read | | Nothing breaks; always attached | No engine finds it; verifying needs a download and `cosign verify-blob-attestation --digest` |
 
@@ -7419,10 +7431,10 @@ version list names no addressed repository.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Each answer's repository judges its own gate: a file's, a version's in the repository it was read from, a virtual repository's over the members that hold the version for the caller; the version answer's entry per repository; in the version list a version is refused when the gate of one repository that holds it for the caller refuses it (chosen) | | One rule; a member's refusal shows in the member's own entry, which the version answer lists beside the virtual one | A virtual repository's member `refused` does not include its holder's gate, and the version list does not include a virtual repository's own gate (H-1224) |
+| (a) Each answer's repository judges its own gate: a file's, a version's in the repository it was read from, a virtual repository's over the members that hold the version for the caller; the version answer's entry per repository; in the version list a version is refused when the gate of one repository that holds it for the caller refuses it (chosen) | | One rule; a member's refusal shows in the member's own entry, which the version answer lists beside the virtual one | A virtual repository's member `refused` does not include its holder's gate, and the version list does not include a virtual repository's own gate |
 | (b) Every gate a download through the repository would meet | | What a client would get | A version list row would need a decision per virtual repository and member, per page |
 
-**Choice:** (a). **Applied in the spec:** R-SIG-073; [H-1224](#h-1224--a-virtual-repositorys-member-refused-and-the-version-list-show-one-gate-each).
+**Choice:** (a). **Applied in the spec:** R-SIG-073.
 
 ### Q-SIG-204 · passedBy names its kind and the signature's id
 
@@ -7635,14 +7647,14 @@ names the signature that passed it, not a decision per platform.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Where the index passes on its own signature (the passing signature names no platform), each platform reads "Signed through its image index"; a refused index names no platform's decision (chosen) | | Says only what the answer decides; the case R-SIG-074's renders name | A platform pulled by its digest with a signature of its own is not shown as passing under a refused index ([H-1238](#h-1238--under-a-refused-image-index-the-tags-file-names-no-platforms-decision)) |
+| (a) Where the index passes on its own signature (the passing signature names no platform), each platform reads "Signed through its image index"; a refused index names no platform's decision (chosen) | | Says only what the answer decides; the case R-SIG-074's renders name | A platform pulled by its digest with a signature of its own is not shown as passing under a refused index |
 | (b) A decision per platform derived in the browser from the platforms' signatures | | Every platform has a word | Chosen anchors, blocks and the subtraction of R-SIG-066 are the server's: the browser would guess |
 | (c) The API answers a decision per platform | | Exact | A change of the API for a case the gate decides at the download anyway |
 
 **Choice:** (a); the development agent would take (c) when a team asks why a platform passes that the screen does not show. **Applied in the
 spec:** R-SIG-074. **Amended on 2026-12-03** by the development agent under the owner's rule that an error shows all available information:
 (c). The version's answer carries `platforms`, each decided by the server as a pull by digest is (R-SIG-073), and a refused index lists
-each platform with its decision; a passing index keeps (a)'s words. Narrows [H-1238](#h-1238--under-a-refused-image-index-the-tags-file-names-no-platforms-decision) to the tag's file page.
+each platform with its decision; a passing index keeps (a)'s words.
 
 ### Q-SIG-227 · The section Releases lists one repository's releases
 
@@ -7865,8 +7877,7 @@ vulnerability block's answers, which these clients show no better (R-MAL-016).
 its sources with 404s and warnings on them would bury the one that matters, and the download limits' `429` is
 [usage-and-limits.md](usage-and-limits.md)'s Gap 1, the owner's to decide, which now has this measurement. The version document asks the
 archive's checks in every class (local, remote, virtual); an archive no repository of the request stores yet is judged at its download alone
-([H-1541](#h-1541--ansible-galaxy-shows-only-the-status-of-a-refusal-of-an-archive-that-no-repository-stored-before)). The OCI clients'
-pending answer is [H-1540](#h-1540--docker-podman-and-the-kubelet-show-no-text-while-a-signature-is-being-checked). **Applied in the spec:**
+(R-SIG-064). The OCI clients' pending answer stays a bare status (R-SIG-068). **Applied in the spec:**
 R-SIG-064, R-SIG-068, R-SIG-078; [formats/nuget.md](formats/nuget.md) R-NUGET-002; [formats/ansible.md](formats/ansible.md) R-ANS-004;
 [architecture.md](architecture.md) R-ARCH-008 (ADR-256).
 
@@ -7925,7 +7936,7 @@ its row, and a retirement queued the retired identity's versions again: work tha
 
 **Choice:** (a). Nothing is lost at the switch back: discovery starts its pass from the first item whenever it found nothing, and a version
 without a served signature and without a row is queued (`TestR_SIG_046_TheIdentityOfTheFilesIsLoadedRotatedAndRefusedWithoutARestart`,
-integration). **Applied in the spec:** R-SIG-049, H-1183. Code: [store/work.go](../../internal/signing/store/work.go) `EnqueueWhileCurrent`,
+integration). **Applied in the spec:** R-SIG-049. Code: [store/work.go](../../internal/signing/store/work.go) `EnqueueWhileCurrent`,
 `Served` of [npmsign.go](../../internal/signing/npmsign/npmsign.go).
 
 ### Q-SIG-430 · A refreshed public root checks the invalid verdicts again
@@ -8626,7 +8637,7 @@ Status: **Decided by the development agent on 2026-12-15** in building package L
 
 Context: the work a retirement writes skips an item in the trash (`SigningNPMItemsOf`; an attestation's row ends at once with nothing to
 sign), discovery reads live items only, and a restore wrote no work: a restored npm version carried no served signature, and `npm audit
-signatures` reported it as missing, until the task `signing` (every 10 minutes) found it, against the 2 s of a publish (H-1183). A copy
+signatures` reported it as missing, until the task `signing` (every 10 minutes) found it, against the 2 s of a publish. A copy
 wrote no attestation work either: its files were attested by discovery, not after the copy, while npm's copy, a publish, wrote its
 signature's work.
 
@@ -9918,54 +9929,6 @@ read saw. A virtual repository's document needs nothing: its fingerprint covers 
 [formats/npm.md](formats/npm.md) R-NPM-013. Code: [npm_local.sql](../../internal/meta/postgres/queries/npm_local.sql),
 [handlers_document.go](../../internal/formats/npm/handlers_document.go).
 
-### H-1176 · Without a current P-256 signing identity, `npm audit signatures` through a virtual npm repository reports local packages as missing a registry signature
-
-Component: the keys endpoint of a virtual npm repository (R-SIG-028, Q-SIG-34). Subject: a project whose virtual npm repository lists a local
-repository and a remote of a registry with keys (npmjs). Live in an installation without a signing identity, in one whose identity is
-removed or whose `signing.enabled` is false while previous signatures are not served, and in one whose current identity's key is not P-256
-(Q-SIG-53). The union of the members' keys makes npm treat the
-virtual repository as a registry with keys, and a package of the local member carries no registry signature without stage 2's signing, so
-`npm audit signatures` lists it as missing and exits 1; upstream packages verify. What makes it real: a pipeline that runs `npm audit
-signatures` against such a repository. Narrowed by stage 2's package 2: in an installation with a current signing identity of a P-256 key Quader
-signs every local version and its keys join the union (R-SIG-050, built); what remains of it there is the window of
-[H-1183](#h-1183--npm-audit-signatures-reports-a-local-version-as-missing-until-quader-has-signed-it).
-
-### H-1183 · `npm audit signatures` reports a local version as missing until Quader has signed it
-
-Component: the job `signing` (R-SIG-049, R-SIG-050, Q-SIG-56, Q-SIG-59). Subject: pipelines that run `npm audit signatures` against a local or
-virtual npm repository. Live since stage 2's package 2, in four windows: a fraction of a second after a publish, before the job has signed it
-(0.33 s measured on an idle development machine, R-SIG-049); the minutes of the backlog after an installation's first identity, or the first
-P-256 identity after one of another key (Q-SIG-429), while discovery signs what was published before; up to the task's ten minutes for a version published in the moment the first identity became
-current (Q-SIG-158); and after an administrator retires an identity, until the job has signed its versions again. In each, the registry offers
-keys and the version carries no signature, so npm lists it as missing and exits 1. What makes it real: a pipeline that publishes and audits
-within a second, or an audit during the backlog.
-
-### H-1184 · `npm audit signatures` needs the public Sigstore TUF repository before it asks Quader
-
-Component: npm's client (npm 12.2.3 `lib/utils/verify-signatures.js`, read 2026-11-21), not Quader. Subject: clients without a way to
-`tuf-repo-cdn.sigstore.dev`. Live from stage 1 for remote packages and from stage 2 for local ones. npm asks the public TUF repository for a
-registry's keys first; only a missing target sends it to Quader's keys endpoint, and any other failure of that step, such as no route to the
-host, aborts the run. Whether a client with a warm TUF cache passes without the network was not verified. What makes it real: a build network
-without internet that runs `npm audit signatures`.
-
-### H-1185 · An image with an older cosign signature gets Quader's attestation only through the API
-
-Component: the OCI attestation referrer (R-SIG-054, Q-SIG-66). Subject: clusters and pipelines that demand Quader's attestation of an image
-that its publisher signed in the older cosign layout (`sha256-<hex>.sig`, `.att`), and every image of a remote whose upstream has no referrers
-API. Live from stage 2. Quader writes no referrer there, because cosign would then stop reading the older signature; the attestation is
-served by the API, and cosign's `verify-attestation` and a cluster engine that looks among the referrers do not find it. What makes it real:
-an admission policy that demands Quader's receipt for every image, and public images signed with cosign 2 or earlier.
-
-### H-1204 · After a retirement, a cached document carries a signature whose key the keys endpoint no longer lists
-
-Component: the retirement of R-SIG-048 and the caches of a package document outside the replica (a Bastion, a remote of another registry in
-front of the repository, npm's own cache of a packument). Subject: clients that run `npm audit signatures` through such a cache in the
-minutes after an administrator retires an identity. Live since stage 2's package 2. The keys endpoint drops the retired key at once and the
-job raises the revisions of the documents that carried its signatures (Q-SIG-160), but a cache keeps the old document until it revalidates,
-and npm aborts the whole run when a signature names a keyid the keys answer lacks (R-SIG-050); the keys document itself may be cached too, in
-which case the old signature still verifies. A retirement is for a key believed taken, so withdrawing the key at once is the point; what
-makes it real is a Bastion or a chained registry that serves the npm document from its cache while the retirement is minutes old.
-
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 
 Component: the metadata documents under a gate (R-SIG-077, Q-SIG-89). Subject: clients of a gated npm, NuGet or Ansible repository that ask for
@@ -9980,43 +9943,5 @@ Component: the bounded wait (R-SIG-067, Q-SIG-85). Subject: the first pull of an
 Docker or `ansible-galaxy`, which do not retry a `503` (the malware gate's record of their sources, Q-MAL-3). Live wherever a gate is on
 a remote repository. When the fetch of the upstream's signatures and their check take longer than 25 s from the request's arrival, the pull fails with
 the pending answer, which Docker shows as `503 Service Unavailable` alone
-([H-1540](#h-1540--docker-podman-and-the-kubelet-show-no-text-while-a-signature-is-being-checked)) and `ansible-galaxy` as
-`HTTP Error 503` ([H-1541](#h-1541--ansible-galaxy-shows-only-the-status-of-a-refusal-of-an-archive-that-no-repository-stored-before)),
-and works when it is repeated; npm, NuGet and apt retry by themselves. A mirror pass decides ahead of
-demand. What makes it real: a slow or rate-limited upstream, or a backlog of the job `signature-verify`.
-
-### H-1540 · Docker, Podman and the kubelet show no text while a signature is being checked
-
-Component: the pending answer of OCI (R-SIG-068, Q-SIG-241). Subject: a user who pulls an image of a gated repository whose signatures are
-not judged yet. Live since package 1 of stage 3. Docker 29.9.3 asks the tag by `HEAD`, whose `503` has no body, asks once more and prints
-`unexpected status from HEAD request to …: 503 Service Unavailable` after 50 s; Podman 5.8.9 `GET`s it, gets the body and prints only
-`received unexpected HTTP status: 503 Service Unavailable` after about 104 s; the kubelet reports the `HEAD`'s status and backs off. None says
-that a check is running or that a repeat will work; the image's page says **Not checked yet**. A status other than `503` would make Docker
-read the text and lie about the state (Q-SIG-241 (c)). What makes it real: a pull right after the push of a signature, a backlog of the job
-`signature-verify`, or a slow fetch of a remote's signatures.
-
-### H-1541 · `ansible-galaxy` shows only the status of a refusal of an archive that no repository stored before
-
-Component: the version document's checks (R-SIG-064, Q-SIG-241). Subject: the first install of a collection version through a gated remote
-repository, or a virtual repository whose remote member holds no copy yet. Live since Q-SIG-241. The version document is served, because
-there are no bytes to judge; the archive's download fetches and judges them and answers `HTTP Error 403: Forbidden` or `HTTP Error 503:
-Service Unavailable`; the second install shows the text. The same holds while `ansible-galaxy` serves the version document from its own
-response cache of an earlier, passing read. What makes it real: a gate on a remote of a Galaxy whose collections carry no signature the
-repository's anchors know.
-
-### H-1224 · A virtual repository's member refused and the version list show one gate each
-
-Component: the members of R-SIG-073 ([Q-SIG-203](#q-sig-203--the-members-refused-and-gate-are-each-repositorys-own-gate)). Subject: a reader
-of a version or a file through a virtual repository whose member is gated, and of the version list. Live since package 2 of stage 3. The member
-`refused` of a version read from a virtual repository judges the virtual repository's own gate; a download through it meets the holding member's
-gate too, which shows in the member's own entry of the version's signatures answer. The version list judges the gates of the repositories that
-hold the version, not a virtual repository's own gate. A client's download is decided at the serve point either way. What makes it real: a gated
-member under an ungated virtual repository, or a gated virtual repository.
-
-### H-1238 · Under a refused image index the tag's file names no platform's decision
-
-Component: the gate's block at an image ([Q-SIG-226](#q-sig-226--an-images-platforms-are-said-to-pass-through-their-index-where-the-answer-decides-it)).
-Subject: readers of a multi-platform image whose index the gate refuses while a platform manifest carries a signature of its own that passes.
-The version's tab **Signatures** lists each platform with its decision; the page of the tag's own file (`<name>/_tags/<tag>`) in a
-repository's files lists no platforms, and each platform's manifest under `_manifests/` has its own page with its own decision. Live for
-such an image.
+(R-SIG-068) and `ansible-galaxy` as `HTTP Error 503` (R-SIG-064), and works when it is repeated; npm, NuGet and apt retry by themselves. A
+mirror pass decides ahead of demand. What makes it real: a slow or rate-limited upstream, or a backlog of the job `signature-verify`.

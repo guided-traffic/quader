@@ -2153,8 +2153,8 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     tags list, which has no digests, so its tags carry no flags; ghcr.io's `sigstore/cosign/cosign` answered `429
     catalogue_budget_exhausted` on every try and a retry on Quay's `coreos/etcd` read every page again (OCI-PAGES, chain 31). The hints of
     single upstreams (ghcr.io, GitLab, a registry without a preset, npm, NuGet and Galaxy without search) still say only "enter the exact
-    name" (HINTS-2, queued). H-4268: a role allowed only as `role/<id>` stays hidden from an `onlyAllowed` reader who types
-    `owner.name` (left, documented).
+    name" (HINTS-2, queued). A role allowed only as `role/<id>` stays hidden from an `onlyAllowed` reader who types
+    `owner.name` (left, documented; it was H-4268, and R-CUR-009 says it since GAP-84).
   - OCI-PAGES: ghcr.io tags hundreds of cosign's images with 40-hex commit hashes, which the lists showed as version names (HASH-TAGS,
     built, chain 33: a tag wholly of 7 to 64 hex characters with a digit and a letter is a commit tag, listed after the named ones under
     "Commit tags (N)", in the checksums card of its image's row, and named "Commit tag of <time>" on its page, Q-OCI-356, Q-UI-2395; a

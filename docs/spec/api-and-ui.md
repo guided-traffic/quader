@@ -32499,14 +32499,14 @@ Hub account in the repository's settings to raise the limit" would help, if the 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) No such sentence while no preset carries the fact (chosen) | The screen says what the server knows | No vendor's terms in the UI | The person does not learn the remedy (H-1884) |
+| (a) No such sentence while no preset carries the fact (chosen) | The screen says what the server knows | No vendor's terms in the UI | The person does not learn the remedy |
 | (b) A preset fact "an account lifts the limit" (the format contract's `UpstreamPreset`), and the sentence with a link to the settings where the remote has no credential | A fact of the format | The remedy where it applies | A contract change for one sentence; the fact may change with the vendor's terms |
 | (c) A sentence for every remote without a credential | Generic | Small | Wrong for an upstream that limits everyone alike |
 
 **Choice:** (a). **Rationale:** the brief of the package allowed the sentence only where the presets carry the fact, and they do not;
 the development agent would build (b) if the owner wants the remedy said.
 
-**Applied in the spec:** [remote-curation.md](remote-curation.md) H-1884.
+**Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-018.
 
 Superseded by [Q-UI-1160](#q-ui-1160--a-limit-an-account-would-lift-offers-one-to-each-reader-where-that-reader-adds-it) on 2026-11-25: the presets carry the fact, and the sentence offers an account.
 
@@ -34142,7 +34142,7 @@ download queue for hours. Q-UI-1104 had left the remedy unsaid because no preset
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) No sentence (Q-UI-1104) | | No vendor's terms | The remedy stays unsaid (H-1884) |
+| (a) No sentence (Q-UI-1104) | | No vendor's terms | The remedy stays unsaid |
 | (b) A preset fact `AccountRaisesLimit`, true for Docker Hub alone, no number; the server answers `accountRaisesLimit` where the remote sends no credential; the sentence after the limit's, by who reads it (chosen) | A fact of the format, an addition of the frozen contract ([decisions.md](../decisions.md) ADR-281) | The remedy where it applies, and where this reader applies it | The fact follows the vendor's terms; a number would age, so none is kept: the upstream's own limit headers are in **Technical details** |
 | (c) A sentence for every remote without a credential | | Small | Wrong for an upstream that limits everyone alike |
 
@@ -34158,7 +34158,7 @@ download queue for hours. Q-UI-1104 had left the remedy unsaid because no preset
 The registry's page says "Docker Hub allows more requests with an account." while it has none (R-UI-188). The top bar's downloads panel
 says nothing of it: its line leads to the tab. **Rationale:** the person who meets the limit learns the remedy and who applies it.
 
-**Applied in the spec:** R-UI-188; [remote-curation.md](remote-curation.md) R-CUR-012 (`accountRaisesLimit`), R-CUR-018, H-1884;
+**Applied in the spec:** R-UI-188; [remote-curation.md](remote-curation.md) R-CUR-012 (`accountRaisesLimit`), R-CUR-018;
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-073. Code:
 [limit-words.ts](../../web/src/app/shared/upstream-downloads/limit-words.ts), [format.go](../../internal/formats/oci/format.go).
 

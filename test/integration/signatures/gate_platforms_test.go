@@ -13,7 +13,7 @@ import (
 
 // indexPlatforms: an index of two platforms, neither signed, is pushed to the gated web/docker-local, and an auditor releases the
 // manifest of linux/amd64 alone. The version's signatures answer refuses the index (missing) and decides each platform apart: linux/amd64
-// passes by the release, linux/arm64 is refused as missing (R-SIG-073, R-SIG-074, H-1238). A reader's pull of the tag is refused, of the
+// passes by the release, linux/arm64 is refused as missing (R-SIG-073, R-SIG-074). A reader's pull of the tag is refused, of the
 // released platform by its digest served, of the other refused (R-SIG-063): what the screen says of a passing platform holds.
 func indexPlatforms(t *testing.T, e *trustEnv, u gateUsers) {
 	t.Helper()

@@ -2888,17 +2888,16 @@ in the OpenAPI document under the tag `upstream`, listed in [api-and-ui.md](api-
   `lastFailure` (`{"at", "code"}`) are the repository's last completed and last failed download among the installation's last 100
   ([operations-and-observability.md](operations-and-observability.md) R-OPS-051), on every answer but `listUpstreamRepositories`, `null`
   when none of them is the repository's. `accountRaisesLimit` is true while the preset whose address the repository has says that its
-  vendor allows a caller with an account more requests (Docker Hub alone) and the repository sends no credential
-  ([api-and-ui.md](api-and-ui.md) Q-UI-1160); `listedBy` is the number of virtual repositories that reach it through their member
-  lists, nested ones included, or name it in their pin rules (Q-REPO-590), and `listedByProjects` the number of their projects, on
-  every item; `listedByNames` names them by qualified name in byte
-  order, at most 100, and the first three on `listUpstreamRepositories` (the item above is that of `getUpstreamRepository`), and
-  `listedBy` minus their number is the number of the others
-  ([api-and-ui.md](api-and-ui.md) [Q-API-363](api-and-ui.md#q-api-363--the-item-counts-the-listing-virtual-repositories-and-their-projects-and-an-answer-about-one-repository-names-them)).
-  `storedFiles` and `storedBytes` *(example values above)* are what the repository holds, for a remote its cache: its untrashed files
-  and their logical bytes, the folded counter of [storage.md](storage.md) R-STOR-003 plus the deltas the fold has not taken yet, read
-  for every repository of the project in one statement; the list's column **Size** shows `storedBytes`, and its column **Status**
-  says from both that a switched-off remote still takes storage (api-and-ui.md R-UI-187).
+  vendor allows a caller with an account more requests (today Docker Hub and Hugging Face) and the repository sends no credential
+  ([api-and-ui.md](api-and-ui.md) Q-UI-1160); `listedBy` is the number of virtual repositories that reach it through their member lists,
+  nested ones included, or name it in their pin rules (Q-REPO-590), and `listedByProjects` the number of their projects, on every item;
+  `listedByNames` names them by qualified name in byte order, at most 100, and the first three on `listUpstreamRepositories` (the item above
+  is that of `getUpstreamRepository`), and `listedBy` minus their number is the number of the others ([api-and-ui.md](api-and-ui.md)
+  [Q-API-363](api-and-ui.md#q-api-363--the-item-counts-the-listing-virtual-repositories-and-their-projects-and-an-answer-about-one-repository-names-them)).
+  `storedFiles` and `storedBytes` *(example values above)* are what the repository holds, for a remote its cache: its untrashed files and
+  their logical bytes, the folded counter of [storage.md](storage.md) R-STOR-003 plus the deltas the fold has not taken yet, read for every
+  repository of the project in one statement; the list's column **Size** shows `storedBytes`, and its column **Status** says from both that
+  a switched-off remote still takes storage (api-and-ui.md R-UI-187).
 - **The member picker's read** ([api-and-ui.md](api-and-ui.md) [Q-API-364](api-and-ui.md#q-api-364--a-writer-of-a-virtual-repository-reads-the-state-and-the-level-of-a-formats-well-known-repositories-through-an-operation-of-its-own)):
   `listFormatUpstreamRepositories`, `GET /api/v1/formats/{format}/upstream-repositories`, answers whoever holds
   `repositories:write-config` and the Owner of any project `{"items": [{"key", "name", "displayName", "state", "visibility"}]}`: the

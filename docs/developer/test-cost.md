@@ -2337,7 +2337,7 @@ Measured on the development machine (the cluster `linux/arm64` in kind, beside o
 | e2e, set `npm` | `TestNPMSignatures_R_SIG_028_NpmAuditSignaturesVerifiesALocalProvenance`: a PUT of abbrev@3.0.1 with its provenance, the wait for the document, one `npm install` and one `npm audit signatures` of npm 12 | the case 2.5 s after R-SIG-050's case and 2.8 s alone on the same installation (409 on the rerun), `npm audit signatures` 0.79 and 1.25 s of it; alone the test took 46.9 s, the rest the set's fixture, which a run of the set builds once [V] | a tarball of 2.4 KB and a bundle of 10 KB, committed | `e2e (npm)` and the nightly's `format-npm`: about 3 s each; no other leg, no client image |
 
 npm verifies a provenance only against the public Sigstore, so the case needs the client pod's way to its TUF repository, which the
-set's R-SIG-050 case already needs (H-1184). With 25 formats it stays one case of npm's own set.
+set's R-SIG-050 case already needs. With 25 formats it stays one case of npm's own set.
 
 ## 43. The integration shards cut by their areas' seconds (2026-12-13)
 

@@ -927,8 +927,8 @@ The details link answers `302` to `/ui/en/projects/…`; whether the page there 
 
 Found by the measurement of 2026-11-21 above, most serious first, and **measured again on 2026-11-23** with the real clients against `main`
 at d961712fa and the repair of point 5 ([the setup](#measured-again-on-2026-11-23)). Every point is closed; what each client cannot show
-stays as a gap ([H-1540](../spec/signatures.md#h-1540--docker-podman-and-the-kubelet-show-no-text-while-a-signature-is-being-checked),
-[H-1541](../spec/signatures.md#h-1541--ansible-galaxy-shows-only-the-status-of-a-refusal-of-an-archive-that-no-repository-stored-before)).
+stands in the rule of its answer ([R-SIG-068](../spec/signatures.md#r-sig-068--the-answer-each-client-gets),
+[R-SIG-064](../spec/signatures.md#r-sig-064--where-the-gate-acts)).
 
 1. **No real NuGet signature was readable.** `dotnet nuget sign` (SDK 10.0.403) and nuget.org name the signer by `subjectKeyIdentifier`
    (RFC 5652, section 5.3; a `SignerInfo` of version 3), and `github.com/digitorus/pkcs7` parses only `issuerAndSerialNumber`, so every
@@ -986,7 +986,7 @@ stays as a gap ([H-1540](../spec/signatures.md#h-1540--docker-podman-and-the-kub
    sigm.unsigned:1.0.0 from quader (…) (HTTP Code: 403, Message: Quader refused sigm.unsigned:1.0.0 of web/ansible-local: it has no signature
    of its publisher or its build, … Code: signature_not_verified)`, and the pending answer's text after 25 s. The same reaches both clients
    for the malware gate's and the vulnerability block's answers. Docker's pending pull is unchanged, and Podman 5.8.9 shows no text either
-   (`received unexpected HTTP status: 503 Service Unavailable` after 104 s): [H-1540](../spec/signatures.md#h-1540--docker-podman-and-the-kubelet-show-no-text-while-a-signature-is-being-checked).
+   (`received unexpected HTTP status: 503 Service Unavailable` after 104 s): [R-SIG-068](../spec/signatures.md#r-sig-068--the-answer-each-client-gets).
    **Held by** `TestR_SIG_068_TheChecksOfADownloadReachNuGetsClientsAsAWarning` (unit, `internal/formats/nuget`),
    `TestR_SIG_068_TheVersionDocumentAnswersWhatTheArchivesDownloadWould` and
    `TestR_SIG_068_ARemotesAndAVirtualsVersionDocumentAnswerWhatTheirArchivesDownloadWould` (unit, `internal/formats/ansible`),
@@ -1063,10 +1063,10 @@ Notation's test certificate, an Ed25519 OpenPGP release key.
 ## What this page does not cover
 
 - What Docker, Podman and the kubelet show while an image's signatures are being checked: the status alone
-  ([H-1540](../spec/signatures.md#h-1540--docker-podman-and-the-kubelet-show-no-text-while-a-signature-is-being-checked)); and what
+  ([R-SIG-068](../spec/signatures.md#r-sig-068--the-answer-each-client-gets)); and what
   `ansible-galaxy` shows of a refusal of an archive no repository stored before: the status alone
-  ([H-1541](../spec/signatures.md#h-1541--ansible-galaxy-shows-only-the-status-of-a-refusal-of-an-archive-that-no-repository-stored-before)).
+  ([R-SIG-064](../spec/signatures.md#r-sig-064--where-the-gate-acts)).
 - A format added later (ClamAV's definitions, [formats/clamav.md](../spec/formats/clamav.md)) declares its kinds and adds its row to the
   table of R-SIG-002 when it registers.
 - After a retirement, a cache outside the replica keeps a document whose signature names a key the keys endpoint dropped
-  ([H-1204](../spec/signatures.md#h-1204--after-a-retirement-a-cached-document-carries-a-signature-whose-key-the-keys-endpoint-no-longer-lists)).
+  ([R-SIG-048](../spec/signatures.md#r-sig-048--rotation-removal-retirement-and-what-the-old-signatures-do)).

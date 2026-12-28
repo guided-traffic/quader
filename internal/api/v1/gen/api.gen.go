@@ -23206,7 +23206,7 @@ type MalwareCoverage struct {
 	// Ages The verdicts by how current their check is, from the scan controller's class pass; null before its first count.
 	Ages *MalwareAges `json:"ages"`
 
-	// AggregatedAt When the class pass counted; the counts are at most five minutes old while the controller runs (H-2405).
+	// AggregatedAt When the class pass counted, at most every five minutes while the controller runs (R-MAL-041).
 	AggregatedAt *time.Time `json:"aggregatedAt"`
 
 	// CycleHours `MalwareRescan.cycleHours`: a check is due at it.

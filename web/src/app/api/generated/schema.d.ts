@@ -9719,7 +9719,7 @@ export interface paths {
         /**
          * Read how current the malware checks are
          * @description How current the checks are (R-MAL-041), for the page Malware of the security audit: the verdicts by how current their check is
-         *     and the oldest check from the scan controller's class pass of at most five minutes ago (H-2405), with the bounds of the classes,
+         *     and the oldest check from the scan controller's class pass of some minutes ago, with the bounds of the classes,
          *     and the 20 checks made longest ago, read live, each with its first item.
          */
         get: operations["getMalwareCoverage"];
@@ -25849,7 +25849,7 @@ export interface components {
             oldestCheckAt: string | null;
             /**
              * Format: date-time
-             * @description When the class pass counted; the counts are at most five minutes old while the controller runs (H-2405).
+             * @description When the class pass counted, at most every five minutes while the controller runs (R-MAL-041).
              */
             aggregatedAt: string | null;
             /** @description `MalwareRescan.cycleHours`: a check is due at it. */

@@ -42,7 +42,7 @@ func TestR_SIG_050_ALocalRepositoryAnswersQuadersKeys(t *testing.T) {
 
 // TestR_SIG_050_AVirtualRepositoryAddsQuadersKeysForALocalMember: a virtual repository answers the union of its members' keys by keyid
 // in member order: a remote member's upstream keys and, for its local members, Quader's keys once; a disabled local member adds none, and
-// a virtual repository of remotes alone answers its upstreams' keys (R-SIG-028, R-SIG-050, H-1176). Unit, milliseconds, bytes.
+// a virtual repository of remotes alone answers its upstreams' keys (R-SIG-028, R-SIG-050). Unit, milliseconds, bytes.
 func TestR_SIG_050_AVirtualRepositoryAddsQuadersKeysForALocalMember(t *testing.T) {
 	stub := `{"keys":[{"expires":null,"keyid":"SHA256:stub","keytype":"ecdsa-sha2-nistp256","scheme":"ecdsa-sha2-nistp256","key":"MFkw-stub"}]}`
 	eng := &scriptedRemote{metadata: func(string) (*formats.RemoteDocument, error) {

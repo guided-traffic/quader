@@ -214,7 +214,7 @@ func TestR_CUR_034_AFailureSaysWhoseItIs(t *testing.T) {
 			// An archive a format's reader refuses, by a rule and at a bound, as a pub remote answers it (formats/pub.md R-PUB-016).
 			{errs.CodeContentRefused, errs.UpstreamFailed, remotecuration.ClassContentRefused, remotecuration.RetryRepeats},
 			{errs.CodeUpstreamItemTooLarge, errs.UpstreamFailed, remotecuration.ClassBound, remotecuration.RetryRepeats},
-			// A fetch that is no exchange of the engine keeps the code's class (H-4483).
+			// A failure without an answer keeps the code's class (R-CUR-034).
 			{errs.CodeUpstreamError, errs.UpstreamFailed, remotecuration.ClassUpstreamError, remotecuration.RetryMayPass},
 		} {
 			got := Describe(context.Background(), errs.E(c.kind, c.code, "x"))

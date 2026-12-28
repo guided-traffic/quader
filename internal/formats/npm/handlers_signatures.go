@@ -212,7 +212,7 @@ type registryKey struct {
 }
 
 // localKeys is the keys document of a local repository (R-SIG-050): Quader's keys from the data port, none while no signing identity is
-// current (R-SIG-045, H-1176 for an installation without one).
+// current (R-SIG-045).
 func localKeys(ctx context.Context, h formats.Host) (keysDocument, error) {
 	st, err := storeOf(h.FormatData(ID))
 	if err != nil {
