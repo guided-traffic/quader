@@ -241,9 +241,18 @@ export class FakeProjectsApi extends ProjectsApi {
     });
   }
 
-  override async members(key: string): Promise<readonly ProjectMember[]> {
-    this.find(key);
-    return structuredClone(this.memberLists[key] ?? []);
+  /** The searches of a project's members, `<key> <text> <limit>`; a read without a text is not listed. */
+  readonly memberSearches: string[] = [];
+
+  override members(key: string, q = ''): PageFetcher<ProjectMember> {
+    return async (cursor, limit) => {
+      this.find(key);
+      if (q) this.memberSearches.push(`${key} ${q} ${limit}`);
+      const text = q.toLowerCase();
+      const found = (this.memberLists[key] ?? []).filter((m) => m.name.includes(text) || (m.displayName ?? '').toLowerCase().includes(text));
+      const from = Number(cursor ?? 0);
+      return { items: structuredClone(found.slice(from, from + limit)), nextCursor: from + limit < found.length ? String(from + limit) : null };
+    };
   }
 
   override async setMember(key: string, principal: string, role: ProjectRole): Promise<ProjectMember> {

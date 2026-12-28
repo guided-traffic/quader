@@ -80,7 +80,7 @@ func readReservationOwners(ctx context.Context, qs *q.Queries, repoID int64, pat
 		r.owners = append(r.owners, Owner{
 			Owner: row.OwnerRef, Display: row.Display, Reason: OwnerReserved, AddedAt: time.UnixMicro(row.AddedUs).UTC(),
 			AddedBy: row.AddedByRef, id: row.ID, principalID: row.PrincipalID, ciIssuerID: row.CiIssuerID,
-			ciRepositoryID: row.CiRepositoryID,
+			ciRepositoryID: row.CiRepositoryID, UserID: row.UserID, DisplayName: row.DisplayName, AvatarSHA256: row.AvatarSha256,
 		})
 	}
 	return r, nil

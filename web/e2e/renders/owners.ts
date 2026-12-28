@@ -131,7 +131,7 @@ const twelve: Schema<'EffectivePermissions'> = {
     checked: true,
     state: 'claimed',
     versions: true,
-    owners: [{ owner: 'user:priya', display: 'priya', reason: 'first-publish', addedAt: '2026-11-02T09:00:00Z', addedBy: null }],
+    owners: [{ owner: 'user:priya', display: 'priya', id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e0010', displayName: 'Priya Raman', avatarUrl: null, reason: 'first-publish', addedAt: '2026-11-02T09:00:00Z', addedBy: null }],
     reservation: null,
   },
   principals: [

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -24,6 +25,8 @@ import (
 type memberProjects struct {
 	fakeProjects
 	got *memberCall
+	// asked is the last page asked of Members.
+	asked *project.MemberQuery
 }
 
 type memberCall struct {
@@ -34,15 +37,19 @@ type memberCall struct {
 	exists bool
 }
 
-func (m memberProjects) Members(_ context.Context, key string) ([]project.Member, error) {
+func (m memberProjects) Members(_ context.Context, key string, query project.MemberQuery) ([]project.Member, error) {
+	if m.asked != nil {
+		*m.asked = query
+	}
 	p, err := m.Get(context.Background(), key)
 	if key == "web" {
 		p.Members = append(p.Members, project.Member{
 			Project: key, Principal: project.PrincipalRef{Kind: project.KindUser, Name: "alice", ID: "u1"},
 			Role: authz.ProjectRoleReader, DisplayName: "Alice Doe", AvatarSHA256: "abc",
+			Place: project.MemberPlace{Rank: 1, Kind: project.KindUser, Key: "alice doe"},
 		})
 	}
-	return p.Members, err
+	return p.Members[:min(query.Limit, len(p.Members))], err
 }
 
 func (m memberProjects) AddMember(_ context.Context, _ authz.Subject, key, ref string, role project.Role) (project.Member, bool, int64, error) {
@@ -109,6 +116,59 @@ func TestR_AUTHZ_026_TheMembersOfAProject(t *testing.T) {
 			t.Errorf("the two answers differ: %v / %v", a, b)
 		}
 	})
+}
+
+// TestR_AUTHZ_026_TheMembersArePagedAndSearched: q, limit and the cursor reach the service, the cursor names the place of the
+// page's last member, and a cursor of another question or one that names no place is refused (Q-API-44100). Unit tier, milliseconds.
+func TestR_AUTHZ_026_TheMembersArePagedAndSearched(t *testing.T) {
+	var asked project.MemberQuery
+	s := newSetup(t, func(o *Options) {
+		o.Access = projectCaller{members: map[string]authz.ProjectRole{"web": authz.ProjectRoleReader}}
+		ps := sampleProjects()
+		for i := range ps.all {
+			lead := project.PrincipalRef{Kind: project.KindGroup, Name: "web-leads", ID: "g1"}
+			ps.all[i].Members = []project.Member{{Project: ps.all[i].Key, Principal: lead, Role: authz.ProjectRoleOwner, Place: project.MemberPlace{Rank: 2, Kind: lead.Kind, Key: "web-leads"}}}
+		}
+		o.Authz.Projects = memberProjects{fakeProjects: ps, got: &memberCall{}, asked: &asked}
+		o.API.Config = apiConfigForTest()
+	}, authed)
+	type page struct {
+		Items      []struct{ Principal string }
+		NextCursor *string
+	}
+	read := func(t *testing.T, query string) page {
+		t.Helper()
+		w := s.get("/api/v1/projects/web/members" + query)
+		var p page
+		if err := json.Unmarshal(w.Body.Bytes(), &p); w.Code != 200 || err != nil {
+			t.Fatalf("%s: %d %s %v", query, w.Code, w.Body, err)
+		}
+		if (w.Header().Get("Link") != "") != (p.NextCursor != nil) {
+			t.Errorf("%s: Link %q, nextCursor %v", query, w.Header().Get("Link"), p.NextCursor)
+		}
+		return p
+	}
+	if all := read(t, ""); len(all.Items) != 2 || all.NextCursor != nil || asked.Text != "" || asked.After != nil {
+		t.Errorf("without a query: %+v, asked %+v", all, asked)
+	}
+	first := read(t, "?q=We&limit=1")
+	if len(first.Items) != 1 || first.NextCursor == nil || asked.Text != "We" || asked.Limit != 2 {
+		t.Fatalf("the first page: %+v, asked %+v", first, asked)
+	}
+	read(t, "?q=We&limit=1&cursor="+url.QueryEscape(*first.NextCursor))
+	if want := (project.MemberPlace{Rank: 2, Kind: project.KindGroup, Key: "web-leads"}); asked.After == nil || *asked.After != want {
+		t.Errorf("the second page asked after %+v, want %+v", asked.After, want)
+	}
+	for _, query := range []string{"?q=other&limit=1&cursor=" + url.QueryEscape(*first.NextCursor), "?cursor=x", "?role=owner"} {
+		if w := s.get("/api/v1/projects/web/members" + query); w.Code != 400 {
+			t.Errorf("%s: %d %s", query, w.Code, w.Body)
+		}
+	}
+	for _, after := range [][]string{{"1", "user"}, {"first", "user", "alice"}} {
+		if _, err := memberPage(ListQuery{After: after}); err == nil {
+			t.Errorf("a cursor of %q was accepted", after)
+		}
+	}
 }
 
 func TestR_AUTHZ_026_SetAndRemoveAMember(t *testing.T) {

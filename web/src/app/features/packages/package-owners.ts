@@ -111,7 +111,7 @@ export interface HeldOwners {
             name="owner"
             [kinds]="picker.kinds()"
             [project]="project()"
-            [local]="picker.source()"
+            [source]="picker.source()"
             [described]="described()"
             [exclude]="ownerRefs()"
             [value]="chosen()"
@@ -273,17 +273,11 @@ export class PackageOwnersOf {
   /** The effective read admits `policies:read` and `manage` on the coordinate (R-AUTHZ-024). */
   protected readonly mayList = computed(() => this.session.has('policies:read') || this.manages());
 
-  /** The person field reads the project's members for whoever may change the owners (Q-UI-1731). */
-  protected readonly picker = ownerPicker(
-    () => this.project(),
-    () => this.canChange(),
-  );
-  /** The principals of the table, once read: their avatars and display names for the owners' rows. */
+  /** The person field searches the project's lookup or its members, whichever the caller may read (Q-UI-1731). */
+  protected readonly picker = ownerPicker(() => this.project());
+  /** The principals of the table, once read: the avatar and the display name of an owner whose answer carries none. */
   protected readonly listed = signal<EffectivePermissions | null>(null);
-  protected readonly described = computed<readonly PrincipalChoice[]>(() => [
-    ...this.picker.members(),
-    ...(this.listed()?.principals ?? []).map(choiceOfPrincipal),
-  ]);
+  protected readonly described = computed<readonly PrincipalChoice[]>(() => (this.listed()?.principals ?? []).map(choiceOfPrincipal));
   private readonly known = computed(() => new Map(this.described().map((c) => [c.ref, c])));
   protected readonly ownerRefs = computed(() => this.owners().owners.map((o) => o.owner));
 

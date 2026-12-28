@@ -8,10 +8,11 @@ export function claim(over: Partial<RepositoryClaim> = {}): RepositoryClaim {
   return { pattern: '@acme/*', source: 'manual', scope: 'members', createdAt: '2026-12-01T09:00:00Z', reservation: null, ...over };
 }
 
-/** A reservation's owner as the read answers it: its identity, its name, added by `user:priya`. */
-export function reservationOwner(owner: string): ClaimReservationOwner {
-  const at = owner.indexOf(':');
-  return { owner, display: at < 0 ? owner : owner.slice(at + 1), addedAt: '2026-12-01T09:00:00Z', addedBy: 'user:priya' };
+/** A reservation's owner as the read answers it: its identity, its name, a user's ID and display name, added by `user:priya`. */
+export function reservationOwner(owner: string, displayName: string | null = null): ClaimReservationOwner {
+  const name = owner.slice(owner.indexOf(':') + 1);
+  const id = owner.startsWith('user:') ? `id-${name}` : null;
+  return { owner, display: name, id, displayName, avatarUrl: null, addedAt: '2026-12-01T09:00:00Z', addedBy: 'user:priya' };
 }
 
 /**

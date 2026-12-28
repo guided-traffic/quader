@@ -101,17 +101,40 @@ RETURNING id::text AS id, version;
 SELECT name, version FROM authz_policy WHERE project_id = sqlc.arg(id)::text::uuid ORDER BY name;
 
 -- name: ProjectMembers :many
--- The members of one project with their role (Q-AUTHZ-207).
-SELECT p.id::text AS principal_id, p.kind AS principal_kind, p.name AS principal_name, m.role,
-       coalesce(u.display_name, '')::text AS display_name,
-       coalesce(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256
+-- The members of one project with their role (Q-AUTHZ-207), as the project itself carries them (its Owners, their number).
+SELECT p.id::text AS principal_id, p.kind AS principal_kind, p.name AS principal_name, m.role
   FROM project_member m
   JOIN project pr ON pr.id = m.project_id
   JOIN principal p ON p.id = m.principal_id
-  LEFT JOIN app_user u ON u.principal_id = p.id
-  LEFT JOIN avatars a ON a.user_id = p.id AND a.part = 'icon'
  WHERE pr.key = sqlc.arg(key)::text
  ORDER BY p.kind, p.name;
+
+-- name: ProjectMemberPage :many
+-- A page of the members of one project (R-AUTHZ-026, Q-AUTHZ-207). text (textfold.Fold, '' for every member) keeps those whose name or
+-- display name holds it, text_pattern (textfold.Pattern) finds it in any case and word_start (textfold.WordStart) at the start of a word:
+-- first who is named so (rank 0), then whose name starts with it (1), then a word of it (2), then the others (3); within a rank by kind
+-- and by the name a list shows (a user's app_user.list_key, a group's name, Q-UI-2610). after_rank (-1 on the first page), after_kind and
+-- after_key are those of the last member of the previous page.
+SELECT m.principal_id, m.principal_kind, m.principal_name, m.role, m.display_name, m.avatar_sha256, m.list_key, m.rank
+  FROM (
+    SELECT p.id::text AS principal_id, p.kind AS principal_kind, p.name AS principal_name, pm.role,
+           coalesce(u.display_name, '')::text AS display_name,
+           coalesce(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256,
+           (coalesce(u.list_key, p.name) COLLATE "C")::text AS list_key,
+           (CASE WHEN sqlc.arg(text)::text = '' OR p.name = sqlc.arg(text)::text OR u.display_fold = sqlc.arg(text)::text THEN 0
+                 WHEN starts_with(p.name, sqlc.arg(text)::text) OR starts_with(coalesce(u.display_fold, ''), sqlc.arg(text)::text) THEN 1
+                 WHEN p.name ~ sqlc.arg(word_start)::text OR coalesce(u.display_fold, '') ~ sqlc.arg(word_start)::text THEN 2
+                 ELSE 3 END)::int AS rank
+      FROM project_member pm
+      JOIN principal p ON p.id = pm.principal_id
+      LEFT JOIN app_user u ON u.principal_id = p.id
+      LEFT JOIN avatars a ON a.user_id = p.id AND a.part = 'icon'
+     WHERE pm.project_id = sqlc.arg(project_id)::text::uuid
+       AND (sqlc.arg(text)::text = '' OR p.name ~ sqlc.arg(text_pattern)::text OR coalesce(u.display_name, '') ~ sqlc.arg(text_pattern)::text)
+  ) m
+ WHERE (m.rank, m.principal_kind, m.list_key COLLATE "C") > (sqlc.arg(after_rank)::int, sqlc.arg(after_kind)::text, sqlc.arg(after_key)::text)
+ ORDER BY m.rank, m.principal_kind, m.list_key COLLATE "C"
+ LIMIT sqlc.arg(max_rows)::int;
 
 -- name: ProjectMembersOfAll :many
 -- The members of every project, for the overview.

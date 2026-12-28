@@ -54,8 +54,11 @@ export abstract class ProjectsApi {
     etag: string,
   ): Promise<{ readonly project: Versioned<Project>; readonly lowered: ProjectVisibilityResult['lowered'] }>;
   abstract delete(key: string): Promise<void>;
-  /** The members, users and groups, each with its role (Q-AUTHZ-207). */
-  abstract members(key: string): Promise<readonly ProjectMember[]>;
+  /**
+   * The members, users and groups, each with its role (Q-AUTHZ-207), page by page: with `q` those whose name or display name holds the
+   * text, the best match first (Q-API-44100).
+   */
+  abstract members(key: string, q?: string): PageFetcher<ProjectMember>;
   /** Adds the principal (`user:<name>` or `group:<name>`) or changes its role; idempotent. The last Owner may be demoted (Q-AUTHZ-360). */
   abstract setMember(key: string, principal: string, role: ProjectRole): Promise<ProjectMember>;
   /** Removes the member, the last Owner too (Q-AUTHZ-360). */
@@ -116,8 +119,8 @@ export class HttpProjectsApi extends ProjectsApi {
     await this.client.delete(`/api/v1/projects/${seg(key)}`);
   }
 
-  override async members(key: string): Promise<readonly ProjectMember[]> {
-    return (await this.client.getJson<{ items: ProjectMember[] }>(`/api/v1/projects/${seg(key)}/members`)).body.items;
+  override members(key: string, q?: string): PageFetcher<ProjectMember> {
+    return this.client.page<ProjectMember>(`/api/v1/projects/${seg(key)}/members`, cleanQuery({ q }));
   }
 
   override async setMember(key: string, principal: string, role: ProjectRole): Promise<ProjectMember> {

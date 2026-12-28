@@ -337,6 +337,7 @@ const REMEASURE = 'quader-remeasure';
     '[class.stacked-elsewhere]': 'stackedElsewhere()',
     '[class.fact-cards]': 'factCards()',
     '[attr.data-table-group]': 'group()',
+    '[style.--quader-card-least]': 'leastCard()',
   },
 })
 export class DataTable<K extends string = string> {
@@ -383,6 +384,11 @@ export class DataTable<K extends string = string> {
    * is a figure with a sortable header, which holds seven columns only from there (the usage overview, Q-UI-760).
    */
   readonly narrowBelow = input<'64rem' | '80rem'>('64rem');
+  /**
+   * The least width of a card where the rows stack (Q-UI-2311): 20 rem, or more for a list whose fields hold sentences, which a card of
+   * 20 rem breaks over many lines (the jobs' **Result**, Q-UI-43620). A card is never wider than the list.
+   */
+  readonly leastCard = input<'20rem' | '28rem'>('20rem');
   /**
    * The group of tables this one shares its column lines with (R-UI-277): the tables of the same columns stacked on one page (one per
    * role, per pool, per kind, per part) name the same group, and each column gets the same width in all of them, so it starts at the

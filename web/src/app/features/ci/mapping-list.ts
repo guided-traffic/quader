@@ -2,6 +2,7 @@ import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { Component, DestroyRef, LOCALE_ID, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CiApi, CiMapping } from '../../api/ci-api';
+import { collectAll } from '../../api/pagination';
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
@@ -322,7 +323,7 @@ export class MappingList {
       // A project's members name the creators (any member reads them); a failure leaves the usernames.
       const [list, members] = await Promise.all([
         this.api.listMappings(this.issuer(), project, this.delegation()),
-        project ? this.projects.members(project).catch(() => []) : Promise.resolve([]),
+        project ? collectAll(this.projects.members(project)).catch(() => []) : Promise.resolve([]),
       ]);
       this.members.set(members);
       // The provisioning choices have their screen, Provisioning pipelines (R-CI-040, Q-UI-1914): the issuer's routes address no choice.

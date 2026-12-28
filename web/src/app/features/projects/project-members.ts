@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, effect, inject, input, output, signal,
 import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 import { firstValueFrom } from 'rxjs';
 import { ApiError } from '../../api/problem';
+import { collectAll } from '../../api/pagination';
 import { PROJECT_ROLES, ProjectMember, ProjectRole, ProjectsApi } from '../../api/projects-api';
 import { SessionStore } from '../../core/session-store';
 import { Notifier } from '../../core/notifier';
@@ -236,7 +237,7 @@ export class ProjectMembers {
 
   protected async load(): Promise<void> {
     try {
-      this.members.set(await this.api.members(this.project()));
+      this.members.set(await collectAll(this.api.members(this.project())));
       // The failure stays until the answer, so the notice stays in place while it reads again (R-UI-216); a list that failed shows
       // no "No members" under it.
       this.loadError.set(null);

@@ -200,7 +200,7 @@ export class NamespacePage {
 
   /** A reservation's owner as the claim line names it: the avatar of a person, the icon of a group, an account or a CI mapping. */
   protected ownerOf(o: OwnerRef): PrincipalChoice {
-    return ownerChoice(o, new Map());
+    return ownerChoice(o);
   }
 
   protected claimSource(c: NamespaceClaim): string {

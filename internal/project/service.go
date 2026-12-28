@@ -52,9 +52,10 @@ type Service interface {
 	// and its member entries (Q-AUTHZ-185). 409 project_not_empty while a repository,
 	// a service account or a CI mapping of its tier belongs to it. It returns the epoch.
 	Delete(ctx context.Context, actor authz.Subject, key string, expected int64) (int64, error)
-	// Members returns the members of a project with their role, ordered by kind and name
-	// (Q-AUTHZ-207); 404 for an unknown project.
-	Members(ctx context.Context, key string) ([]Member, error)
+	// Members returns a page of the members of a project with their role (Q-AUTHZ-207, Q-API-44100): those whose name or
+	// display name holds the text, the best match first and, within one kind of match, ordered by kind and name; 404 for an
+	// unknown project.
+	Members(ctx context.Context, key string, query MemberQuery) ([]Member, error)
 	// AddMember makes a user or a group (a principal reference such as "group:web-leads") a member
 	// with the role, or, when it already is one, sets the role (created is false): the idempotent
 	// PUT of /projects/{projectKey}/members/{principalRef}. A reference to a service account, a CI

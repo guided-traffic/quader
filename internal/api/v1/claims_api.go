@@ -106,7 +106,10 @@ func reservationRep(r *repository.Reservation) *gen.ClaimReservation {
 	}
 	owners := make([]gen.ClaimReservationOwner, 0, len(r.Owners))
 	for _, o := range r.Owners {
-		ow := gen.ClaimReservationOwner{Owner: o.Owner, Display: o.Display, AddedAt: o.AddedAt.UTC()}
+		ow := gen.ClaimReservationOwner{
+			Owner: o.Owner, Display: o.Display, AddedAt: o.AddedAt.UTC(),
+			Id: optString(o.UserID), DisplayName: optString(o.DisplayName), AvatarUrl: avatarURL(o.AvatarSHA256),
+		}
 		if o.AddedBy != "" {
 			by := o.AddedBy
 			ow.AddedBy = &by

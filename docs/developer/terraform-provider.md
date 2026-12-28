@@ -41,7 +41,7 @@ flowchart LR
 | [marker.go](../../internal/tfprovider/marker.go) | `managed_by_pipeline` of every resource (Q-TFP-7800): `marks` (the answer's header), `planMarker`, `writesMarker`, `markedAfter` |
 | [project.go](../../internal/tfprovider/project.go) | `quader_project`: replace with `If-Match`, then `/visibility` with the new ETag |
 | [project_data.go](../../internal/tfprovider/project_data.go) | data source `quader_project` |
-| [member.go](../../internal/tfprovider/member.go), [members.go](../../internal/tfprovider/members.go) | `quader_project_member`; the member list read once per project and run, forgotten by a write |
+| [member.go](../../internal/tfprovider/member.go), [members.go](../../internal/tfprovider/members.go) | `quader_project_member`; the member list read once per project and run, every page of it, forgotten by a write |
 | [repository.go](../../internal/tfprovider/repository.go) | `quader_repository`: the schema from the table, `validateBlocks` (another class's or format's block refused at plan), `ModifyPlan` (a secret's `_set`), create, merge-patch update, delete with its job in `timeouts.delete`, import `<project>/<key>` |
 | [repository_secret.go](../../internal/tfprovider/repository_secret.go) | when an update sends a write-only value (R-TFP-008): `secretWrite.send`, `credentialDestinations`; of the headers `namedToSend` and `plannedSealed`; the version stored beside a value, `plannedVersion`, `storedVersion`, `validateVersion` (Q-TFP-7780) |
 | [repository_data.go](../../internal/tfprovider/repository_data.go) | data sources `quader_repository` and `quader_repository_defaults` |

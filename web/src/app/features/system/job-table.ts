@@ -61,7 +61,7 @@ export function jobErrorText(code: NonNullable<Job['error']>['code']): string {
   `,
   template: `
     <!-- The shared data table: a column budget and stacked rows where the columns do not fit, so the screen never scrolls sideways at 390 px. -->
-    <quader-data-table [caption]="caption()" [columns]="columns">
+    <quader-data-table [caption]="caption()" [columns]="columns" leastCard="28rem">
       @for (j of jobs(); track j.id) {
         <tr>
           <th scope="row" translate="no">{{ j.kind }}</th>

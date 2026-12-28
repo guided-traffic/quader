@@ -4239,8 +4239,9 @@ export interface paths {
         /**
          * List the members of a project
          * @description The users and groups that are members of the project, each with its role (Q-AUTHZ-207, Q-AUTHZ-208), ordered by
-         *     kind and name. A member of the project, a holder of `projects:read`, and nobody else may read it; a project the
-         *     caller cannot see answers `404`.
+         *     kind and by the name a list shows (a user's display name where it has one), with cursor pagination (R-API-010). `q` keeps
+         *     the members whose name holds the text and puts the best match first (Q-API-44100). A member of the project, a holder of
+         *     `projects:read`, and nobody else may read it; a project the caller cannot see answers `404`.
          */
         get: operations["listProjectMembers"];
         put?: never;
@@ -17211,6 +17212,8 @@ export interface components {
         };
         MemberList: {
             items: components["schemas"]["Member"][];
+            /** @description Opaque; `null` on the last page. */
+            nextCursor: string | null;
         };
         MoveRepositoryRequest: {
             /** @description The key of the target project. The project of the path itself is allowed, and the answer is `200` with nothing changed. */
@@ -24008,6 +24011,12 @@ export interface components {
             owner: string;
             /** @description The name when the owner was recorded. */
             display: string;
+            /** @description The ID of a user, the seed of its generated avatar; null for every other owner. */
+            id: string | null;
+            /** @description The display name of a user today, null for none; a change of it leaves the tag of the claims. */
+            displayName: string | null;
+            /** @description The path of a user's uploaded avatar (`/api/v1/avatars/<sha256>`), null for none; a change of it leaves the tag of the claims. */
+            avatarUrl: string | null;
             /** Format: date-time */
             addedAt: string;
             /** @description Who added the owner; null for a principal deleted since. */
@@ -24128,6 +24137,16 @@ export interface components {
             owner: string;
             /** @description The name when the owner was recorded, or the project path of a CI project owner. */
             display: string;
+            /**
+             * @description The ID of a user, the seed of its generated avatar; null for every other owner. `getPackageOwners` answers `id`,
+             *     `displayName` and `avatarUrl` to who is told a project's people, an internal caller at the main installation's own door and
+             *     who may read the project's members, and null to everyone else (Q-AUTHZ-9100); `addPackageOwner` answers null.
+             */
+            id: string | null;
+            /** @description The display name of a user today, null for none and where `id` is null. */
+            displayName: string | null;
+            /** @description The path of a user's uploaded avatar (`/api/v1/avatars/<sha256>`), null for none and where `id` is null. */
+            avatarUrl: string | null;
             /**
              * @description How the owner came: the first publish (`first-publish`), added (`added`), named before the first publish (`pre-assigned`), or an owner of the reservation the first publish was made under (`reserved`, R-AUTHZ-018 rule 1).
              * @enum {string}
@@ -40789,6 +40808,9 @@ export interface operations {
                      *             {
                      *               "owner": "group:team-web",
                      *               "display": "team-web",
+                     *               "id": null,
+                     *               "displayName": null,
+                     *               "avatarUrl": null,
                      *               "reason": "reserved",
                      *               "addedAt": "2026-12-06T09:00:00Z",
                      *               "addedBy": "user:lead"
@@ -41024,6 +41046,9 @@ export interface operations {
                      *               {
                      *                 "owner": "group:team-pay",
                      *                 "display": "team-pay",
+                     *                 "id": null,
+                     *                 "displayName": null,
+                     *                 "avatarUrl": null,
                      *                 "reason": "first-publish",
                      *                 "addedAt": "2026-11-02T10:00:00Z",
                      *                 "addedBy": null
@@ -41606,7 +41631,17 @@ export interface operations {
     };
     listProjectMembers: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Case-insensitive substring of the username, the display name or the group's name: first the member named so, then the names
+                 *     that start with it, then those with a word that does, then the others.
+                 */
+                q?: string;
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
             header?: never;
             path: {
                 /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
@@ -41616,9 +41651,10 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The members. */
+            /** @description One page of members. */
             200: {
                 headers: {
+                    Link: components["headers"]["Link"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -41639,7 +41675,8 @@ export interface operations {
                      *           "name": "alice",
                      *           "role": "developer"
                      *         }
-                     *       ]
+                     *       ],
+                     *       "nextCursor": null
                      *     }
                      */
                     "application/json": components["schemas"]["MemberList"];
@@ -41649,6 +41686,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -47752,6 +47790,9 @@ export interface operations {
                      *                     {
                      *                       "owner": "group:platform-team",
                      *                       "display": "platform-team",
+                     *                       "id": null,
+                     *                       "displayName": null,
+                     *                       "avatarUrl": null,
                      *                       "addedAt": "2026-12-06T09:00:00Z",
                      *                       "addedBy": "user:lead"
                      *                     }
@@ -50370,6 +50411,9 @@ export interface operations {
                      *               {
                      *                 "owner": "group:team-web",
                      *                 "display": "team-web",
+                     *                 "id": null,
+                     *                 "displayName": null,
+                     *                 "avatarUrl": null,
                      *                 "addedAt": "2026-10-30T09:00:00.000Z",
                      *                 "addedBy": "user:lead-web"
                      *               }
@@ -50832,6 +50876,9 @@ export interface operations {
                      *         {
                      *           "owner": "group:team-web",
                      *           "display": "team-web",
+                     *           "id": null,
+                     *           "displayName": null,
+                     *           "avatarUrl": null,
                      *           "reason": "first-publish",
                      *           "addedAt": "2026-10-28T09:12:44Z",
                      *           "addedBy": null
@@ -50895,6 +50942,9 @@ export interface operations {
                      * @example {
                      *       "owner": "group:team-web",
                      *       "display": "team-web",
+                     *       "id": null,
+                     *       "displayName": null,
+                     *       "avatarUrl": null,
                      *       "reason": "pre-assigned",
                      *       "addedAt": "2026-10-28T09:12:44Z",
                      *       "addedBy": "user:lead-web"

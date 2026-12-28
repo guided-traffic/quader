@@ -113,6 +113,7 @@ The top bar's field and the results page are the web UI's ([R-UI-095 to R-UI-099
 | Suggested repositories and projects ([search_match.go](../../internal/api/v1/search_match.go) `orSimilar`) | `repositoryRank`, `projectRank`: 0 to 3 | rank 4: `textfold.Likeness`, pg_trgm's `strict_word_similarity` and one edit in Go | every row, in memory |
 | Suggested users, groups, service accounts, tokens ([search.sql](../../internal/meta/postgres/queries/search.sql)) | `m.score` 3 | `m.score`: `strict_word_similarity`, 1 more with a word one edit away (`search_words_near`), ≥ `least` (`textfold.LeastSimilarity`: 0.4, or 3 for a text without the rung) | every row of the kind, once (`OFFSET 0`) |
 | The lists `GET /api/v1/repositories?q=`, `GET /api/v1/projects?q=` | `queryMatches`, `projectMatches` | a second pass over the rows, only when the first found nothing the caller sees (Q-API-7501) | every row, in memory |
+| A project's members `GET /api/v1/projects/{projectKey}/members?q=` ([project.sql](../../internal/meta/postgres/queries/project.sql) `ProjectMemberPage`) | `m.rank`: 0 to 3 | none ([Q-API-44100](../spec/api-and-ui.md#q-api-44100--a-projects-members-are-a-paged-list-with-a-search-the-best-match-first)) | every member of the project |
 | The documentation across collections ([docs_search_api.go](../../internal/api/v1/docs_search_api.go) `docSearch`) | tiers 0 to 3, through the index of the words | tiers 4 to 11, `3 +` the place of the similar word: `SearchSimilarWords`, then the same statements with any of the 8 words, only when the page has room (Q-ANS-20240) | the versions with such an entry |
 
 - **Two measures, one threshold.** `strict_word_similarity` compares the text with the closest run of whole words of a name, `similarity`
@@ -211,5 +212,3 @@ them (84 and 37 µs a row); the trigger alone added about 12 % in the comparison
 - The similar rung follows the 8 words of all names most like the text, readable or not
   ([Q-API-500](../spec/api-and-ui.md#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar)).
 - The file search on a Bastion (Q-API-503).
-- The tab Files' drawer lists every
-  readable repository ([H-2691](../spec/api-and-ui.md#h-2691--the-drawers-repositories-are-a-list-of-every-readable-repository)).

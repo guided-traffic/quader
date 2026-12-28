@@ -10591,7 +10591,7 @@ paths:
                   reservation:
                     pattern: "@acme/*"
                     owners:
-                      - {owner: "group:team-web", display: team-web, reason: reserved, addedAt: "2026-12-06T09:00:00Z", addedBy: "user:lead"}
+                      - {owner: "group:team-web", display: team-web, id: null, displayName: null, avatarUrl: null, reason: reserved, addedAt: "2026-12-06T09:00:00Z", addedBy: "user:lead"}
                 principals:
                   - principal: "user:lead"
                     kind: user
@@ -10764,7 +10764,7 @@ paths:
                       versions: true
                       verdict: not-owner
                       owners:
-                        - {owner: "group:team-pay", display: team-pay, reason: first-publish, addedAt: "2026-11-02T10:00:00Z", addedBy: null}
+                        - {owner: "group:team-pay", display: team-pay, id: null, displayName: null, avatarUrl: null, reason: first-publish, addedAt: "2026-11-02T10:00:00Z", addedBy: null}
                       reservation: null
                     cacheFillAction: null
                 epoch: 1842
@@ -11459,16 +11459,31 @@ paths:
       summary: List the members of a project
       description: |
         The users and groups that are members of the project, each with its role (Q-AUTHZ-207, Q-AUTHZ-208), ordered by
-        kind and name. A member of the project, a holder of `projects:read`, and nobody else may read it; a project the
-        caller cannot see answers `404`.
+        kind and by the name a list shows (a user's display name where it has one), with cursor pagination (R-API-010). `q` keeps
+        the members whose name holds the text and puts the best match first (Q-API-44100). A member of the project, a holder of
+        `projects:read`, and nobody else may read it; a project the caller cannot see answers `404`.
       x-quader-ci: provisioning
       x-quader-permission:
         permission: projects:read
         project: path.projectKey
         projectRole: reader
+      parameters:
+        - name: q
+          in: query
+          description: |
+            Case-insensitive substring of the username, the display name or the group's name: first the member named so, then the names
+            that start with it, then those with a word that does, then the others.
+          schema:
+            type: string
+            maxLength: 256
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
       responses:
         "200":
-          description: The members.
+          description: One page of members.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
           content:
             application/json:
               schema:
@@ -11477,6 +11492,7 @@ paths:
                 items:
                   - {project: web, principal: "group:web-leads", kind: group, name: web-leads, role: owner}
                   - {project: web, principal: "user:alice", kind: user, name: alice, role: developer}
+                nextCursor: null
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -11485,6 +11501,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -19168,7 +19186,7 @@ paths:
                           covers: all
                           reservation:
                             owners:
-                              - {owner: "group:platform-team", display: platform-team, addedAt: "2026-12-06T09:00:00Z", addedBy: "user:lead"}
+                              - {owner: "group:platform-team", display: platform-team, id: null, displayName: null, avatarUrl: null, addedAt: "2026-12-06T09:00:00Z", addedBy: "user:lead"}
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -22324,7 +22342,7 @@ paths:
                     createdAt: "2026-10-30T09:00:00.000Z"
                     reservation:
                       owners:
-                        - {owner: "group:team-web", display: team-web, addedAt: "2026-10-30T09:00:00.000Z", addedBy: "user:lead-web"}
+                        - {owner: "group:team-web", display: team-web, id: null, displayName: null, avatarUrl: null, addedAt: "2026-10-30T09:00:00.000Z", addedBy: "user:lead-web"}
                 auto: {count: 214, limit: 10000}
         "304":
           $ref: "#/components/responses/NotModified"
@@ -22890,6 +22908,9 @@ paths:
                 owners:
                   - owner: "group:team-web"
                     display: team-web
+                    id: null
+                    displayName: null
+                    avatarUrl: null
                     reason: first-publish
                     addedAt: "2026-10-28T09:12:44Z"
                     addedBy: null
@@ -22952,6 +22973,9 @@ paths:
               example:
                 owner: "group:team-web"
                 display: team-web
+                id: null
+                displayName: null
+                avatarUrl: null
                 reason: pre-assigned
                 addedAt: "2026-10-28T09:12:44Z"
                 addedBy: "user:lead-web"
@@ -40546,12 +40570,15 @@ components:
     MemberList:
       type: object
       additionalProperties: false
-      required: [items]
+      required: [items, nextCursor]
       properties:
         items:
           type: array
           items:
             $ref: "#/components/schemas/Member"
+        nextCursor:
+          type: [string, "null"]
+          description: Opaque; `null` on the last page.
     MoveRepositoryRequest:
       type: object
       additionalProperties: false
@@ -50293,7 +50320,7 @@ components:
       type: object
       description: One owner of a reservation.
       additionalProperties: false
-      required: [owner, display, addedAt, addedBy]
+      required: [owner, display, id, displayName, avatarUrl, addedAt, addedBy]
       properties:
         owner:
           type: string
@@ -50301,6 +50328,15 @@ components:
         display:
           type: string
           description: The name when the owner was recorded.
+        id:
+          type: [string, "null"]
+          description: The ID of a user, the seed of its generated avatar; null for every other owner.
+        displayName:
+          type: [string, "null"]
+          description: The display name of a user today, null for none; a change of it leaves the tag of the claims.
+        avatarUrl:
+          type: [string, "null"]
+          description: The path of a user's uploaded avatar (`/api/v1/avatars/<sha256>`), null for none; a change of it leaves the tag of the claims.
         addedAt:
           type: string
           format: date-time
@@ -50524,7 +50560,7 @@ components:
       type: object
       description: One owner of a name.
       additionalProperties: false
-      required: [owner, display, reason, addedAt, addedBy]
+      required: [owner, display, id, displayName, avatarUrl, reason, addedAt, addedBy]
       properties:
         owner:
           type: string
@@ -50532,6 +50568,18 @@ components:
         display:
           type: string
           description: The name when the owner was recorded, or the project path of a CI project owner.
+        id:
+          type: [string, "null"]
+          description: |
+            The ID of a user, the seed of its generated avatar; null for every other owner. `getPackageOwners` answers `id`,
+            `displayName` and `avatarUrl` to who is told a project's people, an internal caller at the main installation's own door and
+            who may read the project's members, and null to everyone else (Q-AUTHZ-9100); `addPackageOwner` answers null.
+        displayName:
+          type: [string, "null"]
+          description: The display name of a user today, null for none and where `id` is null.
+        avatarUrl:
+          type: [string, "null"]
+          description: The path of a user's uploaded avatar (`/api/v1/avatars/<sha256>`), null for none and where `id` is null.
         reason:
           description: >-
             How the owner came: the first publish (`first-publish`), added (`added`), named before the first publish

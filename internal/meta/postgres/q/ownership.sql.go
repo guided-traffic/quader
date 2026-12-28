@@ -270,9 +270,12 @@ SELECT o.id::text AS id, o.owner_kind, COALESCE(o.principal_id::text, '')::text 
        COALESCE(o.ci_issuer_id::text, '')::text AS ci_issuer_id, COALESCE(o.ci_repository_id, '')::text AS ci_repository_id,
        COALESCE(ci.name, '')::text AS ci_issuer_name,
        o.display, o.reason, (extract(epoch FROM o.added_at) * 1000000)::bigint AS added_us,
-       COALESCE(ab.kind, '')::text AS added_by_kind, COALESCE(ab.name, '')::text AS added_by_name
+       COALESCE(ab.kind, '')::text AS added_by_kind, COALESCE(ab.name, '')::text AS added_by_name,
+       COALESCE(u.display_name, '')::text AS display_name, COALESCE(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256
   FROM package_owner o
   LEFT JOIN principal p ON p.id = o.principal_id
+  LEFT JOIN app_user u ON u.principal_id = p.id
+  LEFT JOIN avatars a ON a.user_id = p.id AND a.part = 'icon'
   LEFT JOIN ci_issuers ci ON ci.id = o.ci_issuer_id
   LEFT JOIN principal ab ON ab.id = o.added_by
  WHERE o.domain = $1::text AND o.format = $2::text
@@ -300,8 +303,12 @@ type OwnershipOwnersRow struct {
 	AddedUs        int64
 	AddedByKind    string
 	AddedByName    string
+	DisplayName    string
+	AvatarSha256   string
 }
 
+// The owners of a name in the order they came; display_name and avatar_sha256 are a user's as it is shown today, display is the name
+// it was recorded with.
 func (q *Queries) OwnershipOwners(ctx context.Context, arg OwnershipOwnersParams) ([]OwnershipOwnersRow, error) {
 	rows, err := q.db.Query(ctx, ownershipOwners, arg.Domain, arg.Format, arg.PackageName)
 	if err != nil {
@@ -325,6 +332,8 @@ func (q *Queries) OwnershipOwners(ctx context.Context, arg OwnershipOwnersParams
 			&i.AddedUs,
 			&i.AddedByKind,
 			&i.AddedByName,
+			&i.DisplayName,
+			&i.AvatarSha256,
 		); err != nil {
 			return nil, err
 		}

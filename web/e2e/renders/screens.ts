@@ -6919,7 +6919,7 @@ export const screens: readonly Screen[] = [
   // The file search (R-UI-015): the tab Files for a text with a hit on every rung of the ladder and its drawer; every copy of one
   // content by its checksum, in three repositories; a long answer with Load more; a text no file matches; a filter that leaves none,
   // with its chips and Clear all filters; and the top bar's field with files under All and under the filter Files.
-  { id: 'search-results-files', path: '/ui/search?q=setup&kind=file', kinds: all, walk: fileHits, de: true, tables: searchHits, states: { filters: { widths: [1440, 390] } } },
+  { id: 'search-results-files', path: '/ui/search?q=setup&kind=file', kinds: all, walk: fileHits, de: true, tables: searchHits, states: { filters: { widths: [1440, 390] }, 'filters-repository': { widths: [1440, 390] } } },
   // A file of a disabled repository among the hits (Q-UI-2139): marked Disabled, no address and no command in its row (arrivals.ts).
   { id: 'search-results-files-disabled', path: '/ui/search?q=setup&kind=file', kinds: ['plain'], walk: disabledHit, de: true },
   {

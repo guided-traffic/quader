@@ -7,7 +7,7 @@ import { provideFakeApis } from '../../api/testing/fakes';
 import { FakeProjectsApi } from '../../api/testing/fakes-projects';
 import { FakeSearchApi } from '../../api/testing/fakes-search';
 import { answerOf, expectAccessible, principalSearchAnswered, settle, text, typeInto, waitUntil } from '../../testing/screen';
-import { PRINCIPAL_DEBOUNCE_MS, PrincipalChoice, PrincipalField, PrincipalKind, choiceFromRef, searchLocal } from './principal-field';
+import { PRINCIPAL_DEBOUNCE_MS, PrincipalChoice, PrincipalField, PrincipalKind, PrincipalSource, choiceFromRef } from './principal-field';
 
 @Component({
   imports: [PrincipalField],
@@ -22,7 +22,7 @@ import { PRINCIPAL_DEBOUNCE_MS, PrincipalChoice, PrincipalField, PrincipalKind, 
         [project]="project()"
         [accounts]="accounts()"
         [exclude]="exclude()"
-        [local]="local()"
+        [source]="source()"
         [help]="help()"
         [(value)]="value"
         (picked)="picked.set($event)"
@@ -33,7 +33,7 @@ import { PRINCIPAL_DEBOUNCE_MS, PrincipalChoice, PrincipalField, PrincipalKind, 
   `,
 })
 class Host {
-  readonly local = signal<readonly PrincipalChoice[] | null>(null);
+  readonly source = signal<PrincipalSource>('lookup');
   readonly help = signal('');
   readonly kinds = signal<readonly PrincipalKind[]>(['user', 'group']);
   readonly multiple = signal(false);
@@ -341,24 +341,46 @@ describe('The principal field (R-UI-150)', () => {
     expect(choiceFromRef('ci:gitlab-com:repo:4711', true)).toMatchObject({ kind: 'other' });
   });
 
-  it('R-UI-150 a list the field searches itself matches names and words of display names, and asks no server', async () => {
-    const local: PrincipalChoice[] = [
-      { ref: 'user:alice', kind: 'user', name: 'alice', displayName: 'Alice Archer', id: 'a1' },
-      { ref: 'user:bob', kind: 'user', name: 'bob', displayName: 'Robert Archer' },
-      { ref: 'group:team-web', kind: 'group', name: 'team-web' },
-    ];
-    expect(searchLocal(local, 'arch', ['user', 'group']).items.map((c) => c.ref)).toEqual(['user:alice', 'user:bob']);
-    expect(searchLocal(local, 'web', ['user', 'group']).items.map((c) => c.ref)).toEqual(['group:team-web']);
-    expect(searchLocal(local, 'web', ['user']).items).toEqual([]);
+  it('R-UI-150 a field over the members of a project asks the server for them, and neither the lookup nor the suggestions', async () => {
     const r = await render((h) => {
       h.project.set('web');
-      h.local.set(local);
+      h.source.set('members');
     });
+    const person = (name: string, displayName: string) => ({ project: 'web', principal: `user:${name}`, kind: 'user' as const, name, displayName, id: `id-${name}`, role: 'reader' as const });
+    r.projects.memberLists['web'] = [person('alice', 'Alice Archer'), ...Array.from({ length: 21 }, (_, i) => person(`dev${i}`, `Developer ${i}`))];
+    typeInto(r.root, 'Bind to', 'arch');
+    await waitUntil(r.fixture, principalSearchAnswered, 'the answer for "arch"');
+    expect(r.options().map((o) => text(o))).toEqual([expect.stringMatching(/^Alice Archer\s*@alice$/)]);
+    typeInto(r.root, 'Bind to', 'dev');
+    await waitUntil(r.fixture, () => r.options().length === 20, 'the first twenty developers');
+    expect(text(r.root)).toContain('More match. Type more of the name.');
     typeInto(r.root, 'Bind to', 'zz');
-    await waitUntil(r.fixture, principalSearchAnswered, 'the answer for "zz"');
-    expect(text(r.root)).toContain('No member of the project matches “zz”.');
+    await waitUntil(r.fixture, () => text(r.root).includes('No member of the project matches “zz”.'), 'the answer for "zz"');
+    expect(r.projects.memberSearches).toEqual(['web arch 20', 'web dev 20', 'web zz 20']);
     expect(r.projects.lookups).toEqual([]);
     expect(r.search.requests).toEqual([]);
+  });
+
+  it('R-UI-015 a field of repositories lists the readable ones that match, each with its format, and holds their names as references', async () => {
+    const r = await render((h) => {
+      h.kinds.set(['repository']);
+      h.multiple.set(true);
+      h.value.set(['repository:web/gone']);
+    });
+    expect(text(r.root.querySelector('.chip')!)).toContain('web/gone');
+    const first = r.search.repositories[0]!;
+    const name = `${first.project}/${first.key}`;
+    typeInto(r.root, 'Bind to', name);
+    await waitUntil(r.fixture, principalSearchAnswered, 'the answer for the name');
+    expect(r.search.requests.at(-1)).toEqual(expect.objectContaining({ q: name, kinds: ['repository'], limit: 7 }));
+    expect(text(r.options()[0]!)).toContain(name);
+    expect(r.options()[0]!.querySelector('quader-format-icon')).not.toBeNull();
+    r.options()[0]!.click();
+    await settle(r.fixture);
+    expect(r.host.value()).toEqual(['repository:web/gone', `repository:${name}`]);
+    typeInto(r.root, 'Bind to', 'zzqq');
+    await waitUntil(r.fixture, () => text(r.root).includes('Nothing matches “zzqq”.'), 'the answer for "zzqq"');
+    await expectAccessible(r.root);
   });
 
   it('R-UI-267 the field takes a help sign after its label', async () => {

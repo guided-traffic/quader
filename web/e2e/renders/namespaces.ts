@@ -122,9 +122,9 @@ function acmePublishing(): Schema<'PackageNamespace'> {
               covers: 'all',
               reservation: {
                 owners: [
-                  { owner: 'group:platform-engineering', display: 'platform-engineering', addedAt: ago(30), addedBy: 'user:ada' },
-                  { owner: 'sa:platform/collection-release-pipeline', display: 'platform/collection-release-pipeline', addedAt: ago(30), addedBy: 'user:ada' },
-                  { owner: 'user:maximilian.hohenberg-schneider', display: 'maximilian.hohenberg-schneider', addedAt: ago(12), addedBy: 'user:ada' },
+                  { owner: 'group:platform-engineering', display: 'platform-engineering', id: null, displayName: null, avatarUrl: null, addedAt: ago(30), addedBy: 'user:ada' },
+                  { owner: 'sa:platform/collection-release-pipeline', display: 'platform/collection-release-pipeline', id: null, displayName: null, avatarUrl: null, addedAt: ago(30), addedBy: 'user:ada' },
+                  { owner: 'user:maximilian.hohenberg-schneider', display: 'maximilian.hohenberg-schneider', id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e0036', displayName: 'Maximilian Hohenberg-Schneider', avatarUrl: null, addedAt: ago(12), addedBy: 'user:ada' },
                 ],
               },
             },

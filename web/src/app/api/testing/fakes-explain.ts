@@ -55,7 +55,7 @@ export function sampleExplanation(q: ExplainRequest, over: Partial<PermissionExp
               state: 'claimed',
               versions: true,
               verdict: 'not-owner',
-              owners: [{ owner: 'group:team-pay', display: 'team-pay', reason: 'added', addedAt: '2026-12-01T09:00:00Z', addedBy: 'user:priya' }],
+              owners: [{ owner: 'group:team-pay', display: 'team-pay', id: null, displayName: null, avatarUrl: null, reason: 'added', addedAt: '2026-12-01T09:00:00Z', addedBy: 'user:priya' }],
               reservation: null,
             },
           }),

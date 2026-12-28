@@ -572,6 +572,94 @@ func (q *Queries) ProjectMemberAdd(ctx context.Context, arg ProjectMemberAddPara
 	return result.RowsAffected(), nil
 }
 
+const projectMemberPage = `-- name: ProjectMemberPage :many
+SELECT m.principal_id, m.principal_kind, m.principal_name, m.role, m.display_name, m.avatar_sha256, m.list_key, m.rank
+  FROM (
+    SELECT p.id::text AS principal_id, p.kind AS principal_kind, p.name AS principal_name, pm.role,
+           coalesce(u.display_name, '')::text AS display_name,
+           coalesce(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256,
+           (coalesce(u.list_key, p.name) COLLATE "C")::text AS list_key,
+           (CASE WHEN $1::text = '' OR p.name = $1::text OR u.display_fold = $1::text THEN 0
+                 WHEN starts_with(p.name, $1::text) OR starts_with(coalesce(u.display_fold, ''), $1::text) THEN 1
+                 WHEN p.name ~ $2::text OR coalesce(u.display_fold, '') ~ $2::text THEN 2
+                 ELSE 3 END)::int AS rank
+      FROM project_member pm
+      JOIN principal p ON p.id = pm.principal_id
+      LEFT JOIN app_user u ON u.principal_id = p.id
+      LEFT JOIN avatars a ON a.user_id = p.id AND a.part = 'icon'
+     WHERE pm.project_id = $3::text::uuid
+       AND ($1::text = '' OR p.name ~ $4::text OR coalesce(u.display_name, '') ~ $4::text)
+  ) m
+ WHERE (m.rank, m.principal_kind, m.list_key COLLATE "C") > ($5::int, $6::text, $7::text)
+ ORDER BY m.rank, m.principal_kind, m.list_key COLLATE "C"
+ LIMIT $8::int
+`
+
+type ProjectMemberPageParams struct {
+	Text        string
+	WordStart   string
+	ProjectID   string
+	TextPattern string
+	AfterRank   int32
+	AfterKind   string
+	AfterKey    string
+	MaxRows     int32
+}
+
+type ProjectMemberPageRow struct {
+	PrincipalID   string
+	PrincipalKind string
+	PrincipalName string
+	Role          string
+	DisplayName   string
+	AvatarSha256  string
+	ListKey       string
+	Rank          int32
+}
+
+// A page of the members of one project (R-AUTHZ-026, Q-AUTHZ-207). text (textfold.Fold, ” for every member) keeps those whose name or
+// display name holds it, text_pattern (textfold.Pattern) finds it in any case and word_start (textfold.WordStart) at the start of a word:
+// first who is named so (rank 0), then whose name starts with it (1), then a word of it (2), then the others (3); within a rank by kind
+// and by the name a list shows (a user's app_user.list_key, a group's name, Q-UI-2610). after_rank (-1 on the first page), after_kind and
+// after_key are those of the last member of the previous page.
+func (q *Queries) ProjectMemberPage(ctx context.Context, arg ProjectMemberPageParams) ([]ProjectMemberPageRow, error) {
+	rows, err := q.db.Query(ctx, projectMemberPage,
+		arg.Text,
+		arg.WordStart,
+		arg.ProjectID,
+		arg.TextPattern,
+		arg.AfterRank,
+		arg.AfterKind,
+		arg.AfterKey,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProjectMemberPageRow{}
+	for rows.Next() {
+		var i ProjectMemberPageRow
+		if err := rows.Scan(
+			&i.PrincipalID,
+			&i.PrincipalKind,
+			&i.PrincipalName,
+			&i.Role,
+			&i.DisplayName,
+			&i.AvatarSha256,
+			&i.ListKey,
+			&i.Rank,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const projectMemberRemove = `-- name: ProjectMemberRemove :execrows
 DELETE FROM project_member
  WHERE project_id = $1::text::uuid
@@ -647,14 +735,10 @@ func (q *Queries) ProjectMemberSetRole(ctx context.Context, arg ProjectMemberSet
 }
 
 const projectMembers = `-- name: ProjectMembers :many
-SELECT p.id::text AS principal_id, p.kind AS principal_kind, p.name AS principal_name, m.role,
-       coalesce(u.display_name, '')::text AS display_name,
-       coalesce(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256
+SELECT p.id::text AS principal_id, p.kind AS principal_kind, p.name AS principal_name, m.role
   FROM project_member m
   JOIN project pr ON pr.id = m.project_id
   JOIN principal p ON p.id = m.principal_id
-  LEFT JOIN app_user u ON u.principal_id = p.id
-  LEFT JOIN avatars a ON a.user_id = p.id AND a.part = 'icon'
  WHERE pr.key = $1::text
  ORDER BY p.kind, p.name
 `
@@ -664,11 +748,9 @@ type ProjectMembersRow struct {
 	PrincipalKind string
 	PrincipalName string
 	Role          string
-	DisplayName   string
-	AvatarSha256  string
 }
 
-// The members of one project with their role (Q-AUTHZ-207).
+// The members of one project with their role (Q-AUTHZ-207), as the project itself carries them (its Owners, their number).
 func (q *Queries) ProjectMembers(ctx context.Context, key string) ([]ProjectMembersRow, error) {
 	rows, err := q.db.Query(ctx, projectMembers, key)
 	if err != nil {
@@ -683,8 +765,6 @@ func (q *Queries) ProjectMembers(ctx context.Context, key string) ([]ProjectMemb
 			&i.PrincipalKind,
 			&i.PrincipalName,
 			&i.Role,
-			&i.DisplayName,
-			&i.AvatarSha256,
 		); err != nil {
 			return nil, err
 		}

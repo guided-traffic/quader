@@ -29,4 +29,6 @@ type Member struct {
 	// without them, and on the answer of a write.
 	DisplayName  string
 	AvatarSHA256 string
+	// Place is where the member stands in the list it was read with ([Service.Members]); the zero value anywhere else.
+	Place MemberPlace
 }

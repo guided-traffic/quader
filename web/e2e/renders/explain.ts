@@ -151,6 +151,9 @@ export async function* ownVerdictCannot(page: Page): AsyncGenerator<string> {
 const paymentsTeam: Schema<'PackageOwner'> = {
   owner: 'group:customer-portal-payments-and-invoicing-platform-team',
   display: 'customer-portal-payments-and-invoicing-platform-team',
+  id: null,
+  displayName: null,
+  avatarUrl: null,
   reason: 'added',
   addedAt: '2026-11-02T09:00:00Z',
   addedBy: 'user:ada',

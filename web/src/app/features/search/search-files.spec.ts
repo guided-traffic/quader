@@ -7,7 +7,7 @@ import { SearchApi } from '../../api/search-api';
 import { FakeRepositoriesApi, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
 import { FakeSearchApi, fileHit } from '../../api/testing/fakes-search';
 import { LIVE_SLOW_MS } from '../../core/live-refresh';
-import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
+import { applyFilters, choosePrincipal, expectAccessible, openFilters, renderScreen, settle, text } from '../../testing/screen';
 import { endOfDay, fileQuery, isChecksum, NO_FILE_FILTERS, startOfDay } from './file-search';
 import { SearchResults } from './search-results';
 
@@ -196,6 +196,27 @@ describe('The file search in the browser (R-UI-015)', () => {
     r.root.querySelector<HTMLButtonElement>('button[aria-label="Remove the filter Path: installers/**"]')!.click();
     await settle(r.fixture);
     expect(TestBed.inject(Router).url).toBe('/search?kind=file');
+  });
+
+  it('R-UI-015 the drawer finds a repository as one types it and never reads the list of every repository', async () => {
+    let listed = 0;
+    const r = await open({ q: 'setup', repository: ['web/gone'] }, (get) => {
+      const repositories = get(RepositoriesApi) as FakeRepositoriesApi;
+      const listAll = repositories.listAll.bind(repositories);
+      repositories.listAll = (...args) => {
+        listed++;
+        return listAll(...args);
+      };
+    });
+    const field = (await openFilters(r.fixture, r.root)).querySelector<HTMLElement>('quader-principal-field')!;
+    // The one the address names stands as a chip and can be taken off, whatever became of it.
+    expect(text(field.querySelector('.chips')!)).toContain('web/gone');
+    const wanted = r.search.repositories[0]!;
+    const name = `${wanted.project}/${wanted.key}`;
+    await choosePrincipal(r.fixture, field, 'Repository', name, name);
+    await applyFilters(r.fixture);
+    expect(new URL(TestBed.inject(Router).url, 'http://x').searchParams.getAll('repository')).toEqual(['web/gone', name]);
+    expect(listed).toBe(0);
   });
 
   it('R-UI-015 R-API-028 a property of the drawer selects files by itself, goes to the API as property and stands as a chip', async () => {

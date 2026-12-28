@@ -4405,7 +4405,7 @@ and groups are members with a role, [Q-AUTHZ-206](authorization.md#q-authz-206--
 | PUT | `/api/v1/projects/{projectKey}/visibility` | Set the project's level, `{"level": "internal"}`; lowering lowers the repositories above it (R-API-057) | `projects:write`; recent authentication |
 | PUT | `/api/v1/projects/{projectKey}` | Replace display name and description; `If-Match` required | `projects:write`, or Owner; recent authentication |
 | DELETE | `/api/v1/projects/{projectKey}` | Delete when empty (no repository, service account or CI mapping) | `projects:write`; recent authentication |
-| GET | `/api/v1/projects/{projectKey}/members` | The members (users and groups) with their roles | `projects:read`, or a member |
+| GET | `/api/v1/projects/{projectKey}/members?q=&limit=&cursor=` | The members (users and groups) with their roles, page by page; `q` finds a part of a name, the best match first ([Q-API-44100](#q-api-44100--a-projects-members-are-a-paged-list-with-a-search-the-best-match-first)) | `projects:read`, or a member |
 | PUT | `/api/v1/projects/{projectKey}/members/{principalRef}` | Add a member or change its role, `{"role": "developer"}` (`reader`, `developer`, `maintainer` or `owner`); the last Owner too ([Q-AUTHZ-360](authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)) | `projects:write`, or Owner; recent authentication |
 | DELETE | `/api/v1/projects/{projectKey}/members/{principalRef}` | Remove a member, the last Owner too | as `PUT` |
 | GET | `/api/v1/projects/{projectKey}/principals?q=&kind=&limit=` | The users, groups and service accounts whose name or a word of it starts with `q`, with what a member's row shows, to name as members and in policies (R-API-077) | `identities:read`, or Owner |
@@ -6004,7 +6004,7 @@ and [search-model.ts](../../web/src/app/features/search/search-model.ts); nothin
   The rows come in the API's order; a hit's matched part is bold, and a hit by a similar spelling carries **Similar name** with its
   reason on hover ([Q-UI-1761](#q-ui-1761--a-hit-shows-what-matched-and-a-similar-name-says-so)).
 - **Filters** (R-UI-100, R-UI-101): **Path** (a glob: `*` within a folder, `**` across folders, `?` one character), **Project**,
-  **Repository** (repeatable), **Format**, **Created**, **Last change** and **Last download** (each a range of days, the last day
+  **Repository** (repeatable, searched as it is typed, [Q-UI-43610](#q-ui-43610--the-files-drawer-searches-the-repositories-as-they-are-typed)), **Format**, **Created**, **Last change** and **Last download** (each a range of days, the last day
   included) and **Not downloaded since** (a day). Each field is one parameter of R-API-028 and of the address, named as the API names it
   (`pathGlob`, `repository`, `project`, `format`, `createdFrom` … `notDownloadedSince`; days as `2026-12-06`), and a chip while it is set.
   **Property** (`key=value`, the parameter `property`) selects files by itself, as a name does
@@ -10197,8 +10197,8 @@ a single tab, **Members 2**, stood above it ([Q-UI-550](#q-ui-550--the-members-l
   name. The list has no filter besides the name, so it has no **Filters** and no drawer.
 - The list is the shared data table (`<quader-data-table>`): **Account** (the avatar, the display name with **It's you**, the user
   name or **Group** under it), **Source**, **Role** and the row's menu. **Account** and **Role** sort by their column headers;
-  **Role** puts the strongest role first and then the accounts in order. The answer holds every member, so the search and the sort
-  run in the browser and are exact. Where the columns do not fit the rows stack as every list's do (R-UI-174).
+  **Role** puts the strongest role first and then the accounts in order. The screen reads every page of the members, so the search and
+  the sort run in the browser and are exact ([Q-UI-43630](#q-ui-43630--the-person-field-asks-the-members-read-and-the-members-screen-reads-every-page)). Where the columns do not fit the rows stack as every list's do (R-UI-174).
 - The page has one view and no tab strip. The number of members is a neutral badge after the heading, **Members 2**, whose tooltip says
   "2 members of this project" (R-UI-300)
   (`count` of the page header).
@@ -10392,11 +10392,14 @@ the match ([Q-UI-580](#q-ui-580--one-shared-field-names-a-principal-everywhere-a
   (R-API-077, its Owner and `identities:read`); without one, the suggestions of the admin area's kinds (R-API-078, `identities:read`).
   The admin area offers the instance-wide service accounts, the accounts that a role, a group or a global policy can name; a filter by
   owner or actor offers every account. A disabled user is not offered. A caller who may not call the lookup but reads the project's
-  members (a Maintainer) searches those members (`local`: users and groups whose name or a word of the display name starts with the
-  text, at most 20, "No member of the project matches “…”." when none does); a **CI mapping** of the project
+  members (a Maintainer) searches those members (`GET /api/v1/projects/{projectKey}/members?q=`: users and groups whose name or display
+  name holds the text, at most 20, "No member of the project matches “…”." when none does,
+  [Q-UI-43630](#q-ui-43630--the-person-field-asks-the-members-read-and-the-members-screen-reads-every-page)); a **CI mapping** of the project
   (`ci:<issuer>/<project>/<mapping>`, the kind an owner names, R-AUTHZ-018) comes from the project's mappings (its Owner and `ci:read`),
   each with the rocket icon and "CI mapping of `<issuer>`"; a mapping that is switched off is not offered
   ([Q-UI-1731](#q-ui-1731--the-person-field-searches-the-members-a-maintainer-reads-and-names-a-projects-ci-mapping)).
+- **A repository in a filter** is chosen in the same field: the matches are the suggestions of R-API-060, each with its format's icon,
+  `<project>/<key>` and the format ([Q-UI-43610](#q-ui-43610--the-files-drawer-searches-the-repositories-as-they-are-typed)).
 - **Help:** a field may carry the help sign of R-UI-267 after its label, as a text field does.
 - **Keyboard and assistive technology**, by the combobox pattern of WAI-ARIA with a listbox: the focus stays in the input,
   `aria-activedescendant` names the active row; ↓ and ↑ move it, Enter takes it (and never submits the form around the field while
@@ -11050,7 +11053,8 @@ renders, 2026-11-18).
 - **Stacked rows are cards side by side** (the owner, 2026-12-17: "Option A",
   [Q-UI-2310](#q-ui-2310--every-list-that-stacks-shows-its-rows-as-cards-side-by-side)): the cards stand in a grid, as many to a line as
   fit at 20 rem each and the rest shared, one column where the list is narrower
-  ([Q-UI-2311](#q-ui-2311--a-card-is-at-least-20-rem-wide-and-its-column-of-names-at-most-two-fifths-of-it)). The decision when to stack is
+  ([Q-UI-2311](#q-ui-2311--a-card-is-at-least-20-rem-wide-and-its-column-of-names-at-most-two-fifths-of-it)). A list whose
+  fields hold sentences declares 28 rem, as **Jobs** does ([Q-UI-43620](#q-ui-43620--a-list-declares-the-least-width-of-its-cards)). The decision when to stack is
   the one above; only the form of a stacked row is a card. A new list gets it from the data table.
 
   | Part of a card | Holds |
@@ -40524,14 +40528,16 @@ Maintainer holds `manage` but may call neither the lookup nor the admin area's s
 
 | Option | For | Against |
 |---|---|---|
-| (a) A Maintainer searches the project's members, which every member reads (chosen) | Nothing is opened that the caller could not read; no API change | Only members: a group outside the project or a person who is no member is named through the API or by an Owner |
+| (a) A Maintainer searches the project's members, which every member reads (chosen) | Nothing is opened that the caller could not read | Only members: a group outside the project or a person who is no member is named through the API or by an Owner |
 | (b) Open the lookup to `manage` | Every principal of the installation | Widens H-392's lookup to every Maintainer of every project, the exposure Q-AUTHZ-182 bounded |
 | (c) Type a reference | — | The owner's rule: nobody types `user:` |
 
 The CI mapping is a kind of its own: the project's mappings (its Owner and `ci:read`, the same answer the CI screens read), searched by
 name and issuer, a switched-off one not offered; its chip names the mapping and "CI mapping of `<issuer>`". A CI repository identity
-(`ci:<issuer>:repo:<id>`) stays a stored chip **CI identity**, set through the API (Q-UI-583). The field takes the members' rows
-(`described`) so that a member's chip shows the avatar and the display name a claim's owner list does not carry.
+(`ci:<issuer>:repo:<id>`) stays a stored chip **CI identity**, set through the API (Q-UI-583). The members are searched by the server,
+20 matches at most ([Q-UI-43630](#q-ui-43630--the-person-field-asks-the-members-read-and-the-members-screen-reads-every-page)),
+and a stored person's chip shows the avatar and the display name the owners' answer carries
+([Q-AUTHZ-9100](authorization.md#q-authz-9100--an-owners-id-display-name-and-avatar-are-told-to-whom-a-project-names-its-people)).
 
 ### Q-UI-1770 · A package's owners are a block of its Details, who may publish a fold read when opened
 
@@ -40548,7 +40554,7 @@ objects. R-API-048, R-UI-007, R-UI-220.
 | Question | Answer |
 |---|---|
 | Which repositories | Each that holds the package and answers its owners: a remote or a virtual repository answers 404 and is left out, one whose `packageOwnership` is `off` (`checked` false in the read, added for this) names none, since its owners decide nothing (R-AUTHZ-018). Several are named each by its repository |
-| An owner's row | The person's avatar, name and username (or the kind's icon and word: Group, Service account of a project, CI mapping of an issuer, CI identity), from what the screen knows: the project's members and the principals of the effective read; anyone else with the avatar its reference seeds (H-2700) |
+| An owner's row | The person's avatar, name and username (or the kind's icon and word: Group, Service account of a project, CI mapping of an issuer, CI identity), from the owners' own answer, for a member of the project and anyone else ([Q-AUTHZ-9100](authorization.md#q-authz-9100--an-owners-id-display-name-and-avatar-are-told-to-whom-a-project-names-its-people)). A reader who is not told the project's people sees the username and the avatar its reference seeds |
 | Who changes them | Offered to a holder of `manage` (`authz/check` on the package) or `content:bypass`, and to an owner, itself or through a group (`authz/me` principals), that holds `deploy` there: R-AUTHZ-019's rule. The server decides; a refused owner stands at the field in the screen's words (the codes of Q-UI-1730), any other refusal above the owners with its request ID |
 | The last owner | Its button is **Release**, for a holder of `manage` alone, after a confirmation that says the next version then needs someone who manages the repository; an owner sees no button there (409 `last_owner` otherwise) |
 | The person field | R-UI-150 with the kinds and the source of the section **Names** (Q-UI-1731): the project's lookup for its Owner and `identities:read`, else its members; CI mapping for `ci:read` or the Owner |
@@ -44407,7 +44413,7 @@ fifths of the list, which beside three cards is more than a card's room for its 
 
 | Option | For | Against |
 |---|---|---|
-| (a) `repeat(auto-fill, minmax(min(100%, 20rem), 1fr))`; the column of names at most two fifths of a card, read from the grid's resolved column (chosen) | At 390 px one card a line, at 780 px two, with the side bar two at 1,024 and at 1,270 px and three from about 1,320 px; a card of 320 px keeps at least 150 px for its values | One width for every list |
+| (a) `repeat(auto-fill, minmax(min(100%, 20rem), 1fr))`; the column of names at most two fifths of a card, read from the grid's resolved column (chosen) | At 390 px one card a line, at 780 px two, with the side bar two at 1,024 and at 1,270 px and three from about 1,320 px; a card of 320 px keeps at least 150 px for its values | A list of sentences breaks them over more lines; such a list declares 28 rem ([Q-UI-43620](#q-ui-43620--a-list-declares-the-least-width-of-its-cards)) |
 | (b) A least width per list, from its own names and values | Each list its best number of columns | A width to measure per list, and the number of cards a line changes with the data |
 | (c) 15 rem, as the upstream registries' cards | More cards a line | The column of names (up to 128 px) and a value of 10 rem do not fit beside each other |
 
@@ -46796,20 +46802,6 @@ are explicit, which is what those engines take a table's roles from where its di
 in Firefox or Safari with a screen reader. What would end it: a reading of both engines' trees, by hand with their accessibility
 inspectors or by a tool of the build.
 
-### H-4091 · Every list's cards share one least width
-
-Stage: R-UI-174, [Q-UI-2311](#q-ui-2311--a-card-is-at-least-20-rem-wide-and-its-column-of-names-at-most-two-fifths-of-it). A card is at
-least 20 rem wide in every list, whatever its values. A list of long values breaks them over more lines than a wider card would: a job's
-**Result** stands in three or four lines in the cards of **Jobs** at 1,024 px. Live, a matter of reading, nothing is cut. What would end it:
-a least width a list declares for its cards, where its renders show it is needed.
-
-### H-2691 · The drawer's repositories are a list of every readable repository
-
-Stage: R-UI-015, the filter **Repository** of the tab Files: every repository the reader may read is a check box, read when the drawer
-opens (`GET /api/v1/repositories`, every page). Live; it grows with the installation: at hundreds of repositories the list is long and
-its read costs one page per 100 of them. The project filter narrows the search without it. What would end it: the person search's pattern
-(a field that lists the matching repositories, R-UI-150).
-
 ### H-2612 · A name of letters outside ASCII is matched as a part through a wider read
 
 Stage: the trigram index under the database's C character type (Q-HA-510): pg_trgm counts only ASCII letters and digits as word characters,
@@ -46824,19 +46816,6 @@ Stage: every search on the ladder ([Q-API-13411](#q-api-13411--a-misspelled-word
 takes a text of one word: `frnotend` finds the repository `web/frontend-npm`, `web/frnotend` or `frnotend-npm` does not. Live for a reader
 who types a whole name with a slip in it; the misspelled word typed alone finds the name. What would end it: each word of 4 letters or more
 replaced in turn by the words most like it, and the corrected text looked up in the eight places the rung has.
-
-### H-2700 · An owner outside the project's members shows the avatar its reference seeds
-
-Stage: a package's **Owners** (Q-UI-1770) and a reservation's owners on the page of a name. The owners' read carries the identity and the
-name it was recorded with, not a user's ID or picture; the screen takes them from the project's members and, once opened, the effective
-read's principals. A user who is neither, for a reader who has not opened who may publish, is drawn with the generated avatar of its
-reference instead of its own picture, beside its right username. Live for an owner who is no member of the project (a person added by
-name, a partner); dormant where the owners are the project's members.
-
-### H-2661 · A Maintainer's person field loads every member of the project at once
-
-Stage: R-UI-150's members source (Q-UI-1731). `GET /api/v1/projects/{key}/members` has no paging, so the field of a Maintainer reads every
-member when **Names** opens and searches them in the browser. Not measured for a project of hundreds of members; dormant until one exists.
 
 ### H-3888 · An approval over the other address family is named, not warned of
 
@@ -49591,3 +49570,79 @@ objects. Built: [file-link-dialog.ts](../../web/src/app/features/file-links/file
 
 **Choice:** (a). While pages are missing the number reads "Showing 50 of 72 links.", then "72 links". A new link and a revoke read the
 pages shown again in place, as the re-read every 30 seconds does. **Applied in the spec:** R-UI-278.
+
+### Q-API-44100 · A project's members are a paged list with a search, the best match first
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-69) — selected from the options below; it stands until the
+owner objects. Built: `ListProjectMembers` of [projects_api.go](../../internal/api/v1/projects_api.go), `ProjectMemberPage` of
+[project.sql](../../internal/meta/postgres/queries/project.sql). Tests: `TestR_AUTHZ_026_TheMembersArePagedAndSearched` (unit), a subtest
+of the integration area `projects`.
+
+Context: `GET /api/v1/projects/{projectKey}/members` answered every member at once, and a Maintainer's person field read them all to
+search them in the browser.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The cursor list of R-API-010 with `q` (chosen) | One shape for every list; a field reads one page, however large the project | Who needs every member reads page by page |
+| (b) A lookup of its own for a project's members | The list stays as it was | Two reads of the same data |
+| (c) Every member in one answer, searched by the caller | Nothing to build | The answer grows with the project |
+
+**Choice:** (a).
+
+| Part | Rule |
+|---|---|
+| `q` | A part of the username, the display name or the group's name, in any case, at most 256 characters |
+| Order | The member named so, then names that start with the text, then a word that does, then the others; within each users after groups, by the name a list shows |
+| No match | An empty page. A misspelled name finds nothing: the list holds the project's members only |
+| Cursor | Belongs to its text; with another `q` it answers 400 |
+
+**Applied in the spec:** R-API-010's lists; [authorization.md](authorization.md) R-AUTHZ-026.
+
+### Q-UI-43610 · The Files drawer searches the repositories as they are typed
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-69) — selected from the options below; it stands until the
+owner objects. Built: [search-files.ts](../../web/src/app/features/search/search-files.ts), the kind `repository` of
+[principal-field.ts](../../web/src/app/shared/ui/principal-field.ts).
+
+Context: the drawer read every repository the reader may read and showed each as a check box, hundreds in a large installation.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The field that chooses a person, for repositories: matches from the second character, the chosen ones chips (chosen) | One request of 7 matches, as many as stand without a scrollbar of their own (R-UI-215); the pattern the reader knows; several repositories at once | A reader who does not know a name types a part of it instead of reading a list |
+| (b) The check boxes with a filter above them | Everything can be browsed | The whole list is still read and drawn |
+| (c) The first 50 as check boxes and a search for the rest | Both ways | Two controls for one filter, and which 50 come first says nothing |
+
+**Choice:** (a). The matches are the suggestions of the top bar (R-API-060), so the field finds what the search finds and offers no
+repository the reader may not read. The address keeps `repository=<project>/<key>`. **Applied in the spec:** R-UI-015, R-UI-150.
+
+### Q-UI-43620 · A list declares the least width of its cards
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-69) — selected from the options below; it stands until the
+owner objects. Built: `leastCard` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts),
+[_list-screens.scss](../../web/src/styles/_list-screens.scss).
+
+Context: 20 rem hold a name, a size or a time beside its column's name (Q-UI-2311). A job's **Result** is a sentence, which stood in up
+to five lines in the cards of **Jobs** at 1,024 px.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An input of the data table with two values, 20 rem and 28 rem; **Jobs** takes 28 (chosen) | The list whose fields hold sentences says so; every other list stays; the number of cards a line does not depend on the data | A list has to be looked at to know that it needs the wider card; at 1,024 px **Jobs** shows one card a line instead of two, and its page is longer |
+| (b) 28 rem for every list | One width | Lists of short values lose a card a line |
+| (c) Measured from the values | Nobody declares anything | The number of cards a line changes with the data (option (b) of Q-UI-2311) |
+
+**Choice:** (a). At 1,024 px a **Result** stands in two lines instead of five. A card is never wider than its list, so a phone shows what it showed. A list inside a row takes its own width, not its
+outer list's. **Applied in the spec:** R-UI-174, Q-UI-2311 amended.
+
+### Q-UI-43630 · The person field asks the members read, and the members screen reads every page
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-69) — selected from the options below; it stands until the
+owner objects. Built: [principal-field.ts](../../web/src/app/shared/ui/principal-field.ts) (`source`),
+[project-members.ts](../../web/src/app/features/projects/project-members.ts).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The field asks for one page of 20 with the typed text; the members screen reads every page and keeps its search, its sort and its number in the browser (chosen) | The field costs the same in every project; the screen's order by **Role** and its number stay exact | The screen still reads a large project whole, 100 members a request |
+| (b) Both by page | The screen reads one page too | No sort by **Role** and no number of members without two more parameters of the API |
+
+**Choice:** (a). The field finds a part of a name, as every search does, where it found the start of a word before. **Applied in the spec:**
+R-UI-142, R-UI-150; Q-UI-1731 amended.

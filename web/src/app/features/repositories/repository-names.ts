@@ -22,6 +22,7 @@ import { Loading } from '../../shared/ui/loading';
 import { PrincipalField, choiceFromRef } from '../../shared/ui/principal-field';
 import { NameRow, RowField, holdsGlobal, holdsWithheld, inputOf, newRow, rowFieldOf, rowsOf, sameClaims } from './names-model';
 import { ownerPicker } from './owner-picker';
+import { ownerChoice } from '../packages/owners-model';
 import { repositoryWarningText } from './repository-warnings';
 import { ShadowingConfirm } from './shadowing-dialog';
 
@@ -186,8 +187,8 @@ export function ownerProblemText(problem: FieldProblem): string {
                         [multiple]="true"
                         [kinds]="ownerKinds()"
                         [project]="project()"
-                        [local]="ownerSource()"
-                        [described]="memberChoices()"
+                        [source]="ownerSource()"
+                        [described]="storedOwners()"
                         [value]="r.owners"
                         (valueChange)="setOwners(r.id, $event)"
                         [readonly]="!editable()"
@@ -364,14 +365,11 @@ export class RepositoryNamesSection {
 
   /**
    * The person field of **Reserved for** (Q-UI-1731): the project's lookup for its Owner and `identities:read`, else the project's
-   * members, read while the section is open by a caller who may change it; the members' rows give a member's chip its avatar.
+   * members. The owners of the stored claims carry their display names and avatars themselves, for their chips (Q-AUTHZ-9100).
    */
-  private readonly picker = ownerPicker(
-    () => this.project(),
-    () => this.expanded() && this.canEdit(),
-  );
+  private readonly picker = ownerPicker(() => this.project());
   protected readonly ownerKinds = this.picker.kinds;
-  protected readonly memberChoices = this.picker.members;
+  protected readonly storedOwners = computed(() => (this.claims() ?? []).flatMap((c) => c.reservation?.owners ?? []).map((o) => ownerChoice(o)));
   protected readonly ownerSource = this.picker.source;
 
   protected readonly autoLine = computed(() => {

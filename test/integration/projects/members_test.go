@@ -4,10 +4,12 @@ package projects
 
 import (
 	"fmt"
+	"net/url"
 	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // TestR_AUTHZ_026_Members: the members of a project and their roles over HTTP (R-AUTHZ-026, Q-AUTHZ-207,
@@ -94,6 +96,46 @@ func TestR_AUTHZ_026_Members(t *testing.T) {
 		wantStatus(t, f.do(dave, "PUT", base+"/web/members/user:bob", map[string]any{"role": "reader"}, authz.HeaderMinEpoch, fmt.Sprint(r.Epoch())), 403, "")
 		wantStatus(t, f.do(f.bob, "PUT", base+"/web/members/user:bob", map[string]any{"role": "owner"}, authz.HeaderMinEpoch, fmt.Sprint(r.Epoch())), 404, "")
 		wantStatus(t, f.do(f.bob, "GET", base+"/web/members", nil, authz.HeaderMinEpoch, fmt.Sprint(r.Epoch())), 404, "")
+	})
+	t.Run("R-AUTHZ-026 R-API-010 the members are searched by name and display name, the best match first, page by page", func(t *testing.T) {
+		f := f.at(t)
+		f.create(t, "crowd")
+		for name, display := range map[string]string{"zoe": "Anna Zorn", "ann": "", "joanna": "", "mia": "Mia Sann-Ann", "ben": "Ben Ode"} {
+			f.e.User(name)
+			f.e.Exec("UPDATE app_user SET display_name = nullif($2, ''), display_fold = nullif($3, '') WHERE principal_id = (SELECT id FROM principal WHERE name = $1 AND kind = 'user')", name, display, textfold.Fold(display))
+			wantStatus(t, f.member(t, "crowd", "user:"+name, "reader"), 201, "")
+		}
+		f.e.Group("annex")
+		wantStatus(t, f.member(t, "crowd", "group:annex", "reader"), 201, "")
+		read := func(query string) (names []string, pages int) {
+			for cursor := ""; ; {
+				list := f.do(f.auditor, "GET", base+"/crowd/members?"+query+cursor, nil)
+				wantStatus(t, list, 200, "")
+				pages++
+				for _, it := range list.Items(t) {
+					names = append(names, fmt.Sprint(it["principal"]))
+				}
+				next, more := list.JSON(t)["nextCursor"].(string)
+				if !more {
+					return names, pages
+				}
+				cursor = "&cursor=" + url.QueryEscape(next)
+			}
+		}
+		// Named so, starting with it (a group before a user), a word that does, a part.
+		want := []string{"user:ann", "group:annex", "user:zoe", "user:mia", "user:joanna"}
+		if got, pages := read("q=ANN&limit=2"); !slices.Equal(got, want) || pages != 3 {
+			t.Errorf("q=ANN: %v in %d pages, want %v in 3", got, pages, want)
+		}
+		all := []string{"group:annex", "user:ann", "user:zoe", "user:ben", "user:joanna", "user:mia"}
+		if got, pages := read("limit=4"); !slices.Equal(got, all) || pages != 2 {
+			t.Errorf("every member: %v in %d pages, want %v in 2", got, pages, all)
+		}
+		for _, none := range []string{"q=%25", "q=a.n", "q=dave"} {
+			if got, _ := read(none); len(got) != 0 {
+				t.Errorf("%s found %v", none, got)
+			}
+		}
 	})
 	t.Run("R-AUTHZ-026 the auditor reads the members and writes none", func(t *testing.T) {
 		f := f.at(t)

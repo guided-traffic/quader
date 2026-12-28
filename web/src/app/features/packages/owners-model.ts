@@ -1,5 +1,4 @@
 import type { EffectivePermissions, EffectivePrincipal, EffectiveSource } from '../../api/ownership-api';
-import type { ProjectMember } from '../../api/projects-api';
 import { PrincipalChoice, choiceFromRef } from '../../shared/ui/principal-field';
 import { projectRoleLabel } from '../projects/project-roles';
 
@@ -8,10 +7,16 @@ import { projectRoleLabel } from '../projects/project-roles';
  * of the answers, so that the package's Details and the page of a name say the same.
  */
 
-/** What an owner or a reservation's owner carries: its identity and its name when it was recorded. */
+/**
+ * What an owner or a reservation's owner carries: its identity, its name when it was recorded and, of a user, its ID, its display name
+ * and its avatar as they are today, null where the caller is not told them (Q-AUTHZ-9100).
+ */
 export interface OwnerRef {
   readonly owner: string;
   readonly display: string;
+  readonly id: string | null;
+  readonly displayName: string | null;
+  readonly avatarUrl: string | null;
 }
 
 /** A principal of the effective read as the person field and a row show it: the avatar and the display name it carries. */
@@ -20,24 +25,19 @@ export function choiceOfPrincipal(p: EffectivePrincipal): PrincipalChoice {
   return { ...base, displayName: p.displayName, id: p.id, avatarUrl: p.avatarUrl, project: base.project ?? p.project };
 }
 
-/** A member of a project as a row shows it. */
-export function choiceOfMember(m: ProjectMember): PrincipalChoice {
-  return { ref: m.principal, kind: m.kind, name: m.name, displayName: m.displayName ?? null, id: m.id ?? null, avatarUrl: m.avatarUrl ?? null };
-}
-
 /**
- * An owner as a row shows it: what the screen knows of the identity (a member's or a listed principal's avatar and display name), else
- * its reference parsed; a CI identity without a principal (`ci:<issuer>:repo:<id>`) by the project path it was recorded with.
+ * An owner as a row shows it: a user with the avatar and the display name the answer carries, else what the screen knows of the identity
+ * (`known`, the principals of the effective read), else its reference parsed; a CI identity without a principal
+ * (`ci:<issuer>:repo:<id>`) by the project path it was recorded with.
  */
-export function ownerChoice(o: OwnerRef, known: ReadonlyMap<string, PrincipalChoice>): PrincipalChoice {
-  const k = known.get(o.owner);
-  if (k) return k;
+export function ownerChoice(o: OwnerRef, known: ReadonlyMap<string, PrincipalChoice> = new Map()): PrincipalChoice {
   const c = choiceFromRef(o.owner, true);
-  return c.kind === 'other' ? { ...c, name: o.display || o.owner } : c;
+  if (o.id) return { ...c, id: o.id, displayName: o.displayName, avatarUrl: o.avatarUrl };
+  return known.get(o.owner) ?? (c.kind === 'other' ? { ...c, name: o.display || o.owner } : c);
 }
 
 /** Whether one of the caller's owner identities (`authz/me` principals) owns: directly or through a group it is a member of. */
-export function ownsAny(principals: readonly string[], owners: readonly OwnerRef[]): boolean {
+export function ownsAny(principals: readonly string[], owners: readonly Pick<OwnerRef, 'owner'>[]): boolean {
   const mine = new Set(principals);
   return owners.some((o) => mine.has(o.owner));
 }

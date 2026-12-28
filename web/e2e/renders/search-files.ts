@@ -2,7 +2,7 @@ import { Page, expect } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { ui } from '../texts';
 import { locale } from './paths';
-import { Api, expectStatus, longProject, mainProject, patient } from './seed';
+import { Api, expectStatus, longDebKey, longProject, mainProject, otherProject, patient } from './seed';
 
 /**
  * The file search's renders (R-UI-015, R-API-028): generic files whose names sit on every rung of the ladder for `setup` (equal, starts
@@ -44,7 +44,7 @@ const hits = (page: Page) => page.locator('main quader-search-files tbody tr');
 
 /**
  * The tab Files for `setup`: the hits as they open, ranked from the equal name to the similar one; then the drawer of its filters; then
- * the hits sorted by the last change. Found by their places, never by an English word, so the German pass walks it too.
+ * the drawer with repositories chosen and searched. Found by their places, never by an English word, so the German pass walks it too.
  */
 export async function* fileHits(page: Page): AsyncGenerator<string> {
   await expect(hits(page).first()).toBeVisible();
@@ -53,9 +53,21 @@ export async function* fileHits(page: Page): AsyncGenerator<string> {
   await page.locator('main quader-search-files .filter-toggle').click();
   const drawer = page.getByRole('dialog', { name: ui('filters.title', locale) });
   await expect(drawer.locator('form.filter-form')).toBeVisible();
-  // The repositories are read when the drawer opens.
-  await expect(drawer.locator('.check-list .check-row').first()).toBeVisible();
   yield 'filters';
+  // Two repositories every kind of reader reads chosen, one with a long name, and the matches of a third text open under the field (R-UI-015, Q-UI-43610).
+  const field = drawer.locator('quader-principal-field input[role="combobox"]');
+  const matches = drawer.locator('quader-principal-field [role="option"]');
+  for (const name of [`${mainProject}/assets`, `${otherProject}/${longDebKey}`]) {
+    await field.fill(name);
+    await matches.filter({ hasText: name }).first().click();
+    await expect(drawer.locator('quader-principal-field .chip-name', { hasText: name })).toBeVisible();
+  }
+  await field.fill('npm');
+  await expect(matches.first()).toBeVisible();
+  yield 'filters-repository';
+  // Escape closes an open list first: the drawer's turn comes once the list is gone.
+  await field.fill('');
+  await expect(drawer.locator('quader-principal-field [role="listbox"]')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
 }

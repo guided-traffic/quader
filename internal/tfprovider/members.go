@@ -46,6 +46,9 @@ func (m *memberLists) forget(project string) {
 	delete(m.byProject, project)
 }
 
+// membersPage is the page size with which a project's members are read; the server takes less where api.page_size_max is lower.
+const membersPage = 500
+
 // foundMember is what the project's list says of a principal.
 type foundMember struct {
 	gen.Member
@@ -55,26 +58,33 @@ type foundMember struct {
 }
 
 // member finds the principal in the project's list. The
-// list is read once per project and run; concurrent refreshes of one project wait for that one read. A failed read is
+// list is read once per project and run, page by page; concurrent refreshes of one project wait for that one read. A failed read is
 // not kept.
 func (a *api) member(ctx context.Context, project, principal string, diags *diag.Diagnostics) foundMember {
 	e := a.members.entry(project)
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if !e.loaded {
-		res, err := a.ops.ListProjectMembersWithResponse(ctx, project)
-		if err != nil {
-			diags.AddError("The members of the project "+project+" were not read", err.Error())
-			return foundMember{}
-		}
-		switch {
-		case res.StatusCode() == http.StatusNotFound:
-			e.loaded, e.found = true, false
-		case res.JSON200 != nil:
-			e.loaded, e.found, e.items, e.marks = true, true, res.JSON200.Items, marks(res.HTTPResponse)
-		default:
-			diagnose(diags, answerOf("read the members of the project "+project, res.HTTPResponse, res.Body), nil)
-			return foundMember{}
+		var items []gen.Member
+		page := gen.ListProjectMembersParams{Limit: new(membersPage)}
+		for !e.loaded {
+			res, err := a.ops.ListProjectMembersWithResponse(ctx, project, &page)
+			if err != nil {
+				diags.AddError("The members of the project "+project+" were not read", err.Error())
+				return foundMember{}
+			}
+			switch {
+			case res.StatusCode() == http.StatusNotFound:
+				e.loaded, e.found = true, false
+			case res.JSON200 != nil:
+				items, page.Cursor = append(items, res.JSON200.Items...), res.JSON200.NextCursor
+				if page.Cursor == nil {
+					e.loaded, e.found, e.items, e.marks = true, true, items, marks(res.HTTPResponse)
+				}
+			default:
+				diagnose(diags, answerOf("read the members of the project "+project, res.HTTPResponse, res.Body), nil)
+				return foundMember{}
+			}
 		}
 	}
 	for _, it := range e.items {

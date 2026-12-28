@@ -103,7 +103,7 @@ describe('The section Names of a repository (R-UI-087)', () => {
   it('R-UI-087 a local npm repository has Names after Access details; opened it lists each claim, its owners and the names claimed by a first publish', async () => {
     const r = await openNames({
       claims: [
-        claim({ pattern: '@acme/*', reservation: { owners: [reservationOwner('user:alice'), reservationOwner('group:team-web')] } }),
+        claim({ pattern: '@acme/*', reservation: { owners: [reservationOwner('user:alice', 'Alice Archer'), reservationOwner('group:team-web')] } }),
         claim({ pattern: '@partner/*' }),
         claim({ pattern: 'left-pad', source: 'auto' }),
         claim({ pattern: 'right-pad', source: 'auto' }),
@@ -114,7 +114,7 @@ describe('The section Names of a repository (R-UI-087)', () => {
     const rows = [...r.section.querySelectorAll('[data-testid="names-row"]')];
     expect(rows.length).toBe(2);
     expect(rows[0]!.querySelector<HTMLInputElement>('input[name="claim-pattern-0"]')!.value).toBe('@acme/*');
-    // A member's chip shows the display name the members list carries; a group its name.
+    // A person's chip shows the display name its owner carries, a member of the project or not (Q-AUTHZ-9100); a group its name.
     expect(text(rows[0]!.querySelector('quader-principal-field')!)).toContain('Alice Archer');
     expect(text(rows[0]!.querySelector('quader-principal-field')!)).toContain('team-web');
     expect(text(r.section.querySelector('[data-testid="names-auto"]')!)).toMatch(/^2\s+names were claimed by their first publish\.$/);
@@ -289,6 +289,8 @@ describe('The section Names of a repository (R-UI-087)', () => {
     const field = r.section.querySelector('quader-principal-field')!;
     await choosePrincipal(r.fixture, field, 'Reserved for', 'ali', 'Alice Archer');
     expect(r.projects.lookups).toEqual([]);
+    // The server searches: no list of every member is read for the field (Q-UI-1731).
+    expect(r.projects.memberSearches).toEqual(['web ali 20']);
     // Without repositories:write-config the scope is no field: a claim of such a caller applies where it always does.
     expect(r.section.querySelector('select')).toBeNull();
     saveButton(r.section).click();

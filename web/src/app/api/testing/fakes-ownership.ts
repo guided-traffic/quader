@@ -2,15 +2,19 @@ import { Injectable, Provider } from '@angular/core';
 import { EffectivePermissions, EffectivePrincipal, EffectiveTarget, OwnershipApi, PackageOwner, PackageOwners } from '../ownership-api';
 import { ApiError } from '../problem';
 
-/** An owner as the read answers it: its identity, its name, how it came (added by `user:priya` unless by a publish). */
-export function packageOwner(owner: string, reason: PackageOwner['reason'] = 'added'): PackageOwner {
-  const at = owner.indexOf(':');
+/** An owner as the read answers it: its identity, its name, a user's ID, how it came (added by `user:priya` unless by a publish). */
+export function packageOwner(owner: string, reason: PackageOwner['reason'] = 'added', over: Partial<PackageOwner> = {}): PackageOwner {
+  const name = owner.slice(owner.indexOf(':') + 1);
   return {
     owner,
-    display: at < 0 ? owner : owner.slice(at + 1),
+    display: name,
+    id: owner.startsWith('user:') ? `id-${name}` : null,
+    displayName: null,
+    avatarUrl: null,
     reason,
     addedAt: '2026-12-01T09:00:00Z',
     addedBy: reason === 'first-publish' || reason === 'reserved' ? null : 'user:priya',
+    ...over,
   };
 }
 

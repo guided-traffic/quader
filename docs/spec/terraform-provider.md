@@ -64,7 +64,7 @@ member its create and its replace take, so a refresh finds drift and an import f
 | Terraform type | API | What the API gives | Missing | Cut |
 |---|---|---|---|---|
 | `quader_project` | `POST /api/v1/projects`, `GET\|PUT\|DELETE /api/v1/projects/{projectKey}`, `PUT …/visibility` | ETag on create and read, `Idempotency-Key`, read gives every input; the level changes only through `…/visibility` with `If-Match`; `owners` is taken on create only | nothing: owners are members (`quader_project_member`) | first |
-| `quader_project_member` | `GET …/members`, `PUT\|DELETE …/members/{principalRef}` | `PUT` sets the role and is idempotent | no read of one member and no ETag on the list: the provider reads the list once per project and run | first |
+| `quader_project_member` | `GET …/members`, `PUT\|DELETE …/members/{principalRef}` | `PUT` sets the role and is idempotent | no read of one member and no ETag on the list: the provider reads the list, every page of it, once per project and run | first |
 | `quader_repository` | `POST /api/v1/projects/{projectKey}/repositories`, `GET\|PATCH\|DELETE …/{repoKey}`, `GET …/repository-defaults` | ETag, merge patch with `If-Match`, `Idempotency-Key` on create and delete, delete answers 202 with a job; read gives every input, the secret as `{"set": true}`; `409 shadowing_unconfirmed` names the confirmation | nothing | first |
 | `quader_project_policy` | `POST\|GET …/projects/{projectKey}/policies`, `GET\|PUT\|PATCH\|DELETE …/{name}` | ETag, `If-Match`, `Idempotency-Key` on create, read gives every input | nothing | first |
 | `quader_project_ci_mapping` | `POST\|GET …/projects/{projectKey}/ci/mappings`, `GET\|PUT\|DELETE …/{issuer}/{name}` | ETag on create and read, `If-Match` on replace, `Idempotency-Key` on create, read gives every input | nothing | first |
@@ -273,7 +273,7 @@ and a member removed in the API, an import).
 
 `quader_project_member` with `project`, `principal` (`user:<name>`, `group:<name>`; forces a new resource; a service account is no
 member of a project, it reaches one through policies) and `role` (`reader`, `developer`, `maintainer`, `owner`). Create and update are `PUT …/members/{principalRef}`, destroy
-is its `DELETE`. Refresh reads the member list once per project and run and finds the principal in it.
+is its `DELETE`. Refresh reads the member list, 500 members a page, once per project and run and finds the principal in it.
 
 Acceptance criteria:
 

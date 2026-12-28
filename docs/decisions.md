@@ -17780,10 +17780,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-291 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+292 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 291 questions</summary>
+<summary>Q-API: 292 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18078,6 +18078,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-20960](spec/api-and-ui.md#q-api-20960--only-the-wait-for-the-keys-row-answers-that-the-first-request-is-still-running) | Only the wait for the key's row answers that the first request is still running | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-API-28600](spec/api-and-ui.md#q-api-28600--a-wait-for-an-index-ends-when-its-build-failed-and-none-is-due) | A wait for an index ends when its build failed and none is due | Decided by the development agent on 2026-12-28 | (c). | — |
 | [Q-API-36300](spec/api-and-ui.md#q-api-36300--the-links-of-a-file-are-a-paged-list-those-nobody-revoked-first) | The links of a file are a paged list, those nobody revoked first | Decided by the development agent on 2026-12-28 | (a) The cursor list of R-API-010, links nobody revoked first | — |
+| [Q-API-44100](spec/api-and-ui.md#q-api-44100--a-projects-members-are-a-paged-list-with-a-search-the-best-match-first) | A project's members are a paged list with a search, the best match first | Decided by the development agent on 2026-12-28 (package GAP-69) | (a) The cursor list of R-API-010 with `q` | — |
 
 </details>
 
@@ -18907,10 +18908,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-209 questions on [spec/authorization.md](spec/authorization.md).
+210 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 209 questions</summary>
+<summary>Q-AUTHZ: 210 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19123,6 +19124,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-1180](spec/authorization.md#q-authz-1180--a-role-holder-becomes-external-or-internal-through-a-group-only-by-roleswrite) | A role holder becomes external or internal through a group only by roles:write | Decided by the development agent on 2026-12-25 | (a) The external status of a role holder needs `roles:write` on every road, in both directions | — |
 | [Q-AUTHZ-1220](spec/authorization.md#q-authz-1220--a-project-holds-at-most-500-policies-and-5000-patterns) | A project holds at most 500 policies and 5,000 patterns | Decided by the development agent on 2026-12-25 | (a), with 500 policies, so that a policy per repository and role fits; the count only bounds the grants a decision walks. | — |
 | [Q-AUTHZ-1300](spec/authorization.md#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write) | A repository write that widens asks for a recent sign-in inside the write | Decided by the development agent | (a) The write asks when the document widens | — |
+| [Q-AUTHZ-9100](spec/authorization.md#q-authz-9100--an-owners-id-display-name-and-avatar-are-told-to-whom-a-project-names-its-people) | An owner's ID, display name and avatar are told to whom a project names its people | Decided by the development agent on 2026-12-28 (package GAP-69) | (a) `id`, `displayName` and `avatarUrl` by the rule of [Q-AUTHZ-470](spec/authorization.md#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members) | — |
 
 </details>
 
@@ -24627,10 +24629,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1294 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1297 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1294 questions</summary>
+<summary>Q-UI: 1297 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25928,6 +25930,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-28100](spec/api-and-ui.md#q-ui-28100--an-rpm-remotes-folders-show-a-refusal-in-their-state) | An RPM remote's folders show a refusal in their state | Decided by the development agent on 2026-12-28 (package GAP-31) | (a) Columns of their own: **Folder**, **Revision**, **Last change**, **State** | — |
 | [Q-UI-28110](spec/api-and-ui.md#q-ui-28110--the-failed-test-of-a-trees-top-offers-a-folder-to-try) | The failed test of a tree's top offers a folder to try | Decided by the development agent on 2026-12-28 (package GAP-31) | (a) The offer of Q-UI-2009 under the failed stage, in the format's words: **Folder below the address**, **Try a folder** | — |
 | [Q-UI-35810](spec/api-and-ui.md#q-ui-35810--the-dialog-says-how-many-links-a-file-has-and-loads-more-on-demand) | The dialog says how many links a file has and loads more on demand | Decided by the development agent on 2026-12-28 (package GAP-97) | (a) The number beside the heading, **Load more** below the list | — |
+| [Q-UI-43610](spec/api-and-ui.md#q-ui-43610--the-files-drawer-searches-the-repositories-as-they-are-typed) | The Files drawer searches the repositories as they are typed | Decided by the development agent on 2026-12-28 (package GAP-69) | (a) The field that chooses a person, for repositories: matches from the second character, the chosen ones chips | — |
+| [Q-UI-43620](spec/api-and-ui.md#q-ui-43620--a-list-declares-the-least-width-of-its-cards) | A list declares the least width of its cards | Decided by the development agent on 2026-12-28 (package GAP-69) | (a) An input of the data table with two values, 20 rem and 28 rem; **Jobs** takes 28 | — |
+| [Q-UI-43630](spec/api-and-ui.md#q-ui-43630--the-person-field-asks-the-members-read-and-the-members-screen-reads-every-page) | The person field asks the members read, and the members screen reads every page | Decided by the development agent on 2026-12-28 (package GAP-69) | (a) The field asks for one page of 20 with the typed text; the members screen reads every page and keeps its search, its sort and its number in the browser | — |
 
 </details>
 

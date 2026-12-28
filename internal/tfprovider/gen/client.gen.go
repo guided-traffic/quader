@@ -2857,6 +2857,9 @@ type MemberInput struct {
 // MemberList defines model for MemberList.
 type MemberList struct {
 	Items []Member `json:"items"`
+
+	// NextCursor Opaque; `null` on the last page.
+	NextCursor *string `json:"nextCursor"`
 }
 
 // MirrorSettings The settings of the mirror mode (`remote.mirror`, R-REPO-050). Every member is returned, with its default where a
@@ -4399,6 +4402,9 @@ type CleanupRunId = openapi_types.UUID
 // ConfirmShadowing defines model for ConfirmShadowing.
 type ConfirmShadowing = string
 
+// Cursor defines model for Cursor.
+type Cursor = string
+
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
 
@@ -4416,6 +4422,9 @@ type JobId = openapi_types.UUID
 
 // KeyFingerprint defines model for KeyFingerprint.
 type KeyFingerprint = string
+
+// Limit defines model for Limit.
+type Limit = int
 
 // PackageId defines model for PackageId.
 type PackageId = string
@@ -4553,6 +4562,19 @@ type DeleteProjectCiMappingParams struct {
 type ReplaceProjectCiMappingParams struct {
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
 	IfMatch IfMatch `json:"If-Match"`
+}
+
+// ListProjectMembersParams defines parameters for ListProjectMembers.
+type ListProjectMembersParams struct {
+	// Q Case-insensitive substring of the username, the display name or the group's name: first the member named so, then the names
+	// that start with it, then those with a word that does, then the others.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // CreateProjectPermissionPolicyParams defines parameters for CreateProjectPermissionPolicy.
@@ -5313,11 +5335,12 @@ type ClientInterface interface {
 	// ListProjectMembers List the members of a project
 	//
 	// The users and groups that are members of the project, each with its role (Q-AUTHZ-207, Q-AUTHZ-208), ordered by
-	// kind and name. A member of the project, a holder of `projects:read`, and nobody else may read it; a project the
-	// caller cannot see answers `404`.
+	// kind and by the name a list shows (a user's display name where it has one), with cursor pagination (R-API-010). `q` keeps
+	// the members whose name holds the text and puts the best match first (Q-API-44100). A member of the project, a holder of
+	// `projects:read`, and nobody else may read it; a project the caller cannot see answers `404`.
 	//
 	// Corresponds with GET /api/v1/projects/{projectKey}/members (the `ListProjectMembers` operationId).
-	ListProjectMembers(ctx context.Context, projectKey ProjectKey, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListProjectMembers(ctx context.Context, projectKey ProjectKey, params *ListProjectMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RemoveProjectMember Remove a member from a project
 	//
@@ -6230,12 +6253,13 @@ func (c *Client) ReplaceProjectCiMapping(ctx context.Context, projectKey string,
 // ListProjectMembers List the members of a project
 //
 // The users and groups that are members of the project, each with its role (Q-AUTHZ-207, Q-AUTHZ-208), ordered by
-// kind and name. A member of the project, a holder of `projects:read`, and nobody else may read it; a project the
-// caller cannot see answers `404`.
+// kind and by the name a list shows (a user's display name where it has one), with cursor pagination (R-API-010). `q` keeps
+// the members whose name holds the text and puts the best match first (Q-API-44100). A member of the project, a holder of
+// `projects:read`, and nobody else may read it; a project the caller cannot see answers `404`.
 //
 // Corresponds with GET /api/v1/projects/{projectKey}/members (the `ListProjectMembers` operationId).
-func (c *Client) ListProjectMembers(ctx context.Context, projectKey ProjectKey, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListProjectMembersRequest(c.Server, projectKey)
+func (c *Client) ListProjectMembers(ctx context.Context, projectKey ProjectKey, params *ListProjectMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListProjectMembersRequest(c.Server, projectKey, params)
 	if err != nil {
 		return nil, err
 	}
@@ -7818,7 +7842,7 @@ func NewReplaceProjectCiMappingRequestWithBody(server string, projectKey string,
 }
 
 // NewListProjectMembersRequest constructs an http.Request for the ListProjectMembers method
-func NewListProjectMembersRequest(server string, projectKey ProjectKey) (*http.Request, error) {
+func NewListProjectMembersRequest(server string, projectKey ProjectKey, params *ListProjectMembersParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -7841,6 +7865,57 @@ func NewListProjectMembersRequest(server string, projectKey ProjectKey) (*http.R
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -9124,13 +9199,14 @@ type ClientWithResponsesInterface interface {
 	// ListProjectMembersWithResponse List the members of a project
 	//
 	// The users and groups that are members of the project, each with its role (Q-AUTHZ-207, Q-AUTHZ-208), ordered by
-	// kind and name. A member of the project, a holder of `projects:read`, and nobody else may read it; a project the
-	// caller cannot see answers `404`.
+	// kind and by the name a list shows (a user's display name where it has one), with cursor pagination (R-API-010). `q` keeps
+	// the members whose name holds the text and puts the best match first (Q-API-44100). A member of the project, a holder of
+	// `projects:read`, and nobody else may read it; a project the caller cannot see answers `404`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/projects/{projectKey}/members (the `ListProjectMembers` operationId).
-	ListProjectMembersWithResponse(ctx context.Context, projectKey ProjectKey, reqEditors ...RequestEditorFn) (*ListProjectMembersResponse, error)
+	ListProjectMembersWithResponse(ctx context.Context, projectKey ProjectKey, params *ListProjectMembersParams, reqEditors ...RequestEditorFn) (*ListProjectMembersResponse, error)
 
 	// RemoveProjectMemberWithResponse Remove a member from a project
 	//
@@ -11715,6 +11791,11 @@ func (r ReplaceProjectCiMappingResponse) ContentType() string {
 	return ""
 }
 
+// ListProjectMembersResponse200Headers the declared response headers of an HTTP 200 response for ListProjectMembers
+type ListProjectMembersResponse200Headers struct {
+	Link *string
+}
+
 // ListProjectMembersResponse401Headers the declared response headers of an HTTP 401 response for ListProjectMembers
 type ListProjectMembersResponse401Headers struct {
 	WWWAuthenticate *string
@@ -11745,12 +11826,16 @@ type ListProjectMembersResponse struct {
 	ApplicationproblemJSON403 *Forbidden
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Unprocessable
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *TooManyRequests
 	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
 	ApplicationproblemJSON500 *Internal
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Unavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListProjectMembersResponse200Headers
 	// Headers401 the parsed response headers for an HTTP 401 response
 	Headers401 *ListProjectMembersResponse401Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -11782,6 +11867,11 @@ func (r ListProjectMembersResponse) GetApplicationproblemJSON403() *Forbidden {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r ListProjectMembersResponse) GetApplicationproblemJSON404() *NotFound {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r ListProjectMembersResponse) GetApplicationproblemJSON422() *Unprocessable {
+	return r.ApplicationproblemJSON422
 }
 
 // GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
@@ -14410,14 +14500,15 @@ func (c *ClientWithResponses) ReplaceProjectCiMappingWithResponse(ctx context.Co
 // ListProjectMembersWithResponse List the members of a project
 //
 // The users and groups that are members of the project, each with its role (Q-AUTHZ-207, Q-AUTHZ-208), ordered by
-// kind and name. A member of the project, a holder of `projects:read`, and nobody else may read it; a project the
-// caller cannot see answers `404`.
+// kind and by the name a list shows (a user's display name where it has one), with cursor pagination (R-API-010). `q` keeps
+// the members whose name holds the text and puts the best match first (Q-API-44100). A member of the project, a holder of
+// `projects:read`, and nobody else may read it; a project the caller cannot see answers `404`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/projects/{projectKey}/members (the `ListProjectMembers` operationId).
-func (c *ClientWithResponses) ListProjectMembersWithResponse(ctx context.Context, projectKey ProjectKey, reqEditors ...RequestEditorFn) (*ListProjectMembersResponse, error) {
-	rsp, err := c.ListProjectMembers(ctx, projectKey, reqEditors...)
+func (c *ClientWithResponses) ListProjectMembersWithResponse(ctx context.Context, projectKey ProjectKey, params *ListProjectMembersParams, reqEditors ...RequestEditorFn) (*ListProjectMembersResponse, error) {
+	rsp, err := c.ListProjectMembers(ctx, projectKey, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -17436,6 +17527,13 @@ func ParseListProjectMembersResponse(rsp *http.Response) (*ListProjectMembersRes
 		}
 		response.ApplicationproblemJSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Unprocessable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -17460,6 +17558,16 @@ func ParseListProjectMembersResponse(rsp *http.Response) (*ListProjectMembersRes
 	}
 
 	switch {
+	case rsp.StatusCode == 200:
+		var headers ListProjectMembersResponse200Headers
+		if values := rsp.Header.Values("Link"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Link = &value
+		}
+		response.Headers200 = &headers
 	case rsp.StatusCode == 401:
 		var headers ListProjectMembersResponse401Headers
 		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {

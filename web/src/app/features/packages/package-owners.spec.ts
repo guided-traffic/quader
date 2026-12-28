@@ -92,6 +92,23 @@ describe("A package's owners in its Details (R-API-048)", () => {
     await expectAccessible(r.root);
   });
 
+  it('R-API-048 an owner who is no member of the project is drawn with its own picture and display name, an owner the reader is not told by its reference', async () => {
+    const r = await open({
+      capabilities: [],
+      allow: ['read'],
+      setup: (fake) =>
+        owned(fake, [], {
+          state: 'claimed',
+          owners: [
+            packageOwner('user:petra', 'added', { displayName: 'Petra Partner', avatarUrl: '/api/v1/avatars/abc' }),
+            packageOwner('user:quinn', 'added', { id: null }),
+          ],
+        }),
+    });
+    expect(ownerRows(r.root)).toEqual([expect.stringMatching(/^Petra Partner\s*@petra/), expect.stringMatching(/^quinn\s*@quinn/)]);
+    expect(r.root.querySelector('[data-testid="owner-row"] img')!.getAttribute('src')).toBe('/api/v1/avatars/abc');
+  });
+
   it('R-AUTHZ-018 a remote repository is never asked for owners, also one that holds an older version and not the newest', async () => {
     const r = await open({
       repositories: ['web/npm-local', 'web/npm-remote', 'web/npm-all'],

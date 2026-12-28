@@ -7283,7 +7283,7 @@
     <unit id="principal-field.failed">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:429</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:635</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:643</note>
       </notes>
       <segment>
         <source>The search failed. Change the text to try again.</source>
@@ -7292,7 +7292,7 @@
     <unit id="principal-field.searching">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:430</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:636</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:644</note>
       </notes>
       <segment>
         <source>Searching…</source>
@@ -7301,7 +7301,7 @@
     <unit id="principal-field.one-match">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:437</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:658</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:666</note>
       </notes>
       <segment>
         <source>1 match.</source>
@@ -7310,7 +7310,7 @@
     <unit id="principal-field.matches">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:437</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:658</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:666</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> matches.</source>
@@ -7343,7 +7343,7 @@
     <unit id="principal-field.kind-project-account">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:605</note>
-        <note category="location">src/app/shared/ui/principal-words.ts:39</note>
+        <note category="location">src/app/shared/ui/principal-words.ts:42</note>
       </notes>
       <segment>
         <source>Service account of <ph id="0" equiv="project" disp="c.project"/></source>
@@ -7352,7 +7352,7 @@
     <unit id="principal-field.kind-account">
       <notes>
         <note category="location">src/app/features/audit/audit-search.ts:606</note>
-        <note category="location">src/app/shared/ui/principal-words.ts:40</note>
+        <note category="location">src/app/shared/ui/principal-words.ts:43</note>
       </notes>
       <segment>
         <source>Service account</source>
@@ -15707,7 +15707,7 @@
     </unit>
     <unit id="ci.mappings.add">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:42,44</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:43,45</note>
       </notes>
       <segment>
         <source>New mapping</source>
@@ -15715,7 +15715,7 @@
     </unit>
     <unit id="ci.mappings.add-disabled">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:44,46</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:45,47</note>
       </notes>
       <segment>
         <source>New mapping</source>
@@ -15723,7 +15723,7 @@
     </unit>
     <unit id="ci.mappings.test-all">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:47,50</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:48,51</note>
       </notes>
       <segment>
         <source>Test with claims</source>
@@ -15731,7 +15731,7 @@
     </unit>
     <unit id="ci.mappings.order">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:60,63</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:61,64</note>
       </notes>
       <segment>
         <source> Evaluated in this order. In a tier the first mapping that matches wins and later ones are not looked at; the matches of the tiers are combined. </source>
@@ -15739,7 +15739,7 @@
     </unit>
     <unit id="ci.mappings.loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:72,73</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:73,74</note>
       </notes>
       <segment>
         <source>Loading the mappings.</source>
@@ -15747,7 +15747,7 @@
     </unit>
     <unit id="ci.mappings.disabled">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:84,85</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:85,86</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:152,153</note>
       </notes>
       <segment>
@@ -15756,8 +15756,8 @@
     </unit>
     <unit id="ci.mappings.suspended">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:88,89</note>
-        <note category="location">src/app/features/ci/mapping-list.ts:218</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:89,90</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:219</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:155,156</note>
       </notes>
       <segment>
@@ -15766,7 +15766,7 @@
     </unit>
     <unit id="ci.mappings.created-by">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:97,98</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:98,99</note>
       </notes>
       <segment>
         <source>Created by</source>
@@ -15774,7 +15774,7 @@
     </unit>
     <unit id="ci.mappings.edit">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:135,136</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:136,137</note>
       </notes>
       <segment>
         <source>Edit</source>
@@ -15782,8 +15782,8 @@
     </unit>
     <unit id="ci.mappings.test">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:138,139</note>
-        <note category="location">src/app/features/ci/mapping-list.ts:144,145</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:139,140</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:145,146</note>
       </notes>
       <segment>
         <source>Test</source>
@@ -15791,7 +15791,7 @@
     </unit>
     <unit id="ci.mappings.delete">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:139,140</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:140,141</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:200,201</note>
       </notes>
       <segment>
@@ -15800,7 +15800,7 @@
     </unit>
     <unit id="ci.mappings.empty-delegation">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:196</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:197</note>
       </notes>
       <segment>
         <source>No mapping yet. Without one, no job of these CI repositories receives a token through this delegation.</source>
@@ -15808,7 +15808,7 @@
     </unit>
     <unit id="ci.mappings.empty">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:198</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:199</note>
       </notes>
       <segment>
         <source>No mapping yet. Without a mapping no job receives a token.</source>
@@ -15816,7 +15816,7 @@
     </unit>
     <unit id="ci.mappings.empty-issuer">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:199</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:200</note>
       </notes>
       <segment>
         <source>No mapping yet. Without one, a job receives a token only where every job of this issuer reads (above).</source>
@@ -15824,7 +15824,7 @@
     </unit>
     <unit id="ci.mappings.caption">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:217</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:218</note>
       </notes>
       <segment>
         <source>Mappings in evaluation order</source>
@@ -15832,7 +15832,7 @@
     </unit>
     <unit id="ci.mappings.suspended-help">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:219</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:220</note>
       </notes>
       <segment>
         <source>The issuer is not available to projects. The mapping is kept but gives no job anything until an administrator makes the issuer available again.</source>
@@ -15840,7 +15840,7 @@
     </unit>
     <unit id="ci.mappings.col.order">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:221</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:222</note>
       </notes>
       <segment>
         <source>Order</source>
@@ -15848,7 +15848,7 @@
     </unit>
     <unit id="ci.mappings.col.name">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:222</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:223</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -15856,7 +15856,7 @@
     </unit>
     <unit id="ci.mappings.col.issuer">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:224</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:225</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -15864,7 +15864,7 @@
     </unit>
     <unit id="ci.mappings.col.tier">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:230</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:231</note>
       </notes>
       <segment>
         <source>Tier</source>
@@ -15872,7 +15872,7 @@
     </unit>
     <unit id="ci.mappings.col.tier-help-delegation">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:231</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:232</note>
       </notes>
       <segment>
         <source>The system tier is the administrators&apos;. A project&apos;s administrators manage the tier of their project, the delegate of a delegation the tier of the delegation. The tiers are evaluated separately and their matches combined.</source>
@@ -15880,7 +15880,7 @@
     </unit>
     <unit id="ci.mappings.col.priority">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:234</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:235</note>
       </notes>
       <segment>
         <source>Priority</source>
@@ -15888,7 +15888,7 @@
     </unit>
     <unit id="ci.mappings.col.condition">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:235</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:236</note>
       </notes>
       <segment>
         <source>Condition</source>
@@ -15896,7 +15896,7 @@
     </unit>
     <unit id="ci.mappings.col.grants">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:236</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:237</note>
       </notes>
       <segment>
         <source>Grants</source>
@@ -15904,7 +15904,7 @@
     </unit>
     <unit id="ci.mappings.col.ttl">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:237</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:238</note>
       </notes>
       <segment>
         <source>Maximum lifetime</source>
@@ -15912,7 +15912,7 @@
     </unit>
     <unit id="ci.mappings.col.actions">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:238</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:239</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -15920,7 +15920,7 @@
     </unit>
     <unit id="ci.mappings.actions-of">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:255</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:256</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="name" disp="m.name"/></source>
@@ -15928,7 +15928,7 @@
     </unit>
     <unit id="ci.mappings.delete-title">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:354</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:355</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:628</note>
       </notes>
       <segment>
@@ -15937,7 +15937,7 @@
     </unit>
     <unit id="ci.mappings.delete-text">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:357</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:358</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:631</note>
       </notes>
       <segment>
@@ -15946,7 +15946,7 @@
     </unit>
     <unit id="ci.mappings.delete-confirm">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:361</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:362</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:635</note>
       </notes>
       <segment>
@@ -15955,7 +15955,7 @@
     </unit>
     <unit id="ci.mappings.deleted">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:367</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:368</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:645</note>
       </notes>
       <segment>
@@ -21064,7 +21064,7 @@
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:118</note>
         <note category="location">src/app/features/repositories/repository-class.ts:48</note>
         <note category="location">src/app/features/repositories/upstream/upstream-package.ts:404</note>
-        <note category="location">src/app/features/search/search-files.ts:349</note>
+        <note category="location">src/app/features/search/search-files.ts:339</note>
         <note category="location">src/app/features/settings/storage/damaged-blobs.ts:126</note>
         <note category="location">src/app/features/settings/storage/findings-list.ts:194</note>
         <note category="location">src/app/features/system/backups/backups-page.ts:139</note>
@@ -21683,7 +21683,7 @@
         <note category="location">src/app/features/repositories/repository-detail.html:40,43</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:82,84</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:53,55</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:241,243</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:242,244</note>
         <note category="location">src/app/features/repositories/repository-signatures.ts:233,235</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:57,59</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:105,107</note>
@@ -29540,7 +29540,7 @@
     <unit id="owners.release">
       <notes>
         <note category="location">src/app/features/packages/package-owners.ts:75,76</note>
-        <note category="location">src/app/features/packages/package-owners.ts:363</note>
+        <note category="location">src/app/features/packages/package-owners.ts:357</note>
       </notes>
       <segment>
         <source>Release</source>
@@ -29604,7 +29604,7 @@
     </unit>
     <unit id="owners.problem.already">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:313</note>
+        <note category="location">src/app/features/packages/package-owners.ts:307</note>
       </notes>
       <segment>
         <source>Already an owner.</source>
@@ -29612,7 +29612,7 @@
     </unit>
     <unit id="owners.list">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:318</note>
+        <note category="location">src/app/features/packages/package-owners.ts:312</note>
       </notes>
       <segment>
         <source>Owners in <ph id="0" equiv="repository" disp="this.repository()"/></source>
@@ -29620,7 +29620,7 @@
     </unit>
     <unit id="owners.added">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:340</note>
+        <note category="location">src/app/features/packages/package-owners.ts:334</note>
       </notes>
       <segment>
         <source>Owner added.</source>
@@ -29628,7 +29628,7 @@
     </unit>
     <unit id="owners.release.title">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:359</note>
+        <note category="location">src/app/features/packages/package-owners.ts:353</note>
       </notes>
       <segment>
         <source>Release <ph id="0" equiv="name" disp="this.name()"/>?</source>
@@ -29636,7 +29636,7 @@
     </unit>
     <unit id="owners.release.line">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:361</note>
+        <note category="location">src/app/features/packages/package-owners.ts:355</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="owner" disp="this.nameOf(o)"/> is its last owner in <ph id="1" equiv="repository" disp="this.repository()"/>. Released, the name has no owner: its next version needs someone who manages the repository, whose publish makes them its owners.</source>
@@ -29644,7 +29644,7 @@
     </unit>
     <unit id="owners.released">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:371</note>
+        <note category="location">src/app/features/packages/package-owners.ts:365</note>
       </notes>
       <segment>
         <source>Name released.</source>
@@ -29652,7 +29652,7 @@
     </unit>
     <unit id="owners.removed">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:371</note>
+        <note category="location">src/app/features/packages/package-owners.ts:365</note>
       </notes>
       <segment>
         <source>Owner removed.</source>
@@ -29660,8 +29660,8 @@
     </unit>
     <unit id="owners.heading">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:394,395</note>
-        <note category="location">src/app/features/packages/package-owners.ts:401,402</note>
+        <note category="location">src/app/features/packages/package-owners.ts:388,389</note>
+        <note category="location">src/app/features/packages/package-owners.ts:395,396</note>
       </notes>
       <segment>
         <source>Owners</source>
@@ -29669,7 +29669,7 @@
     </unit>
     <unit id="owners.loading">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:398,399</note>
+        <note category="location">src/app/features/packages/package-owners.ts:392,393</note>
       </notes>
       <segment>
         <source>Reading the package&apos;s owners.</source>
@@ -34137,7 +34137,7 @@
     </unit>
     <unit id="members.loading">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:50,51</note>
+        <note category="location">src/app/features/projects/project-members.ts:51,52</note>
       </notes>
       <segment>
         <source>Loading the members.</source>
@@ -34145,7 +34145,7 @@
     </unit>
     <unit id="project-members.me">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:69,71</note>
+        <note category="location">src/app/features/projects/project-members.ts:70,72</note>
       </notes>
       <segment>
         <source>It&apos;s you</source>
@@ -34153,7 +34153,7 @@
     </unit>
     <unit id="project-members.kind-group">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:73,75</note>
+        <note category="location">src/app/features/projects/project-members.ts:74,76</note>
       </notes>
       <segment>
         <source>Group</source>
@@ -34161,7 +34161,7 @@
     </unit>
     <unit id="project-members.direct">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:80,82</note>
+        <note category="location">src/app/features/projects/project-members.ts:81,83</note>
       </notes>
       <segment>
         <source>Direct member</source>
@@ -34169,7 +34169,7 @@
     </unit>
     <unit id="project-members.remove">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:102,103</note>
+        <note category="location">src/app/features/projects/project-members.ts:103,104</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -34177,7 +34177,7 @@
     </unit>
     <unit id="project-members.filter">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:168</note>
+        <note category="location">src/app/features/projects/project-members.ts:169</note>
       </notes>
       <segment>
         <source>Filter members</source>
@@ -34185,7 +34185,7 @@
     </unit>
     <unit id="project-members.col.account">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:170</note>
+        <note category="location">src/app/features/projects/project-members.ts:171</note>
       </notes>
       <segment>
         <source>Account</source>
@@ -34193,7 +34193,7 @@
     </unit>
     <unit id="project-members.col.source">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:171</note>
+        <note category="location">src/app/features/projects/project-members.ts:172</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -34201,7 +34201,7 @@
     </unit>
     <unit id="project-members.col.role">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:172</note>
+        <note category="location">src/app/features/projects/project-members.ts:173</note>
       </notes>
       <segment>
         <source>Role</source>
@@ -34209,7 +34209,7 @@
     </unit>
     <unit id="project-members.col.actions">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:173</note>
+        <note category="location">src/app/features/projects/project-members.ts:174</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -34217,7 +34217,7 @@
     </unit>
     <unit id="project-members.empty">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:189</note>
+        <note category="location">src/app/features/projects/project-members.ts:190</note>
       </notes>
       <segment>
         <source>The project has no member yet.</source>
@@ -34225,7 +34225,7 @@
     </unit>
     <unit id="project-members.no-match">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:190</note>
+        <note category="location">src/app/features/projects/project-members.ts:191</note>
       </notes>
       <segment>
         <source>No member matches.</source>
@@ -34233,7 +34233,7 @@
     </unit>
     <unit id="project-members.caption">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:195</note>
+        <note category="location">src/app/features/projects/project-members.ts:196</note>
       </notes>
       <segment>
         <source>Members of the project</source>
@@ -34241,7 +34241,7 @@
     </unit>
     <unit id="project-members.role-of">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:230</note>
+        <note category="location">src/app/features/projects/project-members.ts:231</note>
       </notes>
       <segment>
         <source>Role of <ph id="0" equiv="member" disp="m.principal"/></source>
@@ -34249,7 +34249,7 @@
     </unit>
     <unit id="project-members.added">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:253</note>
+        <note category="location">src/app/features/projects/project-members.ts:254</note>
       </notes>
       <segment>
         <source>Member added.</source>
@@ -34257,7 +34257,7 @@
     </unit>
     <unit id="project-members.changed">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:270</note>
+        <note category="location">src/app/features/projects/project-members.ts:271</note>
       </notes>
       <segment>
         <source>Role changed.</source>
@@ -34265,7 +34265,7 @@
     </unit>
     <unit id="project-members.removed">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:279</note>
+        <note category="location">src/app/features/projects/project-members.ts:280</note>
       </notes>
       <segment>
         <source>Member removed.</source>
@@ -34273,7 +34273,7 @@
     </unit>
     <unit id="project-members.remove-managed-title">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:290</note>
+        <note category="location">src/app/features/projects/project-members.ts:291</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="member" disp="who"/>?</source>
@@ -34281,7 +34281,7 @@
     </unit>
     <unit id="project-members.remove-managed-confirm">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:292</note>
+        <note category="location">src/app/features/projects/project-members.ts:293</note>
       </notes>
       <segment>
         <source>Remove member</source>
@@ -34289,7 +34289,7 @@
     </unit>
     <unit id="project-members.lower-managed-title">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:296</note>
+        <note category="location">src/app/features/projects/project-members.ts:297</note>
       </notes>
       <segment>
         <source>Lower the role of <ph id="0" equiv="member" disp="who"/> to <ph id="1" equiv="role" disp="projectRoleLabel(lowerTo)"/>?</source>
@@ -34297,7 +34297,7 @@
     </unit>
     <unit id="project-members.lower-managed-confirm">
       <notes>
-        <note category="location">src/app/features/projects/project-members.ts:298</note>
+        <note category="location">src/app/features/projects/project-members.ts:299</note>
       </notes>
       <segment>
         <source>Lower the role</source>
@@ -35093,7 +35093,7 @@
         <note category="location">src/app/features/repositories/repository-detail.ts:828</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:131</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:103</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:325</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:326</note>
         <note category="location">src/app/features/repositories/repository-signatures.ts:355</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:109</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:167</note>
@@ -40811,7 +40811,7 @@
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:34,37</note>
         <note category="location">src/app/features/repositories/repository-list.html:171,173</note>
-        <note category="location">src/app/features/search/search-files.ts:248,250</note>
+        <note category="location">src/app/features/search/search-files.ts:245,247</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -47703,7 +47703,7 @@
         <note category="location">src/app/features/repositories/repository-detail.html:34,35</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:78,79</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:49,50</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:237,238</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:238,239</note>
         <note category="location">src/app/features/repositories/repository-signatures.ts:229,230</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:53,54</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:101,102</note>
@@ -50667,7 +50667,7 @@
     </unit>
     <unit id="repo.names.problem.no-owner">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:61</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:62</note>
       </notes>
       <segment>
         <source>A new reservation needs an owner.</source>
@@ -50675,7 +50675,7 @@
     </unit>
     <unit id="repo.names.problem.not-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:63</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:64</note>
       </notes>
       <segment>
         <source>This kind of principal cannot own names.</source>
@@ -50683,7 +50683,7 @@
     </unit>
     <unit id="repo.names.problem.ownership-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:67</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:68</note>
       </notes>
       <segment>
         <source>A reservation needs package ownership, and it is off in this repository.</source>
@@ -50691,7 +50691,7 @@
     </unit>
     <unit id="repo.names.problem.unknown">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:69</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:70</note>
       </notes>
       <segment>
         <source>This owner does not exist.</source>
@@ -50699,7 +50699,7 @@
     </unit>
     <unit id="repo.names.problem.outside-project">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:71</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:72</note>
       </notes>
       <segment>
         <source>A service account of another project cannot own names here.</source>
@@ -50707,7 +50707,7 @@
     </unit>
     <unit id="repo.names.problem.outside-repository">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:73</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:74</note>
       </notes>
       <segment>
         <source>A service account of another repository cannot own names here.</source>
@@ -50715,8 +50715,8 @@
     </unit>
     <unit id="repo.names.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:97</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:324</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:98</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:325</note>
       </notes>
       <segment>
         <source>Names</source>
@@ -50724,7 +50724,7 @@
     </unit>
     <unit id="repo.names.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:98,99</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:99,100</note>
       </notes>
       <segment>
         <source>The names this repository claims, and who may publish a new name under them.</source>
@@ -50732,7 +50732,7 @@
     </unit>
     <unit id="repo.names.loading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:108,110</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:109,111</note>
       </notes>
       <segment>
         <source>Loading the names.</source>
@@ -50740,7 +50740,7 @@
     </unit>
     <unit id="repo.names.ownership-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:114,117</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:115,118</note>
       </notes>
       <segment>
         <source>A reservation needs package ownership; it is off here.</source>
@@ -50748,7 +50748,7 @@
     </unit>
     <unit id="repo.names.global-locked">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:119,121</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:120,122</note>
       </notes>
       <segment>
         <source> A claim here applies in every virtual repository, so only an administrator changes the names of this repository. </source>
@@ -50756,7 +50756,7 @@
     </unit>
     <unit id="repo.names.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:141,143</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:142,144</note>
       </notes>
       <segment>
         <source>No name or prefix is claimed by hand yet.</source>
@@ -50764,8 +50764,8 @@
     </unit>
     <unit id="repo.names.pattern">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:155,156</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:553</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:156,157</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:551</note>
       </notes>
       <segment>
         <source>Name or prefix</source>
@@ -50773,9 +50773,9 @@
     </unit>
     <unit id="repo.names.scope">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:169</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:177</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:555</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:170</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:178</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:553</note>
       </notes>
       <segment>
         <source>Applies</source>
@@ -50783,8 +50783,8 @@
     </unit>
     <unit id="repo.names.reserved-for">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:184,185</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:557</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:185,186</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:555</note>
       </notes>
       <segment>
         <source>Reserved for</source>
@@ -50792,7 +50792,7 @@
     </unit>
     <unit id="repo.names.closed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:202,203</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:203,204</note>
       </notes>
       <segment>
         <source>No owner is left: only those who manage the repository publish a new name under it.</source>
@@ -50800,7 +50800,7 @@
     </unit>
     <unit id="repo.names.lift">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:204,205</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:205,206</note>
       </notes>
       <segment>
         <source>Lift the reservation</source>
@@ -50808,7 +50808,7 @@
     </unit>
     <unit id="repo.names.remove">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:212,213</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:213,214</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -50816,7 +50816,7 @@
     </unit>
     <unit id="repo.names.add">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:227,228</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:228,229</note>
       </notes>
       <segment>
         <source>Add a name</source>
@@ -50824,7 +50824,7 @@
     </unit>
     <unit id="repo.names.reserved-help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:326</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:327</note>
       </notes>
       <segment>
         <source>Only these may publish a new name under the pattern; names that already have owners keep them.</source>
@@ -50832,7 +50832,7 @@
     </unit>
     <unit id="repo.names.scope.members">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:328</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:329</note>
       </notes>
       <segment>
         <source>In the virtual repositories that contain this one</source>
@@ -50840,7 +50840,7 @@
     </unit>
     <unit id="repo.names.scope.global">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:329</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:330</note>
       </notes>
       <segment>
         <source>In every virtual repository</source>
@@ -50848,7 +50848,7 @@
     </unit>
     <unit id="repo.names.pattern-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:362</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:363</note>
       </notes>
       <segment>
         <source>A name, or the start of names followed by * or **, such as <ph id="0" equiv="example" disp="this.example()"/>.</source>
@@ -50856,7 +50856,7 @@
     </unit>
     <unit id="repo.names.auto-one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:380</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:378</note>
       </notes>
       <segment>
         <source>1 name was claimed by its first publish.</source>
@@ -50864,7 +50864,7 @@
     </unit>
     <unit id="repo.names.auto-many">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:381</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:379</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> names were claimed by their first publish.</source>
@@ -50872,7 +50872,7 @@
     </unit>
     <unit id="repo.names.auto-full">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:386</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:384</note>
       </notes>
       <segment>
         <source>The first publish of a new name no longer claims it: this repository already holds <ph id="0" equiv="count" disp="formatCount(this.auto().count)"/> such names, the most it takes. A prefix claimed by hand, such as <ph id="1" equiv="example" disp="this.example()"/>, protects every name under it.</source>
@@ -50880,7 +50880,7 @@
     </unit>
     <unit id="repo.names.row-new">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:547</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:545</note>
       </notes>
       <segment>
         <source>New name <ph id="0" equiv="n" disp="i + 1"/></source>
@@ -50888,7 +50888,7 @@
     </unit>
     <unit id="repo.names.problem.empty">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:581</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:579</note>
       </notes>
       <segment>
         <source>Enter a name or a prefix.</source>
@@ -50896,7 +50896,7 @@
     </unit>
     <unit id="repo.names.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:637</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:635</note>
       </notes>
       <segment>
         <source>Names saved.</source>
@@ -50904,7 +50904,7 @@
     </unit>
     <unit id="repo.names.conflict-reserved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:688</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:686</note>
       </notes>
       <segment>
         <source>Reserved for <ph id="0" equiv="owners" disp="names"/></source>
@@ -50912,7 +50912,7 @@
     </unit>
     <unit id="repo.names.conflict-closed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:689</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:687</note>
       </notes>
       <segment>
         <source>Reserved, no owner left</source>
@@ -61012,7 +61012,7 @@
     <unit id="search.files.similar">
       <notes>
         <note category="location">src/app/features/search/search-field.ts:143</note>
-        <note category="location">src/app/features/search/search-files.ts:327</note>
+        <note category="location">src/app/features/search/search-files.ts:317</note>
       </notes>
       <segment>
         <source>Similar name</source>
@@ -61150,8 +61150,8 @@
     </unit>
     <unit id="search.files.filter.path">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:94,96</note>
-        <note category="location">src/app/features/search/search-files.ts:519</note>
+        <note category="location">src/app/features/search/search-files.ts:93,95</note>
+        <note category="location">src/app/features/search/search-files.ts:500</note>
       </notes>
       <segment>
         <source>Path</source>
@@ -61159,7 +61159,7 @@
     </unit>
     <unit id="search.files.filter.path-hint">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:107,110</note>
+        <note category="location">src/app/features/search/search-files.ts:106,109</note>
       </notes>
       <segment>
         <source>* within a folder, ** across folders, ? one character.</source>
@@ -61167,8 +61167,8 @@
     </unit>
     <unit id="search.files.filter.property">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:111,113</note>
-        <note category="location">src/app/features/search/search-files.ts:521</note>
+        <note category="location">src/app/features/search/search-files.ts:110,112</note>
+        <note category="location">src/app/features/search/search-files.ts:502</note>
       </notes>
       <segment>
         <source>Property</source>
@@ -61176,7 +61176,7 @@
     </unit>
     <unit id="search.files.filter.property-hint">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:124,127</note>
+        <note category="location">src/app/features/search/search-files.ts:123,126</note>
       </notes>
       <segment>
         <source>A key and one of its values, as key=value.</source>
@@ -61184,8 +61184,8 @@
     </unit>
     <unit id="search.files.filter.project">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:128,129</note>
-        <note category="location">src/app/features/search/search-files.ts:523</note>
+        <note category="location">src/app/features/search/search-files.ts:127,128</note>
+        <note category="location">src/app/features/search/search-files.ts:504</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -61193,7 +61193,7 @@
     </unit>
     <unit id="search.files.filter.any-project">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:130,131</note>
+        <note category="location">src/app/features/search/search-files.ts:129,130</note>
       </notes>
       <segment>
         <source>Every project</source>
@@ -61201,25 +61201,17 @@
     </unit>
     <unit id="search.files.filter.repository">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:136,138</note>
-        <note category="location">src/app/features/search/search-files.ts:527</note>
+        <note category="location">src/app/features/search/search-files.ts:138,140</note>
+        <note category="location">src/app/features/search/search-files.ts:508</note>
       </notes>
       <segment>
         <source>Repository</source>
       </segment>
     </unit>
-    <unit id="search.files.filter.repository-loading">
-      <notes>
-        <note category="location">src/app/features/search/search-files.ts:138,140</note>
-      </notes>
-      <segment>
-        <source>Loading the repositories.</source>
-      </segment>
-    </unit>
     <unit id="search.files.filter.format">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:150</note>
-        <note category="location">src/app/features/search/search-files.ts:535</note>
+        <note category="location">src/app/features/search/search-files.ts:147</note>
+        <note category="location">src/app/features/search/search-files.ts:516</note>
       </notes>
       <segment>
         <source>Format</source>
@@ -61227,7 +61219,7 @@
     </unit>
     <unit id="search.files.filter.from">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:161,162</note>
+        <note category="location">src/app/features/search/search-files.ts:158,159</note>
       </notes>
       <segment>
         <source>From</source>
@@ -61235,7 +61227,7 @@
     </unit>
     <unit id="search.files.filter.to">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:165,166</note>
+        <note category="location">src/app/features/search/search-files.ts:162,163</note>
       </notes>
       <segment>
         <source>To (included)</source>
@@ -61243,8 +61235,8 @@
     </unit>
     <unit id="search.files.filter.not-downloaded">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:172,174</note>
-        <note category="location">src/app/features/search/search-files.ts:553</note>
+        <note category="location">src/app/features/search/search-files.ts:169,171</note>
+        <note category="location">src/app/features/search/search-files.ts:534</note>
       </notes>
       <segment>
         <source>Not downloaded since</source>
@@ -61252,7 +61244,7 @@
     </unit>
     <unit id="search.results.loading">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:190,191</note>
+        <note category="location">src/app/features/search/search-files.ts:187,188</note>
         <note category="location">src/app/features/search/search-results.ts:128,129</note>
         <note category="location">src/app/features/search/search-results.ts:190,191</note>
         <note category="location">src/app/features/search/search-results.ts:285,286</note>
@@ -61264,7 +61256,7 @@
     </unit>
     <unit id="search.files.clear">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:202,204</note>
+        <note category="location">src/app/features/search/search-files.ts:199,201</note>
       </notes>
       <segment>
         <source>Clear all filters</source>
@@ -61272,7 +61264,7 @@
     </unit>
     <unit id="search.files.empty-hint">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:205,207</note>
+        <note category="location">src/app/features/search/search-files.ts:202,204</note>
       </notes>
       <segment>
         <source> A file is found by a part of its name of three characters or more, a similar spelling, its checksum (SHA-256, SHA-1, MD5 or SHA-512), or its path or a property under Filters. </source>
@@ -61280,7 +61272,7 @@
     </unit>
     <unit id="search.group.files">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:322</note>
+        <note category="location">src/app/features/search/search-files.ts:312</note>
         <note category="location">src/app/features/search/search-model.ts:240</note>
         <note category="location">src/app/features/search/search-results.ts:482</note>
       </notes>
@@ -61290,7 +61282,7 @@
     </unit>
     <unit id="search.files.disabled-tip">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:326</note>
+        <note category="location">src/app/features/search/search-files.ts:316</note>
       </notes>
       <segment>
         <source>The repository is disabled: nobody can download this file until it is enabled again.</source>
@@ -61298,7 +61290,7 @@
     </unit>
     <unit id="search.files.similar-tip">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:329</note>
+        <note category="location">src/app/features/search/search-files.ts:319</note>
       </notes>
       <segment>
         <source>Found because a word of its name is spelled like “<ph id="0" equiv="text" disp="this.term()"/>”: one letter missing, too many or another, or two letters swapped.</source>
@@ -61306,7 +61298,7 @@
     </unit>
     <unit id="repo.content.col.name">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:340</note>
+        <note category="location">src/app/features/search/search-files.ts:330</note>
         <note category="location">src/app/views/files/folder-view.ts:241</note>
       </notes>
       <segment>
@@ -61315,7 +61307,7 @@
     </unit>
     <unit id="search.col.name.help">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:344</note>
+        <note category="location">src/app/features/search/search-files.ts:334</note>
       </notes>
       <segment>
         <source>Under each name stand the file&apos;s folder, its size and the version it belongs to.</source>
@@ -61323,7 +61315,7 @@
     </unit>
     <unit id="search.col.where">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:346</note>
+        <note category="location">src/app/features/search/search-files.ts:336</note>
         <note category="location">src/app/features/search/search-results.ts:80</note>
       </notes>
       <segment>
@@ -61332,7 +61324,7 @@
     </unit>
     <unit id="repo.content.col.modified">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:348</note>
+        <note category="location">src/app/features/search/search-files.ts:338</note>
         <note category="location">src/app/views/files/folder-view.ts:244</note>
       </notes>
       <segment>
@@ -61341,8 +61333,8 @@
     </unit>
     <unit id="search.files.filter.created">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:360</note>
-        <note category="location">src/app/features/search/search-files.ts:547</note>
+        <note category="location">src/app/features/search/search-files.ts:350</note>
+        <note category="location">src/app/features/search/search-files.ts:528</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -61350,8 +61342,8 @@
     </unit>
     <unit id="search.files.filter.modified">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:361</note>
-        <note category="location">src/app/features/search/search-files.ts:548</note>
+        <note category="location">src/app/features/search/search-files.ts:351</note>
+        <note category="location">src/app/features/search/search-files.ts:529</note>
       </notes>
       <segment>
         <source>Last change</source>
@@ -61359,8 +61351,8 @@
     </unit>
     <unit id="search.files.filter.downloaded">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:362</note>
-        <note category="location">src/app/features/search/search-files.ts:549</note>
+        <note category="location">src/app/features/search/search-files.ts:352</note>
+        <note category="location">src/app/features/search/search-files.ts:530</note>
       </notes>
       <segment>
         <source>Last download</source>
@@ -61368,7 +61360,7 @@
     </unit>
     <unit id="search.files.too-long">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:390</note>
+        <note category="location">src/app/features/search/search-files.ts:375</note>
       </notes>
       <segment>
         <source>Files are searched by name for at most 100 characters. Type a shorter text.</source>
@@ -61376,7 +61368,7 @@
     </unit>
     <unit id="search.files.required">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:391</note>
+        <note category="location">src/app/features/search/search-files.ts:376</note>
       </notes>
       <segment>
         <source>Type a name, a checksum or a path.</source>
@@ -61384,7 +61376,7 @@
     </unit>
     <unit id="search.files.none-checksum">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:393</note>
+        <note category="location">src/app/features/search/search-files.ts:378</note>
       </notes>
       <segment>
         <source>No file you may read has the checksum “<ph id="0" equiv="text" disp="term"/>”.</source>
@@ -61392,7 +61384,7 @@
     </unit>
     <unit id="search.results.none">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:394</note>
+        <note category="location">src/app/features/search/search-files.ts:379</note>
         <note category="location">src/app/features/search/search-results.ts:492</note>
       </notes>
       <segment>
@@ -61401,7 +61393,7 @@
     </unit>
     <unit id="search.files.none-property">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:396</note>
+        <note category="location">src/app/features/search/search-files.ts:381</note>
       </notes>
       <segment>
         <source>No file you may read has the property “<ph id="0" equiv="property" disp="property"/>”.</source>
@@ -61409,7 +61401,7 @@
     </unit>
     <unit id="search.files.none-path">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:397</note>
+        <note category="location">src/app/features/search/search-files.ts:382</note>
       </notes>
       <segment>
         <source>No file you may read lies at “<ph id="0" equiv="path" disp="q.pathGlob ?? &apos;&apos;"/>”.</source>
@@ -61417,7 +61409,7 @@
     </unit>
     <unit id="search.files.show-folder">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:447</note>
+        <note category="location">src/app/features/search/search-files.ts:424</note>
       </notes>
       <segment>
         <source>Show in its folder <ph id="0" equiv="folder" disp="folder"/></source>
@@ -95474,7 +95466,7 @@
     </unit>
     <unit id="table.loading">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:358</note>
+        <note category="location">src/app/shared/ui/data-table.ts:359</note>
       </notes>
       <segment>
         <source>Loading.</source>
@@ -95482,7 +95474,7 @@
     </unit>
     <unit id="table.empty">
       <notes>
-        <note category="location">src/app/shared/ui/data-table.ts:363</note>
+        <note category="location">src/app/shared/ui/data-table.ts:364</note>
       </notes>
       <segment>
         <source>Nothing to show.</source>
@@ -95914,7 +95906,7 @@
     </unit>
     <unit id="principal-field.none-member">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:642</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:650</note>
       </notes>
       <segment>
         <source>No member of the project matches “<ph id="0" equiv="text" disp="text"/>”.</source>
@@ -95922,7 +95914,7 @@
     </unit>
     <unit id="principal-field.none-user">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:644</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:652</note>
       </notes>
       <segment>
         <source>Nobody matches “<ph id="0" equiv="text" disp="text"/>”. A person can be found after their first sign-in.</source>
@@ -95930,7 +95922,7 @@
     </unit>
     <unit id="principal-field.none">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:645</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:653</note>
       </notes>
       <segment>
         <source>Nothing matches “<ph id="0" equiv="text" disp="text"/>”.</source>
@@ -95938,7 +95930,7 @@
     </unit>
     <unit id="principal-field.more">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:649</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:657</note>
       </notes>
       <segment>
         <source>More match. Type more of the name.</source>
@@ -95946,7 +95938,7 @@
     </unit>
     <unit id="principal-field.list">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:711</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:719</note>
       </notes>
       <segment>
         <source>Matches for <ph id="0" equiv="field" disp="this.label()"/></source>
@@ -95954,7 +95946,7 @@
     </unit>
     <unit id="principal-field.chosen">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:715</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:723</note>
       </notes>
       <segment>
         <source>Chosen for <ph id="0" equiv="field" disp="this.label()"/></source>
@@ -95962,15 +95954,23 @@
     </unit>
     <unit id="principal-field.remove">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:719</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:727</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="name" disp="this.primaryOf(c)"/></source>
       </segment>
     </unit>
+    <unit id="principal-field.kind-repository">
+      <notes>
+        <note category="location">src/app/shared/ui/principal-words.ts:35</note>
+      </notes>
+      <segment>
+        <source>Repository</source>
+      </segment>
+    </unit>
     <unit id="principal-field.kind-group">
       <notes>
-        <note category="location">src/app/shared/ui/principal-words.ts:33</note>
+        <note category="location">src/app/shared/ui/principal-words.ts:36</note>
       </notes>
       <segment>
         <source>Group</source>
@@ -95978,7 +95978,7 @@
     </unit>
     <unit id="principal-field.kind-other">
       <notes>
-        <note category="location">src/app/shared/ui/principal-words.ts:34</note>
+        <note category="location">src/app/shared/ui/principal-words.ts:37</note>
       </notes>
       <segment>
         <source>CI identity</source>
@@ -95986,7 +95986,7 @@
     </unit>
     <unit id="principal-field.kind-technical-token">
       <notes>
-        <note category="location">src/app/shared/ui/principal-words.ts:35</note>
+        <note category="location">src/app/shared/ui/principal-words.ts:38</note>
       </notes>
       <segment>
         <source>Technical token</source>
@@ -95994,7 +95994,7 @@
     </unit>
     <unit id="principal-field.kind-ci-project">
       <notes>
-        <note category="location">src/app/shared/ui/principal-words.ts:36</note>
+        <note category="location">src/app/shared/ui/principal-words.ts:39</note>
       </notes>
       <segment>
         <source>CI project</source>
@@ -96002,7 +96002,7 @@
     </unit>
     <unit id="principal-field.kind-ci-mapping">
       <notes>
-        <note category="location">src/app/shared/ui/principal-words.ts:37</note>
+        <note category="location">src/app/shared/ui/principal-words.ts:40</note>
       </notes>
       <segment>
         <source>CI mapping of <ph id="0" equiv="issuer" disp="c.detail ?? &apos;&apos;"/></source>

@@ -91,6 +91,9 @@ type Owner struct {
 	// AddedBy is the principal reference of who added the owner; empty for a
 	// claim by publish and for a principal deleted since.
 	AddedBy string
+	// UserID, DisplayName and AvatarSHA256 are a user's ID, display name and avatar as the user is shown today; empty for every
+	// other owner, for a user without them, and on the answer of a write.
+	UserID, DisplayName, AvatarSHA256 string
 
 	id          string
 	principalID string
@@ -459,6 +462,9 @@ func ownerOfRow(r q.OwnershipOwnersRow) Owner {
 		ow.ciIssuerID, ow.ciRepositoryID = r.CiIssuerID, r.CiRepositoryID
 	default:
 		ow.Owner = refOfRow(r.PrincipalKind, r.PrincipalName)
+		if r.PrincipalKind == string(principal.KindUser) {
+			ow.UserID, ow.DisplayName, ow.AvatarSHA256 = r.PrincipalID, r.DisplayName, r.AvatarSha256
+		}
 	}
 	return ow
 }

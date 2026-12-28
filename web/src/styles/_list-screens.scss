@@ -1041,8 +1041,8 @@ td.class-cell .material-icons {
 
 // Every list (`<quader-data-table>`, unless `[stack]="false"`) shows each row as a card where its columns do not fit (R-UI-174,
 // Q-UI-680): the data table measures its columns at their least widths against its room and sets `stacked`. The cards stand side by
-// side, as many to a line as fit at 20 rem each (Q-UI-2310, Q-UI-2311). A card is the name with its description and the row's actions
-// on the first line, then one line per field: its column's name in a column as wide as the list's longest name, its value beside it, so
+// side, as many to a line as fit at the list's least width of a card, 20 rem unless it declares more (Q-UI-2310, Q-UI-2311, Q-UI-43620). A card
+// is the name with its description and the row's actions on the first line, then one line per field: its column's name in a column as wide as the list's longest name, its value beside it, so
 // a field stands at the same place in every card (Q-UI-1050; side by side, as many to a line as fit, "Format" stood beside "Project"
 // in one block and beside "Class" in the next). The head shows only its sort buttons, one row above the cards (Q-UI-391); the data
 // table gives every cell its column's name in `data-label` and marks an empty one (`data-empty`), which is left out.
@@ -1111,11 +1111,12 @@ td.class-cell .material-icons {
       }
     }
 
-    // The cards (Q-UI-2311): as many columns as fit at 20 rem each, the rest shared, so the last line's cards keep the others' width;
-    // one column where the list is narrower than a card. Below the row of sort buttons, apart from its rule.
+    // The cards (Q-UI-2311): as many columns as fit at the list's least width of a card (`leastCard`, 20 rem unless it declares more; every
+    // data table sets its own, so a list in a row does not take its outer list's), the rest shared, so the last line's cards keep the
+    // others' width; one column where the list is narrower than a card. Below the row of sort buttons, apart from its rule.
     > tbody {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--quader-card-least, 20rem)), 1fr));
       gap: var(--quader-space-3);
       padding-block: var(--quader-space-3) 0;
     }

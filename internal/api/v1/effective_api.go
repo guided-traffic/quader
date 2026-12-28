@@ -95,7 +95,7 @@ func effectiveOwnershipRep(o authz.EffectiveOwnership) gen.EffectiveOwnership {
 func ownersRep(owners []authz.Owner) []gen.PackageOwner {
 	out := make([]gen.PackageOwner, 0, len(owners))
 	for _, o := range owners {
-		out = append(out, packageOwnerOf(o, true))
+		out = append(out, packageOwnerOf(o, true, true))
 	}
 	return out
 }

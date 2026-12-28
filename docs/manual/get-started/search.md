@@ -55,7 +55,7 @@ version; the terminal sign at the row's end shows its download address and comma
 
 **Filters** narrows by **Path** (`*` within a folder, `**` across folders, at most 32 of them), **Property** (`key=value`, which also finds files on its own,
 [Properties](../use/properties.md#find-files-by-a-property)), project, repository, format and dates; each filter is a chip
-you remove with ×. The headers **Name** and **Last change** sort. A folder's filter that has not seen every entry offers **Search every
+you remove with ×. For **Repository** type two characters or more of its name and choose it; you can choose several. The headers **Name** and **Last change** sort. A folder's filter that has not seen every entry offers **Search every
 file in this folder**.
 
 ## For administrators

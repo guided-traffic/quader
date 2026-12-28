@@ -207,7 +207,9 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
 - **Where the columns do not fit, the rows stand as cards.** A data table measures its columns at their least widths (a wrapping
   column's `width`, a column that never breaks at its longest value) against its room and stacks its rows where they do not fit, and
   only there ([Q-UI-680](../spec/api-and-ui.md#q-ui-680--a-list-stacks-where-its-columns-at-their-least-widths-do-not-fit-measured-by-the-table-itself)).
-  Stacked rows are cards side by side, as many to a line as fit at 20 rem each, one column on a phone
+  Stacked rows are cards side by side, as many to a line as fit at 20 rem each, one column on a phone; a list whose
+  fields hold sentences declares 28 rem (`leastCard="28rem"`, **Jobs**,
+  [Q-UI-43620](../spec/api-and-ui.md#q-ui-43620--a-list-declares-the-least-width-of-its-cards))
   ([Q-UI-2310](../spec/api-and-ui.md#q-ui-2310--every-list-that-stacks-shows-its-rows-as-cards-side-by-side),
   [Q-UI-2311](../spec/api-and-ui.md#q-ui-2311--a-card-is-at-least-20-rem-wide-and-its-column-of-names-at-most-two-fifths-of-it)):
 

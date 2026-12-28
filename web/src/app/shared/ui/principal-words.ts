@@ -16,6 +16,8 @@ export function principalIcon(c: PrincipalChoice): string {
       return 'rocket_launch';
     case 'group':
       return 'groups';
+    case 'repository':
+      return 'inventory_2';
     default:
       return 'smart_toy';
   }
@@ -26,10 +28,11 @@ export function principalPrimary(c: PrincipalChoice): string {
   return ((c.kind === 'user' || c.kind === 'project') && c.displayName) || c.name;
 }
 
-/** The line under the name: the username of a person, a project's key, the kind of a group or a service account and its project. */
+/** The line under the name: the username of a person, a project's key, a repository's format, the kind of a group or a service account and its project. */
 export function principalSecondary(c: PrincipalChoice): string {
   if (c.kind === 'user') return `@${c.name}`;
   if (c.kind === 'project') return c.name;
+  if (c.kind === 'repository') return c.detail || $localize`:@@principal-field.kind-repository:Repository`;
   if (c.kind === 'group') return $localize`:@@principal-field.kind-group:Group`;
   if (c.kind === 'other') return c.detail || $localize`:@@principal-field.kind-other:CI identity`;
   if (c.kind === 'technical_token') return c.detail || $localize`:@@principal-field.kind-technical-token:Technical token`;

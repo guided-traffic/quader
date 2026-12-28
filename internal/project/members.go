@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The members of a project (R-AUTHZ-026, Q-AUTHZ-207, Q-AUTHZ-208). A member is a user or a
@@ -112,15 +113,56 @@ func validRole(role Role) error {
 		errs.WithFields(errs.NotOneOf("/role", RoleReader.String(), RoleDeveloper.String(), RoleMaintainer.String(), RoleOwner.String())))
 }
 
+// MemberQuery asks for a page of a project's members ([Service.Members]).
+type MemberQuery struct {
+	// Text keeps the members whose name or display name holds it, in any case; empty for every member.
+	Text string
+	// After is the place of the last member of the previous page, nil for the first page.
+	After *MemberPlace
+	// Limit is the number of members to read.
+	Limit int
+}
+
+// MemberPlace is where a member stands in the list ([Member.Place]): how its name matches the text, its kind, and the name the
+// list is ordered by.
+type MemberPlace struct {
+	Rank int32
+	Kind PrincipalKind
+	Key  string
+}
+
 // Members implements [Service].
-func (s *service) Members(ctx context.Context, key string) ([]Member, error) {
+func (s *service) Members(ctx context.Context, key string, query MemberQuery) ([]Member, error) {
+	text := textfold.Fold(query.Text)
+	page := q.ProjectMemberPageParams{
+		Text: text, TextPattern: textfold.Pattern(text), WordStart: textfold.WordStart(text), AfterRank: -1,
+		MaxRows: int32(query.Limit), //nolint:gosec // at most the largest page and one more (R-API-010)
+	}
+	if query.After != nil {
+		page.AfterRank, page.AfterKind, page.AfterKey = query.After.Rank, string(query.After.Kind), query.After.Key
+	}
 	var out []Member
 	err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
-		p, err := load(ctx, qs, key)
+		ids, err := qs.CiProjectID(ctx, key)
 		if err != nil {
 			return err
 		}
-		out = p.Members
+		if len(ids) == 0 {
+			return notFound(key)
+		}
+		page.ProjectID = ids[0]
+		rows, err := qs.ProjectMemberPage(ctx, page)
+		if err != nil {
+			return err
+		}
+		out = make([]Member, 0, len(rows))
+		for _, r := range rows {
+			if m, ok := memberOf(key, r.PrincipalKind, r.PrincipalName, r.PrincipalID, r.Role); ok {
+				m.DisplayName, m.AvatarSHA256 = r.DisplayName, r.AvatarSha256
+				m.Place = MemberPlace{Rank: r.Rank, Kind: m.Principal.Kind, Key: r.ListKey}
+				out = append(out, m)
+			}
+		}
 		return nil
 	})
 	return out, err

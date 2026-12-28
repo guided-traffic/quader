@@ -8520,3 +8520,21 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `rpmremote` | steps in the subtest of the epoch: both architectures described, a file that is no package, the task `describe`, the catalogue's fingerprint, the rows gone with their files | 1.0 s, the whole subtest | four files of a few hundred bytes | `integration`: at most 1 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: the job reads RPM headers only, and the task `describe` was there.
+
+## 440. What the search of the long lists adds (GAP-69, 2026-12-28)
+
+A project's members are searched and paged by the server, the drawer of the tab Files searches the repositories, an owner carries its own
+picture, and a list declares the least width of its cards (api-and-ui.md Q-API-44100, Q-UI-43610 to Q-UI-43630, authorization.md
+Q-AUTHZ-9100). Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_AUTHZ_026_TheMembersArePagedAndSearched`, `TestR_AUTHZ_019_AUserAmongTheOwnersIsDescribedToWhoIsToldThePeople`, `TestR_AUTHZ_019_WhoIsToldTheOwnersPeople` | 0.11 s together | two members, three owners, in memory | none measurable |
+| Unit, `internal/tfprovider` | `TestR_TFP_006_AMemberOnALaterPageIsFound` | under 0.01 s | two pages of one member | none measurable |
+| Integration `projects` | one subtest of `TestR_AUTHZ_026_Members`: the order of the matches, two pages, a text with a pattern's characters | 0.2 to 0.4 s | five users and a group | `integration`: under 0.5 s |
+| Integration `authz` | one subtest of `TestR_AUTHZ_019_OwnershipOperationsOverHTTP` | 0.01 s | one owner | none measurable |
+| Unit, web | two cases of `principal-field.spec.ts` (0.8 and 0.6 s), one each of `search-files.spec.ts` and `package-owners.spec.ts` | under 1 s each | answers of a few rows | `web`: about 2 s |
+| States in a browser, web | one case of `data-table.states.spec.ts` | under 0.5 s | three rows | under 0.5 s |
+| Renders, on the development machine only | the state `filters-repository` of `search-results-files` | about 1 s a reader | the seed's repositories | none |
+
+No client and no end-to-end case. With 25 formats nothing grows: the lists are the same for every format.

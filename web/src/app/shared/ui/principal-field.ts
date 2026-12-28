@@ -25,7 +25,9 @@ import { ActiveOption, heldEnter, optionDomId } from './active-option';
 import { QuaderAvatar } from './avatar';
 import { Help } from './help';
 import { Loading } from './loading';
+import { FormatCatalog, formatDisplayName } from '../../core/format-names';
 import { ProjectContext } from '../../core/project-context';
+import { FormatIconView } from '../format-icon';
 import { ProjectMark } from './project-mark';
 import { localAdministratorName } from '../access/local-administrator';
 import { SHORT_SEARCH_MAX, SearchText, SearchTextHint, holdsText } from './search-text';
@@ -36,8 +38,13 @@ import { principalIcon, principalPrimary, principalSecondary } from './principal
  * (R-UI-179): no policy names them, so their matches come from the limits' own suggestions. A project is no principal, but it is chosen
  * the same way where one is named (a Bastion's projects, R-UI-240): its matches come from the admin area's suggestions of projects. A CI
  * mapping of the project (`ci:<issuer>/<project>/<mapping>`) owns names (R-AUTHZ-018): its matches are the project's mappings (Q-UI-1731).
+ * A repository (`repository:<project>/<key>`) is chosen the same way in a filter: its matches are the suggestions of the repositories the
+ * caller may read (Q-UI-43610).
  */
-export type PrincipalKind = 'user' | 'group' | 'service_account' | 'technical_token' | 'ci_project' | 'project' | 'ci_mapping';
+export type PrincipalKind = 'user' | 'group' | 'service_account' | 'technical_token' | 'ci_project' | 'project' | 'ci_mapping' | 'repository';
+
+/** Where a field inside a project searches its people: the project's principal lookup, or the project's members (Q-UI-1731). */
+export type PrincipalSource = 'lookup' | 'members';
 
 /** The kinds the principal lookup of a project and the admin area's suggestions know. */
 type DirectoryKind = 'user' | 'group' | 'service_account';
@@ -59,8 +66,10 @@ export interface PrincipalChoice {
   readonly avatarUrl?: string | null;
   /** The project of a service account, null for an instance-wide one. */
   readonly project?: string | null;
-  /** The second line of a technical token (its account) or of a CI project (its issuer and ID). */
+  /** The second line of a technical token (its account), of a CI project (its issuer and ID) or of a repository (its format). */
   readonly detail?: string | null;
+  /** The format of a repository, whose icon leads its match. */
+  readonly format?: string | null;
   /** The name is only like the text searched for: Enter alone does not take it (Q-API-7500). */
   readonly similar?: boolean;
 }
@@ -71,6 +80,8 @@ export const PRINCIPAL_DEBOUNCE_MS = 250;
 export const PRINCIPAL_MIN_CHARS = 2;
 /** Matches the admin area's search asks for per kind (R-API-060 allows 10). */
 const SUGGEST_LIMIT = 10;
+/** Matches of repositories: as many as the list shows without a scrollbar of its own, inside a drawer that scrolls (R-UI-215). */
+const REPOSITORY_LIMIT = 7;
 
 /** The reference of a project's CI mapping, `ci:<issuer>/<project>/<mapping>`, as an owner names it (R-AUTHZ-018). */
 export function ciMappingRef(issuer: string, project: string, mapping: string): string {
@@ -99,7 +110,7 @@ export function choiceFromRef(ref: string, ciMappings = false): PrincipalChoice 
   const prefix = at < 0 ? '' : ref.slice(0, at);
   const name = at < 0 ? ref : ref.slice(at + 1);
   if (prefix === 'group') return { ref, kind: 'group', name };
-  if (prefix === 'project') return { ref, kind: 'project', name };
+  if (prefix === 'project' || prefix === 'repository') return { ref, kind: prefix, name };
   if (prefix === TECHNICAL_TOKEN_PREFIX) return { ref, kind: 'technical_token', name };
   if (prefix === CI_PROJECT_PREFIX) return { ref, kind: 'ci_project', name };
   if (prefix === 'sa') {
@@ -138,28 +149,13 @@ function likeness(c: PrincipalChoice, text: string): PrincipalChoice {
 
 let nextId = 1;
 
-/** Matches a field shows of a list it searches itself, as many as the project's lookup answers (R-API-077). */
-const LOCAL_LIMIT = 20;
-
-/**
- * The principals of a list the field searches itself (`local`): of the kinds asked, those whose name, display name or a word of it
- * starts with the text, compared lower-cased, as the project's lookup matches (R-API-077); at most `LOCAL_LIMIT`.
- */
-export function searchLocal(
-  list: readonly PrincipalChoice[],
-  text: string,
-  kinds: readonly PrincipalKind[],
-): { items: PrincipalChoice[]; more: boolean } {
-  const needle = text.trim().toLowerCase();
-  const starts = (value: string | null | undefined): boolean =>
-    !!value && [value.toLowerCase(), ...value.toLowerCase().split(/[\s._/@-]+/)].some((w) => w.startsWith(needle));
-  const found = list.filter((c) => kinds.includes(c.kind as PrincipalKind) && (starts(c.name) || starts(c.displayName)));
-  return { items: found.slice(0, LOCAL_LIMIT), more: found.length > LOCAL_LIMIT };
-}
+/** Matches a field shows of a project's members and of its CI mappings, as many as the project's lookup answers (R-API-077). */
+const PROJECT_LIMIT = 20;
 
 /**
  * Places the open list (fixed, in the top layer) under its field, as wide as the field and at most half the window or 24 rem high;
- * above the field where the room below is smaller than the list and the room above larger, as a menu flips.
+ * above the field where the room below is smaller than the list and the room above larger, as a menu flips. A list that fits has no cap,
+ * so it is no box that scrolls inside a drawer that does (R-UI-215).
  */
 function placeList(popup: HTMLElement, anchor: HTMLElement): void {
   const field = anchor.getBoundingClientRect();
@@ -168,15 +164,17 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
   const cap = Math.min(window.innerHeight / 2, 384);
   const below = window.innerHeight - field.bottom - gap - edge;
   const above = field.top - gap - edge;
-  const need = Math.min(popup.scrollHeight, cap);
+  const height = popup.scrollHeight + popup.offsetHeight - popup.clientHeight;
+  const need = Math.min(height, cap);
   popup.style.insetInlineStart = `${field.left}px`;
   popup.style.inlineSize = `${field.width}px`;
   if (need > below && above > below) {
     const room = Math.min(cap, above);
-    popup.style.maxBlockSize = `${room}px`;
+    popup.style.maxBlockSize = height > room ? `${room}px` : 'none';
     popup.style.insetBlockStart = `${field.top - gap - Math.min(need, room)}px`;
   } else {
-    popup.style.maxBlockSize = `${Math.max(0, Math.min(cap, below))}px`;
+    const room = Math.max(0, Math.min(cap, below));
+    popup.style.maxBlockSize = height > room ? `${room}px` : 'none';
     popup.style.insetBlockStart = `${field.bottom + gap}px`;
   }
 }
@@ -190,7 +188,8 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
  * (Q-AUTHZ-182), which its Owner and a holder of `identities:read` call; everywhere else the suggestions of the admin area's
  * kinds (`GET /api/v1/search/suggestions`, `identities:read`). A technical token and a CI project, the kinds of the download
  * limits' rules, come from `GET /api/v1/limits/subjects` (inside a project with `project`). A CI mapping of the project comes from the
- * project's mappings; a caller who may not call the lookup searches a list it read itself (`local`, the project's members, Q-UI-1731).
+ * project's mappings; a caller who may not call the lookup searches the project's members (`source`, Q-UI-1731). A repository comes from
+ * the suggestions of the repositories the caller may read.
  * The field never widens what its caller may search: a refused search shows its failure.
  *
  * A combobox with a listbox (the ARIA pattern): the focus stays in the input, `aria-activedescendant` names the active match,
@@ -202,7 +201,7 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
 @Component({
   selector: 'quader-principal-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Help, Loading, ProjectMark, QuaderAvatar, SearchText, SearchTextHint],
+  imports: [FormatIconView, Help, Loading, ProjectMark, QuaderAvatar, SearchText, SearchTextHint],
   template: `
     <div class="field">
       @if (help()) {
@@ -294,9 +293,11 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
                     <!-- A project's mark, as in every list of projects (Q-UI-424). -->
                     <quader-project-mark [key]="m.name" [name]="m.displayName" [imageUrl]="context.pictureOf(m.name)" size="medium" />
                   } @else {
-                    <span class="mark picture" aria-hidden="true">
+                    <span class="mark picture" [class.format]="m.kind === 'repository'" aria-hidden="true">
                       @if (m.kind === 'user') {
                         <quader-avatar class="option-avatar" [seed]="m.id || m.ref" [imageUrl]="m.avatarUrl" />
+                      } @else if (m.kind === 'repository') {
+                        <quader-format-icon [format]="m.format ?? ''" />
                       } @else {
                         <span class="material-icons">{{ iconOf(m) }}</span>
                       }
@@ -304,7 +305,7 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
                   }
                   <span class="who">
                     <span class="primary" translate="no" [attr.title]="primaryOf(m)">{{ primaryOf(m) }}</span>
-                    <span class="secondary" [attr.translate]="m.kind === 'user' || m.kind === 'project' ? 'no' : null" [attr.title]="secondaryOf(m)">{{ secondaryOf(m) }}</span>
+                    <span class="secondary" [attr.translate]="m.kind === 'user' || m.kind === 'project' || m.kind === 'repository' ? 'no' : null" [attr.title]="secondaryOf(m)">{{ secondaryOf(m) }}</span>
                   </span>
                 </div>
               }
@@ -507,6 +508,13 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
     .option .mark .material-icons {
       font-size: 1.25rem;
     }
+    /* A repository's match is led by its format's icon, as its row in a list is, without the round fill. */
+    .option .mark.format {
+      border-radius: 0;
+      background: transparent;
+      color: var(--quader-text-muted);
+      font-size: 2rem;
+    }
     .option-avatar {
       inline-size: 2rem;
       block-size: 2rem;
@@ -546,6 +554,7 @@ export class PrincipalField {
   private readonly limitsApi = inject(LimitsApi);
   private readonly ciApi = inject(CiApi);
   private readonly searchApi = inject(SearchApi);
+  private readonly catalog = inject(FormatCatalog);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly label = input.required<string>();
@@ -580,11 +589,10 @@ export class PrincipalField {
   /** The field's width: a name (the default) or the column. */
   readonly width = input<'name' | 'full'>('name');
   /**
-   * The principals the field searches itself, in place of the project's lookup or the admin area's suggestions, for the kinds user,
-   * group and service account: the project's members, for a caller who may read them but not call the lookup (a Maintainer, Q-UI-1731).
-   * Null asks the server. The field never widens what its caller may read: the list is one the caller read.
+   * Where a field inside a project searches its people: the project's lookup, or the project's members for a caller who may read them
+   * but not call the lookup (a Maintainer, Q-UI-1731).
    */
-  readonly local = input<readonly PrincipalChoice[] | null>(null);
+  readonly source = input<PrincipalSource>('lookup');
   /** What the screen already knows of the chosen references (a member's avatar and display name), so that their chips show it. */
   readonly described = input<readonly PrincipalChoice[]>([]);
   /** The chosen references. */
@@ -638,7 +646,7 @@ export class PrincipalField {
       const text = this.text().trim();
       return {
         text:
-          this.local() !== null
+          this.source() === 'members'
             ? $localize`:@@principal-field.none-member:No member of the project matches “${text}:text:”.`
             : this.kinds().includes('user')
               ? $localize`:@@principal-field.none-user:Nobody matches “${text}:text:”. A person can be found after their first sign-in.`
@@ -852,16 +860,16 @@ export class PrincipalField {
     const limitKinds = all.flatMap((k) => (k === 'technical_token' ? ['technicalToken' as const] : k === 'ci_project' ? ['ci' as const] : []));
     const kinds = all.filter((k): k is DirectoryKind => k === 'user' || k === 'group' || k === 'service_account');
     const none = Promise.resolve({ items: [], more: false });
-    const local = this.local();
-    const [directory, subjects, projects, mappings] = await Promise.all([
-      kinds.length === 0 ? none : local ? Promise.resolve(searchLocal(local, text, kinds)) : this.searchDirectory(text, kinds, signal),
+    const [directory, subjects, projects, mappings, repositories] = await Promise.all([
+      kinds.length > 0 ? this.searchDirectory(text, kinds, signal) : none,
       limitKinds.length > 0 ? this.searchSubjects(text, limitKinds, signal) : none,
       all.includes('project') ? this.searchProjects(text, signal) : none,
       all.includes('ci_mapping') ? this.searchMappings(text) : none,
+      all.includes('repository') ? this.searchRepositories(text, signal) : none,
     ]);
     return {
-      items: [...directory.items, ...subjects.items, ...projects.items, ...mappings.items],
-      more: directory.more || subjects.more || projects.more || mappings.more,
+      items: [...directory.items, ...subjects.items, ...projects.items, ...mappings.items, ...repositories.items],
+      more: directory.more || subjects.more || projects.more || mappings.more || repositories.more,
     };
   }
 
@@ -885,7 +893,7 @@ export class PrincipalField {
     );
     const needle = text.toLowerCase();
     const items = (await this.mappingList).filter((m) => m.name.toLowerCase().includes(needle) || (m.detail ?? '').toLowerCase().includes(needle));
-    return { items: items.slice(0, LOCAL_LIMIT), more: items.length > LOCAL_LIMIT };
+    return { items: items.slice(0, PROJECT_LIMIT), more: items.length > PROJECT_LIMIT };
   }
 
   /** The projects whose key or display name matches, from the admin area's suggestions (R-API-060): what the caller may see. */
@@ -893,6 +901,21 @@ export class PrincipalField {
     const answer = await this.searchApi.suggest({ q: text, kinds: ['project'], limit: SUGGEST_LIMIT, signal });
     const items = (answer.projects?.items ?? []).map((p): PrincipalChoice => ({ ref: refOf('project', p.key), kind: 'project', name: p.key, displayName: p.displayName }));
     return { items: items.map((c) => likeness(c, text)), more: !!answer.projects?.more };
+  }
+
+  /** The repositories whose name matches, from the search's suggestions (R-API-060): what the caller may read, each with its format. */
+  private async searchRepositories(text: string, signal: AbortSignal): Promise<{ items: PrincipalChoice[]; more: boolean }> {
+    const [answer, formats] = await Promise.all([
+      this.searchApi.suggest({ q: text, kinds: ['repository'], limit: REPOSITORY_LIMIT, signal }),
+      // The formats' names, which the page has read already; without them a format shows its key.
+      this.catalog.formats().catch(() => []),
+    ]);
+    const names = new Map(formats.map((f) => [f.name, f.displayName]));
+    const items = (answer.repositories?.items ?? []).map((r): PrincipalChoice => {
+      const name = `${r.project}/${r.key}`;
+      return { ref: refOf('repository', name), kind: 'repository', name, format: r.format, detail: formatDisplayName(r.format, names.get(r.format)) };
+    });
+    return { items: items.map((c) => likeness(c, text)), more: !!answer.repositories?.more };
   }
 
   private async searchSubjects(
@@ -920,6 +943,13 @@ export class PrincipalField {
     signal: AbortSignal,
   ): Promise<{ items: PrincipalChoice[]; more: boolean }> {
     const key = this.project();
+    if (key && this.source() === 'members') {
+      const page = await this.projectsApi.members(key, text)(null, PROJECT_LIMIT);
+      const items = page.items
+        .filter((m) => kinds.includes(m.kind))
+        .map((m): PrincipalChoice => ({ ref: m.principal, kind: m.kind, name: m.name, displayName: m.displayName ?? null, id: m.id ?? null, avatarUrl: m.avatarUrl ?? null }));
+      return { items, more: page.nextCursor !== null };
+    }
     if (key) {
       const found = await this.projectsApi.lookupPrincipals(key, text, kinds);
       return {

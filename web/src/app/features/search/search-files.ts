@@ -1,7 +1,6 @@
-import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ApiError } from '../../api/problem';
-import { RepositoriesApi, refOf } from '../../api/repositories-api';
 import { FileHit, SearchApi } from '../../api/search-api';
 import type { FormatDescriptor } from '../../api/repositories-api';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
@@ -10,12 +9,12 @@ import { ProjectContext } from '../../core/project-context';
 import { filesCommands } from '../../core/project-links';
 import { isSystemRepository } from '../../core/upstream-project';
 import { MalwareMark, malwareColumn, malwareShown } from '../../shared/malware/malware-mark';
-import { PagedResource, readAgainWhileFailed, valueOf } from '../../shared/paged-resource';
+import { PagedResource } from '../../shared/paged-resource';
 import { DataTable, SortableColumn, TableSort } from '../../shared/ui/data-table';
 import { FilterCategory, FilterPanel } from '../../shared/ui/filter-panel';
 import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { NoValue } from '../../shared/ui/no-value';
-import { Loading } from '../../shared/ui/loading';
+import { PrincipalField, PrincipalKind, choiceFromRef, refOf } from '../../shared/ui/principal-field';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { formatTime } from '../../shared/time-format';
@@ -68,9 +67,9 @@ interface Chip extends ListChip {
     FilterCategory,
     FilterPanel,
     ListHead,
-    Loading,
     MalwareMark,
     NoValue,
+    PrincipalField,
     RouterLink,
     TimeAgo,
     Tooltip,
@@ -133,23 +132,21 @@ interface Chip extends ListChip {
           }
         </select>
       </label>
-      <quader-filter-category i18n-label="@@search.files.filter.repository" label="Repository">
-        @if (repositoriesLoading()) {
-          <quader-loading i18n="@@search.files.filter.repository-loading">Loading the repositories.</quader-loading>
-        }
-        <div class="check-list">
-          @for (r of repositoryOptions(); track r) {
-            <label class="check-row">
-              <input type="checkbox" [checked]="staged().repository.includes(r)" (change)="stageMany('repository', r, $any($event.target).checked)" />
-              <span translate="no">{{ r }}</span>
-            </label>
-          }
-        </div>
-      </quader-filter-category>
+      <!-- The repositories are searched as they are typed, never listed whole: an installation has hundreds (Q-UI-43610). -->
+      <quader-principal-field
+        i18n-label="@@search.files.filter.repository"
+        label="Repository"
+        name="repository"
+        width="full"
+        [kinds]="repositoryKind"
+        [multiple]="true"
+        [value]="repositoryRefs()"
+        (valueChange)="stageRepositories($event)"
+      />
       <quader-filter-category i18n-label="@@search.files.filter.format" label="Format">
         @for (f of formatOptions(); track f.name) {
           <label class="check-row">
-            <input type="checkbox" [checked]="staged().format.includes(f.name)" (change)="stageMany('format', f.name, $any($event.target).checked)" />
+            <input type="checkbox" [checked]="staged().format.includes(f.name)" (change)="stageFormat(f.name, $any($event.target).checked)" />
             <span translate="no">{{ f.displayName || f.name }}</span>
           </label>
         }
@@ -286,7 +283,6 @@ interface Chip extends ListChip {
 export class SearchFiles {
   private readonly router = inject(Router);
   private readonly api = inject(SearchApi);
-  private readonly repositories = inject(RepositoriesApi);
   private readonly context = inject(ProjectContext);
   private readonly malwareMarks = inject(MalwareSignaturesStore);
 
@@ -304,15 +300,9 @@ export class SearchFiles {
   protected readonly list = new PagedResource<FileHit>((h) => h.project + '/' + h.repository + '/' + h.path, PAGE);
   protected readonly panelOpen = signal(false);
   protected readonly staged = signal<FileFilters>(NO_FILE_FILTERS);
-  /** The drawer was opened, or a repository filter is set: the repositories are read once, for its choices and nothing else. */
-  private readonly wantRepositories = signal(false);
-  private readonly repositoryList = resource({
-    params: () => (this.wantRepositories() ? true : undefined),
-    loader: () => this.repositories.listAll(),
-  });
-
-  /** The drawer's repositories are on their way (R-UI-217). */
-  protected readonly repositoriesLoading = computed(() => this.repositoryList.isLoading());
+  protected readonly repositoryKind: readonly PrincipalKind[] = ['repository'];
+  /** The staged repositories as the field's references; the address and the search name them `<project>/<key>`. */
+  protected readonly repositoryRefs = computed(() => this.staged().repository.map((r) => refOf('repository', r)));
   protected readonly fileSort = computed(() => fileSortOf(this.sort()));
   /** The search's parameters, or null while nothing selects the files. */
   protected readonly query = computed(() => fileQuery(this.term(), this.filters(), this.fileSort()));
@@ -367,11 +357,6 @@ export class SearchFiles {
     const chosen = this.filters().project;
     return chosen && !known.some((p) => p.key === chosen) ? [...known, { key: chosen, name: chosen }] : known;
   });
-  /** Every repository the caller reads, and one the address names that is not among them, so that the drawer can take it off. */
-  protected readonly repositoryOptions = computed(() => {
-    const names = (valueOf(this.repositoryList) ?? []).map((r) => refOf(r)).sort((a, b) => a.localeCompare(b));
-    return [...names, ...this.filters().repository.filter((r) => !names.includes(r))];
-  });
   /** The formats a person keeps files of, and one the address names. */
   protected readonly formatOptions = computed(() => {
     const shown = creatableFormats(this.formats());
@@ -398,8 +383,6 @@ export class SearchFiles {
   });
 
   constructor() {
-    // The drawer's repositories heal by themselves after a failed read (R-UI-216).
-    readAgainWhileFailed(this.repositoryList);
     effect(() => {
       const q = this.query();
       untracked(() => {
@@ -408,13 +391,7 @@ export class SearchFiles {
     });
     effect(() => {
       const f = this.filters();
-      untracked(() => {
-        this.staged.set(f);
-        if (f.repository.length > 0) this.wantRepositories.set(true);
-      });
-    });
-    effect(() => {
-      if (this.panelOpen()) untracked(() => this.wantRepositories.set(true));
+      untracked(() => this.staged.set(f));
     });
     // A scan's verdict, an upload and a delete change the hits: they are read again in place while the tab is seen (R-UI-213).
     live({ reload: () => this.list.refresh(), every: () => (this.query() && !this.required() ? LIVE_SLOW_MS : null) });
@@ -477,8 +454,12 @@ export class SearchFiles {
     this.staged.update((s) => ({ ...s, [key]: value }));
   }
 
-  protected stageMany(key: 'repository' | 'format', value: string, on: boolean): void {
-    this.staged.update((s) => ({ ...s, [key]: on ? [...new Set([...s[key], value])] : s[key].filter((x) => x !== value) }));
+  protected stageFormat(value: string, on: boolean): void {
+    this.staged.update((s) => ({ ...s, format: on ? [...new Set([...s.format, value])] : s.format.filter((x) => x !== value) }));
+  }
+
+  protected stageRepositories(refs: readonly string[]): void {
+    this.staged.update((s) => ({ ...s, repository: refs.map((r) => choiceFromRef(r).name) }));
   }
 
   protected restage(): void {

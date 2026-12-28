@@ -22,6 +22,7 @@ func TestR_REPO_023_AReservationWithoutItsOwnersSaysNothingOfThem(t *testing.T) 
 		b, err := json.Marshal(toClaimsRep(repository.ClaimSet{Version: 3, Claims: []repository.Claim{
 			{Pattern: "@acme/*", Source: "manual", Scope: "members", CreatedAt: at, Reservation: &repository.Reservation{Owners: []repository.ClaimOwner{
 				{Owner: "group:team-web", Display: "Web team", AddedAt: at, AddedBy: "user:priya"},
+				{Owner: "user:olga", Display: "olga", AddedAt: at, UserID: "u-olga", DisplayName: "Olga Lind", AvatarSHA256: "abc"},
 			}}},
 			{Pattern: "@old/*", Source: "manual", Scope: "members", CreatedAt: at, Reservation: &repository.Reservation{}},
 			{Pattern: "left-pad", Source: "auto", Scope: "members", CreatedAt: at},
@@ -37,7 +38,7 @@ func TestR_REPO_023_AReservationWithoutItsOwnersSaysNothingOfThem(t *testing.T) 
 	}
 	t.Run("R-REPO-023 the reduced form names nobody and keeps a reservation apart from none", func(t *testing.T) {
 		body, claims := reservations(t, false)
-		for _, name := range []string{"team-web", "Web team", "priya", "addedBy", "addedAt"} {
+		for _, name := range []string{"team-web", "Web team", "priya", "addedBy", "addedAt", "u-olga", "Olga Lind", "avatarUrl"} {
 			if strings.Contains(body, name) {
 				t.Errorf("the reduced form holds %q: %s", name, body)
 			}
@@ -52,7 +53,7 @@ func TestR_REPO_023_AReservationWithoutItsOwnersSaysNothingOfThem(t *testing.T) 
 	})
 	t.Run("R-REPO-023 the full form holds the owners, none as []", func(t *testing.T) {
 		_, claims := reservations(t, true)
-		for _, want := range []string{`"owner":"group:team-web"`, `"display":"Web team"`, `"addedBy":"user:priya"`} {
+		for _, want := range []string{`"owner":"group:team-web"`, `"display":"Web team"`, `"addedBy":"user:priya"`, `"avatarUrl":null`, `"id":"u-olga"`, `"displayName":"Olga Lind"`, `"avatarUrl":"/api/v1/avatars/abc"`} {
 			if !strings.Contains(string(claims[0].Reservation), want) {
 				t.Errorf("the full form lacks %s: %s", want, claims[0].Reservation)
 			}

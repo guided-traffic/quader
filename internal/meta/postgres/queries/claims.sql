@@ -266,7 +266,7 @@ SELECT pattern FROM namespace_claims
 -- name: ClaimReservationOwners :many
 -- The owners of the reservations of the repositories, of one pattern when pattern is not empty, each with its owner reference as
 -- authz writes it (refOfRow: "sa:" for a service account, "ci:" for a CI mapping, the kind otherwise; a CI repository is
--- "ci:<issuer>:repo:<id>", R-CI-015) and the reference of who added it.
+-- "ci:<issuer>:repo:<id>", R-CI-015) and the reference of who added it; of a user its ID, its display name and its avatar's digest.
 SELECT o.id::text AS id, o.repo_id, o.pattern, o.owner_kind,
        COALESCE(o.principal_id::text, '')::text AS principal_id,
        COALESCE(o.ci_issuer_id::text, '')::text AS ci_issuer_id, COALESCE(o.ci_repository_id, '')::text AS ci_repository_id,
@@ -278,9 +278,13 @@ SELECT o.id::text AS id, o.repo_id, o.pattern, o.owner_kind,
        (CASE WHEN ab.kind IS NULL THEN ''
              WHEN ab.kind = 'service_account' THEN 'sa:' || ab.name
              WHEN ab.kind = 'ci_mapping' THEN 'ci:' || ab.name
-             ELSE ab.kind || ':' || ab.name END)::text AS added_by_ref
+             ELSE ab.kind || ':' || ab.name END)::text AS added_by_ref,
+       (CASE WHEN u.principal_id IS NULL THEN '' ELSE p.id::text END)::text AS user_id,
+       COALESCE(u.display_name, '')::text AS display_name, COALESCE(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256
   FROM namespace_claim_owners o
   LEFT JOIN principal p ON p.id = o.principal_id
+  LEFT JOIN app_user u ON u.principal_id = p.id
+  LEFT JOIN avatars a ON a.user_id = p.id AND a.part = 'icon'
   LEFT JOIN ci_issuers ci ON ci.id = o.ci_issuer_id
   LEFT JOIN principal ab ON ab.id = o.added_by
  WHERE o.repo_id = ANY(sqlc.arg(repo_ids)::bigint[])

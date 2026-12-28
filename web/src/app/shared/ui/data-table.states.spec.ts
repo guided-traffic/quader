@@ -188,3 +188,65 @@ describe('a list of identifiers in a table (R-UI-171, R-UI-174)', () => {
     for (const i of items) expect(i.getClientRects().length, `${i.textContent} in two lines`).toBe(1);
   });
 });
+
+/** A list of three rows whose cards are wider than the usual, with a list of the usual cards in its last row, both without room for columns. */
+@Component({
+  selector: 'quader-cards-of-sentences',
+  imports: [DataTable],
+  template: `
+    <div [style.inline-size.px]="room()">
+      <quader-data-table class="outer" caption="Jobs" [columns]="columns" leastCard="28rem">
+        @for (r of rows; track r) {
+          <tr>
+            <th scope="row">{{ r }}</th>
+            <td>Repository catalog/ollama-replication: 1,204 added</td>
+          </tr>
+        }
+        <tr class="expansion">
+          <td colspan="2">
+            <quader-data-table class="inner" caption="Attempts" [columns]="columns">
+              @for (r of rows; track r) {
+                <tr>
+                  <th scope="row">{{ r }}</th>
+                  <td>kept</td>
+                </tr>
+              }
+            </quader-data-table>
+          </td>
+        </tr>
+      </quader-data-table>
+    </div>
+  `,
+})
+class CardsOfSentences {
+  readonly columns: readonly TableColumn[] = [
+    { id: 'name', label: 'Kind', width: '32rem' },
+    { id: 'result', label: 'Result', width: '32rem' },
+  ];
+  readonly rows = ['alpha', 'beta', 'gamma'];
+  readonly room = signal(760);
+}
+
+/** Measured in the states' browser, where the stylesheet's grid has a layout: well under a second, no stack. */
+describe('the least width of a card (R-UI-174)', () => {
+  it('R-UI-174 a list that declares wider cards lays fewer beside each other, never wider than itself, and a list in one of its rows keeps the usual ones', async () => {
+    const fixture = await openInPage(CardsOfSentences);
+    await quiet();
+    const host = fixture.nativeElement as HTMLElement;
+    const cards = (): number[] => {
+      expect(host.querySelector('.outer')!.classList.contains('stacked'), 'the list stands as cards').toBe(true);
+      return getComputedStyle(host.querySelector('.outer tbody')!).gridTemplateColumns.split(' ').map(parseFloat);
+    };
+    const least = (list: string): string => getComputedStyle(host.querySelector(`.${list}`)!).getPropertyValue('--quader-card-least');
+    expect([least('outer'), least('inner')]).toEqual(['28rem', '20rem']);
+    expect(cards()).toHaveLength(1);
+    fixture.componentInstance.room.set(1000);
+    await stable(fixture);
+    await quiet();
+    expect(cards()).toHaveLength(2);
+    fixture.componentInstance.room.set(358);
+    await stable(fixture);
+    await quiet();
+    expect(cards()).toEqual([358]);
+  });
+});

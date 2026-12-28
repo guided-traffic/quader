@@ -2377,7 +2377,8 @@ an encoded `/` in that segment.
   owners only where it is (R-API-048, #113 A4).
 - Every reader sees `owner`, `display`, `reason` and `addedAt`. `addedBy` the read answers to an internal caller (R-AUTHZ-030) at the main
   installation's own door and as `null` to everyone else
-  ([Q-AUTHZ-1142](#q-authz-1142--who-added-an-owner-is-named-to-an-internal-caller)).
+  ([Q-AUTHZ-1142](#q-authz-1142--who-added-an-owner-is-named-to-an-internal-caller)). A user's `id`, `displayName` and `avatarUrl` it answers
+  to whom the project names its people ([Q-AUTHZ-9100](#q-authz-9100--an-owners-id-display-name-and-avatar-are-told-to-whom-a-project-names-its-people)).
 - **An owner without the right to publish changes nothing.** An owner entry outlives the rights it came with (a member removed from the
   project, a policy entry removed, the repository moved), so the owner path also asks of the principal what a publish of the name asks,
   `deploy` on the coordinate, decided on the index of the change; a token's scope is asked as "An owner's narrowed token" below says.
@@ -3084,7 +3085,7 @@ API:
 | `GET /api/v1/projects/{projectKey}` | Read; `If-None-Match` is ignored, the body is never answered with 304 ([Q-AUTHZ-202](#q-authz-202--a-read-of-a-project-is-never-answered-with-304)) | 200 with `ETag: "<version>"`; 404 | `projects:read` or a member |
 | `PUT /api/v1/projects/{projectKey}` | Replace display name and description; `If-Match` required | 200 with the new `ETag`; 404; 412 `precondition_failed`; 422; 428 `precondition_required` | `projects:write` or an Owner |
 | `DELETE /api/v1/projects/{projectKey}` | Delete (`If-Match` optional) | 204; 404; 409 `project_not_empty` (repositories, service accounts or CI mappings); 412 | `projects:write` |
-| `GET /api/v1/projects/{projectKey}/members` | The members with their roles | 200; 404 | `projects:read` or a member |
+| `GET /api/v1/projects/{projectKey}/members?q=&limit=&cursor=` | The members with their roles, page by page; `q` finds a part of a name ([api-and-ui.md](api-and-ui.md#q-api-44100--a-projects-members-are-a-paged-list-with-a-search-the-best-match-first) Q-API-44100) | 200; 400 for a cursor of another question; 404; 422 | `projects:read` or a member |
 | `PUT /api/v1/projects/{projectKey}/members/{principalRef}` | Add a member or change its role: `{"role": "developer"}` | 201 added, 200 changed or unchanged; 404 unknown project or principal; 409 `managed_by_product` for the project `upstream`; 422 `principal_not_allowed` or an unknown role | `projects:write` or an Owner |
 | `DELETE /api/v1/projects/{projectKey}/members/{principalRef}` | Remove a member, the last Owner too | 204; 404 | `projects:write` or an Owner |
 | `GET /api/v1/projects/{projectKey}/principals?q=&kind=&limit=` | Active users, groups and service accounts whose name or a word of it starts with `q` (2 characters at least, 20 at most): kind, name, reference, and a user's display name, ID and avatar path; the project's own service accounts, the instance-wide ones for `identities:read`; no e-mail address, status, origin or sign-in time ([api-and-ui.md](api-and-ui.md) R-API-077) | 200; 404; 422 | `identities:read` or an Owner |
@@ -9554,6 +9555,26 @@ repositories it covers. A project's Owner writes policies, and nothing counted t
 write is counted in its own transaction, after it, so a name that exists is still `already_exists`; the refusal rolls it back. An update
 that adds no pattern is never refused, so a policy can always be narrowed and its entries changed. No lock: writes at the same moment may
 pass a bound by their number, which does no harm. The numbers were chosen, not measured. **Applied in the spec:** R-AUTHZ-005, R-AUTHZ-021.
+
+### Q-AUTHZ-9100 · An owner's ID, display name and avatar are told to whom a project names its people
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-69) — selected from the options below; it stands until the
+owner objects. **Built:** `packageOwnerOf` and `toldPeople` of [ownership_api.go](../../internal/api/v1/ownership_api.go), the claims'
+owners in [claims_api.go](../../internal/api/v1/claims_api.go). Tests: `TestR_AUTHZ_019_AUserAmongTheOwnersIsDescribedToWhoIsToldThePeople`,
+`TestR_AUTHZ_019_WhoIsToldTheOwnersPeople` (unit), a subtest of the integration area `authz`.
+
+Context: `GET …/owners` named an owner by its reference alone. The page took the picture and the display name from the project's members,
+so an owner who is no member had the generated avatar of its reference.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `id`, `displayName` and `avatarUrl` by the rule of [Q-AUTHZ-470](#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members) (chosen) | The people of the company and the project's members see the person; one rule for a project's people | An outsider still sees the generated avatar |
+| (b) To every reader | One answer for all | A public repository would tell a visitor the person's name and picture |
+| (c) By a second read of the principals | The owners' answer stays small | A read a Maintainer may not call, and one more request per page |
+
+**Choice:** (a). To everyone else the three are `null` and the members stay required. A group, a service account and a CI identity have
+none. A reservation's owners carry them for whoever reads the name rules, who holds `manage`. They are the user's as of now, and the
+answers are not stored, so a changed picture does not move the `ETag` of the name rules. **Applied in the spec:** R-AUTHZ-019.
 
 ## What this does not cover
 

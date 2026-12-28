@@ -248,6 +248,27 @@ func TestR_AUTHZ_019_OwnershipOperationsOverHTTP(t *testing.T) {
 			t.Fatalf("%s", got.body)
 		}
 	})
+	t.Run("R-AUTHZ-019 a user among the owners carries its ID, its display name and its picture", func(t *testing.T) {
+		drawn := ownersOf + "@acme%2Fdrawn/owners"
+		id := api.w.dave.ID
+		e := api.w.e.at(t)
+		e.exec("UPDATE app_user SET display_name = 'Dave Doe' WHERE principal_id = $1::uuid", id)
+		want(t, api.do(t, api.a, "lead", "POST", drawn, `{"owner":"user:dave"}`), 201, "")
+		got := api.do(t, api.b, "lead", "GET", drawn, "")
+		want(t, got, 200, "")
+		var po struct {
+			Owners []struct {
+				Owner                      string
+				ID, DisplayName, AvatarURL *string
+			}
+		}
+		if err := json.Unmarshal(got.body, &po); err != nil || len(po.Owners) != 1 {
+			t.Fatalf("%s", got.body)
+		}
+		if o := po.Owners[0]; o.ID == nil || *o.ID != id || o.DisplayName == nil || *o.DisplayName != "Dave Doe" || o.AvatarURL != nil {
+			t.Errorf("%s", got.body)
+		}
+	})
 	t.Run("R-AUTHZ-016 reading the owners needs read: 404 for a caller without it", func(t *testing.T) {
 		want(t, api.do(t, api.a, "carol", "GET", notYet, ""), 404, errs.CodeNotFound)
 		want(t, api.do(t, api.a, "root", "GET", "/api/v1/projects/it/repositories/npmjs/packages/left-pad/owners", ""), 404, errs.CodeNotFound)

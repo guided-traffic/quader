@@ -90,7 +90,8 @@ func (e *authz.Engine) RoleOn(idx *authz.Index, sub authz.Subject, project strin
 func (e *authz.Engine) OwnsOn(idx *authz.Index, sub authz.Subject, project string) bool
 
 // The members (PUT, DELETE /projects/{projectKey}/members/{principalRef}, GET …/members).
-Members(ctx context.Context, key string) ([]project.Member, error)
+// The list is a page: MemberQuery{Text, After *MemberPlace, Limit}, After the Place of the page before's last member (Q-API-44100).
+Members(ctx context.Context, key string, query project.MemberQuery) ([]project.Member, error)
 AddMember(ctx context.Context, actor authz.Subject, key, ref string, role project.Role) (project.Member, bool, int64, error)
 SetRole(ctx context.Context, actor authz.Subject, key, ref string, role project.Role) (project.Member, int64, error)
 RemoveMember(ctx context.Context, actor authz.Subject, key, ref string) (int64, error)

@@ -668,12 +668,38 @@ func (s *Server) DeleteProject(w http.ResponseWriter, r *http.Request, key strin
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// memberPage is the page of a project's members the request asks for (Q-API-44100). The cursor holds the last member's place: how its
+// name matched, its kind and the name the list is ordered by.
+func memberPage(lq ListQuery) (project.MemberQuery, error) {
+	query := project.MemberQuery{Text: lq.First("q"), Limit: lq.FetchLimit()}
+	if lq.After == nil {
+		return query, nil
+	}
+	if len(lq.After) != 3 {
+		return query, invalidCursor()
+	}
+	rank, err := strconv.ParseInt(lq.After[0], 10, 32)
+	if err != nil {
+		return query, invalidCursor()
+	}
+	query.After = &project.MemberPlace{Rank: int32(rank), Kind: project.PrincipalKind(lq.After[1]), Key: lq.After[2]}
+	return query, nil
+}
+
 // ListProjectMembers implements GET /api/v1/projects/{projectKey}/members.
-func (s *Server) ListProjectMembers(w http.ResponseWriter, r *http.Request, projectKey string) {
+func (s *Server) ListProjectMembers(w http.ResponseWriter, r *http.Request, projectKey string, _ gen.ListProjectMembersParams) {
 	svc, err := s.projects()
+	var lq ListQuery
+	if err == nil {
+		lq, err = ParseList(r, ListSpec{Filters: []string{"q"}}, s.o.API.Paging)
+	}
+	var query project.MemberQuery
+	if err == nil {
+		query, err = memberPage(lq)
+	}
 	var members []project.Member
 	if err == nil {
-		members, err = svc.Members(r.Context(), projectKey)
+		members, err = svc.Members(r.Context(), projectKey, query)
 	}
 	markers := map[string]managed.Marker{}
 	if err == nil && s.o.Managed != nil {
@@ -683,20 +709,17 @@ func (s *Server) ListProjectMembers(w http.ResponseWriter, r *http.Request, proj
 		httpserver.Problem(w, r, err)
 		return
 	}
-	out := gen.MemberList{Items: make([]gen.Member, 0, len(members))}
-	for _, m := range members {
+	page := NewPage(lq, members, func(m project.Member) []string {
+		return []string{strconv.Itoa(int(m.Place.Rank)), string(m.Place.Kind), m.Place.Key}
+	})
+	WritePage(w, r, MapPage(page, func(m project.Member) gen.Member {
 		item := toProjectMember(m)
 		if mk, ok := markers[m.Principal.ID]; ok {
 			item.ManagedBy = managedOut(&mk)
 		}
-		item.Id = &m.Principal.ID
-		item.AvatarUrl = avatarURL(m.AvatarSHA256)
-		if m.DisplayName != "" {
-			item.DisplayName = &m.DisplayName
-		}
-		out.Items = append(out.Items, item)
-	}
-	writeJSON(w, r, http.StatusOK, out)
+		item.Id, item.DisplayName, item.AvatarUrl = &m.Principal.ID, optString(m.DisplayName), avatarURL(m.AvatarSHA256)
+		return item
+	}))
 }
 
 func toProjectMember(m project.Member) gen.Member {

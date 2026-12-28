@@ -45,6 +45,9 @@ type ClaimOwner struct {
 	AddedBy string
 	// PrincipalID is the owner's principal; CIIssuerID and CIRepositoryID the repository of a CI issuer instead (R-CI-015).
 	PrincipalID, CIIssuerID, CIRepositoryID string
+	// UserID, DisplayName and AvatarSHA256 are a user's ID, display name and avatar as the user is shown today; empty for every
+	// other owner and for a user without them.
+	UserID, DisplayName, AvatarSHA256 string
 
 	id string
 }
@@ -84,6 +87,7 @@ func ownerOfRow(r q.ClaimReservationOwnersRow) ClaimOwner {
 	return ClaimOwner{
 		Owner: r.OwnerRef, Display: r.Display, AddedAt: time.UnixMicro(r.AddedUs).UTC(), AddedBy: r.AddedByRef,
 		PrincipalID: r.PrincipalID, CIIssuerID: r.CiIssuerID, CIRepositoryID: r.CiRepositoryID, id: r.ID,
+		UserID: r.UserID, DisplayName: r.DisplayName, AvatarSHA256: r.AvatarSha256,
 	}
 }
 

@@ -48,11 +48,28 @@ func ownersHref(base string, repo qname.Repo, name string) string {
 	return base + "/api/v1/projects/" + url.PathEscape(repo.Project) + "/repositories/" + url.PathEscape(repo.Key) + "/packages/" + url.PathEscape(name) + "/owners"
 }
 
-// packageOwnerOf is an owner as an answer shows it; who added it is named where names is set.
-func packageOwnerOf(o authz.Owner, names bool) gen.PackageOwner {
-	return gen.PackageOwner{
+// packageOwnerOf is an owner as an answer shows it; who added it is named where names is set, and a user's ID, display name and
+// avatar are told where people is set (Q-AUTHZ-9100).
+func packageOwnerOf(o authz.Owner, names, people bool) gen.PackageOwner {
+	out := gen.PackageOwner{
 		Owner: o.Owner, Display: o.Display, Reason: gen.PackageOwnerReason(o.Reason), AddedAt: o.AddedAt, AddedBy: nameFor(names, o.AddedBy),
 	}
+	if people {
+		out.Id, out.DisplayName, out.AvatarUrl = optString(o.UserID), optString(o.DisplayName), avatarURL(o.AvatarSHA256)
+	}
+	return out
+}
+
+// toldPeople reports whether the caller is told a project's people: an internal caller at the main installation's own door, and who
+// may read the project's members (Q-AUTHZ-470, projectReads.people).
+func (s *Server) toldPeople(ctx context.Context, project string) (bool, error) {
+	rd := projectReads{internal: internalCaller(ctx)}
+	if rd.internal {
+		return true, nil
+	}
+	var err error
+	rd.roles, rd.all, err = s.memberProjects(ctx, string(authz.ProjectsRead))
+	return err == nil && rd.people(project), err
 }
 
 // GetPackageOwners implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners.
@@ -62,6 +79,10 @@ func (s *Server) GetPackageOwners(w http.ResponseWriter, r *http.Request, projec
 	var po authz.PackageOwners
 	if err == nil {
 		po, err = svc.Owners(ctx, acc.Index(), acc.Subject, repoKey, packageName)
+	}
+	people := false
+	if err == nil {
+		people, err = s.toldPeople(ctx, projectKey)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -73,7 +94,7 @@ func (s *Server) GetPackageOwners(w http.ResponseWriter, r *http.Request, projec
 	}
 	names := internalCaller(ctx)
 	for _, o := range po.Owners {
-		out.Owners = append(out.Owners, packageOwnerOf(o, names))
+		out.Owners = append(out.Owners, packageOwnerOf(o, names, people))
 	}
 	if po.Reservation != "" {
 		out.Reservation = &gen.PackageReservation{Pattern: po.Reservation, Repository: po.Repository}
@@ -113,7 +134,7 @@ func (s *Server) AddPackageOwner(w http.ResponseWriter, r *http.Request, project
 			return Outcome{}, err
 		}
 		return Outcome{
-			Status: http.StatusCreated, Body: packageOwnerOf(o, true),
+			Status: http.StatusCreated, Body: packageOwnerOf(o, true, true),
 			Header: map[string]string{"Location": ownersHref(base, repoKey, svc.PackageName(acc.Index(), repoKey, packageName))},
 		}, nil
 	}})

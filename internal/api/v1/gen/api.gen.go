@@ -18882,8 +18882,17 @@ type ClaimReservationOwner struct {
 	// AddedBy Who added the owner; null for a principal deleted since.
 	AddedBy *string `json:"addedBy"`
 
+	// AvatarUrl The path of a user's uploaded avatar (`/api/v1/avatars/<sha256>`), null for none; a change of it leaves the tag of the claims.
+	AvatarUrl *string `json:"avatarUrl"`
+
 	// Display The name when the owner was recorded.
 	Display string `json:"display"`
+
+	// DisplayName The display name of a user today, null for none; a change of it leaves the tag of the claims.
+	DisplayName *string `json:"displayName"`
+
+	// Id The ID of a user, the seed of its generated avatar; null for every other owner.
+	Id *string `json:"id"`
 
 	// Owner The owner identity (R-AUTHZ-018).
 	Owner string `json:"owner"`
@@ -23928,6 +23937,9 @@ type MemberInput struct {
 // MemberList defines model for MemberList.
 type MemberList struct {
 	Items []Member `json:"items"`
+
+	// NextCursor Opaque; `null` on the last page.
+	NextCursor *string `json:"nextCursor"`
 }
 
 // Membership A project the caller is a member of through this credential (Q-AUTHZ-207). `role` is the role in force for the credential:
@@ -25344,8 +25356,19 @@ type PackageOwner struct {
 	// installation's own door, and null to everyone else (Q-AUTHZ-1142).
 	AddedBy *string `json:"addedBy"`
 
+	// AvatarUrl The path of a user's uploaded avatar (`/api/v1/avatars/<sha256>`), null for none and where `id` is null.
+	AvatarUrl *string `json:"avatarUrl"`
+
 	// Display The name when the owner was recorded, or the project path of a CI project owner.
 	Display string `json:"display"`
+
+	// DisplayName The display name of a user today, null for none and where `id` is null.
+	DisplayName *string `json:"displayName"`
+
+	// Id The ID of a user, the seed of its generated avatar; null for every other owner. `getPackageOwners` answers `id`,
+	// `displayName` and `avatarUrl` to who is told a project's people, an internal caller at the main installation's own door and
+	// who may read the project's members, and null to everyone else (Q-AUTHZ-9100); `addPackageOwner` answers null.
+	Id *string `json:"id"`
 
 	// Owner The owner identity.
 	Owner string `json:"owner"`
@@ -36802,6 +36825,19 @@ type SetLimitProjectMaximumParams struct {
 	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
 }
 
+// ListProjectMembersParams defines parameters for ListProjectMembers.
+type ListProjectMembersParams struct {
+	// Q Case-insensitive substring of the username, the display name or the group's name: first the member named so, then the names
+	// that start with it, then those with a word that does, then the others.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListProjectPermissionPoliciesParams defines parameters for ListProjectPermissionPolicies.
 type ListProjectPermissionPoliciesParams struct {
 	// Principal A principal reference.
@@ -41730,7 +41766,7 @@ type ServerInterface interface {
 	SetLimitProjectMaximum(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params SetLimitProjectMaximumParams)
 	// ListProjectMembers List the members of a project
 	// (GET /api/v1/projects/{projectKey}/members)
-	ListProjectMembers(w http.ResponseWriter, r *http.Request, projectKey ProjectKey)
+	ListProjectMembers(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params ListProjectMembersParams)
 	// RemoveProjectMember Remove a member from a project
 	// (DELETE /api/v1/projects/{projectKey}/members/{principalRef})
 	RemoveProjectMember(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, principalRef string)
@@ -53954,8 +53990,50 @@ func (siw *ServerInterfaceWrapper) ListProjectMembers(w http.ResponseWriter, r *
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProjectMembersParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListProjectMembers(w, r, projectKey)
+		siw.Handler.ListProjectMembers(w, r, projectKey, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
