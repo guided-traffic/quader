@@ -1,6 +1,6 @@
 # Item 9 · The open H gaps, planned as one effort
 
-**State (2026-12-28): planned on 2026-12-21; seventy-six of its 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
+**State (2026-12-28): planned on 2026-12-21; seventy-seven of its 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
 freigegeben"), GAP-49 with chain 30, GAP-23 with chain 31, GAP-50 and GAP-39 with chain 33, GAP-13, GAP-14 and GAP-18 with chain
 35, GAP-21 whole with chain 36, GAP-37, GAP-7, GAP-10, GAP-36 and GAP-41 with chain 39, GAP-35, GAP-74 and GAP-12 with chain 40,
 GAP-6 with chain 42, GAP-24, GAP-25, GAP-15 and GAP-67 whole with chain 43, GAP-33 and GAP-9 with chain 44, GAP-38, GAP-65,
@@ -8,16 +8,16 @@ GAP-26 and GAP-3 with chain 45, GAP-17 whole and GAP-27 with chain 46, GAP-61, G
 GAP-30 and GAP-44 with chain 48, GAP-45, GAP-62, GAP-77, GAP-34, GAP-5, GAP-68, GAP-58 and GAP-63 with chain 49, GAP-42, GAP-75,
 GAP-2 and GAP-46 whole with chain 50, GAP-8, GAP-28, GAP-31, GAP-40, GAP-78 and GAP-57 with chain 51, GAP-81, GAP-82 and GAP-83
 with chain 52, GAP-84, GAP-85 and GAP-86 with chain 53, GAP-32, GAP-56, GAP-87, GAP-88 and GAP-89 with chain 54, GAP-69 and
-GAP-76 with chain 55, GAP-1 whole, GAP-11 and GAP-70 with chain 56, GAP-55 and GAP-66 with chain 57, and GAP-52, GAP-72 and
-GAP-73, the last two whole, with chain 58. GAP-22 ended with its first part: the second is not built, by decision. Chain 33 also
-landed the parts GAP-22a and GAP-51a, chain 34 the part GAP-51c, chain 38 the parts GAP-4a and GAP-73a, chain 40 the part
-GAP-67a, chain 55 the part GAP-1a, and chain 56 the part GAP-72b. The triage of 2026-12-26
-[added eight](#the-30-headings-triaged-on-2026-12-26), GAP-90 to GAP-97, of which GAP-90 landed with chain 35, GAP-94 with chain
-52, GAP-92, GAP-93 and GAP-97 with chain 53 and GAP-91 with chain 57, and the owner pulled three more the same day,
+GAP-76 with chain 55, GAP-1 whole, GAP-11 and GAP-70 with chain 56, GAP-55 and GAP-66 with chain 57, GAP-52, GAP-72 and GAP-73,
+the last two whole, with chain 58, and GAP-71 whole with chain 59. GAP-22 ended with its first part: the second is not built, by
+decision. Chain 33 also landed the parts GAP-22a and GAP-51a, chain 34 the part GAP-51c, chain 38 the parts GAP-4a and GAP-73a,
+chain 40 the part GAP-67a, chain 55 the part GAP-1a, chain 56 the part GAP-72b, and chain 59 the part GAP-20a. The triage of
+2026-12-26 [added eight](#the-30-headings-triaged-on-2026-12-26), GAP-90 to GAP-97, of which GAP-90 landed with chain 35, GAP-94
+with chain 52, GAP-92, GAP-93 and GAP-97 with chain 53 and GAP-91 with chain 57, and the owner pulled three more the same day,
 [GAP-98 to GAP-100](#g--pulled-by-the-owner-on-2026-12-26), of which GAP-98 landed with chain 36, GAP-99 with chain 37 and
-GAP-100 with chain 50. So 14 packages are left, about 25 builder-days [I]. The owner released them into the current fix run on
+GAP-100 with chain 50. So 13 packages are left, about 20.5 builder-days [I]. The owner released them into the current fix run on
 2026-12-25** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen fix lauf mit ein.",
-[step 4](#continue-in-a-separate-session)); 12 are to build, since the rest of GAP-47 and GAP-96 go into packages of
+[step 4](#continue-in-a-separate-session)); 11 are to build, since the rest of GAP-47 and GAP-96 go into packages of
 [the fix run](security-fixes-plan.md). A planner took the count again on 2026-12-25 (step 5) and placed them
 [beside the run's other packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of `05ce724f4` are triaged
 and consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages of 173.5 builder-days
@@ -135,7 +135,8 @@ H-3022, with a new title, and adds H-5183, which left 1,185; chain 55 removes H-
 H-4145 and adds none, which left 1,178; chain 56 removes H-792, H-793, H-885, H-1002, H-1848, H-1930, H-2143, H-2460 and H-3301,
 narrows H-564, with a new title, and adds H-5180, which left 1,170; chain 57 removes H-1001, H-2650, H-2830, H-2831, H-4035 and
 H-4969, narrows H-5081 and adds none, which left 1,164; chain 58 removes H-3141, H-4119, H-4218 and H-4325 and adds H-5185,
-H-5186 and H-5187, which leaves 1,163.
+H-5186 and H-5187, which left 1,163; chain 59 removes H-713, H-2182, H-3426, H-3554, H-4266 and H-4285, narrows H-4036 and
+H-4123, each with a new title, and adds H-5188, which leaves 1,158.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest goes into SRF-RANGEOTHERREPLICA-1 and SRF-RANGESTAGED-1. Nine are narrower than their sections say (GAP-2, GAP-3,
@@ -154,26 +155,26 @@ or 135 if everything takes half as long again. So these packages add about 2.0 t
 4.0 to 5.6 days if it goes on through the nights. What limits it is the number of builders, not the landing.
 
 **The lanes.** Packages that change the same files follow one another; the lanes run beside each other: fourteen when this was
-read, eight now, since the lanes of the sign-in, the endpoints and the limits, of the shared readers of archives, of the
-documentation, of RPM and Debian, of the restore, the storage and the files and of RubyGems, npm, Maven and pub are through. The
-order in a lane, with this plan's packages alone:
+read, six now, since the lanes of the sign-in, the endpoints and the limits, of the shared readers of archives, of the
+documentation, of RPM and Debian, of the restore, the storage and the files, of RubyGems, npm, Maven and pub, of Alpine and of
+the screens are through. The order in a lane, with this plan's packages alone:
 
 | Lane | Order |
 |---|---|
-| CI and tests | GAP-64, GAP-80 |
-| Malware, models, images, advisories | GAP-43 |
-| Single formats (only the packages of one format follow each other) | GAP-71b (built, for chain 59), GAP-79a (in work); GAP-79b waits for the owner |
-| Alpine | GAP-20a, with Cargo's part (in work) |
-| Screens (only the packages of one screen follow each other) | GAP-71a (built, for chain 59) |
-| Bastion | GAP-4b |
-| Conda and CRAN | GAP-96, inside SRF-FORMATCACHE-1, after the bundle CONDA; then GAP-53a and GAP-53b; GAP-20b after SRF-FORMATCACHE-1; the places of GAP-51b, GAP-60b, GAP-95, GAP-60a and GAP-54 are set once the bundle CONDA is built |
-| Downloads from a remote | the rest of GAP-47, inside SRF-RANGEOTHERREPLICA-1 and SRF-RANGESTAGED-1 |
+| CI and tests | GAP-80 (in work); GAP-64 |
+| Malware, models, images, advisories | GAP-43a (in work); then GAP-43b |
+| Single formats (only the packages of one format follow each other) | GAP-79a (built, for chain 60); GAP-79b waits for the owner |
+| Bastion | GAP-4b (built, for chain 60) |
+| Conda and CRAN | GAP-96, inside SRF-FORMATCACHE-1 (built, for chain 60); GAP-53a (in work), then GAP-53b and GAP-54; GAP-20b, on SRF-FORMATCACHE-1 too; the places of GAP-51b, GAP-60b, GAP-95 and GAP-60a are not set yet |
+| Downloads from a remote | the rest of GAP-47, inside SRF-RANGESTAGED-1 and then SRF-RANGEOTHERREPLICA-1 |
 
-**In work:** GAP-20a and GAP-79a since 2026-12-28. GAP-71a and GAP-71b are built and land with chain 59, and GAP-71 with them.
-GAP-20 counts as landed with both of its parts. The first steps of GAP-20 and GAP-79 are answered (their sections). GAP-22b was
-started on 2026-12-27 and is not built, by the deciding agent's decision of that day
+**In work:** GAP-43a, GAP-53a and GAP-80 since 2026-12-28. GAP-4b, with which GAP-4 is whole, GAP-79a, and GAP-96 inside
+SRF-FORMATCACHE-1 are built and land with chain 60. GAP-20a lands with chain 59; GAP-20 counts as landed only with GAP-20b,
+Conda's part, which is built on SRF-FORMATCACHE-1. The first steps of GAP-20 and GAP-79 are answered (their sections). GAP-22b
+was started on 2026-12-27 and is not built, by the deciding agent's decision of that day
 ([its row](#decided-by-the-development-agent)). The first package of each other lane that waits for nothing is free to start.
-The others start as soon as what they wait for stands in an assembled chain: GAP-51b after the bundle CONDA, which is in work.
+The others start as soon as what they wait for stands in an assembled chain. The bundle CONDA, for which GAP-51b waited, lands
+with chain 59.
 
 **Decided by the deciding agent on 2026-12-28:** the frames of GAP-91, GAP-92, GAP-93, GAP-94 and GAP-97; what each of those
 left says stands in [its section](#f--from-the-triage-of-2026-12-26), and no question of them waits for the owner. GAP-93
@@ -182,7 +183,7 @@ its rule would refuse, and it landed with chain 53. GAP-92's confirmed its rule 
 was decided again with it: GAP-92 became two packages, GAP-92b for the header records and GAP-92a for the links, which both
 landed with chain 53. GAP-94 landed with chain 52, GAP-97 with chain 53 and GAP-91 with chain 57. The same day the age of the
 newest base backup was decided, which the first part of GAP-11 had left: it is the part GAP-11b, and both landed with chain 56.
-GAP-53 and GAP-79 were decided that day too, each in two parts; what each says stands in its section.
+GAP-53 and GAP-79 were decided that day too, each in two parts, and so was the rest of GAP-47; what each says stands in its section.
 
 **Decided by the deciding agent on 2026-12-26:** GAP-4a and GAP-73a, which both landed with chain 38. What the plan had
 otherwise stands in the section of each package. No package is left to decide. What GAP-25 left of H-2540 inside a zip is the
@@ -354,6 +355,19 @@ lists the files of uncompressed tar layers alone, read from the stored layer a p
 images have compressed layers (Q-OCI-21020). What the three left are rows of [the fix run](security-fixes-plan.md#the-queue):
 SRF-GENERICGUIDEKEEP-1, SRF-FLUTTERLINE-1, SRF-FLUTTERRULES-1 and SRF-ONEFILELAYER-1.
 
+**Built otherwise than planned, with chain 59:** GAP-71 closes its six headings. The versions a mirror leaves out are rows of a
+table of their own, at most 1,000 a package, which the package's next plan replaces, and the API lists them (Q-REPO-69110); only
+a mirror of container images leaves versions out today. **Moved to** links where the project holds the new artifact in a
+repository the reader may read (Q-MVN-13650). Where a host takes no upload, one sentence stands in its place and names the hosts
+that do, to a signed-in reader; an endpoint with exposure rules counts as none, and where no host is named the sentence leads to
+an administrator (Q-EP-25990). A guarded NuGet name shows the versions of the pages the remote holds and says that they are a
+part (Q-NUGET-42900). A name deleted at Hugging Face protects its commit no longer once the remote has learned of the deletion
+(Q-HF-15490). GAP-20a narrows H-4036 and H-4123, where the plan said that it closes them; both have a new title. An Alpine
+upload's own directory is asked for at the upstream, and no other (Q-APK-53340, ADR-940). A registry's lookup of a crate is
+asked only for a name with two or more separators, since the two index files settle the others, and a registry without that
+lookup is left (Q-CARGO-28420). What the two left are rows of [the fix run](security-fixes-plan.md#the-queue): SRF-SETUPHOST-1,
+SRF-UPLOADBRIEFLY-1, SRF-SHADOWFORBIDDEN-1 and SRF-SHADOWFILLSHARE-1.
+
 **One question of this plan waits for the owner:** whether a remote of Anaconda's channels sends the header that says the terms
 were accepted (GAP-79b, [open.md](../open.md#4--waiting-for-the-owner)). It holds no other package back. He decided GAP-46's
 second part on 2026-12-27
@@ -474,18 +488,17 @@ its own set. All times are estimates [I] until the package has run them.
 |---|---|---|---|---|---|
 | **A** | **Data and security** | | | | |
 | [GAP-4](#gap-4--bastion-keys) | BASTION-KEYS | H-451 (H-460 and H-2316 closed by GAP-4a) | 1 | — | GAP-43 |
-| [GAP-20](#gap-20--shadowing-asks-upstream) | SHADOWING-ASKS-UPSTREAM | H-4036, H-4110, H-4123 | 2.5 | — | — |
+| [GAP-20](#gap-20--shadowing-asks-upstream) | SHADOWING-ASKS-UPSTREAM | H-4110 (H-4036 and H-4123 narrowed by GAP-20a) | 1 | SRF-FORMATCACHE-1 | — |
 | **B** | **Correctness and availability** | | | | |
 | [GAP-43](#gap-43--bastion-small) | BASTION-SMALL | H-2544, H-2275, H-2276 | 1.5 | — | GAP-4 |
 | [GAP-47](#gap-47--followers-stream) | FOLLOWERS-STREAM | the rest of H-2927 and H-2928 | 2 | — | — |
 | [GAP-51](#gap-51--skip-unreadable-entry) | SKIP-UNREADABLE-ENTRY | H-4055 | 1 | — | — |
-| [GAP-53](#gap-53--kept-filtered-rendering) | KEPT-FILTERED-RENDERING | narrows H-4044, H-4113, H-4130 | 3 | the bundle CONDA, then SRF-FORMATCACHE-1 | — |
+| [GAP-53](#gap-53--kept-filtered-rendering) | KEPT-FILTERED-RENDERING | narrows H-4044, H-4113, H-4130 | 3 | SRF-FORMATCACHE-1 | — |
 | [GAP-54](#gap-54--kept-rendering-cran-gems) | KEPT-RENDERING-CRAN-GEMS | H-4537, H-4238 | 3 | GAP-53, and CRAN's last package landed | — |
 | [GAP-60](#gap-60--conda-copy-and-specs) | CONDA-COPY-AND-SPECS | H-4040, H-4102, H-4150, H-4151 | 3 | — | — |
 | **C** | **CI and tests** | | | | |
 | [GAP-64](#gap-64--proofs-and-measurements) | PROOFS-AND-MEASUREMENTS | H-791, H-3923, H-2497, H-2264 | 2 | — | — |
 | **D** | **Screens** | | | | |
-| [GAP-71](#gap-71--format-screens) | FORMAT-SCREENS | H-713, H-3426, H-4285, H-4266, H-2182, H-3554 | 3 | — | — |
 | [GAP-79](#gap-79--preset-headers) | PRESET-HEADERS | H-4225, H-4048 | 1 | — | — |
 | [GAP-80](#gap-80--render-and-lint-checks) | RENDER-AND-LINT-CHECKS | H-4143, H-4144 | 1 | — | — |
 | **F** | **From the triage of 2026-12-26** | | | | |
@@ -494,7 +507,7 @@ its own set. All times are estimates [I] until the package has run them.
 
 ### A · Data and security
 
-<details><summary>2 packages left, 3.5 builder-days [I], of 41 in GAP-1 to GAP-41</summary>
+<details><summary>2 packages left, 2 builder-days [I], of 41 in GAP-1 to GAP-41</summary>
 
 #### GAP-4 · BASTION-KEYS
 
@@ -516,13 +529,14 @@ A ranged read of what a Bastion keeps is authenticated. The part on the keys lan
 The shadowing check asks the upstream where a remote stored nothing yet.
 
 - **Closes:** [H-4036](../../spec/formats/alpine.md#h-4036--the-shadowing-check-does-not-ask-an-upstream-directory-a-remote-never-fetched), [H-4110](../../spec/formats/conda.md#h-4110--a-remote-that-has-read-no-index-of-a-subdir-does-not-stop-a-first-publish-of-a-name-it-serves), [H-4123](../../spec/formats/cargo.md#h-4123--a-crate-name-of-mixed-spellings-is-checked-in-two-of-them).
-- **Change:** Where a remote member stored no index for the publish's directory (apk) or subdir (conda), the check fetches it through the remote. Cargo's check asks the upstream's API lookup, which folds `-` and `_`, when every spelling answers `404`.
+- **Change:** Where a remote member stored no index for the publish's directory (apk) or subdir (conda), the check fetches it through the remote. Cargo's check asks the registry's lookup of the crate when its index files answer `404`.
 - **First step, answered on 2026-12-28:** crates.io's API lookup folds `-` and `_` and the case, and names the crate as it is written there; its sparse index answers the other spelling with `404`.
-- **Cut on 2026-12-28:** GAP-20a is Alpine's and Cargo's part (H-4036, H-4123), GAP-20b Conda's (H-4110), after SRF-FORMATCACHE-1.
-- **Files:** `internal/formats/apk/remote_names.go`, `internal/formats/conda/shadow.go`, `internal/formats/cargo/catalogue.go`; spec `formats/alpine.md`, `formats/conda.md`, `formats/cargo.md`, `repositories-and-proxy.md` (R-REPO-048).
-- **Tests:** integration `apkvirtual`, `condavirtual`, `cargoremote`: one case each against their stubs, about 1 s each, a few hundred bytes.
-- **What CI gains:** integration +3 s over three legs.
-- **Builder-days [I]:** 2.5. **Depends on:** —.
+- **Landed, GAP-20a** (Q-APK-53340, Q-CARGO-28420, ADR-940), with chain 59: Alpine's and Cargo's part. Where a remote stored no index of an Alpine upload's directory, the check has it fetched, verified and stored, and its rows decide; a crate's name with two or more separators is asked of the registry's lookup too. Neither reads a remembered `404`.
+- **Left, GAP-20b:** Conda's part (H-4110), after SRF-FORMATCACHE-1. Conda implements `NameIndexes` for the index files of the upload's subdirectory, and its `ServesName` answers "not known" where none of them is stored and the remote is online; the formats' host does the rest (ADR-940).
+- **Files:** `internal/formats/conda/shadow.go`; spec `formats/conda.md`.
+- **Tests:** integration `condavirtual`: one case against its stub, about 1 s, a few hundred bytes.
+- **What CI gains:** integration +1 s.
+- **Builder-days [I]:** 1. **Depends on:** SRF-FORMATCACHE-1.
 - **From:** G6 · P-SHADOW.
 
 </details>
@@ -536,6 +550,7 @@ The shadowing check asks the upstream where a remote stored nothing yet.
 Three small Bastion and limits fixes.
 
 - **Closes:** [H-2544](../../security/bastion.md#h-2544--through-a-virtual-repository-an-official-image-of-docker-hub-typed-short-names-two-packages), [H-2275](../../spec/bastion.md#h-2275--the-main-installations-ratelimit-field-tells-a-nuget-or-galaxy-client-the-whole-wait), [H-2276](../../spec/bastion.md#h-2276--a-dotnet-restore-of-more-than-1000-packages-from-one-address-meets-the-edges-defaults).
+- **Cut on 2026-12-28:** GAP-43a is the two changes of the code (H-2544, H-2275), GAP-43b the measurement (H-2276).
 - **Change:** A virtual OCI repository decides an official image's short name as the one package `library/<name>` when a member is a Docker Hub remote (Q-OCI-279). The limits' writer caps the RateLimit `t` at the format's `Retry-After` cap. One measurement, run once on a quiet host and written into the page: a signed-in `dotnet restore` of 1,000 packages through a Bastion behind its edge; the default rises if it passes 2,500 a second.
 - **Files:** `internal/formats/oci/` (the virtual's decision), `internal/bastionmain/shape.go`, `internal/limits/httplimit/httplimit.go`, `deploy/helm/quader-bastion/values.yaml`; spec `bastion.md`, `formats/oci.md`; `docs/developer/bastion.md`.
 - **Tests:** unit (ms) each; the measurement is no test (about 10 minutes once; it counts as a builder while it loads the host).
@@ -550,6 +565,7 @@ What is left of the waits for a file that another client is fetching.
 - **Narrows** (the heading stays with its rest): [H-2927](../../spec/repositories-and-proxy.md#h-2927--a-client-waits-without-a-byte-for-an-artifact-another-client-is-fetching-or-any-fetch-is-committing), [H-2928](../../spec/repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact).
 - **Landed with SRF-RANGEWAIT-1** (chain 38; Q-REPO-13400, Q-REPO-13410, Q-REPO-13420): on the replica that fetches a file, a request for a part of it and every further client read it as it arrives. Its last 64 KiB leave only once it is checked and stored.
 - **What is left, as two rows of [the fix run](security-fixes-plan.md):** a request that reaches another replica still waits up to 120 seconds and then fetches the file again (SRF-RANGEOTHERREPLICA-1). A file above 16 MiB that no check of its format reads streams to the first client only; parts and later clients wait for the whole (SRF-RANGESTAGED-1).
+- **Decided by the deciding agent on 2026-12-28:** both rows, SRF-RANGESTAGED-1 first; what each does stands in its row. Neither closes a heading: GAP-47 lands with the two narrowed further, once both are built.
 - **Changed:** H-2928, which this plan left as an accepted limit, is narrowed with H-2927, since a part is held to the same end of the file as the whole.
 - **Files:** `internal/proxy/` (`arriving.go`, the flights), `internal/blob/` (`arrival.go`, `spool.go`); spec `repositories-and-proxy.md`, `storage.md`.
 - **Tests:** unit with a slow stub (ms, KiB); one case in the area `proxy` for two replicas (about 1 s).
@@ -565,7 +581,7 @@ One unreadable index entry does not take the rest (conda). Alpine's part landed 
 - **Landed, GAP-51a** (Q-APK-8170): an entry of an upstream's Alpine index that does not read is left out and counted, and the whole index is refused only where nothing of it reads or a bound of the whole file is met.
 - **Landed, GAP-51c** (Q-RPM-9710): an entry of an upstream's RPM lists that does not read is left out and counted in the log, a name counts by its namespace and not by its prefix, and a virtual repository lists a package when all three of its entries read. The modules file is still refused whole (Q-RPM-210).
 - **Change, GAP-51b:** The same rule, the owner's of H-4109 (CARGO-6), for the index reader of conda: an entry outside the grammar or past a per-entry bound is skipped and counted.
-- **Order:** GAP-51b after the bundle CONDA.
+- **Order:** after the bundle CONDA, which lands with chain 59, and SRF-FORMATCACHE-1, which is built for chain 60.
 - **Files:** `internal/formats/conda/repodata`; spec `formats/conda.md`.
 - **Tests:** unit: one bad entry among two good ones (0.1 s, bytes).
 - **What CI gains:** `make test` +0.1 s.
@@ -582,7 +598,7 @@ A caller's filtered rendering is kept and shared by callers of one read set.
 - **Files:** the rendition cache of the formats' host, `internal/formats/conda/filter.go`, `handlers_built.go`, `virtual.go`; spec `formats/conda.md`, `architecture.md`.
 - **Tests:** unit: two callers of one read set hit one rendering (0.2 s); integration `condaremote`: a name-scoped caller twice (about 1 s, a stub channel of a few names).
 - **What CI gains:** `make test` +0.2 s; integration +1 s.
-- **Builder-days [I]:** 3. **Depends on:** the bundle CONDA, then SRF-FORMATCACHE-1.
+- **Builder-days [I]:** 3. **Depends on:** SRF-FORMATCACHE-1.
 - **From:** G6 · P-RENDER-1.
 
 #### GAP-54 · KEPT-RENDERING-CRAN-GEMS
@@ -631,19 +647,7 @@ Proofs of an alert and of Podman's mirror, and two measurements written down.
 
 ### D · Screens
 
-<details><summary>3 packages left, 5 builder-days [I], of 15 in GAP-66 to GAP-80</summary>
-
-#### GAP-71 · FORMAT-SCREENS
-
-Small screen fixes of the older formats.
-
-- **Closes:** [H-713](../../security/oci-remote.md#h-713--a-skipped-tag-is-not-shown-on-the-repositorys-status), [H-3426](../../spec/formats/maven.md#h-3426--a-relocation-is-shown-but-not-followed), [H-4285](../../spec/formats/oci.md#h-4285--the-package-lists-filters-and-its-sort-grade-still-read-a-build-cache-as-an-images-latest), [H-4266](../../spec/formats/nuget.md#h-4266--a-guarded-lookup-of-a-v2-id-whose-feed-the-remote-holds-in-part-answers-nothing-held), [H-2182](../../spec/formats/ansible.md#h-2182--the-screens-upload-needs-the-packages-family-on-the-uis-own-endpoint), [H-3554](../../spec/formats/huggingface.md#h-3554--a-name-the-upstream-deleted-keeps-its-last-commit-from-every-cleanup-rule).
-- **Change:** A mirror's skipped versions on its status. **Moved to** links (Maven). The list's latest passes over a build cache. A partly held v2 feed answers its held pages. An upload is offered only where the page's endpoint serves its family (every format's upload dialog). An upstream-deleted Hugging Face name stops protecting its commit.
-- **Files:** `internal/mirror/end.go`, the mirror status screen, `web/src/app/views/packages/maven-facts.ts`, `internal/meta/postgres/queries/package_view.sql`, `internal/formats/nuget/` (the lookup), the upload dialogs, `internal/formats/huggingface/cleanup.go`; spec `api-and-ui.md`, `formats/maven.md`, `formats/nuget.md`, `formats/huggingface.md`, `repositories-and-proxy.md`.
-- **Tests:** web unit (about 1 s); integration statement tests (ms), `huggingfaceremote` (about 1 s); renders of the touched screens, both schemes, wide and narrow.
-- **What CI gains:** integration +1 s; `make web-test` +1 s.
-- **Builder-days [I]:** 3. **Depends on:** —.
-- **From:** G5 · G5-SCREENS-1.
+<details><summary>2 packages left, 2 builder-days [I], of 15 in GAP-66 to GAP-80</summary>
 
 #### GAP-79 · PRESET-HEADERS
 
