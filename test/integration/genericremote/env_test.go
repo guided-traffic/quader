@@ -4,7 +4,7 @@
 // (formats/generic.md R-GENERIC-009, R-GENERIC-021 to R-GENERIC-025, remote-curation.md R-CUR-001): a file fetched once and served from
 // the store, the address upstream without the client's query, an immutable file and a remembered 404, the type kept and an error page
 // refused, a redirect within the upstream's origin kept as a name that moves, one fetch for many clients, the probe of a HEAD, the
-// delivery rules of a path, what names a package refused, and the checksum files. The names, the route and the probe's hand-over are
+// delivery rules of a path, what names a package refused, the checksum files, and the preset of the Flutter SDK's downloads. The names, the route and the probe's hand-over are
 // the unit tests' and the kit's (internal/formats/generic). The stub runs in the test process on TLS as files.localhost and
 // assets.localhost; the replica reaches both through app.Options.DialOverride, and the egress rules admit the loopback address the stub
 // listens on, as an operator would.
@@ -126,7 +126,7 @@ type tenv struct {
 
 func newEnv(t *testing.T) *tenv {
 	t.Helper()
-	ss, err := stubkit.NewSelfSigned("genericremote", filesHost, assetsHost, "127.0.0.1")
+	ss, err := stubkit.NewSelfSigned("genericremote", filesHost, assetsHost, storageHost, "127.0.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,9 +200,9 @@ func (e *tenv) start() {
 	e.r = e.st.Start(e.t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: e.dial(), Env: []string{"QUADER_JOBS_POLL_INTERVAL=200ms"}})
 }
 
-// dial sends the stub's host names to the loopback address it listens on.
+// dial sends the stub's host names to the loopback address it listens on, and the host of the preset flutter-sdk at its own port.
 func (e *tenv) dial() map[string]string {
-	dial := map[string]string{}
+	dial := map[string]string{net.JoinHostPort(storageHost, "443"): net.JoinHostPort("127.0.0.1", e.stub.port)}
 	for _, h := range []string{filesHost, assetsHost} {
 		dial[net.JoinHostPort(h, e.stub.port)] = net.JoinHostPort("127.0.0.1", e.stub.port)
 	}

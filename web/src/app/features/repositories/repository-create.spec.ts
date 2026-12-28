@@ -675,14 +675,17 @@ describe('The creation form of a repository', () => {
     expect(r.root.querySelector('.oci-pointer')).toBeNull();
   });
 
-  it('R-GENERIC-031 a generic remote offers GitHub releases in the field, and a create that changes nothing sends no remote member', async () => {
+  it('R-GENERIC-031 a generic remote offers GitHub releases in the field and the Flutter SDK beside it, and a create that changes nothing sends no remote member', async () => {
     const r = await openForm('generic');
     stayOnPage();
     await chooseClass(r, 'remote');
     expect(text($(r, 'h1'))).toBe('New generic repository');
     expect($(r, '#f-remote-url').value).toBe('https://github.com/');
     const presets = [...r.root.querySelectorAll<HTMLButtonElement>('[aria-pressed]')];
-    expect(presets.map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([['GitHub releases', 'true']]);
+    expect(presets.map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([
+      ['GitHub releases', 'true'],
+      ['Flutter SDK', 'false'],
+    ]);
     await create(r);
     expect(created(r.fake, 'generic-remote').remote).toBeUndefined();
   });

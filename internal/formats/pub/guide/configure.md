@@ -29,4 +29,4 @@ dependencies:
     version: ^1.2.0
 ```{{if eq .Client "flutter"}}
 
-`PUB_HOSTED_URL` is for packages. The Flutter SDK's own downloads follow `FLUTTER_STORAGE_BASE_URL`, which Quader does not serve.{{end}}
+`PUB_HOSTED_URL` is for packages. The Flutter SDK's own downloads follow `FLUTTER_STORAGE_BASE_URL`. Quader serves them from a generic remote repository with the upstream **Flutter SDK**; its **Set up client** page has the line.{{end}}

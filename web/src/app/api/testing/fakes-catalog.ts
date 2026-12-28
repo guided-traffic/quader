@@ -83,6 +83,7 @@ export const NPM_PRESETS: readonly UpstreamPreset[] = [
 ];
 export const GENERIC_PRESETS: readonly UpstreamPreset[] = [
   { id: 'github', displayName: 'GitHub releases', url: 'https://github.com/', extraHosts: [], default: true },
+  { id: 'flutter-sdk', displayName: 'Flutter SDK', url: 'https://storage.googleapis.com/', extraHosts: [], default: false },
 ];
 export const NUGET_PRESETS: readonly UpstreamPreset[] = [
   {

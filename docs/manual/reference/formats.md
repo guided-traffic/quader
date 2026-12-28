@@ -50,7 +50,7 @@ What a remote repository can do with its upstream: offer packages it has not sto
 | CRAN | CRAN, Bioconductor, Bioconductor annotation, Bioconductor experiment | yes | yes | yes | – |
 | Dart and Flutter (pub) | pub.dev | yes | yes | yes | – |
 | Debian (APT) | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports | yes | yes | yes | yes |
-| Generic | GitHub releases | – | – | – | yes |
+| Generic | GitHub releases, Flutter SDK | – | – | – | yes |
 | Go | Go module mirror | yes | – | yes | yes |
 | Helm | Prometheus Community | yes | yes | yes | yes |
 | Hex | hex.pm | yes | yes | yes | – |

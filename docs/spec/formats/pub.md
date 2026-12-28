@@ -1014,7 +1014,9 @@ The setup of a repository (R-API-030, R-UI-049) offers the clients `dart` and `f
 - **The guide** has the CI lines (the token in the CI's secret store, `--env-var`, `--enforce-lockfile`, `publish --force`), what
   `pubspec.lock` records (the hosted URL and each archive's SHA-256 [V-run]), retracting, discontinuing and deleting, and what the
   client's messages mean, the one of a certificate authority the machine does not know among them.
-- Flutter's SDK downloads (`FLUTTER_STORAGE_BASE_URL`) are not this format's (H-4325).
+- **The Flutter SDK's own downloads** (`FLUTTER_STORAGE_BASE_URL`) are files, not packages: a generic remote with the preset **Flutter SDK**
+  serves them, and its client setup has the line ([generic.md](generic.md) R-GENERIC-031, Q-GENERIC-11750). The guide of `flutter` says so
+  (GAP-73b, `TestR_PUB_025_TheGuideNamesTheRepositoryOfTheFlutterSDK`).
 
 Acceptance criteria:
 
@@ -2322,12 +2324,6 @@ Component: the setup (R-PUB-025). Subject: a person or CI job that stores a toke
 client writes it in plain text into `pub-tokens.json` of Dart's configuration directory [V-doc]; any process that reads the home directory
 has it. What makes it real: a shared machine or a CI image that keeps the home directory. The guide's CI form `--env-var` stores only the
 variable's name, and so do the snippets unless a token is pasted into them (Q-PUB-55).
-
-### H-4325 · Flutter's SDK downloads are not served by the format
-
-Component: the setup (R-PUB-025). Subject: Flutter users behind a firewall. Live. `flutter` downloads its engine and SDK artifacts from
-`FLUTTER_STORAGE_BASE_URL`, which is not a pub repository; the format serves packages only. What makes it real: an installation where
-developers can reach Quader and nothing else. A generic remote of Flutter's storage could serve the files; neither is specified here.
 
 ### H-4326 · An upstream whose archives live on another host needs that host added
 

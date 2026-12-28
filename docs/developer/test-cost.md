@@ -8703,3 +8703,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/tools/ciworkflows` | the four tests of `npmcache_test.go`: no set-up of Node.js restores a cache, every job that installs the packages of `web/` restores the npm cache in its own step, a step that only restores a cache cannot end its job, the entry's key | at most 0.03 s each | the parsed workflows and one action file | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the formats' legs share one template.
+
+## 452. What the Flutter SDK's preset adds (GAP-73b, 2026-12-28)
+
+The generic format has a second preset, and the client setup of a remote of it has one line more (generic.md Q-GENERIC-11750). Measured on
+the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/generic` | `TestR_GENERIC_026_ThePresets`, `TestR_GENERIC_031_TheFlutterLine` | under 0.01 s | strings | none measurable |
+| Unit, `internal/formats/pub` | `TestR_PUB_025_TheGuideNamesTheRepositoryOfTheFlutterSDK` | under 0.01 s | strings | none measurable |
+| Unit, `internal/wellknown`, `internal/api/v1`, `web/` | a row or an expectation more in tests that stood | under 0.01 s | none | none measurable |
+| Integration, `genericremote` | `TestR_GENERIC_026_TheFlutterPreset`, one replica against the area's stand-in at the preset's address; the area 34 s | 1.4 s | two files of at most 64 bytes | `integration`: 1.4 s |
+
+No client and no end-to-end case: the SDK is not installed, its downloads are plain GETs. With 25 formats nothing grows.

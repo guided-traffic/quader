@@ -889,6 +889,11 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
           ? $localize`:@@setup.caption.powershell-headers-anonymous:Run in the PowerShell session or script that downloads. No credential is sent: this repository can be read without signing in.`
           : $localize`:@@setup.caption.powershell-headers:Run in the PowerShell session or script that downloads. The token stays in the session, off every command line.`,
       );
+    // The line of a remote of the Flutter SDK's downloads (formats/generic.md R-GENERIC-031), the same in every tab.
+    case 'curl.configure.flutter':
+    case 'wget.configure.flutter':
+    case 'powershell.configure.flutter':
+      return text($localize`:@@setup.caption.flutter-storage:For the Flutter SDK: run where \`flutter\` runs, or set the variable in the CI job.`);
     case 'curl.install.checksum':
     case 'wget.install.checksum':
     case 'powershell.install.checksum':

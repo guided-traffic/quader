@@ -318,6 +318,7 @@ export interface DocPages {
   'formats/files-remote-and-virtual':
     | 'a-remote-of-an-http-server'
     | 'a-virtual-repository-over-every-format'
+    | 'the-flutter-sdks-downloads'
     | 'without-a-copy';
   'security/vulnerabilities':
     | 'a-versions-tab-vulnerabilities'

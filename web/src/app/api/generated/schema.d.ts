@@ -41272,6 +41272,13 @@ export interface operations {
                      *               "url": "https://github.com/",
                      *               "extraHosts": [],
                      *               "default": true
+                     *             },
+                     *             {
+                     *               "id": "flutter-sdk",
+                     *               "displayName": "Flutter SDK",
+                     *               "url": "https://storage.googleapis.com/",
+                     *               "extraHosts": [],
+                     *               "default": false
                      *             }
                      *           ],
                      *           "defaultMetadataTtlSeconds": 3600,

@@ -4070,7 +4070,7 @@
     </unit>
     <unit id="wellknown.repository.debian-security">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:188</note>
+        <note category="location">src/app/core/upstream-project.ts:189</note>
       </notes>
       <segment>
         <source>Debian security updates</source>
@@ -4079,7 +4079,7 @@
     </unit>
     <unit id="wellknown.repository.ubuntu-security">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:190</note>
+        <note category="location">src/app/core/upstream-project.ts:191</note>
       </notes>
       <segment>
         <source>Ubuntu security updates</source>
@@ -4088,7 +4088,7 @@
     </unit>
     <unit id="wellknown.repository.ubuntu-ports">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:192</note>
+        <note category="location">src/app/core/upstream-project.ts:193</note>
       </notes>
       <segment>
         <source>Ubuntu ports</source>
@@ -4097,7 +4097,7 @@
     </unit>
     <unit id="wellknown.repository.github">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:194</note>
+        <note category="location">src/app/core/upstream-project.ts:195</note>
       </notes>
       <segment>
         <source>GitHub releases</source>
@@ -4106,7 +4106,7 @@
     </unit>
     <unit id="wellknown.repository.npmjs">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:196</note>
+        <note category="location">src/app/core/upstream-project.ts:197</note>
       </notes>
       <segment>
         <source>npm public registry</source>
@@ -4115,7 +4115,7 @@
     </unit>
     <unit id="wellknown.repository.golang">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:198</note>
+        <note category="location">src/app/core/upstream-project.ts:199</note>
       </notes>
       <segment>
         <source>Go module mirror</source>
@@ -4124,7 +4124,7 @@
     </unit>
     <unit id="wellknown.repository.scanner-trivy">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:200</note>
+        <note category="location">src/app/core/upstream-project.ts:201</note>
       </notes>
       <segment>
         <source>Image scanning database (Trivy)</source>
@@ -4133,7 +4133,7 @@
     </unit>
     <unit id="wellknown.repository.scanner-grype">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:202</note>
+        <note category="location">src/app/core/upstream-project.ts:203</note>
       </notes>
       <segment>
         <source>Image scanning database (Grype)</source>
@@ -4142,7 +4142,7 @@
     </unit>
     <unit id="wellknown.repository.clamav">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:204</note>
+        <note category="location">src/app/core/upstream-project.ts:205</note>
       </notes>
       <segment>
         <source>ClamAV definitions</source>
@@ -83988,7 +83988,7 @@
     <unit id="setup.fold.cmd">
       <notes>
         <note category="location">src/app/features/setup/clients.ts:734</note>
-        <note category="location">src/app/features/setup/clients.ts:1007</note>
+        <note category="location">src/app/features/setup/clients.ts:1012</note>
       </notes>
       <segment>
         <source>In cmd</source>
@@ -84420,9 +84420,18 @@
         <target>In der PowerShell-Sitzung oder dem Skript ausführen, das herunterlädt. Das Token bleibt in der Sitzung und auf keiner Befehlszeile.</target>
       </segment>
     </unit>
+    <unit id="setup.caption.flutter-storage">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:896</note>
+      </notes>
+      <segment>
+        <source>For the Flutter SDK: run where `flutter` runs, or set the variable in the CI job.</source>
+        <target>Für das Flutter SDK: dort ausführen, wo `flutter` läuft, oder die Variable im CI-Job setzen.</target>
+      </segment>
+    </unit>
     <unit id="setup.caption.file-checksum">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:895</note>
+        <note category="location">src/app/features/setup/clients.ts:900</note>
       </notes>
       <segment>
         <source>Checks the download against the SHA-256 on the file&apos;s page.</source>
@@ -84431,7 +84440,7 @@
     </unit>
     <unit id="setup.caption.curl-publish">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:902</note>
+        <note category="location">src/app/features/setup/clients.ts:907</note>
       </notes>
       <segment>
         <source>Replacing a file also needs the overwrite permission.</source>
@@ -84440,8 +84449,8 @@
     </unit>
     <unit id="setup.caption.oci-login-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:913</note>
-        <note category="location">src/app/features/setup/clients.ts:945</note>
+        <note category="location">src/app/features/setup/clients.ts:918</note>
+        <note category="location">src/app/features/setup/clients.ts:950</note>
       </notes>
       <segment>
         <source>Not needed to pull: this repository can be read without signing in.</source>
@@ -84450,7 +84459,7 @@
     </unit>
     <unit id="setup.caption.oci-login">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:914</note>
+        <note category="location">src/app/features/setup/clients.ts:919</note>
       </notes>
       <segment>
         <source>Sign in once on each machine.</source>
@@ -84459,7 +84468,7 @@
     </unit>
     <unit id="setup.caption.oci-pull-secret">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:918</note>
+        <note category="location">src/app/features/setup/clients.ts:923</note>
       </notes>
       <segment>
         <source>Creates an image pull secret. Name it under `imagePullSecrets` of your pods.</source>
@@ -84468,7 +84477,7 @@
     </unit>
     <unit id="setup.fold.kubernetes">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:919</note>
+        <note category="location">src/app/features/setup/clients.ts:924</note>
       </notes>
       <segment>
         <source>For a Kubernetes cluster</source>
@@ -84477,7 +84486,7 @@
     </unit>
     <unit id="setup.caption.oci-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:924</note>
+        <note category="location">src/app/features/setup/clients.ts:929</note>
       </notes>
       <segment>
         <source>Name a local image below this repository, then push it.</source>
@@ -84486,7 +84495,7 @@
     </unit>
     <unit id="setup.caption.helm-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:926</note>
+        <note category="location">src/app/features/setup/clients.ts:931</note>
       </notes>
       <segment>
         <source>Package the chart, then push it below this repository.</source>
@@ -84495,7 +84504,7 @@
     </unit>
     <unit id="setup.caption.model-runner-mirror">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:930</note>
+        <note category="location">src/app/features/setup/clients.ts:935</note>
       </notes>
       <segment>
         <source>Model Runner then pulls Docker Hub&apos;s models through this repository. Set it where Model Runner runs, before it starts.</source>
@@ -84504,7 +84513,7 @@
     </unit>
     <unit id="setup.fold.model-runner-mirror">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:931</note>
+        <note category="location">src/app/features/setup/clients.ts:936</note>
       </notes>
       <segment>
         <source>As Model Runner&apos;s mirror</source>
@@ -84513,7 +84522,7 @@
     </unit>
     <unit id="setup.caption.model-runner-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:934</note>
+        <note category="location">src/app/features/setup/clients.ts:939</note>
       </notes>
       <segment>
         <source>Packs a GGUF file into a model and pushes it below this repository. The path must be absolute.</source>
@@ -84522,7 +84531,7 @@
     </unit>
     <unit id="setup.caption.modctl-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:936</note>
+        <note category="location">src/app/features/setup/clients.ts:941</note>
       </notes>
       <segment>
         <source>Builds the model a `Modelfile` names, then pushes it below this repository.</source>
@@ -84531,7 +84540,7 @@
     </unit>
     <unit id="setup.caption.kit-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:938</note>
+        <note category="location">src/app/features/setup/clients.ts:943</note>
       </notes>
       <segment>
         <source>Packs the folder of a `Kitfile`, then pushes it below this repository.</source>
@@ -84540,7 +84549,7 @@
     </unit>
     <unit id="setup.caption.oras-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:940</note>
+        <note category="location">src/app/features/setup/clients.ts:945</note>
       </notes>
       <segment>
         <source>Pushes the file as an artifact below this repository.</source>
@@ -84549,7 +84558,7 @@
     </unit>
     <unit id="setup.caption.wkg-env">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:946</note>
+        <note category="location">src/app/features/setup/clients.ts:951</note>
       </notes>
       <segment>
         <source>Run in the shell that runs wkg. The token stays in the shell, off every command line.</source>
@@ -84558,7 +84567,7 @@
     </unit>
     <unit id="setup.caption.wkg-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:949</note>
+        <note category="location">src/app/features/setup/clients.ts:954</note>
       </notes>
       <segment>
         <source>Pushes a WebAssembly component or module below this repository.</source>
@@ -84567,7 +84576,7 @@
     </unit>
     <unit id="setup.caption.cache-from">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:951</note>
+        <note category="location">src/app/features/setup/clients.ts:956</note>
       </notes>
       <segment>
         <source>Builds with the layers of this cache that still match.</source>
@@ -84576,7 +84585,7 @@
     </unit>
     <unit id="setup.caption.cache-to">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:954</note>
+        <note category="location">src/app/features/setup/clients.ts:959</note>
       </notes>
       <segment>
         <source>Builds with this cache and writes it back with every layer. Needs a builder of the `docker-container` driver.</source>
@@ -84585,7 +84594,7 @@
     </unit>
     <unit id="setup.caption.oci-buildx">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:957</note>
+        <note category="location">src/app/features/setup/clients.ts:962</note>
       </notes>
       <segment>
         <source>Or build for two platforms and push in one go.</source>
@@ -84594,7 +84603,7 @@
     </unit>
     <unit id="setup.caption.apt-configure">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:960</note>
+        <note category="location">src/app/features/setup/clients.ts:965</note>
       </notes>
       <segment>
         <source>Installs the signing key and adds the repository as a verified source. Run it again after a key rotation.</source>
@@ -84603,7 +84612,7 @@
     </unit>
     <unit id="setup.caption.apt-upstream">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:964</note>
+        <note category="location">src/app/features/setup/clients.ts:969</note>
       </notes>
       <segment>
         <source>Verifies against the archive&apos;s own keyring instead of a key of Quader&apos;s.</source>
@@ -84612,7 +84621,7 @@
     </unit>
     <unit id="setup.fold.apt-upstream">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:965</note>
+        <note category="location">src/app/features/setup/clients.ts:970</note>
       </notes>
       <segment>
         <source>Remote without upstream keys</source>
@@ -84621,7 +84630,7 @@
     </unit>
     <unit id="setup.caption.apt-list">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:969</note>
+        <note category="location">src/app/features/setup/clients.ts:974</note>
       </notes>
       <segment>
         <source>Install the key file as above first.</source>
@@ -84630,7 +84639,7 @@
     </unit>
     <unit id="setup.fold.apt-list">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:969</note>
+        <note category="location">src/app/features/setup/clients.ts:974</note>
       </notes>
       <segment>
         <source>As a one-line .list file</source>
@@ -84639,7 +84648,7 @@
     </unit>
     <unit id="setup.caption.apt-publish">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:973</note>
+        <note category="location">src/app/features/setup/clients.ts:978</note>
       </notes>
       <segment>
         <source>The package is in the index within moments.</source>
@@ -84648,7 +84657,7 @@
     </unit>
     <unit id="setup.caption.apk-local">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:976</note>
+        <note category="location">src/app/features/setup/clients.ts:981</note>
       </notes>
       <segment>
         <source>Run as root. Installs the keys and adds the repository&apos;s lines. Repeat after a key rotation.</source>
@@ -84657,7 +84666,7 @@
     </unit>
     <unit id="setup.caption.apk-remote">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:978</note>
+        <note category="location">src/app/features/setup/clients.ts:983</note>
       </notes>
       <segment>
         <source>Run as root. Points the lines of Alpine&apos;s mirrors at this repository; apk keeps checking Alpine&apos;s own keys.</source>
@@ -84666,7 +84675,7 @@
     </unit>
     <unit id="setup.caption.apk-virtual">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:980</note>
+        <note category="location">src/app/features/setup/clients.ts:985</note>
       </notes>
       <segment>
         <source>Run as root. Installs the keys, points Alpine&apos;s mirror lines here and adds its lines. Repeat after a key rotation.</source>
@@ -84675,7 +84684,7 @@
     </unit>
     <unit id="setup.caption.apk-openwrt-local">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:982</note>
+        <note category="location">src/app/features/setup/clients.ts:987</note>
       </notes>
       <segment>
         <source>Run as root. Installs the keys and adds a list file only root reads. Repeat after a key rotation.</source>
@@ -84684,7 +84693,7 @@
     </unit>
     <unit id="setup.caption.apk-openwrt-remote">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:984</note>
+        <note category="location">src/app/features/setup/clients.ts:989</note>
       </notes>
       <segment>
         <source>Run as root. Points OpenWrt&apos;s feeds at this repository; apk keeps checking OpenWrt&apos;s own keys.</source>
@@ -84693,7 +84702,7 @@
     </unit>
     <unit id="setup.caption.apk-openwrt-virtual">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:986</note>
+        <note category="location">src/app/features/setup/clients.ts:991</note>
       </notes>
       <segment>
         <source>Run as root. Installs the keys, points OpenWrt&apos;s feeds here and adds its list file. Repeat after a key rotation.</source>
@@ -84702,7 +84711,7 @@
     </unit>
     <unit id="setup.caption.rpm-configure">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:990</note>
+        <note category="location">src/app/features/setup/clients.ts:995</note>
       </notes>
       <segment>
         <source>Installs the signing key and adds the folder chosen above. Run it again after a key rotation.</source>
@@ -84711,7 +84720,7 @@
     </unit>
     <unit id="setup.caption.rpm-remote">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:993</note>
+        <note category="location">src/app/features/setup/clients.ts:998</note>
       </notes>
       <segment>
         <source>Adds the folder chosen above. The client checks each package with the distribution&apos;s or the upstream&apos;s key.</source>
@@ -84720,7 +84729,7 @@
     </unit>
     <unit id="setup.caption.rpm-publish">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:999</note>
+        <note category="location">src/app/features/setup/clients.ts:1004</note>
       </notes>
       <segment>
         <source>Uploads into the folder chosen above. The package is in the folder&apos;s index within moments.</source>
@@ -84729,7 +84738,7 @@
     </unit>
     <unit id="setup.caption.ansible-cfg">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:1001</note>
+        <note category="location">src/app/features/setup/clients.ts:1006</note>
       </notes>
       <segment>
         <source>Save next to your playbooks, or as `~/.ansible.cfg`.</source>
@@ -84738,7 +84747,7 @@
     </unit>
     <unit id="setup.caption.ansible-token-env">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:1003</note>
+        <note category="location">src/app/features/setup/clients.ts:1008</note>
       </notes>
       <segment>
         <source>`ansible.cfg` does not expand variables, so the token comes from this one.</source>
@@ -84747,7 +84756,7 @@
     </unit>
     <unit id="setup.caption.ansible-netrc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:1010</note>
+        <note category="location">src/app/features/setup/clients.ts:1015</note>
       </notes>
       <segment>
         <source>A role download falls back to `~/.netrc`. One line serves every repository on this host.</source>
@@ -84756,7 +84765,7 @@
     </unit>
     <unit id="setup.fold.roles">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:1011</note>
+        <note category="location">src/app/features/setup/clients.ts:1016</note>
       </notes>
       <segment>
         <source>To install roles</source>
@@ -84765,7 +84774,7 @@
     </unit>
     <unit id="setup.caption.ansible-requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:1016</note>
+        <note category="location">src/app/features/setup/clients.ts:1021</note>
       </notes>
       <segment>
         <source>Install it with `ansible-galaxy collection install -r requirements.yml`.</source>
@@ -84774,8 +84783,8 @@
     </unit>
     <unit id="setup.fold.requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:1017</note>
-        <note category="location">src/app/features/setup/clients.ts:1027</note>
+        <note category="location">src/app/features/setup/clients.ts:1022</note>
+        <note category="location">src/app/features/setup/clients.ts:1032</note>
       </notes>
       <segment>
         <source>With a requirements.yml</source>
@@ -84784,7 +84793,7 @@
     </unit>
     <unit id="setup.caption.freshclam-conf">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:1020</note>
+        <note category="location">src/app/features/setup/clients.ts:1025</note>
       </notes>
       <segment>
         <source>Put this line into `freshclam.conf` of each ClamAV installation. `PrivateMirror` replaces ClamAV&apos;s own network.</source>
@@ -84793,7 +84802,7 @@
     </unit>
     <unit id="setup.caption.freshclam-run">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:1022</note>
+        <note category="location">src/app/features/setup/clients.ts:1027</note>
       </notes>
       <segment>
         <source>Run it once: it fetches each database whole, then reports each as up to date.</source>
@@ -84802,7 +84811,7 @@
     </unit>
     <unit id="setup.caption.ansible-role-requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:1026</note>
+        <note category="location">src/app/features/setup/clients.ts:1031</note>
       </notes>
       <segment>
         <source>Install it with `ansible-galaxy role install -r requirements.yml`.</source>
@@ -84811,7 +84820,7 @@
     </unit>
     <unit id="setup.caption.ansible-publish-server">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:1030</note>
+        <note category="location">src/app/features/setup/clients.ts:1035</note>
       </notes>
       <segment>
         <source>Publishes an archive built with `ansible-galaxy collection build` to the server of `ansible.cfg`, with the token in its variable.</source>
@@ -84820,7 +84829,7 @@
     </unit>
     <unit id="setup.caption.verify-npm-signatures">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:1032</note>
+        <note category="location">src/app/features/setup/clients.ts:1037</note>
       </notes>
       <segment>
         <source>Run it in your project: checks the registry signatures of every installed package, this installation&apos;s of your own packages included.</source>
@@ -84829,7 +84838,7 @@
     </unit>
     <unit id="setup.caption.verify-attestation">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:1036</note>
+        <note category="location">src/app/features/setup/clients.ts:1041</note>
       </notes>
       <segment>
         <source>Checks with cosign, offline, that this installation received the artifact and what its checks found. Replace the marked values.</source>

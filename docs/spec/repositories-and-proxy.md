@@ -2374,7 +2374,7 @@ the seeded project row and loads the backup's (R-BAK-021 step 4).
 Acceptance criteria:
 
 - A fresh installation after `quader migrate` lists the project `upstream` to an administrator with the repositories `wellknown.Declared`
-  names, 53 today: the 50 preset repositories of the table of R-REPO-062, each `disabled` with the state `not-switched-on` and both levels
+  names, 55 today: the 52 preset repositories of the table of R-REPO-062 and of Terraform, each `disabled` with the state `not-switched-on` and both levels
   `internal`, and the system repositories `scanner-trivy`, `scanner-grype` and `clamav`, `private` (integration area `upstream`, part of
   `TestR_REPO_067_Reconcile`).
 - `POST /api/v1/projects` with the key `upstream` answers 409 `already_exists`; `DELETE /api/v1/projects/upstream` answers 409
@@ -3295,7 +3295,8 @@ Priority: **MVP** · Covers: RMT-004
   the URL) where that registry does not answer the format's probe resource: Google Maven holds none of Maven Central's artifacts
   ([formats/maven.md](formats/maven.md) Q-MVN-33), `registry.ollama.ai` and Hugging Face answer `/v2/` with `404` and `401`
   ([formats/ollama.md](formats/ollama.md#q-repo-629--the-ollama-presets-test-asks-a-small-models-manifest)), and Ubuntu's archives their
-  root with `403` ([formats/debian.md](formats/debian.md#q-repo-630--ubuntus-presets-test-asks-the-release-document-of-the-lts-release)).
+  root with `403` ([formats/debian.md](formats/debian.md#q-repo-630--ubuntus-presets-test-asks-the-release-document-of-the-lts-release)),
+  and the storage of the Flutter SDK is no file at its root ([formats/generic.md](formats/generic.md) R-GENERIC-026).
   Any other URL asks the format's. Every preset passes its own test (owner's rule of R-UI-288: a one-click preset that fails it is
   broken). Registration refuses a probe path that starts with `/`; a format without a probe path of its own may give a preset one.
 
@@ -3315,6 +3316,7 @@ Priority: **MVP** · Covers: RMT-004
 | `deb` | `ubuntu-security` | Ubuntu security updates | `https://security.ubuntu.com/ubuntu/` | none | |
 | `deb` | `ubuntu-ports` | Ubuntu ports | `https://ports.ubuntu.com/ubuntu-ports/` | none | |
 | `generic` | `github` | GitHub releases | `https://github.com/` | none (a release asset redirects to `release-assets.githubusercontent.com`, followed without the credential; [formats/generic.md](formats/generic.md) Q-GENERIC-41) | yes |
+| `generic` | `flutter-sdk` | Flutter SDK | `https://storage.googleapis.com/` | none (the files are on the same host; its probe is `flutter_infra_release/releases/releases_linux.json`, [formats/generic.md](formats/generic.md) R-GENERIC-026, Q-GENERIC-11750) | |
 | `ansible` | `galaxy` | Ansible Galaxy | `https://galaxy.ansible.com/api/` | `github.com`, `codeload.github.com`, no credential | yes |
 | `huggingface` | `huggingface` | Hugging Face | `https://huggingface.co/` | none: the CDN a file is redirected to receives no credential ([formats/huggingface.md](formats/huggingface.md) R-HF-001) | yes |
 | `ollama` | `ollama` | Ollama | `https://registry.ollama.ai/` | none: the object store a blob is redirected to receives no credential ([formats/ollama.md](formats/ollama.md) R-OLL-011); carries Ollama's terms, `Terms` ([formats/ollama.md](formats/ollama.md) Q-OLL-65) | yes |
@@ -3363,6 +3365,7 @@ OpenWrt's probe answered 200 on 2026-12-17 with an index of 110,925 bytes, which
 ([formats/alpine.md](formats/alpine.md) R-APK-017).
 The Composer presets' probes answered 200 on 2026-12-18, one request each: `packages.json` of Packagist and of Drupal's registry, each
 with a `metadata-url` ([formats/composer.md](formats/composer.md) R-COMPOSER-018).
+The Flutter preset's address and probe are those Flutter documents; neither was asked when the preset was built (2026-12-28).
 The pub preset's probe, the listing `api/packages/meta`, answered 200 on 2026-12-19 with 119 versions and 9,210 bytes gzipped, one request
 ([formats/pub.md](formats/pub.md) R-PUB-017).
 The probes of the PowerShell Gallery's and Chocolatey's presets, the v2 service document at each URL, answered 200 on 2026-12-18 with 338
@@ -3392,7 +3395,7 @@ the new presets, and any of it in CI, which is not assumed to reach these hosts.
 
 Acceptance criteria:
 
-- `GET /api/v1/formats` lists `oci` with the four presets above, `docker-hub` the default, and `generic` with `github`, the default.
+- `GET /api/v1/formats` lists `oci` with the four presets above, `docker-hub` the default, and `generic` with `github`, the default, and `flutter-sdk`.
 - A remote OCI repository created with `url: "https://registry.gitlab.com/"` and no `extraHosts` reads back
   `extraHosts: [{pattern: "gitlab.com", sendCredentials: true}]`; with `https://registry.example.com/` it reads back `[]`.
 - A mirror of `https://quay.io/` without include patterns and without `maxBytes` answers 422 `mirror_unbounded`.

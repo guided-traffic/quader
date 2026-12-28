@@ -23,9 +23,18 @@ const ID formats.ID = "generic"
 // Layout is the name of the flat layout (R-GENERIC-003).
 const Layout = "generic"
 
-// PresetGitHub is the id of the format's one upstream preset (R-GENERIC-026, Q-GENERIC-41), the key of its well-known repository in the
+// PresetGitHub is the id of the format's default upstream preset (R-GENERIC-026, Q-GENERIC-41), the key of its well-known repository in the
 // project upstream.
 const PresetGitHub = "github"
+
+// The preset of the Flutter SDK's own downloads (R-GENERIC-026, Q-GENERIC-11750): its id, its address, which is the one the SDK reads
+// without FLUTTER_STORAGE_BASE_URL, and the file its connection test asks, the list of Flutter's releases for Linux. The SDK appends the
+// name of a storage bucket to the address, so the address is the storage's root (H-5186).
+const (
+	PresetFlutterSDK  = "flutter-sdk"
+	FlutterStorageURL = "https://storage.googleapis.com/"
+	flutterProbePath  = "flutter_infra_release/releases/releases_linux.json"
+)
 
 // Format implements formats.Format for the generic format. The zero value serves every class; only New's remembers which stored files of
 // a remote are not due to be compared with their upstream's.
@@ -53,9 +62,11 @@ func (Format) Descriptor() formats.Descriptor {
 			ProtocolBasePath: catalog.FilesBasePath,
 			// GitHub's release downloads, the most common source of tool binaries, as the one-click upstream (Q-GENERIC-41). No extra
 			// host: an asset's download redirects to release-assets.githubusercontent.com, which is followed without the credential
-			// (R-REPO-039).
+			// (R-REPO-039). Beside it the Flutter SDK's own downloads, which are plain files below one address (Q-GENERIC-11750); the
+			// setup of that remote has the line that points the SDK at it (SetupFacts).
 			UpstreamPresets: []catalog.UpstreamPreset{
 				{ID: PresetGitHub, DisplayName: "GitHub releases", URL: "https://github.com/", Default: true},
+				{ID: PresetFlutterSDK, DisplayName: "Flutter SDK", URL: FlutterStorageURL, ProbePath: flutterProbePath},
 			},
 			// The format has no metadata documents of its own: its metadata period is how long a remote keeps the upstream's name of a
 			// path (Q-GENERIC-42) and leaves a stored file uncompared (Q-GENERIC-3800); a missing file is remembered for half an hour

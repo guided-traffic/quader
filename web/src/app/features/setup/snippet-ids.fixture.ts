@@ -110,18 +110,21 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'apt.publish.curl',
   ],
   'generic:curl': [
+    'curl.configure.flutter',
     'curl.configure.function',
     'curl.install',
     'curl.install.checksum',
     'curl.publish',
   ],
   'generic:powershell': [
+    'powershell.configure.flutter',
     'powershell.configure.headers',
     'powershell.install',
     'powershell.install.checksum',
     'powershell.publish',
   ],
   'generic:wget': [
+    'wget.configure.flutter',
     'wget.configure.function',
     'wget.install',
     'wget.install.checksum',

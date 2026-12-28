@@ -4,6 +4,7 @@
   - group "Well-known registries":
     - text: Well-known registries
     - button "GitHub releases" [pressed]
+    - button "Flutter SDK"
   - text: Upstream URL
   - textbox "Upstream URL": https://github.com/
   - paragraph: Choose a well-known registry or enter the address of another.

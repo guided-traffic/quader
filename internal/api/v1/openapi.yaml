@@ -10828,6 +10828,7 @@ paths:
                     protocolBasePath: /files/{project}/{key}/
                     upstreamPresets:
                       - { id: github, displayName: GitHub releases, url: "https://github.com/", extraHosts: [], default: true }
+                      - { id: flutter-sdk, displayName: Flutter SDK, url: "https://storage.googleapis.com/", extraHosts: [], default: false }
                     defaultMetadataTtlSeconds: 3600
                     defaultNotFoundTtlSeconds: 1800
                     defaultMaxArtifactBytes: null

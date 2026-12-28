@@ -41,6 +41,9 @@ dependencies:
     version: ^1.2.0
 ```
 
+The Flutter SDK's own downloads are no packages: a generic remote with the upstream **Flutter SDK** serves them, through
+`FLUTTER_STORAGE_BASE_URL` ([how](files-remote-and-virtual.md#the-flutter-sdks-downloads)).
+
 A virtual repository needs **read** on it and on its members, and **deploy** on its target alone to publish. The client deletes a
 token answered with `401`: run `dart pub token add` again. The guide below the snippets has the lines for GitLab CI and GitHub Actions.
 

@@ -114,7 +114,7 @@ func TestR_GENERIC_017_TheClientsAreCurlWgetAndPowerShell(t *testing.T) {
 		sections[tp.Client] = append(sections[tp.Client], tp.Section)
 	}
 	for _, c := range want {
-		if !slices.Equal(sections[c.ID], []string{"configure", "install", "install", "publish"}) {
+		if !slices.Equal(sections[c.ID], []string{"configure", "configure", "install", "install", "publish"}) {
 			t.Errorf("%s: sections = %v", c.ID, sections[c.ID])
 		}
 	}

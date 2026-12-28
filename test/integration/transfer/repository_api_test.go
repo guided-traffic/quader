@@ -138,8 +138,8 @@ func TestR_REPO_003_Formats(t *testing.T) {
 		if cl := fmt.Sprint(g["classes"]); cl != "[local remote virtual]" {
 			t.Errorf("classes = %s: the descriptor lists only what is implemented (Q-GENERIC-1)", cl)
 		}
-		if p, _ := g["upstreamPresets"].([]any); len(p) != 1 || p[0].(map[string]any)["id"] != "github" {
-			t.Errorf("upstreamPresets = %v, want the preset github alone (R-GENERIC-026)", g["upstreamPresets"])
+		if p, _ := g["upstreamPresets"].([]any); len(p) != 2 || p[0].(map[string]any)["id"] != "github" || p[1].(map[string]any)["id"] != "flutter-sdk" {
+			t.Errorf("upstreamPresets = %v, want the presets github and flutter-sdk (R-GENERIC-026)", g["upstreamPresets"])
 		}
 	})
 	t.Run("R-REPO-003 an anonymous caller is answered 401 while nothing is public, and 200 when something is", func(t *testing.T) {

@@ -172,6 +172,7 @@ const PROPER_NAMES: Readonly<Record<string, string>> = {
   'pub-dev': 'pub.dev',
   conancenter: 'ConanCenter',
   'open-vsx': 'Open VSX',
+  'flutter-sdk': 'Flutter SDK',
   cran: 'CRAN',
   bioconductor: 'Bioconductor',
   'bioconductor-annotation': 'Bioconductor annotation',

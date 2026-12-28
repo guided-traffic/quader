@@ -21024,10 +21024,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GENERIC
 
-48 questions on [spec/formats/generic.md](spec/formats/generic.md).
+49 questions on [spec/formats/generic.md](spec/formats/generic.md).
 
 <details>
-<summary>Q-GENERIC: 48 questions</summary>
+<summary>Q-GENERIC: 49 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21079,6 +21079,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-53](spec/formats/generic.md#q-generic-53--a-path-has-at-most-2048-bytes-and-every-key-holds-it) | A path has at most 2,048 bytes, and every key holds it | Decided by the development agent on 2026-12-24 (SRF-LONGPATH-1) | (a) 2,048 bytes; the children indexes hold the name in place of the path | — |
 | [Q-GENERIC-3800](spec/formats/generic.md#q-generic-3800--a-stored-file-follows-the-upstreams-once-per-period-when-it-is-read) | A stored file follows the upstream's, once per period, when it is read | Decided by the development agent on 2026-12-26 | (a) in each. | [ADR-920](#adr-920--a-fill-compares-what-a-remote-holds-with-what-its-upstream-states) |
 | [Q-GENERIC-3801](spec/formats/generic.md#q-generic-3801--a-gate-asks-for-the-signature-files-beside-a-file) | A gate asks for the signature files beside a file | Decided by the development agent on 2026-12-26 | (a) The gate asks for the fetch where nothing passes the file and its upstream was not asked | [ADR-921](#adr-921--a-signature-gate-asks-for-the-signatures-a-remotes-file-lacks) |
+| [Q-GENERIC-11750](spec/formats/generic.md#q-generic-11750--the-flutter-sdks-downloads-are-a-preset-of-the-generic-remote-whose-own-setup-has-the-line) | The Flutter SDK's downloads are a preset of the generic remote, whose own setup has the line | Decided by the development agent on 2026-12-28 | (a) in both. | — |
 
 </details>
 

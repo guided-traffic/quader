@@ -36,7 +36,7 @@ func TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemReposito
 		"conda:conda-forge", "conda:bioconda", "conda:anaconda-main", "conda:anaconda-r", "conda:anaconda-msys2",
 		"cran:cran", "cran:bioconductor", "cran:bioconductor-annotation", "cran:bioconductor-experiment",
 		"deb:debian", "deb:debian-security", "deb:ubuntu", "deb:ubuntu-security", "deb:ubuntu-ports",
-		"generic:github",
+		"generic:github", "generic:flutter-sdk",
 		"go:golang",
 		"helm:prometheus-community",
 		"hex:hex-pm",

@@ -50,7 +50,7 @@ Settings: `SettingsSchema`, the member of the repository document named after th
 | `cran` | CRAN, Bioconductor, Bioconductor annotation, Bioconductor experiment | `src/contrib/PACKAGES.gz`, else `src/contrib/PACKAGES` | – | yes | – | index, file | yes | yes | – | – |
 | `pub` | pub.dev | `api/packages/meta` | – | yes | – | – | yes | yes | – | – |
 | `deb` | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports | – | – | – | yes | – | yes | yes | suite, component, architecture | – |
-| `generic` | GitHub releases | – | – | – | – | – | – | – | – | – |
+| `generic` | GitHub releases, Flutter SDK | – | – | – | – | – | – | – | – | – |
 | `go` | Go module mirror | `golang.org/x/mod/@v/list` | – | yes | – | – | yes | – | – | – |
 | `helm` | Prometheus Community | `index.yaml` | – | yes | – | – | yes | yes | – | – |
 | `hex` | hex.pm | `names` | – | yes | – | keys, names | yes | yes | – | – |
@@ -381,6 +381,7 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `deb` | `ubuntu-security` | Ubuntu security updates | `https://security.ubuntu.com/ubuntu/` | – | – | – |
 | `deb` | `ubuntu-ports` | Ubuntu ports | `https://ports.ubuntu.com/ubuntu-ports/` | – | – | – |
 | `generic` | `github` | GitHub releases | `https://github.com/` | – | yes | – |
+| `generic` | `flutter-sdk` | Flutter SDK | `https://storage.googleapis.com/` | – | – | – |
 | `go` | `golang` | Go module mirror | `https://proxy.golang.org/` | `sum.golang.org` | yes | – |
 | `helm` | `prometheus-community` | Prometheus Community | `https://prometheus-community.github.io/helm-charts/` | `github.com` | yes | – |
 | `hex` | `hex-pm` | hex.pm | `https://repo.hex.pm/` | – | yes | – |

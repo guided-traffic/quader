@@ -61,7 +61,7 @@ Priority: **MVP** · Covers: PKG-GENERIC-001
 | `classes` | `["local","remote"]`; `["local","remote","virtual"]` once R-GENERIC-010 ships | Classes the implementation accepts |
 | `layout` | `generic` | The flat layout (R-GENERIC-003) |
 | `protocolBasePath` | `/files/{project}/{key}/` | The format has no protocol of its own; the raw file URL is the protocol |
-| `upstreamPresets` | `github`, the default | GitHub's release downloads, the owner's choice (R-GENERIC-026, Q-GENERIC-41, R-REPO-062) |
+| `upstreamPresets` | `github`, the default; `flutter-sdk` | GitHub's release downloads, the owner's choice (R-GENERIC-026, Q-GENERIC-41, R-REPO-062), and the Flutter SDK's downloads (Q-GENERIC-11750) |
 | `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds` | `3600`, `1800` | The format has no metadata documents; its metadata period is how long a remote keeps a redirect within its upstream's origin as the name of a file (R-GENERIC-021, Q-GENERIC-42) |
 | `patternSubject` | `path` | Include and exclude patterns are path patterns (R-GENERIC-007) |
 | `packageNames` | `false` | A remote delivers by path sections and has no catalogue ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-545); the screens read it ([api-and-ui.md](../api-and-ui.md) Q-UI-2015) |
@@ -837,8 +837,9 @@ Acceptance criteria:
 ### R-GENERIC-026 · Remote: the connection test, the account and the upstreams offered
 Priority: **P1** · Covers: PKG-GENERIC-006
 
-Status: **Built**: the preset `github` and its well-known repository (GN-1, [generic.go](../../../internal/formats/generic/generic.go),
-`TestR_GENERIC_026_TheGitHubPreset`), the public-address rule's addition (GN-P6, R-GENERIC-033) and the test's file (GN-P4,
+Status: **Built**: the presets `github` (GN-1) and `flutter-sdk` (GAP-73b) with their well-known repositories
+([generic.go](../../../internal/formats/generic/generic.go), `TestR_GENERIC_026_ThePresets`, `TestR_GENERIC_026_TheFlutterPreset` of the
+integration area `genericremote`), the public-address rule's addition (GN-P6, R-GENERIC-033) and the test's file (GN-P4,
 `TestR_GENERIC_026_TheUpstreamTestTriesAFileBelowTheURL` of [upstream_path_test.go](../../../test/integration/repository/upstream_path_test.go),
 on a fixture format without package names), and the screens (GN-3): GitHub releases pressed in the form and **Try a file** in the test's
 result (`tryFile` of [upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts), `upstreamTestBody` of
@@ -853,10 +854,15 @@ result (`tryFile` of [upstream-settings.ts](../../../web/src/app/features/reposi
 - **The account**: `authMode` `none`, `basic` or `bearer`, sent to the URL's origin and to `extraHosts` with `sendCredentials`
   (R-REPO-033, R-REPO-039). A redirect to another host (a CDN, an object store) is followed without the credential; the format restricts
   no redirect target beyond the egress rules (R-REPO-038).
-- **One well-known upstream:** GitHub's release downloads, the preset `github` (`https://github.com/`, the format's default; R-REPO-062's
-  row), by the owner's choice (Q-GENERIC-41). Its well-known repository `upstream/github` is created switched off (R-REPO-066). A
-  release asset's download redirects to `release-assets.githubusercontent.com`, which the remote follows without the credential, so the
-  preset stores no extra host; a private repository's assets need `authMode` `bearer` with a GitHub token, sent to `github.com` alone.
+- **Two well-known upstreams**, each with a well-known repository of the project `upstream` that is created switched off (R-REPO-066):
+
+  | Preset | Address | What it serves | The test asks |
+  |---|---|---|---|
+  | `github`, the default | `https://github.com/` | GitHub's release downloads, by the owner's choice (Q-GENERIC-41) | the address |
+  | `flutter-sdk` | `https://storage.googleapis.com/` | what the Flutter SDK downloads for itself: its engine, the Dart SDK, its tools (Q-GENERIC-11750) | `flutter_infra_release/releases/releases_linux.json`, the list of Flutter's releases: the address alone is no file |
+
+  Neither stores an extra host. A GitHub release asset's download redirects to `release-assets.githubusercontent.com`, which the remote
+  follows without the credential; a private repository's assets need `authMode` `bearer` with a GitHub token, sent to `github.com` alone.
   An installation's own file servers stay its administrator's registry presets (R-REPO-076).
 - **The public-address rule** is R-REPO-038's, with one addition: a generic remote reaches the private ranges only with an administrator's
   `privateAddresses` (R-GENERIC-033), because it reads any path below its URL
@@ -867,6 +873,9 @@ Acceptance criteria:
 - Integration (`repository`, GN-P4): `POST …/upstream-tests` with `format: generic`, a stub URL whose folder answers `404` and `path:
   "v1.2/tool.tar.gz"` passes, with the stage HTTP's `request` ending in `/v1.2/tool.tar.gz` and the stage Format's fact `file`; the same
   `path` of an npm remote's test answers `422 not_applicable`.
+- Integration (`genericremote`, GAP-73b), against the area's stand-in at the preset's address: the connection test of `flutter-sdk` asks
+  its probe and passes, a file of the storage is fetched once for two downloads, and the client setup has the line while anonymous callers
+  read the repository.
 
 ### R-GENERIC-033 · Remote: private addresses only with an administrator's flag
 Priority: **P1** · Covers: quader-only
@@ -1092,7 +1101,7 @@ By the owner's "simple by default, details on demand" (api-and-ui.md R-UI-067):
 
 | Screen | Plain path | Details on demand |
 |---|---|---|
-| **New generic repository**, class Remote | the key, **Upstream URL** (`https://github.com/`, the format's default, in the field; GitHub releases and the installation's registry presets as one-click choices, R-UI-082), **Authentication** at None, **Test connection**; when the folder answered `403` or `404`, the result offers **Try a file** with a path field that runs the test on that file ([api-and-ui.md](../api-and-ui.md) Q-UI-2009) | **Upstream details**: further hosts, **Reach private addresses** (R-GENERIC-033, [api-and-ui.md](../api-and-ui.md) Q-UI-2013), the negative cache period (1800), the background download on a `HEAD`; **Advanced settings**: notes, access details, the artifact limit in a field for twelve digits |
+| **New generic repository**, class Remote | the key, **Upstream URL** (`https://github.com/`, the format's default, in the field; GitHub releases, Flutter SDK and the installation's registry presets as one-click choices, R-UI-082), **Authentication** at None, **Test connection**; when the folder answered `403` or `404`, the result offers **Try a file** with a path field that runs the test on that file ([api-and-ui.md](../api-and-ui.md) Q-UI-2009) | **Upstream details**: further hosts, **Reach private addresses** (R-GENERIC-033, [api-and-ui.md](../api-and-ui.md) Q-UI-2013), the negative cache period (1800), the background download on a `HEAD`; **Advanced settings**: notes, access details, the artifact limit in a field for twelve digits |
 | **New generic repository**, class Virtual | the key, **Members**: repositories of every format of the project and of `upstream`, each with its format's icon and name, in an order the person sets ([api-and-ui.md](../api-and-ui.md) Q-UI-2010); **Deployment target** among the local members, "none: read-only" by default | **Advanced settings**: notes, paths, access details |
 | The remote's tab **Upstream** | the delivery mode and the path rules (`section` only, a path pattern), no catalogue, no search, no requests panel ([api-and-ui.md](../api-and-ui.md) Q-UI-2012) | — |
 | The remote's tab **Downloads** | the queue: the files fetched in the background after a client's `HEAD` and the clients' failed fetches, under **File**, with their cause; no download ahead, bulk or sync ([api-and-ui.md](../api-and-ui.md) Q-UI-2021) | a row's whole failure, opened in place |
@@ -1101,7 +1110,11 @@ By the owner's "simple by default, details on demand" (api-and-ui.md R-UI-067):
 - Titles name the thing: "New generic repository", "Generic remote repository". A digest stands in a file's details with a copy action,
   never in a column or a title (R-UI-283). A view that the server changes reads it again by itself (R-UI-213); one scrollbar per page
   (R-UI-215); every load shows the spinner (R-UI-217).
-- **Setup and guide.** The snippets of R-GENERIC-016 and R-GENERIC-017 serve every class; per class:
+- **Setup and guide.** The snippets of R-GENERIC-016 and R-GENERIC-017 serve every class. A remote whose upstream is the preset
+  `flutter-sdk` has one more under Configure, `FLUTTER_STORAGE_BASE_URL` with the repository's address without its last slash, in the
+  shell of each client; only while anonymous callers read the repository, since the SDK sends no token. The guide names the variable
+  either way and says what is missing (Q-GENERIC-11750; built in GAP-73b, `SetupFacts` of
+  [setup.go](../../../internal/formats/generic/setup.go), `TestR_GENERIC_031_TheFlutterLine`). Per class:
   - remote: Install with curl, wget and PowerShell; no Publish (a remote takes no write); the guide's sections say that the first fetch
     reaches the upstream, that a changed upstream file is fetched again after its cached copy is deleted, and the codes `403
     not_allowed_in_repository`, `502 upstream_content_type_blocked`, `502 upstream_item_too_large`, `503 upstream_assumed_offline`;
@@ -2185,6 +2198,30 @@ An object store answers `403` for a name it does not have, so a refusal of a sig
 R-GENERIC-023, Q-GENERIC-35, H-3233; [signatures.md](../signatures.md) R-SIG-026 and R-SIG-067; [architecture.md](../architecture.md)
 R-ARCH-008 (ADR-921).
 
+### Q-GENERIC-11750 · The Flutter SDK's downloads are a preset of the generic remote, whose own setup has the line
+
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner objects.
+
+Context: `flutter` downloads its engine, the Dart SDK and its tools from the address in `FLUTTER_STORAGE_BASE_URL`, by default
+`https://storage.googleapis.com`. They are plain files, no pub packages, so a developer who reaches Quader alone had `PUB_HOSTED_URL` and
+no source for them.
+
+| What serves them | For | Against |
+|---|---|---|
+| (a) A generic remote with the preset `flutter-sdk` at `https://storage.googleapis.com/` (chosen) | The remote as it is: files stored once, followed and served by path; one click, one well-known repository | The address is the whole of Google's object storage (H-5186) |
+| (b) The same at the folder `flutter_infra_release/` | The remote reaches Flutter's files alone | The SDK appends that folder's name itself, and reads a second one beside it: no line would fit |
+| (c) Routes of the pub format | One repository for packages and SDK | A second protocol in a format that has nothing to do with it |
+
+| Where the line stands | For | Against |
+|---|---|---|
+| (a) In the client setup of the generic remote whose upstream is the preset's, in the shell of each client (chosen) | It names the repository's real address and stands only where it works | A Flutter developer opens the pub repository first: its guide says where the line is |
+| (b) In the pub repository's setup for `flutter` | The page that developer opens | A pub repository knows no address of a generic one; the line of `upstream/flutter-sdk` fails while that is switched off, as conda's did ([conda.md](conda.md) Q-CONDA-73) |
+| (c) A client `flutter` of the generic format | A tab of its own | Offered at every generic repository, whose files have nothing to do with Flutter |
+
+**Choice:** (a) in both. A repository that asks for a token gets no line: the SDK sends none. **Applied in the spec:** R-GENERIC-001,
+R-GENERIC-026, R-GENERIC-031, H-5186; [pub.md](pub.md) R-PUB-025; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-062's
+row.
+
 ## What this does not cover
 
 ### H-131 · Generic content is served as stored, to whoever can read it
@@ -2237,3 +2274,11 @@ the badge of a fetched file that no signature gate judges. Live since GN-1. Quad
 it only when a client asks for it or a gate does (Q-GENERIC-3801); until then the file counts as unsigned. The same holds under a gate for
 a file whose path is too long for a target (about 950 bytes), which the gate refuses until a client fetched its signature. What makes it
 real: a generic remote without a gate, whose badge someone reads as the publisher's word.
+
+### H-5186 · A remote of the Flutter SDK's downloads can fetch any public file of Google's object storage
+
+Component: the preset `flutter-sdk` (R-GENERIC-026, Q-GENERIC-11750). Subject: whoever reads the repository. Live where the preset is
+switched on or a remote is created from it. The SDK's paths start with the name of a storage bucket, so the upstream is the storage's
+root, and a path that names another public bucket is fetched, stored and served too. What makes it real: a network where Quader is the
+only way out and that way is meant for Flutter alone. The delivery mode **Only what is allowed** with a rule for each folder the SDK reads
+closes it (R-GENERIC-024); the preset sets no rule of its own.

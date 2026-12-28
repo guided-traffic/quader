@@ -119,3 +119,29 @@ func TestR_PUB_025_TheGuideGivesACIJobItsLines(t *testing.T) {
 		t.Errorf("a public repository's guide asks for a token:\n%s", out)
 	}
 }
+
+// TestR_PUB_025_TheGuideNamesTheRepositoryOfTheFlutterSDK: the configure section of flutter says that the SDK's own downloads come through
+// a generic remote with the preset Flutter SDK, whose setup has the line; dart's says nothing of it. Strings, under a millisecond.
+func TestR_PUB_025_TheGuideNamesTheRepositoryOfTheFlutterSDK(t *testing.T) {
+	for _, client := range []string{ClientDart, ClientFlutter} {
+		for _, class := range []formats.Class{formats.Local, formats.Remote, formats.Virtual} {
+			out := ""
+			for _, s := range New().Guide() {
+				if s.Topic != formats.GuideConfigure || !s.AppliesTo(class, client) {
+					continue
+				}
+				text, err := formats.ExecuteGuide(s, formats.GuideData{
+					SetupData: formats.SetupData{RegistryURL: "https://quader.example.com/api/pub/acme/pub-all/", Key: "pub-all"}, Class: class, Client: client,
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				out += text
+			}
+			says := strings.Contains(out, "`FLUTTER_STORAGE_BASE_URL`") && strings.Contains(out, "a generic remote repository with the upstream **Flutter SDK**")
+			if says != (client == ClientFlutter) || strings.Contains(out, "does not serve") {
+				t.Errorf("%s, %s:\n%s", client, class, out)
+			}
+		}
+	}
+}

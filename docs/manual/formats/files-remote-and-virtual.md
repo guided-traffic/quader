@@ -11,8 +11,8 @@ it from then on. Once an hour, when the file is read, it asks the server whether
 
 ![A new generic remote: GitHub releases pressed, the test of the folder refused with 404 and the field to try a file below it](../shots/new-generic-remote.light.webp)
 
-1. **New repository** › **One repository** › **Generic** › **Remote**. **GitHub releases** (`https://github.com/`) is in the field; type another server's
-   folder, such as `https://downloads.example.com/tools/` *(example)*.
+1. **New repository** › **One repository** › **Generic** › **Remote**. **GitHub releases** (`https://github.com/`) is in the field; choose
+   **Flutter SDK** for [Flutter's own downloads](#the-flutter-sdks-downloads), or type another server's folder, such as `https://downloads.example.com/tools/` *(example)*.
 2. Set **Authentication** if the server asks for a login, then **Test connection**. Many servers refuse a folder's address with `403` or
    `404`: name a file below it under **File below the address** and select **Try a file**.
 3. **Create repository**. The files' address is `<base URL>/files/<project>/<repository>/<path>`; the path is appended to the upstream URL.
@@ -52,6 +52,28 @@ it from then on. Once an hour, when the file is read, it asks the server whether
 | 502 | `upstream_error`, `upstream_content_type_blocked`, `upstream_item_too_large` | The server answered with an error, a refused content type, or a file larger than the limit |
 | 502 | `egress_denied` | The address is in a range the remote may not reach |
 | 503 | `upstream_assumed_offline` | The server failed repeatedly; `Retry-After` says when it is asked again |
+
+### The Flutter SDK's downloads
+
+`flutter` fetches its engine, the Dart SDK and its tools from the address in `FLUTTER_STORAGE_BASE_URL`, not from a pub repository. For a
+team that reaches Quader alone:
+
+1. Create a generic remote with **Flutter SDK**, or have an administrator switch on
+   [`upstream/flutter-sdk`](../administer/upstream-registries.md).
+2. Set the level of its artifacts to **Public**: the SDK sends no token.
+3. Copy the line from the repository's **Set up client** into the profile of the shell, or the CI job, that runs `flutter`:
+
+```sh
+# example: the repository platform/flutter-sdk
+export FLUTTER_STORAGE_BASE_URL=https://quader.example.com/files/platform/flutter-sdk
+```
+
+Packages come from a [pub repository](pub.md) through `PUB_HOSTED_URL`; set both.
+
+> [!NOTE]
+> The upstream is `https://storage.googleapis.com/`, all of Google's object storage, because the SDK names the storage bucket in each path.
+> To keep the repository to Flutter, choose **Only what is allowed** and allow the folders the SDK reads; the repository's files show them
+> after a first `flutter` run.
 
 ### Without a copy
 

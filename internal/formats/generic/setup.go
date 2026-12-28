@@ -1,6 +1,10 @@
 package generic
 
-import "github.com/guided-traffic/quader/internal/formats"
+import (
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/formats"
+)
 
 // The clients of the format (Q-GENERIC-8, Q-GENERIC-10): the three a person downloads and uploads a file with on a
 // POSIX shell and on Windows.
@@ -40,6 +44,33 @@ const psDownloadRenamed = `Invoke-WebRequest -Uri ` + address + ` -OutFile ` + P
 	`if ($?) { Remove-Item -LiteralPath ` + formats.SetupFileNameRef + ` -ErrorAction Ignore; Rename-Item -LiteralPath ` + PowerShellDownload +
 	` -NewName ` + formats.SetupFileNameRef + ` }` + "\n"
 
+// flutterSDK is the fact of a remote whose upstream is the preset [PresetFlutterSDK] (SetupFacts, Q-GENERIC-11750).
+const flutterSDK = "flutterSDK"
+
+// The line that points the Flutter SDK at the repository, in a POSIX shell and in PowerShell (R-GENERIC-031, Q-GENERIC-11750): the
+// variable the SDK reads the address of its downloads from, with the repository's address without its last slash, as the SDK appends a
+// slash and the path. The SDK sends no token, so the line renders only where the repository asks for none.
+const (
+	flutterOnly       = `{{if and (index .Facts "` + flutterSDK + `") (not .AsksCredential)}}`
+	flutterPOSIX      = flutterOnly + `export FLUTTER_STORAGE_BASE_URL={{shell (trimslash .RegistryURL)}}` + "\n{{end}}"
+	flutterPowerShell = flutterOnly + `$env:FLUTTER_STORAGE_BASE_URL = "{{trimslash .RegistryURL}}"` + "\n{{end}}"
+)
+
+var _ formats.SetupFacter = Format{}
+
+// SetupRoot implements [formats.SetupFacter]: a file is read at its path below the repository's address, so a request names no folder.
+func (Format) SetupRoot(root string) bool { return strings.Trim(root, "/") == "" }
+
+// SetupFacts implements [formats.SetupFacter] (Q-GENERIC-11750): whether the repository is a remote of the Flutter SDK's downloads, whose
+// setup has the SDK's line. No folders: Roots is nil.
+func (Format) SetupFacts(repo formats.SetupRepo) formats.SetupFacts {
+	facts := map[string]string{}
+	if repo.Class == formats.Remote && repo.URL == FlutterStorageURL {
+		facts[flutterSDK] = "yes"
+	}
+	return formats.SetupFacts{Facts: facts}
+}
+
 // SetupTemplates are the client setup snippets of R-GENERIC-016 and R-GENERIC-017 for curl and wget in a POSIX shell and for
 // PowerShell's Invoke-WebRequest. Each keeps the token off the command line (Q-GENERIC-9, Q-GENERIC-10): curl through a shell
 // function that hands it the header as configuration on standard input; wget through a shell function that writes the header into
@@ -49,7 +80,8 @@ const psDownloadRenamed = `Invoke-WebRequest -Uri ` + address + ` -OutFile ` + P
 // argument, visible in the process list or in a shell trace. The header is the one line that holds the token's reference, so
 // credentials=none drops it and leaves a configuration that sends no credential; wget's function takes another shape then
 // (SetupData.Anonymous). Install has two snippets per client: the download of a file under its name, and the line that checks it
-// against its SHA-256. Deleting has no tab of its own (Q-API-160); the guide names it. The snippets serve every class (R-GENERIC-031):
+// against its SHA-256. A remote of the Flutter SDK's downloads has a second configure snippet per client, the SDK's own line
+// (flutterPOSIX, flutterPowerShell). Deleting has no tab of its own (Q-API-160); the guide names it. The snippets serve every class (R-GENERIC-031):
 // the API leaves the publish snippets out where no upload is taken, for a remote repository and for a virtual one without a deploy
 // target the caller may deploy to, and a virtual repository's upload goes to that target.
 func (Format) SetupTemplates() []formats.SetupTemplate {
@@ -79,16 +111,19 @@ EOF
 	name, path, file, sha := formats.SetupFileNameRef, formats.SetupPathRef, formats.SetupFileRef, formats.SetupSHA256Ref
 	return []formats.SetupTemplate{
 		{ID: "curl.function.configure", Client: ClientCurl, Section: "configure", Lang: "shell", Template: curlFunction},
+		{ID: "curl.flutter.configure", Client: ClientCurl, Section: "configure", Lang: "shell", Template: flutterPOSIX},
 		{ID: "curl.install", Client: ClientCurl, Section: "install", Lang: "shell", Template: CurlFunction + ` --fail --location --output ` + name + ` ` + address + "\n", Examples: []string{name, path}},
 		{ID: "curl.checksum.install", Client: ClientCurl, Section: "install", Lang: "shell", Template: checksum, Examples: []string{sha, name}},
 		{ID: "curl.publish", Client: ClientCurl, Section: "publish", Lang: "shell", Template: CurlFunction + ` --fail --upload-file ` + file + ` ` + address + "\n", Examples: []string{file, path}},
 
 		{ID: "wget.function.configure", Client: ClientWget, Section: "configure", Lang: "shell", Template: wgetFunction},
+		{ID: "wget.flutter.configure", Client: ClientWget, Section: "configure", Lang: "shell", Template: flutterPOSIX},
 		{ID: "wget.install", Client: ClientWget, Section: "install", Lang: "shell", Template: WgetFunction + ` --output-document ` + name + ` ` + address + "\n", Examples: []string{name, path}},
 		{ID: "wget.checksum.install", Client: ClientWget, Section: "install", Lang: "shell", Template: checksum, Examples: []string{sha, name}},
 		{ID: "wget.publish", Client: ClientWget, Section: "publish", Lang: "shell", Template: WgetFunction + ` --method PUT --body-file ` + file + ` --output-document - ` + address + "\n", Examples: []string{file, path}},
 
 		{ID: "powershell.headers.configure", Client: ClientPowerShell, Section: "configure", Lang: "powershell", Template: headers},
+		{ID: "powershell.flutter.configure", Client: ClientPowerShell, Section: "configure", Lang: "powershell", Template: flutterPowerShell},
 		{ID: "powershell.install", Client: ClientPowerShell, Section: "install", Lang: "powershell", Template: `Invoke-WebRequest -Uri ` + address + ` -OutFile ` + name + ` -Headers ` + PowerShellHeaders + "\n", WildcardNameTemplate: psDownloadRenamed, Examples: []string{path, name}},
 		{ID: "powershell.checksum.install", Client: ClientPowerShell, Section: "install", Lang: "powershell", Template: `(Get-FileHash -Algorithm SHA256 -LiteralPath ` + name + `).Hash -eq '` + sha + `'` + "\n", Examples: []string{name, sha}},
 		{ID: "powershell.publish", Client: ClientPowerShell, Section: "publish", Lang: "powershell", Template: `Invoke-WebRequest -Method Put -InFile ` + file + ` -Uri ` + address + ` -Headers ` + PowerShellHeaders + "\n", Examples: []string{file, path}},

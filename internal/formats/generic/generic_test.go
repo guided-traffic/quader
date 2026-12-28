@@ -2,9 +2,11 @@ package generic
 
 import (
 	"net/http"
+	"reflect"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 )
 
 func TestDescriptor(t *testing.T) {
@@ -40,13 +42,20 @@ func TestDescriptor(t *testing.T) {
 	})
 }
 
-// TestR_GENERIC_026_TheGitHubPreset: GitHub's release downloads are the format's one preset and its default, with no extra host: an
-// asset's download redirects to another host, which is followed without the credential (Q-GENERIC-41, R-REPO-062).
-func TestR_GENERIC_026_TheGitHubPreset(t *testing.T) {
-	ps := Format{}.Descriptor().UpstreamPresets
-	if len(ps) != 1 || ps[0].ID != PresetGitHub || ps[0].URL != "https://github.com/" || !ps[0].Default || len(ps[0].ExtraHosts) != 0 ||
-		ps[0].DisplayName != "GitHub releases" {
-		t.Fatalf("presets = %+v", ps)
+// TestR_GENERIC_026_ThePresets: GitHub's release downloads are the format's default preset (Q-GENERIC-41), and the Flutter SDK's downloads
+// its second, whose connection test asks a file, since the storage's root is none (Q-GENERIC-11750). Neither has an extra host: a GitHub
+// asset's download redirects to another host, which is followed without the credential (R-REPO-062).
+func TestR_GENERIC_026_ThePresets(t *testing.T) {
+	d := Format{}.Descriptor()
+	want := []catalog.UpstreamPreset{
+		{ID: "github", DisplayName: "GitHub releases", URL: "https://github.com/", Default: true},
+		{ID: "flutter-sdk", DisplayName: "Flutter SDK", URL: "https://storage.googleapis.com/", ProbePath: "flutter_infra_release/releases/releases_linux.json"},
+	}
+	if !reflect.DeepEqual(d.UpstreamPresets, want) {
+		t.Fatalf("presets = %+v, want %+v", d.UpstreamPresets, want)
+	}
+	if got := d.ProbePathFor("https://github.com/") + "|" + d.ProbePathFor(FlutterStorageURL); got != "|"+want[1].ProbePath {
+		t.Errorf("the connection tests ask %q", got)
 	}
 }
 

@@ -35,7 +35,7 @@ in it; it has no members, policies or service accounts.
 | Hex | `hex-pm` |
 | VS Code extensions | `open-vsx` |
 | CRAN | `cran`, `bioconductor`, `bioconductor-*` |
-| Generic | `github` (GitHub releases) |
+| Generic | `github` (GitHub releases), [`flutter-sdk`](../formats/files-remote-and-virtual.md#the-flutter-sdks-downloads) |
 
 Each is addressed like any repository: `docker pull quader.example.com/upstream/docker-hub/library/nginx:1.27`. A release adds a new
 registry switched off, moves a changed address unless you set your own, and keeps a registry it drops as **No longer offered**, its
@@ -72,7 +72,7 @@ On a narrow screen each registry is a card.
 |---|---|
 | Tower | One or more Bastions distribute the registry; the sentence names them |
 | Broken link | It is off while virtual repositories list it, so they get nothing from it; the sentence names them |
-| Box | It is off and its cache still holds artifacts; the sentence says how much storage they take |
+| Box | It is off and its cache holds artifacts; the sentence says how much storage they take |
 
 ## Who reads a registry
 
