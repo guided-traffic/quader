@@ -9062,12 +9062,16 @@ Measured on the development machine (`darwin/arm64`) with the race detector and 
 A run of the integration tier makes one directory a binary and one meta-data file more for each binary that shares another's hash. No
 integration, client or end-to-end case. With 25 formats the test does not grow: its fixture is a module of its own.
 
-## 478. What a template's label adds (GAP-80, 2026-12-28)
+## 478. What the space after a list and a template's label add (GAP-80, 2026-12-28)
 
-The lint of R-UI-045 reads the templates' labels too (api-and-ui.md Q-UI-59601). Measured on the development machine (`darwin/arm64`) [V].
+The renders have one layout check more, `box-apart`, and the lint of R-UI-045 reads the templates' labels (api-and-ui.md Q-UI-59600,
+Q-UI-59601). Measured on the development machine (`darwin/arm64`) with other work running beside it [V]; what a leg gains is derived.
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Lint, `web/scripts` | `brokenTemplateLabels` over the translation source; one case in `lint-rules.test.mjs` | under 0.1 s | strings | none measurable |
+| Layout fixtures, Chromium, Firefox and WebKit | four cases `R-UI-176` of `box-apart` | 0.1 to 0.3 s each, 2.1 s in all | fixture pages of a few hundred bytes | `ui-layout-fixtures`: about 2 s of its workers' time |
+| Renders | `box-apart` in every picture: 7.4 s over the 11,507 pictures of a whole English pass (all checks together 358 s) | 0.64 ms a picture | none of its own | a leg of `ui-layout` that renders a sixth of all screens: about 1.2 s of its workers' time |
 
-With 25 formats the source grows by their texts, and the lint reads it once.
+No screen, no picture and no client is added. With 25 formats a picture still costs 0.64 ms; the check grows only with the number of
+pictures, as every layout check does.

@@ -11233,6 +11233,8 @@ its pictures.
   `icon-apart` (one that shares no height with its line), `row-offset` (a table's row; R-UI-172), `joined` (a button joined to
   a field, an address or a command with its copy button, is as high as the field and is no control beside a text); each names
   the element, its text and the distance in px ([web-ui.md](../developer/web-ui.md#renders-of-every-screen)).
+- `box-apart` measures the space under a list or a card: an action or a box after it stands 12 px below it, a line of text 4 px
+  ([Q-UI-59600](#q-ui-59600--box-apart-measures-the-space-under-a-box-that-draws-its-edge)).
 - The checks are tested on fixture pages of their own in Chromium, Firefox and WebKit with the app's fonts, without the UI stack
   (`make ui-layout-test`, [Q-UI-723](#q-ui-723--the-checks-are-tested-on-fixture-pages-in-the-playwright-chromium-not-in-the-angular-test-runner),
   [Q-UI-1045](#q-ui-1045--the-layout-checks-fixtures-run-in-three-engines-and-chromium-sets-text-without-hinting); the screens are
@@ -44845,7 +44847,7 @@ after it; the page's rhythm is a paragraph's (1 em, 14 px) and a heading's. The 
 
 | Option | For | Against |
 |---|---|---|
-| (a) The button stands in a paragraph, as **Load more** of a list does, the progress with a paragraph's margins, the tasks' head with the space a heading keeps (chosen) | The page's own rhythm; the margins collapse with a paragraph after it (the reason the button is disabled) | Fixed on this page; a check would find the next one ([H-4143](#h-4143--an-action-against-the-box-above-it-is-found-by-no-check)) |
+| (a) The button stands in a paragraph, as **Load more** of a list does, the progress with a paragraph's margins, the tasks' head with the space a heading keeps (chosen) | The page's own rhythm; the margins collapse with a paragraph after it (the reason the button is disabled) | Fixed on this page; a check would find the next one (built since: [Q-UI-59600](#q-ui-59600--box-apart-measures-the-space-under-a-box-that-draws-its-edge)) |
 | (b) Every data table keeps a margin under it where something follows | Every page at once | Changes the space of every list of the app and its documentation's screenshots for one page's fault |
 
 **Choice:** (a). The key ID and "(answered by …)" take the space between them (`&ngsp;`). **Applied in the spec:** R-UI-038.
@@ -44862,7 +44864,7 @@ have failed here.
 |---|---|---|
 | A card's check box under the name | `stacked-place` names it (about 20 lines, one more walk of the stacked rows it reads already) | Fails on **Tokens** of the admin area before the fix, at every width where it stacks |
 | A count parted from its label | The lint of R-UI-045 names a count placeholder after a colon (a few lines, no stack) | Fails on eleven texts before the fix, "Service accounts" among them |
-| An action against the box above it | None | A rule for the space every pair of blocks must keep has no cheap form: a list's head, a field and its hint and a joined button stand against each other on purpose ([H-4143](#h-4143--an-action-against-the-box-above-it-is-found-by-no-check)) |
+| An action against the box above it | None | A rule for the space every pair of blocks must keep has no cheap form: a list's head, a field and its hint and a joined button stand against each other on purpose. *Changed on 2026-12-28: `box-apart` measures what follows a box with an edge ([Q-UI-59600](#q-ui-59600--box-apart-measures-the-space-under-a-box-that-draws-its-edge))* |
 
 **Choice:** the two checks of the table. **Applied in the spec:** R-UI-174, R-UI-045.
 
@@ -47081,13 +47083,6 @@ the walk `page-loads` (the Profile page) and the page state of `loading-states` 
 by the one rule of `_spinner.scss` and not pictured. Live where a screen puts its load of page size deeper than two hosts below the panel
 (in a section or a wrapper of its own): the load then stays at its place's top; none of the 41 does today. What makes it real is a screen
 built so later.
-
-### H-4143 · An action against the box above it is found by no check
-
-Stage: R-UI-038, R-UI-176, [Q-UI-2357](#q-ui-2357--an-action-or-a-list-in-a-card-stands-a-paragraphs-space-under-the-box-before-it),
-Q-UI-2358. **Re-encrypt now** stood 0 px under the list before it on the system page, found by eye in a render and measured by a script of
-the package, not by a check of the renders: no check knows which blocks must keep a space between them. Dormant on the system page; live
-wherever a screen puts a button or a box without margins right after a list or a card; what makes it real is the next screen built so.
 
 ### Q-UI-2424 · A mark and its act say the word of the format's own client
 
@@ -49788,6 +49783,35 @@ owner objects. Built: [properties-dialog.ts](../../web/src/app/features/properti
 **Choice:** (a). The sentence counts the files and folders below; the folder itself is named. Past the bound of one change it says so and
 **Save properties** stays off while the box is ticked. A failed count is shown whole and holds nothing back: the server decides the change.
 **Applied in the spec:** Q-UI-1841; [storage.md](storage.md) R-STOR-020.
+
+### Q-UI-59600 · box-apart measures the space under a box that draws its edge
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-80) — selected from the options below; it stands until the
+owner objects. Built: `box-apart` of [layout.ts](../../web/e2e/renders/layout.ts). Tests: its fixtures in `layout-checks.spec.ts`
+(`make ui-layout-test`), `make ui-states`.
+
+Context: a data table draws an edge and has no margin, so what a screen puts after it stands against it unless the screen gives it room.
+**Re-encrypt now** stood so ([Q-UI-2357](#q-ui-2357--an-action-or-a-list-in-a-card-stands-a-paragraphs-space-under-the-box-before-it)), and
+no check knew which blocks must keep a space ([Q-UI-2358](#q-ui-2358--which-of-the-three-faults-a-check-finds)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Measure what follows a box with an edge (a data table; a block framed above and below), by what follows (chosen)** | The edge is what the next thing stands against; a list's head, a field's hint and a joined button have none before them and need no exception | A list without an edge (a `dl`, a `ul`) is not measured |
+| (b) Measure every pair of blocks | Nothing is left out | The pairs that belong together on purpose would each be an exception |
+| (c) A margin under every data table | No check | Changes the space of every list for the places that miss one |
+
+**Choice:** (a).
+
+| What follows the box | Least space | From |
+|---|---|---|
+| An action (a button, a field with its label) or another box | 12 px, `--quader-space-3` | The least the shared styles put under a list: **Load more**, the gap of its cards |
+| A box of the same kind (the conditions of a mapping) | 8 px, `--quader-space-2` | The members of a list set their own gap |
+| A line of text | 4 px, `--quader-space-1` | `.hint`, the note of a list |
+
+A control `on-line` (R-UI-175) is measured from the line it stands on, not from its box, which reaches over that line. A paragraph's 14 px
+pass; the check does not ask for them, since the shared styles themselves keep 12. A section's rule
+(`<quader-disclosure>`) is one line with the last line of a table and is passed over there; under cards or **Load more** it keeps the 12 px
+([Q-UI-2395](#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag)). **Applied in the spec:** R-UI-176.
 
 ### Q-UI-59601 · An interpolation after a template's label is a count until the template says otherwise
 

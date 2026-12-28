@@ -258,7 +258,8 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   The data table shows it with its `emptyText`.
 - **An action after a list** (a button under a table or its cards) stands in a paragraph of its own, a paragraph's space under the
   list, as the data table's **Load more** does; a box of the page there (a job's progress) takes a paragraph's margins
-  ([Q-UI-2357](../spec/api-and-ui.md#q-ui-2357--an-action-or-a-list-in-a-card-stands-a-paragraphs-space-under-the-box-before-it)).
+  ([Q-UI-2357](../spec/api-and-ui.md#q-ui-2357--an-action-or-a-list-in-a-card-stands-a-paragraphs-space-under-the-box-before-it)); the layout
+  check `box-apart` finds one less than 12 px under it, and a note less than 4 ([Q-UI-59600](../spec/api-and-ui.md#q-ui-59600--box-apart-measures-the-space-under-a-box-that-draws-its-edge)).
 - **A line of facts** (a source line; never the properties of a list's row, which are columns) separates them with one middle dot, the same space
   on both sides, in the muted colour: `.dot-separated` around its parts, `.dot-before` on one part ([_controls.scss](../../web/src/styles/_controls.scss)).
   Where such a line wraps, no line starts with a dot.

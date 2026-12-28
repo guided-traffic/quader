@@ -4001,6 +4001,69 @@ test.describe('the controls of a form stand a field\'s room apart (field-apart)'
   });
 });
 
+// ---- Re-encrypt now under the list of key IDs (2026-12-17, Q-UI-59600): an action against the box above it --------------------------
+
+test.describe('an action or a box after a list or a card stands apart from it (box-apart)', () => {
+  /** A list as quader-data-table builds it, as a table or as cards, with **Load more** where there is more. */
+  const list = (form: 'as-table' | 'stacked', more = false): string =>
+    `<quader-data-table class="quader-data-table ${form}" style="display:block"><div class="table-frame"><div class="table-scroll"><table class="data"><thead><tr><th>Replica</th><th>Key IDs</th></tr></thead>` +
+    `<tbody><tr><th scope="row">quader-0</th><td data-label="Key IDs">dev</td></tr><tr><th scope="row">quader-1</th><td data-label="Key IDs">dev</td></tr></tbody></table></div></div>` +
+    `${more ? '<p class="table-more"><button class="btn btn-default" type="button">Load more</button></p>' : ''}</quader-data-table>`;
+  const button = '<button class="btn btn-confirm" type="button">Re-encrypt now</button>';
+  const card = (body: string): string => `<section class="card"><h2>Encryption keys</h2>${body}</section>`;
+  const apart = async (page: Page, body: string): Promise<string[]> => only(await check(page, body, '', true), 'box-apart').map((f) => `${f.text}: ${f.detail}`);
+
+  test('R-UI-176 the button against its list is found, as a table and as cards; in a paragraph it passes', async ({ page }) => {
+    for (const form of ['as-table', 'stacked'] as const) {
+      expect(await apart(page, card(list(form) + button)), form).toEqual([expect.stringMatching(/^Re-encrypt now: the action starts [0-5] px below the list before it/)]);
+      expect(await apart(page, card(`${list(form)}<p>${button}</p>`)), form).toEqual([]);
+    }
+    expect(await apart(page, card(list('as-table', true) + button)), 'under Load more').toHaveLength(1);
+  });
+
+  test('R-UI-176 a box without margins against a list or a card is found, in a component of its own too; the shared card keeps its room', async ({ page }) => {
+    const progress = '<div><span>12 of 40 values</span></div>';
+    expect(await apart(page, card(list('as-table') + progress))).toEqual([expect.stringMatching(/^12 of 40 values: the text starts [0-3] px below the list/)]);
+    // The list ends the component before it, and the action opens the one after it.
+    const parts = `<div><quader-token-table style="display:block">${list('as-table')}</quader-token-table></div><quader-disclosure style="display:block"><div>${button}</div></quader-disclosure>`;
+    expect(await apart(page, parts)).toEqual([expect.stringMatching(/^Re-encrypt now: the action starts [0-5] px below the list/)]);
+    const bare = (px: number): string => `<div style="border:1px solid #888;padding:8px;margin-block-end:${px}px">One</div><div style="border:1px solid #888;padding:8px">Two</div>`;
+    expect(await apart(page, bare(8))).toEqual([expect.stringMatching(/^Two: the box starts 8 px below the framed box/)]);
+    expect(await apart(page, bare(12))).toEqual([]);
+    // The members of a list of boxes set their own gap: 8 px pass, 4 are found.
+    const members = (px: number): string => bare(px).replaceAll('<div ', '<div class="leaf" ');
+    expect(await apart(page, members(8))).toEqual([]);
+    expect(await apart(page, members(4))).toEqual([expect.stringMatching(/^Two: the box starts 4 px below the framed box .* boxes of one kind stand 8 px apart/)]);
+    expect(await apart(page, card('One') + card('Two') + `<p>${button}</p>`)).toEqual([]);
+    // A form under its table: the label of its field is the control's.
+    const form = `<form class="toolbar"><div class="field"><label class="field-label" for="m">Add a member</label><input id="m" class="text-input" /></div></form>`;
+    expect(await apart(page, card(list('as-table') + form))).toEqual([expect.stringMatching(/^Add a member: the action starts [0-3] px below the list/)]);
+  });
+
+  test("R-UI-176 a section's rule is one line with the last line of a table, and stands apart from the last of a list's cards", async ({ page }) => {
+    const section = `<div style="border-top:1px solid #888;padding-block:12px"><button type="button" style="display:block;border:0;padding:0;background:none">Advanced</button></div>`;
+    expect(await apart(page, list('as-table') + section)).toEqual([]);
+    expect(await apart(page, list('stacked') + section)).toEqual([expect.stringMatching(/^Advanced: the action starts 0 px below the list/)]);
+    expect(await apart(page, list('as-table') + section.replace('12px', '4px'))).toEqual([expect.stringMatching(/^Advanced: the action starts 5 px below the list/)]);
+  });
+
+  test('R-UI-176 what stands close to a box on purpose is no finding: a note, the head of a list, a joined button, the options of a group, a row, a list of suggestions, the actions under a region that scrolls and a control on a line of text', async ({ page }) => {
+    const option = (name: string): string => `<label style="display:flex;border:1px solid #888;padding:8px"><input type="radio" name="mode" /> ${name}</label>`;
+    const fine = {
+      note: `${list('as-table')}<p class="hint" style="margin-block:4px">Counts reach the database within a minute.</p>`,
+      head: `<div class="list-toolbar" style="margin:0">${button}</div>${list('as-table')}`,
+      joined: `<quader-address-field style="display:flex"><input class="address-field-input" readonly value="docker pull" /><button class="btn btn-icon" type="button" aria-label="Copy">c</button></quader-address-field>`,
+      options: `<fieldset style="display:flex;flex-direction:column;gap:8px;border:0;padding:0">${option('Any')}${option('All')}</fieldset>`,
+      row: `<div style="display:flex;flex-wrap:wrap;gap:8px;inline-size:200px"><div style="border:1px solid #888;inline-size:200px;box-sizing:border-box">Name</div>${button}</div>`,
+      floating: `<div style="position:relative">${list('as-table')}<ul style="position:absolute;margin:0;background:#fff"><li>backup-reader</li></ul></div>`,
+      scrolled: `<div style="block-size:80px;overflow-y:auto">${card('One<br>Two<br>Three<br>Four<br>Five')}</div><div>${button}</div>`,
+      inside: `<div style="border:1px solid #888">${list('as-table')}</div><p>${button}</p>`,
+      line: `${list('as-table')}<nav style="display:flex;margin-block-start:12px"><quader-copy-button style="display:flex;margin-block:-6px"><button type="button" style="block-size:32px">Copy</button></quader-copy-button><span>Files</span></nav>`,
+    };
+    for (const [name, body] of Object.entries(fine)) expect(await apart(page, body), name).toEqual([]);
+  });
+});
+
 test.describe('a list that stands as cards for a word of a header its translation does not mark (R-UI-174)', () => {
   // The German vulnerability report before Q-UI-2569: "Schweregrad" with its sort arrow over values of 101 px kept the list's columns 13 px
   // wider than its room at 1,024 px. As the data table builds a header (data-table.ts): a sortable one wraps inside its button.

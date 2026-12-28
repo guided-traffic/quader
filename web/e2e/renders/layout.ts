@@ -12,7 +12,7 @@ export interface LayoutFinding {
    * Which check found it: `icon-apart`, `broken`, `row-offset`, `row-actions`, `stacked-offset`, `stacked-place`, `label-apart`,
    * `empty-cell`, `cell-overflow`, `card-overflow`, `clipped`, `label-cut`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
    * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
-   * `name-over`, `column-lines`, `column-side`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`, `field-apart`, `hash-primary`,
+   * `name-over`, `column-lines`, `column-side`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`, `field-apart`, `box-apart`, `hash-primary`,
    * `sidebar-scroll`, `header-word`,
    * `contrast` (contrast.ts), `press-moved` (presses.ts).
    */
@@ -2506,6 +2506,127 @@ export function layoutFindings(): LayoutFinding[] {
       visibleText(el),
       `the ${kind(el)} starts ${Math.round(gap)} px below the ${kind(prev)} before it: the controls of a form stand ${FIELD_APART_PX} px ` +
         'apart (--quader-space-3), a field keeps it below itself and a box or a group that a field follows before it',
+    );
+  }
+
+  // ---- box-apart: an action or a box after a list or a card stands apart from it (R-UI-176, Q-UI-59600) ---------------------------
+  // **Re-encrypt now** stood 0 px under the list of key IDs (Q-UI-2357): a data table draws an edge and has no margin of its own, so what a
+  // screen puts after it stands against it unless the screen gives it a paragraph's or a rule's space. Measured is what follows a box that
+  // draws its edge: a data table, or a block framed above and below (a card, a panel, a group, a code block). What follows is the next
+  // block that shows something, a sibling of the box or of the element the box ends; what stands beside it, floats, or lies outside
+  // the frame, the dialog, the list's item, the row or the region that scrolls over the box is none. An action (what follows starts with
+  // a button or a field) and another box keep BOX_APART_PX, the least room the shared styles put under a list (`.table-more`, the gap of its cards). Two boxes of
+  // one kind (the same element with the same first class: the conditions of a mapping, a tester's candidates) are the members of a list
+  // that sets its own gap and keep KIND_APART_PX. A line of text may belong to its box (a list's note, a snippet's hint) and keeps
+  // NOTE_APART_PX: against the box it stands only where nobody gave it room.
+  /** The least room under a box, `--quader-space-3` of _tokens.scss; between two of a kind `--quader-space-2`; before a note `--quader-space-1`. */
+  const BOX_APART_PX = 12;
+  const KIND_APART_PX = 8;
+  const NOTE_APART_PX = 4;
+  const TABLE = 'quader-data-table, table.data';
+  const ACTION = 'button, a.btn, summary, [role="button"]';
+  const edged = (el: Element): boolean => {
+    const style = getComputedStyle(el);
+    return parseFloat(style.borderTopWidth) > 0 && parseFloat(style.borderBottomWidth) > 0;
+  };
+  /** Of one kind: the same component, or the same element with the same first class of the app's; two plain boxes are none. */
+  const alike = (a: Element, b: Element): boolean => {
+    const name = (el: Element): string | undefined => Array.from(el.classList).find((c) => !c.startsWith('ng-'));
+    return a.tagName === b.tagName && (a.tagName.includes('-') || name(a) !== undefined) && name(a) === name(b);
+  };
+  /** In the flow and shown: a host of `display: contents` by what it holds. */
+  const inFlow = (el: Element): boolean =>
+    !/^(absolute|fixed)$/.test(getComputedStyle(el).position) &&
+    (getComputedStyle(el).display === 'contents' ? Array.from(el.children).some(inFlow) : shown(el));
+  /** The box that ends an element: the element, or a table's last part (its frame, its **Load more**). */
+  const lastEdge = (el: Element): number =>
+    el.tagName === 'QUADER-DATA-TABLE'
+      ? Math.max(...Array.from(el.children).filter(inFlow).map((c) => c.getBoundingClientRect().bottom))
+      : el.getBoundingClientRect().bottom;
+  /** A section's rule: a line at its top and nothing else of its own (a page's `<quader-disclosure>`). */
+  const ruled = (el: Element): boolean => {
+    const style = getComputedStyle(el);
+    return (
+      el.childElementCount > 0 &&
+      parseFloat(style.borderTopWidth) > 0 &&
+      parseFloat(style.borderBottomWidth) + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth) === 0 &&
+      /^(transparent|rgba\(0, 0, 0, 0\))$/.test(style.backgroundColor)
+    );
+  };
+  /** Whether what an element shows starts with a control: a button or a field, its label first. */
+  function opensWithControl(el: Element): boolean {
+    for (let e: Element | undefined = el; e; e = Array.from(e.children).find(inFlow)) {
+      if (e.matches(`${ACTION}, ${CONTROL}`)) return true;
+      if (Array.from(e.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && /\S/.test(n.textContent ?? ''))) return false;
+    }
+    return false;
+  }
+  /** How far a control reaches over the line it stands on (`on-line`, R-UI-175): its negative margin above, where it has one below too. */
+  const aboveLine = (el: Element): number => {
+    const style = getComputedStyle(el);
+    return parseFloat(style.marginBottom) < 0 ? Math.min(0, parseFloat(style.marginTop)) : 0;
+  };
+  /**
+   * The first thing an element paints, from its top: an action with its own box, else a box with an edge or a fill, else a text. A control
+   * on the line of a text, or its component, is measured from the line (`aboveLine`). With `rules` false a section's rule is passed over:
+   * under the last line of a table the two lines are one, and what the section says is measured.
+   */
+  function firstPainted(el: Element, rules: boolean): { el: Element; top: number } | null {
+    if (el.matches(ACTION) || (getComputedStyle(el).display !== 'contents' && paints(el) && (rules || !ruled(el))))
+      return { el, top: el.getBoundingClientRect().top - aboveLine(el) };
+    let first: { el: Element; top: number } | null = null;
+    for (const c of Array.from(el.children)) {
+      if (!inFlow(c)) continue;
+      const f = firstPainted(c, rules);
+      if (f && (!first || f.top < first.top - 0.5)) first = f;
+    }
+    return first && { el: first.el, top: first.top - aboveLine(el) };
+  }
+  for (const el of document.querySelectorAll('main *, .cdk-overlay-pane *')) {
+    const table = el.matches(TABLE);
+    // The table inside a list's component is the component; a framed control is a control (`joined`, `field-apart`), an option of a
+    // group of radio buttons too.
+    if (!table && (!edged(el) || !/^(block|flex|grid|flow-root)$/.test(getComputedStyle(el).display))) continue;
+    if (el.parentElement?.closest(`quader-data-table, table, ${ACTION}`) || el.matches(`${UNIT}, ${ACTION}, .text-input, label, input, textarea, hr`)) continue;
+    if (!inFlow(el)) continue;
+    let branch: Element = el;
+    let next: Element | null = null;
+    for (;;) {
+      next = branch.nextElementSibling;
+      while (next && !inFlow(next)) next = next.nextElementSibling;
+      const parent: Element | null = branch.parentElement;
+      if (next || !parent || parent.matches('main, li, dd, .cdk-overlay-pane, [role="dialog"]') || edged(parent)) break;
+      // A region that scrolls over the box, or cuts it: what follows the region stands under the region's edge.
+      if (getComputedStyle(parent).overflowY !== 'visible' && parent.scrollHeight > parent.clientHeight + 1) break;
+      // Side by side: what a wrapping row puts under the box keeps the row's own gap.
+      const style = getComputedStyle(parent);
+      if (/flex/.test(style.display) && !style.flexDirection.startsWith('column')) break;
+      branch = parent;
+    }
+    const row = branch.parentElement ? getComputedStyle(branch.parentElement) : null;
+    if (!next || (row && /flex/.test(row.display) && !row.flexDirection.startsWith('column'))) continue;
+    const lined = table && !el.matches('.stacked') && !el.querySelector(':scope > .table-more');
+    const first = firstPainted(next, !lined);
+    if (!first) continue;
+    const a = el.getBoundingClientRect();
+    const b = first.el.getBoundingClientRect();
+    if (first.top < a.top + a.height / 2 || Math.min(a.right, b.right) - Math.max(a.left, b.left) <= 0) continue;
+    const action = first.el.closest(ACTION) || opensWithControl(next);
+    const box = first.el.closest(TABLE) || edged(first.el) || ruled(first.el);
+    const kind = box && alike(branch, next);
+    const least = kind ? KIND_APART_PX : action || box ? BOX_APART_PX : NOTE_APART_PX;
+    const gap = first.top - lastEdge(el);
+    if (gap >= least - 0.5) continue;
+    add(
+      'box-apart',
+      next,
+      visibleText(next),
+      `the ${action ? 'action' : box ? 'box' : 'text'} starts ${Math.round(gap)} px below the ${table ? 'list' : 'framed box'} before it (${pathOf(el)}): ` +
+        (kind
+          ? `boxes of one kind stand ${KIND_APART_PX} px apart (--quader-space-2) or more`
+          : action || box
+            ? `an action or a box after a list or a card stands ${BOX_APART_PX} px below it (--quader-space-3) or more`
+            : `a text after a list or a card stands ${NOTE_APART_PX} px below it (--quader-space-1) or more, a paragraph's space where it is no note of it`),
     );
   }
 
