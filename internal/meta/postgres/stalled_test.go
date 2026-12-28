@@ -139,8 +139,9 @@ func TestReadPastTheBoundWithoutADatabase(t *testing.T) {
 		if err := readOne(db, ctx, "SELECT n FROM one"); err != nil {
 			t.Fatalf("the read failed after %s with %v; the switchover row of the failure table promises a stall within retry.max_elapsed", time.Since(start).Round(time.Millisecond), err)
 		}
-		if took := time.Since(start); took < 3*bound-50*time.Millisecond {
-			t.Errorf("the read answered after %s, before the database was back: it was not held", took)
+		// Against back itself, not a duration from start: what the set-up above took is part of the wait until back.
+		if early := time.Until(back); early > 50*time.Millisecond {
+			t.Errorf("the read answered %s before the database was back: it was not held", early)
 		}
 		if n := seen.Load(); n < 2 {
 			t.Errorf("the read's statement arrived %d times, want at least 2: the first attempt passed the bound and was run again", n)
