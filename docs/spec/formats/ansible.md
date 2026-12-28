@@ -1650,7 +1650,9 @@ plan of R-ANS-022, whatever that member's documentation (R-ANS-041). The answer 
   for `http` and `https`); `extendsFragments` is the list of fragment names that were **not** merged (R-ANS-051, R-ANS-063), `mergedFragments` the fragments of
   other collections that were, each `{name, collection, version, repository}` (R-ANS-063); `readmeHtml` is set
   for roles, and `entryPoints` for a role with argument specs (R-ANS-052). The tree carries `changelog` and the file operation answers the
-  name `changelog` (R-ANS-053). `fullName` is
+  name `changelog` (R-ANS-053), without `repository` the changelog of the documentation's repository or else of the first other the caller
+  may read that keeps one, local before remote; `changelog.repository` names it
+  ([Q-UI-51480](../api-and-ui.md#q-ui-51480--a-versions-changelog-is-the-one-of-the-first-readable-repository-that-keeps-one-and-says-whose-it-is)). `fullName` is
   `<ns>.<name>.<content name>`. An entry that does not exist is `404 not_found`; one with `hasDocs` false answers 200 with the header
   fields and no sections.
 - **The file** (`getPackageVersionDocFile`): `{name, contentType, html, truncated, externalImagesBlocked}`, as the README answer of R-API-029 (the
@@ -1663,8 +1665,8 @@ plan of R-ANS-022, whatever that member's documentation (R-ANS-041). The answer 
   `.rst` file below `docs/` is no file.
 - **Version details.** The generic version details of R-API-029 get, for the format `ansible`, the member `metadata.docs`
   (`{"state": "available", "source": "generated", "entries": 32, "changelog": true}`) so that the page chooses its tabs without a probing request.
-  `changelog` says, in every state, whether the repository the documentation is read from keeps a changelog of the version (R-ANS-053), so a
-  version whose documentation is `none` still shows it (H-2143). It is wiki content and is **absent** for a caller who may not read the wiki
+  `changelog` says, in every state, whether a repository whose wiki the caller may read keeps a changelog of the version (R-ANS-053), so a
+  version whose documentation is `none` still shows it. It is wiki content and is **absent** for a caller who may not read the wiki
   (R-ANS-037). `hasReadme` stays what R-API-029 says.
 - **Limits and cost.** The three operations are `read` bucket calls (R-API-016). A page of the documentation is one primary-key read; the tree is one
   query over at most 5,000 rows; the request path never reads the archive or the stored document of a remote.
@@ -2296,11 +2298,11 @@ the tree's group Documentation ([Q-ANS-98](#q-ans-98--the-changelog-is-read-from
   bounds of R-ANS-031); the upstream's `docs-blob/` holds none. It is stored per version in `ansible_changelogs`, with a row of format
   `none` for an archive that has none; the reindex reads it again for a row of an older generator, for a remote from the cached archive
   (R-ANS-044).
-- **Served** by the tree (`changelog`, its source, format and `truncated`) and the file operation under the name `changelog`
+- **Served** by the tree (`changelog`, its repository, source, format and `truncated`) and the file operation under the name `changelog`
   (`text/markdown` or `text/plain`), in every state of the documentation, since a remote's comes before or without the upstream's, and
-  **announced** by `metadata.docs.changelog` of the version details in every state (R-ANS-036, H-2143): a version whose documentation is
+  **announced** by `metadata.docs.changelog` of the version details in every state (R-ANS-036): a version whose documentation is
   `none` (a remote with `ansible.fetchDocumentation` off) shows its README and then its changelog on the Documentation tab (R-UI-060). The
-  flag is computed at the read from `ansible_changelogs` (one primary-key read), so no stored metadata and no migration carry it. It is
+  flag is computed at the read from `ansible_changelogs` (a primary-key read per holder until one has it), so no stored metadata and no migration carry it. It is
   wiki content (R-ANS-037): the operations it is read through are.
 
 Acceptance criteria:

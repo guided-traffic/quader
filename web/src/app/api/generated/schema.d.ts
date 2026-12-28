@@ -22183,7 +22183,9 @@ export interface components {
             digest?: string;
             /**
              * @description With `group=content` only: the other versions that name the entry's content (an image's other tags), in the order of the
-             *     versions, at most 100 (Q-API-432); empty for an entry that is its content's only version, absent without `group`.
+             *     versions, at most 100 (Q-API-432); empty for an entry that is its content's only version, absent without `group`. With `q`
+             *     those that hold the text come first. Where the content has more than 100, those that are names come before those that are a
+             *     hash (a commit's tag).
              */
             aliases?: string[];
             /** @description With `group=content` only, `aliases` names 100 versions and the content has more. */
@@ -22449,8 +22451,8 @@ export interface components {
             hasReadme: boolean;
             /**
              * @description For a format whose version names a content (an OCI tag and its manifest): the other versions the reader may read that name
-             *     the same content (an image's other tags), in the order of the versions, at most 100 (formats/oci.md R-OCI-041, Q-API-432);
-             *     absent for every other format.
+             *     the same content (an image's other tags), in the order of the versions, at most 100 (formats/oci.md R-OCI-041, Q-API-432),
+             *     of more than 100 the names before those that are a hash; absent for every other format.
              */
             aliases?: string[];
             /** @description With `aliases`, it names 100 versions and the content has more. */
@@ -22583,8 +22585,9 @@ export interface components {
              */
             entries?: number;
             /**
-             * @description Whether the repository the documentation is read from keeps a changelog of the version (formats/ansible.md R-ANS-053), in
-             *     every state: the file operation answers it under the name `changelog` also while the state is `none`.
+             * @description Whether a repository that holds the version, and whose wiki the caller may read, keeps a changelog of it
+             *     (formats/ansible.md R-ANS-053), in every state: the file operation answers it under the name `changelog` also while the
+             *     state is `none`.
              */
             changelog: boolean;
         };
@@ -22780,11 +22783,15 @@ export interface components {
         };
         /**
          * @description The changelog of the version (R-ANS-053), read from the archive at a publish and at the fill of a remote's archive, so it is present
-         *     in every state of the tree. Its text is the file `name` of the file operation. Absent when the archive holds none.
+         *     in every state of the tree. Its text is the file `name` of the file operation. Without the parameter `repository` it is the one of
+         *     the documentation's repository, else of the first other repository the caller may read that keeps one (local before remote).
+         *     Absent when none keeps one.
          */
         PackageDocChangelogHead: {
             /** @enum {string} */
             name: "changelog";
+            /** @description The repository that keeps the changelog, `<projectKey>/<repoKey>`. */
+            repository: string;
             /** @description The member of the archive, `changelogs/changelog.yaml`, `CHANGELOG.md` or `CHANGELOG.rst`. */
             source: string;
             /** @description `markdown` (changelog.yaml rendered by version and category, or a Markdown file) or `text` (reStructuredText, shown as text). */
@@ -26397,11 +26404,12 @@ export interface components {
          *     reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
          *     signer not trusted** (no anchor knows the signer, no key of it is known, it is blocked, or the signature is past the end date
          *     its signer set), `invalid` **Invalid signature**
-         *     (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
-         *     algorithm it does not accept, or an object that could not be read) and `none` (no signature).
+         *     (only invalid signatures); without a badge `not_checked` (the check has not run yet), `check_failed` (the check
+         *     failed; it runs again once a day), `unsupported` (a scheme Quader does not read, an algorithm it does not accept, or an object
+         *     that could not be read) and `none` (no signature).
          * @enum {string}
          */
-        SignatureBadgeState: "verified_internal" | "verified_public" | "untrusted" | "invalid" | "not_checked" | "unsupported" | "none";
+        SignatureBadgeState: "verified_internal" | "verified_public" | "untrusted" | "invalid" | "not_checked" | "check_failed" | "unsupported" | "none";
         /**
          * @description The member `signatures` of a stored file and of a version (R-SIG-034): the badge. A version's is computed over the
          *     signatures of its files and, for an OCI tag, of its manifest and its platforms' manifests in the repository the version was
@@ -48085,11 +48093,18 @@ export interface operations {
                 /**
                  * @description `content`: one entry per content instead of per version, for a format whose version names a content (an OCI image: one
                  *     entry per manifest digest with its tags), led by the content's first version in the order of the versions, with the others
-                 *     as `aliases` (Q-API-432). Only with `sort=-version` and without `prerelease` (else 400 naming the parameter); for a format
+                 *     as `aliases` (Q-API-432). Only with `sort=-version` and without `prerelease` (else 422 naming the parameter); for a format
                  *     whose versions name no content every version is its own entry. A page may hold fewer entries than `limit`, or none, while
                  *     `nextCursor` is set: one request reads at most 1,024 versions (R-API-010).
                  */
                 group?: "content";
+                /**
+                 * @description With `group=content` only: keeps the contents one of whose visible versions holds the text, in any case (an image by any of
+                 *     its tags, also one past the hundred `aliases` names); the entry names the versions that hold it first in `aliases`
+                 *     (Q-API-51940). White space around the text is left out, an empty text filters nothing. 422 naming `q` without `group=content`
+                 *     and for a format whose versions name no content.
+                 */
+                q?: string;
                 /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */

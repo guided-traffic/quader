@@ -105,6 +105,8 @@ export interface VersionFilters {
    * its tags, Q-API-432). Only with `sort=-version` and without `prerelease`; a page may be short or empty while its cursor is set.
    */
   readonly group?: 'content';
+  /** With `group` only: keeps the contents one of whose versions holds the text (an image by any of its tags, Q-API-51940). */
+  readonly q?: string;
 }
 
 /** The query of `GET …/docs` (R-ANS-036): the repository to read from (`<projectKey>/<repoKey>`) and the search text. */
@@ -180,6 +182,7 @@ function yankUrl(repository: string, name: string): string {
  */
 @Injectable({ providedIn: 'root', useClass: forwardRef(() => HttpPackagesApi) })
 export abstract class PackagesApi extends PackageReads {
+  override readonly searchesTags: boolean = true;
   /**
    * Deprecates a version, or a whole package where the format deprecates packages, of a local repository (`<projectKey>/<repoKey>`),
    * or changes the message (R-API-085); answers the deprecation it holds now. The format refuses what its protocol cannot carry (422).

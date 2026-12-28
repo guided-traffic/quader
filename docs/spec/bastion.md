@@ -8726,7 +8726,8 @@ The priority is the one of R-BAS-116 to R-BAS-129, whose pages these feed.
   registration as a whole (unit `""`, R-BAS-105), rendered at every run and written only where their bytes changed.
 - **An image's list by content** ([Q-BAS-501](#q-bas-501--an-images-list-by-content-is-the-main-installations-answer-with-groupcontent)).
   `packages/<id>/images` (kind `packageImages`) is the anonymous answer of `GET /api/v1/packages/<id>/versions?group=content&include=kind`:
-  one entry per manifest, led by its highest tag, the image's other tags as `aliases`, the leading tag and the order the server's
+  one entry per manifest, led by its highest tag, the image's other tags as `aliases` (at most 100, the only ones **Filter tags** finds there, api-and-ui.md
+  Q-UI-51470), the leading tag and the order the server's
   (api-and-ui.md Q-UI-1130, Q-API-432). Built for every package of a format whose lists are lists by content (OCI), with the package's unit.
 - **The set-up in every holder** ([Q-BAS-502](#q-bas-502--a-versions-set-up-is-built-in-every-public-repository-that-holds-it)). A
   version's set-up per client (`setup/<p>/<r>/<client>/<id>/<v>`) is built in every repository of the public set that the version's

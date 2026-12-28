@@ -13,14 +13,14 @@ A signed version carries a badge beside its number and in its page's head, a fil
 
 | Badge | Means |
 |---|---|
-| **Verified · public** | The signature matches, and an anchor shipped with Quader knows the signer: public Sigstore, npm, nuget.org, Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux, CentOS Stream, openSUSE, SUSE |
+| **Verified · public** | The signature matches, and an anchor Quader ships knows the signer: public Sigstore, npm, nuget.org, Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux, CentOS Stream, openSUSE, SUSE |
 | **Verified · internal** | The signature matches, and your installation's or project's anchor knows the signer |
-| **Signed** | No anchor knows the signer or its key yet, or an administrator blocked it (**Signed · signer not trusted**), or the signature has expired (**Signed · expired**) |
+| **Signed** | No anchor knows the signer or its key, or an administrator blocked it (**Signed · signer not trusted**), or it has expired (**Signed · expired**) |
 | **Invalid signature** | The only signatures do not match the content or the named publisher |
 
-Without one the details say **Not checked yet**, **Scheme not supported** (or its key, see **Verifier's note**),
+Without one the details say **Not checked yet**, **Could not be checked** (retried daily), **Scheme not supported** (or its key, see **Verifier's note**),
 **Weak signature algorithm**, **Not verified: files without a signature** or **No signature**. A registry's signature or a receipt alone
-reads **No signature of the publisher**. A registry's is no badge; its entry says **Registry signature verified**.
+reads **No signature of the publisher**. A registry's is no badge but **Registry signature verified**.
 
 The tab **Signatures** names the origin, to your company the uploader, and each signature's signer, time, certificate, anchor and CI job
 (**Published from**). A virtual repository lists each readable member.
@@ -31,7 +31,7 @@ The tab **Signatures** names the origin, to your company the uploader, and each 
 | npm | The provenance attestation; npm's registry signature, and this installation's for a local version |
 | PyPI | PEP 740 attestations |
 | NuGet | The author signature; nuget.org's countersignature |
-| Debian | No badge: APT checks the signed index; the details list the releases naming it |
+| Debian | No badge: APT checks the signed index; the details list releases naming it |
 | Ansible Galaxy | A signature a CI job posted, or the upstream's |
 | Helm | The chart's provenance file `.prov` |
 | Maven | A file's OpenPGP signature `.asc` |

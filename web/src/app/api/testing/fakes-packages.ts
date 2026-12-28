@@ -1492,9 +1492,14 @@ export class FakePackagesApi extends PackagesApi {
         if (digest !== undefined) groups.set(digest, []);
         entries.push({ lead: summary, digest });
       }
-      return entries.map(({ lead, digest }) => {
+      const q = (filters.q ?? '').trim().toLowerCase();
+      return entries.flatMap(({ lead, digest }) => {
         const others = digest === undefined ? [] : groups.get(digest)!;
-        return { ...lead, aliases: others.slice(0, 100), aliasesMore: others.length > 100 };
+        // The images one of whose tags holds the text, those tags first (Q-API-51940).
+        const holding = others.filter((t) => t.toLowerCase().includes(q));
+        if (holding.length === 0 && !lead.version.toLowerCase().includes(q)) return [];
+        const named = q === '' ? others : [...holding, ...others.filter((t) => !holding.includes(t))];
+        return [{ ...lead, aliases: named.slice(0, 100), aliasesMore: named.length > 100 }];
       });
     };
     return async (cursor, limit) => {

@@ -30,8 +30,8 @@ type AnsibleStore interface {
 	DocEntry(ctx context.Context, repoID int64, name, version, typ, entry string) (rows.DocEntry, bool, error)
 	DocFile(ctx context.Context, repoID int64, name, version, file string) (rows.DocFile, bool, error)
 	DocChangelog(ctx context.Context, repoID int64, name, version string) (rows.DocChangelog, bool, error)
-	// HasChangelog reports whether the version has a changelog, without reading it (Q-API-263).
-	HasChangelog(ctx context.Context, repoID int64, name, version string) (bool, error)
+	// ChangelogHead is the changelog without its body; found is false for a version without one (Q-API-263).
+	ChangelogHead(ctx context.Context, repoID int64, name, version string) (rows.DocChangelog, bool, error)
 	// The fragments the entries of other collections take over (R-ANS-063): who holds a collection, what a version requires of it, and the
 	// fragments of one version.
 	FragmentHolders(ctx context.Context, repoIDs []int64, name string) ([]rows.DocVersionKey, error)

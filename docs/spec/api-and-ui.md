@@ -2062,9 +2062,10 @@ remain as their owners define them.)
   instead of per version, in the order of the versions, led by the content's first version there; a version that names two contents
   (two repositories with two manifests under one tag) leads or joins both. Only with `sort=-version` and without `prerelease` (else
   `422` naming `group`); `repository`, `include`, `limit` and `cursor` work as on the plain list, the filter narrowing which repositories'
-  versions are grouped. An entry is the leading version's summary (`version`, `prerelease`, `publishedAt`, `sizeBytes`, `sizePartial`,
+  versions are grouped. `q` keeps the contents one of whose visible versions holds the text, in any case, also one past the hundred an
+  entry names; its entries name the versions that hold it first ([Q-API-51940](#q-api-51940--the-list-by-content-takes-a-text-one-of-its-tags-holds)). An entry is the leading version's summary (`version`, `prerelease`, `publishedAt`, `sizeBytes`, `sizePartial`,
   `signatures`) with the content's `digest` always, `aliases` (the content's other visible versions in the order of the versions, at
-  most 100), `aliasesMore` (it has more), and the content's `repositories` (every repository that holds one of its versions) and
+  most 100; where it has more, those that are names before those that are a hash), `aliasesMore` (it has more), and the content's `repositories` (every repository that holds one of its versions) and
   `downloadCount` and `lastDownloadedAt` (its manifest by digest once and each version's own file by name, R-API-079). For a format
   whose versions name no content every version is its own entry with empty `aliases`. One request reads at most 1,024 versions, so a
   page may be short or empty with a cursor (R-API-010). The version details of such a format carry the same `aliases` and
@@ -8539,7 +8540,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 The package page (R-UI-007) of a version of the format `ansible` shows the tab **Documentation** instead of README when `metadata.docs.state` is not `none`, or
-the version has a README, or `metadata.docs.changelog` is true (H-2143), and makes it the default tab then. The data is that of [R-ANS-036](formats/ansible.md#r-ans-036--the-documentation-operations-of-the-screens-their-rendering-and-the-search);
+the version has a README, or `metadata.docs.changelog` is true, and makes it the default tab then. The data is that of [R-ANS-036](formats/ansible.md#r-ans-036--the-documentation-operations-of-the-screens-their-rendering-and-the-search);
 the tab is wiki content and follows the wiki check of [R-ANS-037](formats/ansible.md#r-ans-037--the-documentation-is-wiki-content-which-routes-documents-and-fields-the-wiki-check-gates).
 
 - **Layout** (Q-UI-241): two panes. Tree pane (`clamp(18rem, 30%, 26rem)`): the search field in its head ([Q-UI-243](#q-ui-243--the-search-field-filters-the-tree-through-the-server-and-keeps-the-counts)),
@@ -8560,7 +8561,8 @@ the tab is wiki content and follows the wiki check of [R-ANS-037](formats/ansibl
   (upstream error, too large, invalid document); both show the changelog of the archive under their sentence when the tree names one
   (R-ANS-053); `none` shows, without a tree, the version's README (the README operation of R-API-029: the documentation's files exist only
   with documentation) and under it, below a rule, the changelog when `metadata.docs.changelog` says there is one (the tree is read for its
-  head, the file operation for its body, H-2143); with neither there is no tab. A search with no match shows "No entries match" in the pane,
+  head, the file operation for its body); with neither there is no tab. The changelog is the one of the first repository the reader may
+  read that keeps one; its head names that repository where it is not the documentation's ([Q-UI-51480](#q-ui-51480--a-versions-changelog-is-the-one-of-the-first-readable-repository-that-keeps-one-and-says-whose-it-is)). A search with no match shows "No entries match" in the pane,
   never an empty tree.
 
 Acceptance criteria:
@@ -9823,8 +9825,9 @@ owner's reference screen's; its look is Quader's own.
   the package report (`GET …/vulnerabilities`, R-VULN-039) and the distribution tags of the latest version's details. **For an image a row
   is an image, not a tag** (the owner's word of 2026-11-25, which changes his word of W-7 "one row per version" for OCI,
   [Q-UI-1130](#q-ui-1130--an-image-is-one-row-with-its-tags-on-the-opened-item-and-on-the-packages-page)): `group=content`, the leading tag
-  as the version with every other tag of the image muted after it ("+ more" where the answer has more than 100), the signature badge on
-  the row; the column is headed **Tag**, the field **Filter tags** also matches the other tags, and the count reads "M of N images".
+  as the version with every other tag of the image muted after it ("+ more" where the answer has more than 100, its tooltip saying how to
+  find them), the signature badge on the row; the column is headed **Tag**, the field **Filter tags** also matches the other tags, those
+  behind "+ more" included, and the count reads "M of N images".
 - **Columns, in the owner's order** ([Q-UI-450](#q-ui-450--a-row-of-the-versions-table-is-the-version-its-size-its-vulnerabilities-and-two-times)):
   **Version** (a link to the version's page, R-UI-111; after it its npm tags as badges, `latest` first and the others by name, at most
   three and "+N more", each saying in its tooltip what it is, the badge and the words of the tab Upstream
@@ -9859,7 +9862,8 @@ owner's reference screen's; its look is Quader's own.
   column **Commit** sorts nothing (R-UI-283, [formats/huggingface.md](formats/huggingface.md) Q-HF-55).
 - **Search**: a field **Filter versions** above the table, 18 rem wide, narrows the rows to those whose version or one of whose tags
   holds the typed text, case-insensitive, at once and without a request; the address's `q` follows without a new history entry,
-  and "N of M versions" says how many match.
+  and "N of M versions" says how many match. Where an image has more tags than its row names, the server is asked instead, 250 ms after
+  the last key, behind the spinner ([Q-UI-51470](#q-ui-51470--filter-tags-asks-the-server-only-for-an-image-with-more-tags-than-its-row-names)).
 - **Pre-releases and tags** stand in the rows with their marks; there is no switch for pre-releases
   ([Q-UI-453](#q-ui-453--pre-releases-and-distribution-tags-are-marks-in-the-row-no-switch)).
 - 50 rows show at first, **Load more** adds 50; a new search or sort starts at 50 again.
@@ -28883,7 +28887,7 @@ Context: task T-19. The owner's galaxy_ng shows, per collection version: Install
 | (c) Documentation only | No Contents tab | Smaller | The flat list "what is in this collection" is one click in the reference and cheap here (the tree's data) |
 
 **Choice:** (a). **Rationale:** the tabs of the reference that hold information Quader does not show yet are Documentation, Contents and the Import log; the rest are shown already, by the
-install panel, the Metadata tab and the Repositories tab. **Documentation** is shown when `metadata.docs.state` is not `none`, the version has a README or `metadata.docs.changelog` is true (H-2143), and is the default tab
+install panel, the Metadata tab and the Repositories tab. **Documentation** is shown when `metadata.docs.state` is not `none`, the version has a README or `metadata.docs.changelog` is true, and is the default tab
 then (as README is elsewhere); its first page is the README. **Contents** is a data table (name, type, short description, a link to the page where `hasDocs`), a type filter, and
 the count in its tab as a neutral badge; shown with the Documentation tab. **Import log** (local only) lists the import task of this version through `listAnsibleImportTasks`, extended by the optional query
 parameters `package` and `version` (the tasks are readable by whoever reads the repository, R-ANS-009), newest first, state as a badge and the messages as text. All tabs are `<quader-tab-group>`
@@ -29025,7 +29029,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The package page asks `getPackageVersionDocs` when the Documentation or Contents tab is open and keeps the answer for the version; the search asks again with `q`; a version with the state `none` asks the README operation for its README and the tree only when `metadata.docs.changelog` names a changelog (H-2143), and shows them without a tree (chosen) | R-UI-060, R-UI-062 | Nothing is requested for a tab that is not open; the two tabs share one answer (Q-UI-247); a refusal (404, 403) removes both tabs, any other failure is an error with a retry | A user who opens Documentation, Metadata and Documentation again does not see a newer tree until the page is reloaded |
+| (a) The package page asks `getPackageVersionDocs` when the Documentation or Contents tab is open and keeps the answer for the version; the search asks again with `q`; a version with the state `none` asks the README operation for its README and the tree only when `metadata.docs.changelog` names a changelog, and shows them without a tree (chosen) | R-UI-060, R-UI-062 | Nothing is requested for a tab that is not open; the two tabs share one answer (Q-UI-247); a refusal (404, 403) removes both tabs, any other failure is an error with a retry | A user who opens Documentation, Metadata and Documentation again does not see a newer tree until the page is reloaded |
 | (b) Each tab asks for itself | Two requests | Simple | The tabs can disagree; two reads for one answer |
 | (c) The tree is part of the version details | `include=docs` | One request | R-UI-060 forbids it: the details would carry up to 1 MB |
 
@@ -29197,7 +29201,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `metadata.docs = {state, source, entries, changelog}` for the format `ansible` (`changelog` since H-2143), built by the view adapter; absent when the wiki check says no (chosen) | R-ANS-036, R-ANS-037 | The page picks its tabs from the details it already reads; no probing request; existence is not revealed | The view adapter asks the wiki check per version of a page of details |
+| (a) `metadata.docs = {state, source, entries, changelog}` for the format `ansible`, built by the view adapter; absent when the wiki check says no (chosen) | R-ANS-036, R-ANS-037 | The page picks its tabs from the details it already reads; no probing request; existence is not revealed | The view adapter asks the wiki check per version of a page of details |
 | (b) The UI probes `getPackageVersionDocs` | One more request per page | No details change | A request and a 404 per version view; the tab flickers |
 | (c) A field outside `metadata` | New schema member | Typed | A generic schema change for one format |
 
@@ -33196,7 +33200,8 @@ may name every tag of the image.
 | (c) The other tags under the leading tag at every width | Two lines a row | One rule | Every row twice as high at 1,440 px, where the line has room |
 
 **Choice:** (a). "+N more" counts the tags the row leaves out; where the answer names 100 other tags and the image has more
-(`aliasesMore`), how many is not known and the row says "+ more" on both screens. Assistive technology reads "Other tags of
+(`aliasesMore`), how many is not known and the row says "+ more" on both screens, on the package's page with a tooltip that says how
+**Filter tags** finds them ([Q-UI-51470](#q-ui-51470--filter-tags-asks-the-server-only-for-an-image-with-more-tags-than-its-row-names)). Assistive technology reads "Other tags of
 portal/web 1.4.0:" before the first of them. The link **All N tags** under the opened item stands where the item holds more than the
 rows show: the list goes on past the ten (its cursor is set) or a row leaves a tag out; an image of three images whose rows name all
 twelve of its tags has none (Q-UI-1111's "where the item holds more", read for rows that are images). **Applied in the spec:** R-UI-052,
@@ -46838,13 +46843,6 @@ format that names dependencies (`dependencySources` of [wire_remote_describe.go]
 to find none left, and those of the formats that declare runtimes (`runtimeSources`) a second time: one index probe each, about 50 ms for
 50,000 versions, a second for a million. Live at every start of a worker; what makes it real is an installation with millions of versions.
 
-### H-2143 · A version's changelog is announced from one holder
-
-Stage: R-UI-060, the state none. `metadata.docs.changelog` is the changelog of the repository the documentation is read from (the first
-readable holder whose state is not none, else the first readable holder, local before remote): where every holder's documentation is none
-and the first holder has no changelog, the tab shows none, even if another holder has one. Dormant: it needs a version that two
-repositories hold, both without documentation.
-
 ### H-2050 · A busy button without a flag takes its act from the app's calls
 
 Stage: the bare `quaderBusy` of Q-UI-1235 ([busy.ts](../../web/src/app/shared/ui/busy.ts)). Subject: an act whose button carries no flag of
@@ -46955,24 +46953,6 @@ seen tab reads, so what counts is the windows people see, not their tabs. A seen
 each with a list seen cost a replica under 1 % of a core and 22 statements a second. What a change counter would save is that idle cost;
 the largest cost measured was a fast view that stayed fast, which the steps of R-UI-213's fast cadence now bound. The development agent would build the answer of what changed when the reads of live views are a tenth of a replica's API
 requests or of PostgreSQL's statements in an installation's metrics, or when a live list's refresh costs more than about 50 statements.
-
-### H-1848 · A signature check that failed keeps a version's page on the fast reads for minutes
-
-The state `not_checked` stands for a check that waits and for one that failed (R-SIG-034, `SignatureBadgeState`), so a version whose
-check failed is read as one that waits: every 3 s for two minutes and every 15 s up to ten (R-UI-213's steps), about 70 reads of that
-tab before it reads every minute. Live for a version whose signature check failed; it costs requests, not correctness. A state of its own
-for a failed check in the badge would let the page read every minute at once; it changes the wire.
-
-### H-1930 · An image's tags past the hundred its row names are not shown and not found by the filter
-
-Component: the package's page of an image and the opened item (R-UI-110, R-UI-052, Q-UI-1130, Q-UI-1150). Subject: a reader of an image
-one of whose manifests more than 101 tags name. Live since the lists by content. An entry of the list by content names at most 100 other
-tags (`aliases`, Q-API-432) and says that there are more (`aliasesMore`); the row says "+ more" without a count, and the field **Filter
-tags** of the package's page finds the image by none of the tags past the hundred, since the page has never read them; where the hundred
-are all commit tags, an older name among the rest is not seen and the image stands under **Commit tags** (Q-UI-2395). What makes it real:
-a pipeline that tags one build many times (a tag per branch and per pipeline run on one manifest), which no image of the owner's
-installation does today (his largest has five tags on a manifest, 2026-11-25). The remedy would be a search of the list by a tag on the
-server, which the list by content does not offer (only `sort=-version`, Q-API-432), or every alias in the answer.
 
 ### H-2005 · The command menus of NuGet, Ansible Galaxy and generic files are not pictured
 
@@ -49651,3 +49631,77 @@ owner objects. Built: [principal-field.ts](../../web/src/app/shared/ui/principal
 
 **Choice:** (a). The field finds a part of a name, as every search does, where it found the start of a word before. **Applied in the spec:**
 R-UI-142, R-UI-150; Q-UI-1731 amended.
+### Q-API-51940 · The list by content takes a text one of its tags holds
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-70) — selected from the options below; it stands until the
+owner objects. Built: `imageWalk`, `imagesHolding` and `imageTags` of [images.go](../../internal/packages/view/images.go),
+`PackageViewImageTags` of [package_view.sql](../../internal/meta/postgres/queries/package_view.sql), `versionListQuery` of
+[packages_api.go](../../internal/api/v1/packages_api.go). Tests: `TestR_API_029_AnImageIsFoundByATagPastTheHundredItsEntryNames` (area
+`oci`), the subtest on `group=content` of `TestR_API_029_VersionList` (area `packages`).
+
+Context: an entry names at most 100 other tags, so a page that filtered what it had read found an image by none of the tags past them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `q` on the list by content, asked per image of the tags the caller may read (chosen) | Finds every tag; the order, the cursor and the budget stay the list's; an answer names at most 100 tags as before | One statement more per holder and 64 versions read, only with a text |
+| (b) Every tag of an image in its entry | The page filters in the browser | An answer grows with the tags: 100,000 of them on one manifest are megabytes |
+| (c) The versions as a list of their own with `q` | Finds tags of every format | Answers tags where the screen shows images, and the other formats' pages hold their whole list already |
+
+**Choice:** (a).
+
+| Part | Rule |
+|---|---|
+| `q` | A part of a tag, in any case, at most 256 characters, the white space around it left out; an empty text filters nothing |
+| Where | With `group=content` only, and only for a format whose versions name a content; else `422` naming `q` |
+| An entry | Led by the image's first tag as without `q`, whether that one holds the text or not. `aliases` names the tags that hold it first, then the others |
+| No match | An empty page, never a `404` |
+| Cursor | Belongs to its text; with another `q` it answers `400` |
+
+**The names first.** Where an image has more than 100 other tags, `aliases` names those that are names before those that are a hash
+([formats/oci.md](formats/oci.md) Q-OCI-356), so an image with a name is never shown as one that only commit tags name (Q-UI-2395).
+
+**Applied in the spec:** R-API-029.
+
+### Q-UI-51470 · Filter tags asks the server only for an image with more tags than its row names
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-70) — selected from the options below; it stands until the
+owner objects. Built: `tagSearch` of [package-detail-view.ts](../../web/src/app/views/packages/package-detail-view.ts), `searchesTags` of
+[package-reads.ts](../../web/src/app/api/package-reads.ts). Tests: the cases R-UI-110 of
+[package-detail.spec.ts](../../web/src/app/features/packages/package-detail.spec.ts); rendered `package-oci-tags-beyond`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The browser filters as before; the server is asked where a row of the page says "+ more" (chosen) | Nearly every image filters at once, without a request; every tag is found | Two ways to one answer |
+| (b) Every text of an image's page goes to the server | One way | A request and a spinner for a list the page already holds |
+
+**Choice:** (a). While the server is asked, the table shows the spinner with "Searching the tags.", never the rows of the text before
+(R-UI-217) and no count; its rows then stand in the page's sort. A failed search shows its notice with **Retry** in the table's place.
+The page's own reads ask it again with the list.
+
+**A Bastion searches the tags its catalogue names.** Its document of an image holds the main installation's answer, at most 100 other
+tags an image ([bastion.md](bastion.md) R-BAS-130), and there is no server to ask: "+ more" says so in its tooltip.
+
+**Applied in the spec:** R-UI-110; Q-UI-1150.
+
+### Q-UI-51480 · A version's changelog is the one of the first readable repository that keeps one, and says whose it is
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-70) — selected from the options below; it stands until the
+owner objects. Built: `docsRead.changelog` of [ansible_docs.go](../../internal/api/v1/ansible_docs.go), `changelogRepository` of
+[ansible-docs.ts](../../web/src/app/views/packages/ansible-docs.ts). Tests: the cases R-ANS-036 of
+[ansible_docs_links_test.go](../../internal/api/v1/ansible_docs_links_test.go), the cases R-UI-060 of
+[ansible-docs.spec.ts](../../web/src/app/features/packages/ansible-docs.spec.ts); rendered `ansible-doc-changelog-other`.
+
+Context: several repositories can hold a version, each with the changelog of its own archive, and a remote that has only listed a version
+keeps none. The changelog was read from the documentation's repository alone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The documentation's repository first, then the others the reader may read, local before remote; the tree names the one it is from (chosen) | A changelog anyone may read is shown; nobody takes it for another repository's | Up to one primary-key read per holder |
+| (b) The flag true, the operations as they were | One line | The page announces a changelog the next request answers with `404` |
+| (c) The documentation read from the repository that has a changelog | One repository for everything | A changelog would decide which documentation is shown |
+
+**Choice:** (a). `changelog` of the tree carries `repository`. With the parameter `repository` only the one it resolves to is asked: who
+names a repository is never shown another's (Q-ANS-5391). The changelog's head names its repository where it is not the documentation's.
+
+**Applied in the spec:** R-UI-060; [formats/ansible.md](formats/ansible.md) R-ANS-036, R-ANS-053.
+

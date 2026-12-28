@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"html"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -54,6 +55,9 @@ type docsRead struct {
 	ver   string
 	repo  repository.Repository
 	state rows.DocState
+	// others are the further repositories that hold the version and whose wiki the caller may read, local before remote: one of them may
+	// keep the changelog repo does not (R-ANS-053). None for a read that names its repository.
+	others []repository.Repository
 	// collections is the lookup of the references to other collections (R-ANS-048), nil where none links (a Bastion's catalogue).
 	collections func(collection string) (project string, ok bool)
 	// fragments merges the fragments of other collections into an entry (R-ANS-063), nil where none is merged: an upstream's
@@ -135,13 +139,15 @@ func (s *Server) resolveDocs(r *http.Request, id gen.PackageId, version gen.Pack
 	if err != nil {
 		return nil, err
 	}
-	repo, state, err := docsHolder(ctx, st, cands, repoParam != nil, name, version, func(c repository.Repository) bool {
-		return sc.MayReadWiki(c.Name, name, version)
-	})
+	mayRead := func(c repository.Repository) bool { return sc.MayReadWiki(c.Name, name, version) }
+	repo, state, err := docsHolder(ctx, st, cands, repoParam != nil, name, version, mayRead)
 	if err != nil {
 		return nil, err
 	}
 	out := s.docsReadOf(ctx, ps, scopeOf, name, version, repo, state, held)
+	if repoParam == nil {
+		out.others = slices.DeleteFunc(cands, func(c repository.Repository) bool { return c.Name == repo.Name || !mayRead(c) })
+	}
 	if isRolePackage(name) {
 		out.role = d.Name
 	}
@@ -359,21 +365,42 @@ func (s *Server) GetPackageVersionDocs(w http.ResponseWriter, r *http.Request, i
 		reason := gen.PackageDocTreeReason(d.state.Reason)
 		out.Reason = &reason
 	}
-	// The tree is read in every state: the changelog comes with the archive, before or without the rest (R-ANS-053).
-	tree, err := d.st.DocTree(d.ctx, d.repo.NumericID(), d.name, d.ver, query)
+	if d.state.State == rows.DocAvailable {
+		var tree rows.DocTree
+		if tree, err = d.st.DocTree(d.ctx, d.repo.NumericID(), d.name, d.ver, query); err == nil {
+			out = treeOf(out, tree, query != nil, d.canSeeWarnings())
+		}
+	}
+	// The changelog is read in every state: it comes with the archive, before or without the rest (R-ANS-053).
+	if err == nil && (query == nil || matchesChangelog(query)) {
+		out.Changelog, err = d.changelogHead()
+	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.getPackageVersionDocs"))
 		return
 	}
-	if d.state.State == rows.DocAvailable {
-		out = treeOf(out, tree, query != nil, d.canSeeWarnings())
-	}
-	if c := tree.Changelog; c != nil && (query == nil || matchesChangelog(query)) {
-		out.Changelog = &gen.PackageDocChangelogHead{
-			Name: gen.Changelog, Source: c.Source, Format: c.Format, Truncated: c.Truncated,
+	writeTagged(w, r, out)
+}
+
+// changelog reads the changelog of the version with read, one of the store's two reads: the documentation's repository first, then the
+// others the caller may read, until one keeps it (R-ANS-053, Q-UI-51480). It answers that repository with it.
+func (d *docsRead) changelog(read func(ctx context.Context, repoID int64, name, version string) (rows.DocChangelog, bool, error),
+) (rows.DocChangelog, repository.Repository, bool, error) {
+	for _, c := range append([]repository.Repository{d.repo}, d.others...) {
+		if log, found, err := read(d.ctx, c.NumericID(), d.name, d.ver); err != nil || found {
+			return log, c, found, err
 		}
 	}
-	writeTagged(w, r, out)
+	return rows.DocChangelog{}, repository.Repository{}, false, nil
+}
+
+// changelogHead is the tree's member changelog, nil for a version without one.
+func (d *docsRead) changelogHead() (*gen.PackageDocChangelogHead, error) {
+	c, from, found, err := d.changelog(d.st.ChangelogHead)
+	if err != nil || !found {
+		return nil, err
+	}
+	return &gen.PackageDocChangelogHead{Name: gen.Changelog, Repository: repoName(from), Source: c.Source, Format: c.Format, Truncated: c.Truncated}, nil
 }
 
 // matchesChangelog is the rule of a file's title for the changelog (R-ANS-036): every term is a substring of "changelog", whatever the case.
@@ -1038,7 +1065,7 @@ func (s *Server) GetPackageVersionDocFile(w http.ResponseWriter, r *http.Request
 	case err == nil && file == rows.ChangelogFile:
 		// The changelog is answered in every state of the documentation (R-ANS-053).
 		var c rows.DocChangelog
-		c, found, err = d.st.DocChangelog(d.ctx, d.repo.NumericID(), d.name, d.ver)
+		c, _, found, err = d.changelog(d.st.DocChangelog)
 		f, cut = rows.DocFile{Name: rows.ChangelogFile, Format: c.Format, Body: c.Body}, c.Truncated
 	case err == nil:
 		f, found, err = d.st.DocFile(d.ctx, d.repo.NumericID(), d.name, d.ver, file)
@@ -1118,10 +1145,11 @@ func (s *Server) docsAnnouncement(r *http.Request, id gen.PackageId, version gen
 }
 
 // announcement is the member metadata.docs of the documentation that was resolved: its state, the source and the count of an available
-// one, and whether the repository keeps a changelog of the version, which comes with the archive in every state (R-ANS-053): the page
-// shows it also where the state is none (Q-API-263). A failed read of the changelog announces none rather than failing the version's page.
+// one, and whether a repository the caller may read keeps a changelog of the version, which comes with the archive in every state
+// (R-ANS-053): the page shows it also where the state is none (Q-API-263). A failed read of the changelog announces none rather than
+// failing the version's page.
 func (d *docsRead) announcement() *gen.PackageVersionDocs {
-	changelog, err := d.st.HasChangelog(d.ctx, d.repo.NumericID(), d.name, d.ver)
+	_, _, changelog, err := d.changelog(d.st.ChangelogHead)
 	out := gen.PackageVersionDocs{State: gen.PackageVersionDocsState(d.state.State), Changelog: err == nil && changelog}
 	if d.state.State == rows.DocAvailable {
 		src := gen.PackageVersionDocsSource(d.state.Source)

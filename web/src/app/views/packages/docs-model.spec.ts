@@ -193,7 +193,7 @@ describe('The model of the documentation screens', () => {
   });
 
   it('R-ANS-053 the changelog is the last file of Documentation, a page of the tree, and the first page where no file is', () => {
-    const changelog = { name: 'changelog', source: 'changelogs/changelog.yaml', format: 'markdown', truncated: false } as const;
+    const changelog = { name: 'changelog', repository: 'platform/collections', source: 'changelogs/changelog.yaml', format: 'markdown', truncated: false } as const;
     const tree = { ...docTree(commonFixture()), changelog };
     const docs = docNodes(tree, tree, false)[0];
     expect([docs?.label, docs?.count]).toEqual(['Documentation', 3]);
@@ -259,7 +259,7 @@ describe('The search of a version at a Bastion (bastion.md R-BAS-124)', () => {
     expect(docTerms('a\u0000b  c\td')).toEqual(['ab', 'c', 'd']);
     expect(docTerms('1 2 3 4 5 6 7 8 9 10')).toHaveLength(8);
     expect(docTerms('x'.repeat(70))[0]).toHaveLength(64);
-    const changelog = { name: 'changelog' as const, source: 'CHANGELOG.md', format: 'markdown' as const, truncated: false };
+    const changelog = { name: 'changelog' as const, repository: 'platform/collections', source: 'CHANGELOG.md', format: 'markdown' as const, truncated: false };
     const withChangelog = { ...DOCS_SEARCH_FIXTURE.tree, changelog };
     expect(narrowDocTree(withChangelog, 'CHANGE')?.changelog).toEqual(changelog);
     expect(narrowDocTree(withChangelog, 'host')?.changelog).toBeUndefined();

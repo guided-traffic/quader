@@ -254,7 +254,7 @@ CREATE INDEX signatures_invalid ON signatures (checked_at) WHERE state = 'invali
   | `invalid` | the signature does not match its subject, or a part the scheme requires is broken (a digest mismatch, a payload that names another digest, a certificate chain that does not sign the signature, a log entry that does not verify) | "Invalid signature" |
   | `unsupported` | a scheme, an algorithm, a kind of key or a version Quader does not read ([Q-SIG-8751](#q-sig-8751--a-key-quader-does-not-read-is-named-not-called-weak)), an OpenPGP signature with a critical notation ([Q-SIG-1250](#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)), a signature that leaves files of the artifact out (`content_uncovered`, an R package's hidden ones, [formats/cran.md](formats/cran.md#q-cran-5270--a-signature-that-leaves-files-of-the-package-out-is-not-verified-and-says-which) Q-CRAN-5270), or a key or a hash algorithm too weak to trust (`weak_algorithm`, the rule of R-SIG-013; an apk package's `RSA` signature over SHA-1 is read, [Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | no icon; "Scheme not supported", for `content_uncovered` "Not verified: files without a signature", and for `weak_algorithm` "Weak signature algorithm" ([Q-SIG-542](#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause)) |
   | `malformed` | the object does not parse within the bounds of R-SIG-013 | no icon; "Signature could not be read" |
-  | `failed` | the check could not run `max_attempts` times (the object store, a subject that went) | no icon; "Not checked yet" |
+  | `failed` | the check could not run `max_attempts` times (the object store, a subject that went) | no icon; "Could not be checked" |
 
 - **The verdict follows the bytes.** Every repository that holds the subject and an attachment of the signature (R-SIG-004) shows the same
   integrity verdict; a re-check changes it for all of them at once.
@@ -562,7 +562,7 @@ Acceptance criteria:
   signature; an image of `upstream/docker-hub` read through `web/docker-all` is judged in `web`'s scope and read directly in the
   installation's.
 
-### R-SIG-009 · The state of an artifact: the badge and the three states without one
+### R-SIG-009 · The state of an artifact: the badge and the four states without one
 Priority: **P1** · Covers: quader-only
 
 The owner's readings and decision ([Q-SIG-16](#q-sig-16--the-eight-readings-of-the-request) r3, [Q-SIG-1](#q-sig-1--what-the-icon-stands-for)):
@@ -577,7 +577,8 @@ four visible states, and the icon stands for what proves the publisher's origin.
   2. one `public`: **Verified · public**;
   3. one `untrusted`, `blocked` or `expired`: **Signed · signer not trusted**;
   4. one `invalid`: **Invalid signature**;
-  5. otherwise no icon, and the details say which: **Not checked yet** (`pending`, `failed`), **Scheme not supported** (`unsupported`,
+  5. otherwise no icon, and the details say which: **Not checked yet** (`pending`), **Could not be checked** (`failed`,
+     [Q-SIG-36110](#q-sig-36110--a-check-that-failed-is-a-state-of-its-own-without-a-badge)), **Scheme not supported** (`unsupported`,
      `malformed`), **Weak signature algorithm** in its place where every publisher's and provenance signature of these two states has the
      reason `weak_algorithm`
      ([Q-SIG-542](#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause)), **Not verified: files
@@ -1921,7 +1922,7 @@ The operations, in `api/openapi.yaml` under the tag `signatures` ([Q-SIG-44](#q-
   switch is off answers `403 project_anchors_disabled`; an administrator removes one whatever the switch says.
 - **The member `signatures` of a stored file and of a version** (the items API, a version's files, a version's summary in the package
   views and the rows of the version list): `{"state", "stale"}` with `state` one of `verified_public`, `verified_internal`, `untrusted`, `invalid`, `not_checked`,
-  `unsupported`, `none`, absent for a folder and while `signatures.enabled` is false; the version list carries it per version for the badge.
+  `check_failed`, `unsupported`, `none`, absent for a folder and while `signatures.enabled` is false; the version list carries it per version for the badge.
   Stage 3 adds `refused` and `refusedReason` while a gate applies (R-SIG-073).
 - Every text a signature carries (a subject, a user ID, an identity, a predicate) is shown as text and never as markup.
 - **The format descriptor** of `GET /api/v1/formats` carries `signatureKinds` (`name`, `role`): the kinds of the format's declaration
@@ -2098,7 +2099,7 @@ reads (R-SIG-034), in the badge's words, glyph and tone of R-SIG-035, offered in
 | `verified_internal` | **Verified · internal** | `gpp_good` | ok |
 | `untrusted` | **Signed · signer not trusted** | `shield` | text |
 | `invalid` | **Invalid signature** | `gpp_bad` | bad |
-| `none`, `not_checked`, `unsupported`, signatures off, Debian | **No signature** | none | text |
+| `none`, `not_checked`, `check_failed`, `unsupported`, signatures off, Debian | **No signature** | none | text |
 | an address that names nothing public | **not found** | none | text |
 
 A signature says who signed, not that the content is safe (H-1171); the badge says no more than the badge on the version's page.
@@ -9351,6 +9352,29 @@ next refresh. Gap:
 [H-5089](../security/artifact-signatures.md#h-5089--after-a-partial-change-of-a-roles-keys-its-version-is-held-by-the-snapshots-signature-alone-until-the-next-refresh).
 **Applied in the spec:** R-SIG-017, R-SIG-039. Code: `Floors` and `Compare` of [rollback.go](../../internal/signatures/shipped/rollback.go),
 `StoreTrustRoot` and `ApplyRelease` of [roots.go](../../internal/signatures/store/roots.go).
+
+### Q-SIG-36110 · A check that failed is a state of its own, without a badge
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-70) — selected from the options below; it stands until the
+owner objects. Built: `BadgeCheckFailed` of [badge.go](../../internal/signatures/badge.go), `signatureStateWord` and `entrySentence` of
+[signature-words.ts](../../web/src/app/views/signatures/signature-words.ts). Tests:
+`TestR_SIG_009_TheBadgeIsTheBestCountingSignature`, the cases R-SIG-009 of
+[signatures.spec.ts](../../web/src/app/shared/signatures/signatures.spec.ts), the case R-UI-213 of
+[package-version.spec.ts](../../web/src/app/features/packages/package-version.spec.ts); rendered `package-version-signature-check-failed`.
+
+Context: `not_checked` stood for a check that waits and for one whose attempts were spent. The page called both "Not checked yet", and read
+a version whose check had failed every few seconds, as if an answer were due.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The state `check_failed`, in words, without a badge (chosen) | The page says what happened, and reads such a version every minute as any other | One more value of the state |
+| (b) A member `failed` beside the state | The state's values stay | Two members to read for one fact |
+| (c) A fifth badge | Seen in every list | Four visible states are the owner's decision (Q-SIG-16); the store's fault is no verdict on the artifact |
+
+**Choice:** (a). It counts below `not_checked`, since a check that still waits may answer, and above `unsupported`. The details say **Could
+not be checked** and that Quader tries again every day (R-SIG-011). A gate refuses such an artifact as `not_checked`, as before (R-SIG-068).
+
+**Applied in the spec:** R-SIG-009, R-SIG-034, R-SIG-079.
 
 ## What this does not cover
 

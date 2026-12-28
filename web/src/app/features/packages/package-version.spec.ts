@@ -2185,6 +2185,28 @@ describe('The page of a version (R-UI-111)', () => {
     }
   });
 
+  it('R-UI-213 R-SIG-009 a signature check that waits is read every 3 s; one that failed runs again after a day and is read every minute', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      for (const [state, soon] of [['not_checked', 1], ['check_failed', 0]] as const) {
+        const signatures = { state, stale: false };
+        const r = await open({ tab: 'files' }, (fake) => {
+          fake.versionList = fake.versionList.map((v) => ({ ...v, signatures, files: v.files.map((f) => ({ ...f, signatures })) }));
+        });
+        const reads = vi.spyOn(r.fake, 'version');
+        vi.advanceTimersByTime(3_000);
+        await settle(r.fixture);
+        expect(reads, state).toHaveBeenCalledTimes(soon);
+        vi.advanceTimersByTime(57_000);
+        await settle(r.fixture);
+        expect(reads.mock.calls.length, state).toBeGreaterThan(soon);
+        r.fixture.destroy();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('R-UI-213 a scan that finishes while the page is open adds its tab in its place, and the tab the page opened on stays open', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {

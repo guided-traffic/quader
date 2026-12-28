@@ -19470,12 +19470,22 @@ paths:
           description: |
             `content`: one entry per content instead of per version, for a format whose version names a content (an OCI image: one
             entry per manifest digest with its tags), led by the content's first version in the order of the versions, with the others
-            as `aliases` (Q-API-432). Only with `sort=-version` and without `prerelease` (else 400 naming the parameter); for a format
+            as `aliases` (Q-API-432). Only with `sort=-version` and without `prerelease` (else 422 naming the parameter); for a format
             whose versions name no content every version is its own entry. A page may hold fewer entries than `limit`, or none, while
             `nextCursor` is set: one request reads at most 1,024 versions (R-API-010).
           schema:
             type: string
             enum: [content]
+        - name: q
+          in: query
+          description: |
+            With `group=content` only: keeps the contents one of whose visible versions holds the text, in any case (an image by any of
+            its tags, also one past the hundred `aliases` names); the entry names the versions that hold it first in `aliases`
+            (Q-API-51940). White space around the text is left out, an empty text filters nothing. 422 naming `q` without `group=content`
+            and for a format whose versions name no content.
+          schema:
+            type: string
+            maxLength: 256
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -47593,7 +47603,9 @@ components:
           type: array
           description: |
             With `group=content` only: the other versions that name the entry's content (an image's other tags), in the order of the
-            versions, at most 100 (Q-API-432); empty for an entry that is its content's only version, absent without `group`.
+            versions, at most 100 (Q-API-432); empty for an entry that is its content's only version, absent without `group`. With `q`
+            those that hold the text come first. Where the content has more than 100, those that are names come before those that are a
+            hash (a commit's tag).
           items:
             type: string
         aliasesMore:
@@ -47926,8 +47938,8 @@ components:
           type: array
           description: |
             For a format whose version names a content (an OCI tag and its manifest): the other versions the reader may read that name
-            the same content (an image's other tags), in the order of the versions, at most 100 (formats/oci.md R-OCI-041, Q-API-432);
-            absent for every other format.
+            the same content (an image's other tags), in the order of the versions, at most 100 (formats/oci.md R-OCI-041, Q-API-432),
+            of more than 100 the names before those that are a hash; absent for every other format.
           items:
             type: string
         aliasesMore:
@@ -48084,8 +48096,9 @@ components:
         changelog:
           type: boolean
           description: |
-            Whether the repository the documentation is read from keeps a changelog of the version (formats/ansible.md R-ANS-053), in
-            every state: the file operation answers it under the name `changelog` also while the state is `none`.
+            Whether a repository that holds the version, and whose wiki the caller may read, keeps a changelog of it
+            (formats/ansible.md R-ANS-053), in every state: the file operation answers it under the name `changelog` also while the
+            state is `none`.
     TerraformProviderDocHead:
       type: object
       additionalProperties: false
@@ -48334,14 +48347,19 @@ components:
     PackageDocChangelogHead:
       type: object
       additionalProperties: false
-      required: [name, source, format, truncated]
+      required: [name, repository, source, format, truncated]
       description: |
         The changelog of the version (R-ANS-053), read from the archive at a publish and at the fill of a remote's archive, so it is present
-        in every state of the tree. Its text is the file `name` of the file operation. Absent when the archive holds none.
+        in every state of the tree. Its text is the file `name` of the file operation. Without the parameter `repository` it is the one of
+        the documentation's repository, else of the first other repository the caller may read that keeps one (local before remote).
+        Absent when none keeps one.
       properties:
         name:
           type: string
           enum: [changelog]
+        repository:
+          type: string
+          description: The repository that keeps the changelog, `<projectKey>/<repoKey>`.
         source:
           type: string
           description: The member of the archive, `changelogs/changelog.yaml`, `CHANGELOG.md` or `CHANGELOG.rst`.
@@ -53682,14 +53700,15 @@ components:
             maxLength: 79
     SignatureBadgeState:
       type: string
-      enum: [verified_internal, verified_public, untrusted, invalid, not_checked, unsupported, none]
+      enum: [verified_internal, verified_public, untrusted, invalid, not_checked, check_failed, unsupported, none]
       description: |
         The state of an artifact (R-SIG-009, Q-SIG-25), the best of its signatures of the roles `publisher` and `provenance` in the
         reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
         signer not trusted** (no anchor knows the signer, no key of it is known, it is blocked, or the signature is past the end date
         its signer set), `invalid` **Invalid signature**
-        (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
-        algorithm it does not accept, or an object that could not be read) and `none` (no signature).
+        (only invalid signatures); without a badge `not_checked` (the check has not run yet), `check_failed` (the check
+        failed; it runs again once a day), `unsupported` (a scheme Quader does not read, an algorithm it does not accept, or an object
+        that could not be read) and `none` (no signature).
     SignatureStatus:
       type: object
       additionalProperties: false

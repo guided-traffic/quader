@@ -60,7 +60,7 @@
         />
         <span class="material-icons" aria-hidden="true">search</span>
       </div>
-      @if (draft().trim() !== '') {
+      @if (draft().trim() !== '' && !searching() && !tagFailure()) {
         @if (images()) {
           <p class="versions-count secondary-inline" role="status" i18n="@@pkg.ver.matching-images">{rows().length, plural, =1 {{{ matching().length | number }} of 1&nbsp;image} other {{{ matching().length | number }} of {{ rows().length | number }}&nbsp;images}}</p>
         } @else {
@@ -80,6 +80,11 @@
       [columns]="columns()"
       [sort]="sortState()"
       (sortChange)="changeSort($event)"
+      [loaded]="!searching() && !tagFailure()"
+      [loading]="searching()"
+      [loadingText]="searchingText"
+      [error]="tagFailure()"
+      (retry)="tagFailure.retry()"
       [empty]="tableRows().length === 0"
       [emptyText]="emptyText()"
       [hasMore]="shown().length < tableRows().length"
@@ -126,6 +131,7 @@
             [name]="name()"
             [aliases]="aliases"
             [more]="v.aliasesMore"
+            [moreTip]="v.aliasesMore ? moreTip : ''"
             [signatures]="v.signatures"
           />
           <!-- A cleanup rule scheduled the image's tag for deletion (storage.md R-STOR-041), with Keep for whoever may delete it. -->

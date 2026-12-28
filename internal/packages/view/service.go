@@ -590,6 +590,12 @@ func (o Order) ParseAfter(key []string) (*After, error) {
 
 var errBadCursor = errors.New("view: the cursor does not hold the values of the sort")
 
+// errNoContents is a VersionFilter.Text on a format whose versions name no content (Q-API-51940).
+var errNoContents = errors.New("view: the versions of the format name no content")
+
+// IsNoContents reports whether err is the refusal of a text for a format whose versions name no content.
+func IsNoContents(err error) bool { return errors.Is(err, errNoContents) }
+
 // IsBadCursor reports whether err came from [Order.ParseAfter].
 func IsBadCursor(err error) bool { return errors.Is(err, errBadCursor) }
 
@@ -1301,6 +1307,9 @@ func groupRows(rows []q.PackageViewVersionsRow) []versionGroup {
 
 // VersionFilter narrows the versions of a package.
 type VersionFilter struct {
+	// Text keeps, in the list by content, the contents one of whose visible versions holds it in any case (Q-API-51940); folded
+	// (textfold.Fold), "" for every one. The plain list does not read it.
+	Text            string
 	Prerelease      *bool
 	Repositories    []qname.Repo
 	HasRepositories bool
@@ -2077,20 +2086,12 @@ func (s *Service) otherVersions(ctx context.Context, sc Scope, a Adapter, held o
 	if err != nil {
 		return nil, false, err
 	}
-	tags, _, more, _, err := s.imageFacts(ctx, w, [][]byte{digest})
+	facts, err := s.imageFacts(ctx, w, [][]byte{digest})
 	if err != nil {
 		return nil, false, err
 	}
-	out := []string{}
-	for _, t := range tags[string(digest)] {
-		if t != version {
-			out = append(out, t)
-		}
-	}
-	if len(out) > maxAliases {
-		return out[:maxAliases], true, nil
-	}
-	return out, more[string(digest)], nil
+	out, more := facts.others(string(digest), version, nil)
+	return out, more, nil
 }
 
 // readableMetadata is the metadata of a version without the members the caller may not read: the wiki's for a caller who may not read

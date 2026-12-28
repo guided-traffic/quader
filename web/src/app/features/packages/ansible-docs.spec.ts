@@ -114,6 +114,30 @@ describe('The Documentation tab of an Ansible collection', () => {
       await expectAccessible(r.root);
     });
 
+    it('R-UI-060 the changelog another repository keeps is read from there and its head names it; the documentation keeps its own line', async () => {
+      const setup = (repository: string | undefined, held: number) => (fake: FakePackagesApi) => {
+        ansibleDocsFixture(fake, commonFixture({ changelog: { ...CHANGELOG, ...(repository ? { repository } : {}) } }));
+        fake.versionList = fake.versionList.map((v) => (v.version === '1.2.0' && v.format === 'ansible' ? { ...v, repositories: [...v.repositories, { ...v.repositories[0]!, key: 'web/galaxy' }].slice(0, held) } : v));
+      };
+      const named = (r: Opened) => r.root.querySelector('[data-testid="docs-changelog-repository"]');
+      const source = (r: Opened) => r.root.querySelector('[data-testid="docs-source"]');
+      const r = await open({ doc: 'file/changelog' }, setup('web/galaxy', 2));
+      expect(r.fake.docCalls).toEqual(['tree', 'file:changelog']);
+      expect(r.fake.docRepositories.at(-1)).toBe('web/galaxy');
+      expect(text(named(r)!)).toBe('Repository: web/galaxy');
+      // The line of the documentation's own repository says nothing of this page.
+      expect(source(r)).toBeNull();
+      await expectAccessible(r.root);
+      await set(r, { doc: 'file/README.md' });
+      expect(r.fake.docRepositories.at(-1)).toBe(commonFixture().repository);
+      expect(text(source(r)!)).toContain(`Repository: ${commonFixture().repository}`);
+      // The documentation's own changelog names no repository in its head, and neither does one of a version one repository holds.
+      const own = await open({ doc: 'file/changelog' }, setup(undefined, 2));
+      expect([named(own), source(own) === null]).toEqual([null, false]);
+      const single = await open({ doc: 'file/changelog' }, setup('web/galaxy', 1));
+      expect(named(single)).toBeNull();
+    });
+
     it('R-UI-060 a version without a README in the state none and with a changelog has the Documentation tab with the changelog alone', async () => {
       const r = await open({}, (fake) => {
         ansibleDocsFixture(fake, commonFixture({ state: 'none', changelog: CHANGELOG, files: [] }));

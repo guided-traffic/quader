@@ -3641,7 +3641,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-SIG-006 | The integrity check of each scheme | P1 | [signatures.md](../spec/signatures.md) |
 | R-SIG-007 | Time: what proves when a signature was made | P1 | [signatures.md](../spec/signatures.md) |
 | R-SIG-008 | The trust step and its scopes | P1 | [signatures.md](../spec/signatures.md) |
-| R-SIG-009 | The state of an artifact: the badge and the three states without one | P1 | [signatures.md](../spec/signatures.md) |
+| R-SIG-009 | The state of an artifact: the badge and the four states without one | P1 | [signatures.md](../spec/signatures.md) |
 | R-SIG-010 | The origin of an upload | P1 | [signatures.md](../spec/signatures.md) |
 | R-SIG-011 | The job `signature-verify`, its queue and its order | P1 | [signatures.md](../spec/signatures.md) |
 | R-SIG-012 | Trust recomputed on a change of anchors, blocks or the switch | P1 | [signatures.md](../spec/signatures.md) |

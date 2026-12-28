@@ -87,7 +87,7 @@ A version's page has the tabs **Documentation** and **Contents** for whoever may
 
 A module can take options over from another collection. They stand in its tables when Quader holds that collection in a repository you may read; the page names the collection, its version and its repository. Options it takes over from `ansible.builtin` are only named: look them up in the public Ansible documentation.
 
-A local repository writes the documentation at publish from the archive's text and runs none of its code; problems show on the version's **Import log**. A remote fetches it from the upstream while **Fetch documentation** is on and keeps it as long as the archive. A virtual repository shows the documentation of the member it serves the version from. The changelog comes from the archive either way: with **Fetch documentation** off, **Documentation** shows the version's README and its changelog.
+A local repository writes the documentation at publish from the archive's text and runs none of its code; problems show on the version's **Import log**. A remote fetches it from the upstream while **Fetch documentation** is on and keeps it as long as the archive. A virtual repository shows the documentation of the member it serves the version from. The changelog comes from the archive either way: with **Fetch documentation** off, **Documentation** shows the version's README and its changelog. Where several repositories hold the version, the changelog may come from another one than the documentation; the page then names it.
 
 ## Settings
 

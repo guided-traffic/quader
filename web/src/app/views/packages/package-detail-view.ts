@@ -5,9 +5,9 @@ import { NamespaceOf } from './namespace-of';
 import { LIVE_FAST_MS, LIVE_IDLE_MS, live, refreshResource, renewing, slowingWhile } from '../../core/live-refresh';
 import { Component, Directive, computed, effect, inject, input, linkedSignal, output, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { PackageSummary, VersionFilters } from '../../api/packages-api';
+import { PackageSummary, PackageVersionSummary, VersionFilters } from '../../api/packages-api';
 import { PackageReads } from '../../api/package-reads';
-import { DEFAULT_PAGE_LIMIT, collectAll } from '../../api/pagination';
+import { DEFAULT_PAGE_LIMIT, PageFetcher, collectAll } from '../../api/pagination';
 import { VulnerabilityGrade, VulnerabilityPackageReport } from '../../api/vulnerabilities-api';
 import { VulnerabilityReads } from '../../api/vulnerability-reads';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -17,6 +17,7 @@ import { failureOf, valueOf } from '../../shared/paged-resource';
 import { noneOnRefusal } from '../../shared/none-on-refusal';
 import { DataTable, SortableColumn, TableSort } from '../../shared/ui/data-table';
 import { Disclosure } from '../../shared/ui/disclosure';
+import { SEARCH_DEBOUNCE_MS } from '../../shared/ui/list-head';
 import { PageHeader } from '../../shared/ui/page-header';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { packageCommands, versionCommands } from '../../features/packages/package-links';
@@ -86,6 +87,9 @@ function sameVersion(a: { id: string; version: string } | undefined, b: { id: st
 
 /** Every so many live reads the versions are read for the marks a cleanup run set (storage.md R-STOR-041): five minutes. */
 const MARKS_EVERY = 5;
+
+/** The longest tag of an image, in characters (the distribution specification): no tag holds a longer text, so none is searched for. */
+const LONGEST_TAG = 128;
 
 /** The template of a version's row, which the table and its commit tags share: `let-v` is a VersionRow to the template's type check. */
 @Directive({ selector: 'ng-template[quaderVersionRow]' })
@@ -296,10 +300,49 @@ export class PackageDetailView {
     const s = parseVersionSort(this.sort(), this.model());
     return s.column === 'committed' && !this.dated() ? { column: 'published', direction: s.direction } : s;
   });
-  /** The text as typed: the table follows at once, the address with it (no request is made). */
+  /** The text as typed: the table follows at once, the address with it. The server is asked only where `asksServer` says so. */
   protected readonly draft = linkedSignal(() => this.q() ?? '');
+  private readonly text = computed(() => this.draft().trim());
+  /**
+   * The text is searched by the server (Q-UI-51470): an image of the page has more tags than its row names (`aliasesMore`), so the rows
+   * cannot tell which image it is a tag of. Every other list holds what it is filtered by, and the browser filters it.
+   */
+  private readonly asksServer = computed(
+    () => this.api.searchesTags && this.images() && this.text() !== '' && this.text().length <= LONGEST_TAG && this.rows().some((r) => r.aliasesMore),
+  );
+  /** The text no key followed for a moment: the one the server is asked for. */
+  private readonly asked = signal<string | null>(null);
+  private readonly tagQuestion = computed(
+    () => {
+      const id = this.pkg()?.id;
+      return id !== undefined && this.asksServer() && this.asked() === this.text() ? { id, q: this.text() } : undefined;
+    },
+    { equal: (a, b) => a === b || (!!a && !!b && a.id === b.id && a.q === b.q) },
+  );
+  /** The images one of whose tags holds the text, as the server answers them; a text that replaces it ends its walk. */
+  private readonly tagSearch = resource({
+    params: () => this.tagQuestion(),
+    loader: ({ params, abortSignal }) => collectAll(whileAsked(this.imagesHolding(params), abortSignal)),
+  });
+  protected readonly tagFailure = failureOf(this.tagSearch);
+  /** The server has not answered the text yet, the moment before it is asked included: no row of another text stands meanwhile (R-UI-217). */
+  protected readonly searching = computed(() => this.asksServer() && !this.tagSearch.hasValue() && !this.tagFailure());
+  protected readonly searchingText = $localize`:@@pkg.ver.searching-tags:Searching the tags.`;
+  /** What "+ more" of an image's row says: how the tags the row does not name are found, or that this page cannot find them. */
+  protected readonly moreTip = this.api.searchesTags
+    ? $localize`:@@pkg.ver.more-tags-tip:This image has more tags than its row names. Filter tags finds each of them.`
+    : $localize`:@@pkg.ver.more-tags-tip-named:This image has more tags than this page names. Filter tags finds only those named here.`;
+  private imagesHolding(question: { readonly id: string; readonly q: string }): PageFetcher<PackageVersionSummary> {
+    return this.api.versions(question.id, { ...this.versionQuery(), q: question.q });
+  }
+  /** The rows the text leaves: the server's where it was asked, else the page's own. */
+  private readonly found = computed(() =>
+    this.asksServer()
+      ? versionRows(valueOf(this.tagSearch) ?? [], this.grades(), distTagsOf(valueOf(this.latest)?.metadata))
+      : filterVersions(this.rows(), this.draft()),
+  );
   protected readonly matching = computed(() => {
-    const sorted = sortVersions(filterVersions(this.rows(), this.draft()), this.sortState());
+    const sorted = sortVersions(this.found(), this.sortState());
     // The version in use first, then the one before it, in the table's default order (R-UI-194): the history follows.
     const byDefault = this.sort() === undefined || this.sort() === null;
     return this.clamav() && byDefault
@@ -503,10 +546,20 @@ export class PackageDetailView {
   private readonly reread = live({
     reload: async () => {
       const id = this.pkg()?.id;
-      if (id) await refreshResource(this.versions, () => collectAll(this.api.versions(id, this.versionQuery())));
+      if (id) await this.readVersionsAgain(id);
     },
     every: () => null,
   });
+  /** Reads the versions again in place, and with them the images the server found for the text (R-UI-213). */
+  private async readVersionsAgain(id: string): Promise<void> {
+    const question = untracked(this.tagQuestion);
+    await Promise.all([
+      refreshResource(this.versions, () => collectAll(this.api.versions(id, this.versionQuery()))),
+      ...(question && untracked(() => this.tagSearch.hasValue())
+        ? [refreshResource(this.tagSearch, () => collectAll(this.imagesHolding(question)))]
+        : []),
+    ]);
+  }
   /** After Keep: the versions are read again at once, so the badge goes. */
   protected readonly kept = (): void => void this.reread.now();
 
@@ -527,7 +580,7 @@ export class PackageDetailView {
       const running = await this.modelDownloading(p.repositories, p.name);
       if (running || this.downloading()) {
         await refreshResource(this.summary, () => this.api.lookup(this.format(), this.name()));
-        await refreshResource(this.versions, () => collectAll(this.api.versions(p.id, this.versionQuery())));
+        await this.readVersionsAgain(p.id);
       }
       this.downloading.set(running);
     },
@@ -554,11 +607,23 @@ export class PackageDetailView {
         // read every minute, and a mark a run sets shows within the fifth minute.
         this.ticks = (this.ticks + 1) % MARKS_EVERY;
         if (this.stamp() !== before || this.renewal() || this.clamav() || this.marked() || this.ticks === 0) {
-          reads.push(refreshResource(this.versions, () => collectAll(this.api.versions(id, this.versionQuery()))));
+          reads.push(this.readVersionsAgain(id));
         }
         await Promise.all(reads);
       },
       every: () => (this.renewal() ? LIVE_FAST_MS : LIVE_IDLE_MS),
+    });
+    // The server is asked for a text once no key followed it for a moment, for the address's own at once (Q-UI-51470).
+    let opened = false;
+    effect((onCleanup) => {
+      const text = this.text();
+      if (!opened || text === '') {
+        opened = true;
+        this.asked.set(text);
+        return;
+      }
+      const timer = setTimeout(() => this.asked.set(text), SEARCH_DEBOUNCE_MS);
+      onCleanup(() => clearTimeout(timer));
     });
     // The page records the package it opened in "recently opened" (R-UI-007) and names it in the trail.
     effect(() => {
@@ -592,4 +657,12 @@ export class PackageDetailView {
   private question(): readonly [string, TableSort<VersionSortColumn>] {
     return [this.draft(), this.sortState()];
   }
+}
+
+/** Reads the pages while the question stands: the walk of a list of many tags ends with the text it was asked for. */
+function whileAsked<T>(read: PageFetcher<T>, asked: AbortSignal): PageFetcher<T> {
+  return (cursor, limit) => {
+    asked.throwIfAborted();
+    return read(cursor, limit);
+  };
 }

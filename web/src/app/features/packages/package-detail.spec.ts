@@ -10,7 +10,8 @@ import { clamavFixture } from '../../api/testing/fakes-clamav';
 import { malwareSummary } from '../../api/testing/fakes-malware';
 import { FakeVulnerabilitiesApi, sampleGrade } from '../../api/testing/fakes-vulnerabilities';
 import { VulnerabilitiesApi, VulnerabilityGrade } from '../../api/vulnerabilities-api';
-import { buttonByText, expectAccessible, inProject, renderScreen, settle, text } from '../../testing/screen';
+import { buttonByText, expectAccessible, inProject, renderScreen, settle, steppedClock, text } from '../../testing/screen';
+import { SEARCH_DEBOUNCE_MS } from '../../shared/ui/list-head';
 import { vi } from 'vitest';
 import { ClientSetupReads } from '../../api/package-reads';
 import { FakeClientSetupReads } from '../../api/testing/fakes-packages';
@@ -528,6 +529,89 @@ describe('The package page: its versions (R-UI-110)', () => {
     }, 'team/app');
     expect(r.fake.versionPages.map((p) => p.cursor)).toEqual([null, '2.1', '2.2', '3.3']);
     expect(versions(r)).toEqual(['1.5.0', '1.4.0', '1.3.0', '1.2.0', '1.1.0', '1.0.0']);
+  });
+
+  describe('An image with more tags than its row names (R-UI-110)', () => {
+    /** The image 2.0.0 carries 150 tags of which its row names 100; `tag-149` is one of the others. */
+    const images = [['3.0.0', 'latest'], ['2.0.0', ...Array.from({ length: 150 }, (_, i) => `tag-${String(i).padStart(3, '0')}`)], ['1.0.0']];
+    const image = (inputs: Record<string, unknown> = {}, setup: (fake: FakePackagesApi) => void = () => undefined) =>
+      open({ format: 'oci', ...inputs }, (fake) => {
+        ociImagesFixture(fake, images);
+        setup(fake);
+      }, 'team/app');
+    const table = (r: Opened) => r.root.querySelector('.pkg-versions')!;
+    const asked = (r: Opened) => r.fake.versionFilters.map((f) => f.q).filter((q) => q !== undefined);
+    const more = (r: Opened) => r.root.querySelector<HTMLElement>('quader-image-tags .more')!;
+    const tip = (r: Opened) => document.getElementById(more(r).getAttribute('aria-describedby') ?? '')?.textContent;
+
+    it('R-UI-110 R-UI-217 a tag no row names is found by the server, asked once the keys rest, behind the spinner of the tags', async () => {
+      const r = await image();
+      expect(versions(r)).toEqual(['3.0.0', '2.0.0', '1.0.0']);
+      expect(text(more(r))).toBe('+ more');
+      expect(more(r).tabIndex).toBe(0);
+      expect(tip(r)).toContain('Filter tags finds each of them.');
+      const step = steppedClock(r.fixture);
+      const typed = (value: string) => {
+        filter(r).value = value;
+        filter(r).dispatchEvent(new Event('input'));
+      };
+      typed('TAG-14');
+      await step(SEARCH_DEBOUNCE_MS - 1);
+      expect(asked(r)).toEqual([]);
+      expect(text(table(r))).toContain('Searching the tags.');
+      expect(rows(r)).toEqual([]);
+      expect(r.root.querySelector('.versions-count')).toBeNull();
+      typed(' TAG-149 ');
+      await step(SEARCH_DEBOUNCE_MS - 1);
+      expect(asked(r)).toEqual([]);
+      await step(1);
+      expect(asked(r)).toEqual(['TAG-149']);
+      expect(r.fake.versionFilters.at(-1)).toEqual({ sort: '-version', group: 'content', q: 'TAG-149' });
+      expect(versions(r)).toEqual(['2.0.0']);
+      expect(text(rows(r)[0]!.querySelector('.other [translate="no"]')!)).toBe('tag-149');
+      expect(text(r.root.querySelector('.versions-count')!)).toBe('1 of 3 images');
+      typed('no-such-tag');
+      await step(SEARCH_DEBOUNCE_MS);
+      expect(text(table(r))).toContain('No image has a tag that matches “no-such-tag”.');
+      typed('');
+      await step(0);
+      expect(versions(r)).toEqual(['3.0.0', '2.0.0', '1.0.0']);
+      expect(asked(r)).toEqual(['TAG-149', 'no-such-tag']);
+    });
+
+    it('R-UI-110 R-UI-216 the text of the address is asked at once; a failed search shows its notice in the place of the table, and Retry asks again', async () => {
+      const r = await image({ q: 'tag-149' }, (fake) => {
+        const versions = fake.versions.bind(fake);
+        let failed = false;
+        vi.spyOn(fake, 'versions').mockImplementation((id, filters) => {
+          if (filters?.q === undefined || failed) return versions(id, filters);
+          failed = true;
+          return () => Promise.reject(new ApiError(503, { code: 'unavailable', detail: 'try later' }, 'rid'));
+        });
+      });
+      expect(rows(r)).toEqual([]);
+      expect(text(table(r))).not.toContain('No image has a tag');
+      expect(r.root.querySelector('.versions-count')).toBeNull();
+      const retry = buttonByText(table(r), 'Retry');
+      retry.click();
+      await settle(r.fixture);
+      expect(versions(r)).toEqual(['2.0.0']);
+      await expectAccessible(r.root);
+    });
+
+    it('R-UI-110 an application whose reads name the tags alone filters those, asks nothing and says so', async () => {
+      const r = await image({}, (fake) => Object.defineProperty(fake, 'searchesTags', { value: false }));
+      filter(r).value = 'tag-149';
+      filter(r).dispatchEvent(new Event('input'));
+      await settle(r.fixture);
+      expect(text(table(r))).toContain('No image has a tag that matches “tag-149”.');
+      filter(r).value = 'tag-099';
+      filter(r).dispatchEvent(new Event('input'));
+      await settle(r.fixture);
+      expect(versions(r)).toEqual(['2.0.0']);
+      expect(asked(r)).toEqual([]);
+      expect(tip(r)).toContain('Filter tags finds only those named here.');
+    });
   });
 
   it('R-UI-110 every format has the page: an image lists its images, the tag leading; NuGet, Debian and a collection their versions', async () => {

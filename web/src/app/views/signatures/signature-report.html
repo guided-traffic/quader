@@ -80,7 +80,7 @@
             &ngsp;<span class="muted"><time [attr.datetime]="d">{{ d | time: 'date' }}</time></span>
           }
           &ngsp;<quader-signature-badge [state]="c.state" />
-          @if (c.state === 'not_checked' || c.state === 'unsupported') {
+          @if (c.state === 'not_checked' || c.state === 'check_failed' || c.state === 'unsupported') {
             <span class="muted">{{ coveringWord(c) }}</span>
           }
           <!-- A release's signer by its user ID, else as an unknown key; the fingerprint behind the button (R-UI-283). -->

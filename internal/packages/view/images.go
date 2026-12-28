@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The list by content (R-API-029, Q-API-432, ADR-280): for a format whose version is fetched as its document (OCI: an image's tags), one
@@ -18,7 +19,8 @@ import (
 // each batch it asks of every holder which of the batch's (version, content) pairs a visible version earlier in the order names already
 // (PackageViewImageSeen), and the others lead an image. The walk reads at most imageBudget version rows a request: a page may hold fewer
 // entries than its limit, or none, with a cursor that names the walk's position (R-API-010); that bounds the end of a list whose versions
-// lead no image (H-1900).
+// lead no image (H-1900). With a text (VersionFilter.Text) a batch's leads are asked for the visible versions of their content that hold
+// it, and those without one lead no entry (imagesHolding, Q-API-51940): the order, the cursor and the budget are the same.
 
 // imageBudget is the scan budget of one request of the list by content: the version rows its walk reads (Q-API-432).
 const imageBudget = 1024
@@ -30,6 +32,8 @@ const maxAliases = 100
 type imageCandidate struct {
 	key    pageKey
 	digest []byte
+	// holding are the versions of the content that hold the text of the list, in the order of the versions; nil without a text.
+	holding []string
 }
 
 // Images returns a page of the list by content: at most limit entries, more only to keep a version's entries together, and the cursor
@@ -43,6 +47,9 @@ func (s *Service) Images(ctx context.Context, sc Scope, format, name string, f V
 	}
 	o := VersionOrder{Sort: "version", Desc: true}
 	if a.Fetch() != FetchDocument {
+		if f.Text != "" {
+			return nil, nil, false, errNoContents
+		}
 		page, found, err := s.Versions(ctx, sc, format, name, f, o, after, limit)
 		if err != nil || !found {
 			return nil, nil, found, err
@@ -73,7 +80,7 @@ func (s *Service) Images(ctx context.Context, sc Scope, format, name string, f V
 	if err != nil {
 		return nil, nil, true, err
 	}
-	entries, next, err := s.imageWalk(ctx, w, hs, limit)
+	entries, next, err := s.imageWalk(ctx, w, hs, f.Text, limit)
 	if err != nil {
 		return nil, nil, true, err
 	}
@@ -86,8 +93,8 @@ func (s *Service) Images(ctx context.Context, sc Scope, format, name string, f V
 }
 
 // imageWalk walks the order of the versions until the page holds limit entries and one more, the walk ends or it read the budget, and
-// cuts the page at a version's last entry.
-func (s *Service) imageWalk(ctx context.Context, w *walk, hs []q.PackageViewHoldersRow, limit int) ([]imageCandidate, []string, error) {
+// cuts the page at a version's last entry. With a text only the images with a version that holds it are entries.
+func (s *Service) imageWalk(ctx context.Context, w *walk, hs []q.PackageViewHoldersRow, text string, limit int) ([]imageCandidate, []string, error) {
 	var entries []imageCandidate
 	var last pageKey
 	ended := false
@@ -105,11 +112,18 @@ func (s *Service) imageWalk(ctx context.Context, w *walk, hs []q.PackageViewHold
 		if err != nil {
 			return nil, nil, err
 		}
+		leads := make([]imageCandidate, 0, len(cands))
 		for i, c := range cands {
 			if !seen[i] {
-				entries = append(entries, c)
+				leads = append(leads, c)
 			}
 		}
+		if text != "" {
+			if leads, err = s.imagesHolding(ctx, w, leads, text); err != nil {
+				return nil, nil, err
+			}
+		}
+		entries = append(entries, leads...)
 		last = got[len(got)-1]
 		if w.read >= imageBudget && len(entries) < limit+1 {
 			return entries, positionOf(last), nil
@@ -210,6 +224,33 @@ func (s *Service) imagesSeen(ctx context.Context, w *walk, cands []imageCandidat
 	return seen, err
 }
 
+// imagesHolding keeps the leads whose content a visible version that holds the text names, with those versions: one PackageViewImageTags
+// per holder. A lead without a content is its own only version.
+func (s *Service) imagesHolding(ctx context.Context, w *walk, leads []imageCandidate, text string) ([]imageCandidate, error) {
+	var digests [][]byte
+	for _, c := range leads {
+		if c.digest != nil {
+			digests = append(digests, c.digest)
+		}
+	}
+	found, err := s.imageTags(ctx, w, digests, text, false)
+	if err != nil {
+		return nil, err
+	}
+	var out []imageCandidate
+	for _, c := range leads {
+		if c.digest != nil {
+			c.holding = found.tags[string(c.digest)]
+		} else if strings.Contains(textfold.Fold(c.key.version), text) {
+			c.holding = []string{c.key.version}
+		}
+		if len(c.holding) > 0 {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
 // earlier reports whether x comes before y in the order of the versions, newest first: a ranked version before an unranked one, the
 // ranked by key, the unranked by time and then by the version's bytes.
 func earlier(x, y pageKey) bool {
@@ -255,7 +296,7 @@ func (s *Service) imageSummaries(ctx context.Context, sc Scope, a Adapter, forma
 	for _, g := range groupRows(rows) {
 		groupOf[g.version] = g
 	}
-	tags, holders, more, dl, err := s.imageFacts(ctx, w, digests)
+	facts, err := s.imageFacts(ctx, w, digests)
 	if err != nil {
 		return nil, err
 	}
@@ -280,17 +321,9 @@ func (s *Service) imageSummaries(ctx context.Context, sc Scope, a Adapter, forma
 		if e.digest != nil {
 			d := string(e.digest)
 			v.Digest = "sha256:" + hex.EncodeToString(e.digest)
-			for _, t := range tags[d] {
-				if t != e.key.version {
-					v.Aliases = append(v.Aliases, t)
-				}
-			}
-			if len(v.Aliases) > maxAliases {
-				v.Aliases, more[d] = v.Aliases[:maxAliases], true
-			}
-			v.AliasesMore = more[d]
-			v.Repositories = sc.topo.Names(sc.holders(holders[d]))
-			v.DownloadCount, v.LastDownloadedAt = dl[d].n, dl[d].last
+			v.Aliases, v.AliasesMore = facts.others(d, e.key.version, e.holding)
+			v.Repositories = sc.topo.Names(sc.holders(facts.holders[d]))
+			v.DownloadCount, v.LastDownloadedAt = facts.downloads[d].n, facts.downloads[d].last
 		}
 		out = append(out, v)
 	}
@@ -310,23 +343,75 @@ type imageDownloads struct {
 	last *time.Time
 }
 
-// imageFacts reads, for the page's contents, their visible versions in the order of the versions (PackageViewImageTags, at most 101 of
-// each kind per holder), the holders that hold any of them, whether a holder had more, and their downloads (PackageViewImageDownloads):
-// two statements per holder for the page.
-func (s *Service) imageFacts(ctx context.Context, w *walk, digests [][]byte) (map[string][]string, map[string][]int64, map[string]bool,
-	map[string]imageDownloads, error,
-) {
-	byDigest := map[string][]pageKey{}
-	holders := map[string][]int64{}
-	more := map[string]bool{}
-	dl := map[string]imageDownloads{}
-	if len(digests) == 0 {
-		return map[string][]string{}, holders, more, dl, nil
+// contentTags are the visible versions of contents, by the content's bytes: tags in the order of the versions, holders the repositories that
+// hold any of them, more whether a holder had more than were read.
+type contentTags struct {
+	tags    map[string][]string
+	holders map[string][]int64
+	more    map[string]bool
+}
+
+// contentFacts is what a page of the list by content says of its contents beside the leading versions.
+type contentFacts struct {
+	contentTags
+	downloads map[string]imageDownloads
+}
+
+// others are the versions of the content d other than version, first of them those of first, at most maxAliases; more says that there are
+// more.
+func (f contentFacts) others(d, version string, first []string) (out []string, more bool) {
+	out = []string{}
+	listed := map[string]bool{version: true}
+	for _, t := range append(slices.Clone(first), f.tags[d]...) {
+		if !listed[t] {
+			listed[t] = true
+			out = append(out, t)
+		}
 	}
+	if len(out) > maxAliases {
+		return out[:maxAliases], true
+	}
+	return out, f.more[d]
+}
+
+// imageFacts reads, for the page's contents, their visible versions (imageTags) and their downloads (PackageViewImageDownloads): two
+// statements per holder for the page. A content with more versions than an entry names is asked once more for those that are names, which
+// come first then: an image that has a name is not shown as one that only commit tags name (Q-API-51940, Q-UI-2395).
+func (s *Service) imageFacts(ctx context.Context, w *walk, digests [][]byte) (contentFacts, error) {
+	tags, err := s.imageTags(ctx, w, digests, "", false)
+	if err != nil {
+		return contentFacts{}, err
+	}
+	var full [][]byte
+	for _, d := range digests {
+		if tags.more[string(d)] || len(tags.tags[string(d)]) > maxAliases {
+			full = append(full, d)
+		}
+	}
+	names, err := s.imageTags(ctx, w, full, "", true)
+	if err != nil {
+		return contentFacts{}, err
+	}
+	for _, d := range full {
+		k := string(d)
+		tags.tags[k], tags.more[k] = append(names.tags[k], tags.tags[k]...), true
+	}
+	dl, err := s.contentDownloads(ctx, w, digests)
+	return contentFacts{contentTags: tags, downloads: dl}, err
+}
+
+// imageTags reads the visible versions of the contents (PackageViewImageTags, at most 101 of each kind per holder), with a text only those
+// that hold it, with names only those that are no hash. One statement per holder, none without a content.
+func (s *Service) imageTags(ctx context.Context, w *walk, digests [][]byte, text string, names bool) (contentTags, error) {
+	out := contentTags{tags: map[string][]string{}, holders: map[string][]int64{}, more: map[string]bool{}}
+	if len(digests) == 0 {
+		return out, nil
+	}
+	byDigest := map[string][]pageKey{}
 	err := s.read(ctx, func(qs *q.Queries) error {
 		for _, k := range w.admitted {
 			rs, err := qs.PackageViewImageTags(ctx, q.PackageViewImageTagsParams{
-				Digests: digests, PackageID: k.holder.PackageID, RepoID: k.holder.RepoID, Name: k.name, Remote: k.remote,
+				Digests: digests, PackageID: k.holder.PackageID, RepoID: k.holder.RepoID, Name: k.name, Remote: k.remote, Needle: textfold.Pattern(text), NamesOnly: names,
 				Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name,
 			})
 			if err != nil {
@@ -348,13 +433,55 @@ func (s *Service) imageFacts(ctx context.Context, w *walk, digests [][]byte) (ma
 				}
 				count[d] = c
 				if c[0] > maxAliases || c[1] > maxAliases {
-					more[d] = true
+					out.more[d] = true
 				}
 				byDigest[d] = append(byDigest[d], p)
-				if !slices.Contains(holders[d], k.holder.RepoID) {
-					holders[d] = append(holders[d], k.holder.RepoID)
+				if !slices.Contains(out.holders[d], k.holder.RepoID) {
+					out.holders[d] = append(out.holders[d], k.holder.RepoID)
 				}
 			}
+		}
+		return nil
+	})
+	if err != nil {
+		return contentTags{}, err
+	}
+	for d, ps := range byDigest {
+		out.tags[d] = inOrder(ps)
+	}
+	return out, nil
+}
+
+// inOrder is the versions of the keys in the order of the versions, newest first, each once.
+func inOrder(ps []pageKey) []string {
+	slices.SortStableFunc(ps, func(x, y pageKey) int {
+		switch {
+		case earlier(x, y):
+			return -1
+		case earlier(y, x):
+			return 1
+		}
+		return strings.Compare(x.version, y.version)
+	})
+	var out []string
+	listed := map[string]bool{}
+	for _, p := range ps {
+		if !listed[p.version] {
+			listed[p.version] = true
+			out = append(out, p.version)
+		}
+	}
+	return out
+}
+
+// contentDownloads reads the downloads of the contents: one statement per holder, none without a content.
+func (s *Service) contentDownloads(ctx context.Context, w *walk, digests [][]byte) (map[string]imageDownloads, error) {
+	dl := map[string]imageDownloads{}
+	if len(digests) == 0 {
+		return dl, nil
+	}
+	err := s.read(ctx, func(qs *q.Queries) error {
+		for _, k := range w.admitted {
 			ds, err := qs.PackageViewImageDownloads(ctx, q.PackageViewImageDownloadsParams{
 				RepoID: k.holder.RepoID, Name: k.name, Digests: digests, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name,
 			})
@@ -374,27 +501,5 @@ func (s *Service) imageFacts(ctx context.Context, w *walk, digests [][]byte) (ma
 		}
 		return nil
 	})
-	if err != nil {
-		return nil, nil, nil, nil, err
-	}
-	tags := map[string][]string{}
-	for d, ps := range byDigest {
-		slices.SortStableFunc(ps, func(x, y pageKey) int {
-			switch {
-			case earlier(x, y):
-				return -1
-			case earlier(y, x):
-				return 1
-			}
-			return strings.Compare(x.version, y.version)
-		})
-		listed := map[string]bool{}
-		for _, p := range ps {
-			if !listed[p.version] {
-				listed[p.version] = true
-				tags[d] = append(tags[d], p.version)
-			}
-		}
-	}
-	return tags, holders, more, dl, nil
+	return dl, err
 }

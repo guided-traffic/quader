@@ -18,6 +18,7 @@ import {
   originWords,
   schemeWords,
   signatureBadge,
+  signatureStateSentence,
   signatureStateWord,
   unsupportedWords,
 } from '../../views/signatures/signature-words';
@@ -99,11 +100,20 @@ describe('The badge of the signatures (R-SIG-009, R-SIG-035)', () => {
     expect(signatureBadge('untrusted', true)).toEqual(signatureBadge('untrusted'));
   });
 
-  it('R-SIG-009 the three states without a badge draw nothing', async () => {
-    for (const state of ['not_checked', 'unsupported', 'none'] as const) {
+  it('R-SIG-009 the four states without a badge draw nothing', async () => {
+    for (const state of ['not_checked', 'check_failed', 'unsupported', 'none'] as const) {
       expect(await badge(state)).toBeNull();
     }
     expect(await badge(null)).toBeNull();
+  });
+
+  it('R-SIG-009 a signature whose check failed is said to have failed, not to wait for its check', () => {
+    expect(signatureStateWord('not_checked')).toBe('Not checked yet');
+    expect(signatureStateWord('check_failed')).toBe('Could not be checked');
+    expect(signatureStateSentence('check_failed')).toBe('A signature was found, but its check failed. Quader tries again every day.');
+    const entry = (state: 'pending' | 'failed') => entrySentence(sigstoreEntry({ state, trust: null }));
+    expect(entry('pending')).toBe('Not checked yet.');
+    expect(entry('failed')).toBe('The check of this signature failed. Quader tries again every day.');
   });
 
   it('R-SIG-012 a stale badge says that the trust is being recomputed', async () => {

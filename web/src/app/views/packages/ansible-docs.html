@@ -203,7 +203,12 @@
   <header class="changelog-head" data-testid="docs-changelog">
     <h3 i18n="@@docs.changelog.title" [class.visually-hidden]="!changelogTitled()">Changelog</h3>
     @if (changelogSource(); as src) {
-      <p class="doc-muted"><ng-container i18n="@@docs.changelog.source">Source in the archive:</ng-container>{{ ' ' }}<code translate="no">{{ src }}</code></p>
+      <p class="dot-separated">
+        <span><ng-container i18n="@@docs.changelog.source">Source in the archive:</ng-container>{{ ' ' }}<code translate="no">{{ src }}</code></span>
+        @if (changelogRepository(); as repo) {
+          <span data-testid="docs-changelog-repository"><ng-container i18n="@@docs.source.repository">Repository</ng-container>{{ ': ' }}<span translate="no">{{ repo }}</span></span>
+        }
+      </p>
     }
   </header>
   @if (file.truncated) {

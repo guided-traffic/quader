@@ -31,16 +31,23 @@ func (s docsStore) PutArchiveTexts(ctx context.Context, tx meta.Tx, repoID int64
 	})
 }
 
-// HasChangelog reports whether a version has a changelog, without its body: the announcement of the documentation says so in every state
-// (R-ANS-036, Q-API-263).
-func (s docsStore) HasChangelog(ctx context.Context, repoID int64, name, version string) (bool, error) {
-	has := false
+// ChangelogHead is the changelog of a version without its body; found is false when it has none or was not read. The tree and the
+// announcement of the documentation name it in every state (R-ANS-036, Q-API-263).
+func (s docsStore) ChangelogHead(ctx context.Context, repoID int64, name, version string) (rows.DocChangelog, bool, error) {
+	var out rows.DocChangelog
+	found := false
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
-		c, err := changelogHead(ctx, qs, repoID, name, version)
-		has = c != nil
-		return err
+		r, err := qs.AnsibleChangelogHead(ctx, q.AnsibleChangelogHeadParams{RepoID: repoID, Name: name, Version: version})
+		if postgres.IsNoRows(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		found, out = true, rows.DocChangelog{Source: r.Source, Format: r.Format, Truncated: r.Truncated}
+		return nil
 	})
-	return has, err
+	return out, found, err
 }
 
 // DocChangelog implements ansible.DocsStore: the changelog of a version; found is false when it has none or was not read.
@@ -59,18 +66,6 @@ func (s docsStore) DocChangelog(ctx context.Context, repoID int64, name, version
 		return nil
 	})
 	return out, found, err
-}
-
-// changelogHead is the changelog of a version without its body, nil for none.
-func changelogHead(ctx context.Context, qs *q.Queries, repoID int64, name, version string) (*rows.DocChangelog, error) {
-	r, err := qs.AnsibleChangelogHead(ctx, q.AnsibleChangelogHeadParams{RepoID: repoID, Name: name, Version: version})
-	if postgres.IsNoRows(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &rows.DocChangelog{Source: r.Source, Format: r.Format, Truncated: r.Truncated}, nil
 }
 
 // RebuildArchiveTexts is the step of the reindex of a remote (R-ANS-053, R-ANS-063): it reads the changelog and the fragments of every

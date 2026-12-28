@@ -32,17 +32,17 @@ The address is `/ui/<locale>/projects/<project>/packages/<format>/<name>`.
 | Every other format | The table of versions |
 
 The table lists the versions you may see, highest first. **Filter versions** matches a version or a tag
-(`4.0`, `rc`, `latest`); a heading sorts (**Security** twice: worst first).
+(`4.0`, `rc`, `latest`), also one behind **+ more**; a heading sorts (**Security** twice: worst first).
 
 | Column | Shows |
 |---|---|
 | **Version** (**Tag** for an image) | Opens the version; npm tags and **Pre-release** as badges; under it the size (an image's beside its digest, **≥** when fetched in part, a dash when unfetched) |
 | **Security** | The [grade](../security/vulnerabilities.md#grades) with the open and fixable findings, and the [malware scan](../security/malware-scanning.md); a [format without grades](../security/vulnerabilities.md#what-quader-checks) shows **Malware scan** |
-| **Published** (an image's **Pushed**, **Copied**, **Fetched**) | When; point at it for the exact time |
-| **Last download** | When and how often clients fetched the installable file (tarball, package, image manifest), not its metadata |
+| **Published** (an image's **Pushed**, **Copied**, **Fetched**) | When; point at it for the time |
+| **Last download** | When and how often clients fetched the file (tarball, package, image manifest), not its metadata |
 | **Repositories** | Which hold it, where rows differ |
 
-An image's row shows its tags, highest version first, and its signature badge. Images with only commit tags stand below, behind
+An image's row shows its tags, highest first, and signature badge. Images with only commit tags stand under
 **Commit tags**.
 
 **Details** at the end name the package's owners in each local repository that checks ownership: only they and whoever

@@ -205,9 +205,6 @@ type DocTree struct {
 	Counts map[string]int
 	// Warnings are the stored warnings of the version.
 	Warnings []DocWarning
-	// Changelog is the changelog of the version without its body, nil when it has none (R-ANS-053). It is read whatever the State: a
-	// remote's comes with its archive, before or without the upstream's documentation.
-	Changelog *DocChangelog
 }
 
 // DocsReader is the optional interface of an [ArchiveReader] that also generates the documentation of an archive (R-ANS-034): the reindex

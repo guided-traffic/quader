@@ -27,6 +27,7 @@ import (
 	"github.com/guided-traffic/quader/internal/packages/readme"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/textfold"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/report"
 	"github.com/guided-traffic/quader/internal/vuln/store"
@@ -560,6 +561,9 @@ func (s *Server) ListPackageVersions(w http.ResponseWriter, r *http.Request, id 
 		if view.IsBadCursor(err) {
 			err = invalidCursor()
 		}
+		if view.IsNoContents(err) {
+			err = refusedParam(errs.InvalidValue("q", errs.ReasonNotForKind, "is for a format whose versions name a content"))
+		}
 	}
 	if err == nil && !found {
 		err = packageNotFound()
@@ -589,11 +593,11 @@ func (s *Server) ListPackageVersions(w http.ResponseWriter, r *http.Request, id 
 }
 
 // versionListQuery reads the parameters of the version list (R-API-029): the filters, the sort and group=content, the list by content
-// (Q-API-432), which takes the order of the versions newest first and no pre-release filter.
+// (Q-API-432), which takes the order of the versions newest first and no pre-release filter, and alone the text q (Q-API-51940).
 func versionListQuery(r *http.Request, p edge.Paging) (ListQuery, view.VersionFilter, bool, error) {
 	var f view.VersionFilter
 	lq, err := ParseList(r, ListSpec{
-		Filters: []string{"prerelease", "repository", "include", "group"}, Sorts: []string{"-version", "version", "-publishedAt", "publishedAt"},
+		Filters: []string{"prerelease", "repository", "include", "group", "q"}, Sorts: []string{"-version", "version", "-publishedAt", "publishedAt"},
 	}, p)
 	if err != nil {
 		return lq, f, false, err
@@ -625,6 +629,12 @@ func versionListQuery(r *http.Request, p edge.Paging) (ListQuery, view.VersionFi
 			return lq, f, false, refusedParam(errs.InvalidValue("group", errs.ReasonExactlyOne, "takes no prerelease filter"))
 		}
 		grouped = true
+	}
+	if _, ok := lq.Filter["q"]; ok {
+		if !grouped {
+			return lq, f, false, refusedParam(errs.InvalidValue("q", errs.ReasonNeedsOther, "takes group=content only"))
+		}
+		f.Text = textfold.Fold(strings.TrimSpace(lq.First("q")))
 	}
 	return lq, f, grouped, nil
 }

@@ -15,7 +15,9 @@ func TestR_SIG_009_TheBadgeIsTheBestCountingSignature(t *testing.T) {
 	}{
 		{"empty", nil, BadgeNone, false},
 		{"one pending", []Counted{pub(StatePending, "")}, BadgeNotChecked, false},
-		{"one failed", []Counted{pub(StateFailed, "")}, BadgeNotChecked, false},
+		{"one failed", []Counted{pub(StateFailed, "")}, BadgeCheckFailed, false},
+		{"one failed and one pending", []Counted{pub(StateFailed, ""), pub(StatePending, "")}, BadgeNotChecked, false},
+		{"one unsupported and one failed", []Counted{pub(StateUnsupported, ""), pub(StateFailed, "")}, BadgeCheckFailed, false},
 		{"one unsupported", []Counted{pub(StateUnsupported, "")}, BadgeUnsupported, false},
 		{"one malformed", []Counted{pub(StateMalformed, "")}, BadgeUnsupported, false},
 		{"one invalid", []Counted{pub(StateInvalid, "")}, BadgeInvalid, false},

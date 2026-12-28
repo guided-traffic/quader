@@ -282,16 +282,31 @@ generic plan.
 3. A pair nobody earlier names leads an entry. The walk stops when the page holds `limit + 1` entries (`cutAtVersion` then keeps whole versions
    up to `limit`, at least the first), when the walk ends, or when it read `imageBudget` (1,024) versions: then the page is what it found and
    the cursor the walk's position (`positionOf`), a short or empty page with a cursor (R-API-010, H-1900).
-4. `imageSummaries` builds the page: the leading versions' rows (`PackageViewVersions`) and sizes (`adapterSizes`), and per holder
-   `PackageViewImageTags` (each content's visible versions, at most 101 ranked and 101 unranked per holder, ordered by `earlier` into
-   `aliases`, at most 100, `aliasesMore` past them) and `PackageViewImageDownloads` (the package's files holding the content's bytes, a tag
-   item only while its version is visible, H-1902). The handler adds the leading version's `signatures`.
+4. `imageSummaries` builds the page: the leading versions' rows (`PackageViewVersions`) and sizes (`adapterSizes`), and `imageFacts`: per
+   holder `PackageViewImageTags` (`imageTags`: each content's visible versions, at most 101 ranked and 101 unranked per holder, ordered by
+   `earlier` into `aliases`, at most 100, `aliasesMore` past them) and `PackageViewImageDownloads` (the package's files holding the content's
+   bytes, a tag item only while its version is visible, H-1902). A content with more is asked once more with `names_only`, and its names
+   come before its hashes (Q-API-51940). The handler adds the leading version's `signatures`.
+5. With `q` (`VersionFilter.Text`, Q-API-51940) `imagesHolding` asks `PackageViewImageTags` with the text as `needle` (`textfold.Pattern`) for the leads of each
+   batch and keeps those with a version that holds it; these stand first in `aliases`. The order, the cursor and the budget stay the same.
+   A format whose versions name no content has no such list (`IsNoContents`, the handler's `422`).
 
 Tests: `TestR_API_029_TheListByContentGroupsAndCutsAtAVersion` (unit, microseconds), `TestR_API_029_TheListByContentIsTheGroupingOfTheListByTag`
 (area `ociremote`, about 7 s, 2,206 tiny tag entries and 1,103 manifests by SQL: the grouped pages equal the grouping of the per-tag list, the
 budget cuts the trailing commit tags into a short page, and the lead check of 64 candidates reads at most three entries each),
-`TestR_API_029_AMovedTagMovesBetweenImagesOfTheListByContent` (area `oci`, about 3 s, three pushes), the `group=content` subtest of
-`TestR_API_029_VersionList` (area `packages`).
+`TestR_API_029_AMovedTagMovesBetweenImagesOfTheListByContent` (area `oci`, about 3 s, three pushes),
+`TestR_API_029_AnImageIsFoundByATagPastTheHundredItsEntryNames` (area `oci`, 1.5 s, one push and 150 tags by SQL), the `group=content`
+subtest of `TestR_API_029_VersionList` (area `packages`).
+
+Measured once, one manifest and the whole list read to its end with a limit of 500, on the development machine [V]:
+
+| Tags on the manifest | Requests | Without `q` | With `q`, one match | With `q`, no match |
+|---|---|---|---|---|
+| 1,000 | 1 | 0.17 s | 0.16 s | 0.12 s |
+| 10,000 | 10 | 1.19 s | 1.04 s | 0.95 s |
+| 100,000 | 98 | 12.6 s | 14.0 s | 12.6 s |
+
+The walk makes the requests, not the text: each reads its 1,024 versions. At 100,000 tags the first request with a text took 0.16 to 0.43 s.
 
 ## The suggestion read (R-API-061, R-API-064)
 

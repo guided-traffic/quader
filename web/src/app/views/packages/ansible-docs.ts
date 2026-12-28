@@ -188,7 +188,9 @@ export class AnsibleDocs {
       const address = parseDoc(this.current());
       const t = this.tree();
       if (!address || !t) return undefined;
-      return { id: this.packageId(), version: this.version(), address, repository: t?.repository };
+      // The changelog is read from the repository the tree names it of, which may be another than the documentation's (Q-UI-51480).
+      const changelog = address.kind === 'file' && address.name === CHANGELOG_FILE ? t.changelog?.repository : undefined;
+      return { id: this.packageId(), version: this.version(), address, repository: changelog ?? t.repository };
     },
     loader: async ({ params }): Promise<DocPage> =>
       params.address.kind === 'file'
@@ -230,9 +232,11 @@ export class AnsibleDocs {
 
   protected readonly reason = computed(() => unavailableText(this.tree()?.reason));
 
+  /** Where the documentation is from; not under a changelog another repository keeps, whose head names that one. */
   protected readonly source = computed(() => {
     const t = this.tree();
-    return t?.state === 'available' ? t : null;
+    const elsewhere = this.changelogRepository() !== null && this.current() === fileDoc(CHANGELOG_FILE);
+    return t?.state === 'available' && !elsewhere ? t : null;
   });
 
   private readonly pagePane = viewChild<ElementRef<HTMLElement>>('pagePane');
@@ -241,6 +245,14 @@ export class AnsibleDocs {
   protected readonly changelogFile = CHANGELOG_FILE;
   /** The member of the archive the changelog was read from, as the tree names it. */
   protected readonly changelogSource = computed(() => this.tree()?.changelog?.source ?? null);
+  /**
+   * The repository that keeps the changelog, where the version is in several and it is another than the documentation's (R-UI-060): the
+   * changelog's head names it. Null where the documentation's keeps it, and where no repository is named.
+   */
+  protected readonly changelogRepository = computed(() => {
+    const t = this.tree();
+    return this.severalRepositories() && t?.changelog && t.changelog.repository !== t.repository ? t.changelog.repository : null;
+  });
   /**
    * The changelog's title is drawn for the one Quader renders from changelogs/changelog.yaml, which starts with its newest version; a
    * CHANGELOG.md or .rst carries a title of its own, so there the heading stays for a screen reader only (Q-UI-1280).

@@ -676,30 +676,34 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
        (SELECT s.version::text AS version, s.created_at, s.sort_key FROM package_versions s
          WHERE s.package_id = $2::bigint AND s.trashed_at IS NULL AND s.document_sha256 = d.digest
            AND s.sort_key >= '\x01'::bytea
-           AND NOT (s.id = ANY($3::bigint[]))
-           AND ($4::boolean OR s.version = ANY($5::text[])
-                OR ($6::jsonb -> $7::bigint::text IS NOT NULL
-                    AND row_readable($7::bigint, $8::text, s.version, $6::jsonb)))
+           AND ($3::text = '' OR s.version ~ $3::text)
+           AND NOT (s.id = ANY($4::bigint[]))
+           AND ($5::boolean OR s.version = ANY($6::text[])
+                OR ($7::jsonb -> $8::bigint::text IS NOT NULL
+                    AND row_readable($8::bigint, $9::text, s.version, $7::jsonb)))
          ORDER BY s.sort_key DESC LIMIT 101)
        UNION ALL
        (SELECT s.version::text, s.created_at, s.sort_key FROM package_versions s
          WHERE s.package_id = $2::bigint AND s.trashed_at IS NULL AND s.document_sha256 = d.digest
            AND s.sort_key < '\x01'::bytea
-           AND NOT (s.id = ANY($3::bigint[]))
-           AND ($4::boolean OR s.version = ANY($5::text[])
-                OR ($6::jsonb -> $7::bigint::text IS NOT NULL
-                    AND row_readable($7::bigint, $8::text, s.version, $6::jsonb)))
+           AND ($3::text = '' OR s.version ~ $3::text)
+           AND NOT ($10::boolean AND (s.version ~ '^sha-[0-9a-f]{7,64}$' OR (s.version ~ '^[0-9a-f]{7,64}$' AND s.version ~ '[0-9]' AND s.version ~ '[a-f]')))
+           AND NOT (s.id = ANY($4::bigint[]))
+           AND ($5::boolean OR s.version = ANY($6::text[])
+                OR ($7::jsonb -> $8::bigint::text IS NOT NULL
+                    AND row_readable($8::bigint, $9::text, s.version, $7::jsonb)))
          ORDER BY s.created_at DESC, (s.version COLLATE "C") DESC LIMIT 101)
        UNION ALL
        (SELECT e.tag::text, e.fetched_at, e.tag_sort_key FROM remote_cache_entries e
-         WHERE $9::boolean AND e.repo_id = $10::bigint AND e.tag_name = $11::text AND e.blob_sha256 = d.digest
+         WHERE $11::boolean AND e.repo_id = $12::bigint AND e.tag_name = $13::text AND e.blob_sha256 = d.digest
            AND e.kind = 'metadata' AND e.variant = ''
            AND e.tag_sort_key >= '\x01'::bytea
+           AND ($3::text = '' OR e.tag ~ $3::text)
            AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
-           AND NOT (-e.id = ANY($3::bigint[]))
-           AND ($4::boolean OR e.tag = ANY($5::text[])
-                OR ($6::jsonb -> $7::bigint::text IS NOT NULL
-                    AND row_readable($7::bigint, $8::text, e.tag, $6::jsonb)))
+           AND NOT (-e.id = ANY($4::bigint[]))
+           AND ($5::boolean OR e.tag = ANY($6::text[])
+                OR ($7::jsonb -> $8::bigint::text IS NOT NULL
+                    AND row_readable($8::bigint, $9::text, e.tag, $7::jsonb)))
            AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
            AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                 OR e.background_sha256 = e.blob_sha256
@@ -709,14 +713,16 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
          ORDER BY e.tag_sort_key DESC LIMIT 101)
        UNION ALL
        (SELECT e.tag::text, e.fetched_at, e.tag_sort_key FROM remote_cache_entries e
-         WHERE $9::boolean AND e.repo_id = $10::bigint AND e.tag_name = $11::text AND e.blob_sha256 = d.digest
+         WHERE $11::boolean AND e.repo_id = $12::bigint AND e.tag_name = $13::text AND e.blob_sha256 = d.digest
            AND e.kind = 'metadata' AND e.variant = ''
            AND e.tag_sort_key < '\x01'::bytea
+           AND ($3::text = '' OR e.tag ~ $3::text)
+           AND NOT ($10::boolean AND (e.tag ~ '^sha-[0-9a-f]{7,64}$' OR (e.tag ~ '^[0-9a-f]{7,64}$' AND e.tag ~ '[0-9]' AND e.tag ~ '[a-f]')))
            AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
-           AND NOT (-e.id = ANY($3::bigint[]))
-           AND ($4::boolean OR e.tag = ANY($5::text[])
-                OR ($6::jsonb -> $7::bigint::text IS NOT NULL
-                    AND row_readable($7::bigint, $8::text, e.tag, $6::jsonb)))
+           AND NOT (-e.id = ANY($4::bigint[]))
+           AND ($5::boolean OR e.tag = ANY($6::text[])
+                OR ($7::jsonb -> $8::bigint::text IS NOT NULL
+                    AND row_readable($8::bigint, $9::text, e.tag, $7::jsonb)))
            AND EXISTS (SELECT 1 FROM oci_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
            AND (EXISTS (SELECT 1 FROM mirror_state ms WHERE ms.repo_id = e.repo_id OFFSET 0)
                 OR e.background_sha256 = e.blob_sha256
@@ -726,13 +732,15 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
          ORDER BY e.fetched_at DESC, e.tag DESC LIMIT 101)
        UNION ALL
        (SELECT e.tag::text, e.fetched_at, ('\x00'::bytea || convert_to(e.tag, 'UTF8') || '\x0001'::bytea) FROM remote_cache_entries e
-         WHERE $9::boolean AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = $10::bigint AND r.class = 'remote' AND r.format = 'ollama')
-           AND e.repo_id = $10::bigint AND e.tag_name = $11::text AND e.blob_sha256 = d.digest
+         WHERE $11::boolean AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = $12::bigint AND r.class = 'remote' AND r.format = 'ollama')
+           AND e.repo_id = $12::bigint AND e.tag_name = $13::text AND e.blob_sha256 = d.digest
            AND e.kind = 'metadata' AND e.variant = ''
-           AND NOT (-e.id = ANY($3::bigint[]))
-           AND ($4::boolean OR e.tag = ANY($5::text[])
-                OR ($6::jsonb -> $7::bigint::text IS NOT NULL
-                    AND row_readable($7::bigint, $8::text, e.tag, $6::jsonb)))
+           AND ($3::text = '' OR e.tag ~ $3::text)
+           AND NOT ($10::boolean AND (e.tag ~ '^sha-[0-9a-f]{7,64}$' OR (e.tag ~ '^[0-9a-f]{7,64}$' AND e.tag ~ '[0-9]' AND e.tag ~ '[a-f]')))
+           AND NOT (-e.id = ANY($4::bigint[]))
+           AND ($5::boolean OR e.tag = ANY($6::text[])
+                OR ($7::jsonb -> $8::bigint::text IS NOT NULL
+                    AND row_readable($8::bigint, $9::text, e.tag, $7::jsonb)))
            AND EXISTS (SELECT 1 FROM ollama_manifests om WHERE om.repo_id = e.repo_id AND om.name = e.tag_name AND om.digest = e.blob_sha256 OFFSET 0)
            AND (e.background_sha256 = e.blob_sha256
                 OR EXISTS (SELECT 1 FROM items i JOIN item_download_stats st ON st.item_id = i.id
@@ -745,12 +753,14 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
 type PackageViewImageTagsParams struct {
 	Digests    [][]byte
 	PackageID  int64
+	Needle     string
 	Withheld   []int64
 	Whole      bool
 	Allowed    []string
 	Readable   json.RawMessage
 	HolderRepo int64
 	HolderName string
+	NamesOnly  bool
 	Remote     bool
 	RepoID     int64
 	Name       string
@@ -766,17 +776,20 @@ type PackageViewImageTagsRow struct {
 // The list by content (R-API-029, Q-API-432): the visible versions of one holder that name the given contents, the leader and the aliases
 // of a page's images. Per content at most 101 ranked ones by key, highest first, and at most 101 unranked ones by time, newest first; of
 // the version rows and, with remote, of the tag entries under the listing rules (of a remote Ollama repository every tag unranked, 00245). Each part is the first entries of a range of the indexes
-// by document.
+// by document. With a needle, a pattern of textfold, only those that match it (Q-API-51940); with names_only the unranked ones that are a name and no
+// hash, by the rule of a commit's tag of PackageViewList (Q-OCI-356): a ranked one is always a name.
 func (q *Queries) PackageViewImageTags(ctx context.Context, arg PackageViewImageTagsParams) ([]PackageViewImageTagsRow, error) {
 	rows, err := q.db.Query(ctx, packageViewImageTags,
 		arg.Digests,
 		arg.PackageID,
+		arg.Needle,
 		arg.Withheld,
 		arg.Whole,
 		arg.Allowed,
 		arg.Readable,
 		arg.HolderRepo,
 		arg.HolderName,
+		arg.NamesOnly,
 		arg.Remote,
 		arg.RepoID,
 		arg.Name,

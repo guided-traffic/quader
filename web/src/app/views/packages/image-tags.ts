@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { SignatureStatus } from '../../api/signatures-api';
 import { commitTagName, splitCommitTags } from '../../shared/commit-tag';
 import { SignatureBadge } from '../signatures/signature-badge';
+import { Tooltip } from '../../shared/ui/tooltip';
 
 /**
  * Whether a format's lists of versions are lists by content (`group=content`, Q-API-432): one row per content its versions name, led
@@ -45,7 +46,7 @@ export function shownTags(aliases: readonly string[], more: boolean, limit: numb
  */
 @Component({
   selector: 'quader-image-tags',
-  imports: [RouterLink, SignatureBadge],
+  imports: [RouterLink, SignatureBadge, Tooltip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <span class="tags dot-separated">
@@ -60,7 +61,7 @@ export function shownTags(aliases: readonly string[], more: boolean, limit: numb
         >
       }
       @if (moreText(); as m) {
-        <span class="other more">{{ m }}</span>
+        <span class="other more" [attr.tabindex]="moreTip() ? 0 : null" [quaderTooltip]="moreTip()">{{ m }}</span>
       }
     </span>
     <quader-signature-badge [state]="signatures()?.state" [stale]="signatures()?.stale ?? false" />
@@ -109,6 +110,8 @@ export class ImageTags {
   readonly aliases = input<readonly string[]>([]);
   /** The answer names 100 other tags and the image has more (`aliasesMore`). */
   readonly more = input(false);
+  /** What "+ more" says on hover, on focus and by a tap: how the tags the row does not name are found. Empty for none. */
+  readonly moreTip = input('');
   /** How many other tags the row shows; null for every one. */
   readonly limit = input<number | null>(null);
   readonly signatures = input<SignatureStatus | null>(null);

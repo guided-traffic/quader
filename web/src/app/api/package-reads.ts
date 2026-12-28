@@ -43,6 +43,11 @@ export abstract class PackageReads {
   /** Resolves a format and a name; rejects with 404 when no visible version exists. */
   abstract lookup(format: string, name: string): Promise<PackageSummary>;
   abstract versions(packageId: string, filters?: VersionFilters): PageFetcher<PackageVersionSummary>;
+  /**
+   * Whether `versions` takes a text (`q`) for the tags of an image an answer does not name (Q-API-51940). False where the reads come
+   * from documents that name at most 100 of them (a Bastion's catalogue, Q-UI-51470).
+   */
+  abstract readonly searchesTags: boolean;
   abstract version(packageId: string, version: string): Promise<PackageVersion>;
   /** The sanitized README, or `null` when the version has none (404). */
   abstract readme(packageId: string, version: string): Promise<PackageReadme | null>;

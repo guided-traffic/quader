@@ -9213,6 +9213,7 @@ func (e SignatureAttachmentSource) Valid() bool {
 
 // Defines values for SignatureBadgeState.
 const (
+	SignatureBadgeStateCheckFailed      SignatureBadgeState = "check_failed"
 	SignatureBadgeStateInvalid          SignatureBadgeState = "invalid"
 	SignatureBadgeStateNone             SignatureBadgeState = "none"
 	SignatureBadgeStateNotChecked       SignatureBadgeState = "not_checked"
@@ -9225,6 +9226,8 @@ const (
 // Valid indicates whether the value is a known member of the SignatureBadgeState enum.
 func (e SignatureBadgeState) Valid() bool {
 	switch e {
+	case SignatureBadgeStateCheckFailed:
+		return true
 	case SignatureBadgeStateInvalid:
 		return true
 	case SignatureBadgeStateNone:
@@ -24894,11 +24897,16 @@ type PackageDocAttribute struct {
 }
 
 // PackageDocChangelogHead The changelog of the version (R-ANS-053), read from the archive at a publish and at the fill of a remote's archive, so it is present
-// in every state of the tree. Its text is the file `name` of the file operation. Absent when the archive holds none.
+// in every state of the tree. Its text is the file `name` of the file operation. Without the parameter `repository` it is the one of
+// the documentation's repository, else of the first other repository the caller may read that keeps one (local before remote).
+// Absent when none keeps one.
 type PackageDocChangelogHead struct {
 	// Format `markdown` (changelog.yaml rendered by version and category, or a Markdown file) or `text` (reStructuredText, shown as text).
 	Format string                      `json:"format"`
 	Name   PackageDocChangelogHeadName `json:"name"`
+
+	// Repository The repository that keeps the changelog, `<projectKey>/<repoKey>`.
+	Repository string `json:"repository"`
 
 	// Source The member of the archive, `changelogs/changelog.yaml`, `CHANGELOG.md` or `CHANGELOG.rst`.
 	Source string `json:"source"`
@@ -25156,7 +25164,9 @@ type PackageDocTree struct {
 	BuiltAt *time.Time `json:"builtAt,omitempty"`
 
 	// Changelog The changelog of the version (R-ANS-053), read from the archive at a publish and at the fill of a remote's archive, so it is present
-	// in every state of the tree. Its text is the file `name` of the file operation. Absent when the archive holds none.
+	// in every state of the tree. Its text is the file `name` of the file operation. Without the parameter `repository` it is the one of
+	// the documentation's repository, else of the first other repository the caller may read that keeps one (local before remote).
+	// Absent when none keeps one.
 	Changelog *PackageDocChangelogHead `json:"changelog,omitempty"`
 
 	// Files The README first, when there is one, then the Markdown files of `docs/` in name order.
@@ -25567,8 +25577,8 @@ type PackageSummarySignature string
 // PackageVersion defines model for PackageVersion.
 type PackageVersion struct {
 	// Aliases For a format whose version names a content (an OCI tag and its manifest): the other versions the reader may read that name
-	// the same content (an image's other tags), in the order of the versions, at most 100 (formats/oci.md R-OCI-041, Q-API-432);
-	// absent for every other format.
+	// the same content (an image's other tags), in the order of the versions, at most 100 (formats/oci.md R-OCI-041, Q-API-432),
+	// of more than 100 the names before those that are a hash; absent for every other format.
 	Aliases *[]string `json:"aliases,omitempty"`
 
 	// AliasesMore With `aliases`, it names 100 versions and the content has more.
@@ -25827,8 +25837,9 @@ type PackageVersionContentsState string
 // PackageVersionDocs The announcement of the documentation of a version, `metadata.docs` of the version details for the format Ansible Galaxy
 // (R-ANS-036, Q-API-263), so that the page chooses its tabs without a probing request.
 type PackageVersionDocs struct {
-	// Changelog Whether the repository the documentation is read from keeps a changelog of the version (formats/ansible.md R-ANS-053), in
-	// every state: the file operation answers it under the name `changelog` also while the state is `none`.
+	// Changelog Whether a repository that holds the version, and whose wiki the caller may read, keeps a changelog of it
+	// (formats/ansible.md R-ANS-053), in every state: the file operation answers it under the name `changelog` also while the
+	// state is `none`.
 	Changelog bool `json:"changelog"`
 
 	// Entries The number of entries; set with `available`.
@@ -25954,7 +25965,9 @@ type PackageVersionRepositoryUnavailableReason string
 // PackageVersionSummary defines model for PackageVersionSummary.
 type PackageVersionSummary struct {
 	// Aliases With `group=content` only: the other versions that name the entry's content (an image's other tags), in the order of the
-	// versions, at most 100 (Q-API-432); empty for an entry that is its content's only version, absent without `group`.
+	// versions, at most 100 (Q-API-432); empty for an entry that is its content's only version, absent without `group`. With `q`
+	// those that hold the text come first. Where the content has more than 100, those that are names come before those that are a
+	// hash (a commit's tag).
 	Aliases *[]string `json:"aliases,omitempty"`
 
 	// AliasesMore With `group=content` only, `aliases` names 100 versions and the content has more.
@@ -29533,8 +29546,9 @@ type SignatureBacklog struct {
 // reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
 // signer not trusted** (no anchor knows the signer, no key of it is known, it is blocked, or the signature is past the end date
 // its signer set), `invalid` **Invalid signature**
-// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
-// algorithm it does not accept, or an object that could not be read) and `none` (no signature).
+// (only invalid signatures); without a badge `not_checked` (the check has not run yet), `check_failed` (the check
+// failed; it runs again once a day), `unsupported` (a scheme Quader does not read, an algorithm it does not accept, or an object
+// that could not be read) and `none` (no signature).
 type SignatureBadgeState string
 
 // SignatureBlock A blocked signer (R-SIG-020).
@@ -29596,8 +29610,9 @@ type SignatureCovering struct {
 	// reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
 	// signer not trusted** (no anchor knows the signer, no key of it is known, it is blocked, or the signature is past the end date
 	// its signer set), `invalid` **Invalid signature**
-	// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
-	// algorithm it does not accept, or an object that could not be read) and `none` (no signature).
+	// (only invalid signatures); without a badge `not_checked` (the check has not run yet), `check_failed` (the check
+	// failed; it runs again once a day), `unsupported` (a scheme Quader does not read, an algorithm it does not accept, or an object
+	// that could not be read) and `none` (no signature).
 	State SignatureBadgeState `json:"state"`
 
 	// Suite The document's name in the format's words (a release's suite, the SHA256SUMS' file name).
@@ -29794,8 +29809,9 @@ type SignatureFileReport struct {
 	// reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
 	// signer not trusted** (no anchor knows the signer, no key of it is known, it is blocked, or the signature is past the end date
 	// its signer set), `invalid` **Invalid signature**
-	// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
-	// algorithm it does not accept, or an object that could not be read) and `none` (no signature).
+	// (only invalid signatures); without a badge `not_checked` (the check has not run yet), `check_failed` (the check
+	// failed; it runs again once a day), `unsupported` (a scheme Quader does not read, an algorithm it does not accept, or an object
+	// that could not be read) and `none` (no signature).
 	State SignatureBadgeState `json:"state"`
 }
 
@@ -30275,8 +30291,9 @@ type SignatureRepositoryReport struct {
 	// reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
 	// signer not trusted** (no anchor knows the signer, no key of it is known, it is blocked, or the signature is past the end date
 	// its signer set), `invalid` **Invalid signature**
-	// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
-	// algorithm it does not accept, or an object that could not be read) and `none` (no signature).
+	// (only invalid signatures); without a badge `not_checked` (the check has not run yet), `check_failed` (the check
+	// failed; it runs again once a day), `unsupported` (a scheme Quader does not read, an algorithm it does not accept, or an object
+	// that could not be read) and `none` (no signature).
 	State SignatureBadgeState `json:"state"`
 }
 
@@ -30333,8 +30350,9 @@ type SignatureStatus struct {
 	// reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
 	// signer not trusted** (no anchor knows the signer, no key of it is known, it is blocked, or the signature is past the end date
 	// its signer set), `invalid` **Invalid signature**
-	// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
-	// algorithm it does not accept, or an object that could not be read) and `none` (no signature).
+	// (only invalid signatures); without a badge `not_checked` (the check has not run yet), `check_failed` (the check
+	// failed; it runs again once a day), `unsupported` (a scheme Quader does not read, an algorithm it does not accept, or an object
+	// that could not be read) and `none` (no signature).
 	State SignatureBadgeState `json:"state"`
 }
 
@@ -36480,10 +36498,16 @@ type ListPackageVersionsParams struct {
 
 	// Group `content`: one entry per content instead of per version, for a format whose version names a content (an OCI image: one
 	// entry per manifest digest with its tags), led by the content's first version in the order of the versions, with the others
-	// as `aliases` (Q-API-432). Only with `sort=-version` and without `prerelease` (else 400 naming the parameter); for a format
+	// as `aliases` (Q-API-432). Only with `sort=-version` and without `prerelease` (else 422 naming the parameter); for a format
 	// whose versions name no content every version is its own entry. A page may hold fewer entries than `limit`, or none, while
 	// `nextCursor` is set: one request reads at most 1,024 versions (R-API-010).
 	Group *ListPackageVersionsParamsGroup `form:"group,omitempty" json:"group,omitempty"`
+
+	// Q With `group=content` only: keeps the contents one of whose visible versions holds the text, in any case (an image by any of
+	// its tags, also one past the hundred `aliases` names); the entry names the versions that hold it first in `aliases`
+	// (Q-API-51940). White space around the text is left out, an empty text filters nothing. 422 naming `q` without `group=content`
+	// and for a format whose versions name no content.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
 	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -50896,6 +50920,19 @@ func (siw *ServerInterfaceWrapper) ListPackageVersions(w http.ResponseWriter, r 
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "group"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "group", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
 		}
 		return
 	}

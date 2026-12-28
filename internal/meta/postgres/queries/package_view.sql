@@ -1025,13 +1025,15 @@ SELECT c.i::int AS idx
 -- The list by content (R-API-029, Q-API-432): the visible versions of one holder that name the given contents, the leader and the aliases
 -- of a page's images. Per content at most 101 ranked ones by key, highest first, and at most 101 unranked ones by time, newest first; of
 -- the version rows and, with remote, of the tag entries under the listing rules (of a remote Ollama repository every tag unranked, 00245). Each part is the first entries of a range of the indexes
--- by document.
+-- by document. With a needle, a pattern of textfold, only those that match it (Q-API-51940); with names_only the unranked ones that are a name and no
+-- hash, by the rule of a commit's tag of PackageViewList (Q-OCI-356): a ranked one is always a name.
 SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::timestamptz AS created_at, t.sort_key::bytea AS sort_key
   FROM unnest(sqlc.arg(digests)::bytea[]) AS d(digest)
   CROSS JOIN LATERAL (
        (SELECT s.version::text AS version, s.created_at, s.sort_key FROM package_versions s
          WHERE s.package_id = sqlc.arg(package_id)::bigint AND s.trashed_at IS NULL AND s.document_sha256 = d.digest
            AND s.sort_key >= '\x01'::bytea
+           AND (sqlc.arg(needle)::text = '' OR s.version ~ sqlc.arg(needle)::text)
            AND NOT (s.id = ANY(sqlc.arg(withheld)::bigint[]))
            AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])
                 OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
@@ -1041,6 +1043,8 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
        (SELECT s.version::text, s.created_at, s.sort_key FROM package_versions s
          WHERE s.package_id = sqlc.arg(package_id)::bigint AND s.trashed_at IS NULL AND s.document_sha256 = d.digest
            AND s.sort_key < '\x01'::bytea
+           AND (sqlc.arg(needle)::text = '' OR s.version ~ sqlc.arg(needle)::text)
+           AND NOT (sqlc.arg(names_only)::boolean AND (s.version ~ '^sha-[0-9a-f]{7,64}$' OR (s.version ~ '^[0-9a-f]{7,64}$' AND s.version ~ '[0-9]' AND s.version ~ '[a-f]')))
            AND NOT (s.id = ANY(sqlc.arg(withheld)::bigint[]))
            AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])
                 OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
@@ -1051,6 +1055,7 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
          WHERE sqlc.arg(remote)::boolean AND e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text AND e.blob_sha256 = d.digest
            AND e.kind = 'metadata' AND e.variant = ''
            AND e.tag_sort_key >= '\x01'::bytea
+           AND (sqlc.arg(needle)::text = '' OR e.tag ~ sqlc.arg(needle)::text)
            AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
            AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
            AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[])
@@ -1068,6 +1073,8 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
          WHERE sqlc.arg(remote)::boolean AND e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text AND e.blob_sha256 = d.digest
            AND e.kind = 'metadata' AND e.variant = ''
            AND e.tag_sort_key < '\x01'::bytea
+           AND (sqlc.arg(needle)::text = '' OR e.tag ~ sqlc.arg(needle)::text)
+           AND NOT (sqlc.arg(names_only)::boolean AND (e.tag ~ '^sha-[0-9a-f]{7,64}$' OR (e.tag ~ '^[0-9a-f]{7,64}$' AND e.tag ~ '[0-9]' AND e.tag ~ '[a-f]')))
            AND e.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
            AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
            AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[])
@@ -1085,6 +1092,8 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
          WHERE sqlc.arg(remote)::boolean AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = sqlc.arg(repo_id)::bigint AND r.class = 'remote' AND r.format = 'ollama')
            AND e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text AND e.blob_sha256 = d.digest
            AND e.kind = 'metadata' AND e.variant = ''
+           AND (sqlc.arg(needle)::text = '' OR e.tag ~ sqlc.arg(needle)::text)
+           AND NOT (sqlc.arg(names_only)::boolean AND (e.tag ~ '^sha-[0-9a-f]{7,64}$' OR (e.tag ~ '^[0-9a-f]{7,64}$' AND e.tag ~ '[0-9]' AND e.tag ~ '[a-f]')))
            AND NOT (-e.id = ANY(sqlc.arg(withheld)::bigint[]))
            AND (sqlc.arg(whole)::boolean OR e.tag = ANY(sqlc.arg(allowed)::text[])
                 OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL

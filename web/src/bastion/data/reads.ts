@@ -92,6 +92,8 @@ function notHeld(): ApiError {
 export class BastionPackageReads extends PackageReads {
   private readonly data = inject(BastionData);
   private readonly times = inject(VersionTimes);
+  /** The catalogue's document of an image names at most 100 of its other tags, and there is no server to ask for more (Q-UI-51470). */
+  override readonly searchesTags = false;
 
   override list(filters: PackageFilters): PageFetcher<PackageSummary> {
     return this.data.page<PackageSummary>('packages', {

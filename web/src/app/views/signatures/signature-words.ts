@@ -39,7 +39,7 @@ export function signaturePromise(): string {
 }
 
 /**
- * The badge of a state, or null for the three states that carry none (R-SIG-009). `parted` puts only the verdict of a verified state on
+ * The badge of a state, or null for the four states that carry none (R-SIG-009). `parted` puts only the verdict of a verified state on
  * the pill and its scope after it as the note (Q-UI-2106): in a version's cell of the list of versions, where "Verifiziert · öffentlich"
  * as one pill was the column's least width and stacked the German table at 1,024 px. `expired` says of an untrusted state that the
  * signature is past the end date its signer set (R-SIG-007), whoever the signer is: only the details know it.
@@ -98,6 +98,8 @@ export function signatureStateWord(state: SignatureBadgeState): string {
   switch (state) {
     case 'not_checked':
       return $localize`:@@sig.state.not-checked:Not checked yet`;
+    case 'check_failed':
+      return $localize`:@@sig.state.check-failed:Could not be checked`;
     case 'unsupported':
       return $localize`:@@sig.state.unsupported:Scheme not supported`;
     default:
@@ -118,6 +120,8 @@ export function signatureStateSentence(state: SignatureBadgeState): string {
       return $localize`:@@sig.sentence.invalid:The signature does not match the content.`;
     case 'not_checked':
       return $localize`:@@sig.sentence.not-checked:A signature was found and is not checked yet.`;
+    case 'check_failed':
+      return $localize`:@@sig.sentence.check-failed:A signature was found, but its check failed. Quader tries again every day.`;
     case 'unsupported':
       return $localize`:@@sig.sentence.unsupported:A signature was found in a scheme Quader does not read, or it could not be read.`;
     default:
@@ -186,6 +190,8 @@ export function registrySignatureMark(state: SignatureEntry['state']): RegistryS
       return { word: $localize`:@@sig.registry.invalid:Registry signature does not match`, icon: 'gpp_bad', tone: 'bad' };
     case 'pending':
       return { word: $localize`:@@sig.registry.pending:Registry signature not checked yet`, icon: 'pending', tone: 'badge' };
+    case 'failed':
+      return { word: $localize`:@@sig.registry.failed:Registry signature could not be checked`, icon: 'help_outline', tone: 'badge' };
     default:
       return { word: $localize`:@@sig.registry.unreadable:Registry signature not readable`, icon: 'help_outline', tone: 'badge' };
   }
@@ -522,6 +528,8 @@ export function entrySentence(e: SignatureEntry): string {
         : $localize`:@@sig.entry.unsupported:Scheme not supported.`;
     case 'malformed':
       return $localize`:@@sig.entry.malformed:The signature could not be read.`;
+    case 'failed':
+      return $localize`:@@sig.entry.failed:The check of this signature failed. Quader tries again every day.`;
     default:
       return $localize`:@@sig.entry.pending:Not checked yet.`;
   }

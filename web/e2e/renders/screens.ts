@@ -71,6 +71,7 @@ import { createHash } from 'node:crypto';
 import { widestRow } from './version-widths';
 import { gradeDetailsVersion, gradeDetailsVersions, javaArchivesVersion, javaArchivesVersions } from './grade-details';
 import { disabledHit, imageArrivals, versionArrivals } from './arrivals';
+import { imageTagBeyond } from './image-tags';
 import { controllerAtWork, controllerIdle, coverageCounted, scannersWithCalls } from './malware-controller';
 import { markedFile, markedTechnical, markedFolder, markedList, markedNewest, markedVersion } from './malware-marks';
 import { malwareWaiting, scanFailedCard, scanStatesList, scanStatesPackage, stateCards } from './scan-states';
@@ -1741,6 +1742,34 @@ async function* docNoneChangelog(page: Page): AsyncGenerator<string> {
   await expect(page.locator('[data-testid="docs-none"] [data-testid="docs-changelog"]')).toBeVisible();
   await expect(page.locator('[data-testid="docs-none"] .none-changelog .readme h1').first()).toBeVisible();
   yield '';
+}
+
+/**
+ * A version two repositories hold whose changelog another one keeps than the one its documentation is of (R-UI-060): the entry **Changelog**
+ * opens it and its head names that repository. The profile holds the collection once, so the second repository is the browser's, and its
+ * changelog is the first one's.
+ */
+async function* docChangelogOfAnother(page: Page): AsyncGenerator<string> {
+  const at = `**/api/v1/packages/*/versions/${ansibleNotesPackage.versions[0]}`;
+  await page.route((url) => url.pathname.endsWith(`/versions/${ansibleNotesPackage.versions[0]}/docs/files/changelog`), async (route) => {
+    const url = new URL(route.request().url());
+    url.searchParams.delete('repository');
+    return route.fulfill({ response: await route.fetch({ url: url.toString() }) });
+  });
+  await routeWith<'PackageVersion'>(page, at, (b) => {
+    const held = b.repositories[0];
+    return held ? { ...b, repositories: [held, { ...held, key: 'galaxy', class: 'remote' as const, arrivedBy: 'fetch' as const }] } : b;
+  });
+  await answerWith<'PackageDocTree'>(page, `${at}/docs`, (b) => ({
+    ...b,
+    changelog: b.changelog && { ...b.changelog, repository: `${(b.repository ?? '').split('/')[0]}/galaxy` },
+  }));
+  await expect(page.locator('quader-ansible-docs a[data-doc]').first()).toBeVisible();
+  yield '';
+  await page.locator('quader-ansible-docs a[data-doc="file/changelog"]').click();
+  await expect(page.getByTestId('docs-changelog-repository')).toBeVisible();
+  yield 'opened';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
 async function* fileView(page: Page): AsyncGenerator<string> {
@@ -5472,6 +5501,20 @@ async function* signatureVersions(page: Page): AsyncGenerator<string> {
   await page.unroute(report);
 }
 
+/** A signature whose check failed (R-SIG-009): the tab **Signatures**, then its file. The seed's waiting signature is changed in the browser. */
+async function* signatureCheckFailed(page: Page): AsyncGenerator<string> {
+  const failed: Schema<'SignatureStatus'> = { state: 'check_failed', stale: false };
+  const version = `**/api/v1/packages/*/versions/${signedVersions.pending}`;
+  await routeWith<'PackageVersion'>(page, version, (b) => ({ ...b, signatures: failed, files: b.files.map((f) => ({ ...f, signatures: failed })) }));
+  await answerWith<'SignatureVersionReport'>(page, `${version}/signatures`, (b) => ({
+    ...b,
+    repositories: b.repositories.map((r) => ({ ...r, state: failed.state, signatures: r.signatures.map((e) => ({ ...e, state: e.state === 'pending' ? 'failed' : e.state })) })),
+  }));
+  await expect(page.locator('main [data-testid="signature-entry"]').first()).toBeVisible();
+  yield '';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
 /**
  * The image's tab **Signatures** (R-SIG-024): its signatures and, apart, its attestations and SBOMs; with Quader's receipt standing as
  * its referrer (R-SIG-056); as if its only signature were past the end date its signer set (R-SIG-007); then the image no anchor knows,
@@ -7340,6 +7383,7 @@ export const screens: readonly Screen[] = [
   { id: 'package-oci-arrivals', path: pkg(P, ociPackage), kinds: ['plain'], walk: imageArrivals, de: true },
   // An image's page of twelve images: every tag in its row, the header's count of tags, the filter by any tag (Q-UI-1130).
   { id: 'package-oci-many', path: pkg(P, { format: 'oci', name: 'portal/worker' }), kinds: ['plain'], walk: imageTagsFiltered, de: true },
+  { id: 'package-oci-tags-beyond', path: pkg(P, { format: 'oci', name: 'portal/worker' }), kinds: ['plain'], walk: imageTagBeyond, de: true, tables: versionList },
   // An image of a pipeline that tags each build with its commit (Q-OCI-356): the rows by their versions, the commit tags behind the
   // button, the builds they alone name behind Commit tags (Q-UI-2395); and an image of commit tags alone, which lists them.
   { id: 'package-oci-commit-tags', path: pkg(O, { format: 'oci', name: commitTagImages.named }), kinds: ['plain'], walk: commitBuildsOpened, de: true, tables: versionList },
@@ -8039,6 +8083,14 @@ export const screens: readonly Screen[] = [
     de: true,
     walk: docNoneChangelog,
   },
+  // A version whose changelog another repository keeps than the one its documentation is of (R-UI-060).
+  {
+    id: 'ansible-doc-changelog-other',
+    path: `${ver(O, { format: 'ansible', name: notesName }, ansibleNotesPackage.versions[0])}?tab=documentation`,
+    kinds: ['plain'],
+    de: true,
+    walk: docChangelogOfAnother,
+  },
   // A role a remote read (R-ANS-056, roles.ts): titled by its owner and name, its README first, the role's install command; its facts and
   // the name the rules see on Details; what its archive names there and in the facts line, its entry points on Documentation; its newest
   // version on the package's address and twenty versions in its table; a role the remote's rules block, and one without facts.
@@ -8202,6 +8254,13 @@ export const screens: readonly Screen[] = [
     path: `${ver(P, manyVersionsPackage, signedVersions.public)}?tab=signatures`,
     kinds: ['plain'],
     walk: signatureVersions,
+    de: true,
+  },
+  {
+    id: 'package-version-signature-check-failed',
+    path: `${ver(P, manyVersionsPackage, signedVersions.pending)}?tab=signatures`,
+    kinds: ['plain'],
+    walk: signatureCheckFailed,
     de: true,
   },
   { id: 'package-version-signatures-files', path: `${ver(P, manyVersionsPackage, signedVersions.public)}?tab=files`, kinds: ['plain'], tables: 'quader-data-table.version-files' },

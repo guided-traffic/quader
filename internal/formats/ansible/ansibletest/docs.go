@@ -126,11 +126,6 @@ func (s *Store) DocTree(_ context.Context, repoID int64, name, version string, q
 	s.docInit()
 	k := key{repoID, name, version}
 	t := rows.DocTree{State: s.docState(k), Counts: map[string]int{}}
-	if c := s.Changelogs[changelogKey(repoID, name, version)]; c != nil {
-		head := *c
-		head.Body = ""
-		t.Changelog = &head
-	}
 	r, ok := s.docs[k]
 	if !ok {
 		return t, nil
@@ -273,10 +268,16 @@ func (s *Store) PutArchiveTexts(_ context.Context, _ formats.Tx, repoID int64, n
 	return nil
 }
 
-// HasChangelog reports whether a changelog of the version is kept (R-ANS-036, Q-API-263).
-func (s *Store) HasChangelog(_ context.Context, repoID int64, name, version string) (bool, error) {
+// ChangelogHead reads the changelog of a version without its body (R-ANS-036, Q-API-263).
+func (s *Store) ChangelogHead(_ context.Context, repoID int64, name, version string) (rows.DocChangelog, bool, error) {
 	defer s.lock()()
-	return s.Changelogs[changelogKey(repoID, name, version)] != nil, nil
+	c := s.Changelogs[changelogKey(repoID, name, version)]
+	if c == nil {
+		return rows.DocChangelog{}, false, nil
+	}
+	head := *c
+	head.Body = ""
+	return head, true, nil
 }
 
 // DocChangelog reads the changelog of a version.

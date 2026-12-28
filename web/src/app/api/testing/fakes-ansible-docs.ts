@@ -31,7 +31,8 @@ export interface DocsFixture {
   entries: PackageDocEntry[];
   warnings?: PackageDocTree['warnings'];
   /** The changelog of the version (R-ANS-053): the tree names it, the file operation serves it as `changelog`. */
-  changelog?: { source: string; format: 'markdown' | 'text'; html: string; truncated?: boolean };
+  /** `repository` is the one that keeps it, the documentation's unless set (Q-UI-51480). */
+  changelog?: { repository?: string; source: string; format: 'markdown' | 'text'; html: string; truncated?: boolean };
 }
 
 const LABELS = { module: 'Modules', plugin: 'Plugins', role: 'Roles' } as const;
@@ -69,7 +70,7 @@ export function docTree(fx: DocsFixture, q?: string): PackageDocTree {
       repository: fx.repository,
       ...(fx.reason ? { reason: fx.reason } : {}),
       ...(fx.changelog
-        ? { changelog: { name: 'changelog', source: fx.changelog.source, format: fx.changelog.format, truncated: fx.changelog.truncated ?? false } }
+        ? { changelog: { name: 'changelog', repository: fx.changelog.repository ?? fx.repository, source: fx.changelog.source, format: fx.changelog.format, truncated: fx.changelog.truncated ?? false } }
         : {}),
     };
   }
@@ -104,7 +105,7 @@ export function docTree(fx: DocsFixture, q?: string): PackageDocTree {
     ...(searching ? { matchCount: left } : {}),
     ...(fx.warnings ? { warnings: fx.warnings } : {}),
     ...(fx.changelog && (!searching || terms.every((t) => 'changelog'.includes(t)))
-      ? { changelog: { name: 'changelog', source: fx.changelog.source, format: fx.changelog.format, truncated: fx.changelog.truncated ?? false } }
+      ? { changelog: { name: 'changelog', repository: fx.changelog.repository ?? fx.repository, source: fx.changelog.source, format: fx.changelog.format, truncated: fx.changelog.truncated ?? false } }
       : {}),
   };
 }

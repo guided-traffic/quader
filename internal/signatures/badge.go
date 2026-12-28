@@ -7,6 +7,7 @@ const (
 	BadgeUntrusted        = "untrusted"
 	BadgeInvalid          = "invalid"
 	BadgeNotChecked       = "not_checked"
+	BadgeCheckFailed      = "check_failed"
 	BadgeUnsupported      = "unsupported"
 	BadgeNone             = "none"
 )
@@ -33,7 +34,7 @@ type Counted struct {
 
 // Badge is the state of an artifact (R-SIG-009, Q-SIG-25): over the signatures of the roles publisher and provenance, in this order,
 // one internal is verified_internal, one public verified_public, one untrusted, expired, blocked or no_key untrusted, one invalid invalid;
-// otherwise not_checked (pending, failed), unsupported (unsupported, malformed) or none. A registry signature and an attestation never
+// otherwise not_checked (pending), check_failed (failed, Q-SIG-36110), unsupported (unsupported, malformed) or none. A registry signature and an attestation never
 // decide it. A valid signature whose trust row is not computed yet reads untrusted. stale says a deciding trust row lags a change of
 // anchors (H-1175).
 func Badge(sigs []Counted) (state string, stale bool) {
@@ -66,10 +67,12 @@ func badgeRank(s string) int {
 		return 3
 	case BadgeNotChecked:
 		return 4
-	case BadgeUnsupported:
+	case BadgeCheckFailed:
 		return 5
+	case BadgeUnsupported:
+		return 6
 	}
-	return 6
+	return 7
 }
 
 // badgeOf is the state one signature would give the artifact alone.
@@ -87,8 +90,10 @@ func badgeOf(c Counted) string {
 		return BadgeUntrusted
 	case StateInvalid:
 		return BadgeInvalid
-	case StatePending, StateFailed:
+	case StatePending:
 		return BadgeNotChecked
+	case StateFailed:
+		return BadgeCheckFailed
 	case StateUnsupported, StateMalformed:
 		return BadgeUnsupported
 	}

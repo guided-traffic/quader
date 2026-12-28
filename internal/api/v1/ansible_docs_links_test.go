@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ansible/docgen"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -166,15 +167,20 @@ func TestR_ANS_053_AChangelogInReStructuredTextIsTextInAPreElement(t *testing.T)
 	}
 }
 
-// changelogStore answers whether a version has a changelog; every other method of the port is not called.
+// changelogStore answers the changelog of a version by the repository that keeps it, and err for the repository failing; every other
+// method of the port is not called.
 type changelogStore struct {
 	AnsibleStore
-	has bool
-	err error
+	kept    map[int64]rows.DocChangelog
+	failing int64
 }
 
-func (s changelogStore) HasChangelog(context.Context, int64, string, string) (bool, error) {
-	return s.has, s.err
+func (s changelogStore) ChangelogHead(_ context.Context, repoID int64, _, _ string) (rows.DocChangelog, bool, error) {
+	if repoID == s.failing {
+		return rows.DocChangelog{}, false, errors.New("down")
+	}
+	c, ok := s.kept[repoID]
+	return c, ok, nil
 }
 
 // TestR_ANS_048_AReferenceToAnotherCollectionLinksToItsPageOrToThePublicDocumentation: the prose of an entry links a collection the
@@ -224,24 +230,53 @@ func TestR_ANS_048_AReferenceToAnotherCollectionLinksToItsPageOrToThePublicDocum
 }
 
 // TestR_ANS_036_TheAnnouncementSaysWhetherAChangelogIsKeptInEveryState: metadata.docs carries changelog in every state, none included, and
-// the source and the count only with available; a failed read of the changelog announces none (Q-API-263). Unit, microseconds.
+// the source and the count only with available. The changelog is the one of the documentation's repository, else of the first other the
+// caller may read that keeps one, and the tree names that repository (Q-UI-51480); a failed read announces none (Q-API-263). Unit,
+// microseconds.
 func TestR_ANS_036_TheAnnouncementSaysWhetherAChangelogIsKeptInEveryState(t *testing.T) {
+	repo := func(id string) repository.Repository {
+		return repository.Repository{ID: id, Name: qname.Repo{Project: "it", Key: "r" + id}, Format: "ansible"}
+	}
+	md := rows.DocChangelog{Source: "CHANGELOG.md", Format: rows.DocFormatMarkdown}
 	for _, c := range []struct {
-		state string
-		has   bool
-		err   error
-		want  bool
+		name    string
+		state   string
+		kept    []int64 // the repositories that keep a changelog: 1 is the documentation's, 2 and 3 are the others
+		failing int64
+		from    string // the repository the tree names, "" for no changelog
 	}{
-		{rows.DocNone, true, nil, true},
-		{rows.DocNone, false, nil, false},
-		{rows.DocPending, true, nil, true},
-		{rows.DocAvailable, true, nil, true},
-		{rows.DocNone, true, errors.New("down"), false},
+		{name: "none, its repository keeps one", state: rows.DocNone, kept: []int64{1}, from: "it/r1"},
+		{name: "none, no repository keeps one", state: rows.DocNone},
+		{name: "pending", state: rows.DocPending, kept: []int64{1}, from: "it/r1"},
+		{name: "available, every repository keeps one", state: rows.DocAvailable, kept: []int64{1, 2, 3}, from: "it/r1"},
+		{name: "available, only others keep one", state: rows.DocAvailable, kept: []int64{2, 3}, from: "it/r2"},
+		{name: "none, only the last keeps one", state: rows.DocNone, kept: []int64{3}, from: "it/r3"},
+		{name: "a failed read", state: rows.DocNone, kept: []int64{1, 2}, failing: 1},
 	} {
-		d := &docsRead{st: changelogStore{has: c.has, err: c.err}, ctx: context.Background(), state: rows.DocState{State: c.state, Source: rows.DocSourceGenerated, Entries: 3}}
-		a := d.announcement()
-		if string(a.State) != c.state || a.Changelog != c.want || (a.Source != nil) != (c.state == rows.DocAvailable) || (a.Entries != nil) != (c.state == rows.DocAvailable) {
-			t.Errorf("%s, %v, %v: %+v", c.state, c.has, c.err, a)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			st := changelogStore{kept: map[int64]rows.DocChangelog{}, failing: c.failing}
+			for _, id := range c.kept {
+				st.kept[id] = md
+			}
+			d := &docsRead{
+				st: st, ctx: context.Background(), repo: repo("1"), others: []repository.Repository{repo("2"), repo("3")},
+				state: rows.DocState{State: c.state, Source: rows.DocSourceGenerated, Entries: 3},
+			}
+			a, available := d.announcement(), c.state == rows.DocAvailable
+			if string(a.State) != c.state || a.Changelog != (c.from != "") || (a.Source != nil) != available || (a.Entries != nil) != available {
+				t.Errorf("announced %+v", a)
+			}
+			head, err := d.changelogHead()
+			if (err != nil) != (c.failing != 0) {
+				t.Fatalf("the tree's changelog: %v", err)
+			}
+			from := ""
+			if head != nil {
+				from = head.Repository
+			}
+			if from != c.from {
+				t.Errorf("the tree names %q, want %q", from, c.from)
+			}
+		})
 	}
 }

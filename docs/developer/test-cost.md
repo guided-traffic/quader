@@ -8593,3 +8593,22 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `ociremote` | `TestR_HELM_022_AChartsImagesLeadToTheVersionsHeldHere`, one replica; the area 148 s, 145 s before | about 4 s | one chart, four images of a few hundred bytes | `integration`: about 4 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: only a chart names another format's artifacts.
+
+## 445. What the tag filter, the failed signature check and the changelog's repository add (GAP-70, 2026-12-28)
+
+The list by content takes a text, a signature check that failed is a state of its own, and a version's changelog is looked for in every
+repository the reader may read (api-and-ui.md Q-API-51940, Q-UI-51470, Q-UI-51480, signatures.md Q-SIG-36110). Measured on the development
+machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures` | two rows of `TestR_SIG_009_TheBadgeIsTheBestCountingSignature` | under 0.01 s | none | none measurable |
+| Unit, `internal/api/v1` | `TestR_ANS_036_TheAnnouncementSaysWhetherAChangelogIsKeptInEveryState` with several holders | under 0.01 s | in memory | none measurable |
+| Integration `oci` | `TestR_API_029_AnImageIsFoundByATagPastTheHundredItsEntryNames` | 1.5 s | one manifest of a few hundred bytes, 150 tags by SQL | `integration`: 1.5 s |
+| Integration `packages`, `ansiblevirtual` | requests added to two tests that stood | under 0.1 s | none of their own | none measurable |
+| Unit, web | three cases of `package-detail.spec.ts`, one each of `ansible-docs.spec.ts`, `package-version.spec.ts` and `signatures.spec.ts` | at most 0.6 s each | answers of a few rows, one of 100 names | `web`: about 1 s |
+| Renders, on the development machine only | `package-oci-tags-beyond`, `package-version-signature-check-failed`, `ansible-doc-changelog-other` | a few seconds each a reader | the seed's packages, changed in the browser | none |
+
+A measurement, run once and not kept: the list of one manifest with up to 100,000 tags, in
+[packages.md](packages.md#the-list-by-content-q-api-432). No client and no end-to-end case. With 25 formats nothing grows: the filter is of
+the formats whose versions name a content, and the badge's state is the same for all.

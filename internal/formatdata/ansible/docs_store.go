@@ -204,9 +204,6 @@ func (s docsStore) DocTree(ctx context.Context, repoID int64, name, version stri
 			return err
 		}
 		tree.State = st
-		if tree.Changelog, err = changelogHead(ctx, qs, repoID, name, version); err != nil {
-			return err
-		}
 		if st.State != rows.DocAvailable {
 			return nil
 		}
