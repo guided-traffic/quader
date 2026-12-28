@@ -90,8 +90,8 @@ const (
 
 // Writer implements [Recorder] on PostgreSQL (R-OPS-015).
 //
-// Transactional events are inserted in the caller's transaction. Asynchronous
-// events are prepared on the request path (a lookup, a few string copies and a
+// Transactional events are inserted in the caller's transaction, in the last step
+// before its commit. Asynchronous events are prepared on the request path (a lookup, a few string copies and a
 // non-blocking channel send), then written in batches by one goroutine. While
 // PostgreSQL does not answer, that goroutine keeps its batch and retries with a
 // backoff; the channel fills behind it, and an event that finds it full is
@@ -170,9 +170,10 @@ func newWriter(o Options, s sink) *Writer {
 	return w
 }
 
-// RecordTx inserts the event in tx, and its revocation_outbox row when its type
-// is journal-flagged and the producer passed the entry. Any failure is returned
-// and fails the caller's transaction: no change exists without its audit record
+// RecordTx records the event with tx, and its revocation_outbox row when its type
+// is journal-flagged and the producer passed the entry. The event is checked here;
+// its rows are written in the last step before the commit (meta.StageAudit). Any
+// failure fails the caller's transaction: no change exists without its audit record
 // (R-OPS-015). The log copy and the counter follow the commit.
 func (w *Writer) RecordTx(ctx context.Context, tx meta.Tx, ev Event) error {
 	return w.RecordAllTx(ctx, tx, []Event{ev})
@@ -189,53 +190,90 @@ type outboxRow struct {
 }
 
 // RecordAllTx is RecordTx for many events of one transaction. Every event is
-// checked before anything is written, so one invalid event writes none of them.
+// checked before anything is registered, so one invalid event records none of them.
 // The audit rows go in with one statement per batchMax events and the journal
 // rows of the flagged ones with one statement per batch as well, so the cost of
 // a change that records thousands of events (the tokens a disable revokes) is a
 // handful of round trips, not one or two per event (R-OPS-015, R-HA-054).
+//
+// The rows are written at meta.StageAudit, after every other step before the
+// commit, so an event carries the time its change took effect and a reader that
+// follows the trail by time waits for the commit alone (Q-BAS-52670). Work that is
+// rolled back to a savepoint takes its events with it (meta.TxState.Discard).
 func (w *Writer) RecordAllTx(ctx context.Context, tx meta.Tx, evs []Event) error {
+	rows, entries, err := w.checked(ctx, evs)
+	if err != nil || len(rows) == 0 {
+		return err
+	}
+	if _, ok := postgres.Unwrap(tx); !ok {
+		return errNotPostgres
+	}
+	tx.BeforeAt(meta.StageAudit, func(ctx context.Context, tx meta.Tx) error { return w.writeTx(ctx, tx, rows, entries) })
+	tx.After(func() { w.storedAll(rows) })
+	return nil
+}
+
+var errNotPostgres = errors.New("audit: the transaction is not a PostgreSQL transaction")
+
+// checked converts the events a transaction stores to rows without an ID and a time, each with its journal entry (nil for none), and
+// refuses the first invalid one.
+func (w *Writer) checked(ctx context.Context, evs []Event) ([]row, []json.RawMessage, error) {
 	rows := make([]row, 0, len(evs))
 	entries := make([]json.RawMessage, 0, len(evs))
 	for _, ev := range evs {
 		ev = withRun(ctx, ev)
 		t, ok := Lookup(ev.Type)
 		if !ok {
-			return fmt.Errorf("%w: %q", ErrUnknownType, ev.Type)
+			return nil, nil, fmt.Errorf("%w: %q", ErrUnknownType, ev.Type)
 		}
 		switch t.Mode {
 		case None:
 			continue
 		case Async:
-			return fmt.Errorf("%w: %s is asynchronous", ErrWrongMode, t.Name)
+			return nil, nil, fmt.Errorf("%w: %s is asynchronous", ErrWrongMode, t.Name)
 		}
 		journal, err := journalEntry(t, ev)
 		if err != nil {
-			return err
+			return nil, nil, err
 		}
-		r, err := toRow(t, ev, newID(w.now()), time.Time{}, w.o.Replica)
+		r, err := toRow(t, ev, "", time.Time{}, w.o.Replica)
 		if err != nil {
-			return err
+			return nil, nil, err
 		}
 		rows = append(rows, r)
 		entries = append(entries, journal)
 	}
-	if len(rows) == 0 {
-		return nil
-	}
+	return rows, entries, nil
+}
+
+// eventTime is the key of a transaction's slot that holds the time of its events once the first of them is written: the events of one
+// transaction carry one time and sort by ID (Q-OPS-62).
+type eventTime struct{}
+
+// writeTx writes the rows and the journal rows of the flagged ones. It runs in the last step before the commit, where the IDs are made
+// too, so that the time an ID carries stays close to the event's own ([Store.Get]).
+func (w *Writer) writeTx(ctx context.Context, tx meta.Tx, rows []row, entries []json.RawMessage) error {
 	ptx, ok := postgres.Unwrap(tx)
 	if !ok {
-		return errors.New("audit: the transaction is not a PostgreSQL transaction")
+		return errNotPostgres
 	}
 	qs := q.New(ptx)
+	at, _ := tx.Value(eventTime{}).(string)
 	var outbox []outboxRow
 	for start := 0; start < len(rows); start += batchMax {
 		batch := rows[start:min(start+batchMax, len(rows))]
+		for i := range batch {
+			batch[i].ID, batch[i].At = newID(w.now()), at
+		}
 		if err := insertBatch(ctx, qs, batch); err != nil {
 			if w.isNoPartition(err) {
 				w.checkPartitionsNow()
 			}
 			return err
+		}
+		if at == "" {
+			at = batch[0].At
+			tx.SetValue(eventTime{}, at)
 		}
 		for i := range batch {
 			if e := entries[start+i]; e != nil {
@@ -243,6 +281,11 @@ func (w *Writer) RecordAllTx(ctx context.Context, tx meta.Tx, evs []Event) error
 			}
 		}
 	}
+	return insertOutbox(ctx, qs, outbox)
+}
+
+// insertOutbox inserts the journal rows, one statement per batchMax of them.
+func insertOutbox(ctx context.Context, qs *q.Queries, outbox []outboxRow) error {
 	for start := 0; start < len(outbox); start += batchMax {
 		batch := outbox[start:min(start+batchMax, len(outbox))]
 		payload, err := json.Marshal(batch)
@@ -257,13 +300,12 @@ func (w *Writer) RecordAllTx(ctx context.Context, tx meta.Tx, evs []Event) error
 			return fmt.Errorf("audit: journal %s stored %d of %d rows", batch[0].Event, n, len(batch))
 		}
 	}
-	tx.After(func() { w.storedAll(rows) })
 	return nil
 }
 
 // insertBatch inserts the rows with one statement and sets the time of each
-// from what the database stored (the transaction's now()), which the journal
-// row repeats.
+// from what the database stored (its clock at the statement for a row without a
+// time), which the journal row repeats.
 func insertBatch(ctx context.Context, qs *q.Queries, batch []row) error {
 	payload, err := json.Marshal(batch)
 	if err != nil {
@@ -330,7 +372,7 @@ func (s pgSink) write(ctx context.Context, rows []row) error {
 	return s.db.InTx(ctx, func(tx meta.Tx) error {
 		ptx, ok := postgres.Unwrap(tx)
 		if !ok {
-			return errors.New("audit: the transaction is not a PostgreSQL transaction")
+			return errNotPostgres
 		}
 		_, err := q.New(ptx).InsertAuditEvents(ctx, string(payload))
 		return err

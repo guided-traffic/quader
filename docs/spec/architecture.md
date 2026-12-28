@@ -5967,9 +5967,10 @@ leaves:
      row nor the epoch.
 
      `meta.InTx` runs the two statements last, just before `COMMIT`, whatever point of the
-     transaction called `cluster.Notify`: in the last stage of the pre-commit step
-     (`meta.StageChangeLog`), after every other step, the rows of a repository and of the instance that
-     other steps take included ([Q-ARCH-1118](#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)). The row is therefore held for the commit only, and writers
+     transaction called `cluster.Notify`: in a late stage of the pre-commit step
+     (`meta.StageChangeLog`), after every other change, the rows of a repository and of the instance that
+     other steps take included; only the rows of the audit events follow (`meta.StageAudit`,
+     [Q-BAS-52670](bastion.md#q-bas-52670--an-audit-event-is-written-in-the-last-step-before-its-commit-and-carries-the-time-of-that-step)) ([Q-ARCH-1118](#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)). The row is therefore held for the commit only, and writers
      of one area serialize on their commits, not on their whole transactions. A change area is
      written by administrative actions and revocations, never once per package download, upload
      or cache fill; a change that client traffic produces at that rate uses a signal area and a
@@ -16939,7 +16940,7 @@ scannable item took the instance's one waiting `malware-scan` job in its body (R
 sequenceDiagram
   participant P as Publish
   participant DB as PostgreSQL
-  P->>DB: body: package, version, item, audit, format rows
+  P->>DB: body: package, version, item, format rows
   P->>DB: body: auto claim decided on the committed claims (no lock)
   Note over P,DB: pre-commit step, stage by stage (revised 2026-12-16, Q-REPO-624)
   P->>DB: work: (4,1) shared, (4,5) shared (exclusive for an auto claim into a virtual member), the repository FOR KEY SHARE
@@ -16949,6 +16950,7 @@ sequenceDiagram
   P->>DB: repository rows: raise change_seq of the suites, enqueue index:<repository> (Debian); raise claims_version, audit the claim
   P->>DB: instance rows: wake malware-scan
   P->>DB: change log: write the notes
+  P->>DB: audit: write the events (Q-BAS-52670)
   P->>DB: COMMIT, every lock above released
 ```
 

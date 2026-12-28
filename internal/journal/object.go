@@ -17,8 +17,8 @@ const Version = 2
 const Dir = "_journal/revocations"
 
 // Object is one entry of the journal: what R-HA-054 records around the producer's entry, and what the signature of its stored form
-// covers ([Authenticator]). ID is the audit event's ID (a UUIDv7, so ids sort by time), At the transaction's now(), Event the
-// registry name. Entry is the producer's JSON object verbatim; for an update it carries the object's state before and after the
+// covers ([Authenticator]). ID is the audit event's ID (a UUIDv7, so ids sort by time), At the event's time (the last step of its
+// transaction), Event the registry name. Entry is the producer's JSON object verbatim; for an update it carries the object's state before and after the
 // change (the update rule), for a removal the IDs of the subject. V and Installation are set by [Authenticator.Sign].
 type Object struct {
 	V            int             `json:"v"`

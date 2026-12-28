@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
@@ -222,4 +223,114 @@ func TestR_OPS_015_TransactionalEvents(t *testing.T) {
 			t.Errorf("distinct times = %d", n)
 		}
 	})
+}
+
+// stepClock registers a read of the database's clock among the last steps of tx but the audit rows' own, into at.
+func stepClock(tx meta.Tx, at *time.Time) {
+	tx.BeforeAt(meta.StageChangeLog, func(ctx context.Context, tx meta.Tx) error {
+		ptx, ok := postgres.Unwrap(tx)
+		if !ok {
+			return errors.New("not a PostgreSQL transaction")
+		}
+		return ptx.QueryRow(ctx, "SELECT clock_timestamp()").Scan(at)
+	})
+}
+
+// TestR_OPS_015_ATransactionalEventCarriesTheTimeOfItsTransactionsLastStep: the events of a transaction are written after every other
+// step before its commit and carry one time, the database's clock of that step, which the journal's row repeats (Q-BAS-52670). It holds
+// for both kinds of transaction that take an event: the pool's and the migration's.
+func TestR_OPS_015_ATransactionalEventCarriesTheTimeOfItsTransactionsLastStep(t *testing.T) {
+	e := newEnv(t)
+	db := e.open()
+	w, _, _ := e.writer(db, auditCfg(), time.Now)
+	ctx := context.Background()
+	days := 365
+	kinds := map[string]func(func(meta.Tx) error) error{
+		"pool": func(fn func(meta.Tx) error) error { return db.InTx(ctx, fn) },
+		"migration": func(fn func(meta.Tx) error) error {
+			_, err := postgres.Migrate(ctx, e.cfg, postgres.MigrateOptions{
+				Instance: "it-declared", Version: "0.1.0", Log: quiet, AuditRetentionDays: &days,
+				Migrate:  config.Migrate{AdvisoryLockWait: 20 * time.Second, DDLLockTimeout: 2 * time.Second, DDLLockRetries: 3},
+				Declared: func(ctx context.Context, s *postgres.MigrationSession) error { return s.InTx(ctx, fn) },
+			})
+			return err
+		},
+	}
+	for kind, inTx := range kinds {
+		t.Run("R-OPS-015 a transaction of the "+kind, func(t *testing.T) {
+			ev := func(typ, n string) audit.Event {
+				out := audit.Event{Type: typ, Actor: user(kind), Reason: n}
+				if typ == "probe.access.revoked" {
+					out.Journal = json.RawMessage(`{"state":"revoked"}`)
+				}
+				return out
+			}
+			var step time.Time
+			err := inTx(func(tx meta.Tx) error {
+				stepClock(tx, &step)
+				if err := w.RecordAllTx(ctx, tx, []audit.Event{ev("probe.access.revoked", "1"), ev("probe.thing.deleted", "2")}); err != nil {
+					return err
+				}
+				return w.RecordTx(ctx, tx, ev("probe.access.revoked", "3"))
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var at time.Time
+			var times, journaled int
+			var order string
+			if err := e.admin.QueryRow(ctx, `SELECT min(a.occurred_at), count(DISTINCT a.occurred_at), count(*) FILTER (WHERE o.at = a.occurred_at),
+				string_agg(a.reason, ',' ORDER BY a.occurred_at, a.id)
+				FROM quader.audit_event a LEFT JOIN quader.revocation_outbox o ON o.id = a.id WHERE a.actor_name = $1`, kind).Scan(&at, &times, &journaled, &order); err != nil {
+				t.Fatal(err)
+			}
+			if at.Before(step) {
+				t.Errorf("the events carry %v, before the last step at %v", at, step)
+			}
+			if times != 1 || journaled != 2 || order != "1,2,3" {
+				t.Errorf("%d times, %d journal rows with their event's time, order %q; want 1, 2 and 1,2,3", times, journaled, order)
+			}
+		})
+	}
+}
+
+// TestR_OPS_015_AnEventOfUndoneWorkIsNotWritten: an event recorded in work the transaction rolled back to a savepoint is not stored
+// with what the transaction commits.
+func TestR_OPS_015_AnEventOfUndoneWorkIsNotWritten(t *testing.T) {
+	e := newEnv(t)
+	db := e.open()
+	w, m, _ := e.writer(db, auditCfg(), time.Now)
+	ctx := context.Background()
+	err := db.InTx(ctx, func(tx meta.Tx) error {
+		if err := w.RecordTx(ctx, tx, audit.Event{Type: "probe.thing.created", Actor: user("kept")}); err != nil {
+			return err
+		}
+		ptx, _ := postgres.Unwrap(tx)
+		scope := tx.(interface {
+			Mark() meta.HookMark
+			Discard(meta.HookMark)
+		})
+		sp, err := ptx.Begin(ctx)
+		if err != nil {
+			return err
+		}
+		mark := scope.Mark()
+		if err := w.RecordTx(ctx, tx, audit.Event{Type: "probe.thing.created", Actor: user("undone")}); err != nil {
+			return err
+		}
+		if err := sp.Rollback(ctx); err != nil {
+			return err
+		}
+		scope.Discard(mark)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := scalar[string](t, e.admin, "SELECT string_agg(actor_name, ',') FROM quader.audit_event WHERE action = 'probe.thing.created'"); got != "kept" {
+		t.Errorf("stored events of %q, want kept", got)
+	}
+	if n := m.recorded.Load(); n != 1 {
+		t.Errorf("counted %d events, want 1", n)
+	}
 }

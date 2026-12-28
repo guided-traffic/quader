@@ -354,7 +354,7 @@ freezes (no byte, no close, sockets open) and checks that another replica holds 
    area has no `cluster_epoch` row after the migrations.
 3. Write: `changes.Notify(tx, "authz", 1, payload)` inside the writing transaction (a `meta.Tx` of `db.Tx`). The payload is JSON under 1 KiB, never a secret
    (`cluster.ErrPayloadTooLarge` otherwise; send a coarse flush entry instead). The epoch update and the change row run last, just before `COMMIT`, in the stage `meta.StageChangeLog` after every other
-   pre-commit step; several areas in one transaction are updated in name order. A `Notify` from a pre-commit step (the auto claim's `raiseAtCommit`) registers its
+   pre-commit step but the audit events' rows (`meta.StageAudit`); several areas in one transaction are updated in name order. A `Notify` from a pre-commit step (the auto claim's `raiseAtCommit`) registers its
    note in that stage too, which writes it the same way. A step that reads the epoch the transaction wrote (`afterEpoch` of `authz`
    and `project`, an idempotent answer's `Finish`) registers in `meta.StageChangeLog` after the `Notify`, so it runs after the notes. After commit the writer applies its own invalidation and publishes the message.
 4. Read: register a cache for the area (below), or implement `cluster.Listener` and call `changes.AddListener` before `Start`. `ApplyChange` must be idempotent: it runs

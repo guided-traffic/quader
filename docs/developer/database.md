@@ -595,8 +595,8 @@ Rules that hold for them:
   (`index:<repository id>`, `malware-scan`) and the change log's epoch are taken in a pre-commit step, never in the body
   ([Q-ARCH-1118](../spec/architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)),
   and in a stage after the work of every step (`meta.Tx.BeforeAt`): `meta.StageRepositoryRows` for the claims version, the suites
-  and the index job, `meta.StageInstanceRows` for the `malware-scan` job, `meta.StageChangeLog` for the epoch; `Before` is
-  `meta.StageWork`. A check never runs while the transaction holds a row another publish waits for
+  and the index job, `meta.StageInstanceRows` for the `malware-scan` job, `meta.StageChangeLog` for the epoch,
+  `meta.StageAudit` for the rows of the audit events alone (Q-BAS-52670); `Before` is `meta.StageWork`. A check never runs while the transaction holds a row another publish waits for
   ([Q-REPO-624](../spec/repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)).
   A step that finds a decision of the body overtaken returns `meta.ErrConcurrentChange`; `meta.InTx` runs the transaction again.
   The step of every first publish takes the configuration lock `(4, 5)` shared, the repository locks (category 5) of its repository

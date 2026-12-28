@@ -658,7 +658,7 @@ func removedMembers(raw json.RawMessage) []string {
 
 // Position returns the feed position of the handshake (R-BAS-010): the newest journaled event within the
 // lookback, or the database clock as a synthetic cursor when there is none. A Bastion that starts from it
-// misses nothing: the lookback re-sends the entries of a transaction that commits late.
+// misses nothing: the lookback re-sends the entries whose commit became visible after a later one's.
 func (f *Feed) Position(ctx context.Context) (string, error) {
 	var out string
 	err := f.o.DB.Read(ctx, func(db q.DBTX) (err error) {
@@ -796,7 +796,7 @@ func (f *Feed) read(ctx context.Context, qs *q.Queries, cur iface.Cursor, limit 
 		ans.Cursor = iface.Cursor{At: events[last].At, ID: events[last].ID}.String()
 	case cur.Synthetic() && nBehind > 0 && !beforeRestore(events[nBehind-1].At, st):
 		// A synthetic cursor names no event, so a reset could never see an event it consumed vanish. A late commit (a
-		// transaction that began before the time of the cursor and committed after it) reaches such a Bastion only behind
+		// transaction that wrote its events before the time of the cursor and became visible after it) reaches such a Bastion only behind
 		// the cursor: the cursor names the newest event of the read instead, one step back by at most the lookback. Never an
 		// event older than the last restore, which would reset again at the next read and never settle (Q-BAS-587).
 		ans.Cursor = iface.Cursor{At: events[nBehind-1].At, ID: events[nBehind-1].ID}.String()

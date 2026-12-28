@@ -162,6 +162,18 @@ type fakeClock struct {
 	t  time.Time
 }
 
+// newFakeClock starts two minutes back, as far as a test moves it: the IDs of a process follow the newest clock they were asked for
+// (Q-OPS-62), so a clock ahead of the host's would end the order of the IDs the package's later tests read.
+func newFakeClock(t *testing.T, e *env) *fakeClock {
+	t.Helper()
+	start := time.Now().Add(-windowPassed)
+	mustExec(t, e.admin, "SELECT quader.audit_create_partitions($1, $2)", start, time.Now())
+	return &fakeClock{t: start}
+}
+
+// windowPassed is longer than the deduplication window of auditCfg.
+const windowPassed = 2 * time.Minute
+
 func (c *fakeClock) now() time.Time { c.mu.Lock(); defer c.mu.Unlock(); return c.t }
 func (c *fakeClock) add(d time.Duration) {
 	c.mu.Lock()
@@ -179,13 +191,13 @@ func denial(i int) audit.Event {
 
 func TestR_OPS_015_RepeatedDenialsCollapseIntoTheFirstAndOneSummary(t *testing.T) {
 	e := newEnv(t)
-	clk := &fakeClock{t: time.Now()}
+	clk := newFakeClock(t, e)
 	w, _, _ := e.writer(e.open(), auditCfg(), clk.now)
 	for i := range 10 {
 		w.Record(context.Background(), denial(i))
 	}
 	waitRows(t, e, "action = 'authz.denied'", 1)
-	clk.add(2 * time.Minute) // the window closes; the next tick writes the summary
+	clk.add(windowPassed) // the window closes; the next tick writes the summary
 	waitRows(t, e, "action = 'authz.denied'", 2)
 
 	rows, err := e.admin.Query(context.Background(), "SELECT id::text, details FROM quader.audit_event WHERE action = 'authz.denied' ORDER BY occurred_at, (details ->> 'count')::int")
@@ -217,7 +229,7 @@ func TestR_OPS_015_RepeatedDenialsCollapseIntoTheFirstAndOneSummary(t *testing.T
 // first events and n summaries, and the counts still sum to the burst.
 func TestR_OPS_015_DenialsOverThreeReplicasSumExactly(t *testing.T) {
 	e := newEnv(t)
-	clk := &fakeClock{t: time.Now()}
+	clk := newFakeClock(t, e)
 	var ws []*audit.Writer
 	for range 3 {
 		w, _, _ := e.writer(e.open(), auditCfg(), clk.now)
@@ -226,7 +238,7 @@ func TestR_OPS_015_DenialsOverThreeReplicasSumExactly(t *testing.T) {
 	for i := range 10 {
 		ws[i*7%3].Record(context.Background(), denial(i)) // an uneven spread
 	}
-	clk.add(2 * time.Minute)
+	clk.add(windowPassed)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	for _, w := range ws {

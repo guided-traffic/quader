@@ -184,8 +184,8 @@ type BastionFeedBehindRow struct {
 // (late commits, at most the lookback window, re-sent for the Bastion to skip by ID) and the entries after
 // it, which max_rows cuts (the caller asks for the page size plus one to learn the value of more).
 // Entries within the lookback up to and including the cursor position: occurred_at > cursor_at - lookback and
-// (occurred_at, id) <= (cursor_at, cursor_id). A transaction that committed after the cursor moved past its
-// start time shows up here. max_rows is a safety bound (a multiple of the page size), not a page.
+// (occurred_at, id) <= (cursor_at, cursor_id). An event is written in its transaction's last step, so what
+// shows up here late is an event whose commit became visible after a later one's (Q-BAS-52670). max_rows is a safety bound (a multiple of the page size), not a page.
 func (q *Queries) BastionFeedBehind(ctx context.Context, arg BastionFeedBehindParams) ([]BastionFeedBehindRow, error) {
 	rows, err := q.db.Query(ctx, bastionFeedBehind,
 		arg.CursorAt,

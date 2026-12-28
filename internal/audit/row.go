@@ -44,7 +44,7 @@ const (
 
 // row is one audit_event row as the insert statement takes it: text only, the
 // empty string standing for NULL, and the time as RFC 3339 text (empty means
-// the transaction's now()). The JSON names are the keys the statement reads.
+// the database's clock at the insert). The JSON names are the keys the statement reads.
 type row struct {
 	ID           string          `json:"id"`
 	At           string          `json:"at"`
@@ -74,7 +74,8 @@ type row struct {
 }
 
 // toRow validates ev against its type and converts it. at is the event's time;
-// the zero time leaves it to the database (the transaction's now()).
+// the zero time leaves it to the database (its clock at the insert). A transactional
+// event gets its id when it is written, not here.
 func toRow(t EventType, ev Event, id string, at time.Time, replica string) (row, error) {
 	r := row{
 		ID: id, Action: t.Name, Category: string(t.Category), Replica: clip(replica, maxText),

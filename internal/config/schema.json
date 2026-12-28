@@ -1728,7 +1728,7 @@
           "properties": {
             "lookback": {
               "default": "5m",
-              "description": "A feed read returns every entry newer than its cursor minus this period, so a transaction that committed late is not missed; longer than any transaction (the replay margin of R-HA-054).",
+              "description": "A feed read returns every entry newer than its cursor minus this period, so an entry whose commit became visible after a later one's is not missed: it covers the time from a transaction's last step, which stamps its events, to its commit (R-BAS-015).",
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_BASTIONS_FEED_LOOKBACK",

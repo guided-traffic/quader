@@ -19,7 +19,7 @@ const (
 	streamSkew = time.Second
 )
 
-// idStream hands out the IDs of one process in creation order. Two events of one operation share the
+// idStream hands out the IDs of one process in creation order. Two events of one operation share their
 // transaction's occurred_at, so the ID is what orders them in the listing and the export (R-OPS-017): the
 // counter makes the ID of the event created second sort after the first within one millisecond.
 var idStream struct {

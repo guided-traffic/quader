@@ -36,7 +36,8 @@ its event types here.
 
 An event is a row of `audit_event` ([00006_audit.sql](../../internal/meta/postgres/migrations/00006_audit.sql)): partitioned by month on
 `occurred_at`, primary key `(occurred_at, id)`, no foreign keys. `id` is a UUIDv7 the producer's clock makes; `occurred_at` is the
-transaction's `now()` for a transactional event and the producer's time for an asynchronous one (Q-OPS-43). The columns, and which field of
+database's clock in the last step of the transaction for a transactional event ([Q-BAS-52670](../spec/bastion.md#q-bas-52670--an-audit-event-is-written-in-the-last-step-before-its-commit-and-carries-the-time-of-that-step))
+and the producer's time for an asynchronous one (Q-OPS-43). The columns, and which field of
 `audit.Event` fills each, are:
 
 | Column | From | Note |
@@ -79,9 +80,13 @@ RecordTx(ctx, tx, ev)                       Record(ctx, ev)
 
 - `RecordTx` is for `Transactional` types and returns an error for anything else; a `None` type is a no-op. The caller returns the
   error from its transaction function, which rolls the change back. Errors are the sentinels `ErrUnknownType`, `ErrWrongMode`,
-  `ErrJournalEntryRequired`, `ErrJournalNotAllowed`, `ErrInvalidEvent`, or the PostgreSQL error.
+  `ErrJournalEntryRequired`, `ErrJournalNotAllowed`, `ErrInvalidEvent`.
+- **The rows are written at `meta.StageAudit`**, the last stage before the commit, not by the call: nothing in the transaction can read them,
+  a PostgreSQL error of the insert fails the commit, and work undone to a savepoint takes its events with it (`meta.TxState.Discard`). Code
+  that opens a savepoint of its own and records events in it must mark and discard the hooks as `inEntry` of
+  [batch.go](../../internal/repository/batch.go) does.
 - `audit.RecordAllTx(ctx, rec, tx, evs)` records many transactional events of one change: a `BatchRecorder` (the `Writer`, `Nop`, and
-  the API's `requestRecorder`) checks every event first, then inserts the audit rows with one statement per 500 and their journal rows
+  the API's `requestRecorder`) checks every event first; the audit rows go in with one statement per 500 and their journal rows
   with one statement per 500; any other `Recorder` (a test fake) gets one `RecordTx` each. `RecordTx` is the batch of one. A producer
   whose number of events only the data bounds uses it: `principal.RecordTokensRevoked` writes the `token.revoked` of every token a
   revocation ends (Q-AUTH-198).
@@ -102,7 +107,7 @@ RecordTx(ctx, tx, ev)                       Record(ctx, ev)
 ## Journal row
 
 An event type with `Journal: audit.JournalRevocation` and `Entry` required (the default) must come with `Event.Journal`, a JSON object
-of IDs, names and states, never a secret or a hash. `RecordTx` then inserts the `revocation_outbox` row with the event's `id`, its
+of IDs, names and states, never a secret or a hash. The writer inserts the `revocation_outbox` row after the event's own, with its `id`, its
 `occurred_at` as `at` and the registry name as `event`, in the same transaction (`InsertRevocationOutbox` takes a JSON array, so
 `RecordAllTx` writes the rows of a batch with one statement). An optional-entry type writes a row only when the
 producer passes an entry. The shape of the entry belongs to the owning page; the writer checks that it is an object of at most

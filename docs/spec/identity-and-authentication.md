@@ -7239,7 +7239,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The state stays in `user_identity.last_claims`; the sign-in reads it with `SELECT … FOR UPDATE` and the transaction's `now()`, decides, and writes the new state, the event and the memberships in the same transaction (chosen) | No schema step; `since` is the time of the event's own row | Two sign-ins of one identity on two replicas see each other's state, so one change is one event; `since` equals the `occurredAt` of the entry that began it | A row lock for the length of a sign-in's transaction, which already updates the user's row |
+| (a) The state stays in `user_identity.last_claims`; the sign-in reads it with `SELECT … FOR UPDATE` and the transaction's `now()`, decides, and writes the new state, the event and the memberships in the same transaction (chosen) | No schema step; `since` is the time of the sign-in's transaction | Two sign-ins of one identity on two replicas see each other's state, so one change is one event; `since` lies just before the `occurredAt` of the entry that began it (Q-BAS-52670) | A row lock for the length of a sign-in's transaction, which already updates the user's row |
 | (b) Columns `group_claim_state`, `group_claim_since` on `user_identity` | The state as columns | Queryable without JSON | A schema step for what one JSON member holds; the API reads one member already |
 | (c) Read the last event of the identity from the audit log | No stored state | None | The log is append-only evidence with a retention, not state; a retention cut would turn the next sign-in into a "first" one |
 

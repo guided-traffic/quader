@@ -80,10 +80,10 @@ func TestR_AUTH_008_TheGroupClaimStateIsRecordedWhenItChanges(t *testing.T) {
 		if n := e.scalar(`SELECT count(*) FROM audit_event WHERE action = 'user.groups.claim_missing' AND actor_name = 'kim' AND outcome = 'warning'`); n != 1 {
 			t.Fatalf("%d stored warnings", n)
 		}
-		// One transaction has one now(): the state's since is the occurred_at of the event that began it.
+		// The state's since is the now() of the sign-in's transaction, the event's time that of its last step (Q-BAS-52670).
 		if n := e.scalar(`SELECT count(*) FROM user_identity i JOIN audit_event ev ON ev.actor_name = 'kim' AND ev.action = 'user.groups.claim_missing'
-		                   WHERE i.subject = 'sub-kim' AND (i.last_claims -> 'groupClaimMissing' ->> 'since')::timestamptz = ev.occurred_at`); n != 1 {
-			t.Fatal("the stored since is not the time of the event")
+		                   WHERE i.subject = 'sub-kim' AND ev.occurred_at - (i.last_claims -> 'groupClaimMissing' ->> 'since')::timestamptz BETWEEN interval '0' AND interval '1 minute'`); n != 1 {
+			t.Fatal("the stored since is not the time of the event's sign-in")
 		}
 		u, _ := a.manager.GetUser(ctx, "kim")
 		if u.GroupClaimMissing == nil || u.GroupClaimMissing.Reason != "absent" || u.GroupClaimMissing.OnMissingClaim != "clear" || u.GroupClaimMissing.Since.IsZero() {

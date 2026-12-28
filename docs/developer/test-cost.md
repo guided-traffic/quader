@@ -8378,3 +8378,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `coordination` | one case, a transaction that is rolled back | 0.02 s | six job rows | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: every format that builds its index shares the wait.
+
+## 430. What the time of an audit event adds (SRF-FEEDLOOKBACK-1, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/meta` | one stage more in `TestR_REPO_023_ThePreCommitHooksRunStageByStage` | none measurable | none | none |
+| Integration, `audit` | `TestR_OPS_015_ATransactionalEventCarriesTheTimeOfItsTransactionsLastStep` (the pool's transaction and the migration's), `TestR_OPS_015_AnEventOfUndoneWorkIsNotWritten` | 0.2 s each | eight events | `integration`: about 1 s |
+| Integration, `bastioniface` | `TestR_BAS_015_AnEntryIsReturnedAfterItsCommitWhateverItsTransactionsLength` | 0.4 s | two events | `integration`: about 1 s |
+
+No client and no end-to-end case. With 25 formats nothing grows: the writer and the feed know no format.

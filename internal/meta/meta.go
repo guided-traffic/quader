@@ -83,10 +83,13 @@ const (
 	StageRepositoryRows
 	// StageInstanceRows takes a row that every write of a kind on the whole instance takes: the waiting malware scan (R-MAL-004).
 	StageInstanceRows
-	// StageChangeLog writes the change log, last, so that the row of a change area is held for the commit only (R-ARCH-018 step 1),
-	// and runs the hooks that read the epoch it wrote, registered after the Notify (the audit events of authorization and of
-	// projects, an idempotent answer that carries the epoch).
+	// StageChangeLog writes the change log after every other change, so that the row of a change area is held for the commit only
+	// (R-ARCH-018 step 1), and runs the hooks that read the epoch it wrote, registered after the Notify (they record the audit events
+	// of authorization and of projects and store an idempotent answer that carries the epoch).
 	StageChangeLog
+	// StageAudit writes the rows of the audit events the transaction recorded, last and nothing else, so that their time is the
+	// commit's but for the commit itself (Q-BAS-52670).
+	StageAudit
 	// stages is the number of stages.
 	stages
 )

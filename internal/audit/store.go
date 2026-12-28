@@ -237,8 +237,8 @@ func (s *Store) args(f Filter, p Page) (queryArgs, error) {
 }
 
 // idWindow is how far from the time an event ID carries the event's own time may
-// lie: a transactional event takes the transaction's start from the database
-// clock, its ID the instant the producer built it.
+// lie: both are taken when a transactional event is written, the event's time by
+// the database's clock and the ID's by the replica's.
 const idWindow = time.Hour
 
 // Get returns one event by ID, or an errs.NotFound error. Only the partitions

@@ -19231,10 +19231,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-528 questions on [spec/bastion.md](spec/bastion.md).
+529 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 528 questions</summary>
+<summary>Q-BAS: 529 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19766,6 +19766,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-44950](spec/bastion.md#q-bas-44950--a-newer-check-for-vulnerabilities-writes-the-versions-states-once-an-hour-after-everything-else) | A newer check for vulnerabilities writes the versions' states, once an hour, after everything else | Decided by the development agent on 2026-12-27 | (a) The time of the check is a part of the fingerprint of its own; a change of it alone writes the versions' states; a sync counts by the hour | — |
 | [Q-BAS-44960](spec/bastion.md#q-bas-44960--the-documentation-index-is-bounded-by-its-memory-and-leaves-out-the-packages-with-the-largest-documentation) | The documentation index is bounded by its memory and leaves out the packages with the largest documentation | Decided by the development agent on 2026-12-27 | (a), `bastion.gui.docs_index_max_bytes`, default 128 MiB, at least 1 MiB. | — |
 | [Q-BAS-45060](spec/bastion.md#q-bas-45060--a-bastion-keeps-a-document-and-its-signature-as-one-pair) | A Bastion keeps a document and its signature as one pair | Decided by the development agent on 2026-12-28 | (a) The format declares the pair; the Bastion fetches the two together and keeps with the document the hash of its signature | [ADR-936](#adr-936--a-format-names-its-paired-documents-and-the-bastion-gains-a-seventh-error-shape-erlang-term) |
+| [Q-BAS-52670](spec/bastion.md#q-bas-52670--an-audit-event-is-written-in-the-last-step-before-its-commit-and-carries-the-time-of-that-step) | An audit event is written in the last step before its commit and carries the time of that step | Decided by the development agent on 2026-12-28 | (c) The rows of a transaction's events are written in a stage of their own, the last before the commit, with the database's clock of that stage | — |
 
 </details>
 

@@ -52,7 +52,7 @@ type BastionsCheck struct {
 
 // BastionsFeed configures the revocation feed (R-BAS-015).
 type BastionsFeed struct {
-	Lookback time.Duration `yaml:"lookback" default:"5m" validate:"min=30s,max=1h" doc:"A feed read returns every entry newer than its cursor minus this period, so a transaction that committed late is not missed; longer than any transaction (the replay margin of R-HA-054)."`
+	Lookback time.Duration `yaml:"lookback" default:"5m" validate:"min=30s,max=1h" doc:"A feed read returns every entry newer than its cursor minus this period, so an entry whose commit became visible after a later one's is not missed: it covers the time from a transaction's last step, which stamps its events, to its commit (R-BAS-015)."`
 	MaxPage  int           `yaml:"max_page" default:"1000" validate:"min=10,max=10000" doc:"Entries one feed read returns at most (R-BAS-015)."`
 }
 

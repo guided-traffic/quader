@@ -2432,7 +2432,9 @@ Audit events are stored in PostgreSQL and copied to the log stream (INV-16).
 
 - **Transactional events** record state changes: configuration, identities, tokens, permissions and
   content writes. They MUST be inserted in the same database transaction as the change. When the
-  insert fails, the change rolls back. No change exists without its audit record.
+  insert fails, the change rolls back. No change exists without its audit record. An invalid event fails its caller at once; the rows are
+  written in the last step before the commit and carry the database's clock of that step, so `occurred_at` says when the change took effect
+  ([Q-BAS-52670](bastion.md#q-bas-52670--an-audit-event-is-written-in-the-last-step-before-its-commit-and-carries-the-time-of-that-step)).
 - **Text the database refuses** (U+0000, bytes that are no UTF-8, half a surrogate pair) becomes U+FFFD in an event's details, so that no
   request keeps itself out of the trail. A journal entry is stored as its producer wrote it or, with such text, fails its change; it is
   never changed ([Q-OPS-5530](#q-ops-5530--a-journal-entry-is-stored-as-its-producer-wrote-it),
@@ -2482,7 +2484,7 @@ Audit events are stored in PostgreSQL and copied to the log stream (INV-16).
 - **Allow decisions.** Every authorization decision can be traced (INV-9). With the `authz`
   component at `debug` level, allow decisions are logged, though never stored as audit events.
 - **Order of the events of one operation.** The events a transaction records carry the same `occurred_at`
-  (the transaction's `now()`), so the order the listing and the export show them in is the order of their `id`.
+  (the time of its last step), so the order the listing and the export show them in is the order of their `id`.
   Within one replica the IDs are strictly increasing in creation order (Q-OPS-62): the events of one operation
   appear in the order the producer recorded them. Events of different replicas, or recorded more than one second
   apart from their ID's time, carry no promised order.
@@ -6692,7 +6694,10 @@ Revisit if a measured scanner pattern needs a larger table than the buffer size.
 
 ### Q-OPS-43 · Event time, event ID and the lookup by ID
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Amended** on 2026-12-28 by
+[Q-BAS-52670](bastion.md#q-bas-52670--an-audit-event-is-written-in-the-last-step-before-its-commit-and-carries-the-time-of-that-step):
+the time is the database's clock in the transaction's last step instead of its `now()`, and the ID is made in that step, so the two no longer
+differ by the transaction's length.
 
 A journal row takes the `occurred_at` of its event as `at`, and R-HA-054 says `at` is the
 transaction's `now()` so that the replay margin covers transactions that started before the

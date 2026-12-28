@@ -98,7 +98,7 @@ type Event struct {
 	// At, when set, is the time the event happened (occurred_at) for an asynchronous event
 	// whose producer learned of it later: the download intake of the Bastion interface
 	// records the time the Bastion reports (R-BAS-016). The zero value is the time of the
-	// call. A transactional event is always stamped by the database (the transaction's now()).
+	// call. A transactional event is always stamped by the database, in the last step before the commit.
 	At time.Time
 	// Details is a JSON object of the type's data schema; nil is {}.
 	Details json.RawMessage
@@ -113,9 +113,11 @@ type Event struct {
 // Recorder writes audit events. The implementation is WP1.7's; every domain
 // package takes this interface.
 type Recorder interface {
-	// RecordTx inserts the event, and its revocation_outbox row when it carries a
-	// journal entry, in tx. The insert fails the caller's transaction (R-OPS-015:
-	// no change exists without its audit record). It is for Transactional types.
+	// RecordTx records the event, and its revocation_outbox row when it carries a
+	// journal entry, with tx: an invalid event fails the call, the rows are written
+	// in the last step before the commit, so nothing in tx can read them, and a
+	// failed insert fails the transaction (R-OPS-015: no change exists without its
+	// audit record). It is for Transactional types.
 	RecordTx(ctx context.Context, tx meta.Tx, ev Event) error
 	// Record queues an event of an Async type in the bounded buffer. It never
 	// blocks and never fails the request: a full buffer writes the log copy only
@@ -128,7 +130,7 @@ type Recorder interface {
 type BatchRecorder interface {
 	Recorder
 	// RecordAllTx is RecordTx for every event of evs, in order, in tx: one
-	// invalid event fails the call before anything is written.
+	// invalid event fails the call and records none of them.
 	RecordAllTx(ctx context.Context, tx meta.Tx, evs []Event) error
 }
 

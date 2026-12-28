@@ -105,7 +105,9 @@ warning in the migrate Job and in every replica.
 
 - A transactional event is in the transaction of its change. The insert failing fails the change, so no change exists without its
   record, and a rolled-back change leaves neither the event nor its journal row nor its log copy
-  ([recorder.go](../../internal/audit/recorder.go), `RecordTx`; the log copy is an `After` hook).
+  ([recorder.go](../../internal/audit/recorder.go), `RecordTx`; the log copy is an `After` hook). It is written in the last step before
+  the commit and carries that step's time, so the trail's order is the order in which changes took effect
+  ([Q-BAS-52670](../spec/bastion.md#q-bas-52670--an-audit-event-is-written-in-the-last-step-before-its-commit-and-carries-the-time-of-that-step)).
 - An asynchronous event is prepared on the request path and written in batches. While PostgreSQL is away the writer keeps its batch
   and retries; the buffer (`audit.async_buffer`) fills behind it; an event that finds it full is written to the log stream and
   counted in `quader_audit_events_dropped_total` with its `reason` (`buffer_full`; a row the table refuses is `refused`). At shutdown

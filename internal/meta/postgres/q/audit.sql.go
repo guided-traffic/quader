@@ -322,7 +322,7 @@ const insertAuditEvents = `-- name: InsertAuditEvents :many
 INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type, actor_id, actor_name,
                          token_id, auth_method, source_ip, user_agent, trace_id, replica, endpoint,
                          resource_type, resource_id, resource_name, repository, project, path, reason, details, actor_ci)
-SELECT (e ->> 'id')::uuid, COALESCE(NULLIF(e ->> 'at', '')::timestamptz, now()), e ->> 'action',
+SELECT (e ->> 'id')::uuid, COALESCE(NULLIF(e ->> 'at', '')::timestamptz, statement_timestamp()), e ->> 'action',
        e ->> 'category', e ->> 'outcome', e ->> 'actor_type', NULLIF(e ->> 'actor_id', '')::uuid,
        NULLIF(e ->> 'actor_name', ''), NULLIF(e ->> 'token_id', '')::uuid, NULLIF(e ->> 'auth_method', ''),
        NULLIF(e ->> 'source_ip', '')::inet, NULLIF(e ->> 'user_agent', ''), NULLIF(e ->> 'trace_id', ''),
@@ -347,8 +347,8 @@ type InsertAuditEventsRow struct {
 // One statement inserts a batch (a transactional event is a batch of one). The
 // batch is one JSON array of flat objects of text values, so the statement stays
 // one shape for any size. "at" is the event's time as RFC 3339 text; the empty
-// string means the transaction's now(), which is what a transactional event and
-// its journal row carry (R-HA-054). A repeated batch whose first attempt did
+// string means the database's clock at this statement, which is what the events of
+// a transaction and their journal rows carry (R-HA-054, Q-BAS-52670). A repeated batch whose first attempt did
 // commit inserts nothing (the primary key), so a retry after an ambiguous
 // failure is harmless.
 func (q *Queries) InsertAuditEvents(ctx context.Context, events string) ([]InsertAuditEventsRow, error) {

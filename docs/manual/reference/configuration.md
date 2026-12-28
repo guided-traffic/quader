@@ -261,7 +261,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `bastions.downloads.events_per_second` `QUADER_BASTIONS_DOWNLOADS_EVENTS_PER_SECOND` | number, at least 1; default `200` | Download events one registration may report per second across the replicas; a batch beyond the budget is answered 429 with Retry-After and sent again by the Bastion. |
 | `bastions.downloads.max_age` `QUADER_BASTIONS_DOWNLOADS_MAX_AGE` | duration, at least 1h; default `720h` | An event older than this is not recorded and counts as dropped. |
 | `bastions.downloads.max_batch` `QUADER_BASTIONS_DOWNLOADS_MAX_BATCH` | integer, 1 to 10000; default `1000` | Events one request of the intake accepts. |
-| `bastions.feed.lookback` `QUADER_BASTIONS_FEED_LOOKBACK` | duration, 30s to 1h; default `5m` | A feed read returns every entry newer than its cursor minus this period, so a transaction that committed late is not missed; longer than any transaction (the replay margin of). |
+| `bastions.feed.lookback` `QUADER_BASTIONS_FEED_LOOKBACK` | duration, 30s to 1h; default `5m` | A feed read returns every entry newer than its cursor minus this period, so an entry whose commit became visible after a later one's is not missed: it covers the time from a transaction's last step, which stamps its events, to its commit. |
 | `bastions.feed.max_page` `QUADER_BASTIONS_FEED_MAX_PAGE` | integer, 10 to 10000; default `1000` | Entries one feed read returns at most. |
 | `bastions.max_registrations` `QUADER_BASTIONS_MAX_REGISTRATIONS` | integer, 1 to 256; default `16` | Bastion registrations that may exist; also bounds the bastion label of the interface metrics. |
 

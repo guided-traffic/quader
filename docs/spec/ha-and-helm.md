@@ -4376,8 +4376,8 @@ is counted `skipped`, and is part of the closing `WARNING`, the last line of bot
 - It prints one line per entry (`applied`, `already in effect`, `subject unknown`, `skipped`,
   `suspended`) and writes the audit event `system.restore.journal_replayed` with the
   count of each outcome ([Q-ARCH-1542](architecture.md#q-arch-1542--a-replay-says-of-a-removal-that-it-is-applied-or-already-in-effect-never-that-a-version-came-back)).
-- The margin covers transactions that started before *t* and committed after it (`at` is the
-  transaction's `now()`).
+- The margin covers transactions whose last step came before *t* and whose commit came after it: `at` is the time of that step
+  ([Q-BAS-52670](bastion.md#q-bas-52670--an-audit-event-is-written-in-the-last-step-before-its-commit-and-carries-the-time-of-that-step)).
 - With bucket versioning and the restore credential of R-HA-025 step 5 (`--credentials-file`),
   replay lists object versions as well, so neither a delete marker nor an overwrite with the runtime credential can
   hide an entry. Without versioning, a holder of the runtime credential can delete journal objects
@@ -4398,7 +4398,7 @@ few hundred bytes, an update entry a few kilobytes; the signature adds about 150
 ```sql
 CREATE TABLE revocation_outbox (
   id     uuid        PRIMARY KEY,        -- the audit event's ID (UUIDv7)
-  at     timestamptz NOT NULL,           -- the audit event's occurred_at, the transaction's now()
+  at     timestamptz NOT NULL,           -- the audit event's occurred_at, the last step of its transaction
   event  text        NOT NULL,           -- registry name, e.g. 'token.revoked'
   entry  jsonb       NOT NULL            -- the producer's entry; no secrets, no token hashes
 );

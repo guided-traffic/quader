@@ -97,7 +97,7 @@ Conventions on this page:
 | Every format route declares a `RouteKind` (`Download`, `Metadata`, `Computed`, `Upload`, `Delete`, `Admin`, `Volatile`) and a coarse action, which the dispatcher knows before the handler runs; `Volatile` (search) is passed through and never cached. | `formats.Route` and `formats.RouteKind` in [route.go](../../internal/formats/route.go) |
 | The decision point classifies a subject's read of a repository as `ReadNone`, `ReadAll` or `ReadRows`; a virtual repository is `ReadNone` there because it holds no rows of its own, so a whole-repository answer for a virtual repository is computed over its members. | `authz.ReadShape` in [visible.go](../../internal/authz/visible.go) |
 | The client address is the right-most address of the one header family `server.forwarded_header` selects that is not a trusted proxy; the other family is never read. A forwarded origin selects the response base URL only when the peer is a trusted proxy and the origin is an entry of `server.additional_base_urls`. | [clientaddr.go](../../internal/httpserver/clientaddr.go); [architecture.md](architecture.md) R-ARCH-006, [operations-and-observability.md](operations-and-observability.md) R-OPS-005 |
-| The revocation journal is the set of transactional audit events whose registry entry declares `journal: revocation`; they are rows of `audit_event`, keyed by `(occurred_at, id)`, with `occurred_at` the transaction's `now()`. | [00006_audit.sql](../../internal/meta/postgres/migrations/00006_audit.sql), `audit.JournalRevocation` in [registry.go](../../internal/audit/registry.go); [ha-and-helm.md](ha-and-helm.md) R-HA-054 |
+| The revocation journal is the set of transactional audit events whose registry entry declares `journal: revocation`; they are rows of `audit_event`, keyed by `(occurred_at, id)`, with `occurred_at` the database's clock in the last step before the commit. | [00006_audit.sql](../../internal/meta/postgres/migrations/00006_audit.sql), `audit.JournalRevocation` in [registry.go](../../internal/audit/registry.go); [ha-and-helm.md](ha-and-helm.md) R-HA-054 |
 | npm's `replace-registry-host` (default `npmjs`) replaces only `registry.npmjs.org` in a lockfile's `resolved` URLs; `always` replaces every host with the configured registry. | `npm help config` of npm 11.20.0 |
 | HAProxy Ingress v0.16.3, the controller of the local profile, reads `limit-rps`, `limit-connections`, `limit-whitelist` (backend scope; HTTP answer `429`), `balance-algorithm`, `assign-backend-server-id`, `config-backend` and `secure-backends`, `secure-sni`, `secure-verify-ca-secret` as annotations with the prefix `haproxy-ingress.github.io/`; it has no key for `hash-type`, so consistent hashing is a `config-backend` snippet, which the controller accepts unless `--disable-config-keywords` forbids it. | `docs/content/en/docs/configuration/keys.md` and `command-line.md`, `rootfs/etc/templates/haproxy/haproxy.tmpl`, `pkg/converters/ingress/annotations/backend.go` and `pkg/converters/ingress/types/annotations.go` of `jcmoraisjr/haproxy-ingress` at the tag `v0.16.3` (`DEV_HAPROXY_INGRESS_IMAGE` in `tools/versions.env`), fetched with `gh api` on 2026-11-03; [Q-BAS-56](#q-bas-56--haproxy-ingress-annotations-as-verified-against-the-controller-of-the-local-profile) |
 
@@ -1117,9 +1117,12 @@ the content events below ([Q-BAS-29](#q-bas-29--the-feed-reads-the-journals-even
 
 *(example answer)*
 
-- **Order and cursor.** Entries are read from `audit_event` by `(occurred_at, id)`. Because `occurred_at` is the start of the
-  transaction, a later commit can carry an earlier time; the main installation therefore returns every entry with
-  `occurred_at > cursor.at − bastions.feed.lookback`, and the Bastion skips the IDs it has applied. `cursor` names the last entry
+- **Order and cursor.** Entries are read from `audit_event` by `(occurred_at, id)`. `occurred_at` is taken in the last step before the
+  commit ([Q-BAS-52670](#q-bas-52670--an-audit-event-is-written-in-the-last-step-before-its-commit-and-carries-the-time-of-that-step)).
+  Two commits can still become visible in the other order than their times; the main installation therefore returns every entry with
+  `occurred_at > cursor.at − bastions.feed.lookback`, and the Bastion skips the IDs it has applied. The lookback covers the time between
+  the last step and the commit becoming visible, not the length of the transaction; what it does not cover is
+  [H-5182](../security/bastion.md#h-5182--an-entry-whose-commit-becomes-visible-later-than-the-look-back-covers-is-not-returned). `cursor` names the last entry
   returned after the request's cursor; a synthetic request cursor with none after it names the newest entry returned behind it, so
   that a reset can see a late commit vanish, unless that entry is older than the last restore
   ([Q-BAS-587](#q-bas-587--a-synthetic-cursor-names-the-newest-event-it-returned-behind-it)). Without either, a synthetic request cursor is
@@ -1152,7 +1155,7 @@ the content events below ([Q-BAS-29](#q-bas-29--the-feed-reads-the-journals-even
 ```yaml
 bastions:                              # the main installation's section (the Bastion's own is bastion)
   feed:
-    lookback: 5m                       # default (proposed); longer than any transaction (the replay_margin of R-HA-054)
+    lookback: 5m                       # default (proposed); covers the time from a transaction's last step to its commit
     max_page: 1000                     # default (proposed)
 ```
 
@@ -1165,6 +1168,8 @@ Acceptance criteria:
 - A version of `web/npm-local` that an advisory marks malicious is refused `403` by every replica of a Bastion that had it in its cache,
   within the bound of R-BAS-026 after the evaluation, and another version of the package stays served
   (`TestR_BAS_015_AVersionAnAdvisoryMarksMaliciousIsRefusedWithinTheFeedsBound`, area `bastion`).
+- An entry is returned by the first read after its commit, also when a read moved the cursor past the start of its transaction
+  (`TestR_BAS_015_AnEntryIsReturnedAfterItsCommitWhateverItsTransactionsLength`, area `bastioniface`).
 - Removing a member from project `web`, lowering its role, and moving a repository of `web` to another project each yield a
   `grants` entry.
 
@@ -20353,6 +20358,51 @@ The requests for the other half take the caller's credential, the miss limit and
 
 **Applied in the spec:** R-BAS-009, R-BAS-023, R-BAS-055, R-BAS-058, R-BAS-141, the wire; [ADR-936](../decisions.md#adr-936--a-format-names-its-paired-documents-and-the-bastion-gains-a-seventh-error-shape-erlang-term). Code:
 [pair.go](../../internal/bastion/engine/pair.go).
+
+### Q-BAS-52670 · An audit event is written in the last step before its commit and carries the time of that step
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-FEEDLOOKBACK-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: the feed (R-BAS-015) asks what became true since the cursor and orders by `occurred_at`, which was the start of the event's
+transaction. The lookback mended the difference, for as long as an assumption about every transaction held.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A longer lookback | A number | Bounds nothing; every read returns the window again, and a window of too many entries resets the Bastion |
+| (b) A bound on each long transaction | Each is sensible on its own | Never complete: the next producer has none, and a bound ends work, it does not order commits |
+| (c) The rows of a transaction's events are written in a stage of their own, the last before the commit, with the database's clock of that stage (chosen) | Every producer at once, present and future; the feed, its cursor and its statements stay; the journal's `at` gains the same (R-HA-054) | An event's time moves from the start of its change to its end; nothing in the transaction can read its events; the row of a change area is held for one or two statements more |
+| (d) A counter given under a lock that lasts until the commit, and a cursor on it | Exact, no lookback | Every journaled commit of the installation waits for the one before it |
+| (e) The insert stays, an update sets the time at the end | The rows stay readable in the transaction | Every event is written twice, and the time is the table's partition key |
+
+**Choice:** (c).
+
+```mermaid
+sequenceDiagram
+  participant P as Producer
+  participant W as Audit writer
+  participant DB as PostgreSQL
+  P->>W: RecordTx: the event is checked, an invalid one fails here
+  P->>DB: the rest of the transaction, its rows and the change log
+  W->>DB: last stage: audit_event, then revocation_outbox, one time for all
+  DB-->>P: COMMIT; then the log copy
+```
+
+- **Every transactional event**, not only those the feed reads: the trail shows changes in the order in which they took effect, and no
+  list of events that matter to a Bastion has to be kept.
+- **One time per transaction**, as before: its first insert takes the database's clock (`statement_timestamp()`), the others repeat it, and
+  the events sort by ID in the order they were recorded (Q-OPS-62). The ID is made in the same step, so the time it carries stays close to
+  the event's (Q-OPS-43).
+- **Work undone to a savepoint** takes its events with it; an asynchronous event keeps the time its producer gives.
+
+**Rationale:** the difference between an event's time and its commit is small by construction, in the one place every producer passes. The
+lookback covers the commit itself, and an answer the feed does not end is bounded by its revalidation (R-BAS-020, R-BAS-022). (d) orders
+commits exactly, at a price every write pays; what (c) leaves open is
+[H-5182](../security/bastion.md#h-5182--an-entry-whose-commit-becomes-visible-later-than-the-look-back-covers-is-not-returned).
+
+**Applied in the spec:** R-BAS-015; [ha-and-helm.md](ha-and-helm.md) R-HA-054; [operations-and-observability.md](operations-and-observability.md)
+R-OPS-015, Q-OPS-43; [architecture.md](architecture.md) R-ARCH-018. Code: `meta.StageAudit` of [meta.go](../../internal/meta/meta.go),
+`Writer.RecordAllTx` of [recorder.go](../../internal/audit/recorder.go).
 
 ## What this does not cover
 

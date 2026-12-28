@@ -115,7 +115,7 @@ func (t *fakeTx) After(fn func()) { t.after = append(t.after, fn) }
 
 // commit runs the hooks as the postgres runner does: stage by stage, in registration order within a stage.
 func (t *fakeTx) commit(ctx context.Context) error {
-	for stage := meta.StageWork; stage <= meta.StageChangeLog; stage++ {
+	for stage := meta.StageWork; stage <= meta.StageAudit; stage++ {
 		for i := 0; i < len(t.before); i++ {
 			if t.before[i].stage != stage {
 				continue

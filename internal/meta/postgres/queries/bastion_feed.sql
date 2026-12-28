@@ -10,8 +10,8 @@
 
 -- name: BastionFeedBehind :many
 -- Entries within the lookback up to and including the cursor position: occurred_at > cursor_at - lookback and
--- (occurred_at, id) <= (cursor_at, cursor_id). A transaction that committed after the cursor moved past its
--- start time shows up here. max_rows is a safety bound (a multiple of the page size), not a page.
+-- (occurred_at, id) <= (cursor_at, cursor_id). An event is written in its transaction's last step, so what
+-- shows up here late is an event whose commit became visible after a later one's (Q-BAS-52670). max_rows is a safety bound (a multiple of the page size), not a page.
 SELECT id::text AS id, occurred_at, action, COALESCE(actor_id::text, '')::text AS actor_id,
        COALESCE(resource_type, '')::text AS resource_type, COALESCE(resource_id, '')::text AS resource_id,
        COALESCE(repository, '')::text AS repository, details

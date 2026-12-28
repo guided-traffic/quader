@@ -4167,8 +4167,8 @@ The cluster logs are taken at that point because the pool's processes, which ran
 job is taken after that. The PostgreSQL pod's log holds the statements of the role `quader` above 50 ms (`log_min_duration_statement`, set on the role `quader`, so the operator's own statements, which run as `postgres`, never reach the log; bound values left out by `log_parameter_max_length`).
 
 **Joining them.** The kind nodes, the test and the samplers share the host's clock, so a time in the events, a sample and a line of a pod log (`kubectl logs --timestamps`) are one
-axis. The duration of the cache commit's last transaction is the difference between the `occurred_at` of the `artifact.cached` audit event (the transaction's `now()`) and the time
-of its log line (written after the commit). `slot_wait_ms` on the upstream record says whether a fetch waited for its slot (R-REPO-047).
+axis. An audit event carries the time of its transaction's last step and its log line is written after the commit, so their difference is the duration of the commit
+(Q-BAS-52670). `slot_wait_ms` on the upstream record says whether a fetch waited for its slot (R-REPO-047).
 
 | Pattern in the window of a slow install | Points at |
 |---|---|

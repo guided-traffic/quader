@@ -15,6 +15,8 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
 
 // bastionClient is the Bastion's side of the feed: it applies every ID once and keeps the cursor.
@@ -155,6 +157,49 @@ func TestR_BAS_015_TheLookbackBoundsWhatIsRepeated(t *testing.T) {
 	again, _ := b.read(ans.Cursor, 0)
 	if !slices.Equal(ids(again.Entries), []string{recent, newest}) || again.Reset {
 		t.Errorf("behind the cursor: %v (reset %v)", ids(again.Entries), again.Reset)
+	}
+}
+
+// TestR_BAS_015_AnEntryIsReturnedAfterItsCommitWhateverItsTransactionsLength: a transaction records a disable and stays open while
+// another one commits its own and a read moves the cursor past it by more than the lookback; the next read after the first commit
+// returns its entry, because an event's time is taken in the last step before the commit (Q-BAS-52670).
+func TestR_BAS_015_AnEntryIsReturnedAfterItsCommitWhateverItsTransactionsLength(t *testing.T) {
+	const lookback = time.Millisecond
+	s, e, bst := feedSite(t, siteOpts{lookback: lookback})
+	b := s.bastionClient(bst)
+	b.cursor = "t:" + e.text(`SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`)
+	ctx := context.Background()
+	const early, late = "0192f1c4-0000-7000-8000-0000000000e1", "0192f1c4-0000-7000-8000-0000000000e2"
+	disable := func(tx meta.Tx, id string) error {
+		return s.rec.RecordTx(ctx, tx, audit.Event{
+			Type: audit.EventUserDisabled, Actor: audit.Actor{Kind: "system"}, Subject: audit.Subject{Kind: "user", ID: id},
+			Journal: []byte(`{"userId":"` + id + `"}`),
+		})
+	}
+	err := s.db.InTx(ctx, func(tx meta.Tx) error {
+		if err := disable(tx, early); err != nil {
+			return err
+		}
+		ptx, _ := postgres.Unwrap(tx)
+		for past := false; !past; {
+			if err := ptx.QueryRow(ctx, "SELECT clock_timestamp() > now() + make_interval(secs => $1)", lookback.Seconds()).Scan(&past); err != nil {
+				return err
+			}
+		}
+		if err := s.db.InTx(ctx, func(tx meta.Tx) error { return disable(tx, late) }); err != nil {
+			return err
+		}
+		if all, resets := b.poll(0); len(all) != 1 || !slices.Equal(all[0].Principals, []string{late}) || resets != 0 {
+			t.Errorf("while the first transaction is open: %+v (%d resets), want the entry of the second", all, resets)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, resets := b.poll(0)
+	if !slices.ContainsFunc(all, func(en iface.FeedEntry) bool { return slices.Equal(en.Principals, []string{early}) }) || resets != 0 {
+		t.Fatalf("after the first transaction's commit: %+v (%d resets), want its entry", all, resets)
 	}
 }
 
