@@ -1058,6 +1058,13 @@ Priority: **MVP** · Covers: OPS-032
   that would also end a healthy long run. `restore` applies the same rule; `verify`, which has no
   run row, keeps it in process: a verification without progress for `stall_timeout` ends `failed`
   with `stalled` and exits `75` (Q-BAK-85).
+- **A hung database connection of a restore** ends whatever hangs. The pod exits `75` and the Job's next one resumes.
+
+  | What hangs | What ends it |
+  |---|---|
+  | The route or the server is gone, nothing is acknowledged | The kernel, within about 30 s (`database.keepalive`, R-HA-015) |
+  | The server accepts the connection and answers nothing, while the session opens | `database.connect_timeout` per attempt, `database.retry.max_elapsed` in all |
+  | The same later | The stall detection; one long statement counts as progress for four times `stall_timeout` first |
 
 Acceptance criteria:
 

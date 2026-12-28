@@ -2030,7 +2030,7 @@ The dev profile's budget is 2 GiB per replica ([Q-HA-257](../spec/ha-and-helm.md
 names carry R-HA-007 and R-HA-052.
 
 **Not built.** An e2e run of the object store that rejects the credential (R-HA-007; unit tests prove the circuit, the log line and that a replaced secret key signs the next requests). The firing of `QuaderValkeySentinelsDegraded`: the profile `alerts` runs a Prometheus and waits for `QuaderValkeyUnavailable` and the other alerts of its scenarios to fire, for this one only to resolve, so it is proven by `promtool test rules` ([Q-HA-256](../spec/ha-and-helm.md#q-ha-256--the-alerts-of-the-valkey-scenarios-are-proven-by-the-rule-tests-not-by-a-prometheus-in-the-e2e-run),
-H-791). A backup or restore pod cut off from the network (H-792). R-HA-058's other criteria in the pooler profile (the growth criterion of R-HA-016, the saturation run) are not part of `ha-pooler`.
+H-791). A backup or restore pod cut off from the network ([Q-HA-257](../spec/ha-and-helm.md#q-ha-257--where-each-remaining-row-of-r-ha-007-is-proven)). R-HA-058's other criteria in the pooler profile (the growth criterion of R-HA-016, the saturation run) are not part of `ha-pooler`.
 
 **Evidence.** Every test of `ha-faults` and `ha-pooler` passed in the nightlies 46134820500, 46251758976 and 46340142915. The slow Valkey's p99 in
 46340142915: 753 ms against a bound of 1.483 s (baseline 483 ms); the bound is relative to the run's own baseline, so a starved run passes it too

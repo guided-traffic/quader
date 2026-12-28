@@ -5,12 +5,16 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
@@ -30,6 +34,7 @@ type stallProxy struct {
 	mu      sync.Mutex
 	gate    chan struct{} // closed while the proxy forwards; open while it is stalled
 	newGate chan struct{} // closed while the proxy connects new connections; open while it holds them (holdNew)
+	onHeld  func()        // called for each chunk that arrives while the proxy is stalled; nil calls nothing (stallAndTell)
 }
 
 func newStallProxy(t *testing.T, upstream string) *stallProxy {
@@ -61,6 +66,27 @@ func (p *stallProxy) stall() {
 	case <-p.gate:
 		p.gate = make(chan struct{})
 	default:
+	}
+}
+
+// stallAndTell is stall, and calls held when a chunk arrives that the proxy holds: what the client sent now waits for its answer.
+func (p *stallProxy) stallAndTell(held func()) {
+	p.stall()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.onHeld = held
+}
+
+// arrived tells of a chunk that is held.
+func (p *stallProxy) arrived() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	select {
+	case <-p.gate:
+	default:
+		if p.onHeld != nil {
+			p.onHeld()
+		}
 	}
 }
 
@@ -130,6 +156,7 @@ func (p *stallProxy) pump(dst, src net.Conn) {
 	for {
 		n, err := src.Read(buf)
 		if n > 0 {
+			p.arrived()
 			<-p.open()
 			if _, werr := dst.Write(buf[:n]); werr != nil {
 				return
@@ -367,4 +394,67 @@ func TestR_HA_006_ALeaseWhoseConnectionIsGivenUpOnIsFreeWithoutItsCancelRequest(
 	t.Logf("another session took the lease %s after its holder's connection was given up on, with every new connection held",
 		time.Since(at).Round(time.Millisecond))
 	_ = scalar[bool](t, admin, "SELECT pg_advisory_unlock($1::int, $2::int)", cluster.LockLease, itStallLease.Number())
+}
+
+// R-BAK-013: what the restore runs on its one session, a statement in a transaction and the COPY of the load, ends when the stall
+// watchdog cancels its context while the database answers nothing and the network acknowledges every byte, which no TCP keepalive
+// notices; the session then closes without waiting for the database either, so the pod ends.
+func TestR_BAK_013_ACancelledRestoreEndsWhileTheDatabaseDoesNotAnswer(t *testing.T) {
+	cfg, p := stalledConfig(t)
+	stalled := errors.New("no progress")
+	for name, run := range map[string]func(context.Context, *postgres.RestoreSession, func()) error{
+		"a statement of a transaction": func(ctx context.Context, s *postgres.RestoreSession, held func()) error {
+			return s.InTx(ctx, func(tx meta.Tx) error {
+				p.stallAndTell(held)
+				ptx, _ := postgres.Unwrap(tx)
+				_, err := ptx.Exec(ctx, "SELECT 1")
+				return err
+			})
+		},
+		"the COPY of a table": func(ctx context.Context, s *postgres.RestoreSession, held func()) error {
+			conn, ok := s.DBTX().(*pgx.Conn)
+			if !ok {
+				return fmt.Errorf("the session is a %T", s.DBTX())
+			}
+			if _, err := conn.Exec(ctx, "CREATE TEMP TABLE stalled (line text)"); err != nil {
+				return err
+			}
+			p.stallAndTell(held)
+			_, err := conn.PgConn().CopyFrom(ctx, strings.NewReader("one\n"), "COPY stalled FROM STDIN")
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p.resume()
+			s, err := postgres.OpenRestoreSession(ctxT(t, 30*time.Second), cfg, opts(nil))
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancelCause(ctxT(t, 30*time.Second))
+			defer cancel(nil)
+			ended, held := make(chan error, 1), make(chan struct{})
+			var once sync.Once
+			go func() {
+				err := run(ctx, s, func() { once.Do(func() { close(held) }) })
+				s.Close(context.WithoutCancel(ctx))
+				ended <- err
+			}()
+			select {
+			case <-held: // the work was sent and waits for its answer
+			case err := <-ended:
+				t.Fatalf("the work ended before the database fell silent: %v", err)
+			}
+			cancel(stalled)
+			cut := time.Now()
+			select {
+			case err := <-ended:
+				if err == nil || !errors.Is(context.Cause(ctx), stalled) {
+					t.Fatalf("err %v, cause %v: the work must end by the watchdog's cancel", err, context.Cause(ctx))
+				}
+			case <-time.After(20 * time.Second):
+				t.Fatal("the work or the close of its session still waited for the database 20 s after the cancel")
+			}
+			t.Logf("ended %s after the cancel", time.Since(cut).Round(time.Millisecond))
+		})
+	}
 }

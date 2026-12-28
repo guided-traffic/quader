@@ -1419,7 +1419,7 @@ Quader MUST behave as in this table. Each row is exercised by the failure-inject
 | Valkey content lost (flush, restart without persistence, a failover that drops writes not yet replicated) | Not detected, and not needed | A lost fetch lock causes a duplicate upstream fetch, which content addressing makes harmless (INV-11); negative-cache entries are fetched again; rate-limit counters restart; an entry that an older primary brings back is ignored when a newer invalidation covers it (R-ARCH-030) | None | Automatic |
 | Valkey rejects Quader's credentials or certificate (rotation mistake) | `WRONGPASS`, `NOAUTH`, `NOPERM`, TLS verification error | Running replicas: as "Valkey unavailable". New replicas: not ready until fixed, because a configuration error gates the first readiness (Q-HA-13); a new replica waits up to `valkey.startup_answer_timeout` for that answer, so a rollout stalls instead of degrading every replica also when its first attempts get no answer (Q-HA-293) | None from running replicas | Fix the Secret or the Valkey user |
 | Backup pod evicted, crashed or cut off during a run | Pod failure; Job controller | A drain eviction is not counted against `backoffLimit` (R-HA-060); the Job starts a new pod; an incomplete run is never listed as a backup ([backup-and-restore.md](backup-and-restore.md)) | None; serving replicas are not involved | Automatic; `QuaderBackupFailed` when a run ends `failed` or `abandoned` (an `interrupted` run does not count), `QuaderBackupStale` when no run succeeds within 1.5 × `backup.expected_interval` (R-HA-045) |
-| Restore pod evicted, crashed or cut off during a restore | Pod failure; Job controller | A drain eviction is not counted against `restore.backoffLimit`; the Job's next pod resumes from the restore anchor ([backup-and-restore.md](backup-and-restore.md) R-BAK-021); `quader migrate` refuses the anchored database meanwhile (R-HA-019) | None beyond the restore's own downtime; both roles are at zero | Automatic; a Job that failed for good is deleted and created again (R-HA-060) |
+| Restore pod evicted, crashed or cut off during a restore | Pod failure; Job controller; a connection that hangs ends as R-BAK-013 says | A drain eviction is not counted against `restore.backoffLimit`; the Job's next pod resumes from the restore anchor ([backup-and-restore.md](backup-and-restore.md) R-BAK-021); `quader migrate` refuses the anchored database meanwhile (R-HA-019) | None beyond the restore's own downtime; both roles are at zero | Automatic; a Job that failed for good is deleted and created again (R-HA-060) |
 | Spool volume full | Spool budget (R-STOR-004) | New uploads `503` with `Retry-After`; uploads larger than the whole budget `413` | Retry succeeds when space frees | R-HA-035 sizing |
 | Migration Job fails | Helm sees the hook Job fail | Old pods keep running on the unchanged or expanded schema; new pods are never created (pre-upgrade runs before the new manifests are applied) | None | Fix the cause, re-run `helm upgrade` (R-HA-019) |
 | Encryption key set differs on a new replica | Startup check (R-HA-027) | The new replica refuses to start | None (old replicas keep serving; the rollout stalls) | Fix the Secret |
@@ -11452,7 +11452,7 @@ Context: R-HA-007 rows without an R-HA-052 scenario: Sentinel quorum lost, S3 cr
 | Pooler instance lost | e2e `TestHAPooler_InstanceLoss` (R-HA-058) |
 | PostgreSQL switchover behind the poolers | e2e `TestHAPooler_Switchover` (R-HA-058, Q-HA-302) |
 | Valkey credential mismatch | e2e `TestHAFaults_ValkeyCredentialMismatch` (running replicas, the replacement pod) and integration `TestValkeyStartup` (the first readiness) |
-| Backup and restore pod evicted or crashed | e2e `TestBackupDrain` (R-BAK-012, R-BAK-010, R-BAK-021: the drain of the node, `kill -9` of the pod), named with R-HA-007 and R-HA-052 as well; "cut off" is a network fault and is not built (H-792) |
+| Backup and restore pod evicted or crashed | e2e `TestBackupDrain` (R-BAK-012, R-BAK-010, R-BAK-021: the drain of the node, `kill -9` of the pod), named with R-HA-007 and R-HA-052 as well; "cut off" is a network fault without an e2e run: integration `TestR_BAK_013_ACancelledRestoreEndsWhileTheDatabaseDoesNotAnswer` and the unit tests of R-BAK-013 and R-HA-015 show that a silent database ends the restore, those of R-STOR-033 that a silent store ends both |
 
 **Choice:** each row at the cheapest tier that shows it: the Sentinel quorum loss, a lost pooler instance and the switchover behind the poolers, a Valkey credential mismatch and the backup pod in end-to-end tests, the failing S3 credential in unit tests, and the full spool in an integration test.
 
@@ -15573,18 +15573,6 @@ drill of R-HA-025 is the only check of the outcome, and it is not run by the ins
 Component: `QuaderValkeySentinelsDegraded` ([_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl), R-OPS-046). Subject: whether the alert fires in an installation when the Sentinel quorum is lost. `promtool test rules` feeds the gauge's series to the expression; the set `ha-faults` checks the gauge `quader_valkey_sentinels_reachable` on the pods. The profile `alerts` runs a Prometheus through the ServiceMonitor and proves `QuaderValkeyUnavailable` and the other alerts its tests wait for firing; for this one it only reads that it resolves after the outage (`TestAlerts_R_OPS_046_ValkeyOutage`).
 
 A metric name the code does not register fails the rule test's subtest "every metric an expression reads is a metric of the catalogue the binary exports" ([prometheusrule_test.go](../../test/chart/prometheusrule_test.go); `quader_valkey_sentinels_reachable` is registered in [valkey_metrics.go](../../internal/cluster/kv/valkey_metrics.go)). Live today, for this alert: a label or selector of the rule that the scraped series do not carry would leave it silent while both tiers stay green.
-
-### H-792 · A restore pod whose database connection hangs is not shown to end
-
-Component: the Jobs `quader-backup` and the restore Job (R-HA-007 rows "Backup pod evicted, crashed or cut off", "Restore pod evicted, crashed or cut off"). Subject: a connection that hangs without an error (a black-holed route), as opposed to one that is refused or reset.
-
-| Side | What ends a hung connection | Shown by |
-|---|---|---|
-| Backup run | no progress for `stall_timeout` cancels the run | unit "R-BAK-013 a run without progress for stall_timeout cancels itself" in [backup_test.go](../../internal/backup/backup_test.go) |
-| Object store, backup and restore | `response_header_timeout` and `idle_transfer_timeout` (R-STOR-033), a transient failure without a caller's deadline | `TestR_STOR_033_AStoreThatNeverAnswersFailsWithoutACallersDeadline`, `TestStalledTransfer` in [client_test.go](../../internal/blob/s3/client_test.go) |
-| PostgreSQL, restore | not verified | none |
-
-Live today for the restore's PostgreSQL connection: what bounds a load or a statement whose connection stalls is not shown. No scenario denies a running pod its network with a NetworkPolicy.
 
 ### H-803 · The sizing profiles are not measured
 

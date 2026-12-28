@@ -185,7 +185,10 @@ type AppliedInfo struct {
 }
 
 // sessionConn opens the single session connection of the migration runner on
-// the session host, retrying failover errors, and runs the session guard.
+// the session host, retrying failover errors, and runs the session guard. The
+// guard's statements have database.connect_timeout, as the connection itself
+// does: these commands run them without a deadline of their own, and a server
+// that accepts a connection and then answers nothing keeps it alive (R-BAK-013).
 func sessionConn(ctx context.Context, cfg config.Database, opts MigrateOptions, class string) (*pgx.Conn, error) {
 	cc, err := connectConfig(cfg, sessionEndpoint(cfg), opts.Instance, class, true)
 	if err != nil {
@@ -194,18 +197,24 @@ func sessionConn(ctx context.Context, cfg config.Database, opts MigrateOptions, 
 	var conn *pgx.Conn
 	err = newRetrier(cfg.Retry).do(ctx, func() error {
 		var cerr error
-		conn, cerr = pgx.ConnectConfig(ctx, cc)
+		if conn, cerr = pgx.ConnectConfig(ctx, cc); cerr != nil {
+			return cerr
+		}
+		gctx, cancel := context.WithTimeout(ctx, cfg.ConnectTimeout)
+		defer cancel()
+		if cerr = sessionGuard(gctx, conn); cerr != nil {
+			_ = conn.Close(gctx)
+		}
 		return cerr
 	})
+	if errors.Is(err, ErrSessionState) {
+		return nil, err
+	}
 	if err != nil {
 		if mapped := refusedStartupParameter(err); mapped != err { //nolint:errorlint // identity: the mapping returns its input unchanged
 			return nil, mapped
 		}
 		return nil, fmt.Errorf("cannot connect to %s: %w", sessionEndpoint(cfg), err)
-	}
-	if err := sessionGuard(ctx, conn); err != nil {
-		_ = conn.Close(context.WithoutCancel(ctx))
-		return nil, err
 	}
 	return conn, nil
 }

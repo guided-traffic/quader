@@ -30,7 +30,8 @@ parameters, and wrap pgx's dial with client keepalive and `TCP_USER_TIMEOUT` (Li
 `LC_CTYPE` `C` or `POSIX`, the provider `libc` or `builtin` with `C`; `localeFits`, Q-HA-510), runtime role not superuser unless
 `database.preflight.allow_superuser`, and on `worker`/`all` that the session endpoint keeps session state
 (five `pg_backend_pid()` calls; a pooler that refuses the startup parameters gives the same
-`ErrSessionState` message). It warns when the runtime role owns the schema (single-role mode).
+`ErrSessionState` message). `sessionConn`, the connection of `migrate` and `restore`, runs the same five calls within
+`database.connect_timeout` per attempt. `Open` warns when the runtime role owns the schema (single-role mode).
 
 Credentials: `username_file` and `password_file` are read again by `BeforeConnect` for every new connection.
 The connection string carries neither.

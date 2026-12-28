@@ -171,3 +171,30 @@ func TestReadPastTheBoundWithoutADatabase(t *testing.T) {
 		}
 	})
 }
+
+// R-BAK-013: a restore opens its session within the budget of database.retry against a server that completes the login and then
+// answers nothing: the guard's statements run before the restore's stall watchdog and have the connect timeout as their bound.
+func TestR_BAK_013_TheRestoresSessionOpensOrFailsWithinItsBudget(t *testing.T) {
+	port, _ := queueBackend(t, func(string) time.Duration { return 0 }, "never") // it does not answer the extended protocol
+	c := testConfig()
+	c.Host, c.Port, c.SSLMode, c.ConnectTimeout, c.TargetSessionAttrs = "127.0.0.1", port, "disable", 50*time.Millisecond, "any"
+	c.UsernameFile = filepath.Join(t.TempDir(), "user")
+	tlstest.WriteFile(t, c.UsernameFile, []byte("quader\n"))
+	c.Retry.InitialBackoff, c.Retry.MaxElapsed = 10*time.Millisecond, 200*time.Millisecond
+	ended := make(chan error, 1)
+	go func() {
+		s, err := OpenRestoreSession(context.Background(), c, MigrateOptions{Instance: "u"})
+		if err == nil {
+			s.Close(context.Background())
+		}
+		ended <- err
+	}()
+	select {
+	case err := <-ended:
+		if !IsUnavailable(err) {
+			t.Fatalf("err = %v, want the database being unavailable", err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("the session still waited for the silent server after 20 s")
+	}
+}
