@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/flushslot"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -30,7 +31,7 @@ type Activity struct {
 	mu      sync.Mutex
 	pending map[string]time.Time // repository id -> latest instant
 	// writing is held by the flush that writes, until its batch is committed or back in pending.
-	writing chan struct{}
+	writing flushslot.Slot
 
 	stop chan struct{}
 	done chan struct{}
@@ -47,7 +48,7 @@ func NewActivity(run meta.Runner, interval time.Duration, log *slog.Logger) *Act
 	}
 	return &Activity{
 		run: run, interval: interval, log: log, now: time.Now,
-		pending: map[string]time.Time{}, writing: make(chan struct{}, 1), stop: make(chan struct{}), done: make(chan struct{}),
+		pending: map[string]time.Time{}, stop: make(chan struct{}), done: make(chan struct{}),
 	}
 }
 
@@ -109,12 +110,10 @@ func (a *Activity) Pending() int {
 // stays in the buffer (merged with what arrived meanwhile) and is retried at the
 // next call.
 func (a *Activity) Flush(ctx context.Context) error {
-	select {
-	case a.writing <- struct{}{}:
-		defer func() { <-a.writing }()
-	case <-ctx.Done():
-		return ctx.Err()
+	if err := a.writing.Take(ctx); err != nil {
+		return err
 	}
+	defer a.writing.Free()
 	a.mu.Lock()
 	batch := a.pending
 	a.pending = map[string]time.Time{}

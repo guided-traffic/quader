@@ -4,6 +4,8 @@ import (
 	"context"
 	"sync"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/flushslot"
 )
 
 // UsesFlushInterval is how often a replica adds the downloads it counted to their links (R-STOR-113).
@@ -17,6 +19,8 @@ const usesFlushTimeout = 10 * time.Second
 type uses struct {
 	mu      sync.Mutex
 	pending map[string]*Use
+	// writing is held by the flush that writes, until its batch is written or lost.
+	writing flushslot.Slot
 }
 
 // NoteUse counts one download through the link now: the answer carried the file's content.
@@ -52,8 +56,13 @@ func (b *uses) take() []Use {
 }
 
 // FlushUses writes the counted downloads. A batch that fails is lost: the count is a figure for the publisher, not a record; the
-// request log and the audit's downloads keep every download (R-OPS-054).
+// request log and the audit's downloads keep every download (R-OPS-054). A flush waits for the one that is writing, until ctx ends; it
+// then returns the context's error and has taken nothing.
 func (s *Service) FlushUses(ctx context.Context) error {
+	if err := s.uses.writing.Take(ctx); err != nil {
+		return err
+	}
+	defer s.uses.writing.Free()
 	batch := s.uses.take()
 	if len(batch) == 0 || s.o.Store == nil {
 		return nil

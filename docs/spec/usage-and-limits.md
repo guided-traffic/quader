@@ -962,7 +962,8 @@ so the family's longest time to live is 48 hours.
 
 Per replica, independent of the request rate: one round trip per `limits.flush_interval` (1 s) that carries every byte and refused
 charge of the interval as `INCRBY`, the `ZREM` of the downloads that ended, the lease renewals of downloads older than 20 s, the
-`ZCARD` of the keys being paced, and the block markers that a flush found due. PostgreSQL: no statement per request; one batch per
+`ZCARD` of the keys being paced, and the block markers that a flush found due. A replica that drains goes on with it until it stops
+([Q-LIM-24840](#q-lim-24840--the-loops-of-the-download-limits-run-until-they-are-stopped)). PostgreSQL: no statement per request; one batch per
 replica every `limits.usage.flush_interval` (10 s, R-LIM-028).
 
 **The changes to the cluster package** (`internal/cluster`):
@@ -1617,7 +1618,10 @@ Priority: **MVP** · Covers: BEYOND-030
   writes them every `limits.usage.flush_interval` (10 s) in one transaction: one upsert statement for the five-minute rows and one
   for the hourly rows of the batch, in key order, `count = count + n`, and the limit events likewise. It is a write-only buffer
   (R-ARCH-032), as `internal/items/stats.go` is: no request reads it.
-- **Loss bound.** The buffer is flushed at shutdown (R-ARCH-024), so a drain loses nothing; a crash loses at most one flush
+- **Loss bound.** The loop runs through a drain ([Q-LIM-24840](#q-lim-24840--the-loops-of-the-download-limits-run-until-they-are-stopped)),
+  and the stop flushes what is left, after a batch the loop is still writing
+  ([Q-ARCH-48830](architecture.md#q-arch-48830--a-flush-of-any-write-only-buffer-waits-for-the-one-that-is-writing)): a drain loses
+  nothing while the database answers within the close deadline (R-ARCH-024). A crash loses at most one flush
   interval of usage records. The enforcing counters in Valkey are not affected by either.
 - **A failed flush** keeps its batch merged with what arrived meanwhile and retries at the next interval; the buffer holds at most
   `limits.usage.max_buffered_keys` (100,000) keys. Beyond that, a new key's counts are merged into an overflow row per repository and
@@ -4559,6 +4563,26 @@ a person's. A remote that existed before gets no ceiling until such a write (pre
 [ADR-934](../decisions.md#adr-934--a-formats-preset-may-carry-the-ceiling-a-remote-without-an-account-starts-with). Code:
 `Service.startCeiling` in [start_ceiling.go](../../internal/repository/start_ceiling.go), `Facts.PresetAnonymousCeiling` in
 [catalog.go](../../internal/formats/catalog/catalog.go).
+
+### Q-LIM-24840 · The loops of the download limits run until they are stopped
+
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until
+the owner objects. **Built:** `engineComponent` and `usageComponent` of [app/wire_limits.go](../../internal/app/wire_limits.go). Test (unit):
+`TestR_LIM_017_R_LIM_028_ADrainingReplicaKeepsFlushingItsLimits`.
+
+Context: the first act of a shutdown ends the context of the start-up, and the replica then serves on until its drain is over
+([architecture.md](architecture.md) R-ARCH-024). The loops that send the charges and write the usage ended with that context, while the
+replica still had requests to count.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The component hands its loop a context without the cancellation; the loop ends at the component's stop (chosen) | Two lines; the loops keep their stop channel | None found |
+| (b) The component builds a context of its own and cancels it at the stop | The form of the other buffers' components | A second way to end a loop that has one |
+| (c) The shutdown ends the context of the start-up later | Would cover every component | That context ends first so that no wiring step starts anything during the drain |
+
+**Choice:** (a). While it drains, a replica sends its charges, ends and renews its leases and sets the due blocks every
+`limits.flush_interval`, and writes the usage every `limits.usage.flush_interval`. **Applied in the spec:** R-LIM-017, R-LIM-028;
+[architecture.md](architecture.md) R-ARCH-024.
 
 ## What this does not cover
 

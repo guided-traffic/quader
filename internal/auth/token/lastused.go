@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/flushslot"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -33,6 +34,9 @@ type use struct {
 type lastUsed struct {
 	mu      sync.Mutex
 	pending map[string]use
+	// writing is held by the flush that writes, until its batch is committed or
+	// dropped.
+	writing flushslot.Slot
 }
 
 func (b *lastUsed) note(id string, u use) {
@@ -84,8 +88,14 @@ func (s *Service) granularity() time.Duration {
 // FlushLastUsed writes the buffered last-used times in one statement. It is
 // best effort (R-AUTH-031): a failed flush drops its batch, counts
 // quader_auth_lastused_flush_failures_total and returns the error to the caller,
-// which logs it; a token used again is recorded again.
+// which logs it; a token used again is recorded again. A flush waits for the one
+// that is writing, until ctx ends; it then returns the context's error and has
+// taken nothing.
 func (s *Service) FlushLastUsed(ctx context.Context) error {
+	if err := s.used.writing.Take(ctx); err != nil {
+		return err
+	}
+	defer s.used.writing.Free()
 	batch := s.used.take()
 	if len(batch) == 0 {
 		return nil

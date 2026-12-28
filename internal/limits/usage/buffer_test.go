@@ -1,11 +1,16 @@
 package usage
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"math"
 	"strconv"
+	"strings"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/limits"
@@ -154,4 +159,87 @@ func TestR_LIM_028_TheBoundHoldsAcrossFailedFlushes(t *testing.T) {
 	if requests != int64(added) || events != int64(added) {
 		t.Errorf("%d requests and %d events of %d are left", requests, events, added)
 	}
+}
+
+// slowRunner is a database whose first transaction takes the time first and then fails; the later ones commit at once. A transaction
+// whose context ends meanwhile fails with the context's error.
+type slowRunner struct {
+	first            time.Duration
+	entered          chan struct{}
+	begun, committed atomic.Int64
+}
+
+func (r *slowRunner) InTx(ctx context.Context, _ func(meta.Tx) error) error {
+	begun := r.begun.Add(1)
+	r.entered <- struct{}{}
+	if begun > 1 {
+		r.committed.Add(1)
+		return nil
+	}
+	select {
+	case <-time.After(r.first):
+		return errors.New("no connection")
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// R-LIM-028, R-ARCH-024: a flush and a stop of the usage buffer wait for the batch the loop is writing, however long it takes within
+// their context, so a batch that comes back from a failed write is written by the stop and not lost. Unit, on the test's own clock, one
+// row in memory.
+func TestR_LIM_028_AStopWaitsForTheBatchTheLoopWrites(t *testing.T) {
+	// start runs the loop with one row counted and returns while the loop's transaction, which takes first, is open.
+	start := func(t *testing.T, first time.Duration) (*Buffer, *slowRunner, *bytes.Buffer) {
+		run, out := &slowRunner{first: first, entered: make(chan struct{}, 4)}, &bytes.Buffer{}
+		b := NewBuffer(Options{Runner: run, Log: slog.New(slog.NewTextHandler(out, nil))})
+		b.Add(limits.UsageDelta{At: time.Now(), Subject: limits.Subject{Kind: limits.KindAnonymous, Ref: "203.0.113.7"}, Place: limits.InstancePlace(), Requests: 1})
+		b.Start(t.Context())
+		<-run.entered
+		t.Cleanup(func() { time.Sleep(first) }) // the test's clock runs on until the loop's transaction has ended
+		return b, run, out
+	}
+	t.Run("a flush that cannot wait takes nothing", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			b, run, _ := start(t, 3*time.Second)
+			ended, cancel := context.WithCancel(t.Context())
+			cancel()
+			if err := b.Flush(ended); !errors.Is(err, context.Canceled) {
+				t.Errorf("a flush beside the loop's transaction answered %v, want its context's error", err)
+			}
+			if err := b.Flush(t.Context()); err != nil || run.committed.Load() != 1 {
+				t.Errorf("a flush beside the loop's transaction answered %v with %d batches committed, want the one that came back", err, run.committed.Load())
+			}
+			b.Stop(t.Context())
+		})
+	})
+	t.Run("the write fails after three seconds", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			b, run, out := start(t, 3*time.Second)
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			b.Stop(ctx)
+			if run.committed.Load() != 1 || out.Len() != 0 {
+				t.Errorf("%d batches committed when the stop returned, want 1 and nothing logged: %s", run.committed.Load(), out)
+			}
+			synctest.Wait()
+			if len(b.rows) != 0 {
+				t.Errorf("%d rows came back after the stop", len(b.rows))
+			}
+		})
+	})
+	t.Run("the write does not end before the deadline", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			b, run, out := start(t, time.Minute)
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			begin := time.Now()
+			b.Stop(ctx)
+			if took := time.Since(begin); took != 5*time.Second {
+				t.Errorf("the stop took %s, want its deadline", took)
+			}
+			if s := out.String(); run.committed.Load() != 0 || strings.Count(s, "\n") != 1 || !strings.Contains(s, "was not written at shutdown") {
+				t.Errorf("%d batches committed, and the stop logged %q, want one line that says so", run.committed.Load(), s)
+			}
+		})
+	})
 }

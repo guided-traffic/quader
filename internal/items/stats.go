@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/flushslot"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -31,7 +32,7 @@ type Stats struct {
 	mu      sync.Mutex
 	pending map[int64]*statEntry
 	// writing is held by the flush that writes, until its batch is committed or back in pending.
-	writing chan struct{}
+	writing flushslot.Slot
 	// after is the hook of AfterFlush, nil for none.
 	after func(ctx context.Context, tx meta.Tx, flushed []Flushed) error
 
@@ -56,7 +57,7 @@ func NewStats(run meta.Runner, interval time.Duration, log *slog.Logger) *Stats 
 	}
 	return &Stats{
 		run: run, interval: interval, log: log, now: time.Now,
-		pending: map[int64]*statEntry{}, writing: make(chan struct{}, 1), stop: make(chan struct{}), done: make(chan struct{}),
+		pending: map[int64]*statEntry{}, stop: make(chan struct{}), done: make(chan struct{}),
 	}
 }
 
@@ -145,12 +146,10 @@ func (s *Stats) Pending() (items int, downloads int64) {
 // the context's error and has taken nothing. A batch that fails stays in the
 // buffer, merged with what arrived meanwhile, and is retried at the next call.
 func (s *Stats) Flush(ctx context.Context) error {
-	select {
-	case s.writing <- struct{}{}:
-		defer func() { <-s.writing }()
-	case <-ctx.Done():
-		return ctx.Err()
+	if err := s.writing.Take(ctx); err != nil {
+		return err
 	}
+	defer s.writing.Free()
 	s.mu.Lock()
 	batch := s.pending
 	s.pending = map[int64]*statEntry{}

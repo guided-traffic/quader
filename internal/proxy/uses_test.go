@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -171,4 +172,39 @@ func TestR_REPO_046_AUseIsAClientsDocumentOlderThanTheGranularity(t *testing.T) 
 			t.Errorf("%s: %v, want %v", name, got, tc.want)
 		}
 	}
+}
+
+// A flush of the metadata uses waits for the batch the loop is writing (R-REPO-046, R-ARCH-032), as long as its caller's context lives;
+// one that cannot wait says so and takes nothing. Unit, on the test's own clock, one use in memory.
+func TestR_REPO_046_AFlushWaitsForTheBatchTheLoopWrites(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rec, entered, release := &recordedUses{}, make(chan struct{}, 4), make(chan struct{})
+		u := testUses(rec)
+		u.write = func(ctx context.Context, repoID int64, keys []useKey) error {
+			entered <- struct{}{}
+			<-release
+			return rec.write(ctx, repoID, keys)
+		}
+		u.note(7, "pkg/a", "")
+		go u.loop(t.Context(), time.Second, slog.New(slog.DiscardHandler))
+		<-entered // the loop has taken the batch, and nothing is written
+		ended, cancel := context.WithCancel(t.Context())
+		cancel()
+		if err := u.flush(ended); !errors.Is(err, context.Canceled) {
+			t.Errorf("a flush beside the loop's write answered %v, want its context's error", err)
+		}
+		flushed := make(chan error, 1)
+		go func() { flushed <- u.flush(t.Context()) }()
+		synctest.Wait()
+		if len(flushed) != 0 {
+			t.Error("a flush returned while the loop's batch was not written")
+		}
+		close(release)
+		if err := <-flushed; err != nil {
+			t.Errorf("the flush after the write: %v", err)
+		}
+		if calls, _ := rec.snapshot(); !slices.Equal(calls, []int64{7}) {
+			t.Errorf("writes for the repositories %v, want the loop's one", calls)
+		}
+	})
 }

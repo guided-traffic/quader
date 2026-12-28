@@ -18162,10 +18162,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-513 questions on [spec/architecture.md](spec/architecture.md).
+514 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 513 questions</summary>
+<summary>Q-ARCH: 514 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18682,6 +18682,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-40700](spec/architecture.md#q-arch-40700--a-replica-whose-heap-gate-stays-closed-on-retained-memory-reports-itself-not-live) | A replica whose heap gate stays closed on retained memory reports itself not live | Decided by the development agent on 2026-12-27 | (b), with a bound of 5 minutes, no setting. | — |
 | [Q-ARCH-41240](spec/architecture.md#q-arch-41240--the-shared-tar-reader-asks-its-context-before-every-read-of-decompressed-bytes) | The shared tar reader asks its context before every read of decompressed bytes | Decided by the development agent on 2026-12-27 | (a), for every compression in one place. | — |
 | [Q-ARCH-41250](spec/architecture.md#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out) | A save or a delete keeps waiting for the writes open in its repository, and says so when the wait runs out | Decided by the development agent on 2026-12-27 | (a) Keep `FOR UPDATE`; a wait that runs out answers a code of its own | — |
+| [Q-ARCH-48830](spec/architecture.md#q-arch-48830--a-flush-of-any-write-only-buffer-waits-for-the-one-that-is-writing) | A flush of any write-only buffer waits for the one that is writing | Decided by the development agent on 2026-12-28 | (a) One type, a slot a flush holds from before it takes its batch until the batch is written, dropped or back; all six use it | — |
 
 </details>
 
@@ -21731,10 +21732,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-LIM
 
-99 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
+100 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
 
 <details>
-<summary>Q-LIM: 99 questions</summary>
+<summary>Q-LIM: 100 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21837,6 +21838,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-LIM-10040](spec/usage-and-limits.md#q-lim-10040--a-block-valkey-did-not-take-stays-due-and-is-recorded-once-valkey-holds-it) | A block Valkey did not take stays due, and is recorded once Valkey holds it | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-LIM-17250](spec/usage-and-limits.md#q-lim-17250--one-subjects-transfers-hold-at-most-half-of-an-endpoints-request-slots-on-a-replica) | One subject's transfers hold at most half of an endpoint's request slots on a replica | Decided by the development agent on 2026-12-27 | (a), the constant `limits.SubjectShare` (2). | — |
 | [Q-LIM-17251](spec/usage-and-limits.md#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling) | A Docker Hub remote without an account starts with an anonymous ceiling | Decided by the owner (2026-12-27): (a) | (a), `dockerHubAnonymousPerHour` of [format.go](../internal/formats/oci/format.go). | [ADR-934](#adr-934--a-formats-preset-may-carry-the-ceiling-a-remote-without-an-account-starts-with) |
+| [Q-LIM-24840](spec/usage-and-limits.md#q-lim-24840--the-loops-of-the-download-limits-run-until-they-are-stopped) | The loops of the download limits run until they are stopped | Decided by the development agent on 2026-12-28 | (a) The component hands its loop a context without the cancellation; the loop ends at the component's stop | — |
 
 </details>
 
@@ -24415,7 +24417,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-28760](spec/storage.md#q-stor-28760--the-refusal-for-a-callers-share-of-the-staged-fills-answers-no-other-caller) | The refusal for a caller's share of the staged fills answers no other caller | Decided by the development agent on 2026-12-27 | (a), for an announced length too. | — |
 | [Q-STOR-36060](spec/storage.md#q-stor-36060--a-deploy-by-checksum-is-a-download-of-its-source) | A deploy by checksum is a download of its source | Decided by the development agent on 2026-12-27 | (a) Recorded as every download is, once the deploy stored a file: the count always, `artifact.downloaded` with `audit.record_downloads` | — |
 | [Q-STOR-36070](spec/storage.md#q-stor-36070--a-copy-out-of-a-remote-reads-the-upstreams-list-first-and-takes-the-documents-its-format-names) | A copy out of a remote reads the upstream's list first, and takes the documents its format names | Decided by the development agent on 2026-12-27 (package GAP-58) | (a) The format names an upstream's list, which the copy reads through the format's route before it asks the format again; a closure names a stored document, which becomes an item of the target | [ADR-933](#adr-933--a-copier-may-ask-the-upstream-which-files-a-version-has-and-the-format-contract-rises-to-39) |
-| [Q-STOR-43600](spec/storage.md#q-stor-43600--a-flush-of-a-buffer-waits-for-the-batch-its-loop-is-writing) | A flush of a buffer waits for the batch its loop is writing | Decided by the development agent on 2026-12-28 | (a), the same in both buffers. | — |
+| [Q-STOR-43600](spec/storage.md#q-stor-43600--a-flush-of-a-buffer-waits-for-the-batch-its-loop-is-writing) | A flush of a buffer waits for the batch its loop is writing | Decided by the development agent on 2026-12-28 | (a), the same in both buffers; since [Q-ARCH-48830](spec/architecture.md#q-arch-48830--a-flush-of-any-write-only-buffer-waits-for-the-one-that-is-writing) in every write-only buffer, by one type. | — |
 
 </details>
 

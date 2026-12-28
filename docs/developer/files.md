@@ -408,7 +408,7 @@ back into a path with `ItemPathByID`, refusing a forged or foreign seal, an id o
 list's (Q-API-2110). `items.Stats` counts a download after its body was copied (200, or 206 from byte 0; not HEAD, 304 or
 `?stats=false`) and flushes with one upsert in item id order every `storage.stats.flush_interval`; `repository.Activity` writes
 `last_activity_at` once a minute and at shutdown (R-REPO-012). Both are flushed by `filesComponent.Flush` (R-ARCH-024 step 6). One flush
-of a buffer writes at a time (`writing`): the shutdown's waits for the batch the loop is writing, until its context ends
+of a buffer writes at a time (`writing`, a `flushslot.Slot`): the shutdown's waits for the batch the loop is writing, until its context ends
 ([Q-STOR-43600](../spec/storage.md#q-stor-43600--a-flush-of-a-buffer-waits-for-the-batch-its-loop-is-writing)).
 
 **The merged folder.** A virtual repository holds no items. When its format's protocol is `/files/` (`repository.AnyFormatMembers`),

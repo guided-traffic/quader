@@ -56,6 +56,7 @@ flowchart LR
 | [internal/httpserver/caller](../../internal/httpserver/caller) | The caller of a request: `Principal`, its context (`PrincipalFrom`, `WithPrincipal`, `WithPrincipalNote`, `WithBastion`), `Stage` (stage 6, the chain's `Authenticate`), `SourceFrom` (the source of an audit event) and `ContentWriterFor`. The core chain does not import it, so a chain without authentication (the Bastion's) carries no identity model |
 | [internal/tlsfiles](../../internal/tlsfiles) | Reloadable TLS material of every listener and client (leaf package), see [tls.md](tls.md) |
 | [internal/syncwrite](../../internal/syncwrite) | `Copy` and `Writer`, the write of a large local file flushed every 32 MiB (leaf package): the scanner units (Q-VULN-225), the upload spool, the Bastion's fills, the offline tool and the importer (Q-STOR-486) write through it |
+| [internal/flushslot](../../internal/flushslot) | `Slot`: the turn of a write-only buffer's flushes, held from before a flush takes its batch until the batch is written, dropped or back; every buffer of [R-ARCH-032](../spec/architecture.md#r-arch-032--no-state-between-requests-on-one-replica-inv-18) has one ([Q-ARCH-48830](../spec/architecture.md#q-arch-48830--a-flush-of-any-write-only-buffer-waits-for-the-one-that-is-writing)) (leaf package, standard library only) |
 | [internal/bidi](../../internal/bidi) | `IsControl`, `Contains` and `Strip`: the bidirectional controls (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) that display a name in another order than its characters have; `CleanPath`, the item paths of the API, the mirror's paths, the npm name rules, the Debian `Filename` of an upstream and the display names refuse them, an identity provider's display name loses them ([architecture.md](../spec/architecture.md) R-ARCH-005) (leaf package) |
 | [internal/termtext](../../internal/termtext) | `Quote`: a text Quader did not write, as a command's plain output shows it: unchanged when printable, quoted otherwise (Q-BAK-900) (leaf package) |
 | [internal/hopmark](../../internal/hopmark) | The loop mark of a remote's upstream requests: `Of` (the pseudonym of the incarnation), `Parse` and `TooMany` (what the chain's `RefuseLoops` reads and refuses), `Value` (the `Via` the outbound factory's remote clients send), `Join` (the `Via` a Bastion passes on), `Self` (the mark once system_state is read) and `Self.Refuse` (the own mark, refused by the remote engine before a flight and by the remote clients before a send) ([repositories-and-proxy.md](../spec/repositories-and-proxy.md) R-REPO-025) (leaf package, `errs` and the standard library) |
@@ -597,6 +598,10 @@ One new file and one line in the list.
 - A background loop: `health.Loop`, `Beat` per iteration, a deadline on every call shorter than
   `health.watchdog_timeout`.
 - Work that must finish or be released at shutdown: implement `Drainer`/`Settler`/`Quiescer`/`Flusher`.
+- The context `Component.Start` gets ends with the first act of a shutdown, before the drain. A loop the replica needs while it still
+  serves runs without that cancellation (`context.WithoutCancel`) and ends in `Stop`
+  ([Q-LIM-24840](../spec/usage-and-limits.md#q-lim-24840--the-loops-of-the-download-limits-run-until-they-are-stopped)).
+- A buffer requests write and a loop flushes: a `flushslot.Slot`, taken before the batch.
 
 ## Integration test
 

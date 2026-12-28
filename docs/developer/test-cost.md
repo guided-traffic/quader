@@ -8326,3 +8326,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `virtual` | one case more in `TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent`, on its replica: two waits of 2.5 s | 5 to 6 s | two npm packages of about 200 bytes | the same in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: the confirmation knows names, no format.
+
+## 426. What one flush at a time in every buffer and the limits' loops through a drain add (2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/flushslot` | `TestR_ARCH_032_TheSlotIsHeldByOneFlushAtATime` | under 0.01 s | none | none measurable |
+| Unit, `internal/proxy`, `internal/auth/token`, `internal/filelinks` | `TestR_REPO_046_…`, `TestR_AUTH_031_…`, `TestR_STOR_113_AFlushWaitsForTheBatchTheLoopWrites`: each buffer over a write the test holds | under 0.01 s each | one or two entries in memory | none measurable |
+| Unit, `internal/limits/usage` | `TestR_LIM_028_AStopWaitsForTheBatchTheLoopWrites`, three cases on the test's own clock | under 0.01 s | one row in memory | none measurable |
+| Unit, `internal/app` | `TestR_LIM_017_R_LIM_028_ADrainingReplicaKeepsFlushingItsLimits`, two cases on the test's own clock | under 0.01 s | one charge in memory | none measurable |
+
+No integration and no end-to-end case. With 25 formats nothing grows: no buffer knows a format.

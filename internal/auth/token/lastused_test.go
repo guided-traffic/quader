@@ -2,7 +2,9 @@ package token
 
 import (
 	"context"
+	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -63,8 +65,8 @@ func TestR_AUTH_031_FailedFlushDropsTheBatch(t *testing.T) {
 	}
 }
 
-// blockingDB holds a transaction open until released and records whether the
-// context it ran under had been cancelled by then.
+// blockingDB holds a transaction open until released or its context ends, and
+// records whether the context had been cancelled by then.
 type blockingDB struct {
 	started, release chan struct{}
 	ctxErr           chan error
@@ -72,9 +74,12 @@ type blockingDB struct {
 
 func (b *blockingDB) InTx(ctx context.Context, _ func(meta.Tx) error) error {
 	b.started <- struct{}{}
-	<-b.release
+	select {
+	case <-b.release:
+	case <-ctx.Done():
+	}
 	b.ctxErr <- ctx.Err()
-	return nil
+	return ctx.Err()
 }
 
 func (b *blockingDB) Read(context.Context, func(q.DBTX) error) error { return nil }
@@ -102,4 +107,35 @@ func TestR_AUTH_031_ABatchInFlightSurvivesTheEndOfTheLoop(t *testing.T) {
 		t.Fatalf("the write in flight was cancelled with the loop: %v", err)
 	}
 	<-done
+}
+
+// TestR_AUTH_031_AFlushWaitsForTheBatchTheLoopWrites: a flush beside the loop's open transaction waits for its commit, as long as its
+// caller's context lives; one that cannot wait says so and drops nothing. On the test's own clock, two uses in memory.
+func TestR_AUTH_031_AFlushWaitsForTheBatchTheLoopWrites(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		db := &blockingDB{started: make(chan struct{}, 4), release: make(chan struct{}), ctxErr: make(chan error, 4)}
+		s := newTestService(t, db, &freshness{fresh: true}, nil)
+		s.NoteUse("t1", "")
+		go s.RunLastUsed(t.Context())
+		<-db.started // the loop has taken the batch, and nothing is committed
+		s.NoteUse("t2", "")
+		ended, cancel := context.WithCancel(t.Context())
+		cancel()
+		if err := s.FlushLastUsed(ended); !errors.Is(err, context.Canceled) || len(db.started) != 0 {
+			t.Errorf("a flush that could not wait answered %v after %d transactions of its own, want its context's error and none", err, len(db.started))
+		}
+		flushed := make(chan error, 1)
+		go func() { flushed <- s.FlushLastUsed(t.Context()) }()
+		synctest.Wait()
+		if len(flushed) != 0 || len(db.started) != 0 {
+			t.Error("a flush went on while the loop's batch was not committed")
+		}
+		close(db.release)
+		if err := <-flushed; err != nil {
+			t.Errorf("the flush after the commit: %v", err)
+		}
+		if n := len(db.ctxErr); n != 2 {
+			t.Errorf("%d batches committed, want the loop's and the one of the use noted meanwhile", n)
+		}
+	})
 }

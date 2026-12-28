@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -343,4 +344,51 @@ func TestR_HA_054_TheReplayOfARevokedLinkReadsOnlyAListOfIDs(t *testing.T) {
 	if len(ids) != 1 || reason != ReasonRevoked {
 		t.Fatalf("an unknown reason: %v %q", ids, reason)
 	}
+}
+
+// heldUses is a store whose writes of counted downloads wait for release, or for the end of their context.
+type heldUses struct {
+	*fakeStore
+	entered, release chan struct{}
+}
+
+func (h *heldUses) NoteUses(ctx context.Context, uses []Use) error {
+	h.entered <- struct{}{}
+	select {
+	case <-h.release:
+		return h.fakeStore.NoteUses(ctx, uses)
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// R-STOR-113, R-ARCH-032: a flush of the links' downloads waits for the batch the loop is writing, as long as its caller's context
+// lives; one that cannot wait says so and drops nothing. On the test's own clock, two downloads in memory.
+func TestR_STOR_113_AFlushWaitsForTheBatchTheLoopWrites(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		store := &heldUses{fakeStore: newFake(), entered: make(chan struct{}, 4), release: make(chan struct{})}
+		s := New(Options{Store: store})
+		s.NoteUse("l1")
+		go s.RunUses(t.Context())
+		<-store.entered // the loop has taken the batch, and nothing is written
+		s.NoteUse("l1")
+		ended, cancel := context.WithCancel(t.Context())
+		cancel()
+		if err := s.FlushUses(ended); !errors.Is(err, context.Canceled) || len(store.entered) != 0 {
+			t.Errorf("a flush that could not wait answered %v after %d writes of its own, want its context's error and none", err, len(store.entered))
+		}
+		flushed := make(chan error, 1)
+		go func() { flushed <- s.FlushUses(t.Context()) }()
+		synctest.Wait()
+		if len(flushed) != 0 || len(store.entered) != 0 {
+			t.Error("a flush went on while the loop's batch was not written")
+		}
+		close(store.release)
+		if err := <-flushed; err != nil {
+			t.Errorf("the flush after the write: %v", err)
+		}
+		if n := store.uses["l1"]; n != 2 {
+			t.Errorf("%d downloads written, want the loop's one and the one counted meanwhile", n)
+		}
+	})
 }

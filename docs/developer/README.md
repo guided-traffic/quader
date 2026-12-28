@@ -249,6 +249,7 @@ quader/
 │   ├── errs/                 # error kinds, the code registry (codes.go), problem rendering
 │   ├── httpserver/           # listeners, routes, middleware chain, client address, ops endpoints; content/ the content-header wrapper;
 │   │                         # caller/ the request's principal, its context and the authentication stage (stage 6)
+│   ├── flushslot/            # the turn of a write-only buffer's flushes: one writes at a time, another waits (a leaf, R-ARCH-032)
 │   ├── formathost/           # the Host of the format contract, the hook and seam adapters, the data-port bindings
 │   ├── packages/             # the generic package rows: store and writer (rev_seq raised once per package per transaction); view/ the read model
 │   ├── jobs/                 # job kinds, tasks, the queue, workers, scheduler, reaper

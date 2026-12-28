@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/flushslot"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -43,6 +44,8 @@ type uses struct {
 
 	mu      sync.Mutex
 	pending map[int64]map[useKey]struct{}
+	// writing is held by the flush that writes, until its batches are written or back in pending.
+	writing flushslot.Slot
 }
 
 func newUses(run meta.Runner) *uses {
@@ -68,11 +71,17 @@ func (u *uses) note(repoID int64, path, variant string) {
 }
 
 // flush writes the noted uses, repository by repository in the order of their IDs, each in a transaction of its own. The batch of a
-// repository that fails stays in the buffer, merged with what arrived meanwhile, for the next flush; the others are written.
+// repository that fails stays in the buffer, merged with what arrived meanwhile, for the next flush; the others are written. A flush
+// waits for the one that is writing, until ctx ends, so nil says that every use noted before the call is written; when ctx ends first it
+// returns the context's error and has taken nothing.
 func (u *uses) flush(ctx context.Context) error {
 	if u == nil {
 		return nil
 	}
+	if err := u.writing.Take(ctx); err != nil {
+		return err
+	}
+	defer u.writing.Free()
 	u.mu.Lock()
 	batch := u.pending
 	u.pending = map[int64]map[useKey]struct{}{}

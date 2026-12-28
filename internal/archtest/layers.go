@@ -69,6 +69,9 @@ func layerTable() []layerRule {
 		// The one write of a large local file, flushed every 32 MiB (vulnerability-scanning.md Q-VULN-225, storage.md Q-STOR-486):
 		// standard library only, so the scanner units, the upload spool and the Bastion write their files the same way.
 		{"internal/syncwrite", layerLeaf},
+		// The turn of a write-only buffer's flushes (architecture.md R-ARCH-032, Q-ARCH-48830): standard library only, so that every
+		// buffer, of a domain package or of the tokens, waits the same way.
+		{"internal/flushslot", layerLeaf},
 		// The one case fold of text (ha-and-helm.md R-HA-013, Q-HA-511): standard library and golang.org/x/text only, so that the
 		// writers that store a folded column, the searches that fold a question and the migration Job's fill fold alike.
 		{"internal/textfold", layerLeaf},

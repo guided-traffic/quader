@@ -17,6 +17,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/flushslot"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -99,13 +100,14 @@ type Buffer struct {
 	mu     sync.Mutex
 	rows   map[key]*counts
 	events map[eventKey]int64
+	// writing is held by the flush that writes, until its batch is committed or back in rows and events.
+	writing flushslot.Slot
 
 	keys     prometheus.Gauge
 	failures prometheus.Counter
 	overflow prometheus.Counter
 
 	stop chan struct{}
-	done chan struct{}
 	once sync.Once
 }
 
@@ -125,7 +127,7 @@ func NewBuffer(o Options) *Buffer {
 		o.Audit = audit.Nop{}
 	}
 	b := &Buffer{
-		o: o, rows: map[key]*counts{}, events: map[eventKey]int64{}, stop: make(chan struct{}), done: make(chan struct{}),
+		o: o, rows: map[key]*counts{}, events: map[eventKey]int64{}, stop: make(chan struct{}),
 		keys: prometheus.NewGauge(prometheus.GaugeOpts{
 			Name: "quader_limits_usage_buffer_keys",
 			Help: "Rows the replica's usage buffer holds for its next flush.",
@@ -202,7 +204,6 @@ func (b *Buffer) putEvent(k eventKey, n int64) {
 // Start runs the flush loop until Stop or ctx ends.
 func (b *Buffer) Start(ctx context.Context) {
 	go func() {
-		defer close(b.done)
 		t := time.NewTicker(b.o.Interval)
 		defer t.Stop()
 		for {
@@ -212,7 +213,8 @@ func (b *Buffer) Start(ctx context.Context) {
 			case <-b.stop:
 				return
 			case <-t.C:
-				if err := b.Flush(context.WithoutCancel(ctx)); err != nil {
+				// A batch that comes back after the stop has no next interval: the flush of Stop, which waits for this one, takes it.
+				if err := b.Flush(context.WithoutCancel(ctx)); err != nil && !b.stopped() {
 					b.o.Log.Warn("the usage of the download limits was not written; it is kept for the next interval", "error", err)
 				}
 			}
@@ -220,13 +222,20 @@ func (b *Buffer) Start(ctx context.Context) {
 	}()
 }
 
-// Stop ends the loop and flushes what is left (R-ARCH-024: a drain loses nothing).
+// stopped reports whether Stop was called.
+func (b *Buffer) stopped() bool {
+	select {
+	case <-b.stop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Stop ends the loop and flushes what is left (R-ARCH-024: a drain loses nothing). The flush waits for a batch the loop is writing, until
+// ctx ends, and writes it again when it came back.
 func (b *Buffer) Stop(ctx context.Context) {
 	b.once.Do(func() { close(b.stop) })
-	select {
-	case <-b.done:
-	case <-time.After(time.Second):
-	}
 	if err := b.Flush(ctx); err != nil {
 		b.o.Log.Warn("the usage of the download limits was not written at shutdown", "error", err)
 	}
@@ -278,8 +287,13 @@ func stamp(unix int64) string { return time.Unix(unix, 0).UTC().Format(time.RFC3
 
 // Flush writes the buffer: the five-minute rows, the hourly rows they fold into, and the limit events of both, in one
 // transaction. A batch that fails stays in the buffer, except a row the store refuses for its data, which is set aside
-// ([Buffer.writePart]).
+// ([Buffer.writePart]). A flush waits for the one that is writing, until ctx ends, so nil says that everything added before the call is
+// written; when ctx ends first it returns the context's error and has taken nothing.
 func (b *Buffer) Flush(ctx context.Context) error {
+	if err := b.writing.Take(ctx); err != nil {
+		return err
+	}
+	defer b.writing.Free()
 	b.mu.Lock()
 	p := part{rows: b.rows, events: b.events}
 	b.rows, b.events = map[key]*counts{}, map[eventKey]int64{}

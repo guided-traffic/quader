@@ -172,7 +172,7 @@ request ─► chain stage 6 ─► app.authenticate ─► auth.Stage.Authentic
 - Last use (R-AUTH-031, Q-AUTH-178): the stage calls `Service.NoteUse` through its explicit `auth.Options.Uses` (Q-AUTH-183) once the whole
   authentication succeeded, after the endpoint binding and the owner's groups, cache hit or not; `Check` notes nothing
   ([lastused.go](../../internal/auth/token/lastused.go)). The buffer is a map from token ID to the latest time and address, under
-  a mutex; `FlushLastUsed` takes it and writes one statement (`IdentityTouchTokensLastUsed`, a row another transaction holds is skipped,
+  a mutex; `FlushLastUsed` waits for a flush that is writing (`flushslot.Slot`), takes the map and writes one statement (`IdentityTouchTokensLastUsed`, a row another transaction holds is skipped,
   Q-ARCH-1329; a row changes only when it is `auth.tokens.last_used_granularity` behind). A failed batch is dropped and counted
   (`quader_auth_lastused_flush_failures_total`). `lastUsedComponent` in [wire_identity.go](../../internal/app/wire_identity.go) runs
   the 60 s loop (`RunLastUsed`, whose flush runs under `context.WithoutCancel`) and is a `Flusher`: its `Flush` ends the loop, waits for the batch in

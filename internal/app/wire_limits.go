@@ -340,19 +340,27 @@ func (x *limitsIndex) Stop(context.Context) error {
 	return nil
 }
 
-// engineComponent runs the flush of the charge buffer (R-LIM-017) and flushes it at shutdown.
+// engineComponent runs the flush of the charge buffer (R-LIM-017) and flushes it at shutdown. The loop lives until Stop, not until the
+// context of the start-up ends, because the first act of a shutdown ends that context while requests are still being served (Q-LIM-24840).
 type engineComponent struct{ e *limits.Engine }
 
-func (c engineComponent) Name() string                    { return "limits" }
-func (c engineComponent) Start(ctx context.Context) error { c.e.Start(ctx); return nil }
-func (c engineComponent) Stop(ctx context.Context) error  { c.e.Stop(ctx); return nil }
+func (c engineComponent) Name() string { return "limits" }
+func (c engineComponent) Start(ctx context.Context) error {
+	c.e.Start(context.WithoutCancel(ctx))
+	return nil
+}
+func (c engineComponent) Stop(ctx context.Context) error { c.e.Stop(ctx); return nil }
 
 // usageComponent runs the flush of the usage buffer (R-LIM-028); it stops after the engine, whose last flush feeds it.
+// Its loop lives until Stop, as the engine's.
 type usageComponent struct{ b *usage.Buffer }
 
-func (c usageComponent) Name() string                    { return "limits-usage" }
-func (c usageComponent) Start(ctx context.Context) error { c.b.Start(ctx); return nil }
-func (c usageComponent) Stop(ctx context.Context) error  { c.b.Stop(ctx); return nil }
+func (c usageComponent) Name() string { return "limits-usage" }
+func (c usageComponent) Start(ctx context.Context) error {
+	c.b.Start(context.WithoutCancel(ctx))
+	return nil
+}
+func (c usageComponent) Stop(ctx context.Context) error { c.b.Stop(ctx); return nil }
 
 // registerLimitsJobs registers the daily task limits-cleanup (R-LIM-028, R-OPS-019): it folds, deletes and erases on a worker.
 func (a *App) registerLimitsJobs(r *jobs.Registry) {

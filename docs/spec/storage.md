@@ -16958,7 +16958,8 @@ and the batch was lost.
 | (c) The component's flush ends the loop first | Mends the stop | No flush for a running replica; the batch being written is cancelled and written again |
 | (d) (a) and (c) | Nothing ticks between the flush and the stop | After the last request nothing is counted: a second mechanism for no case |
 
-**Choice:** (a), the same in both buffers. A flush whose wait ends returns the context's error and has taken nothing. A stop that finds
+**Choice:** (a), the same in both buffers; since [Q-ARCH-48830](architecture.md#q-arch-48830--a-flush-of-any-write-only-buffer-waits-for-the-one-that-is-writing)
+in every write-only buffer, by one type. A flush whose wait ends returns the context's error and has taken nothing. A stop that finds
 counts unwritten logs one warning per buffer with their number; there is no metric, since a counter raised at the exit is not scraped.
 **Applied in the spec:** R-STOR-015, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-012 and R-REPO-049,
 [architecture.md](architecture.md) R-ARCH-024.
