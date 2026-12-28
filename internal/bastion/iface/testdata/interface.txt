@@ -1,4 +1,4 @@
-interface version 36
+interface version 37
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -63,6 +63,7 @@ const DeploymentWindow = 3 * time.Minute
 const DisableHard DisableMode = "hard"
 const DisableSoft DisableMode = "soft"
 const ErrorShapeDistribution ErrorShape = "distribution"
+const ErrorShapeErlangTerm ErrorShape = "erlang-term"
 const ErrorShapeGalaxy ErrorShape = "galaxy"
 const ErrorShapeNPM ErrorShape = "npm"
 const ErrorShapeProblem ErrorShape = "problem"
@@ -205,6 +206,7 @@ func (HandoverOffer) Set(h http.Header)
 func (HandoverOffer) String() string
 func (Handshake) ValidateBinding() error
 func (HandshakeFormat) CapRetryAfter(d time.Duration) time.Duration
+func (HandshakeFormat) Pair(rest string) (other string, signature, ok bool)
 func (HandshakeFormat) ReadsWithBody(method, escapedPath string) bool
 func (HandshakeFormats) Lookup(id string) HandshakeFormat
 func (HandshakeFormats) RegistryRoot() (HandshakeFormat, bool)
@@ -397,6 +399,9 @@ type Display struct
 type Display: field DefaultLocale string `json:"defaultLocale"`
 type Display: field Theme string `json:"theme"`
 type Display: field TimeFormat string `json:"timeFormat"`
+type DocumentPair struct
+type DocumentPair: field Document string `json:"document"`
+type DocumentPair: field Signature string `json:"signature"`
 type DownloadEvent struct
 type DownloadEvent: field At time.Time `json:"at"`
 type DownloadEvent: field ClientAddress string `json:"clientAddress"`
@@ -515,6 +520,7 @@ type HandshakeFormat: field BoundPrefixes []string `json:"boundPrefixes"`
 type HandshakeFormat: field ErrorShape ErrorShape `json:"errorShape"`
 type HandshakeFormat: field ID string `json:"id"`
 type HandshakeFormat: field MatrixParameters bool `json:"matrixParameters"`
+type HandshakeFormat: field PairedDocuments []DocumentPair `json:"pairedDocuments"`
 type HandshakeFormat: field RateLimitedStatus int `json:"rateLimitedStatus"`
 type HandshakeFormat: field ReadWithBody []BodyRoute `json:"readWithBody"`
 type HandshakeFormat: field RegistryRoot bool `json:"registryRoot"`

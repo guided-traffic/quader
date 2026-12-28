@@ -135,7 +135,7 @@ func TestR_BAS_057_TheHandshakeCarriesTheFormatTable(t *testing.T) {
 	table := iface.HandshakeFormats{
 		{
 			ID: "npm", ReplayHeaders: []string{}, RateLimitedStatus: http.StatusTooManyRequests, BoundPrefixes: []string{},
-			ErrorShape: iface.ErrorShapeNPM, ReadWithBody: []iface.BodyRoute{{Method: http.MethodPost, Path: "/api/npm/{project}/{repo}/-/npm/v1/security/advisories/bulk"}},
+			ErrorShape: iface.ErrorShapeNPM, ReadWithBody: []iface.BodyRoute{{Method: http.MethodPost, Path: "/api/npm/{project}/{repo}/-/npm/v1/security/advisories/bulk"}}, PairedDocuments: []iface.DocumentPair{},
 		},
 		{
 			ID: "oci", RegistryRoot: true, ReplayHeaders: []string{"Docker-Content-Digest", "Link"}, RateLimitedStatus: http.StatusTooManyRequests, BoundPrefixes: []string{"/v2/"},
@@ -147,7 +147,7 @@ func TestR_BAS_057_TheHandshakeCarriesTheFormatTable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"formats":[{"id":"npm","registryRoot":false,"replayHeaders":[],"rateLimitedStatus":429,"retryAfterMaxSeconds":0,"boundPrefixes":[],"errorShape":"npm","readWithBody":[{"method":"POST","path":"/api/npm/{project}/{repo}/-/npm/v1/security/advisories/bulk"}],"matrixParameters":false}`, `"boundRepository":"web/docker-hub"`} {
+	for _, want := range []string{`"formats":[{"id":"npm","registryRoot":false,"replayHeaders":[],"rateLimitedStatus":429,"retryAfterMaxSeconds":0,"boundPrefixes":[],"errorShape":"npm","readWithBody":[{"method":"POST","path":"/api/npm/{project}/{repo}/-/npm/v1/security/advisories/bulk"}],"matrixParameters":false,"pairedDocuments":[]}`, `"boundRepository":"web/docker-hub"`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("the handshake %s lacks %s", b, want)
 		}
@@ -193,7 +193,7 @@ func TestR_BAS_057_TheHandshakeCarriesTheFormatTable(t *testing.T) {
 		"a header of Quader's":             {{ID: "x", RateLimitedStatus: 429, ReplayHeaders: []string{"Quader-Bastion-Class"}, ErrorShape: "problem"}},
 		"a bound prefix without the slash": {{ID: "x", RateLimitedStatus: 429, BoundPrefixes: []string{"v2/"}, ErrorShape: "problem"}},
 		"no error shape":                   {{ID: "x", RateLimitedStatus: 429}},
-		"a sixth error shape":              {{ID: "x", RateLimitedStatus: 429, ErrorShape: "html"}},
+		"an unknown error shape":           {{ID: "x", RateLimitedStatus: 429, ErrorShape: "html"}},
 		"a read route with a body by GET":  {{ID: "x", RateLimitedStatus: 429, ErrorShape: "problem", ReadWithBody: []iface.BodyRoute{{Method: "GET", Path: "/a"}}}},
 		"a body route with a dot segment":  {{ID: "x", RateLimitedStatus: 429, ErrorShape: "problem", ReadWithBody: []iface.BodyRoute{{Method: "POST", Path: "/a/../b"}}}},
 		"a body route with a tail":         {{ID: "x", RateLimitedStatus: 429, ErrorShape: "problem", ReadWithBody: []iface.BodyRoute{{Method: "POST", Path: "/a/{rest...}"}}}},

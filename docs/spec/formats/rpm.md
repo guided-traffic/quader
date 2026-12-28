@@ -1561,8 +1561,9 @@ passes are RPM-5's (2026-12-17), stated in [bastion.md](../bastion.md) R-BAS-141
   `signing-key.asc` and `repomd.xml.key` `Computed`, packages and content-addressed metadata files `Download`. An index path names no
   package, so only a reader without package patterns is served the metadata
   ([authorization.md](../authorization.md#q-authz-457--a-signed-index-of-a-whole-repository-stays-refused-to-a-caller-whose-read-depends-on-the-package)
-  Q-AUTHZ-457). A Bastion can pair a `repomd.xml` with the signature of
-  the next generation for a short time (H-4016).
+  Q-AUTHZ-457). The format declares `repomd.xml` and its
+  `.asc` as one pair, so a Bastion serves an index with the signature of its own generation ([bastion.md](../bastion.md) R-BAS-023,
+  Q-BAS-45060).
 
 ## Tests
 
@@ -4639,15 +4640,6 @@ installation, a virtual repository over the remote ends it: Quader writes its ro
 Component: the merge of groups (R-RPM-020, Q-RPM-40). Subject: a virtual over a local member that defines a group a remote member also
 defines (`core`, `standard`): the first member's group is served whole, so `dnf group install` installs the packages of one member's
 list. Live once RPM-8 lands. What makes it real: a team that adds its packages to a distribution's group instead of a group of its own.
-
-### H-4016 · Through a Bastion a `repomd.xml` can meet the signature of another generation
-
-Component: the Bastion's documents ([bastion.md](../bastion.md) R-BAS-141, R-BAS-023). Subject: a client of a root that a build publishes
-while the client reads it through a Bastion. `repomd.xml` and `repomd.xml.asc` are two documents, each kept for
-`bastion.cache.metadata_revalidate_after` (1 minute by default) from the time it was filled; a Bastion that filled one before a build's
-commit and the other after it serves a pair whose signature does not verify, and dnf refuses the root until both are revalidated. H-4005
-is the same pairing at the main installation, there between two requests; at a Bastion it lasts up to the revalidation period. Live since
-RPM-5. What makes it real: a root that changes every few minutes, read through a Bastion by many clients.
 
 ### H-4017 · A build holds one root's metadata in memory
 

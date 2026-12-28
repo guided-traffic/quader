@@ -24955,6 +24955,13 @@ export interface components {
             }[];
             /** @description The format reads matrix parameters after the repository key of its address (storage.md R-STOR-009, formats/maven.md Q-MVN-51): a Bastion reads such a path as the address without them (R-BAS-018). */
             matrixParameters: boolean;
+            /** @description The documents of the format that are published together with a detached signature of their bytes (R-BAS-023, Q-BAS-45060), each named by the end of its path below the repository. A Bastion fills and revalidates the two together. */
+            pairedDocuments: {
+                /** @example repodata/repomd.xml */
+                document: string;
+                /** @example repodata/repomd.xml.asc */
+                signature: string;
+            }[];
         };
         BastionCheckRequest: {
             /** @description The token string the caller presented, or `null` for an anonymous caller. */

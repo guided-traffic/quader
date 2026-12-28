@@ -111,6 +111,13 @@ type rq struct {
 	// xorb is set for a GET of a Xet xorb's link with its grant (Q-BAS-570): the request is kept and answered as the file it is
 	// synthesized from (xet.go).
 	xorb *xorbView
+
+	// pair is set for a request of a document its format pairs with a signature, or of that signature (pair.go), and pairedUp once
+	// the request has completed the pair. forPair marks a request of the Bastion's own for one half, which half then holds.
+	pair     *pairing
+	pairedUp bool
+	forPair  bool
+	half     *half
 }
 
 // countingWriter counts the body bytes served by their source (quader_bastion_bytes_served_total) and charges them to the
@@ -470,6 +477,7 @@ func (e *engine) classifyRq(q *rq) (pathClass, bool) {
 	if ok {
 		q.classified = true
 		q.fam, q.core, q.format, q.repo, q.facts = c.fam, c.core, c.format, c.repo, c.facts
+		e.findPair(q)
 	}
 	return c, ok
 }

@@ -88,7 +88,14 @@ type Entry struct {
 	// filled the entry, replaced by every later 200 or 304 for the key and cleared by a marking without one. A caller whose
 	// package answer on it is full is served the entry like a full reader of the repository (R-BAS-085).
 	Package string `json:"package,omitempty"`
+	// Signature is kept with a document a format pairs with a detached signature (R-BAS-023, Q-BAS-45060): the SHA-256 of the
+	// signature the main installation served for these bytes, or [NoSignature] when it serves none. An entry without it has not
+	// been paired yet and is not served without a request. A 304 keeps it, new bytes come without it.
+	Signature string `json:"signature,omitempty"`
 }
+
+// NoSignature is [Entry.Signature] of a document whose signature the main installation does not serve.
+const NoSignature = "none"
 
 // ObjectInfo describes stored bytes.
 type ObjectInfo struct {

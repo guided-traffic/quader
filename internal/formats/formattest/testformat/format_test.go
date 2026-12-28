@@ -241,6 +241,7 @@ func TestR_BAS_058_KitCheck19(t *testing.T) {
 		{"a format that declares another error shape than WriteError renders (R-BAS-095), which check 7 reads a placeholder's 404 in, check 17 a gate's refusal of a download and check 27 a refused write", testformat.DeclaresAnotherErrorShape, "which is not the declared error shape npm", []formattest.Check{formattest.CheckHeaders, formattest.CheckMalware, formattest.CheckWriteRefusals}},
 		{"a refusal of a download's checks with a header the format does not declare", testformat.UndeclaredRefusalHeader, "with the header " + testformat.UndeclaredHeader + ", which a Bastion does not pass on", nil},
 		{"a declared read route with a body no route serves (R-BAS-095)", testformat.StaleReadWithBody, `lists POST "/-/search", which matches the example of no route`, nil},
+		{"a paired document no route serves (R-BAS-023)", testformat.StalePairedDocuments, `PairedDocuments names "index.json.asc", which ends the example of no GET route`, nil},
 	} {
 		name := "R-BAS-058 " + c.name + " fails check 19 and no other check"
 		if c.also != nil {

@@ -136,4 +136,8 @@ package iface
 //
 // Version 36 (R-LIM-045, Q-BAS-30161): a usage report with rows or an overflow carries [UsageReport.Stream] and [UsageReport.Sequence],
 // which the main installation takes once, so a report whose answer was lost is counted once.
-const InterfaceVersion = 36
+//
+// Version 37 (R-BAS-023, R-BAS-095, Q-BAS-45060, formats/hex.md Q-HEX-8120): the format table's pairedDocuments, the documents a
+// Bastion fills and revalidates together with their detached signature ([DocumentPair]), and the error shape erlang-term
+// ([ErrorShapeErlangTerm]).
+const InterfaceVersion = 37

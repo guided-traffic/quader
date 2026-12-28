@@ -465,6 +465,8 @@ type privDoc struct {
 	Header http.Header
 	Body   []byte
 	ETag   string
+	// Signature is what [cache.Entry.Signature] is of a shared document; kept for the anonymous caller's copies only.
+	Signature string
 }
 
 func privKey(credKey, cacheKey string) string { return credKey + "|" + cacheKey }

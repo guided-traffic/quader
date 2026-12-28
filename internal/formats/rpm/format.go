@@ -102,7 +102,10 @@ func (f *Format) Descriptor() formats.Descriptor {
 		Facts: catalog.Facts{
 			// dnf and zypper print the status and the URL of a failed request and read no body; zypper sends its credentials only after a
 			// Basic challenge (R-RPM-014, Q-RPM-31). No route reads with a body: the upload is a write a Bastion refuses (R-RPM-031).
-			Bastion:          catalog.BastionFacts{ErrorShape: catalog.ShapeText},
+			// A build, or a remote repository's take of its upstream, replaces repomd.xml and its signature in one step (Q-BAS-45060).
+			Bastion: catalog.BastionFacts{ErrorShape: catalog.ShapeText, PairedDocuments: []catalog.DocumentPair{
+				{Document: "repodata/repomd.xml", Signature: "repodata/repomd.xml.asc"},
+			}},
 			ID:               ID,
 			DisplayName:      "RPM (YUM/DNF)",
 			Classes:          slices.Clone(f.classes),

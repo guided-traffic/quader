@@ -17464,6 +17464,39 @@ signs nothing.
 **Spec:** [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-018, R-RPM-025; [spec/architecture.md](spec/architecture.md) R-ARCH-008;
 [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-024.
 
+### ADR-936 · A format names its paired documents, and the Bastion gains a seventh error shape, erlang-term
+
+**Status:** Decided by the development agent on 2026-12-28, building package GAP-57
+([Q-BAS-45060](spec/bastion.md#q-bas-45060--a-bastion-keeps-a-document-and-its-signature-as-one-pair),
+[Q-HEX-8120](spec/formats/hex.md#q-hex-8120--a-bastion-answers-below-api-in-erlang-terms)); it stands until the owner objects. It raises the
+Bastion's interface version to 37; an addition to the format contract: `ContractVersion` stays 39.
+
+**Context.** A Bastion knows of a format what the handshake's format table says. Two things were missing in it: that `repomd.xml` and its
+`.asc` belong together, so a Bastion could serve an index with another one's signature for a minute; and a body Mix reads, so a refused
+publish showed the status alone.
+
+**Decision.**
+
+- `iface.HandshakeFormat.PairedDocuments` and `catalog.BastionFacts.PairedDocuments`: a document and its signature by the ends of their
+  paths. RPM declares `repodata/repomd.xml`, Debian `Release`. The table is refused when a name is no path of literal segments or stands
+  twice; kit check 19 holds the names to the format's `Metadata` routes.
+- The engine keeps with the document the SHA-256 of its signature (`cache.Entry.Signature`), proven by asking for one half before and after
+  the other. A half without its counterpart is not served without a request.
+- `ErrorShapeErlangTerm` and `catalog.ShapeErlangTerm` (`"erlang-term"`): `errs.ErlangTerm` below `<repository>/api/`, the text line
+  elsewhere. Hex declares it, and its `WriteError` renders `read_only` below `api/` as a term too.
+
+**Consequences.** Main installation and Bastion upgrade together, as for every raise. A pair costs the main installation a
+conditional request for each half and period, whether the clients read the signature or not, and one request more when it has changed; they
+are the caller's upstream requests (R-BAS-096). A format whose document and signature are not replaced in one step must not declare
+them: the proof relies on it.
+
+**Alternatives considered.** A feed entry per build, or a generation in a header of both documents (Q-BAS-45060). The term encoder of the
+format hex in the Bastion: it imports no format (R-BAS-001), and an error is one flat map.
+
+**Spec:** [spec/bastion.md](spec/bastion.md) R-BAS-009, R-BAS-023, R-BAS-058, R-BAS-095, R-BAS-141, H-5176;
+[spec/formats/hex.md](spec/formats/hex.md) R-HEX-008, R-HEX-026; [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-031;
+[spec/architecture.md](spec/architecture.md) R-ARCH-009.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -19174,10 +19207,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-527 questions on [spec/bastion.md](spec/bastion.md).
+528 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 527 questions</summary>
+<summary>Q-BAS: 528 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19708,6 +19741,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-37540](spec/bastion.md#q-bas-37540--what-the-catalogue-reads-of-one-registration-hold-is-a-share-of-the-replicas-work-memory) | What the catalogue reads of one registration hold is a share of the replica's work memory | Decided by the development agent on 2026-12-27 | (a), without (d): what a slow reader holds is bounded however long it reads. | — |
 | [Q-BAS-44950](spec/bastion.md#q-bas-44950--a-newer-check-for-vulnerabilities-writes-the-versions-states-once-an-hour-after-everything-else) | A newer check for vulnerabilities writes the versions' states, once an hour, after everything else | Decided by the development agent on 2026-12-27 | (a) The time of the check is a part of the fingerprint of its own; a change of it alone writes the versions' states; a sync counts by the hour | — |
 | [Q-BAS-44960](spec/bastion.md#q-bas-44960--the-documentation-index-is-bounded-by-its-memory-and-leaves-out-the-packages-with-the-largest-documentation) | The documentation index is bounded by its memory and leaves out the packages with the largest documentation | Decided by the development agent on 2026-12-27 | (a), `bastion.gui.docs_index_max_bytes`, default 128 MiB, at least 1 MiB. | — |
+| [Q-BAS-45060](spec/bastion.md#q-bas-45060--a-bastion-keeps-a-document-and-its-signature-as-one-pair) | A Bastion keeps a document and its signature as one pair | Decided by the development agent on 2026-12-28 | (a) The format declares the pair; the Bastion fetches the two together and keeps with the document the hash of its signature | [ADR-936](#adr-936--a-format-names-its-paired-documents-and-the-bastion-gains-a-seventh-error-shape-erlang-term) |
 
 </details>
 
@@ -21425,10 +21459,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HEX
 
-104 questions on [spec/formats/hex.md](spec/formats/hex.md).
+105 questions on [spec/formats/hex.md](spec/formats/hex.md).
 
 <details>
-<summary>Q-HEX: 104 questions</summary>
+<summary>Q-HEX: 105 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21467,7 +21501,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-33](spec/formats/hex.md#q-hex-33--no-hex_mirror-in-any-setup) | No `HEX_MIRROR` in any setup | Decided by the development agent on 2026-12-20 | (a) Never offered | — |
 | [Q-HEX-34](spec/formats/hex.md#q-hex-34--advisories-in-packages-from-quaders-osv-hex-data) | Advisories in `packages/<name>` from Quader's OSV `Hex` data | Decided by the development agent on 2026-12-20 | (a) Quader's data for every class | — |
 | [Q-HEX-35](spec/formats/hex.md#q-hex-35--the-format-declares-no-runtime) | The format declares no runtime | Decided by the development agent on 2026-12-20 | (a) None | — |
-| [Q-HEX-36](spec/formats/hex.md#q-hex-36--no-bastion-error-shape-of-its-own) | No Bastion error shape of its own | Decided by the development agent on 2026-12-20 | (a) The shape `text` | — |
+| [Q-HEX-36](spec/formats/hex.md#q-hex-36--no-bastion-error-shape-of-its-own) | No Bastion error shape of its own | Superseded on 2026-12-28 by [Q-HEX-8120](spec/formats/hex.md#q-hex-8120--a-bastion-answers-below-api-in-erlang-terms) | (a) The shape `text` | — |
 | [Q-HEX-37](spec/formats/hex.md#q-hex-37--exposure-by-name-version-and-requirement) | Exposure by name, version and requirement | Decided by the development agent on 2026-12-20 | (a) `packages`, `versions` with `range` as an Elixir requirement, `prereleases` | — |
 | [Q-HEX-38](spec/formats/hex.md#q-hex-38--the-e2e-set-one-image-with-mix-and-rebar3-two-cases) | The e2e set: one image with Mix and rebar3, two cases | Decided by the development agent on 2026-12-20 | (a) The Elixir image with the Hex archive and the rebar3 escript, one case per client | — |
 | [Q-HEX-39](spec/formats/hex.md#q-hex-39--the-integration-tiers-use-a-stub-of-a-hex-repository-with-test-root-keys) | The integration tiers use a stub of a Hex repository with test root keys | Decided by the development agent on 2026-12-20 | (a) `test/hexstub`: three packages, test root keys, key lists, freshness header, an RSA key, a switch that drops a release and one that changes a tarball | — |
@@ -21536,6 +21570,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-132](spec/formats/hex.md#q-hex-132--the-set-writes-the-setups-lines-itself-until-the-snippets-exist) | The set writes the setup's lines itself until the snippets exist | Decided by the development agent on 2026-12-22 in building package HEX-13 | (a) The test writes R-HEX-022's lines: the key file, `mix hex.repo set hexpm --url … --public-key … --no-oauth-exchange`, `HEX_API_URL`, rebar3's global configuration | — |
 | [Q-HEX-170](spec/formats/hex.md#q-hex-170--a-read-of-a-registry-file-charges-what-it-unpacks-to-and-what-is-decoded-of-it) | A read of a registry file charges what it unpacks to and what is decoded of it | Decided by the development agent on 2026-12-24 | (a) The reader charges what it holds: the file, the room its unpacked bytes grow into before it grows, and 96 bytes and the copied texts per field of a message that is decoded whole; an entry handed on one by one charges nothing | — |
 | [Q-HEX-600](spec/formats/hex.md#q-hex-600--metadataconfig-may-take-1-mib-its-list-of-files-most-of-it) | `metadata.config` may take 1 MiB, its list of files most of it | Decided by the development agent on 2026-12-25 | (a) 1 MiB for the file, 128 KiB for what is not its list of files | — |
+| [Q-HEX-8120](spec/formats/hex.md#q-hex-8120--a-bastion-answers-below-api-in-erlang-terms) | A Bastion answers below `api/` in Erlang terms | Decided by the development agent on 2026-12-28 | (b) A shape `erlang-term`: the term below `<repository>/api/`, the text line elsewhere | [ADR-936](#adr-936--a-format-names-its-paired-documents-and-the-bastion-gains-a-seventh-error-shape-erlang-term) |
 
 </details>
 

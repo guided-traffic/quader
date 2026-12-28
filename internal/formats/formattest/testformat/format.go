@@ -222,6 +222,9 @@ const (
 	// StaleReadWithBody declares a read route that takes a body which no route of the format serves, so a Bastion would
 	// forward a write's body: check 19.
 	StaleReadWithBody Defect = "stale-read-with-body"
+	// StalePairedDocuments declares a document paired with a signature no route of the format serves, so a Bastion would ask for the
+	// signature with every read of the document: check 19 (bastion.md R-BAS-023).
+	StalePairedDocuments Defect = "stale-paired-documents"
 	// DeclaresRetryAfterCap declares a cap of 30 s that WriteError does not apply: check 19.
 	DeclaresRetryAfterCap Defect = "declares-retry-after-cap"
 	// DeclaresAnotherErrorShape declares npm's error shape while WriteError renders problem details, so the main installation's
@@ -731,6 +734,9 @@ func (f Format) Descriptor() formats.Descriptor {
 	bastion := catalog.BastionFacts{ErrorShape: catalog.ShapeProblem}
 	if f.has(string(StaleReadWithBody)) {
 		bastion.ReadWithBody = []catalog.BodyRoute{{Method: http.MethodPost, Template: "/-/search"}}
+	}
+	if f.has(string(StalePairedDocuments)) {
+		bastion.PairedDocuments = []catalog.DocumentPair{{Document: "index.json", Signature: "index.json.asc"}}
 	}
 	if f.has(string(RateLimitedStatusDiffers)) {
 		bastion.RateLimitedStatus = http.StatusServiceUnavailable

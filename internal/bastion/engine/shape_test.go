@@ -1,9 +1,11 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/formats/hex/etf"
 )
 
 // TestR_PUB_023_TheBastionAnswersInThePubShape: the shape pub carries the code and the detail in {"error": {"code", "message"}}
@@ -70,7 +73,7 @@ func TestR_PUB_023_TheBastionAnswersInThePubShape(t *testing.T) {
 			}
 		}
 	}
-	// The five other shapes read as none of pub, and carry no challenge on a 403.
+	// The five shapes before it read as none of pub, and carry no challenge on a 403.
 	for _, other := range others {
 		w := httptest.NewRecorder()
 		writeShaped(w, httptest.NewRequestWithContext(errs.WithBastionAnswer(context.Background()), http.MethodGet, "https://packages.example.com/api/x/web/r/p", nil), other, errReadOnly())
@@ -114,15 +117,62 @@ func TestR_PUB_023_ThePubChallengeKeepsADetailToOneQuotedString(t *testing.T) {
 }
 
 // TestR_PUB_023_EveryShapeOfTheCatalogIsOneOfTheInterface: a format may declare only a shape a Bastion knows; the catalog's
-// list and the interface's agree, pub included. Microseconds.
+// list and the interface's agree, pub and erlang-term included. Microseconds.
 func TestR_PUB_023_EveryShapeOfTheCatalogIsOneOfTheInterface(t *testing.T) {
 	shapes := catalog.ErrorShapes()
-	if len(shapes) != 6 || shapes[len(shapes)-1] != catalog.ShapePub || string(catalog.ShapePub) != string(iface.ErrorShapePub) {
+	if len(shapes) != 7 || !slices.Contains(shapes, catalog.ShapePub) || !slices.Contains(shapes, catalog.ShapeErlangTerm) {
 		t.Fatalf("the catalog's shapes %q", shapes)
 	}
 	for _, s := range shapes {
 		if !iface.ErrorShape(s).Valid() {
 			t.Errorf("the catalog's shape %q is none of the interface's", s)
+		}
+	}
+}
+
+// TestR_HEX_026_TheBastionAnswersBelowAPIInErlangTerms: the shape erlang-term is, below <repository>/api/, the term with "message" and
+// "status" that the format hex writes, byte for byte, and the line of the shape text on every other path, with the answer's status, its
+// Retry-After and its challenge, and no body on a HEAD (formats/hex.md Q-HEX-8120). Microseconds, no request.
+func TestR_HEX_026_TheBastionAnswersBelowAPIInErlangTerms(t *testing.T) {
+	answers := []*errs.Error{
+		errReadOnly(),
+		errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "The token is not valid.", errs.WithChallenge(`Basic realm="quader"`)),
+		errs.E(errs.RateLimited, iface.CodeRateLimited, "Too many requests from this address. Try again in 14 minutes.", errs.WithRetryAfter(14*time.Minute)),
+		errBusy(),
+		errs.E(errs.NotFound, errs.CodeNotFound, "Größe ✓ \"x\"\n"),
+	}
+	for path, term := range map[string]bool{
+		"api/packages/acme_core/releases": true, "api/": true,
+		"packages/acme_core": false, "tarballs/acme_core-1.0.0.tar": false, "api": false, "apix/y": false, "x/api/y": false,
+	} {
+		for _, e := range answers {
+			for _, method := range []string{http.MethodPost, http.MethodHead} {
+				r := httptest.NewRequestWithContext(errs.WithBastionAnswer(context.Background()), method, "https://packages.example.com/api/hex/web/hex-local/"+path, nil)
+				w := httptest.NewRecorder()
+				writeShaped(w, r, iface.ErrorShapeErlangTerm, e)
+				what := method + " " + path + " " + e.Code
+				if w.Code != e.Status() || w.Header().Get("WWW-Authenticate") != e.Challenge ||
+					(e.RetryAfter > 0 && w.Header().Get("Retry-After") != retrySeconds(e.RetryAfter)) {
+					t.Errorf("%s: %d %v", what, w.Code, w.Header())
+				}
+				want, media := []byte(oneLine(e.Code+": "+e.Detail)), "text/plain; charset=utf-8"
+				if term {
+					var err error
+					if want, err = etf.Encode(etf.Map{{Key: "status", Value: int64(e.Status())}, {Key: "message", Value: e.Detail}}); err != nil {
+						t.Fatal(err)
+					}
+					media = etf.ContentType
+				}
+				if got := w.Header().Get("Content-Type"); got != media {
+					t.Errorf("%s: Content-Type %q, want %q", what, got, media)
+				}
+				if method == http.MethodHead {
+					want = nil
+				}
+				if !bytes.Equal(w.Body.Bytes(), want) {
+					t.Errorf("%s: the body\n%q\nwant\n%q", what, w.Body, want)
+				}
+			}
 		}
 	}
 }

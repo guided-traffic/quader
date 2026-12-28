@@ -43,8 +43,8 @@ const (
 
 // WriteError renders every error of the format's routes, the chain's refusals included (Q-ARCH-214). Below <repo>/api/ the body is an
 // Erlang term of a map {"status", "message"}, a 422 of a publish with "errors" beside them (R-HEX-008, Q-HEX-13), so that Mix prints
-// Quader's sentence; everywhere else, and for a Bastion's read_only, one line "<code>: <sentence>" of text/plain (catalog.ShapeText,
-// Q-HEX-36): the clients show a registry failure by its status. The format's codes are
+// Quader's sentence; everywhere else one line "<code>: <sentence>" of text/plain: the clients show a registry failure by its status. A
+// Bastion renders its own refusals by the same rule (catalog.ShapeErlangTerm, Q-HEX-8120). The format's codes are
 //
 //	422  hex_invalid_package (R-HEX-005), hex_version_exists (Q-HEX-12), hex_wrong_path (R-HEX-010, R-HEX-011)
 //
@@ -74,7 +74,7 @@ func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		h.Set("Retry-After", strconv.FormatInt(max(1, int64((e.RetryAfter+time.Second-1)/time.Second)), 10))
 	}
 	var body []byte
-	if apiRequest(r) && e.Code != errs.CodeReadOnly {
+	if apiRequest(r) {
 		body = termBody(p.Status, text, err)
 		h.Set("Content-Type", etf.ContentType)
 	} else {

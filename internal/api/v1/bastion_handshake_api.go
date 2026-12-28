@@ -110,7 +110,7 @@ func (b BastionServices) configuration(r *http.Request, rec bastionmain.Recognit
 // BastionFormatTable is the handshake's format table of the formats fs (R-BAS-057, Q-BAS-170): one entry per format with routes, in the
 // order of fs, with the facts each declares in catalog.Facts - the registry root, the headers a cached answer replays besides the core's,
 // the status of a rate limit, the longest wait its clients are told, the bound-host prefixes, the error shape, the read routes that take a
-// body (R-BAS-095) and whether it reads matrix parameters (Q-MVN-51). The lists are empty, never nil, so the wire shows [] (the members
+// body (R-BAS-095), whether it reads matrix parameters (Q-MVN-51) and the documents paired with a signature (Q-BAS-45060). The lists are empty, never nil, so the wire shows [] (the members
 // are required). The composition root builds it once from formats.List(); a format without routes, and one whose protocol is /files/
 // (catalog.Facts.ServedAtFiles: its routes are reached through the raw handler, Q-ARCH-1172), has no family of its own at a Bastion and no
 // entry, and /files/ takes the defaults of the table's Lookup.
@@ -131,7 +131,17 @@ func BastionFormatTable(fs []formats.Format) iface.HandshakeFormats {
 			ErrorShape:           iface.ErrorShape(d.Bastion.Shape()),
 			ReadWithBody:         bodyRoutes(string(d.ID), d.RegistryRoot, d.Bastion.ReadWithBody),
 			MatrixParameters:     d.MatrixParameters,
+			PairedDocuments:      documentPairs(d.Bastion.PairedDocuments),
 		})
+	}
+	return out
+}
+
+// documentPairs are a format's paired documents as the handshake names them.
+func documentPairs(declared []catalog.DocumentPair) []iface.DocumentPair {
+	out := make([]iface.DocumentPair, 0, len(declared))
+	for _, p := range declared {
+		out = append(out, iface.DocumentPair{Document: p.Document, Signature: p.Signature})
 	}
 	return out
 }

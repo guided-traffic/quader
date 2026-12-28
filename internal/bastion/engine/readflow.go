@@ -104,7 +104,8 @@ func keptFor(q *rq, repo string) bool { return repo == q.repo }
 //   - Step 2, allowed: the entry was kept for the request's repository (keptFor), and the caller's shape on the repository is
 //     full, or the entry names a package and the caller's package answer on it is full, or the caller's URL answer allows the
 //     artifact at the key, or these bytes of a document (answerVal.allows).
-//   - Step 3: allowed, not withdrawn and fresh (or the main installation unreachable): served. Not allowed, the anonymous
+//   - Step 3: allowed, not withdrawn, fresh and with the other half of its pair, if it has one (paired), or the main installation
+//     unreachable: served. Not allowed, the anonymous
 //     caller's fresh copy of the document is served (R-BAS-094).
 //   - Steps 4 to 6: everything else is the conditional request, also for a caller without a usable shape answer: it costs one
 //     round trip as the forward of an uncached path does, so no timing tells a caller a cached path from an uncached one, and
@@ -112,12 +113,10 @@ func keptFor(q *rq, repo string) bool { return repo == q.repo }
 //     learned in the background (learnShape), as after the forward of an uncached path (Q-BAS-544).
 func (e *engine) fromEntry(q *rq, ent cache.Entry, shape, url *answerVal) (done, again bool) {
 	unreachable := !e.d.Link.Reachable()
-	pkg := e.packageAnswer(q.ctx(), q, ent.Repository, ent.Package, shape)
-	allowed := keptFor(q, ent.Repository) && (isFull(shape) || isFull(pkg) || (url.allows(ent.Kind, ent.SHA256) && keptFor(q, url.Repository)))
 	// The grace period of R-BAS-027 extends the validity of an answer, never past a withdrawal: a content entry
 	// of the feed received after validatedAt - 15 s makes the entry unservable while unreachable as well
 	// (Q-BAS-122).
-	if allowed && !e.withdrawn(ent) && (unreachable || e.fresh(ent)) {
+	if e.allowed(q, ent, shape, url) && !e.withdrawn(ent) && (unreachable || (e.freshEntry(q, ent) && e.paired(q, half{ent: &ent}))) {
 		if !e.serveEntry(q, ent, metrics.ResultHit) {
 			return false, false
 		}
@@ -140,6 +139,15 @@ func (e *engine) fromEntry(q *rq, ent cache.Entry, shape, url *answerVal) (done,
 		return e.firstRead(q, &ent)
 	}
 	return e.conditional(q, &ent, e.privGet(q.cred.key, q.cacheKey)), false
+}
+
+// allowed is step 2 of fromEntry: the caller may read the entry's bytes.
+func (e *engine) allowed(q *rq, ent cache.Entry, shape, url *answerVal) bool {
+	if !keptFor(q, ent.Repository) {
+		return false
+	}
+	return isFull(shape) || isFull(e.packageAnswer(q.ctx(), q, ent.Repository, ent.Package, shape)) ||
+		(url.allows(ent.Kind, ent.SHA256) && keptFor(q, url.Repository))
 }
 
 // firstRead sends the conditional request of a caller without a usable shape answer (R-BAS-022, Q-BAS-544), collapsed per
@@ -243,7 +251,7 @@ func (e *engine) serveEntry(q *rq, ent cache.Entry, result string) bool {
 // R-BAS-023): the main installation's decision for the anonymous subject is the same for every anonymous caller (R-BAS-019,
 // R-AUTHZ-029), so the copy it filtered for one of them is every anonymous caller's, and it is kept like a shared document: for
 // bastion.cache.metadata_revalidate_after since its last validation, and no longer once a content or grants entry of the feed
-// that names its repository was received after it (rule 3 of R-BAS-020), judged as a cache entry is (freshFor). It reports
+// that names its repository was received after it (rule 3 of R-BAS-020), judged as a cache entry is (freshCopy, paired). It reports
 // whether it answered the request. A copy of a caller with a token is still validated on every use.
 func (e *engine) fromAnonymousCopy(q *rq) bool {
 	if !q.cred.anonymous {
@@ -253,7 +261,7 @@ func (e *engine) fromAnonymousCopy(q *rq) bool {
 	if d == nil || !keptFor(q, d.Repository) {
 		return false
 	}
-	return e.freshFor(d.ObtainedAt, d.Repository, e.cfg.Cache.MetadataRevalidateAfter) && e.servePrivate(q, d, metrics.ResultHit)
+	return e.freshCopy(q, d) && e.paired(q, half{priv: d}) && e.servePrivate(q, d, metrics.ResultHit)
 }
 
 // servePrivate serves the caller's private copy of a document.

@@ -45,6 +45,37 @@ type BastionFacts struct {
 	// optional part is listed once per spelling. Kit check 19 holds the list equal to the format's routes of a writing
 	// method whose kind is a read.
 	ReadWithBody []BodyRoute
+	// PairedDocuments are the documents the format publishes together with a detached signature of their bytes (bastion.md
+	// R-BAS-023, Q-BAS-45060): a Bastion fills and revalidates the two together, so that it never serves one with the other of
+	// another generation. Each name is the end of the document's path below the repository, whole literal segments, and the two
+	// of one root have the same path before it. The main installation replaces both in one step; a pair whose halves it replaces
+	// apart is none. Kit check 19 holds each name to the example of a Metadata route.
+	PairedDocuments []DocumentPair
+}
+
+// DocumentPair is a document and its detached signature: "repodata/repomd.xml" and "repodata/repomd.xml.asc".
+type DocumentPair struct {
+	Document  string
+	Signature string
+}
+
+// validPairs reports whether every pair names two documents by literal segments and no name stands twice.
+func validPairs(pairs []DocumentPair) bool {
+	seen := map[string]bool{}
+	for _, p := range pairs {
+		for _, name := range []string{p.Document, p.Signature} {
+			if seen[name] {
+				return false
+			}
+			seen[name] = true
+			for seg := range strings.SplitSeq(name, "/") {
+				if seg == "" || seg == "." || seg == ".." || strings.ContainsAny(seg, "%?#;{}\\ \t\r\n") {
+					return false
+				}
+			}
+		}
+	}
+	return true
 }
 
 // ErrorShape is one of the shapes of a Bastion's own answers (bastion.md R-BAS-095, Q-BAS-337); the values are the
@@ -66,6 +97,9 @@ const (
 	// ShapePub is a pub repository's error, {"error": {"code", "message"}}, with the challenge Bearer realm="pub" that carries the
 	// detail on a 401 and a 403, which dart pub prints (formats/pub.md R-PUB-023).
 	ShapePub ErrorShape = "pub"
+	// ShapeErlangTerm is a Hex repository's error (formats/hex.md R-HEX-026): below <repository>/api/ the Erlang external term
+	// with "message" and "status", which Mix prints, and the line of ShapeText on every other path.
+	ShapeErlangTerm ErrorShape = "erlang-term"
 )
 
 // Shape returns the declared error shape, or problem when none is declared.
@@ -76,9 +110,9 @@ func (b BastionFacts) Shape() ErrorShape {
 	return b.ErrorShape
 }
 
-// ErrorShapes are the six shapes.
+// ErrorShapes are the seven shapes.
 func ErrorShapes() []ErrorShape {
-	return []ErrorShape{ShapeProblem, ShapeNPM, ShapeText, ShapeDistribution, ShapeGalaxy, ShapePub}
+	return []ErrorShape{ShapeProblem, ShapeNPM, ShapeText, ShapeDistribution, ShapeGalaxy, ShapePub, ShapeErlangTerm}
 }
 
 // BodyRoute is a read route that takes a body: the method and the path pattern below the repository,
@@ -196,7 +230,7 @@ const reservedHeaderPrefix = "Quader-"
 // checkBastion applies the rules of [BastionFacts] to a format's facts.
 func checkBastion(f Facts) error {
 	if f.Bastion.ErrorShape != "" && !slices.Contains(ErrorShapes(), f.Bastion.ErrorShape) {
-		return fmt.Errorf("%q declares the error shape %q; declare one of problem, npm, text, distribution, galaxy and pub, the shape its clients print a reason from (R-BAS-095)", f.ID, f.Bastion.ErrorShape)
+		return fmt.Errorf("%q declares the error shape %q; declare one of problem, npm, text, distribution, galaxy, pub and erlang-term, the shape its clients print a reason from (R-BAS-095)", f.ID, f.Bastion.ErrorShape)
 	}
 	seenRoutes := map[BodyRoute]bool{}
 	for _, b := range f.Bastion.ReadWithBody {
@@ -204,6 +238,9 @@ func checkBastion(f Facts) error {
 			return fmt.Errorf("%q declares the read route with a body %s %q; a writing method and a pattern of literal and {name} segments, once (R-BAS-095)", f.ID, b.Method, b.Template)
 		}
 		seenRoutes[b] = true
+	}
+	if !validPairs(f.Bastion.PairedDocuments) {
+		return fmt.Errorf("%q declares the paired documents %v; a pair names a document and its signature by literal segments below the repository, each once (R-BAS-023)", f.ID, f.Bastion.PairedDocuments)
 	}
 	switch f.Bastion.RateLimitedStatus {
 	case 0, http.StatusTooManyRequests, http.StatusServiceUnavailable:

@@ -859,6 +859,7 @@ func (r *Registry) Register(e Entry) {
 	e.UpstreamPresets = clonePresets(e.UpstreamPresets)
 	e.Bastion.ReplayHeaders = slices.Clone(e.Bastion.ReplayHeaders)
 	e.Bastion.ReadWithBody = slices.Clone(e.Bastion.ReadWithBody)
+	e.Bastion.PairedDocuments = slices.Clone(e.Bastion.PairedDocuments)
 	e.settings = compiled
 	r.by[e.ID] = e
 }

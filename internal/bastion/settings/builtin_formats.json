@@ -8,7 +8,8 @@
     "boundPrefixes": [],
     "errorShape": "galaxy",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "apk",
@@ -19,7 +20,8 @@
     "boundPrefixes": [],
     "errorShape": "problem",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "cargo",
@@ -30,7 +32,8 @@
     "boundPrefixes": [],
     "errorShape": "galaxy",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "clamav",
@@ -41,7 +44,8 @@
     "boundPrefixes": [],
     "errorShape": "problem",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "composer",
@@ -57,7 +61,8 @@
         "path": "/api/composer/{project}/{repo}/api/security-advisories"
       }
     ],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "conan",
@@ -70,7 +75,8 @@
     "boundPrefixes": [],
     "errorShape": "text",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "conda",
@@ -81,7 +87,8 @@
     "boundPrefixes": [],
     "errorShape": "problem",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "cran",
@@ -92,7 +99,8 @@
     "boundPrefixes": [],
     "errorShape": "text",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "deb",
@@ -103,7 +111,13 @@
     "boundPrefixes": [],
     "errorShape": "problem",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": [
+      {
+        "document": "Release",
+        "signature": "Release.gpg"
+      }
+    ]
   },
   {
     "id": "go",
@@ -114,7 +128,8 @@
     "boundPrefixes": [],
     "errorShape": "text",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "helm",
@@ -125,7 +140,8 @@
     "boundPrefixes": [],
     "errorShape": "npm",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "hex",
@@ -134,9 +150,10 @@
     "rateLimitedStatus": 429,
     "retryAfterMaxSeconds": 0,
     "boundPrefixes": [],
-    "errorShape": "text",
+    "errorShape": "erlang-term",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "huggingface",
@@ -172,7 +189,8 @@
         "path": "/api/huggingface/{project}/{repo}/api/datasets/{org}/{name}/paths-info/{rev}"
       }
     ],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "maven",
@@ -183,7 +201,8 @@
     "boundPrefixes": [],
     "errorShape": "text",
     "readWithBody": [],
-    "matrixParameters": true
+    "matrixParameters": true,
+    "pairedDocuments": []
   },
   {
     "id": "npm",
@@ -209,7 +228,8 @@
         "path": "/api/npm/{project}/{repo}/-/npm/v1/security/audits/quick"
       }
     ],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "nuget",
@@ -222,7 +242,8 @@
     "boundPrefixes": [],
     "errorShape": "text",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "oci",
@@ -245,7 +266,8 @@
         "path": "/v2/_token"
       }
     ],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "ollama",
@@ -260,7 +282,8 @@
     ],
     "errorShape": "distribution",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "pub",
@@ -271,7 +294,8 @@
     "boundPrefixes": [],
     "errorShape": "pub",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "pypi",
@@ -282,7 +306,8 @@
     "boundPrefixes": [],
     "errorShape": "text",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "rpm",
@@ -293,7 +318,13 @@
     "boundPrefixes": [],
     "errorShape": "text",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": [
+      {
+        "document": "repodata/repomd.xml",
+        "signature": "repodata/repomd.xml.asc"
+      }
+    ]
   },
   {
     "id": "rubygems",
@@ -304,7 +335,8 @@
     "boundPrefixes": [],
     "errorShape": "text",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "terraform",
@@ -317,7 +349,8 @@
     ],
     "errorShape": "problem",
     "readWithBody": [],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   },
   {
     "id": "vsx",
@@ -333,6 +366,7 @@
         "path": "/api/vsx/{project}/{repo}/vscode/gallery/extensionquery"
       }
     ],
-    "matrixParameters": false
+    "matrixParameters": false,
+    "pairedDocuments": []
   }
 ]

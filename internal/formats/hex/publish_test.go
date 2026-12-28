@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -13,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/hex/hextest"
 	"github.com/guided-traffic/quader/internal/formats/hex/registry"
 	"github.com/guided-traffic/quader/internal/formats/hex/tarball"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // newHost is a local repository of the format over the twin.
@@ -195,6 +197,25 @@ func TestR_HEX_012_TheRegistryIsSignedWithTheRepositorysKeyAndKeepsItsBytes(t *t
 		}
 		if !bytes.Contains(payload, []byte("acme_tiny")) || !bytes.Contains(payload, []byte(repoName)) {
 			t.Fatalf("%s names no acme_tiny of %s", p, repoName)
+		}
+	}
+}
+
+// TestR_HEX_008_TheRefusalOfAWriteThroughABastionIsATermBelowAPI: the main installation's own refusal of a write that reaches it through
+// a Bastion is an Erlang term below api/, as the Bastion's is (Q-HEX-8120), and a line of text elsewhere. Microseconds.
+func TestR_HEX_008_TheRefusalOfAWriteThroughABastionIsATermBelowAPI(t *testing.T) {
+	h := newHost(t)
+	for path, api := range map[string]bool{"api/packages/acme/releases": true, "tarballs/acme-1.0.0.tar": false} {
+		r := httptest.NewRequest(http.MethodPost, "https://quader.example"+qname.ProtocolBase("/api/hex/{project}/{key}/", h.Repo().Name)+path, nil)
+		asAPI(h)(r)
+		w := httptest.NewRecorder()
+		New().WriteError(w, r, errs.E(errs.Forbidden, errs.CodeReadOnly, errs.ReadOnlyDetail))
+		want, media := []byte(errs.CodeReadOnly+": "+errs.ReadOnlyDetail), mediaText
+		if api {
+			want, media = errs.ErlangTerm(http.StatusForbidden, errs.ReadOnlyDetail), errs.ErlangContentType
+		}
+		if w.Code != http.StatusForbidden || w.Header().Get("Content-Type") != media || !bytes.Equal(w.Body.Bytes(), want) {
+			t.Errorf("%s: %d %s %q", path, w.Code, w.Header().Get("Content-Type"), w.Body)
 		}
 	}
 }

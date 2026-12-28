@@ -317,14 +317,14 @@ func Configuration(handover bool) iface.Configuration {
 // notice and NuGet with its warning as a replay header (R-BAS-099 row 5); Terraform with its discovery document as a bound prefix;
 // Hugging Face with the six headers its client reads of an answer (formats/huggingface.md R-HF-010, R-HF-033); Ollama with the manifest's
 // digest as a replay header (formats/ollama.md R-OLL-003) and the bound prefix /v2/ its BoundRegistry derives (R-EP-022); Maven with
-// matrix parameters (formats/maven.md Q-MVN-51); Debian, apk and Conda with the defaults; RPM with the defaults and its text errors (formats/rpm.md R-RPM-014); Cargo with the defaults and its galaxy errors (formats/cargo.md R-CARGO-008); RubyGems with the defaults and its text errors (formats/rubygems.md R-GEMS-007); pub with the defaults and its own errors (formats/pub.md R-PUB-005); Conan with the capabilities of its ping as a replay header and its text errors (formats/conan.md R-CONAN-007, R-CONAN-010); CRAN with the defaults and its text errors (formats/cran.md R-CRAN-007); VS Code extensions with npm's errors and the gallery's query as a read with a body (formats/vsx.md R-VSX-011). The error shapes and the read routes that take a body are the formats' declarations (R-BAS-095): npm's npm
+// matrix parameters (formats/maven.md Q-MVN-51); apk and Conda with the defaults; Debian with the defaults and Release paired with its signature; RPM with its text errors (formats/rpm.md R-RPM-014) and repomd.xml paired with its signature (Q-BAS-45060); Hex with the defaults and its Erlang terms (formats/hex.md R-HEX-026); Cargo with the defaults and its galaxy errors (formats/cargo.md R-CARGO-008); RubyGems with the defaults and its text errors (formats/rubygems.md R-GEMS-007); pub with the defaults and its own errors (formats/pub.md R-PUB-005); Conan with the capabilities of its ping as a replay header and its text errors (formats/conan.md R-CONAN-007, R-CONAN-010); CRAN with the defaults and its text errors (formats/cran.md R-CRAN-007); VS Code extensions with npm's errors and the gallery's query as a read with a body (formats/vsx.md R-VSX-011). The error shapes and the read routes that take a body are the formats' declarations (R-BAS-095): npm's npm
 // with its three audit routes, Hugging Face's npm with the paths-info routes of a model and of a dataset, NuGet's text, OCI's and Ollama's distribution,
 // OCI's with the token service's POST, Ansible Galaxy's and Cargo's galaxy, problem for the rest. Generic, which /files/ serves, has no entry.
 func Formats() iface.HandshakeFormats {
 	plain := func(id string) iface.HandshakeFormat {
 		return iface.HandshakeFormat{
 			ID: id, ReplayHeaders: []string{}, RateLimitedStatus: http.StatusTooManyRequests, BoundPrefixes: []string{},
-			ErrorShape: iface.ErrorShapeProblem, ReadWithBody: []iface.BodyRoute{},
+			ErrorShape: iface.ErrorShapeProblem, ReadWithBody: []iface.BodyRoute{}, PairedDocuments: []iface.DocumentPair{},
 		}
 	}
 	oci := plain("oci")
@@ -366,6 +366,9 @@ func Formats() iface.HandshakeFormats {
 	maven.ErrorShape, maven.MatrixParameters = iface.ErrorShapeText, true
 	rpm := plain("rpm")
 	rpm.ErrorShape = iface.ErrorShapeText
+	rpm.PairedDocuments = []iface.DocumentPair{{Document: "repodata/repomd.xml", Signature: "repodata/repomd.xml.asc"}}
+	deb := plain("deb")
+	deb.PairedDocuments = []iface.DocumentPair{{Document: "Release", Signature: "Release.gpg"}}
 	cargo := plain("cargo")
 	cargo.ErrorShape = iface.ErrorShapeGalaxy
 	composer := plain("composer")
@@ -380,11 +383,11 @@ func Formats() iface.HandshakeFormats {
 	cran := plain("cran")
 	cran.ErrorShape = iface.ErrorShapeText
 	hex := plain("hex")
-	hex.ErrorShape = iface.ErrorShapeText
+	hex.ErrorShape = iface.ErrorShapeErlangTerm
 	vsx := plain("vsx")
 	vsx.ErrorShape = iface.ErrorShapeNPM
 	vsx.ReadWithBody = []iface.BodyRoute{{Method: http.MethodPost, Path: "/api/vsx/{project}/{repo}/vscode/gallery/extensionquery"}}
-	return iface.HandshakeFormats{ansible, plain("apk"), cargo, clamav, composer, conan, plain("conda"), cran, plain("deb"), gomod, helm, hex, hf, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform, vsx}
+	return iface.HandshakeFormats{ansible, plain("apk"), cargo, clamav, composer, conan, plain("conda"), cran, deb, gomod, helm, hex, hf, maven, npm, nuget, oci, ollama, pub, pypi, rpm, rubygems, terraform, vsx}
 }
 
 // SetDelay makes every request wait before it is answered.

@@ -107,7 +107,7 @@ func TestR_BAS_057_TheHandshakeCarriesTheFormatTable(t *testing.T) {
 	// for the registry root.
 	for id, shape := range map[string]iface.ErrorShape{
 		"npm": iface.ErrorShapeNPM, "nuget": iface.ErrorShapeText, "oci": iface.ErrorShapeDistribution, "ansible": iface.ErrorShapeGalaxy,
-		"deb": iface.ErrorShapeProblem, "clamav": iface.ErrorShapeProblem,
+		"deb": iface.ErrorShapeProblem, "clamav": iface.ErrorShapeProblem, "hex": iface.ErrorShapeErlangTerm,
 	} {
 		if got := table.Lookup(id).ErrorShape; got != shape {
 			t.Errorf("%s declares the error shape %q, want %q", id, got, shape)
@@ -116,6 +116,12 @@ func TestR_BAS_057_TheHandshakeCarriesTheFormatTable(t *testing.T) {
 	if !ociEntry.ReadsWithBody(http.MethodPost, "/v2/_token") || ociEntry.ReadsWithBody(http.MethodPost, "/v2/web/docker/app/blobs/uploads/") ||
 		!table.Lookup("npm").ReadsWithBody(http.MethodPost, "/api/npm/web/npm-all/-/npm/v1/security/audits/quick") {
 		t.Errorf("the read routes with a body: oci %+v npm %+v", ociEntry.ReadWithBody, table.Lookup("npm").ReadWithBody)
+	}
+	// The documents that are fetched with their signature (R-BAS-023, Q-BAS-45060): RPM's and Debian's, no other format's.
+	for _, f := range table {
+		if want := f.ID == "rpm" || f.ID == "deb"; f.PairedDocuments == nil || (len(f.PairedDocuments) == 1) != want {
+			t.Errorf("%s pairs %v", f.ID, f.PairedDocuments)
+		}
 	}
 	// The Bastion's tests read the table of maintest: it is the table of the registered formats.
 	if !reflect.DeepEqual(table, maintest.Formats()) {

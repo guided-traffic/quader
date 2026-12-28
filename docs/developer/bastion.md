@@ -284,7 +284,8 @@ internal/bastionmain/ the main installation's seams (a domain package)
 | [engine/budget.go](../../internal/bastion/engine/budget.go) | the budgets in the flow (R-BAS-096): `stepBudget` after the credential, `learnSubject` (Q-BAS-471), `chargeUpstream`, `admitTransfer`, `endCharge` (a refused request, the lease), `refuseBudget` (R-LIM-020's codes in the format's shape), `statusWriter` |
 | [engine/entries.go](../../internal/bastion/engine/entries.go) | the cache key and Vary, the entry through `cache.Cache`, freshness |
 | [engine/write.go](../../internal/bastion/engine/write.go) | the refusal of a write (R-BAS-095) and the forward of a read route that takes a body |
-| [engine/shape.go](../../internal/bastion/engine/shape.go) | `writeShaped`, the one renderer of the engine's own answers in the six error shapes (R-BAS-095, Q-BAS-450); `pub` sets its challenge on a `401` and a `403` (`errs.PubChallenge`, R-PUB-023) |
+| [engine/shape.go](../../internal/bastion/engine/shape.go) | `writeShaped`, the one renderer of the engine's own answers in the seven error shapes (R-BAS-095, Q-BAS-450); `pub` sets its challenge on a `401` and a `403` (`errs.PubChallenge`, R-PUB-023), `erlang-term` is `errs.ErlangTerm` below `<repository>/api/` and the text line elsewhere (Q-HEX-8120) |
+| [engine/pair.go](../../internal/bastion/engine/pair.go) | a document and its detached signature as one pair (R-BAS-023, Q-BAS-45060): `paired` decides whether a half is served without a request, `pairUp` completes the pair after an answer of the main installation, `fetchHalf` asks for one half as the `GET` of a `HEAD` |
 | [engine/family.go](../../internal/bastion/engine/family.go) | the path families (`classify`, `classifyRegistry`, the bound host), the core routes of `/v2/`, the registry's challenge and the distribution's error shape of the Bastion's own answers below `/v2/` |
 | [engine/registry.go](../../internal/bastion/engine/registry.go) | the core routes' flow (`versionChallenge`, `answerAnonymousToken`, `answerAnonymousCatalog`, `passCore`), the token service's form, the registry token's expiry, the shape cap, `insufficient_scope` |
 | [engine/background.go](../../internal/bastion/engine/background.go) | the background refresh of a shape answer, and the check that learns the shape after an answer that taught none (`learnShape`) |
@@ -522,7 +523,7 @@ goes to the main installation. A request that matches `readWithBody` takes the c
 with its body and the caller's credential (`forwardWithBody`); `recordSubject` in [forward.go](../../internal/bastion/engine/forward.go)
 reads what the answer says of the credential, for both flows (Q-BAS-598). The anonymous `POST /v2/_token` is answered before (`answerAnonymousToken`). Every answer of the engine's own is
 rendered by `writeShaped` in [shape.go](../../internal/bastion/engine/shape.go) in the request's format's `errorShape` (`problem`, `npm`,
-`text`, `distribution`, `galaxy`, `pub`; `distribution` below `/v2/` whatever the table says; `problem` on `/files/` and before the first
+`text`, `distribution`, `galaxy`, `pub`, `erlang-term`; `distribution` below `/v2/` whatever the table says; `problem` on `/files/` and before the first
 handshake). `errs.ReadShape` ([shape.go](../../internal/errs/shape.go)) is what a client of each shape reads; the engine's tests and kit
 check 19 read through it. On the main installation the backstop stays: `RouteObserver.Matched` returns the `read_only` error for a
 forward of an `Upload`, `Delete` or `Admin` route or a coarse action other than `read`, which the format renders in its declared shape.

@@ -1360,6 +1360,7 @@ formats.ViewSummary: value ViewFields = 1 << iota (place 0 of its group)
 formats.Virtual: value = catalog.Virtual
 formats.Volatile: value = (repeated, place 6 of its group)
 catalog.BastionFacts: field ErrorShape ErrorShape
+catalog.BastionFacts: field PairedDocuments []DocumentPair
 catalog.BastionFacts: field RateLimitedStatus int
 catalog.BastionFacts: field ReadWithBody []BodyRoute
 catalog.BastionFacts: field ReplayHeaders []string
@@ -1372,6 +1373,8 @@ catalog.BodyRoute: field Template string
 catalog.BodyRoute: method Matches(string) bool
 catalog.Class: method Valid() bool
 catalog.Class: type string
+catalog.DocumentPair: field Document string
+catalog.DocumentPair: field Signature string
 catalog.Entry: embedded Facts
 catalog.Entry: field ClientDigest bool
 catalog.Entry: field DocumentPath func(string) (string, bool)
@@ -1587,6 +1590,7 @@ catalog.RuleUnknownMember: value = "unknown_member"
 catalog.SettingInvalid: value = "invalid_value"
 catalog.SettingNotApplicable: value = "not_applicable"
 catalog.ShapeDistribution: value ErrorShape = "distribution"
+catalog.ShapeErlangTerm: value ErrorShape = "erlang-term"
 catalog.ShapeGalaxy: value ErrorShape = "galaxy"
 catalog.ShapeNPM: value ErrorShape = "npm"
 catalog.ShapeProblem: value ErrorShape = "problem"

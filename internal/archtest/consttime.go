@@ -30,6 +30,9 @@ var (
 // ConstantTimeAllowed are the comparisons of a value named like a secret that compare no secret, by "<file> <function>", each with its
 // reason. Every other comparison of two strings or byte slices one of which is named like a secret is a violation.
 var ConstantTimeAllowed = map[string]string{
+	"internal/bastion/engine/pair.go pairUp":         "the SHA-256 of a published signature file, which every reader of the repository gets",
+	"internal/bastion/engine/pair.go paired":         "the SHA-256 of a published signature file, which every reader of the repository gets",
+	"internal/bastion/iface/wire.go valid":           "the path of a signature file in the format table, no credential",
 	"internal/blob/sweep.go listAll":                 "the object store's continuation token of a listing, which the store itself handed out",
 	"internal/cleanup/select.go order":               "the stored sort keys of two versions of a package, ordered for a cleanup rule",
 	"internal/formats/composer/remote.go archive":    "the token of a remote Composer archive's address, the upstream's reference or its digest, no credential",

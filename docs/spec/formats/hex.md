@@ -122,7 +122,7 @@ rebar3, the setup and the README as wiki content (`Facts.Wiki`, Q-HEX-121).
   every route (R-HEX-007); the preset `hex-pm` and the connection test's probe of `names` (R-HEX-018); `ChecksumAlwaysVerified` and the
   digest a remote announces before a tarball's fetch (R-HEX-017); a `RawDeployer` and a `ScreenPublisher` (R-HEX-011); a `Yanker`
   (R-HEX-014); `VersionLiner`, `DependencyRanges`, `Exposure` (R-HEX-024, R-HEX-025); no runtime (Q-HEX-35); the probe of R-REPO-065,
-  a `HEAD` of a tarball (R-HEX-017); the Bastion's error shape `text` (Q-HEX-36).
+  a `HEAD` of a tarball (R-HEX-017); the Bastion's error shape `erlang-term` (Q-HEX-8120).
 - **The package and its versions**: a package is a Hex name (R-HEX-003); a version is one release and one tarball.
 
 Acceptance criteria:
@@ -341,7 +341,7 @@ Priority: **P2** · Covers: quader-only
 
 Status: **Built** (HEX-2: the encoder and decoder, [etf](../../../internal/formats/hex/etf/etf.go), unit `TestR_HEX_008_*`; 2026-12-21,
 package HEX-6: the answers and the sentences, [errors.go](../../../internal/formats/hex/errors.go), unit `TestR_HEX_010_*`, integration `hexlocal`). A
-`403 read_only` of the Bastion stays one line of text (R-HEX-026).
+Bastion answers its own refusals by the same rule (R-HEX-026).
 
 - **Below `<repo>/api/`** every answer, error or not, is `Content-Type: application/vnd.hex+erlang`: an Erlang external term (version
   131) of a map with binary keys, encoded by the leaf `internal/formats/hex/etf` (Q-HEX-13). An error is `{"status": <code>, "message":
@@ -990,7 +990,7 @@ serve it (R-STOR-071, Q-HEX-57; package HEX-14, kit check 20 and the set `hex`);
 - **The Bastion** (bastion.md) serves a Hex repository by its rules alone: tarballs and documentation are Downloads with
   `Content-Length` and a strong `ETag` of their SHA-256, a tarball immutable, documentation asked for again at each use (Q-HEX-61); `names`, `versions` and `packages/<name>` are documents with their `ETag` and
   `304`; `public_key` and `installs/hex-1.x.csv` are Computed; every `api/` route is `Volatile`, a publish refused `403 read_only` in the
-  shape `text` without the body being read (Q-HEX-36, H-4456).
+  shape `erlang-term` without the body being read, so that Mix prints the sentence (Q-HEX-8120).
 
 Acceptance criteria:
 
@@ -1536,11 +1536,12 @@ Status: **Decided by the development agent** on 2026-12-20 — selected from the
 
 ### Q-HEX-36 · No Bastion error shape of its own
 
-Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
+Status: **Superseded on 2026-12-28 by [Q-HEX-8120](#q-hex-8120--a-bastion-answers-below-api-in-erlang-terms)**; decided by the development
+agent on 2026-12-20.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The shape `text` (chosen) | No change of the Bastion's interface | Through a Bastion Mix prints the status alone (H-4456) |
+| (a) The shape `text` (chosen) | No change of the Bastion's interface | Through a Bastion Mix prints the status alone |
 | (b) A shape `hex` with a term body | Sentences through a Bastion | A term encoder in the Bastion for a read-only edge |
 
 **Choice:** (a). **Applied in the spec:** R-HEX-026.
@@ -2715,6 +2716,26 @@ The dependencies are compared through a map, so their number does not multiply t
 
 **Applied in the spec:** R-HEX-005.
 
+### Q-HEX-8120 · A Bastion answers below `api/` in Erlang terms
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-57) — selected from the options below; it stands until the owner
+objects. It replaces [Q-HEX-36](#q-hex-36--no-bastion-error-shape-of-its-own).
+
+Context: Mix prints the `message` of an Erlang term and of any other body the status alone. So a publish through a Bastion ended with
+"Forbidden" and without the reason.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The shape `text` as before | Nothing to build | The person who publishes does not learn that the address is read-only |
+| (b) A shape `erlang-term`: the term below `<repository>/api/`, the text line elsewhere (chosen) | A Bastion and the main installation answer alike on every path | Interface version 37; an encoder of one flat map in the core |
+| (c) The term on every path | One form | A failed read of the registry or a tarball would show curl and a log a binary body |
+
+**Choice:** (b). The term holds `message` and `status`, as the main installation's does, and no code: Mix reads none. The main installation's
+own refusal of a write that reaches it through a Bastion was one line of text and is a term too.
+
+**Applied in the spec:** R-HEX-001, R-HEX-008, R-HEX-026, [bastion.md](../bastion.md) R-BAS-095. Code:
+[erlangterm.go](../../../internal/errs/erlangterm.go), [shape.go](../../../internal/bastion/engine/shape.go).
+
 ## What this does not cover
 
 ### H-4687 · `mix deps.update` does not take a replaced release
@@ -2753,11 +2774,6 @@ no signature [V-run].
 ### H-4455 · A remote's `names` and `versions` list only what it holds
 
 Component: R-HEX-016. Subject: tools that walk a repository by `names`. **Live**; resolution is not affected [V-run].
-
-### H-4456 · Through a Bastion Mix prints only the status
-
-Component: R-HEX-026. Subject: a refusal at a Bastion. **Live**: the shape `text` is no term, so Mix shows "Forbidden" without Quader's
-sentence.
 
 ### H-4457 · Owners, keys, organizations and package search of the API are not served
 

@@ -545,6 +545,9 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 		if !q.otherCaller {
 			d.ObtainedAt = sent
 			e.privPut(q.cred.key, q.cacheKey, &d)
+			if newer := e.pairUp(q, half{priv: &d}); newer != nil && e.serveHalf(q, newer, metrics.ResultChecked) {
+				return
+			}
 		}
 		e.servePrivate(q, &d, metrics.ResultChecked)
 		return
@@ -561,6 +564,9 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 		_ = resp.Body.Close()
 		if q.cred.anonymous {
 			e.putURL(q, sent, answerVal{Allowed: true, SHA256: bl.ent.SHA256})
+			if newer := e.pairUp(q, half{ent: bl.ent}); newer != nil && e.serveHalf(q, newer, metrics.ResultChecked) {
+				return
+			}
 		}
 		if !e.serveEntry(q, *bl.ent, metrics.ResultChecked) {
 			e.forward(q, mainclient.KindForward, "", nil)
@@ -588,6 +594,10 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 	if kept {
 		d := &privDoc{Answer: answerBase(answers.URL, sent, sub, q.repo), Status: resp.Status, Header: replayHeader(resp.Header, q.facts.ReplayHeaders), Body: body, ETag: resp.Header.Get("Etag")}
 		e.privPut(q.cred.key, q.cacheKey, d)
+		_ = resp.Body.Close() // the slot is free for the other half
+		if newer := e.pairUp(q, half{priv: d}); newer != nil && e.serveHalf(q, newer, metrics.ResultMiss) {
+			return
+		}
 	}
 	e.serveBuffered(q, resp, body, metrics.ClassPrivate)
 }
@@ -609,6 +619,9 @@ func (e *engine) onShared(q *rq, resp *mainclient.Response, sent time.Time, bl *
 		_ = resp.Body.Close() // the slot is free while the cached bytes are served
 		ent := renewed(*bl.ent, q, resp.Marking, sent)
 		_ = e.saveEntry(q.ctx(), q.baseKey, q.cacheKey, ent)
+		if newer := e.pairUp(q, half{ent: &ent}); newer != nil && e.serveHalf(q, newer, metrics.ResultChecked) {
+			return
+		}
 		if !e.serveEntry(q, ent, metrics.ResultChecked) {
 			e.forward(q, mainclient.KindForward, "", nil)
 		}
@@ -647,7 +660,12 @@ func (e *engine) onShared(q *rq, resp *mainclient.Response, sent time.Time, bl *
 		return
 	}
 	if _, keep := varyNames(resp.Header); keep {
-		e.storeDocument(q, resp, body, sent)
+		if ent, kept := e.storeDocument(q, resp, body, sent); kept {
+			_ = resp.Body.Close() // the slot is free for the other half
+			if newer := e.pairUp(q, half{ent: &ent}); newer != nil && e.serveHalf(q, newer, metrics.ResultMiss) {
+				return
+			}
+		}
 	} else {
 		e.markVolatile(q.cacheKey)
 	}
@@ -668,18 +686,19 @@ func (e *engine) spoolable(resp *mainclient.Response) (sha string, size int64) {
 }
 
 // storeDocument writes a shared document through a cache fill and its entry under the key its Vary decided (settleKey); a
-// failure of the backend, counted by the cache, only means it is not kept (R-BAS-030).
-func (e *engine) storeDocument(q *rq, resp *mainclient.Response, body []byte, sent time.Time) {
+// failure of the backend, counted by the cache, only means it is not kept (R-BAS-030). It returns the entry it kept.
+func (e *engine) storeDocument(q *rq, resp *mainclient.Response, body []byte, sent time.Time) (ent cache.Entry, kept bool) {
 	ctx := context.WithoutCancel(q.ctx())
 	sha, err := e.keepBytes(ctx, cache.EntryDocument, body)
 	if err != nil {
-		return
+		return cache.Entry{}, false
 	}
 	h := keepHeader(resp.Header, q.facts.ReplayHeaders)
-	_ = e.saveEntry(ctx, q.baseKey, q.cacheKey, cache.Entry{
+	ent = cache.Entry{
 		Kind: cache.EntryDocument, SHA256: sha, Size: int64(len(body)), Header: h, Repository: resp.Marking.Repository,
 		Status: resp.Status, ValidatedAt: sent, Counted: resp.Marking.Counted, Package: entryPackage(q, resp.Marking),
-	})
+	}
+	return ent, e.saveEntry(ctx, q.baseKey, q.cacheKey, ent) == nil
 }
 
 // contentAddress reads the SHA-256 of a strong ETag that is a content address (R-STOR-012: ETag "<sha256 hex>"; the

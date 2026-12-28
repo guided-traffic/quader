@@ -4421,6 +4421,10 @@ type UploadSession struct {
 // nothing held it. It is an addition: ContractVersion stays 28.
 // ErrorShape also gains ShapePub, the sixth of ErrorShapes() (ADR-792, bastion.md R-BAS-095, formats/pub.md R-PUB-023): a pub
 // repository's JSON error with the challenge Bearer realm="pub" on a 401 and a 403. It is an addition: ContractVersion stays 28.
+// ErrorShape also gains ShapeErlangTerm, the seventh, and BastionFacts gains PairedDocuments with the type DocumentPair{Document,
+// Signature} (ADR-936, bastion.md R-BAS-023, Q-BAS-45060): the documents a format publishes with a detached signature, by the ends of
+// their paths. The catalog refuses a name that is no path of literal segments and one that stands twice; kit check 19 holds each to the
+// example of a GET Metadata route. It is an addition: ContractVersion stays 39.
 // Host also gains TrustedPublishing, with the interface TrustedPublishing, the types TrustedExchange and TrustedToken and
 // NoTrustedPublishing, lifted from npm's own port so that ovsx's exchange uses the same one; SetupData gains CIAudience (ADR-909,
 // Q-ARCH-1502, formats/vsx.md R-VSX-027, R-VSX-034). It is an addition: ContractVersion stays 29.

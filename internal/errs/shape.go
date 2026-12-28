@@ -23,7 +23,8 @@ type Shaped struct {
 // the shape's clients print (R-BAS-095's table). It returns an error that names what is missing when the answer is not of the
 // shape. The Bastion's own renderer and every format's WriteError are held to it (the engine's tests and kit check 19), so that
 // the refusals of a Bastion and of the main installation's backstop read alike. The shape pub has two forms, as its client reads two:
-// the JSON of the API and the XML document of a refused upload (PubUploadContentType).
+// the JSON of the API and the XML document of a refused upload (PubUploadContentType). The shape erlang-term has two as well: the term
+// below <repository>/api/, which carries no code, and the text line elsewhere.
 func ReadShape[S ~string](declared S, contentType string, body []byte) (Shaped, error) {
 	shape := iface.ErrorShape(declared)
 	media, _, err := mime.ParseMediaType(contentType)
@@ -38,9 +39,13 @@ func ReadShape[S ~string](declared S, contentType string, body []byte) (Shaped, 
 		want = "text/plain"
 	case iface.ErrorShapePub:
 		want = PubContentType
+	case iface.ErrorShapeErlangTerm:
+		if want = ErlangContentType; media == "text/plain" {
+			return readText(body)
+		}
 	case iface.ErrorShapeNPM, iface.ErrorShapeDistribution, iface.ErrorShapeGalaxy:
 	default:
-		return Shaped{}, fmt.Errorf("%q is none of the six error shapes", shape)
+		return Shaped{}, fmt.Errorf("%q is none of the seven error shapes", shape)
 	}
 	if shape == iface.ErrorShapePub && media == PubUploadContentType {
 		return readPubUpload(body)
@@ -48,10 +53,11 @@ func ReadShape[S ~string](declared S, contentType string, body []byte) (Shaped, 
 	if media != want {
 		return Shaped{}, fmt.Errorf("the Content-Type is %s, the shape %s is %s", media, shape, want)
 	}
-	if shape == iface.ErrorShapeText {
-		return readText(body)
-	}
 	switch shape {
+	case iface.ErrorShapeText:
+		return readText(body)
+	case iface.ErrorShapeErlangTerm:
+		return readErlangTerm(body)
 	case iface.ErrorShapeProblem:
 		var p struct {
 			Status *int   `json:"status"`

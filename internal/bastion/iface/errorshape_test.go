@@ -26,3 +26,53 @@ func TestR_PUB_023_TheFormatTableTakesTheShapePub(t *testing.T) {
 		}
 	}
 }
+
+// TestR_BAS_023_TheFormatTableNamesPairedDocuments: a format table may pair a document with its signature and name the shape
+// erlang-term from interface version 37 on; Pair finds either half's other one at the same root and no other path, and a pair a Bastion
+// cannot build a path from is refused. Microseconds.
+func TestR_BAS_023_TheFormatTableNamesPairedDocuments(t *testing.T) {
+	if iface.InterfaceVersion < 37 {
+		t.Fatalf("paired documents are a member of interface version 37; InterfaceVersion is %d", iface.InterfaceVersion)
+	}
+	const doc, sig = "repodata/repomd.xml", "repodata/repomd.xml.asc"
+	f := func(pairs ...iface.DocumentPair) iface.HandshakeFormat {
+		return iface.HandshakeFormat{ID: "rpm", RateLimitedStatus: http.StatusTooManyRequests, ErrorShape: iface.ErrorShapeErlangTerm, PairedDocuments: pairs}
+	}
+	rpm := f(iface.DocumentPair{Document: doc, Signature: sig})
+	if err := (iface.HandshakeFormats{rpm}).Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for rest, want := range map[string]struct {
+		other         string
+		signature, ok bool
+	}{
+		doc:                  {sig, false, true},
+		sig:                  {doc, true, true},
+		"el10/x86_64/" + doc: {"el10/x86_64/" + sig, false, true},
+		"el%31/" + sig:       {"el%31/" + doc, true, true},
+		"x" + doc:            {},
+		doc + ".key":         {},
+		doc + "/x":           {},
+		"repomd.xml":         {},
+		"":                   {},
+	} {
+		if other, signature, ok := rpm.Pair(rest); other != want.other || signature != want.signature || ok != want.ok {
+			t.Errorf("Pair(%q) = %q %v %v, want %+v", rest, other, signature, ok, want)
+		}
+	}
+	for name, pairs := range map[string][]iface.DocumentPair{
+		"no signature":        {{Document: doc}},
+		"no document":         {{Signature: sig}},
+		"itself":              {{Document: doc, Signature: doc}},
+		"a leading slash":     {{Document: "/" + doc, Signature: sig}},
+		"a dot segment":       {{Document: doc, Signature: "../" + sig}},
+		"an escaped name":     {{Document: "a%2Fb", Signature: sig}},
+		"a query":             {{Document: doc, Signature: doc + "?asc"}},
+		"a document of two":   {{Document: doc, Signature: sig}, {Document: doc, Signature: "other"}},
+		"a signature of both": {{Document: doc, Signature: sig}, {Document: sig, Signature: "other"}},
+	} {
+		if err := (iface.HandshakeFormats{f(pairs...)}).Validate(); err == nil {
+			t.Errorf("a pair with %s was taken", name)
+		}
+	}
+}

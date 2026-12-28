@@ -156,7 +156,10 @@ func (f *Format) Descriptor() formats.Descriptor {
 	return formats.Descriptor{
 		Facts: catalog.Facts{
 			// APT prints the reason phrase of a refusal and no body (measured 2026-11-26): problem details, for curl (R-BAS-095).
-			Bastion:          catalog.BastionFacts{ErrorShape: catalog.ShapeProblem},
+			// A client that reads no InRelease reads Release and its signature, which a build replaces in one step (Q-BAS-45060).
+			Bastion: catalog.BastionFacts{ErrorShape: catalog.ShapeProblem, PairedDocuments: []catalog.DocumentPair{
+				{Document: "Release", Signature: "Release.gpg"},
+			}},
 			ID:               ID,
 			DisplayName:      "Debian (APT)",
 			Classes:          f.Classes(),

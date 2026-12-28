@@ -718,7 +718,8 @@ The Bastion interface has a version of its own, separate from the release number
   `display.theme`, the installation's theme (R-BAS-128, [api-and-ui.md](api-and-ui.md) R-UI-294, built on 2026-12-20 by THEME-FU); 33, its
   `display.defaultLocale`, the installation's language (R-BAS-128, built on 2026-12-22 by BASTION-MENU); 36, the usage report's
   `stream` and `sequence` (R-BAS-016, [Q-BAS-30161](#q-bas-30161--a-usage-report-is-numbered-and-the-main-installation-takes-each-number-once),
-  built on 2026-12-27 by GAP-5). The version is
+  built on 2026-12-27 by GAP-5); 37, the format table's `pairedDocuments` and its seventh error shape `erlang-term` (R-BAS-023, R-BAS-095,
+  [Q-BAS-45060](#q-bas-45060--a-bastion-keeps-a-document-and-its-signature-as-one-pair), [formats/hex.md](formats/hex.md) Q-HEX-8120, built on 2026-12-28 by GAP-57). The version is
   `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
@@ -1741,6 +1742,10 @@ for the metadata period with each caller for whom the main installation confirme
   built the same day*): a `HEAD` of a document is answered from the shared entry, the caller's copy or the anonymous caller's copy under the
   rules above, with the headers a `GET` answer carries and no body. A `HEAD` without any of them fills one by the `GET` of R-BAS-021, and
   the conditional request of a `HEAD` is the conditional `GET` above.
+- **A document and its detached signature** are one pair (*added on 2026-12-28 by [Q-BAS-45060](#q-bas-45060--a-bastion-keeps-a-document-and-its-signature-as-one-pair)*): `repomd.xml` with
+  `repomd.xml.asc`, `Release` with `Release.gpg`, as the format declares them (`pairedDocuments`, R-BAS-057). The Bastion fills and
+  revalidates the two together, and serves neither without a request unless it holds the other one of the same generation. Built:
+  [pair.go](../../internal/bastion/engine/pair.go).
 - Metadata of a new version reaches a `full` caller within `metadata_revalidate_after` (H-384).
 
 ```yaml
@@ -1759,6 +1764,11 @@ Acceptance criteria:
 - `$PART` never receives the shared npm document of `npm-all` (it lists packages outside `@acme/*`): every `npm view` with
   `$PART` sends a conditional request and receives its filtered copy; the shared entry stays untouched.
 - `npm search acme` with `$FULL` twice sends two search requests to the main installation.
+- Unit (`internal/bastion/engine`, an RPM root of two short documents): a build that commits after one half was filled, between the two
+  fetches or at the end of the period never leaves the index with another one's signature, for a `full` reader and for the anonymous
+  caller's copy; within the period a pair costs no request, after it one conditional request a half
+  (`TestR_BAS_023_ADocumentIsServedWithTheSignatureOfItsOwnGeneration`, `TestR_BAS_023_AHalfOfAnotherGenerationIsNeverServedFromTheCache`,
+  `TestR_BAS_023_ClientsAtOnceLeaveNoMixedPair`).
 
 ### R-BAS-024 · Negative cache
 Priority: **MVP** · Covers: quader-only
@@ -4148,6 +4158,7 @@ Priority: **MVP** · Covers: DIST-024
   generations (R-DEB-012), longer than the period. An `apt update` that meets an `InRelease` up to a period old therefore reads exactly
   the indexes it names. The plain path of an index (an upstream without by-hash, a flat repository) can disagree with that `InRelease`
   for up to the period ([H-1243](#h-1243--a-plain-index-path-of-a-debian-remote-without-by-hash-can-disagree-with-the-inrelease-a-bastion-serves)).
+- **`Release` and `Release.gpg`**, which a client reads that takes no `InRelease`, are one pair (R-BAS-023, [Q-BAS-45060](#q-bas-45060--a-bastion-keeps-a-document-and-its-signature-as-one-pair)).
 - **Unreachable.** While the main installation is unreachable an `InRelease` is served for the grace period, and a by-hash file it names
   that the Bastion has not cached answers `503`; APT keeps its previous list for that index.
 - **Conditionals.** APT's `If-Modified-Since` on a release document is answered from the entry (R-BAS-022, R-BAS-056).
@@ -4188,9 +4199,10 @@ Built (2026-12-17, package RPM-5) as the format's facts the Bastion reads: `Clas
   installation signed them with the repository's primary key (R-RPM-006), and dnf verifies them with the key file of its `.repo`.
 - **Consistency of a `dnf makecache`.** `repomd.xml` names its files by their SHA-256; those are artifacts, and the main installation
   keeps a superseded generation's files for `rpm.metadata_keep` (1 hour by default), longer than the metadata period, so a `repomd.xml`
-  up to a period old names files the Bastion can still fetch. Its signature is a second document, so for up to the period a Bastion
-  can pair a `repomd.xml` with the `.asc` of the next generation
-  ([formats/rpm.md](formats/rpm.md#h-4016--through-a-bastion-a-repomdxml-can-meet-the-signature-of-another-generation) H-4016).
+  up to a period old names files the Bastion can still fetch. Its signature is a second document, which the
+  Bastion keeps with it as one pair (R-BAS-023, [Q-BAS-45060](#q-bas-45060--a-bastion-keeps-a-document-and-its-signature-as-one-pair)): a `repomd.xml` it serves is served with the `.asc` of its own
+  generation. Between replicas that share no cache this does not hold
+  ([H-5176](#h-5176--two-replicas-with-a-cache-of-their-own-can-serve-the-halves-of-a-pair-from-two-generations)).
 - **Readers.** A metadata path names no package, so only a reader without package patterns is `full` on an RPM repository and is served
   the shared documents (R-BAS-012), as on a Debian repository (R-BAS-055).
 - **Writes.** A `PUT` or `DELETE` of a package or an attached document through a Bastion is refused by the main installation (R-BAS-014).
@@ -4422,8 +4434,9 @@ The contract a format keeps so that every Bastion serves it without a decision o
 | `WriteError` renders its error through `errs.ProblemFor` with the request, so that the answer to a recognized forward of a Bastion names no member repository of a remote's failure, carries no request ID of the main installation and, in problem details, has the type `about:blank` | a forward's answer reaches a caller of the Bastion, who learns nothing of the main installation (R-BAS-099 rows 3, 7 and 15, [Q-BAS-428](#q-bas-428--a-forward-is-marked-on-the-requests-context-and-every-writer-of-an-error-renders-through-one-function)) | kit check 19 (through `WriteError`) |
 | A rate limit of the format answers the status `catalog.Facts.Bastion.RateLimitedStatus` (429 unless declared) | the Bastion's own rate-limit refusals of the format's family take that status | kit check 19 (through `WriteError`) |
 | A rate limit of the format tells the client the wait capped by `catalog.Facts.Bastion.RetryAfterMax` (the whole wait unless declared): a wait of a second as one second, a wait of a day as the cap or as a day | the Bastion's own refusals of the format's family tell the declared wait (R-BAS-091); a cap `WriteError` applies and the facts do not declare would reach the format's clients from a Bastion uncapped | kit check 19 (through `WriteError`) |
+| *Built on 2026-12-28 by GAP-57 (Q-BAS-45060):* a document the format publishes with a detached signature is declared with it in `catalog.Facts.Bastion.PairedDocuments`, each by the end of its path, both served by a `Metadata` route and replaced in one step | the Bastion fills and revalidates the two together (R-BAS-023) | kit check 19 holds the names to the routes; that the two are replaced in one step is the format's author's |
 | A write has a writing kind or an action other than `read`; a read route that takes a body is `Volatile` with `read` | the main installation's backstop (R-BAS-095); until E15 the probe of R-BAS-014 | built (R-BAS-014) |
-| *Built on 2026-11-26 by E7 (Q-BAS-353):* a route with a writing method whose kind is a read is listed in `catalog.Facts.Bastion.ReadWithBody`, and no entry lists a route the format does not have; the format declares `catalog.Facts.Bastion.ErrorShape`. *Built on 2026-11-26 by E15 (Q-BAS-453):* `WriteError` renders the backstop's refusal of a write in the declared shape (`problem`, `npm`, `text`, `distribution`, `galaxy`, `pub` since PUB-1) as `errs.ReadShape` reads it | the Bastion's own refusal of a write and every answer of its own in the format's shape, and the backstop's alike (R-BAS-095, [Q-BAS-337](#q-bas-337--a-bastions-own-refusals-take-one-of-five-error-shapes-a-format-declares)) | kit check 19 |
+| *Built on 2026-11-26 by E7 (Q-BAS-353):* a route with a writing method whose kind is a read is listed in `catalog.Facts.Bastion.ReadWithBody`, and no entry lists a route the format does not have; the format declares `catalog.Facts.Bastion.ErrorShape`. *Built on 2026-11-26 by E15 (Q-BAS-453):* `WriteError` renders the backstop's refusal of a write in the declared shape (`problem`, `npm`, `text`, `distribution`, `galaxy`, `pub` since PUB-1, `erlang-term` since GAP-57) as `errs.ReadShape` reads it | the Bastion's own refusal of a write and every answer of its own in the format's shape, and the backstop's alike (R-BAS-095, [Q-BAS-337](#q-bas-337--a-bastions-own-refusals-take-one-of-five-error-shapes-a-format-declares)) | kit check 19 |
 | `absent` comes from the core's lookups | the negative cache (R-BAS-024) | built (Q-BAS-70) |
 | Every rights decision of a content route is made through the host before its status line; a response that draws on packages other than the one it was decided for also decides a package-less read; a reader of only the response's package receives the same status, body and validators as a reader of the whole repository | a document marked `shared` for a reader of one package is served to every reader of that package in full (R-BAS-081, R-BAS-082) | kit check 21 (R-BAS-086) |
 
@@ -6259,7 +6272,7 @@ itself and names nothing of the main installation in the refusal (R-BAS-099). It
   in its shape and takes a declared read route with a body as a read (`503 unavailable` while the main installation cannot be reached),
   never as a write. The first handshake replaces either table.
 - **The shape** ([Q-BAS-337](#q-bas-337--a-bastions-own-refusals-take-one-of-five-error-shapes-a-format-declares)). The format table
-  gains `errorShape`, one of six the Bastion renders, and the Bastion uses it for every answer of its own on the format's family (this
+  gains `errorShape`, one of seven the Bastion renders, and the Bastion uses it for every answer of its own on the format's family (this
   refusal, the limits of R-BAS-096, the table of R-BAS-029), so a client receives a body it parses:
 
 | `errorShape` | Formats | Body |
@@ -6270,6 +6283,7 @@ itself and names nothing of the main installation in the refusal (R-BAS-099). It
 | `distribution` | the registry root | `{"errors": [{"code": "DENIED", "message": "<detail>", "detail": {"code": "read_only"}}]}` (R-BAS-029's mapping of the other codes) |
 | `galaxy` | Ansible Galaxy | `{"errors": [{"status": "403", "code": "read_only", "title": "Forbidden.", "detail": "<detail>"}]}`, `application/json`, the list a Galaxy's API answers |
 | `pub` | none yet (pub with PUB-4) | `{"error": {"code": "read_only", "message": "<detail>"}}`, `application/vnd.pub.v2+json`; on a `401` and a `403` also `WWW-Authenticate: Bearer realm="pub", message="<detail>"` in place of the error's own challenge, the detail one line of ASCII with `"` and `\` escaped (`errs.PubChallenge`; [formats/pub.md](formats/pub.md) R-PUB-023, interface version 31) |
+| `erlang-term` | Hex | below `<repository>/api/` the Erlang term `#{<<"message">> => <<"<detail>">>, <<"status">> => 403}`, `application/vnd.hex+erlang`; on every other path the line of `text` ([formats/hex.md](formats/hex.md) Q-HEX-8120, interface version 37) |
 
 What each format's clients print, measured on 2026-11-26 against a stub that answered the shapes (developer/bastion.md, "What each client
 prints for a refusal"), and why each format declares its shape:
@@ -6281,6 +6295,7 @@ prints for a refusal"), and why each format declares its shape:
 | OCI (docker, podman) | `distribution` | podman and docker print the message (`denied: <detail>`); a refusal of a `HEAD` reaches docker without a body | the registries' own shape (R-OCI-008) |
 | Ansible Galaxy | `galaxy` | with problem details `Message: <status phrase> Code: Unknown`; with the `galaxy` list `ERROR! Error when getting available collection versions for e4.app … (HTTP Code: 503, Message: <detail> Code: <code>)`, exit 1 (E15's run, below). A `429` on a document it caches (the version list) made ansible-galaxy 2.17.14 exit 250 ("Unexpected Exception … 'results'") whatever the body: it retries 429, 502 and 520 and reads the empty entry its first attempt left in its response cache; so the format answers a rate limit `503` ([Q-BAS-451](#q-bas-451--ansible-galaxy-answers-a-rate-limit-503-because-ansible-galaxy-does-not-survive-the-retry-of-a-429)), and a gateway failure `503` too (a `502` measured the same way, below) | none of the other four is a list ansible-galaxy reads |
 | pub (from PUB-4) | `pub` | `dart pub` prints its own lines of a `401` or `403` and then the challenge's `message`, never a body; at `versions/new` and the finalize it prints the body's `message` as "Message from server: …" (read in the client's source, not run against a Bastion; formats/pub.md) | npm's `{"error": "<text>"}` is an invalid answer to it, and without the challenge a `403` says nothing of its reason |
+| Hex | `erlang-term` | Mix prints the `message` of a term below `api/`, and of any other body the status alone ([formats/hex.md](formats/hex.md) R-HEX-008; not run against a Bastion) | none of the other shapes is a term |
 | Debian | `problem` | APT prints the reason phrase only; `apt-get update` exits 0 when refused | the body changes nothing APT shows; problem details serve curl |
 | ClamAV definitions | `problem` | freshclam acts on the status alone | as Debian |
 | generic (`/files/`) | `problem` | curl prints the body as it is | the core's shape of `/files/` |
@@ -6290,7 +6305,7 @@ prints for a refusal"), and why each format declares its shape:
   headers `Quader-Bastion-Probe` and `Quader-Bastion-Route`.
 - **Kit check 19** gains two duties for every format (R-BAS-058): each route with a writing method whose kind is a read is listed in
   `readWithBody`, and the format's `WriteError` renders the declared `errorShape`.
-- **What is given up:** the format's own refusal body beyond the six shapes; the `404` of a write to a path without a route; a read route
+- **What is given up:** the format's own refusal body beyond the seven shapes; the `404` of a write to a path without a route; a read route
   with a body that a format forgets to declare, which is refused and so fails closed (H-2293).
 
 *Built on 2026-11-26 by E7:* the members `errorShape` (five shapes, [Q-BAS-337](#q-bas-337--a-bastions-own-refusals-take-one-of-five-error-shapes-a-format-declares))
@@ -6343,7 +6358,8 @@ Acceptance criteria:
   `POST /v2/_token` in `TestR_BAS_051_TheRegistryRootIsAPathFamilyOfTheBastion`, its anonymous form in
   `TestR_BAS_094_TheBastionAnswersAnAnonymousTokenRequestItself`. The sixth shape, `pub` (PUB-1): `TestR_PUB_023_TheBastionAnswersInThePubShape`
   and `TestR_PUB_023_ThePubChallengeKeepsADetailToOneQuotedString` in [shape_test.go](../../internal/bastion/engine/shape_test.go)
-  (formats/pub.md R-PUB-023; under 0.01 s).
+  (formats/pub.md R-PUB-023; under 0.01 s). The seventh, `erlang-term` (GAP-57): `TestR_HEX_026_TheBastionAnswersBelowAPIInErlangTerms`
+  there, byte for byte what the format's own encoder writes, and `TestR_BAS_095_TheShapeErlangTermIsReadAsMixReadsIt` (`internal/errs`).
 - Kit (every format, about 20 ms each): the two duties; a `testformat` defect each. *As built:* the shape duty takes well under a
   millisecond per format; its defect is `DeclaresAnotherErrorShape` in `TestR_BAS_058_KitCheck19`, the read routes' are E7's.
 - Integration (area `bastion`): `write_test` asserts the Bastion's refusal and no request at the main installation; the probe's cases go, so
@@ -6978,7 +6994,7 @@ the Bastion's place, and a marking that names limits for a subject other than a 
 
 **The format table** (R-BAS-057) gains, per format:
 
-- `errorShape`: `problem`, `npm`, `text`, `distribution` or `galaxy` (R-BAS-095,
+- `errorShape`: `problem`, `npm`, `text`, `distribution`, `galaxy`, `pub` or `erlang-term` (R-BAS-095,
   [Q-BAS-337](#q-bas-337--a-bastions-own-refusals-take-one-of-five-error-shapes-a-format-declares)), always present;
   `catalog.Facts.Bastion.ErrorShape` of the format (`problem` where a format declares none; kit check 19 requires the declaration).
 - `readWithBody`: a list of `{"method": "POST", "path": "<pattern>"}`, the format's routes with a writing method whose kind is a read, as
@@ -6987,6 +7003,9 @@ the Bastion's place, and a marking that names limits for a subject other than a 
   closed (`HandshakeFormat.ReadsWithBody`). As built: npm's `POST /api/npm/{project}/{repo}/-/npm/v1/security/advisories/bulk`,
   `…/-/npm/v1/security/audits` and `…/-/npm/v1/security/audits/quick` (the legacy audit npm falls back to, found in the route table beside
   the bulk one), and the registry root's `POST /v2/_token`; no other format has one.
+- `pairedDocuments`: a list of `{"document": "repodata/repomd.xml", "signature": "repodata/repomd.xml.asc"}`, the ends of the paths of a
+  document and its detached signature below the repository, whole literal segments; `[]` where there are none (R-BAS-023,
+  [Q-BAS-45060](#q-bas-45060--a-bastion-keeps-a-document-and-its-signature-as-one-pair); `HandshakeFormat.Pair`). RPM and Debian declare one each.
 
 **The problem codes** (R-BAS-029, Q-BAS-321): `bastion_read_only` becomes `read_only`, `bastion_not_served` `not_found`,
 `main_unreachable` `unavailable`, `main_failed` `bad_gateway`, `main_timeout` `gateway_timeout`, `bastion_busy` `busy`. The constants of
@@ -20262,6 +20281,40 @@ Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — 
 
 **Applied in the spec:** R-BAS-118; [api-and-ui.md](api-and-ui.md) R-UI-273.
 
+### Q-BAS-45060 · A Bastion keeps a document and its signature as one pair
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-57) — selected from the options below; it stands until the owner
+objects.
+
+Context: `repomd.xml` and `repomd.xml.asc` were two documents, each kept for the metadata period from the time it was filled. A Bastion that
+filled one before a build and the other after it served, for up to a minute and to every client, an index whose signature is another one's.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format declares the pair; the Bastion fetches the two together and keeps with the document the hash of its signature (chosen) | No format's knowledge in the Bastion; the next format adds two names; nothing extra while the pair is fresh | Interface version 37; a changed pair costs a third request; the signature is fetched for clients that never read it too, one conditional request a period |
+| (b) Both halves asked on every read | No state | Two requests per client and root, the load the cache is for |
+| (c) A feed entry for every build | Withdraws the old pair at once | An entry per build, and a build while a Bastion fetches still mixes the halves |
+| (d) The main installation names the generation in a header of both | The proof is given, not derived | Every format's handler carries it, and a remote's documents have no generation of their own |
+
+**Choice:** (a). What holds now:
+
+| Case | What the Bastion does |
+|---|---|
+| One half is filled or revalidated | It asks for the other one before it answers, then for the first one again unless the hash it keeps says that the two belong together. A half that is the same before and after the other was fetched is of its generation, because the main installation replaces both in one step. At most six requests more, when builds keep coming |
+| A half is asked for within the period | Served without a request only while the other half is held too and its hash fits; anything else is asked again. A signature is served ten seconds longer than its document, so that the period does not end between a client's two requests |
+| The root has no signature | Kept with the document, which is then served alone |
+| The caller is a token whose documents are filtered | Nothing changes: each read is the main installation's answer of that moment |
+| The main installation cannot be reached | What is kept is served, paired or not (R-BAS-027) |
+
+A client whose two requests fall on both sides of the moment the pair is replaced still fails once, as at the main installation
+([formats/rpm.md](formats/rpm.md#h-4005--a-client-that-reads-repomdxml-just-before-a-builds-commit-and-its-asc-just-after-fails-once) H-4005).
+
+The requests for the other half take the caller's credential, the miss limit and the budgets, as the `GET` for a `HEAD` does
+([Q-BAS-476](#q-bas-476--a-head-miss-learns-from-its-marking-that-it-addresses-a-document-and-then-sends-the-get)).
+
+**Applied in the spec:** R-BAS-009, R-BAS-023, R-BAS-055, R-BAS-058, R-BAS-141, the wire; [ADR-936](../decisions.md#adr-936--a-format-names-its-paired-documents-and-the-bastion-gains-a-seventh-error-shape-erlang-term). Code:
+[pair.go](../../internal/bastion/engine/pair.go).
+
 ## What this does not cover
 
 ### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
@@ -21163,3 +21216,14 @@ repository whose registration's reports are overdue or lost one within the rule'
 - **Other readers of the last download.** A sweep that removes content by `last_download_at` on its own (outside the cleanup rules) takes
   the stamp, but holds back for an overdue registration only where it asks `BastionServedUnknown` as the rules do.
 - A volume backend without a persistent volume loses the spooled reports with the pod, as the spooled events (H-391).
+
+### H-5176 · Two replicas with a cache of their own can serve the halves of a pair from two generations
+
+Stage: R-BAS-023's paired documents. Subject: a client of a signed RPM root, or of a Debian repository whose client reads `Release` and
+`Release.gpg`, whose two requests reach two replicas of one Bastion.
+
+Live only with more than one replica and `backend: volume`, and for the anonymous caller's filtered copies, which each replica keeps in
+memory. Each replica holds a pair that fits, but for up to `metadata_revalidate_after` after a build one may hold the old pair and the other
+the new one; the client then refuses the root and its next run succeeds. `routeByPath` sends the two paths to two replicas and makes it
+likelier. With `backend: bucket` the replicas share the pair. What makes it real: a root that is built every few minutes, read through such a
+Bastion by many clients. What closes it: a feed entry for a build, which ends the old pair on every replica within seconds.

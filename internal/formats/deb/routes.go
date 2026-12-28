@@ -208,7 +208,7 @@ func (f *Format) buildRoutes() []formats.Route {
 	}
 	all := []formats.Route{
 		route(routeDists, "/dists/{rest...}", formats.Metadata, read, nil, matchDists,
-			"dists/stable/InRelease", "dists/stable/Release.gpg", "dists/stable/main/binary-amd64/Packages.gz",
+			"dists/stable/InRelease", "dists/stable/Release", "dists/stable/Release.gpg", "dists/stable/main/binary-amd64/Packages.gz",
 			"dists/stable/contrib/binary-all/Packages.xz", "dists/bookworm/main/binary-amd64/Packages.diff/Index"),
 		route(routeByHash, "/dists/{rest...}/by-hash/SHA256/{hash}", formats.Download, read, nil, matchByHash,
 			"dists/stable/main/binary-amd64/by-hash/SHA256/"+hex, "dists/stable/updates/main/binary-amd64/by-hash/SHA256/"+hex),

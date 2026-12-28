@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // writeShaped renders one of the Bastion's own answers in an error shape of the format table (R-BAS-095, Q-BAS-337): the refusal
@@ -22,7 +23,7 @@ func writeShaped(w http.ResponseWriter, r *http.Request, shape iface.ErrorShape,
 	case iface.ErrorShapeDistribution:
 		writeRegistryError(w, r, err)
 		return
-	case iface.ErrorShapeNPM, iface.ErrorShapeText, iface.ErrorShapeGalaxy, iface.ErrorShapePub:
+	case iface.ErrorShapeNPM, iface.ErrorShapeText, iface.ErrorShapeGalaxy, iface.ErrorShapePub, iface.ErrorShapeErlangTerm:
 	default:
 		httpserver.Problem(w, r, err)
 		return
@@ -33,6 +34,9 @@ func writeShaped(w http.ResponseWriter, r *http.Request, shape iface.ErrorShape,
 	text := p.Detail
 	if text == "" {
 		text = p.Title
+	}
+	if shape == iface.ErrorShapeErlangTerm && !hexAPI(r) {
+		shape = iface.ErrorShapeText
 	}
 	status, body, contentType := shapedBody(shape, p.Status, p.Code, text)
 	if shape == iface.ErrorShapePub && (status == http.StatusUnauthorized || status == http.StatusForbidden) {
@@ -48,8 +52,15 @@ func writeShaped(w http.ResponseWriter, r *http.Request, shape iface.ErrorShape,
 	}
 }
 
+// hexAPI reports whether a request is below <repository>/api/, where a Hex repository answers Erlang terms; the shape erlang-term is
+// the text line on every other path (formats/hex.md R-HEX-008, Q-HEX-8120).
+func hexAPI(r *http.Request) bool {
+	a, ok := qname.ParseAddress(r.URL.EscapedPath())
+	return ok && strings.HasPrefix(a.Rest, "api/")
+}
+
 // shapedBody is the status, the body and the media type of an answer in one of the shapes writeShaped renders itself: npm,
-// text, galaxy and pub.
+// text, galaxy, pub and erlang-term.
 func shapedBody(shape iface.ErrorShape, status int, code, text string) (int, []byte, string) {
 	switch shape {
 	case iface.ErrorShapeNPM:
@@ -68,6 +79,9 @@ func shapedBody(shape iface.ErrorShape, status int, code, text string) (int, []b
 			Error pubError `json:"error"`
 		}{pubError{Code: code, Message: text}})
 		return status, body, errs.PubContentType
+	case iface.ErrorShapeErlangTerm:
+		// Mix prints the message of the term and nothing of any other body (formats/hex.md R-HEX-026).
+		return status, errs.ErlangTerm(status, text), errs.ErlangContentType
 	}
 	// ansible-galaxy prints the detail and the code of the list's entries, never problem details (measured 2026-11-26). A gateway
 	// failure answers 503: the client retries a 502 of the version list into the empty entry of its own response cache and ends

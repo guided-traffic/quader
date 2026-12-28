@@ -111,7 +111,7 @@ func TestR_BAS_058_TheCoresHeaderListsAreCanonicalAndApart(t *testing.T) {
 }
 
 // TestR_PUB_023_RegisterTakesTheShapePub: a format may declare the sixth error shape pub (formats/pub.md R-PUB-023), and Register
-// still refuses a shape outside ErrorShapes, naming the six. Microseconds.
+// still refuses a shape outside ErrorShapes, naming the seven. Microseconds.
 func TestR_PUB_023_RegisterTakesTheShapePub(t *testing.T) {
 	r := NewRegistry()
 	e := valid("pub")
@@ -121,11 +121,39 @@ func TestR_PUB_023_RegisterTakesTheShapePub(t *testing.T) {
 		t.Fatalf("the shape %q", got.Bastion.Shape())
 	}
 	defer func() {
-		if msg, _ := recover().(string); !strings.Contains(msg, "galaxy and pub") {
-			t.Fatalf("the panic %q does not name the six shapes", msg)
+		if msg, _ := recover().(string); !strings.Contains(msg, "galaxy, pub and erlang-term") {
+			t.Fatalf("the panic %q does not name the seven shapes", msg)
 		}
 	}()
 	other := valid("pubx")
 	other.Bastion = BastionFacts{ErrorShape: "pub2"}
 	NewRegistry().Register(other)
+}
+
+// TestR_BAS_023_RegisterTakesPairedDocuments: a format pairs a document with its signature by literal names, each once; a table a
+// Bastion would refuse is refused at registration. Microseconds.
+func TestR_BAS_023_RegisterTakesPairedDocuments(t *testing.T) {
+	register := func(pairs ...DocumentPair) (refused bool) {
+		defer func() { refused = recover() != nil }()
+		e := valid("pairs")
+		e.Bastion.PairedDocuments = pairs
+		NewRegistry().Register(e)
+		return false
+	}
+	good := DocumentPair{Document: "repodata/repomd.xml", Signature: "repodata/repomd.xml.asc"}
+	if register(good, DocumentPair{Document: "Release", Signature: "Release.gpg"}) {
+		t.Error("two pairs were refused")
+	}
+	for _, bad := range [][]DocumentPair{
+		{{Document: "a"}},
+		{{Document: "a", Signature: "a"}},
+		{{Document: "/a", Signature: "b"}},
+		{{Document: "a", Signature: "x/../b"}},
+		{{Document: "a", Signature: "{b}"}},
+		{good, good},
+	} {
+		if !register(bad...) {
+			t.Errorf("%v was taken", bad)
+		}
+	}
 }

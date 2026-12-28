@@ -8290,3 +8290,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `apkvirtual` | one subtest of three requests | 0.12 s | one package of about 600 bytes, one token | none measurable |
 
 No client and no end-to-end case, no render more. With 25 formats nothing grows: a format whose setup names no directory reads no unit.
+
+## 423. What a document kept with its signature and the Erlang error shape add (GAP-57, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | three `TestR_BAS_023_…` tests of a pair (two readers, nine cases each; five states of the cache; eight clients at once), `TestR_HEX_026_TheBastionAnswersBelowAPIInErlangTerms` | 0.3 s | two documents of 20 bytes | the unit job: about 1 s in the race build |
+| Unit, `internal/errs`, `internal/bastion/iface`, `internal/formats/catalog`, `internal/formats/hex` | the reader of the shape, the format table's and the catalog's pairs, the main installation's refusal | 0.07 s together | bytes | none measurable |
+| Unit, `testformat`; kit, every format | one defect more in `TestR_BAS_058_KitCheck19`; the duty compares names with the routes' examples | 0.02 s; under a millisecond a format | none | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: a format that pairs documents declares two names, and the engine's tests know one pair.

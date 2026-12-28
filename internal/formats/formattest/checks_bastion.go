@@ -70,7 +70,9 @@ func keptKind(k formats.RouteKind) bool {
 //   - catalog.Facts.Bastion.ReadWithBody lists exactly the format's routes of a method other than GET and HEAD whose kind is a
 //     read (R-BAS-095): every example of such a route matches an entry of its method, and every entry matches an example of
 //     such a route. A Bastion refuses every other request of such a method as a write, so an undeclared read route would be
-//     refused at a Bastion, and a stale entry would forward a write's body.
+//     refused at a Bastion, and a stale entry would forward a write's body;
+//   - every name of catalog.Facts.Bastion.PairedDocuments is the end of the example of a GET route of the kind Metadata (R-BAS-023,
+//     Q-BAS-45060): a Bastion fetches a document's other half at that path before it answers.
 //
 // A route whose answers cannot meet the content-address or the conditional duty by design is listed in Fixture.NoBastion with the
 // reason; the header duty has no exemption, since a header is either declared or left out. A route whose content case answers a redirect
@@ -85,8 +87,9 @@ func (r *run) bastion() {
 	r.forwardError()
 	r.downloadRefusals()
 	r.readWithBody(routes)
+	r.pairedDocuments(routes)
 	if r.d.Bastion.ErrorShape == "" {
-		r.failf("catalog.Facts.Bastion.ErrorShape is not declared: declare the shape of a Bastion's own refusals the format's clients print a reason from, one of problem, npm, text, distribution and galaxy (R-BAS-095, Q-BAS-337)")
+		r.failf("catalog.Facts.Bastion.ErrorShape is not declared: declare the shape of a Bastion's own refusals the format's clients print a reason from, one of problem, npm, text, distribution, galaxy, pub and erlang-term (R-BAS-095, Q-BAS-337)")
 	} else {
 		r.errorShape()
 	}
@@ -434,6 +437,24 @@ func (r *run) readWithBody(routes []formats.Route) {
 	for i, b := range declared {
 		if !used[i] {
 			r.failf("catalog.Facts.Bastion.ReadWithBody lists %s %q, which matches the example of no route of a writing method that reads: a Bastion would forward a write's body; remove it (R-BAS-095)", b.Method, b.Template)
+		}
+	}
+}
+
+// pairedDocuments is the duty of the declared pairs of a document and its signature (R-BAS-023).
+func (r *run) pairedDocuments(routes []formats.Route) {
+	served := func(name string) bool {
+		return slices.ContainsFunc(routes, func(rt formats.Route) bool {
+			return rt.Method == http.MethodGet && rt.Kind == formats.Metadata && slices.ContainsFunc(rt.Examples, func(ex string) bool {
+				return strings.HasSuffix("/"+strings.TrimPrefix(ex, "/"), "/"+name)
+			})
+		})
+	}
+	for _, p := range r.d.Bastion.PairedDocuments {
+		for _, name := range []string{p.Document, p.Signature} {
+			if !served(name) {
+				r.failf("catalog.Facts.Bastion.PairedDocuments names %q, which ends the example of no GET route of the kind Metadata: a Bastion would ask for it in vain with every read of the other half; declare the names the format serves, or add the example (R-BAS-023)", name)
+			}
 		}
 	}
 }

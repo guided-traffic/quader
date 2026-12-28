@@ -114,6 +114,51 @@ type HandshakeFormat struct {
 	// /api/<format>/<project>/<key>;k=v/… (storage.md R-STOR-009, formats/maven.md Q-MVN-51): the Bastion reads such a path as
 	// the address without them, as the main installation's dispatcher does ([qname.CutAddressMatrix]). Always present.
 	MatrixParameters bool `json:"matrixParameters"`
+	// PairedDocuments are the documents of the format that are published together with a detached signature of their bytes
+	// (R-BAS-023, Q-BAS-45060): the Bastion fills and revalidates the two together and serves neither from its cache beside a
+	// half of another generation. Always present, [] when there are none.
+	PairedDocuments []DocumentPair `json:"pairedDocuments"`
+}
+
+// DocumentPair names a document and its detached signature by the ends of their paths below the repository, such as
+// "repodata/repomd.xml" and "repodata/repomd.xml.asc": the two of one root have the same path before the name.
+type DocumentPair struct {
+	Document  string `json:"document"`
+	Signature string `json:"signature"`
+}
+
+// valid reports whether both names are paths of literal segments and differ.
+func (p DocumentPair) valid() bool {
+	return pairedName(p.Document) && pairedName(p.Signature) && p.Document != p.Signature
+}
+
+func pairedName(name string) bool {
+	for seg := range strings.SplitSeq(name, "/") {
+		if seg == "" || seg == "." || seg == ".." || strings.ContainsAny(seg, "%?#;{}\\ \t\r\n") {
+			return false
+		}
+	}
+	return true
+}
+
+// Pair finds the pair an escaped path below a repository belongs to: other is the path of its other half, signature says whether
+// rest itself names the signature. ok is false for a path of no pair.
+func (f HandshakeFormat) Pair(rest string) (other string, signature, ok bool) {
+	for _, p := range f.PairedDocuments {
+		if root, found := pairedRoot(rest, p.Document); found {
+			return root + p.Signature, false, true
+		}
+		if root, found := pairedRoot(rest, p.Signature); found {
+			return root + p.Document, true, true
+		}
+	}
+	return "", false, false
+}
+
+// pairedRoot is what stands before name in a path that ends in it at a segment boundary.
+func pairedRoot(rest, name string) (root string, ok bool) {
+	root, ok = strings.CutSuffix(rest, name)
+	return root, ok && (root == "" || strings.HasSuffix(root, "/"))
 }
 
 // ErrorShape is one of the shapes a Bastion renders its own answers in on a format's family (R-BAS-095, Q-BAS-337). A
@@ -139,12 +184,16 @@ const (
 	// application/vnd.pub.v2+json, and on a 401 and a 403 the challenge WWW-Authenticate: Bearer realm="pub",
 	// message="<detail>", the only text dart pub prints of either (formats/pub.md R-PUB-023, Q-PUB-11).
 	ErrorShapePub ErrorShape = "pub"
+	// ErrorShapeErlangTerm is the error of a Hex repository (formats/hex.md R-HEX-026, Q-HEX-8120): below <repository>/api/ the
+	// Erlang external term #{<<"message">> => <<"<detail>">>, <<"status">> => <status>}, application/vnd.hex+erlang, the one
+	// form Mix reads an error in; on every other path of the repository the line of the shape text.
+	ErrorShapeErlangTerm ErrorShape = "erlang-term"
 )
 
-// Valid reports whether s is one of the six shapes.
+// Valid reports whether s is one of the seven shapes.
 func (s ErrorShape) Valid() bool {
 	switch s {
-	case ErrorShapeProblem, ErrorShapeNPM, ErrorShapeText, ErrorShapeDistribution, ErrorShapeGalaxy, ErrorShapePub:
+	case ErrorShapeProblem, ErrorShapeNPM, ErrorShapeText, ErrorShapeDistribution, ErrorShapeGalaxy, ErrorShapePub, ErrorShapeErlangTerm:
 		return true
 	}
 	return false
@@ -256,8 +305,8 @@ func (t HandshakeFormats) RegistryRoot() (HandshakeFormat, bool) {
 // Validate checks the table as the Bastion reads it: every entry has an ID, once;
 // at most one declares the registry root; a rate-limit status is 429 or 503; the
 // longest wait is not negative; a replay header is a canonical header name without the prefix "Quader-"; a bound
-// prefix starts with "/"; the error shape is one of the six; a read route with a body has a method other than GET and
-// HEAD and a pattern of whole segments. The main installation's catalog holds the formats to
+// prefix starts with "/"; the error shape is one of the seven; a read route with a body has a method other than GET and
+// HEAD and a pattern of whole segments; a pair names two documents by literal paths, and no document belongs to two pairs. The main installation's catalog holds the formats to
 // stricter rules (catalog.BastionFacts); this is what the Bastion relies on.
 func (t HandshakeFormats) Validate() error {
 	seen := map[string]bool{}
@@ -277,6 +326,13 @@ func (t HandshakeFormats) Validate() error {
 			if !b.valid() {
 				return fmt.Errorf("bastion handshake: format %q has the read route with a body %s %q", f.ID, b.Method, b.Path)
 			}
+		}
+		names := map[string]bool{}
+		for _, p := range f.PairedDocuments {
+			if !p.valid() || names[p.Document] || names[p.Signature] {
+				return fmt.Errorf("bastion handshake: format %q pairs the document %q with the signature %q", f.ID, p.Document, p.Signature)
+			}
+			names[p.Document], names[p.Signature] = true, true
 		}
 		seen[f.ID] = true
 		if f.RegistryRoot {

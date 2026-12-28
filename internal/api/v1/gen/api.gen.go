@@ -17026,6 +17026,12 @@ type BastionHandshakeFormat struct {
 	// MatrixParameters The format reads matrix parameters after the repository key of its address (storage.md R-STOR-009, formats/maven.md Q-MVN-51): a Bastion reads such a path as the address without them (R-BAS-018).
 	MatrixParameters bool `json:"matrixParameters"`
 
+	// PairedDocuments The documents of the format that are published together with a detached signature of their bytes (R-BAS-023, Q-BAS-45060), each named by the end of its path below the repository. A Bastion fills and revalidates the two together.
+	PairedDocuments []struct {
+		Document  string `json:"document"`
+		Signature string `json:"signature"`
+	} `json:"pairedDocuments"`
+
 	// RateLimitedStatus The status of a Bastion's own rate-limit refusals on the format's family.
 	RateLimitedStatus BastionHandshakeFormatRateLimitedStatus `json:"rateLimitedStatus"`
 
