@@ -2,6 +2,7 @@ import { gzipSync } from 'node:zlib';
 import { APIRequestContext, Page, expect } from '@playwright/test';
 import { Schema, amend } from './answer';
 import { ar, debPackage, expectStatus, otherProject, patient, tarGz } from './seed';
+import { settleAct } from './settle';
 
 /**
  * Debian packages that tell what Debian tells about a package (W-30 G8, R-DEB-038, R-DEB-039): every relation field with alternatives and
@@ -371,10 +372,11 @@ export const debRelationLookups = [
   },
 ];
 
-/** Opens every maintainer script of Details. */
+/** Opens every maintainer script of Details, each once the screen stands still: a script that opens moves the ones below it down (Q-UI-51540). */
 async function openScripts(page: Page): Promise<void> {
   const rows = page.locator('main quader-deb-scripts quader-disclosure button.inline-toggle');
   for (const row of await rows.all()) {
+    await settleAct(page);
     await row.click();
     await expect(row).toHaveAttribute('aria-expanded', 'true');
   }

@@ -48366,6 +48366,29 @@ The control was pressed while a section folded (79 of the 93), while a row opene
 **Choice:** (a). The walks of the 35 screens wait with `settleAct` where they acted too early; each then passed.
 **Applied in the spec:** none; [web-ui.md](../developer/web-ui.md#renders-of-every-screen).
 
+### Q-UI-51540 · The walk of a Debian version's maintainer scripts opens each script once the screen stands still
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-DEBSCRIPTSPRESS-1) — selected from the options below; it stands
+until the owner objects. Built: `openScripts` of [debdocs.ts](../../web/e2e/renders/debdocs.ts), used by the walks of
+`package-version-deb-details`, `-relations`, `-scripts` and `-refused`. No test added: `press-moved`
+([Q-UI-2584](#q-ui-2584--a-walks-click-whose-target-moves-between-its-press-and-its-release-fails-its-screen)) judges every press of the
+four screens.
+
+Context: `press-moved` named the toggle of `postinst` on `package-version-deb-relations`. The walk opened the scripts one right after the
+other, so it could press a toggle while the script above still opened. Measured at 1440, 1024 and 390 px: a toggle stands still while its
+own script opens and closes, and `preinst` moves the two below it by 42 px. Playwright waits before a press for two frames with the same
+box, so the press falls into the fold only on a page that paints few frames. With a fold that holds its place for the first half of its
+motion, `press-moved` named a toggle at every width on each of the three screens tried.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The walk settles before each script it opens (`settleAct`, [Q-UI-2519](#q-ui-2519--a-walk-acts-on-what-stands-still)) (chosen)** | Ends the cause; the first press also waits for the load before it | About 0.3 s a script and width |
+| (b) The layout of the inline disclosure changes | None: the toggle does not move by its own press | A script that opens has to move what stands below it |
+| (c) The walk opens the scripts from the last to the first | No wait: nothing above a toggle moves | The page can still scroll under a press while a script folds; an order nobody opens them in |
+
+**Choice:** (a). With the held fold, `press-moved` names no toggle on these screens since.
+**Applied in the spec:** none; [web-ui.md](../developer/web-ui.md#renders-of-every-screen).
+
 ### Q-UI-2587 · A row's name and its marks share one line with one gap, held by the lint
 
 Status: **Decided by the development agent on 2026-12-22** (package POLISH-4) — selected from the options below; it stands until the

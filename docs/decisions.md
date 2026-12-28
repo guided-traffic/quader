@@ -24687,10 +24687,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1299 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1300 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1299 questions</summary>
+<summary>Q-UI: 1300 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25993,6 +25993,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-43630](spec/api-and-ui.md#q-ui-43630--the-person-field-asks-the-members-read-and-the-members-screen-reads-every-page) | The person field asks the members read, and the members screen reads every page | Decided by the development agent on 2026-12-28 (package GAP-69) | (a) The field asks for one page of 20 with the typed text; the members screen reads every page and keeps its search, its sort and its number in the browser | — |
 | [Q-UI-51470](spec/api-and-ui.md#q-ui-51470--filter-tags-asks-the-server-only-for-an-image-with-more-tags-than-its-row-names) | Filter tags asks the server only for an image with more tags than its row names | Decided by the development agent on 2026-12-28 (package GAP-70) | (a) The browser filters as before; the server is asked where a row of the page says "+ more" | — |
 | [Q-UI-51480](spec/api-and-ui.md#q-ui-51480--a-versions-changelog-is-the-one-of-the-first-readable-repository-that-keeps-one-and-says-whose-it-is) | A version's changelog is the one of the first readable repository that keeps one, and says whose it is | Decided by the development agent on 2026-12-28 (package GAP-70) | (a) The documentation's repository first, then the others the reader may read, local before remote; the tree names the one it is from | — |
+| [Q-UI-51540](spec/api-and-ui.md#q-ui-51540--the-walk-of-a-debian-versions-maintainer-scripts-opens-each-script-once-the-screen-stands-still) | The walk of a Debian version's maintainer scripts opens each script once the screen stands still | Decided by the development agent on 2026-12-28 | (a). | — |
 
 </details>
 
