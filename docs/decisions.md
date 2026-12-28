@@ -17567,6 +17567,34 @@ would have to give its charge back and tell a refusal from a verdict itself.
 
 **Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-024; [formats/alpine.md](spec/formats/alpine.md) R-APK-017.
 
+### ADR-940 · A name server names the indexes beside a published path
+
+**Status:** Decided by the development agent on 2026-12-28, building package GAP-20
+([Q-APK-53340](spec/formats/alpine.md#q-apk-53340--a-first-publish-asks-the-upstream-for-its-directorys-index-where-the-remote-stored-none));
+it stands until the owner objects. An addition: `ContractVersion` stays 39.
+
+**Context.** The shadowing check asks a format without a package document through its `NameServer`, which reads stored rows. Where a remote's
+one index is unread, Helm and CRAN queue a job and answer unknown. apk has an index per directory and no list of the directories, and the
+question named no directory: its remote answered "not served" for whatever nobody had fetched.
+
+**Decision.**
+
+- `formats.NameQuery` gains `Path`, the path the publish stores (`virtual.Caller.Publish`); empty for a configuration change and a copy.
+- `formats.NameIndexer`, an optional interface of a `NameServer`, names the indexes beside that path (`RemoteCaps.NameIndexes`).
+- Where such a format answers unknown, `formathost`'s name servers ask the upstream: the engine's probe of each index in turn, then the
+  engine's fetch of the first that is there, as `system:mirror`, and the rows again; all within the check's 10 s.
+
+**Consequences.** A format states the documents and decides by its rows; it needs no job, no table and no polling. The probe keeps
+R-ARCH-030: no negative entry admits a write. A fetch that outlasts the check ends on its own, and the next attempt finds its rows.
+`internal/formats/testdata/contract.txt` records the members. A format whose indexes stand per directory takes the interface as it is.
+
+**Alternatives considered.** A job per directory, as Helm's and CRAN's index has (a job kind, and a table for the directories an upstream
+lacks). The format fetching through its data port (it holds no engine). A document path of the index (`PackageDocumentPath` takes a name,
+and a probe's `200` of an index says nothing of the name).
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048; [formats/alpine.md](spec/formats/alpine.md) R-APK-019;
+[architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -18132,10 +18160,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-96 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+97 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 96 questions</summary>
+<summary>Q-APK: 97 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18188,7 +18216,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-47](spec/formats/alpine.md#q-apk-47--a-merged-index-is-dated-when-it-is-made-a-second-after-the-previous-one-it-replaced) | A merged index is dated when it is made, a second after the previous one it replaced | Decided by the development agent on 2026-12-17 (package APK-5) | (a), amended by [Q-APK-45390](spec/formats/alpine.md#q-apk-45390--one-table-dates-the-merged-and-the-cut-indexes-for-every-replica): the date is the database's, not the replica's. | — |
 | [Q-APK-48](spec/formats/alpine.md#q-apk-48--a-virtual-repository-serves-no-adbasc) | A virtual repository serves no `.adb.asc` | Decided by the development agent on 2026-12-17 (package APK-5) | (a) `404` | — |
 | [Q-APK-49](spec/formats/alpine.md#q-apk-49--for-a-caller-who-may-not-fill-a-remote-member-its-part-lists-what-it-stored) | For a caller who may not fill a remote member, its part lists what it stored | Decided by the development agent on 2026-12-17 (package APK-5) | (a) Only the packages the member stored with the identity its index names | — |
-| [Q-APK-50](spec/formats/alpine.md#q-apk-50--the-shadowing-check-of-a-first-publish-reads-what-a-remote-member-stored) | The shadowing check of a first publish reads what a remote member stored | Decided by the development agent on 2026-12-17 (package APK-5) | (a) The rows of the member's stored indexes in any directory and its stored packages; the answer is always known | — |
+| [Q-APK-50](spec/formats/alpine.md#q-apk-50--the-shadowing-check-of-a-first-publish-reads-what-a-remote-member-stored) | The shadowing check of a first publish reads what a remote member stored | Decided by the development agent on 2026-12-17 (package APK-5) | (a), amended by [Q-APK-53340](spec/formats/alpine.md#q-apk-53340--a-first-publish-asks-the-upstream-for-its-directorys-index-where-the-remote-stored-none). | — |
 | [Q-APK-51](spec/formats/alpine.md#q-apk-51--a-remote-holds-a-fetched-package-to-its-file-name-and-its-index-not-to-its-directorys-name) | A remote holds a fetched package to its file name and its index, not to its directory's name | Decided by the development agent on 2026-12-17 (package APK-9) | (a), amended by [Q-APK-37452](spec/formats/alpine.md#q-apk-37452--a-noarch-package-of-a-feed-is-recorded-as-noarch). | — |
 | [Q-APK-52](spec/formats/alpine.md#q-apk-52--a-package-no-row-names-is-looked-up-in-packagesadb-third) | A package no row names is looked up in `packages.adb` third | Decided by the development agent on 2026-12-17 (package APK-9) | (a) `APKINDEX.tar.gz`, `Packages.adb`, then `packages.adb` | — |
 | [Q-APK-53](spec/formats/alpine.md#q-apk-53--the-preset-openwrt-probes-a-releases-index) | The preset `openwrt` probes a release's index | Decided by the development agent on 2026-12-17 (package APK-9) | (a) `releases/25.12.6/packages/x86_64/base/packages.adb`: 110,925 bytes, signed by `openwrt-25.12.pem` [V-live] | — |
@@ -18235,6 +18263,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-45340](spec/formats/alpine.md#q-apk-45340--what-a-v3-package-decodes-to-is-charged-until-its-request-ends) | What a v3 package decodes to is charged until its request ends | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-APK-45341](spec/formats/alpine.md#q-apk-45341--the-copies-of-a-merge-are-charged-by-their-sizes-before-they-are-made) | The copies of a merge are charged by their sizes, before they are made | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-APK-45390](spec/formats/alpine.md#q-apk-45390--one-table-dates-the-merged-and-the-cut-indexes-for-every-replica) | One table dates the merged and the cut indexes for every replica | Decided by the development agent on 2026-12-28 | (a). | — |
+| [Q-APK-53340](spec/formats/alpine.md#q-apk-53340--a-first-publish-asks-the-upstream-for-its-directorys-index-where-the-remote-stored-none) | A first publish asks the upstream for its directory's index where the remote stored none | Decided by the development agent on 2026-12-28 (package GAP-20) | (a) Where no index of the upload's directory is stored, a probe of each of the directory's indexes (Q-APK-38) in turn; the first that is there is fetched through the remote and stored, and its rows decide | [ADR-940](#adr-940--a-name-server-names-the-indexes-beside-a-published-path) |
 
 </details>
 
@@ -19837,10 +19866,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-77 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+78 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 77 questions</summary>
+<summary>Q-CARGO: 78 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19895,7 +19924,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-49](spec/formats/cargo.md#q-cargo-49--an-unreadable-line-of-an-upstreams-index-file-is-left-out-alone) | An unreadable line of an upstream's index file is left out, alone | Decided by the development agent on 2026-12-17 (CARGO-5; option (b) by the owner's order of 2026-12-17 to close the gap of option (a), CARGO-6) | (b) The line is left out of the served file and of the lines a fill records; the others are served; a file of no line read stays `502` | — |
 | [Q-CARGO-50](spec/formats/cargo.md#q-cargo-50--the-hint-names-a-web-page-a-git-index-and-an-unreadable-answer-a-401-is-the-stage-credentials) | The hint names a web page, a git index and an unreadable answer; a `401` is the stage Credential's | Decided by the development agent on 2026-12-17 (CARGO-6) | (a) Three hints: a web page, a git index's address, a success that is no `config.json` | — |
 | [Q-CARGO-51](spec/formats/cargo.md#q-cargo-51--the-catalogue-searches-through-the-upstreams-api-within-its-first-100-hits) | The catalogue searches through the upstream's `api` within its first 100 hits | Decided by the development agent on 2026-12-17 (CARGO-6) | (a) `per_page` alone, the first 100 hits, `Truncated` past them; a hit by its canonical name with `max_version`, the description and the downloads; the hint `cargoSearch` | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
-| [Q-CARGO-52](spec/formats/cargo.md#q-cargo-52--the-shadowing-check-also-reads-the-spelling-of-a-name-with-every-_-written--) | The shadowing check also reads the spelling of a name with every `_` written `-` | Decided by the development agent on 2026-12-17 (CARGO-6) | (a) The format names the further spelling with every `_` written `-` (`DocumentSpeller`, Q-REPO-660); the check reads and probes both | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
+| [Q-CARGO-52](spec/formats/cargo.md#q-cargo-52--the-shadowing-check-also-reads-the-spelling-of-a-name-with-every-_-written--) | The shadowing check also reads the spelling of a name with every `_` written `-` | Decided by the development agent on 2026-12-17 (CARGO-6) | (a), with the mixed spellings of [Q-CARGO-28420](spec/formats/cargo.md#q-cargo-28420--a-crate-of-mixed-spellings-is-asked-of-the-upstreams-api). | [ADR-701](#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | [Q-CARGO-53](spec/formats/cargo.md#q-cargo-53--a-mirror-pass-names-crates-by-the-includes-literal-names-and-plans-every-listed-version) | A mirror pass names crates by the include's literal names and plans every listed version | Decided by the development agent on 2026-12-17 (CARGO-6) | (a) Method `names` only: the literal names of the include patterns, canonical, admitted by the scope; a plan of every version the index file lists, yanked ones included, newest first | — |
 | [Q-CARGO-54](spec/formats/cargo.md#q-cargo-54--the-crates-spelling-is-the-first-members-decided-over-the-merges-of-its-spellings) | The crate's spelling is the first member's, decided over the merges of its spellings | Decided by the development agent on 2026-12-17 (CARGO-8) | (a) The file asked is merged; when it lists a line, the files of the name's other spellings are merged too, and the spelling whose first line comes from the first member in (tier, position) is served, the other `404`; within one file the first member's spelling of its case | — |
 | [Q-CARGO-55](spec/formats/cargo.md#q-cargo-55--a-remote-members-stored-versions-are-its-version-rows-ranked-as-cached) | A remote member's stored versions are its version rows, ranked as cached | Decided by the development agent on 2026-12-17 (CARGO-8) | (a) The remote member's version rows of the crate, read with its held lines in one query; a stored version ranks in the cached tier | — |
@@ -19921,6 +19950,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-13020](spec/formats/cargo.md#q-cargo-13020--a-rule-names-a-version-with-its-build-metadata) | A rule names a version with its build metadata | Decided by the development agent on 2026-12-27 | (a). | [ADR-932](#adr-932--a-format-says-in-which-form-its-exposure-rules-name-a-version) |
 | [Q-CARGO-13021](spec/formats/cargo.md#q-cargo-13021--a-rustsec--record-names-the-licence-it-states) | A RUSTSEC- record names the licence it states | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-CARGO-20420](spec/formats/cargo.md#q-cargo-20420--a-remotes-crate-is-described-by-its-own-cargotoml-and-readme-read-once-at-the-fill) | A remote's crate is described by its own `Cargo.toml` and README, read once at the fill | Decided by the development agent on 2026-12-27 | (a). | — |
+| [Q-CARGO-28420](spec/formats/cargo.md#q-cargo-28420--a-crate-of-mixed-spellings-is-asked-of-the-upstreams-api) | A crate of mixed spellings is asked of the upstream's API | Decided by the development agent on 2026-12-28 (package GAP-20) | (a) The API's lookup as the last path of a name with two or more `_`, the crate's name in the answer compared by its canonical form | — |
 
 </details>
 

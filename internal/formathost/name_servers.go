@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
 )
@@ -34,6 +36,10 @@ type nameServers struct {
 	h formats.Host
 	// of is the NameServer of a format, nil for one without; the registry's in the product.
 	of func(formats.ID) formats.NameServer
+	// indexes is the NameIndexer of a format, nil for one without; the registry's in the product.
+	indexes func(formats.ID) formats.NameIndexer
+	// remotes asks a remote member's upstream and has the member store an index (ADR-940); nil leaves an unread directory undetermined.
+	remotes virtual.Remotes
 	// wait bounds a publish's wait for an unread scope's fill (nameServersWait in the product).
 	wait time.Duration
 	// globalOffline says that no remote repository may contact its upstream now (R-REPO-031, the remote engine's GlobalOffline); nil
@@ -52,9 +58,17 @@ type bindingHost struct {
 func (h bindingHost) FormatData(id formats.ID) any { return h.b.Get(id) }
 
 // NewNameServers returns the virtual engine's name servers over the data ports of the formats. globalOffline is the remote engine's
-// global offline mode (R-REPO-031), which the question passes on as NameQuery.Offline with a remote's own offline mode.
-func NewNameServers(b *Bindings, globalOffline func() bool) virtual.NameServers {
-	return nameServers{h: bindingHost{b: b}, of: registeredNameServer, wait: nameServersWait, globalOffline: globalOffline}
+// global offline mode (R-REPO-031), which the question passes on as NameQuery.Offline with a remote's own offline mode. remotes asks the
+// upstream of a member for the indexes beside a published path (formats.NameIndexer).
+func NewNameServers(b *Bindings, remotes virtual.Remotes, globalOffline func() bool) virtual.NameServers {
+	return nameServers{
+		h: bindingHost{b: b}, of: registeredNameServer, indexes: registeredNameIndexer, remotes: remotes, wait: nameServersWait,
+		globalOffline: globalOffline,
+	}
+}
+
+func registeredNameIndexer(id formats.ID) formats.NameIndexer {
+	return formats.RemoteCapabilities(id).NameIndexes
 }
 
 func registeredNameServer(id formats.ID) formats.NameServer {
@@ -66,19 +80,20 @@ func registeredNameServer(id formats.ID) formats.NameServer {
 // NameServer, whose answer fails, or whose scope is still unread then is undetermined: a publisher without manage gets 503
 // shadow_check_unavailable, and a configuration change confirms the name unchecked (Q-REPO-45760). The
 // question says whether the remote is offline (step 3, Q-ARCH-1470): it serves only what it stores, and no fill would ever settle its
-// scope.
-func (n nameServers) ServesName(ctx context.Context, _ virtual.Caller, x virtual.Exposure, name string, end time.Time) (virtual.ProbeResult, error) {
+// scope. Of a format whose indexes stand beside the packages the upstream is asked here instead, once, within the same end (askUpstream).
+func (n nameServers) ServesName(ctx context.Context, c virtual.Caller, x virtual.Exposure, name string, end time.Time) (virtual.ProbeResult, error) {
 	ns := n.of(formats.ID(x.Remote.Format))
 	if ns == nil {
 		return virtual.ProbeResult{Outcome: virtual.Undetermined}, nil
 	}
 	q := formats.NameQuery{
 		Remote: repoRef(x.Remote), Via: repoRef(x.Virtual), ViaSettings: memberOf(x.Virtual.Config, x.Virtual.Format), Name: name,
-		Offline: n.offline(x.Remote),
+		Offline: n.offline(x.Remote), Path: c.Publish,
 	}
 	if end.IsZero() {
 		end = time.Now().Add(n.wait)
 	}
+	beside := n.beside(x, c.Publish)
 	pause := nameServersPoll
 	for {
 		served, known, err := ns.ServesName(ctx, n.h, q)
@@ -89,6 +104,12 @@ func (n nameServers) ServesName(ctx context.Context, _ virtual.Caller, x virtual
 			return virtual.ProbeResult{Outcome: virtual.Served}, nil
 		case known:
 			return virtual.ProbeResult{Outcome: virtual.NotServed}, nil
+		case len(beside) > 0:
+			if pr, err := n.askUpstream(ctx, x, name, beside, end); err != nil || pr.Outcome != virtual.Served {
+				return pr, err
+			}
+			beside = nil // stored now: the rows decide
+			continue
 		}
 		left := time.Until(end)
 		if left <= 0 {
@@ -103,6 +124,56 @@ func (n nameServers) ServesName(ctx context.Context, _ virtual.Caller, x virtual
 		}
 		pause = min(2*pause, nameServersPollMax)
 	}
+}
+
+// beside are the indexes beside the path a publish stores, for a format that names them.
+func (n nameServers) beside(x virtual.Exposure, publish string) []formats.Path {
+	if publish == "" || n.indexes == nil {
+		return nil
+	}
+	ix := n.indexes(formats.ID(x.Remote.Format))
+	if ix == nil {
+		return nil
+	}
+	return ix.NameIndexes(formats.Path{Path: publish})
+}
+
+// askUpstream asks the remote's upstream for the indexes beside a published path (R-REPO-048, ADR-940): the engine's probe of each in
+// turn, which stores nothing and reads no negative entry, and of the first that is there the engine's fetch, which verifies, bounds and
+// stores it. Served says that an index is stored now, not that it lists the name; NotServed that the upstream has none; everything else,
+// an answer still out at end included, is undetermined. The probe names the package, so a name the remote's delivery rules do not deliver
+// asks nobody. The fetch is the system's, as every index fill of the check is: the publisher needs no cache-fill right for it and pays
+// nothing. The error is the end of ctx, or errs.ErrUpstreamElsewhere of a replica that contacts no upstream.
+func (n nameServers) askUpstream(ctx context.Context, x virtual.Exposure, name string, indexes []formats.Path, end time.Time) (virtual.ProbeResult, error) {
+	open := virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: nameServersRetry}
+	if n.remotes == nil {
+		return open, nil
+	}
+	// A cancellation and no deadline: the remote engine counts no request its caller ended toward the circuit (R-REPO-029).
+	asking, stop := context.WithCancel(ctx)
+	defer stop()
+	defer time.AfterFunc(time.Until(end), stop).Stop()
+	for _, p := range indexes {
+		call := virtual.RemoteCall{Remote: x.Remote, Addressed: x.Virtual, Path: p.Path, Package: name}
+		pr, err := n.remotes.Probe(asking, call)
+		switch {
+		case ctx.Err() != nil:
+			return open, ctx.Err()
+		case errs.IsUpstreamElsewhere(err):
+			return open, err
+		case err == nil && pr.Outcome == virtual.NotServed:
+			continue
+		case err != nil || pr.Outcome != virtual.Served:
+			open.RetryAfter = max(open.RetryAfter, pr.RetryAfter)
+			return open, nil
+		}
+		call.Package, call.Subject, call.MayFill = "", mirrorSubject, true
+		if _, err := n.remotes.Metadata(limits.WithCharge(asking, nil), call); err != nil {
+			return open, ctx.Err()
+		}
+		return virtual.ProbeResult{Outcome: virtual.Served}, nil
+	}
+	return virtual.ProbeResult{Outcome: virtual.NotServed}, nil
 }
 
 // offline reports whether the remote may not contact its upstream now, as the remote engine decides it (R-REPO-030, R-REPO-031).

@@ -205,6 +205,8 @@ func shadowing(f formatFacts) string {
 	switch {
 	case !f.remote() || !f.d.PackageNames:
 		return no
+	case r.NameIndexes != nil:
+		return "the rows of the remote's indexes; with no index of the written directory stored, the upstream's (`NameIndexer`)"
 	case r.Names != nil:
 		return "the rows of the remote's indexes"
 	}

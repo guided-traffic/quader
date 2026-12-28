@@ -357,6 +357,7 @@ func containsAny(s string, subs ...string) bool {
 // The check asks the members of a virtual repository concurrently, so the record of the questions is guarded.
 type nameServers struct {
 	answer func(x virtual.Exposure) virtual.ProbeResult
+	err    error
 	mu     sync.Mutex
 	asked  []string
 }
@@ -365,6 +366,9 @@ func (n *nameServers) ServesName(_ context.Context, _ virtual.Caller, x virtual.
 	n.mu.Lock()
 	n.asked = append(n.asked, x.Virtual.Name.String()+" "+x.Remote.Name.String()+" "+name)
 	n.mu.Unlock()
+	if n.err != nil {
+		return virtual.ProbeResult{Outcome: virtual.Undetermined}, n.err
+	}
 	return n.answer(x), nil
 }
 
@@ -412,6 +416,12 @@ func TestNameServersAnswerTheCheckOfAFormatWithoutADocument(t *testing.T) {
 		}})
 		if err != nil || out.Proceed || out.Code != errs.CodeShadowCheckUnavailable || out.RetryAfter != 5*time.Second {
 			t.Fatalf("out %+v err %v", out, err)
+		}
+	})
+	t.Run("a replica that contacts no upstream has asked nobody, whoever writes", func(t *testing.T) {
+		out, err := check(t, shadowWorld(t), &nameServers{err: errs.UpstreamElsewhere()})
+		if err != nil || out.Proceed || !out.Unasked || !errs.IsUpstreamElsewhere(out.Err("acme-tool")) {
+			t.Fatalf("out %+v err %v, want the write sent to a replica that can ask", out, err)
 		}
 	})
 	t.Run("an engine without name servers is undetermined", func(t *testing.T) {

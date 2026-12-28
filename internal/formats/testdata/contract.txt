@@ -508,8 +508,10 @@ formats.ModuleLayout: method Version(string) ([]byte, bool, bool)
 formats.ModuleLayout: method VersionLine(string) (string, string, string, string, bool)
 formats.ModuleLayouter: method ModuleLayout(json.RawMessage) ModuleLayout
 formats.MoveKeeper: method KeptByMove(context.Context, Tx, DataPorts, RepoRef, []string) ([]string, error)
+formats.NameIndexer: method NameIndexes(Path) []Path
 formats.NameQuery: field Name string
 formats.NameQuery: field Offline bool
+formats.NameQuery: field Path string
 formats.NameQuery: field Remote RepoRef
 formats.NameQuery: field Via RepoRef
 formats.NameQuery: field ViaSettings json.RawMessage
@@ -685,6 +687,7 @@ formats.RemoteCaps: field Hint ProbeHinter
 formats.RemoteCaps: field Index IndexReader
 formats.RemoteCaps: field KeyFile ProbeKeyFile
 formats.RemoteCaps: field Mirror MirrorLister
+formats.RemoteCaps: field NameIndexes NameIndexer
 formats.RemoteCaps: field Names NameServer
 formats.RemoteCaps: field ProbeNames ProbeNamer
 formats.RemoteCaps: field Redirects RedirectNamer

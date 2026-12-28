@@ -57,6 +57,8 @@ type env struct {
 	perMember string
 	// virtualAlone is one that reads the virtual repository and neither member.
 	virtualAlone string
+	// publisher is a token of dave, who may read and deploy at the local member and manages nothing.
+	publisher string
 	// localKey and virtualKey are the members' and the virtual repository's signing keys, imported.
 	localKey, virtualKey *rsa.PrivateKey
 }
@@ -101,6 +103,9 @@ func newEnv(t *testing.T, settings ...string) *env {
 	}
 	e.perMember = e.st.Token(carol, scope.Scope{Repositories: []scope.Grant{of(local, "mine"), of(virtual, "mine"), of(remote, "libfoo")}})
 	e.virtualAlone = e.st.Token(carol, scope.Scope{Repositories: []scope.Grant{{Repositories: []string{project + "/" + virtual}, Actions: []string{"read"}}}})
+	dave := e.st.User("dave")
+	e.st.Policy("apk-publishes", []string{"read", "deploy"}, []string{local}, dave)
+	e.publisher = e.st.Token(dave, scope.Default())
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", Endpoints: customersEndpoint})
 	e.localKey, e.virtualKey = e.importKey(local), e.importKey(virtual)
 	return e

@@ -117,9 +117,9 @@ Names for a mirror: `discover.Lister.MirrorReach`, what the lines of its scope r
 
 | Format | What says that a remote member serves a name |
 |---|---|
-| `apk` | the rows of the remote's indexes |
+| `apk` | the rows of the remote's indexes; with no index of the written directory stored, the upstream's (`NameIndexer`) |
 | `ansible` | the status of the package document |
-| `cargo` | the status of the package document; each spelling of the name |
+| `cargo` | a probe document of its own (`ShadowProber`); each spelling of the name |
 | `clamav` | – |
 | `composer` | the status of the package document |
 | `conan` | a probe document of its own (`ShadowProber`) |

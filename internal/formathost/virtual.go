@@ -311,7 +311,9 @@ func (r *resolver) Resolved(rq *formats.Request, source formats.ResolutionSource
 }
 
 func (r *resolver) ShadowCheck(ctx context.Context, rq *formats.Request, name string) (formats.ShadowOutcome, error) {
-	local, out, err := r.shadowCheck(ctx, callerOf(rq), *rq.Repo, name, repository.OwnName)
+	c := callerOf(rq)
+	c.Publish = rq.Path.Path
+	local, out, err := r.shadowCheck(ctx, c, *rq.Repo, name, repository.OwnName)
 	if err != nil {
 		return formats.ShadowOutcome{}, err
 	}

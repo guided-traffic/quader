@@ -79,6 +79,15 @@ func TestVirtualRemotesPopulate(t *testing.T) {
 			t.Fatalf("%v", err)
 		}
 	})
+	t.Run("R-REPO-048 the index fill of the shadowing check is recorded as the system's", func(t *testing.T) {
+		for reason, sub := range map[string]authz.Subject{authz.ReasonMirror: mirrorSubject, authz.ReasonAllowGrant: {Kind: "user", Name: "mirror"}} {
+			d := &recordingDecider{}
+			p := &callPopulate{d: d, rc: virtual.RemoteCall{Subject: sub}}
+			if err := p.Record(t.Context(), nil); err != nil || d.d.Reason != reason {
+				t.Errorf("%+v: recorded %+v, %v; want the reason %s", sub, d, err, reason)
+			}
+		}
+	})
 	t.Run("R-ARCH-009 the binding needs the engine, the reader and the decision point", func(t *testing.T) {
 		if _, err := NewVirtualRemotes(VirtualRemotesOptions{}); err == nil {
 			t.Fatal("an empty binding was accepted")

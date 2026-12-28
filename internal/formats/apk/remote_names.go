@@ -6,13 +6,18 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
-var _ formats.NameServer = remoteAdapter{}
+var (
+	_ formats.NameServer  = remoteAdapter{}
+	_ formats.NameIndexer = remoteAdapter{}
+)
 
 // ServesName answers the shadowing check of repositories-and-proxy.md R-REPO-048 for a remote member of a virtual repository
 // (R-APK-019): an apk tree has no document per package, so the check reads what the remote holds of the name, the rows of the indexes it
-// stored in any directory and the packages it stored. An upstream directory the remote never fetched is not asked (H-4036): apk names
-// no list of a tree's directories, and probing every one a name could be in is no bounded request. The answer is always known.
-func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (served, known bool, err error) {
+// stored in any directory and the packages it stored. A name neither has is open while the remote stores no index of the publish's own
+// directory: the check then has the remote fetch it (NameIndexes, Q-APK-53340). Another directory the remote never fetched is not asked
+// (H-4036): apk names no list of a tree's directories. An offline remote serves what it stores, and a question without a path names no
+// directory.
+func (ra remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (served, known bool, err error) {
 	st, err := hostPort(h)
 	if err != nil {
 		return false, false, err
@@ -22,5 +27,31 @@ func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.N
 		return len(es) > 0, true, err
 	}
 	stored, err := st.StoredVersions(ctx, q.Remote.ID, q.Name, 1)
-	return len(stored) > 0, true, err
+	if err != nil || len(stored) > 0 {
+		return len(stored) > 0, true, err
+	}
+	indexes := ra.NameIndexes(formats.Path{Path: q.Path})
+	if q.Offline || len(indexes) == 0 {
+		return false, true, nil
+	}
+	for _, p := range indexes {
+		if _, found, err := st.RemoteIndex(ctx, nil, q.Remote.ID, p.Path); err != nil || found {
+			return false, found, err
+		}
+	}
+	return false, false, nil
+}
+
+// NameIndexes implements [formats.NameIndexer]: the indexes of the directory a package is published to, in the order a package file's
+// fetch reads them (Q-APK-38); none for a path that is no package's.
+func (remoteAdapter) NameIndexes(p formats.Path) []formats.Path {
+	ap, ok := parsePath(p.Path)
+	if !ok || p.Folder || ap.kind != kindPackage {
+		return nil
+	}
+	var out []formats.Path
+	for _, ix := range directoryIndexes(ap.dir) {
+		out = append(out, formats.Path{Path: ix})
+	}
+	return out
 }

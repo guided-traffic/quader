@@ -2070,7 +2070,8 @@ model that serves neither the pushed tag nor `latest` is not seen
 A format whose upstream holds a package document under one of several spellings of the name names the further paths
 (`DocumentSpeller`, [Q-REPO-660](#q-repo-660--the-shadowing-check-reads-every-spelling-of-the-package-document-the-format-names)): steps 1
 and 2 read each path, step 5 probes them in turn, and the first that is served decides; not served when none is, undetermined when one is
-undetermined and none served (Cargo: a crate's index file also with every `_` written `-`, formats/cargo.md R-CARGO-018).
+undetermined and none served (Cargo: a crate's index file also with every `_` written `-`, and for a name of two or more `_` the crate
+at the upstream's API, formats/cargo.md R-CARGO-018).
 
 A format without a package document (Debian, Helm, Conda, apk, CRAN) is asked through its `NameServer` instead, per pair (V, R), from the rows of the
 indexes R holds ([Q-REPO-270](#q-repo-270--a-format-without-a-package-document-answers-the-shadowing-check-from-its-index-rows-in-the-scope-of-the-virtual-repository));
@@ -2082,6 +2083,12 @@ with a package document waits for its one probe. A scope still unread after that
 [Q-ARCH-1470](architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline)): a scope of which an offline R
 stores no index is "not served" and queues no fill. Debian and RPM keep a stored index that is not parsed yet undetermined until its
 parse, which needs no upstream ([formats/debian.md](formats/debian.md) Q-DEB-300, [formats/rpm.md](formats/rpm.md) Q-RPM-200).
+
+A format whose indexes stand beside the packages, one set per directory, names those of the published path (`NameIndexer`, apk,
+[ADR-940](../decisions.md#adr-940--a-name-server-names-the-indexes-beside-a-published-path)). Where R stores none of them the check asks
+the upstream itself, within the same 10 s: step 5's probe of each in turn, which stores nothing and reads no negative entry; the first that
+is there is fetched and stored through R as the system's fill, with R's verification, bounds and charges, and the rows are read again. Not
+served when the upstream has none of them; undetermined with `Retry-After: 10` for every other outcome.
 
 The probes of one publish run concurrently. They run after the format has read the declared
 identity and fine-grained authorization has passed (R-ARCH-014 steps 4 and 5), because the outcome

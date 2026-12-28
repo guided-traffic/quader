@@ -70,4 +70,6 @@ Quader answers a refusal with Cargo's error list, whose detail Cargo prints; the
 | `cargo_version_exists` | the version is published (or was, with another `.crate`): publish a new version |
 | `cargo_manifest_mismatch` | the `Cargo.toml` inside the `.crate` names another version, other dependencies or other features than the publish: publish with `cargo publish`, which sends both alike |
 | `cargo_name_taken` | the crate is held in another spelling of case or of `-` and `_`: publish under the one the detail names |
+| `shadows_remote_package` | a remote member of a virtual repository serves the crate, in this or another spelling of `-` and `_`: one who may manage the repository publishes it first |
+| `shadow_check_unavailable` | the registry behind a remote member did not say whether it has the crate: publish again later, or have one who may manage the repository do it. For a name with two or more `-` or `_` its web API is asked too: where that has a host of its own, add it to the remote's **Further hosts** |
 | `no token found for '<name>'` | Cargo's own, before any request: log in, or set the variable |

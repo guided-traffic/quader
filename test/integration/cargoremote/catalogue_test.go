@@ -42,6 +42,7 @@ func catalogueRepos(e *tenv) (publisher string) {
 		jsonb_build_object('concurrency', 1, 'include', jsonb_build_array('hello'))) WHERE key = $1`, "cargo-mirror")
 	e.st.Exec(`INSERT INTO mirror_state (repo_id, next_pass_at) SELECT id, now() + interval '1 hour' FROM repositories WHERE key = $1`, "cargo-mirror")
 	e.stub.SetCrate("shadow", "acme-core", version("acme-core", "1.0.0"))
+	e.stub.SetCrate("shadow", "acme-core_util", version("acme-core_util", "1.0.0"))
 	e.st.Repository("cargo-local", "local", "cargo", "")
 	e.repo("cargo-shadow", "shadow")
 	e.st.Repository("cargo-v", "virtual", "cargo", "")
@@ -137,6 +138,21 @@ func catalogueCases(t *testing.T, e *tenv, publisher string) {
 		}
 		if a := publish("own_crate"); a.Status != http.StatusOK {
 			t.Errorf("a first publish of a crate no remote serves: %d %.300s, want 200", a.Status, a.Body)
+		}
+		if n := e.requests(cargostub.KindLookup, ""); n != 0 {
+			t.Errorf("the stub's API was asked for %d crates, want none: a name with one _ has two spellings, both index files", n)
+		}
+		// A crate that mixes - and _ has an index file neither spelling names; the upstream's API answers every spelling.
+		if a := publish("acme_core_util"); a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), "shadows_remote_package") {
+			t.Errorf("a first publish of a crate the remote serves as acme-core_util: %d %.300s, want 403 shadows_remote_package", a.Status, a.Body)
+		}
+		if a := publish("own_crate_util"); a.Status != http.StatusOK {
+			t.Errorf("a first publish of a name with two _ no crate has: %d %.300s, want 200", a.Status, a.Body)
+		}
+		for _, n := range []string{"acme_core_util", "own_crate_util"} {
+			if got := e.requests(cargostub.KindLookup, "/"+n); got != 1 {
+				t.Errorf("the stub's API was asked for %s %d times, want once", n, got)
+			}
 		}
 	})
 }

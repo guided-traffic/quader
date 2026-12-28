@@ -220,7 +220,11 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
 - **The shadowing check fails closed.** An upstream that cannot be asked, a stored-state read that fails and a replica without the remote engine
   refuse a `deploy` holder; a `manage` holder proceeds on an undetermined answer and the commit records it. The probe stores nothing and no
   negative entry is read or written, so a forged entry in Valkey cannot admit a write. Each remote repository is probed once per publish
-  (Q-REPO-115).
+  (Q-REPO-115), for each further document its format names.
+- **A remote nobody has used yet is asked too.** Where a format's indexes stand beside the packages (apk) and the remote stored none of
+  the upload's directory, the upstream is asked for them. The index found is verified, bounded and stored by the system, never on the
+  publisher's behalf ([ADR-940](../decisions.md#adr-940--a-name-server-names-the-indexes-beside-a-published-path)). Other directories
+  stay unasked ([H-4036](../spec/formats/alpine.md#h-4036--the-shadowing-check-asks-the-upstream-for-the-uploads-own-directory-alone)).
 - **Every remote format can answer the check.** A format whose packages have no document is asked through its `NameServer`, and `Register`
   refuses one with package names and the classes `remote` and `virtual` that has none, so no format lands whose check has nothing to ask
   ([formats.go](../../internal/formats/formats.go) `checkNameServer`;

@@ -493,15 +493,26 @@ type NameServer interface {
 	ServesName(ctx context.Context, h Host, q NameQuery) (served, known bool, err error)
 }
 
+// NameIndexer is the optional interface of a [NameServer] whose indexes stand beside the packages, one set per directory (apk's
+// APKINDEX.tar.gz, formats/alpine.md R-APK-019). NameIndexes names the indexes beside the path a publish stores, in the order they are
+// asked; none for a path without one. Where ServesName answers unknown for a query with a Path, the shadowing check asks the upstream
+// for them in turn, has the remote store the first that is there, as a client's fetch does, and asks ServesName again; where the
+// upstream has none of them, the name is not served (repositories-and-proxy.md R-REPO-048, ADR-940). The format queues no fill.
+type NameIndexer interface {
+	NameIndexes(p Path) []Path
+}
+
 // NameQuery names the remote member, the virtual repository through which it would serve the name (its reference and its format
 // settings, from which the format reads the suites, components and architectures it serves) and the normalized name. Offline says that
-// the remote may not contact its upstream now: its offline mode or the global switch (R-REPO-030, R-REPO-031).
+// the remote may not contact its upstream now: its offline mode or the global switch (R-REPO-030, R-REPO-031). Path is the path the
+// publish stores, "" for a question without one: a configuration change, a copy.
 type NameQuery struct {
 	Remote      RepoRef
 	Via         RepoRef
 	ViaSettings json.RawMessage
 	Name        string
 	Offline     bool
+	Path        string
 }
 
 // FolderDocument is the optional interface of a [RemoteAdapter] whose package document is the folder of the version entries below it
@@ -595,6 +606,9 @@ type RemoteCaps struct {
 	// Names answers the shadowing check of a format without a package document from the rows of the remote's indexes (Q-DEB-37);
 	// nil for a format whose upstream has a document per package.
 	Names NameServer
+	// NameIndexes names the indexes beside a published path, which the shadowing check has the remote fetch where it stored none
+	// (ADR-940); nil for a format whose Names queues its own fill, or needs none.
+	NameIndexes NameIndexer
 	// Folder names the package documents that are folders, whose stored entries below them count as the document in the shadowing
 	// check (ADR-581); nil for an adapter whose documents are stored at their own paths.
 	Folder FolderDocument

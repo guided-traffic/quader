@@ -880,7 +880,15 @@ Built (2026-12-17, package APK-5): `serveVirtualPackage` of [virtual.go](../../.
   upstream cannot shadow an internal package by a higher version (the dependency-confusion rule).
 - **Uploads** go to the deploy target (R-REPO-021), as R-APK-013. A name's first version is checked against the remote members
   (R-REPO-048): an apk tree has no document per package, so the check reads what a remote member stored of the name, the rows of its stored
-  indexes and its stored packages (Q-APK-50, H-4036).
+  indexes and its stored packages (Q-APK-50). Where the remote stored no index of the upload's directory, the check asks the upstream for
+  it first ([Q-APK-53340](#q-apk-53340--a-first-publish-asks-the-upstream-for-its-directorys-index-where-the-remote-stored-none), H-4036):
+
+| The upstream's answer for the directory's indexes, in the order of Q-APK-38 | The check |
+|---|---|
+| one is there | the remote fetches, verifies and stores it as for a client (R-APK-015, R-APK-016), then its rows decide |
+| `404` or `410` for all three | not served |
+| anything else, an index that does not verify or read, or no end within 10 s | undetermined: `503 shadow_check_unavailable` without `manage` |
+
 - No entry is held back by the caller's grant on one path of a member: the merged indexes list what the members let in, as a local's list
   every live package (Q-APK-29); a package file the caller may not read answers `404`.
 
@@ -891,9 +899,12 @@ Acceptance criteria:
   packages gets them, `404` for the index, and one answer for another package that is held and for a missing one; a package both members hold
   comes from the one the token may read it in. While a directory's index is not stored, that token gets `404` for its package through the
   virtual and no request reaches the upstream; once a caller who reads the index has fetched it, one request does, for the package.
+- Integration (`apkvirtual`): a caller with `deploy` alone uploads into a directory nobody read through the remote. A name its upstream
+  index lists is `403 shadows_remote_package`, another name of the directory and one of a directory the upstream lacks are stored.
 - Unit (`internal/formats/apk`, milliseconds): `TestR_APK_019_APackageIsServedFromAMemberTheCallerMayReadItIn`,
   `TestR_APK_019_APackageTheCallerMayNotReadAnswersAsOneThatIsMissing`, `TestR_APK_019_AVersionTheCallerMayNotFetchAnswersAsMissing`,
   `TestR_APK_019_ACallerWhoMayNotReadTheIndexMakesNoMemberFetchIt`, `TestR_APK_019_TheShadowingCheckReadsWhatARemoteMemberHolds`,
+  `TestR_APK_019_AnUploadsDirectoryWithoutAStoredIndexIsUnread`,
   `TestR_REPO_065_WhatAProbeOfApkIsThroughAVirtualRepository`.
 
 ## Clients and screens
@@ -1274,7 +1285,8 @@ R-APK-018.
   whole directory, so a client cannot tell the two apart (H-4192). A remote's indexes keep the upstream's signature and are never cut
   (Q-APK-75).
 - **Dependency confusion.** A local name claimed keeps remote members' packages of that name out of a virtual's index (R-APK-019); a
-  name's first publish is checked against what the remote members stored of it, not against directories they never fetched (H-4036).
+  name's first publish is checked against what the remote members stored of it and against the upstream's index of its own directory
+  (Q-APK-53340), not against other directories they never fetched (H-4036).
 - **Credentials stay out of world-readable files** on Alpine (`.netrc`, mode 0600, R-APK-021). On OpenWrt the token stands in a file
   only root reads (H-4020).
 - **Untrusted input.** Packages and upstream indexes are read with bounds on members, entries and sizes, a package also on its compression
@@ -1991,7 +2003,8 @@ member answered `503 shadow_check_unavailable` (found by `apkvirtual`).
 | (a) The rows of the member's stored indexes in any directory and its stored packages; the answer is always known (chosen) | No upstream request and no wait; what the virtual repository would list of the remote is what decides | A directory the remote never fetched is not asked (H-4036) |
 | (b) The upstream's index of the publish's own directory, fetched for the check | Asks where the name would be listed | The remote's tree need not have the directory; a fetch per first publish |
 
-**Choice:** (a). **Applied in the spec:** R-APK-019.
+**Choice:** (a), amended by [Q-APK-53340](#q-apk-53340--a-first-publish-asks-the-upstream-for-its-directorys-index-where-the-remote-stored-none).
+**Applied in the spec:** R-APK-019.
 
 ### Q-APK-51 · A remote holds a fetched package to its file name and its index, not to its directory's name
 
@@ -2905,6 +2918,25 @@ part of it, so a rule that is taken back dates the cut anew. A row goes 30 days 
 costs a client one full answer. The table is `transient`: after a restore every document is dated anew. **Applied in the spec:** R-APK-018,
 R-APK-025, H-5185; [composer.md](composer.md) Q-COMPOSER-15390.
 
+### Q-APK-53340 · A first publish asks the upstream for its directory's index where the remote stored none
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-20) — selected from the options below; it stands until the owner objects.
+
+Context: by Q-APK-50 the shadowing check read stored rows alone. A remote nobody had used yet answered "not served" for every name, and a
+`deploy` holder's first upload of a public name passed.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Where no index of the upload's directory is stored, a probe of each of the directory's indexes (Q-APK-38) in turn; the first that is there is fetched through the remote and stored, and its rows decide (chosen) | Asks where the name would be listed; the index is verified, bounded and charged as every fetch of it is; a directory the upstream lacks costs three requests and stores nothing | The first upload into a directory waits for one fetch; an upstream that answers `403` for a missing file makes it `503` until the name is claimed or a holder of `manage` uploads |
+| (b) The fetch alone, without the probes | One request less | The engine answers a remembered `404` from Valkey, which may never admit a write (R-ARCH-030) |
+| (c) A job per directory, as Helm's and CRAN's index has | The wait of Q-REPO-270 as it is | A job kind, and a table for the directories an upstream lacks |
+| (d) Every directory of the tree | Finds a name anywhere | A tree has no list of its directories |
+
+**Choice:** (a). The fill is the system's, `system:mirror` as for the other formats' index fills: the publisher needs no cache-fill right, and
+its budget pays nothing. A stored index of any age counts as read, as a stored package document does (R-REPO-048 step 1). A change of the
+configuration names no directory and reads stored rows alone. **Applied in the spec:** R-APK-019; R-REPO-048
+([ADR-940](../../decisions.md#adr-940--a-name-server-names-the-indexes-beside-a-published-path)).
+
 ## What this does not cover
 
 ### H-5091 · The names in a v2 package's data member are not checked
@@ -2985,12 +3017,13 @@ Component: the signature check of a v3 index (R-APK-008, R-APK-016, Q-APK-23). S
 EC key of another curve or an Ed25519 key. Live with APK-4. Such a key has no key id in Quader, so no signature block matches and the
 remote refuses the index; whether apk accepts such a key was not checked. What makes it real: an upstream that moves to another key kind.
 
-### H-4036 · The shadowing check does not ask an upstream directory a remote never fetched
+### H-4036 · The shadowing check asks the upstream for the upload's own directory alone
 
-Component: `ServesName` (R-APK-019, Q-APK-50). Subject: the first publish of a name to a local member of a virtual repository with a remote
-member. Live with APK-5. The check reads what the remote stored; a name the upstream lists only in a directory no client fetched through
-the remote is not found, the publish passes, and the virtual repository's clients get the local package where they may have meant the
-upstream's. What makes it real: a local name equal to an upstream name in a directory nobody read through the remote yet.
+Component: `ServesName` (R-APK-019, Q-APK-53340). Subject: the first publish of a name to a local member of a virtual repository with a remote
+member, and a configuration change that puts a local member in front of one (Q-REPO-502). Live with APK-5. A name the upstream lists only in
+another directory than the upload's, one no client fetched through the remote, is not found and the publish passes; a configuration change
+names no directory and reads stored rows alone. What makes it real: `community` read by nobody yet, and a local package of one of its names
+uploaded to `main`. A host that reads both directories then gets the local package where it may have meant the upstream's.
 
 ### H-5185 · A caller whose view of a virtual directory changes may keep the index of the earlier view
 

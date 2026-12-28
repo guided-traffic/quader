@@ -122,7 +122,7 @@ func (a *App) newVirtualEngine(p virtualEngineParts) (*virtual.Resolver, error) 
 	}
 	o := virtual.Options{
 		Router: p.routing, Decider: p.decider, Locals: formathost.NewVirtualLocals(pkgs, p.items),
-		Remotes: remotes, Names: formathost.NewNameServers(p.deps.Bindings, a.offlineForMaintenance(p.in)), Documents: formathost.ShadowDocuments(nil),
+		Remotes: remotes, Names: formathost.NewNameServers(p.deps.Bindings, remotes, a.offlineForMaintenance(p.in)), Documents: formathost.ShadowDocuments(nil),
 		Spellings: formathost.ShadowSpellings, Caches: p.in.caches, CacheBytes: p.cacheBytes,
 		Metrics: a.tele.metrics.Registry(), Log: a.log.With("component", "virtual"),
 		FillRefused: fillRefused,

@@ -106,7 +106,7 @@ What the platform asks of the remote adapter beside a client's request:
 |---|---|---|
 | the connection test | `ProbeHint`: a web page, a git index, a success that is no `config.json` (Q-CARGO-50) | [probe_hint.go](../../internal/formats/cargo/probe_hint.go) |
 | the catalogue | `Lookup`, `Search` through `<api>/api/v1/crates` (first 100 hits, Q-CARGO-51), `VersionProbe` | [catalogue.go](../../internal/formats/cargo/catalogue.go) |
-| the shadowing check | `DocumentSpellings`: an index file with `_` also with every `_` written `-` (Q-CARGO-52) | [catalogue.go](../../internal/formats/cargo/catalogue.go) |
+| the shadowing check | `DocumentSpellings`: an index file with `_` also with every `_` written `-` (Q-CARGO-52), one with two or more also as the crate at the upstream's `api`; `ShadowProbe`, `ReadShadowProbe`: that answer read (Q-CARGO-28420) | [shadow.go](../../internal/formats/cargo/shadow.go) |
 | a mirror pass | `MirrorNames` (the include's literal names), `MirrorPlan` (every listed version's `.crate`, Q-CARGO-53) | [mirror.go](../../internal/formats/cargo/mirror.go) |
 | the upstream's `404` | `DeletedVersions` (a file never stored), `DeletedStoredVersions` (a stored file, any spelling; Q-CARGO-46) | [remote.go](../../internal/formats/cargo/remote.go) |
 
@@ -117,7 +117,8 @@ What the platform asks of the remote adapter beside a client's request:
 | [remote_index.go](../../internal/formats/cargo/remote_index.go) | An upstream's index file read line by line (`walkIndex`, at most `maxIndexLines`, Q-ARCH-1588), a line Quader cannot read left out alone (Q-CARGO-49); `index.ParseLine` takes the members by their exact names, each once, as Cargo does (Q-CARGO-740); `readIndex` keeps and charges every line, `findLine` ends at a version's; the file served with the held lines appended (R-CARGO-016) |
 | [remote_fill.go](../../internal/formats/cargo/remote_fill.go) | `FillInspector` and `FillStreamer` (Q-CARGO-20420): the spooled `.crate` read as a publish reads it, then a second time for the README its `Cargo.toml` names ([about.go](../../internal/formats/cargo/crate/about.go)); one a publish would refuse is stored and marked `cargo.unread` |
 | [hooks_remote.go](../../internal/formats/cargo/hooks_remote.go) | The fill's commit: the version row from the line the `.crate` was checked against, with the facts and the README the fill read; `rereadFill`, the same after a second read, by the row's line (Q-STOR-8750); `OnFill`, an upstream's change of a held version's line and yank written onto its row (Q-CARGO-47) |
-| [catalogue.go](../../internal/formats/cargo/catalogue.go) | The catalogue: the lookup by exact name in each spelling Cargo tries, the guide `cargo` (Q-CARGO-48), the search through the upstream's `api` (Q-CARGO-51), `VersionProbe`; the shadowing check's further spelling (Q-CARGO-52) |
+| [catalogue.go](../../internal/formats/cargo/catalogue.go) | The catalogue: the lookup by exact name in each spelling Cargo tries, the guide `cargo` (Q-CARGO-48), the search through the upstream's `api` (Q-CARGO-51), `VersionProbe` |
+| [shadow.go](../../internal/formats/cargo/shadow.go) | The shadowing check's further documents: the other spelling's index file (Q-CARGO-52), the crate at the `api` (Q-CARGO-28420) |
 | [probe_hint.go](../../internal/formats/cargo/probe_hint.go) | The connection test's hint: `cargo_sparse_index_expected`, `cargo_git_index`, `cargo_config_unreadable` (Q-CARGO-50) |
 | [mirror.go](../../internal/formats/cargo/mirror.go) | The mirror's method `names` and a crate's plan from its index file (Q-CARGO-53) |
 | [presets.go](../../internal/formats/cargo/presets.go) | The preset `crates-io` and its two extra hosts |

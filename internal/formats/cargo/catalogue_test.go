@@ -12,11 +12,11 @@ import (
 // a path that is no index file none (R-CARGO-018, Q-CARGO-52). Microseconds, no data.
 func TestR_REPO_048_ACratesIndexFileIsAlsoAskedWithHyphens(t *testing.T) {
 	for doc, want := range map[string][]formats.Path{
-		"ac/me/acme_core":        {{Path: "ac/me/acme-core"}},
-		"wa/sm/wasm_bindgen_cli": {{Path: "wa/sm/wasm-bindgen-cli"}},
-		"se/rd/serde":            nil,
-		"3/l/log":                nil,
-		FileConfig:               nil,
+		"ac/me/acme_core":    {{Path: "ac/me/acme-core"}},
+		"wa/sm/wasm_bindgen": {{Path: "wa/sm/wasm-bindgen"}},
+		"se/rd/serde":        nil,
+		"3/l/log":            nil,
+		FileConfig:           nil,
 	} {
 		if got := (remoteAdapter{}).DocumentSpellings(formats.Path{Path: doc}); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: %v, want %v", doc, got, want)

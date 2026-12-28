@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -387,6 +388,55 @@ func TestR_APK_017_TheConnectionTestVerifiesTheProbesIndex(t *testing.T) {
 	}
 	if ra.ProbeBodyBytes() < int64(len(doc)) {
 		t.Fatal("the probe reads less than an index")
+	}
+}
+
+// TestR_APK_019_AnUploadsDirectoryWithoutAStoredIndexIsUnread: the shadowing check of an upload leaves a name open while the remote stores
+// no index of the upload's directory, and names the directory's indexes to ask for; any one of them settles it, as do a stored name, an
+// offline remote and a question that names no path (R-APK-019, R-REPO-048). Milliseconds, two rows.
+func TestR_APK_019_AnUploadsDirectoryWithoutAStoredIndexIsUnread(t *testing.T) {
+	h, ra := newHost(t), remoteAdapter{}
+	upload := testDir + "/mine-1.0-r0.apk"
+	ask := func(q formats.NameQuery) (served, known bool) {
+		t.Helper()
+		q.Remote = formats.RepoRef{ID: 1}
+		served, known, err := ra.ServesName(context.Background(), h, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return served, known
+	}
+	store := func(dir, file string) {
+		t.Helper()
+		if err := twinOf(h).PutRemoteIndex(context.Background(), nil, 1, rows.RemoteIndex{Path: dir + "/" + file, Dir: dir},
+			[]rows.RemoteEntry{{IndexPath: dir + "/" + file, Dir: dir, Name: "libfoo", Version: "1.0-r0"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store("another/x86_64", IndexV2)
+	for what, c := range map[string]struct {
+		q             formats.NameQuery
+		served, known bool
+	}{
+		"a directory without an index":       {formats.NameQuery{Name: "mine", Path: upload}, false, false},
+		"a name another directory lists":     {formats.NameQuery{Name: "libfoo", Path: upload}, true, true},
+		"a remote that is offline":           {formats.NameQuery{Name: "mine", Path: upload, Offline: true}, false, true},
+		"a configuration change, of no path": {formats.NameQuery{Name: "mine"}, false, true},
+	} {
+		if served, known := ask(c.q); served != c.served || known != c.known {
+			t.Errorf("%s: served %v, known %v; want %v, %v", what, served, known, c.served, c.known)
+		}
+	}
+	want := []formats.Path{{Path: testDir + "/" + IndexV2}, {Path: testDir + "/" + IndexV3}, {Path: testDir + "/" + IndexOpenWrt}}
+	if got := ra.NameIndexes(formats.Path{Path: upload}); !slices.Equal(got, want) {
+		t.Errorf("the indexes beside %s: %v, want %v", upload, got, want)
+	}
+	if got := ra.NameIndexes(formats.Path{Path: "-/keys/a.rsa.pub"}); len(got) != 0 {
+		t.Errorf("the indexes beside a key: %v, want none", got)
+	}
+	store(testDir, IndexV3)
+	if served, known := ask(formats.NameQuery{Name: "mine", Path: upload}); served || !known {
+		t.Errorf("with one index of the directory stored: served %v, known %v; want not served and known", served, known)
 	}
 }
 

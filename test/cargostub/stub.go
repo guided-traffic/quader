@@ -9,6 +9,7 @@
 //	GET https://index.crates.localhost/<reg>/<dir>/<lname>           ─▶ one line per version; Fail: the status set for the crate
 //	GET https://static.crates.localhost/<reg>/crates/<name>/<v>/download ─▶ the .crate; Tampered: its last byte flipped
 //	GET https://crates.localhost/<reg>/api/v1/crates?q=&per_page=    ─▶ the crates whose name contains q
+//	GET https://crates.localhost/<reg>/api/v1/crates/<name>          ─▶ the crate of the name in any spelling of - and _ and any case
 //
 // The three host names are the defaults of [Config]. A registry with a token answers 401 to every request that does not carry it as
 // "Bearer <token>", and says auth-required.
@@ -48,6 +49,7 @@ const (
 	KindIndex  = "index"
 	KindCrate  = "crate"
 	KindSearch = "search"
+	KindLookup = "lookup"
 )
 
 // Version is one version of a crate in its index file, with the .crate the line's cksum is the SHA-256 of.
@@ -204,6 +206,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		kind = KindCrate
 	case host == s.hosts[2] && rest == "api/v1/crates":
 		kind = KindSearch
+	case host == s.hosts[2] && strings.HasPrefix(rest, "api/v1/crates/"):
+		kind = KindLookup
 	}
 	w, done := s.counts.Record(w, r, kind)
 	defer done()
@@ -227,6 +231,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.index(w, r, g, rest)
 	case KindCrate:
 		s.crate(w, r, g, strings.TrimSuffix(strings.TrimPrefix(rest, "crates/"), "/download"))
+	case KindLookup:
+		s.lookup(w, r, g, strings.TrimPrefix(rest, "api/v1/crates/"))
 	default:
 		s.search(w, r, g)
 	}
@@ -311,6 +317,20 @@ func (s *Server) crate(w http.ResponseWriter, r *http.Request, g *registry, name
 				body[len(body)-1] ^= 0xff
 			}
 			write(w, "application/gzip", body)
+			return
+		}
+	}
+	http.NotFound(w, r)
+}
+
+// lookup answers a crate by its name as crates.io's web API does: every spelling of - and _ and every case names the crate, whose own
+// spelling the answer holds.
+func (s *Server) lookup(w http.ResponseWriter, r *http.Request, g *registry, name string) {
+	fold := func(n string) string { return strings.ReplaceAll(strings.ToLower(n), "-", "_") }
+	for lname, vs := range g.crates {
+		if fold(lname) == fold(name) && len(vs) > 0 {
+			doc, _ := json.Marshal(map[string]any{"crate": map[string]any{"id": vs[0].Name, "name": vs[0].Name}, "versions": []any{}})
+			write(w, "application/json", doc)
 			return
 		}
 	}

@@ -729,7 +729,8 @@ Priority: **P2** · Covers: PKG-CARGO-010, PKG-CARGO-011
 
 Status: **Built** (CARGO-5, CARGO-6): the preset ([presets.go](../../../internal/formats/cargo/presets.go)), the probe path, the probe,
 the catalogue's lookup, search and `VersionProbe` ([catalogue.go](../../../internal/formats/cargo/catalogue.go), Q-CARGO-48, Q-CARGO-51),
-the hint ([probe_hint.go](../../../internal/formats/cargo/probe_hint.go), Q-CARGO-50), the shadowing check's other spelling (Q-CARGO-52),
+the hint ([probe_hint.go](../../../internal/formats/cargo/probe_hint.go), Q-CARGO-50), the shadowing check's other spellings
+([shadow.go](../../../internal/formats/cargo/shadow.go), Q-CARGO-52, Q-CARGO-28420),
 the mirror ([mirror.go](../../../internal/formats/cargo/mirror.go), Q-CARGO-53); unit `TestR_REPO_065_WhatAProbeOfCargoIs`,
 `TestR_CARGO_018_TheHintNamesTheSparseIndex`, `TestR_REPO_048_ACratesIndexFileIsAlsoAskedWithHyphens`, kit
 `TestR_CARGO_001_Conformance`, integration `cargoremote`.
@@ -759,7 +760,17 @@ the mirror ([mirror.go](../../../internal/formats/cargo/mirror.go), Q-CARGO-53);
   `serde`); one whose `api` answers the search `404`, `405` or `501` is `UnavailableError`. `VersionProbe` names a version's `.crate`.
 - **The shadowing check** (R-REPO-048, Q-CARGO-52) reads a crate's index file as its package document, in the canonical spelling and,
   for a name with `_`, the spelling with every `_` written `-` (`DocumentSpeller`): crates.io serves only the spelling a crate was
-  published under [V-live], so the first publish of `acme_core` is held to `acme-core` on a remote.
+  published under [V-live], so the first publish of `acme_core` is held to `acme-core` on a remote. A name with two or more `_` can mix
+  both (`a-b_c`); where neither file is there, the check asks the crate itself, `GET <api>/api/v1/crates/<name>` at the `api` of the
+  upstream's `config.json`, which answers every spelling
+  ([Q-CARGO-28420](#q-cargo-28420--a-crate-of-mixed-spellings-is-asked-of-the-upstreams-api)):
+
+| The upstream's `api` | The check |
+|---|---|
+| `200` whose `crate` is the name, in any spelling and case | served |
+| `404`, `410`; `405`, `501` (no such route); no `api` in `config.json` (no request) | not served (H-4123) |
+| anything else | undetermined: `503 shadow_check_unavailable` without `manage` |
+
 - **The mirror** (R-REPO-051, Q-CARGO-53): `names` only, the crate names the include patterns name literally, canonical and admitted by
   the scope; a pass's plan is every version the index file lists, yanked ones included, newest first, each its `.crate`, within the
   version bounds (R-REPO-052).
@@ -771,7 +782,9 @@ Acceptance criteria:
 - Kit: the probe and the catalogue's three cases (crates.io's shape, no `api`, an `api` without the route).
 - Integration (`cargoremote`): a pass with `include: ["hello"]` stores that crate's versions and asks for no other crate; a publish of
   `acme_core` to a local whose virtual's remote serves `acme-core` is refused with `403 shadows_remote_package`, and one of a name no
-  remote serves is published.
+  remote serves is published. A publish of `acme_core_util` beside the remote's `acme-core_util` is refused too, after one lookup at the
+  `api`, and one of a name with two `_` that no crate has is published.
+- Unit (`cargo`): `TestR_REPO_048_ANameWithTwoSeparatorsIsAlsoAskedOfTheAPI`, `TestR_REPO_048_TheAPIsAnswerNamesTheCrate`.
 
 ## The virtual class
 
@@ -1082,7 +1095,7 @@ R-API-087's row and R-STOR-038's row (CARGO-7); R-VULN-003's source RustSec and 
 - **Dependency confusion.** A virtual repository merges crate names; a claim of the local's crate keeps every remote away from its
   canonical name, its other spelling of `-` and `_` included (R-CARGO-019, R-REPO-023), and the first publish of a name a remote serves is
   a `manage` holder's decision (R-REPO-048), the check reading a remote's index file in both spellings of an all-`-` or all-`_` name
-  (Q-CARGO-52, H-4123). A name nobody claimed is merged (H-4064), and through the virtual a crate has the first
+  and asking the upstream's `api` for a mixed one (Q-CARGO-52, Q-CARGO-28420, H-4123). A name nobody claimed is merged (H-4064), and through the virtual a crate has the first
   member's spelling alone, so a public crate of the other spelling does not resolve beside it (Q-CARGO-54). Outside Quader, a dependency written without
   `registry =` becomes a crates.io dependency (H-4060).
 - **What a remote stores is what its line names.** Every `.crate` is held to the `cksum` of the line the client will read, whatever the
@@ -1830,11 +1843,12 @@ crates.io serves an index file only under the spelling the crate was published w
 
 | Option | For | Against |
 |---|---|---|
-| (a) The format names the further spelling with every `_` written `-` (`DocumentSpeller`, Q-REPO-660); the check reads and probes both (chosen) | crates.io's two common spellings both held; one request more for a name with `_`, none for one without | A name of mixed spellings (`a-b_c`) is checked in two of its spellings (H-4123) |
+| (a) The format names the further spelling with every `_` written `-` (`DocumentSpeller`, Q-REPO-660); the check reads and probes both (chosen) | crates.io's two common spellings both held; one request more for a name with `_`, none for one without | A name of mixed spellings (`a-b_c`) is checked in two of its spellings |
 | (b) Every spelling of the name | Complete | `2^n` requests for `n` separators, a crate of eight a 256-request check |
 | (c) The upstream's search | One request | Not every registry has an `api`; the search is fuzzy and windowed |
 
-**Choice:** (a). **Applied in the spec:** R-CARGO-018; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048.
+**Choice:** (a), with the mixed spellings of [Q-CARGO-28420](#q-cargo-28420--a-crate-of-mixed-spellings-is-asked-of-the-upstreams-api).
+**Applied in the spec:** R-CARGO-018; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048.
 
 ### Q-CARGO-53 · A mirror pass names crates by the include's literal names and plans every listed version
 
@@ -2287,6 +2301,27 @@ with the line, since lines written before those members existed lack them. A cra
 **Applied in the spec:** R-CARGO-001, R-CARGO-007, R-CARGO-013, R-CARGO-015, R-CARGO-023; [storage.md](../storage.md) Q-STOR-741,
 Q-STOR-2210, Q-STOR-8750; [api-and-ui.md](../api-and-ui.md) R-API-029.
 
+### Q-CARGO-28420 · A crate of mixed spellings is asked of the upstream's API
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-20) — selected from the options below; it stands until the owner objects.
+
+Context: the shadowing check read a crate's index file all `_` and all `-` (Q-CARGO-52), so the first publish of `a_b_c` passed beside a
+remote's `a-b_c`. crates.io's API answers `/api/v1/crates/<name>` for the other spelling of `-` and `_` and for another case of the letters
+with `200` and the crate under its own name (`crate.id`, `crate.name`); its index answers the other spelling `404`
+[V-live 2026-12-28, two crates].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The API's lookup as the last path of a name with two or more `_`, the crate's name in the answer compared by its canonical form (chosen) | One request more, and only for a name that can mix the spellings; every spelling is asked at once | A registry without the lookup is checked in two spellings (H-4123) |
+| (b) The lookup for every name | One rule | A request more for each name whose two index files already say everything, and a private registry's `api` asked for no gain |
+| (c) Every spelling's index file | Works at every registry | `2^n` requests |
+| (d) The search | Every registry of the Book has it | Fuzzy and windowed: a crate past the window reads as absent |
+
+**Choice:** (a). The request is the remote's own, with its account, egress rules and limits; an `api` on another host needs that host among
+the remote's `extraHosts`, as the search does, and without it the check stays undetermined. The probe reads at most 4 MiB of the
+answer and needs its member `crate` alone; an answer without a readable `crate` in them is undetermined. `405` and
+`501` say that the registry has no such route, as the search reads them (Q-CARGO-51). **Applied in the spec:** R-CARGO-018.
+
 ## What this does not cover
 
 ### H-4060 · A dependency written without `registry =` is a crates.io dependency outside Quader
@@ -2317,19 +2352,20 @@ Component: the index file (R-CARGO-006, Q-CARGO-35). Subject: a crate with many 
 request, a `304` included, reads the crate's lines and asks the caller's read of each version's `.crate`. What makes it real: a crate of
 thousands of versions in a busy repository; the measurement that would show it is not made.
 
-### H-4123 · A crate name of mixed spellings is checked in two of them
+### H-4123 · A crate name of mixed spellings is not found at a registry without the crate lookup
 
-Component: the shadowing check (R-REPO-048, Q-CARGO-52) and the remote's lookup (Q-CARGO-48). Subject: a crate such as `a-b_c` on a
-remote, whose index file the upstream holds under that spelling only. Live since CARGO-6. The check reads `a_b_c` and `a-b-c`, both `404`,
-and the first publish of `a_b_c` to a local passes beside the remote's crate. What makes it real: a crate on crates.io whose name mixes
-`-` and `_`, which crates.io allows and few crates do.
+Component: the shadowing check (R-REPO-048, Q-CARGO-28420) and the remote's lookup (Q-CARGO-48). Subject: a crate such as `a-b_c` at an
+upstream whose `config.json` names no `api`, or whose `api` has no lookup of a crate or answers it in the crate's own spelling only. Live
+since CARGO-6; crates.io is no such upstream. The check reads the index files `a_b_c` and `a-b-c`, both `404`, and the first publish of
+`a_b_c` to a local passes beside the remote's crate. The catalogue's lookup of `a_b_c` finds no such crate at any upstream; it decides
+nothing. What makes it real: a private registry that holds a crate whose name mixes `-` and `_`.
 
 ### H-4132 · A name with `-` or `_` costs a virtual one or two more merges
 
 Component: the virtual's index file (R-CARGO-019, Q-CARGO-54). Subject: an index file of a crate whose name has `-` or `_`, read through a
 virtual repository. Live since CARGO-8. When the file asked lists a line, the files of the other spellings are merged too; a remote member
 is asked for each of them, and its `404` is remembered for the remote's negative period (Q-CARGO-16). A name of mixed spellings (`a-b_c`)
-is compared with its all-`_` and its all-`-` spelling only, as the shadowing check reads it (H-4123). What makes it real: a cold cache and
+is compared with its all-`_` and its all-`-` spelling only. What makes it real: a cold cache and
 a build that resolves many such crates; the merged-metadata cache answers the next reads.
 
 ### H-4133 · A virtual's search counts the crates past an upstream's page as the upstream does

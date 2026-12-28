@@ -2283,15 +2283,25 @@ type NameServer interface {
 	ServesName(ctx context.Context, h Host, q NameQuery) (served, known bool, err error)
 }
 
+// NameIndexer: an optional interface of a NameServer whose indexes stand beside the packages, one set per directory (apk). NameIndexes
+// names the indexes beside the path a publish stores, in the order they are asked; none for a path without one. Where ServesName answers
+// unknown for a query with a Path, the shadowing check asks the upstream for them in turn, has the remote store the first that is there,
+// and asks ServesName again; where the upstream has none, the name is not served (ADR-940).
+type NameIndexer interface {
+	NameIndexes(p Path) []Path
+}
+
 // NameQuery names the remote member, the virtual repository through which it would serve the name (its reference and its format
-// settings, from which the format reads the suites, components and architectures it serves), the normalized name, and whether the remote
-// may not contact its upstream now: its offline mode or the global switch.
+// settings, from which the format reads the suites, components and architectures it serves), the normalized name, whether the remote
+// may not contact its upstream now (its offline mode or the global switch), and the path the publish stores, "" for a question without
+// one: a configuration change, a copy.
 type NameQuery struct {
 	Remote      RepoRef
 	Via         RepoRef
 	ViaSettings json.RawMessage
 	Name        string
 	Offline     bool
+	Path        string
 }
 
 // FolderDocument: an optional interface of a RemoteAdapter whose package document is the folder of the version entries below it
@@ -2352,6 +2362,7 @@ type RemoteCaps struct {
 	Redirects  RedirectNamer // the documents that are the name a redirect within the upstream's origin gives a path; nil for none
 	DocumentNamed DocumentNamedArtifacts // the document that alone gives an artifact's upstream address (Q-REPO-552, Q-REPO-570); nil for none
 	Names      NameServer    // the shadowing check from the rows of the remote's indexes, for a format without a package document; nil otherwise, and Register refuses nil for a format with package names, NoPackageDocument and the classes remote and virtual (Q-ARCH-1342)
+	NameIndexes NameIndexer  // the indexes beside a published path, which the shadowing check fetches where the remote stored none (ADR-940); nil for none
 	Folder     FolderDocument // the package documents that are folders, whose stored entries count as the document in the shadowing check; nil for none
 	Spellings  DocumentSpeller // the further paths of a package document under the name's other spellings, read and probed by the shadowing check; nil for none
 	ShadowProbe ShadowProber   // the shadowing probe asked and read by the format where the package document's status says nothing (ADR-731); nil: the status decides
@@ -4001,7 +4012,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 81: 42 on the format and 39 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 82: 42 on the format and 40 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from eleven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -4073,6 +4084,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `RedirectNamer` | `Redirects` | a document that is the name a redirect within the upstream's origin gives a path | R-GENERIC-021, [Q-ARCH-1176](#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document) |
 | `DocumentNamedArtifacts` | `DocumentNamed` | an artifact whose upstream address only a document gives, its package's or the repository's one, filled after that document | R-REPO-043, [Q-REPO-552](repositories-and-proxy.md#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document), [Q-REPO-570](repositories-and-proxy.md#q-repo-570--the-document-that-names-an-artifact-may-be-the-repositorys-one-document), [ADR-447](../decisions.md#adr-447--the-document-that-names-an-artifact-is-the-formats-to-name) |
 | `NameServer` | `Names` | the shadowing check answered from the remote's indexes, for an upstream without a document per package; required of a format with package names, no package document and the classes `remote` and `virtual` | R-REPO-048, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote), [Q-ARCH-1342](#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) |
+| `NameIndexer` (of a `NameServer`) | `NameIndexes` | the indexes beside a published path, fetched for the shadowing check where the remote stored none (apk) | R-REPO-048, R-APK-019, [ADR-940](../decisions.md#adr-940--a-name-server-names-the-indexes-beside-a-published-path) |
 | `FolderDocument` | `Folder` | a package document that is the folder of its versions' entries, stored when one of them is, for the shadowing check | R-REPO-048, [ADR-581](../decisions.md#adr-581--the-format-contract-gains-the-package-document-that-is-a-folder-of-entries) |
 | `DocumentSpeller` | `Spellings` | the paths of a package document under the name's other spellings, which the upstream may hold it at, for the shadowing check | R-REPO-048, [ADR-701](../decisions.md#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | `ShadowProber` | `ShadowProbe` | the shadowing check's probe asked at a document the format names and decided by the answer's body, where the package document's status says nothing (a NuGet v2 feed) | R-REPO-048, R-NUGET-045, [ADR-731](../decisions.md#adr-731--the-format-contract-gains-the-shadowing-probe-a-format-reads) |

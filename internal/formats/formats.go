@@ -761,6 +761,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Redirects, _ = ra.(RedirectNamer)
 		c.Remote.DocumentNamed, _ = ra.(DocumentNamedArtifacts)
 		c.Remote.Names, _ = ra.(NameServer)
+		c.Remote.NameIndexes, _ = ra.(NameIndexer)
 		c.Remote.Folder, _ = ra.(FolderDocument)
 		c.Remote.Spellings, _ = ra.(DocumentSpeller)
 		c.Remote.ShadowProbe, _ = ra.(ShadowProber)

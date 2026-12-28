@@ -101,6 +101,9 @@ type Caller struct {
 	// Rules is true for an endpoint with exposure: rules; the Quader-Resolved-From header is
 	// never sent there (R-EP-018).
 	Rules bool
+	// Publish is the path the caller's publish stores, "" for any other question of the shadowing check: the indexes a format keeps
+	// beside its packages are those of its directory (R-REPO-048, ADR-940).
+	Publish string
 }
 
 // Strategy is how a format asks a path to be resolved (formats.Strategy).

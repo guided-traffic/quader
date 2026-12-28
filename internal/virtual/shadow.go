@@ -79,7 +79,9 @@ func (o ShadowOutcome) Err(pkg string) error {
 // NameServers answers the shadowing check for a format without a package document (R-REPO-048, Q-REPO-270): it asks the remote member
 // whether it serves the name in the scope of the virtual repository of the pair x, from the rows of the indexes the remote holds
 // (the format's NameServer). Undetermined says the scope is not settled yet; the format enqueues what settles it, and the question is
-// asked again until end, or for the publish's own wait (R-REPO-048) where end is the zero time. An end that has passed asks once.
+// asked again until end, or for the publish's own wait (R-REPO-048) where end is the zero time. An end that has passed asks once. For a
+// publish (Caller.Publish) of a format whose indexes stand beside the packages, the upstream itself is asked for them; an error with the
+// cause errs.ErrUpstreamElsewhere says that this replica cannot.
 type NameServers interface {
 	ServesName(ctx context.Context, c Caller, x Exposure, name string, end time.Time) (ProbeResult, error)
 }
@@ -242,7 +244,7 @@ func (r *Resolver) serves(ctx context.Context, c Caller, x Exposure, name, docPa
 			if ctx.Err() != nil {
 				return shadowResult{err: ctx.Err()}
 			}
-			return shadowResult{outcome: Undetermined}
+			return shadowResult{outcome: Undetermined, unasked: errs.IsUpstreamElsewhere(err)}
 		}
 		return shadowResult{outcome: pr.Outcome, retry: pr.RetryAfter}
 	}

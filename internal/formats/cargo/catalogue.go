@@ -21,7 +21,7 @@ import (
 // The upstream catalogue of a remote (remote-curation.md R-CUR-007, formats/cargo.md R-CARGO-018): a crate is looked up by its exact
 // name over its index file, which is all a sparse index serves of it, and searched through the web API the upstream's config.json names
 // (crates.io's on its own host); a registry whose config.json names no api offers no search, and the guide under the lookup says where
-// crates.io shows a crate's name (Q-CARGO-48). The shadowing check reads the index file of every spelling Cargo asks (Q-CARGO-52).
+// crates.io shows a crate's name (Q-CARGO-48).
 //
 //	CatalogueCaps         ─▶ u.Document(upstream/config.json) ─▶ search upstream with an api, none without
 //	Search(q)             ─▶ GET <api>/api/v1/crates?q=<q>&per_page=<offset+limit>, the page's hits from the offset (Q-CARGO-51)
@@ -36,9 +36,8 @@ const noLevels = "a crate name has no levels"
 const searchWindow = perPageMax
 
 var (
-	_ formats.Catalogue       = remoteAdapter{}
-	_ discover.Catalogue      = remoteAdapter{}
-	_ formats.DocumentSpeller = remoteAdapter{}
+	_ formats.Catalogue  = remoteAdapter{}
+	_ discover.Catalogue = remoteAdapter{}
 )
 
 // catalogueConfig reads the upstream's config.json through u, which is where its api is named.
@@ -156,17 +155,6 @@ func (remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover
 // Children implements [discover.Catalogue]: a crate name has no levels.
 func (remoteAdapter) Children(context.Context, discover.Upstream, discover.LevelRequest) (discover.LevelPage, error) {
 	return discover.LevelPage{}, discover.ErrNotOffered
-}
-
-// DocumentSpellings implements [formats.DocumentSpeller] for the shadowing check (repositories-and-proxy.md R-REPO-048, Q-CARGO-52): a
-// canonical name with _ names the index file of the name with every _ written -, where an upstream such as crates.io holds a crate
-// published so; Cargo asks both. A name without _ has one spelling.
-func (remoteAdapter) DocumentSpellings(doc formats.Path) []formats.Path {
-	lname, ok := names.ParseIndexPath(doc.Path)
-	if !ok || !strings.Contains(lname, "_") {
-		return nil
-	}
-	return []formats.Path{{Path: names.IndexPath(strings.ReplaceAll(lname, "_", "-"))}}
 }
 
 // spellings are the index files a name may be found under, the name as asked first: Cargo asks the other spellings of - and _ itself,

@@ -267,6 +267,36 @@ func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t 
 		}
 	})
 
+	t.Run("R-APK-019 R-REPO-048 a first upload is compared with the upstream's index of its directory", func(t *testing.T) {
+		e := e.at(t)
+		const unread, absent = "edge/testing/x86_64", "acme/tools/x86_64"
+		if err := e.stub.Add(apkstub.Package{Dir: unread, Name: "rare", Version: "1.0-r0"}, apktest.Package("rare", "1.0-r0", "x86_64"), false); err != nil {
+			t.Fatal(err)
+		}
+		index := func(dir, file string) int { return e.stub.Counts().Requests(http.MethodGet, "/"+dir+"/"+file) }
+		upload := func(dir, name string) testenv.Answer {
+			return e.st.Do(e.r, http.MethodPut, "/api/apk/"+project+"/"+local+"/"+dir+"/"+name+"-2.0-r0.apk", e.publisher,
+				apktest.Package(name, "2.0-r0", "x86_64"), "Content-Type", "application/octet-stream")
+		}
+		e.stub.ResetCounts()
+		if a := upload(unread, "rare"); a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), "shadows_remote_package") {
+			t.Errorf("a name the upstream lists in a directory nobody read: %d %s, want 403 shadows_remote_package", a.Status, a.Body)
+		}
+		if a := upload(unread, "house"); a.Status != http.StatusCreated {
+			t.Errorf("a name the directory's index does not list: %d %s, want 201", a.Status, a.Body)
+		}
+		if n := index(unread, "APKINDEX.tar.gz"); n != 2 || e.stub.Counts().Total() != 2 {
+			t.Errorf("%d requests for the index of %d in all, want its probe and its fetch, once for both uploads", n, e.stub.Counts().Total())
+		}
+		e.stub.ResetCounts()
+		if a := upload(absent, "house-tools"); a.Status != http.StatusCreated {
+			t.Errorf("a name of a directory the upstream lacks: %d %s, want 201", a.Status, a.Body)
+		}
+		if n := e.stub.Counts(); n.Total() != 3 || index(absent, "APKINDEX.tar.gz") != 1 || index(absent, "Packages.adb") != 1 || index(absent, "packages.adb") != 1 {
+			t.Errorf("%+v, want one probe of each of the directory's indexes", n.Entries)
+		}
+	})
+
 	t.Run("R-APK-025 an endpoint with rules that does not fill lists what it exposes of what the members hold", func(t *testing.T) {
 		e := e.at(t)
 		sa := e.st.ServiceAccount("customer-acme")

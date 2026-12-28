@@ -528,7 +528,7 @@ A ranged read of what a Bastion keeps is authenticated. The part on the keys lan
 
 The shadowing check asks the upstream where a remote stored nothing yet.
 
-- **Closes:** [H-4036](../../spec/formats/alpine.md#h-4036--the-shadowing-check-does-not-ask-an-upstream-directory-a-remote-never-fetched), [H-4110](../../spec/formats/conda.md#h-4110--a-remote-that-has-read-no-index-of-a-subdir-does-not-stop-a-first-publish-of-a-name-it-serves), [H-4123](../../spec/formats/cargo.md#h-4123--a-crate-name-of-mixed-spellings-is-checked-in-two-of-them).
+- **Closes:** [H-4036](../../spec/formats/alpine.md#h-4036--the-shadowing-check-asks-the-upstream-for-the-uploads-own-directory-alone), [H-4110](../../spec/formats/conda.md#h-4110--a-remote-that-has-read-no-index-of-a-subdir-does-not-stop-a-first-publish-of-a-name-it-serves), [H-4123](../../spec/formats/cargo.md#h-4123--a-crate-name-of-mixed-spellings-is-not-found-at-a-registry-without-the-crate-lookup).
 - **Change:** Where a remote member stored no index for the publish's directory (apk) or subdir (conda), the check fetches it through the remote. Cargo's check asks the registry's lookup of the crate when its index files answer `404`.
 - **First step, answered on 2026-12-28:** crates.io's API lookup folds `-` and `_` and the case, and names the crate as it is written there; its sparse index answers the other spelling with `404`.
 - **Landed, GAP-20a** (Q-APK-53340, Q-CARGO-28420, ADR-940), with chain 59: Alpine's and Cargo's part. Where a remote stored no index of an Alpine upload's directory, the check has it fetched, verified and stored, and its rows decide; a crate's name with two or more separators is asked of the registry's lookup too. Neither reads a remembered `404`.
@@ -916,7 +916,7 @@ triage file is corrected and says so.
 | H-3575, closed by GAP-19 | NuGet's upstream vulnerability page | `internal/formats/nuget/vuln_upstream.go:313-316` | agreed [V] |
 | H-811, closed by GAP-30 | OCI's manifest handler and serve check | `internal/formats/oci/handlers_manifest.go:188-192`; `internal/formats/oci/servecheck.go` had no refusal of a blocked image's files | agreed; a unit test proved it before the change [V] |
 | H-2541, closed by GAP-24 | the malware unpacker | `internal/malware/unpack/unpack.go:185` | agreed [V] |
-| [H-4123](../../spec/formats/cargo.md#h-4123--a-crate-name-of-mixed-spellings-is-checked-in-two-of-them) | Cargo's catalogue | `internal/formats/cargo/catalogue.go:171-176` | agreed [V] |
+| [H-4123](../../spec/formats/cargo.md#h-4123--a-crate-name-of-mixed-spellings-is-not-found-at-a-registry-without-the-crate-lookup) | Cargo's catalogue | `internal/formats/cargo/catalogue.go:171-176` | agreed; narrowed by GAP-20a with chain 59 [V] |
 | [H-1277](../../security/download-links.md#h-1277--a-links-bytes-are-checked-by-the-client-alone) | pub's e2e case | `test/e2e/pub_test.go:391` | agreed: the case exists; the heading's sentence was corrected by GAP-81 with chain 52 [V] |
 | [H-67](../../security/transport-encryption.md#h-67--a-revoked-client-certificate-is-refused-only-from-a-list-the-operator-delivers) | the TLS handshake and the client CA setting | `internal/httpserver/tls.go`, `internal/config/endpoints.go:83-98` | **corrected**: DORMANT → CLOSE, with H-1178 (G3.md, G2.md say so) [V] |
 | [H-4459](../../spec/formats/hex.md#h-4459--publishing-with-a-workload-identity-is-not-served) | the generic CI exchange | `docs/spec/ci-federation.md:14`, `internal/ci/exchange.go` | **corrected**: the premise; OWNER → PLANNED (HEX-6) [V] |

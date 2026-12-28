@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
 )
@@ -97,6 +100,122 @@ func TestR_REPO_048_TheCheckWaitsForTheFillOfAnUnreadIndex(t *testing.T) {
 		if pr, err := n.ServesName(t.Context(), virtual.Caller{}, x, "acme-app", time.Time{}); err != nil || pr.Outcome != virtual.Undetermined {
 			t.Errorf("%+v %v", pr, err)
 		}
+	})
+}
+
+// dirNameServer is a format whose indexes stand beside its packages: a question with a path is open until the remote stored an index.
+type dirNameServer struct {
+	stored atomic.Bool
+	served bool
+}
+
+func (s *dirNameServer) ServesName(_ context.Context, _ formats.Host, q formats.NameQuery) (served, known bool, err error) {
+	return s.stored.Load() && s.served, s.stored.Load() || q.Path == "", nil
+}
+
+func (*dirNameServer) NameIndexes(p formats.Path) []formats.Path {
+	return []formats.Path{{Path: p.Path + "/v2"}, {Path: p.Path + "/v3"}}
+}
+
+// dirUpstream is the remote member's upstream: has answers the probe of a path, Served where a fetch then stores the index.
+type dirUpstream struct {
+	virtual.Remotes
+	s       *dirNameServer
+	has     map[string]virtual.ProbeOutcome
+	probed  []string
+	fetched []virtual.RemoteCall
+	charge  *limits.Charge
+	probe   func(ctx context.Context) error
+	fetch   error
+}
+
+func (u *dirUpstream) Probe(ctx context.Context, c virtual.RemoteCall) (virtual.ProbeResult, error) {
+	u.probed = append(u.probed, c.Path+" "+c.Package)
+	if u.probe != nil {
+		return virtual.ProbeResult{}, u.probe(ctx)
+	}
+	return virtual.ProbeResult{Outcome: u.has[c.Path]}, nil
+}
+
+func (u *dirUpstream) Metadata(ctx context.Context, c virtual.RemoteCall) (*virtual.RemoteDoc, error) {
+	u.fetched, u.charge = append(u.fetched, c), limits.FromContext(ctx)
+	if u.fetch != nil {
+		return nil, u.fetch
+	}
+	u.s.stored.Store(true)
+	return &virtual.RemoteDoc{}, nil
+}
+
+// TestR_REPO_048_AnUnreadDirectoryIsAskedOfTheUpstream: a publish into a directory of which the remote stores no index asks the upstream
+// for the directory's indexes in turn; the first that is there is stored by the system, at nobody's charge, and its rows decide; none is
+// not served; a doubt, a failed fetch and the end of the wait are undetermined, and a replica without the remote engine asks nobody
+// (R-REPO-048). A question without a path asks no upstream. Milliseconds, no data.
+func TestR_REPO_048_AnUnreadDirectoryIsAskedOfTheUpstream(t *testing.T) {
+	const served, not, open = virtual.Served, virtual.NotServed, virtual.Undetermined
+	x := virtual.Exposure{
+		Virtual: repository.Repository{Format: "apk", Class: repository.Virtual},
+		Remote:  repository.Repository{Format: "apk", Class: repository.Remote},
+	}
+	ask := func(ctx context.Context, u *dirUpstream, path string) (virtual.ProbeResult, error) {
+		n := nameServers{
+			of: func(formats.ID) formats.NameServer { return u.s }, indexes: func(formats.ID) formats.NameIndexer { return u.s },
+			remotes: u, wait: 5 * time.Second,
+		}
+		return n.ServesName(limits.WithCharge(ctx, &limits.Charge{}), virtual.Caller{Publish: path}, x, "mine", time.Time{})
+	}
+	for name, c := range map[string]struct {
+		has             map[string]virtual.ProbeOutcome
+		lists           bool
+		fetch           error
+		want            virtual.ProbeOutcome
+		probed, fetched int
+	}{
+		"the first index lists the name":     {map[string]virtual.ProbeOutcome{"d/v2": served, "d/v3": served}, true, nil, served, 1, 1},
+		"the second index is the upstream's": {map[string]virtual.ProbeOutcome{"d/v2": not, "d/v3": served}, false, nil, not, 2, 1},
+		"the upstream lacks the directory":   {map[string]virtual.ProbeOutcome{"d/v2": not, "d/v3": not}, false, nil, not, 2, 0},
+		"an answer that says nothing":        {map[string]virtual.ProbeOutcome{"d/v2": open, "d/v3": not}, false, nil, open, 1, 0},
+		"an index that does not verify":      {map[string]virtual.ProbeOutcome{"d/v2": served}, true, errors.New("no key verifies it"), open, 1, 1},
+	} {
+		u := &dirUpstream{s: &dirNameServer{served: c.lists}, has: c.has, fetch: c.fetch}
+		pr, err := ask(t.Context(), u, "d")
+		if err != nil || pr.Outcome != c.want || len(u.probed) != c.probed || len(u.fetched) != c.fetched {
+			t.Errorf("%s: %+v %v after the probes %v and %d fetches, want %v after %d and %d", name, pr, err, u.probed, len(u.fetched), c.want, c.probed, c.fetched)
+		}
+		if pr.Outcome == open && pr.RetryAfter != nameServersRetry {
+			t.Errorf("%s: Retry-After %s, want %s", name, pr.RetryAfter, nameServersRetry)
+		}
+		for _, p := range u.probed {
+			if !strings.HasSuffix(p, " mine") {
+				t.Errorf("%s: the probe %q does not name the package, whose delivery rules decide before a request", name, p)
+			}
+		}
+		for _, f := range u.fetched {
+			if !f.MayFill || f.Subject.Name != "mirror" || f.Package != "" || u.charge != nil {
+				t.Errorf("%s: the fetch %+v is not the system's own", name, f)
+			}
+		}
+	}
+	t.Run("a question without a path", func(t *testing.T) {
+		u := &dirUpstream{s: &dirNameServer{}}
+		if pr, err := ask(t.Context(), u, ""); err != nil || pr.Outcome != not || len(u.probed) != 0 {
+			t.Errorf("%+v %v after %v, want the stored rows' answer and no request", pr, err, u.probed)
+		}
+	})
+	t.Run("a replica without the remote engine", func(t *testing.T) {
+		u := &dirUpstream{s: &dirNameServer{}, probe: func(context.Context) error { return errs.UpstreamElsewhere() }}
+		if _, err := ask(t.Context(), u, "d"); !errs.IsUpstreamElsewhere(err) {
+			t.Errorf("%v, want the error that sends the write to a replica that can ask", err)
+		}
+	})
+	t.Run("an upstream that does not answer", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			u := &dirUpstream{s: &dirNameServer{}, probe: func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }}
+			start := time.Now()
+			pr, err := ask(t.Context(), u, "d")
+			if err != nil || pr.Outcome != open || pr.RetryAfter != nameServersRetry || time.Since(start) != 5*time.Second {
+				t.Errorf("%+v %v after %s, want undetermined when the wait ends", pr, err, time.Since(start))
+			}
+		})
 	})
 }
 

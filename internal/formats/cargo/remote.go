@@ -90,7 +90,8 @@ var (
 )
 
 // UpstreamRequest maps a stored path to its upstream request (R-CARGO-015): config.json and an index file below the upstream's URL,
-// a .crate at the address the upstream's dl names for it. Only the paths of the protocol are asked.
+// a .crate at the address the upstream's dl names for it, a crate the shadowing check looks up at the upstream's api (shadow.go). Only
+// the paths of the protocol are asked.
 func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string) (*http.Request, error) {
 	if rc.Upstream == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "cargo: the remote has no upstream URL")
@@ -105,6 +106,10 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 	case isIndexPath(p.Path):
 		u, err = upstreamurl.Path(rc.Upstream, p.Path)
 	default:
+		if name, ok := lookupName(p); ok {
+			u, err = lookupURL(rc, name)
+			break
+		}
 		name, v, ok := names.ParseCratePath(p.Path)
 		if !ok {
 			return nil, notUpstreamPath()

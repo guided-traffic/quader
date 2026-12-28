@@ -8748,3 +8748,19 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `condalocal` | one read more in `TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds` | none measurable | none | none |
 
 No client and no end-to-end case. With 25 formats nothing grows: every case belongs to the Conda format.
+
+## 455. What asking the upstream at a first Alpine and Cargo publish adds (GAP-20, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/cargo` | `TestR_REPO_048_ANameWithTwoSeparatorsIsAlsoAskedOfTheAPI`, `TestR_REPO_048_TheAPIsAnswerNamesTheCrate` | none measurable | answers of some bytes | none |
+| Unit, `internal/formats/apk` | `TestR_APK_019_AnUploadsDirectoryWithoutAStoredIndexIsUnread` | none measurable | two rows in memory | none |
+| Unit, `internal/formathost` | `TestR_REPO_048_AnUnreadDirectoryIsAskedOfTheUpstream`, the end of the wait on a fake clock; one subtest of `TestVirtualRemotesPopulate` | none measurable | none | none |
+| Unit, `internal/virtual` | one subtest of `TestNameServersAnswerTheCheckOfAFormatWithoutADocument` | none measurable | none | none |
+| Integration, `apkvirtual` | one subtest of `TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers`: three uploads, one user more | 1.8 s | four packages of about 600 bytes | `integration`: about 2 s |
+| Integration, `cargoremote` | two publishes more in the subtest of the other spelling | the subtest took 0.48 s | two crates of about 300 bytes | `integration`: under 1 s |
+
+No client and no end-to-end case. With 25 formats nothing grows: the fetch of an index beside a published path is tested once, a format adds
+the paths it names.
