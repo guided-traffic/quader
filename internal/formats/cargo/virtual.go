@@ -234,7 +234,7 @@ func memberPart(ctx context.Context, m *workmem.Meter, rq *formats.Request, st S
 }
 
 // firstSpelling keeps the lines of the spelling of the line of the lowest rank: two members that hold a crate in spellings of one index
-// file, such as Acme_Core and acme_core, serve the first member's (R-CARGO-019, H-4065).
+// file, such as Acme_Core and acme_core, serve the first member's (R-CARGO-019).
 func firstSpelling(all []vline) []vline {
 	if len(all) == 0 {
 		return all

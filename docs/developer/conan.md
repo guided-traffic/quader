@@ -179,9 +179,9 @@ flowchart LR
 
 | Question | Answer |
 |---|---|
-| Whose facts does a version show? | Those of its newest held recipe revision (`ConanViewVersions`); an older revision's are read by nobody (H-4402) |
+| Whose facts does a version show? | Those of its newest held recipe revision (`ConanViewVersions`); an older revision's are read by nobody (R-CONAN-027) |
 | When are the facts read? | Once, when the revision completes: `complete.go` for an upload, `Inspection.Payload` for a remote's fetch, as `conaninfo.txt`. A recipe the reader cannot read stores no facts and is accepted (Q-CONAN-41) |
-| What names a binary? | `Configuration`: os, arch, compiler with its version, build type, the options that differ from the recipe's defaults (Q-CONAN-31, H-4403). The package ID and the package revision stand in its details |
+| What names a binary? | `Configuration`: os, arch, compiler with its version, build type, the options that differ from the recipe's defaults (R-CONAN-026, Q-CONAN-31). The package ID and the package revision stand in its details |
 | What does the tab Revisions list? | The members `revisions` (each recipe revision with its time and binaries), `pending` and `upstream` of `Describe`; `conanRevisionFiles` of [conan-facts.ts](../../web/src/app/views/packages/conan-facts.ts) cuts each stored path into the revision, the binary and the file's name, so no hash names a file (Q-CONAN-72) |
 | Where is an unfinished upload deleted? | In its folder among the repository's files, which its line on the tab links (Q-CONAN-73) |
 | How does the tab delete a revision or a binary? | [conan-delete-act.ts](../../web/src/app/features/packages/conan-delete-act.ts) at the place `CONAN_DELETE_ACT` of [acts.ts](../../web/src/app/views/acts.ts): the files' delete of the part's folder (`conanPartPath`), for a holder of `delete` in the one local repository that holds the version (Q-CONAN-76, H-4695) |

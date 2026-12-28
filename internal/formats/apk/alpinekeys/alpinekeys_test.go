@@ -9,7 +9,7 @@ import (
 
 // TestR_APK_017_AlpinesKeysArePinned: the 18 key files of the preset alpine parse as the upstream keys of a remote (R-APK-016), and each
 // has the key id and the size pinned here, which a v3 index's signature names (R-APK-008). A changed or added file fails until this list
-// is updated with it: a key change of Alpine is a release of Quader (H-4026). Milliseconds, the embedded files only.
+// is updated with it: a key change of Alpine is a release of Quader (R-APK-017). Milliseconds, the embedded files only.
 func TestR_APK_017_AlpinesKeysArePinned(t *testing.T) {
 	want := []struct {
 		name, id string

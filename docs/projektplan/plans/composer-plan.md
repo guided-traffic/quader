@@ -73,7 +73,7 @@ change):
 | Catalog PKG-COMPOSER-006: a recalculation | the documents are rendered from rows | none: R-REPO-016 answers `405` (R-COMPOSER-002) |
 | Catalog PKG-COMPOSER-007: an upstream URL and a registry URL | the entries name every archive [V-live] | one URL, `packages.json` the discovery document (Q-COMPOSER-17) |
 | Catalog PKG-COMPOSER-008: download providers and a custom URL template | Drupal's entries name `ftp.drupal.org` with a SHA-1 [V-live]; GitHub's, GitLab's and Bitbucket's name their archive API [V-doc] | not offered: the entry's URL and the remote's hosts (Q-COMPOSER-20) |
-| Catalog PKG-COMPOSER-009: Drupal 7 and 8, archives from `ftp.drupal.org` | `packages.drupal.org/8/` and `/7/` answer [V-live] | the preset `drupal` for `/8/` with `ftp.drupal.org`; `/7/` typed (Q-COMPOSER-22, H-4223) |
+| Catalog PKG-COMPOSER-009: Drupal 7 and 8, archives from `ftp.drupal.org` | `packages.drupal.org/8/` and `/7/` answer [V-live] | the preset `drupal` for `/8/` with `ftp.drupal.org`; `/7/` typed (Q-COMPOSER-22) |
 | Catalog PKG-COMPOSER-010: the merge open | R-REPO-019 | the first member wins a version (Q-COMPOSER-24) |
 
 ## Packages
@@ -160,6 +160,6 @@ rule 11).
 ## Questions for the owner
 
 None. The nearest to one is the remote's dropped `source` (Q-COMPOSER-18): a package whose host offers no archive cannot be installed through
-Quader (H-4211), which follows from the owner's rule of 2026-12-15 that no answer sends a client outside Quader for an artifact's bytes. The
+Quader (R-COMPOSER-015), which follows from the owner's rule of 2026-12-15 that no answer sends a client outside Quader for an artifact's bytes. The
 second is the advisories without a forward mode (Q-COMPOSER-25): Packagist's own advisory database is not consulted (H-4214), so that no
 name of the organization's dependency tree leaves Quader; both are decided and stand until the owner objects.

@@ -231,9 +231,11 @@ file list, the bound of the walk and the charge: package SRF-RPMHDR-1.
 - **What is read:** name, epoch, version, release, arch, the source RPM (`SOURCERPM`; a package with `SOURCEPACKAGE` set or without
   `SOURCERPM` is a source package, whose arch is then `src`, Q-RPM-37), summary, description, URL, license, vendor, group, packager, build host, build time, the sizes (`LONGSIZE` or `SIZE`; the archive's
   `PAYLOADSIZEALT`, `LONGARCHIVESIZE` or `ARCHIVESIZE`, a tag of the header before the signature header's, as `createrepo_c` takes them), the dependencies (`PROVIDES`, `REQUIRES` with their flags and pre-requirement bit, `CONFLICTS`, `OBSOLETES`,
-  `RECOMMENDS`, `SUGGESTS`, `SUPPLEMENTS`, `ENHANCES`), the file list (`BASENAMES`, `DIRNAMES`, `DIRINDEXES`, `FILEMODES`, the ghost
-  flag), the changelog (the newest ten entries), `MODULARITYLABEL`, and from the signature header its digests and signatures
-  (R-RPM-030). The header's byte range in the file is the `header-range` of `primary`.
+  `RECOMMENDS`, `SUGGESTS`, `SUPPLEMENTS`, `ENHANCES`; of the weak dependencies as rpm before 4.12 wrote them, a requirement with the flag
+  `MISSINGOK` is read as a requirement and `OLDSUGGESTS` and `OLDENHANCES` are not read, as `createrepo_c` built without its legacy
+  option), the file list (`BASENAMES`, `DIRNAMES`, `DIRINDEXES`, `FILEMODES`, the ghost flag), the changelog (the newest ten entries),
+  `MODULARITYLABEL`, and from the signature header its digests and signatures (R-RPM-030). The header's byte range in the file is the
+  `header-range` of `primary`.
 - **The package's digest** is the SHA-256 of the whole file (the ingestion's, R-STOR-003); it is the `pkgid` of the metadata.
 
 Acceptance criteria:
@@ -363,7 +365,7 @@ every root of the repository (`KeysChanged` of [store.go](../../../internal/form
   Ed25519 OpenPGP key (algorithm 22, as Debian's) whose user ID names the repository, created an hour before the database's time
   (Q-RPM-11). A remote has none: it passes its upstream's signature through (R-RPM-015).
 - An administrator of the repository may import a key instead (an RSA key of at least 3072 bits or an Ed25519 key, as Debian's
-  import rules), for instance an RSA key where clients run in FIPS mode (H-4002).
+  import rules), for instance an RSA key where clients run in FIPS mode, which may refuse Ed25519 [I].
 - The keys are kept, sealed, rotated, withheld, reinstated, journaled and restored as R-REPO-080 says for every format; the API is
   R-API-089's, the screen R-UI-290's. Nothing of the custody is RPM's own but the rotation model (R-RPM-008).
 
@@ -396,7 +398,7 @@ does (Q-RPM-9). Its rotation model is **announce**:
    long the next key has been announced (R-UI-290).
 3. **Promote.** The next key becomes the primary; the build that follows signs with it at once. A client still holding only the old
    key fails with "Signing key not found" (dnf 4.20, dnf5) or "Bad GPG signature" (dnf 4.7, 4.14) [V-run] until it fetches the key
-   file (H-4000).
+   file; the announcement is what spares it that, so a promotion soon after it, or a host nobody manages, meets the failure.
 
 - The promotion asks for confirmation and says how many days the next key has been announced; it does not wait for clients, since
   Quader cannot know them.
@@ -1103,10 +1105,11 @@ flowchart LR
 ```
 
 - **Roots.** A virtual repository serves the roots of its local members and the roots its setting `rpm.paths` lists (paths below its
-  remote members, `10/BaseOS/x86_64/os`), as Debian's virtual serves its suites (Q-DEB-21; Q-RPM-24). The setting stands in the
-  virtual's form once a remote member is chosen, because a remote member contributes nothing without it; a path of no member answers
-  `404`. At most 256 roots per virtual. A root of `rpm.paths` that no member has publishes an empty generation, and a remote member's
-  upstream that lacks it is recorded as lacking it (Q-RPM-70).
+  remote members, `10/BaseOS/x86_64/os`), as Debian's virtual serves its suites (Q-DEB-21; Q-RPM-24). The setting stands in the virtual's
+  form once a remote member is chosen, because a remote member contributes nothing without it; a path of no member answers `404`, and so
+  does a remote member's path the setting lacks, a new release's (`11/BaseOS/x86_64/os`) until its paths are added. At most 256 roots per
+  virtual. A root of `rpm.paths` that no member has publishes an empty generation, and a remote member's upstream that lacks it is recorded
+  as lacking it (Q-RPM-70).
 - **The merge.** For each root, the members' packages in the members' order; a `<NEVRA>` comes from the first member that has it, so a
   local package shadows a remote's of the same `<NEVRA>`; `filelists` and `other` follow `primary`'s choice by `pkgid` (Q-RPM-25). The
   members of a root, local ones included, share the 256 MiB of rows of R-RPM-016, some eight repositories of the size of Fedora's
@@ -1119,9 +1122,10 @@ flowchart LR
   index that sends a client to another server is refused by that member (R-RPM-016): the root fails with `member_invalid` and keeps its
   generation, as for any member whose metadata do not read (R-RPM-021).
 - **A caller who may not fill** a remote member (its `remote.cacheFillAction`, R-AUTHZ-008, or an endpoint with `cache_fill: false`,
-  R-EP-019) reads the merged metadata cut to what that member caches, signed with the virtual's key at the request, so every package
-  listed to it can be downloaded (R-EP-018, Q-RPM-98); on an endpoint without rules the attached documents pass through. A caller who may
-  fill every remote member reads the merge as published.
+  R-EP-019) reads the merged metadata cut to what that member caches, signed with the virtual's key at the request, so every package listed
+  to it can be downloaded (R-EP-018, Q-RPM-98). The right is decided on the path of the root's `repomd.xml`, which a grant of the fill
+  action limited to package names does not reach (R-AUTHZ-005): its holder is not shown an uncached package it could fill. On an endpoint
+  without rules the attached documents pass through. A caller who may fill every remote member reads the merge as published.
 - **The gate.** The merged `repomd.xml`, its signature and its files list every member's packages, one merge for every caller: reading
   them needs read without package restriction on every active member, else `403` `rpm_members_unreadable` (Q-RPM-67, as Debian's
   Q-DEB-19). A package by its own path and a member path follow the member's read rule alone.
@@ -1153,7 +1157,7 @@ Unlike the catalogue's merge (PKG-RPM-015 leaves advisories out), a virtual merg
 | Type | Merge |
 |---|---|
 | `updateinfo` | the union of the members' `update` elements; an `id` two members carry comes from the first |
-| `group` | the union of the members' groups, environments and categories; an `id` two members carry comes from the first, whole; of any other element (`langpacks`) the first member's (Q-RPM-40) |
+| `group` | the union of the members' groups, environments and categories; an `id` two members carry comes from the first, whole; of any other element (`langpacks`) the first member's (Q-RPM-40). So a local member adds no package to a distribution's group; it defines one of its own |
 | `modules` | the members' YAML documents one after another; a module stream two members carry (name, stream, version, context, arch) comes from the first, and so does a default of one module, an obsolete and a translation of one stream (Q-RPM-39) |
 
 - Without `modules`, dnf on RHEL 8 and 9 would treat a remote's modular packages as ordinary ones and pick the newest stream's [I];
@@ -1423,15 +1427,14 @@ and `provides` are shown as its facts (R-RPM-026, Q-RPM-74). Built (2026-12-18, 
 the format's `VersionLiner`, a version's line its epoch and its numbers those of its version (Q-RPM-82), in
 [cleanup.go](../../../internal/formats/rpm/cleanup.go); unit `TestR_STOR_038_AnRPMVersionLineIsTheNumbersOfItsVersionInItsEpoch` and
 the kit's lines of the conformance fixture; the cleanup form offers the lines (`cleanup-model.ts`). Not built: the list of the packages
-that depend on a package "by its `provides` and name within the repository" (R-API-086): the format declares no `DependencyRanges`, since a
-requirement names a capability, not a package (H-4146); and the integration cases of the acceptance criteria below are not written.
+that depend on a package (Deferred); and the integration cases of the acceptance criteria below are not written.
 
 - **Malware.** Every package is scanned as an artifact (R-MAL-013); generated metadata and the attached files of R-RPM-011 are not.
 - **Quotas, cleanup** count and remove packages; a cleanup that removes a package rebuilds its root. Metadata count toward no quota.
 - **Cleanup by line**: a version's line is its epoch and its numbers the first three numbers of its version (`1:2.4.1-3.el9` is
   line `1`, 2.4.1); its release does not count (Q-RPM-82).
-- **Dependencies** of a version are its `requires` (R-API-086 lists the packages that depend on a package by its `provides` and name
-  within the repository).
+- **Dependencies** of a version are its `requires`, shown as its facts (Q-RPM-74). The format declares none to the platform (R-API-086),
+  whose dependency names a package, while a requirement names a capability: a library, a file, a provide.
 - **No runtime**: an RPM declares no runtime whose end of life Quader tracks.
 
 Acceptance criteria:
@@ -1628,7 +1631,7 @@ Backports keys in `opensuse-keys`, signatures.md R-SIG-017, Q-SIG-519 and Q-SIG-
 | Catalog ID | Priority | Note |
 |---|---|---|
 | PKG-RPM-011 | P2 | Not offered: the instance-wide switches it holds (SHA-1 checksums, weak dependencies) are gone (Q-RPM-5), so there is nothing to set. |
-| — | — | Metalink and mirror lists in a remote (Q-RPM-22); writing zchunk and delta RPMs (Q-RPM-5); advisories of Red Hat's and SUSE's records (H-4003). |
+| — | — | Metalink and mirror lists in a remote (Q-RPM-22); writing zchunk and delta RPMs (Q-RPM-5); advisories of Red Hat's and SUSE's records (H-4003); the list of the packages that depend on a package (R-API-086), which needs an index of the repository's `provides` to resolve a requirement to its packages (Q-RPM-74, R-RPM-028). |
 
 ## Security notes
 
@@ -1793,7 +1796,7 @@ what it finds [V-run]; the setup keeps the key in a file (Q-RPM-29).
 
 | Option | For | Against |
 |---|---|---|
-| (a) **Announce**: the next key is served beside the primary in `signing-key.asc` and every `repomd.xml.key`; the promotion switches the signature; the key panel says what clients must fetch (chosen) | Works with every client; a client that refreshes its key file during the announcement never fails | A client that never refreshes fails after the promotion (H-4000) |
+| (a) **Announce**: the next key is served beside the primary in `signing-key.asc` and every `repomd.xml.key`; the promotion switches the signature; the key panel says what clients must fetch (chosen) | Works with every client; a client that refreshes its key file during the announcement never fails | A client that never refreshes fails after the promotion |
 | (b) Switch keys without announcing | Simple | Every client with a key file fails at once |
 | (c) Sign with the next key only after a fixed period | Time for clients | Quader cannot know its clients; a leak would wait for the period |
 
@@ -1822,7 +1825,7 @@ Context: every client verified Ed25519 (algorithm 22) and RSA 3072 signatures of
 
 | Option | For | Against |
 |---|---|---|
-| (a) Ed25519 generated, RSA of at least 3072 bits or Ed25519 imported (chosen) | One generator for every OpenPGP format; small keys and signatures | A client in FIPS mode may refuse Ed25519 [I] (H-4002) |
+| (a) Ed25519 generated, RSA of at least 3072 bits or Ed25519 imported (chosen) | One generator for every OpenPGP format; small keys and signatures | A client in FIPS mode may refuse Ed25519 [I] |
 | (b) RSA 3072 generated | FIPS clients | Slower keys and larger signatures for every repository |
 | (c) The algorithm chosen at creation | Both | A choice in the creation flow nobody can make there |
 
@@ -1994,7 +1997,7 @@ decision at one format holds for every format. A remote's roots are unknown unti
 
 | Option | For | Against |
 |---|---|---|
-| (a) Local members' roots by themselves, remote members' paths by the setting `rpm.paths`, shown once a remote member is chosen (chosen) | Bounded, built in the background, as Debian's | A remote tree's path is typed once (H-4006) |
+| (a) Local members' roots by themselves, remote members' paths by the setting `rpm.paths`, shown once a remote member is chosen (chosen) | Bounded, built in the background, as Debian's | A remote tree's path is typed once |
 | (b) Any path a client asks becomes a root | No setting | A request creates roots and upstream fetches |
 | (c) Every root a remote member has served | Fewer settings | A remote reached only through the virtual has served nothing yet |
 
@@ -2063,7 +2066,7 @@ changes [V-run]; the catalogue puts credentials in the URLs (PKG-RPM-017, PKG-RP
 
 | Option | For | Against |
 |---|---|---|
-| (a) `curl` the key once to `/etc/pki/rpm-gpg/`, `gpgkey=file://`; `username`/`password` in the section of a mode-600 file; `repo_gpgcheck=1`, `gpgcheck=0` for local and virtual (chosen) | Works with dnf 4 and dnf5; no token in a URL or a log; unsigned internal packages install; the metadata's signature covers every package's SHA-256 | A key rotation needs the file fetched again (H-4000) |
+| (a) `curl` the key once to `/etc/pki/rpm-gpg/`, `gpgkey=file://`; `username`/`password` in the section of a mode-600 file; `repo_gpgcheck=1`, `gpgcheck=0` for local and virtual (chosen) | Works with dnf 4 and dnf5; no token in a URL or a log; unsigned internal packages install; the metadata's signature covers every package's SHA-256 | A key rotation needs the file fetched again |
 | (b) Credentials in `baseurl` and `gpgkey` URLs | One line, works with dnf5 | Tokens in URLs, in `dnf repolist -v` and in logs |
 | (c) `gpgcheck=1` everywhere | Two checks | Every unsigned package of a team fails to install |
 
@@ -2221,7 +2224,7 @@ file also holds `langpacks`, without an id.
 
 | Option | For | Against |
 |---|---|---|
-| (a) A group, environment or category whole from the first member that defines it; of any other element the first member's (chosen) | The rule of packages and advisories; a group is what one member says it is | A local member cannot add packages to a distribution's group (H-4015) |
+| (a) A group, environment or category whole from the first member that defines it; of any other element the first member's (chosen) | The rule of packages and advisories; a group is what one member says it is | A local member cannot add packages to a distribution's group |
 | (b) The union of the package lists of one group | Groups extend each other | A member can add a package to a distribution's group and so to every `dnf group install` of it |
 
 **Choice:** (a). **Applied in the spec:** R-RPM-020.
@@ -2763,14 +2766,14 @@ architecture, the sizes and each one's dependencies.
 | (b) A table per architecture, each with all its facts | Every fact of every file | One description repeated per architecture; the paths are the tab Files' already |
 
 **Choice:** (a). The requirements are facts, not the platform's dependencies: a requirement names a capability (a library, a file, a
-provide), not a package (H-4146). **Applied in the spec:** R-RPM-026, R-RPM-028.
+provide), not a package. **Applied in the spec:** R-RPM-026, R-RPM-028.
 
 ### Q-RPM-75 · The key panel shows the command that fetches the key file again
 
 Status: **Decided by the development agent** on 2026-12-17 while building RPM-11 — selected from the options below; it stands until the
 owner objects. Built: `keyRefetchCommand` of [repository-signing-keys.ts](../../../web/src/app/features/repositories/repository-signing-keys.ts).
 
-Context: an announced next key reaches a client only when it fetches the key file again (Q-RPM-9, H-4000).
+Context: an announced next key reaches a client only when it fetches the key file again (Q-RPM-9).
 
 | Option | For | Against |
 |---|---|---|
@@ -3116,7 +3119,7 @@ who may not fill any remote member (Q-DEB-148).
 **Choice:** (a). Without rules no package is hidden by a rule, so `comps`, `updateinfo` and `modules` are named as published and served
 from the published files; an advisory or a module may then name a package the cut leaves out, which dnf reads as not installable, as it
 reads one of another repository. A remote member the plan does not hold for the path counts as not filled. The fill right is decided on
-the root's path, not per package (H-4188). **Applied in the spec:** R-RPM-019, R-RPM-029; [endpoints.md](../endpoints.md) R-EP-018.
+the root's path, not per package. **Applied in the spec:** R-RPM-019, R-RPM-029; [endpoints.md](../endpoints.md) R-EP-018.
 
 ### Q-RPM-99 · The cut follows the members' caches once per period, the virtual's merged-metadata period
 
@@ -4504,22 +4507,11 @@ the repository stay as they are.
 
 ## What this does not cover
 
-### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
-
-Component: the rotation (R-RPM-008). Subject: a host set up with the snippet of R-RPM-025 before the next key was announced. Live. After the
-promotion dnf fails with "Signing key not found" or "Bad GPG signature" [V-run] until the key file is fetched again. What makes it real: a
-promotion without the announcement period, or hosts outside configuration management.
-
 ### H-4001 · Fedora's and EPEL's metadata are unsigned; their remotes trust TLS
 
 Component: the remote's signature check (R-RPM-017). Subject: remotes of the presets `fedora` and `epel`. Live since RPM-7. The
 metadata are checked by nothing but TLS to `dl.fedoraproject.org`; packages keep their Fedora and EPEL signatures, which the client
 checks with `gpgcheck=1`. What makes it real: a compromised upstream host or a TLS interception the outbound trust store accepts.
-
-### H-4002 · A client in FIPS mode may refuse an Ed25519 key
-
-Component: the generated key (R-RPM-007). Subject: RHEL hosts in FIPS mode [I, not run]. The answer is an imported RSA key. What makes it
-real: a FIPS policy on the clients.
 
 ### H-4003 · Only remotes of Rocky Linux, AlmaLinux and openSUSE are matched against advisories
 
@@ -4551,11 +4543,6 @@ Component: the publication (R-RPM-012). Subject: any root that changes while cli
 real: a root with uploads every few seconds and many clients; `Cache-Control: no-cache` keeps caches between them from widening the
 window.
 
-### H-4006 · A virtual serves a remote member's tree only at the paths it lists
-
-Component: R-RPM-019. Subject: a client whose `baseurl` names a path of a remote member that `rpm.paths` lacks: `404`. What makes it real:
-a new release (`$releasever` 11) before an administrator adds its paths.
-
 ### H-4007 · No zchunk: a changed metadata file is downloaded whole
 
 Component: R-RPM-005. Subject: dnf5 clients of large roots. A change of one package makes every client download the root's `primary`
@@ -4583,13 +4570,6 @@ memory it holds one such batch of entries and a line per package. Meanwhile it h
 repository wait for it, and a statement that outlasts the request's statement timeout rolls the whole update back, which then changes
 nothing. Live since RPM-5. Not measured; a few thousand rows take seconds [I]. What makes it real: a change of the depth on a repository of
 tens of thousands of packages while a CI uploads into it.
-
-### H-4013 · Weak dependencies in rpm's form before 4.12 are not read
-
-Component: the reader and the renderer (R-RPM-003, R-RPM-005). Subject: a package built by rpm before 4.12 (RHEL 7 and older) that
-declares a weak dependency as a requirement with the flag `MISSINGOK` or in the tags `OLDSUGGESTS` and `OLDENHANCES`: Quader lists the
-first as a requirement and drops the others, as `createrepo_c` built without its legacy option does. Live. What makes it
-real: old packages republished into a local repository; dnf then insists on a dependency the packager meant as optional.
 
 ### H-4986 · A repository whose metadata name another server is not served
 
@@ -4622,12 +4602,6 @@ copies it. The yum of Enterprise Linux 7 and older, which Quader does not serve,
 such a host pointed at a remote or at a copy made through one, together with an upstream that means harm, or forged metadata where nothing but
 TLS protects them (H-4001). What would end it: a decision to serve those clients, with a reader that holds the form to the XML list. For one
 installation, a virtual repository over the remote ends it: Quader writes its root, which names no database.
-
-### H-4015 · A virtual cannot extend a distribution's group
-
-Component: the merge of groups (R-RPM-020, Q-RPM-40). Subject: a virtual over a local member that defines a group a remote member also
-defines (`core`, `standard`): the first member's group is served whole, so `dnf group install` installs the packages of one member's
-list. Live. What makes it real: a team that adds its packages to a distribution's group instead of a group of its own.
 
 ### H-4017 · A build holds one root's metadata in memory
 
@@ -4692,14 +4666,6 @@ name, the version and the files without summary, license, requirements or change
 of a remote's version. What would end it: the remote's parse keeping a version's entries of primary and other, read by the same
 `repodata.Describe`.
 
-### H-4146 · The packages that depend on an RPM package are not listed
-
-Component: the dependencies of a version (R-RPM-028, R-API-086). Subject: a version page's dependencies and the packages that use it. RPM
-declares no dependencies to the platform (the view fixture's `NoDependencies`): a requirement names a capability, which the platform's
-model of a dependency (a name of the same format) cannot hold. The requirements stand as the version's facts (Q-RPM-74). Live since
-RPM-11. What makes it real: a reader who asks which packages of a repository need a library. What would end it: an index of the
-repository's provides that resolves a requirement to its packages.
-
 ### H-4178 · A client cannot tell an endpoint's cut from the whole tree by its signature
 
 Component: endpoint exposure (R-RPM-029, Q-RPM-93). Subject: a client of an endpoint with rules on a local or a virtual repository. The
@@ -4751,14 +4717,4 @@ default limit, by callers who may not fill through about seven endpoints or with
 or a rule change, or by those keys falling due within the same hour. What would end it: a budget of `cache.rendition_bytes` eight times
 the largest cut file, which an operator sets ([the manual's sizing](../../manual/formats/rpm.md#size-the-cache-for-large-roots));
 a bound on the cuts a replica runs at once; or a cut stored beside the generation it is cut from (Q-RPM-93 (b)).
-
-### H-4188 · A caller's right to fill is decided on a root's metadata, not per package
-
-Component: the cut for a caller who may not fill (Q-RPM-98). Subject: a caller whose fill of a remote member of a virtual is granted for
-some packages only, by a grant of the fill action limited to package names. The plan that decides which members the caller may fill is
-asked for the root's `repomd.xml`, a path without a package, which such a grant does not reach (R-AUTHZ-005; derived from the decision
-point's `grantedBy`, not tested), so the caller reads the cut that lists of the member only what it caches, and is not shown an uncached
-package it could fill. It lists less, never more. Live since RPM-CUT. What makes it real: grants of the fill action limited to package
-names on a remote member of a virtual. What would end it: the cut asking the fill right per package element, at the cost of a decision
-per element and a key per set of grants.
 

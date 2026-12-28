@@ -2070,8 +2070,8 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     button tells them apart (left, the builder's recommendation).
   - The plan of pub (chain 38): PUB-1 changes the Bastion (an error shape `pub`, `InterfaceVersion` 30 to 31) and needs its slot;
     `flutter pub` was not run, the spec assumes it sends what `dart pub` sends. The plan of Conan (chain 38): the two decisions closest
-    to the owner's are Q-CONAN-26 (a virtual's `latest` from its first member) and H-4341 (a local's name hides a remote's binaries of
-    the same revision).
+    to the owner's are Q-CONAN-26 (a virtual's `latest` from its first member) and R-CONAN-021's claim (a local's name hides a remote's
+    binaries of the same revision).
   - The plan of Hugging Face datasets (chain 38): H-4301, `hf datasets parquet` sends the Quader token it is given to the Hub's
     dataset viewer, live today for anyone who sets `HF_ENDPOINT` and `HF_TOKEN` as the setup says (the planner's reading of the client,
     not run; item 9); H-4300, `load_dataset` sends it to `datasets-server.<host>`, live once datasets are built. FULL.md's row
@@ -2147,7 +2147,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   - COMPOSER-READ: `composer require vendor/pkg 1.2.3` reads the name only (left).
   - COMPOSER-5 (chain 32): Packagist asks for a contact in the `User-Agent`, and the project `upstream`'s `packagist` cannot send one
     (H-4225; the builder recommends an operator setting over a header per registry); `composer search` through Quader itself still finds
-    nothing (H-4222); every catalogue call reads `packages.json` from the upstream again (about 10 ms each), not looked into.
+    nothing (R-COMPOSER-002); every catalogue call reads `packages.json` from the upstream again (about 10 ms each), not looked into.
   - COMPOSER-6: Composer sends `packages[0]=…` (PHP's `http_build_query`), not the `packages[]` the spec said; the handler reads both,
     found by running Composer 2.10.2 against the rendering. The answer is rendered per request without a cache (Q-COMPOSER-43);
     the advisories must withhold names an endpoint's exposure hides once Composer is served on one (COMPOSER-7).
@@ -2228,7 +2228,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     15.6's published `repomd.xml.key` expired on 2026-06-19, the preset's copy was renewed to 2030-05-26).
   - RPM-CUT: H-4182 narrowed (a cut above the cache's bound, and every cut after an hour, is cut again; a cut of BaseOS took 4.58 s and
     allocated 1,148 MB in all, EPEL 12.10 s and 2,293 MB with a peak of about 150 MiB of heap, measured; about seven concurrent cuts
-    reach the heap gate, derived); H-4188 (the right to fill is decided per root, not per package). Another format moves an expensive
+    reach the heap gate, derived); the right to fill is decided per root, not per package (R-RPM-019). Another format moves an expensive
     rendition to `RenditionCache.Load` when it is next touched, no sweep.
   - EP-FIX: not run: real apk, freshclam and go clients against an endpoint with rules, a Go virtual on one, a fill of `latest` and the
     tiles by a caller who may deploy, the explanation endpoint.
@@ -2292,7 +2292,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     nightly writes them. The OpenWrt `x86-64` image never ran in the set (amd64 runs it first in CI).
   - FIX-2: its time rule needed a narrow exemption in the check `broken` (a time wider than its own capped box may break), kept: it is
     the rule's own consequence. Hugging Face's `private` and the check's offender and the stacked card's frame went to FIX-3.
-  - RPM-9: `DependencyRanges` not declared (a requirement names a capability, not a package; H-4146 stays) and endpoint exposure not
+  - RPM-9: `DependencyRanges` not declared (a requirement names a capability, not a package; R-RPM-028) and endpoint exposure not
     built (H-4160, closed by RPM-EP in chain 15); H-4158 (closed by VULN-REL in chain 14) and H-4159 (a version the remote's rows do not list was not checked before
     its fetch; closed by GAP-21c in chain 34). The two packages it recommends are in Next.
 

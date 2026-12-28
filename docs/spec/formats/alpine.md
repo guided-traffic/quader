@@ -94,7 +94,7 @@ the requirement names.
 | On `master` after 3.0.12 the v2 index is deprecated and loading one prints a warning | [V-doc] `master` `apk-repositories(5)` | Q-APK-3 |
 | OSV's ecosystem `Alpine`: `Alpine/all.zip` of 10,347,128 bytes with 12,067 records `ALPINE-CVE-…`, every entry of the ecosystem `Alpine:v3.2` to `Alpine:v3.25` (none of `edge`), named by the source package (`pkg:apk/alpine/<name>?arch=source`), `ECOSYSTEM` ranges in apk versions; from Alpine's SecDB under CC-BY-SA 4.0; OSV has no ecosystem of OpenWrt | [V-live], osv.dev `docs/data.md` | R-APK-023 |
 | apk-tools is GPL-2.0-only | [V-doc] its `LICENSE` | Q-APK-13 |
-| A package file answered `503` with `Retry-After: 2` is asked for once: apk ignores `Retry-After`, does not retry, and `apk add` exits 1 with `ERROR: <name>-<version>: HTTP 503: Service Unavailable` (3.0.12), `ERROR: <name>-<version>: temporary error (try again later)` (2.14.13) or `ERROR: wget: exited with error 8` and `ERROR: <name>-<version>: unexpected end of file` (OpenWrt's 3.0.5); the body is not printed. The next `apk add` asks again and installs from a `200` | [V-docker] against a local HTTP server that answered the package `503` once and always | R-MAL-016, H-4031 |
+| A package file answered `503` with `Retry-After: 2` is asked for once: apk ignores `Retry-After`, does not retry, and `apk add` exits 1 with `ERROR: <name>-<version>: HTTP 503: Service Unavailable` (3.0.12), `ERROR: <name>-<version>: temporary error (try again later)` (2.14.13) or `ERROR: wget: exited with error 8` and `ERROR: <name>-<version>: unexpected end of file` (OpenWrt's 3.0.5); the body is not printed. The next `apk add` asks again and installs from a `200` | [V-docker] against a local HTTP server that answered the package `503` once and always | R-MAL-016, R-APK-025 |
 
 ## The format
 
@@ -515,7 +515,8 @@ applies, with apk's means:
   accept every index.
 - `-/keys/` lists both files; the setup's key command fetches every listed file (R-APK-021).
 - After the promotion the old key stops signing; a client that never installed the new file fails `apk update` (apk 3.0) or ignores the
-  repository with a warning (apk 2.14, H-4024). Quader cannot tell which clients installed the new file (H-4023).
+  repository with a warning (apk 2.14, H-4024). apk tells a server nothing of the keys it holds, so Quader cannot tell which clients
+  installed the new file.
 
 Acceptance criteria:
 
@@ -730,8 +731,9 @@ leaves [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go) and 
   | `alpine` (default) | Alpine Linux | `https://cdn.alpinelinux.org/` | the 18 `*.rsa.pub` of `/usr/share/apk/keys` of `alpine:3.25.1` [V-docker] | the format's |
   | `openwrt` | OpenWrt | `https://downloads.openwrt.org/` | the ECDSA P-256 keys `openwrt-25.12.pem` (key id `026c4bef…`) and `openwrt-snapshots.pem` (`51137f08…`) of `apk/` in OpenWrt's keyring at `f0670054`, the commit 25.12's `openwrt-keyring` pins [V-live] | `releases/25.12.6/packages/x86_64/base/packages.adb` (Q-APK-53) [V-live] |
 
-  A key change of either distribution is a release of Quader, as Debian's archive keys are (Q-REPO-379; H-4026); the test pins every key
-  id. Where each key came from and where it was checked is in [apk.md](../../developer/apk.md#the-preset-keys).
+  A key change of either distribution is a release of Quader, as Debian's archive keys are (Q-REPO-379); the test pins every key id. Until
+  that release a remote refuses an index only the new key signs (`502 apk_upstream_signature_invalid`), unless an administrator adds the
+  key to `apk.upstreamKeys`. Where each key came from and where it was checked is in [apk.md](../../developer/apk.md#the-preset-keys).
 - **The connection test** (R-UI-288) names its stages: the connection, TLS, the answer of the probe path, then **the index's signature**
   (the stage `signature`, [Q-ARCH-1335](../architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own)):
   a key of the form's `apk.upstreamKeys` verifies the probe index and its entries read ("Signed by a key of the upstream keys", with the key's
@@ -774,7 +776,7 @@ Built (2026-12-17, package APK-5): [virtual.go](../../../internal/formats/apk/vi
 answer), [merge.go](../../../internal/formats/apk/merge.go) (the winners, the files written or signed again), `Resign` of
 [apkindex](../../../internal/formats/apk/apkindex/apkindex.go) and [adb](../../../internal/formats/apk/adb/write.go). OpenWrt's
 `packages.adb` through a virtual repository is merged by the same code, as a family of its own (`TestR_APK_018_AnOpenWrtFeedIsMergedAlone`,
-APK-9); a local member adds nothing to it (H-4139). APK-EP (2026-12-18) made a remote member's stored indexes readable for a caller who
+APK-9). APK-EP (2026-12-18) made a remote member's stored indexes readable for a caller who
 may not fill it: until then the merge asked the member's cache for them as artifacts, which the engine keeps as documents, so such a
 caller got nothing of the member (Q-APK-49).
 
@@ -799,7 +801,9 @@ same path** (Q-APK-9):
   not planned (R-AUTHZ-009). A local member contributes its generated files of the directory, a remote member its stored files: through its
   engine (fresh within its period, fetched when it is over) for a caller who may fill it, otherwise from its cache view, which never
 asks the upstream (R-REPO-032), each held to the keys of
-  `apk.upstreamKeys` now in force before an entry of it is read (Q-APK-37, Q-APK-81). A member without a file at the path contributes nothing. A local member's file
+  `apk.upstreamKeys` now in force before an entry of it is read (Q-APK-37, Q-APK-81). A member without a file at the path contributes nothing: a
+  local builds `Packages.adb` in a directory named after an architecture (R-APK-013), OpenWrt's feed reads `packages.adb` in one named after
+  the feed, so the feed lists no local member's package and a team's own packages take a line of their own (R-APK-021). A local member's file
   that does not read is `500`, Quader's failure and no upstream's (Q-APK-1592). A remote member
   whose upstream fails, whose file does not parse or sends apk elsewhere (Q-APK-84) or whose keys no longer verify it is left out: the answer carries
   `Cache-Status: quader; detail=partial` and is not kept (R-REPO-020); when every member is left out, the first failure answers.
@@ -1154,7 +1158,9 @@ flowchart LR
   stored, on an endpoint with rules and without (Q-APK-49): apk needs no period of its own for it (Q-RPM-96's case), since each merge
   reads the member's stored packages at the request.
 - **Cleanup and quotas**: the platform's, on `.apk` files; generated indexes are never counted or cleaned.
-- **Malware** (R-MAL-013, R-MAL-016): every `.apk` is scanned; the indexes are generated items and never asked about.
+- **Malware** (R-MAL-013, R-MAL-016): every `.apk` is scanned; the indexes are generated items and never asked about. apk asks once and
+  ignores `Retry-After`, so an `apk add` of a package whose check outlasts `malware.download_wait` (Q-MAL-29) fails without the reason and
+  is run again.
 - **The Bastion**: the error shape `problem`; every read route is a read of the read flow; `PUT` is a write.
 
 Acceptance criteria:
@@ -2861,12 +2867,6 @@ Component: the advisories (R-APK-023). Subject: every package of OpenWrt. Live w
 remote of `openwrt.org` says it is not scanned; a local repository or a mirror on another host says `no_release` (Q-APK-65). What makes it
 real: a fleet of routers whose packages nobody checks elsewhere.
 
-### H-4023 · Quader cannot tell which clients still trust only a retired key
-
-Component: key rotation (R-APK-012). Subject: clients that never installed the next key's file. Live with APK-3. The key list shows since
-when a next key exists, nothing more. What makes it real: a promotion while clients still hold only the old file; on Alpine 3.22 they go
-on silently without the repository (H-4024).
-
 ### H-4024 · apk 2.14 ignores an untrusted repository with a warning and exit 0
 
 Component: the clients (R-APK-020). Subject: Alpine 3.22 hosts without the repository's key. Live with the format. `apk update` prints
@@ -2883,13 +2883,6 @@ the data's SHA-256, and whose signature `.SIGN.RSA.`, the one Alpine's builders 
 with the same SHA-1 and another `datahash` would pass apk's and Quader's check and read verified with Alpine's signature. What makes it
 real: a chosen-prefix collision of SHA-1 placed in a package that Alpine's builders sign.
 
-### H-4026 · A distribution's key change waits for a release of Quader
-
-Component: the presets (R-APK-017). Subject: remotes created from a preset. Live with APK-4 for Alpine, with APK-9 for OpenWrt, whose
-preset trusts the keys of 25.12 and of the snapshots. A new Alpine or OpenWrt key that signs indexes before Quader ships it makes the remote
-refuse those indexes (`502`) until an administrator adds the key or Quader is updated. What makes it real: OpenWrt's next release line,
-which comes with a key of its own.
-
 ### H-4027 · `DSA` signatures are refused
 
 Component: the remote's verification (R-APK-016) and the scheme (R-APK-024). Subject: an upstream index or a package signed with DSA, which
@@ -2900,15 +2893,6 @@ apk still accepts [V-doc]. Live with APK-4. What makes it real: an old private r
 Component: the signature check of a v3 index (R-APK-008, R-APK-016, Q-APK-23). Subject: a remote whose upstream signs `Packages.adb` with an
 EC key of another curve or an Ed25519 key. Live with APK-4. Such a key has no key id in Quader, so no signature block matches and the
 remote refuses the index; whether apk accepts such a key was not checked. What makes it real: an upstream that moves to another key kind.
-
-### H-4031 · apk does not wait for a malware check that is still running
-
-Component: the malware gate's answer to apk ([malware-scanning.md](../malware-scanning.md) R-MAL-016). Subject: an `apk add` of a package
-whose check has not ended within the gate's wait (`malware.download_wait`, 25 s by default). Live with APK-2 for the local, with APK-4 for
-a remote's first fetch. apk asks once, ignores `Retry-After` and `apk add` fails with exit 1 and a message that names only the
-status or a transport error (`HTTP 503: Service Unavailable` on 3.0.12, `temporary error (try again later)` on 2.14.13, `wget: exited
-with error 8` on OpenWrt) [V-docker]; the user learns neither the reason nor when to try again, and runs the command again. What makes it
-real: a pipeline that publishes a package and installs it in the next step, or a large package whose check takes longer than the wait.
 
 ### H-4033 · A key taken out of `apk.upstreamKeys` comes back with a restore
 
@@ -2930,14 +2914,6 @@ Component: `ServesName` (R-APK-019, Q-APK-50). Subject: the first publish of a n
 member. Live with APK-5. The check reads what the remote stored; a name the upstream lists only in a directory no client fetched through
 the remote is not found, the publish passes, and the virtual repository's clients get the local package where they may have meant the
 upstream's. What makes it real: a local name equal to an upstream name in a directory nobody read through the remote yet.
-
-### H-4139 · A virtual repository's OpenWrt feed lists no local member's packages
-
-Component: the merge of a virtual repository (R-APK-018) and the upload (R-APK-013). Subject: a virtual repository over an OpenWrt remote
-and a local. Live with APK-9. A local takes a package only into a directory named after its architecture and builds `Packages.adb`
-there, while OpenWrt's feed reads `packages.adb` in a directory named after the feed; a virtual merges same-named files only, so the feed
-it serves lists the remote's packages alone. A team's own packages need a line of their own on the router (R-APK-021). What makes it
-real: a team that expects its packages in OpenWrt's feed through one line.
 
 ### H-4119 · Another replica dates a merged index by its own clock
 

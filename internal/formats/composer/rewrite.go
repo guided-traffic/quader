@@ -50,7 +50,7 @@ const (
 	leftName      = "name"      // its name is not the document's
 	leftVersion   = "version"   // its version does not normalize
 	leftStability = "stability" // a dev version in the document of the tagged ones, or the reverse (Q-COMPOSER-36)
-	leftNoDist    = "no_dist"   // no dist: a version its host offers as source only (H-4211)
+	leftNoDist    = "no_dist"   // no dist: a version its host offers as source only (Q-COMPOSER-18)
 	leftDistType  = "dist_type" // a dist other than zip or tar (H-4220)
 	leftDistURL   = "dist_url"  // a dist whose url is no absolute http or https URL
 )

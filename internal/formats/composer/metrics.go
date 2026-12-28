@@ -8,7 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
-// metricLeftOut counts the entries of upstream documents a remote left out (R-COMPOSER-015, H-4211, H-4220): the operator's view of
+// metricLeftOut counts the entries of upstream documents a remote left out (R-COMPOSER-015, H-4220): the operator's view of
 // what Composer cannot install through Quader.
 const metricLeftOut = "quader_composer_remote_entries_left_out_total"
 

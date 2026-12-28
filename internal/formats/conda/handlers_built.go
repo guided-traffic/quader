@@ -25,7 +25,7 @@ import (
 const buildRetry = 10 * time.Second
 
 // built finds the build a request of a subdir is served from: the stored build of the same members, asked for again when the members'
-// state moved on since (the old one is served meanwhile, H-4045); without one, the build is asked for and the request waits for it up to
+// state moved on since (the old one is served meanwhile, Q-CONDA-15); without one, the build is asked for and the request waits for it up to
 // buildWait, then answers 503. ok is false when the stored build is of other members than the request's.
 func built(ctx context.Context, st Store, ref formats.RepoRef, serving int64, rs *rules.Set, ms []BuildMember, subdir string) (rows.Build, bool, error) {
 	claims, err := st.ClaimsFingerprint(ctx)

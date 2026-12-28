@@ -188,7 +188,7 @@ Status: **Built** (CONAN-1: the rule, its two forms, the version text and the se
 - **A reference** is valid when name, version and, where given, user and channel each match `^[a-z0-9_][a-z0-9_+.-]{1,100}$` and the whole
   is at most 200 characters, Conan's rule [V-doc]. A user may stand without a channel (`pkg/0.1@user`), a channel not without a user, as
   Conan writes them [V-doc]. Anything else answers `400 conan_invalid_reference` before any read or write (R-CONAN-010). Upper case is
-  refused (H-4351).
+  refused too: Conan 2 takes it only under a temporary setting that warns it will break [V-doc].
 - **Two forms and Quader's version** of one reference:
 
   | Form | No user and channel | A user | User and channel |
@@ -853,7 +853,8 @@ After claims (R-REPO-023), in the members' resolution order (tier, position, R-R
 
 - **Claims decide first**: a name a local member holds is claimed, so no remote member is asked for it; a public recipe of the same name
   adds no revision and no binary (dependency confusion). The binaries a remote holds for a revision a claimed local also holds are not
-  served (H-4341).
+  served: a team that uploads a missing configuration of a public recipe uploads every binary it needs, or a holder of `manage` removes the
+  name's claim (R-REPO-023).
 - A member that cannot answer is left out and the merge goes on, marked partial (R-REPO-020); a caller who may not fill a remote member
   sees its stored revisions only (R-AUTHZ-008); a name the caller may not read in a member is left out (R-AUTHZ-009). A remote member
   whose upstream deleted the reference gives what it holds, its stored answer only where it holds nothing (R-REPO-079, Q-CONAN-51).
@@ -876,8 +877,9 @@ Status: **Built** (CONAN-8: `writeTarget` of [virtual.go](../../../internal/form
 - A `PUT` below `<virtual>/v2/conans/…` goes to the virtual's deploy target as an upload to that local repository, with its checks and the
   shadowing check (R-REPO-048); a `DELETE` likewise; without a target both answer `405` (R-REPO-021).
 - The client asks the virtual whether a revision exists before it uploads [V-doc]: a revision another member already lists is skipped by
-  the client as "already in server" and is not copied to the target (H-4342, Q-CONAN-28); a binary of such a revision is then refused by
-  R-CONAN-011's rule with its sentence.
+  the client as "already in server" and is not copied to the target (Q-CONAN-28); a binary of such a revision is then refused by
+  R-CONAN-011's rule with its sentence. Who wants it in the target copies it there in Quader (R-CONAN-015) or uploads to the target's
+  own URL; the first version of a name a remote serves needs `manage` either way (R-REPO-048).
 
 Acceptance criteria:
 
@@ -982,11 +984,14 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   the newest marked **Latest**, with its binaries' count and **Show**; of the revision shown its recipe files by their names
   (`conanfile.py`, `conanmanifest.txt`, `conan_export.tgz`, `conan_sources.tgz`, a `metadata/` file by its path in the revision), each its
   download, and **Binaries**, one row each named by its configuration (Q-CONAN-31): operating system, architecture, compiler and its
-  version, build type and the options that differ from the recipe's defaults (`Linux · x86_64 · gcc 13 · Release · shared`), with its
-  time and size and its files' downloads under its name; for a holder of `delete` **Delete** at the end of each revision's and binary's
-  row (R-CONAN-015, Q-CONAN-76), and the column **Signature** while a revision is signed (R-CONAN-029, Q-CONAN-77); a remote's revision, or
-  a binary's newest package revision, that its upstream no longer lists carries the version's mark **No longer upstream** (R-REPO-079,
-  Q-CONAN-79); **Unfinished uploads** (R-CONAN-014) below;
+  version, build type and the options that differ from the recipe's defaults (`Linux · x86_64 · gcc 13 · Release · shared`), so two
+  binaries that differ in another setting alone (`compiler.cppstd`, `compiler.libcxx`, `compiler.runtime`) read alike and their details,
+  which list every setting and option, tell them apart; the defaults are the newest recipe revision's for an older one's binaries too, and
+  an option whose default the recipe does not write as a literal is always named; with its time and size and its files' downloads under its
+  name; for a holder of `delete` **Delete** at the end of each revision's and binary's row (R-CONAN-015, Q-CONAN-76), and the column
+  **Signature** while a revision is signed (R-CONAN-029, Q-CONAN-77); a remote's revision, or a binary's newest package revision, that its
+  upstream no longer lists carries the version's mark **No longer upstream** (R-REPO-079, Q-CONAN-79); **Unfinished uploads** (R-CONAN-014)
+  below;
   **Dependencies** as the recipe declares them (`requires`, `tool_requires`, `test_requires`, each with its range), linked to their pages
   where the repository holds them; **Install** with `conan install --requires=<name>/<version> -r <name>`. A recipe deprecated by its own
   `deprecated` attribute carries the deprecation mark with its replacement (R-API-085).
@@ -1025,18 +1030,20 @@ Status: **Built** (CONAN-2: the recipe reader, [recipe.go](../../../internal/for
   implicit concatenation), `homepage`, `url`, `author`, `topics`, `package_type`, `settings`, `options`, `default_options` and
   `deprecated`, each only when its value is a literal (strings, numbers, `True`, `False`, `None`, tuples, lists, dicts and sets of them; an
   f-string without a field is its text). The last assignment at the class's level wins; a value computed by code, and an attribute
-  assigned under a condition or changed in place at the class's level, is left out (H-4348). A recipe the reader cannot read has no facts
+  assigned under a condition or changed in place at the class's level, is left out, and the page shows
+  no such field; the client's own resolution is unaffected. A recipe the reader cannot read has no facts
   and is never refused for it (Q-CONAN-41). The facts are kept as JSON in the recipe revision's row when it completes, from the
   `conanfile.py` the check read; a copy takes the source's (Q-CONAN-63). A version's facts, its search by description and topic, its
-  deprecation and its dependencies are those of its newest recipe revision the repository holds (H-4402).
+  deprecation and its dependencies are those of its newest recipe revision the repository holds: none where the reader cannot read that one,
+  also when an older one had them.
 - **Dependencies** (R-API-086): the literal entries of `requires`, `tool_requires`, `test_requires` and `build_requires` attributes and the
-  calls `self.requires("…")`, `self.tool_requires("…")`, `self.test_requires("…")` and `self.build_requires("…")` whose first argument is
-  a literal string, Conan's traits after it as keywords (`self.requires("fmt/10.2.1", transitive_headers=True)`), anywhere in the file,
-  each with its kind and its range, each kind and reference once, shown "as declared in the recipe", conditions not evaluated.
-  `DependencyRanges` answers `RangeHolds` for a candidate the range admits and `RangeOutside` for one it does not (R-CONAN-004): a range in
-  brackets by its conditions and its own `include_prerelease`, a version by its text, a requirement and a candidate of one user and channel.
-  A row keeps the version or the range with `@user/channel` and without the revision. The rows are written when the newest recipe revision
-  of a version may change: its completion, a remote's fill, a removal, a restore and a copy.
+  calls `self.requires("…")`, `self.tool_requires("…")`, `self.test_requires("…")` and `self.build_requires("…")` whose first argument is a
+  literal string, Conan's traits after it as keywords (`self.requires("fmt/10.2.1", transitive_headers=True)`), anywhere in the file, each
+  with its kind and its range, each kind and reference once, shown "as declared in the recipe", conditions not evaluated; a requirement
+  built from a variable is missing. `DependencyRanges` answers `RangeHolds` for a candidate the range admits and `RangeOutside` for one it
+  does not (R-CONAN-004): a range in brackets by its conditions and its own `include_prerelease`, a version by its text, a requirement and a
+  candidate of one user and channel. A row keeps the version or the range with `@user/channel` and without the revision. The rows are
+  written when the newest recipe revision of a version may change: its completion, a remote's fill, a removal, a restore and a copy.
 - **Deprecation**: `deprecated = True` or a replacement's name marks the version deprecated (R-API-085), read-only: the recipe says it.
 - **Cleanup rules** read R-CONAN-004's order; `VersionLiner` gives major, minor and patch, the first three items of the main part that are
   numbers (`1.2` is `1.2.0`; `1.2.x` is major 1, minor 2), and a version with user and channel is a line of its own per user and channel
@@ -1417,7 +1424,7 @@ Context: the reference server refuses a binary of a revision it does not hold [V
 
 | Option | For | Against |
 |---|---|---|
-| (a) Refused with `400` and its sentence (chosen) | Every binary listed has its recipe | Uploading a binary for a remote's recipe needs the recipe in the local (H-4342) |
+| (a) Refused with `400` and its sentence (chosen) | Every binary listed has its recipe | Uploading a binary for a remote's recipe needs the recipe in the local |
 | (b) Accepted, the recipe looked up in other repositories | A binary for ConanCenter's recipe | A local whose content depends on another repository |
 
 **Choice:** (a). **Applied in the spec:** R-CONAN-011, R-CONAN-022.
@@ -1598,7 +1605,7 @@ Context: the client asks for a revision before it uploads it [V-doc]; R-REPO-021
 
 | Option | For | Against |
 |---|---|---|
-| (a) Writes to the deploy target, reads merged (chosen) | One remote for install and upload, the plain path | A revision another member lists is skipped by the client (H-4342) |
+| (a) Writes to the deploy target, reads merged (chosen) | One remote for install and upload, the plain path | A revision another member lists is skipped by the client |
 | (b) The virtual's existence checks answered from the target alone | Every upload lands | A read answered differently by who asks why; Quader cannot tell an upload's check from an install's read |
 
 **Choice:** (a). **Applied in the spec:** R-CONAN-022.
@@ -1626,7 +1633,7 @@ Context: a recipe is Python; ConanCenter's `zlib` writes its facts as literal cl
 
 | Option | For | Against |
 |---|---|---|
-| (a) A bounded token reader that takes literals and single-literal calls (chosen) | Facts without running anything; ConanCenter's recipes are written this way | A computed value is not shown (H-4348) |
+| (a) A bounded token reader that takes literals and single-literal calls (chosen) | Facts without running anything; ConanCenter's recipes are written this way | A computed value is not shown |
 | (b) Run the recipe in a sandbox | Every fact | Running untrusted code in Quader |
 | (c) No facts | Nothing to read | An empty package page |
 
@@ -2274,7 +2281,7 @@ ID>/<package revision>/conan_package.tgz`: a hash named every file (R-UI-283). T
 | (b) **Files** as it was with the file's name as link text and the path in its details | One table for every format | Three files named `conanmanifest.txt` side by side, told apart only by a hash |
 | (c) Binaries on **Details** as before, **Files** by name | Little to change | Two places for one revision's parts, and the older revisions' binaries nowhere |
 
-**Choice:** (a). The binaries left **Details**. **Applied in the spec:** R-CONAN-026, H-4402.
+**Choice:** (a). The binaries left **Details**. **Applied in the spec:** R-CONAN-026, R-CONAN-027.
 
 ### Q-CONAN-73 · An unfinished upload links its folder, where it is deleted
 
@@ -2572,19 +2579,6 @@ commit of its repository [V-doc]. **Live** for such recipes: Quader cannot check
 files are told apart only by the second being refused as other bytes (R-CONAN-013); the manifest and the archives are still checked
 against each other.
 
-### H-4341 · A claimed name's binaries come from the local alone
-
-Component: the virtual (R-CONAN-021). Subject: a name a local holds, of which a remote member holds the same recipe revision with other
-binaries (a team that builds a missing configuration of a ConanCenter recipe and uploads it). **Live** there: the claim keeps the remote
-away from the name, so the virtual serves the local's binaries only, where Conan with two remotes would also find the public ones [V-doc].
-The team uploads every binary it needs, or narrows the claim.
-
-### H-4342 · An upload through a virtual skips what another member lists
-
-Component: the deploy target (R-CONAN-022, Q-CONAN-28). Subject: a revision a remote member holds, uploaded through the virtual to copy
-it into the local. **Live** for that use: the client reports it as already on the server and sends nothing; a binary for it is then refused
-because its recipe is not in the target (R-CONAN-011). The team uploads to the local's own remote.
-
 ### H-4345 · No advisories for Conan packages
 
 Component: advisories (R-CONAN-027, Q-CONAN-32). Subject: every C and C++ library in a Conan repository. **Live**: OSV holds no Conan
@@ -2603,12 +2597,6 @@ Component: the login (R-CONAN-008, Q-CONAN-5). Subject: `$CONAN_HOME/.conan.db` 
 token without encryption [V-doc]; whoever reads the file holds the token until it is revoked or expires. A CI that logs in from its
 environment in a fresh home leaves it in the job's home only.
 
-### H-4348 · Facts a recipe computes are not shown
-
-Component: recipe facts (R-CONAN-027, Q-CONAN-30). Subject: a recipe whose license, description, version or requirements are computed
-(`def set_version`, a requirement built from a variable). **Live** for such recipes: the field is empty and the requirement missing on the
-page; the client's own resolution is unaffected.
-
 ### H-4349 · Quader verifies no Conan signature
 
 Component: signatures (R-CONAN-029, Q-CONAN-34). Subject: revisions signed by a package signing plugin. **Live**: the screen marks the
@@ -2619,11 +2607,6 @@ somebody wrote by hand is shown the same.
 
 Component: the mirror (R-CONAN-020). Subject: a remote mirrored ahead of an outage. **Live**: binaries are fetched when a client installs
 them; a configuration no client installed before the outage is not served while ConanCenter is away.
-
-### H-4351 · Names with upper case are refused
-
-Component: references (R-CONAN-003). Subject: a recipe whose name has upper-case letters, which Conan 2 allows under a temporary setting
-that warns it will break [V-doc]. **Live** for such recipes: their upload answers `400`.
 
 ### H-4352 · A file already stored is sent again
 
@@ -2677,21 +2660,6 @@ Component: the shadowing check (R-CONAN-020, Q-CONAN-62). Subject: a remote whos
 **Dormant** for ConanCenter, which serves the search [V-live 2026-12-20]; not verified for other servers. Such a remote is read as serving no name, so a local's first
 upload of a name it serves is taken and the local's recipe shadows the remote's in a virtual repository. The remote's search is off on its
 tab Upstream as well, which shows it.
-
-### H-4402 · A version shows the facts of its newest recipe revision alone
-
-Component: the view data (R-CONAN-027, Q-CONAN-63). Subject: a version with more than one recipe revision. **Live** there: its description,
-topics, deprecation and dependencies on the page, and the search by description and topic, are those of its newest recipe revision. The
-tab **Revisions** lists the older revisions' binaries too (Q-CONAN-72), each named with the newest recipe's default options, so an option
-whose default an older recipe set otherwise is named where it should not be, or the reverse; its details list every option. A newest recipe
-the reader cannot read shows no facts, even where an older one had them (Q-CONAN-41).
-
-### H-4403 · A binary's name leaves out the settings a person rarely picks it by
-
-Component: the binaries' names (R-CONAN-026, Q-CONAN-31). Subject: two binaries of one recipe revision that differ only in a setting the
-name leaves out (`compiler.cppstd`, `compiler.libcxx`, `compiler.runtime`). **Live** there: they read alike on the page; their details
-list every setting and option. An option whose default the recipe does not write as a literal is always named, since its default is not
-known.
 
 ### H-4695 · A version two local repositories hold offers no Delete on its page
 

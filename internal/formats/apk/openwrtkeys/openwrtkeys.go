@@ -4,7 +4,7 @@
 // It embeds the files and nothing else, as alpinekeys does.
 //
 // fetch.sh copied them; TestR_APK_017_OpenWrtsKeysArePinned of this package pins every key id. A key change of OpenWrt, a new release
-// line's key included, is a release of Quader (Q-REPO-379's rule, H-4026).
+// line's key included, is a release of Quader (Q-REPO-379's rule, R-APK-017).
 package openwrtkeys
 
 import (

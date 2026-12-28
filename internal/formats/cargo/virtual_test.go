@@ -251,7 +251,7 @@ func (r spellingResolver) Metadata(ctx context.Context, rq *formats.Request, p f
 // TestR_CARGO_019_TheFirstMembersSpellingIsTheCrates: a crate the local member holds as acme-core and the remote after it as acme_core is
 // acme-core through the virtual repository (Q-CARGO-54): its index file lists the local's lines, and acme_core's is 404, which sends Cargo
 // to the other spelling; without the local's crate the remote's spelling is served. Two spellings of one index file, which differ in
-// case, are the first member's alone (H-4065). A name without - or _ asks one merge. Unit, two
+// case, are the first member's alone (R-CARGO-019). A name without - or _ asks one merge. Unit, two
 // members' parts of a few hundred bytes.
 func TestR_CARGO_019_TheFirstMembersSpellingIsTheCrates(t *testing.T) {
 	ctx := context.Background()

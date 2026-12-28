@@ -348,7 +348,7 @@ func virtualBuild(ctx context.Context, st Store, r BuildRepo, subdir string, sta
 
 // storedHeld is what a remote member holds of a subdir as the build reads it (Q-CONDA-56): without rules its stored shard index, else its
 // classic index; under rules the names of its stored classic index that the rules deliver a version of (classicNames), and where it
-// stored none, the names of its shard index the rules do not refuse whole (H-4131).
+// stored none, the names of its shard index the rules do not refuse whole.
 func storedHeld(ctx context.Context, st Store, s stored, set *rules.Set) (vheld, error) {
 	switch {
 	case s.has(s.shards) && (set == nil || !s.has(s.classic)):

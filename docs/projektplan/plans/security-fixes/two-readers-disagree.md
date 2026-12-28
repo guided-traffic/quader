@@ -156,7 +156,7 @@ section "What the builder proves with the real tool" of each package names the r
 
   | Option | For | Against |
   |---|---|---|
-  | (a) Leave the record out and count it (**recommended**) | today's rule (H-4054), widened | the count is the only sign |
+  | (a) Leave the record out and count it (**recommended**) | today's rule (R-CONDA-018), widened | the count is the only sign |
   | (b) Refuse the member's index | loud | one bad record takes a channel away |
 
 - **Where:** `internal/formats/untrusted/json.go`; `internal/formats/conda/condapkg/record.go` (`ParseIndex`, `decode`, `compact`),
@@ -174,7 +174,7 @@ section "What the builder proves with the real tool" of each package names the r
   Q-CONDA-27, a new block (free from Q-CONDA-76). **Q-CONDA-32 is out of date:** it says that `jsontext` needs an experiment flag in Go 1.27.5; in
   this toolchain both packages are part of the standard library without one. Its choice, the streaming scanner, stays for its other
   reason: a value is bounded before it is held. `docs/spec/architecture.md` R-ARCH-028 (the list of helpers), a new block;
-  `docs/developer/conda.md`. **H-4054** (conda.md) stays; its text names the wider comparison. The manual needs nothing.
+  `docs/developer/conda.md`. What was H-4054 (conda.md) is a sentence of R-CONDA-018; it names the wider comparison. The manual needs nothing.
 - **Depends on / collides with:** SRF-CONDA-2 changes `repodata.go` after it. SR-123 (`conda/remote.go`): no shared function. SR-120, SR-238 and the
   findings under "Not planned" use its reader. None with the builders at work or KEY-LIST.
 - **For the owner:** none

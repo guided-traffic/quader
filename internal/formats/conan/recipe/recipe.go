@@ -4,7 +4,7 @@
 // A bounded reader of Python's tokens takes the module's required_conan_version and, in the recipe's class, the attributes a page shows,
 // each only when its value is a literal; the requirements are the literal entries of the requirement attributes and the calls
 // self.requires("…") and its kin with a literal first argument, anywhere in the file, conditions not evaluated. A value a recipe computes
-// is left out (H-4348). A recipe the reader cannot read gives no facts; it never refuses an upload, which the manifest decides
+// is left out. A recipe the reader cannot read gives no facts; it never refuses an upload, which the manifest decides
 // (R-CONAN-012).
 package recipe
 

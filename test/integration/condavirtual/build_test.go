@@ -21,7 +21,7 @@ import (
 //     list each name from the member R-CONDA-017 takes it from, a local member's records byte for byte as its own index lists them; a
 //     revalidation with the build's ETag answers 304.
 //   - A file published to the local member: the next request is answered with the old build, and the next build waits for
-//     conda.virtual_index_interval (H-4045).
+//     conda.virtual_index_interval (R-CONDA-018).
 //   - Once the interval has passed (the build's time moved back), a request asks for the build at once and a later one lists the file.
 //   - The remote member read directly answers its own build: the version its rule refuses is not listed.
 //

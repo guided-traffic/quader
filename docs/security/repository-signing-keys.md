@@ -187,8 +187,6 @@ withheld key is published after it; the restore's process holds no job registry 
 
 - [H-620](../spec/formats/debian.md#h-620--a-holder-of-the-stored-secret-key-ring-and-a-database-copy-can-sign-for-every-debian-repository): a holder of the stored-secret key ring and a database copy can sign for every repository with keys.
 - [H-621](../spec/formats/debian.md#h-621--quader-cannot-tell-which-clients-still-trust-only-a-retired-key): Quader cannot tell which clients still trust only a retired key.
-- [H-4000](../spec/formats/rpm.md#h-4000--a-client-whose-key-file-is-older-than-the-promotion-fails-until-it-fetches-the-key): an RPM client whose key file is older than the promotion fails until it fetches the key.
-- [H-4002](../spec/formats/rpm.md#h-4002--a-client-in-fips-mode-may-refuse-an-ed25519-key): an RPM client in FIPS mode may refuse a generated Ed25519 key.
 - [H-4192](../spec/formats/alpine.md#h-4192--a-client-cannot-tell-an-endpoints-cut-from-the-whole-directory-by-its-signature): an apk client cannot tell an endpoint's cut from the whole directory by its signature.
 - [H-622](../spec/formats/debian.md#h-622--a-signing-key-created-after-the-newest-backup-is-lost-by-a-restore): a signing key created after the newest backup is lost by a restore.
 - [H-627](../spec/formats/debian.md#h-627--an-imported-signing-key-stays-known-to-whoever-imported-it): an imported signing key stays known to whoever imported it.

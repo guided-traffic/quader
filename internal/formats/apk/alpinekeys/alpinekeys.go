@@ -4,7 +4,7 @@
 // package APK-7). It embeds the files and nothing else, so that both a format (the edge) and the signatures (the domain) can import it.
 //
 // fetch.sh copied them; TestR_APK_017_AlpinesKeysArePinned of this package pins every key id. A key change of Alpine is a release of
-// Quader (Q-REPO-379's rule, H-4026).
+// Quader (Q-REPO-379's rule, R-APK-017).
 package alpinekeys
 
 import (

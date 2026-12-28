@@ -10,7 +10,7 @@ import (
 // TestR_APK_017_OpenWrtsKeysArePinned: the two key files of the preset openwrt parse as the upstream keys of a remote (R-APK-016), and
 // each is the ECDSA P-256 key with the key id pinned here, which a v3 index's signature names (R-APK-008): 026c4bef… signs the indexes
 // of 25.12.6 and 51137f08… those of the snapshots (measured on 2026-12-17, docs/developer/apk.md). A changed or added file fails until
-// this list is updated with it: a key change of OpenWrt is a release of Quader (H-4026). Milliseconds, the embedded files only.
+// this list is updated with it: a key change of OpenWrt is a release of Quader (R-APK-017). Milliseconds, the embedded files only.
 func TestR_APK_017_OpenWrtsKeysArePinned(t *testing.T) {
 	want := []struct{ name, id string }{
 		{"openwrt-25.12.pem", "026c4bef63b5dcffaf46115a5f610f76"},

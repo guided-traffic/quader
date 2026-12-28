@@ -235,7 +235,9 @@ unit `TestR_CONDA_003_*`.
   components split at `.` and `_`, numbers compared as numbers, `dev` before every pre-release, `post` after the release. A version of a
   build is the version; two files of one version with other builds (`py312_0`, `py313_0`) are files of one version, ordered by
   `build_number`. A version that conda's order cannot read is refused at the upload (R-CONDA-008), and so is one with a character
-  CEP-26 does not allow, although `VersionOrder` would read it (a capital letter, `-`, `*`; Q-CONDA-24, H-4052).
+  CEP-26 does not allow, although `VersionOrder` would read it (a capital letter, `-`, `*`; Q-CONDA-24). A file
+  name with a capital letter or `*` in its version is no path of a channel: a `PUT` of it and a remote's `GET` answer `404`, a deploy through
+  `/files/` `400`, also where the upstream's index lists the file.
 - **The stored sort key** of a version (R-API-029) encodes this order: each list of components, and each component, is an endless
   sequence padded with zeros, written as its values other than zero with the count of zeros before each, so that a byte comparison of two
   keys is conda's comparison of the two versions.
@@ -523,7 +525,8 @@ A local repository's indexes come from its rows at the request, as Helm's (Q-HEL
   revision (the job `conda-index`).
 - **Filtered by the caller**: a name the caller may not read is left out of both indexes and its shard answers `404` (R-AUTHZ-016); such a
   caller gets a rendering of its own, as Helm's (Q-HELM-30). A name passes when the caller may read every live file of it in the subdir
-  (Q-CONDA-37, H-4059).
+  (Q-CONDA-37): a caller whose grant by path covers some of them reads those by their paths alone, while a grant by name covers every file of
+  the name alike.
 
 Acceptance criteria:
 
@@ -699,7 +702,8 @@ So a remote filters its indexes without reading every shard (Q-CONDA-11):
   is not served by its upstream hash.
 - **The classic index** of a remote with a rule is the build of the stored one, its records filtered the same way (R-CONDA-018); a
   caller whose read depends on the name gets the build filtered while it is sent.
-- **A version the upstream dropped** stays served by its file while the remote holds it; no index lists it (Q-CONDA-46, H-4106).
+- **A version the upstream dropped** stays served by its file while the remote holds it; no index lists it (Q-CONDA-46): a lock
+  file's URL still installs it, a client that resolves from the index does not find it.
 - **A file** of a version the rules refuse answers the refusal at the serve point (R-CUR-003 point 2), as every format's.
 - **A caller whose read depends on the name** (R-AUTHZ-005) gets the shard index without the names it may not read, rendered for it from
   the one the remote serves and kept for no one (H-4113); the classic index by a streaming filter of the stored one, without an `ETag`
@@ -851,18 +855,22 @@ sequenceDiagram
 
 - **The build**: a job of the queue `index`, kind `conda-index`, on the repository's key `index:<repository id>` (R-REPO-016), its subdirs
   in its arguments, so one job per repository coalesces the requests of every subdir (Q-CONDA-54). It reads the members' stored states:
-  a local's rows, a remote's stored shard index and classic index (Q-CONDA-56). It makes R-CONDA-017's choice with the code the shard
-  index uses, the claims of the repository model, and streams the members' classic indexes in resolution order through the merge. It
-  keeps each name's records from its member, a remote's filtered by its rules (R-CONDA-015). It writes `repodata.json.zst` with an `info`
-  that names no `base_url`. The build is stored as a blob named by a row of `conda_builds` with the fingerprint of the state it was
-  built from, not as an item (Q-CONDA-55). A remote's own build has the remote as its one member.
+  a local's rows, a remote's stored shard index and classic index (Q-CONDA-56): the names of a remote with rules are those of its stored
+  classic index the rules deliver, without one those of its shard index the rules do not refuse whole. The shard index a client gets reads
+  such a remote's shards, so where the upstream's two indexes disagree, a name may come from one member in the classic index and from
+  another in the shard index; a client reads one of the two. It makes R-CONDA-017's choice with the code the shard index uses, the claims
+  of the repository model, and streams the members' classic indexes in resolution order through the merge. It keeps each name's records
+  from its member, a remote's filtered by its rules (R-CONDA-015). It writes `repodata.json.zst` with an `info` that names no `base_url`.
+  The build is stored as a blob named by a row of `conda_builds` with the fingerprint of the state it was built from, not as an item
+  (Q-CONDA-55). A remote's own build has the remote as its one member.
 - **The merge** (Q-CONDA-30) reads a local member's records from its rows (below) and each other member's index twice, in resolution order: the first pass learns the member's names and writes its
   `.tar.bz2` records, the second writes its `.conda` records, so both sections are written without holding either. A name is the claiming
   member's, else the first member's whose subdir or `noarch` holds a record of it that the member delivers. The built index lists the
   records in the members' order, each as its member wrote it, compacted, a file name once. A record whose file name is no conda file name
-  (H-4054), or whose `name`, `version` or `build`, or `subdir` or `fn` where it has them, is not the file name's and the index's, or that
+  (R-CONDA-003), or whose `name`, `version` or `build`, or `subdir` or `fn` where it has them, is not the file name's and the index's, or that
   has a `url` or `urls` that is not empty (Q-CONDA-80), is left out (Q-CONDA-77): a client takes all of these from the members of these exact
   names, so such a record would bring a name in from a member it does not come from, a version the rules refuse, or a file past Quader.
+  A client of the build does not see its file, and no log line and no metric says so.
   The merge holds the names met and a 128-bit hash of each file name written, never a record, within 500,000 names and 2,000,000 records
   [I] (conda-forge's noarch: 24,416 and 406,250 [V-live]); a merge past either fails, and the old build stays served.
 - **A local member** is read from its rows, a section per pass, never as a document (Q-CONDA-1590): its records are its uploads', each held
@@ -871,8 +879,10 @@ sequenceDiagram
 - **When**: a request reads the remote members' classic indexes through their engines, then the fingerprint of the members' stored
   states (their revisions and stored indexes, their `serving_version` (R-REPO-011), rules and the format's claims). A build of the same fingerprint is served. One
   of an older state is served too, and the next build is asked for, at least `conda.virtual_index_interval` after the last (default
-  `60s`; 10 s to 1 h; H-4045). With no build the request asks for one and waits for it up to 50 s [I], below conda's read timeout of
-  60 s [V-doc], then answers `503` with `Retry-After`; a state whose build failed answers `503` with the reason at once (H-4055).
+  `60s`; 10 s to 1 h). So the first request after a change still reads the old build (Q-CONDA-15), and a file just published is found by a
+  client without shards only once a later one stands; a client that reads shards finds a local member's file at once. With no build the
+  request asks for one and waits for it up to 50 s [I], below conda's read timeout of 60 s [V-doc], then answers `503` with `Retry-After`;
+  a state whose build failed answers `503` with the reason at once (H-4055).
 - **Who gets the build** (Q-CONDA-57): a caller whose members are the build's. A caller whose read of a member depends on the name gets it
   filtered while it is sent, as that member's indexes show the names (Q-CONDA-53). A caller who may not read a member, a request a member
   was left out of, and a read of Quader's own get the members' indexes merged at the request (H-4130).
@@ -1145,7 +1155,7 @@ list of what a version declares and R-SIG-044's row (CONDA-11, made).
 
 | Catalog ID | Priority | Note |
 |---|---|---|
-| (none) | — | Every `PKG-CONDA-*` entry is covered above. Not specified, and not asked by the catalogue as entries: labels and sub-channels of one repository (Q-CONDA-1), endpoint exposure by version (`Exposure()`, R-EP-018), patch instructions for a local channel's records (H-4043), Sigstore attestations (H-4047), the upload API of anaconda.org (`anaconda upload`, Q-CONDA-4), a mirror of a whole upstream channel. |
+| (none) | — | Every `PKG-CONDA-*` entry is covered above. Not specified, and not asked by the catalogue as entries: labels and sub-channels of one repository (Q-CONDA-1), endpoint exposure by version (`Exposure()`, R-EP-018), patch instructions for a local channel's records (a local lists the record the file holds, so a published build with wrong bounds is replaced by a new build number), Sigstore attestations (H-4047), the upload API of anaconda.org (`anaconda upload`, Q-CONDA-4), a mirror of a whole upstream channel. |
 
 ## Security notes
 
@@ -1376,7 +1386,7 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) Built by a coalesced job when asked after a change, the old build served meanwhile (chosen) | Q-ARCH-12's exception, for the size that needs it; shard-reading clients never start it | The classic index lags its members by up to the interval (H-4045) |
+| (a) Built by a coalesced job when asked after a change, the old build served meanwhile (chosen) | Q-ARCH-12's exception, for the size that needs it; shard-reading clients never start it | The classic index lags its members: the first request after a change reads the old build, and the next is built the interval after the last at the earliest |
 | (b) Rendered at the request | Read-your-writes | Seconds of CPU and hundreds of MB per request of an old client |
 | (c) No classic index for a virtual | No job | conda before 26.5.0 refuses the channel |
 
@@ -1488,11 +1498,12 @@ and the fill read a file in the format, the indexes read records in the data por
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: `VersionOrder` lowercases a version, reads `-` as `_` when there is no `_`, and takes `*`; CEP-26 allows only digits, lowercase
-letters, `.`, `_`, `+` and `!` [V-doc].
+letters, `.`, `_`, `+` and `!` [V-doc]. On 2026-12-17 Quader's parsers refused none of the 406,250 file names and 40,002 versions of
+conda-forge's `noarch` [V-live]; its platform subdirs and bioconda were not measured.
 
 | Option | For | Against |
 |---|---|---|
-| (a) CEP-26's characters, then `VersionOrder`'s rules for the rest (chosen) | One spelling per version, so a version is compared as written; a `-` would break the file name's split anyway | A file with a version only `VersionOrder` reads is refused (H-4052) |
+| (a) CEP-26's characters, then `VersionOrder`'s rules for the rest (chosen) | One spelling per version, so a version is compared as written; a `-` would break the file name's split anyway | A file with a version only `VersionOrder` reads is refused |
 | (b) Everything `VersionOrder` reads | Every file conda reads | `1.0RC1` and `1.0rc1` one version under two spellings; a file name whose version holds `-` names another package |
 
 **Choice:** (a). **Applied in the spec:** R-CONDA-003.
@@ -1684,11 +1695,11 @@ may not read be left out, never refused as a whole.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The read is decided by the host's read scope: all, rows or none. A caller of rows gets indexes rendered for it, in which a name passes when the caller may read every live file of it in the subdir; its shard answers `404` otherwise (chosen) | Every shard served is the one the index names, byte for byte and hash for hash; a name-scoped caller reads its names | A name whose files the caller reads only in part is hidden whole (H-4059) |
+| (a) The read is decided by the host's read scope: all, rows or none. A caller of rows gets indexes rendered for it, in which a name passes when the caller may read every live file of it in the subdir; its shard answers `404` otherwise (chosen) | Every shard served is the one the index names, byte for byte and hash for hash; a name-scoped caller reads its names | A name whose files the caller reads only in part is hidden whole |
 | (b) A shard cut to the files the caller may read | Every allowed file shown | Bytes that hash to no name the index can share with another caller; a shard per caller to write and keep |
 | (c) A caller that cannot read the subdir's path is refused | Simple | A caller granted `acme-*` gets `404` for the whole channel |
 
-**Choice:** (a). **Applied in the spec:** R-CONDA-010; H-4059.
+**Choice:** (a). **Applied in the spec:** R-CONDA-010.
 
 ### Q-CONDA-38 · A copy or a move into a Conda repository is refused in this phase
 
@@ -1833,10 +1844,10 @@ Context: kit check 24 asks whether a remote's lists keep a version the remote ho
 
 | Option | For | Against |
 |---|---|---|
-| (a) The indexes are the upstream's; the stored file stays served by its path (chosen) | Every shard keeps the upstream's hash; nothing re-encoded | A client that resolves from the index does not find the version (H-4106) |
+| (a) The indexes are the upstream's; the stored file stays served by its path (chosen) | Every shard keeps the upstream's hash; nothing re-encoded | A client that resolves from the index does not find the version |
 | (b) The held records added to the name's shard | The index lists what the remote holds | A new hash per name and change; a shard rewritten per request |
 
-**Choice:** (a). **Applied in the spec:** R-CONDA-015; H-4106.
+**Choice:** (a). **Applied in the spec:** R-CONDA-015.
 
 ### Q-CONDA-47 · A remote's indexes are filtered for a caller by name, from the caller's read scope
 
@@ -1997,10 +2008,10 @@ through its engine.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The request reads the remote members' indexes through their engines; the job reads what they stored (a local's rows, a remote's stored indexes), the members and claims of the repository model, and makes the choice with the request's code (`choice`, `part`, `pick`); one function names the state both read (chosen) | The choice is the shard index's; the request and the job agree on the state without a caller; a remote's names under rules come from its classic index, which the build merges anyway | A filtered remote's names come from its classic index, not its shards (H-4131) |
+| (a) The request reads the remote members' indexes through their engines; the job reads what they stored (a local's rows, a remote's stored indexes), the members and claims of the repository model, and makes the choice with the request's code (`choice`, `part`, `pick`); one function names the state both read (chosen) | The choice is the shard index's; the request and the job agree on the state without a caller; a remote's names under rules come from its classic index, which the build merges anyway | A filtered remote's names come from its classic index, not its shards |
 | (b) The request makes the choice and hands it to the job | The same names as the shard index | The choice of conda-forge's noarch is 25,000 names to store per request |
 
-**Choice:** (a). **Applied in the spec:** R-CONDA-018; H-4131.
+**Choice:** (a). **Applied in the spec:** R-CONDA-018.
 
 ### Q-CONDA-57 · The build serves the callers of its members; any other request is merged
 
@@ -2319,12 +2330,12 @@ record's members. The merge compared the name alone and read it without regard t
 
 | Option | For | Against |
 |---|---|---|
-| (a) `name`, `version` and `build`, and `subdir` and `fn` where present, are compared by their exact names; a record that differs is left out and counted (chosen) | H-4054's rule, widened; one bad record costs itself | Only the count shows it |
+| (a) `name`, `version` and `build`, and `subdir` and `fn` where present, are compared by their exact names; a record that differs is left out and counted (chosen) | The rule of a file name that does not read, widened; one bad record costs itself | Nothing shows it: the merge's count (`MergeStats`) reaches no log and no metric |
 | (b) The member's index is refused | Loud | One bad record of an upstream takes a whole channel away |
 
 **Choice:** (a). `Name` beside `name` is another member and is not refused: no client reads it. A record that names a member twice refuses the
 document (Q-ARCH-1593), since conda's two solvers take different ones [V-run]. A shard is held to its name whole (Q-CONDA-42), because its
-bytes cannot be changed. **Applied in the spec:** R-CONDA-018; H-4054.
+bytes cannot be changed. **Applied in the spec:** R-CONDA-018.
 
 ### Q-CONDA-79 · A remote reads a changed classic index to its end before it stores it
 
@@ -2439,7 +2450,7 @@ until the owner objects. Built: `serveClassic` of [handlers_remote.go](../../../
 |---|---|---|
 | (a) A copy without the member while it is sent, `.zst` compressed again (chosen) | The store keeps what the upstream sent; every other byte stays; only an index that names channels pays | A compression per answered `.zst`, seconds in R-CONDA-013; no `Content-Length` |
 | (b) `.zst` answers `404` for such an index | No compression | The client loads seven times the bytes |
-| (c) The build of R-CONDA-018 | A length, no cost per request | A job and a blob per subdir; `removed` and members Quader does not know are lost; the index lags (H-4045) |
+| (c) The build of R-CONDA-018 | A length, no cost per request | A job and a blob per subdir; `removed` and members Quader does not know are lost; the index lags (R-CONDA-018) |
 | (d) Cut before it is stored | Nothing per request | A copy stored under an older rule stays until the upstream changes; the stored digest is no longer the upstream's |
 | (e) The shard index alone | Nothing to build here | The two forms disagree, and a client without shards still follows |
 
@@ -2609,7 +2620,7 @@ whole, and `RenderVersion` rose.
 
 An index of two revisions lists each file once. It is sent with the validator of the first revision, which no later request finds current,
 and is not kept. A build's two passes read the rows at two moments as well: its fingerprint is of the first, so the next request asks for
-a new one (H-4045).
+a new one (R-CONDA-018).
 
 **The bounds of a merge.** `MaxMergedRecords` and `StreamBytes` guard what the merge keeps of a document it does not trust; of a row it
 keeps nothing, so neither applies to a local member. The names are kept, so a local member's count toward `MaxMergedNames`, twenty times
@@ -2701,24 +2712,12 @@ Component: the remote's fill (R-CONDA-014). Subject: a file outside the index, s
 Live with CONDA-7. Stored as its upstream sent it and marked `conda.unverified` (Q-CONDA-41). What makes it real: an upstream that serves bytes its index does
 not describe; a lock file's own `sha256` still catches it at the client.
 
-### H-4043 · A local channel has no patch instructions
-
-Component: the local class (R-CONDA-010). Subject: a team that wants to tighten a published file's `depends` without a new build. Live with
-the format. Quader lists the record the file holds; conda-index's `patch_instructions.json` has no counterpart. What makes it real: a
-published build whose dependency bounds proved wrong; the team publishes a new build number.
-
 ### H-4044 · A caller whose read depends on the name gets a large classic index filtered per request
 
 Component: R-CONDA-015, R-CONDA-017. Subject: a caller granted some names of a remote or virtual of conda-forge's size, reading the classic
 index. Live with CONDA-8. The filter streams the stored index, or the build (R-CONDA-018), for each such request, seconds of CPU [I].
 What makes it real:
 name-scoped grants on a large remote together with clients that read no shards.
-
-### H-4045 · A virtual's and a filtered remote's classic index lag their members
-
-Component: the built classic index (R-CONDA-018). Subject: a file published to a local member, read through the virtual by a client without
-shards. Live with CONDA-9. The build is served until the next one, at most `conda.virtual_index_interval` plus a build's time after the
-change; clients that read shards see the file at once. What makes it real: a publish-then-install step with conda before 26.5.0.
 
 ### H-4046 · Conda packages get no advisories
 
@@ -2761,22 +2760,6 @@ scanner reads the whole content of both forms (R-CONDA-023).
 What makes it real: a publisher whose own files disagree (his name and claim are already his), or an upstream that serves such a file; a rule
 of Quader's that judged a package by what its extraction yields would make it matter.
 
-### H-4052 · A file whose version only conda's order reads is refused
-
-Component: the names of R-CONDA-003 (Q-CONDA-24). Subject: a version with a capital letter, `-` or `*`, which `VersionOrder` folds or
-reads and CEP-26 forbids. Live. The upload is refused `400`, a remote's fill of such a file
-from an older channel `502`. Measured once, on 2026-12-17, against
-`https://conda.anaconda.org/conda-forge/noarch/repodata.json.zst` (30,539,303 bytes): of its 40,002 distinct versions in 406,250 records,
-Quader's parser refuses none, and conda 26.9.4's `VersionOrder` refuses none; no version holds a capital letter, `-` or `*`, the longest
-has 55 characters, and Quader's file name parser refuses none of the 406,250 file names [V-live]. conda-forge's platform subdirs and
-bioconda are not measured. What makes it real: a channel whose versions are older than CEP-26, installed through a remote.
-
-### H-4054 · A record whose file name Quader cannot read is left out of a built index
-
-Component: the merge of R-CONDA-018 (Q-CONDA-30). Subject: a remote member whose upstream lists a file name outside CEP-26, or one whose
-record names another package, version, build, subdir or file (Q-CONDA-77) or an address in `url` or `urls` (Q-CONDA-80). Live with
-CONDA-9. The record is counted and left out, so a client of the virtual does not see the file. What makes it real: a channel older than CEP-26 (H-4052); conda-forge's noarch has no such file name [V-live].
-
 ### H-4055 · One record past 256 KiB fails the build of a classic index
 
 Component: the streaming reader of R-CONDA-007 (Q-CONDA-32). Subject: a member's index with one record larger than the reader's bound.
@@ -2790,13 +2773,6 @@ measured once on 2026-12-17.
 Component: the shards of a local repository (R-CONDA-010, Q-CONDA-36). Subject: a repository whose last commit replaced shards. Live with
 CONDA-6. Its replaced rows of `conda_shards` stay, and stay served by their hashes, until the repository's next commit after seven days;
 each is one name's shard of a few kilobytes. What makes it real: a channel that is published to once and then only read.
-
-### H-4059 · A name whose files the caller reads in part is hidden whole
-
-Component: the caller's filter (R-CONDA-010, Q-CONDA-37). Subject: a caller with a path pattern that grants some files of one name in a
-subdir, not all. Live with CONDA-6. The name is left out of the caller's indexes and its shard answers `404`, although the caller may
-read some of its files by their paths. What makes it real: a grant by path, not by name; a grant by name (`acme-*`) decides every file of
-the name alike.
 
 ### H-4100 · Commits to one Conda repository wait on its revision row in turn
 
@@ -2820,12 +2796,6 @@ that reads shards is not affected by the classic index. The build of R-CONDA-018
 a channel either. What makes it real: a channel served from a CDN that writes `base_url` into its classic index, a channel that offers
 wheels, or one on another server that passes on such a member of an uploaded package; a local repository of Quader's passes on none
 (Q-CONDA-4620).
-
-### H-4106 · A version the upstream dropped is served by its file but listed in no index
-
-Component: the remote's indexes (R-CONDA-015, Q-CONDA-46). Subject: a file the remote stored before its upstream removed it from its
-indexes. Live with CONDA-7. A lock file's URL still installs it; conda, mamba and pixi resolving from the index do not find it. What makes it
-real: an upstream that removes builds, as conda-forge moves broken ones to a label.
 
 ### H-4110 · A remote that has read no index of a subdir does not stop a first publish of a name it serves
 
@@ -2857,15 +2827,6 @@ lacks a member, a request a remote member was left out of (R-REPO-020), and a re
 the members the routing takes; such a request is not one of its members and gets the members' indexes merged while the answer is sent,
 as before CONDA-9, seconds of CPU for linux-64 [I]. What makes it real: a virtual whose members are readable by different groups, read by
 clients without shards; a read grant of the virtual's every member puts such callers on the build.
-
-### H-4131 · The build takes a filtered remote's names from its classic index, the shard index from its shards
-
-Component: the choice of the build (R-CONDA-018, Q-CONDA-56). Subject: a remote member with delivery rules whose stored classic index and
-shard index list different names. Live with CONDA-9. The request's choice reads the names of the remote's filtered shard index, rendered
-from its shards; the build has no shards to read and takes them from the stored classic index, the versions the rules deliver. Where the
-upstream's two indexes disagree, a name may be chosen from another member in the classic index than in the shard index; a remote that
-stored no classic index holds the names of its shard index the rules do not refuse whole. What makes it
-real: an upstream whose shard index and classic index are written at different times; a client reads one of them, never both.
 
 ### H-4121 · A name a member holds only in a platform subdir lets a later member's noarch builds of it through
 

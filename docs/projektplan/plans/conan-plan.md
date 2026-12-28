@@ -160,5 +160,5 @@ upload and the three creation flows (hard rule 11).
 
 None. The nearest to one is the virtual's `latest` from its first member (Q-CONAN-26): a newer revision that only a later member holds is
 reached by a lockfile's pin or by name, not by a plain `conan install --update`, which keeps an organization's own revision ahead of a
-public one. The second is the claim that keeps a remote's binaries away from a name a local holds (H-4341), which follows from the platform's
+public one. The second is the claim that keeps a remote's binaries away from a name a local holds (R-CONAN-021), which follows from the platform's
 dependency-confusion rule (R-REPO-023); both are decided and stand until the owner objects.

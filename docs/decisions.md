@@ -14953,7 +14953,7 @@ larger bound for one entry: one root's file would push out a large share of ever
 generation per root built by the job, as Debian's: a second signed generation and its retention (Q-RPM-98 (b)).
 
 **Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-012, Q-ARCH-1360; [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-019,
-R-RPM-029, Q-RPM-98, Q-RPM-99, H-4182, H-4188; [spec/endpoints.md](spec/endpoints.md) R-EP-018.
+R-RPM-029, Q-RPM-98, Q-RPM-99, H-4182; [spec/endpoints.md](spec/endpoints.md) R-EP-018.
 
 ### ADR-726 · The format contract gains the paths an endpoint decides on the repository
 

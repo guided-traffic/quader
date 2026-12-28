@@ -213,7 +213,10 @@ Every repository, of every class, answers its own `config.json` (Q-CARGO-3, Q-CA
 - **`auth-required`** is `false` when a caller without a credential may read the repository on the endpoint the request came on, and
   `true` otherwise: the coarse check's read for an anonymous caller, which the setup's login asks too (R-AUTHZ-033, R-AUTHZ-009 rule 6),
   and never on an endpoint that refuses a request without a credential (R-EP-010). A public local or remote repository is read by Cargo
-  without a token; a private or internal one, a public virtual one over a member that is not public, and any on such an endpoint, with it. There is no setting of its own (PKG-CARGO-005's anonymous download is the visibility `public`).
+  without a token; a private or internal one, a public virtual one over a member that is not public, and any on such an endpoint, with it.
+  There is no setting of its own (PKG-CARGO-005's anonymous download is the visibility `public`). Cargo then sends no token on any read
+  (Q-CARGO-4, Q-CARGO-67), so a crate a public repository hides from anonymous readers is absent for its members too; restricted crates
+  belong in a private repository beside it.
 - A caller who may not read the repository gets `401` with the challenge of R-CARGO-009 for `config.json` as for every route, after which
   Cargo asks again with its token.
 - The document is `application/json`, `Cache-Control: no-cache`, with a strong `ETag` and `304`.
@@ -684,9 +687,10 @@ bound of lines, unit `TestR_CARGO_016_*`. SRL-JSONMEMBERS-1: the members by thei
 - **Held lines** (Q-CARGO-18, R-REPO-079): the index file a remote serves is the stored one's lines and, appended, the line of every version
   the remote holds that the stored file no longer lists; such a version carries R-REPO-079's mark, and a client's `Cargo.lock` keeps
   resolving it.
-- **Yank**: the stored lines carry the upstream's `yanked`; a yank or unyank upstream reaches clients with the next fill of the file, at
-  most 600 s later (H-4063). The fill also writes a changed line and its `yanked` onto the version row of a held version, so the screens
-  and the held line say what the upstream says (Q-CARGO-47).
+- **Yank**: the stored lines carry the upstream's `yanked`; a yank, an unyank or a new version upstream reaches clients with the next fill
+  of the file, a period late at most (Q-CARGO-16); a smaller `cache.metadataTtlSeconds` shortens it per remote. The fill also writes a
+  changed line and its `yanked` onto the version row of a held version, so the screens and the held line say what the upstream says
+  (Q-CARGO-47).
 - **Delivery rules** (R-CUR-001) act on the canonical name and version: a held-back version's line is left out and its `.crate` answers
   `403 not_allowed_in_repository` without a request to the upstream.
 
@@ -748,11 +752,11 @@ the mirror ([mirror.go](../../../internal/formats/cargo/mirror.go), Q-CARGO-53);
 
 - **The probe** (R-REPO-065): `HEAD` of `cargo.crate.get`, "a HEAD of a crate file".
 - **The catalogue** (R-CUR-007): `Lookup` by exact name (Q-CARGO-48: the crate's index file in the spelling asked, all `_` and all `-`), a
-  name of no crate's shape refused as `422 validation_failed` before any request. `Search` (Q-CARGO-51) where the upstream's
-  `config.json` names an `api`: `GET <api>/api/v1/crates?q=&per_page=`, the Book's web API, within a window of the first 100 hits; a hit
-  is named by its canonical name with its `max_version`, its description and its downloads; the hint `cargoSearch`. An upstream without
-  an `api` searches `none` with the guide `cargo` ("A crate", `serde`); one whose `api` answers the search `404`, `405` or `501` is
-  `UnavailableError`. `VersionProbe` names a version's `.crate`.
+  name of no crate's shape refused as `422 validation_failed` before any request. `Search` (Q-CARGO-51) where the upstream's `config.json`
+  names an `api`: `GET <api>/api/v1/crates?q=&per_page=`, the Book's web API, within a window of the first 100 hits, past which the answer
+  says `Truncated` and a narrower word or the lookup finds the crate; a hit is named by its canonical name with its `max_version`, its
+  description and its downloads; the hint `cargoSearch`. An upstream without an `api` searches `none` with the guide `cargo` ("A crate",
+  `serde`); one whose `api` answers the search `404`, `405` or `501` is `UnavailableError`. `VersionProbe` names a version's `.crate`.
 - **The shadowing check** (R-REPO-048, Q-CARGO-52) reads a crate's index file as its package document, in the canonical spelling and,
   for a name with `_`, the spelling with every `_` written `-` (`DocumentSpeller`): crates.io serves only the spelling a crate was
   published under [V-live], so the first publish of `acme_core` is held to `acme-core` on a remote.
@@ -780,7 +784,8 @@ probe of a `.crate` through the virtual (`TestR_REPO_065_WhatAProbeOfCargoIsThro
 
 The catalogue rules out a virtual Cargo repository because lines name their dependencies' registries; they need no rewriting (Q-CARGO-20):
 a dependency of the same registry has no `registry` and is read from the registry its line was read from, a dependency of crates.io names
-crates.io's index, which the setup replaces with the same virtual repository [V-run].
+crates.io's index, which the setup replaces with the same virtual repository [V-run]. So a crate published through a virtual is read
+through it: a consumer of the local member's own URL does not find the dependencies another member holds.
 
 - **An index file** is the union of the members' lines for `<lname>` (strategy `Merge`, R-REPO-019), after claims, in the members'
   resolution order (tier, position) and each member's own order.
@@ -791,7 +796,8 @@ crates.io's index, which the setup replaces with the same virtual repository [V-
   others' are left out. A remote member's stored version, its version row, ranks as a cached version (tier `remote cached`), so the line
   comes from the member the `.crate` will come from (Q-CARGO-55); a remote member's lines are read as its own index file reads them, a
   line Quader cannot read left out alone (R-CARGO-016) and a held line of a version the upstream dropped kept.
-- **Two spellings** of one canonical name: the lines of the first member's spelling are served and the other spelling's are left out.
+- **Two spellings** of one canonical name: the lines of the first member's spelling are served and the other spelling's are left out, a
+  version only the other member holds among them, and no answer says so; a single local refuses the second spelling (R-CARGO-004).
   The index file of the spelling asked is merged; when it lists a line, the files of the name with every `_` written `-` and with every
   `-` written `_` are merged too, a remote member asked as the shadowing check asks it (Q-CARGO-52). The spelling whose first line comes
   from the first member in (tier, position) is served; the other answers `404`, which sends Cargo on to the next spelling (Q-CARGO-54,
@@ -873,7 +879,8 @@ never typed into a command, a URL or a configuration file the snippet writes:
 - **The registry's name** is the repository key with every character but letters, digits, `-` and `_` replaced by `-`, and `quader-`
   before a key that starts with a digit, which Cargo refuses as a name's first character (Q-CARGO-62) *(example: `quader` stands for it
   above)*; the environment variable is Cargo's form of it (`CARGO_REGISTRIES_<NAME>_TOKEN`, upper case, `-` as `_`). The guide of a
-  format, which names no repository, calls it `quader`.
+  format, which names no repository, calls it `quader`. Two repositories of one key in two projects get one name, and a `config.toml`
+  takes it once: who uses both renames one registry there, in `--registry`, in `publish = [...]` and in its variable.
 - **Install** names the registry on a local and a virtual repository (`cargo add <crate> --registry <name>`, the organization's crates)
   and not on a remote, whose crates the replacement serves (Q-CARGO-64); the guide gives the plain `cargo add` of crates.io's crates
   through a virtual one.
@@ -1086,7 +1093,7 @@ R-API-087's row and R-STOR-038's row (CARGO-7); R-VULN-003's source RustSec and 
   the bare token is a credential only on Cargo's routes (R-CARGO-009). `cargo:token` keeps it in plain text, which the guide says and for
   which it names the system's stores.
 - **A repository an anonymous caller reads** answers `auth-required: false`, so Cargo sends no token on reads; what it holds is read
-  anonymously by design (H-4062). Every other one answers `true`, a public virtual repository over a member that is not public included.
+  anonymously by design (R-CARGO-003). Every other one answers `true`, a public virtual repository over a member that is not public included.
 
 ## Decisions
 
@@ -1144,7 +1151,7 @@ credential provider on every machine [V-doc]. The catalogue's PKG-CARGO-005 asks
 
 | Option | For | Against |
 |---|---|---|
-| (a) `true` unless the visibility is `public` (chosen) | The access the owner's simple path already has (members and visibility, R-UI-067); a public repository works without any credential | A public repository's crates hidden from anonymous readers cannot be read with Cargo (H-4062) |
+| (a) `true` unless the visibility is `public` (chosen) | The access the owner's simple path already has (members and visibility, R-UI-067); a public repository works without any credential | A public repository's crates hidden from anonymous readers cannot be read with Cargo |
 | (b) Always `true` | Every read authenticated | An anonymous reader of a public repository fails |
 | (c) A switch per repository | The catalogue's | A second access setting beside the visibility, in the standard flow or hidden |
 
@@ -1317,7 +1324,7 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) `600` and `600` (chosen) | crates.io's own `max-age` [V-live]; Cargo's spelling probes stay cheap | A new release or a yank reaches clients up to ten minutes late (H-4063) |
+| (a) `600` and `600` (chosen) | crates.io's own `max-age` [V-live]; Cargo's spelling probes stay cheap | A new release or a yank reaches clients up to ten minutes late |
 | (b) `60` and `60` | Fresher | Ten times the upstream requests for every resolution |
 | (c) The platform's `1800` for absences | One default | A crate published upstream stays absent for half an hour after a miss |
 
@@ -1370,7 +1377,7 @@ index, and the `cksum` covers the `.crate` alone [V-doc]; one registry that is a
 
 | Option | For | Against |
 |---|---|---|
-| (a) A virtual repository that merges index files after claims, the first member winning a version (chosen) | One registry for the organization's crates and crates.io's, one token, one setup; claims keep crates.io off the organization's names | A crate read outside the virtual may miss dependencies another member holds (H-4061) |
+| (a) A virtual repository that merges index files after claims, the first member winning a version (chosen) | One registry for the organization's crates and crates.io's, one token, one setup; claims keep crates.io off the organization's names | A crate read outside the virtual may miss dependencies another member holds |
 | (b) Local and remote only, two registries in every setup | The catalogue's | Two registries, two tokens; no claim protects a name across them |
 
 **Choice:** (a). **Applied in the spec:** R-CARGO-001, R-CARGO-019, R-CARGO-020.
@@ -1807,7 +1814,7 @@ The catalogue's search is a person's (R-CUR-007), and a hit is named as kit chec
 
 | Option | For | Against |
 |---|---|---|
-| (a) `per_page` alone, the first 100 hits, `Truncated` past them; a hit by its canonical name with `max_version`, the description and the downloads; the hint `cargoSearch` (chosen) | Every registry of the Book answers it; one request a page | A hit past the hundredth is reached by a narrower word or the lookup (H-4124) |
+| (a) `per_page` alone, the first 100 hits, `Truncated` past them; a hit by its canonical name with `max_version`, the description and the downloads; the hint `cargoSearch` (chosen) | Every registry of the Book answers it; one request a page | A hit past the hundredth is reached by a narrower word or the lookup |
 | (b) crates.io's `page` | Deeper pages on crates.io | Not the Book's; a deep page is refused there anyway |
 
 **Choice:** (a). **Applied in the spec:** R-CARGO-018; [remote-curation.md](../remote-curation.md) Q-CUR-166's table.
@@ -1962,7 +1969,7 @@ token's variable from it. Cargo takes letters, digits, `-` and `_`, the first ch
 
 | Option | For | Against |
 |---|---|---|
-| (a) The key, each other character written `-`, `quader-` before a leading digit; `quader` in the format's guide (chosen) | The name a person reads in the snippet is the repository's; a local and a virtual repository of one project get two names, so both can be configured | Two repositories of one key in two projects get one name (H-4140) |
+| (a) The key, each other character written `-`, `quader-` before a leading digit; `quader` in the format's guide (chosen) | The name a person reads in the snippet is the repository's; a local and a virtual repository of one project get two names, so both can be configured | Two repositories of one key in two projects get one name |
 | (b) `quader` for every repository | One name in every guide and CI file | A second repository in the same `config.toml` repeats the table; Cargo refuses it |
 | (c) The project's key and the repository's key (`platform-crates`) | Unique on the installation | Long in every `--registry` and every variable; the key alone is what the person chose |
 
@@ -2289,26 +2296,6 @@ crates.io's and records it so in `Cargo.lock` [V-run]; a machine without the rep
 it real: a name the organization uses that is free or taken on crates.io, and one machine or CI image without the replacement. The guide's
 `registry =` and `publish = [...]` close it per crate.
 
-### H-4061 · A crate read outside the virtual may miss what another member holds
-
-Component: the virtual (R-CARGO-019). Subject: a crate published through a virtual whose dependencies another member holds. Live since
-CARGO-8. Its lines name those dependencies without `registry` ("this registry"); read from the local member directly, the
-dependencies are looked for in that local and are not found. What makes it real: a consumer configured with the local's URL instead of
-the virtual's.
-
-### H-4062 · A public repository's hidden crates cannot be read with Cargo
-
-Component: `auth-required` (R-CARGO-003, Q-CARGO-67). Subject: a public repository with a path or name rule that hides crates from
-anonymous readers. Live for such a repository. `auth-required` is `false`, so Cargo sends no token on reads, and the hidden crates are
-absent for members too. What makes it real: a public repository that also holds restricted crates; a private repository beside it closes
-it.
-
-### H-4063 · A remote's yank and new versions reach clients a period late
-
-Component: the remote's periods (R-CARGO-016, Q-CARGO-16). Subject: a crate yanked or released upstream. Live since CARGO-5. A
-stored index file serves the old lines for up to 600 s. What makes it real: a yank for a security reason that a build within the period
-does not see; `cache.metadataTtlSeconds` shortens it per remote.
-
 ### H-4064 · A crate name no claim covers is merged from every member; a remote's search is its upstream's
 
 Component: the virtual merge and the search (R-CARGO-019, R-CARGO-014). Subject: an internal crate name without a claim, because it was
@@ -2317,12 +2304,6 @@ versions, and a miss of an internal name reaches the remote's upstream, which le
 list and its `max_version`, which can name a version a delivery rule holds back. What makes it real: a virtual over a local and a remote of
 crates.io; a manual claim of the organization's names (`acme_*`) closes the first and keeps a search for such a name here (Q-CARGO-1650);
 any other search still tells the upstream its text.
-
-### H-4065 · A second spelling of a canonical name in another member is left out silently
-
-Component: the virtual merge (R-CARGO-019). Subject: two members, one holding `Acme_Core`, the other `acme_core`. Live since CARGO-8.
-Only the first member's spelling is served; Cargo, asked for the other spelling, finds nothing under it. What makes it real: two
-locals that took the same crate in two spellings, which a local itself refuses (R-CARGO-004).
 
 ### H-4068 · A search reads at most 1,000 crates
 
@@ -2343,12 +2324,6 @@ remote, whose index file the upstream holds under that spelling only. Live since
 and the first publish of `a_b_c` to a local passes beside the remote's crate. What makes it real: a crate on crates.io whose name mixes
 `-` and `_`, which crates.io allows and few crates do.
 
-### H-4124 · The catalogue's search shows the first 100 hits
-
-Component: the remote's catalogue (R-CARGO-018, Q-CARGO-51). Subject: a word that more than 100 crates of the upstream match. Live since
-CARGO-6. The search ends at the hundredth hit with `Truncated`; the person narrows the word or looks the crate up by its name. What makes
-it real: a common word on crates.io, such as `serde`.
-
 ### H-4132 · A name with `-` or `_` costs a virtual one or two more merges
 
 Component: the virtual's index file (R-CARGO-019, Q-CARGO-54). Subject: an index file of a crate whose name has `-` or `_`, read through a
@@ -2364,10 +2339,3 @@ the page the client asked for (10 by default, at most 100). Live since CARGO-8. 
 and names those of the page alone, so telling which of the others a claim or a rule keeps away, or another member holds too, would take
 every page. They stay in `total`, which can be too high by them; `cargo search` prints it as the number of further crates [I]. What makes it
 real: a broad query. The number is the upstream's own and tells nothing of a crate Quader holds.
-
-### H-4140 · Two repositories of one key in two projects get one registry name
-
-Component: the setup (R-CARGO-022, Q-CARGO-62). Subject: a person who configures repositories of the same key from two projects in one
-`~/.cargo/config.toml`. Live since CARGO-9. Both snippets write `[registries.<key>]`, and Cargo refuses the second table; the person renames
-one registry in the file, in `--registry` and in `publish = [...]`, and its variable follows the new name. What makes it real: two teams
-that both call their repository `crates`.
