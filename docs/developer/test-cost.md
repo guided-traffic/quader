@@ -8915,3 +8915,20 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/formats/conda` | `TestR_CONDA_014_ARecordThatDoesNotReadCostsOnlyItself` | under 0.01 s | one index of about 300 bytes | none measurable |
 
 No integration, client or end-to-end case. With 25 formats nothing grows: the index is Conda's own.
+
+## 467. What one package of an official image through a virtual repository and the capped RateLimit wait add (GAP-43a, 2026-12-28)
+
+A virtual repository with a Docker Hub remote among its members has that remote's two spellings (formats/oci.md Q-OCI-29060), and the
+download limits' RateLimit field keeps the format's longest wait (usage-and-limits.md R-LIM-020). Measured on the development machine
+(`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_LIM_020_TheRateLimitFieldKeepsTheLongestWaitOfThePathsFormat`: four paths, a fixed clock, counters in memory | under 0.01 s | none | none measurable |
+| Unit, `internal/repository` | `TestR_OCI_025_AVirtualRepositoryHasTheSpellingsOfItsDockerHubMember` | under 0.01 s | none | none measurable |
+| Unit, `internal/authz` | four tests of `spellings_test.go`: the rules, the compiled rows, the package's shape, the dry run of an endpoint's rules | under 0.01 s each | none | none measurable |
+| Unit, `internal/formats/oci` | `TestR_OCI_027_AVirtualRepositoryDecidesAnOfficialImageOnItsOnePackage` | 0.01 s | one manifest of the kit | none measurable |
+| Unit, `internal/api/bastionmark` | three cases more in `TestR_BAS_081_TheImageTheHandlersAuthorizeIsTheEnforcementPointsImage` | 0.03 s | the image that stood | none measurable |
+| Integration, `ociremote` | a virtual repository and its token scopes in `TestR_OCI_025_APatternOfEitherSpellingDecidesAnOfficialImage`, which stood | 0.3 s (4.2 s against 3.9 s) | none of its own | `integration`: about 0.3 s |
+
+No client and no end-to-end case. With 25 formats nothing grows: OCI alone has names with two spellings.

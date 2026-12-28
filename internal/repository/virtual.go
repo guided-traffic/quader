@@ -131,6 +131,9 @@ type virtualState struct {
 	chains    map[qname.Repo][]Repository
 	target    *Repository
 	pins      *pinIndex
+	// spell is the spellings of a name (Repository.Spellings) of the first effective member of the repository's format whose names have
+	// two, a disabled one included, so that a switch renames nothing; nil without one.
+	spell func(name string) (canonical, other string)
 }
 
 // link expands the direct members into the effective members and their chains (R-REPO-018), the way memberGraph.expand does from
@@ -139,8 +142,8 @@ type virtualState struct {
 // repository that takes no part (disabled or being deleted) is not entered: its subtree is not resolved through it, and a repository
 // of that subtree the list reaches elsewhere is an effective member there (Q-REPO-588). A nested virtual repository's direct
 // members are read through its own state, which the snapshot links before any expansion (linkVirtual).
-func (st *virtualState) link(self qname.Repo) {
-	st.members, st.memberIDs, st.chains = nil, map[int64]bool{}, nil
+func (st *virtualState) link(self qname.Repo, format string) {
+	st.members, st.memberIDs, st.chains, st.spell = nil, map[int64]bool{}, nil, nil
 	seen := map[qname.Repo]bool{self: true}
 	var walk func(direct []Repository, chain []Repository)
 	walk = func(direct []Repository, chain []Repository) {
@@ -157,6 +160,9 @@ func (st *virtualState) link(self qname.Repo) {
 			}
 			st.members = append(st.members, m)
 			st.memberIDs[m.rid] = true
+			if st.spell == nil && m.Format == format {
+				st.spell = m.spell
+			}
 			if len(chain) > 0 {
 				if st.chains == nil {
 					st.chains = map[qname.Repo][]Repository{}
@@ -473,7 +479,7 @@ func linkVirtual(repos []Repository, rels map[int64]*virtualRel, cat *catalog.Re
 		}
 	}
 	for _, i := range virtuals {
-		repos[i].virt.link(repos[i].Name)
+		repos[i].virt.link(repos[i].Name, repos[i].Format)
 	}
 }
 

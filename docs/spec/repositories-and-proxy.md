@@ -347,6 +347,9 @@ Priority: **MVP** · Covers: REPO-011, RMT-034
   repositories.
 - A path or package is admitted when it matches at least one include pattern (an empty include list
   admits everything) and no exclude pattern.
+- A package whose name has two spellings in the repository (an official image of Docker Hub, through a virtual repository with that
+  remote among its members) is admitted by an include of either and refused by an exclude of either
+  ([formats/oci.md](formats/oci.md) Q-OCI-29060).
 - The subject of the patterns is declared by the format (R-REPO-003):
   - `name` (npm, NuGet): patterns are name patterns (see Terms) matched against the normalized
     package name of the request. A routing name the format derives for a package-less artifact

@@ -330,7 +330,7 @@ func coordinate(rq *formats.Request, t formats.Target) authz.Coordinate {
 // question, so nothing is audited or counted, and the repository's include and exclude patterns apply as they do to a read of
 // the package.
 func (h *Host) WikiReadable(ctx context.Context, rq *formats.Request, t formats.Target) bool {
-	bastionmain.NotePackage(ctx, t.Package) // a decision of the response's package (R-BAS-081)
+	notePackage(ctx, rq, t.Package) // a decision of the response's package (R-BAS-081)
 	c := coordinate(rq, t)
 	c.Actions = []authz.Action{authz.Read}
 	if !h.o.Decider.WikiReadableOn(rq.Index, rq.Subject, c) {
@@ -361,7 +361,7 @@ func (h *Host) ReadableAnonymously(ctx context.Context, rq *formats.Request) boo
 // unauthenticated before the decision: the start of a login is all it reaches there
 // (R-AUTH-037, Q-AUTH-3980).
 func (h *Host) Authorize(ctx context.Context, rq *formats.Request, t formats.Target) error {
-	bastionmain.NotePackage(ctx, t.Package) // allowed or refused, a decision of the response's package (R-BAS-081)
+	notePackage(ctx, rq, t.Package) // allowed or refused, a decision of the response's package (R-BAS-081)
 	if rq.Subject.Anonymous && edge.ClosedToAnonymous(ctx) {
 		bastionmain.NoteUnknown(ctx)
 		return authz.Unauthenticated()
@@ -413,7 +413,7 @@ func (h *Host) PathsAllowed(ctx context.Context, rq *formats.Request, a formats.
 			return info.Package, info.Version
 		}
 	}
-	notePaths(ctx, paths, classify)
+	notePaths(ctx, rq, paths, classify)
 	out, err := h.o.Decider.PathsAllowedOn(ctx, rq.Index, rq.Subject, coordinate(rq, formats.Target{}), a, paths, classify)
 	if err != nil {
 		return nil, err
@@ -427,9 +427,18 @@ func (h *Host) PathsAllowed(ctx context.Context, rq *formats.Request, a formats.
 	return out, nil
 }
 
+// notePackage notes the package a decision of the request names, under its one name in the repository the client addressed: a member of a
+// virtual repository that decides `library/nginx` and one that decides `nginx` name the same package where the virtual repository says
+// so (authz.Index.PackageName, formats/oci.md Q-OCI-279).
+func notePackage(ctx context.Context, rq *formats.Request, pkg string) {
+	if bastionmain.NotesPackages(ctx) {
+		bastionmain.NotePackage(ctx, rq.Index.PackageName(rq.Addressed(), pkg))
+	}
+}
+
 // notePaths notes each path of a listing decision as a decision of the response's package, in the package classify places it in,
 // none without a classifier (R-BAS-081). Only a recognized Bastion request records them.
-func notePaths(ctx context.Context, paths []string, classify authz.Classifier) {
+func notePaths(ctx context.Context, rq *formats.Request, paths []string, classify authz.Classifier) {
 	if !bastionmain.NotesPackages(ctx) {
 		return
 	}
@@ -438,7 +447,7 @@ func notePaths(ctx context.Context, paths []string, classify authz.Classifier) {
 		if classify != nil {
 			pkg, _ = classify(p)
 		}
-		bastionmain.NotePackage(ctx, pkg)
+		notePackage(ctx, rq, pkg)
 	}
 }
 

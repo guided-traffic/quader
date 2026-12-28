@@ -18,7 +18,7 @@ func Assemble(v Repository, members []Repository, target *Repository, mergedTTLS
 		settings: VirtualSettings{Members: keys, MergedMetadataTTLSeconds: &mergedTTLSeconds, Pinning: Pinning{Rules: []PinRule{}}},
 		direct:   append([]Repository(nil), members...),
 	}
-	st.link(v.Name)
+	st.link(v.Name, v.Format)
 	if target != nil {
 		t := *target
 		st.target = &t

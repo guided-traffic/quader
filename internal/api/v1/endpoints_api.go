@@ -598,7 +598,7 @@ func (s *Server) CheckExposure(w http.ResponseWriter, r *http.Request, endpoint 
 		httpserver.Problem(w, r, err)
 		return
 	}
-	q := authz.ExposureCheckInput{Repository: in.Repository, Package: in.Package, Versions: in.Versions, Paths: in.Paths}
+	q := authz.ExposureCheckInput{Repository: in.Repository, Package: in.Package, Versions: in.Versions, Paths: in.Paths, Index: acc.Index()}
 	q.MayRead, err = s.checkReadFilter(r.Context(), acc, in.Repository)
 	if err != nil {
 		httpserver.Problem(w, r, err)

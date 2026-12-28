@@ -596,8 +596,8 @@ type Entry struct {
 	// spelling of the same package, "" when the name has one: OCI on Docker Hub without a namespace prefix, where `nginx` and
 	// `library/nginx` are one image whose name is `library/nginx` (formats/oci.md Q-OCI-279). formats.Register derives it from the
 	// format's SourceSpeller. The repository model folds a delivery rule into the canonical spelling and matches the mirror's scope and
-	// a claim on both; the decision point matches a pattern of a grant, a token scope or an exposure rule on both. Nil: every name
-	// has one spelling.
+	// a claim on both; the decision point matches a pattern of a grant, a token scope or an exposure rule on both. A virtual repository
+	// has the spellings of its first member whose names have two (Q-OCI-29060). Nil: every name has one spelling.
 	Spellings func(upstreamURL, name string) (canonical, other string)
 	// SpellingRewrite is the other spelling of Spellings as data a statement of the database applies (Q-API-165): the first rule
 	// whose pattern matches a name gives its other spelling, no rule matching is none. formats.Register derives it from the format's

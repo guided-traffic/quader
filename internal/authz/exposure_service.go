@@ -884,6 +884,9 @@ type ExposureCheckInput struct {
 	// hold (Q-EP-62). Nil admits nothing: the answer is "listed" with no versions and
 	// no tags, so a caller without a read scope learns nothing (fail closed, Q-EP-66).
 	MayRead MayRead
+	// Index is the request's grant index: a virtual repository's spellings of a name are its members' there (Q-OCI-279). Nil judges a
+	// virtual repository's package in the spelling the request names.
+	Index *Index
 }
 
 // ExposureCheckItem is the verdict on one version or path.
@@ -1015,7 +1018,13 @@ func (s *ExposureService) judged(endpoint string, repo q.EndpointsRepositoryByNa
 	res.Fingerprint = fingerprint(res.Mode, stored)
 	// A package with two spellings in the repository is judged on both, as the ceiling decides it (Q-OCI-279).
 	cfg, _ := parseRepoConfig(repo.Config)
-	spelled := &repoInfo{spell: spellingOf(s.o.Ceiling.reg, repo.Format, repository.Class(repo.Class), cfg.Remote.URL)}
+	spelled := &repoInfo{}
+	spelled.spell, _ = spellingOf(s.o.Ceiling.reg, repo.Format, repository.Class(repo.Class), cfg.Remote.URL)
+	if name, err := qname.ParseRepo(in.Repository); err == nil && in.Index != nil && repository.Class(repo.Class) == repository.Virtual {
+		if v := in.Index.repo(name); v != nil {
+			spelled = v
+		}
+	}
 	mode := res.Mode
 	judge := func(it exposureItem) (bool, string, string) {
 		if mode == ExposureModeAll {

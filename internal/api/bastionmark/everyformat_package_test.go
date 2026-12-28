@@ -5,11 +5,14 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -32,6 +35,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -48,8 +52,11 @@ var (
 	local = qname.Repo{Project: "web", Key: "docker-local"}
 	hub   = qname.Repo{Project: "web", Key: "docker-hub"}
 	dhub  = qname.Repo{Project: "web", Key: "docker-io"}
+	dall  = qname.Repo{Project: "web", Key: "docker-all"}
 	npmL  = qname.Repo{Project: "web", Key: "npm-local"}
 )
+
+const dhubDocument = `{"remote":{"url":"https://registry-1.docker.io"}}`
 
 type nopRunner struct{}
 
@@ -58,9 +65,26 @@ func (nopRunner) InTx(context.Context, func(meta.Tx) error) error { return nil }
 // allow is a decision point that allows every decision.
 type allow struct{ authz.Decider }
 
+// Begin gives the index of the test's repositories, on which the host names a response's package.
 func (allow) Begin(context.Context, authz.Subject, ...qname.Repo) (*authz.Index, error) {
-	return &authz.Index{}, nil
+	return index(), nil
 }
+
+var index = sync.OnceValue(func() *authz.Index {
+	row := func(id int64, name qname.Repo, class repository.Class, config string) q.AuthzBuildRepositoriesRow {
+		return q.AuthzBuildRepositoriesRow{
+			ID: id, ProjectKey: name.Project, Key: name.Key, Format: "oci", Class: string(class), Config: []byte(config), VisibilityArtifacts: "private", VisibilityWiki: "private",
+		}
+	}
+	return authz.BuildIndex(&authz.Snapshot{
+		Repositories: []q.AuthzBuildRepositoriesRow{
+			row(5, local, repository.Local, `{}`), row(6, hub, repository.Remote, `{}`), row(8, dhub, repository.Remote, dhubDocument), row(9, dall, repository.Virtual, `{}`),
+		},
+		VirtualMembers: []q.AuthzBuildVirtualMembersRow{
+			{VirtualID: 9, MemberProject: local.Project, MemberKey: local.Key}, {VirtualID: 9, MemberProject: dhub.Project, MemberKey: dhub.Key},
+		},
+	}, nil, slog.New(slog.DiscardHandler))
+})
 
 func (allow) DecideOn(context.Context, *authz.Index, authz.Subject, authz.Coordinate) authz.Decision {
 	return authz.Decision{Outcome: authz.Allow}
@@ -70,9 +94,13 @@ func (allow) MayPopulateOn(context.Context, *authz.Index, authz.Subject, authz.C
 	return authz.Decision{Outcome: authz.Allow}
 }
 
+func (allow) PathsAllowedOn(_ context.Context, _ *authz.Index, _ authz.Subject, _ authz.Coordinate, _ authz.Action, paths []string, _ authz.Classifier) ([]bool, error) {
+	return slices.Repeat([]bool{true}, len(paths)), nil
+}
+
 type repos struct{ repository.Reader }
 
-func (repos) ByName(_ context.Context, name qname.Repo) (repository.Repository, error) {
+func (repos) ByName(ctx context.Context, name qname.Repo) (repository.Repository, error) {
 	switch name {
 	case local:
 		return repository.Repository{ID: "5", Name: local, Class: repository.Local, Format: "oci", Lifecycle: repository.Active}, nil
@@ -82,9 +110,19 @@ func (repos) ByName(_ context.Context, name qname.Repo) (repository.Repository, 
 		return repository.Repository{ID: "7", Name: npmL, Class: repository.Local, Format: "npm", Lifecycle: repository.Active}, nil
 	case dhub:
 		// A remote of Docker Hub without a namespace prefix, as the snapshot builds it: its official images have two spellings.
-		r, err := repository.Build(8, 1, dhub, repository.Remote, "oci", []byte(`{"remote":{"url":"https://registry-1.docker.io"}}`), nil)
+		r, err := repository.Build(8, 1, dhub, repository.Remote, "oci", []byte(dhubDocument), nil)
 		r.ID, r.Lifecycle = "8", repository.Active
 		return r, err
+	case dall:
+		// A virtual repository of the local one and the Docker Hub remote, linked as the snapshot links it.
+		v, err := repository.Build(9, 1, dall, repository.Virtual, "oci", []byte(`{}`), nil)
+		if err != nil {
+			return v, err
+		}
+		v.ID, v.Lifecycle = "9", repository.Active
+		own, _ := repos{}.ByName(ctx, local)
+		remote, err := repos{}.ByName(ctx, dhub)
+		return repository.Assemble(v, []repository.Repository{own, remote}, nil, 0), err
 	}
 	return repository.Repository{}, errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "no")
 }
@@ -95,10 +133,31 @@ type servingHost struct{ *formathost.Host }
 
 func (servingHost) Items() formats.ItemStore      { return blobs{} }
 func (servingHost) Remote() formats.RemoteFetcher { return cached{} }
+func (servingHost) Resolver() formats.Resolver    { return everyMember{} }
+
+// everyMember plans every member of the virtual repository, which may all be read and filled.
+type everyMember struct{ formats.Resolver }
+
+func (everyMember) Plan(_ context.Context, rq *formats.Request, _ formats.Path, _ formats.PathInfo) (*formats.VirtualPlan, error) {
+	p := &formats.VirtualPlan{Admitted: true}
+	for _, m := range rq.Repo.Members() {
+		pm := formats.PlannedMember{Member: formats.RepoRef{ID: m.NumericID(), Name: m.Name, Class: m.Class, Format: "oci"}, Tier: formats.TierLocal}
+		if m.Class == repository.Remote {
+			pm.Tier, pm.MayFill = formats.TierRemote, true
+		}
+		p.Members = append(p.Members, pm)
+	}
+	return p, nil
+}
+
+func (everyMember) Resolved(*formats.Request, formats.ResolutionSource) {}
 
 type blobs struct{ formats.ItemStore }
 
 func (blobs) Stat(_ context.Context, repo formats.RepoRef, p formats.Path) (formats.Item, bool, error) {
+	if repo.Name == local && strings.Contains(p.Path, "alpine") {
+		return formats.Item{}, false, nil // the local repository holds no such image, so a virtual repository asks its next member
+	}
 	return formats.Item{Ref: formats.ItemRef{Repo: repo, Path: p.Path}, Digests: formats.Digests{SHA256: make([]byte, 32)}}, true, nil
 }
 
@@ -109,6 +168,10 @@ func (blobs) Serve(_ context.Context, _ *formats.Request, w http.ResponseWriter,
 }
 
 type cached struct{ formats.RemoteFetcher }
+
+func (cached) Cached(context.Context, *formats.Request, formats.Path) (formats.Item, bool, error) {
+	return formats.Item{}, false, nil
+}
 
 func (cached) Artifact(_ context.Context, _ *formats.Request, _ formats.Path, _ formats.Digests, w http.ResponseWriter) error {
 	w.WriteHeader(http.StatusOK)
@@ -288,7 +351,7 @@ func (e *endpoint) get(t *testing.T, path, credential string, bound bool) (*http
 // is marked with the image as its package, full for the token, and that name is the image the enforcement point's match names, on
 // an unbound host, on a host bound to the repository and in the cache view of a remote repository; an official image of a Docker Hub
 // remote typed in either spelling is marked with its canonical name, which the token's grant holds (Q-OCI-279), so a Bastion
-// keeps one package answer for it; a token granted another image of the repository is refused by the enforcement point and the
+// keeps one package answer for it, also through a virtual repository whose local member decides the name as typed; a token granted another image of the repository is refused by the enforcement point and the
 // refusal names no package. npm's registry root and an endpoint npm
 // defines and Quader does not serve carry no package.
 func TestR_BAS_081_TheImageTheHandlersAuthorizeIsTheEnforcementPointsImage(t *testing.T) {
@@ -305,6 +368,9 @@ func TestR_BAS_081_TheImageTheHandlersAuthorizeIsTheEnforcementPointsImage(t *te
 		{"the cache view of a remote repository", "/v2/web/docker-hub~cache/library/alpine" + blob, "library/alpine", "library/alpine", hub, false},
 		{"an official image of Docker Hub typed short", "/v2/web/docker-io/alpine" + blob, "alpine", "library/alpine", dhub, false},
 		{"an official image of Docker Hub typed in full", "/v2/web/docker-io/library/alpine" + blob, "library/alpine", "library/alpine", dhub, false},
+		{"an official image through a virtual repository typed short", "/v2/web/docker-all/alpine" + blob, "alpine", "library/alpine", dall, false},
+		{"an official image through a virtual repository typed in full", "/v2/web/docker-all/library/alpine" + blob, "library/alpine", "library/alpine", dall, false},
+		{"another image through a virtual repository", "/v2/web/docker-all/team/app" + blob, "team/app", "team/app", dall, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			// The token service writes the image's canonical name into the grant (registry.Grantor).

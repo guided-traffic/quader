@@ -119,10 +119,7 @@ func toRepository(r q.Repository, project string, cat *catalog.Registry) (Reposi
 		if m, ok := formatMemberOf(r.Format); ok && known {
 			out.evidence = info.UpstreamEvidenceKey(m.read(&s))
 		}
-		if info.Spellings != nil {
-			url := rs.URL
-			out.spell = func(name string) (string, string) { return info.Spellings(url, name) }
-		}
+		out.spell, _ = SpellingsOn(info, rs.URL)
 	}
 	// The mode alone until the snapshot adds the repository's rule rows (withRules).
 	out.deliveryRevision = r.DeliveryRulesRevision

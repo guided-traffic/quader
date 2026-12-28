@@ -398,7 +398,7 @@ func claimedBy(hits []claimHit, id int64) bool {
 // canonical path otherwise. A request without that subject is admitted.
 func admits(r Repository, info catalog.Entry, req RouteRequest) bool {
 	if info.PatternSubject == SubjectName {
-		return req.Name == "" || r.adm.Admits(req.Name)
+		return req.Name == "" || r.admitsName(req.Name)
 	}
 	return req.Path == "" || r.adm.Admits(req.Path)
 }

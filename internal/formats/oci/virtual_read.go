@@ -19,11 +19,12 @@ import (
 )
 
 // What a client sees of a virtual repository when it reads (R-OCI-027). A request addressed to a virtual repository is decided on the
-// virtual repository first (the grants, the endpoint's exposure, the repository's patterns), then planned by the virtual engine for the
-// image name as the client typed it: the plan holds the members that the repository's patterns, the pin rules and claims of R-REPO-023
-// and the caller's right to read admit, in member order, each with the right to fill its cache. The handlers below walk that plan and call
-// the handlers of a direct request on a request derived for the member (formats.Request.Member), so that a member answers exactly as it
-// does when addressed, and every decision about it still names the virtual repository as the addressed one (Q-EP-11, Q-AUTHZ-163).
+// virtual repository first (the grants, the endpoint's exposure, the repository's patterns) under the image's one name there
+// (virtualName), then planned by the virtual engine for the image name as the client typed it: the plan holds the members that the
+// repository's patterns, the pin rules and claims of R-REPO-023 and the caller's right to read admit, in member order, each with the
+// right to fill its cache. The handlers below walk that plan and call the handlers of a direct request on a request derived for the
+// member (formats.Request.Member), so that a member answers exactly as it does when addressed, and every decision about it still names
+// the virtual repository as the addressed one (Q-EP-11, Q-AUTHZ-163).
 
 // resolvedFromHeader names the member that answered (R-REPO-019); it is never sent on an endpoint with exposure rules, where members are
 // not exposed (R-EP-018).
@@ -71,6 +72,14 @@ func (f *Format) members(ctx context.Context, rq *formats.Request, path string) 
 		}
 	}
 	return locals, remotes, plan, nil
+}
+
+// virtualName is the one name the virtual repository decides an image under: with a Docker Hub member `library/nginx` for `nginx`, as that
+// member decides it, so that a rule of either spelling holds and the answer belongs to one package (Q-OCI-279). The plan and the members
+// take the name as the client typed it: a local member may hold `nginx` and `library/nginx` as two images.
+func virtualName(rq *formats.Request, name string) string {
+	canonical, _ := rq.Repo.Spellings(name)
+	return canonical
 }
 
 // resolvedWriter puts Quader-Resolved-From on the answer of the member that serves it, when the status line goes out, so that a member
@@ -211,11 +220,11 @@ func (f *Format) virtualManifestGet(ctx context.Context, rq *formats.Request, w 
 	if !ValidTag(ref) {
 		return errManifestUnknown()
 	}
-	path := TagPath(name, ref)
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Version: tagVersion(ref), Path: path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
-		return unexposedTag(ctx, rq, name, tagVersion(ref), err)
+	image := virtualName(rq, name)
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: image, Version: tagVersion(ref), Path: TagPath(image, ref), Actions: []formats.Action{formats.ActionRead}}); err != nil {
+		return unexposedTag(ctx, rq, image, tagVersion(ref), err)
 	}
-	locals, remotes, plan, err := f.members(ctx, rq, path)
+	locals, remotes, plan, err := f.members(ctx, rq, TagPath(name, ref))
 	if err != nil {
 		return err
 	}
@@ -267,11 +276,11 @@ func (f *Format) virtualByDigest(ctx context.Context, rq *formats.Request, w htt
 // digestSteps are the steps of the three tiers and the plan they come from; withFetch false leaves the third out (the link step reads,
 // it never fetches).
 func (f *Format) digestSteps(ctx context.Context, rq *formats.Request, name, digest string, l lookup, withFetch bool) ([]step, *formats.VirtualPlan, error) {
-	path := l.pathOf(name, digest)
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
+	image := virtualName(rq, name)
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: image, Path: l.pathOf(image, digest), Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return nil, nil, err
 	}
-	locals, remotes, plan, err := f.members(ctx, rq, path)
+	locals, remotes, plan, err := f.members(ctx, rq, l.pathOf(name, digest))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -465,7 +474,8 @@ func memberTaglist(ctx context.Context, mrq *formats.Request, name string) (tags
 // direct list is (R-OCI-015).
 func (f *Format) virtualTagsList(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name := rq.Params.Get("name")
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: TaglistPath(name), Actions: []formats.Action{formats.ActionRead}}); err != nil {
+	image := virtualName(rq, name)
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: image, Path: TaglistPath(image), Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
 	}
 	query := rq.URL.Query()
@@ -531,7 +541,7 @@ func (f *Format) virtualTagsList(ctx context.Context, rq *formats.Request, w htt
 	doc := tagsDoc{Name: rq.Host.Links(rq).ClientName(name), Tags: []string{}}
 	next := ""
 	if n > 0 {
-		doc.Tags, next, err = f.pageVisible(ctx, rq, tags, name, n)
+		doc.Tags, next, err = f.pageVisible(ctx, rq, tags, image, n)
 		if err != nil {
 			return err
 		}
@@ -619,8 +629,8 @@ func (f *Format) virtualReferrers(ctx context.Context, rq *formats.Request, w ht
 		return errs.E(errs.Invalid, errs.CodeOCIDigestInvalid, "The digest is not a sha256 digest.")
 	}
 	dgst := digestText(subject)
-	path := ManifestPath(name, dgst)
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
+	image := virtualName(rq, name)
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: image, Path: ManifestPath(image, dgst), Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
 	}
 	query := rq.URL.Query()
@@ -637,7 +647,7 @@ func (f *Format) virtualReferrers(ctx context.Context, rq *formats.Request, w ht
 		}
 		after = &d
 	}
-	locals, remotes, plan, err := f.members(ctx, rq, path)
+	locals, remotes, plan, err := f.members(ctx, rq, ManifestPath(name, dgst))
 	if err != nil {
 		return err
 	}
@@ -696,7 +706,7 @@ func (f *Format) virtualReferrers(ctx context.Context, rq *formats.Request, w ht
 	if union, err = withoutHidingAttestations(ctx, st, locals, append(slices.Clone(locals), remotes...), name, subject, union); err != nil {
 		return err
 	}
-	page, cursor, cutOff, err := f.pageReferrers(ctx, rq, name, union)
+	page, cursor, cutOff, err := f.pageReferrers(ctx, rq, image, union)
 	if err != nil {
 		return err
 	}

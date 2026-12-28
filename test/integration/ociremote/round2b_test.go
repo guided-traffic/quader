@@ -26,7 +26,8 @@ func (e *renv) scoped(name, repo string, include, exclude []string) string {
 
 // On a Docker Hub remote `nginx` and `library/nginx` are one image, decided as `library/nginx` (Q-OCI-279): a pattern of a token scope
 // written for either spelling matches it, so a grant of one spelling reads the image whichever is typed and an exclusion of one refuses
-// it whichever is typed, for an image that is not cached yet and for one that is.
+// it whichever is typed, for an image that is not cached yet and for one that is; so does a scope that names a virtual repository with
+// the remote as its member.
 //
 // Mechanism of R-OCI-025, not a proof of its criteria: it checks the decision of both spellings through the real stack; the criteria are
 // the single library/nginx tag item and the quota_header count of a mirror pass.
@@ -40,14 +41,32 @@ func TestR_OCI_025_APatternOfEitherSpellingDecidesAnOfficialImage(t *testing.T) 
 		"grant library/*":       e.scoped("hublib", rHub, []string{"library/*"}, nil),
 		"grant both":            e.scoped("hubboth", rHub, []string{"nginx", "library/nginx"}, nil),
 	}
+	// Through a virtual repository of the remote the same scopes name the virtual repository alone.
+	const all = "hub-all"
+	e.st.Repository(all, "virtual", "oci", "{}")
+	e.st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id) SELECT v.id, 0, m.id FROM repositories v, repositories m
+		WHERE v.key = $1 AND m.key = $2`, all, rHub)
+	through := func(name string, include, exclude []string) string {
+		p := e.st.User(name)
+		e.st.Policy("p-"+name, []string{"read"}, []string{all, rHub}, p)
+		return e.st.Token(p, scope.Scope{Repositories: []scope.Grant{{
+			Repositories: []string{"it/" + all}, Packages: scope.Patterns{Include: include, Exclude: exclude}, Actions: []string{"read"},
+		}}})
+	}
+	virtual := map[string]string{
+		"exclude nginx":   through("allexshort", []string{"*", "*/*"}, []string{"nginx"}),
+		"grant nginx":     through("allshort", []string{"nginx"}, nil),
+		"grant library/*": through("alllib", []string{"library/*"}, nil),
+	}
 	rep := e.start(1)[0]
+	at, tokensAt := rHub, tokens
 	check := func(phase string, whos ...string) {
 		t.Helper()
 		for _, who := range whos {
-			tok := tokens[who]
+			tok := tokensAt[who]
 			for _, name := range []string{"nginx", "library/nginx"} {
 				for _, path := range []string{"/manifests/1", "/tags/list"} {
-					a := e.doAs(rep, tok, "pull", http.MethodGet, rHub, name+path)
+					a := e.doAs(rep, tok, "pull", http.MethodGet, at, name+path)
 					if want := !strings.HasPrefix(who, "exclude"); (a.Status == 200) != want {
 						t.Errorf("%s: %s, %s%s: %d %s, want ok %v", phase, who, name, path, a.Status, a.Body, want)
 					}
@@ -57,6 +76,9 @@ func TestR_OCI_025_APatternOfEitherSpellingDecidesAnOfficialImage(t *testing.T) 
 	}
 	refused := []string{"exclude library/nginx", "exclude nginx"}
 	check("cold", refused...)
+	at, tokensAt = all, virtual
+	check("cold, through the virtual repository", "exclude nginx")
+	at, tokensAt = rHub, tokens
 	if got := e.hub.Counts().ManifestGets("library/nginx", "1"); got != 0 {
 		t.Errorf("%d upstream requests for a caller who may not read the image", got)
 	}
@@ -67,6 +89,8 @@ func TestR_OCI_025_APatternOfEitherSpellingDecidesAnOfficialImage(t *testing.T) 
 		t.Fatalf("the reader: %d %s", a.Status, a.Body)
 	}
 	check("warm", append(refused, granted...)...)
+	at, tokensAt = all, virtual
+	check("warm, through the virtual repository", "exclude nginx", "grant nginx", "grant library/*")
 	if got := e.hub.Counts().ManifestGets("library/nginx", "1"); got != 1 {
 		t.Errorf("%d upstream requests, want one", got)
 	}

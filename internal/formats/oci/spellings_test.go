@@ -5,10 +5,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/qname"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/rowfilter"
 )
 
@@ -50,6 +54,56 @@ func TestR_OCI_025_AnOfficialImageIsOnePackageWhicheverSpellingIsTyped(t *testin
 			}
 		}
 	}
+}
+
+// TestR_OCI_027_AVirtualRepositoryDecidesAnOfficialImageOnItsOnePackage (Q-OCI-279, bastion.md R-BAS-081): through a virtual repository
+// with a Docker Hub member every decision on a pull names `library/busybox`, at the virtual repository as at the member, whichever
+// spelling the client typed; an endpoint's exposure rule of the short name shows the image in both and no other. The kit's host with one
+// member, bodies of bytes, milliseconds.
+func TestR_OCI_027_AVirtualRepositoryDecidesAnOfficialImageOnItsOnePackage(t *testing.T) {
+	layer := []byte("layer")
+	man := imageManifestBytes(sha([]byte("cfg")), sha(layer))
+	mem := &formattest.MemRemote{
+		Docs: map[string][]byte{
+			TaglistPath("library/busybox"):     []byte(`{"name":"library/busybox","tags":["1.36"]}`),
+			TagPath("library/busybox", "1.36"): man,
+		},
+		Artifacts: map[string][]byte{ManifestPath("library/busybox", sha(man)): man, BlobPath("library/busybox", sha(layer)): layer},
+	}
+	cat := catalog.NewRegistry()
+	cat.Register(formats.CatalogEntry(New()))
+	name := qname.Repo{Project: "it", Key: "docker-hub"}
+	hub, err := repository.Build(2, 1, name, repository.Remote, string(ID), []byte(`{"remote":{"url":"`+dockerHub+`"}}`), cat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hub.ID, hub.Lifecycle = "2", repository.Active
+	fx := newFixture(t, formattest.HostOptions{
+		Class: formats.Virtual, RepoKey: "docker-all", Remote: mem, Members: []repository.Repository{hub},
+		Resolver: remoteMemberResolver{member: formats.RepoRef{ID: 2, Name: name, Class: formats.Remote, Format: ID}},
+	})
+	paths := []string{"/manifests/1.36", "/manifests/" + sha(man), "/blobs/" + sha(layer), "/tags/list"}
+	for _, typed := range []string{"busybox", "library/busybox"} {
+		for _, p := range paths {
+			fx.wantStatus(fx.get(typed+p), http.StatusOK, "")
+			ds := fx.h.Decisions()
+			if len(ds) < 2 {
+				t.Fatalf("%s%s: %d decisions, want the virtual repository's and the member's", typed, p, len(ds))
+			}
+			for _, d := range ds {
+				if d.Package != "library/busybox" || !strings.HasPrefix(d.Path, "library/busybox/") {
+					t.Errorf("%s%s: a decision of %q at %q, want the package library/busybox", typed, p, d.Package, d.Path)
+				}
+			}
+		}
+	}
+	fx.h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true}, authz.ExposureRuleInput{Enabled: true, Packages: authz.PatternLists{Include: []string{"busybox"}}})
+	for _, typed := range []string{"busybox", "library/busybox"} {
+		for _, p := range []string{"/manifests/1.36", "/tags/list"} {
+			fx.wantStatus(fx.get(typed+p), http.StatusOK, "")
+		}
+	}
+	fx.wantStatus(fx.get("alpine/manifests/1.36"), http.StatusNotFound, "")
 }
 
 // TestR_OCI_038_ARuleOfEitherSpellingDecidesAnOfficialImage: a delivery rule written for `busybox` or for `library/busybox`, a package

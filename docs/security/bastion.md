@@ -1729,17 +1729,6 @@ timeout set at one deployment does not hold at the other. The anonymous ceiling,
 at the main installation together. Live for every registration with more than one deployment. What makes it real: a caller that can reach
 both addresses, as a client of the internet usually can, and spreads its requests over them.
 
-### H-2544 · Through a virtual repository an official image of Docker Hub typed short names two packages
-
-Component: the package of a response (R-BAS-081) through a virtual OCI repository whose member is a Docker Hub remote without a namespace
-prefix. Subject: the requests a pull costs the main installation, not what a caller may read. A pull of `nginx` is decided as `nginx` on
-the virtual repository, whose names have one spelling, and as `library/nginx` on the member
-([Q-OCI-279](../spec/formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it)),
-so the response names two packages and carries none: a registry token or a package-narrowed reader pays a conditional request per
-artifact there. Live for such a pull through a Bastion; a pull of `library/nginx` through the same repository, and every pull through the
-remote itself, names one. What makes it matter is a Bastion that serves official images through a virtual repository to callers whose shape
-there is `partial`.
-
 ### H-3648 · A xorb served during its file's fill leaves before the file is verified
 
 Component: the Bastion's Xet read (R-BAS-021, R-BAS-054,

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -484,6 +485,16 @@ func (a *Admission) Admits(s string) bool {
 		}
 	}
 	return false
+}
+
+// admitsEither is Admits for a name with two spellings: an include that matches either admits it, an exclude that matches either
+// refuses it.
+func (a *Admission) admitsEither(name, other string) bool {
+	if a == nil {
+		return true
+	}
+	matches := func(p *Pattern) bool { return p.Match(name) || p.Match(other) }
+	return !slices.ContainsFunc(a.exclude, matches) && (len(a.include) == 0 || slices.ContainsFunc(a.include, matches))
 }
 
 // AdmitsFolder is [Admission.Admits] for a folder: it is admitted when it is not

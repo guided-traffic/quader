@@ -251,10 +251,14 @@ func (c rowCompiler) finish(out rowfilter.Repo) (rowfilter.Repo, bool) {
 		out.Document = en.DocumentRewrite
 	}
 	if spelled {
-		if c.r.spellRules == nil {
+		// A set of the addressed virtual repository may be spelled where the member's names have one spelling.
+		out.Spelling = c.r.spellRules
+		if v := c.s.idx.repo(c.s.addressed); out.Spelling == nil && v != nil {
+			out.Spelling = v.spellRules
+		}
+		if out.Spelling == nil {
 			return rowfilter.Repo{}, false
 		}
-		out.Spelling = c.r.spellRules
 	}
 	return out, true
 }

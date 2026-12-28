@@ -72,7 +72,7 @@ func (f *routeFixture) virtual(key, format string, memberKeys []string, rules []
 		st.direct = append(st.direct, f.repos[k])
 	}
 	st.pins = newPinIndex(f.cat, format, rules, slog.New(slog.DiscardHandler), key)
-	st.link(v.Name)
+	st.link(v.Name, v.Format)
 	v.virt = st
 	f.repos[key] = v
 	return v

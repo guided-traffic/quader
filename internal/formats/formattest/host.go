@@ -650,6 +650,11 @@ func (h *Host) SetEndpoint(e formats.EndpointFacts, rules ...authz.ExposureRuleI
 	if rs, ok := h.repo.Remote(); ok {
 		repo.UpstreamURL = rs.URL
 	}
+	for _, m := range h.repo.Members() {
+		if rs, ok := m.Remote(); ok && m.Format == h.repo.Format {
+			repo.MemberUpstreams = append(repo.MemberUpstreams, rs.URL)
+		}
+	}
 	x, err := authz.NewRepositoryExposure(cat, repo, named)
 	if err != nil {
 		return err

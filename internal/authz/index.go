@@ -121,10 +121,10 @@ type repoInfo struct {
 	// bastions are the principal IDs of the Bastion registrations the repository is distributed through (R-AUTHZ-043), sorted;
 	// nil for a repository distributed through none.
 	bastions []string
-	// spell is the format's spellings of a name bound to the upstream of a remote repository (catalog.Entry.Spellings), nil for one
-	// whose names have one spelling (otherSpelling).
+	// spell is the format's spellings of a name bound to the upstream of a remote repository (repository.SpellingsOn), nil for one
+	// whose names have one spelling (otherSpelling); a virtual repository has those of its effective members (linkSpellings).
 	spell func(name string) (canonical, other string)
-	// spellRules is spell as the rules a statement of the database applies (catalog.Entry.SpellingRewrite), nil where spell is nil or
+	// spellRules is spell as the rules a statement of the database applies (repository.SpellingsOn), nil where spell is nil or
 	// the format states no rules (CompileRows then leaves a row a spelling decides to Go).
 	spellRules []catalog.Rewrite
 	// repoPaths is the format's catalog.Exposure.RepositoryPaths, nil where it declares none (ofRepository).
@@ -139,24 +139,29 @@ func (r *repoInfo) ofRepository(pkg, path string) bool {
 	return r != nil && r.repoPaths != nil && pkg == "" && path != "" && r.repoPaths(path)
 }
 
-// spellingRulesOf is spellingOf as the rules of catalog.Entry.SpellingRewrite.
-func spellingRulesOf(reg *catalog.Registry, format string, class repository.Class, upstreamURL string) []catalog.Rewrite {
+// spellingOf is repository.SpellingsOn for a repository of the class: nil and nil for one that is no remote.
+func spellingOf(reg *catalog.Registry, format string, class repository.Class, upstreamURL string) (func(string) (string, string), []catalog.Rewrite) {
 	e, known := catalog.Or(reg).Lookup(format)
-	if !known || e.Spellings == nil || e.SpellingRewrite == nil || class != repository.Remote {
-		return nil
+	if !known || class != repository.Remote {
+		return nil, nil
 	}
-	return e.SpellingRewrite(upstreamURL)
+	return repository.SpellingsOn(e, upstreamURL)
 }
 
-// spellingOf binds the format's spellings of a name (catalog.Entry.Spellings) to the upstream of a remote repository; nil for a repository
-// of another class and a format whose names have one spelling.
-func spellingOf(reg *catalog.Registry, format string, class repository.Class, upstreamURL string) func(string) (string, string) {
-	e, known := catalog.Or(reg).Lookup(format)
-	if !known || e.Spellings == nil || class != repository.Remote {
-		return nil
+// PackageName is the one name of a package in the repository, as Coordinate.Package carries it: the canonical spelling of a name with
+// two there, `library/nginx` for `nginx` on an OCI remote of Docker Hub and on a virtual repository with such a member
+// (formats/oci.md Q-OCI-279), else the name. It is the package a response of a request addressed to the repository belongs to, whichever
+// member decided it (bastion.md R-BAS-081). A nil index and a repository it does not hold leave the name.
+func (idx *Index) PackageName(repo qname.Repo, pkg string) string {
+	if idx == nil || pkg == "" {
+		return pkg
 	}
-	spell := e.Spellings
-	return func(name string) (string, string) { return spell(upstreamURL, name) }
+	r := idx.repo(repo)
+	if r == nil || r.spell == nil {
+		return pkg
+	}
+	canonical, _ := r.spell(pkg)
+	return canonical
 }
 
 // otherSpelling returns the other spelling of a coordinate's package in the repository and the path in it, "" and "" when the package
@@ -374,6 +379,7 @@ func BuildIndex(s *Snapshot, reg *catalog.Registry, log *slog.Logger) *Index {
 	b.addProjects(s.Projects, s.ProjectMembers)
 	b.addRepositories(s.Repositories, s.VirtualMembers, s.DeployTargets)
 	b.linkChains()
+	b.linkSpellings()
 	b.x.byID = b.byID
 	b.x.ciActive = activeCIMappings(s.CIMappings)
 	b.x.exposure = buildExposure(s.Exposure, b.byID, b.reg, log)
@@ -492,8 +498,7 @@ func (b *builder) addRepositories(rows []q.AuthzBuildRepositoriesRow, members []
 			cacheFill: cfg.Remote.CacheFillAction, ownership: cfg.Local.PackageOwnership, disabled: cfg.Disabled,
 			certificateReaders: r.ClientsEnabled && project == wellknown.ProjectKey && clients[r.Key],
 		}
-		info.spell = spellingOf(b.reg, r.Format, info.Class, cfg.Remote.URL)
-		info.spellRules = spellingRulesOf(b.reg, r.Format, info.Class, cfg.Remote.URL)
+		info.spell, info.spellRules = spellingOf(b.reg, r.Format, info.Class, cfg.Remote.URL)
 		if e, known := catalog.Or(b.reg).Lookup(r.Format); known {
 			info.repoPaths = e.Exposure.RepositoryPaths
 		}
@@ -554,6 +559,44 @@ func (b *builder) linkChains() {
 		}
 		walk(v, nil)
 	}
+}
+
+// linkSpellings gives every virtual repository the spellings of the first of its effective members of its format whose names have two
+// (repository.Repository.Spellings decides the same): the names of a package are one package there too, so a rule and a scope that name
+// the virtual repository decide an official image in either spelling (formats/oci.md Q-OCI-279).
+func (b *builder) linkSpellings() {
+	for _, v := range b.list {
+		if v.Class != repository.Virtual {
+			continue
+		}
+		if e, known := catalog.Or(b.reg).Lookup(v.Format); !known || e.Spellings == nil {
+			continue
+		}
+		v.spell, v.spellRules = b.memberSpelling(v, v.Format, map[qname.Repo]bool{v.Name: true})
+	}
+}
+
+// memberSpelling is the spelling of the first repository of the format below v whose names have two, depth-first in member order through
+// the nested virtual repositories that are not disabled, each entered once as linkChains enters them.
+func (b *builder) memberSpelling(v *repoInfo, format string, seen map[qname.Repo]bool) (func(string) (string, string), []catalog.Rewrite) {
+	for _, k := range v.members {
+		m := b.x.repos[k]
+		if m == nil || seen[k] {
+			continue
+		}
+		seen[k] = true
+		switch {
+		case m.Class != repository.Virtual:
+			if m.Format == format && m.spell != nil {
+				return m.spell, m.spellRules
+			}
+		case !m.disabled:
+			if spell, rules := b.memberSpelling(m, format, seen); spell != nil {
+				return spell, rules
+			}
+		}
+	}
+	return nil, nil
 }
 
 // addAccountGrants reads the actions of the repositories' service accounts (R-AUTHZ-039). A row whose repository the snapshot

@@ -11,12 +11,14 @@ import (
 )
 
 // ExposedRepository is the repository a [RepositoryExposure] decides on: the addressed repository of an endpoint's requests. UpstreamURL
-// is a remote's remote.url, which binds the format's spellings of a name as the grant index binds them.
+// is a remote's remote.url, which binds the format's spellings of a name as the grant index binds them; MemberUpstreams are those of a
+// virtual repository's effective members of its format, in member order.
 type ExposedRepository struct {
-	Name        qname.Repo
-	Class       repository.Class
-	Format      string
-	UpstreamURL string
+	Name            qname.Repo
+	Class           repository.Class
+	Format          string
+	UpstreamURL     string
+	MemberUpstreams []string
 }
 
 // RepositoryExposure is what one endpoint with exposure rules exposes of one addressed repository, without an index: the rules checked
@@ -35,12 +37,12 @@ type RepositoryExposure struct {
 func NewRepositoryExposure(reg *catalog.Registry, repo ExposedRepository, rules []ExposureRuleInput) (*RepositoryExposure, error) {
 	reg = catalog.Or(reg)
 	svc := pureExposureService(reg)
-	x := &RepositoryExposure{
-		reg: reg,
-		repo: &repoInfo{
-			repoView: repoView{Name: repo.Name, Class: repo.Class, Format: repo.Format},
-			spell:    spellingOf(reg, repo.Format, repo.Class, repo.UpstreamURL),
-		},
+	x := &RepositoryExposure{reg: reg, repo: &repoInfo{repoView: repoView{Name: repo.Name, Class: repo.Class, Format: repo.Format}}}
+	x.repo.spell, _ = spellingOf(reg, repo.Format, repo.Class, repo.UpstreamURL)
+	for _, up := range repo.MemberUpstreams {
+		if x.repo.spell == nil {
+			x.repo.spell, _ = spellingOf(reg, repo.Format, repository.Remote, up)
+		}
 	}
 	names := map[string]bool{}
 	for i, in := range rules {

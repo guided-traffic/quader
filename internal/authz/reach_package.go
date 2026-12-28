@@ -39,7 +39,8 @@ var _ PackageReacher = (*Engine)(nil)
 //     narrowed by path is partial.
 //   - A virtual repository is full on P when its read gate admits metadata and artifacts, and every member, recursively (as
 //     reachVirtual), is full on P with the virtual repository as the addressed one: the gate of a nested virtual repository is asked as
-//     a member's read, a member the index does not hold makes it partial.
+//     a member's read, a member the index does not hold makes it partial. A package with two spellings in the virtual repository is full
+//     when every member is full on both.
 func (e *Engine) PackageReachOn(_ context.Context, idx *Index, sub Subject, repo qname.Repo, pkgs []string) (map[string]Reach, error) {
 	out := make(map[string]Reach, len(pkgs))
 	if len(pkgs) == 0 {
@@ -106,7 +107,18 @@ func (e *Engine) virtualPackageFull(c *reachCtx, v *repoInfo, pkg string) bool {
 			return false
 		}
 	}
-	return e.membersFullOn(c, v, v, pkg, 0)
+	// A name with two spellings in the virtual repository is one package there (Index.PackageName), and a member whose names have one
+	// spelling holds a package under each: an answer marked with the one name may carry either, so both must be full.
+	names := []string{pkg}
+	if other, _ := v.otherSpelling(pkg, ""); other != "" {
+		names = append(names, other)
+	}
+	for _, n := range names {
+		if !e.membersFullOn(c, v, v, n, 0) {
+			return false
+		}
+	}
+	return true
 }
 
 // membersFullOn reports whether every member of r, recursively, is full on pkg as a read through the addressed virtual repository v.

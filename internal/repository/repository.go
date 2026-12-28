@@ -100,8 +100,8 @@ type Repository struct {
 	adm *Admission
 	// remote is the parsed remote section of a remote repository (Remote).
 	remote *RemoteSettings
-	// spell is the format's Spellings bound to the upstream of a remote repository, nil for one whose names have one spelling
-	// (Spellings).
+	// spell is the format's Spellings bound to the upstream of a remote repository, nil for one whose names have one spelling; a virtual
+	// repository's are its members' (virtualState.spell, Spellings).
 	spell func(name string) (canonical, other string)
 
 	// PriorityMember is the priorityMember setting (R-REPO-022).
@@ -201,17 +201,47 @@ func (r Repository) Admits(path string, folder bool) bool {
 	if folder {
 		return r.adm.AdmitsFolder(path)
 	}
-	return r.adm.Admits(path)
+	return r.admitsName(path)
+}
+
+// admitsName is Admits for a name or a path. A name with two spellings in the repository is one package, which a pattern of either
+// decides: an include of one admits it, an exclude of one refuses it (formats/oci.md Q-OCI-279). Only a format whose patterns match
+// names has a name with two spellings.
+func (r Repository) admitsName(name string) bool {
+	if canonical, other := r.Spellings(name); other != "" {
+		return r.adm.admitsEither(canonical, other)
+	}
+	return r.adm.Admits(name)
 }
 
 // Spellings returns the canonical spelling of a package name in the repository and its other spelling, "" when it has one: on an
 // OCI remote of Docker Hub without a namespace prefix `nginx` and `library/nginx` are one image, `library/nginx` (formats/oci.md
-// Q-OCI-279). Every other repository returns the name and "".
+// Q-OCI-279), and so they are in a virtual repository with such a remote among its effective members. Every other repository returns the
+// name and "".
 func (r Repository) Spellings(name string) (canonical, other string) {
-	if r.spell == nil || name == "" {
+	spell := r.spell
+	if r.virt != nil {
+		spell = r.virt.spell
+	}
+	if spell == nil || name == "" {
 		return name, ""
 	}
-	return r.spell(name)
+	return spell(name)
+}
+
+// SpellingsOn binds a format's Spellings to a remote repository's upstream, with its SpellingRewrite: spell is nil where every name has one
+// spelling, for a format without Spellings and for an upstream whose SpellingRewrite holds no rule. rules is nil where the format states
+// none.
+func SpellingsOn(e catalog.Entry, upstreamURL string) (spell func(name string) (canonical, other string), rules []catalog.Rewrite) {
+	if e.Spellings == nil {
+		return nil, nil
+	}
+	if e.SpellingRewrite != nil {
+		if rules = e.SpellingRewrite(upstreamURL); len(rules) == 0 {
+			return nil, nil
+		}
+	}
+	return func(name string) (string, string) { return e.Spellings(upstreamURL, name) }, rules
 }
 
 // Restricts reports whether the repository has include or exclude patterns, that is,

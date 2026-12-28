@@ -569,7 +569,7 @@ The shadowing check asks the upstream where a remote stored nothing yet.
 
 Three small Bastion and limits fixes.
 
-- **Closes:** [H-2544](../../security/bastion.md#h-2544--through-a-virtual-repository-an-official-image-of-docker-hub-typed-short-names-two-packages), [H-2276](../../spec/bastion.md#h-2276--a-dotnet-restore-of-more-than-1000-packages-from-one-address-meets-the-edges-defaults). **Narrows:** [H-2275](../../spec/bastion.md#h-2275--the-ratelimit-field-of-the-write-and-endpoint-classes-names-more-than-a-nuget-or-galaxy-clients-longest-wait).
+- **Closes:** H-2544 (closed by GAP-43a with chain 62), [H-2276](../../spec/bastion.md#h-2276--a-dotnet-restore-of-more-than-1000-packages-from-one-address-meets-the-edges-defaults). **Narrows:** [H-2275](../../spec/bastion.md#h-2275--the-ratelimit-field-of-the-write-and-endpoint-classes-names-more-than-a-nuget-or-galaxy-clients-longest-wait).
 - **Cut on 2026-12-28:** GAP-43a is the two changes of the code (H-2544, H-2275), GAP-43b the measurement (H-2276).
 - **Landed, the first change of GAP-43a** (R-LIM-020), with chain 60: the `t` of the download limits' RateLimit members, a block's included, is at most the longest wait the path's format declares, as `Retry-After` is. The fields of an upload and of an endpoint's class are left (SRF-RATELIMITCLASSES-1).
 - **Landed, the second change of GAP-43a** (Q-OCI-29060), with chain 62, together with SRF-SPELLEDMEMBER-1 and SRF-SPELLEDGUARD-1: it closes H-2544. A rule on the virtual repository is read, for each member, in that member's own names, and a claim and a pin rule name an image as it is typed (`H-5198`, `H-5203`). A [question for the owner](../open.md#4--waiting-for-the-owner) belongs to it and holds nothing back.
