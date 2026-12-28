@@ -48,9 +48,7 @@ SELECT count(*)::bigint FROM namespace_claims WHERE repo_id = sqlc.arg(repo_id):
 -- row (Q-REPO-106), but they decide no new claim, as they decide no shadowing check
 -- (Q-REPO-530). Two repositories share a virtual repository also when one or both are reached through nested virtual repositories
 -- (R-REPO-018): sharing holds the effective members of every virtual repository of the format that contains the repository.
--- An automatic claim is one exact name, so whoever asks for one name gives its exact claim as auto_pattern and reads no other
--- automatic claim (Q-REPO-747); an empty auto_pattern reads them all.
--- R-REPO-023, R-REPO-048.
+-- It reads every claim, for the overlap of a manual one; whoever asks for one name takes ListOtherClaimsOfName. R-REPO-023, R-REPO-048.
 WITH RECURSIVE up(virtual_id) AS (
     SELECT m.virtual_id FROM virtual_members m WHERE m.member_id = sqlc.arg(repo_id)::bigint
   UNION
@@ -71,8 +69,39 @@ SELECT c.repo_id, r.key AS repo_key, c.pattern, c.scope,
   FROM namespace_claims c
   JOIN repositories r ON r.id = c.repo_id
  WHERE r.format = sqlc.arg(format)::text AND c.repo_id <> sqlc.arg(repo_id)::bigint AND r.lifecycle = 'active'
-   AND (sqlc.arg(auto_pattern)::text = '' OR c.source = 'manual' OR c.pattern = sqlc.arg(auto_pattern)::text)
  ORDER BY r.key, c.pattern COLLATE "C";
+
+-- name: ListOtherClaimsOfName :many
+-- The claims of the other repositories of a format that can cover a normalized name, with the two facts of ListOtherClaims: the name's
+-- exact claim and the manual claims, each arm through its index and no other automatic claim, as VulnClaimHolders reads them (Q-REPO-747,
+-- Q-VULN-24480). The prefilter of the manual ones only narrows; the caller matches every row. R-REPO-023, R-REPO-061.
+WITH RECURSIVE up(virtual_id) AS (
+    SELECT m.virtual_id FROM virtual_members m WHERE m.member_id = sqlc.arg(repo_id)::bigint
+  UNION
+    SELECT m.virtual_id FROM virtual_members m JOIN up ON up.virtual_id = m.member_id
+), down(id) AS (
+    SELECT u.virtual_id FROM up u JOIN repositories v ON v.id = u.virtual_id AND v.format = sqlc.arg(format)::text
+  UNION
+    SELECT m.member_id FROM down d JOIN virtual_members m ON m.virtual_id = d.id
+), sharing AS (
+    SELECT d.id AS member_id FROM down d
+)
+SELECT r.id AS repo_id, c.pattern::text AS pattern, c.scope::text AS scope,
+       (r.id IN (SELECT s.member_id FROM sharing s))::boolean AS shares_virtual,
+       EXISTS (SELECT 1
+                 FROM virtual_members m
+                 JOIN repositories v ON v.id = m.virtual_id
+                WHERE m.member_id = sqlc.arg(repo_id)::bigint AND v.format = sqlc.arg(format)::text) AS in_virtual
+  FROM repositories r
+ CROSS JOIN LATERAL (
+    SELECT x.pattern, x.scope FROM namespace_claims x
+     WHERE x.repo_id = r.id AND x.pattern = claim_exact(sqlc.arg(name)::text)
+    UNION ALL
+    SELECT m.pattern, m.scope FROM namespace_claims m
+     WHERE m.repo_id = r.id AND m.source = 'manual' AND m.pattern <> claim_exact(sqlc.arg(name)::text)
+       AND (position(chr(92) IN m.pattern) > 0
+            OR (right(m.pattern, 1) = '*' AND starts_with(sqlc.arg(name)::text, rtrim(m.pattern, '*'))))) c
+ WHERE r.format = sqlc.arg(format)::text AND r.id <> sqlc.arg(repo_id)::bigint AND r.lifecycle = 'active';
 
 -- name: DeleteClaim :exec
 DELETE FROM namespace_claims

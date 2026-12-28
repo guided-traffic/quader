@@ -19,9 +19,9 @@ var (
 )
 
 // TestR_REPO_023_AStatementThatAsksForOneNameReadsNoOtherAutomaticClaim plans the statements that ask which claims can cover one name
-// (the vulnerability check of a stored file, Q-VULN-24480) on a repository with many automatic claims, as the
-// generic plans the pool's connections keep: each takes the name's exact claim from the primary key and the manual claims from
-// namespace_claims_manual, and none scans the table (Q-REPO-747). Data: ten repositories, each with 300 automatic and 3 manual claims
+// (the vulnerability check of a stored file, Q-VULN-24480; the automatic claim of a first publish and of its replay, Q-REPO-69030) beside
+// many automatic claims, as the generic plans the pool's connections keep: each takes the name's exact claim from the primary key and the
+// manual claims from namespace_claims_manual, and none scans the table (Q-REPO-747). Data: ten repositories, each with 300 automatic and 3 manual claims
 // of some 20 bytes, written by one statement; well under a second.
 func TestR_REPO_023_AStatementThatAsksForOneNameReadsNoOtherAutomaticClaim(t *testing.T) {
 	st := getStack(t)
@@ -41,6 +41,7 @@ func TestR_REPO_023_AStatementThatAsksForOneNameReadsNoOtherAutomaticClaim(t *te
 		{"vuln_evaluate.sql.go", "VulnClaimHolders"},
 		{"vuln_evaluate.sql.go", "VulnClaimHoldersForItem"},
 		{"vuln_evaluate.sql.go", "VulnClaimedMatchesForItem"},
+		{"claims.sql.go", "ListOtherClaimsOfName"},
 	} {
 		sql, ok := generatedStatements(t, "../../../internal/meta/postgres/q/"+c.file)[c.name]
 		if !ok {

@@ -609,14 +609,12 @@ SELECT c.repo_id, r.key AS repo_key, c.pattern, c.scope,
   FROM namespace_claims c
   JOIN repositories r ON r.id = c.repo_id
  WHERE r.format = $2::text AND c.repo_id <> $1::bigint AND r.lifecycle = 'active'
-   AND ($3::text = '' OR c.source = 'manual' OR c.pattern = $3::text)
  ORDER BY r.key, c.pattern COLLATE "C"
 `
 
 type ListOtherClaimsParams struct {
-	RepoID      int64
-	Format      string
-	AutoPattern string
+	RepoID int64
+	Format string
 }
 
 type ListOtherClaimsRow struct {
@@ -639,11 +637,9 @@ type ListOtherClaimsRow struct {
 // row (Q-REPO-106), but they decide no new claim, as they decide no shadowing check
 // (Q-REPO-530). Two repositories share a virtual repository also when one or both are reached through nested virtual repositories
 // (R-REPO-018): sharing holds the effective members of every virtual repository of the format that contains the repository.
-// An automatic claim is one exact name, so whoever asks for one name gives its exact claim as auto_pattern and reads no other
-// automatic claim (Q-REPO-747); an empty auto_pattern reads them all.
-// R-REPO-023, R-REPO-048.
+// It reads every claim, for the overlap of a manual one; whoever asks for one name takes ListOtherClaimsOfName. R-REPO-023, R-REPO-048.
 func (q *Queries) ListOtherClaims(ctx context.Context, arg ListOtherClaimsParams) ([]ListOtherClaimsRow, error) {
-	rows, err := q.db.Query(ctx, listOtherClaims, arg.RepoID, arg.Format, arg.AutoPattern)
+	rows, err := q.db.Query(ctx, listOtherClaims, arg.RepoID, arg.Format)
 	if err != nil {
 		return nil, err
 	}
@@ -654,6 +650,79 @@ func (q *Queries) ListOtherClaims(ctx context.Context, arg ListOtherClaimsParams
 		if err := rows.Scan(
 			&i.RepoID,
 			&i.RepoKey,
+			&i.Pattern,
+			&i.Scope,
+			&i.SharesVirtual,
+			&i.InVirtual,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOtherClaimsOfName = `-- name: ListOtherClaimsOfName :many
+WITH RECURSIVE up(virtual_id) AS (
+    SELECT m.virtual_id FROM virtual_members m WHERE m.member_id = $1::bigint
+  UNION
+    SELECT m.virtual_id FROM virtual_members m JOIN up ON up.virtual_id = m.member_id
+), down(id) AS (
+    SELECT u.virtual_id FROM up u JOIN repositories v ON v.id = u.virtual_id AND v.format = $2::text
+  UNION
+    SELECT m.member_id FROM down d JOIN virtual_members m ON m.virtual_id = d.id
+), sharing AS (
+    SELECT d.id AS member_id FROM down d
+)
+SELECT r.id AS repo_id, c.pattern::text AS pattern, c.scope::text AS scope,
+       (r.id IN (SELECT s.member_id FROM sharing s))::boolean AS shares_virtual,
+       EXISTS (SELECT 1
+                 FROM virtual_members m
+                 JOIN repositories v ON v.id = m.virtual_id
+                WHERE m.member_id = $1::bigint AND v.format = $2::text) AS in_virtual
+  FROM repositories r
+ CROSS JOIN LATERAL (
+    SELECT x.pattern, x.scope FROM namespace_claims x
+     WHERE x.repo_id = r.id AND x.pattern = claim_exact($3::text)
+    UNION ALL
+    SELECT m.pattern, m.scope FROM namespace_claims m
+     WHERE m.repo_id = r.id AND m.source = 'manual' AND m.pattern <> claim_exact($3::text)
+       AND (position(chr(92) IN m.pattern) > 0
+            OR (right(m.pattern, 1) = '*' AND starts_with($3::text, rtrim(m.pattern, '*'))))) c
+ WHERE r.format = $2::text AND r.id <> $1::bigint AND r.lifecycle = 'active'
+`
+
+type ListOtherClaimsOfNameParams struct {
+	RepoID int64
+	Format string
+	Name   string
+}
+
+type ListOtherClaimsOfNameRow struct {
+	RepoID        int64
+	Pattern       string
+	Scope         string
+	SharesVirtual bool
+	InVirtual     bool
+}
+
+// The claims of the other repositories of a format that can cover a normalized name, with the two facts of ListOtherClaims: the name's
+// exact claim and the manual claims, each arm through its index and no other automatic claim, as VulnClaimHolders reads them (Q-REPO-747,
+// Q-VULN-24480). The prefilter of the manual ones only narrows; the caller matches every row. R-REPO-023, R-REPO-061.
+func (q *Queries) ListOtherClaimsOfName(ctx context.Context, arg ListOtherClaimsOfNameParams) ([]ListOtherClaimsOfNameRow, error) {
+	rows, err := q.db.Query(ctx, listOtherClaimsOfName, arg.RepoID, arg.Format, arg.Name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOtherClaimsOfNameRow{}
+	for rows.Next() {
+		var i ListOtherClaimsOfNameRow
+		if err := rows.Scan(
+			&i.RepoID,
 			&i.Pattern,
 			&i.Scope,
 			&i.SharesVirtual,

@@ -638,6 +638,12 @@ func TestR_REPO_061_AnAutoClaimIsCreatedAgain(t *testing.T) {
 	w.create("virtual", "all", "npm", `"virtual":{"members":["internal","other","npmjs"]}`)
 	w.claims("internal", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "@acme/*"}}})
 	w.claims("other", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "taken-*"}}})
+	// Two members of the format cargo, whose name rule leaves a pattern's escapes as they are (npm's refuses one).
+	w.create("local", "crates", "cargo", `"local":{"autoClaim":true}`)
+	w.create("local", "crates-other", "cargo", `"local":{"autoClaim":false}`)
+	w.create("virtual", "crates-all", "cargo", `"virtual":{"members":["crates","crates-other"]}`)
+	w.claims("crates", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: `back\\\\*`}}})
+	w.claims("crates-other", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: `star\*x`}}})
 	w.snapshot()
 	rt, reader := routingOf(t, w.src)
 	// The longest name npm's rule takes: a claim of any length a name can have is claimed again (R-REPO-023).
@@ -679,6 +685,26 @@ func TestR_REPO_061_AnAutoClaimIsCreatedAgain(t *testing.T) {
 		t.Error("the repository was disabled")
 	}
 	secondPass(t, rst, store, w.tw.copied, 4)
+	t.Run("R-REPO-061 a name that holds a character of the pattern language is claimed as a first publish claims it", func(t *testing.T) {
+		rst, store := rst.at(t), newMemStore()
+		claim := func(pattern string) string {
+			return forged(t, store, "repository.claims_changed", map[string]any{
+				"repositoryId": fmt.Sprint(rst.repoID("crates")), "key": "web/crates", "source": "auto",
+				"added": []map[string]string{{"pattern": pattern, "scope": "members"}},
+			})
+		}
+		taken, free := claim(`star\*x`), claim(`back\\x`)
+		sum, _ := rst.replay(store, w.tw.copied, rst.changes)
+		if got := outcomeOf(t, sum, taken); got != journal.AlreadyInEffect {
+			t.Errorf("the name another member claims: %s, want already in effect", got)
+		}
+		if got := outcomeOf(t, sum, free); got != journal.Applied {
+			t.Errorf("the name no claim covers: %s, want applied", got)
+		}
+		if list := rst.claimList("crates"); list != `back\\\\*:members:manual,back\\x:members:auto` {
+			t.Errorf("claims = %s", list)
+		}
+	})
 }
 
 // TestR_HA_054_AReplayBringsAPatternBackAsItWasWritten: a claim and an exclude pattern with a string the scrubber would replace are in
@@ -951,5 +977,8 @@ func TestR_REPO_061_AForgedAutoClaimIsAnExactNameOfScopeMembers(t *testing.T) {
 	}
 	if !strings.Contains(printed, "1001 manual claims, above the limit of 1000") || len(sum.Warnings) == 0 {
 		t.Errorf("no warning for a repository above the limit:\n%s", printed)
+	}
+	if again, _ := rst.replay(store, w.tw.copied, rst.changes); len(again.Warnings) != 0 {
+		t.Errorf("a second replay, which creates no claim, warns again: %q", again.Warnings)
 	}
 }

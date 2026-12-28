@@ -151,12 +151,20 @@ reads its stored document as a map and as `Settings`, applies the parts in the o
 `JournalRepositorySetConfig` (which raises `config_version` and `serving_version`) and tells `repo_config` and `authz`, and `claims` when pin rules
 or claims changed. The entry of a claims change also carries the reservations it created and the owners it removed from
 reservations (`claimsEntry.Reserved`, `OwnersRemoved`), which `claimReplay.reservations` re-applies. A part that fails closed calls `replayer.suspend`: it sets `disabled`, and a repository that is disabled
-already stays as it is and reports nothing, which is what makes a second replay `already in effect`. The auto-claim cover rule
-is `ownClaimCovers` and `otherClaimCovers` in routing.go, shared with `Routing.AutoClaim`. The statements are in
+already stays as it is and reports nothing, which is what makes a second replay `already in effect`. The statements are in
 [journal_repository.sql](../../internal/meta/postgres/queries/journal_repository.sql). The restore commands build no job registry,
 so the rescan of a strengthened `vulnerabilities` member is written by `jobs.EnqueueTx` with the declared kind `vuln.RescanKind`,
 which `internal/app/wire_vuln_eval.go` registers (Q-HA-180, Q-ARCH-1392); the workers that start after the restore find the row
 by polling `jobs.poll_interval`.
+
+What the replay of a claims entry reads does not grow with the claims of the repository
+([Q-REPO-69030](../spec/repositories-and-proxy.md#q-repo-69030--the-replay-of-a-claims-entry-asks-for-the-names-it-carries-and-decides-an-automatic-claim-as-a-first-publish-does)):
+
+| Claim of the entry | Statements beside the locks |
+|---|---|
+| held already | `JournalClaimsNamed`: the claims with the entry's patterns, once an entry |
+| an automatic one to create | `AutoClaimState` and, for a member of a virtual repository, `ListOtherClaimsOfName`: `autoClaimCovered` of routing.go, which a first publish asks too. It takes the name (`ClaimPattern.literal`), not the pattern's text |
+| a manual one to create | `ListOtherClaims` once an entry, for the overlap; `AutoClaimState` after the writes, for the warning of a repository above a limit |
 
 Two parts have files of their own:
 

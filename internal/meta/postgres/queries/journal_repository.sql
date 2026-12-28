@@ -27,3 +27,10 @@ SELECT c.repo_id, c.pattern, c.scope
 UPDATE namespace_claims
    SET scope = 'global'
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND pattern = sqlc.arg(pattern)::text AND scope = 'members';
+
+-- name: JournalClaimsNamed :many
+-- The claims of a repository with one of the patterns: those a claims entry adds or reserves, read by the primary key. The replay reads
+-- no list of the repository's claims (Q-REPO-69030).
+SELECT pattern, source, scope, reserved
+  FROM namespace_claims
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND pattern = ANY(sqlc.arg(patterns)::text[]);

@@ -23136,10 +23136,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-419 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+420 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 419 questions</summary>
+<summary>Q-REPO: 420 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23562,6 +23562,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-61160](spec/repositories-and-proxy.md#q-repo-61160--a-next-key-is-made-before-the-transaction-that-stores-it) | A next key is made before the transaction that stores it | Decided by the development agent on 2026-12-28 | (a) The request stays synchronous; the key is made before the transaction | — |
 | [Q-REPO-61170](spec/repositories-and-proxy.md#q-repo-61170--a-test-of-what-a-next-key-does-asks-for-the-key-as-a-setup-does) | A test of what a next key does asks for the key as a setup does | Decided by the development agent on 2026-12-28 | (a) The case asks through the stack's setup helper, which sends a request the bound cut again | — |
 | [Q-REPO-61180](spec/repositories-and-proxy.md#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled) | The upstream keys of every format are one part, and a remote left with weaker keys is disabled | Decided by the development agent on 2026-12-28 (package GAP-1a) | (a) One part `upstreamKeysRemoved` for every format, a table of the key settings per format | — |
+| [Q-REPO-69030](spec/repositories-and-proxy.md#q-repo-69030--the-replay-of-a-claims-entry-asks-for-the-names-it-carries-and-decides-an-automatic-claim-as-a-first-publish-does) | The replay of a claims entry asks for the names it carries, and decides an automatic claim as a first publish does | Decided by the development agent on 2026-12-28 | (a) twice. | — |
 
 </details>
 

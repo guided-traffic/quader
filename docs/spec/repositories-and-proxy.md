@@ -1023,15 +1023,17 @@ format without claims is `subject unknown`), for each added claim:
 - the restored repository holds the pattern with the journaled scope, or with `global` for a journaled `members`: nothing;
 - it holds the pattern with `members` and the entry says `global`: the scope is widened to `global`;
 - an auto claim (`source: auto`) is one exact name of scope `members`, else the entry is skipped as malformed; it is created as a
-  first publish creates it, unless a claim of another repository that is in effect together with it covers the name (the name
-  then keeps resolving from that repository);
+  first publish creates it, unless a manual claim of the repository covers the name, or a claim of another repository that is in effect
+  together with it does (the name then keeps resolving from that repository). The first publish's own code decides, on the name
+  ([Q-REPO-69030](#q-repo-69030--the-replay-of-a-claims-entry-asks-for-the-names-it-carries-and-decides-an-automatic-claim-as-a-first-publish-does));
 - a manual claim is created with its scope. When a claim of another repository that is in effect together with it overlaps the
   pattern (either claim is `global`, or the two repositories are members of one virtual repository: the condition of
   `claim_overlaps`), the claim is created and the claiming repository is disabled, because the claim could take names from the
   other repository (Q-REPO-250).
 
-The limits of the claims do not stop a replayed claim: a claim only narrows, and a dropped one leaves a name unclaimed. A
-repository that ends above the limit of its manual or of its automatic claims is listed in the replay output as a warning.
+The limits of the claims do not stop a replayed claim: a claim only narrows, and a dropped one leaves a name unclaimed. An entry that
+created a claim and leaves its repository above the limit of its manual or of its automatic claims is printed with a warning; one that
+created none has none.
 
 An entry without its `added` member is skipped as malformed. A created claim has no creator, `claims_version` rises,
 and the change area `claims` is told. The outcome is `suspended` when the repository was disabled, `applied` when a claim was
@@ -13660,7 +13662,8 @@ rows that name it; it now detaches as every other delete does, and takes its mem
 repositories that listed it. It is compared as the save of their member lists would be (`deleteVirtualBaseline`).
 **Applied in the spec:** R-REPO-013 "The names its claims kept", R-REPO-023 (the auto claim), R-REPO-048 "Configuration changes" and
 its step; `confirmShadowing` on `deleteRepository`. Code: `deleteBaseline` of [repository/delete.go](../../internal/repository/delete.go),
-`claimIndex.without` of [repository/claims.go](../../internal/repository/claims.go), the query `ListOtherClaims`,
+`claimIndex.without` of [repository/claims.go](../../internal/repository/claims.go), the queries `ListOtherClaims` and
+`ListOtherClaimsOfName`,
 `committedExposure.claimsHeld` of
 [repository/routing.go](../../internal/repository/routing.go); the dialog `shadowing-dialog.ts` with the action `delete`.
 
@@ -16499,7 +16502,7 @@ repository at its limit alone.
 Status: **Decided by the development agent on 2026-12-24** (package SRL-AUTOCLAIM-1, SR-130) — selected from the options below; it stands
 until the owner objects. Built: `MaxClaims`, `MaxAutoClaims` and `validateClaimWrite` of [claims.go](../../internal/repository/claims.go);
 `decideAutoClaim`, `writeAutoClaim` and `raiseAtCommit` of [routing.go](../../internal/repository/routing.go); `aboveClaimLimit` of
-[journal_replay.go](../../internal/repository/journal_replay.go); queries `AutoClaimState`, `CountAutoClaims`, `ListOtherClaims`
+[journal_replay.go](../../internal/repository/journal_replay.go); queries `AutoClaimState`, `CountAutoClaims`, `ListOtherClaimsOfName`
 ([claims.sql](../../internal/meta/postgres/queries/claims.sql)); `claimsView` of [claims_api.go](../../internal/api/v1/claims_api.go);
 [repository-names.ts](../../web/src/app/features/repositories/repository-names.ts). Tests:
 `TestR_REPO_023_AFirstPublishDecidesOnTheManualClaimsItsExactClaimAndACount`, `TestR_REPO_023_AutomaticClaimsTakeNoPlaceOfAManualOne`,
@@ -16517,7 +16520,7 @@ without a word to anyone, and the remedy, a claim of a prefix, was refused for t
 
 | Question | Answer |
 |---|---|
-| What a first publish reads | The manual patterns, the exact claim of the name and a count, of its own repository; of the others their manual claims and their exact claim of the name. The vulnerability check of a stored file reads the same ([Q-VULN-24480](vulnerability-scanning.md#q-vuln-24480--the-commits-evaluation-reads-the-exact-claim-of-the-name-and-the-manual-claims)) |
+| What a first publish reads | The manual patterns, the exact claim of the name and a count, of its own repository; of the others their manual claims and their exact claim of the name, each through an index. The vulnerability check of a stored file reads the same ([Q-VULN-24480](vulnerability-scanning.md#q-vuln-24480--the-commits-evaluation-reads-the-exact-claim-of-the-name-and-the-manual-claims)) |
 | What `GET …/claims` answers | The manual claims and `auto` with `count` and `limit`: the section **Names** reads it every 30 s, so it must not grow with the names. `?include=auto` lists the automatic claims |
 | Which tag a write takes | That of either form with the owners, `"<v>"` or `"<v>-auto"`: whoever removes automatic claims read the second. No `-reader` form (Q-API-629) |
 | At the bound | The publish goes on with `claim: limit`; **Names** warns that new names are no longer claimed and that a prefix claimed by hand protects them |
@@ -17368,6 +17371,41 @@ co-signing.
 **Choice:** (a).
 
 **Applied in the spec:** none; R-REPO-080 is unchanged by it.
+
+### Q-REPO-69030 · The replay of a claims entry asks for the names it carries, and decides an automatic claim as a first publish does
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-CLAIMREPLAY-1, with SRF-CLAIMESCAPE-1) — selected from the options
+below; it stands until the owner objects. Built: `claimReplay` of [journal_replay.go](../../internal/repository/journal_replay.go),
+`autoClaimCovered` of [routing.go](../../internal/repository/routing.go), the queries `JournalClaimsNamed`
+([journal_repository.sql](../../internal/meta/postgres/queries/journal_repository.sql)) and `ListOtherClaimsOfName`
+([claims.sql](../../internal/meta/postgres/queries/claims.sql)). Tests:
+`TestR_REPO_061_AReplayedAutoClaimIsDecidedByTheNameItProtects` (unit), `TestR_REPO_061_AnAutoClaimIsCreatedAgain`,
+`TestR_REPO_061_AForgedAutoClaimIsAnExactNameOfScopeMembers` (integration `backup`),
+`TestR_REPO_023_AStatementThatAsksForOneNameReadsNoOtherAutomaticClaim` (integration `postgres`).
+
+Context: each entry read all claims of its repository, and the replay had its own copy of the first publish's rule. The copy compared the
+stored pattern, in which a `\`, `*` or `?` of the name carries a backslash, where the first publish compares the name.
+
+**What an entry reads**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The claims with the entry's patterns; for a claim to create, what a first publish reads (chosen)** | An entry costs the same however many claims the repository holds; no state between entries | One statement more |
+| (b) The list once, kept for the following entries | Fewest statements | State between transactions, which a replay does not have (Q-BAK-138); it goes stale beside Deployments that serve publishes |
+| (c) The entries of a repository in one transaction | One read a repository | One entry is one transaction and one line of the report (R-HA-054) |
+
+**Where the name is taken from the pattern**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The replay calls the first publish's decision, which takes the name (chosen)** | One rule in one place; its next change reaches the replay | The decision is split into the cover and the bound |
+| (b) The replay removes the backslashes before its own check | Two lines | The copy of the rule stays |
+| (c) Every format refuses such a name | The case cannot arise | A rule for every format to protect one caller; the pattern language escapes so that such a name can be claimed |
+
+**Choice:** (a) twice. The warning of a repository above a limit follows: only an entry that created a claim reads the counts, so a second
+replay prints none.
+
+**Applied in the spec:** R-REPO-061, Q-REPO-747.
 
 ## What this does not cover
 

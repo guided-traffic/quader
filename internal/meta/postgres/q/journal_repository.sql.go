@@ -9,6 +9,51 @@ import (
 	"context"
 )
 
+const journalClaimsNamed = `-- name: JournalClaimsNamed :many
+SELECT pattern, source, scope, reserved
+  FROM namespace_claims
+ WHERE repo_id = $1::bigint AND pattern = ANY($2::text[])
+`
+
+type JournalClaimsNamedParams struct {
+	RepoID   int64
+	Patterns []string
+}
+
+type JournalClaimsNamedRow struct {
+	Pattern  string
+	Source   string
+	Scope    string
+	Reserved bool
+}
+
+// The claims of a repository with one of the patterns: those a claims entry adds or reserves, read by the primary key. The replay reads
+// no list of the repository's claims (Q-REPO-69030).
+func (q *Queries) JournalClaimsNamed(ctx context.Context, arg JournalClaimsNamedParams) ([]JournalClaimsNamedRow, error) {
+	rows, err := q.db.Query(ctx, journalClaimsNamed, arg.RepoID, arg.Patterns)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []JournalClaimsNamedRow{}
+	for rows.Next() {
+		var i JournalClaimsNamedRow
+		if err := rows.Scan(
+			&i.Pattern,
+			&i.Source,
+			&i.Scope,
+			&i.Reserved,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const journalFormatClaims = `-- name: JournalFormatClaims :many
 SELECT c.repo_id, c.pattern, c.scope
   FROM namespace_claims c

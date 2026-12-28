@@ -1130,24 +1130,33 @@ func PendingAutoClaims(tx meta.Tx, repoID int64) []string {
 // decideAutoClaim is the decision of an auto claim on the claims of st and, for a member of a virtual repository, on the
 // claims of the other repositories as they are committed now.
 func decideAutoClaim(ctx context.Context, qs *q.Queries, local Repository, norm string, st q.AutoClaimStateRow) (AutoClaimResult, error) {
-	if ownStateCovers(norm, st) {
-		return AutoClaimResult{Reason: AutoClaimCovered}, nil
-	}
-	// A claim of another repository is in effect together with this one's only through a virtual repository that contains
-	// both, so a repository outside every virtual repository reads none.
-	if st.IsMember {
-		covered, err := otherClaimCoversNow(ctx, qs, local, norm)
-		if err != nil {
-			return AutoClaimResult{}, err
-		}
-		if covered {
-			return AutoClaimResult{Reason: AutoClaimSkipped}, nil
-		}
+	reason, err := autoClaimCovered(ctx, qs, local.rid, local.Format, norm, st)
+	if err != nil || reason != "" {
+		return AutoClaimResult{Reason: reason}, err
 	}
 	if st.AutoClaims >= MaxAutoClaims {
 		return AutoClaimResult{Reason: AutoClaimLimit}, nil
 	}
 	return AutoClaimResult{Created: true, Pattern: exactClaim(norm)}, nil
+}
+
+// autoClaimCovered says why the name gets no automatic claim in the repository, "" when nothing covers it: AutoClaimCovered for a claim
+// of the repository (st, read for the name's exact claim), AutoClaimSkipped for one of another repository in effect together with it.
+// norm is the name, never a pattern's text. The first publish and the replay of its journaled claim (R-REPO-061, Q-REPO-69030) both ask it.
+func autoClaimCovered(ctx context.Context, qs *q.Queries, repoID int64, format, norm string, st q.AutoClaimStateRow) (reason string, err error) {
+	if ownStateCovers(norm, st) {
+		return AutoClaimCovered, nil
+	}
+	// A claim of another repository is in effect together with this one's only through a virtual repository that contains
+	// both, so a repository outside every virtual repository reads none.
+	if !st.IsMember {
+		return "", nil
+	}
+	covered, err := otherClaimCoversNow(ctx, qs, repoID, format, norm)
+	if err != nil || !covered {
+		return "", err
+	}
+	return AutoClaimSkipped, nil
 }
 
 // ownStateCovers reports whether a claim of the repository covers the name: its exact claim, which every automatic one is, or a manual
@@ -1315,7 +1324,7 @@ func checkOthersUnderLocks(ctx context.Context, qs *q.Queries, local Repository,
 	if !member {
 		return errClaimsChanged()
 	}
-	covered, err := otherClaimCoversNow(ctx, qs, local, norm)
+	covered, err := otherClaimCoversNow(ctx, qs, local.rid, local.Format, norm)
 	if err != nil {
 		return err
 	}
@@ -1437,8 +1446,8 @@ func errExposureChanged() error {
 
 // otherClaimCoversNow reads the claims of the other repositories of the format that can cover the name, their manual ones and its
 // exact one, as they are committed and reports whether one that is in effect together with the repository covers it.
-func otherClaimCoversNow(ctx context.Context, qs *q.Queries, local Repository, norm string) (bool, error) {
-	others, err := qs.ListOtherClaims(ctx, q.ListOtherClaimsParams{RepoID: local.rid, Format: local.Format, AutoPattern: exactClaim(norm)})
+func otherClaimCoversNow(ctx context.Context, qs *q.Queries, repoID int64, format, norm string) (bool, error) {
+	others, err := qs.ListOtherClaimsOfName(ctx, q.ListOtherClaimsOfNameParams{RepoID: repoID, Format: format, Name: norm})
 	if err != nil {
 		return false, err
 	}
@@ -1464,17 +1473,6 @@ func ownClaimCovers(norm string, patterns []string) bool {
 	return false
 }
 
-// manualPatternsOf is the patterns of the manual claims among claim rows.
-func manualPatternsOf(rows []q.ListRepositoryClaimsRow) []string {
-	var out []string
-	for _, r := range rows {
-		if r.Source == SourceManual {
-			out = append(out, r.Pattern)
-		}
-	}
-	return out
-}
-
 // patternsOf is the patterns of claim rows.
 func patternsOf(rows []q.ListRepositoryClaimsRow) []string {
 	out := make([]string, len(rows))
@@ -1485,9 +1483,8 @@ func patternsOf(rows []q.ListRepositoryClaimsRow) []string {
 }
 
 // otherClaimCovers reports whether a claim of another repository that is in effect in a virtual repository containing this
-// one covers the name: an auto claim must not take a name from another repository, so none is created. The replay of a
-// journaled auto claim applies the same two checks to the restored claims (R-REPO-061, Q-REPO-250).
-func otherClaimCovers(norm string, others []q.ListOtherClaimsRow) bool {
+// one covers the name: an auto claim must not take a name from another repository, so none is created.
+func otherClaimCovers(norm string, others []q.ListOtherClaimsOfNameRow) bool {
 	for _, o := range others {
 		inEffect := o.SharesVirtual || (o.Scope == ScopeGlobal && o.InVirtual)
 		if !inEffect {

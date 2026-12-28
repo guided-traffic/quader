@@ -816,11 +816,10 @@ func (r *replayer) claims() (journal.Result, error) {
 	if why != "" {
 		return r.o.Malformed(why), nil
 	}
-	existing, err := r.qs.ListRepositoryClaims(r.ctx, q.ListRepositoryClaimsParams{RepoID: r.id, IncludeAuto: true})
-	if err != nil {
+	cr := &claimReplay{r: r, source: e.Source}
+	if err := cr.read(patterns, e.Reserved); err != nil {
 		return journal.Result{}, err
 	}
-	cr := &claimReplay{r: r, source: e.Source, existing: existing}
 	for i, c := range e.Added {
 		if err := cr.one(patterns[i], c.Scope); err != nil {
 			return journal.Result{}, err
@@ -839,20 +838,23 @@ func (r *replayer) claims() (journal.Result, error) {
 		}
 		r.applied("claims")
 	}
+	note, err := cr.note()
+	if err != nil {
+		return journal.Result{}, err
+	}
 	res, err := r.finish([]string{"claims"})
 	if err == nil {
-		res.Note = aboveClaimLimit(r.subject, cr.existing)
+		res.Note = note
 	}
 	return res, err
 }
 
 // aboveClaimLimit is the note of a repository a replay left with more manual or more automatic claims than its bound (Q-REPO-747), ""
 // below both: a claim only narrows, and a dropped one leaves a name unclaimed, so no limit stops a replayed claim.
-func aboveClaimLimit(repo string, claims []q.ListRepositoryClaimsRow) string {
-	manual := len(manualPatternsOf(claims))
-	n, limit, kind := manual, MaxClaims, "manual"
+func aboveClaimLimit(repo string, manual, auto int64) string {
+	n, limit, kind := manual, int64(MaxClaims), "manual"
 	if n <= limit {
-		n, limit, kind = len(claims)-manual, MaxAutoClaims, "automatic"
+		n, limit, kind = auto, MaxAutoClaims, "automatic"
 	}
 	if n <= limit {
 		return ""
@@ -860,10 +862,10 @@ func aboveClaimLimit(repo string, claims []q.ListRepositoryClaimsRow) string {
 	return fmt.Sprintf("%s holds %d %s claims, above the limit of %d: remove claims that are no longer needed", repo, n, kind, limit)
 }
 
-// foldClaims folds the patterns of the added claims with the format's name rule, as an API write stores them, and says why
-// an entry is malformed when one does not parse.
-func (r *replayer) foldClaims(added []claimChange, source string) (patterns []string, why string) {
-	patterns = make([]string, len(added))
+// foldClaims folds the patterns of the added claims with the format's name rule, as an API write does, and says why an entry is
+// malformed when one does not parse.
+func (r *replayer) foldClaims(added []claimChange, source string) (patterns []ClaimPattern, why string) {
+	patterns = make([]ClaimPattern, len(added))
 	for i, c := range added {
 		pat, err := parseFolded(r.cat, r.format, c.Pattern)
 		if err != nil {
@@ -872,67 +874,111 @@ func (r *replayer) foldClaims(added []claimChange, source string) (patterns []st
 		if source == SourceAuto && (pat.kind != claimExact || c.Scope != ScopeMembers) {
 			return nil, "an auto claim is one exact name of scope members"
 		}
-		patterns[i] = pat.String()
+		patterns[i] = pat
 	}
 	return patterns, ""
 }
 
-// claimReplay is the claims of one entry being replayed: the restored claims of the repository, kept current as claims are
-// created, and the claims of the other repositories, read when a manual claim needs them.
+// claimReplay is the claims of one entry being replayed: the restored claims of the repository with a pattern the entry names, kept
+// current as claims are created, and the claims of the other repositories, read when a manual claim needs them. No list of the
+// repository's claims is read, so an entry costs the same however many it holds (Q-REPO-69030).
 type claimReplay struct {
-	r        *replayer
-	source   string
-	existing []q.ListRepositoryClaimsRow
-	others   []q.ListOtherClaimsRow
-	loaded   bool
-	changed  bool
+	r      *replayer
+	source string
+	named  map[string]q.JournalClaimsNamedRow // by pattern
+	others []q.ListOtherClaimsRow
+	loaded bool
+	// changed says that a claim was created or widened, created that one was created; autoState is what the last automatic one was
+	// decided on.
+	changed, created bool
+	autoState        q.AutoClaimStateRow
 }
 
-func (c *claimReplay) one(pattern, scope string) error {
-	r := c.r
-	i := slices.IndexFunc(c.existing, func(x q.ListRepositoryClaimsRow) bool { return x.Pattern == pattern })
+// read reads the claims the entry names: those it adds and those it reserves.
+func (c *claimReplay) read(added []ClaimPattern, reserved []journalOwners) error {
+	patterns := make([]string, 0, len(added)+len(reserved))
+	for _, p := range added {
+		patterns = append(patterns, p.String())
+	}
+	for _, r := range reserved {
+		patterns = append(patterns, r.Pattern)
+	}
+	rows, err := c.r.qs.JournalClaimsNamed(c.r.ctx, q.JournalClaimsNamedParams{RepoID: c.r.id, Patterns: patterns})
+	if err != nil {
+		return err
+	}
+	c.named = make(map[string]q.JournalClaimsNamedRow, len(rows))
+	for _, row := range rows {
+		c.named[row.Pattern] = row
+	}
+	return nil
+}
+
+func (c *claimReplay) one(pat ClaimPattern, scope string) error {
+	r, pattern := c.r, pat.String()
+	held, ok := c.named[pattern]
 	switch {
-	case i >= 0 && (c.existing[i].Scope == scope || c.existing[i].Scope == ScopeGlobal):
+	case ok && (held.Scope == scope || held.Scope == ScopeGlobal):
 		return nil
-	case i >= 0:
+	case ok:
 		n, err := r.qs.JournalWidenClaim(r.ctx, q.JournalWidenClaimParams{RepoID: r.id, Pattern: pattern})
-		c.existing[i].Scope = ScopeGlobal
+		held.Scope = ScopeGlobal
+		c.named[pattern] = held
 		c.changed = c.changed || n > 0
 		return err
 	case c.source == SourceAuto:
-		return c.auto(pattern)
+		return c.auto(pat)
 	}
 	if err := r.qs.UpsertManualClaim(r.ctx, q.UpsertManualClaimParams{RepoID: r.id, Pattern: pattern, Scope: scope}); err != nil {
 		return err
 	}
-	c.existing = append(c.existing, q.ListRepositoryClaimsRow{Pattern: pattern, Source: SourceManual, Scope: scope})
-	c.changed = true
+	c.create(q.JournalClaimsNamedRow{Pattern: pattern, Source: SourceManual, Scope: scope})
 	return c.checkOverlap(pattern, scope)
 }
 
-// auto creates the claim of a first publish unless a claim in effect together with it covers the name: a manual one of the
-// repository (one found no claim of the pattern itself), or one of another repository.
-func (c *claimReplay) auto(pattern string) error {
-	r := c.r
-	if ownClaimCovers(pattern, manualPatternsOf(c.existing)) {
-		return nil
-	}
-	others, err := r.qs.ListOtherClaims(r.ctx, q.ListOtherClaimsParams{RepoID: r.id, Format: r.format, AutoPattern: pattern})
+// auto creates the claim of a first publish unless a claim in effect together with it covers the name, which the first publish's own
+// decision says (autoClaimCovered); its bound does not stop a replayed claim. The decision takes the name the pattern stands for, the
+// pattern's literal.
+func (c *claimReplay) auto(pat ClaimPattern) error {
+	r, pattern := c.r, pat.String()
+	st, err := r.qs.AutoClaimState(r.ctx, q.AutoClaimStateParams{RepoID: r.id, Pattern: pattern})
 	if err != nil {
 		return err
 	}
-	if otherClaimCovers(pattern, others) {
-		return nil // as a first publish: another claim covers the name
+	if reason, err := autoClaimCovered(r.ctx, r.qs, r.id, r.format, pat.literal, st); err != nil || reason != "" {
+		return err
 	}
 	n, err := r.qs.InsertAutoClaim(r.ctx, q.InsertAutoClaimParams{RepoID: r.id, Pattern: pattern})
 	if err != nil {
 		return err
 	}
 	if n > 0 {
-		c.existing = append(c.existing, q.ListRepositoryClaimsRow{Pattern: pattern, Source: SourceAuto, Scope: ScopeMembers})
-		c.changed = true
+		c.create(q.JournalClaimsNamedRow{Pattern: pattern, Source: SourceAuto, Scope: ScopeMembers})
+		st.AutoClaims += n
+		c.autoState = st
 	}
 	return nil
+}
+
+// create records a claim the entry created.
+func (c *claimReplay) create(row q.JournalClaimsNamedRow) {
+	c.named[row.Pattern] = row
+	c.changed, c.created = true, true
+}
+
+// note is the warning of an entry that created a claim and left its repository above a bound; an entry that created none has none.
+func (c *claimReplay) note() (string, error) {
+	if !c.created {
+		return "", nil
+	}
+	st := c.autoState
+	if c.source == SourceManual {
+		var err error
+		if st, err = c.r.qs.AutoClaimState(c.r.ctx, q.AutoClaimStateParams{RepoID: c.r.id}); err != nil {
+			return "", err
+		}
+	}
+	return aboveClaimLimit(c.r.subject, int64(len(st.Manual)), st.AutoClaims), nil
 }
 
 func (c *claimReplay) loadOthers() error {

@@ -109,7 +109,7 @@ flowchart LR
 
 The grant index computes its own chains from its rows (`linkChains` of [index.go](../../internal/authz/index.go)), the same walk,
 so the gate of each nested repository is asked on the path the routing takes. The readers that run in a transaction ask PostgreSQL
-with recursive queries: `MembershipsOfMember` (the shadowing basis and its confirmation, Q-REPO-589), `ListOtherClaims`,
+with recursive queries: `MembershipsOfMember` (the shadowing basis and its confirmation, Q-REPO-589), `ListOtherClaims`, `ListOtherClaimsOfName`,
 `LockRepositoriesByKeys` (a save locks the effective members of itself, of every repository above it and of the virtual members it
 names), `CountUpstreamListedBy` and `UpstreamListedByNames` (Q-REPO-590) and `DebVirtualsOfMember`. R-REPO-018's Built line has the
 table of every reader.
@@ -236,7 +236,7 @@ the first publishes into one repository share every lock of the step and wait fo
 
 | Step | Where | Lock | Reads |
 |---|---|---|---|
-| decide | the publish's body (`AutoClaim`) | none | `AutoClaimState`: `claims_version`, membership, the manual patterns, whether the exact claim of the name exists, the number of automatic claims; for a member `ListOtherClaims` with the exact claim as `auto_pattern`, which leaves out every other automatic claim |
+| decide | the publish's body (`AutoClaim`) | none | `AutoClaimState`: `claims_version`, membership, the manual patterns, whether the exact claim of the name exists, the number of automatic claims; for a member `ListOtherClaimsOfName`, which reads no other automatic claim (`autoClaimCovered`) |
 | check | pre-commit, stage of the work (`writeAutoClaim`) | `lockFirstPublish`: `(4, 5)` shared, then the repository locks (category 5) of the repository and of the virtual repositories above it (`VirtualsAbove`) shared, those of the format above a repository the transaction writes an auto claim into exclusively, read again until a read finds none it does not hold; then the repository row `FOR KEY SHARE` (`HoldRepositoryForPublish`, with `claims_version` and the count of the automatic claims) | `checked` confirmed (see below), then (`checkOthersUnderLocks`) a new member runs again and, for a member, the other claims; `AutoClaimState` when `claims_version` is not the one the decision read; `InsertAutoClaim` |
 | raise | pre-commit, stage of the repository's rows (`raiseAtCommit`, once per transaction and repository) | the repository row `FOR NO KEY UPDATE` by `RaiseClaimsVersion` (by the number of claims), to the commit | the count of the automatic claims (`CountAutoClaims`) when other first publishes raised the version since and the limit could be passed; `recordClaims` per claim (audit with its version, journal, `claims` note) |
 | confirm | pre-commit, stage of the work (`confirmExposure`), when nothing is written (`disabled`, `covered`, `skipped`, `limit`), once per transaction and repository | `lockFirstPublish`, then the row `FOR KEY SHARE` (`HoldRepositoryForPublish`) | every `checked` of the transaction confirmed; where one does not hold, the own claims (`ListRepositoryClaims`), which approve a name they cover |
@@ -299,12 +299,12 @@ A pin rule added, a member taken out of a rule or of the member list, and `local
 
 The replay of the claims event (`replayer.claims`, [journal_replay.go](../../internal/repository/journal_replay.go)) creates each
 added claim without a creator and bumps `claims_version`. An auto claim follows the rule of a first publish
-(`ownClaimCovers`, `otherClaimCovers`, the functions `Routing.AutoClaim` uses) and is not created where another repository's claim
+(`autoClaimCovered`, the function `Routing.AutoClaim` asks) and is not created where another repository's claim
 in effect covers the name; a manual claim that overlaps one in effect together with it (the condition of `claim_overlaps`) is
 created and its repository disabled. The replay of a member removal disables the virtual repository when the removed local member
 holds a `members` claim and any other member stays (`replayer.membersRemoved`, `JournalMembersClaimHolders`); a pin rule is added
-only where no claim in effect and no other restored rule overlaps its pattern (`pinOverlaps`). The limits do not stop a replayed claim (a dropped claim leaves a name unclaimed); the replay prints a warning for a
-repository that ends above the limit of one kind (`aboveClaimLimit`). An auto claim must be one exact name of scope `members`, and an entry without `added` is skipped.
+only where no claim in effect and no other restored rule overlaps its pattern (`pinOverlaps`). The limits do not stop a replayed claim (a dropped claim leaves a name unclaimed); an entry that
+created a claim and leaves its repository above the limit of one kind is printed with a warning (`aboveClaimLimit`). An auto claim must be one exact name of scope `members`, and an entry without `added` is skipped.
 
 ## Patterns
 
@@ -344,8 +344,8 @@ names of about 40 bytes).
 | 10,000, one full repository | 14 ms | 14 ms | 27 ms |
 | 100,000, ten full repositories | 88 to 188 ms | 137 ms | 0.25 to 0.3 s |
 
-`AutoClaimState` of a repository with 10,000 automatic claims takes 3 ms, `ListOtherClaims` for one name 4 ms beside 10,000 and 12 ms
-beside 100,000 claims of other repositories.
+`AutoClaimState` of a repository with 10,000 automatic claims takes 3 ms. `ListOtherClaimsOfName` reads the claims of the other
+repositories through an index each ([database.md](database.md#the-claims-that-can-cover-one-name-00396)).
 
 ## Deleting a repository
 

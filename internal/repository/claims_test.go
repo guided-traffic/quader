@@ -434,22 +434,50 @@ func TestR_REPO_023_OverlappingClaimsAreThoseThatShareAName(t *testing.T) {
 	}
 }
 
+// TestR_REPO_061_AReplayedAutoClaimIsDecidedByTheNameItProtects: the replay of an automatic claim asks whether the name is covered, not
+// the pattern's text, in which a `\`, `*` or `?` of the name carries a backslash. Each claim that covers the one and not the other is
+// asked once as a claim of another repository and once as a manual one of the repository.
+func TestR_REPO_061_AReplayedAutoClaimIsDecidedByTheNameItProtects(t *testing.T) {
+	r := &replayer{cat: npmCatalog(), format: "npmlike"}
+	for _, tc := range []struct {
+		entry, claim string
+		covered      bool
+	}{
+		{"lib", "lib", true},
+		{"lib", "li*", true},
+		{"lib", `lib\\*`, false},
+		{`a\\b`, `a\\b`, true},
+		{`a\*b`, `a\*b`, true},
+		{`a\?b`, `a\?b`, true},
+		{`a\\b`, `a\\\\*`, false},
+		{`a\*b`, `a\\*`, false},
+		{`a\?b`, `a\\*`, false},
+	} {
+		folded, why := r.foldClaims([]claimChange{{Pattern: tc.entry, Scope: ScopeMembers}}, SourceAuto)
+		if why != "" {
+			t.Fatalf("%q: %s", tc.entry, why)
+		}
+		if got := otherClaimCovers(folded[0].literal, []q.ListOtherClaimsOfNameRow{{Pattern: tc.claim, Scope: ScopeMembers, SharesVirtual: true}}); got != tc.covered {
+			t.Errorf("another repository's claim %q covers the name of the entry %q: %v, want %v", tc.claim, tc.entry, got, tc.covered)
+		}
+		if got := ownStateCovers(folded[0].literal, q.AutoClaimStateRow{Manual: []string{tc.claim}}); got != tc.covered {
+			t.Errorf("the repository's claim %q covers the name of the entry %q: %v, want %v", tc.claim, tc.entry, got, tc.covered)
+		}
+	}
+}
+
 // TestR_REPO_061_AReplayNotesEachKindOfClaimAboveItsOwnLimit: the replay of the revocation journal stops at no limit and says which one
 // the repository passed.
 func TestR_REPO_061_AReplayNotesEachKindOfClaimAboveItsOwnLimit(t *testing.T) {
-	rows := func(manual, auto int) []q.ListRepositoryClaimsRow {
-		return append(slices.Repeat([]q.ListRepositoryClaimsRow{{Source: SourceManual}}, manual),
-			slices.Repeat([]q.ListRepositoryClaimsRow{{Source: SourceAuto}}, auto)...)
-	}
 	for _, tc := range []struct {
-		manual, auto int
+		manual, auto int64
 		want         string
 	}{
 		{MaxClaims, MaxAutoClaims, ""},
 		{MaxClaims + 1, 0, "web/full holds 1001 manual claims, above the limit of 1000"},
 		{0, MaxAutoClaims + 1, "web/full holds 10001 automatic claims, above the limit of 10000"},
 	} {
-		if got := aboveClaimLimit("web/full", rows(tc.manual, tc.auto)); (got == "") != (tc.want == "") || !strings.HasPrefix(got, tc.want) {
+		if got := aboveClaimLimit("web/full", tc.manual, tc.auto); (got == "") != (tc.want == "") || !strings.HasPrefix(got, tc.want) {
 			t.Errorf("%d manual, %d automatic: %q, want %q", tc.manual, tc.auto, got, tc.want)
 		}
 	}

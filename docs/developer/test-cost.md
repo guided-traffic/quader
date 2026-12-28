@@ -8620,6 +8620,8 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Integration, `postgres` | `TestR_REPO_023_AStatementThatAsksForOneNameReadsNoOtherAutomaticClaim`, `TestR_REPO_023_ClaimExactIsTheExactClaimOfAName` | 0.4 s together | ten repositories with 303 claims of some 20 bytes each; ten names | `integration`: about 1 s |
+| Unit, `internal/repository` | `TestR_REPO_061_AReplayedAutoClaimIsDecidedByTheNameItProtects`, nine cases | none measurable | none | none |
+| Integration, `backup` | one subtest in `TestR_REPO_061_AnAutoClaimIsCreatedAgain` with three repositories more, one replay more in `TestR_REPO_061_AForgedAutoClaimIsAnExactNameOfScopeMembers` | 0.1 s together | two entries | none measurable |
 | Integration, `vulnfindings` | three cases more in `TestR_VULN_011_TheCommitEvaluationReadsTheClaimsAndTheRepositoryInItsTransaction` | under 0.1 s | three claims | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the claims and their replay know no format.

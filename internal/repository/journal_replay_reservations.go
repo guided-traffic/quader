@@ -54,14 +54,15 @@ func (c *claimReplay) reservations(e claimsEntry) (bool, error) {
 	r := c.r
 	changed := false
 	for _, res := range e.Reserved {
-		i := slices.IndexFunc(c.existing, func(x q.ListRepositoryClaimsRow) bool { return x.Pattern == res.Pattern })
-		if i < 0 || c.existing[i].Source != SourceManual || c.existing[i].Reserved {
+		held, ok := c.named[res.Pattern]
+		if !ok || held.Source != SourceManual || held.Reserved {
 			continue
 		}
 		if err := r.qs.SetClaimReserved(r.ctx, q.SetClaimReservedParams{RepoID: r.id, Pattern: res.Pattern, Reserved: true}); err != nil {
 			return false, err
 		}
-		c.existing[i].Reserved, changed = true, true
+		held.Reserved, changed = true, true
+		c.named[res.Pattern] = held
 		for _, o := range res.Owners {
 			if _, err := r.qs.ReplayInsertClaimOwner(r.ctx, q.ReplayInsertClaimOwnerParams{
 				ID: uuid.Must(uuid.NewV7()).String(), RepoID: r.id, Pattern: res.Pattern, PrincipalID: o.PrincipalID,
