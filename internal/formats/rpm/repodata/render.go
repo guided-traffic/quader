@@ -7,6 +7,7 @@ package repodata
 
 import (
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -44,9 +45,17 @@ type Facts struct {
 //
 // Each entry is written straight into its frame and never held uncompressed: escaped paths take up to five times the header's (Q-RPM-1750).
 // What it writes, every reader of DefaultLimits reads: an entry past one of their bounds is an *rpmfile.Error too (Q-RPM-2900).
-func Render(p *rpmfile.Package, f Facts) (Entries, error) { return render(p, f, DefaultLimits()) }
+func Render(p *rpmfile.Package, f Facts) (Entries, error) {
+	return render(p, f, DefaultLimits(), Primary, Filelists, Other)
+}
 
-func render(p *rpmfile.Package, f Facts, lim Limits) (Entries, error) {
+// RenderDescribed renders the two entries Describe reads, as Render does: those of a package no index of Quader's lists.
+func RenderDescribed(p *rpmfile.Package, f Facts) (Entries, error) {
+	return render(p, f, DefaultLimits(), Primary, Other)
+}
+
+// render renders the entries of the kinds asked for.
+func render(p *rpmfile.Package, f Facts, lim Limits, kinds ...Kind) (Entries, error) {
 	if err := checkIdentifiers(p, f); err != nil {
 		return Entries{}, err
 	}
@@ -78,6 +87,9 @@ func render(p *rpmfile.Package, f Facts, lim Limits) (Entries, error) {
 		{&out.Filelists, &out.Size.Filelists, func(w *xmlw) { filelists(w, p, f, epoch) }},
 		{&out.Other, &out.Size.Other, func(w *xmlw) { other(w, p, f, epoch) }},
 	} {
+		if !slices.Contains(kinds, Kind(k)) {
+			continue
+		}
 		var err error
 		if *e.frame, *e.size, err = frameOf(enc, Kind(k), lim.TokenBytes, lim.EntryBytes(), e.write); err != nil {
 			return Entries{}, err

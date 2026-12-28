@@ -133,7 +133,7 @@ SELECT b.place::integer AS place, b.sha256, b.size,
 -- name: BastionCataloguePackageFacts :many
 -- The fingerprint of every package by its format and name, over every repository that holds it (R-BAS-105): what changes a document
 -- of the package and is not a time. The versions and their trash, the package's revision (a change of its metadata), the findings
--- with their status and what the page shows of them, the files' verdicts and releases, the Debian contents' state, the signatures with
+-- with their status and what the page shows of them, the files' verdicts and releases, the Debian contents' state, the descriptions of an RPM remote's cached files, the signatures with
 -- their trust and whether their signer's end date has passed (a write brings none, Q-SIG-28240), the Ansible documentation built for the versions (its generator, its entries, its bytes and when it was built, which
 -- moves only with a build and which its page shows) and the state of a role's documentation, a Terraform provider version's documentation set, the
 -- image scans' outcome, the runtimes the versions declare
@@ -212,7 +212,8 @@ SELECT r.format, p.name,
   LEFT JOIN LATERAL (
     SELECT string_agg(encode(i.blob_sha256, 'hex') || ' ' || COALESCE(ms.state, '') || ' ' || COALESCE(ms.signature, '') || ' '
                       || (mr.sha256 IS NOT NULL)::text || ' ' || COALESCE(dc.state, '') || ' ' || COALESCE(dc.reader, 0)::text || ' '
-                      || COALESCE(dc.scripts_read, false)::text, ',' ORDER BY i.id) AS files,
+                      || COALESCE(dc.scripts_read, false)::text
+                      || CASE WHEN rd.primary_xml IS NULL THEN '' ELSE ' described ' || rd.reader::text END, ',' ORDER BY i.id) AS files,
            string_agg(COALESCE(extract(epoch FROM ms.scanned_at)::text, '') || ' ' || COALESCE(ms.db_version, '') || ' '
                       || COALESCE(extract(epoch FROM ms.db_built_at)::text, ''), ',' ORDER BY i.id) AS checks
       FROM package_versions pv
@@ -220,6 +221,7 @@ SELECT r.format, p.name,
       LEFT JOIN malware_scan ms ON ms.sha256 = i.blob_sha256
       LEFT JOIN malware_release mr ON mr.sha256 = i.blob_sha256
       LEFT JOIN deb_contents dc ON dc.item_id = i.id
+      LEFT JOIN rpm_remote_descriptions rd ON rd.item_id = i.id AND rd.sha256 = i.blob_sha256
      WHERE pv.package_id = p.id) fl ON true
  GROUP BY r.format, p.name;
 

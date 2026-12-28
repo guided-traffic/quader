@@ -64,6 +64,8 @@ type Options struct {
 	Actor  func(ctx context.Context) audit.Actor
 	// Jobs is the queue the index builds are enqueued on (R-RPM-012); nil enqueues none.
 	Jobs indexjob.Queue
+	// Blobs reads the stored package files whose headers the job rpm-remote-describe reads (R-RPM-026); nil on a replica that reads none.
+	Blobs BlobRanges
 	// IndexDelay is rpm.index_delay; 0 is DefaultIndexDelay.
 	IndexDelay time.Duration
 	// Replay says that the store works in a restore's replay: the metadata of a root a file left are withheld until the next build
@@ -75,6 +77,8 @@ type Options struct {
 type Store struct {
 	o Options
 	indexjob.Holds
+	// reading holds the one header rpm-remote-describe reads at a time.
+	reading chan struct{}
 }
 
 // New creates the store.
@@ -82,7 +86,7 @@ func New(o Options) (*Store, error) {
 	if o.DB == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "rpm: the data port needs a database")
 	}
-	return &Store{o: o, Holds: indexjob.Holds{DB: o.DB}}, nil
+	return &Store{o: o, Holds: indexjob.Holds{DB: o.DB}, reading: make(chan struct{}, 1)}, nil
 }
 
 var errForeignTx = errors.New("rpm: the transaction is not one of internal/meta/postgres")

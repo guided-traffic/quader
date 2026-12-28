@@ -102,7 +102,7 @@ depth. **Indexes** in the settings lists each folder's state and offers **Rebuil
 | **Details** | the description; **Dependencies**, the requirements and provides of the package it is described by, named with its architecture; the five newest changelog entries; **Package details** such as architectures, build time, source package and vendor |
 | **Signatures** | the package's header signature and the key that made it: **Verified · public** for a package of Rocky Linux, AlmaLinux 9 and 10, CentOS Stream, openSUSE Tumbleweed and Leap; a remote's own **Upstream keys** match a signature and trust no signer |
 
-A remote's version shows name and files, not details. A package Quader cannot read is listed by its file name, with the
+A remote's version shows the same seconds after its first download. A package Quader cannot read shows only its file name and the
 property `rpm.unread`.
 
 ## On a customer endpoint

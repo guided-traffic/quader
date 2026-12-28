@@ -23552,10 +23552,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-137 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+138 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 137 questions</summary>
+<summary>Q-RPM: 138 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23630,7 +23630,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-71](spec/formats/rpm.md#q-rpm-71--any-other-path-of-a-virtual-is-its-first-members-document) | Any other path of a virtual is its first member's document | Decided by the development agent on 2026-12-17 while building RPM-8 | (a) The resolver's first match over the members' documents: a local member's attached document, a remote member's file of its period | — |
 | [Q-RPM-72](spec/formats/rpm.md#q-rpm-72--the-setup-names-the-folder-the-reader-picks-among-the-repositorys) | The setup names the folder the reader picks among the repository's | Decided by the development agent on 2026-12-17 while building RPM-11 | (a) The API takes the folder (`root`); the format offers the repository's folders: its index's units, a virtual's `rpm.paths`, a preset's roots with dnf's variables; the one published last first | [ADR-707](#adr-707--the-format-contract-gains-what-a-formats-setup-reads-of-a-repository) |
 | [Q-RPM-73](spec/formats/rpm.md#q-rpm-73--the-screens-upload-sends-the-package-to-the-protocols-route) | The screen's upload sends the package to the protocol's route | Decided by the development agent on 2026-12-17 while building RPM-11 | (a) The upload token's address is the protocol's base; the dialog appends the folder and the file's name and sends a `PUT` there | — |
-| [Q-RPM-74](spec/formats/rpm.md#q-rpm-74--a-version-is-described-by-its-first-binary-package) | A version is described by its first binary package | Decided by the development agent on 2026-12-17 while building RPM-11 | (a) The facts of the first binary package by architecture, its requirements and provides named with that architecture; the five newest changelog entries; read from the stored entries of primary and other, no file opened | — |
+| [Q-RPM-74](spec/formats/rpm.md#q-rpm-74--a-version-is-described-by-its-first-binary-package) | A version is described by its first binary package | Decided by the development agent on 2026-12-17 while building RPM-11 | (a), for a remote's version too, whose entries a job writes (Q-RPM-43190). | — |
 | [Q-RPM-75](spec/formats/rpm.md#q-rpm-75--the-key-panel-shows-the-command-that-fetches-the-key-file-again) | The key panel shows the command that fetches the key file again | Decided by the development agent on 2026-12-17 while building RPM-11 | (a) While a next key is announced, the panel shows the setup's fetch of the key file and zypper's `rpm --import` | — |
 | [Q-RPM-76](spec/formats/rpm.md#q-rpm-76--the-repositorys-roots-stand-in-its-index-panel-its-packages-are-one-list) | The repository's roots stand in its index panel; its packages are one list | Decided by the development agent on 2026-12-17 while building RPM-11 | (a) The package list stays one list by name; the roots stand in the index panel with their state, and a version's files name their roots | — |
 | [Q-RPM-78](spec/formats/rpm.md#q-rpm-78--zyppers-snippet-makes-the-folder-of-the-key-file) | zypper's snippet makes the folder of the key file | Decided by the development agent on 2026-12-18 while building RPM-12 | (a) `sudo install -d -m 0755 /etc/pki/rpm-gpg` before the fetch | — |
@@ -23696,6 +23696,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-27630](spec/formats/rpm.md#q-rpm-27630--the-connection-test-of-a-trees-top-takes-a-folder-of-the-tree) | The connection test of a tree's top takes a folder of the tree | Decided by the development agent on 2026-12-28 (package GAP-31) | (a) `path` of the test ([Q-REPO-546](spec/repositories-and-proxy.md#q-repo-546--the-upstream-test-of-a-format-without-package-names-can-try-one-file-below-the-url)) opened to RPM, for `repodata/repomd.xml` in a folder and nothing else | [ADR-935](#adr-935--the-format-contract-gains-a-remotes-units-in-the-setup-and-a-probe-asked-in-folders) |
 | [Q-RPM-35380](spec/formats/rpm.md#q-rpm-35380--a-change-of-the-folder-depth-is-checked-at-once-and-the-index-job-moves-the-packages) | A change of the folder depth is checked at once, and the index job moves the packages | Decided by the development agent on 2026-12-28 (package GAP-56) | (a) The update checks, creates the new roots and enqueues the repository's index job, which moves the rows, 500 a transaction, before it builds | — |
 | [Q-RPM-35381](spec/formats/rpm.md#q-rpm-35381--a-replica-runs-at-most-three-cuts-at-a-time) | A replica runs at most three cuts at a time | Decided by the development agent on 2026-12-28 (package GAP-56) | (a) Three cuts at a time per replica; a further one waits as long as its request does | [ADR-725](#adr-725--the-rendition-cache-renders-a-key-once-while-in-flight) |
+| [Q-RPM-43190](spec/formats/rpm.md#q-rpm-43190--a-cached-package-is-described-from-its-own-header-by-a-job) | A cached package is described from its own header, by a job | Decided by the development agent on 2026-12-28 | (c) A job the fill queues reads the header of the stored file | — |
 
 </details>
 

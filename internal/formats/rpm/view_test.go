@@ -1,6 +1,7 @@
 package rpm
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 	"slices"
@@ -8,6 +9,9 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
 )
 
@@ -66,5 +70,37 @@ func TestR_RPM_026_TheVersionPageDescribesAVersionByItsFirstBinaryPackage(t *tes
 	}
 	if !slices.Equal(m["architectures"].([]string), []string{"aarch64", "src", "x86_64"}) {
 		t.Errorf("the architectures are %v", m["architectures"])
+	}
+}
+
+// TestR_RPM_026_ACachedVersionIsDescribedAsAnUploadedOne: a remote's version is described from the entries the job wrote of its files, and
+// one whose files have none yet is described by nothing. One package of a few hundred bytes, milliseconds.
+func TestR_RPM_026_ACachedVersionIsDescribedAsAnUploadedOne(t *testing.T) {
+	o := hostOptions()
+	o.Class = formats.Remote
+	h := formattest.NewHost(New(), o)
+	body := rpmtest.Build(rpmtest.Spec{Name: "hello", Version: "1.0", Release: "1.el10", Arch: "x86_64", Summary: "Says hello", License: "MIT"})
+	fetched(t, h, "Packages/hello-1.0-1.el10.x86_64.rpm", body)
+	want := formats.ViewSummary | formats.ViewDetails
+	if d := describe(t, h, "hello", "1.0-1.el10", want); d.Description != "" || d.Metadata != nil {
+		t.Errorf("before its header was read the version is described as %+v", d)
+	}
+	pkg, err := rpmfile.Read(context.Background(), bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := repodata.RenderDescribed(pkg, repodata.Facts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	vs, _, err := h.Packages().Versions(context.Background(), h.Ref(), "hello")
+	if err != nil || len(vs) != 1 {
+		t.Fatalf("the remote holds %+v, %v", vs, err)
+	}
+	tw := twinOf(h)
+	tw.rows[1], tw.order = rows.Package{VersionID: int64(vs[0].ID), Arch: pkg.Arch, Primary: e.Primary, Other: e.Other, State: rows.StateLive}, []int64{1}
+	d := describe(t, h, "hello", "1.0-1.el10", want)
+	if d.Description != "Says hello" || !slices.Equal(d.Licenses, []string{"MIT"}) || d.Metadata["describedArch"] != "x86_64" {
+		t.Errorf("the cached version is described as %+v", d)
 	}
 }

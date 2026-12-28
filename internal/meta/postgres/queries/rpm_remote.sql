@@ -1,6 +1,7 @@
 -- The statements of the remote class of the rpm format (internal/formatdata/rpm; formats/rpm.md R-RPM-015 to R-RPM-018): the snapshot
 -- of a root's repomd.xml and its signature, the refusal of a pair the keys do not verify, the rows of the packages a root's primary
--- lists, what a fetched package is held to, the catalogue and the shadowing lookup.
+-- lists, what a fetched package is held to, the catalogue and the shadowing lookup, and the descriptions of the cached packages
+-- (R-RPM-026).
 
 -- name: RpmRemoteRoot :many
 -- The stored snapshot of a root.
@@ -165,3 +166,48 @@ SELECT r.class::text AS class, r.format::text AS format, r.key::text AS key, p.k
 -- name: RpmRemoteDropRepo :exec
 -- A restore without the remote caches drops the snapshots of a remote, and with them their rows (R-BAK-008).
 DELETE FROM rpm_remote_roots WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: RpmDescribeFiles :many
+-- The live package files a remote repository cached of a package that the reader has not read (R-RPM-026): the files of its live versions
+-- without a row of their bytes, for the job rpm-remote-describe.
+SELECT i.id AS item_id, i.path::text AS path, i.blob_sha256::bytea AS sha256, i.size::bigint AS size
+  FROM packages p
+  JOIN repositories r ON r.id = p.repo_id AND r.class = 'remote' AND r.format = 'rpm'
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
+  JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL AND i.kind = 'file' AND i.blob_sha256 IS NOT NULL
+ WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(package)::text
+   AND NOT EXISTS (SELECT 1 FROM rpm_remote_descriptions d
+                    WHERE d.item_id = i.id AND d.sha256 = i.blob_sha256 AND d.reader = sqlc.arg(reader)::int)
+ ORDER BY i.id;
+
+-- name: RpmPutDescription :execrows
+-- The description of the bytes of a cached package file (R-RPM-026), NULL entries for a header Quader does not read. A file that was
+-- removed meanwhile gets none.
+INSERT INTO rpm_remote_descriptions (item_id, repo_id, sha256, reader, arch, source, primary_xml, other_xml)
+SELECT i.id, i.repo_id, sqlc.arg(sha256)::bytea, sqlc.arg(reader)::int, sqlc.arg(arch)::text, sqlc.arg(source)::boolean,
+       sqlc.narg(primary_xml)::bytea, sqlc.narg(other_xml)::bytea
+  FROM items i WHERE i.id = sqlc.arg(item_id)::bigint AND i.trashed_at IS NULL
+ON CONFLICT (item_id) DO UPDATE
+   SET sha256 = EXCLUDED.sha256, reader = EXCLUDED.reader, arch = EXCLUDED.arch, source = EXCLUDED.source,
+       primary_xml = EXCLUDED.primary_xml, other_xml = EXCLUDED.other_xml;
+
+-- name: RpmForgetUnreadDescription :exec
+-- Drops the row without entries of a file that is stored again, or read again by another release (storage.md Q-STOR-8750), so that the
+-- job reads its header again.
+DELETE FROM rpm_remote_descriptions WHERE item_id = sqlc.arg(item_id)::bigint AND primary_xml IS NULL;
+
+-- name: RpmUndescribedPackages :many
+-- The packages of rpm remote repositories after the cursor (by package id) that hold a live package file the reader has not read
+-- (R-RPM-026): what the task describe queues the job rpm-remote-describe for, at most row_limit of them.
+SELECT p.id, p.repo_id, p.name
+  FROM packages p
+  JOIN repositories r ON r.id = p.repo_id AND r.class = 'remote' AND r.format = 'rpm'
+ WHERE p.id > sqlc.arg(after)::bigint
+   AND EXISTS (SELECT 1
+                 FROM package_versions pv
+                 JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL AND i.kind = 'file' AND i.blob_sha256 IS NOT NULL
+                WHERE pv.package_id = p.id AND pv.trashed_at IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM rpm_remote_descriptions d
+                                   WHERE d.item_id = i.id AND d.sha256 = i.blob_sha256 AND d.reader = sqlc.arg(reader)::int))
+ ORDER BY p.id
+ LIMIT sqlc.arg(row_limit)::int;

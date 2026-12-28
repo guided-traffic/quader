@@ -3,6 +3,7 @@ package rpm
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -56,7 +57,7 @@ func fetched(t *testing.T, h *formattest.Host, p string, body []byte) {
 
 // R-RPM-016 (Q-RPM-59): a cached package is stored under what the parsed row of its path says of it, else under what its own header says,
 // its epoch included, else under what its file name says; a file whose header does not read is stored and marked. Whatever named it, the
-// version goes with the file. Unit, milliseconds, packages of a few hundred bytes.
+// fill queues its description (R-RPM-026), and the version goes with the file. Unit, milliseconds, packages of a few hundred bytes.
 func TestR_RPM_016_ACachedPackageIsNamedByItsRowElseItsHeaderElseItsFileName(t *testing.T) {
 	const name, file = "quader-tiny", "Packages/quader-tiny-1.0-1.noarch.rpm"
 	epoch := func(e uint32) []byte { return rpmtest.Build(rpmtest.Spec{Epoch: e, HasEpoch: true}) }
@@ -92,6 +93,9 @@ func TestR_RPM_016_ACachedPackageIsNamedByItsRowElseItsHeaderElseItsFileName(t *
 			it, found, err := h.Items().Stat(context.Background(), h.Ref(), formats.Path{Path: c.path})
 			if err != nil || !found {
 				t.Fatalf("the file: %t %v", found, err)
+			}
+			if got, want := twinOf(h).remote.describe, []string{fmt.Sprint(it.Ref.ID, " ", name)}; !slices.Equal(got, want) {
+				t.Errorf("queued the description of %q, want %q", got, want)
 			}
 			if got := h.ItemProperties(it.Ref.ID)["rpm.unread"]; got != c.mark {
 				t.Errorf("marked %q, want %q", got, c.mark)

@@ -8508,3 +8508,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `repository` | assertions in the subtest of a replaced password | none measurable | none | none |
 
 No client and no end-to-end case. With 25 formats a format whose remotes verify with keys adds one row to the unit table.
+
+## 439. What the description of a remote's RPM version adds (GAP-76, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/rpm` | `TestR_RPM_026_ACachedFileIsDescribedByItsHeader` | under 0.01 s | two packages of a few hundred bytes | none measurable |
+| Unit, `internal/formats/rpm` | `TestR_RPM_026_ACachedVersionIsDescribedAsAnUploadedOne` | under 0.01 s | one package of a few hundred bytes | none measurable |
+| Integration, `rpmremote` | steps in the subtest of the epoch: both architectures described, a file that is no package, the task `describe`, the catalogue's fingerprint, the rows gone with their files | 1.0 s, the whole subtest | four files of a few hundred bytes | `integration`: at most 1 s |
+
+No client and no end-to-end case. With 25 formats nothing grows: the job reads RPM headers only, and the task `describe` was there.

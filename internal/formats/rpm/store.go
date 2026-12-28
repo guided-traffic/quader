@@ -50,8 +50,8 @@ type Store interface {
 	VersionFiles(ctx context.Context, tx formats.Tx, versionID int64) (live, trashed int, err error)
 	// StoredVersions lists at most limit versions of a package that hold a live file, the newest publish first.
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
-	// Describe reads the live rows of package versions with their primary and other frames, by version and then architecture and path:
-	// what the version screens show (R-RPM-026).
+	// Describe reads the live files of package versions with their primary and other frames, by version and then architecture and path:
+	// what the version screens show (R-RPM-026). A remote's file has them once QueueDescribe's job read its header.
 	Describe(ctx context.Context, versionIDs []int64) ([]rows.Package, error)
 	// RecordPublished records package.published of a publish in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
@@ -102,6 +102,9 @@ type RemoteStore interface {
 	// EnqueueRemoteParse enqueues the job rpm-remote-parse of the repository in tx: it fetches the snapshots of the roots named that have
 	// none, then parses every root whose rows are not of its snapshot.
 	EnqueueRemoteParse(ctx context.Context, tx formats.Tx, repoID int64, fetch []string) error
+	// QueueDescribe enqueues in tx the job that reads the header of a package file the remote stored, the item of the package named, for
+	// the version screens (Describe).
+	QueueDescribe(ctx context.Context, tx formats.Tx, repoID, itemID int64, name string) error
 }
 
 // remotePortOf asserts the remote part of a data port.

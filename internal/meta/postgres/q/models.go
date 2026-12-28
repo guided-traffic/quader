@@ -2731,6 +2731,17 @@ type RpmRemoteAbsentRoot struct {
 	RecheckAt pgtype.Timestamptz
 }
 
+type RpmRemoteDescription struct {
+	ItemID     int64
+	RepoID     int64
+	Sha256     []byte
+	Reader     int32
+	Arch       string
+	Source     bool
+	PrimaryXml []byte
+	OtherXml   []byte
+}
+
 type RpmRemotePackage struct {
 	RepoID       int64
 	Root         string

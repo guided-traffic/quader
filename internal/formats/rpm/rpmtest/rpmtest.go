@@ -38,6 +38,12 @@ type File struct {
 	Flags uint32
 }
 
+// Change is one entry of the changelog: when in seconds, who, and what changed.
+type Change struct {
+	Time       uint32
+	Name, Text string
+}
+
 // Spec is the package to write. Zero fields are left out of the header; Name, Version, Release and Arch default to a noarch
 // package "quader-tiny-1.0-1".
 type Spec struct {
@@ -51,6 +57,8 @@ type Spec struct {
 	BuildTime                                                uint32
 	Requires, Provides                                       []Dependency
 	Files                                                    []File
+	// Changelog is the changelog, the newest entry first as rpm writes it.
+	Changelog []Change
 	// Payload follows the header; a few bytes by default. PayloadDigest writes its SHA-256 as PAYLOADSHA256, as rpm 4.14 and later do.
 	Payload       []byte
 	PayloadDigest bool
@@ -256,6 +264,14 @@ func (s Spec) entries() []Entry {
 	e = append(e, deps(1049, 1048, 1050, s.Requires)...)
 	if len(s.Files) > 0 {
 		e = append(e, files(s.Files)...)
+	}
+	if len(s.Changelog) > 0 {
+		var times []uint32
+		var names, texts []string
+		for _, c := range s.Changelog {
+			times, names, texts = append(times, c.Time), append(names, c.Name), append(texts, c.Text)
+		}
+		e = append(e, Int32(1080, times...), Strings(1081, names...), Strings(1082, texts...))
 	}
 	return e
 }

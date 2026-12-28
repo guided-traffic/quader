@@ -9,6 +9,107 @@ import (
 	"context"
 )
 
+const rpmDescribeFiles = `-- name: RpmDescribeFiles :many
+SELECT i.id AS item_id, i.path::text AS path, i.blob_sha256::bytea AS sha256, i.size::bigint AS size
+  FROM packages p
+  JOIN repositories r ON r.id = p.repo_id AND r.class = 'remote' AND r.format = 'rpm'
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
+  JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL AND i.kind = 'file' AND i.blob_sha256 IS NOT NULL
+ WHERE p.repo_id = $1::bigint AND p.name = $2::text
+   AND NOT EXISTS (SELECT 1 FROM rpm_remote_descriptions d
+                    WHERE d.item_id = i.id AND d.sha256 = i.blob_sha256 AND d.reader = $3::int)
+ ORDER BY i.id
+`
+
+type RpmDescribeFilesParams struct {
+	RepoID  int64
+	Package string
+	Reader  int32
+}
+
+type RpmDescribeFilesRow struct {
+	ItemID int64
+	Path   string
+	Sha256 []byte
+	Size   int64
+}
+
+// The live package files a remote repository cached of a package that the reader has not read (R-RPM-026): the files of its live versions
+// without a row of their bytes, for the job rpm-remote-describe.
+func (q *Queries) RpmDescribeFiles(ctx context.Context, arg RpmDescribeFilesParams) ([]RpmDescribeFilesRow, error) {
+	rows, err := q.db.Query(ctx, rpmDescribeFiles, arg.RepoID, arg.Package, arg.Reader)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RpmDescribeFilesRow{}
+	for rows.Next() {
+		var i RpmDescribeFilesRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.Path,
+			&i.Sha256,
+			&i.Size,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rpmForgetUnreadDescription = `-- name: RpmForgetUnreadDescription :exec
+DELETE FROM rpm_remote_descriptions WHERE item_id = $1::bigint AND primary_xml IS NULL
+`
+
+// Drops the row without entries of a file that is stored again, or read again by another release (storage.md Q-STOR-8750), so that the
+// job reads its header again.
+func (q *Queries) RpmForgetUnreadDescription(ctx context.Context, itemID int64) error {
+	_, err := q.db.Exec(ctx, rpmForgetUnreadDescription, itemID)
+	return err
+}
+
+const rpmPutDescription = `-- name: RpmPutDescription :execrows
+INSERT INTO rpm_remote_descriptions (item_id, repo_id, sha256, reader, arch, source, primary_xml, other_xml)
+SELECT i.id, i.repo_id, $1::bytea, $2::int, $3::text, $4::boolean,
+       $5::bytea, $6::bytea
+  FROM items i WHERE i.id = $7::bigint AND i.trashed_at IS NULL
+ON CONFLICT (item_id) DO UPDATE
+   SET sha256 = EXCLUDED.sha256, reader = EXCLUDED.reader, arch = EXCLUDED.arch, source = EXCLUDED.source,
+       primary_xml = EXCLUDED.primary_xml, other_xml = EXCLUDED.other_xml
+`
+
+type RpmPutDescriptionParams struct {
+	Sha256     []byte
+	Reader     int32
+	Arch       string
+	Source     bool
+	PrimaryXml []byte
+	OtherXml   []byte
+	ItemID     int64
+}
+
+// The description of the bytes of a cached package file (R-RPM-026), NULL entries for a header Quader does not read. A file that was
+// removed meanwhile gets none.
+func (q *Queries) RpmPutDescription(ctx context.Context, arg RpmPutDescriptionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, rpmPutDescription,
+		arg.Sha256,
+		arg.Reader,
+		arg.Arch,
+		arg.Source,
+		arg.PrimaryXml,
+		arg.OtherXml,
+		arg.ItemID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const rpmRemoteClearRefusal = `-- name: RpmRemoteClearRefusal :exec
 UPDATE rpm_remote_roots SET refused_at = NULL, refusal = '', refusal_code = '', refused_keys = '{}'
  WHERE repo_id = $1::bigint AND root = $2::text AND repomd_sha256 = $3::bytea
@@ -411,7 +512,8 @@ type RpmRemoteRootRow struct {
 
 // The statements of the remote class of the rpm format (internal/formatdata/rpm; formats/rpm.md R-RPM-015 to R-RPM-018): the snapshot
 // of a root's repomd.xml and its signature, the refusal of a pair the keys do not verify, the rows of the packages a root's primary
-// lists, what a fetched package is held to, the catalogue and the shadowing lookup.
+// lists, what a fetched package is held to, the catalogue and the shadowing lookup, and the descriptions of the cached packages
+// (R-RPM-026).
 // The stored snapshot of a root.
 func (q *Queries) RpmRemoteRoot(ctx context.Context, arg RpmRemoteRootParams) ([]RpmRemoteRootRow, error) {
 	rows, err := q.db.Query(ctx, rpmRemoteRoot, arg.RepoID, arg.Root)
@@ -732,6 +834,55 @@ func (q *Queries) RpmRemoteUnparsed(ctx context.Context, repoID int64) ([]RpmRem
 	for rows.Next() {
 		var i RpmRemoteUnparsedRow
 		if err := rows.Scan(&i.Root, &i.Repomd, &i.RepomdSha256); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rpmUndescribedPackages = `-- name: RpmUndescribedPackages :many
+SELECT p.id, p.repo_id, p.name
+  FROM packages p
+  JOIN repositories r ON r.id = p.repo_id AND r.class = 'remote' AND r.format = 'rpm'
+ WHERE p.id > $1::bigint
+   AND EXISTS (SELECT 1
+                 FROM package_versions pv
+                 JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL AND i.kind = 'file' AND i.blob_sha256 IS NOT NULL
+                WHERE pv.package_id = p.id AND pv.trashed_at IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM rpm_remote_descriptions d
+                                   WHERE d.item_id = i.id AND d.sha256 = i.blob_sha256 AND d.reader = $2::int))
+ ORDER BY p.id
+ LIMIT $3::int
+`
+
+type RpmUndescribedPackagesParams struct {
+	After    int64
+	Reader   int32
+	RowLimit int32
+}
+
+type RpmUndescribedPackagesRow struct {
+	ID     int64
+	RepoID int64
+	Name   string
+}
+
+// The packages of rpm remote repositories after the cursor (by package id) that hold a live package file the reader has not read
+// (R-RPM-026): what the task describe queues the job rpm-remote-describe for, at most row_limit of them.
+func (q *Queries) RpmUndescribedPackages(ctx context.Context, arg RpmUndescribedPackagesParams) ([]RpmUndescribedPackagesRow, error) {
+	rows, err := q.db.Query(ctx, rpmUndescribedPackages, arg.After, arg.Reader, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RpmUndescribedPackagesRow{}
+	for rows.Next() {
+		var i RpmUndescribedPackagesRow
+		if err := rows.Scan(&i.ID, &i.RepoID, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

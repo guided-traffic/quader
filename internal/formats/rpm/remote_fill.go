@@ -123,6 +123,12 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		if err := linkCached(ctx, c, name, version); err != nil {
 			return err
 		}
+		// Its header is read after the answer, by a job (Q-RPM-43190).
+		if st, ok := c.Data.(RemoteStore); ok && st != nil {
+			if err := st.QueueDescribe(ctx, tx, c.Repo.ID, c.Item.ID, name); err != nil {
+				return err
+			}
+		}
 	}
 	return markUnread(ctx, c, unread)
 }

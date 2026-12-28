@@ -2022,7 +2022,8 @@ remain as their owners define them.)
   the format's view adapter over its data port (Q-API-166), for a version a remote cached as for a published one: the format's row of
   a cached version is written by the fill (NuGet, OCI, Ansible Galaxy) or by a job the fill queues, seconds later (npm
   [R-NPM-050](formats/npm.md#r-npm-050--a-version-a-remote-cached-is-described-as-a-published-one), Debian
-  [R-DEB-037](formats/debian.md#r-deb-037--a-package-file-a-remote-cached-is-described-by-its-control-paragraph)); the order of versions and the pre-release rule are the
+  [R-DEB-037](formats/debian.md#r-deb-037--a-package-file-a-remote-cached-is-described-by-its-control-paragraph), RPM
+  [R-RPM-026](formats/rpm.md#r-rpm-026--the-screens-of-an-rpm-repository)); the order of versions and the pre-release rule are the
   format's (SemVer precedence for npm); a format whose data flags a pre-release its number does not (Open VSX's `preRelease`) has the
   flag count as well, in the lists, the filter `prerelease`, `latestVersion` and the version's page alike
   ([Q-ARCH-1507](architecture.md#q-arch-1507--a-format-declares-a-pre-release-of-its-data-once-and-every-place-reads-the-stored-flag)).
@@ -5354,7 +5355,7 @@ The owner's walk of 2026-11-18 (W-7): a package's page is its versions. A versio
 - Opening the page records it in "recently opened" (Q-UI-323).
 - **The same page for every class.** A package a remote repository cached shows the description, the README and, on its version's page, the
   facts a published one shows, in every format (R-API-029). Where the format's job describes a cached version after the fill (npm
-  R-NPM-050, Debian R-DEB-037), a page opened in the seconds before shows the version without them and reads it again by itself
+  R-NPM-050, Debian R-DEB-037, RPM R-RPM-026), a page opened in the seconds before shows the version without them and reads it again by itself
   (R-UI-213).
 - Links taken from package metadata (npm `homepage`, `repository.url`, `bugs.url`; NuGet
   `projectUrl`, `licenseUrl`, the `repository` URL) MUST be rendered as links only when their

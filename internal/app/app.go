@@ -273,6 +273,8 @@ type App struct {
 	npmReindex late[jobs.Handler]
 	// debDescribe is the handler of the job deb-remote-describe (wire_remote_describe.go).
 	debDescribe late[jobs.Handler]
+	// rpmDescribe is the handler of the job rpm-remote-describe (wire_remote_describe.go).
+	rpmDescribe late[jobs.Handler]
 	// debContents is the handler of the job deb-contents, which reads a package file's data archive (wire_remote_describe.go).
 	debContents late[jobs.Handler]
 	// nugetDescribe is the handler of the job nuget-remote-describe, which writes a cached version's deprecation from the registration

@@ -22,6 +22,7 @@ import (
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	pubdata "github.com/guided-traffic/quader/internal/formatdata/pub"
 	pypidata "github.com/guided-traffic/quader/internal/formatdata/pypi"
+	rpmdata "github.com/guided-traffic/quader/internal/formatdata/rpm"
 	rubygemsdata "github.com/guided-traffic/quader/internal/formatdata/rubygems"
 	terraformdata "github.com/guided-traffic/quader/internal/formatdata/terraform"
 	"github.com/guided-traffic/quader/internal/formathost"
@@ -42,6 +43,7 @@ import (
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
 	pubformat "github.com/guided-traffic/quader/internal/formats/pub"
 	pypiformat "github.com/guided-traffic/quader/internal/formats/pypi"
+	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
 	rubygemsformat "github.com/guided-traffic/quader/internal/formats/rubygems"
 	terraformformat "github.com/guided-traffic/quader/internal/formats/terraform"
 	"github.com/guided-traffic/quader/internal/jobs"
@@ -52,14 +54,14 @@ import (
 	"github.com/guided-traffic/quader/internal/packages/runtimes"
 )
 
-// The jobs that describe what a remote repository cached (npm R-NPM-050, Debian R-DEB-037, the deprecation of a NuGet version
+// The jobs that describe what a remote repository cached (npm R-NPM-050, Debian R-DEB-037, RPM R-RPM-026, the deprecation of a NuGet version
 // R-NUGET-036) and what an OCI repository stored (R-OCI-040):
 // their kinds are registered with the format jobs (registerFormatJobs), with handlers that find the data port's handler built here on a
 // replica that claims jobs.
 
-// startRemoteDescribe builds the handlers of npm-remote-describe, nuget-remote-describe, deb-remote-describe, deb-contents and
-// oci-describe over the data ports, and the task describe, which it queues when a remote holds a cached version or file without its
-// row (R-NPM-050, R-DEB-037), a Debian repository a package file whose data archive the current reader has not read (R-DEB-039), an OCI
+// startRemoteDescribe builds the handlers of npm-remote-describe, nuget-remote-describe, deb-remote-describe, rpm-remote-describe,
+// deb-contents and oci-describe over the data ports, and the task describe, which it queues when a remote holds a cached version or file without its
+// row (R-NPM-050, R-DEB-037, R-RPM-026), a Debian repository a package file whose data archive the current reader has not read (R-DEB-039), an OCI
 // repository a stored manifest with a stored configuration or chart content layer not read (R-OCI-040, R-OCI-042), or an Ansible Galaxy
 // repository a version whose
 // documentation or changelog an older generator made or never read (R-ANS-044, R-ANS-053; the job is ansible-reindex), or a NuGet
@@ -74,6 +76,10 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 	deb, ok := ports[debformat.ID].(*debdata.Store)
 	if !ok {
 		return fmt.Errorf("formats: the Debian data port is not the PostgreSQL store")
+	}
+	rpm, ok := ports[rpmformat.ID].(*rpmdata.Store)
+	if !ok {
+		return fmt.Errorf("formats: the RPM data port is not the PostgreSQL store")
 	}
 	oci, ok := ports[ociformat.ID].(*ocidata.Store)
 	if !ok {
@@ -101,6 +107,7 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 	a.npmDescribe.set(npmdata.DescribeHandler(npm, tarballs))
 	a.npmReindex.set(npmdata.ReindexHandler(npm, tarballs, npmdata.Raised(nugetRaised(in.signals))))
 	a.debDescribe.set(debdata.DescribeHandler(deb))
+	a.rpmDescribe.set(rpmdata.DescribeHandler(rpm))
 	a.debContents.set(debdata.ContentsHandler(deb))
 	a.ociDescribe.set(ocidata.DescribeHandler(oci))
 	registry, err := a.ociRegistry()
@@ -110,6 +117,7 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 	entries := []remotedescribe.Format{
 		{Kind: npmdata.DescribeJobKind, Port: npm},
 		{Kind: debdata.DescribeJobKind, Port: deb},
+		{Kind: rpmdata.DescribeJobKind, Port: rpm},
 		// The data archives of Debian package files a local or a remote repository holds without a row of the current reader: a job
 		// that ended after its attempts, or a raised ContentsReader (R-DEB-039, Q-DEB-144).
 		{Kind: debdata.ContentsJobKind, Port: debdata.ContentsPort{S: deb}},

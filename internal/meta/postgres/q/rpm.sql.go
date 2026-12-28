@@ -11,9 +11,14 @@ import (
 
 const rpmDescribe = `-- name: RpmDescribe :many
 SELECT version_id, path, root, arch, source, sha256, size, primary_xml, other_xml
-FROM rpm_packages
-WHERE version_id = ANY($1::bigint[]) AND state = 'live'
-ORDER BY version_id, arch, path
+  FROM rpm_packages
+ WHERE version_id = ANY($1::bigint[]) AND state = 'live'
+UNION ALL
+SELECT i.version_id, i.path::text, ''::text, d.arch, d.source, d.sha256, COALESCE(i.size, 0), d.primary_xml, d.other_xml
+  FROM items i
+  JOIN rpm_remote_descriptions d ON d.item_id = i.id AND d.sha256 = i.blob_sha256 AND d.primary_xml IS NOT NULL
+ WHERE i.version_id = ANY($1::bigint[]) AND i.trashed_at IS NULL
+ ORDER BY version_id, arch, path
 `
 
 type RpmDescribeRow struct {
@@ -28,7 +33,8 @@ type RpmDescribeRow struct {
 	OtherXml   []byte
 }
 
-// The live rows of package versions with the frames the version screens read (R-RPM-026), by version, architecture and path.
+// The live files of package versions with the frames the version screens read (R-RPM-026), by version, architecture and path: a local
+// repository's from its packages, a remote's from the descriptions of the files it cached. A cached file without entries is none.
 func (q *Queries) RpmDescribe(ctx context.Context, versionIds []int64) ([]RpmDescribeRow, error) {
 	rows, err := q.db.Query(ctx, rpmDescribe, versionIds)
 	if err != nil {

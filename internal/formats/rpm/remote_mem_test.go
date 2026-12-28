@@ -2,6 +2,7 @@ package rpm
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -17,6 +18,8 @@ type remoteTwin struct {
 	parses [][]string
 	// stored are the paths of the files the remote stores, held the names it holds a live package file of below remoteRoot.
 	stored, held []string
+	// describe are the files the port was asked to queue the description of, "<item> <package>".
+	describe []string
 	// between runs once after the first of the shadowing lookup's two reads, the roots' state and the name's rows: a parse that ends there.
 	between func()
 }
@@ -176,6 +179,13 @@ func (t *twin) EnqueueRemoteParse(_ context.Context, _ formats.Tx, _ int64, fetc
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.remote.parses = append(t.remote.parses, fetch)
+	return nil
+}
+
+func (t *twin) QueueDescribe(_ context.Context, _ formats.Tx, _, itemID int64, name string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.remote.describe = append(t.remote.describe, fmt.Sprint(itemID, " ", name))
 	return nil
 }
 

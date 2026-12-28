@@ -1,5 +1,5 @@
-// Package remotedescribe is the task describe (npm R-NPM-050, Debian R-DEB-037): it queues the job that describes a package a
-// remote repository cached (npm-remote-describe, deb-remote-describe) for every package that holds a cached version or file without its
+// Package remotedescribe is the task describe (npm R-NPM-050, Debian R-DEB-037, RPM R-RPM-026): it queues the job that describes a package a
+// remote repository cached (npm-remote-describe, deb-remote-describe, rpm-remote-describe) for every package that holds a cached version or file without its
 // row. A fill queues that job in its own transaction, so only a job that failed after its attempts leaves such a row missing; the task
 // describes it again without waiting for a change at the upstream. It reads and requests nothing of an upstream: the jobs read the stored documents, tarballs and package files.
 // A further Debian entry queues deb-contents, the reading of a package file's data archive (R-DEB-039, Q-DEB-144), for every package of

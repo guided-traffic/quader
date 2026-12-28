@@ -1356,7 +1356,10 @@ hint `rpmIndex` of Q-RPM-60), the paths under Members ([api-and-ui.md](../api-an
 (Q-RPM-73), the version's facts and changelog of `Describe` in [view.go](../../../internal/formats/rpm/view.go) and
 [repodata/describe.go](../../../internal/formats/rpm/repodata/describe.go) (Q-RPM-74), the key panel's command (Q-RPM-75), the roots in the
 index panel (Q-RPM-76), a remote's folders in it (Q-RPM-27610); unit `TestR_RPM_026_*`, integration `TestR_RPM_025_R_RPM_026_TheSetupsFoldersAndAVersionsFacts`, the web's unit
-tests named R-RPM-026, the renders of [rpm.ts](../../../web/e2e/renders/rpm.ts). A remote's version is not described (H-4145).
+tests named R-RPM-026, the renders of [rpm.ts](../../../web/e2e/renders/rpm.ts). Built (2026-12-28, package GAP-76): the description of a
+remote's version (Q-RPM-43190), the job of [describe.go](../../../internal/formatdata/rpm/describe.go) and the table
+`rpm_remote_descriptions`; unit `TestR_RPM_026_ACachedVersionIsDescribedAsAnUploadedOne`, `TestR_RPM_026_ACachedFileIsDescribedByItsHeader`,
+integration `rpmremote`.
 
 By "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -1372,6 +1375,8 @@ By "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-use
   the license, size, build time, the source RPM, the architectures, that package's requirements and provides named with its architecture, the five
   newest changelog entries and the signature (R-RPM-030); its files with their paths in the tab Files. The SHA-256 and a key's
   fingerprint stand in the details with a copy action ([R-UI-283](../api-and-ui.md#r-ui-283--a-hash-is-a-detail)).
+- **A remote's version** shows the same from the packages it fetched, seconds after the first fetch (Q-RPM-43190). A package whose
+  header Quader does not read adds nothing.
 - The upload asks for the directory and shows the depth and the roots that exist; a file above the depth is refused before it is sent.
 - Every screen is rendered before it lands, in both schemes, wide and narrow, with a repository of two roots, a package of three
   architectures and a source package, a virtual over a local and a remote, and a key announced for rotation (hard rule 11).
@@ -2777,8 +2782,8 @@ architecture, the sizes and each one's dependencies.
 | (a) The facts of the first binary package by architecture, its requirements and provides named with that architecture; the five newest changelog entries; read from the stored entries of primary and other, no file opened (chosen) | One read of rows already stored; the reader sees which architecture the dependencies are of | A requirement or a field that differs between architectures shows the first's |
 | (b) A table per architecture, each with all its facts | Every fact of every file | One description repeated per architecture; the paths are the tab Files' already |
 
-**Choice:** (a). The requirements are facts, not the platform's dependencies: a requirement names a capability (a library, a file, a
-provide), not a package. **Applied in the spec:** R-RPM-026, R-RPM-028.
+**Choice:** (a), for a remote's version too, whose entries a job writes (Q-RPM-43190). The requirements are facts, not the platform's
+dependencies: a requirement names a capability (a library, a file, a provide), not a package. **Applied in the spec:** R-RPM-026, R-RPM-028.
 
 ### Q-RPM-75 · The key panel shows the command that fetches the key file again
 
@@ -4584,6 +4589,43 @@ A `filelists` reaches 32 MiB at about 20,000 to 50,000 packages (derived). An op
 ([the manual's sizing](../../manual/formats/rpm.md#size-the-cache-for-large-roots)). **Applied in the spec:** R-RPM-029;
 [architecture.md](../architecture.md) Q-ARCH-1360.
 
+### Q-RPM-43190 · A cached package is described from its own header, by a job
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-76) — selected from the options below; it stands until the owner
+objects. **Built:** `QueueDescribe` and `DescribeCached` of [describe.go](../../../internal/formatdata/rpm/describe.go), called by
+`commitFill` of [remote_fill.go](../../../internal/formats/rpm/remote_fill.go); the table `rpm_remote_descriptions` (migration
+`00395_rpm_remote_descriptions.sql`); the task `describe`.
+
+Context: a version page reads a package's entries of `primary` and `other` (Q-RPM-74). An upload stores them; a remote kept only name,
+version, architecture and checksum of what its upstream lists, so its version page showed no summary, license, requirement or change.
+
+```mermaid
+flowchart LR
+  f["a package is fetched"] -- "in the fill's transaction" --> j["job rpm-remote-describe"]
+  t["task describe:<br/>what a failed job left"] --> j
+  j -- "ranged reads of<br/>the stored header" --> d[("rpm_remote_descriptions<br/>primary and other entries")]
+  d --> v["version page, lists,<br/>a Bastion's catalogue"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The parse of `primary` keeps the entries of every listed package | Described the moment a package is fetched | Fedora 43 Everything lists 77,664 packages: about 110 MB of rows per root (889 B and 526 B a package) [V], written again with each change of the root, for the few packages a remote holds; it fetches `other` (6.1 MB there), which no client asked for; a package in no list has none |
+| (b) The fill reads every package's header | No job | A read of up to 32 MiB of header before every answer, which Q-RPM-20090 rejected |
+| (c) A job the fill queues reads the header of the stored file (chosen) | Rows only for what the remote holds, about 1.4 KB each; no request to the upstream; the same for a listed package and one in no list; the pattern of [R-DEB-037](debian.md#r-deb-037--a-package-file-a-remote-cached-is-described-by-its-control-paragraph) | The page lacks the facts until the job ran, seconds |
+
+**Choice:** (c).
+
+- **The job** (queue `index`, coalesce per repository and package, key `rpm-describe:<repository id>:<package>`, 5 attempts, 10 minutes)
+  reads the header of each live file that has no row for its bytes and this reader (`DescribeReader`). It renders the entries as an upload's
+  are, without `filelists`. A replica reads one header at a time: a dense one takes hundreds of megabytes, and a job has no memory guard.
+- **A header Quader refuses** gets a row without entries, so it is read once: again when the file is stored or read again
+  ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)) or `DescribeReader`
+  rises. A stored file that cannot be read fails the job, which tries again.
+- **The row** names the SHA-256 it was read from: a row of replaced bytes describes nothing. It goes with its item. A Bastion's catalogue
+  renders the package again once the row is there (R-BAS-105).
+
+**Applied in the spec:** R-RPM-026, Q-RPM-74.
+
 ## What this does not cover
 
 ### H-4001 · Fedora's and EPEL's metadata are unsigned; their remotes trust TLS
@@ -4727,14 +4769,6 @@ Subject: remotes of repositories written by an older createrepo, whose `repomd.x
 such an upstream. The metadata name one checksum per file, so there is no stronger one beside it to prefer; Quader takes SHA-1 because dnf
 and yum read those repositories, and refuses MD5. What makes it real: somebody between the upstream and Quader who can make a second file
 with the SHA-1 of one the upstream published (a second preimage), for which no attack is known; an HTTPS upstream takes that position away.
-
-### H-4145 · A remote's version is not described
-
-Component: the version page (R-RPM-026, Q-RPM-74). Subject: a version of an RPM remote. `Describe` reads a local version's stored
-entries; a remote keeps the parsed rows of its upstream's metadata (R-RPM-016), not a package's entries, so its version page shows the
-name, the version and the files without summary, license, requirements or changelog. Live since RPM-11. What makes it real: every page
-of a remote's version. What would end it: the remote's parse keeping a version's entries of primary and other, read by the same
-`repodata.Describe`.
 
 ### H-4178 · A client cannot tell an endpoint's cut from the whole tree by its signature
 

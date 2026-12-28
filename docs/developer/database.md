@@ -1783,7 +1783,7 @@ text, so no driver type enters `internal/blob/summary`. The number 00109 follows
 
 ## RPM tables (00299, 00302, 00304, 00306)
 
-Four expand migrations of the RPM plan ([rpm.md](rpm.md)). Registered in [store.go](../../internal/formatdata/rpm/store.go) and
+The expand migrations of the RPM format ([rpm.md](rpm.md)). Registered in [store.go](../../internal/formatdata/rpm/store.go) and
 [remote.go](../../internal/formatdata/rpm/remote.go); export class `data` but `rpm_remote_absent_roots` (`transient`). The statements are
 [rpm.sql](../../internal/meta/postgres/queries/rpm.sql), [rpm_index.sql](../../internal/meta/postgres/queries/rpm_index.sql),
 [rpm_remote.sql](../../internal/meta/postgres/queries/rpm_remote.sql) and [rpm_virtual.sql](../../internal/meta/postgres/queries/rpm_virtual.sql).
@@ -1795,6 +1795,7 @@ flowchart LR
   rt -- "rpm-index publishes" --> rg[(rpm_root_generations)]
   rr[(rpm_remote_roots)] -- "rpm-remote-parse" --> rp[(rpm_remote_packages)]
   rr -. "member's repomd.xml" .-> rt
+  it[(items)] -- "rpm-remote-describe" --> de[(rpm_remote_descriptions)]
   ra[(rpm_remote_absent_roots)] -. "shadowing lookup" .-> rp
 ```
 
@@ -1807,6 +1808,7 @@ flowchart LR
 | `rpm_remote_roots` | [00304_rpm_remote](../../internal/meta/postgres/migrations/00304_rpm_remote.sql) | A remote's snapshot of a root: `repomd` and `signature` as the upstream sent them, their SHA-256, `keys_sha256` of the `rpm.upstreamKeys` that verified them, `signed_by`, `revision`, `fetched_at`, the refusal of a newer pair (`refused_at` the first since the stored one, `refusal`, and since [00390](../../internal/meta/postgres/migrations/00390_rpm_remote_refusal.sql) `refusal_code` and `refused_keys`, the keys its signature names, at most eight), `parsed_sha256` and `packages` of the parse (R-RPM-016, R-RPM-017, Q-RPM-55). A pair the keys do not verify never replaces a stored one. Written by the remote's fetch and by `rpm-remote-parse`; read by the remote's routes, the parse, a virtual's build, the index state (Q-RPM-27610) and the client setup |
 | `rpm_remote_packages` | 00304 | A package a stored `primary` lists: `root`, `path`, `name`, `evr`, `arch`, `size`, `checksum_type`, `checksum`; goes with its root. Written by `rpm-remote-parse`; read by the fill (the checksum a package is held to), the catalogue, the shadowing lookup (R-RPM-018) and the advisories' miss ([vuln_rpm.sql](../../internal/meta/postgres/queries/vuln_rpm.sql)) |
 | `rpm_remote_absent_roots` | [00306_rpm_virtual](../../internal/meta/postgres/migrations/00306_rpm_virtual.sql) | A root whose `repomd.xml` the upstream does not have, with `recheck_at` (the remote's period of a missing file, at least 60 s): written by the parse and a virtual's build on a `404`, deleted when a snapshot of the root is stored (Q-RPM-70) |
+| `rpm_remote_descriptions` | [00395_rpm_remote_descriptions](../../internal/meta/postgres/migrations/00395_rpm_remote_descriptions.sql) | What the version screens show of a package file a remote cached: key `item_id` (cascading from `items`; `repo_id` without a key), the `sha256` that was read, the `reader`, `arch`, `source`, and its `primary_xml` and `other_xml` entries as zstd frames, both NULL for a header Quader does not read. Written by `rpm-remote-describe`, read by `RpmDescribe` and the catalogue of a Bastion (Q-RPM-43190) |
 
 00304 and 00306 replace `upstream_repository_purge` with the delete of `rpm_remote_roots` (00304) and `rpm_remote_absent_roots` (00306)
 added; `rpm_roots` and `rpm_root_files` are kept by a purge, which only takes remotes

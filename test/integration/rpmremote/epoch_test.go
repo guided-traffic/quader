@@ -15,12 +15,17 @@ import (
 
 // headerVersions: a package fetched before its folder's metadata were read is stored under the version its header states, so that the file
 // of a second architecture, fetched after the parse, joins it; and a file whose name names no package takes its version along when it is
-// deleted (R-RPM-016). Three packages of a few hundred bytes; about a second.
+// deleted (R-RPM-016). The same versions are described from their stored files (described, R-RPM-026). Three packages of a few hundred bytes
+// and a file that is none; about three seconds.
 func (e *env) headerVersions() {
 	e.t.Helper()
 	const pkgs = "Packages/quader-epoch-1.0-1.el10."
 	build := func(name, arch string) []byte {
-		return rpmtest.Build(rpmtest.Spec{Name: name, Version: "1.0", Release: "1.el10", Arch: arch, Epoch: 2, HasEpoch: true})
+		return rpmtest.Build(rpmtest.Spec{
+			Name: name, Version: "1.0", Release: "1.el10", Arch: arch, Epoch: 2, HasEpoch: true, Summary: "Reads an epoch", License: "MIT",
+			Requires:  []rpmtest.Dependency{{Name: "libc.so.6", Flags: 0x08 | 0x04, Version: "2.39"}},
+			Changelog: []rpmtest.Change{{Time: 1765000000, Name: "Quader <quader@example.invalid> - 2:1.0-1", Text: "- The first release"}},
+		})
 	}
 	tree, err := rpmtree.Build([]rpmtree.Package{
 		{Href: pkgs + "x86_64.rpm", Body: build("quader-epoch", "x86_64")}, {Href: pkgs + "aarch64.rpm", Body: build("quader-epoch", "aarch64")},
@@ -29,6 +34,8 @@ func (e *env) headerVersions() {
 		e.t.Fatal(err)
 	}
 	tree.Files["vendor/current.rpm"] = build("quader-vendor", "x86_64") // in no list
+	const broken = "vendor/quader-broken-1.0-1.noarch.rpm"
+	tree.Files[broken] = []byte("no package")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, ok := tree.Files[strings.TrimPrefix(r.URL.Path, "/")]
 		if !ok {
@@ -42,7 +49,7 @@ func (e *env) headerVersions() {
 	c.srv = srv
 	const repo = "rpm-epoch"
 	c.create(repo, 600)
-	for i, p := range []string{pkgs + "x86_64.rpm", "vendor/current.rpm", "repodata/repomd.xml", pkgs + "aarch64.rpm"} {
+	for i, p := range []string{pkgs + "x86_64.rpm", "vendor/current.rpm", "repodata/repomd.xml", pkgs + "aarch64.rpm", broken} {
 		if a := c.get(repo, p); a.Status != http.StatusOK || string(a.Body) != string(tree.Files[p]) {
 			c.t.Fatalf("GET %s: %d %.200s", p, a.Status, a.Body)
 		}
@@ -56,15 +63,20 @@ func (e *env) headerVersions() {
 			  FROM package_versions pv JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id
 			 WHERE r.key = $1 AND pv.trashed_at IS NULL) t`, repo)
 	}
-	if got, want := versions(), "quader-epoch=2:1.0-1.el10/2 quader-vendor=2:1.0-1.el10/1"; got != want {
+	if got, want := versions(), "quader-broken=1.0-1/1 quader-epoch=2:1.0-1.el10/2 quader-vendor=2:1.0-1.el10/1"; got != want {
 		c.t.Errorf("the versions with their files are %q, want %q", got, want)
 	}
-	for _, p := range []string{pkgs + "x86_64.rpm", "vendor/current.rpm"} {
+	c.described(repo)
+	for _, p := range []string{pkgs + "x86_64.rpm", "vendor/current.rpm", broken} {
 		if a := c.api(http.MethodDelete, "/files/"+testenv.DefaultProject+"/"+repo+"/"+p, nil); a.Status != http.StatusNoContent {
 			c.t.Fatalf("DELETE %s: %d %s", p, a.Status, a.Body)
 		}
 	}
 	if got := versions(); got != "" {
 		c.t.Errorf("the files that named them are gone and the versions %q stay", got)
+	}
+	// The one file left is the second architecture's.
+	if n := c.descriptions(repo, ""); n != 1 {
+		c.t.Errorf("%d descriptions stay after the files went, want the one of the file that is left", n)
 	}
 }

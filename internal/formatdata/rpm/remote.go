@@ -25,6 +25,8 @@ import (
 func init() {
 	tables.Register("rpm_remote_roots", tables.Data, tables.Options{})
 	tables.Register("rpm_remote_packages", tables.Data, tables.Options{})
+	// What the version screens show of a cached package (migration 00395, R-RPM-026), as a local file's row holds its entries.
+	tables.Register("rpm_remote_descriptions", tables.Data, tables.Options{})
 	// That an upstream lacks a root is a recent fact (migration 00306, Q-RPM-70): after a restore the next fetch finds it again.
 	tables.Register("rpm_remote_absent_roots", tables.Transient, tables.Options{})
 }

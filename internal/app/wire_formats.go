@@ -358,6 +358,7 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	npm.RegisterJobs(r, a.npmDescribe.handler("npm remote describe", runLate))
 	npm.RegisterReindexJob(r, a.npmReindex.handler("npm reindex", runLate))
 	debdata.RegisterDescribeJob(r, a.debDescribe.handler("Debian remote describe", runLate))
+	rpmdata.RegisterDescribeJob(r, a.rpmDescribe.handler("RPM remote describe", runLate))
 	debdata.RegisterContentsJob(r, a.debContents.handler("the reading of a Debian data archive", runLate))
 	ocidata.RegisterDescribeJob(r, a.ociDescribe.handler("OCI describe", runLate))
 	nugetdata.RegisterDescribeJob(r, a.nugetDescribe.handler("NuGet remote describe", runLate))
@@ -685,7 +686,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: conda data port: %w", err)
 	}
-	keyed, err := keyedPorts(db, rec, queue, custody, cfg.RPM, cfg.Replay)
+	keyed, err := keyedPorts(db, rec, queue, blobs, custody, cfg.RPM, cfg.Replay)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -702,8 +703,8 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 // keyedPorts are the data ports that read the repository's signing keys from the custody: RPM's, and Hex's, whose primary key signs every
 // registry resource the format renders (formats/hex.md R-HEX-006) and whose publish is recorded as package.published in its transaction
 // (R-HEX-010).
-func keyedPorts(db meta.Runner, rec audit.Recorder, queue nugetdata.Jobs, custody *repokeys.Custody, cfg config.RPM, replay bool) (map[formats.ID]any, error) {
-	rpm, err := rpmPort(db, rec, queue, custody, cfg, replay)
+func keyedPorts(db meta.Runner, rec audit.Recorder, queue nugetdata.Jobs, blobs *blob.Store, custody *repokeys.Custody, cfg config.RPM, replay bool) (map[formats.ID]any, error) {
+	rpm, err := rpmPort(db, rec, queue, blobs, custody, cfg, replay)
 	if err != nil {
 		return nil, err
 	}
