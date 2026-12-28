@@ -39,6 +39,12 @@ FROM conda_records
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND subdir = sqlc.arg(subdir)::text AND name = sqlc.arg(name)::text AND state = 'live'
 ORDER BY file;
 
+-- name: CondaNameSize :one
+-- The live records of a name in a subdir, counted, and their bytes: what a commit of the name reads (R-CONDA-008).
+SELECT count(*)::bigint AS files, coalesce(sum(octet_length(record)), 0)::bigint AS bytes
+FROM conda_records
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND subdir = sqlc.arg(subdir)::text AND name = sqlc.arg(name)::text AND state = 'live';
+
 -- name: CondaRaiseRevision :one
 -- Raises the repository's index revision, creating its row at 1; the row lock it takes is held until the transaction ends.
 INSERT INTO conda_index_revisions AS r (repo_id)

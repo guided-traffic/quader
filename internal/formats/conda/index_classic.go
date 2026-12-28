@@ -38,11 +38,18 @@ func (x *indexAnswer) classic(ctx context.Context, limit int) error {
 	defer answer.release()
 	out := answer
 	var zw io.WriteCloser
+	compressor := func() {}
+	defer func() { compressor() }()
 	if x.cp.kind == kindRepodataZst {
-		out = newHeld(ctx, limit, func() (_ io.Writer, err error) {
+		out = newHeld(ctx, limit, func() (io.Writer, error) {
 			if x.rq.Method == http.MethodHead {
 				return x.stream()
 			}
+			release, err := streamRoom(ctx, x.rq.Method, true)
+			if err != nil {
+				return nil, err
+			}
+			compressor = release
 			zw, err = repodata.NewCompressor(answer)
 			return zw, err
 		})
@@ -67,11 +74,25 @@ func (x *indexAnswer) classic(ctx context.Context, limit int) error {
 	}
 	body := answer.buf
 	if out != answer && !out.passed() {
+		release, err := workmem.Charge(ctx, repodata.CompressorBytes(int64(len(out.buf))))
+		if err != nil {
+			return err
+		}
+		defer release()
 		if body, err = repodata.Compress(out.buf); err != nil {
 			return err
 		}
 	}
 	return x.whole(body, oneRevision)
+}
+
+// streamRoom charges what the compressor of an index that is written while it is sent holds, until release (Q-CONDA-20050): called before
+// the status line, so that a replica without room can still say so. The plain form and a HEAD compress nothing.
+func streamRoom(ctx context.Context, method string, zst bool) (release func(), err error) {
+	if !zst || method == http.MethodHead {
+		return func() {}, nil
+	}
+	return workmem.Charge(ctx, repodata.CompressorBytes(-1))
 }
 
 // stream starts an answer whose index is not held whole and returns where the rest of it goes.

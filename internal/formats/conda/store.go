@@ -30,6 +30,8 @@ type Store interface {
 	Files(ctx context.Context, tx formats.Tx, repoID int64, name, version string) (live, trashed int, err error)
 	// NameRecords reads the live records of a name in a subdir in tx: what the name's shard lists (R-CONDA-010).
 	NameRecords(ctx context.Context, tx formats.Tx, repoID int64, subdir, name string) ([]rows.Record, error)
+	// NameSize counts the live records of a name in a subdir and their bytes: what a commit of the name is charged for before it starts.
+	NameSize(ctx context.Context, repoID int64, subdir, name string) (files, bytes int64, err error)
 	// RaiseRevision raises the repository's index revision in tx and returns it (R-CONDA-010). The row it writes is the one every
 	// commit of the repository waits on in turn, so whatever runs after it in tx runs alone among the repository's commits.
 	RaiseRevision(ctx context.Context, tx formats.Tx, repoID int64) (rows.Revision, error)

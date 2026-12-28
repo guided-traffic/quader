@@ -183,16 +183,28 @@ func (f *Format) handleRemoteRepodata(ctx context.Context, rq *formats.Request, 
 		return serveBuild(ctx, rq, w, b, cp, keep)
 	}
 	if filter != nil {
-		// A caller whose read depends on the package gets an index filtered for it, which no validator names (H-4044).
-		indexHeaders(w, "", doc.FetchedAt)
-		w.Header().Set("Content-Type", classicMedia(wantZst))
-		w.WriteHeader(http.StatusOK)
-		if rq.Method == http.MethodHead {
-			return nil
-		}
-		return writeFilteredClassic(ctx, w, cp.subdir, doc, storedZst, wantZst, classicKeep(nil, filter))
+		return serveFiltered(ctx, rq.Method, w, cp.subdir, doc, storedZst, wantZst, classicKeep(nil, filter))
 	}
 	return f.serveClassic(ctx, rq, w, doc, storedZst, wantZst)
+}
+
+// serveFiltered answers a caller whose read depends on the package with the records of the stored classic index doc that keep lets pass,
+// filtered while they are sent, which no validator names (H-4044).
+func serveFiltered(ctx context.Context, method string, w http.ResponseWriter, subdir string, doc *formats.RemoteDocument, storedZst, zst bool,
+	keep func(condapkg.FileName) bool,
+) error {
+	release, err := streamRoom(ctx, method, zst)
+	if err != nil {
+		return err
+	}
+	defer release()
+	indexHeaders(w, "", doc.FetchedAt)
+	w.Header().Set("Content-Type", classicMedia(zst))
+	w.WriteHeader(http.StatusOK)
+	if method == http.MethodHead {
+		return nil
+	}
+	return writeFilteredClassic(ctx, w, subdir, doc, storedZst, zst, keep)
 }
 
 // classicMedia is the media type of a classic index in one of its two forms.
@@ -224,6 +236,11 @@ func (f *Format) serveClassic(ctx context.Context, rq *formats.Request, w http.R
 	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
 		return notModified(w, etag, doc.FetchedAt)
 	}
+	release, err := streamRoom(ctx, rq.Method, wantZst && !whole)
+	if err != nil {
+		return err
+	}
+	defer release()
 	indexHeaders(w, etag, doc.FetchedAt)
 	h := w.Header()
 	h.Set("Content-Type", classicMedia(wantZst))

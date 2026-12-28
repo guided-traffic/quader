@@ -9,6 +9,22 @@ import (
 // level is the Zstandard level of every index Quader compresses: zstd's default, level 3 (R-CONDA-006).
 var level = zstd.EncoderLevelFromZstd(3)
 
+// What a compressor holds beside what it reads and writes: its window and tables, which it takes with the first block past the smallest one.
+const (
+	compressorBytes      = 19 << 20
+	smallCompressorBytes = 2 << 20
+	smallContent         = 64 << 10
+)
+
+// CompressorBytes is what the compressor of n bytes holds, -1 for a stream whose length is not known: what a request charges to the
+// replica's memory guard before it compresses (Q-CONDA-20050).
+func CompressorBytes(n int64) int64 {
+	if n >= 0 && n <= smallContent {
+		return smallCompressorBytes
+	}
+	return compressorBytes
+}
+
 // Compress compresses an index or a shard in one frame on one goroutine, so that the same bytes compress to the same bytes on every
 // replica of one build.
 func Compress(b []byte) ([]byte, error) {

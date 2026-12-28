@@ -193,6 +193,16 @@ func (s *Store) NameRecords(ctx context.Context, tx meta.Tx, repoID int64, subdi
 	return out, err
 }
 
+// NameSize implements the port.
+func (s *Store) NameSize(ctx context.Context, repoID int64, subdir, name string) (files, bytes int64, err error) {
+	err = s.run(ctx, nil, func(qs *q.Queries) error {
+		r, err := qs.CondaNameSize(ctx, q.CondaNameSizeParams{RepoID: repoID, Subdir: subdir, Name: name})
+		files, bytes = r.Files, r.Bytes
+		return err
+	})
+	return files, bytes, err
+}
+
 // RaiseRevision implements the port.
 func (s *Store) RaiseRevision(ctx context.Context, tx meta.Tx, repoID int64) (rows.Revision, error) {
 	var out rows.Revision

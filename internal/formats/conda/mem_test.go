@@ -159,6 +159,14 @@ func (t *twin) NameRecords(_ context.Context, _ formats.Tx, repoID int64, subdir
 	return t.live(repoID, subdir, func(r rows.Record) bool { return r.Name == name }), nil
 }
 
+func (t *twin) NameSize(ctx context.Context, repoID int64, subdir, name string) (files, bytes int64, err error) {
+	recs, err := t.NameRecords(ctx, nil, repoID, subdir, name)
+	for _, r := range recs {
+		files, bytes = files+1, bytes+int64(len(r.JSON))
+	}
+	return files, bytes, err
+}
+
 func (t *twin) RaiseRevision(_ context.Context, _ formats.Tx, repoID int64) (rows.Revision, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

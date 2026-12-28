@@ -110,6 +110,24 @@ func TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds(t *testing.T) {
 			t.Errorf("%s: the section without a file: %+v, %v", c.name, p, err)
 		}
 	}
+	// What the commit of a name is charged for is what it reads: one record of acme-a, and none of a name the subdir lacks.
+	st, err := condadata.New(condadata.Options{DB: db})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, n := range map[string]int{"acme-a": 1, "acme-none": 0} {
+		recs, err := st.NameRecords(context.Background(), nil, id, "linux-64", name)
+		if err != nil || len(recs) != n {
+			t.Fatalf("%d records of %s, %v", len(recs), name, err)
+		}
+		var size int64
+		for _, r := range recs {
+			size += int64(len(r.JSON))
+		}
+		if files, b, err := st.NameSize(context.Background(), id, "linux-64", name); err != nil || files != int64(n) || b != size {
+			t.Errorf("%s has %d files of %d bytes, %v; want %d of %d", name, files, b, err, n, size)
+		}
+	}
 }
 
 // TestR_CONDA_008_R_CONDA_011_AFullName: a name whose shard would pass what Quader reads of one refuses an upload, by the channel's route

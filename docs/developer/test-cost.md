@@ -8741,5 +8741,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/formats/conda` | `TestR_CONDA_018_TheBuildLogsWhatItLeftOut`: a virtual repository's build and a filtered remote's | 0.01 s | three packages of under a kilobyte | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_008_ACommitsShardIsCharged`, `TestR_CONDA_010_TheCompressorOfAStreamedIndexIsCharged` | 0.02 s and 0.2 s | packages and indexes of under a kilobyte | none measurable |
+| Integration, `condalocal` | one read more in `TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds` | none measurable | none | none |
 
 No client and no end-to-end case. With 25 formats nothing grows: every case belongs to the Conda format.

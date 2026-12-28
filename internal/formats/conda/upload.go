@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // MediaType is the media type a package file is stored and served with: CEP-26 names none for either kind of file.
@@ -114,6 +115,11 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 		Path: formats.Path{Path: cp.path()}, MediaType: MediaType, CreateOnly: true, Payload: up,
 		Inspection: &formats.Inspection{Package: name, Version: v, Properties: rec.Properties()},
 	}
+	release, err := chargeShard(ctx, st, repo.ID, cp, rec)
+	if err != nil {
+		return outcome{}, err
+	}
+	defer release()
 	done, err := rq.Host.Ingest().Commit(ctx, rq, sp, c)
 	if err != nil {
 		// A file another publish stored meanwhile is the rule of Q-CONDA-6, not the refusal the item store gives a path that holds
@@ -130,6 +136,16 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 	}
 	o.repeat = done.Identical
 	return o, nil
+}
+
+// chargeShard charges what the commit of rec holds of its name's records to the replica's memory guard (Q-CONDA-20050): here, before the
+// commit's transaction, which must not wait for memory while it holds a connection and the repository's lock.
+func chargeShard(ctx context.Context, st Store, repoID int64, cp condaPath, rec condapkg.Record) (release func(), err error) {
+	files, size, err := st.NameSize(ctx, repoID, cp.subdir, cp.file.Name)
+	if err != nil {
+		return nil, err
+	}
+	return workmem.Charge(ctx, shardCharge(files+1, size+int64(len(rec.JSON()))))
 }
 
 // read reads the spooled file within the format's bounds and makes its record from the digests of the stored bytes (R-CONDA-004,

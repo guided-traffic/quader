@@ -120,6 +120,11 @@ func serveBuild(ctx context.Context, rq *formats.Request, w http.ResponseWriter,
 			return notModified(w, etag, b.BuiltAt)
 		}
 	}
+	release, err := streamRoom(ctx, rq.Method, wantZst && keep != nil)
+	if err != nil {
+		return err
+	}
+	defer release()
 	indexHeaders(w, etag, b.BuiltAt)
 	h := w.Header()
 	h.Set("Content-Type", mediaRepodata)

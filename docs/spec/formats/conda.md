@@ -448,7 +448,8 @@ Priority: **P2** · Covers: PKG-CONDA-004
 Status: **Built** (CONDA-6): [upload.go](../../../internal/formats/conda/upload.go),
 [hooks.go](../../../internal/formats/conda/hooks.go), [formatdata/conda](../../../internal/formatdata/conda/store.go); integration
 `condalocal`, unit `TestR_CONDA_006_R_CONDA_010_TheIndexesOfALocalRepository`. SRF-CONDARENDER-1: a full name, `nameFull` of
-[errors.go](../../../internal/formats/conda/errors.go), unit and integration `TestR_CONDA_008_R_CONDA_011_AFullName`. The second check of the acceptance criteria, a
+[errors.go](../../../internal/formats/conda/errors.go), unit and integration `TestR_CONDA_008_R_CONDA_011_AFullName`; SRF-CONDASHARDCHARGE-1: `chargeShard`, unit
+`TestR_CONDA_008_ACommitsShardIsCharged`. The second check of the acceptance criteria, a
 `noarch: python` file in `linux-64`, is the reader's unit case of R-CONDA-004, not repeated.
 
 A file is published by `PUT <repo>/<subdir>/<file>` with the file as the body (Q-CONDA-4), with `curl -T` or any tool that uploads by a
@@ -461,7 +462,8 @@ holds `write` on the name (R-AUTHZ-005). Quader:
 3. in one transaction (`OnCommit`, as Helm's [hooks.go](../../../internal/formats/helm/hooks.go) [V]): the version's row, the file's
    record (R-CONDA-005), the name's new shard (R-CONDA-010) and the repository's revision; a shard that would hold more than Quader reads of
    one, 64 MiB decompressed or 2,000,000 values, refuses the upload with `409 conda_name_full`, the `name`, the `subdir` and the `limit`, and
-   nothing is stored (Q-CONDA-1591);
+   nothing is stored (Q-CONDA-1591). What the transaction holds of the name's records is charged to the replica's memory before it begins, so
+   a replica without room answers `503 server_busy` (Q-CONDA-20050);
 4. answers `201` with no body.
 
 A `.conda` and a `.tar.bz2` of the same `<name>-<version>-<build>` are two files; both are listed (CEP-36), and conda takes the `.conda`.
@@ -519,6 +521,9 @@ A local repository's indexes come from its rows at the request, as Helm's (Q-HEL
   |---|---|---|
   | reads the whole repository | as below the bound: of the repository's revision | none |
   | reads some of its names | none | none |
+
+  What the compressor of a `.zst` holds is charged as well, before the status line, here and wherever a remote or a virtual compresses an
+  index while it is sent (Q-CONDA-20050).
 - **After a publish has returned**, the next request on any replica sees the file (R-ARCH-012): there is no asynchronous index, no delay and
   nothing to recalculate. The catalogue's index workers, their pool and the recalculation of a local channel are not needed; R-REPO-016's
   reindex of a local repository writes every name's shard again from its records, a subdir per transaction under one raise of the
@@ -1175,7 +1180,8 @@ list of what a version declares and R-SIG-044's row (CONDA-11, made).
 - **An index a local repository writes is not held in proportion to the repository** (R-CONDA-010, R-CONDA-018): whoever may `deploy` makes
   the repository large, and whoever may `read` then starts a render; what each holds is bounded and charged to the replica's memory.
 - **A name's shard is bounded where it is written** (R-CONDA-008): the shard is written again at every upload of the name, so whoever may
-  `deploy` decides how much. What Quader could not read back is refused; a deletion of builds ends it.
+  `deploy` decides how much. What Quader could not read back is refused; a deletion of builds ends it. An upload charges what its commit
+  holds to the replica's memory; a deletion and a restore do not (H-5188).
 - **Credentials stay out of URLs**: the setup writes `.netrc` and pixi's credential store; conda's `/t/<token>/` path is no route, so a
   token never lands in an access log or a shell history through it (Q-CONDA-16).
 - **One document to every reader.** What an upload or an upstream writes into an index Quader builds is refused where two parsers would
@@ -2693,6 +2699,35 @@ of a `.conda` is never opened (Q-CONDA-25).
 **Choice:** (a). A second `index.json` is its publisher's word as the first is, and no rule of Quader's reads the extracted one.
 **Applied in the spec:** R-CONDA-004; H-4051.
 
+### Q-CONDA-20050 · A commit's shard is charged before its transaction, and a streamed index's compressor before the status line
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-CONDASHARDCHARGE-1) — selected from the options below; it stands
+until the owner objects. **Built:** `chargeShard` of [upload.go](../../../internal/formats/conda/upload.go), `shardCharge` of
+[hooks.go](../../../internal/formats/conda/hooks.go), `streamRoom` of [index_classic.go](../../../internal/formats/conda/index_classic.go),
+`CompressorBytes` of [zstd.go](../../../internal/formats/conda/repodata/zstd.go).
+
+Context: both are bounded (Q-CONDA-1590, Q-CONDA-1591) and were charged nowhere. A commit reads the name's records, writes them in the
+shard's form and compresses the shard, all inside its transaction.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The upload counts the name's stored records and charges before the commit (chosen)** | No transaction waits for memory; nothing is charged twice | One indexed query more per upload; an upload of the same name that commits in between is not counted |
+| (b) The hook charges where it reads | Every commit, a deletion and a restore included | The wait holds a connection and the repository's revision row, which every other commit of the repository waits for (as Q-COMPOSER-57) |
+| (c) No charge | Nothing to build | The heap gate sees the memory one garbage collection late |
+
+**What is charged.**
+
+| Work | Charge |
+|---|---|
+| A commit's shard | 3 bytes per byte of the name's records, 512 per record, and the compressor |
+| The compressor of up to 64 KiB | 2 MiB |
+| The compressor of more, or of a stream | 19 MiB |
+
+Each charge lies above what a run on a development machine held.
+
+A name of ordinary size costs 2 MiB while its commit runs. An index sent as `.zst` holds its 19 MiB until the client has read it. A job has no
+ticket and is charged nothing. **Choice:** (a). **Applied in the spec:** R-CONDA-008, R-CONDA-010; H-5188.
+
 ## What this does not cover
 
 ### H-4040 · A project with the key `t` cannot carry a channel conda reads
@@ -2890,3 +2925,11 @@ Component: the merge of a virtual (R-CONDA-018, Q-CONDA-1590). Subject: a virtua
 together. Live. Its classic index cannot be built: the last build stays served, a virtual never built answers `503` with the reason, and
 clients that read shards are not affected. No upload says so, and whoever may `deploy` to a local member can bring it about; deleting names
 nobody needs ends it. What makes it real: a local repository of hundreds of thousands of names; conda-forge's noarch has 24,416 [V-live].
+
+### H-5188 · A deletion and a restore write a name's shard outside the memory guard
+
+Component: `OnItemsRemoved` and `OnItemsRestored` (R-CONDA-011, Q-CONDA-20050). Subject: a request that deletes or restores files of a local
+repository; each touched name's shard is written again in its transaction, one after the other, at most what R-CONDA-008 lets a name hold.
+**Dormant**: the heap gate sees the memory one garbage collection late, and the names of public channels are small. What makes it real:
+whoever may delete files of several names near the bound does so at once. The hook runs inside the item store's
+transaction, where a wait for memory would hold a connection.

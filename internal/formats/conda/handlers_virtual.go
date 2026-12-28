@@ -377,18 +377,24 @@ func (f *Format) handleVirtualRepodata(ctx context.Context, rq *formats.Request,
 	if err != nil {
 		return err
 	}
+	return v.serveMerged(ctx, rq.Method, w, etag, members, zst)
+}
+
+// serveMerged answers with the merge of the members' classic indexes of the view's subdir, written while it is sent.
+func (v *vview) serveMerged(ctx context.Context, method string, w http.ResponseWriter, etag string, members []repodata.Member, zst bool) error {
+	release, err := streamRoom(ctx, method, zst)
+	if err != nil {
+		return err
+	}
+	defer release()
 	partial(w, v)
 	indexHeaders(w, etag, v.c.changed)
-	media := mediaRepodata
-	if zst {
-		media = mediaRepodataZst
-	}
-	w.Header().Set("Content-Type", media)
+	w.Header().Set("Content-Type", classicMedia(zst))
 	w.WriteHeader(http.StatusOK)
-	if rq.Method == http.MethodHead {
+	if method == http.MethodHead {
 		return nil
 	}
-	_, err = writeMerged(ctx, w, cp.subdir, members, zst)
+	_, err = writeMerged(ctx, w, v.subdir, members, zst)
 	return err
 }
 

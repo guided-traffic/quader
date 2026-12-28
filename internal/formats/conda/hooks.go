@@ -132,6 +132,12 @@ func describeVersion(ctx context.Context, tx formats.Tx, st Store, c formats.Com
 	return st.PutVersionFacts(ctx, tx, int64(vid), c.Repo.ID, rec.Index.Name, rec.Index.Version)
 }
 
+// shardCharge is what a commit holds while it writes the shard of a name of files records, bytes together: the records as they are read
+// and in the shard's form, the shard, and its compressor.
+func shardCharge(files, bytes int64) int64 {
+	return 3*bytes + 512*files + repodata.CompressorBytes(bytes)
+}
+
 // writeShard writes the shard of a name in a subdir again from its live records in tx (R-CONDA-010), as of the revision's time at: the
 // shard it replaces stays served by its hash for seven days; a name without a live file in the subdir has no current shard. A shard past
 // what Quader reads of one, within, refuses the write with 409 conda_name_full (Q-CONDA-1591); nil refuses nothing: a removal and a reindex

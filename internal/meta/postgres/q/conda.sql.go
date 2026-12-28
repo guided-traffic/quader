@@ -377,6 +377,31 @@ func (q *Queries) CondaNameRecords(ctx context.Context, arg CondaNameRecordsPara
 	return items, nil
 }
 
+const condaNameSize = `-- name: CondaNameSize :one
+SELECT count(*)::bigint AS files, coalesce(sum(octet_length(record)), 0)::bigint AS bytes
+FROM conda_records
+WHERE repo_id = $1::bigint AND subdir = $2::text AND name = $3::text AND state = 'live'
+`
+
+type CondaNameSizeParams struct {
+	RepoID int64
+	Subdir string
+	Name   string
+}
+
+type CondaNameSizeRow struct {
+	Files int64
+	Bytes int64
+}
+
+// The live records of a name in a subdir, counted, and their bytes: what a commit of the name reads (R-CONDA-008).
+func (q *Queries) CondaNameSize(ctx context.Context, arg CondaNameSizeParams) (CondaNameSizeRow, error) {
+	row := q.db.QueryRow(ctx, condaNameSize, arg.RepoID, arg.Subdir, arg.Name)
+	var i CondaNameSizeRow
+	err := row.Scan(&i.Files, &i.Bytes)
+	return i, err
+}
+
 const condaPruneShards = `-- name: CondaPruneShards :execrows
 DELETE FROM conda_shards
 WHERE repo_id = $1::bigint AND replaced_at IS NOT NULL AND replaced_at < timestamptz 'epoch' + $2::bigint * interval '1 microsecond'
