@@ -485,7 +485,8 @@ the pending files, before the revision is listed (Q-CONAN-11). The lines are cou
 
 - **Archives are untrusted input** (R-ARCH-028): read in a stream by the untrusted tar reader with gzip, xz (its checks, index and footer
   verified, [architecture.md](../architecture.md) Q-ARCH-1386) or Zstandard (Q-CONAN-12), never extracted; each member's MD5 is taken as
-  it passes and nothing of it kept. A link stays inside the archive, a member beneath an earlier link is refused by the reader
+  it passes and nothing of it kept. A link stays inside the archive, also through its other links
+  ([Q-ARCH-56650](../architecture.md#q-arch-56650--a-link-is-followed-through-the-other-links-of-its-archive-and-refused-when-its-way-leaves-it)), a member beneath an earlier link is refused by the reader
   (Q-ARCH-1597), one before it by the check of the links. A hard link to an earlier file is that file under a second name, with its MD5
   ([Q-ARCH-10800](../architecture.md#q-arch-10800--a-hard-link-to-an-earlier-file-reads-as-that-file-for-a-format-that-asks)); any
   other is refused, as are a link out of the package (H-4354) and an entry with two extension headers of a kind (Q-ARCH-1600). A path

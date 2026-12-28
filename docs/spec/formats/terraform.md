@@ -1120,6 +1120,7 @@ GAP-17).
   | names a file or a folder of the repository | a copy | kept; never followed, not shown on the version's page |
   | names nothing the archive holds: missing, a ring, more than 40 links | left out and logged; refused when its name is that of a configuration file (`*.tf`, `*.tf.json`, `*.tofu`, `*.tofu.json`) | kept |
   | has an absolute target, or one that leaves the repository or the archive | refused | refused |
+  | leads through more than 40 links, or back into itself, before the last step of its target ([Q-ARCH-56650](../architecture.md#q-arch-56650--a-link-is-followed-through-the-other-links-of-its-archive-and-refused-when-its-way-leaves-it)) | GitHub's and Mercurial's archive: refused; a Git commit's: as a link that names nothing | refused |
   | names a folder that holds the link itself | refused | kept |
   | has the name of another entry, or an entry below it | refused | refused; an entry below it that comes before the link is not |
   | a hard link; any link in a zip | refused | refused |

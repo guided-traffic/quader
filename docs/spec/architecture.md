@@ -8077,10 +8077,13 @@ Priority: **MVP** · Covers: quader-only
   `TestR_ARCH_028_TheExtensionHeadersOfRealWritersAreRead`, `TestR_ARCH_028_ARecordThatReadersCutDifferentlyIsRefused`,
   `TestR_ARCH_028_ARecordThatChangesNothingReadIsAdmitted`.
 - A tar reader refuses every link unless the format admits symbolic links (the option `ContainedSymlinks`). It then admits one whose
-  target is relative and stays in the package, and refuses an archive with an entry a client would write through one of its links
+  target is relative and stays in the package, also when it is followed through the other links of the archive
+  ([Q-ARCH-56650](#q-arch-56650--a-link-is-followed-through-the-other-links-of-its-archive-and-refused-when-its-way-leaves-it)),
+  and refuses an archive with an entry a client would write through one of its links
   ([Q-ARCH-1597](#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)). Built:
   [tar_links.go](../../internal/formats/untrusted/tar_links.go); unit `TestR_ARCH_028_NoEntryIsWrittenThroughALink`,
-  `TestR_ARCH_028_TheNamesOfLinksCountAgainstTheBoundOfTheNames`.
+  `TestR_ARCH_028_TheNamesOfLinksCountAgainstTheBoundOfTheNames`, `TestR_ARCH_028_ALinkThatLeavesTheArchiveThroughAnotherLinkIsRefused`,
+  `TestR_ARCH_028_ALinkThroughALinkThatStaysInsideIsRead`, `TestR_ARCH_028_AWayOfLinksThatCannotBeFollowedIsRefused`.
 - A hard link is refused unless the format asks for it (the option `HardLinks`: Conan and conda). One to an earlier regular file of the
   archive then reads as that file under a second name; any other stays refused
   ([Q-ARCH-10800](#q-arch-10800--a-hard-link-to-an-earlier-file-reads-as-that-file-for-a-format-that-asks)). Built:
@@ -21284,7 +21287,7 @@ flowchart LR
 | A file, a folder or a link below an earlier link | Refused: `entry "alias/x.dart" lies below the link "alias"` |
 | A file or a folder at an earlier link's name in another spelling | Refused: `entry "foo" is another spelling of the link "Foo"` |
 | A link in the place of the archive's root | Refused |
-| A link beside its target, to a folder that holds files, or to another link | Admitted |
+| A link beside its target, to a folder that holds files, or to another link | Admitted, unless its way leaves the archive ([Q-ARCH-56650](#q-arch-56650--a-link-is-followed-through-the-other-links-of-its-archive-and-refused-when-its-way-leaves-it)) |
 | A link after the entries below its name | Admitted here; Ansible and Conan refuse it with their own check |
 | A second link at a link's name in another spelling | Admitted: it takes the first one's place and writes through nothing; ncurses holds three such pairs |
 
@@ -21323,7 +21326,7 @@ Read once on 2026-12-24, whole trees, from the public registries [V-run]:
 The development agent revisits the fold when a real package is refused for a link beside a file or a folder of its name in another spelling.
 The worst case costs about a second
 ([test-cost.md](../developer/test-cost.md#181-what-the-rule-for-an-archives-links-adds-srf-tarlink-1-2026-12-24)). What a link itself may
-point to is [H-4988](#h-4988--a-link-whose-target-passes-through-another-link-is-admitted).
+point to is [Q-ARCH-56650](#q-arch-56650--a-link-is-followed-through-the-other-links-of-its-archive-and-refused-when-its-way-leaves-it).
 
 **Applied in the spec:** R-ARCH-028; [remote-curation.md](remote-curation.md) R-CUR-034; [formats/pub.md](formats/pub.md) R-PUB-004,
 R-PUB-016; [formats/pypi.md](formats/pypi.md) R-PYPI-005; [formats/conda.md](formats/conda.md) R-CONDA-004; [formats/hex.md](formats/hex.md)
@@ -22402,6 +22405,102 @@ None of them holds a `linkpath` or a `size` record, a record with a line break, 
 **Applied in the spec:** R-ARCH-028, Q-ARCH-1599, Q-ARCH-1600; [formats/cran.md](formats/cran.md) R-CRAN-004;
 [formats/alpine.md](formats/alpine.md) R-APK-003.
 
+### Q-ARCH-56650 · A link is followed through the other links of its archive and refused when its way leaves it
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-92a) — selected from the options below; it stands until the owner
+objects. Built: `record`, `follow` and `through` of [tar_links.go](../../internal/formats/untrusted/tar_links.go), which `admit` of
+[tar.go](../../internal/formats/untrusted/tar.go) asks for every entry. Tests (unit, milliseconds):
+`TestR_ARCH_028_ALinkThatLeavesTheArchiveThroughAnotherLinkIsRefused`, `TestR_ARCH_028_ALinkThroughALinkThatStaysInsideIsRead`,
+`TestR_ARCH_028_AWayOfLinksThatCannotBeFollowedIsRefused`.
+
+Context: the reader compared a link's target with the archive's root as text, every step taken as a folder. A step that is itself a link of
+the archive leads elsewhere on a disk. Real packages hold such targets, and all of them stay inside.
+
+```mermaid
+flowchart TD
+  E["an entry is a link"] --> T["its target, as text, stays inside"]
+  T --> W["its way, and every earlier way that passes its place:<br/>step by step through the links met so far"]
+  W -- "ends inside" --> A["admitted"]
+  W -- "above the root" --> R["refused: leaves the archive"]
+  W -- "more than 40 links, or the bound of the work" --> C["refused: cannot be followed"]
+```
+
+| A step of the way | What it does |
+|---|---|
+| `..` | Goes up from the place reached, not from the path as spelled; above the archive's root the link is refused |
+| The name of a link met so far | The way goes on from that link's folder with that link's whole target, its last step included. The step is also taken as a folder of that name, which a file system may have there: one that tells letter case apart, or one where the archive held the folder before the link. Of several links whose names fold to one, each is followed |
+| The last step of the target of the link judged | Not followed, also where it names a link: that one is judged at its own entry |
+| Any other name | Taken as written, whether the archive holds it or not |
+
+Names are compared as in [Q-ARCH-1586](#q-arch-1586--a-member-a-format-reads-by-name-has-one-spelling-in-its-archive), and a target with a
+backslash is followed in both readings. The rule holds at every entry of a walk, so also for a walk that ends before the archive does: a
+new link has the earlier links judged again whose way passes its place. The refusal names the entry, the target and a link on the way:
+`entry "a" is a link to "b/c", which leaves the archive through the link "b"`, or, where the later entry makes the difference,
+`entry "b" is a link through which the link "a" to "b/c" leaves the archive`. What is kept for the rule counts against the 16 MiB of the
+names.
+
+*Which link is refused*
+
+| Option | For | Against |
+|---|---|---|
+| (a) Any link whose target passes through another link before its last step, as Ansible's and npm's readers do | Ten lines | Refuses 3 real packages of the census |
+| **(b) Follow the target through the archive's links and refuse it only when that way leaves the archive (chosen)** | Refuses none of 3,446 real links; refuses exactly what leaves | A resolver with a bound on its work |
+| (c) As (b), at the archive's end only | Every link is known then | Does not run where a walk ends early |
+| (d) Each format its own rule | Each words its refusal | Six copies; the next format forgets it |
+| (e) Leave it | Nothing to build | Quader stores and serves an archive whose links lead out of it |
+
+*A way that cannot be followed*
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Refused: more than 40 links, a way back into itself, or more work than 256 MiB of steps for the archive (chosen)** | No link is admitted that Quader did not judge; the census holds none | An archive for file systems that tell letter case apart, with a folder `foo` and after it a link `Foo` to a name below `foo`, is refused, as the two names are one here; none was found |
+| (b) Admitted | Refuses less | Where Quader stops says nothing about where another reader does |
+
+*The last step of a target*
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Not followed (chosen)** | Every link is judged, so a chain leaves only where one of its links does, and that one is refused; 359 real chains cost nothing more | Rests on every link being judged, which holds for what a walk reaches, as every rule of the reader |
+| (b) Followed to the end | One sentence less | Refuses nothing more that leaves, but a pair of links that name each other |
+
+**Choice:** a link is followed through the links of its archive and refused when its way leaves the archive or cannot be followed; the last
+step of its target is not followed. In the order of the tables: (b), (a), (a). It holds for every format that takes the option
+`ContainedSymlinks`. Ansible and npm keep their stricter rule: their own clients write no such link. The answer is the format's for an archive it does not read, a crossed bound of the work included. At
+a remote Conda, Hex, Ansible, Conan and pub answer `502` and store nothing, and so does Terraform
+([Q-TF-122](formats/terraform.md#q-tf-122--an-archive-stored-as-served-may-hold-contained-links-an-upload-holds-none)); PyPI and Helm store
+the file as it came, without its facts.
+
+**Rationale:** (b) is the only rule that refuses no package for being built the way its platform builds packages.
+
+The census of 2026-12-28 [V]: 939 packages of the public registries and copies of earlier measurements, 3,446 symbolic links. Read once
+with the formats' readers and once whole with the shared reader, before and after the change: no answer differs.
+
+| Packages | Entries | Links (in packages) | Through another link (in packages) | Leave the archive, or cannot be followed |
+|---|---|---|---|---|
+| 35 Conan | 41,338 | 157 (21) | 8 (1) | 0 |
+| 34 PyPI source distributions | 135,139 | 0 | 0 | 0 |
+| 40 Conda, below `info/`, which is what Quader reads | 1,084 | 0 | 0 | 0 |
+| The same 40, the rest | 56,490 | 3,156 (27) | 3 (2) | 0 |
+| 12 Conda `.tar.bz2`, the first megabyte of each | 259 | 0 | 0 | 0 |
+| 21 Terraform modules | 9,172 | 18 (2) | 0 | 0 |
+| 51 npm | 19,441 | 0 | 0 | 0 |
+| 224 Helm charts | 22,391 | 0 | 0 | 0 |
+| 443 pub | 55,570 | 0 | 0 | 0 |
+| 66 Hex, the contents | 27,691 | 0 | 0 | 0 |
+| 13 Ansible collections | 23,237 | 115 (4) | 0 | 0 |
+
+- No target is absolute, leaves the archive as text, or holds a backslash or a drive letter.
+- The 11 that pass through a link pass through one each: the parts of four macOS frameworks through the link to the current version (8), the
+  files of a library through a link named for its current version (2), and a file below a `lib64` that is a link (1). In 10 of them the link
+  passed through stands later in the archive, so a rule that looks only back would not see it.
+- 359 targets end at a link (35 in Conan packages, 324 in Conda's). Followed to their end they stay inside too, and none is a loop.
+
+The worst archive costs about a quarter of a second
+([test-cost.md](../developer/test-cost.md#434-what-following-a-link-through-the-links-of-its-archive-adds-gap-92a-2026-12-28)). The
+development agent revisits the rule when a real package is refused for a link that leaves through another, or cannot be followed.
+
+**Applied in the spec:** R-ARCH-028, Q-ARCH-1597; [formats/terraform.md](formats/terraform.md) R-TF-017.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation
@@ -22416,21 +22515,6 @@ object-store credentials and the stored-secret key ring. R-ARCH-028 bounds memor
 expansion, and Go's memory safety rules out a class of exploits. Neither confines a flaw to the
 format. No sandbox is specified: no separate process, no seccomp profile, no reduced credentials
 for parsing.
-
-### H-4988 · A link whose target passes through another link is admitted
-
-Component: the tar readers that admit a symbolic link (R-ARCH-028, `ContainedSymlinks`), but Ansible's. Subject: PyPI source
-distributions, pub, Conda, Hex and Conan packages, Helm charts, and a Terraform module's archive a remote stores as its upstream served it
-([Q-TF-122](formats/terraform.md#q-tf-122--an-archive-stored-as-served-may-hold-contained-links-an-upload-holds-none)).
-npm and Ansible refuse such a link; Cargo and CRAN refuse links.
-
-Live today on every upload and every fill of these. Quader resolves a link's target against the link's own folder and does not follow the
-other links of the archive. A target that passes through one may point out of the package once a client has made both links. Nothing is
-written through them ([Q-ARCH-1597](#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)). Terraform's
-clients create no link when they unpack a module's archive; a person who unpacks it by hand does.
-
-What makes it real: a publisher who may deploy the package, or an upstream, crafts such an archive, and a later step reads the link on the
-machine that unpacked it.
 
 ### H-5007 · An attribute that a PAX record sets is not judged
 

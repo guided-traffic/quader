@@ -229,9 +229,12 @@ func TestR_TF_017_AnArchivesLinksAreHeldToTheSharedReadersRules(t *testing.T) {
 		entries []treeEntry
 		says    []string
 	}{
-		"a link at a folder's name":    {[]treeEntry{main, {name: "foo/f", body: "f"}, d, {name: "foo", link: "d"}}, []string{`"foo" is a link to "d"`, "entries of its own"}},
-		"a link at a file's name":      {[]treeEntry{main, d, {name: "d/f", link: "../main.tf"}}, []string{`the name "d/f" is used by two entries`}},
-		"an entry below a link":        {[]treeEntry{main, d, {name: "foo", link: "d"}, {name: "foo/f", body: "f"}}, []string{`"foo/f" lies below the link "foo"`}},
+		"a link at a folder's name": {[]treeEntry{main, {name: "foo/f", body: "f"}, d, {name: "foo", link: "d"}}, []string{`"foo" is a link to "d"`, "entries of its own"}},
+		"a link at a file's name":   {[]treeEntry{main, d, {name: "d/f", link: "../main.tf"}}, []string{`the name "d/f" is used by two entries`}},
+		"an entry below a link":     {[]treeEntry{main, d, {name: "foo", link: "d"}, {name: "foo/f", body: "f"}}, []string{`"foo/f" lies below the link "foo"`}},
+		"a link that leaves the archive through a later one": {
+			[]treeEntry{main, {name: "g", link: "d/up/../../z"}, {name: "d/up", link: ".."}}, []string{`"d/up" is a link through which the link "g" to "d/up/../../z" leaves the archive`},
+		},
 		"nothing but a link left out":  {[]treeEntry{{name: "ci", link: "common/ci"}}, []string{"nothing below its top directory"}},
 		"a name longer than the bound": {[]treeEntry{main, {name: strings.Repeat("a/", 1500) + "f", body: "f"}, {name: strings.Repeat("b", 2000), link: "a"}}, []string{"4096 bytes"}},
 	} {

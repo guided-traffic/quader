@@ -18185,10 +18185,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-516 questions on [spec/architecture.md](spec/architecture.md).
+517 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 516 questions</summary>
+<summary>Q-ARCH: 517 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18708,6 +18708,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-48830](spec/architecture.md#q-arch-48830--a-flush-of-any-write-only-buffer-waits-for-the-one-that-is-writing) | A flush of any write-only buffer waits for the one that is writing | Decided by the development agent on 2026-12-28 | (a) One type, a slot a flush holds from before it takes its batch until the batch is written, dropped or back; all six use it | — |
 | [Q-ARCH-48850](spec/architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes) | A change that waits too long for another one says so, in one of two codes | Decided by the development agent on 2026-12-28 | (a) At the statement that only takes a lock, by the code that takes it; (a) At the statement that only takes a lock, by the code that takes it | — |
 | [Q-ARCH-48930](spec/architecture.md#q-arch-48930--a-pax-header-is-refused-in-the-forms-that-readers-of-a-tar-do-not-read-alike) | A PAX header is refused in the forms that readers of a tar do not read alike | Decided by the development agent on 2026-12-28 | the forms in which readers differ and the keys that change size or content are refused, all else is admitted; CRAN admits no extension header, and an Alpine package's own members only the types `0` to `7`. | — |
+| [Q-ARCH-56650](spec/architecture.md#q-arch-56650--a-link-is-followed-through-the-other-links-of-its-archive-and-refused-when-its-way-leaves-it) | A link is followed through the other links of its archive and refused when its way leaves it | Decided by the development agent on 2026-12-28 | a link is followed through the links of its archive and refused when its way leaves the archive or cannot be followed; the last step of its target is not followed. | — |
 
 </details>
 

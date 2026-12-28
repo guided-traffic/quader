@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -206,7 +208,7 @@ func TestR_ARCH_028_NoEntryIsWrittenThroughALink(t *testing.T) {
 }
 
 // R-ARCH-028: what the reader keeps of the links' names counts against the bound of the names, each folder on the way to a link once and
-// with what it costs to keep; an archive without a link counts its names alone. Unit, archives of a few hundred bytes, milliseconds.
+// with what it costs to keep, and a link with its target; an archive without a link counts its names alone. Unit, archives of a few hundred bytes, milliseconds.
 func TestR_ARCH_028_TheNamesOfLinksCountAgainstTheBoundOfTheNames(t *testing.T) {
 	read := func(bound int64, entries ...string) (n int, err error) {
 		tr := untrusted.NewTarGz(context.Background(), bytes.NewReader(linkArchive(t, entries...)), untrusted.Limits{}, untrusted.ContainedSymlinks(),
@@ -218,14 +220,15 @@ func TestR_ARCH_028_TheNamesOfLinksCountAgainstTheBoundOfTheNames(t *testing.T) 
 		}
 	}
 	const step = untrusted.LinkStepBytes
+	x := untrusted.LinkBytes("x", 1)
 	for _, c := range []struct {
 		name    string
 		bound   int64
 		entries []string
 	}{
 		{"files", 6, []string{"p/a", "p/b"}},
-		{"a link in a folder", 3 + 2 + 2*step, []string{"p/a=>x"}},
-		{"two links in one folder", 6 + 3 + 3*step, []string{"p/a=>x", "p/b=>x"}},
+		{"a link in a folder", 3 + 2 + 2*step + x, []string{"p/a=>x"}},
+		{"two links in one folder", 6 + 3 + 3*step + 2*x, []string{"p/a=>x", "p/b=>x"}},
 	} {
 		if n, err := read(c.bound, c.entries...); n != len(c.entries) || !errors.Is(err, io.EOF) {
 			t.Errorf("%s at the bound: %d entries, %v", c.name, n, err)
@@ -233,5 +236,118 @@ func TestR_ARCH_028_TheNamesOfLinksCountAgainstTheBoundOfTheNames(t *testing.T) 
 		if n, err := read(c.bound-1, c.entries...); n != len(c.entries)-1 || !untrusted.IsTooLarge(err) || !strings.Contains(err.Error(), "entry names") {
 			t.Errorf("%s, a byte past the bound: %d entries, %v", c.name, n, err)
 		}
+	}
+}
+
+// readLinks walks an archive to its end or its refusal: the number of the entry that ended the walk, and why.
+func readLinks(t *testing.T, opts []untrusted.TarOption, entries ...string) (at int, err error) {
+	t.Helper()
+	tr := untrusted.NewTarGz(context.Background(), bytes.NewReader(linkArchive(t, entries...)), untrusted.Limits{},
+		append(opts, untrusted.ContainedSymlinks())...)
+	for {
+		if _, err := tr.Next(); err != nil {
+			return at + 1, err
+		}
+		at++
+	}
+}
+
+// R-ARCH-028: a link that leaves the archive through another of its links is refused, at the entry with which it does so, by a sentence
+// that names the link, its target and a link it leads through. Unit, archives of a few hundred bytes, milliseconds.
+func TestR_ARCH_028_ALinkThatLeavesTheArchiveThroughAnotherLinkIsRefused(t *testing.T) {
+	const (
+		first  = `entry "out" is a link to "p/q/up/../../x", which leaves the archive through the link "p/q/up"`
+		second = `entry "p/q/up" is a link through which the link "out" to "p/q/up/../../x" leaves the archive`
+	)
+	for _, c := range []struct {
+		name    string
+		entries []string
+		says    string
+	}{
+		{"the link passed through first", []string{"p/q/up=>..", "out=>p/q/up/../../x"}, first},
+		{"the link passed through second", []string{"out=>p/q/up/../../x", "p/q/up=>.."}, second},
+		{"in another letter case", []string{"P/q/UP=>..", "out=>p/Q/up/../../x"}, `through the link "P/q/UP"`},
+		{"in another letter case, second", []string{"out=>p/Q/up/../../x", "P/q/UP=>.."}, `entry "P/q/UP" is a link through which the link "out" to`},
+		{"a backslash in the target", []string{"p/q/up=>..", `out=>p\q\up\..\..\x`}, `through the link "p/q/up"`},
+		{"a backslash in the target, first", []string{`out=>p\q\up\..\..\x`, "p/q/up=>.."}, `entry "p/q/up" is a link through which the link "out" to`},
+		{"a backslash in the link passed", []string{`p/q\up=>..`, "out=>p/q/up/../../x"}, `through the link "p/q\\up"`},
+		{"a backslash alone", []string{`out=>..\x`}, `entry "out" is a link to "..\\x", which leaves the archive`},
+		{"through two links", []string{"out=>q/a/../../x", "q/a=>../p/b/c", "p/b=>.."}, `entry "p/b" is a link through which the link "out" to "q/a/../../x" leaves the archive`},
+		{"through two links, the last first", []string{"p/b=>..", "q/a=>../p/b/c", "out=>q/a/../../x"}, `through the link "q/a"`},
+		{"the last step of the link passed is a link", []string{"p/q/b=>../..", "p/q/a=>b", "out=>p/q/a/../x"}, `through the link "p/q/a"`},
+		{"a link replaced by a later one of its name", []string{"p/q/up=>r", "out=>p/q/up/../../x", "p/q/UP=>.."}, `entry "p/q/UP" is a link through which the link "out" to`},
+		{"a link that replaced another", []string{"p/q/up=>..", "p/q/UP=>r", "out=>p/q/up/../../x"}, `through the link "p/q/up"`},
+		{"a folder kept beside a link of its name", []string{"p/q/up=>..", "P=>r", "out=>p/q/up/../../x"}, `through the link "p/q/up"`},
+	} {
+		at, err := readLinks(t, nil, c.entries...)
+		if !untrusted.IsRefused(err) || !strings.Contains(err.Error(), c.says) || at != len(c.entries) {
+			t.Errorf("%s: %v at entry %d, want the last refused with %q", c.name, err, at, c.says)
+		}
+	}
+}
+
+// R-ARCH-028: a link whose way through other links stays inside the archive is read, in both orders of the entries. The first three are
+// the shapes real packages hold. Unit, archives of a few hundred bytes, milliseconds.
+func TestR_ARCH_028_ALinkThroughALinkThatStaysInsideIsRead(t *testing.T) {
+	var most []string // a way through 40 links
+	for i := range 40 {
+		most = append(most, fmt.Sprintf("l%d=>l%d/x", i, i+1))
+	}
+	for _, c := range []struct {
+		name    string
+		entries []string
+	}{
+		{"a framework's current version", []string{"F/Lib=>Versions/Current/Lib", "F/Res=>Versions/Current/Res", "F/Versions/A/Lib", "F/Versions/Current=>A"}},
+		{"a versioned folder", []string{"lib/tool=>current/tool", "lib/v2/tool", "lib/current=>v2"}},
+		{"a folder of the system", []string{"usr/lib/libc.so=>../lib64/libc.so.6", "usr/lib64=>lib", "usr/lib/libc.so.6"}},
+		{"up again from where the link leads", []string{"a/current=>../b/c/d", "a/x=>current/../y"}},
+		{"through three links", []string{"x=>a/f", "a=>b/k", "b=>c/k", "c=>d"}},
+		{"through 40 links", most},
+		{"a chain of names", []string{"a.so=>a.so.1", "a.so.1=>a.so.1.2", "a.so.1.2"}},
+		{"two links that name each other", []string{"a=>b", "b=>a"}},
+		{"a name that does not exist", []string{"x=>cur/none", "cur=>v1"}},
+		{"to the archive's root and down", []string{"p/root=>..", "x=>p/root/p/y"}},
+		{"a backslash that stays inside", []string{`x=>cur\y`, "cur=>v1"}},
+	} {
+		if at, err := readLinks(t, nil, c.entries...); !errors.Is(err, io.EOF) || untrusted.IsRefused(err) {
+			t.Errorf("%s: %v at entry %d, want read", c.name, err, at)
+		}
+		slices.Reverse(c.entries)
+		if at, err := readLinks(t, nil, c.entries...); !errors.Is(err, io.EOF) || untrusted.IsRefused(err) {
+			t.Errorf("%s, in the other order: %v at entry %d, want read", c.name, err, at)
+		}
+	}
+}
+
+// R-ARCH-028: a link whose way leads through more than 40 links or back into itself is refused, and an archive whose links take more work
+// to follow than the bound is one bound crossed. Unit, archives of a few kilobytes, milliseconds.
+func TestR_ARCH_028_AWayOfLinksThatCannotBeFollowedIsRefused(t *testing.T) {
+	var chain []string
+	for i := range 41 {
+		chain = append(chain, fmt.Sprintf("l%d=>l%d/x", i, i+1))
+	}
+	chain = append(chain, "l41=>end") // l0 leads through l1 to l41
+	for _, c := range []struct {
+		name    string
+		entries []string
+		says    string
+	}{
+		{"41 links", chain, `entry "l41" is a link through which the link "l0" to "l1/x" leads through more than 40 links of the archive`},
+		{"a loop on the way", []string{"x=>a/y", "a=>b/z", "b=>a/z"}, "which leads through more than 40 links"},
+		{"a link through itself", []string{"a=>a/x"}, `entry "a" is a link to "a/x", which leads through more than 40 links of the archive, first through the link "a"`},
+	} {
+		at, err := readLinks(t, nil, c.entries...)
+		if !untrusted.IsRefused(err) || !strings.Contains(err.Error(), c.says) || at != len(c.entries) {
+			t.Errorf("%s: %v at entry %d, want the last refused with %q", c.name, err, at, c.says)
+		}
+	}
+	few := []string{"cur=>v1", "a=>cur/x", "b=>cur/x"}
+	const work = 9 * untrusted.LinkStepBytes // v1; for each of the two cur, then v1 and x through it and x below it; the names are less than a step
+	if at, err := readLinks(t, []untrusted.TarOption{untrusted.LinkWork(work + 64)}, few...); !errors.Is(err, io.EOF) {
+		t.Errorf("within the work: %v at entry %d", err, at)
+	}
+	if at, err := readLinks(t, []untrusted.TarOption{untrusted.LinkWork(work - 64)}, few...); at != 3 || !untrusted.IsTooLarge(err) ||
+		!strings.Contains(err.Error(), "take more work to follow") {
+		t.Errorf("past the work: %v at entry %d", err, at)
 	}
 }

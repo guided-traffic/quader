@@ -276,10 +276,7 @@ func (a *topTar) inRepository(err error) error {
 		if !ok || bad != nil || !below || name == "" {
 			continue
 		}
-		rule := said[len(quoted):]
-		if errors.Is(err, untrusted.ErrThroughLink) { // it names the link too
-			rule = strings.Replace(rule, `"`+a.top+"/", `"`, 1)
-		}
+		rule := strings.Replace(said[len(quoted):], `the link "`+a.top+"/", `the link "`, 1) // the other entry a rule for links names
 		return errs.E(e.Kind, e.Code, lead+quotePath(name)+rule, errs.WithCause(err))
 	}
 	return err

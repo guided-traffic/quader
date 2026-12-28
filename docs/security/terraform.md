@@ -479,7 +479,7 @@ that holds its own link are refused, and a link that names nothing in the archiv
 file (H-5023). A target is followed over at most 40 links. The copies count against the 10,000 entries and 1 GiB before the first one is
 written, so links that double a folder again and again end at the bound. In memory are at most 64 MiB of the upstream's compressed bytes
 and 64 MiB of content to copy, each file's once. An archive stored as served keeps relative links that stay inside
-it (Q-TF-122, [H-4988](../spec/architecture.md#h-4988--a-link-whose-target-passes-through-another-link-is-admitted)): Quader follows none
+it, also when followed through its other links (Q-TF-122, [Q-ARCH-56650](../spec/architecture.md#q-arch-56650--a-link-is-followed-through-the-other-links-of-its-archive-and-refused-when-its-way-leaves-it)): Quader reads through none
 and shows none, an entry below one is refused, and a link in a zip is refused.
 
 **What a reader gets.** The download answer, the version list and the archive are each a `read` on the module's path, decided as every

@@ -81,13 +81,17 @@ func PassBounds(entries int, inflated int64) TarOption {
 
 // ContainedSymlinks admits a symbolic link whose target, resolved against the link's own directory, is relative and stays inside the
 // archive (Q-ANS-91, R-ARCH-028). It is the rule of a format whose own client writes such links and checks them so on extraction; a link
-// with an absolute target or one that leaves the archive stays refused. The reader never follows a link: it
+// with an absolute target or one that leaves the archive stays refused. The reader never reads through a link: it
 // hands the entry out with its [Entry.Target], a link counts against Limits.Entries like any entry, and the targets of an archive's
 // links count together against 16 MiB (R-ARCH-028).
 //
+// A target is also followed through the other links of the archive, whichever comes first, and the archive is refused at the entry with
+// which one of its links leaves it so, or cannot be followed (Q-ARCH-56650). The target's last step is not followed: Entry.Target may name
+// a link.
+//
 // An entry a client would write through an earlier link is refused with [ErrThroughLink] (Q-ARCH-1597): one below the link, and a file or
 // a folder at its name in another spelling, names compared as [ReservedNames] folds them. A link that comes after the entries below its
-// name is admitted; Ansible and Conan refuse it themselves. What is kept of the links' names counts against the 16 MiB of the names.
+// name is admitted; Ansible and Conan refuse it themselves. What is kept of the links counts against the 16 MiB of the names.
 func ContainedSymlinks() TarOption { return func(t *TarReader) { t.symlinks = true } }
 
 // GlobalHeaders passes over a PAX global header (type "g") in the one form `git archive` writes it, with which a forge's archive of a ref
@@ -171,9 +175,9 @@ type TarReader struct {
 	entries  int
 	regular  int
 	names    map[string]struct{}
-	linked   archiveLinks  // ContainedSymlinks: the links so far
+	linked   archiveLinks  // ContainedSymlinks: the links so far; a test lowers its work
 	hard     *hardLinks    // HardLinks
-	nameTot  int64         // the names so far, and what linked keeps of the links'
+	nameTot  int64         // the names so far, and what linked keeps of the links
 	nameMax  int64         // maxNameTotal; a test lowers it
 	reserved *reservedSeen // ReservedNames
 	copies   *fileCopies   // EqualCopies, EqualCopiesAndModes
@@ -201,7 +205,10 @@ func NewTarGz(ctx context.Context, r io.Reader, l Limits, opts ...TarOption) *Ta
 }
 
 func newTarGz(ctx context.Context, r io.Reader, l Limits) *TarReader {
-	return &TarReader{l: l, src: &source{r: r, size: -1}, st: &state{ctx: ctx}, names: map[string]struct{}{}, nameMax: maxNameTotal, targetMax: maxTargetTotal}
+	return &TarReader{
+		l: l, src: &source{r: r, size: -1}, st: &state{ctx: ctx}, names: map[string]struct{}{}, nameMax: maxNameTotal, targetMax: maxTargetTotal,
+		linked: archiveLinks{work: maxLinkWork},
+	}
 }
 
 // Next advances to the next entry. It returns io.EOF after the last one, once the
@@ -330,7 +337,11 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 	} else if !t.copies.holds(key, h) {
 		return Entry{}, Refused(fmt.Sprintf("the name %q is used by two entries", shorten(h.Name)))
 	}
-	kept, err := t.linked.admit(h.Name, key, target != "")
+	var linkname string
+	if target != "" {
+		linkname = h.Linkname
+	}
+	kept, err := t.linked.admit(h.Name, key, linkname, t.nameMax-t.nameTot)
 	if err != nil {
 		return Entry{}, err
 	}

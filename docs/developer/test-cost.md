@@ -8432,3 +8432,26 @@ running beside it [V].
 
 A measurement, run once and not kept: the read of 939 real packages, whose counts are in Q-ARCH-48930. No client, no integration case and no
 end-to-end case. With 25 formats nothing grows: the rule stands in the shared reader.
+
+## 434. What following a link through the links of its archive adds (GAP-92a, 2026-12-28)
+
+The shared tar reader follows a link's target through the other links of the archive and refuses one that leaves it (architecture.md
+Q-ARCH-56650). Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_ALinkThatLeavesTheArchiveThroughAnotherLinkIsRefused` (14 archives), `TestR_ARCH_028_ALinkThroughALinkThatStaysInsideIsRead` (11, each in both orders), `TestR_ARCH_028_AWayOfLinksThatCannotBeFollowedIsRefused` (5) | 0.1 s at most each, with the race detector | archives of a few hundred bytes, the longest 42 links, built in the test | none measurable |
+| Unit, `internal/formats/terraform` | one row of `TestR_TF_017_AnArchivesLinksAreHeldToTheSharedReadersRules` | under 0.01 s | an archive under 1 KiB | none measurable |
+
+Measurements, run once and not kept: the read of 939 real packages, whose counts are in Q-ARCH-56650 (the most work one took is a thousandth
+of the bound), and the worst archives within the bounds, of at most 9,990 links. The best of three runs:
+
+| Archive | Time | Held | Ends at |
+|---|---|---|---|
+| Every way through 40 links, up and down 20,000 places | 0.25 s | 26 MiB | the bound of the names |
+| Targets of letters that are not ASCII | 0.26 s | 15 MiB | the archive's end |
+| 6,000 ways judged again for each spelling of one link | 0.17 s | 3 MiB | the bound of the work |
+| One way through 30 links in a row | 0.14 s | under 1 MiB | the bound of the work |
+| 9,900 links in one folder | 0.03 s | 4 MiB | the archive's end |
+
+No client, no integration case and no end-to-end case. With 25 formats nothing grows: the rule stands in the shared reader.
