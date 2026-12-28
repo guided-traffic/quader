@@ -215,17 +215,18 @@ func TestR_CONDA_004_PackagesOfOlderToolsAreRead(t *testing.T) {
 	}
 }
 
-// slowGuard refuses a charge after the deadline of the read has passed, as the memory guard does that waited for room.
+// slowGuard refuses a charge after the deadline of the read has passed, as the memory guard does that waited for room. It waits on the
+// clock of a synctest bubble, which moves only while it waits: the deadline can pass nowhere else in the read.
 type slowGuard struct{ formattest.WorkLedger }
 
 func (g *slowGuard) ChargeWork(ctx context.Context, n int64) (func(), error) {
-	time.Sleep(20 * time.Millisecond)
+	time.Sleep(2 * untrusted.DefaultLimits().Deadline)
 	return g.WorkLedger.ChargeWork(ctx, n)
 }
 
 // R-CONDA-004 (Q-CONDA-81): what the decoder of the info member allocates is charged to the work memory of the read before it does, and
 // given back when the read ends, whatever it ends with; a guard without room ends it with its own 503, also where the read's deadline
-// passed while it waited, and never with a refusal of the file. A .tar.bz2 charges nothing. 0.03 s; files of at most 1,118 bytes.
+// passed while it waited, and never with a refusal of the file. A .tar.bz2 charges nothing. Milliseconds; files of at most 1,118 bytes.
 func TestR_CONDA_004_TheDecodersMemoryIsCharged(t *testing.T) {
 	const old = "acme-early-1.0.0-cph170_0.conda"
 	src := fixture(t, "old/"+old)
@@ -247,12 +248,12 @@ func TestR_CONDA_004_TheDecodersMemoryIsCharged(t *testing.T) {
 		t.Errorf("reads that failed: %d bytes charged, %d held", l.Charged, l.Held)
 	}
 	full := slowGuard{formattest.WorkLedger{Refuse: true}}
-	lim.Deadline = 5 * time.Millisecond
-	_, err = condapkg.Read(workmem.With(t.Context(), &full), src, fileName(t, old), "noarch", lim)
-	if e, ok := errs.As(err); !ok || e.Code != errs.CodeServerBusy {
-		t.Errorf("a guard without room: %v", err)
-	}
-	lim = untrusted.DefaultLimits()
+	synctest.Test(t, func(t *testing.T) {
+		_, err := condapkg.Read(workmem.With(t.Context(), &full), src, fileName(t, old), "noarch", lim)
+		if e, ok := errs.As(err); !ok || e.Code != errs.CodeServerBusy {
+			t.Errorf("a guard without room: %v", err)
+		}
+	})
 	const bz2 = "acme-hello-1.0.0-py_0.tar.bz2"
 	if _, err := condapkg.Read(workmem.With(t.Context(), &full), fixture(t, bz2), fileName(t, bz2), "noarch", lim); err != nil {
 		t.Error(err)
