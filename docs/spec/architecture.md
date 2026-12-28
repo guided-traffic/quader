@@ -22730,7 +22730,7 @@ decision point already states a caller's read of a repository as data, the compi
 | The fingerprint comes from the subject's decision on the request's own index, never from the request | `ReadScope.ReadSet` is the one place that makes one |
 | The fingerprint is made with a key of the installation's key ring and names the repository: a validator made from it stands for one read set of one repository, and every replica makes the same one ([Q-ARCH-88660](#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)) | `readSet.Fingerprint`; `TestR_ARCH_012_AReadSetsFingerprintIsKeyed` |
 | Where the rows are not compiled (a CI identity, an exposure rule with a version range) there is no fingerprint, and nothing is kept | `TestR_ARCH_012_TheReadSetOfACallerIsAValue` |
-| What a document needs of the upstream is fetched for each caller before the render the callers share | the format; `TestR_CONDA_015_AFetchIsItsCallersOwn` |
+| What a document needs of the upstream is fetched for each caller before the render the callers share, and an error of a fetch or of a read of the storage in that render answers only the caller that made it | the format; `TestR_CONDA_015_AFetchIsItsCallersOwn`, `TestR_CONDA_015_AReadOfTheStoredIndexIsItsCallersOwn` |
 | A filtered document is never put under a key without a read set | the format, as [developer/formats.md](../developer/formats.md#keeping-a-document-filtered-for-its-caller) says |
 
 A removed grant changes the key when it changes every other decision of the replica (R-AUTHZ-028). The kept documents share

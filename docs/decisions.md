@@ -20493,7 +20493,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-28090](spec/formats/conda.md#q-conda-28090--a-virtuals-choice-is-bounded-in-names-charged-while-it-is-made-and-kept-within-the-readings-budget) | A virtual's choice is bounded in names, charged while it is made and kept within the readings' budget | Decided by the development agent on 2026-12-28 | (a). | [ADR-942](#adr-942--the-host-lends-the-formats-one-cache-for-what-they-keep-parsed) |
 | [Q-CONDA-28100](spec/formats/conda.md#q-conda-28100--a-classic-index-past-one-reading-is-kept-in-parts) | A classic index past one reading is kept in parts | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-CONDA-36150](spec/formats/conda.md#q-conda-36150--a-filtered-index-is-kept-under-the-callers-read-set) | A filtered index is kept under the caller's read set | Decided by the development agent on 2026-12-28 | (a) and (a). | [ADR-944](#adr-944--a-read-scope-states-a-callers-read-of-a-repository-as-a-value) |
-| [Q-CONDA-44240](spec/formats/conda.md#q-conda-44240--what-a-filtered-index-needs-of-the-upstream-is-fetched-by-each-caller-for-itself) | What a filtered index needs of the upstream is fetched by each caller for itself | Decided by the development agent on 2026-12-28 | (a). | — |
+| [Q-CONDA-44240](spec/formats/conda.md#q-conda-44240--what-a-filtered-index-needs-of-the-upstream-is-fetched-by-each-caller-for-itself) | What a filtered index needs of the upstream is fetched by each caller for itself | Decided by the development agent on 2026-12-28 | (a), for both indexes, so no caller is answered with another caller's refusal or error of a fetch the format makes for the index. | — |
 
 </details>
 

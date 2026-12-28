@@ -836,7 +836,8 @@ body, err := rq.Host.Renditions().Load(ctx, key, func(context.Context) ([]byte, 
 | `set.Reads` filters, never `MayRead` beside the fingerprint | One fingerprint is one filter only when that filter is what renders |
 | Ask `Fingerprint` only for an answer that is keyed | It is a decision without a package (R-BAS-081); a request of one package asks `Reads` alone |
 | No read set, nothing kept | There is no key that says for whom else the document holds |
-| Fetch before `Load`: the function passed to it filters what the request holds and asks the remote engine nothing | A fetch is decided for the caller that makes it; its refusal is that caller's (Q-CONDA-44240; a fetch the format makes for the document: a reading the formats' cache joins is shared with its outcome) |
+| Fetch before `Load`: the function passed to it filters what the request holds, as Conda's shard index does, and asks the remote engine nothing | A fetch is decided for the caller that makes it; its refusal is that caller's (Q-CONDA-44240; a fetch the format makes for the document: a reading the formats' cache joins is shared with its outcome) |
+| A document too large to hold is read within `Load`: open it once before, and when another caller's render fails, render for the request itself, as Conda's classic index does (`shared` of `kept.go`) | `RemoteDocument.Open` fetches a lost object again by the request it came with (Q-REPO-203) |
 | Put the fingerprint in the key and hash the key; never hash a pattern, a grant or a name the caller is not shown into a validator | The fingerprint is keyed ([Q-ARCH-88660](../spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)); a hash of your own is not |
 | Past the bound of a held document: stream with the same `ETag` | A `304` needs no kept bytes; the writer must give held and streamed the same bytes |
 

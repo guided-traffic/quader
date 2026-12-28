@@ -698,7 +698,7 @@ integration `condaremote`. CONDA-8, Q-CONDA-47: the caller's filter, `remoteFilt
 GAP-53a, Q-CONDA-36150: the kept filtered indexes, `viewedIndex` of [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go),
 [kept.go](../../../internal/formats/conda/kept.go); unit `TestR_CONDA_015_AFilteredIndexIsKeptPerReadSet`,
 `TestR_CONDA_015_CallersOfOneReadSetShareARender`, `TestR_CONDA_015_AFilteredIndexThatIsNotHeldIsStreamed`, integration `condaremote`;
-SRF-READSETVALIDATOR-1, Q-CONDA-44240: unit `TestR_CONDA_015_AFetchIsItsCallersOwn`).
+SRF-READSETVALIDATOR-1, Q-CONDA-44240: unit `TestR_CONDA_015_AFetchIsItsCallersOwn`, `TestR_CONDA_015_AReadOfTheStoredIndexIsItsCallersOwn`).
 
 The delivery rules of R-CUR-001 decide by name, and by version only for the names a `package` rule with a range or a `version` rule names.
 So a remote filters its indexes without reading every shard (Q-CONDA-11):
@@ -2878,28 +2878,37 @@ the endpoint with its exposure, the render versions and the read set. Nothing is
 | It does not fit, or the replica has no memory free to hold it | Filtered while it is sent, with the `ETag` and without a length; the key is marked for at most the cache's hour, so that the next request does not try to hold it |
 | The scope states no read set | Made for the caller: the shard index with the `ETag` of its bytes, the classic index without one. Nothing is kept |
 
-Held and streamed bytes come from one writer and one compressor, so the strong `ETag` holds for both. The caller's own fetch of the
-remote's rendition comes before the shared filtering (Q-CONDA-44240).
+Held and streamed bytes come from one writer and one compressor, so the strong `ETag` holds for both. The caller's own fetch comes before
+the shared filtering (Q-CONDA-44240).
 
 **Applied in the spec:** R-CONDA-013, R-CONDA-015; H-4044, H-4113.
 
 ### Q-CONDA-44240 · What a filtered index needs of the upstream is fetched by each caller for itself
 
 Status: **Decided by the development agent on 2026-12-28** (package SRF-READSETVALIDATOR-1) — selected from the options below; it stands
-until the owner objects. **Built:** `viewedIndex` of [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go).
+until the owner objects. **Built:** `viewedIndex` of [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go), `shared` of
+[kept.go](../../../internal/formats/conda/kept.go).
 
 Context: callers of one read set share one filtering (Q-CONDA-36150). Under a rule that decides a version, the shard index it filters needs
-shards the remote may not have stored, and whether a fetch is allowed is decided for the caller that makes it (R-AUTHZ-008).
+shards the remote may not have stored; a stored classic index whose object is lost is fetched again when it is opened. Whether a fetch is
+allowed is decided for the caller that makes it (R-AUTHZ-008).
 
 | Option | For | Against |
 |---|---|---|
 | **(a) Each caller reads and fetches the remote's rendition for itself; the callers share the filtering alone (chosen)** | An answer to a fetch is its caller's by construction; a rule every format can follow | Callers who ask at the same moment render the remote's rendition once each, until the first has kept it, as callers who read every name do |
 | (b) The rendition cache gives a waiter no error of the render it waited for | Holds for every key | Every format's failing render would run once per waiter |
 
-**Choice:** (a). The order is: the key's `ETag`, a `304`, a kept index, the caller's own rendition, the shared filtering. The classic index
-is read or built for each caller before the shared render, which opens the stored bytes. One exception: when the stored object turns out
-to be lost at that moment, the engine fetches it again within the shared render ([Q-REPO-203](../repositories-and-proxy.md#q-repo-203--a-document-found-lost-when-its-bytes-are-read-is-filled-again-once-and-served-only-with-the-digest-the-request-read)), and the
-requests that wait share the outcome.
+**Choice:** (a), for both indexes, so no caller is answered with another caller's refusal or error of a fetch the format makes for the index.
+
+| | Each caller for itself | Shared by the callers of a read set |
+|---|---|---|
+| The shard index | The key's `ETag`, a `304`, a kept index; else the remote's rendition, with its fetches | The filtering of those bytes |
+| The classic index | The key's `ETag`, a `304`, a kept index; else the stored index, or the build under rules, is looked up and opened. One whose object is lost is fetched again then ([Q-REPO-203](../repositories-and-proxy.md#q-repo-203--a-document-found-lost-when-its-bytes-are-read-is-filled-again-once-and-served-only-with-the-digest-the-request-read)) | The filtering while it is read from the storage |
+
+The render of a classic index opens the stored bytes itself, twice, as it is read in two passes. An object lost between a caller's own
+opening and these is fetched again within the render, by the request that renders. When that succeeds, the callers who wait share the
+index, whose bytes are those of the digest in the key. When a render fails, its error answers only the request that rendered: each
+caller who waited renders for itself.
 
 **Applied in the spec:** R-CONDA-015.
 

@@ -29,7 +29,7 @@ import (
 type sourceRemote struct {
 	*formattest.MemRemote
 	gone atomic.Bool
-	read func()
+	read func() error
 }
 
 func (r *sourceRemote) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, error) {
@@ -42,7 +42,7 @@ func (r *sourceRemote) Metadata(ctx context.Context, rq *formats.Request, p form
 			return errors.New("the stored document was opened")
 		}
 		if r.read != nil {
-			r.read()
+			return r.read()
 		}
 		return nil
 	}
@@ -204,7 +204,7 @@ func TestR_CONDA_015_CallersOfOneReadSetShareARender(t *testing.T) {
 			}}
 			h, remote := viewHost(t, false, heldIndexBytes, &who)
 			var reads atomic.Int64
-			remote.read = func() { reads.Add(1) }
+			remote.read = func() error { reads.Add(1); return nil }
 			type answer struct {
 				r   *formattest.Response
 				err error
@@ -229,8 +229,12 @@ func TestR_CONDA_015_CallersOfOneReadSetShareARender(t *testing.T) {
 			h.ForgetRenditions()
 			r, err := get(h, noarch+"/"+name)
 			must(t, r, err, http.StatusOK)
-			if one := reads.Load() - both; both != one {
-				t.Errorf("two callers read the stored index %d times, one reads it %d times", both, one)
+			want := reads.Load() - both // what one caller reads
+			if name != FileShardIndex {
+				want++ // the second caller opens the stored index for itself before it waits
+			}
+			if both != want {
+				t.Errorf("two callers read the stored index %d times, want %d", both, want)
 			}
 		})
 	}
@@ -290,6 +294,54 @@ func TestR_CONDA_015_AFetchIsItsCallersOwn(t *testing.T) {
 	}
 }
 
+// TestR_CONDA_015_AReadOfTheStoredIndexIsItsCallersOwn: two callers of one read set ask a classic index whose stored bytes the first one
+// cannot read, before the render the two share or within it; the first gets that answer, and the second, who can, gets its index. Unit
+// tier, the kit's upstream of two packages, milliseconds.
+func TestR_CONDA_015_AReadOfTheStoredIndexIsItsCallersOwn(t *testing.T) {
+	for _, name := range indexNames[1:] {
+		for when, lost := range map[string]int64{"before the shared render": 1, "within the shared render": 2} {
+			t.Run(name+" "+when, func(t *testing.T) {
+				who := formattest.Reader{Reads: only(kitPackage), Set: "kit"}
+				h, remote := viewHost(t, false, heldIndexBytes, &who)
+				var reads atomic.Int64
+				started, release := make(chan struct{}), make(chan struct{})
+				remote.read = func() error {
+					if reads.Add(1) != lost {
+						return nil
+					}
+					close(started)
+					<-release
+					return errs.E(errs.Unavailable, errs.CodeContentUnavailable, "not this caller")
+				}
+				type answer struct {
+					r   *formattest.Response
+					err error
+				}
+				ask := func() chan answer {
+					out := make(chan answer, 1)
+					go func() { r, err := get(h, noarch+"/"+name); out <- answer{r, err} }()
+					return out
+				}
+				first := ask()
+				<-started
+				second := ask()
+				for end := time.Now().Add(10 * time.Second); len(second) == 0 && h.RenderWaiters() == 0; time.Sleep(time.Millisecond) {
+					if time.Now().After(end) {
+						t.Error("the second request neither ended nor waited")
+						break
+					}
+				}
+				close(release)
+				a, b := <-first, <-second
+				must(t, a.r, a.err, http.StatusServiceUnavailable)
+				if got := listed(t, name, must(t, b.r, b.err, http.StatusOK).Body.Bytes()); !slices.Equal(got, []string{kitPackage}) {
+					t.Errorf("the second caller's index lists %v", got)
+				}
+			})
+		}
+	}
+}
+
 // refusing is a ticket of the memory guard with no room for the charges refuse names.
 type refusing struct{ refuse func(n int64) bool }
 
@@ -322,7 +374,7 @@ func TestR_CONDA_015_AFilteredIndexThatIsNotHeldIsStreamed(t *testing.T) {
 				t.Run(c.why, func(t *testing.T) {
 					h, remote := viewHost(t, false, c.bound, &who)
 					var reads atomic.Int64
-					remote.read = func() { reads.Add(1) }
+					remote.read = func() error { reads.Add(1); return nil }
 					ask := func(refuse func(int64) bool) *formattest.Response {
 						t.Helper()
 						r, err := h.Serve(workmem.With(t.Context(), refusing{refuse}), http.MethodGet, p, nil, false)

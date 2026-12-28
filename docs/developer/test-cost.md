@@ -8900,6 +8900,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 |---|---|---|---|---|
 | Unit, `internal/formathost` | `TestR_ARCH_012_AReadSetsFingerprintIsKeyed`, over a decision point of two repositories | under 0.01 s | one policy | none measurable |
 | Unit, `internal/formats/conda` | `TestR_CONDA_015_AFetchIsItsCallersOwn`: two requests of one shard index | 0.02 s | two packages of under a kilobyte | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_015_AReadOfTheStoredIndexIsItsCallersOwn`: two requests of each form of the classic index, twice | 0.02 s | the same two packages | none measurable |
 
 No integration, client or end-to-end case: `condaremote`'s second user of one grant shows that the key reaches a replica's host. With 25
 formats nothing grows: the fingerprint is made and tested once.
