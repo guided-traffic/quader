@@ -518,13 +518,14 @@ func TestGCJobHandler(t *testing.T) {
 		if err := r.coll.RunJob(ctx, blob.GCFull, nil, run3); err != nil {
 			t.Fatal(err)
 		}
-		if res := run3.result.(blob.GCResult); res.Deleted != 5 {
-			t.Fatalf("%+v", res)
+		collected := run3.result.(blob.GCResult)
+		if collected.Deleted != 5 {
+			t.Fatalf("%+v", collected)
 		}
 		for _, d := range ds {
 			if !gone(t, e, p, d) {
 				st, _, ok := p.state(t, d)
-				t.Fatalf("%s not collected: row %v %s, object %v, result %+v", d, ok, st, objectExists(t, e, e.prefix, d), res)
+				t.Fatalf("%s not collected: row %v %s, object %v, result %+v", d, ok, st, objectExists(t, e, e.prefix, d), collected)
 			}
 		}
 	})
@@ -600,18 +601,28 @@ func TestGCTakeoverIsExclusive(t *testing.T) {
 	})
 }
 
-// R-STOR-024: a run's settle wait ends with a pass over the rows after its deadline. A pass that was cut short by the runner (a stall
-// between the pass and the check of the deadline) must not leave the run's own deleted rows in state deleting although they have settled.
-func TestR_STOR_024_TheSettleWaitEndsWithAPassAfterItsDeadline(t *testing.T) {
+// collectOneByOne is a replica whose collector drops one row a pass, with three blobs to collect.
+func collectOneByOne(t *testing.T) (*s3Env, *pgEnv, *replica, []blob.Digest) {
+	t.Helper()
 	e := newS3(t, "gc")
 	p := newPG(t)
-	r := newReplica(t, e, p, nil)
-	g, _ := garbage(t, r, "settle.bin")
+	r := newReplica(t, e, p, func(c *config.Storage) { c.GC.BatchSize = 1 })
+	var ds []blob.Digest
+	for _, path := range []string{"settle/a", "settle/b", "settle/c"} {
+		d, _ := garbage(t, r, path)
+		ds = append(ds, d)
+	}
+	return e, p, r, ds
+}
 
+// R-STOR-024: every row a run deleted is gone when the run returns. The settle wait ends with a pass that started after its deadline and
+// found nothing to drop: neither a pass from before the deadline nor one that dropped a full batch is its last (Q-STOR-216).
+func TestR_STOR_024_TheSettleWaitEndsWithAPassAfterItsDeadline(t *testing.T) {
+	e, p, r, ds := collectOneByOne(t)
 	stalled := false
 	r.coll.Fault = func(point string) error {
-		// The first pass of the settle wait found the row not yet settled; the run is held here for longer than the wait's deadline
-		// (delete_settle plus two polls), which a loaded runner does between a pass and the check of the deadline.
+		// The first pass dropped one row at most. The run is held here for longer than the wait's deadline (delete_settle plus two
+		// polls), so two rows or more are left to the passes that start after it, one row each.
 		if point == "settle:counted" && !stalled {
 			stalled = true
 			time.Sleep(r.cfg.GC.DeleteSettle*3 + 100*time.Millisecond)
@@ -619,14 +630,44 @@ func TestR_STOR_024_TheSettleWaitEndsWithAPassAfterItsDeadline(t *testing.T) {
 		return nil
 	}
 	res := run(t, r, blob.RunOptions{Mode: blob.GCIncremental})
-	if res.Deleted != 1 {
+	if res.Deleted != len(ds) {
 		t.Fatalf("%+v", res)
 	}
 	if !stalled {
 		t.Fatal("the settle wait never reached its first pass")
 	}
-	if !gone(t, e, p, g) {
-		st, _, ok := p.state(t, g)
-		t.Fatalf("the run ended with the row=%v in state %q: its settle wait ended on a pass from before the deadline", ok, st)
+	for _, d := range ds {
+		if !gone(t, e, p, d) {
+			st, _, ok := p.state(t, d)
+			t.Errorf("%s: the run ended with the row=%v in state %q, object %v", d, ok, st, objectExists(t, e, e.prefix, d))
+		}
+	}
+}
+
+// R-STOR-024, R-ARCH-024: a shutdown is noticed between two passes of the settle wait, also while rows are still due (Q-STOR-217).
+func TestR_STOR_024_AShutdownEndsTheSettleWaitBetweenTwoPasses(t *testing.T) {
+	_, p, r, _ := collectOneByOne(t)
+	draining := make(chan struct{})
+	passes := 0
+	r.coll.Fault = func(point string) error {
+		if point != "settle:counted" {
+			return nil
+		}
+		switch passes++; passes {
+		case 1: // every row left is due from here on, whatever the clock says
+			p.exec(t, "UPDATE blobs SET object_deleted_at = now() - interval '1 hour' WHERE state = 'deleting'")
+		case 2: // this pass dropped one row, and one is left at least
+			close(draining)
+		}
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	res, err := r.coll.Run(ctx, blob.RunOptions{Mode: blob.GCIncremental, Draining: draining})
+	if !errors.Is(err, blob.ErrHandedOver) || passes != 2 {
+		t.Fatalf("the run ended with %v after %d passes, want the hand-over after 2 (%+v)", err, passes, res)
+	}
+	if p.count(t, "blobs WHERE state = 'deleting'") == 0 {
+		t.Fatal("no row was left to the next run")
 	}
 }

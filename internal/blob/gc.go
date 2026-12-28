@@ -1214,23 +1214,25 @@ func (r *run) drop(ctx context.Context, digests []Digest) error {
 
 // settle waits up to delete_settle so that the rows this run deleted (and the
 // rows handed over to it) are removed before it ends: an upload waiting for such
-// a row is not left until the next scheduled run. The wait ends with a pass that
-// started after its deadline, so a pass delayed past the deadline cannot be the
-// last one (Q-STOR-216). A shutdown of the replica ends the wait with
-// ErrHandedOver (Q-STOR-217).
+// a row is not left until the next scheduled run. A pass drops batch_size rows at
+// most, so the wait ends with a pass that started after its deadline and changed
+// nothing: neither a pass delayed past the deadline nor one that dropped a full
+// batch can be the last one (Q-STOR-216). A shutdown of the replica ends the wait
+// between two passes with ErrHandedOver (Q-STOR-217).
 func (r *run) settle(ctx context.Context) error {
 	// A row this run deleted is removable delete_settle after its delete, which
 	// lies at most that far before now; two polls of slack cover the last one.
 	deadline := r.c.now().Add(r.c.cfg.DeleteSettle + 2*r.c.poll)
 	for {
-		// Read before the pass: when the deadline had passed, the pass below ran after it, so every row this run deleted has settled
-		// in it. A stall between the pass and the check must not end the wait on a pass from before the deadline.
+		// Read before the pass: when the deadline had passed, every row this run deleted has settled in the pass below. A stall
+		// between the pass and the check must not end the wait on a pass from before the deadline.
 		expired := !r.c.now().Before(deadline)
-		if _, err := r.finishEligible(ctx); err != nil || r.res.Paused {
+		changed, err := r.finishEligible(ctx)
+		if err != nil || r.res.Paused {
 			return err
 		}
 		var soon int64
-		err := r.c.db.InTx(ctx, func(tx meta.Tx) error {
+		err = r.c.db.InTx(ctx, func(tx meta.Tx) error {
 			qs, err := queries(tx)
 			if err != nil {
 				return err
@@ -1244,21 +1246,37 @@ func (r *run) settle(ctx context.Context) error {
 		if err := r.fault("settle:counted"); err != nil {
 			return err
 		}
-		if soon == 0 || expired {
+		if soon == 0 || (expired && changed == 0) {
 			return nil
 		}
+		if err := r.beforeNextPass(ctx, changed > 0); err != nil {
+			return err
+		}
+	}
+}
+
+// beforeNextPass returns when the next pass of the settle wait may start: at once after a pass that changed rows, because more may
+// be due, else after a poll. An ended context or the replica's shutdown is its error.
+func (r *run) beforeNextPass(ctx context.Context, due bool) error {
+	if !due {
 		t := time.NewTimer(r.c.poll)
+		defer t.Stop()
 		select {
 		case <-ctx.Done():
-			t.Stop()
-			return ctx.Err()
 		case <-r.opts.Draining:
-			// The rows deleted by this run are removable delete_settle after their delete, whichever run finishes them; a
-			// stopping replica has nothing to add by waiting, and its job resumes on another worker at once (Q-STOR-217).
-			t.Stop()
-			return ErrHandedOver
 		case <-t.C:
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	select {
+	case <-r.opts.Draining:
+		// The rows deleted by this run are removable delete_settle after their delete, whichever run finishes them; a
+		// stopping replica has nothing to add by waiting, and its job resumes on another worker at once (Q-STOR-217).
+		return ErrHandedOver
+	default:
+		return nil
 	}
 }
 

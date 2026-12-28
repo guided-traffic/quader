@@ -8839,3 +8839,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Renders, on the development machine and in `ui-layout` | `admin-settings-general-contact` (four states), `admin-upstream-registry-contact` | 7.7 s and 2.8 s, about 11 s a language | the profile's own answers | `ui-layout`: the same |
 
 No client and no end-to-end case. With 25 formats nothing grows: a further registry that asks is one field of its preset and one assertion.
+
+## 461. What a collection run that drops every row it deleted adds (SRF-GCSETTLEDRAIN-1, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `blob` | `TestR_STOR_024_TheSettleWaitEndsWithAPassAfterItsDeadline` collects three blobs instead of one | 1.2 s, of which the hold it had before is 0.55 s | three blobs of 2,000 bytes | `integration`: under 1 s |
+| Integration, `blob` | `TestR_STOR_024_AShutdownEndsTheSettleWaitBetweenTwoPasses` | 0.5 s | three blobs of 2,000 bytes | `integration`: under 1 s |
+
+The collector is tested against PostgreSQL only, so there is no unit case. With 25 formats nothing grows: collection knows no format.

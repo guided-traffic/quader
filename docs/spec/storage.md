@@ -3686,8 +3686,9 @@ reclaimed: rules 1–4 above do not rely on the queue, so safety is the same wit
 **Recovery and hand-over between runs.** Every step is idempotent. A collector that crashes after
 (3) leaves a `deleting` row; a later run repeats (4)–(6). Rows in `deleting` are processed on every
 run before new candidates, and before a run ends it waits up to `delete_settle` to finish (6) for
-the rows it deleted and (4)–(6) for handed-over rows that became eligible meanwhile, so an upload
-waiting for such a row (R-STOR-005) is not left until the next scheduled run. With several
+the rows it deleted, in as many batches as they need (Q-STOR-216), and (4)–(6) for handed-over rows
+that became eligible meanwhile, so an upload waiting for such a row (R-STOR-005) is not left until
+the next scheduled run. With several
 `worker` replicas and node drains at any time (INV-12), a collection run regularly moves from one
 worker to another (R-ARCH-016), so the hand-over has rules of its own:
 
@@ -3710,7 +3711,7 @@ worker to another (R-ARCH-016), so the hand-over has rules of its own:
   by seconds, not minutes. If that statement fails, the rows wait for `handover_delay`, as after a
   crash.
 - A run that is in its wait for `delete_settle` when its replica begins its shutdown ends the wait at
-  once and its job is released ([architecture.md](architecture.md) R-ARCH-024 step 1, Q-ARCH-501):
+  once, or after the batch it is dropping, and its job is released ([architecture.md](architecture.md) R-ARCH-024 step 1, Q-ARCH-501):
   the rows it deleted are removable `delete_settle` after their delete whichever run finishes them,
   so the run that continues the job on another worker does what the wait would have done, and the
   stopping worker holds nothing for it (Q-STOR-217).
@@ -10409,19 +10410,19 @@ from the start of the run to the eviction (the test then fails with the finish t
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: `TestGarbageCollection` ("the full sweep finds an unreferenced blob...") failed in Test and Release 42818570044 (`gc_test.go:170`): a blob's object was gone and its row stood in state `deleting` after the run that deleted it ended, 1.35 s into a subtest whose settle is 150 ms. The settle wait (step 5 of R-STOR-024) runs a pass over the settled rows, counts the rows still to settle, and left when the deadline (`delete_settle` plus two polls, 180 ms in the tests) had passed. Verified by a test that holds the run for longer than the deadline between the pass and the check: the run ended with its row in `deleting`. A pass is a few statements, so a runner that stalls for 200 ms between two of them is enough. Production meets it only as a delay: the row is dropped by the next run, and an upload that waits for that row (R-STOR-005) waits for it. Nothing is lost and no object is left behind. Not verified: that the failed run was stalled in that place (the log keeps no timing of the passes).
+Context: The settle wait (step 5 of R-STOR-024) ran a pass over the settled rows, counted the rows still to settle, and left when the deadline (`delete_settle` plus two polls) had passed. A replica that stalled between a pass and the check of the deadline left with rows of its own still in state `deleting`: the last pass had begun before they had settled. A pass also drops one batch of rows at most, so a run that had deleted more than a batch could leave after the first of them. Verified by a test that lets a pass drop one row and holds the run for longer than the deadline between the pass and the check: the run ended with rows in `deleting`. In production it is a delay: the next run drops the row, and an upload that waits for that row (R-STOR-005) waits for that run. Nothing is lost and no object is left behind.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Widen the deadline | More slack than two polls | One number | The next stall is longer; every run that deletes waits longer |
-| (b) Read the deadline before the pass; the wait ends only with a pass that started after it (chosen) | `expired` is read at the top of the loop, so a pass that began after the deadline is the last one | Exact: a row deleted by this run is removable `delete_settle` after its delete, which is before the wait began, so a pass after the deadline drops it; the wait is not longer when nothing stalls | One more pass in the case that needed it |
+| (b) Read the deadline before the pass; the wait ends only with a pass that started after it and changed nothing (chosen) | `expired` is read at the top of the loop. A pass drops `storage.gc.batch_size` rows at most, so one that changed rows is followed by the next at once | Exact: a row deleted by this run is removable `delete_settle` after its delete, which is before the wait began, so the passes after the deadline drop them all, however many there are; the wait is not longer when nothing stalls | The passes the due rows need, and one that finds none while other rows are still settling |
 | (c) Leave it to the next run | Accept the delay | Nothing to change | An upload waiting for the row waits for the next scheduled run, which the wait exists to avoid |
 
-**Choice:** (b), in `settle` ([gc.go](../../internal/blob/gc.go)); the fault point `settle:counted` after each pass lets a test hold the run there.
+**Choice:** (b), in `settle` ([gc.go](../../internal/blob/gc.go)), which the orphan sweep ends with as well; the fault point `settle:counted` after each pass lets a test hold the run there.
 
-**Rationale:** The wait's promise is that the rows a run deleted are gone when it returns; the deadline bounds the time the run spends, not the passes it makes. The development agent would revisit the choice if a run is seen to end with a row in `deleting` that was not deleted by itself or a predecessor within `delete_settle`.
+**Rationale:** The wait's promise is that the rows a run deleted are gone when it returns; the deadline bounds the time the run waits, not the passes it makes: a row that is due is dropped, not waited for. The development agent would revisit the choice if a run is seen to end with a row in `deleting` that was not deleted by itself or a predecessor within `delete_settle`.
 
-**Applied in the spec:** none (R-STOR-024 step 5 already says the run waits to drop the rows it deleted). Test: `TestR_STOR_024_TheSettleWaitEndsWithAPassAfterItsDeadline` ([gc_test.go](../../test/integration/blob/gc_test.go)).
+**Applied in the spec:** R-STOR-024 ("Recovery and hand-over between runs"). Test: `TestR_STOR_024_TheSettleWaitEndsWithAPassAfterItsDeadline` ([gc_test.go](../../test/integration/blob/gc_test.go)).
 
 ### Q-STOR-217 · A collection run in its settle wait hands the wait over when its replica begins to stop
 
@@ -10439,13 +10440,14 @@ R-STOR-046's drain criterion failed. The wait does no work: it lets `delete_sett
 | (c) End the wait at the drain and finish the job | Return success without waiting | The job ends at once | The rows wait for the next scheduled run, which is what the wait exists to avoid (Q-STOR-216) |
 
 **Choice:** (b), in `settle` ([gc.go](../../internal/blob/gc.go)), `RunJob` ([gcjob.go](../../internal/blob/gcjob.go)) and the
-handler in [wire_jobs.go](../../internal/app/wire_jobs.go). The pass that comes before each wait still runs, so the rows whose
-`delete_settle` has passed are dropped before the hand-over. **Rationale:** the promise of the wait (an upload waiting for a row is not
+handler in [wire_jobs.go](../../internal/app/wire_jobs.go). The shutdown is noticed between two passes, also while rows are still due:
+the pass under way ends, and the run that continues the job drops the rest. **Rationale:** the promise of the wait (an upload waiting for a row is not
 left until the next scheduled run) is kept by the job, which continues at once on a worker that stays. The development agent would
 revisit it if the run that continues the job is seen to wait longer than `delete_settle` for rows the handed-over run deleted.
 
 **Applied in the spec:** R-STOR-024 (the hand-over rules). Test: "a run in its settle wait when the replica begins its shutdown hands
-the wait over at once" in `TestGCJobHandler` ([gc_test.go](../../test/integration/blob/gc_test.go)).
+the wait over at once" in `TestGCJobHandler`, and `TestR_STOR_024_AShutdownEndsTheSettleWaitBetweenTwoPasses`
+([gc_test.go](../../test/integration/blob/gc_test.go)).
 
 ### Q-STOR-220 · The connections are a list of flat elements and the shared client settings a block of their own
 

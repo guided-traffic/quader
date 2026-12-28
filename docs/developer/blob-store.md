@@ -390,10 +390,11 @@ refused, bytesReclaimed, errors, paused, copiesReleased, releasedDeleted, releas
    [Q-STOR-544](../spec/storage.md#q-stor-544--a-delete-of-collection-that-the-store-refuses-releases-the-claim-and-keeps-the-duty)).
    `recordDeleted` does the bookkeeping of the copies done in one transaction (`DeleteCollectedCopies`, `UnclaimRefusedBlobs`,
    `RecordBlobsDeleted`);
-5. waits up to `delete_settle` (plus two polls) to drop the rows it deleted; the wait ends with a pass that started after its deadline
+5. waits up to `delete_settle` (plus two polls) to drop the rows it deleted, `batch_size` a pass; a pass that changed rows is followed by
+   the next at once, and the wait ends when no row is left to settle or with a pass that started after its deadline and changed nothing
    ([Q-STOR-216](../spec/storage.md#q-stor-216--the-settle-wait-of-a-collection-run-ends-with-a-pass-that-started-after-its-deadline)).
    When `RunOptions.Draining` closes (the job's `Run.Draining()`, the replica's shutdown), the wait ends with `blob.ErrHandedOver`
-   after its current pass; the job handler in [wire_jobs.go](../../internal/app/wire_jobs.go) turns that into `jobs.ErrReleased`, so
+   after its current pass, also while rows are still due; the job handler in [wire_jobs.go](../../internal/app/wire_jobs.go) turns that into `jobs.ErrReleased`, so
    the job is released at once and the run that continues on another worker drops the rows
    ([Q-STOR-217](../spec/storage.md#q-stor-217--a-collection-run-in-its-settle-wait-hands-the-wait-over-when-its-replica-begins-to-stop)).
 
