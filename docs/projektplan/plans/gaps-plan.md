@@ -1,26 +1,27 @@
 # Item 9 · The open H gaps, planned as one effort
 
-**State (2026-12-28): planned on 2026-12-21; fifty-eight of its 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
+**State (2026-12-28): planned on 2026-12-21; sixty-one of its 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
 freigegeben"), GAP-49 with chain 30, GAP-23 with chain 31, GAP-50 and GAP-39 with chain 33, GAP-13, GAP-14 and GAP-18 with chain
 35, GAP-21 whole with chain 36, GAP-37, GAP-7, GAP-10, GAP-36 and GAP-41 with chain 39, GAP-35, GAP-74 and GAP-12 with chain 40,
 GAP-6 with chain 42, GAP-24, GAP-25, GAP-15 and GAP-67 whole with chain 43, GAP-33 and GAP-9 with chain 44, GAP-38, GAP-65,
 GAP-26 and GAP-3 with chain 45, GAP-17 whole and GAP-27 with chain 46, GAP-61, GAP-29 and GAP-19 with chain 47, GAP-16, GAP-59,
 GAP-30 and GAP-44 with chain 48, GAP-45, GAP-62, GAP-77, GAP-34, GAP-5, GAP-68, GAP-58 and GAP-63 with chain 49, GAP-42, GAP-75,
-GAP-2 and GAP-46 whole with chain 50, GAP-8, GAP-28, GAP-31, GAP-40, GAP-78 and GAP-57 with chain 51, and GAP-81, GAP-82 and
-GAP-83 with chain 52. GAP-22 ended with its first part: the second is not built, by decision. Chain 33 also landed the parts
-GAP-22a and GAP-51a, chain 34 the part GAP-51c, chain 38 the parts GAP-4a and GAP-73a, and chain 40 the part GAP-67a. The triage
-of 2026-12-26 [added eight](#the-30-headings-triaged-on-2026-12-26), GAP-90 to GAP-97, of which GAP-90 landed with chain 35 and
-GAP-94 with chain 52, and the owner pulled three more the same day, [GAP-98 to GAP-100](#g--pulled-by-the-owner-on-2026-12-26),
-of which GAP-98 landed with chain 36, GAP-99 with chain 37 and GAP-100 with chain 50. So 36 packages are left, about 62.5
-builder-days [I]. The owner released them into the current fix run on 2026-12-25** ("Ist hiermit teil der aktuellen Session.
-Plan das also in den aktuellen fix lauf mit ein.", [step 4](#continue-in-a-separate-session)); 34 are to build, since the rest
-of GAP-47 and GAP-96 go into packages of [the fix run](security-fixes-plan.md). A planner took the count again on 2026-12-25
-(step 5) and placed them [beside the run's other packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of
-`05ce724f4` are triaged and consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages
-of 173.5 builder-days [I] (80 code packages of 163.5 days, 9 documentation packages of 10 days). The plan's one question for the
-owner, on the parked items, [is answered](#questions-for-the-owner). Once every package has landed about 930 headings remain
-[I], namely the 829 accepted limits that stay, the 90 dormant gaps, the 3 OWNER rows that stay parked and 8 headings of other
-verdicts narrowed to their rest.
+GAP-2 and GAP-46 whole with chain 50, GAP-8, GAP-28, GAP-31, GAP-40, GAP-78 and GAP-57 with chain 51, GAP-81, GAP-82 and GAP-83
+with chain 52, and GAP-84, GAP-85 and GAP-86 with chain 53. GAP-22 ended with its first part: the second is not built, by
+decision. Chain 33 also landed the parts GAP-22a and GAP-51a, chain 34 the part GAP-51c, chain 38 the parts GAP-4a and GAP-73a,
+and chain 40 the part GAP-67a. The triage of 2026-12-26 [added eight](#the-30-headings-triaged-on-2026-12-26), GAP-90 to GAP-97,
+of which GAP-90 landed with chain 35, GAP-94 with chain 52 and GAP-92, GAP-93 and GAP-97 with chain 53, and the owner pulled
+three more the same day, [GAP-98 to GAP-100](#g--pulled-by-the-owner-on-2026-12-26), of which GAP-98 landed with chain 36,
+GAP-99 with chain 37 and GAP-100 with chain 50. So 30 packages are left, about 55.5 builder-days [I]. The owner released them
+into the current fix run on 2026-12-25** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen fix lauf mit
+ein.", [step 4](#continue-in-a-separate-session)); 28 are to build, since the rest of GAP-47 and GAP-96 go into packages of
+[the fix run](security-fixes-plan.md). A planner took the count again on 2026-12-25 (step 5) and placed them
+[beside the run's other packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of `05ce724f4` are triaged
+and consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages of 173.5 builder-days
+[I] (80 code packages of 163.5 days, 9 documentation packages of 10 days). The plan's one question for the owner, on the parked
+items, [is answered](#questions-for-the-owner). Once every package has landed about 930 headings remain [I], namely the 829
+accepted limits that stay, the 90 dormant gaps, the 3 OWNER rows that stay parked and 8 headings of other verdicts narrowed to
+their rest.
 
 The owner, 2026-12-21: "Starte die Planung für die H-Lücken", and the same hour: "Das Ergebnis der H-Lücken muss unbedingt in einer
 seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren kann." This file and the folder
@@ -112,7 +113,14 @@ H-3566 into H-2982, H-3925 into H-2000, H-4049 into H-3303, H-4164 into H-4025, 
 H-4435 into H-311; it writes twenty-two limits into the rule each limits, H-384, H-391, H-398, H-437, H-439, H-441, H-454,
 H-557, H-1243, H-1247, H-1290, H-1325, H-1480, H-2274, H-2407, H-2578, H-2651, H-2810, H-2984, H-3032, H-3526 and H-3735; it
 narrows H-555 and H-1194, gives H-486, H-1003, H-2314, H-3624, H-3630 and H-4183 a new title, moves H-2118 to the page of OCI
-and adds H-5182, which leaves 1,385.
+and adds H-5182, which left 1,385; chain 53 removes H-4988, and H-693 and H-4483, which do not hold, writes ninety-five limits
+into the rule each limits, H-981, H-1176, H-1183, H-1184, H-1185, H-1204, H-1224, H-1238, H-1540, H-1541, H-1884, H-1975,
+H-2022, H-2023, H-2031, H-2405, H-2630, H-2912, H-4268, H-320, H-504, H-804, H-879, H-980, H-1050, H-1051, H-1964, H-1995,
+H-2001, H-2002, H-2082, H-2151, H-2152, H-2165, H-2240, H-2250, H-2251, H-2252, H-2253, H-2254, H-2265, H-2266, H-2267, H-2341,
+H-2342, H-2343, H-2570, H-2610, H-2616, H-722, H-845, H-861, H-863, H-867, H-893, H-1971, H-2093, H-2094, H-2100, H-2121,
+H-2122, H-2130, H-2131, H-2132, H-2134, H-2155, H-2164, H-2923, H-2924, H-3067, H-3335, H-3389, H-3410, H-3411, H-3413, H-3416,
+H-3417, H-3420, H-3422, H-3423, H-3424, H-3427, H-3443, H-3505, H-3516, H-3523, H-3547, H-3599, H-3636, H-3690, H-3844, H-4250,
+H-4251, H-4253 and H-4255, and narrows H-5007, H-5025 and H-5033, each with a new title, which leaves 1,287.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest goes into SRF-RANGEOTHERREPLICA-1 and SRF-RANGESTAGED-1. Nine are narrower than their sections say (GAP-2, GAP-3,
@@ -131,35 +139,35 @@ or 135 if everything takes half as long again. So these packages add about 2.0 t
 4.0 to 5.6 days if it goes on through the nights. What limits it is the number of builders, not the landing.
 
 **The lanes.** Packages that change the same files follow one another; the lanes run beside each other: fourteen when this was
-read, thirteen now, since the lane of the sign-in, the endpoints and the limits is through. The order in a lane, with this
-plan's packages alone:
+read, twelve now, since the lanes of the sign-in, the endpoints and the limits and of the shared readers of archives are
+through. The order in a lane, with this plan's packages alone:
 
 | Lane | Order |
 |---|---|
 | CI and tests | GAP-64, GAP-80 |
 | Malware, models, images, advisories | GAP-43, GAP-72a |
-| Single formats (only the packages of one format follow each other) | GAP-72b, GAP-71b, GAP-79; GAP-93 (in work) |
-| The shared readers of archives | GAP-92 |
+| Single formats (only the packages of one format follow each other) | GAP-72b, GAP-71b, GAP-79 |
 | Alpine | GAP-20, GAP-52, GAP-55 |
 | RubyGems, npm, Maven, pub | GAP-73b |
-| Screens (only the packages of one screen follow each other) | GAP-32, GAP-69, GAP-70, GAP-66, GAP-71a, GAP-97 |
+| Screens (only the packages of one screen follow each other) | GAP-32 (in work), GAP-69, GAP-70, GAP-66, GAP-71a |
 | Bastion | GAP-4b |
-| RPM and Debian | GAP-56, GAP-76 |
+| RPM and Debian | GAP-56 (in work), GAP-76 |
 | Conda and CRAN | GAP-51b, GAP-53, GAP-60b, GAP-95, GAP-60a, GAP-54; GAP-96, inside SRF-FORMATCACHE-1 |
 | Downloads from a remote | the rest of GAP-47, inside SRF-RANGEOTHERREPLICA-1 and SRF-RANGESTAGED-1 |
 | Restore, storage, files | GAP-1a, GAP-11, GAP-1b; GAP-91 after the bundle CLAIMS |
-| Documentation | GAP-84 (in work), GAP-85 to GAP-89 |
+| Documentation | GAP-87 (built), GAP-88 (in work), GAP-89 |
 
-**In work:** GAP-84 and GAP-93 since 2026-12-28. GAP-22b was started on 2026-12-27 and is not built, by the deciding agent's
-decision of that day ([its row](#decided-by-the-development-agent)). The first package of each other lane that waits for nothing
-is free to start, GAP-97 among them. The others start as soon as what they wait for stands in an assembled chain: GAP-51b after
-the bundle CONDA, GAP-91 after the bundle CLAIMS, GAP-92 once its frame is read again.
+**In work:** GAP-32, GAP-56 and GAP-88 since 2026-12-28. GAP-87 is built and lands with chain 54. GAP-22b was started on
+2026-12-27 and is not built, by the deciding agent's decision of that day ([its row](#decided-by-the-development-agent)). The
+first package of each other lane that waits for nothing is free to start. The others start as soon as what they wait for stands
+in an assembled chain: GAP-51b after the bundle CONDA and GAP-91 after the bundle CLAIMS.
 
 **Decided by the deciding agent on 2026-12-28:** the frames of GAP-91, GAP-92, GAP-93, GAP-94 and GAP-97; what each of those
 left says stands in [its section](#f--from-the-triage-of-2026-12-26), and no question of them waits for the owner. GAP-93
 narrows H-5033, where the plan said it closes it. Both measurements were made on 2026-12-28. GAP-93's found no pair of packages
-its rule would refuse, and it is in work. GAP-92's confirmed its rule on links, and which header records are refused is decided
-again with it. GAP-94 landed with chain 52, and GAP-97 can start now.
+its rule would refuse, and it landed with chain 53. GAP-92's confirmed its rule on links, and which header records are refused
+was decided again with it: GAP-92 became two packages, GAP-92b for the header records and GAP-92a for the links, which both
+landed with chain 53. GAP-94 landed with chain 52 and GAP-97 with chain 53.
 
 **Decided by the deciding agent on 2026-12-26:** GAP-4a and GAP-73a, which both landed with chain 38. What the plan had
 otherwise stands in the section of each package. **Left to decide:** GAP-53, once SRF-FORMATCACHE-1 has landed (GAP-54 follows
@@ -261,6 +269,16 @@ and renamed nothing. It corrected the rule on replacing a Bastion's token (R-BAS
 replica uses which token: the replica's metric and its log line do, and a view of it is the row SRF-TOKENREPLICA-1 there. GAP-94
 ends a wait by what is due before its end, measured on the database's clock (Q-API-28600), and opened no gap.
 
+**Built otherwise than planned, with chain 53:** GAP-84, GAP-85 and GAP-86 moved 95 of the 97 headings of their sections. The
+other two, H-693 and H-4483, are closed, since they do not hold: a connection held at the close is named by its borrower, and
+the fetch H-4483 named runs through the engine's client and is recorded. No heading stayed for a risk. Each of the three also
+corrected sentences the code does not bear. GAP-93 narrows H-5033, and an object store that fails while an archive is read no
+longer ends the indexing of a symbol package for good. GAP-92 was built in two halves. GAP-92b, the header records, narrows
+H-5007 where the plan said it closes it, and holds a rule of its own for CRAN and one for Alpine (Q-ARCH-48930). GAP-92a, the
+links, closes H-4988; a link that cannot be followed, by its length or because it leads back into itself, is refused too
+(Q-ARCH-56650). GAP-97 also pages the list of a repository's links in the API, which may answer a short page with a cursor
+(Q-API-36300), and gives H-5025 a new title: the number of links has no bound.
+
 **No question of this plan waits for the owner.** He decided GAP-46's second part on 2026-12-27
 ([decisions.md](../decisions.md#2026-12-27--a-docker-hub-remote-without-an-account-starts-with-a-limit-for-callers-who-are-not-signed-in)).
 He answered on 2026-12-26: a measurement at a public registry may send a contact address
@@ -294,9 +312,9 @@ H-4973 stays as Q-GEMS-60 decided it: no real gem is known to be refused.
 | [H-4805](../../spec/architecture.md#h-4805--no-check-finds-a-write-that-hands-the-database-foreign-text-as-it-came) | PLANNED in part | SRF-TEXT-3; the rest is accepted |
 | [H-4776](../../security/malware-scanning.md#h-4776--a-burst-of-files-that-need-much-memory-holds-up-the-checks-behind-them), [H-4852](../../security/image-scanning.md#h-4852--a-runtime-that-reads-a-layer-by-a-second-description-or-with-another-reader-runs-what-the-scan-did-not-read), [H-4973](../../spec/formats/rubygems.md#h-4973--a-gem-whose-name-ends-in-a-version-and-a-platform-is-neither-stored-nor-proxied), [H-4981](../../security/command-line-login.md#h-4981--an-approval-given-while-the-approvers-credentials-are-withdrawn-still-mints-its-token), [H-5002](../../spec/formats/rpm.md#h-5002--a-form-of-primary-stored-while-no-snapshot-held-it-is-served-as-stored), [H-5017](../../spec/formats/huggingface.md#h-5017--a-small-shard-can-make-a-replica-write-a-file-of-the-largest-size), [H-5027](../../security/search.md#h-5027--a-long-path-glob-still-costs-up-to-ninety-times-a-usual-one), [H-5035](../../security/data-and-secret-flow.md#h-5035--the-helm-push-plugin-and-four-charts-of-the-dev-profile-are-fetched-without-a-digest-of-the-repositorys-own), [H-5037](../../spec/ci-federation.md#h-5037--an-issuer-created-again-has-forgotten-the-id-tokens-it-exchanged), [H-5045](../../security/repository-model.md#h-5045--a-name-first-published-at-the-bound-of-the-automatic-claims-is-not-claimed), [H-5047](../../security/agent.md#h-5047--what-a-turn-holds-in-memory-is-bounded-and-not-charged-to-the-replicas-memory-guard), [H-5049](../../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated), [H-5052](../../security/api-edge.md#h-5052--a-replay-does-not-ask-again-what-the-operation-asked-inside-its-change), [H-5060](../../spec/formats/ansible.md#h-5060--an-import-task-read-through-a-virtual-repository-asks-no-read-on-the-deployment-target), [H-5064](../../security/audit.md#h-5064--a-download-that-leaves-out-the-first-byte-or-is-cut-writes-no-download-event), [H-5065](../../security/remote-curation.md#h-5065--a-file-whose-name-does-not-carry-its-version-still-tells-a-reader-who-may-not-fill-whether-it-is-stored) | ACCEPT | they stay, each as a limit its page or a decision gives the reason for |
 
-The nine CLOSE headings make eight packages, [GAP-90 to GAP-97](#f--from-the-triage-of-2026-12-26), in this order; GAP-90 and
-GAP-94 have landed. Their sizes are the reader's estimates, that of GAP-90 its decision's. None adds a leg, a set or a cost that
-grows with the number of formats.
+The nine CLOSE headings make eight packages, [GAP-90 to GAP-97](#f--from-the-triage-of-2026-12-26), in this order; GAP-90,
+GAP-92, GAP-93, GAP-94 and GAP-97 have landed. Their sizes are the reader's estimates, that of GAP-90 its decision's. None adds
+a leg, a set or a cost that grows with the number of formats.
 
 ## Triage
 
@@ -349,7 +367,7 @@ Decided by the owner's rules, without a question to him; each can be revised by 
 
 | Question | Decision | Why |
 |---|---|---|
-| Which accepted limits stay under their heading, and which move into the normative text? | Every accepted limit on a security page stays. On a spec page, one of class security, data, availability or test stays; one of class ux, correctness, ops or doc becomes a sentence of the requirement it limits or of the page's `## Deferred`, and its heading goes (217 headings, GAP-83, landed with chain 52, to [GAP-89](#gap-89--limits-formats-in-build)). The parked items and H-4475 stay as they are. | The spec's rule puts "security-relevant gaps that stay open" under `What this does not cover` (`docs/spec/README.md:463-468` [V]): a decided behaviour that carries no risk is a requirement's sentence. A security page lists every open gap of its mechanism (`docs/security/README.md:21-27` [V]). The parked items are "kept with a line in the docs" by the owner's choice (open.md); H-4475 stays by his Option B. |
+| Which accepted limits stay under their heading, and which move into the normative text? | Every accepted limit on a security page stays. On a spec page, one of class security, data, availability or test stays; one of class ux, correctness, ops or doc becomes a sentence of the requirement it limits or of the page's `## Deferred`, and its heading goes (217 headings, GAP-83 to GAP-86, landed with the chains 52 and 53, and [GAP-87](#gap-87--limits-older-formats-2) to [GAP-89](#gap-89--limits-formats-in-build)). The parked items and H-4475 stay as they are. | The spec's rule puts "security-relevant gaps that stay open" under `What this does not cover` (`docs/spec/README.md:463-468` [V]): a decided behaviour that carries no risk is a requirement's sentence. A security page lists every open gap of its mechanism (`docs/security/README.md:21-27` [V]). The parked items are "kept with a line in the docs" by the owner's choice (open.md); H-4475 stays by his Option B. |
 | Trusted publishing beyond npm (G6's question on H-4459 and H-4448) | A client's own OIDC exchange is built over `internal/ci` as npm's R-NPM-022 is: Mix's in HEX-6, ovsx's in VSX-11; every other format's pipeline uses the generic exchange R-CI-007. H-4459 becomes PLANNED (HEX-6); H-4448 stays with VSX-11. The development agent puts this into the briefs of HEX-6 and VSX-11. | The triager's own recommendation (b). Its premise was narrower than the code: R-CI-007 already gives every pipeline a short-lived token (`internal/ci/exchange.go` [V]), so no long-lived token is forced on any format, and what is open is only a client's own endpoint. A decision at one format holds for every format ([rules.md](../rules.md#5--decisions-and-the-owners-answers)). |
 | H-67 (G3, dormant) and H-1178 (G2, live): one verdict | Both CLOSE in GAP-39, landed with chain 33: one CRL file beside each client CA bundle, read and reloaded with it, a listed serial refused in the handshake. | The same handshake and the same missing check (`internal/httpserver/tls.go` [V]); live once an operator sets a client CA, which every group counts as live. |
 | What a restore's replay does with a setting tightened after the snapshot (H-569) and an upstream key removed after it (H-4033) | A tightened setting disables the repository for an administrator's review; a removed upstream key is re-applied, for every format, by Debian's pattern ([GAP-1](#gap-1--restore-narrowings)). | Disabling for review is what the replay already does where a re-application could widen (`internal/repository/narrowed.go:26-49` [V]); a key list is exact and only narrows, so Debian already re-applies it (`internal/repository/journal_replay.go:955-964` [V]). |
@@ -407,19 +425,13 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-79](#gap-79--preset-headers) | PRESET-HEADERS | H-4225, H-4048 | 1 | — | — |
 | [GAP-80](#gap-80--render-and-lint-checks) | RENDER-AND-LINT-CHECKS | H-4143, H-4144 | 1 | GAP-69 and GAP-70 (their screens pass first) | — |
 | **E** | **Documentation and stale headings** | | | | |
-| [GAP-84](#gap-84--limits-supply-chain) | LIMITS-SUPPLY-CHAIN | 20 headings | 1 | never beside another documentation package | — |
-| [GAP-85](#gap-85--limits-surfaces) | LIMITS-SURFACES | 31 headings | 1 | never beside another documentation package | — |
-| [GAP-86](#gap-86--limits-older-formats-1) | LIMITS-OLDER-FORMATS-1 | 46 headings | 1.5 | never beside another documentation package | — |
 | [GAP-87](#gap-87--limits-older-formats-2) | LIMITS-OLDER-FORMATS-2 | 33 headings | 1 | never beside another documentation package | — |
 | [GAP-88](#gap-88--limits-newer-formats) | LIMITS-NEWER-FORMATS | 35 headings | 1 | never beside another documentation package | — |
 | [GAP-89](#gap-89--limits-formats-in-build) | LIMITS-FORMATS-IN-BUILD | 30 headings | 1 | the plans of CRAN, the editor extensions and Hex built whole; never beside another documentation package | — |
 | **F** | **From the triage of 2026-12-26** | | | | |
 | [GAP-91](#gap-91--claim-rescan-os) | CLAIM-RESCAN-OS | H-4969 | 0.5 | the bundle CLAIMS of the fix run | — |
-| [GAP-92](#gap-92--tar-links-and-records) | TAR-LINKS-AND-RECORDS | H-4988, H-5007 | 1.5 | — | — |
-| [GAP-93](#gap-93--nuget-symbol-binding) | NUGET-SYMBOL-BINDING | narrows H-5033 | 1.5 | — | — |
 | [GAP-95](#gap-95--conda-record-content) | CONDA-RECORD-CONTENT | narrows H-4955 | 0.5 | GAP-60b | GAP-51b |
 | [GAP-96](#gap-96--conda-classic-budget) | CONDA-CLASSIC-BUDGET | narrows H-5015 | 0.5 | — | — |
-| [GAP-97](#gap-97--links-list) | LINKS-LIST | narrows H-5025 | 0.5 | — | — |
 
 ### A · Data and security
 
@@ -749,70 +761,15 @@ A render check for the space after a list, and an i18n lint for a label after a 
 
 ### E · Documentation and stale headings
 
-<details><summary>6 packages left, 6.5 builder-days [I], of 9 in GAP-81 to GAP-89</summary>
-
-#### GAP-84 · LIMITS-SUPPLY-CHAIN
-
-The accepted limits of the supply chain (G2) move into their pages' normative text.
-
-- **Change:** For each heading below (a spec page's accepted limit of class ux, correctness, ops or doc): the limit is written as a sentence into the requirement it limits, with the decision it rests on (the row's evidence names it), or into the page's `## Deferred` where it is a feature not built; the heading goes, and the link the security page of its mechanism keeps under its number goes with it. A row whose text turns out to carry a risk a reader must weigh stays and is named in the report.
-- **Files:** the spec pages of the rows below and the security pages that link them.
-- **Tests:** `go run ./internal/tools/coverage -check` and `-links`.
-- **What CI gains:** none ([skip ci]).
-- **Builder-days [I]:** 1. **Depends on:** —; never beside another documentation package.
-- **From:** the ACCEPT rows of the group, by the rule of the decisions.
-
-| Page | Headings that move into the text |
-|---|---|
-| `spec/malware-scanning.md` | [H-2405](../../spec/malware-scanning.md#h-2405--the-coverage-and-the-settings-backlog-are-minutes-old) |
-| `spec/vulnerability-scanning.md` | [H-981](../../spec/vulnerability-scanning.md#h-981--a-packages-grade-is-its-latest-versions), [H-2630](../../spec/vulnerability-scanning.md#h-2630--an-ending-dismissal-tells-nobody-in-advance), [H-2912](../../spec/vulnerability-scanning.md#h-2912--a-debian-advisory-that-names-a-claimed-package-records-no-claimed-name-match) |
-| `spec/signatures.md` | [H-1176](../../spec/signatures.md#h-1176--without-a-current-p-256-signing-identity-npm-audit-signatures-through-a-virtual-npm-repository-reports-local-packages-as-missing-a-registry-signature), [H-1183](../../spec/signatures.md#h-1183--npm-audit-signatures-reports-a-local-version-as-missing-until-quader-has-signed-it), [H-1184](../../spec/signatures.md#h-1184--npm-audit-signatures-needs-the-public-sigstore-tuf-repository-before-it-asks-quader), [H-1185](../../spec/signatures.md#h-1185--an-image-with-an-older-cosign-signature-gets-quaders-attestation-only-through-the-api), [H-1204](../../spec/signatures.md#h-1204--after-a-retirement-a-cached-document-carries-a-signature-whose-key-the-keys-endpoint-no-longer-lists), [H-1224](../../spec/signatures.md#h-1224--a-virtual-repositorys-member-refused-and-the-version-list-show-one-gate-each), [H-1238](../../spec/signatures.md#h-1238--under-a-refused-image-index-the-tags-file-names-no-platforms-decision), [H-1540](../../spec/signatures.md#h-1540--docker-podman-and-the-kubelet-show-no-text-while-a-signature-is-being-checked), [H-1541](../../spec/signatures.md#h-1541--ansible-galaxy-shows-only-the-status-of-a-refusal-of-an-archive-that-no-repository-stored-before) |
-| `spec/remote-curation.md` | [H-1884](../../spec/remote-curation.md#h-1884--an-account-that-lifts-an-upstreams-limit-is-offered-only-where-the-preset-says-so), [H-1975](../../spec/remote-curation.md#h-1975--the-rows-latest-and-the-opened-packages-latest-tag-come-from-two-answers), [H-2022](../../spec/remote-curation.md#h-2022--a-switchs-row-shows-the-servers-answer-for-at-most-30-s-while-the-catalogue-lags), [H-2023](../../spec/remote-curation.md#h-2023--the-summary-counts-against-the-replicas-snapshot-allow-stored-against-the-stored-rules), [H-2031](../../spec/remote-curation.md#h-2031--a-moved-tags-earlier-images-stay), [H-4268](../../spec/remote-curation.md#h-4268--a-reader-in-onlyallowed-finds-a-role-whose-allow-names-its-id-only-by-that-id), [H-4483](../../spec/remote-curation.md#h-4483--a-fetch-that-is-no-exchange-of-the-engine-keeps-the-class-its-format-gives) |
-
-#### GAP-85 · LIMITS-SURFACES
-
-The accepted limits of the platform's features and surfaces (G4) move into their pages' normative text.
-
-- **Change:** For each heading below (a spec page's accepted limit of class ux, correctness, ops or doc): the limit is written as a sentence into the requirement it limits, with the decision it rests on (the row's evidence names it), or into the page's `## Deferred` where it is a feature not built; the heading goes, and the link the security page of its mechanism keeps under its number goes with it. A row whose text turns out to carry a risk a reader must weigh stays and is named in the report.
-- **Files:** the spec pages of the rows below and the security pages that link them.
-- **Tests:** `go run ./internal/tools/coverage -check` and `-links`.
-- **What CI gains:** none ([skip ci]).
-- **Builder-days [I]:** 1. **Depends on:** —; never beside another documentation package.
-- **From:** the ACCEPT rows of the group, by the rule of the decisions.
-
-| Page | Headings that move into the text |
-|---|---|
-| `spec/api-and-ui.md` | [H-320](../../spec/api-and-ui.md#h-320--a-guide-can-state-what-quader-no-longer-does), [H-879](../../spec/api-and-ui.md#h-879--an-owners-terms-can-change-after-the-day-they-were-read), [H-980](../../spec/api-and-ui.md#h-980--a-sort-by-grade-follows-a-change-after-the-grade-job), [H-1964](../../spec/api-and-ui.md#h-1964--a-read-made-at-a-persons-act-is-read-again-at-the-next-act), [H-2001](../../spec/api-and-ui.md#h-2001--the-list-of-ci-issuers-says-a-key-fetchs-failure-in-a-sentence-only), [H-2082](../../spec/api-and-ui.md#h-2082--the-switch-between-the-versions-lists-the-ten-newest-only), [H-2151](../../spec/api-and-ui.md#h-2151--a-reader-of-the-configuration-without-the-policies-read-sees-no-principal-who-may-publish), [H-2152](../../spec/api-and-ui.md#h-2152--the-page-of-a-name-shows-the-claims-of-the-repositories-whose-configuration-the-reader-may-read), [H-2165](../../spec/api-and-ui.md#h-2165--the-tab-upstream-does-not-mark-a-deprecated-helm-chart), [H-2240](../../spec/api-and-ui.md#h-2240--an-open-screen-keeps-its-build-until-its-next-navigation), [H-2570](../../spec/api-and-ui.md#h-2570--a-dependency-a-remote-has-not-cached-yet-is-text-though-the-client-would-find-it), [H-2610](../../spec/api-and-ui.md#h-2610--an-images-layer-found-by-its-checksum-is-its-blob-row-not-the-images-that-use-it), [H-2616](../../spec/api-and-ui.md#h-2616--the-similar-rung-follows-the-8-words-of-all-names-most-like-the-text-readable-or-not) |
-| `spec/ha-and-helm.md` | [H-693](../../spec/ha-and-helm.md#h-693--a-connection-held-at-the-close-deadline-is-named-by-pool-not-by-holder), [H-804](../../spec/ha-and-helm.md#h-804--a-change-of-the-ca-source-reaches-the-pods-at-the-kubelets-pace), [H-1050](../../spec/ha-and-helm.md#h-1050--only-the-probe-write-and-the-take-script-are-checked-at-start-another-missing-command-shows-at-its-first-use), [H-1051](../../spec/ha-and-helm.md#h-1051--a-mistyped-valkey-or-sentinel-address-is-silence-and-the-replica-becomes-ready-degraded-after-the-bound) |
-| `spec/operations-and-observability.md` | [H-1995](../../spec/operations-and-observability.md#h-1995--a-scanner-that-ends-in-order-while-no-scan-listener-can-take-its-sign-off-is-listed-as-lost-for-a-day), [H-2250](../../spec/operations-and-observability.md#h-2250--a-mirror-passs-image-stands-among-the-finished-with-its-manifests-until-its-layers-begin), [H-2251](../../spec/operations-and-observability.md#h-2251--one-callers-pulls-of-two-tags-of-one-image-at-once-are-one-download), [H-2252](../../spec/operations-and-observability.md#h-2252--a-clients-pull-of-an-image-shows-no-progress-bar), [H-2253](../../spec/operations-and-observability.md#h-2253--a-versions-files-fetched-one-after-the-other-by-a-client-are-two-downloads), [H-2254](../../spec/operations-and-observability.md#h-2254--a-pull-of-a-manifest-two-tags-share-is-named-by-the-tag-validated-last), [H-2265](../../spec/operations-and-observability.md#h-2265--two-downloads-of-one-unit-by-one-caller-within-a-minute-are-one-row), [H-2266](../../spec/operations-and-observability.md#h-2266--a-download-whose-items-pause-for-more-than-a-minute-is-two-rows), [H-2267](../../spec/operations-and-observability.md#h-2267--a-pull-whose-client-resolves-the-tag-with-head-is-named-by-its-digest-and-a-row-that-begins-with-a-blob-by-the-blobs), [H-2341](../../spec/operations-and-observability.md#h-2341--two-changes-of-one-unit-by-one-caller-within-a-minute-are-one-row), [H-2342](../../spec/operations-and-observability.md#h-2342--files-a-client-uploads-into-several-folders-are-a-row-per-folder), [H-2343](../../spec/operations-and-observability.md#h-2343--a-retention-run-that-pauses-is-a-row-per-stretch) |
-| `spec/repositories-and-proxy.md` | [H-504](../../spec/repositories-and-proxy.md#h-504--npms-replication-host-is-contacted-although-it-is-not-an-extrahosts-entry), [H-2002](../../spec/repositories-and-proxy.md#h-2002--the-test-of-a-token-registry-without-an-account-does-not-tell-whether-it-lets-one-in) |
-
-#### GAP-86 · LIMITS-OLDER-FORMATS-1
-
-The accepted limits of Ansible, Debian, generic, Go, Helm, Hugging Face and Maven (G5) move into their pages' normative text.
-
-- **Change:** For each heading below (a spec page's accepted limit of class ux, correctness, ops or doc): the limit is written as a sentence into the requirement it limits, with the decision it rests on (the row's evidence names it), or into the page's `## Deferred` where it is a feature not built; the heading goes, and the link the security page of its mechanism keeps under its number goes with it. A row whose text turns out to carry a risk a reader must weigh stays and is named in the report.
-- **Files:** the spec pages of the rows below and the security pages that link them.
-- **Tests:** `go run ./internal/tools/coverage -check` and `-links`.
-- **What CI gains:** none ([skip ci]).
-- **Builder-days [I]:** 1.5. **Depends on:** —; never beside another documentation package.
-- **From:** the ACCEPT rows of the group, by the rule of the decisions.
-
-| Page | Headings that move into the text |
-|---|---|
-| `spec/formats/ansible.md` | [H-845](../../spec/formats/ansible.md#h-845--galaxy-namespaces-are-not-entities-of-quader), [H-861](../../spec/formats/ansible.md#h-861--the-digest-conflict-counter-counts-a-merge-that-is-built-not-a-request), [H-863](../../spec/formats/ansible.md#h-863--a-role-lookup-is-answered-by-one-member-and-the-ids-inside-a-role-document-are-the-upstreams), [H-867](../../spec/formats/ansible.md#h-867--a-netrc-line-for-the-host-wins-over-the-token-for-every-request), [H-893](../../spec/formats/ansible.md#h-893--an-upstreams-html-and-the-sanitizer-policy-can-differ-in-what-they-keep), [H-2100](../../spec/formats/ansible.md#h-2100--a-link-to-an-option-of-another-entry-is-checked-against-the-tree-not-against-that-entrys-options), [H-2121](../../spec/formats/ansible.md#h-2121--a-role-search-counts-and-pages-as-the-upstream-did), [H-2122](../../spec/formats/ansible.md#h-2122--a-role-sorts-among-the-packages-by-its-package-name-not-by-its-owner-and-name), [H-2155](../../spec/formats/ansible.md#h-2155--a-hit-of-the-upstreams-search-shows-no-download-count), [H-2164](../../spec/formats/ansible.md#h-2164--a-role-read-through-a-remote-is-not-marked-deprecated), [H-3505](../../spec/formats/ansible.md#h-3505--a-restored-version-past-the-requests-bound-is-served-once-the-reindex-has-run), [H-3547](../../spec/formats/ansible.md#h-3547--a-version-copied-from-a-remote-past-the-requests-bound-shows-its-documentation-once-the-targets-reindex-has-run) |
-| `spec/formats/debian.md` | [H-722](../../spec/formats/debian.md#h-722--a-repository-whose-builds-fail-keeps-serving-its-last-generation), [H-1971](../../spec/formats/debian.md#h-1971--a-pre-release-spelled-with-a-tilde-is-a-packages-latest-version-on-the-screens), [H-2093](../../spec/formats/debian.md#h-2093--a-refused-package-file-shows-the-index-rows-facts-only), [H-2094](../../spec/formats/debian.md#h-2094--the-row-of-a-cached-package-file-is-written-seconds-after-its-fill), [H-2130](../../spec/formats/debian.md#h-2130--a-package-file-over-the-readers-bounds-shows-no-changelog-copyright-or-file-list), [H-2131](../../spec/formats/debian.md#h-2131--a-package-whose-documentation-directory-is-a-link-shows-the-targets-changelog-one-click-away), [H-2132](../../spec/formats/debian.md#h-2132--only-the-first-10000-files-of-a-package-are-listed-and-searchable), [H-2134](../../spec/formats/debian.md#h-2134--a-relations-name-apt-would-resolve-is-text-where-no-repository-of-the-version-holds-a-package-of-that-name) |
-| `spec/formats/generic.md` | [H-3599](../../spec/formats/generic.md#h-3599--keep-the-newest-n-of-a-module-counts-the-versions-a-run-saw-when-it-started), [H-3690](../../spec/formats/generic.md#h-3690--a-host-past-the-redirect-that-states-no-sha-256-gives-no-digest-until-the-file-is-stored) |
-| `spec/formats/go.md` | [H-3389](../../spec/formats/go.md#h-3389--retractions-and-deprecations-are-read-from-the-newest-version-a-repository-holds) |
-| `spec/formats/helm.md` | [H-3335](../../spec/formats/helm.md#h-3335--a-refused-provenance-file-leaves-the-chart-the-screen-uploaded-without-one) |
-| `spec/formats/huggingface.md` | [H-2923](../../spec/formats/huggingface.md#h-2923--a-branch-that-moves-between-a-clients-head-and-its-get-serves-the-new-commits-file), [H-2924](../../spec/formats/huggingface.md#h-2924--desktop-apps-that-ignore-hf_endpoint-cannot-use-quader), [H-3067](../../spec/formats/huggingface.md#h-3067--llamacpp-can-fetch-another-commit-of-main-than-hf-for-one-period-after-a-push), [H-3516](../../spec/formats/huggingface.md#h-3516--a-xet-upload-leaves-a-cache-directory-per-upload-in-the-client-and-an-interrupted-one-starts-again), [H-3523](../../spec/formats/huggingface.md#h-3523--a-local-models-gross-size-counts-an-unchanged-file-once-per-commit), [H-3636](../../spec/formats/huggingface.md#h-3636--a-later-shard-of-a-xet-upload-cannot-read-a-xorb-an-earlier-shard-read), [H-3844](../../spec/formats/huggingface.md#h-3844--a-file-above-50-gb-cannot-be-downloaded-with-huggingface_hub-through-a-remote-that-passes-files-through) |
-| `spec/formats/maven.md` | [H-3410](../../spec/formats/maven.md#h-3410--a-range-resolve-during-a-releases-deploy-can-name-a-version-whose-jar-has-not-arrived), [H-3411](../../spec/formats/maven.md#h-3411--a-document-and-its-checksum-read-across-a-deploy-differ), [H-3413](../../spec/formats/maven.md#h-3413--ivy-layouts-are-not-served), [H-3416](../../spec/formats/maven.md#h-3416--a-repository-that-hides-its-existence-gets-no-credentials-from-maven), [H-3417](../../spec/formats/maven.md#h-3417--a-legacy-pom-whose-coordinates-differ-from-its-path-cannot-be-deployed), [H-3420](../../spec/formats/maven.md#h-3420--java-is-read-from-the-first-64-classes-of-the-main-jar-only), [H-3422](../../spec/formats/maven.md#h-3422--an-interrupted-deploy-leaves-a-partial-version), [H-3423](../../spec/formats/maven.md#h-3423--a-plugin-prefix-is-the-newest-versions), [H-3424](../../spec/formats/maven.md#h-3424--gradle-module-metadata-is-stored-but-not-read), [H-3427](../../spec/formats/maven.md#h-3427--a-jar-of-more-than-10000-entries-declares-no-java-and-no-plugin-prefix), [H-3443](../../spec/formats/maven.md#h-3443--an-artifact-named-like-a-snapshot-version-has-no-document-beside-that-snapshot), [H-4250](../../spec/formats/maven.md#h-4250--two-publishes-of-one-snapshot-by-one-principal-at-once-can-share-builds), [H-4251](../../spec/formats/maven.md#h-4251--a-remote-whose-upstream-holds-base-version-files-without-a-snapshot-document-answers-404-for-them), [H-4253](../../spec/formats/maven.md#h-4253--an-sbt-plugins-legacy-names-are-served-by-a-remote-alone), [H-4255](../../spec/formats/maven.md#h-4255--two-publishes-of-one-snapshot-by-two-principals-at-once-spread-over-builds) |
+<details><summary>3 packages left, 3 builder-days [I], of 9 in GAP-81 to GAP-89</summary>
 
 #### GAP-87 · LIMITS-OLDER-FORMATS-2
 
 The accepted limits of npm, NuGet, OCI, Ollama, pub, PyPI and Terraform (G5) move into their pages' normative text.
 
 - **Change:** For each heading below (a spec page's accepted limit of class ux, correctness, ops or doc): the limit is written as a sentence into the requirement it limits, with the decision it rests on (the row's evidence names it), or into the page's `## Deferred` where it is a feature not built; the heading goes, and the link the security page of its mechanism keeps under its number goes with it. A row whose text turns out to carry a risk a reader must weigh stays and is named in the report.
+- **Order:** in work since 2026-12-28.
+- **With it:** H-2117 of the OCI page says from the format's side what H-2165 said; that limit stands in R-API-085 since GAP-85, and H-2117 can go there.
 - **Files:** the spec pages of the rows below and the security pages that link them.
 - **Tests:** `go run ./internal/tools/coverage -check` and `-links`.
 - **What CI gains:** none ([skip ci]).
@@ -872,7 +829,7 @@ The accepted limits of CRAN, editor extensions and Hex (G6) move into their page
 
 What was read and decided stands [above](#the-30-headings-triaged-on-2026-12-26). Days and sizes are estimates [I].
 
-<details><summary>6 packages left, 5 builder-days [I], of 7 in GAP-91 to GAP-97</summary>
+<details><summary>3 packages left, 1.5 builder-days [I], of 7 in GAP-91 to GAP-97</summary>
 
 #### GAP-91 · CLAIM-RESCAN-OS
 
@@ -883,26 +840,6 @@ A Debian or Alpine name is evaluated again when a claim on it changes.
 - **Order:** behind the bundle CLAIMS, which changes the same statements. SRF-LOCKWAITWORDS-1, which words the waits of the claims, landed with chain 52.
 - **Tests:** unit, and one integration case in process.
 - **Builder-days [I]:** 0.5. **Depends on:** the bundle CLAIMS of the fix run.
-
-#### GAP-92 · TAR-LINKS-AND-RECORDS
-
-The shared tar reader judges the links and the header records the two headings name.
-
-- **Closes:** [H-4988](../../spec/architecture.md#h-4988--a-link-whose-target-passes-through-another-link-is-admitted), [H-5007](../../spec/architecture.md#h-5007--a-record-of-a-pax-header-that-go-passes-over-is-not-judged).
-- **Change, size M, decided on 2026-12-28:** The reader every format shares follows a link through the archive's other links and refuses it only when that way leaves the archive. The header records are examined once and written down, and a list names those that are refused. A rule that refuses a real package is not taken: the census of 2026-12-28 at the public registries found no real package this rule on links would refuse, and some that a rule against every link through another link would. Which records are refused is decided again with it. No migration, no screen.
-- **Order:** not beside SRF-RATIOSLACK-1, SRF-DECODERCHARGE-1 or the bundles CHARGE-3, REALFILES and BOUNDWORDS, which change the same files.
-- **Tests:** unit, milliseconds.
-- **Builder-days [I]:** 1.5. **Depends on:** —.
-
-#### GAP-93 · NUGET-SYMBOL-BINDING
-
-A symbol file is taken only when it belongs to an assembly of its package.
-
-- **Narrows:** [H-5033](../../security/nuget-publish.md#h-5033--a-symbol-key-is-not-bound-to-the-package-whose-assembly-it-names).
-- **Change, size M, decided on 2026-12-28:** A PDB is indexed only when an assembly of the same version's package names its GUID and age. The heading stays, narrowed: separate repositories stay the boundary between publishers who do not trust each other. The rule was held against real pairs at the public gallery on 2026-12-28: of 40 much used packages, 20 have a symbol package there, and each of their 88 PDBs belongs to an assembly of its own package, so the rule refuses none. No migration, no screen.
-- **Order:** in work since 2026-12-28; not beside SRF-NUGETCOUNT-1, SRF-VERDICTKEEP-1, SRF-NUPKGSIZE-1 or the bundle COPY.
-- **Tests:** unit, and one integration case in process.
-- **Builder-days [I]:** 1.5. **Depends on:** —.
 
 #### GAP-95 · CONDA-RECORD-CONTENT
 
@@ -923,16 +860,6 @@ A classic conda index past a replica's bounds is not read again for every reques
 - **Order:** inside SRF-FORMATCACHE-1 with SRF-CONDACHOICE-1, before GAP-53; a package of its own only if that one leaves it.
 - **Tests:** unit, milliseconds.
 - **Builder-days [I]:** 0.5. **Depends on:** —. **Not at once with:** —.
-
-#### GAP-97 · LINKS-LIST
-
-The list of a repository's links shows all of them.
-
-- **Narrows:** [H-5025](../../security/file-links.md#h-5025--the-links-of-a-repository-are-not-counted-and-its-list-shows-the-newest-1000).
-- **Change, size S, decided on 2026-12-28:** The links of a file are read page by page, those that still open it first, with their count, and the dialog gets **Load more**. One migration of two indexes. That a repository's links have no bound stays an accepted limit. A UI change: rendered and looked at.
-- **Order:** in any free slot of the lane, since SRF-FLUSHORDER-2, which changed the same package, landed with chain 52.
-- **Tests:** unit, one web unit case; the renders of one screen.
-- **Builder-days [I]:** 0.5. **Depends on:** —.
 
 </details>
 
@@ -1054,7 +981,7 @@ The 1,045 accepted limits are split by one rule, which the development agent dec
 | Stays a documented gap under its heading | 335 | an accepted limit on a spec page of class security, data, availability or test: a risk or a missing proof a reader must weigh; and the five that the owner's choices keep as they are (H-2200, H-2081, H-821, H-803 parked, H-4475 by his Option B) |
 | Moves into the normative text; the heading goes | 216 | an accepted limit on a spec page of class ux, correctness, ops or doc: a decided behaviour, written as a sentence of the requirement it limits or into the page's `## Deferred` (37 spec pages have one [V]) |
 
-The 216 move in seven documentation packages, one per area, at the end: GAP-83 (landed with chain 52), [GAP-84](#gap-84--limits-supply-chain), [GAP-85](#gap-85--limits-surfaces), [GAP-86](#gap-86--limits-older-formats-1), [GAP-87](#gap-87--limits-older-formats-2), [GAP-88](#gap-88--limits-newer-formats), [GAP-89](#gap-89--limits-formats-in-build). Each package's section lists its headings
+The 216 move in seven documentation packages, one per area, at the end: GAP-83 (landed with chain 52), GAP-84, GAP-85 and GAP-86 (landed with chain 53), [GAP-87](#gap-87--limits-older-formats-2), [GAP-88](#gap-88--limits-newer-formats), [GAP-89](#gap-89--limits-formats-in-build). Each package's section lists its headings
 per page. A builder who finds a moving heading that carries a risk a reader must weigh keeps it and says so in the report.
 
 ## Questions for the owner
