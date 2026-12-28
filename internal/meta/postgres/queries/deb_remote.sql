@@ -9,7 +9,7 @@
 SELECT document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
        (release_date IS NOT NULL)::boolean AS has_date, to_char(COALESCE(release_date, 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS release_date,
        COALESCE(by_hash, false)::boolean AS by_hash, COALESCE(verified_by, '')::text AS verified_by,
-       to_char(stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at,
+       to_char(stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at, COALESCE(upstream, '')::text AS upstream,
        EXISTS (SELECT 1 FROM remote_cache_entries e
                 WHERE e.repo_id = r.repo_id AND e.kind = 'metadata'
                   AND e.path = CASE WHEN r.dir = '' THEN r.document ELSE r.dir || '/' || r.document END)::boolean AS doc_stored
@@ -42,36 +42,38 @@ SELECT DISTINCT ON (r.dir) r.dir, r.document,
  ORDER BY r.dir, r.document
  LIMIT sqlc.arg(lim)::int;
 
--- name: DebRemoteUpstreamKeysShared :one
--- deb.upstreamKeys and deb.acceptExpiredKeys of a remote repository under a share lock of its row (R-DEB-020, Q-DEB-133): a fill or a re-verification that is
--- about to record a verification waits for a change of the keys that is not committed yet and reads the keys it committed; a change
--- that starts later waits for the record and clears what it recorded.
-SELECT COALESCE(config -> 'deb' ->> 'upstreamKeys', '')::text AS upstream_keys,
+-- name: DebRemoteUpstreamShared :one
+-- The address, deb.upstreamKeys and deb.acceptExpiredKeys of a remote repository under a share lock of its row (R-DEB-019, R-DEB-020,
+-- Q-DEB-133, Q-DEB-45090): a fill or a re-verification that is about to record a release waits for a change of them that is not committed
+-- yet and reads what it committed; a change that starts later waits for the record and clears what it recorded.
+SELECT COALESCE(config -> 'remote' ->> 'url', '')::text AS url, COALESCE(config -> 'deb' ->> 'upstreamKeys', '')::text AS upstream_keys,
        COALESCE((config -> 'deb' ->> 'acceptExpiredKeys')::boolean, false)::boolean AS accept_expired
   FROM repositories
  WHERE id = sqlc.arg(repo_id)::bigint
    FOR SHARE;
 
 -- name: DebRemoteFloor :one
--- The newest Date of any release verified for the directory (Q-DEB-42), the epoch when none was.
+-- The newest Date of any release of the address verified for the directory (Q-DEB-42), the epoch when none was: a floor of another address
+-- says nothing about this one (Q-DEB-45090).
 SELECT to_char(COALESCE(max(floor_date), 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS floor_date, (max(floor_date) IS NOT NULL)::boolean AS has_floor
   FROM deb_remote_floors
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text;
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND upstream = sqlc.arg(upstream)::text;
 
 -- name: DebRemoteRaiseFloor :exec
--- A release was verified for the directory: its floor is that release's Date unless it is newer already. The floor only rises.
-INSERT INTO deb_remote_floors (repo_id, dir, floor_date)
-VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, sqlc.arg(release_date)::text::timestamptz)
-ON CONFLICT (repo_id, dir) DO UPDATE SET floor_date = EXCLUDED.floor_date
- WHERE deb_remote_floors.floor_date < EXCLUDED.floor_date;
+-- A release of the address was verified for the directory: its floor is that release's Date unless it is newer already. The floor of an
+-- address only rises; the first release of another address writes it anew (Q-DEB-45090).
+INSERT INTO deb_remote_floors (repo_id, dir, upstream, floor_date)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, sqlc.arg(upstream)::text, sqlc.arg(release_date)::text::timestamptz)
+ON CONFLICT (repo_id, dir) DO UPDATE SET upstream = EXCLUDED.upstream, floor_date = EXCLUDED.floor_date
+ WHERE deb_remote_floors.upstream <> EXCLUDED.upstream OR deb_remote_floors.floor_date < EXCLUDED.floor_date;
 
 -- name: DebRemoteUpsertRelease :exec
-INSERT INTO deb_remote_releases (repo_id, dir, document, sha256, release_date, by_hash, verified_by, stored_at)
+INSERT INTO deb_remote_releases (repo_id, dir, document, sha256, release_date, by_hash, verified_by, upstream, stored_at)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, sqlc.arg(document)::text, sqlc.arg(sha256)::bytea, sqlc.arg(release_date)::text::timestamptz,
-        sqlc.arg(by_hash)::boolean, NULLIF(sqlc.arg(verified_by)::text, ''), now())
+        sqlc.arg(by_hash)::boolean, NULLIF(sqlc.arg(verified_by)::text, ''), NULLIF(sqlc.arg(upstream)::text, ''), now())
 ON CONFLICT (repo_id, dir, document) DO UPDATE
    SET sha256 = EXCLUDED.sha256, release_date = EXCLUDED.release_date, by_hash = EXCLUDED.by_hash,
-       verified_by = EXCLUDED.verified_by, stored_at = now();
+       verified_by = EXCLUDED.verified_by, upstream = EXCLUDED.upstream, stored_at = now();
 
 -- name: DebRemoteUpsertAbsent :exec
 -- The upstream has no such suite (Q-DEB-41).

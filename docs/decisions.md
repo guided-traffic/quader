@@ -17497,6 +17497,26 @@ format hex in the Bastion: it imports no format (R-BAS-001), and an error is one
 [spec/formats/hex.md](spec/formats/hex.md) R-HEX-008, R-HEX-026; [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-031;
 [spec/architecture.md](spec/architecture.md) R-ARCH-009.
 
+### ADR-937 · A fill names the upstream address its document was fetched from
+
+**Status:** Decided by the development agent on 2026-12-28
+([Q-DEB-45090](spec/formats/debian.md#q-deb-45090--a-rollback-floor-belongs-to-the-address-its-release-was-verified-from)); it stands until
+the owner objects. An addition: `ContractVersion` stays 39.
+
+**Context.** A Debian remote records facts of its upstream when a release is stored, among them the date no later release may fall below. The
+address of a remote can change while a document is being fetched, and `OnFill` could not tell which address the document came from.
+
+**Decision.** `FillEvent.Upstream` is `remote.url` as the document's request was built from it. A format that records facts of its upstream
+compares it with the repository's address, which it reads in the fill's transaction.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the member. The Debian format alone reads it; no other format changes.
+
+**Alternatives considered.** The engine refuses every fill of an address the repository has left: it would change every format, and most
+record nothing that outlives the invalidation. The format reads the address before the fetch: a second read that can differ from the one the
+request was built from.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [formats/debian.md](spec/formats/debian.md) R-DEB-019.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -20578,10 +20598,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-172 questions on [spec/formats/debian.md](spec/formats/debian.md).
+173 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 172 questions</summary>
+<summary>Q-DEB: 173 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20694,7 +20714,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-120](spec/formats/debian.md#q-deb-120--the-periodic-refresh-task-runs-the-remote-part-of-its-own-registry-only) | The periodic refresh task runs the remote part of its own registry only | Decided by the development agent | (a), in [jobs.go](../internal/formatdata/deb/jobs.go) and [refresh.go](../internal/formatdata/deb/refresh.go); the composition root hands the part over in `debHandlers` ([wire_deb_remote.go](../internal/app/wire_deb_remote.go)). | — |
 | [Q-DEB-121](spec/formats/debian.md#q-deb-121--the-index-builder-is-held-by-the-replica-that-builds-it-not-by-the-process) | The index builder is held by the replica that builds it, not by the process | Decided by the development agent | (a), in [jobs.go](../internal/formatdata/deb/jobs.go) (`Handlers`, `RegisterJobs`, `classHandler`), [build.go](../internal/formatdata/deb/build.go) (`runIndexJob`), [refresh.go](../internal/formatdata/deb/refresh.go) (`runRefresh`) and the composition root ([wire_deb_index.go](../internal/app/wire_deb_index.go), [wire_deb_remote.go](../internal/app/wire_deb_remote.go)). | — |
 | [Q-DEB-122](spec/formats/debian.md#q-deb-122--a-head-of-a-package-file-is-the-one-probe-of-apt) | A HEAD of a package file is the one probe of APT | Decided by the development agent | (a) A `HEAD` of a package file, in the pool or of a flat repository; the content is that file, the whole of its version for its architecture | [ADR-207](#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7) |
-| [Q-DEB-133](spec/formats/debian.md#q-deb-133--a-release-is-recorded-under-the-keys-its-recording-transaction-reads) | A release is recorded under the keys its recording transaction reads | Decided by the development agent | (a), in `OnFill` ([remote.go](../internal/formats/deb/remote.go)) with `checkRelease`, the port's `UpstreamKeys` and `RecordVerified` ([remote_store.go](../internal/formatdata/deb/remote_store.go)), the statement `DebRemoteUpstreamKeysShared`. | — |
+| [Q-DEB-133](spec/formats/debian.md#q-deb-133--a-release-is-recorded-under-the-keys-its-recording-transaction-reads) | A release is recorded under the keys its recording transaction reads | Decided by the development agent | (a), in `OnFill` ([remote.go](../internal/formats/deb/remote.go)) with `checkRelease`, the port's `UpstreamNow` and `RecordVerified` ([remote_store.go](../internal/formatdata/deb/remote_store.go)), the statement `DebRemoteUpstreamShared`. | — |
 | [Q-DEB-134](spec/formats/debian.md#q-deb-134--a-test-that-waits-for-the-build-a-change-enqueued-waits-for-every-build-enqueued-before-the-change-answered) | A test that waits for the build a change enqueued waits for every build enqueued before the change answered | Decided by the development agent | (a), `buildsEnded` and `builds` in [members_test.go](../test/integration/debvirtual/members_test.go), used by `failedWith` for `member_unverified` and `member_rollback`. | — |
 | [Q-DEB-135](spec/formats/debian.md#q-deb-135--a-package-file-a-remote-cached-is-described-by-a-job-that-reads-its-control-archive) | A package file a remote cached is described by a job that reads its control archive | Decided by the development agent | (d); a file whose job failed after its attempts is described by the task `describe` ([formats/npm.md](spec/formats/npm.md) Q-NPM-92). | — |
 | [Q-DEB-140](spec/formats/debian.md#q-deb-140--the-data-archive-is-read-after-the-file-is-stored-by-a-job-under-bounds-of-its-own) | The data archive is read after the file is stored, by a job, under bounds of its own | Decided by the development agent | (c), in the queue `contents` (Q-ARCH-1079; first `default`), so that a long read never holds back an index build (queue `index`) or the default queue's work. | — |
@@ -20757,6 +20777,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-23062](spec/formats/debian.md#q-deb-23062--the-connection-test-states-the-valid-until-and-fails-on-one-that-has-passed) | The connection test states the `Valid-Until` and fails on one that has passed | Decided by the development agent on 2026-12-27 | (a) The stage fails with `valid_until_passed` and names the setting; with the setting of the form on it passes and says so | — |
 | [Q-DEB-30090](spec/formats/debian.md#q-deb-30090--a-debian-remote-names-the-suites-it-holds-with-the-end-of-life-of-their-releases) | A Debian remote names the suites it holds with the end of life of their releases | Decided by the development agent on 2026-12-27 (package GAP-30) | (a) `GET …/index` of a Debian remote answers an own list `upstream`: suite, the upstream's `Date`, when it was stored, the release | — |
 | [Q-DEB-37510](spec/formats/debian.md#q-deb-37510--the-rollback-floors-survive-a-restore-without-remote-caches-and-a-release-below-one-is-refused-where-none-is-stored) | The rollback floors survive a restore without remote caches, and a release below one is refused where none is stored | Decided by the development agent on 2026-12-27 (package GAP-2) | (a) for both. | — |
+| [Q-DEB-45090](spec/formats/debian.md#q-deb-45090--a-rollback-floor-belongs-to-the-address-its-release-was-verified-from) | A rollback floor belongs to the address its release was verified from | Decided by the development agent on 2026-12-28 (SRF-DEBFLOORURL-1) | (a) for each. | [ADR-937](#adr-937--a-fill-names-the-upstream-address-its-document-was-fetched-from) |
 
 </details>
 

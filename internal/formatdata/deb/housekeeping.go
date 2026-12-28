@@ -104,7 +104,7 @@ func (j *RemoteJobs) reverify(ctx context.Context, up discover.Upstream, info re
 				"error", err)
 			continue
 		}
-		if _, err := j.Store.RecordVerified(ctx, rel.Record(repoID, dir, rows.DocInRelease, sha256.Sum256(body), signer, info.Keys)); err != nil {
+		if _, err := j.Store.RecordVerified(ctx, rel.Record(repoID, dir, rows.DocInRelease, sha256.Sum256(body), signer, info.upstream())); err != nil {
 			return err
 		}
 	}

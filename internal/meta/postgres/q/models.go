@@ -1290,6 +1290,7 @@ type DebRemoteFloor struct {
 	RepoID    int64
 	Dir       string
 	FloorDate pgtype.Timestamptz
+	Upstream  string
 }
 
 type DebRemoteIndex struct {
@@ -1330,6 +1331,7 @@ type DebRemoteRelease struct {
 	ByHash      pgtype.Bool
 	VerifiedBy  pgtype.Text
 	StoredAt    pgtype.Timestamptz
+	Upstream    pgtype.Text
 }
 
 type DebRemoteSignatureEvent struct {

@@ -31,7 +31,8 @@ func (s *pairStore) RecordVerified(context.Context, rows.ReleaseRecord) (rows.Re
 // TestR_DEB_019_APairIsServedOnlyWhenItsRecordIsStored: a Release and its Release.gpg that verify are served only when the record of
 // the Release is stored. A Release older than the directory's floor, validly signed and within its Valid-Until, is refused with 502
 // deb_release_invalid, whether the engine stored it or served it without storing while the object store took no fills (Q-DEB-173,
-// H-2467); a Release whose signer left the keys while it was verified is refused as unverified (Q-DEB-133). Milliseconds, a few bytes.
+// H-2467); a Release whose signer left the keys while it was verified is refused as unverified (Q-DEB-133), and one of an address the
+// repository has left asks to retry (Q-DEB-45090). Milliseconds, a few bytes.
 func TestR_DEB_019_APairIsServedOnlyWhenItsRecordIsStored(t *testing.T) {
 	k := newTestKey(t)
 	rel := releaseText(time.Now().Add(-time.Minute), "stable")
@@ -47,6 +48,7 @@ func TestR_DEB_019_APairIsServedOnlyWhenItsRecordIsStored(t *testing.T) {
 		{"stored", rows.ReleaseDecision{Stored: true}, ""},
 		{"older than the floor", rows.ReleaseDecision{RolledBack: true}, errs.CodeDebReleaseInvalid},
 		{"its signer left the keys", rows.ReleaseDecision{}, errs.CodeDebUpstreamSignatureInvalid},
+		{"the repository left its address", rows.ReleaseDecision{Moved: true}, errs.CodeUnavailable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := New()

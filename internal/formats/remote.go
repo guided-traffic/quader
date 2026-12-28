@@ -80,6 +80,9 @@ type FillEvent struct {
 	Digest   [32]byte
 	Replaces bool
 	Prepared Prepared
+	// Upstream is remote.url as the request of this document was built from it. The repository's may be another by now: a format that
+	// records facts of its upstream compares the two in tx.
+	Upstream string
 	// StoredAt is when the stored copy was fetched; zero when there is none.
 	StoredAt time.Time
 	// FetchedAt is when this document was fetched, on PostgreSQL's clock: the time the

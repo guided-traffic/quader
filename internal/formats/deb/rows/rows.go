@@ -321,6 +321,13 @@ type UpstreamKeys struct {
 // Set says that the remote has keys.
 func (k UpstreamKeys) Set() bool { return k.Armored != "" }
 
+// Upstream is what a release is recorded under: the address it was fetched from, remote.url as the request was built from it, and the
+// keys it was verified with. What a repository's settings hold is one as well.
+type Upstream struct {
+	URL  string
+	Keys UpstreamKeys
+}
+
 // ReleaseRecord is a release document a fill stores (R-DEB-019, R-DEB-020): the anti-rollback decision is made on it in OnFill.
 type ReleaseRecord struct {
 	RepoID      int64
@@ -329,6 +336,8 @@ type ReleaseRecord struct {
 	SHA256      [32]byte
 	ReleaseDate time.Time
 	ByHash      bool
+	// Upstream is the address the document was fetched from; the rollback floor is that address's (Q-DEB-45090).
+	Upstream string
 	// KeysSet says that the remote has deb.upstreamKeys, so the anti-rollback rule applies and an unverified record is not used.
 	KeysSet bool
 	// VerifiedBy is the fingerprint that verified the document, "" when the remote has no upstreamKeys or the document is not
@@ -352,6 +361,8 @@ func (r ReleaseRecord) Usable() bool { return !r.KeysSet || r.VerifiedBy != "" }
 type ReleaseDecision struct {
 	Stored     bool
 	RolledBack bool
+	// Moved says that nothing is recorded because the document came from an address the repository has left (Q-DEB-45090).
+	Moved bool
 	// Parses is the number of parse jobs the record enqueued for indexes the new release changed (Q-DEB-36).
 	Parses int
 }

@@ -19,17 +19,18 @@ import (
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
-// keysStore is the part of the data port a release fill touches: the keys its transaction reads and the records it writes. The other
+// keysStore is the part of the data port a release fill touches: the address and the keys its transaction reads and the records it writes. The other
 // methods of Store are not called by OnFill for a release and stay nil.
 type keysStore struct {
 	Store
+	url        string
 	keys       rows.UpstreamKeys
 	rolledBack bool
 	recorded   []rows.ReleaseRecord
 }
 
-func (s *keysStore) UpstreamKeys(context.Context, formats.Tx, int64) (rows.UpstreamKeys, error) {
-	return s.keys, nil
+func (s *keysStore) UpstreamNow(context.Context, formats.Tx, int64) (rows.Upstream, error) {
+	return rows.Upstream{URL: s.url, Keys: s.keys}, nil
 }
 
 func (s *keysStore) RecordRelease(_ context.Context, _ formats.Tx, in rows.ReleaseRecord) (rows.ReleaseDecision, error) {
@@ -246,5 +247,34 @@ func TestR_DEB_019_AReleaseOlderThanTheFloorIsRefusedWhereNoneIsStored(t *testin
 	}
 	if _, err := fill(time.Time{}); codeOf(err) != errs.CodeDebReleaseInvalid || !errors.Is(err, release.ErrRolledBack) {
 		t.Errorf("without one: %v, want the refusal", err)
+	}
+}
+
+// TestR_DEB_019_AReleaseOfAnAddressTheRepositoryHasLeftIsNotRecorded: a fill whose request was built from another address than the one its
+// transaction reads records nothing and asks to retry, whether the remote holds a copy or not (Q-DEB-45090). Milliseconds, a release of
+// 200 bytes.
+func TestR_DEB_019_AReleaseOfAnAddressTheRepositoryHasLeftIsNotRecorded(t *testing.T) {
+	now := time.Now()
+	k := newTestKey(t)
+	signed, err := openpgp.ClearSign(releaseText(now.Add(-time.Minute), "stable"), []*openpgp.Key{k.key}, now.Add(-time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := prepare(t, k.public, "dists/stable/InRelease", signed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const left, current = "https://old.example/debian/", "https://new.example/debian/"
+	for _, storedAt := range []time.Time{{}, now.Add(-time.Hour)} {
+		for from, records := range map[string]int{left: 0, current: 1} {
+			st := &keysStore{url: current, keys: rows.UpstreamKeys{Armored: strings.TrimSpace(k.public)}}
+			_, err := New().Remote().OnFill(context.Background(), nil, formats.FillEvent{
+				Repo: formats.RepoRef{ID: 7}, Path: formats.Path{Path: "dists/stable/InRelease"}, Prepared: p, Upstream: from, StoredAt: storedAt,
+				FetchedAt: now, Data: st,
+			})
+			if len(st.recorded) != records || (records == 1 && (err != nil || st.recorded[0].Upstream != current)) || (records == 0 && codeOf(err) != errs.CodeUnavailable) {
+				t.Errorf("from %s, stored %t: %v, records %+v", from, !storedAt.IsZero(), err, st.recorded)
+			}
+		}
 	}
 }

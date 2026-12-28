@@ -133,27 +133,39 @@ func TestDebMigrations(t *testing.T) {
 		}
 	})
 
-	t.Run("R-DEB-019 a directory's floor only rises and goes with its repository", func(t *testing.T) {
+	t.Run("R-DEB-019 a directory's floor belongs to one address, only rises for it and goes with its repository", func(t *testing.T) {
 		f := f.at(t)
 		qs := q.New(admin)
 		repo := f.repo("deb-floors", "deb", "remote")
-		raise := func(date string) string {
+		const first, second = "https://a.example/debian/", "https://b.example/debian/"
+		floor := func(address string) string {
 			t.Helper()
-			if err := qs.DebRemoteRaiseFloor(context.Background(), q.DebRemoteRaiseFloorParams{RepoID: repo, Dir: "dists/stable", ReleaseDate: date}); err != nil {
+			got, err := qs.DebRemoteFloor(context.Background(), q.DebRemoteFloorParams{RepoID: repo, Dir: "dists/stable", Upstream: address})
+			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := qs.DebRemoteFloor(context.Background(), q.DebRemoteFloorParams{RepoID: repo, Dir: "dists/stable"})
-			if err != nil || !got.HasFloor {
-				t.Fatalf("the floor: %+v %v", got, err)
+			if !got.HasFloor {
+				return ""
 			}
 			return got.FloorDate[:10]
 		}
-		if got, err := qs.DebRemoteFloor(context.Background(), q.DebRemoteFloorParams{RepoID: repo, Dir: "dists/stable"}); err != nil || got.HasFloor {
-			t.Errorf("a directory without a verified release has the floor %+v %v", got, err)
+		if got := floor(first); got != "" {
+			t.Errorf("a directory without a verified release has the floor %s", got)
 		}
-		for _, step := range [][2]string{{"2026-11-08T10:00:00Z", "2026-11-08"}, {"2026-11-07T10:00:00Z", "2026-11-08"}, {"2026-11-09T10:00:00Z", "2026-11-09"}} {
-			if got := raise(step[0]); got != step[1] {
-				t.Errorf("after a release of %s the floor is %s, want %s", step[0], got, step[1])
+		for _, step := range []struct{ address, other, date, want string }{
+			{first, second, "2026-11-08", "2026-11-08"},
+			{first, second, "2026-11-07", "2026-11-08"},
+			{first, second, "2026-11-09", "2026-11-09"},
+			{second, first, "2026-11-05", "2026-11-05"}, // another address starts anew, and the one before has none
+			{second, first, "2026-11-04", "2026-11-05"},
+		} {
+			if err := qs.DebRemoteRaiseFloor(context.Background(), q.DebRemoteRaiseFloorParams{
+				RepoID: repo, Dir: "dists/stable", Upstream: step.address, ReleaseDate: step.date + "T10:00:00Z",
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if got, other := floor(step.address), floor(step.other); got != step.want || other != "" {
+				t.Errorf("after a release of %s from %s its floor is %q, want %s; the other address's %q, want none", step.date, step.address, got, step.want, other)
 			}
 		}
 		mustExec(t, admin, `DELETE FROM quader.repositories WHERE id = $1`, repo)

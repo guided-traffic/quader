@@ -324,6 +324,7 @@ formats.FillEvent: field Replaces bool
 formats.FillEvent: field Repo RepoRef
 formats.FillEvent: field StoredAt time.Time
 formats.FillEvent: field StoredDigest [32]byte
+formats.FillEvent: field Upstream string
 formats.FillEvent: field Variant string
 formats.FillInspector: method InspectFill(context.Context, RemoteContext, Path, Spooled) (*Inspection, error)
 formats.FillInspector: method InspectsFill(Path) bool

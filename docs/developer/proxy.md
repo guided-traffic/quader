@@ -20,6 +20,9 @@ database contradicts, Q-GO-45): `Engine.IntegrityMismatch` in [artifact.go](../.
 with the path and the stored bytes' SHA-256 and counts the mismatch, the event `fillRefused` writes for a fill the format refused
 (R-REPO-041, ADR-636). The format refuses the request itself; the call never fails.
 
+`FillEvent.Upstream` is the `remote.url` the document's request was built from. The repository's may be another by the time the fill commits; a
+format that records facts of its upstream compares the two in the fill's transaction (Debian's release, Q-DEB-45090, ADR-937).
+
 `FillEvent.Held`, `DropFiles` and `RecordReplaced` let the fill of a document take a file the upstream replaced (generic R-GENERIC-021, ADR-920):
 `HeldArtifacts` in [held.go](../../internal/proxy/held.go) reads the entries' blobs and recorded validators by a plain read in the fill's
 transaction, without their locks, since `DropFiles` takes them in the removal's order; the host writes the event with its audit recorder

@@ -781,7 +781,7 @@ func (f *fetcher) fillLink(resp *http.Response, sp *items.Spooled, prepared Prep
 			return err
 		}
 		ev := FillEvent{
-			Path: rq.Path, Variant: rq.Variant, Digest: sp.SHA256, Prepared: prepared, FetchedAt: micro(fetchedUs),
+			Path: rq.Path, Variant: rq.Variant, Digest: sp.SHA256, Prepared: prepared, Upstream: f.cl.Settings().URL, FetchedAt: micro(fetchedUs),
 			ETag: resp.Header.Get("ETag"), LastModified: lastModified(resp.Header),
 		}
 		wasGone := false

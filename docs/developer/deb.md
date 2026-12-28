@@ -110,7 +110,7 @@ are expand steps; every table is export class `data` ([tables_deb.go](../../inte
 | `deb_contents` | what the reader of a package file's data archive kept (R-DEB-039): the changelog's newest 64 KiB, the copyright and its licences, the target of a linked documentation directory, the file list as a JSON array, or the reason of a refusal; `reader` is the reader's version (`deb.ContentsReader`); the row goes with the file's row of `deb_binaries` by its foreign key |
 | `deb_scripts` | the maintainer scripts of the file (R-DEB-3980, [00370](../../internal/meta/postgres/migrations/00370_deb_scripts.sql)): name, kind, size, text and what was left out of it; goes with the row of `deb_contents`, whose `scripts_read` says whether the control archive could be read |
 | `deb_remote_releases`, `deb_remote_files`, `deb_remote_indexes`, `deb_remote_entries` | a remote's cache rows: the stored release of a directory with `verified_by`, the files it lists, the parsed indexes with their live `generation` and their entries |
-| `deb_remote_floors` | the rollback floor of a remote's release directory ([00386](../../internal/meta/postgres/migrations/00386_deb_remote_floors.sql), R-DEB-019, Q-DEB-37510): no cache row, so the purge below leaves it |
+| `deb_remote_floors` | the rollback floor of a remote's release directory ([00386](../../internal/meta/postgres/migrations/00386_deb_remote_floors.sql), R-DEB-019, Q-DEB-37510) and the address it belongs to ([00392](../../internal/meta/postgres/migrations/00392_deb_remote_floor_upstream.sql), Q-DEB-45090): no cache row, so the purge below leaves it |
 | `deb_remote_index_generations` | the generations of a parsed index that are not live: the one a parse writes, with its cursor and its `writer`, and those whose rows are still to be deleted (Q-DEB-175 to Q-DEB-180) |
 | `deb_remote_coordinates` | the suites and components a parsed index listed a cached package file in, with the digest it was stored with (R-DEB-025, Q-DEB-13); goes with the file's item by its foreign key, so it references no repository |
 | `deb_remote_signature_events` | when `deb.upstream_signature_invalid` was last written for a remote's directory: the cluster's claim of the hour (Q-DEB-146); transient |
@@ -419,8 +419,10 @@ file a release names (any file below `dists/` that is no by-hash file and no pdi
 directory), `deb_remote_files` (the files the current release lists and, for `deb.by_hash_keep`, the replaced one's), `deb_remote_indexes` and `deb_remote_entries` (the parse), and `deb_remote_descriptions` (the long
 descriptions of an index's `Translation-en` and of the records' own `Description`, keyed by `Description-md5`, which the upstream search matches;
 [remote_descriptions.go](../../internal/formatdata/deb/remote_descriptions.go), Q-CUR-269). Writers of one directory take the lock of
-the directory (`lockDir`, category 7 `cluster.LockDebRemoteDirectory`, keyed by the directory's row of `lock_names`). `RecordRelease` is the single place that decides the floor;
+the directory (`lockDir`, category 7 `cluster.LockDebRemoteDirectory`, keyed by the directory's row of `lock_names`). `record`, which `RecordRelease` and `RecordVerified` share, is the single place that decides the floor;
 a fill below it keeps the stored document, and is refused with `release.ErrRolledBack` as its cause where none is stored (`OnFill`).
+A release carries the address it came from (Q-DEB-45090): `OnFill` compares `FillEvent.Upstream` with the repository's and refuses a release
+of an address it has left (`upstreamMoved`); `RecordVerified` takes the address of the stored row and moves no floor for another one.
 
 **Jobs** ([remote_parse.go](../../internal/formatdata/deb/remote_parse.go), [housekeeping.go](../../internal/formatdata/deb/housekeeping.go),
 [refresh_remote.go](../../internal/formatdata/deb/refresh_remote.go), [jobs.go](../../internal/formatdata/deb/jobs.go)): `deb-remote-parse` (queue
@@ -492,7 +494,7 @@ without its row (`QueueUndescribed`, `DebUndescribedPackages`), as for npm ([npm
 [journal_replay.go](../../internal/repository/journal_replay.go), [keys_hooks.go](../../internal/repository/keys_hooks.go), [narrowed.go](../../internal/repository/narrowed.go)):
 keys are checked on save and their fingerprints derived; `acceptExpiredKeys` and `acceptExpiredReleases` need keys; a mirror needs keys; a remote without keys cannot be a member and a member keeps its keys;
 an update that removes fingerprints runs the keys-removed hook (the data port clears `verified_by` and enqueues the re-verification); a fill
-and a re-verification record a release under the keys their transaction reads with `UpstreamKeys` (a share lock of the repository's row), so
+and a re-verification record a release under the keys and the address their transaction reads with `UpstreamNow` (a share lock of the repository's row), so
 one that spans the change is checked again (`checkRelease` in `OnFill`, Q-DEB-133); the update journals
 `debUpstreamKeysRemoved` in `repository.narrowed`; the replay is step 8 and disables a mirror or member left without keys.
 

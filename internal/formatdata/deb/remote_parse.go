@@ -101,6 +101,8 @@ func (j *RemoteJobs) log() *slog.Logger {
 type repoInfo struct {
 	ID                          int64
 	Class, Format, Key, Project string
+	// URL is remote.url.
+	URL string
 	// Keys are deb.upstreamKeys and deb.acceptExpiredKeys.
 	Keys rows.UpstreamKeys
 	// AcceptExpiredReleases is deb.acceptExpiredReleases (Q-DEB-23060).
@@ -108,6 +110,8 @@ type repoInfo struct {
 	// NotFoundTTL is the remote's not-found period.
 	NotFoundTTL time.Duration
 }
+
+func (i repoInfo) upstream() rows.Upstream { return rows.Upstream{URL: i.URL, Keys: i.Keys} }
 
 func (j *RemoteJobs) repo(ctx context.Context, id int64) (repoInfo, bool, error) {
 	var row q.DebRemoteRepoMetaRow
@@ -132,6 +136,7 @@ func (j *RemoteJobs) repo(ctx context.Context, id int64) (repoInfo, bool, error)
 			AcceptPassed  bool    `json:"acceptExpiredReleases"`
 		} `json:"deb"`
 		Remote struct {
+			URL   string `json:"url"`
 			Cache struct {
 				NotFoundTTL *int `json:"notFoundTtlSeconds"`
 			} `json:"cache"`
@@ -139,7 +144,7 @@ func (j *RemoteJobs) repo(ctx context.Context, id int64) (repoInfo, bool, error)
 	}
 	_ = json.Unmarshal(row.Config, &doc) //nolint:errcheck // the service validated the document; a row written around it yields the defaults
 	info := repoInfo{
-		ID: id, Class: row.Class, Format: row.Format, Key: row.Key, Project: row.Project, NotFoundTTL: 300 * time.Second,
+		ID: id, Class: row.Class, Format: row.Format, Key: row.Key, Project: row.Project, URL: doc.Remote.URL, NotFoundTTL: 300 * time.Second,
 		AcceptExpiredReleases: doc.Deb.AcceptPassed,
 	}
 	if doc.Deb.UpstreamKeys != nil {
@@ -331,7 +336,7 @@ func (j *RemoteJobs) verifyPair(ctx context.Context, up discover.Upstream, info 
 	if err != nil {
 		return nil //nolint:nilerr // the fill refused a Release that does not parse; nothing is recorded for it
 	}
-	_, err = j.Store.RecordVerified(ctx, rel.Record(repoID, dir, rows.DocRelease, sha256.Sum256(doc), signer, info.Keys))
+	_, err = j.Store.RecordVerified(ctx, rel.Record(repoID, dir, rows.DocRelease, sha256.Sum256(doc), signer, info.upstream()))
 	return err
 }
 

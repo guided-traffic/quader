@@ -289,6 +289,19 @@ func rolledBackRelease() error {
 	return invalidRelease("its Date is older than the newest release verified for this directory.", release.ErrRolledBack)
 }
 
+// upstreamMoved is the 503 of a release fetched from an address the repository has left since: it says nothing of the new address, so it is
+// neither recorded nor stored, and the next request asks the new one (R-DEB-019, Q-DEB-45090).
+func upstreamMoved() error {
+	return errs.E(errs.Unavailable, errs.CodeUnavailable,
+		"The address of the repository's upstream changed while its release was fetched from the one before; retry.", errs.WithRetryAfter(time.Second))
+}
+
+// upstreamURL is remote.url of the request's repository, "" where it is no remote.
+func upstreamURL(rq *formats.Request) string {
+	s, _ := rq.Repo.Remote()
+	return s.URL
+}
+
 // PrepareFill checks a fetched release document before anything is stored, outside every transaction (R-ARCH-019, R-DEB-019): at most
 // 16 MiB; an InRelease parses as one cleartext-signed message whose Hash header, when present, matches its signatures; the text
 // parses as one paragraph with a Date and a checksum section whose lines parse. With deb.upstreamKeys a signature verifies (R-DEB-020),
@@ -391,15 +404,20 @@ func (a remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.Fil
 		if !ev.StoredAt.IsZero() && ev.StoredAt.After(ev.FetchedAt) {
 			return formats.FillByFetchTime, nil
 		}
-		// The document was checked against the keys its request began with; a change of the keys may have committed since. The
-		// keys this transaction reads, under a share lock of the repository's row, are the ones it is recorded under (Q-DEB-133).
-		keys, err := st.UpstreamKeys(ctx, tx, ev.Repo.ID)
+		// The document was fetched from the address and checked against the keys its request began with; a change of either may have
+		// committed since. This transaction reads both under a share lock of the repository's row: a release of an address the repository
+		// has left is refused, which leaves a stored copy as it is and not renewed (Q-DEB-45090), and the keys are the ones it is
+		// recorded under (Q-DEB-133).
+		now, err := st.UpstreamNow(ctx, tx, ev.Repo.ID)
 		if err != nil {
 			return formats.FillByFetchTime, err
 		}
-		if keys != rf.checks.keys {
+		if now.URL != ev.Upstream {
+			return formats.FillByFetchTime, upstreamMoved()
+		}
+		if now.Keys != rf.checks.keys {
 			again := rf.checks
-			again.keys = keys
+			again.keys = now.Keys
 			if rf, err = checkRelease(rp, rf.body, again); err != nil {
 				return formats.FillByFetchTime, err
 			}
@@ -407,7 +425,7 @@ func (a remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.Fil
 		if rf.rel.Date.After(ev.FetchedAt.Add(openpgp.ClockSkew)) {
 			return formats.FillByFetchTime, invalidRelease("its Date lies more than 10 minutes after the time of the database.", nil)
 		}
-		dec, err := st.RecordRelease(ctx, tx, rf.rel.Record(ev.Repo.ID, rf.dir, rf.doc, rf.sum, rf.signer, rf.checks.keys))
+		dec, err := st.RecordRelease(ctx, tx, rf.rel.Record(ev.Repo.ID, rf.dir, rf.doc, rf.sum, rf.signer, now))
 		if err != nil {
 			return formats.FillByFetchTime, err
 		}

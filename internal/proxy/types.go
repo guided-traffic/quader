@@ -403,6 +403,8 @@ type FillEvent struct {
 	Digest   [32]byte
 	Replaces bool
 	Prepared Prepared
+	// Upstream is the url of the repository's settings the request was built from ([UpstreamBase]), as they hold it.
+	Upstream string
 	// StoredAt is when the stored copy was fetched; zero when there is none.
 	StoredAt time.Time
 	// FetchedAt is when this document was fetched, the fetched_at the upsert writes: the

@@ -12,7 +12,8 @@ import (
 // remote caches deletes them (R-BAK-008) and keeps the rollback floors (Q-DEB-37510).
 type RemoteStore interface {
 	// RecordRelease records a release document in the fill transaction (OnFill) and decides the anti-rollback rule (R-DEB-019,
-	// Q-DEB-35): a document older than the directory's floor while keys are set is not stored (Decision.RolledBack). It also
+	// Q-DEB-35): a document older than the floor of its address and directory while keys are set is not stored (Decision.RolledBack).
+	// The caller has compared its address with the one UpstreamNow read in tx (Q-DEB-45090). It also
 	// records an 'absent' suite, replaces the files the directory's current release lists and enqueues the parse of the indexes the
 	// new release changes.
 	RecordRelease(ctx context.Context, tx formats.Tx, in rows.ReleaseRecord) (rows.ReleaseDecision, error)
@@ -21,11 +22,13 @@ type RemoteStore interface {
 	// RecordVerified records a release a signature verified after it was stored (a Release with its Release.gpg, a release a key
 	// change left unverified), in a transaction of its own and by the rules of RecordRelease. A signer that is no key of the
 	// repository's set when the transaction reads it is not recorded (Q-DEB-133), nor is one found under deb.acceptExpiredKeys once the
-	// setting is off (Q-DEB-7390).
+	// setting is off (Q-DEB-7390). The stored document's address is the one it was fetched from: a release of an address the repository has
+	// left moves no floor, and one that is not stored is not recorded (Decision.Moved, Q-DEB-45090).
 	RecordVerified(ctx context.Context, in rows.ReleaseRecord) (rows.ReleaseDecision, error)
-	// UpstreamKeys reads deb.upstreamKeys and deb.acceptExpiredKeys of a remote repository in the fill's transaction, under a share lock of the repository's
-	// row: the keys a release is recorded under, whatever keys its fetch began with (R-DEB-020, Q-DEB-133).
-	UpstreamKeys(ctx context.Context, tx formats.Tx, repoID int64) (rows.UpstreamKeys, error)
+	// UpstreamNow reads remote.url, deb.upstreamKeys and deb.acceptExpiredKeys of a remote repository in the fill's transaction, under a
+	// share lock of the repository's row: the keys a release is recorded under, whatever keys its fetch began with (R-DEB-020, Q-DEB-133),
+	// and the address it must have been fetched from (R-DEB-019, Q-DEB-45090).
+	UpstreamNow(ctx context.Context, tx formats.Tx, repoID int64) (rows.Upstream, error)
 	// Release reads the stored release document that names a directory's index files; found is false when there is none.
 	Release(ctx context.Context, repoID int64, dir string) (r rows.Release, found bool, err error)
 	// Releases reads every stored document of the directories, 'absent' records included.

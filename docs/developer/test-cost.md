@@ -8339,3 +8339,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/app` | `TestR_LIM_017_R_LIM_028_ADrainingReplicaKeepsFlushingItsLimits`, two cases on the test's own clock | under 0.01 s | one charge in memory | none measurable |
 
 No integration and no end-to-end case. With 25 formats nothing grows: no buffer knows a format.
+
+## 427. What the address of a Debian remote's rollback floor adds (SRF-DEBFLOORURL-1, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/deb` | `TestR_DEB_019_AReleaseOfAnAddressTheRepositoryHasLeftIsNotRecorded`; one case more of `TestR_DEB_019_APairIsServedOnlyWhenItsRecordIsStored` | under 0.02 s together | one release of 200 bytes in memory | none measurable |
+| Integration, `postgres` | two steps more of the floor's case in `TestDebMigrations` | milliseconds | rows | none measurable |
+| Integration, `debremote` | `TestR_DEB_019_TheRollbackFloorBelongsToTheAddressItWasVerifiedFrom`, three cases on one installation; 1.5 s of it is the answer the stub holds while the address changes | 7.9 s, of which 2.5 s after the installation's start | releases of about 2 KB | the same in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: only a Debian remote has a floor.

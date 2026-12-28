@@ -673,7 +673,8 @@ Priority: **MVP** · Covers: REPO-054, RMT-002, API-054
 - A change of `remote.url`, `extraHosts`, `authMode`, `username`, `password`, `clientCertificate`
   or `headers` MUST invalidate all metadata and negative entries of the repository (scope `all`,
   path empty, R-REPO-045): what the old upstream said is no evidence about the new one. Cached
-  artifacts are kept.
+  artifacts are kept. A Debian remote's rollback floor belongs to its `url` and starts anew with another
+  ([formats/debian.md](formats/debian.md) R-DEB-019).
 - A change of a setting of the format's member that the format declares as what its remote's documents are checked with
   (`UpstreamEvidence` of its facts; Hex's keys and repository name) MUST, in the same transaction, also drop every metadata document of
   the repository and the rows the format read from them (Q-REPO-720). The next request reads the upstream anew; while it fails, nothing

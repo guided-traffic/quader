@@ -284,6 +284,7 @@ APT shows the status line of a failed request and does not read bodies; other to
 | 501 | `deb_not_implemented` | a route whose work package is not built yet (the skeleton of WP0) |
 | 502 | `deb_upstream_signature_invalid`, `deb_release_invalid`, `deb_index_mismatch`, `upstream_integrity_mismatch`, `upstream_digest_missing` | R-DEB-019 to R-DEB-022 |
 | 503 | `shadow_check_unavailable` | a first upload whose shadowing check is undetermined (R-DEB-023, R-REPO-048) |
+| 503 | `unavailable` | a remote's address changed while its release was fetched from the one before (R-DEB-019); `Retry-After: 1` |
 
 Response headers:
 
@@ -1026,10 +1027,15 @@ Priority: **P2** · Covers: PKG-DEB-021
   `deb_expired_releases_accepted` while it is on; without keys it answers 422 `needs_other` at `/deb/acceptExpiredReleases`
   ([H-5126](../../security/deb-remote.md#h-5126--a-remote-that-takes-releases-past-their-valid-until-does-not-notice-one-held-back-or-replayed)).
 - **No rollback below a verified release** (`OnFill`, Q-DEB-35, Q-DEB-42): `deb_remote_floors` holds the newest
-  `Date` of any release that was ever verified for the directory. The floor only rises; it stays when `verified_by` is cleared (R-DEB-020),
-  when the cache is emptied, a restore without remote caches included ([Q-DEB-37510](#q-deb-37510--the-rollback-floors-survive-a-restore-without-remote-caches-and-a-release-below-one-is-refused-where-none-is-stored)),
-  and when `remote.url` changes: only a new repository starts without one.
-  While keys are set, a received release whose `Date` is older than the floor keeps the stored document and renews only its
+  `Date` of any release that was ever verified for the directory, and the address it was fetched from, `remote.url`. The floor only
+  rises; it stays when `verified_by` is cleared (R-DEB-020), when keys, credentials, headers or extra hosts change, and
+  when the cache is emptied, a restore without remote caches included ([Q-DEB-37510](#q-deb-37510--the-rollback-floors-survive-a-restore-without-remote-caches-and-a-release-below-one-is-refused-where-none-is-stored)).
+- **The floor belongs to its address** ([Q-DEB-45090](#q-deb-45090--a-rollback-floor-belongs-to-the-address-its-release-was-verified-from)).
+  A release is compared only with a floor of the address it was fetched from. After a change of `remote.url` the first verified release
+  of the new address starts the floor anew, whatever its `Date`. A release fetched from an address the repository has left meanwhile is
+  neither stored nor recorded: the stored copy is served and not renewed, 503 `unavailable` answers where there is none, and the next
+  request asks the new address. A stored release of the address before may be verified again; it moves no floor.
+- **Below the floor.** While keys are set, a received release whose `Date` is older than the floor keeps the stored document and renews only its
   freshness (`FillKeepStored`, R-ARCH-008), counted in `quader_deb_release_rollbacks_total`, even when the stored document is
   itself unverified now: the directory then fails closed (no build, pass or plain index path uses an unverified release) until a
   release at or above the floor verifies. Where the remote stores no such document, the older one is refused with 502
@@ -1061,6 +1067,8 @@ Acceptance criteria (integration, the counting stub of R-DEB-035):
   configured, the request answers 502 `deb_upstream_signature_invalid` and the stored one stays; an `InRelease` without a `Hash`
   armor header is stored.
 - After the stub publishes a new generation, `Release` and `Release.gpg` fetched through `debian` verify as a pair.
+- After a change of `remote.url` the older signed release of the new address is served and sets the floor; an older one of that address is
+  then refused, also after a change of the keys.
 
 ### R-DEB-020 · Remote repository: verifying the upstream's signatures
 Priority: **P2** · Covers: PKG-DEB-021
@@ -1314,6 +1322,7 @@ CREATE TABLE deb_remote_releases (           -- the stored release document of a
   by_hash       boolean,
   verified_by   text,                        -- fingerprint of the key that verified it; NULL without upstreamKeys or once cleared;
                                              -- shown as the release's signer from stage 1 of signatures.md (R-SIG-030)
+  upstream      text,                        -- the address it was fetched from; NULL for 'absent' (migration 00392, Q-DEB-45090)
   stored_at     timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (repo_id, dir, document),
   CHECK ((document = 'absent') = (sha256 IS NULL)),
@@ -1323,7 +1332,8 @@ CREATE TABLE deb_remote_releases (           -- the stored release document of a
 CREATE TABLE deb_remote_floors (             -- the rollback floor of a release directory; no cache row (migration 00386, Q-DEB-37510)
   repo_id     bigint NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
   dir         text COLLATE "C" NOT NULL,
-  floor_date  timestamptz NOT NULL,          -- the newest Date of any release verified for this directory (Q-DEB-42)
+  upstream    text NOT NULL,                 -- the address that release was fetched from (migration 00392, Q-DEB-45090)
+  floor_date  timestamptz NOT NULL,          -- the newest Date of any release of the address verified for this directory (Q-DEB-42)
   PRIMARY KEY (repo_id, dir)
 );
 
@@ -4643,8 +4653,8 @@ recorded that signer in a transaction that committed after the change had cleare
 | (b) Clear `verified_by` again after the commit of the change | A second pass | Small | A fill that commits after the second pass is the same defect, later |
 | (c) Hold every fill of the repository while its keys change | A lock across the upstream request | Exact | Holds a lock across the network; a slow upstream stalls the change |
 
-**Choice:** (a), in `OnFill` ([remote.go](../../../internal/formats/deb/remote.go)) with `checkRelease`, the port's `UpstreamKeys` and
-`RecordVerified` ([remote_store.go](../../../internal/formatdata/deb/remote_store.go)), the statement `DebRemoteUpstreamKeysShared`.
+**Choice:** (a), in `OnFill` ([remote.go](../../../internal/formats/deb/remote.go)) with `checkRelease`, the port's `UpstreamNow` and
+`RecordVerified` ([remote_store.go](../../../internal/formatdata/deb/remote_store.go)), the statement `DebRemoteUpstreamShared`.
 
 **Rationale:** trust is a property of the bytes and the key set that is committed when the trust is recorded, not of the set a request
 saw when it began. The order of the locks is the change's: the repository's row first, then the release rows, so the two cannot wait
@@ -6191,7 +6201,8 @@ then stores the one it fetched.
 mirror's pass notes `release_rollback: <suite>` and goes on with the other suites, and a virtual repository's build fails with
 `member_rollback`. That reason does not say whether the virtual repository's own record or the member's floor refused the release, so its help
 is true for both: wait for a newer release first, then take the member out and add it back, and where the build fails again, a new remote
-repository, which starts without a floor.
+repository, which starts without a floor. A floor holds for one address since
+[Q-DEB-45090](#q-deb-45090--a-rollback-floor-belongs-to-the-address-its-release-was-verified-from).
 
 **Applied:** migration [00386_deb_remote_floors](../../../internal/meta/postgres/migrations/00386_deb_remote_floors.sql), `record` of
 [remote_store.go](../../../internal/formatdata/deb/remote_store.go), `OnFill` of [remote.go](../../../internal/formats/deb/remote.go),
@@ -6200,6 +6211,43 @@ repository, which starts without a floor.
 `TestR_BAK_008_ARestoreWithoutRemoteCachesDeletesTheRowsOfADebianRemote` (`debremote`),
 `TestR_DEB_025_AReleaseOlderThanTheRecordedDateIsNotMerged` (`debvirtual`), `TestDebMigrations` (`postgres`),
 `TestR_DEB_019_AReleaseOlderThanTheFloorIsRefusedWhereNoneIsStored`, `TestR_DEB_019_AReleaseRefusedAsOlderIsNamedToThePassAndTheBuild` (unit).
+
+### Q-DEB-45090 · A rollback floor belongs to the address its release was verified from
+
+Status: **Decided by the development agent** on 2026-12-28 (SRF-DEBFLOORURL-1) — selected from the options below; it stands until the owner
+objects. **Built.** R-DEB-019, [ADR-937](../../decisions.md#adr-937--a-fill-names-the-upstream-address-its-document-was-fetched-from); amends [Q-DEB-42](#q-deb-42--after-a-key-change-releases-are-re-verified-from-their-bytes-or-fetched-without-validators-a-verified-release-sets-a-floor)
+and [Q-DEB-37510](#q-deb-37510--the-rollback-floors-survive-a-restore-without-remote-caches-and-a-release-below-one-is-refused-where-none-is-stored).
+
+Context: the floor was one date per repository and directory, so after a change of `remote.url` the last release of the old upstream judged
+the new one's. A mirror that is a little behind, or an archive of a past release, was refused or the old upstream's copy served on.
+R-REPO-011 says the opposite of the same change: what the old upstream said is no evidence about the new one.
+
+| Question | Option | For | Against |
+|---|---|---|---|
+| How the floor learns of a new address | **(a) The row carries the address and is compared by it (chosen)** | The evidence names its source, as the record of a virtual build does (Q-DEB-43); nothing to remember at an update | A column |
+| | (b) The update deletes the floors | No column | Every later way to change the address must do it too; a fetch that spans the change writes the old date back |
+| | (c) A row per address | Changing back finds the old floor | Rows nobody removes; an address left long ago is held to a date nobody remembers |
+| | (d) Leave it; a new repository is the way | Nothing to build | The refusal blames a release that is in order |
+| Which part of the address | **(a) The whole `remote.url` as it is stored (chosen)** | No rule about which change "really" is the same upstream | A change of the scheme or the path costs one fresh start |
+| | (b) The host | Survives a change of the path | Two archives of one host would share a floor |
+| A stored release that is verified later | **(a) Its record names the address it was fetched from (chosen)** | A copy outlives the change of the address until the new one answered; verified again, it says nothing of the new address | A second column |
+| | (b) It counts for the address of the moment | No column | The old upstream's date becomes the new one's floor, for example when a key leaves the set in the same update |
+
+**Choice:** (a) for each. A fetch that spans the change is refused in the recording transaction, which reads the address with the keys
+(Q-DEB-133). It is refused rather than answered with the stored copy kept (`FillKeepStored`), because keeping renews the copy, and the
+invalidation of R-REPO-011 would no longer reach it.
+
+**Rationale:** the floor holds one upstream to its own past and was keyed by the repository because a repository has one upstream at a
+time. What is given up: between the change and the first verified release of the new address, an older signed release of that address is
+taken. Only who may write the repository's settings opens that moment, and they could always create a new repository, which starts without
+a floor. The change has no event of its own: `repository.updated` records who changed the member `remote` and when, not the addresses.
+
+**Applied:** migration [00392_deb_remote_floor_upstream](../../../internal/meta/postgres/migrations/00392_deb_remote_floor_upstream.sql),
+`record` and `RecordVerified` of [remote_store.go](../../../internal/formatdata/deb/remote_store.go), `OnFill` of
+[remote.go](../../../internal/formats/deb/remote.go), `verifyPair` of [handlers_remote.go](../../../internal/formats/deb/handlers_remote.go),
+`FillEvent.Upstream` of [types.go](../../../internal/proxy/types.go). Tests:
+`TestR_DEB_019_TheRollbackFloorBelongsToTheAddressItWasVerifiedFrom` (`debremote`), `TestDebMigrations` (`postgres`),
+`TestR_DEB_019_AReleaseOfAnAddressTheRepositoryHasLeftIsNotRecorded`, `TestR_DEB_019_APairIsServedOnlyWhenItsRecordIsStored` (unit).
 
 ## What this does not cover
 
@@ -6382,5 +6430,6 @@ upstream's index row.
 
 Component: `deb_remote_floors` (R-DEB-019, Q-DEB-37510). Subject: a Debian remote with `deb.upstreamKeys` after a restore, with the remote
 caches or without. The floors are the backup's, and no journal carries a floor raised after it, so a release older than one verified between
-the backup and the restore, but not older than the backup's floor, is taken. Live; real while an upstream or a mirror of it serves an old
+the backup and the restore, but not older than the backup's floor, is taken; where `remote.url` changed in between, the floor and the
+address are both the backup's. Live; real while an upstream or a mirror of it serves an old
 release after a restore, for as far back as the backup is old.

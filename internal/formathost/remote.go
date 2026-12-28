@@ -580,7 +580,7 @@ func (a *adapter) OnFill(ctx context.Context, tx meta.Tx, f proxy.FillEvent) (pr
 	prepared, _ := f.Prepared.Data.(formats.Prepared)
 	d, err := a.ra.OnFill(ctx, tx, formats.FillEvent{
 		Repo: a.ref, Path: formats.Path{Path: f.Path}, Variant: f.Variant, Digest: f.Digest, Replaces: f.Replaces,
-		Prepared: prepared, StoredAt: f.StoredAt, FetchedAt: f.FetchedAt, StoredDigest: f.StoredDigest, ETag: f.ETag, LastModified: f.LastModified,
+		Prepared: prepared, Upstream: f.Upstream, StoredAt: f.StoredAt, FetchedAt: f.FetchedAt, StoredDigest: f.StoredDigest, ETag: f.ETag, LastModified: f.LastModified,
 		Packages: w, Data: a.deps.Bindings.Get(a.f.Descriptor().ID), DropFiles: a.dropFiles(tx),
 		Held: a.held(tx), RecordReplaced: a.recordReplaced(tx),
 	})

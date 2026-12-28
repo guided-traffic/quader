@@ -161,8 +161,8 @@ func TestR_DEB_019_TheNameAndTheValidUntilAreJudgedApart(t *testing.T) {
 
 func TestRecordCarriesTheDocumentToTheRows(t *testing.T) {
 	r, _ := release.Parse(text(""))
-	rec := r.Record(7, "dists/stable", "InRelease", [32]byte{1}, "ABCD", rows.UpstreamKeys{Armored: "keys", AcceptExpired: true})
-	if rec.RepoID != 7 || rec.Dir != "dists/stable" || rec.Document != "InRelease" || !rec.ByHash || !rec.KeysSet || rec.VerifiedBy != "ABCD" || !rec.AcceptExpired || len(rec.Files) != 2 {
+	rec := r.Record(7, "dists/stable", "InRelease", [32]byte{1}, "ABCD", rows.Upstream{URL: "https://deb.example/debian/", Keys: rows.UpstreamKeys{Armored: "keys", AcceptExpired: true}})
+	if rec.RepoID != 7 || rec.Dir != "dists/stable" || rec.Document != "InRelease" || !rec.ByHash || !rec.KeysSet || rec.VerifiedBy != "ABCD" || !rec.AcceptExpired || rec.Upstream != "https://deb.example/debian/" || len(rec.Files) != 2 {
 		t.Errorf("record = %+v", rec)
 	}
 	if !rec.Usable() {

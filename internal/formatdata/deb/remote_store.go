@@ -74,8 +74,8 @@ func releaseOf(repoID int64, dir string, r q.DebRemoteReleasesRow) rows.Release 
 //
 // The directory's rows are written under an advisory lock of the directory, so two fills of its documents and a re-verification
 // decide one after the other. While the remote has keys, a document whose Date is older than the floor (the newest Date of any release
-// verified for the directory, deb_remote_floors) is not stored: the decision says RolledBack and the stored copy stays. Otherwise the document replaces the
-// stored one of its name; a verified document raises the floor, which never falls and stays when verified_by is cleared. The files the
+// of its address verified for the directory, deb_remote_floors, Q-DEB-45090) is not stored: the decision says RolledBack and the stored copy stays. Otherwise the document replaces the
+// stored one of its name; a verified document raises the floor, which never falls for one address and stays when verified_by is cleared. The files the
 // document lists replace those of the directory when the document is usable (verified, or the remote has no keys); the replaced ones
 // stay for deb.by_hash_keep. A fill that replaces a release enqueues the parse of every index that has rows and whose hash it changes
 // (Q-DEB-36). A successful fill deletes the 'absent' record of the directory (Q-DEB-41).
@@ -84,17 +84,19 @@ func (s remoteStore) RecordRelease(ctx context.Context, tx meta.Tx, in rows.Rele
 	if err != nil {
 		return rows.ReleaseDecision{}, err
 	}
-	return s.record(ctx, tx, qs, in)
+	return s.record(ctx, tx, qs, in, true)
 }
 
-func (s remoteStore) record(ctx context.Context, tx meta.Tx, qs *q.Queries, in rows.ReleaseRecord) (rows.ReleaseDecision, error) {
+// record is the rule of every record of a release. current says that the document came from the address the repository has now: only such a
+// release moves the floor.
+func (s remoteStore) record(ctx context.Context, tx meta.Tx, qs *q.Queries, in rows.ReleaseRecord, current bool) (rows.ReleaseDecision, error) {
 	if err := lockDir(ctx, tx, in.RepoID, in.Dir); err != nil {
 		return rows.ReleaseDecision{}, err
 	}
 	if in.Absent {
 		return rows.ReleaseDecision{Stored: true}, qs.DebRemoteUpsertAbsent(ctx, q.DebRemoteUpsertAbsentParams{RepoID: in.RepoID, Dir: in.Dir})
 	}
-	floor, err := qs.DebRemoteFloor(ctx, q.DebRemoteFloorParams{RepoID: in.RepoID, Dir: in.Dir})
+	floor, err := qs.DebRemoteFloor(ctx, q.DebRemoteFloorParams{RepoID: in.RepoID, Dir: in.Dir, Upstream: in.Upstream})
 	if err != nil {
 		return rows.ReleaseDecision{}, err
 	}
@@ -108,12 +110,14 @@ func (s remoteStore) record(ctx context.Context, tx meta.Tx, qs *q.Queries, in r
 	hasInRelease := slices.ContainsFunc(existing, func(r q.DebRemoteReleasesRow) bool { return r.Document == rows.DocInRelease })
 	if err := qs.DebRemoteUpsertRelease(ctx, q.DebRemoteUpsertReleaseParams{
 		RepoID: in.RepoID, Dir: in.Dir, Document: in.Document, Sha256: in.SHA256[:], ReleaseDate: stamp(in.ReleaseDate), ByHash: in.ByHash,
-		VerifiedBy: in.VerifiedBy,
+		VerifiedBy: in.VerifiedBy, Upstream: in.Upstream,
 	}); err != nil {
 		return rows.ReleaseDecision{}, err
 	}
-	if in.VerifiedBy != "" {
-		if err := qs.DebRemoteRaiseFloor(ctx, q.DebRemoteRaiseFloorParams{RepoID: in.RepoID, Dir: in.Dir, ReleaseDate: stamp(in.ReleaseDate)}); err != nil {
+	if in.VerifiedBy != "" && current {
+		if err := qs.DebRemoteRaiseFloor(ctx, q.DebRemoteRaiseFloorParams{
+			RepoID: in.RepoID, Dir: in.Dir, Upstream: in.Upstream, ReleaseDate: stamp(in.ReleaseDate),
+		}); err != nil {
 			return rows.ReleaseDecision{}, err
 		}
 	}
@@ -183,7 +187,7 @@ func (s remoteStore) RecordAbsent(ctx context.Context, repoID int64, dir string)
 		if err != nil {
 			return err
 		}
-		_, err = s.record(ctx, tx, qs, rows.ReleaseRecord{RepoID: repoID, Dir: dir, Absent: true})
+		_, err = s.record(ctx, tx, qs, rows.ReleaseRecord{RepoID: repoID, Dir: dir, Absent: true}, true)
 		return err
 	})
 }
@@ -196,6 +200,10 @@ func (s remoteStore) RecordAbsent(ctx context.Context, repoID int64, dir string)
 // keys are read again here under a share lock of the repository's row, and a signer that is no longer one of them is not recorded: the
 // decision says nothing was stored, and the release stays unverified for the job the change enqueued. The same holds for a verification
 // made under deb.acceptExpiredKeys after the setting was switched off (Q-DEB-7390).
+//
+// The address can have changed as well, and a stored document outlives the change until the new address answered: the row says which address
+// it was fetched from, whatever address the caller read. Such a release is recorded and moves no floor; one of an address the repository
+// has left that is not stored is not recorded (Moved, Q-DEB-45090).
 func (s remoteStore) RecordVerified(ctx context.Context, in rows.ReleaseRecord) (rows.ReleaseDecision, error) {
 	var dec rows.ReleaseDecision
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
@@ -203,28 +211,48 @@ func (s remoteStore) RecordVerified(ctx context.Context, in rows.ReleaseRecord) 
 		if err != nil {
 			return err
 		}
-		keys, err := qs.DebRemoteUpstreamKeysShared(ctx, in.RepoID)
+		row, err := qs.DebRemoteUpstreamShared(ctx, in.RepoID)
 		if err != nil {
 			return err
 		}
-		if !signerIsCurrent(rows.UpstreamKeys{Armored: strings.TrimSpace(keys.UpstreamKeys), AcceptExpired: keys.AcceptExpired}, in) {
+		now := upstreamOf(row)
+		if !signerIsCurrent(now.Keys, in) {
 			return nil
 		}
-		dec, err = s.record(ctx, tx, qs, in)
+		if err := lockDir(ctx, tx, in.RepoID, in.Dir); err != nil {
+			return err
+		}
+		stored, err := qs.DebRemoteReleases(ctx, q.DebRemoteReleasesParams{RepoID: in.RepoID, Dir: in.Dir})
+		if err != nil {
+			return err
+		}
+		held := slices.IndexFunc(stored, func(r q.DebRemoteReleasesRow) bool { return r.Document == in.Document && sum32(r.Sha256) == in.SHA256 })
+		if held >= 0 {
+			in.Upstream = stored[held].Upstream
+		} else if in.Upstream != now.URL {
+			dec.Moved = true
+			return nil
+		}
+		dec, err = s.record(ctx, tx, qs, in, in.Upstream == now.URL)
 		return err
 	})
 	return dec, err
 }
 
-// UpstreamKeys reads deb.upstreamKeys and deb.acceptExpiredKeys of a remote repository under a share lock of its row, in the caller's transaction (R-DEB-020,
-// Q-DEB-133): a change of the keys that has not committed is waited for, and one that starts later waits for the caller's commit.
-func (s remoteStore) UpstreamKeys(ctx context.Context, tx meta.Tx, repoID int64) (rows.UpstreamKeys, error) {
-	var keys q.DebRemoteUpstreamKeysSharedRow
+func upstreamOf(row q.DebRemoteUpstreamSharedRow) rows.Upstream {
+	return rows.Upstream{URL: row.Url, Keys: rows.UpstreamKeys{Armored: strings.TrimSpace(row.UpstreamKeys), AcceptExpired: row.AcceptExpired}}
+}
+
+// UpstreamNow reads remote.url, deb.upstreamKeys and deb.acceptExpiredKeys of a remote repository under a share lock of its row, in the
+// caller's transaction (R-DEB-019, R-DEB-020, Q-DEB-133, Q-DEB-45090): a change of them that has not committed is waited for, and one that
+// starts later waits for the caller's commit.
+func (s remoteStore) UpstreamNow(ctx context.Context, tx meta.Tx, repoID int64) (rows.Upstream, error) {
+	var row q.DebRemoteUpstreamSharedRow
 	err := s.g().read(ctx, tx, func(qs *q.Queries) (err error) {
-		keys, err = qs.DebRemoteUpstreamKeysShared(ctx, repoID)
+		row, err = qs.DebRemoteUpstreamShared(ctx, repoID)
 		return err
 	})
-	return rows.UpstreamKeys{Armored: strings.TrimSpace(keys.UpstreamKeys), AcceptExpired: keys.AcceptExpired}, err
+	return upstreamOf(row), err
 }
 
 // signerIsCurrent reports whether a recorded verification still holds under a set of upstream keys: a release recorded without a signer

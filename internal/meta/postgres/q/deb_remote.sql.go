@@ -719,12 +719,13 @@ func (q *Queries) DebRemoteFilesOfDirs(ctx context.Context, arg DebRemoteFilesOf
 const debRemoteFloor = `-- name: DebRemoteFloor :one
 SELECT to_char(COALESCE(max(floor_date), 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS floor_date, (max(floor_date) IS NOT NULL)::boolean AS has_floor
   FROM deb_remote_floors
- WHERE repo_id = $1::bigint AND dir = $2::text
+ WHERE repo_id = $1::bigint AND dir = $2::text AND upstream = $3::text
 `
 
 type DebRemoteFloorParams struct {
-	RepoID int64
-	Dir    string
+	RepoID   int64
+	Dir      string
+	Upstream string
 }
 
 type DebRemoteFloorRow struct {
@@ -732,9 +733,10 @@ type DebRemoteFloorRow struct {
 	HasFloor  bool
 }
 
-// The newest Date of any release verified for the directory (Q-DEB-42), the epoch when none was.
+// The newest Date of any release of the address verified for the directory (Q-DEB-42), the epoch when none was: a floor of another address
+// says nothing about this one (Q-DEB-45090).
 func (q *Queries) DebRemoteFloor(ctx context.Context, arg DebRemoteFloorParams) (DebRemoteFloorRow, error) {
-	row := q.db.QueryRow(ctx, debRemoteFloor, arg.RepoID, arg.Dir)
+	row := q.db.QueryRow(ctx, debRemoteFloor, arg.RepoID, arg.Dir, arg.Upstream)
 	var i DebRemoteFloorRow
 	err := row.Scan(&i.FloorDate, &i.HasFloor)
 	return i, err
@@ -1441,21 +1443,28 @@ func (q *Queries) DebRemotePurgeReleases(ctx context.Context, repoID int64) erro
 }
 
 const debRemoteRaiseFloor = `-- name: DebRemoteRaiseFloor :exec
-INSERT INTO deb_remote_floors (repo_id, dir, floor_date)
-VALUES ($1::bigint, $2::text, $3::text::timestamptz)
-ON CONFLICT (repo_id, dir) DO UPDATE SET floor_date = EXCLUDED.floor_date
- WHERE deb_remote_floors.floor_date < EXCLUDED.floor_date
+INSERT INTO deb_remote_floors (repo_id, dir, upstream, floor_date)
+VALUES ($1::bigint, $2::text, $3::text, $4::text::timestamptz)
+ON CONFLICT (repo_id, dir) DO UPDATE SET upstream = EXCLUDED.upstream, floor_date = EXCLUDED.floor_date
+ WHERE deb_remote_floors.upstream <> EXCLUDED.upstream OR deb_remote_floors.floor_date < EXCLUDED.floor_date
 `
 
 type DebRemoteRaiseFloorParams struct {
 	RepoID      int64
 	Dir         string
+	Upstream    string
 	ReleaseDate string
 }
 
-// A release was verified for the directory: its floor is that release's Date unless it is newer already. The floor only rises.
+// A release of the address was verified for the directory: its floor is that release's Date unless it is newer already. The floor of an
+// address only rises; the first release of another address writes it anew (Q-DEB-45090).
 func (q *Queries) DebRemoteRaiseFloor(ctx context.Context, arg DebRemoteRaiseFloorParams) error {
-	_, err := q.db.Exec(ctx, debRemoteRaiseFloor, arg.RepoID, arg.Dir, arg.ReleaseDate)
+	_, err := q.db.Exec(ctx, debRemoteRaiseFloor,
+		arg.RepoID,
+		arg.Dir,
+		arg.Upstream,
+		arg.ReleaseDate,
+	)
 	return err
 }
 
@@ -1493,7 +1502,7 @@ const debRemoteReleases = `-- name: DebRemoteReleases :many
 SELECT document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
        (release_date IS NOT NULL)::boolean AS has_date, to_char(COALESCE(release_date, 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS release_date,
        COALESCE(by_hash, false)::boolean AS by_hash, COALESCE(verified_by, '')::text AS verified_by,
-       to_char(stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at,
+       to_char(stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at, COALESCE(upstream, '')::text AS upstream,
        EXISTS (SELECT 1 FROM remote_cache_entries e
                 WHERE e.repo_id = r.repo_id AND e.kind = 'metadata'
                   AND e.path = CASE WHEN r.dir = '' THEN r.document ELSE r.dir || '/' || r.document END)::boolean AS doc_stored
@@ -1515,6 +1524,7 @@ type DebRemoteReleasesRow struct {
 	ByHash      bool
 	VerifiedBy  string
 	StoredAt    string
+	Upstream    string
 	DocStored   bool
 }
 
@@ -1541,6 +1551,7 @@ func (q *Queries) DebRemoteReleases(ctx context.Context, arg DebRemoteReleasesPa
 			&i.ByHash,
 			&i.VerifiedBy,
 			&i.StoredAt,
+			&i.Upstream,
 			&i.DocStored,
 		); err != nil {
 			return nil, err
@@ -2016,12 +2027,12 @@ func (q *Queries) DebRemoteUpsertAbsent(ctx context.Context, arg DebRemoteUpsert
 }
 
 const debRemoteUpsertRelease = `-- name: DebRemoteUpsertRelease :exec
-INSERT INTO deb_remote_releases (repo_id, dir, document, sha256, release_date, by_hash, verified_by, stored_at)
+INSERT INTO deb_remote_releases (repo_id, dir, document, sha256, release_date, by_hash, verified_by, upstream, stored_at)
 VALUES ($1::bigint, $2::text, $3::text, $4::bytea, $5::text::timestamptz,
-        $6::boolean, NULLIF($7::text, ''), now())
+        $6::boolean, NULLIF($7::text, ''), NULLIF($8::text, ''), now())
 ON CONFLICT (repo_id, dir, document) DO UPDATE
    SET sha256 = EXCLUDED.sha256, release_date = EXCLUDED.release_date, by_hash = EXCLUDED.by_hash,
-       verified_by = EXCLUDED.verified_by, stored_at = now()
+       verified_by = EXCLUDED.verified_by, upstream = EXCLUDED.upstream, stored_at = now()
 `
 
 type DebRemoteUpsertReleaseParams struct {
@@ -2032,6 +2043,7 @@ type DebRemoteUpsertReleaseParams struct {
 	ReleaseDate string
 	ByHash      bool
 	VerifiedBy  string
+	Upstream    string
 }
 
 func (q *Queries) DebRemoteUpsertRelease(ctx context.Context, arg DebRemoteUpsertReleaseParams) error {
@@ -2043,30 +2055,32 @@ func (q *Queries) DebRemoteUpsertRelease(ctx context.Context, arg DebRemoteUpser
 		arg.ReleaseDate,
 		arg.ByHash,
 		arg.VerifiedBy,
+		arg.Upstream,
 	)
 	return err
 }
 
-const debRemoteUpstreamKeysShared = `-- name: DebRemoteUpstreamKeysShared :one
-SELECT COALESCE(config -> 'deb' ->> 'upstreamKeys', '')::text AS upstream_keys,
+const debRemoteUpstreamShared = `-- name: DebRemoteUpstreamShared :one
+SELECT COALESCE(config -> 'remote' ->> 'url', '')::text AS url, COALESCE(config -> 'deb' ->> 'upstreamKeys', '')::text AS upstream_keys,
        COALESCE((config -> 'deb' ->> 'acceptExpiredKeys')::boolean, false)::boolean AS accept_expired
   FROM repositories
  WHERE id = $1::bigint
    FOR SHARE
 `
 
-type DebRemoteUpstreamKeysSharedRow struct {
+type DebRemoteUpstreamSharedRow struct {
+	Url           string
 	UpstreamKeys  string
 	AcceptExpired bool
 }
 
-// deb.upstreamKeys and deb.acceptExpiredKeys of a remote repository under a share lock of its row (R-DEB-020, Q-DEB-133): a fill or a re-verification that is
-// about to record a verification waits for a change of the keys that is not committed yet and reads the keys it committed; a change
-// that starts later waits for the record and clears what it recorded.
-func (q *Queries) DebRemoteUpstreamKeysShared(ctx context.Context, repoID int64) (DebRemoteUpstreamKeysSharedRow, error) {
-	row := q.db.QueryRow(ctx, debRemoteUpstreamKeysShared, repoID)
-	var i DebRemoteUpstreamKeysSharedRow
-	err := row.Scan(&i.UpstreamKeys, &i.AcceptExpired)
+// The address, deb.upstreamKeys and deb.acceptExpiredKeys of a remote repository under a share lock of its row (R-DEB-019, R-DEB-020,
+// Q-DEB-133, Q-DEB-45090): a fill or a re-verification that is about to record a release waits for a change of them that is not committed
+// yet and reads what it committed; a change that starts later waits for the record and clears what it recorded.
+func (q *Queries) DebRemoteUpstreamShared(ctx context.Context, repoID int64) (DebRemoteUpstreamSharedRow, error) {
+	row := q.db.QueryRow(ctx, debRemoteUpstreamShared, repoID)
+	var i DebRemoteUpstreamSharedRow
+	err := row.Scan(&i.Url, &i.UpstreamKeys, &i.AcceptExpired)
 	return i, err
 }
 

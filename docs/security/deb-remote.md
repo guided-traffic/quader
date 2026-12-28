@@ -73,7 +73,7 @@ a file whose job failed, with the bounds of [formats/npm.md](../spec/formats/npm
 copy refused for it, coalesced per package as the fill's (Q-NPM-132).
 
 The order of the rules matters in one place: **the anti-rollback**. `deb_remote_floors` holds the newest `Date` of any release that was ever
-verified for a directory. The floor only rises, and it survives the removal of the key that verified the release, the cache cleanup and a
+verified for a directory, with the address it was fetched from. The floor only rises, and it survives the removal of the key that verified the release, the cache cleanup and a
 restore without remote caches ([Q-DEB-37510](../spec/formats/debian.md#q-deb-37510--the-rollback-floors-survive-a-restore-without-remote-caches-and-a-release-below-one-is-refused-where-none-is-stored)). While keys are set a received release
 older than the floor leaves the stored document where it is, is refused with 502 `deb_release_invalid` where none is stored, and counts in `quader_deb_release_rollbacks_total`, so a validly signed old
 release replayed by a mirror or an attacker, also one signed by a key that stays in the set, never replaces a newer one. Between
@@ -82,6 +82,20 @@ far-future date from freezing the remote. A `Release` with its `Release.gpg` is 
 engine could not store the document because the object store is unavailable: an older pair is refused with 502 `deb_release_invalid`
 ([Q-DEB-173](../spec/formats/debian.md#q-deb-173--a-release-pair-is-served-only-under-the-decision-its-record-returns)). Integration tests: `TestR_DEB_020_ARepositoryWithKeysStoresAReleaseOnlyWhenAKeyOfTheSetVerifiesIt`,
 `TestR_DEB_019_AnOlderReleaseDoesNotReplaceAVerifiedOneButReplacesAnUnverifiedOne`.
+
+**A new address starts the floor anew** ([Q-DEB-45090](../spec/formats/debian.md#q-deb-45090--a-rollback-floor-belongs-to-the-address-its-release-was-verified-from)).
+The floor holds one upstream to its own past; it says nothing of another. Who may write the repository's settings may change the address;
+`repository.updated` records who changed the member `remote` and when, not the addresses.
+
+| After a change of `remote.url` | The floor |
+|---|---|
+| The first verified release of the new address | written anew: that address, that date |
+| An older release of the new address after it | refused, as before |
+| A release fetched from the old address that arrives after the change | not stored, not recorded |
+| The stored release of the old address, verified again | does not move it |
+
+Until that first release, an older signed release of the new address is taken, as in a new repository. Integration test:
+`TestR_DEB_019_TheRollbackFloorBelongsToTheAddressItWasVerifiedFrom`.
 
 ## Keys: saving, rotating, removing
 
