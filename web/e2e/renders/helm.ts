@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { APIRequestContext } from '@playwright/test';
-import { root } from './paths';
-import { expectStatus, patient, tarGz } from './seed';
+import { edge, root } from './paths';
+import { expectStatus, mainProject, otherProject, patient, registryToken, remoteCache, remoteImage, tarGz } from './seed';
 
 /*
  * The Helm charts of the renders (formats/helm.md R-HELM-011, R-HELM-021). The seed uploads through the repository's /files/ address at
@@ -10,7 +10,8 @@ import { expectStatus, patient, tarGz } from './seed';
  * page shows. A remote of the local repository in the other project reads its index; nothing is fetched from a public repository.
  *
  *   gateway 1.4.0   app version, Kubernetes version, keywords, two maintainers, three dependencies (one of this repository, one at an
- *                   oci:// address with an alias, one with a condition), two images in its annotation, values.yaml and a README
+ *                   oci:// address with an alias, one with a condition), values.yaml and a README; four images in its annotation: one
+ *                   and one with its digest at an address of this installation, one of a remote, one of Docker Hub nobody fetched
  *   gateway 1.3.0   deprecated through the platform (R-HELM-012)
  *   redis 19.0.0    the dependency gateway names in this repository, so its name links
  *   signed 0.1.0    the integration test's archive with its provenance file (test/integration/helmlocal/testdata)
@@ -25,7 +26,22 @@ export const helmChart = { format: 'helm', name: 'gateway', repo: helmRepos.loca
 /** The chart with its provenance file. */
 export const helmSigned = { format: 'helm', name: 'signed', repo: helmRepos.local, version: '0.1.0' } as const;
 
-function chartYaml(name: string, version: string): string {
+/** An address of the installation (server.additional_base_urls of deploy/ui-dev/config.sh), as a chart names its images. */
+const registry = 'packages.dmz-berlin.example.com';
+
+/** The image the gateway chart pins by its digest, one of `images` (seed.ts). */
+const pinned = { name: 'portal/api', tag: '1.4.0' } as const;
+
+/** The digest the registry answers for the pinned image: the seed pushed it before the charts. */
+async function pinnedDigest(ctx: APIRequestContext, pat: string): Promise<string> {
+  const repo = `${mainProject}/images/${pinned.name}`;
+  const headers = { Authorization: `Bearer ${await registryToken(ctx, edge, pat, repo, 'pull')}`, Accept: 'application/vnd.oci.image.manifest.v1+json' };
+  const res = await patient(() => ctx.head(`/v2/${repo}/manifests/${pinned.tag}`, { headers }));
+  await expectStatus(res, [200], `HEAD ${repo}:${pinned.tag}`);
+  return res.headers()['docker-content-digest'] ?? '';
+}
+
+function chartYaml(name: string, version: string, digest: string): string {
   if (name === 'redis') {
     return ['apiVersion: v2', 'name: redis', `version: ${version}`, 'appVersion: 7.4.1', 'description: An in-memory store for the gateway\'s sessions.', 'type: application', ''].join('\n');
   }
@@ -65,7 +81,11 @@ function chartYaml(name: string, version: string): string {
     '  artifacthub.io/license: Apache-2.0',
     '  artifacthub.io/images: |',
     '    - name: gateway',
-    '      image: registry.example.invalid/payments/gateway:2.4.1',
+    `      image: ${registry}/${mainProject}/images/portal/web:1.4.0`,
+    '    - name: sessions',
+    `      image: ${registry}/${mainProject}/images/${pinned.name}:${pinned.tag}@${digest}`,
+    '    - name: agent',
+    `      image: ${registry}/${otherProject}/${remoteCache.key}/${remoteImage.name}:${remoteImage.single}`,
     '    - name: envoy',
     '      image: docker.io/envoyproxy/envoy:v1.31.2',
     '',
@@ -103,8 +123,8 @@ const README = [
 ].join('\n');
 
 /** The archive `helm package` writes of a seeded version: the chart's directory with its Chart.yaml, values and README. */
-function archive(name: string, version: string): Buffer {
-  const entries: [string, Buffer][] = [[`${name}/Chart.yaml`, Buffer.from(chartYaml(name, version))]];
+function archive(name: string, version: string, digest: string): Buffer {
+  const entries: [string, Buffer][] = [[`${name}/Chart.yaml`, Buffer.from(chartYaml(name, version, digest))]];
   if (name === 'gateway') {
     entries.push([`${name}/values.yaml`, Buffer.from(VALUES)], [`${name}/README.md`, Buffer.from(README)]);
   }
@@ -118,12 +138,13 @@ export async function seedHelm(ctx: APIRequestContext, project: string, token: s
     const res = await patient(() => ctx.put(`/files/${project}/${helmRepos.local}/${path}`, { data, headers: auth }));
     await expectStatus(res, [200, 201, 409], `upload ${path}`);
   };
+  const digest = await pinnedDigest(ctx, token);
   for (const [name, version] of [
     ['redis', '19.0.0'],
     ['gateway', '1.3.0'],
     ['gateway', '1.4.0'],
   ] as const) {
-    await put(`charts/${name}/${name}-${version}.tgz`, archive(name, version));
+    await put(`charts/${name}/${name}-${version}.tgz`, archive(name, version, digest));
   }
   const fixture = join(root, 'test', 'integration', 'helmlocal', 'testdata');
   await put('charts/signed/signed-0.1.0.tgz', readFileSync(join(fixture, 'signed-0.1.0.tgz')));
