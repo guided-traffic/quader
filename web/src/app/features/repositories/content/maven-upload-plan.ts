@@ -166,7 +166,7 @@ export async function planUpload(files: readonly File[]): Promise<MavenPlan> {
     taken.add(name);
     return { file, path: `${folder}/${name}`, pom: file === pom, skipped: '' };
   };
-  // The POM goes first: a POM the server refuses stops the upload before a file of the version is stored (H-3422).
+  // The POM goes first: a POM the server refuses stops the upload before a file of the version is stored (R-MVN-006).
   return { ok: true, coordinates: c, files: [pom, ...files.filter((f) => f !== pom)].map(plan) };
 }
 

@@ -443,6 +443,9 @@ answer's `canonicalPath` (Q-HELM-36), the screen's **Upload chart**
   archive and optionally its `.prov`. The browser reads the name and version of the archive's `Chart.yaml` and puts the archive at its
   canonical path, then the `.prov` beside it; an archive it cannot read goes to `chart.tgz`, and the server's `canonicalPath` sends it
   once more where it belongs. The dialog links the version it published.
+  These are two requests: when the server refuses the `.prov` (R-HELM-023), the dialog says so and the chart stays published without it. The
+  screen sends no `.prov` alone; the right one is added with a `PUT` of `<archive>.prov` through `/files/` or a `POST` to `api/prov`
+  (R-HELM-009).
 
 Acceptance criteria:
 
@@ -1943,10 +1946,3 @@ package patterns, a caller whose grants name charts alone (Q-HELM-43), and of a 
 whole. Live since HELM-3, for a virtual since HELM-6, for a caller of some charts since NAME-INDEX. Such a caller's index
 is not kept in the rendition cache, so each request, a `304` included, reads every live row of every member and decides each archive's
 path. What makes it real: CI jobs with narrow grants polling a repository of many versions.
-
-### H-3335 · A refused provenance file leaves the chart the screen uploaded without one
-
-Component: the screen's **Upload chart** (R-HELM-011, Q-HELM-36). Subject: an archive uploaded with its `.prov` from the screen. Live
-since HELM-8. The archive and the `.prov` are two requests: the archive is stored first, and a `.prov` the server refuses (R-HELM-023)
-is shown in the dialog while the version stays published without it. What makes it real: a `.prov` signed for another archive. Uploading
-the right `.prov` from the screen or through `/files/` adds it to the stored version.

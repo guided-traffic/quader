@@ -156,6 +156,5 @@ audit event `package.metadata_changed`; the collection document carries the flag
 - [H-5060](../spec/formats/ansible.md#h-5060--an-import-task-read-through-a-virtual-repository-asks-no-read-on-the-deployment-target) - an import task read through a virtual repository asks no `read` on the deployment target; its random id guards it.
 - [H-841](../spec/formats/ansible.md#h-841--collections-are-not-evaluated-for-vulnerabilities) - collections are not evaluated for vulnerabilities (no OSV ecosystem).
 - [H-843](../spec/formats/ansible.md#h-843--a-publish-inspects-the-archive-inside-the-request) - the publish inspects the archive inside the request, under the core's 30-second deadline.
-- [H-845](../spec/formats/ansible.md#h-845--galaxy-namespaces-are-not-entities-of-quader) - Galaxy namespaces are not entities of Quader.
 - [H-851](../spec/formats/ansible.md#h-851--a-collection-archive-beyond-the-cores-reader-bounds-is-refused) - an archive beyond the core's reader bounds is refused.
 - [H-853](../spec/formats/ansible.md#h-853--a-version-without-a-stored-readme-row-is-read-by-streaming-the-archive) - a version without a stored README row is read by streaming the archive.

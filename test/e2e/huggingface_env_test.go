@@ -8,7 +8,7 @@ package e2e
 // scenarios are in huggingface_downloads_test.go; docs/developer/e2e.md#the-hugging-face-tests describes the whole.
 //
 // The set stays in the default profile: what scatter shows (a write in force on every replica) is the same for every format and is tested
-// without a format's client (CLAUDE.md, "Tests stay runnable"). The stub's models never move here (H-3067 needs a branch that moves).
+// without a format's client (CLAUDE.md, "Tests stay runnable"). The stub's models never move here (the refs' period of R-HF-004 needs a branch that moves).
 
 import (
 	"crypto/sha1" //nolint:gosec // git's object names are SHA-1; the test computes them as git does, not as a security function

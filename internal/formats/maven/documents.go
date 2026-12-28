@@ -185,7 +185,7 @@ func versionsOf(files []rows.File) []metadata.Version {
 
 // plugins are a group's plugin prefixes (R-MVN-010, Q-MVN-12): per artifact whose main JAR the request may see and the caller may read,
 // the newest version that has one, and its goal prefix as the upload read it from the JAR's descriptor, with the POM's name (else the
-// descriptor's). An artifact whose newest version names no prefix is no plugin, so a prefix is always the newest version's (H-3423). The
+// descriptor's). An artifact whose newest version names no prefix is no plugin, so a prefix is always the newest version's (R-MVN-010). The
 // read costs two statements of the data port whatever the group's size: the main JARs, then the facts of each artifact's newest version.
 func plugins(ctx context.Context, rq *formats.Request, st Store, group string) ([]metadata.Plugin, error) {
 	repo := rq.RepoRef()

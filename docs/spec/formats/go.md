@@ -389,12 +389,14 @@ record a copy brings, and for whom (Q-GO-23371, Q-GO-23372), unit
   with a `// Deprecated:` comment; the go command reads both from the newest version's `.mod`. Quader serves them as stored and shows them:
   a retracted version carries the mark **Retracted** and the rationale
   ([Q-UI-2455](../api-and-ui.md#q-ui-2455--a-go-modules-retracted-version-is-retracted)), a deprecated module the banner with the comment,
-  both read from the newest version the repository holds (H-3389). Quader has no deprecation or yank of its own for Go: a client would never see it.
+  both read from the newest version the repository holds. Quader has no deprecation or yank of its own for Go: a client would never see it.
 - **How they reach the API** (Q-GO-29). The newest version is chosen as `@latest` is (Q-GO-6: the highest release, else the highest
   pre-release, else the highest pseudo-version) among the versions the caller may read. Its `Deprecated:` text is the deprecation of the
   whole module (`deprecation` with `scope: package` and the text as `message`, at most 1,024 characters, R-API-085) on every version; a
   version inside one of its `retract` intervals is `yanked` with the rationale as its `reason` (at most 512 characters), and its details
-  name the retracting version (`retractedBy`). `GET /api/v1/packages?deprecated=true` keeps a module whose latest visible version's own
+  name the retracting version (`retractedBy`). A mark in a version the repository does not hold, or the caller may not read, is not shown,
+  while the go command, which reads the `go.mod` of `@latest`, honours it: a remote that stored only older versions shows no retraction a
+  newer one declares. `GET /api/v1/packages?deprecated=true` keeps a module whose latest visible version's own
   `go.mod` deprecates it. The deprecation and yank operations answer `422 not_applicable`: the format has no `Deprecator` and no `Yanker`.
 - **A copy is a publish of the same files** ([storage.md](../storage.md) R-STOR-019,
   [Q-GO-40](#q-go-40--a-copied-version-is-decided-as-a-publish-of-the-same-hashes-and-its-row-is-copied)). The copy of a version into a
@@ -2290,14 +2292,6 @@ setting it closes the gap per remote, and the next fetch of each stored version 
 Component: the remote's check (R-GO-012). Subject: the newest verified tree head, one row per database. Live since GO-5. Two
 remotes of the same database share it, so a remote whose path to the database is another mirror is held to the same log; a mirror that
 serves an older but consistent tree passes. What makes it real: two remotes reading one database through two mirrors, one of them stale.
-
-### H-3389 · Retractions and deprecations are read from the newest version a repository holds
-
-Component: the screens (R-GO-009, R-GO-019). Subject: a remote that stored only older versions of a module, or a virtual whose members hold
-different versions. Live since GO-7, where the newest version the caller may read decides (Q-GO-29). A retraction published in a version
-the repository does not hold, or the caller may not read, is not shown, while the go command, which reads `@latest`'s `go.mod`, honours
-it. What makes it real: a retracted version fetched through a remote that never stored the retracting one, or a reader whose patterns
-leave out the newest version.
 
 ### H-5117 · A `.mod` is compared when it is stored and at a lookup, not when it is served
 

@@ -8409,7 +8409,7 @@ For generic repositories the owner chose (a) of #32-D2: they stay out (H-21).
 
 **Applied:** R-AUTHZ-018 (rules 1 and 2, the data model), R-AUTHZ-019, R-AUTHZ-016's table, H-21,
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-023, [formats/nuget.md](formats/nuget.md) R-NUGET-010,
-[formats/ansible.md](formats/ansible.md) H-845, [api-and-ui.md](api-and-ui.md) R-API-007. Code:
+[formats/ansible.md](formats/ansible.md) R-ANS-008, [api-and-ui.md](api-and-ui.md) R-API-007. Code:
 [reservation.go](../../internal/authz/reservation.go), `judge` in [ownership.go](../../internal/authz/ownership.go),
 [reservations.go](../../internal/repository/reservations.go), [journal_replay_reservations.go](../../internal/repository/journal_replay_reservations.go),
 migration `00211_namespace_claim_reservations`. Tests: `TestR_AUTHZ_018_AReservationDecidesTheFirstPublishUnderItsPattern`,

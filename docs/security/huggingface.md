@@ -198,15 +198,12 @@ each after a conditional request that verifies that xorb's grant (Q-HF-118). A `
 
 ## What this does not cover
 
-- [H-3516](../spec/formats/huggingface.md#h-3516--a-xet-upload-leaves-a-cache-directory-per-upload-in-the-client-and-an-interrupted-one-starts-again): a Xet upload leaves a cache directory per upload in the client.
 - [H-3517](../spec/formats/huggingface.md#h-3517--a-hf_xet-that-checks-hashes-on-download-refuses-quaders-synthesized-xorbs): a hf_xet that checks hashes would refuse the synthesized xorbs.
 - [H-3521](../spec/formats/huggingface.md#h-3521--a-xet-upload-stages-a-file-twice): a Xet upload counts up to twice its size toward the staged bytes.
 - [H-3522](../spec/formats/huggingface.md#h-3522--a-xet-download-of-a-remotes-file-that-is-not-stored-fails-while-the-fetch-outlasts-the-clients-retries): a Xet download of a remote's file not yet stored can fail.
 - [H-3648](bastion.md#h-3648--a-xorb-served-during-its-files-fill-leaves-before-the-file-is-verified): a xorb a Bastion serves during its file's fill leaves before the file is verified.
 - [H-3649](bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb): a Xet-read file above a Bastion's largest object is read from the main installation for every xorb.
-- [H-3523](../spec/formats/huggingface.md#h-3523--a-local-models-gross-size-counts-an-unchanged-file-once-per-commit): the gross size counts an unchanged file once per commit.
 - [H-3524](../spec/formats/huggingface.md#h-3524--parallel-lfs-parts-are-taken-one-at-a-time): parallel LFS parts are taken one at a time.
-- [H-3636](../spec/formats/huggingface.md#h-3636--a-later-shard-of-a-xet-upload-cannot-read-a-xorb-an-earlier-shard-read): a later shard cannot read a xorb an earlier one read.
 - [H-3637](../spec/formats/huggingface.md#h-3637--a-shard-whose-files-return-to-many-xorbs-in-turn-is-refused): a shard whose files return to many xorbs in turn is refused.
 - [H-5017](../spec/formats/huggingface.md#h-5017--a-small-shard-can-make-a-replica-write-a-file-of-the-largest-size): a small shard can make a replica write a file of the largest size.
 - [H-5061](#h-5061--a-models-listing-names-a-file-the-readers-grant-excludes): a model's listing names a file the reader's grant excludes.

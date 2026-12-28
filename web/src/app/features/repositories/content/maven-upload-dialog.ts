@@ -35,7 +35,7 @@ type Phase = 'choose' | 'ready' | 'sending' | 'done' | 'refused';
  * `maven-upload-plan.ts`) and shows each file's path of the layout before anything is sent, and why a file is not sent; a POM it cannot read
  * is refused with the reason. Upload sends the POM first, then each file, one `PUT` each to the repository's files address (`maven-api.ts`), where the
  * server runs every check of a deploy; each row then says what became of its file. The first refusal holds the rest back, so that a refused
- * version leaves as few files as can be (H-3422); Upload again sends them all, and a file stored with the same bytes answers that it is
+ * version leaves as few files as can be (R-MVN-006); Upload again sends them all, and a file stored with the same bytes answers that it is
  * stored already. The frame is PyPI's (`pypi-upload-dialog.ts`), the rows the deploy dialog's (`upload-dialog.ts`).
  */
 @Component({

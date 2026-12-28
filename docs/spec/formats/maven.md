@@ -84,7 +84,7 @@ offline on 2026-12-18 against a stand-in over TLS that answers as Quader does (t
 | A `<mirror>` keeps the policies of the repositories it stands for: the super POM's `central` reads no snapshot, so behind a mirror of `*` Maven asks for a snapshot only when a profile names `central` again with snapshots enabled; without one `dependency:get` ends on `Could not find artifact <g>:<a>:jar:<v>-SNAPSHOT` | [V-e2e] | R-MVN-020, R-MVN-026 |
 | A resolver finds a snapshot's file through the `<snapshotVersion>` of its classifier and extension, else through `<snapshot>` | [I] | Q-MVN-10 |
 | A download is checked against `<file>.sha1`, then `.md5`, by default with a warning; `--strict-checksums` fails the build | [V-doc] checksums, [I] the default, [V-e2e] a strict resolve over Quader's checksum files | R-MVN-012 |
-| Credentials are sent on a `GET` only after a `401` with `WWW-Authenticate: Basic`, on a `PUT` at once; a `404` is never retried with credentials | [V-e2e] Maven's and Gradle's first `GET` of a resolve met one `401`, no `PUT` met one; [I] the `404` | R-MVN-018, H-3416 |
+| Credentials are sent on a `GET` only after a `401` with `WWW-Authenticate: Basic`, on a `PUT` at once; a `404` is never retried with credentials | [V-e2e] Maven's and Gradle's first `GET` of a resolve met one `401`, no `PUT` met one; [I] the `404` | R-MVN-018 |
 | A refusal prints its status alone, neither the reason phrase nor the body: Maven 3.10.3 ends with `Could not transfer artifact <g>:<a>:<ext>:<v> from/to <server id> (<repo>): HTTP Status: 409` | [V-e2e] | Q-MVN-22 |
 | A `503` is retried by default, Maven 3.10.3 and 3.9.16 3 times, each after the response's `Retry-After`, Gradle 9.9.4 twice, after 1 s and 2 s, whatever `Retry-After` says; Maven 3.10.3 prints one `[WARNING] GET request to <url> failed (attempt 1 of 4) due to status 503. Retrying in 30000 ms (due to Retry-After header with seconds value 30)...` per retry, Maven 3.9.16 and Gradle nothing; a `503` that persists ends the build with exit code 1 and the status line (Maven 3.10.3 `HTTP Status: 503`, 3.9.16 `status code: 503, reason phrase: Service Unavailable (503)`, Gradle `Received status code 503 from server: Service Unavailable`); the next run asks again, no client keeps the failure; Maven 4 has no release yet (4.0.0-rc-7 is the newest) and was not run | [V-run] | R-MVN-023 |
 | The retries are set by `-Daether.transport.http.retryHandler.count=<n>` (Maven 3.10, resolver 2.0.27), `-Daether.connector.http.retryHandler.count=<n>` (Maven 3.9, resolver 1.9.27), each with `.interval` (default 5000 ms, times the attempt, used without `Retry-After`) and `.intervalMax` (default 300000 ms): a longer wait is cut to it by resolver 2.0.27 and ends the retries at once in resolver 1.9.27 (with `intervalMax=1000` and `Retry-After: 2`, Maven 3.10.3 retried after 1 s, 3.9.16 sent one request and failed), and Gradle's internal system properties `org.gradle.internal.repository.max.tentatives` (requests in all, default 3) and `org.gradle.internal.repository.initial.backoff` (ms, default 1000, doubled per retry), on the command line or as `systemProp.` in `gradle.properties` | the clients' classes `ConfigurationProperties` and `ErrorHandlingModuleComponentRepository` read with `javap`; [V-run] each changed the count | R-MVN-023 |
@@ -101,13 +101,13 @@ offline on 2026-12-18 against a stand-in over TLS that answers as Quader does (t
 | A refusal: sbt 1.13.2 prints `Server returned HTTP response code: 400 for URL: <url>` and no body; sbt 2.1.3 prints `PUT <url> failed: <status> <reason><body>` | [V-run] sbt 1, [V-doc] sbt 2 | R-MVN-030 |
 | sbt 2.1.3 publishes without Ivy (`sbt/2.1`): for a `-SNAPSHOT` a `GET` of `<v>/maven-metadata.xml` first (`404` is build 1), then each file under `<a>-<base>-<yyyyMMdd.HHmmss>-<n>`, UTC, with its `.sha1` and `.md5`, then the snapshot version's `maven-metadata.xml` with its own; no artifact-level document; credentials at once, matched by host | [V-doc] `GenericPublisher.scala`, [V-run] | R-MVN-027 |
 | sbt resolves through Coursier (sbt 1.13.2 through lm-coursier 2.1.16 over Coursier 2.1.27): a snapshot by its base-version POM first, `<v>/maven-metadata.xml` only when that fails; versions, a range and `latest.integration` from `<g>/<a>/maven-metadata.xml`, an HTML listing of the folder only when that fails; each file, then its `.sha1`; no `HEAD` before a `GET` | [V-doc], [V-run] sbt 1 and 2 asked the base-version POM and JAR and no document | R-MVN-008, R-MVN-027 |
-| Coursier sends credentials only after a `401` whose realm is the credential's (or to a credential without one), and only to the credential's host: every file is asked twice (254 `401` for 254 `200` in one sbt 1 build); a `404` is not asked again with credentials, and is remembered for the TTL | [V-doc] `DirectCredentials.autoMatches`, [V-run] a credential of realm `Wrong` failed `unauthorized: <url> (Quader)` | R-MVN-018, R-MVN-030, H-3416, H-4254 |
+| Coursier sends credentials only after a `401` whose realm is the credential's (or to a credential without one), and only to the credential's host: every file is asked twice (254 `401` for 254 `200` in one sbt 1 build); a `404` is not asked again with credentials, and is remembered for the TTL | [V-doc] `DirectCredentials.autoMatches`, [V-run] a credential of realm `Wrong` failed `unauthorized: <url> (Quader)` | R-MVN-018, R-MVN-030, H-4254 |
 | A snapshot and a document are changing: kept for `COURSIER_TTL` (24 h by default), then a `HEAD`; fetched again when the answer has no `Last-Modified` or a newer one | [V-doc] | R-MVN-027 |
 | Against Quader sbt 1.13.2's publish of a snapshot met one `401` and then twelve `201` (the POM, the JAR, the sources and the javadoc JAR, each with `.sha1` and `.md5`); its resolve asked the base-version POM and JAR, each after a `401`, and no document; Coursier asks a file's `.sha1` also after the file's `404` | [V-e2e] | R-MVN-028, R-MVN-031 |
 | Without the override sbt 1.13.2's build reads its own resolvers before the repositories file's entries: a resolver of the build that holds the snapshot's older bytes wins over Quader | [V-e2e] the case with the override's line removed | R-MVN-030, Q-MVN-60 |
 | Credentials are sbt's `credentials` setting alone: those of `build.sbt` do not reach the meta-build (`project/`), whose resolve then fails `unauthorized: … (Quader)`; a `global.sbt` (`~/.sbt/1.0/` for sbt 1, `~/.config/sbt/2/` for sbt 2) reaches both; Coursier's `credentials.properties` and `COURSIER_CREDENTIALS` are not read, as lm-coursier replaces Coursier's credentials | [V-doc], [V-run] | R-MVN-030, Q-MVN-59 |
 | The launchers of sbt 1 and 2 read `~/.sbt/repositories` and `-Dsbt.override.build.repos=true`; the runner script reads options from `~/.config/sbt/sbtopts`, a project's `.sbtopts` and `SBT_OPTS`; with the override sbt reads the file's repositories alone, for itself, its plugins and every build | [V-doc] the images' runner and boot properties, [V-run] sbt 1 | R-MVN-030, Q-MVN-60 |
-| sbt plugins: sbt 1.13.2 publishes the Maven-valid names `<a>_2.12_1.0-<v>.*` by default and the legacy `<a>-<v>.*` in the folder `<a>_2.12_1.0/<v>/` only with `sbtPluginPublishLegacyMavenStyle := true`; Coursier asks the valid name, then the legacy one; sbt 2's plugins are Maven-valid and its one default plugin repository is Maven Central; sbt 1's meta-build adds the Ivy repositories `sbt-plugin-releases` and `typesafe-ivy-releases` unless the override is on | [V-doc], [V-run] the legacy name resolved after the valid name's `404` | R-MVN-029, Q-MVN-58, H-3413 |
+| sbt plugins: sbt 1.13.2 publishes the Maven-valid names `<a>_2.12_1.0-<v>.*` by default and the legacy `<a>-<v>.*` in the folder `<a>_2.12_1.0/<v>/` only with `sbtPluginPublishLegacyMavenStyle := true`; Coursier asks the valid name, then the legacy one; sbt 2's plugins are Maven-valid and its one default plugin repository is Maven Central; sbt 1's meta-build adds the Ivy repositories `sbt-plugin-releases` and `typesafe-ivy-releases` unless the override is on | [V-doc], [V-run] the legacy name resolved after the valid name's `404` | R-MVN-029, Q-MVN-58, Deferred |
 | Maven Central holds sbt-assembly 2.3.1 (`com/eed3si9n/sbt-assembly_2.12_1.0/2.3.1/`) under legacy names only, 2.5.0 under valid names; sbt-scalafmt 2.6.2 under valid names | [V-live] | R-MVN-029 |
 | A Scala library's artifact ID carries its Scala version (`lib_2.13`, `lib_3`, sbt's `%%`); to the layout it is a plain artifact ID | [V-run] `lib_3` | R-MVN-027 |
 | Current releases: sbt 1.13.2 and 2.1.3 (`org/scala-sbt/sbt/maven-metadata.xml`); `sbtscala/scala-sbt` with sbt 1.13.2 is 982 MB, about 533 MB compressed in Docker Hub's listing, with `~/.sbt/boot` of 76 MB and Coursier's cache of 99 MB | [V-live], [V-run] | R-MVN-031 |
@@ -328,6 +328,8 @@ flowchart LR
 - **A release file never changes** (Q-MVN-6): the same bytes again answer `200` and change nothing (a retried deploy passes); other bytes
   answer `409 maven_file_exists` for every caller, the holder of `overwrite` included (R-AUTHZ-006's formats with immutable versions). A
   removed release file can be deployed again only with the same bytes: its tombstone stays (R-MVN-013).
+- **An interrupted deploy** leaves the version listed with the files that arrived. The same files sent again complete it; a build whose
+  bytes differ needs a new version, also after this one is removed.
 - **A snapshot build's file** is new by its stamp; the same stamp and name again is treated as a release file.
 - A `PUT` of a base-version snapshot name (`<a>-<base>-SNAPSHOT.jar`) is stamped by Quader as a build's file (R-MVN-028, Q-MVN-54), on
   the format's route and through `/files/` alike; `/files/` answers the stamped path.
@@ -362,7 +364,8 @@ elements are refused when repeated (Q-MVN-28). The facts the version shows are r
   not parse answers `400 invalid_pom`. A property in a coordinate (`${revision}`) is compared after the names `project.groupId`,
   `project.artifactId`, `project.version`, `project.parent.*` (also as `pom.*`) and then the POM's own `<properties>` are applied; one it
   cannot resolve, a cycle, and a resolution past 1,000 references, 32 levels or 4,096 bytes are `400 invalid_pom`.
-- There is no switch to turn the check off. A remote's POMs are not checked: they are the upstream's (R-MVN-014).
+- There is no switch to turn the check off, so an old artifact whose POM names other coordinates than the path it was put at cannot be
+  deployed there. A remote's POMs are not checked: they are the upstream's (R-MVN-014).
 
 ## Snapshots
 
@@ -470,22 +473,28 @@ Quader computes the three documents of a local repository from its rows at each 
 | Group | `<g>/maven-metadata.xml` | `plugins`: per artifact whose newest version's main JAR holds a `META-INF/maven/plugin.xml` with a `goalPrefix`, its `prefix`, `artifactId` and `name` (the POM's `name`, else the descriptor's) (Q-MVN-12) |
 
 - `modelVersion="1.1.0"`; times are UTC, `lastUpdated` and `updated` as `yyyyMMddHHmmss`, from the newest row the document reads, so the same
-  rows render the same bytes. A document lists a version once a file of it is stored; a level with nothing to list answers `404`.
+  rows render the same bytes. A document lists a version once a file of it is stored, so a client that resolves a range or
+  `latest.release` during a release's deploy can be given a version whose JAR has not arrived; a level with nothing to list answers `404`.
 - The order is fixed and the form is Maven's writer's (its element order, two spaces of indent): versions once each in R-MVN-004's order;
   a snapshot's file kinds the main files first, then by classifier and extension; plugins by prefix, one per prefix, the first given.
 - Each answer is `text/xml`, with an `ETag` of its bytes and `304` to `If-None-Match`. Its checksum files are the digests of the same
-  rendered bytes (R-MVN-012).
+  rendered bytes (R-MVN-012). They are rendered per request: where a deploy falls between a client's read of the document and of its
+  checksum the two differ, which Maven reports as a warning, with `--strict-checksums` as a failure; a second run passes.
 - A path that is both an artifact's folder and another group's (`org/acme/maven-metadata.xml` where `org.acme:x` and `org.acme.x:y` exist)
   carries both levels in one document, as the model allows. A folder whose last segment is a snapshot version
   (`org/acme/lib/4.3-SNAPSHOT/maven-metadata.xml`) is the snapshot version's level; it answers as the artifact's level it also names
   (`org.acme.lib:4.3-SNAPSHOT`) only when the snapshot version lists nothing
-  ([Q-MVN-30](#q-mvn-30--a-snapshot-versions-folder-is-read-as-the-snapshots-level-first)).
+  ([Q-MVN-30](#q-mvn-30--a-snapshot-versions-folder-is-read-as-the-snapshots-level-first)). While it lists one, a client cannot list
+  that artifact's versions; its files are read by their own paths. No known build tool writes such an artifact ID; the owner kept the
+  limit on 2026-12-15 ("(a) Als Grenze lassen").
 - A document lists only the files the caller may read (R-AUTHZ-005), so it is `private` to the caller: `Cache-Control: private,
   max-age=0, must-revalidate`; the read is decided on the document's path first.
 - **The plugin prefix is taken at the upload.** The deploy of a main JAR (no classifier, extension `jar`) reads its descriptor within
   untrusted's bounds and keeps the prefix and the descriptor's name in the version's facts beside the POM's, with the build it came from;
   a prefix of other than 1 to 128 letters, digits and `._-`, a name that is not text of at most 1,024 bytes, and a JAR the reader refuses
-  name no plugin and are stored as they are. A newer build's prefix replaces an older one's; the POM's arrival keeps it.
+  name no plugin and are stored as they are. The reader refuses a JAR of more than 10,000 entries or 2 GiB declared in all (R-ARCH-028), a
+  fat JAR for one. A newer build's prefix replaces an older one's; the POM's arrival keeps it. The document names the prefix of the newest
+  version alone, so where a plugin changed its prefix the older one stops resolving.
 - **A group's document costs two statements whatever its size**: the group's main JARs, then the facts of each artifact's newest
   readable version in one statement (`GroupPluginFacts` of the data port).
 
@@ -607,7 +616,7 @@ flowchart LR
   one line. Nothing else is written; a client resolves every listed archetype from the repository it asked.
 - An archetype is a version whose main JAR holds one of the descriptors the plugin looks for (`META-INF/maven/archetype-metadata.xml`,
   `META-INF/maven/archetype.xml`, `META-INF/archetype.xml`). The POM's packaging does not decide. The mark is read when the JAR is stored
-  (a deploy, a remote's fetch) and travels with a copy.
+  (a deploy, a remote's fetch) and travels with a copy; a JAR the reader refuses (R-MVN-010) gets none.
 - A local repository lists every live version with such a JAR that the endpoint lets through and whose JAR and POM the caller may read; an
   artifact's versions newest first (R-MVN-004), a snapshot version once.
 - A remote repository answers its upstream's catalogue, a document of the metadata period (R-MVN-014), with only the entries this
@@ -674,7 +683,8 @@ flowchart LR
   metadata at all, and a file's absence is not its version's. A person's screen of the artifact renews that document stored past its
   period in the background ([Q-REPO-627](../repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from)); everything else the screens show is a version's POM, a file no renewal changes.
 - **A base-version name** reads the snapshot version's document and answers the build it names for the classifier and extension, fetched
-  and kept as that build's file (Q-MVN-31).
+  and kept as that build's file (Q-MVN-31). An upstream that holds such files without a snapshot document (a web server or a bucket sbt 1
+  publishes to) is answered with `404` for them.
 - **A main JAR streams** to the client that leads its fetch while it arrives; its SHA-1 and its plugin prefix and Java (R-MVN-023) are
   read from the spooled whole before its last 64 KiB go out, so that client's answer of a refused JAR is cut and every request that waited
   gets the `502`. A POM, and any file of at most 64 KiB, is held until the checks passed
@@ -810,7 +820,8 @@ Status: **Built** (MVN-2): Basic credentials with any user name, and a `401` wit
   environment variable `QUADER_TOKEN` (Maven, `${env.QUADER_TOKEN}` in `settings.xml`) or from `~/.gradle/gradle.properties` (Gradle), never
   from the POM or a build file ([Q-MVN-45](#q-mvn-45--one-credential-named-quader-the-token-from-the-environment)).
 - A read an anonymous caller may not make answers `401` with `WWW-Authenticate: Basic realm="Quader"`, so Maven retries with its
-  credentials; a repository that hides its existence answers `404` and Maven never retries (H-3416).
+  credentials; a repository that hides its existence answers `404`, and Maven never retries. sbt's resolver Coursier does the same
+  [V-doc, V-run], so neither reads a private repository with hidden existence; the guide's troubleshooting says so.
 - There is no setting to force authentication and no existence check before authentication (Q-MVN-18): a repository an anonymous caller
   may read serves it what it holds, and a `401` already tells a client to authenticate.
 
@@ -825,10 +836,10 @@ the JAR in its deploy target as Gradle built them, and a second build resolves `
 POM); e2e `TestR_MVN_026_MavenAndGradle` ([maven_test.go](../../../test/e2e/maven_test.go)).
 
 - Gradle reads and publishes through the same URL with `maven { url = … }`; its publications are timestamped snapshots and releases as
-  Maven's (R-MVN-006, R-MVN-008). A `.module` file is stored, checksummed and served as a version file; nothing reads its variants yet
-  (H-3424).
+  Maven's (R-MVN-006, R-MVN-008). A `.module` file is stored, checksummed and served as a version file; nothing reads its variants,
+  capabilities and dependency constraints, and the screens show the POM's dependencies alone.
 - A Gradle plugin is resolved through a remote of the preset `gradle-plugins`: its marker `<id>:<id>.gradle.plugin` is an ordinary POM.
-- Ivy layouts and Gradle's Ivy repositories are not served (Q-MVN-1, H-3413). sbt reads and publishes through the same URL
+- Ivy layouts and Gradle's Ivy repositories are not served (Q-MVN-1, [Deferred](#deferred)). sbt reads and publishes through the same URL
   (R-MVN-027 to R-MVN-030); sbt 1's base-version snapshots are stamped by Quader (R-MVN-028).
 
 ### R-MVN-020 · Clients, setup and guide
@@ -928,7 +939,8 @@ data port.
 - **The runtime** (Q-MVN-20, R-VULN-056): a version declares Java by the class-file version of its main JAR (the file without a
   classifier, extension `jar`): the highest `major_version` of the first 64 `.class` entries outside `META-INF/versions/` and other than
   `module-info.class` (Q-MVN-25), read as the line `major_version − 44` (52 is `8`, 65 is `21`). An entry that does not start as a class
-  file is not counted; a JAR the zip reader refuses, more than 10,000 entries among them, declares nothing (H-3427). The product is
+  file is not counted; a JAR the zip reader refuses (R-MVN-010) declares nothing. Where
+  a class after the first 64 needs a higher Java the line is too low, and code in a JAR with a classifier is not read. The product is
   `eclipse-temurin` (`runtimeeol.ProductJava`), whose lines endoflife.date names `8` to `27` [V-live], shown as "Java" and judged as a
   target: every line from it runs it, as .NET's.
   A version without a main JAR declares nothing. The JAR is read when a local stores it and when a remote fetches it; of a snapshot
@@ -1058,7 +1070,7 @@ files, loads only its image, and the nightly's `format-maven` goes into the lane
 
 sbt reads and publishes through the format's URL in the Maven 2 layout; it is a client of the format, as Gradle is
 ([Q-MVN-57](#q-mvn-57--sbt-is-a-client-of-the-format-maven-with-no-format-and-no-page-of-its-own)). The owner ordered on 2026-12-18 that
-sbt comes now with the Maven layout alone and Ivy later (H-3413). What sbt does that Maven and Gradle do not is four things: sbt 1
+sbt comes now with the Maven layout alone and Ivy later ([Deferred](#deferred)). What sbt does that Maven and Gradle do not is four things: sbt 1
 publishes a snapshot by its base-version names (R-MVN-028), Coursier asks an older plugin by a name outside the layout (R-MVN-029), the
 credentials and the repositories live in files of sbt's own (R-MVN-030), and the client needs a case of its own (R-MVN-031).
 
@@ -1096,7 +1108,7 @@ R-MVN-006, R-MVN-008, R-MVN-010 and R-MVN-018 do [V-run], not against Quader (Q-
   and stops by itself on a `200`.
 - **Plugins.** `addSbtPlugin` resolves through the same URL: a plugin's Maven-valid names (`sbt-x_2.12_1.0-<v>.pom`) are ordinary files,
   and a remote also fetches the older names Coursier asks after them (R-MVN-029). sbt 2's one default plugin repository is Maven Central,
-  which a remote of the preset `maven-central` serves. sbt 1's Ivy plugin repositories are not served (H-3413).
+  which a remote of the preset `maven-central` serves. sbt 1's Ivy plugin repositories are not served ([Deferred](#deferred)).
 - **sbt itself.** With the repositories file and its override, the launcher reads sbt and Scala from the file's repositories too: a
   remote or a virtual over `maven-central` serves `org.scala-sbt:sbt` and every dependency; the file replaces the launcher's defaults
   (Maven Central and the Ivy repositories at `repo.scala-sbt.org` and `repo.typesafe.com`). [V-e2e: the case boots sbt 1.13.2 with an
@@ -1145,9 +1157,12 @@ flowchart LR
   principal. A base-version file after one of them opens a new build above it.
 - **Two deploys at once.** The choice is made again in the commit, under the snapshot version's package lock that R-MVN-009's sweep takes:
   when a deploy meanwhile opened a build or filled the kind, or stored its file under the same stamped name, the file is placed by the
-  rule once more. A deploy that loses five such rounds answers `503` with `Retry-After`. Two deploys never collide on a stamped name;
-  files of two publishes of one principal at once can still share a build (H-4250), and those of two principals at once spread over
-  builds (H-4255).
+  rule once more. A deploy that loses five such rounds answers `503` with `Retry-After`. Two deploys never collide on a stamped name,
+  and no file is lost or stored twice.
+- **Two publishes at once** of one snapshot version can mix. With one principal the files of both fall into one build and the next, each
+  holding files of both. With two principals a file after the other's opens a new build, so each publish spreads over several builds, and a
+  base-version read, which answers each kind from the newest build that holds it (R-MVN-008), can mix the two. One publishing job per
+  snapshot version avoids both.
 - **A base-version checksum file** (`.sha1`, `.md5`, `.sha256`, `.sha512`, of a file or of its `.asc`) is declared on the file of its
   classifier and extension in the newest build the same principal opened by a base-version deploy (Q-MVN-56): R-STOR-010's `201` or
   `409 checksum_mismatch`. Without such a file it answers `409 snapshot_checksum_without_file`; no sbt sends a checksum before its file
@@ -1187,9 +1202,10 @@ flowchart LR
 - **A remote** fetches it from its upstream, checks it against the upstream's `.sha1` and stores it as any version file (R-MVN-014); its
   POM names `<n>`, not the folder's artifact ID, and a remote's POM is not checked (R-MVN-007). A virtual serves it from its remote members.
   Coursier asks it after the valid name's `404` [V-run], so a plugin version that Maven Central holds under legacy names alone, such as
-  sbt-assembly 2.3.1 [V-live], resolves through Quader.
+  sbt-assembly 2.3.1 [V-live], resolves through Quader. A version's download and a mirror pass look for the valid names alone (Q-MVN-34,
+  R-MVN-015), so a remote stores a legacy file only when a client asks for it.
 - **A local** refuses a `PUT` of such a name with `400 invalid_path` and answers a read of it `404`: sbt 1.13 publishes the valid names
-  unless `sbtPluginPublishLegacyMavenStyle := true` (H-4253).
+  unless `sbtPluginPublishLegacyMavenStyle := true`, so a local holds no plugin published in the legacy style.
 
 ### R-MVN-030 · sbt's setup and guide
 Priority: **P2** · Covers: PKG-JVM-014
@@ -1231,8 +1247,8 @@ name `quader` and the token's variable filled in:
   (sbt 1's base-version names become Quader's builds, sbt 2 stamps them itself, a release once, `sbtPluginPublishLegacyMavenStyle` left
   `false`); troubleshooting: sbt 1 prints a refusal's status alone (the guide's table says each code's cause), `unauthorized: <url>
   (Quader)` is a credential missing for the meta-build or of another realm, `409 snapshot_checksum_without_file`, sbt's own `PUT
-  operation failed because the destination file exists` on a release's second publish, a plugin found only in an Ivy repository (H-3413),
-  and hidden existence (H-3416).
+  operation failed because the destination file exists` on a release's second publish, a plugin found only in an Ivy repository (Deferred),
+  and hidden existence (R-MVN-018).
 - **Screens.** The setup page shows the tab **sbt** beside **Maven** and **Gradle** with a caption per snippet; renders
   `setup-maven-sbt` (a virtual) and `setup-maven-sbt-local`, both schemes, wide and narrow.
 
@@ -1282,7 +1298,7 @@ needs its own checksums trusted (Q-MVN-13); both are answered here and change no
 
 For sbt (made in this change): [architecture.md](../architecture.md) Q-ARCH-1380 decides the placeholder `<package-head>`, recorded in
 ADR-745; R-ARCH-008's contract block takes it, built by SBT-3. No preset changes (R-REPO-062): sbt reads Maven Central through
-`maven-central`, and `repo.scala-sbt.org`'s plugin repositories are Ivy (H-3413). R-SIG-002's row is unchanged. `.github/scripts/e2e-legs.sh`
+`maven-central`, and `repo.scala-sbt.org`'s plugin repositories are Ivy ([Deferred](#deferred)). R-SIG-002's row is unchanged. `.github/scripts/e2e-legs.sh`
 needs no pattern: sbt's test and image live under `test/e2e/maven_` and `test/e2e/mavenclients/`, its pins are named `E2E_MAVENCLIENTS_*`.
 
 ## Deferred
@@ -1296,8 +1312,13 @@ needs no pattern: sbt's test and image live under `test/e2e/maven_` and `test/e2
 | PKG-MAVEN-030 | P2 | A personalised settings file: the setup already fills the caller's URL and user. |
 | PKG-MAVEN-031 to PKG-MAVEN-033, PKG-MAVEN-039 in part | P2 | The Maven Indexer's `.index/` and `.meta/` (H-3415). |
 | PKG-MAVEN-034, PKG-MAVEN-035 | P2, Later | A wrapper of the companion CLI and a build-tool plugin: Quader has neither. |
-| PKG-JVM-013 | P2 | sbt's layouts: the Maven 2 layout is the one served, with no choice at creation (Q-MVN-57); the default sbt layout and the sbt Ivy layout wait for Ivy (H-3413), by the owner's order of 2026-12-18. |
-| PKG-JVM-015 | P2 | Separate Maven and Ivy proxies for sbt: an Ivy remote of `repo.scala-sbt.org` waits for Ivy (H-3413); sbt 2 needs none, sbt 1 only for a plugin found there alone. |
+| PKG-JVM-013 | P2 | sbt's layouts: the Maven 2 layout is the one served, with no choice at creation (Q-MVN-57); the default sbt layout and the sbt Ivy layout wait for Ivy (below). |
+| PKG-JVM-015 | P2 | Separate Maven and Ivy proxies for sbt: an Ivy remote of `repo.scala-sbt.org` waits for Ivy (below); sbt 2 needs none, sbt 1 only for a plugin found there alone. |
+
+**Ivy** is not served (Q-MVN-1); the owner kept it for later on 2026-12-18. That leaves out Ivy itself, sbt with
+`publishMavenStyle := false`, Gradle's `ivy { }` repositories and the Ivy plugin repositories of `repo.scala-sbt.org`. An sbt 1 plugin
+published there alone does not resolve with the override of R-MVN-030, with which sbt reads only Quader; without the override sbt 1's
+meta-build reaches those repositories past Quader.
 
 ## Security notes
 
@@ -1324,7 +1345,7 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) The format `maven` at `/api/maven/<p>/<r>/` with the one layout `maven`; Gradle uses it; Ivy and sbt are no F7 clients (chosen) | The dispatcher's mount as for every format [V]; Maven 3, Maven 4 and Gradle speak exactly this layout; R-REPO-006 anticipated one layout per format | An Ivy or sbt user needs another format later (H-3412, H-3413) |
+| (a) The format `maven` at `/api/maven/<p>/<r>/` with the one layout `maven`; Gradle uses it; Ivy and sbt are no F7 clients (chosen) | The dispatcher's mount as for every format [V]; Maven 3, Maven 4 and Gradle speak exactly this layout; R-REPO-006 anticipated one layout per format | An Ivy or sbt user needs another format later (Deferred) |
 | (b) The format with configurable layouts (Maven 1, Ivy, custom patterns) | One format for the whole family | Every rule, document and screen depends on the layout; nobody of F7's clients needs it |
 | (c) Maven content as generic files | No format | No metadata, no snapshot builds, no remote that understands documents |
 
@@ -1409,7 +1430,7 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) Always on, `groupId` and `version` from `<parent>` when the POM has none, `${…}` of its own properties resolved; remotes unchecked (chosen) | A mismatch would list a version under the wrong coordinates; inheritance is the common case; a remote serves the upstream | A legacy POM with wrong coordinates cannot be deployed (H-3417) |
+| (a) Always on, `groupId` and `version` from `<parent>` when the POM has none, `${…}` of its own properties resolved; remotes unchecked (chosen) | A mismatch would list a version under the wrong coordinates; inheritance is the common case; a remote serves the upstream | A legacy POM with wrong coordinates cannot be deployed (R-MVN-007) |
 | (b) A switch to turn it off | The catalog's switch | A setting whose one effect is inconsistent metadata |
 | (c) Only the POM's own elements | Simple | Refuses valid POMs that inherit |
 
@@ -1421,7 +1442,7 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) Rendered from rows at each read, never stored; a client's `PUT` of it and its checksums answers `201` and stores nothing (chosen) | Concurrent deploys lose nothing; removals, copies and sweeps need no recalculation; a virtual merges rows; Helm's index is built alike [V] | The document's checksums and the document can differ across a deploy between two reads (H-3411) |
+| (a) Rendered from rows at each read, never stored; a client's `PUT` of it and its checksums answers `201` and stores nothing (chosen) | Concurrent deploys lose nothing; removals, copies and sweeps need no recalculation; a virtual merges rows; Helm's index is built alike [V] | The document's checksums and the document can differ across a deploy between two reads (R-MVN-010) |
 | (b) Store the client's document | What a plain file server does | The last deployer wins and versions vanish; removals leave stale documents |
 | (c) Compute and store after each deploy | A file to serve | A second truth to keep in step |
 
@@ -1530,7 +1551,7 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) Neither setting: an anonymous caller who may read is served, one who may not gets `401` (chosen) | Visibility and members decide access (the plain path of [api-and-ui.md](../api-and-ui.md) R-UI-067); a `401` already makes Maven send its credentials | A repository that hides its existence gets no credentials (H-3416) |
+| (a) Neither setting: an anonymous caller who may read is served, one who may not gets `401` (chosen) | Visibility and members decide access (the plain path of [api-and-ui.md](../api-and-ui.md) R-UI-067); a `401` already makes Maven send its credentials | A repository that hides its existence gets no credentials (R-MVN-018) |
 | (b) "Force authentication" per virtual repository | The catalog's switch | A second access concept beside visibility |
 | (c) `404` before `401` for absent paths | Fewer round trips | Tells an anonymous caller which paths exist |
 
@@ -1736,7 +1757,7 @@ path to find its newest build (R-MVN-008).
 
 | Option | For | Against |
 |---|---|---|
-| (a) The snapshot's level; the artifact's only when the snapshot version lists nothing the caller may read (chosen) | Every snapshot resolve gets its document; an artifact so named still gets one while no such snapshot exists | Where both exist, the artifact's document is not reachable (H-3443) |
+| (a) The snapshot's level; the artifact's only when the snapshot version lists nothing the caller may read (chosen) | Every snapshot resolve gets its document; an artifact so named still gets one while no such snapshot exists | Where both exist, the artifact's document is not reachable (R-MVN-010) |
 | (b) The snapshot's level only | Simplest | An artifact whose ID looks like a snapshot version never gets a document |
 | (c) The artifact's level first | — | Breaks the common case for a rare one |
 | (d) Both merged into one `versioning` | One answer | A document no client reads correctly: the versions and the snapshot's builds mixed |
@@ -2136,7 +2157,7 @@ Context: Ivy sends one `PUT` per file, the POM first, and nothing in a request n
 
 | Option | For | Against |
 |---|---|---|
-| (a) The open build: the newest build, when a base-version deploy of the same principal opened it and it lacks the file's kind; else a new build (chosen) | Each publish sends each kind once, so one publish is one build [V-run]; no clock window; another principal's build and a client-stamped one are never touched; a publish run again after a failure starts a build of its own, which is then the newest | Two publishes of one principal at once can share builds (H-4250); a file sent twice in one publish opens a build of its own |
+| (a) The open build: the newest build, when a base-version deploy of the same principal opened it and it lacks the file's kind; else a new build (chosen) | Each publish sends each kind once, so one publish is one build [V-run]; no clock window; another principal's build and a client-stamped one are never touched; a publish run again after a failure starts a build of its own, which is then the newest | Two publishes of one principal at once can share builds (R-MVN-028); a file sent twice in one publish opens a build of its own |
 | (b) A window: files within some seconds of a build's first file join it | Simple | A slow upload of a large JAR outlasts any window; two quick publishes merge |
 | (c) A POM opens a build, every other file joins the newest | sbt sends the POM first | A publish without a POM joins a stale build; two principals interleave |
 | (d) A matrix parameter or a header names the publish, as the catalog's `publishTo …;<time>=…` | Exact | Every build's snippet must carry it, and a plain `publishTo` still needs a rule |
@@ -2176,7 +2197,7 @@ until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
-| (a) A kind of the layout for the legacy names in a folder of the two plugin suffixes, fetched by a remote, refused by a local (chosen) | Plugin versions Maven Central holds under these names alone (sbt-assembly 2.3.1 [V-live]) resolve through Quader; a local holds the valid names sbt 1.13 publishes by default; the rule is bound to two suffixes | The layout gains a file name that is not `<a>-<v>`; a local cannot hold a plugin published in the legacy style (H-4253) |
+| (a) A kind of the layout for the legacy names in a folder of the two plugin suffixes, fetched by a remote, refused by a local (chosen) | Plugin versions Maven Central holds under these names alone (sbt-assembly 2.3.1 [V-live]) resolve through Quader; a local holds the valid names sbt 1.13 publishes by default; the rule is bound to two suffixes | The layout gains a file name that is not `<a>-<v>`; a local cannot hold a plugin published in the legacy style (R-MVN-029) |
 | (b) Leave it: such versions answer `404` | Nothing to build | Common older plugin versions fail through every remote; the user's way out is another plugin version |
 | (c) A local takes the legacy names too | Every sbt 1 plugin publishes | Its POM names another artifact ID than its folder, so R-MVN-007's check needs an exception; sbt 1.13's default does not need it |
 
@@ -2203,7 +2224,7 @@ until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
-| (a) For a remote and a virtual `~/.sbt/repositories` with `local` and the repository and `-Dsbt.override.build.repos=true` in `~/.config/sbt/sbtopts`; for a local a resolver in `build.sbt` (chosen) | As Maven's mirror of `*` (Q-MVN-17): nothing is read past Quader, sbt and its plugins included; sbt 1's and sbt 2's runner read the user's options file [V-doc]; a local stands beside the build's resolvers as Maven's profile does | The override is the user's for every build: a plugin found only in an Ivy repository fails (H-3413) |
+| (a) For a remote and a virtual `~/.sbt/repositories` with `local` and the repository and `-Dsbt.override.build.repos=true` in `~/.config/sbt/sbtopts`; for a local a resolver in `build.sbt` (chosen) | As Maven's mirror of `*` (Q-MVN-17): nothing is read past Quader, sbt and its plugins included; sbt 1's and sbt 2's runner read the user's options file [V-doc]; a local stands beside the build's resolvers as Maven's profile does | The override is the user's for every build: a plugin found only in an Ivy repository fails (Deferred) |
 | (b) `resolvers +=` in every build, every class | Per project | The launcher, the meta-build and sbt 1's Ivy plugin repositories still reach their hosts past Quader |
 | (c) The override in a project's `.sbtopts` | Per project | The repositories file is the user's anyway; two files in two places |
 
@@ -2324,26 +2345,6 @@ need a scan of the repository's versions. A remote whose upstream's catalogue ca
 
 ## What this does not cover
 
-### H-3410 · A range resolve during a release's deploy can name a version whose JAR has not arrived
-
-Component: the artifact's document (R-MVN-010). Subject: a client resolving `[1.0,2.0)` or `latest.release` in the seconds between a new
-release's first and last `PUT`. Live since MVN-3 for the class local. The version is listed at its first file; the client may fetch a file that is not
-there yet and fail. What makes it real: a consumer that resolves ranges while a producer deploys the same artifact.
-
-### H-3411 · A document and its checksum read across a deploy differ
-
-Component: the computed documents (R-MVN-010). Subject: a client that reads `maven-metadata.xml` and then its `.sha1` while a deploy
-changes the rows. Live since MVN-3 for the class local. Maven warns by default and fails under `--strict-checksums`; a retry passes. What makes it
-real: strict checksums on a busy artifact.
-
-### H-3413 · Ivy layouts are not served
-
-Component: the format (Q-MVN-1). Subject: Ivy, sbt with Ivy publishing (`publishMavenStyle := false`), sbt 1's Ivy plugin repositories at
-`repo.scala-sbt.org`, Gradle's `ivy { }` repositories. Live as long as no Ivy format exists; the owner kept it for later on 2026-12-18. An
-sbt 1 plugin published only to an Ivy repository, never to Maven Central, does not resolve with the override of R-MVN-030, with which sbt
-reads only Quader; without it, sbt 1's meta-build reaches the Ivy repositories past Quader. What makes that real: a build on an old plugin
-version. sbt 2 uses no Ivy repository.
-
 ### H-3414 · A Sigstore bundle beside a file is not verified
 
 Component: signatures (R-MVN-022). Subject: `<file>.sigstore.json`. Live since MVN-3; stored and served as a plain file. What makes
@@ -2353,18 +2354,6 @@ it real: Maven Central or Maven's tools adopting Sigstore bundles.
 
 Component: the routes (R-MVN-002). Subject: IDEs that search a repository's `.index/`. Live: `404`. What makes it real: a team that relies on
 IDE search of internal artifacts.
-
-### H-3416 · A repository that hides its existence gets no credentials from Maven
-
-Component: authentication (R-MVN-018). Subject: a private repository with hidden existence, which answers `404` to an anonymous read.
-Live since MVN-2 wherever hidden existence is on. Maven sends credentials only after a `401`, so it never reads such a repository; sbt's
-resolver Coursier does the same [V-doc, V-run], so sbt never reads it either. What makes it real: hidden existence on a Maven repository;
-the guide says to leave it off for Maven and sbt.
-
-### H-3417 · A legacy POM whose coordinates differ from its path cannot be deployed
-
-Component: the POM check (R-MVN-007). Subject: old artifacts imported with a hand-made path. Live since MVN-2. What makes it real:
-a migration of an old repository; the import path of [import.md](../import.md) decides.
 
 ### H-3418 · A remote's file without an upstream `.sha1` is stored unchecked
 
@@ -2377,31 +2366,11 @@ connection to the upstream is the remaining protection.
 Component: the remote (R-MVN-014). Subject: upstreams that redirect to a login host and keep a session cookie. Live for every format; the
 Deferred table's PKG-MAVEN-021.
 
-### H-3420 · Java is read from the first 64 classes of the main JAR only
-
-Component: the runtime (R-MVN-023). Subject: a JAR whose later classes need a higher Java, a multi-release JAR, a version whose code is in
-a classified JAR. Live since MVN-7; the declaration is then too low.
-
 ### H-3421 · Superseded builds count against the quota until their version or the sweep removes them
 
 Component: R-MVN-009. Subject: a CI that deploys a snapshot on every commit. Live since MVN-2. The sweep is off by default
 (Q-MVN-27), so the version grows with every deploy until a cleanup rule removes it or the repository turns the sweep on, and a quota can
 refuse a deploy in the meantime; with the sweep on, superseded builds wait for their window.
-
-### H-3422 · An interrupted deploy leaves a partial version
-
-Component: the deploy (R-MVN-006). Subject: a release whose client stopped after some files. Live since MVN-2. The version is
-listed with what arrived; its files cannot change, so a new deploy must use a new version or remove this one first.
-
-### H-3423 · A plugin prefix is the newest version's
-
-Component: the group's document (R-MVN-010). Subject: a plugin that changed its `goalPrefix` between versions. Live since MVN-3;
-the older prefix stops resolving.
-
-### H-3424 · Gradle module metadata is stored but not read
-
-Component: R-MVN-019. Subject: the variants, capabilities and dependency constraints of a `.module` file. Live since MVN-2; the
-screens show the POM's dependencies only.
 
 ### H-3425 · The repositories a POM names are reached directly by a client without the mirror
 
@@ -2411,22 +2380,6 @@ Component: R-MVN-017. Subject: a build whose settings have no `mirrorOf *`. Live
 
 Component: the screens (R-MVN-021). Subject: a POM with `distributionManagement/relocation`. Live since MVN-10: the version page
 names the new coordinates (**Moved to**) and links nothing.
-
-### H-3427 · A JAR of more than 10,000 entries declares no Java and no plugin prefix
-
-Component: the JAR's reads (R-MVN-010, R-MVN-023). Subject: a version whose main JAR has more entries than the zip reader's bound of
-R-ARCH-028, or declares more than 2 GiB in all. Live since MVN-3 for the prefix and since MVN-7 for Java. The JAR is stored and served; only
-its facts are not read, so such a plugin's prefix is missing from the group's document, such a version declares no Java and is not marked as
-an archetype (R-MVN-4900). What makes it
-real: a fat JAR or a large SDK bundle published to a local repository.
-
-### H-3443 · An artifact named like a snapshot version has no document beside that snapshot
-
-Component: the documents (R-MVN-010, [Q-MVN-30](#q-mvn-30--a-snapshot-versions-folder-is-read-as-the-snapshots-level-first)).
-Subject: an artifact `org.acme.lib:4.3-SNAPSHOT` in a repository that also holds builds of `org.acme:lib:4.3-SNAPSHOT`. Live since
-MVN-3: the folder answers the snapshot's document, so a client cannot list the artifact's versions; its files are read by their own
-paths. What makes it real: an artifact ID that is a version ending in `-SNAPSHOT`, which no known build tool writes. Kept as a stated
-limit by the owner on 2026-12-15 ("(a) Als Grenze lassen").
 
 ### H-3454 · A release the upstream replaced goes unnoticed
 
@@ -2445,28 +2398,6 @@ document is served as the upstream wrote it, so it names every build; the files 
 may not read answers `403` or `404`. What makes it real: a path pattern below a snapshot version's folder, which no setup writes. Kept
 as a stated limit by the owner on 2026-12-15 ("(a) Als Grenze lassen").
 
-### H-4250 · Two publishes of one snapshot by one principal at once can share builds
-
-Component: the stamp (R-MVN-028, Q-MVN-55). Subject: two jobs with one token publishing the same snapshot version with sbt 1 at the same
-time. Live since SBT-2. A file joins its principal's open build while the build lacks its kind, so the files of both publishes can
-fall into one build and the next, each then holding files of both. Two deploys never store under one name (the choice is made again in the
-commit). What makes it real: a pipeline matrix that publishes one module's snapshot from several jobs with one token; one publishing job
-per snapshot version avoids it.
-
-### H-4251 · A remote whose upstream holds base-version files without a snapshot document answers `404` for them
-
-Component: the remote (R-MVN-014, Q-MVN-31). Subject: an upstream that sbt 1 projects publish to as plain files (a web server, a
-bucket), holding `<a>-<base>-SNAPSHOT.jar` and no `maven-metadata.xml` in the version's folder. Live since MVN-4: the remote finds a
-base-version name through the upstream's snapshot document, and without one it answers `404`. What makes it real: a remote of such an
-upstream; a Quader repository as the upstream has the document.
-
-### H-4253 · An sbt plugin's legacy names are served by a remote alone
-
-Component: R-MVN-029. Subject: a plugin an sbt 1 build publishes with `sbtPluginPublishLegacyMavenStyle := true`, and a remote's probe or
-mirror pass over legacy names (Q-MVN-34, R-MVN-015). Live since SBT-1: a local refuses the names with `400 invalid_path`, and a remote
-stores them only when a client asks, as a version's download and the mirror's plan look for the Maven-valid names. What makes it real: an
-organization that publishes its plugins in the legacy style; sbt 1.13's default is the valid names.
-
 ### H-4254 · Coursier asks every file of a private repository twice
 
 Component: authentication (R-MVN-018). Subject: sbt's resolves, of sbt 1 and 2, on a repository an anonymous caller may not read. Live: Coursier
@@ -2474,19 +2405,10 @@ sends a credential only after a `401`, for each file again, so a resolve costs t
 build [V-run]). Quader cannot change it without forcing authentication, which Q-MVN-18 decided against. What makes it real: large sbt
 builds on a private repository, every resolve that misses Coursier's cache.
 
-### H-4255 · Two publishes of one snapshot by two principals at once spread over builds
-
-Component: the stamp (R-MVN-028, Q-MVN-55). Subject: two principals, two tokens or two people, publishing the same snapshot version with
-sbt 1 at the same time. Live since SBT-2. A file joins only the newest build, and only when its own principal opened it, so while both
-publish, a file after the other principal's opens a new build: each publish's files spread over several builds, the newest holds some
-kinds only, and a base-version read, which answers each kind from the newest build that holds it (R-MVN-008), can mix the two publishes'
-files. No file is lost and none is stored twice. What makes it real: two pipelines with tokens of their own that publish one module's
-snapshot at once; one publishing job per snapshot version avoids it.
-
 ### H-5109 · An archetype stored before the mark, or one its upstream no longer lists, is missing from the catalogue
 
 Component: the archetype catalogue (R-MVN-4900). Subject: a JAR stored before Quader read the mark, a JAR past the bounds of the JAR's reads
-(H-3427), and a version a remote holds that its upstream's catalogue no longer lists. Live since the first release with the catalogue. The
+(R-MVN-010), and a version a remote holds that its upstream's catalogue no longer lists. Live since the first release with the catalogue. The
 files are served as before; only the list lacks them. What makes it real: a team whose archetype is not offered although the repository
 serves it. `-DarchetypeGroupId`, `-DarchetypeArtifactId` and `-DarchetypeVersion` never need the catalogue. A new version is marked, and so is
 a JAR removed and stored again; the same bytes deployed over a stored JAR are answered `200` without being read (R-MVN-006), so they mark nothing.

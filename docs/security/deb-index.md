@@ -36,7 +36,7 @@ architectures and an index past their bounds are refused at the write
 
 **Keys.** The build asks the key store for the opened secrets once, parses them, clears the byte slices at once, and holds the parsed keys for the
 length of the build only. They are not logged (a `Key` prints as its fingerprint) and are not passed to the publication port. A build with no usable
-primary key marks the suites `failed` with `no_signing_key` and publishes nothing ([H-722](../spec/formats/debian.md#h-722--a-repository-whose-builds-fail-keeps-serving-its-last-generation)).
+primary key marks the suites `failed` with `no_signing_key` and publishes nothing, so clients keep the last generation ([R-DEB-010](../spec/formats/debian.md#r-deb-010--index-builds-a-job-a-consistent-snapshot-a-delay-bound)).
 
 ## Times
 
@@ -89,7 +89,6 @@ usable key for example, stays at 503 rather than show the backup's list. The rep
 - [H-624](../spec/formats/debian.md#h-624--quaders-own-release-files-carry-no-valid-until): Quader's own Release files carry no Valid-Until.
 - [H-721](../spec/formats/debian.md#h-721--the-index-of-a-deleted-package-stays-fetchable-by-hash-for-the-keep-time): the index of a deleted package stays fetchable by hash for the keep time.
 - [H-4751](backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies): whoever holds the key ring can sign a journal entry that lists a stored package file in another suite at the next restore.
-- [H-722](../spec/formats/debian.md#h-722--a-repository-whose-builds-fail-keeps-serving-its-last-generation): a repository whose builds fail keeps serving its last generation.
 - [H-5083](../spec/formats/debian.md#h-5083--the-build-of-a-local-suite-holds-its-indexes-in-memory): the build of a local suite holds its indexes in memory.
 
 The gaps of the signing keys and of their restore (H-620, H-621, H-622, H-627, H-735) are on [repository-signing-keys.md](repository-signing-keys.md#what-this-does-not-cover).

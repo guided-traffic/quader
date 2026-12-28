@@ -165,7 +165,9 @@ Priority: **P2** · Covers: PKG-DEB-002
   mirror plan and `maxVersionsPerPackage` use it.
 - **No pre-releases.** Debian versions carry no pre-release marker that every archive uses alike (`~` marks pre-releases and
   backports alike), so the view adapter's `Prerelease` is false for every version, the latest version of a package on the screens is its
-  highest, and `includePrereleases` has no effect on the format (Q-DEB-17, [api-and-ui.md](../api-and-ui.md) Q-API-434).
+  highest, and `includePrereleases` has no effect on the format (Q-DEB-17, [api-and-ui.md](../api-and-ui.md) Q-API-434). A release
+  candidate that is the highest version (`2.0~rc1-1` above `1.9-3`) is therefore shown as the latest, without a mark; APT installs the
+  same one without a pin.
 - A remote repository serves what its upstream lists under any suite and component name APT can request; an upstream entry
   whose package name or version breaks the grammar is left out of the parsed rows and of a virtual merge and counted
   (R-DEB-023, R-DEB-034).
@@ -634,7 +636,9 @@ The indexes of a suite are signed and stored in several compressed variants, so 
 - **Failures.** A build holds no transaction while it renders, compresses, signs or writes blobs (R-ARCH-019). A failed build
   publishes nothing: the suite keeps its generation and gets `state: failed` with the reason; the job is retried by R-ARCH-016,
   and the next change enqueues again. A drain or a crash during a build releases or expires the job, and another worker builds
-  from the rows.
+  from the rows. Until a build succeeds clients keep the old signed index, so a deletion or a changed coordinate does not reach them;
+  above all while a key is withheld or retired without a replacement (R-DEB-032, H-622). Nothing is sent about it: the state read and the
+  tab Index show it with its reason (R-DEB-014, R-DEB-030), and so do the job list and `quader_index_builds_total{outcome}`.
 - **Keys and settings.** A key change (R-DEB-017) and a settings change (R-DEB-008) raise `change_seq` of every suite and enqueue
   a build without delay, so Quader re-signs at once.
 - **Retention and housekeeping run only inside this job** (Q-DEB-33): the by-hash files a generation gives up are removed by the
@@ -1844,14 +1848,14 @@ regularly carries is shown wherever it is present
   ar headers and the control archive of the stored file with ranged reads (no transaction is held while it reads), and writes the row.
   A file whose control data Quader refuses (one an upload would be refused for, R-DEB-007), or whose stored object is lost, gets the
   paragraph its parsed index row gives (`Package`, `Version`, the architecture of the index, else of the file name, and the short
-  description), so no file is tried again for ever. The fill marked such a file with the property `deb.unread`, the code of the upload's
-  refusal, listed or not, and no copy takes it into a local repository
+  description), so no file is tried again for ever; its page shows no `Maintainer`, `Depends` or `Homepage`, which the row does
+  not keep. The fill marked such a file with the property `deb.unread`, the code of the upload's refusal, listed or not, and no copy takes it into a local repository
   ([Q-DEB-1170](#q-deb-1170--a-package-file-the-upload-refuses-is-marked-at-its-fill-and-stays-in-the-remote)). When another release reads the stored file again and takes it ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)), the
   row is written anew from its own control data. Only a blob store that fails makes the job try again. The row of another file of the
   same package, version and architecture that the repository no longer holds (one fetched again is a new item) is replaced.
-- **When it runs.** The commit of a cached package file queues it in the fill's transaction (R-DEB-022); the row exists seconds later, and
-  a package page that is open reads it again by itself (R-UI-213). A file whose job failed after its attempts is described by the task
-  `describe`, which a starting worker queues while such a file exists, the scheduler runs daily and
+- **When it runs.** The commit of a cached package file queues it in the fill's transaction (R-DEB-022); the row exists seconds later,
+  longer while the queue `index` is busy. Until then the version is listed without its control fields, and a package page that is
+  open reads it again by itself (R-UI-213). A file whose job failed after its attempts is described by the task `describe`, which a starting worker queues while such a file exists, the scheduler runs daily and
   an operator runs at any time, with the bounds of [formats/npm.md](npm.md) R-NPM-050 and Q-NPM-92; it requests nothing of the upstream.
   A copy of a version with a file without its row is refused with `not_described_yet`, "Copy the version again in a moment"
   ([npm.md Q-NPM-133](npm.md#q-npm-133--a-copy-refused-until-the-remote-has-described-the-version-answers-a-code-of-its-own)), and queues
@@ -1885,6 +1889,16 @@ it, from the normalized paragraph of its first package file by architecture (R-D
   obsolete `<` and `>` read as `<=` and `>=`, as dpkg reads them), and, where a binary paragraph carries them, the architecture
   restriction `architectures` and the build profiles `profiles`. A field that does not follow the grammar of Debian Policy 7.1 is
   sent as text in `metadata.relationsText` under the same member, and the screen shows it as text. At most 2,000 alternatives per field.
+- **Links of the relations.** A name links to its page only where a repository that holds the version holds a package of that name
+  (R-UI-221, Q-UI-1270). Four names APT may resolve stay text:
+
+  | Name | Why it is text |
+  |---|---|
+  | A package a remote of the version has not cached yet | The read sees a remote's cache, not its upstream |
+  | A virtual package (`Depends: mail-transport-agent`) | Only another package's `Provides` names it; the read finds packages by their own name |
+  | The 61st name of a version and after | The read asks for at most 60 |
+  | At a Bastion that hides its repositories, a member's package through a virtual repository | Only the repositories a package's summary names count there |
+
 - **Long description.** The lines of `Description` after the synopsis are `metadata.longDescription`, a list of paragraphs: a line
   ` .` ends a paragraph, a line with a further leading space is verbatim (lists, tables, examples) and keeps its spacing, every other
   line is text the screen wraps (Debian Policy 5.6.13). It is the uploader's or the upstream's text and is shown as text, never as
@@ -1928,15 +1942,15 @@ they are shown wherever they are present. This revises R-DEB-007, which never re
   - **the file list**: the path, the declared size of a regular file, the kind (`file`, `link`, `hardlink`, `special`) and a link's
     target as text, for every entry that is not a directory, in the archive's order; the first 10,000 entries and at most 1 MiB of
     names are kept, and every entry is counted (a package of 10,050 files shows 10,000 of them and the total 10,050; only the walk's
-    bound of 200,000 entries refuses the archive); a package that installs nothing but directories has an empty list, never a
-    failed reading;
+    bound of 200,000 entries refuses the archive), and a path past the cut is neither listed nor found by the filter; a
+    package that installs nothing but directories has an empty list, never a failed reading;
   - a package whose `usr/share/doc/<package>` is a symbolic link to another package's directory (packages of one source do this) has
     no changelog or copyright of its own; the link's target is kept and named, and the tab Changelog links it to that package's page
-    when the reader may read a package of that name.
+    when the reader may read a package of that name, but shows neither text itself.
 - **The bounds** (R-ARCH-028, Q-DEB-141): at most 2 GiB inflated in all, 200,000 entries walked, 2 minutes per file, a dictionary
   (xz) or a window (Zstandard) of at most 64 MiB per block or frame; `bzip2` and `lzma`, which dpkg-deb reads and no longer writes by
-  default, are not read. The xz container is parsed by Quader, block by block, so that a block's dictionary is refused before the
-  decoder allocates it.
+  default, are not read, nor is an xz block with another filter than a lone LZMA2. The xz container is parsed by Quader, block by block, so
+  that a block's dictionary is refused before the decoder allocates it.
 - **A refusal.** An archive that crosses a bound, is not a valid tar in its compression, or uses a compression that is not read is
   refused whole: none of its facts are kept, the row says why (`unsupported_compression`, `invalid_archive`, `too_large`,
   `too_many_entries`, `timeout`, `no_content`) with a sentence, and the file stays stored, indexed and served. An upload or a fill is
@@ -5720,7 +5734,7 @@ options below; it stands until the owner objects.
 `TestR_DEB_036_AStoredPackageFileHasTheVersionItsOwnControlDataDeclares` (unit, milliseconds, packages of a few hundred bytes).
 
 Context: a remote stores and serves a package file whose control archive Quader's reader refuses, and describes it by its index row
-(H-2093). A copy took every described file, so a local repository listed, in an index it signs, a file its own upload answers `422`.
+(R-DEB-037). A copy took every described file, so a local repository listed, in an index it signs, a file its own upload answers `422`.
 
 | Option | For | Against |
 |---|---|---|
@@ -5732,7 +5746,7 @@ Context: a remote stores and serves a package file whose control archive Quader'
 **Choice:** (a). A file no index lists is marked too. A file fetched again with bytes the reader takes loses the mark. A copy of a file whose
 row the describe job has not written still answers `not_described_yet` first.
 
-**Applied in the spec:** R-DEB-006, R-DEB-037, Q-DEB-158, H-2093.
+**Applied in the spec:** R-DEB-006, R-DEB-037, Q-DEB-158.
 
 ### Q-DEB-1320 · A signature of a configured key too weak to trust says so, by the key's name
 
@@ -5766,7 +5780,7 @@ the owner objects.
 
 Context: the build validates what it writes, and a virtual's merge holds what it reads to bounds of memory and time. Nothing held the
 writes to either: a holder of `deploy` could store what the suite's build or a virtual above it then refused. The suite kept its last
-generation (H-722), and the publisher was told nothing.
+generation (R-DEB-010), and the publisher was told nothing.
 
 **What holds the writes to the readers**
 
@@ -5816,7 +5830,7 @@ like the suites and the components beside them (Q-DEB-49).
 - **A change of `deb.architectures`** is held to the suite's bound too, and like one of `compression`, `origin` or `label` raises every
   suite, so the indexes follow the settings (R-DEB-008).
 
-**Applied in the spec:** R-DEB-005, R-DEB-006, R-DEB-007, R-DEB-008, R-DEB-009, R-DEB-013, R-DEB-032, R-DEB-034, H-722, H-5083.
+**Applied in the spec:** R-DEB-005, R-DEB-006, R-DEB-007, R-DEB-008, R-DEB-009, R-DEB-010, R-DEB-013, R-DEB-032, R-DEB-034, H-5083.
 
 ### Q-DEB-1321 · The connection test of a Debian remote judges its upstream keys
 
@@ -6258,14 +6272,6 @@ claims jobs. A build holds the paragraphs of the suites it renders and their ind
 bounded (R-DEB-009), their sum is not, and the memory guard does not count it. Live; real for a repository with large suites in many
 components and architectures.
 
-### H-1971 · A pre-release spelled with a tilde is a package's latest version on the screens
-
-A Debian version is never a pre-release (R-DEB-002, [api-and-ui.md](../api-and-ui.md) Q-API-434), so a package whose highest version is an
-upstream pre-release by the `~` convention (`2.0~rc1-1` above `1.9-3`) shows `2.0~rc1-1` as its latest version, without the badge
-Pre-release. That is the version APT installs without a pin, so the screen and the client agree; what it does not show is the upstream's
-intent. Live for every local and remote Debian repository that holds such a version; real where an archive publishes release candidates in
-the same suite as releases.
-
 ### H-620 · A holder of the stored-secret key ring and a database copy can sign for every Debian repository
 
 The private signing keys of local and virtual Debian repositories are sealed with the stored-secret key ring of R-ARCH-021
@@ -6348,69 +6354,12 @@ paragraph that describes the deleted package (its control fields, size and diges
 the index and knows the hash of an older `Release`. A deletion for a reason that makes the description sensitive is therefore not complete
 for at least the keep time. Live today for local repositories; an operator shortens `deb.by_hash_keep` to ten minutes at the lowest.
 
-### H-722 · A repository whose builds fail keeps serving its last generation
-
-A build that fails (no usable key, a signing failure) publishes nothing: the suite keeps its previous signed
-generation and the state read says `failed` with the reason (R-DEB-010). Clients keep getting the old index, so a change that was meant
-to take a package away (a deletion, a moved coordinate) does not reach them until a build succeeds. Nothing but the state read, the job
-list and the metric shows it. Live whenever a key is withheld or retired without a replacement (R-DEB-032, H-622). What an upload stores,
-the build can write (Q-DEB-2720).
-
-### H-2093 · A refused package file shows the index row's facts only
-
-Component: the job `deb-remote-describe` (R-DEB-037). Subject: a cached package file whose control archive Quader refuses (one an upload
-would be refused for) or whose stored object is lost. It is described once by the paragraph its parsed index row gives: the package, the
-version, the architecture and the short description, without Maintainer, Depends or Homepage, which the index row does not keep. A file an
-upload would refuse stays in the remote: a copy of its version is refused (Q-DEB-1170). Live for such a file.
-
-### H-2094 · The row of a cached package file is written seconds after its fill
-
-Component: the job `deb-remote-describe` (R-DEB-037). Subject: the first screen of a version a client fetched a moment ago. Until the job
-ran the version is listed without its control fields; the page reads it again by itself while it is open (R-UI-213). Live; the time is
-the pick-up of a job of the queue `index`, longer while that queue is busy with index builds.
-
-### H-2130 · A package file over the reader's bounds shows no changelog, copyright or file list
-
-Component: the job `deb-contents` (R-DEB-039, Q-DEB-141). Subject: a package whose data archive inflates past 2 GiB (debug symbol
-packages, large data packages), holds more than 200,000 entries, takes longer than two minutes, uses bzip2 or lzma, or an xz filter
-chain other than a lone LZMA2 filter (dpkg-deb writes none by default). Its contents are `unavailable`; the reason reaches who reads the
-configuration. The file is stored and served. Live for such packages, local and cached.
-
-### H-2131 · A package whose documentation directory is a link shows the target's changelog one click away
-
-Component: the reader (R-DEB-039) and the tab Changelog. Subject: a binary package whose `/usr/share/doc/<package>` links to another
-binary of its source (a `-dev` or `-data` package often does). Its changelog and copyright are the other package's; the version names the
-target and links its page (the package lookup, any repository the reader may read), but shows neither text itself. Live for such
-packages; it costs a click, not a fact.
-
-### H-2132 · Only the first 10,000 files of a package are listed and searchable
-
-Component: the reader and the operation of R-DEB-039. Subject: a package with more than 10,000 files (or names longer than 1 MiB in
-all). The list says how many there are and that it is cut; a path after the cut is neither listed nor found by the filter. Live for such
-packages.
-
 ### H-5104 · The contents of a version are not found when a virtual repository is named
 
 Component: the operation of R-DEB-039, `GET …/versions/{version}/contents`. Subject: a call with `repository=<project>/<repository>` that
 names a virtual Debian repository. It answers `404` though the version is listed there. The members are planned over the path of the
 package's document, which an APT archive does not have (R-DEB-001). A call without `repository`, or with a local or a remote repository,
 is answered. Live for API clients that name a virtual repository; dormant on the pages of Quader, which do not send the parameter.
-
-### H-2134 · A relation's name APT would resolve is text where no repository of the version holds a package of that name
-
-Component: the Details tab of a Debian version (R-DEB-038, [api-and-ui.md](../api-and-ui.md) R-UI-221, Q-UI-1270). A relation's name
-links only to a package that a repository holding the version holds: one read of the package list by the names and those repositories,
-a virtual one through its members, a remote one with what it has cached (narrowed on 2026-12-03 from a link to the name in any
-repository the reader may read, which APT would not find there). What is left is a name that APT resolves and the screen shows as text:
-
-| Name | Why it is text |
-|---|---|
-| A package a remote of the version has not cached yet | The read sees a remote's cache, not its upstream |
-| A virtual package (`Depends: mail-transport-agent`) | Only another package's `Provides` names it; the read finds packages by their own name |
-| The 61st name of a version and after | The read asks for at most 60 |
-| At a Bastion that hides its repositories, a member's package through a virtual repository | Its repositories' indexes are not kept, so only the repositories a package's summary names count |
-
-Live for such names; it costs a click on the package list, never a wrong page.
 
 ### H-2910 · A package in a suite of an own name, and an Ubuntu package, is not matched
 
@@ -6422,7 +6371,7 @@ which Quader does not import.
 ### H-2911 · A changed advisory reaches a cached package of another name only after the package is described
 
 Component: Q-DEB-149, the job `deb-remote-describe` (R-DEB-037). Subject: a remote's cached binary package whose name is not its source
-package's (`libssl3` of `openssl`). Live in the seconds of H-2094: until the job wrote the file's control paragraph, the evaluation of a
+package's (`libssl3` of `openssl`). Live in the seconds after a fill (R-DEB-037): until the job wrote the file's control paragraph, the evaluation of a
 changed advisory does not find the package by its source; the evaluation at the fill and every rescan or full evaluation match it by the
 upstream's index row.
 

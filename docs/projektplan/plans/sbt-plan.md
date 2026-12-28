@@ -5,7 +5,7 @@
 > R-MVN-008, R-MVN-019 and R-MVN-020 amended, Q-MVN-7 superseded, Q-MVN-23 extended, H-3412, H-3413 and H-3416 sharpened), on the owning page
 > [architecture.md](../../spec/architecture.md) Q-ARCH-1380, and [ADR-745](../../decisions.md#adr-745--the-setup-contract-writes-a-packages-head-and-its-leaf-apart).
 > Five packages, one of them a change of the platform (SBT-3, a placeholder of the setup contract). The owner's order of 2026-12-18: sbt
-> now, with the Maven layout alone; Ivy layouts (H-3413, Gradle's `ivy { }`) and Swift later. No question for the owner is open. A package
+> now, with the Maven layout alone; Ivy layouts (Gradle's `ivy { }` among them; [Deferred](../../spec/formats/maven.md#deferred)) and Swift later. No question for the owner is open. A package
 > that lands is deleted here in the same commit.
 
 Written by the development agent on 2026-12-18 against `main` at `8433f3b44`. Marks: **[V]** read in this repository's code or a test's
@@ -60,10 +60,10 @@ change):
 |---|---|---|
 | FULL.md block D: one row "Gradle (rest), Ivy, sbt" | sbt speaks the Maven 2 layout; Ivy is later by the owner's order | sbt is a client of `maven` (Q-MVN-57); Ivy and Gradle's `ivy { }` stay on that row |
 | Catalog PKG-JVM-012: sbt is a format with the three classes | sbt 1.13 and 2.1 read and publish the Maven 2 layout [V-run] | a client of `maven`, no format and no page of its own (Q-MVN-57) |
-| Catalog PKG-JVM-013: a default sbt layout, the Maven 2 layout and an sbt Ivy layout | sbt 2 has no Ivy [V-doc] | the Maven 2 layout alone; the rest deferred (H-3413) |
-| Catalog PKG-JVM-014: `~/.sbt/repositories` with an Ivy pattern line beside the Maven line | with the override, sbt 1's meta-build reads only the file [V-doc]; an Ivy line has nothing to point at | the Maven line alone; a plugin only in an Ivy repository fails (H-3413) |
+| Catalog PKG-JVM-013: a default sbt layout, the Maven 2 layout and an sbt Ivy layout | sbt 2 has no Ivy [V-doc] | the Maven 2 layout alone; the rest deferred |
+| Catalog PKG-JVM-014: `~/.sbt/repositories` with an Ivy pattern line beside the Maven line | with the override, sbt 1's meta-build reads only the file [V-doc]; an Ivy line has nothing to point at | the Maven line alone; a plugin only in an Ivy repository fails (R-MVN-030) |
 | Catalog PKG-JVM-014: `credentials` in `build.sbt`; "which realm the system announces is unspecified" | the meta-build's resolve then fails `unauthorized: … (Quader)` [V-run]; the realm is `Quader` [V] | a credentials file named in `global.sbt` (Q-MVN-59), the realm printed as `Quader` |
-| Catalog PKG-JVM-015: "even builds that never use Ivy need an Ivy proxy" | sbt 1 adds its Ivy plugin repositories only without the override; sbt 2 has none [V-doc] | no Ivy remote needed but for an Ivy-only plugin (H-3413) |
+| Catalog PKG-JVM-015: "even builds that never use Ivy need an Ivy proxy" | sbt 1 adds its Ivy plugin repositories only without the override; sbt 2 has none [V-doc] | no Ivy remote needed but for an Ivy-only plugin (Deferred of maven.md) |
 | Catalog PKG-JVM-016: a matrix parameter with the publication's time on `publishTo` | sbt 1 sends base-version names [V-run]; Quader stamps the time itself | no parameter; matrix parameters stay possible as properties (Q-MVN-51) |
 | Spec Q-MVN-7, H-3412: base-version deploys refused, "a format or a stamping rule for sbt closes it" | the current sbt 1 cannot publish a snapshot to Quader | Quader stamps (Q-MVN-54) |
 | Catalog notes: "Announce one fixed realm and print exactly that string in the snippets" | `Basic realm="Quader"` [V] | kept (R-MVN-030) |

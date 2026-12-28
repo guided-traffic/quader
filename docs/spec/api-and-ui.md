@@ -12974,7 +12974,7 @@ section **Package details**.
   the name a link to its page where a repository that holds the version holds the package (a virtual one through its members, a remote
   one what it has cached) and the reader may read it, else text: a client resolves the name through the repository it installs from, so a
   package of that name elsewhere is no answer, and a package the remote's upstream holds and the remote has not cached yet stays text,
-  though a client would fetch it (Debian's side: [formats/debian.md](formats/debian.md) H-2134) (one read of the package list by `name`
+  though a client would fetch it (Debian's side: [formats/debian.md](formats/debian.md) R-DEB-038) (one read of the package list by `name`
   and `repository` for every name, at most 60 per version, in every format whose dependencies name packages of the same format,
   `LINKED_DEPENDENCIES` of [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), at the Bastion too); its
   range or constraint muted after it; npm's optional peer
@@ -16139,7 +16139,7 @@ description of its own. One screen for all formats."
   with `deploy` there, **Through**, **Names** (every name or some) and **May publish** a new name (R-AUTHZ-024, `namespace`). A reader of
   the configuration who holds neither (a `repository-admin`) has the sentences and their links and sees no principal.
 - **No object.** The page has no description, logo, link or owner of its own: the name is no entity and has no permission of its own
-  beside the claims (H-845 stands).
+  beside the claims (R-ANS-008).
 - **Links to it** ([Q-UI-1293](#q-ui-1293--a-names-namespace-is-a-link-of-its-own-in-lists-hits-and-heads)): in the package list, in the
   search's hits and in the head of a package's and a version's page, each level of a name's namespace is a link of its own
   (`acme` · `tools`, `team` · `app` · `image`), the rest the link to the package; the package's link carries the whole name for
@@ -29091,7 +29091,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a). **Rationale:** R-UI-063 asks for a link "when the installation holds it". Revisit if a collection has dozens of dependencies.
 
-*Revised on 2026-12-03 by the development agent ([formats/debian.md](formats/debian.md) H-2134):* a lookup found the package in any
+*Revised on 2026-12-03 by the development agent ([formats/debian.md](formats/debian.md) R-DEB-038):* a lookup found the package in any
 repository the reader may read, so a name linked where the client would not find it. The lookups are one read of the package list by
 `name` and by the repositories that hold the version (R-API-029, R-UI-221), in every format whose dependencies link.
 
@@ -33906,7 +33906,7 @@ version is the number of its build, and freshclam takes the newest.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Both answer false for every version; their kit fixtures say why (`NoPrereleases`) (chosen) | The latest version is the highest | What the clients install is what the screens call latest | A `~` pre-release that is the highest version is shown as the latest (H-1971) |
+| (a) Both answer false for every version; their kit fixtures say why (`NoPrereleases`) (chosen) | The latest version is the highest | What the clients install is what the screens call latest | A `~` pre-release that is the highest version is shown as the latest (R-DEB-002) |
 | (b) Debian: a `~` in the upstream part marks a pre-release | A rule of thumb | Catches `1.0~rc1` | Calls a backport or a security update of a stable release a pre-release; no client acts on it; invented |
 
 **Choice:** (a). **Rationale:** a pre-release is what a format's clients pass over unless asked; where no client does, there is none to
@@ -35165,7 +35165,7 @@ German output (`GLOSSARY.md`). A field the server could not parse stands as text
 in Details under "Description": its text paragraphs wrap, its verbatim lines keep their spacing (Debian Policy 5.6.13), as text. The
 links are the read the other formats' dependencies make, at most 60 names per version: since 2026-12-03 only in the repositories that hold the
 version, a virtual one through its members, since APT would not find a package of another repository there
-([formats/debian.md](formats/debian.md) H-2134, R-UI-221). **Applied in the spec:** R-UI-111. Code:
+([formats/debian.md](formats/debian.md) R-DEB-038, R-UI-221). **Applied in the spec:** R-UI-111. Code:
 `debRelations`, `debLongDescription` of [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts), the Details tab
 of [package-version-view.html](../../web/src/app/views/packages/package-version-view.html).
 
@@ -43422,8 +43422,8 @@ not on the page.
 | (c) Every format's help as it is | Nothing to keep in step | A Hugging Face user learns the 50 GB limit from a failed `hf download` |
 
 **Choice:** (a). The formats with a sentence: Hugging Face (files are downloaded over HTTP, not through Xet, and `huggingface_hub` cannot
-download a file above 50 GB that way, [formats/huggingface.md](formats/huggingface.md#h-3844--a-file-above-50-gb-cannot-be-downloaded-with-huggingface_hub-through-a-remote-that-passes-files-through)
-H-3844), NuGet (a package's embedded icon, license and README answer 404, [formats/nuget.md](formats/nuget.md) Q-NUGET-137), generic (where
+download a file above 50 GB that way, [formats/huggingface.md](formats/huggingface.md)
+R-HF-033), NuGet (a package's embedded icon, license and README answer 404, [formats/nuget.md](formats/nuget.md) Q-NUGET-137), generic (where
 the upstream has no checksum file, Quader answers none of its own: 404, [formats/generic.md](formats/generic.md) R-GENERIC-025)
 and OCI (an image's signatures are not fetched, [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-616; that the image is not
 scanned for vulnerabilities, [H-3843](../security/image-scanning.md#h-3843--an-image-a-remote-passes-through-is-never-scanned), is every

@@ -335,8 +335,7 @@ Priority: **P2** · Covers: PKG-HF-009, PKG-HF-012
 Status: **Built** (HF-12) at the unit and kit tier: the resolution, the refs filtered by the delivery rules (kit check 23); the `Held` case
 is no kit case (`NoHeld`: a commit the upstream no longer names has no name to list it under); integration
 `TestR_HF_004_ABranchNamesOneCommitAtATime` and `TestR_HF_004_AModelTheUpstreamDroppedAnswersItsLastCommit` (HF-3). A request without a
-revision reads the stored model info of `main` (unit `TestR_HF_004_TheDefaultBranchNamesOneCommitWhateverTheClientAsks`, HF-3; it closes
-[H-3067](#h-3067--llamacpp-can-fetch-another-commit-of-main-than-hf-for-one-period-after-a-push)). The cleanup protection (FC-21,
+revision reads the stored model info of `main` (unit `TestR_HF_004_TheDefaultBranchNamesOneCommitWhateverTheClientAsks`, HF-3). The cleanup protection (FC-21,
 `CleanupProtected` of [cleanup.go](../../../internal/formats/huggingface/cleanup.go)): unit
 `TestR_HF_004_ACleanupRuleKeepsEveryCommitARefNames`, integration `TestR_HF_004_ACleanupRuleKeepsTheCommitMainNames`.
 
@@ -358,7 +357,8 @@ revision reads the stored model info of `main` (unit `TestR_HF_004_TheDefaultBra
   A remote serves models and datasets (R-HF-043), whose pages a screen renews as a model's; `spaces/…` answers 404 (R-HF-008), so no
   Space is a package of it.
 - **Refs** pass through with the metadata period; their `targetCommit` values are not rewritten. llama.cpp resolves `main` by them; the
-  commit it then names reads by the rule above.
+  commit it then names reads by the rule above. They are a stored document of their own, so for up to one period after a push llama.cpp can
+  fetch the commit before it while `hf` fetches the one after, each download consistent in itself.
 - **Delivery rules** (R-CUR-003) decide per model and per commit: a refused model answers 403 `not_allowed_in_repository` on every route,
   a refused commit on every route that names it or resolves to it, in the Hub's shape (R-HF-010); the refs list only the branches and
   tags whose commits the rules deliver, as every format's documents list only delivered versions ([delivery.go](../../../internal/formats/delivery.go)).
@@ -437,7 +437,8 @@ request to the upstream (HF-5).
 - **`GET`** serves the stored file at `models/{org}/{name}/{commit}/{path}` with `X-Repo-Commit` and the headers of a stored answer
   (R-STOR-012: `ETag` is the SHA-256, `Range` and `If-Range` honoured). On a miss the remote fetches `{upstream}/{org}/{name}/resolve/{commit}/{path}`,
   follows the redirect to the CDN without the credential (R-REPO-039) and verifies the body (R-HF-007). Revision and path come from the
-  request, the commit from R-HF-004: the upstream is always asked by commit. The first answer of a miss of an LFS file carries its
+  request, the commit from R-HF-004: the upstream is always asked by commit. Each request resolves the revision anew: a `GET` that names a
+  branch serves the new commit's file, and names that commit, when the branch moved and its period ended after the client's `HEAD`. The first answer of a miss of an LFS file carries its
   SHA-256 as `ETag` already, so a Bastion keeps it ([bastion.md](../bastion.md#q-bas-588--the-first-answer-of-a-miss-carries-the-content-address-its-verification-binds)
   Q-BAS-588); a git file's first answer above 64 KiB has none, and a Bastion keeps it from its second read on.
 - *Measured on 2026-12-16 through a Bastion* of the local profile: `hf download` of huggingface_hub 2.7.0 (Python 3.12.13) through
@@ -661,8 +662,8 @@ caller's token:
 `HF_TOKEN` is the token in the Hub's spelling, made in the shell from `QUADER_TOKEN` (`printf` and `tr` work in sh, bash and zsh alike):
 llama.cpp drops a token in another form, and the guide's sign-in section says so in one sentence.
 
-The guide (R-API-053) names the clients, the snippets, that desktop apps which ignore `HF_ENDPOINT` cannot use Quader
-([H-2924](#h-2924--desktop-apps-that-ignore-hf_endpoint-cannot-use-quader)), that files over 50 GB are read by Xet, which Quader answers
+The guide (R-API-053) names the clients, the snippets, that desktop apps which take no endpoint variable (LM Studio, Jan, GPT4All) cannot
+use Quader but can load a file downloaded through it, that files over 50 GB are read by Xet, which Quader answers
 from the stored file (R-HF-034), and, under troubleshooting, `HF_HUB_DOWNLOAD_TIMEOUT` for a download that waits behind another client's
 fetch (H-2927) and a Xet download of a file a remote has not stored yet (H-3522).
 
@@ -969,7 +970,8 @@ flowchart LR
   (R-HF-023), and a regular file's git blob SHA-1.
 - **A file** of a commit is an item at `models/{org}/{name}/{commit}/{path}` (R-HF-002) of the commit's version. A file a commit keeps
   from its parent is linked again by its content address, and no byte is copied (R-STOR-005,
-  [Q-HF-78](#q-hf-78--a-local-commits-files-are-items-of-the-commit)).
+  [Q-HF-78](#q-hf-78--a-local-commits-files-are-items-of-the-commit)). The gross size counts it once per commit: 20 commits of a
+  10 GB model that change only its card count 200 GB while 10 GB are stored, and a storage quota counts the gross size (R-STOR-029).
 - **Branches and tags** are rows that name a commit (R-HF-026); `main` always exists. A branch or a tag resolves at each request: the
   rows are the truth, and no period of R-HF-004 applies. A commit resolves for good.
 - **Reads** answer from the rows with L1's routes, headers and errors:
@@ -1404,7 +1406,9 @@ a random nonce and a tag of the caller and the model ([Q-HF-109](#q-hf-109--the-
 request of another principal or for another model answers 404, as for an unknown session (R-STOR-011 step 1). Each xorb is an upload
 session held under the grouped binding of the model, the session and its hash
 ([Q-HF-108](#q-hf-108--a-xet-uploads-xorbs-are-held-sessions-of-one-group-removed-by-the-shard-that-reads-them), ADR-541), which only
-its principal finds; the first xorb creates the group. Below `<repo URL>/api/xet/write/{org}/{name}/{session}`:
+its principal finds; the first xorb creates the group. hf_xet keeps an upload's shards for 21 days in a cache directory named by
+the `casUrl` [V-code], so each upload leaves a directory of its own on the uploader's machine, a small part of the bytes sent, and an
+upload that was cut off and is sent again, under a new `casUrl`, sends its xorbs again. Below `<repo URL>/api/xet/write/{org}/{name}/{session}`:
 
 | Request | Answer |
 |---|---|
@@ -1420,8 +1424,9 @@ its principal finds; the first xorb creates the group. Below `<repo URL>/api/xet
   caller's live sessions, of which it holds 16,384 at the default ([Q-STOR-1420](../storage.md#q-stor-1420--a-principal-holds-a-bounded-number-of-live-sessions-across-every-repository)): a xorb above that answers 429.
 - **The end:** a shard whose files are all held removes the xorbs it read; the files wait for the commit as LFS uploads do (R-HF-028). A
   xorb no shard reads, and a file no commit takes, expire as upload sessions (`session_ttl`, `session_max_age`, R-STOR-011 Expiry); a
-  later shard of the same upload that names a xorb an earlier one read answers 400
-  ([H-3636](#h-3636--a-later-shard-of-a-xet-upload-cannot-read-a-xorb-an-earlier-shard-read)).
+  later shard of the same upload that names a xorb an earlier one read answers 400 naming the xorb, and the upload fails. hf_xet sends
+  several shards only for an upload whose file entries pass one shard's size, about 64 MiB of entries; the uploader sends such an upload
+  again in parts, or with `HF_HUB_DISABLE_XET=1`.
 - hf_xet's telemetry goes to `/v1/telemetry` at the host's root [V-code]: no route of the format; Quader answers 404 and the client drops
   it without a retry.
 
@@ -1536,7 +1541,9 @@ unit `TestR_HF_033_AFileAboveTheThresholdSignalsXet`; integration `TestR_HF_034_
   `X-Linked-Etag` and `X-Linked-Size`, so that a cache that keeps it answers the `HEAD` with them (Q-HF-132). Only a file in LFS signals: a file in git names no SHA-256
   ([Q-HF-97](#q-hf-97--only-a-file-in-lfs-signals-xet)). Nor does a file of a remote that passes files through (`cache.storeArtifacts:
   false`): it keeps no copy to read through Xet, and its client downloads the file over HTTP
-  ([Q-HF-134](#q-hf-134--a-remote-that-passes-files-through-serves-them-over-http-only)).
+  ([Q-HF-134](#q-hf-134--a-remote-that-passes-files-through-serves-them-over-http-only)). `huggingface_hub` refuses a plain download
+  above 50,000,000,000 bytes [V-code], so it fetches such a file only through a remote that stores it; another HTTP client fetches it here
+  too.
 - **The limit** ([Q-HF-68](#q-hf-68--xet-reads-start-at-the-clients-50-gb-and-a-new-repository-holds-150-gib)): a new remote's
   `limits.maxArtifactBytes` becomes 161,061,273,600 (150 GiB), the most a staged fill and an upload session hold at the default part size
   (10,000 × 16 MiB, R-STOR-117, R-STOR-118); a local repository's bound is the session's. The Hub's own limit, 500 GB a file [V-doc], needs
@@ -1958,8 +1965,7 @@ rule, the gated dataset read with the remote's account and refused with 403 `Gat
 of one ID. A dataset's file above the threshold is read by Xet as a model's since HFDS-3: `writeXetSignals` of
 [xet_read.go](../../../internal/formats/huggingface/xet_read.go) names its signals and the Xet read twins answer (unit
 `TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins`, the kit's content cases of a remote's dataset); a remote that passes files through
-keeps [H-3844](#h-3844--a-file-above-50-gb-cannot-be-downloaded-with-huggingface_hub-through-a-remote-that-passes-files-through) for a
-dataset as for a model.
+serves a dataset's over HTTP only, as a model's (R-HF-033).
 
 A remote reads a dataset as it reads a model, from its upstream's `api/datasets/{id}/…` and `datasets/{id}/resolve/{commit}/{path}`
 [V-live], with R-HF-004's resolution, periods, held commits, R-REPO-079's mark and the cleanup protection; R-HF-005's one listing per commit;
@@ -2929,7 +2935,7 @@ objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) One `casUrl` per write token, `…/api/xet/write/{org}/{name}/{session}` (chosen) | A session ID drawn when the token is minted; its row exists from the first CAS request | hf_xet keys its shard cache by the whole `casUrl` and skips a xorb that cache names [V-code]: a new `casUrl` per upload never names a xorb the session does not hold | One cache directory per upload in the client, and an interrupted upload starts again ([H-3516](#h-3516--a-xet-upload-leaves-a-cache-directory-per-upload-in-the-client-and-an-interrupted-one-starts-again)) |
+| (a) One `casUrl` per write token, `…/api/xet/write/{org}/{name}/{session}` (chosen) | A session ID drawn when the token is minted; its row exists from the first CAS request | hf_xet keys its shard cache by the whole `casUrl` and skips a xorb that cache names [V-code]: a new `casUrl` per upload never names a xorb the session does not hold | One cache directory per upload in the client, and an interrupted upload starts again (R-HF-030) |
 | (b) One `casUrl` per repository | `…/api/xet/write` | The client's cache saves bytes across uploads | The client skips xorbs of earlier uploads for 21 days, so Quader would keep every xorb after its commit: Xet's store, Q-HF-62 (b) |
 | (c) One per model and principal, xorbs kept for a period | `…/write/{org}/{name}` | A resumed upload reuses its xorbs | A period of its own for xorbs, which still ends before the client's 21 days and then fails the shard |
 
@@ -3121,7 +3127,7 @@ client source answers: the clients see the same listing either way.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Every file of a commit is an item of the commit's version; an unchanged file is linked again by its content address (chosen) | One version per commit, whole | Every per-version operation works as in every format: a cleanup rule frees the weights of old commits, the trash takes a commit, a version's page lists its files; the bytes are stored once | The gross size (R-STOR-029) counts an unchanged file once per commit: 20 commits of a 10 GB model count 200 GB ([H-3523](#h-3523--a-local-models-gross-size-counts-an-unchanged-file-once-per-commit)) |
+| (a) Every file of a commit is an item of the commit's version; an unchanged file is linked again by its content address (chosen) | One version per commit, whole | Every per-version operation works as in every format: a cleanup rule frees the weights of old commits, the trash takes a commit, a version's page lists its files; the bytes are stored once | The gross size (R-STOR-029) counts an unchanged file once per commit: 20 commits of a 10 GB model count 200 GB (R-HF-020) |
 | (b) One item per distinct file; a commit's listing names items of earlier commits | A version holds its changed files | The gross size is the stored bytes | Removing an old commit could free a file a newer commit lists: every cleanup, trash and copy checks every later listing, unlike every other format |
 
 **Choice:** (a). Its cost is in a number the quota reads; the cost of (b) is in what a removal may delete.
@@ -3500,7 +3506,7 @@ another replica.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Each xorb an upload session of its own, held under the binding of the model, the session and its hash, joined by a unit separator, and found by it; the sessions of one group count once toward `max_open_sessions`; the shard removes the xorbs it read once its files are held (chosen) | `Hold`, `Assemble`, `FindBound`, `Read` of R-STOR-011 | No table and no migration; staged bytes, expiry and cleaning as every session; a xorb only its principal finds (Q-HF-65) | A later shard that names a xorb an earlier one read fails (H-3636); a xorb is read back into the spool for its shard |
+| (a) Each xorb an upload session of its own, held under the binding of the model, the session and its hash, joined by a unit separator, and found by it; the sessions of one group count once toward `max_open_sessions`; the shard removes the xorbs it read once its files are held (chosen) | `Hold`, `Assemble`, `FindBound`, `Read` of R-STOR-011 | No table and no migration; staged bytes, expiry and cleaning as every session; a xorb only its principal finds (Q-HF-65) | A later shard that names a xorb an earlier one read fails (R-HF-030); a xorb is read back into the spool for its shard |
 | (b) One session for the whole upload, every xorb appended | One row | — | A shard would read an open multipart upload at random; a xorb's offset needs a table |
 | (c) A xorb as a blob of the content store | Reads by digest | — | A xorb becomes content any caller's shard could name, against Q-HF-65; collected by reference |
 | (a′) As (a), the xorbs removed when the commit takes the files | — | A later shard finds them | The commit does not know which xorbs a file came from; they stay staged until expiry |
@@ -3672,7 +3678,7 @@ A remote's file above the Xet threshold that is not stored is fetched only by th
 **Choice:** (a). The links' 503 keeps `Retry-After: 30`. **Applied in the spec:** R-HF-034; [repositories-and-proxy.md](../repositories-and-proxy.md)
 R-REPO-065 step 1; [ADR-578](../../decisions.md#adr-578--a-request-that-downloads-a-file-starts-its-background-download-whatever-downloadonprobe-says).
 It closes H-3625 for a remote that stores its files; one that passes them through serves them over HTTP only
-([H-3844](#h-3844--a-file-above-50-gb-cannot-be-downloaded-with-huggingface_hub-through-a-remote-that-passes-files-through)).
+(R-HF-033).
 
 ### Q-HF-124 · A model ID is what the pinned client's `validate_repo_id` takes
 
@@ -3842,7 +3848,7 @@ nothing and starts no download (Q-REPO-596), so its links would answer 503 until
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Declare pass-through; such a remote names no Xet signal, and a reconstruction or a link of a file it does not store answers `422 not_applicable` (chosen) | `writeXetSignals` leaves a remote with `cache.storeArtifacts: false` out; `errXetPassThrough` | Every file is served over HTTP, as the Hub's own HTTP download serves it; no client waits for a download that never starts | `huggingface_hub` refuses a plain download above 50,000,000,000 bytes, so such a file cannot be fetched with it ([H-3844](#h-3844--a-file-above-50-gb-cannot-be-downloaded-with-huggingface_hub-through-a-remote-that-passes-files-through)) |
+| (a) Declare pass-through; such a remote names no Xet signal, and a reconstruction or a link of a file it does not store answers `422 not_applicable` (chosen) | `writeXetSignals` leaves a remote with `cache.storeArtifacts: false` out; `errXetPassThrough` | Every file is served over HTTP, as the Hub's own HTTP download serves it; no client waits for a download that never starts | `huggingface_hub` refuses a plain download above 50,000,000,000 bytes, so such a file cannot be fetched with it (R-HF-033) |
 | (b) Declare it and keep the signals | Nothing else changes | — | A file above the threshold answers 503 to hf_xet for 6 minutes, below 50 GB too when the threshold is lowered, although HTTP would serve it |
 | (c) Do not declare it | The save refuses pass-through on a Hugging Face remote | Every file reads by Xet | A remote next to another cache stores every model again, for the sake of files above 50 GB alone |
 
@@ -4327,37 +4333,11 @@ reads no dataset.
 
 ## What this does not cover
 
-### H-2923 · A branch that moves between a client's `HEAD` and its `GET` serves the new commit's file
-
-Stage: R-HF-004, R-HF-006. `huggingface_hub` sends its `GET` to the revision it named in the `HEAD`; when the stored model info of that
-branch expires between the two and the upstream moved the branch, the `GET` serves the new commit's file, whose size the client checks
-against the `HEAD`'s and refuses. Live once L1 is built; the window is the milliseconds between the two requests at the end of a 600 s
-period. What makes it real: a push to `main` while a client downloads it; the client's retry succeeds.
-
-### H-2924 · Desktop apps that ignore `HF_ENDPOINT` cannot use Quader
-
-Stage: client setup (R-HF-013). LM Studio, Jan and GPT4All take no endpoint variable ([llm-models.md](../../projektplan/llm-models.md) §3.2, §5). Live. What makes it real: a team
-that runs those apps; they can sideload a file downloaded through Quader.
-
 ### H-2930 · An anonymous remote shares the Hub's limit of one address
 
 Stage: the upstream (R-HF-009, Q-HF-5). Without a token the Hub limits by address: 500 API requests and 3,000 `resolve` requests per five
 minutes (§2.5), for every user of the installation together. Live once L1 is built for a remote without a token. What makes it real: many
 cold models at once; a free account's token doubles the API limit.
-
-### H-3067 · llama.cpp can fetch another commit of `main` than `hf` for one period after a push
-
-Stage: R-HF-004. llama.cpp resolves `main` by the refs (`api/models/{id}/refs`), a stored document of its own with the same period as the
-model info, which `hf`, a `resolve/main/…`, a `tree/main` and `snapshot_download()` read and which names one commit for all of them since
-HF-3 (unit `TestR_HF_004_TheDefaultBranchNamesOneCommitWhateverTheClientAsks`). For up to one period after a push llama.cpp can fetch the
-commit before it while `hf` fetches the one after, each download consistent in itself. Live for a model that two kinds of client read.
-
-### H-3516 · A Xet upload leaves a cache directory per upload in the client, and an interrupted one starts again
-
-Stage: R-HF-029, R-HF-030 ([Q-HF-64](#q-hf-64--a-xet-upload-has-a-casurl-of-its-own)). hf_xet keeps an upload's shards for 21 days in a
-directory keyed by the `casUrl` [V-code]; a `casUrl` per upload makes one directory per upload on the uploader's machine. An upload cut
-off and sent again gets a new token and `casUrl`, so its xorbs travel again. Live since FC-15. What makes it real: a CI job
-that uploads often from one machine (the directories hold the shards, a small part of the bytes sent); a large upload cut halfway.
 
 ### H-3517 · A hf_xet that checks hashes on download refuses Quader's synthesized xorbs
 
@@ -4381,13 +4361,6 @@ up to 6 minutes [V-code], and a file above 50 GB fetched from the upstream at le
 download goes on, and a later `hf download` reads the stored file. Live since FC-17. What makes it real: the first download of a file
 above the threshold through a remote.
 
-### H-3523 · A local model's gross size counts an unchanged file once per commit
-
-Stage: R-HF-020, R-STOR-029 ([Q-HF-78](#q-hf-78--a-local-commits-files-are-items-of-the-commit) (a), the owner's choice). 20 commits
-of a 10 GB model that change only its card count 200 GB gross while 10 GB are stored. Live since FC-11 for commits seeded through the
-item store; for clients once the commit route (FC-12) is built. What makes it real: a quota on a repository whose models are committed
-often. A quota of stored bytes closes it.
-
 ### H-3524 · Parallel LFS parts are taken one at a time
 
 Stage: R-HF-028 ([Q-HF-71](#q-hf-71--an-lfs-part-that-arrives-early-waits-for-its-turn)). huggingface.js sends five parts at once
@@ -4410,14 +4383,6 @@ the upstream deleted, which a client had resolved by its model info, stays answe
 frees that commit. Live for a Hugging Face remote with a rule. What makes it real: a model whose branches the upstream rotates (a
 `preview` per week) read through the remote; the commits stay until a person deletes their files (R-STOR-018) or the remote's cache is
 emptied.
-
-### H-3636 · A later shard of a Xet upload cannot read a xorb an earlier shard read
-
-Stage: R-HF-030, R-HF-031 ([Q-HF-108](#q-hf-108--a-xet-uploads-xorbs-are-held-sessions-of-one-group-removed-by-the-shard-that-reads-them)).
-A shard removes the xorbs it read once its files are held; hf_xet sends several shards only for an upload whose file entries pass one
-shard's size (about 64 MiB of entries, hundreds of thousands of segments), and a file of a later shard may name a xorb of an earlier one
-when its chunks repeat. That shard answers 400 naming the xorb, and the upload fails. Live since FC-15. What makes it real: an upload of
-very many files that share chunks across the cut between two shards; the uploader sends it again in parts, or with `HF_HUB_DISABLE_XET=1`.
 
 ### H-3637 · A shard whose files return to many xorbs in turn is refused
 
@@ -4524,14 +4489,6 @@ shards sent at once each pass it. No bound relates the decoded bytes to the uplo
 this form [V-code], and Quader cannot tell it apart before it has hashed the file. Subject: a holder of `deploy` on a model of a local
 repository. Live since FC-15; nothing is disclosed and nothing wrong is stored. What makes it real: holders of `deploy` who are not
 trusted, or a leaked Xet write token. Outside Quader, a rate limit on the write routes and a storage quota bound it.
-
-### H-3844 · A file above 50 GB cannot be downloaded with `huggingface_hub` through a remote that passes files through
-
-Stage: R-HF-033, R-HF-034 ([Q-HF-134](#q-hf-134--a-remote-that-passes-files-through-serves-them-over-http-only)). A remote with
-`cache.storeArtifacts: false` keeps no copy to read through Xet, so it names no Xet signal and serves every file over HTTP; `huggingface_hub`
-refuses a plain download above 50,000,000,000 bytes [V-code]. `curl` and any other HTTP client still fetch it. Live from the setting on.
-What makes it real: a model with a file above 50 GB fetched with `hf download` through such a remote; the file is then fetched through a
-remote that stores it.
 
 ### H-4300 · `load_dataset` sends the reader's token to `datasets-server.` and Quader's host
 

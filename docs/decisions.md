@@ -11740,7 +11740,7 @@ a format imports only the allowed list and its own tree, never a sibling's (R-AR
 
 **Consequences.** Nothing is duplicated; a change of the layout's parse re-runs both formats' tests, as a change of `chartarchive` does
 (Q-ARCH-1195). A second layout is a value of the setting and a type of the format. The engine's first pass reads the repository's files
-once more (H-3599 names what it does not hold).
+once more (R-GENERIC-012 names what it does not hold).
 
 **Alternatives considered.** A writable `layout` for one format: breaks R-REPO-006 (Q-GENERIC-48). A copy of the parse in the generic
 format: two readers of one path form that drift apart. The generic format importing Maven's leaves: the first import between two formats.
@@ -11770,7 +11770,7 @@ decided it for the path (the Hugging Face commit asks read on a stored LFS file,
 file whose content is not intact are `errs.NotFound`.
 
 **Consequences.** A commit of a 10 GB model that changes its card writes the card's bytes alone, in one transaction with every kept file.
-The gross size still counts each kept file once per commit (H-3523). A blob the item names cannot be collected while the item lives, so
+The gross size still counts each kept file once per commit (R-HF-020). A blob the item names cannot be collected while the item lives, so
 the link finds it.
 
 **Alternatives considered.** `Link` with companions: a second source resolution per file and the read decision repeated for files of the
@@ -13388,7 +13388,7 @@ a Hugging Face Xet read.
 - A Hugging Face remote that passes files through names no Xet signal, and a Xet read of a file it does not store answers `422`.
 
 **Consequences.** No format with the class remote refuses pass-through. Such an OCI remote shows no signature a client did not fetch and
-no finding of its images (H-3843); a file above 50 GB is not downloaded with `huggingface_hub` through such a Hugging Face remote (H-3844);
+no finding of its images (H-3843); a file above 50 GB is not downloaded with `huggingface_hub` through such a Hugging Face remote (R-HF-033);
 NuGet's embedded files and Terraform's `h1:` hashes need a stored package and are not answered.
 
 **Alternatives considered.** Keep the facet off where a background job reads a stored copy (the remote stores every artifact again, for a
@@ -17734,7 +17734,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-150](spec/formats/ansible.md#q-ans-150--a-documentation-string-built-in-python-warns-a-plugin-without-one-does-not) | A documentation string built in Python warns; a plugin without one does not | Decided by the development agent under the owner's rule of 2026-12-02 on 2026-12-03 | (a) A statement at the start of a line that assigns one of the three names with `=` and no literal the scanner reads warns `docs_not_read`, with the name and the line; no assignment, no warning | — |
 | [Q-ANS-151](spec/formats/ansible.md#q-ans-151--a-remote-collections-documentation-is-fetched-with-the-version-a-client-installs-not-with-its-version-list) | A remote collection's documentation is fetched with the version a client installs, not with its version list | Decided by the development agent under the owner's rule of 2026-12-02 on 2026-12-03 (decision queue #89, H-2156 closed) | (a), nothing is queued at a version list's fill. | — |
 | [Q-ANS-152](spec/formats/ansible.md#q-ans-152--a-fill-of-a-collection-archive-queues-a-job-that-reads-the-collection-document-through-the-remote) | A fill of a collection archive queues a job that reads the collection document through the remote | Decided by the development agent under the owner's rule of 2026-12-02 on 2026-12-03 (H-2162 closed) | (a), no new setting. | — |
-| [Q-ANS-155](spec/formats/ansible.md#q-ans-155--the-reindex-after-a-restore-stays-the-repositorys-whole-reindex) | The reindex after a restore stays the repository's whole reindex | Decided by the development agent on 2026-12-14 in building M8-P2 | (a) for now; (b) or (c) close H-3505. | — |
+| [Q-ANS-155](spec/formats/ansible.md#q-ans-155--the-reindex-after-a-restore-stays-the-repositorys-whole-reindex) | The reindex after a restore stays the repository's whole reindex | Decided by the development agent on 2026-12-14 in building M8-P2 | (a) for now; (b) or (c) shorten the wait. | — |
 | [Q-ANS-156](spec/formats/ansible.md#q-ans-156--a-targets-tombstone-holds-against-a-copy-as-against-a-publish) | A target's tombstone holds against a copy as against a publish | Decided by the development agent on 2026-12-14 | (a). | — |
 | [Q-ANS-157](spec/formats/ansible.md#q-ans-157--a-copy-takes-the-generated-documentation-along-and-the-target-generates-what-the-source-did-not) | A copy takes the generated documentation along, and the target generates what the source did not | Decided by the development agent on 2026-12-14 | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs) |
 | [Q-ANS-158](spec/formats/ansible.md#q-ans-158--a-collections-highest_version-is-its-highest-release-a-pre-release-only-without-one) | A collection's highest_version is its highest release, a pre-release only without one | Decided by the development agent on 2026-12-14 | (a). | — |

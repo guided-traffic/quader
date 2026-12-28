@@ -13,7 +13,7 @@ import (
 // semantic version precedence (R-GO-004), and described by the facts of its go.mod (rows.Facts) and its module's README:
 //
 //	summary  the module's deprecation and the version's retraction, both read from the newest version the repository holds (Q-GO-21,
-//	         H-3389): a deprecation of the whole module with the `Deprecated:` text, a retraction as the version's yank with its rationale
+//	         R-GO-009): a deprecation of the whole module with the `Deprecated:` text, a retraction as the version's yank with its rationale
 //	         (Q-GO-29)
 //	details  + kind "go-module", module (path, version, go, toolchain), requires, hashes (the two h1: lines of go.sum, a detail by
 //	         R-UI-283), retractedBy, checksumDatabase (R-GO-012's state where the store keeps one), readmeCut; whether there is a README
@@ -114,7 +114,7 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 }
 
 // DeprecatedVersions returns the stored versions of the repositories whose own go.mod deprecates the module (R-API-085): the newest
-// version of a module decides its deprecation (H-3389), and the package list's filter keeps a package whose latest visible version is
+// version of a module decides its deprecation (Q-GO-29), and the package list's filter keeps a package whose latest visible version is
 // among them.
 func (*Format) DeprecatedVersions(ctx context.Context, ports formats.DataPorts, repos []string, limit int) ([]formats.VersionID, error) {
 	st, err := hostPort(ports)
@@ -197,7 +197,7 @@ type mark struct {
 
 // marksOf reads the marks of every version of ms by the version: the newest version of each module the caller may read (by the rule
 // of @latest, Q-GO-6, which the go command reads retractions and deprecations from) decides whether the module is deprecated and which
-// of its versions are retracted (Q-GO-21, H-3389). A version the caller may not read decides nothing.
+// of its versions are retracted (Q-GO-21, Q-GO-29). A version the caller may not read decides nothing.
 func marksOf(ms []rows.Mark, visible func(string) bool) map[int64]mark {
 	byPackage := map[int64][]rows.Mark{}
 	for _, m := range ms {

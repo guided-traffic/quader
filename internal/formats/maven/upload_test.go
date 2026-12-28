@@ -231,7 +231,7 @@ func TestR_MVN_005_AVersionPolicyRefusesTheOtherKind(t *testing.T) {
 }
 
 // TestR_MVN_019_GradlesModuleFileIsAVersionFile: Gradle's publication, its .module beside the POM and the JAR, is stored as a file of its
-// version, its own row's extension `module`, and read back with its bytes as JSON (R-MVN-019, H-3424). Milliseconds; files of bytes.
+// version, its own row's extension `module`, and read back with its bytes as JSON (R-MVN-019). Milliseconds; files of bytes.
 func TestR_MVN_019_GradlesModuleFileIsAVersionFile(t *testing.T) {
 	const dir = "org/acme/lib/1.0/"
 	module := []byte(`{"formatVersion":"1.1","component":{"group":"org.acme","module":"lib","version":"1.0"}}`)

@@ -42,7 +42,7 @@ func describe(t *testing.T, h *formattest.Host, module string, want formats.View
 }
 
 // TestR_GO_009_TheNewestVersionMarksRetractedVersionsAndTheDeprecatedModule: the go.mod of a module's newest version decides (Q-GO-21,
-// H-3389): a version it retracts carries the mark with the rationale and the version that retracts it, every version the deprecation of
+// Q-GO-29): a version it retracts carries the mark with the rationale and the version that retracts it, every version the deprecation of
 // the module with its text; a newest version the caller may not read decides nothing, and the newest one it may read decides instead; a
 // version's details hold its module, its requirements, the two h1: lines and the README (R-GO-019). Milliseconds; three zips of a few
 // hundred bytes over the in-memory host.

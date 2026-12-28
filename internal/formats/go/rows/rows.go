@@ -112,7 +112,7 @@ type ViewVersion struct {
 }
 
 // Mark is what decides the marks of a module's versions on the screens (R-GO-009, Q-GO-21): a stored version with the retractions and
-// the deprecation its own go.mod declares. The newest version of the module decides for all of them (H-3389).
+// the deprecation its own go.mod declares. The newest version of the module decides for all of them (Q-GO-29).
 type Mark struct {
 	VersionID, PackageID int64
 	Version              string

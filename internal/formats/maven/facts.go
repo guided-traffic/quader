@@ -37,7 +37,7 @@ func (j *jarFacts) isArchetype() bool { return j != nil && j.archetype }
 const maxPrefixBytes = 128
 
 // readJAR reads a main JAR's plugin prefix, its Java line and an archetype's descriptor within lim (R-MVN-010, R-MVN-023, R-MVN-4900). A
-// JAR the zip reader refuses, one past its bounds (H-3427), and one with neither a descriptor naming a prefix of 1 to 128 letters, digits
+// JAR the zip reader refuses, one past its bounds (R-ARCH-028), and one with neither a descriptor naming a prefix of 1 to 128 letters, digits
 // and `._-` nor a class file nor an archetype's descriptor name nothing: the JAR is stored as it is, only its facts are not taken.
 func readJAR(ctx context.Context, sp formats.Spooled, build int, lim untrusted.Limits) *jarFacts {
 	ra, err := sp.ReaderAt()

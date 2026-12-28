@@ -2395,7 +2395,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   [sweep-plan.md](plans/sweep-plan.md):
   - For the owner to know: GitHub's release redirect states no SHA-256, and its asset host answers a `HEAD` with an MD5 only
     (measured 2026-12-15, one `HEAD` each), so a generic remote of GitHub releases still learns a file's digest by fetching it
-    (H-3690 open).
+    (R-GENERIC-013 says so since GAP-86; it was H-3690).
   - H-3686: a finding without a CVE has no EPSS score. A body sent to `POST …/reindex` is read and ignored, so `{"dryRun": true}`
     reindexes (not destructive). Both accepted.
 

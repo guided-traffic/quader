@@ -1190,7 +1190,9 @@ nothing about storage or resolution.
   the first pass gathers each module's versions (a version's creation is its earliest file's, its last download its latest file's) and
   decides the rule over them as over a package's (R-STOR-038: the module's latest version and a version a person kept stay); the second
   removes or marks every file of a selected version that the rule's paths admit. A file outside the layout and a file stored after the
-  first pass are never selected by it (H-3599). An instance-wide rule reaches every generic repository whatever its setting and still
+  first pass are never selected by it. The versions are decided once, since a module has no package row a run could lock: a version a
+  person deletes during the run still counts among the newest N, so the module may be left with fewer than N. A `maven-metadata.xml` a
+  client uploaded is no version's file and keeps naming a removed version. An instance-wide rule reaches every generic repository whatever its setting and still
   takes files alone; a repository whose setting went back to `none` is noted `skipped` by its rules that name versions.
 - **Latest-version lookup.** `GET /api/v1/projects/{p}/repositories/{r}/generic/latest-version?module=<groupId>:<artifactId>` answers
   the highest release, else the highest pre-release, among the module's version folders that hold a file of that module and version the
@@ -1276,6 +1278,9 @@ sequenceDiagram
   would, with no credential, custom header or client certificate, and reads that host's answer
   ([Q-GENERIC-51](#q-generic-51--the-question-of-a-name-follows-the-redirect-to-another-host-for-the-digest)). The name's document keeps
   the digest, so a `HEAD` within `cache.metadataTtlSeconds` answers it again without asking the upstream for it.
+- **A host that states none.** Only the two headers of the table are read. A host that states another digest (GitHub's asset host answered
+  a release file with an MD5 alone on 2026-12-15) or refuses the `HEAD` of an address signed for a `GET` gives none, so Quader answers no
+  `Repr-Digest` until a `GET` stored the file; accepted by the owner on 2026-12-15 ("(a) So lassen").
 - **A claim, not a check.** The digest is the upstream's statement. The `GET` that stores the file computes its own digest and never
   reads the stated one, so a wrong statement neither refuses nor marks the file; after the fill a `HEAD` answers Quader's digest.
 - **The probe is unchanged** (R-GENERIC-023): the `HEAD` starts the background download where the remote's switch allows it.
@@ -2232,21 +2237,3 @@ the badge of a fetched file that no signature gate judges. Live since GN-1. Quad
 it only when a client asks for it or a gate does (Q-GENERIC-3801); until then the file counts as unsigned. The same holds under a gate for
 a file whose path is too long for a target (about 950 bytes), which the gate refuses until a client fetched its signature. What makes it
 real: a generic remote without a gate, whose badge someone reads as the publisher's word.
-
-### H-3599 · Keep the newest N of a module counts the versions a run saw when it started
-
-Component: the version cleanup of a generic repository in a module layout (R-GENERIC-012, `moduleFiles` of
-[cleanup/run.go](../../../internal/cleanup/run.go)). Subject: the files of a module's older versions. Live since FC-41. A generic file has
-no package row whose lock would hold the module while a run removes, so the run decides the versions once, from its first pass: a file
-stored after it is never selected, but a version a person deletes meanwhile still counts among the newest N, so the module may be left
-with fewer than N versions. A `maven-metadata.xml` a client uploaded is no version's file and keeps naming a removed version. What
-makes it real: a person deleting a module's newest versions by hand while a rule that keeps the newest N runs.
-
-### H-3690 · A host past the redirect that states no SHA-256 gives no digest until the file is stored
-
-Component: the stated digest of a generic remote past a redirect (R-GENERIC-013, Q-GENERIC-51). Subject: a client's `HEAD` of a file the
-remote does not store. Live since SW-21. The digest is read from `Repr-Digest` and `X-Checksum-Sha256` alone. GitHub's asset host
-answered the `HEAD` of a release file with `200` and only `x-ms-blob-content-md5`, an MD5 [V-live, 2026-12-15, one request], so a GitHub
-release still answers no `Repr-Digest` until a `GET` stored the file; so does an address signed for a `GET` alone that refuses a `HEAD`.
-What makes it real: a client that asks a `HEAD` for the digest before it downloads, against such a host. Accepted by the owner on
-2026-12-15 ("(a) So lassen").

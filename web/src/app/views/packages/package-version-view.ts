@@ -1734,7 +1734,7 @@ export class PackageVersionView {
    * The packages a version depends on that a repository holding the version holds (Q-UI-245, R-UI-221, Q-UI-1270): each of them is a
    * link to its page, the others stay text, in every format whose dependencies name its own packages (a Helm chart's name a chart
    * repository's). A client resolves a dependency through the repository it installs from, so a package of the same name in another
-   * repository is no answer (formats/debian.md H-2134): the read asks for the names in the repositories that hold the version, a virtual
+   * repository is no answer (formats/debian.md R-DEB-038): the read asks for the names in the repositories that hold the version, a virtual
    * one standing for its members, a remote one for what it has cached. One read for every name of the version, bounded; a name past the
    * bound stays text.
    */

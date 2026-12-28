@@ -14424,7 +14424,7 @@ archive back, but the row's facts are in the archive, which the restore transact
 
 | Option | For | Against |
 |---|---|---|
-| (a) The restore drops the tombstone of the archive's bytes and queues `ansible-reindex`, which writes the row and the documentation from the archive (chosen) | One rebuild path, already tested; the restore transaction reads no blob | The version is served when the job ran (H-3505); the job reads the repository's archives |
+| (a) The restore drops the tombstone of the archive's bytes and queues `ansible-reindex`, which writes the row and the documentation from the archive (chosen) | One rebuild path, already tested; the restore transaction reads no blob | The version is served when the job ran; the job reads the repository's archives |
 | (b) A trash keeps the row and hides it behind the tombstone | The restore is a row update | 20 statements over `ansible_collection_versions`, two of them the shared queries of dependencies and runtimes, read the row without the tombstone [V] |
 | (c) The restore reads the archive in its transaction | Served at once | A blob read inside the transaction, up to R-ANS-031's bounds |
 
