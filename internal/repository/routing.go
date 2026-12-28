@@ -1156,7 +1156,8 @@ func ownStateCovers(norm string, st q.AutoClaimStateRow) bool {
 	return st.Held || ownClaimCovers(norm, st.Manual)
 }
 
-// exactClaim is the pattern of the exact claim of a normalized name.
+// exactClaim is the pattern of the exact claim of a normalized name. The SQL function claim_exact (00396) is its twin for a statement
+// that reads the name itself.
 func exactClaim(norm string) string { return ClaimPattern{literal: norm, kind: claimExact}.String() }
 
 // autoClaimCheck is what the pre-commit step of an auto claim checks the decision against: whether the decision read the

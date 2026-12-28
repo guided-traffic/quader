@@ -8612,3 +8612,14 @@ machine (`darwin/arm64`) with other work running beside it [V].
 A measurement, run once and not kept: the list of one manifest with up to 100,000 tags, in
 [packages.md](packages.md#the-list-by-content-q-api-432). No client and no end-to-end case. With 25 formats nothing grows: the filter is of
 the formats whose versions name a content, and the badge's state is the same for all.
+
+## 446. What the reads of claims by name add (BUNDLE-CLAIMS-1, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `postgres` | `TestR_REPO_023_AStatementThatAsksForOneNameReadsNoOtherAutomaticClaim`, `TestR_REPO_023_ClaimExactIsTheExactClaimOfAName` | 0.4 s together | ten repositories with 303 claims of some 20 bytes each; ten names | `integration`: about 1 s |
+| Integration, `vulnfindings` | three cases more in `TestR_VULN_011_TheCommitEvaluationReadsTheClaimsAndTheRepositoryInItsTransaction` | under 0.1 s | three claims | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the claims and their replay know no format.

@@ -16517,7 +16517,7 @@ without a word to anyone, and the remedy, a claim of a prefix, was refused for t
 
 | Question | Answer |
 |---|---|
-| What a first publish reads | The manual patterns, the exact claim of the name and a count, of its own repository; of the others their manual claims and their exact claim of the name |
+| What a first publish reads | The manual patterns, the exact claim of the name and a count, of its own repository; of the others their manual claims and their exact claim of the name. The vulnerability check of a stored file reads the same ([Q-VULN-24480](vulnerability-scanning.md#q-vuln-24480--the-commits-evaluation-reads-the-exact-claim-of-the-name-and-the-manual-claims)) |
 | What `GET …/claims` answers | The manual claims and `auto` with `count` and `limit`: the section **Names** reads it every 30 s, so it must not grow with the names. `?include=auto` lists the automatic claims |
 | Which tag a write takes | That of either form with the owners, `"<v>"` or `"<v>-auto"`: whoever removes automatic claims read the second. No `-reader` form (Q-API-629) |
 | At the bound | The publish goes on with `claim: limit`; **Names** warns that new names are no longer claimed and that a prefix claimed by hand protects them |

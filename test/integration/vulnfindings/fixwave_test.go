@@ -634,7 +634,7 @@ func (f forbiddenRepos) List(ctx context.Context) ([]repository.Repository, erro
 // R-VULN-010, R-VULN-011: the commit hook reads the claims rule and the repository in its own transaction. With a claim index and a
 // snapshot that fail the test when they are read, a name that a global claim of another repository covers is internal (the claim is
 // written to the table after the replica's index loaded, so only a read in the transaction sees it), and the name is matched
-// again once the claim is gone.
+// again once the claim is gone. The read finds a claim whose pattern escapes a character of the name (Q-VULN-24480).
 func TestR_VULN_011_TheCommitEvaluationReadsTheClaimsAndTheRepositoryInItsTransaction(t *testing.T) {
 	e := newEnv(t)
 	e.setComplete("npm", true)
@@ -667,6 +667,29 @@ func TestR_VULN_011_TheCommitEvaluationReadsTheClaimsAndTheRepositoryInItsTransa
 	commit()
 	if got := e.findings("npm-noclaim", name, "", ""); got != 1 {
 		t.Errorf("%d findings once the claim is gone, want 1", got)
+	}
+
+	// A name that holds a character of the pattern language is covered by a claim that escapes it, its exact one and a wildcard; the
+	// automatic claim of another name covers nothing. No npm name holds one, so the stored name is written by hand.
+	const starred = "quader-test-star*x"
+	e.st.Exec(`UPDATE packages SET name = $1 WHERE name = $2`, starred, name)
+	e.addAffected("npm", "MAL-2026-9101", 1, starred, everyVersionRange, nil, true, nil)
+	for _, c := range []struct {
+		pattern, source, scope string
+		findings, matches      int64
+	}{
+		{`quader-test-star\*x`, repository.SourceManual, repository.ScopeGlobal, 0, 1},
+		{`quader-test-star\**`, repository.SourceManual, repository.ScopeGlobal, 0, 1},
+		{`quader-test-star\*y`, repository.SourceAuto, repository.ScopeMembers, 1, 0},
+	} {
+		e.st.Exec(`DELETE FROM vuln_claimed_match WHERE name = $1`, starred)
+		e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, $1, $2, $3 FROM repositories WHERE key = 'npm-local'`, c.pattern, c.source, c.scope)
+		commit()
+		findings, matches := e.findings("npm-noclaim", starred, "", ""), e.st.Number(`SELECT count(*) FROM vuln_claimed_match WHERE name = $1`, starred)
+		if findings != c.findings || matches != c.matches {
+			t.Errorf("with the %s claim %s: %d findings and %d claimed-name matches, want %d and %d", c.source, c.pattern, findings, matches, c.findings, c.matches)
+		}
+		e.st.Exec(`DELETE FROM namespace_claims WHERE pattern = $1`, c.pattern)
 	}
 }
 

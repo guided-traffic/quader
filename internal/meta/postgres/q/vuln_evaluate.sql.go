@@ -209,26 +209,29 @@ WITH RECURSIVE up(virtual_id) AS (
   UNION
     SELECT m.virtual_id FROM virtual_members m JOIN up ON up.virtual_id = m.member_id
 ), sharing(id) AS (
-    SELECT u.virtual_id FROM up u JOIN repositories v ON v.id = u.virtual_id AND v.format = $1::text
+    SELECT u.virtual_id FROM up u JOIN repositories v ON v.id = u.virtual_id AND v.format = $2::text
   UNION
     SELECT m.member_id FROM sharing s JOIN virtual_members m ON m.virtual_id = s.id
 )
 SELECT c.repo_id::bigint AS repo_id, (rp.key || '/' || r.key)::text AS key, r.config::text AS config,
        c.pattern::text AS pattern, c.scope::text AS scope, c.source::text AS source,
        (c.repo_id IN (SELECT s.id FROM sharing s))::boolean AS shares_virtual
-  FROM namespace_claims c
-  JOIN repositories r ON r.id = c.repo_id
+  FROM repositories r
   JOIN project rp ON rp.id = r.project_id
- WHERE r.format = $1::text
-   AND r.class = 'local'
-   AND (c.pattern = $2::text
-        OR position(chr(92) IN c.pattern) > 0
-        OR (right(c.pattern, 1) = '*' AND starts_with($2::text, rtrim(c.pattern, '*'))))
+ CROSS JOIN LATERAL (
+    SELECT x.repo_id, x.pattern, x.scope, x.source FROM namespace_claims x
+     WHERE x.repo_id = r.id AND x.pattern = claim_exact($1::text)
+    UNION ALL
+    SELECT m.repo_id, m.pattern, m.scope, m.source FROM namespace_claims m
+     WHERE m.repo_id = r.id AND m.source = 'manual' AND m.pattern <> claim_exact($1::text)
+       AND (position(chr(92) IN m.pattern) > 0
+            OR (right(m.pattern, 1) = '*' AND starts_with($1::text, rtrim(m.pattern, '*'))))) c
+ WHERE r.format = $2::text AND r.class = 'local'
 `
 
 type VulnClaimHoldersParams struct {
-	Format string
 	Name   string
+	Format string
 	RepoID int64
 }
 
@@ -243,13 +246,16 @@ type VulnClaimHoldersRow struct {
 }
 
 // The namespace claims of the local repositories of a format that can cover a name, with the holder's scanning inputs, read in the
-// transaction of a commit: the claims rule of R-VULN-010 must not take a second connection while the commit holds one. The
-// prefilter only narrows (an exact claim, or a literal prefix of the name); a pattern with an escape is always returned and the
-// caller matches every row with the pattern semantics of the claim index. The key is the qualified name <project>/<key>.
+// transaction of a commit: the claims rule of R-VULN-010 must not take a second connection while the commit holds one. It reads the
+// name's exact claim by the primary key and the manual claims by namespace_claims_manual, and no other automatic claim (Q-REPO-747,
+// Q-VULN-24480): a statement that asks which claims cover a name takes these two arms, LATERAL to the repository, which keeps the
+// planner from reading either index as a whole. The prefilter of the manual ones only narrows
+// (a literal prefix of the name); a manual pattern with an escape is always returned, and the caller matches every row with the
+// pattern semantics of the claim index. The key is the qualified name <project>/<key>.
 // shares_virtual says whether the holder is an effective member of a virtual repository of the format that the repository repo_id, the
 // evaluated one, is an effective member of (R-REPO-018, as ListOtherClaims reads it): where a claim of scope members is in effect.
 func (q *Queries) VulnClaimHolders(ctx context.Context, arg VulnClaimHoldersParams) ([]VulnClaimHoldersRow, error) {
-	rows, err := q.db.Query(ctx, vulnClaimHolders, arg.Format, arg.Name, arg.RepoID)
+	rows, err := q.db.Query(ctx, vulnClaimHolders, arg.Name, arg.Format, arg.RepoID)
 	if err != nil {
 		return nil, err
 	}
@@ -289,18 +295,21 @@ WITH RECURSIVE up(virtual_id) AS (
 SELECT c.repo_id::bigint AS repo_id, (rp.key || '/' || r.key)::text AS key, r.config::text AS config,
        c.pattern::text AS pattern, c.scope::text AS scope, c.source::text AS source,
        (c.repo_id IN (SELECT s.id FROM sharing s))::boolean AS shares_virtual
-  FROM namespace_claims c
-  JOIN repositories r ON r.id = c.repo_id
+  FROM repositories r
   JOIN project rp ON rp.id = r.project_id
-  CROSS JOIN (SELECT p.name AS name FROM items i
-                    JOIN package_versions pv ON pv.id = i.version_id
-                    JOIN packages p ON p.id = pv.package_id
-                   WHERE i.id = $1::bigint) AS n
- WHERE r.format = $2::text
-   AND r.class = 'local'
-   AND (c.pattern = n.name
-        OR position(chr(92) IN c.pattern) > 0
-        OR (right(c.pattern, 1) = '*' AND starts_with(n.name, rtrim(c.pattern, '*'))))
+ CROSS JOIN (SELECT p.name AS name FROM items i
+               JOIN package_versions pv ON pv.id = i.version_id
+               JOIN packages p ON p.id = pv.package_id
+              WHERE i.id = $1::bigint) AS n
+ CROSS JOIN LATERAL (
+    SELECT x.repo_id, x.pattern, x.scope, x.source FROM namespace_claims x
+     WHERE x.repo_id = r.id AND x.pattern = claim_exact(n.name)
+    UNION ALL
+    SELECT m.repo_id, m.pattern, m.scope, m.source FROM namespace_claims m
+     WHERE m.repo_id = r.id AND m.source = 'manual' AND m.pattern <> claim_exact(n.name)
+       AND (position(chr(92) IN m.pattern) > 0
+            OR (right(m.pattern, 1) = '*' AND starts_with(n.name, rtrim(m.pattern, '*'))))) c
+ WHERE r.format = $2::text AND r.class = 'local'
 `
 
 type VulnClaimHoldersForItemParams struct {
@@ -319,7 +328,7 @@ type VulnClaimHoldersForItemRow struct {
 	SharesVirtual bool
 }
 
-// VulnClaimHolders for the name of an item (the commit hook, Q-VULN-82): the same prefilter, with the name read from the item.
+// VulnClaimHolders for the name of an item (the commit hook, Q-VULN-82): the same two arms, with the name read from the item.
 // trash: the item is the one the hook commits; VulnItemVersion is the one liveness check.
 func (q *Queries) VulnClaimHoldersForItem(ctx context.Context, arg VulnClaimHoldersForItemParams) ([]VulnClaimHoldersForItemRow, error) {
 	rows, err := q.db.Query(ctx, vulnClaimHoldersForItem, arg.ItemID, arg.Format, arg.RepoID)
@@ -370,14 +379,17 @@ WITH n AS (
                         OR (right(pc.pattern, 1) = '*' AND starts_with(n.name, rtrim(pc.pattern, '*'))))
             AND (n.config #> '{vulnerabilities,matchPublicAdvisories}') IS DISTINCT FROM '"always"'::jsonb)
         OR EXISTS (SELECT 1
-                     FROM namespace_claims c
-                     JOIN repositories h ON h.id = c.repo_id
+                     FROM repositories h
+                    CROSS JOIN LATERAL (
+                       SELECT x.pattern FROM namespace_claims x WHERE x.repo_id = h.id AND x.pattern = claim_exact(n.name)
+                       UNION ALL
+                       SELECT m.pattern FROM namespace_claims m
+                        WHERE m.repo_id = h.id AND m.source = 'manual'
+                          AND (position(chr(92) IN m.pattern) > 0
+                               OR (right(m.pattern, 1) = '*' AND starts_with(n.name, rtrim(m.pattern, '*'))))) c
                     WHERE h.format = ANY($5::text[])
                       AND h.class = 'local'
-                      AND (h.config #> '{vulnerabilities,matchPublicAdvisories}') IS DISTINCT FROM '"always"'::jsonb
-                      AND (c.pattern = n.name
-                           OR position(chr(92) IN c.pattern) > 0
-                           OR (right(c.pattern, 1) = '*' AND starts_with(n.name, rtrim(c.pattern, '*')))))
+                      AND (h.config #> '{vulnerabilities,matchPublicAdvisories}') IS DISTINCT FROM '"always"'::jsonb)
 ), live AS (
     SELECT a.name, v.canonical_id AS advisory_id,
            CASE WHEN bool_or(v.kind = 'malicious') THEN 'malicious' ELSE min(v.kind) END AS kind
@@ -421,8 +433,9 @@ type VulnClaimedMatchesForItemRow struct {
 // one row per canonical advisory that has a non-withdrawn entry for the name, with the kind malicious when such a record is. "May"
 // is wider than the claims rule of R-VULN-010, never narrower: the repository is active, not virtual and does not turn the scanning
 // off, the item leads its version, and a pending auto claim of the transaction (pending) or a claim of a local repository of the
-// ecosystem's formats that does not set matchPublicAdvisories always passes the prefilter of VulnClaimHolders. The caller decides
-// with the rule and compares: inserted is what it undoes when the rule says otherwise, stale whether the prune has rows to remove.
+// ecosystem's formats that does not set matchPublicAdvisories always passes the prefilter of VulnClaimHolders, read with its two arms.
+// The caller decides with the rule and compares: inserted is what it undoes when the rule says otherwise, stale whether the prune has
+// rows to remove.
 func (q *Queries) VulnClaimedMatchesForItem(ctx context.Context, arg VulnClaimedMatchesForItemParams) (VulnClaimedMatchesForItemRow, error) {
 	row := q.db.QueryRow(ctx, vulnClaimedMatchesForItem,
 		arg.Ecosystem,

@@ -2394,3 +2394,20 @@ through the item's version. A role that names nothing has a row too: `generator`
 `transient` (R-BAK-004). The statements are `AnsibleRoleArchive*` and `AnsibleRoleDocGet` in
 [ansible_roles.sql](../../internal/meta/postgres/queries/ansible_roles.sql). Expand phase only, nothing is filled: `AnsibleDocsStaleRepositories`
 finds a remote with a role archive without a row, so the task `describe` queues the reindex.
+
+## The claims that can cover one name (00396)
+
+[00396_claims_manual_index](../../internal/meta/postgres/migrations/00396_claims_manual_index.sql) adds what a statement needs that asks which
+claims can cover one name. An automatic claim is one exact name, so it reads two things of a repository and no other automatic claim
+([Q-REPO-747](../spec/repositories-and-proxy.md#q-repo-747--automatic-claims-have-a-bound-of-their-own-and-reaching-it-is-shown-where-claims-are-edited),
+[Q-VULN-24480](../spec/vulnerability-scanning.md#q-vuln-24480--the-commits-evaluation-reads-the-exact-claim-of-the-name-and-the-manual-claims)):
+
+| Arm | Read through |
+|---|---|
+| The name's exact claim, `pattern = claim_exact(name)` | the primary key `(repo_id, pattern)` |
+| The manual claims, then the prefilter: an escape, or a literal the name starts with | `namespace_claims_manual (repo_id, pattern) WHERE source = 'manual'` |
+
+`claim_exact` puts the backslash before each `\`, `*` and `?` of a name, as `exactClaim` of
+[routing.go](../../internal/repository/routing.go) does; the planner writes it into the statement. Write the two arms as one `UNION ALL`,
+`LATERAL` to the repository: as a plain join the planner may read an index as a whole. A new statement of this kind joins
+`TestR_REPO_023_AStatementThatAsksForOneNameReadsNoOtherAutomaticClaim`. Expand phase only, nothing is filled.

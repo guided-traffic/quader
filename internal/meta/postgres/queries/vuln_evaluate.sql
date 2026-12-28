@@ -341,8 +341,9 @@ DELETE FROM vuln_claimed_match m
 -- one row per canonical advisory that has a non-withdrawn entry for the name, with the kind malicious when such a record is. "May"
 -- is wider than the claims rule of R-VULN-010, never narrower: the repository is active, not virtual and does not turn the scanning
 -- off, the item leads its version, and a pending auto claim of the transaction (pending) or a claim of a local repository of the
--- ecosystem's formats that does not set matchPublicAdvisories always passes the prefilter of VulnClaimHolders. The caller decides
--- with the rule and compares: inserted is what it undoes when the rule says otherwise, stale whether the prune has rows to remove.
+-- ecosystem's formats that does not set matchPublicAdvisories always passes the prefilter of VulnClaimHolders, read with its two arms.
+-- The caller decides with the rule and compares: inserted is what it undoes when the rule says otherwise, stale whether the prune has
+-- rows to remove.
 WITH n AS (
     SELECT p.name, r.config
       FROM items i
@@ -363,14 +364,17 @@ WITH n AS (
                         OR (right(pc.pattern, 1) = '*' AND starts_with(n.name, rtrim(pc.pattern, '*'))))
             AND (n.config #> '{vulnerabilities,matchPublicAdvisories}') IS DISTINCT FROM '"always"'::jsonb)
         OR EXISTS (SELECT 1
-                     FROM namespace_claims c
-                     JOIN repositories h ON h.id = c.repo_id
+                     FROM repositories h
+                    CROSS JOIN LATERAL (
+                       SELECT x.pattern FROM namespace_claims x WHERE x.repo_id = h.id AND x.pattern = claim_exact(n.name)
+                       UNION ALL
+                       SELECT m.pattern FROM namespace_claims m
+                        WHERE m.repo_id = h.id AND m.source = 'manual'
+                          AND (position(chr(92) IN m.pattern) > 0
+                               OR (right(m.pattern, 1) = '*' AND starts_with(n.name, rtrim(m.pattern, '*'))))) c
                     WHERE h.format = ANY(sqlc.arg(formats)::text[])
                       AND h.class = 'local'
-                      AND (h.config #> '{vulnerabilities,matchPublicAdvisories}') IS DISTINCT FROM '"always"'::jsonb
-                      AND (c.pattern = n.name
-                           OR position(chr(92) IN c.pattern) > 0
-                           OR (right(c.pattern, 1) = '*' AND starts_with(n.name, rtrim(c.pattern, '*')))))
+                      AND (h.config #> '{vulnerabilities,matchPublicAdvisories}') IS DISTINCT FROM '"always"'::jsonb)
 ), live AS (
     SELECT a.name, v.canonical_id AS advisory_id,
            CASE WHEN bool_or(v.kind = 'malicious') THEN 'malicious' ELSE min(v.kind) END AS kind
@@ -477,9 +481,12 @@ SELECT v.id::text AS id, v.canonical_id::text AS canonical_id, v.aliases::text[]
 
 -- name: VulnClaimHolders :many
 -- The namespace claims of the local repositories of a format that can cover a name, with the holder's scanning inputs, read in the
--- transaction of a commit: the claims rule of R-VULN-010 must not take a second connection while the commit holds one. The
--- prefilter only narrows (an exact claim, or a literal prefix of the name); a pattern with an escape is always returned and the
--- caller matches every row with the pattern semantics of the claim index. The key is the qualified name <project>/<key>.
+-- transaction of a commit: the claims rule of R-VULN-010 must not take a second connection while the commit holds one. It reads the
+-- name's exact claim by the primary key and the manual claims by namespace_claims_manual, and no other automatic claim (Q-REPO-747,
+-- Q-VULN-24480): a statement that asks which claims cover a name takes these two arms, LATERAL to the repository, which keeps the
+-- planner from reading either index as a whole. The prefilter of the manual ones only narrows
+-- (a literal prefix of the name); a manual pattern with an escape is always returned, and the caller matches every row with the
+-- pattern semantics of the claim index. The key is the qualified name <project>/<key>.
 -- shares_virtual says whether the holder is an effective member of a virtual repository of the format that the repository repo_id, the
 -- evaluated one, is an effective member of (R-REPO-018, as ListOtherClaims reads it): where a claim of scope members is in effect.
 WITH RECURSIVE up(virtual_id) AS (
@@ -494,17 +501,20 @@ WITH RECURSIVE up(virtual_id) AS (
 SELECT c.repo_id::bigint AS repo_id, (rp.key || '/' || r.key)::text AS key, r.config::text AS config,
        c.pattern::text AS pattern, c.scope::text AS scope, c.source::text AS source,
        (c.repo_id IN (SELECT s.id FROM sharing s))::boolean AS shares_virtual
-  FROM namespace_claims c
-  JOIN repositories r ON r.id = c.repo_id
+  FROM repositories r
   JOIN project rp ON rp.id = r.project_id
- WHERE r.format = sqlc.arg(format)::text
-   AND r.class = 'local'
-   AND (c.pattern = sqlc.arg(name)::text
-        OR position(chr(92) IN c.pattern) > 0
-        OR (right(c.pattern, 1) = '*' AND starts_with(sqlc.arg(name)::text, rtrim(c.pattern, '*'))));
+ CROSS JOIN LATERAL (
+    SELECT x.repo_id, x.pattern, x.scope, x.source FROM namespace_claims x
+     WHERE x.repo_id = r.id AND x.pattern = claim_exact(sqlc.arg(name)::text)
+    UNION ALL
+    SELECT m.repo_id, m.pattern, m.scope, m.source FROM namespace_claims m
+     WHERE m.repo_id = r.id AND m.source = 'manual' AND m.pattern <> claim_exact(sqlc.arg(name)::text)
+       AND (position(chr(92) IN m.pattern) > 0
+            OR (right(m.pattern, 1) = '*' AND starts_with(sqlc.arg(name)::text, rtrim(m.pattern, '*'))))) c
+ WHERE r.format = sqlc.arg(format)::text AND r.class = 'local';
 
 -- name: VulnClaimHoldersForItem :many
--- VulnClaimHolders for the name of an item (the commit hook, Q-VULN-82): the same prefilter, with the name read from the item.
+-- VulnClaimHolders for the name of an item (the commit hook, Q-VULN-82): the same two arms, with the name read from the item.
 -- trash: the item is the one the hook commits; VulnItemVersion is the one liveness check.
 WITH RECURSIVE up(virtual_id) AS (
     SELECT m.virtual_id FROM virtual_members m WHERE m.member_id = sqlc.arg(repo_id)::bigint
@@ -518,18 +528,21 @@ WITH RECURSIVE up(virtual_id) AS (
 SELECT c.repo_id::bigint AS repo_id, (rp.key || '/' || r.key)::text AS key, r.config::text AS config,
        c.pattern::text AS pattern, c.scope::text AS scope, c.source::text AS source,
        (c.repo_id IN (SELECT s.id FROM sharing s))::boolean AS shares_virtual
-  FROM namespace_claims c
-  JOIN repositories r ON r.id = c.repo_id
+  FROM repositories r
   JOIN project rp ON rp.id = r.project_id
-  CROSS JOIN (SELECT p.name AS name FROM items i
-                    JOIN package_versions pv ON pv.id = i.version_id
-                    JOIN packages p ON p.id = pv.package_id
-                   WHERE i.id = sqlc.arg(item_id)::bigint) AS n
- WHERE r.format = sqlc.arg(format)::text
-   AND r.class = 'local'
-   AND (c.pattern = n.name
-        OR position(chr(92) IN c.pattern) > 0
-        OR (right(c.pattern, 1) = '*' AND starts_with(n.name, rtrim(c.pattern, '*'))));
+ CROSS JOIN (SELECT p.name AS name FROM items i
+               JOIN package_versions pv ON pv.id = i.version_id
+               JOIN packages p ON p.id = pv.package_id
+              WHERE i.id = sqlc.arg(item_id)::bigint) AS n
+ CROSS JOIN LATERAL (
+    SELECT x.repo_id, x.pattern, x.scope, x.source FROM namespace_claims x
+     WHERE x.repo_id = r.id AND x.pattern = claim_exact(n.name)
+    UNION ALL
+    SELECT m.repo_id, m.pattern, m.scope, m.source FROM namespace_claims m
+     WHERE m.repo_id = r.id AND m.source = 'manual' AND m.pattern <> claim_exact(n.name)
+       AND (position(chr(92) IN m.pattern) > 0
+            OR (right(m.pattern, 1) = '*' AND starts_with(n.name, rtrim(m.pattern, '*'))))) c
+ WHERE r.format = sqlc.arg(format)::text AND r.class = 'local';
 
 -- name: VulnRepositoryInputs :many
 -- The scanning inputs of a repository, read from the row and not from a replica's snapshot, so that a rescan sees a change
