@@ -487,7 +487,8 @@ Processing:
      refused but for the one `git archive` writes first, which is passed over and counts as an entry
      ([Q-ARCH-1599](../architecture.md#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it)); before an entry
      stands at most one PAX header, or one GNU long name and one GNU long link
-     ([Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)); a name is valid UTF-8
+     ([Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)), the PAX header in a form every
+     reader reads alike ([Q-ARCH-48930](../architecture.md#q-arch-48930--a-pax-header-is-refused-in-the-forms-that-readers-of-a-tar-do-not-read-alike)); a name is valid UTF-8
      without control characters; a symbolic link has a relative target that stays
      inside the package, a hard link names another entry below the same first component, no
      entry lies below a link, and no link target passes through another link of the archive

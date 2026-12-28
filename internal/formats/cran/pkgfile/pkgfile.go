@@ -169,11 +169,12 @@ func Read(ctx context.Context, ra io.ReaderAt, size int64, a Archive, l untruste
 }
 
 // ReadTar reads a tar package file in r to its end, compressed as a names, within l, the pass's bounds and the deadline of l. A refusal
-// is an [*Error]; the end of ctx and a failure of r pass through.
+// is an [*Error]; the end of ctx and a failure of r pass through. An extension header refuses the file: R's packages hold none
+// (Q-ARCH-48930).
 func ReadTar(ctx context.Context, r io.Reader, a Archive, l untrusted.Limits) (*Package, error) {
 	ctx, cancel := l.Context(ctx)
 	defer cancel()
-	opts := []untrusted.TarOption{untrusted.PassBounds(bounds.members, bounds.inflated), untrusted.ReservedNames(reserved)}
+	opts := []untrusted.TarOption{untrusted.PassBounds(bounds.members, bounds.inflated), untrusted.ReservedNames(reserved), untrusted.NoExtensionHeaders()}
 	switch a {
 	case TarGz, Tgz:
 	case TarXz:

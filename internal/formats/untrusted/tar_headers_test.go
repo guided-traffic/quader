@@ -139,6 +139,56 @@ func TestR_ARCH_028_AnEntryHasOneExtensionHeaderOfAKind(t *testing.T) {
 	}
 }
 
+// R-ARCH-028: a PAX header holds no record with a line break in its key or value, no size but the plain number of the entry's own header, and no
+// record that changes how much of an entry is written; the refusal names the entry and the record. Unit, archives of 2 KiB, milliseconds.
+func TestR_ARCH_028_ARecordThatReadersCutDifferentlyIsRefused(t *testing.T) {
+	const sizes = `entry "b" holds a size other than the plain number in the entry's own header`
+	for _, c := range []struct{ name, key, value, says string }{
+		{"a line break in a value", "comment", "a\nb", `the PAX header of entry "b" holds a line break in the record "comment"`},
+		{"a line break at a value's end", "comment", "a\n", `holds a line break in the record "comment"`},
+		{"a line break in a key", "VENDOR.a\nb", "c", `holds a line break in the record "VENDOR.a\nb"`},
+		{"a size with a sign", "size", "+2", sizes},
+		{"a size with a space", "size", "2 ", "is not a valid"},
+		{"a size that is not the header's", "size", "1", sizes},
+		{"the size of a sparse file on the disk", "SCHILY.realsize", "2", `the PAX header of entry "b" holds the record "SCHILY.realsize"`},
+		{"the holes of a sparse file", "SUN.holesdata", " 0 2", `holds the record "SUN.holesdata"`},
+	} {
+		header := member(tar.TypeXHeader, "x", record(c.key, c.value), "")
+		got, err := listing(members(header, member(tar.TypeReg, "b", "ab", "")), nil)
+		if !untrusted.IsRefused(err) || !strings.Contains(err.Error(), c.says) {
+			t.Errorf("%s: read %q, %v, want a refusal with %q", c.name, got, err, c.says)
+		}
+	}
+}
+
+// R-ARCH-028: every other record is admitted, whoever wrote it, and so are a header before a folder and an entry of the old type. Unit, archives
+// of 2 KiB, milliseconds.
+func TestR_ARCH_028_ARecordThatChangesNothingReadIsAdmitted(t *testing.T) {
+	file, folder := member(tar.TypeReg, "b", "ab", ""), member(tar.TypeDir, "d/", "", "")
+	for _, c := range []struct {
+		key, value string
+		entry      []byte
+		want       string
+	}{
+		{"SCHILY.dev", "16777230", file, "b"},
+		{"comment", "a b", file, "b"},
+		{"hdrcharset", "BINARY", file, "b"},
+		{"SCHILY.xattr.user.a", "\x01\x02", file, "b"},
+		{"VENDOR.unknown", "a", file, "b"},
+		{"size", "2", file, "b"},
+		{"size", "0", folder, "d/"},
+		{"path", "e/", folder, "e/"},
+	} {
+		got, err := listing(members(member(tar.TypeXHeader, "x", record(c.key, c.value), ""), c.entry), nil)
+		if err != nil || strings.Join(got, " ") != c.want {
+			t.Errorf("%s=%q: read %q, %v, want %q", c.key, c.value, got, err, c.want)
+		}
+	}
+	if got, err := listing(members(member(0, "b", "ab", "")), nil); err != nil || strings.Join(got, " ") != "b" {
+		t.Errorf("an entry of the old type: read %q, %v", got, err)
+	}
+}
+
 func join(blocks ...[]byte) []byte { return bytes.Join(blocks, nil) }
 
 // patched is a member with another value in a field of its header block, and the checksum that belongs to it.

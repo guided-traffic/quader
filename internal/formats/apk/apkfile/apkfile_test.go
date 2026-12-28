@@ -178,6 +178,15 @@ func headerBlock(t testing.TB, typ byte, name, body string) []byte {
 	return b
 }
 
+// zip is the gzip member of the blocks.
+func zip(blocks ...[]byte) []byte {
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	_, _ = zw.Write(slices.Concat(blocks...))
+	_ = zw.Close()
+	return buf.Bytes()
+}
+
 func gunzip(t testing.TB, b []byte) []byte {
 	t.Helper()
 	zr, err := gzip.NewReader(bytes.NewReader(b))
@@ -194,13 +203,6 @@ func gunzip(t testing.TB, b []byte) []byte {
 // TestR_APK_003_AMemberIsReadBehindTheGuard: a signature or control member whose header blocks two readers could read differently is
 // refused with the guard's sentence.
 func TestR_APK_003_AMemberIsReadBehindTheGuard(t *testing.T) {
-	zip := func(blocks ...[]byte) []byte {
-		var buf bytes.Buffer
-		zw := gzip.NewWriter(&buf)
-		_, _ = zw.Write(slices.Concat(blocks...))
-		_ = zw.Close()
-		return buf.Bytes()
-	}
 	plain := split(t, build(t, sigs(1), info(""), nil))
 	control, sig := gunzip(t, plain[1]), gunzip(t, plain[0])
 	const rename = "15 path=.other\n"
@@ -226,6 +228,30 @@ func TestR_APK_003_AMemberIsReadBehindTheGuard(t *testing.T) {
 		var e *errs.Error
 		if !errors.As(err, &e) || e.Code != errs.CodeAPKPackageInvalid || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: %v, want %q", c.name, err, c.says)
+		}
+	}
+}
+
+// TestR_APK_003_AMemberHoldsEntriesOfTheTypes0To7: an entry of the old type or of a vendor's in a signature or control member refuses the
+// package, whatever its name.
+func TestR_APK_003_AMemberHoldsEntriesOfTheTypes0To7(t *testing.T) {
+	plain := split(t, build(t, sigs(1), info(""), nil))
+	control := gunzip(t, plain[1])
+	for _, typ := range []byte{0, 'A'} {
+		for _, c := range []struct {
+			name, says string
+			file       []byte
+		}{
+			{"a signature", "a signature is not a regular file", slices.Concat(zip(headerBlock(t, typ, ".SIGN.RSA.a.rsa.pub", "s")), plain[1])},
+			{"a script", fmt.Sprintf(`entry ".post-install" has an unsupported type (%q)`, string(typ)), zip(headerBlock(t, typ, ".post-install", "s"), control)},
+			{"another entry", fmt.Sprintf(`entry "a" has an unsupported type (%q)`, string(typ)), zip(headerBlock(t, typ, "a", "s"), control)},
+			{".PKGINFO", fmt.Sprintf(`entry ".PKGINFO" has an unsupported type (%q)`, string(typ)), zip(headerBlock(t, typ, ".PKGINFO", info("")), control)},
+		} {
+			_, err := Read(bytes.NewReader(slices.Concat(c.file, plain[2])), limits)
+			var e *errs.Error
+			if !errors.As(err, &e) || e.Code != errs.CodeAPKPackageInvalid || !strings.Contains(err.Error(), c.says) {
+				t.Errorf("%s of the type %q: %v, want %q", c.name, typ, err, c.says)
+			}
 		}
 	}
 }

@@ -22,6 +22,8 @@ const solarisHeader = 'X'
 //
 //   - any other run of them, one at the archive's end or before a PAX global header, and one of type "X";
 //   - a PAX header that names a record twice or holds an empty path, linkpath or size, and a GNU header that holds no name;
+//   - a PAX header with a line break in a record, a size that is not the plain number of the entry's own header block, or a record that
+//     changes how much of the entry is written (Q-ARCH-48930);
 //   - an extension header whose size is not an octal number, and a sparse entry;
 //   - a PAX global header, but the one of [GuardedTar.AdmitGlobalHeader], which it hands out.
 //
@@ -48,8 +50,8 @@ func NewGuardedTar(r io.Reader) *GuardedTar {
 // reader of a format's own passes over it and counts it as an entry. Every other global header stays refused.
 func (g *GuardedTar) AdmitGlobalHeader() { g.globals = true }
 
-// NoExtensionHeaders refuses every extension header: the rule of a format that knows none (a gem's outer tar, formats/rubygems.md
-// Q-GEMS-62).
+// NoExtensionHeaders refuses every extension header: the rule of a format whose packages hold none (a gem's outer tar, formats/rubygems.md
+// Q-GEMS-62; CRAN, Q-ARCH-48930).
 func NoExtensionHeaders() TarOption { return func(t *TarReader) { t.noExt = true } }
 
 // Next is tar.Reader's Next. A refusal ends the walk: every later call and Read answer it again.
@@ -101,13 +103,8 @@ func (g *GuardedTar) check(h *tar.Header) error {
 		return Refused("the headers of " + g.entry(h) + " cannot be followed")
 	}
 	if b.seen == paxHeader {
-		for _, k := range []string{"path", "linkpath", "size"} {
-			if v, ok := h.PAXRecords[k]; ok && v == "" {
-				return Refused(fmt.Sprintf("the PAX header of %s holds an empty %q", g.entry(h), k))
-			}
-		}
-		if recordsSize(h) != b.records {
-			return Refused("the PAX header of " + g.entry(h) + " names a record twice or pads its length")
+		if flaw := b.recordsFlaw(h); flaw != "" {
+			return Refused("the PAX header of " + g.entry(h) + " " + flaw)
 		}
 	}
 	g.last = h.Name
@@ -117,6 +114,38 @@ func (g *GuardedTar) check(h *tar.Header) error {
 		g.size = h.Size
 	}
 	return nil
+}
+
+// Type is the type of the entry Next handed out last as its header block states it, where archive/tar makes a regular file or a folder of
+// the old type, a zero byte. The block stays the one read last until the next Next.
+func (g *GuardedTar) Type() byte { return g.blocks.block[156] }
+
+// recordsFlaw says what is wrong with the records of the PAX header before h, "" for nothing: the forms and the keys that not every reader
+// of a tar reads alike (Q-ARCH-1600, Q-ARCH-48930).
+func (b *headerBlocks) recordsFlaw(h *tar.Header) string {
+	for _, k := range []string{"path", "linkpath", "size"} {
+		if v, ok := h.PAXRecords[k]; ok && v == "" {
+			return fmt.Sprintf("holds an empty %q", k)
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(h.PAXRecords)) {
+		switch {
+		case strings.Contains(k, "\n"), strings.Contains(h.PAXRecords[k], "\n"):
+			return fmt.Sprintf("holds a line break in the record %q", shorten(k))
+		case k == "SCHILY.realsize", k == "SUN.holesdata":
+			return fmt.Sprintf("holds the record %q, which changes how much of an entry is written", k)
+		}
+	}
+	if v, ok := h.PAXRecords["size"]; ok {
+		own, plain := octal(b.block[124:136])
+		if n, err := strconv.ParseUint(v, 10, 62); err != nil || !plain || int64(n) != own { //nolint:gosec // 62 bits
+			return "holds a size other than the plain number in the entry's own header"
+		}
+	}
+	if recordsSize(h) != b.records {
+		return "names a record twice or pads its length"
+	}
+	return ""
 }
 
 // sparse tells a sparse file of either form, which no package holds.
@@ -150,6 +179,8 @@ func (g *GuardedTar) global(h *tar.Header) error {
 		return Refused("the size of the PAX global header is not an octal number")
 	case recordsSize(h) != b.records:
 		return Refused("the PAX global header names a record twice or pads its length")
+	case strings.Contains(h.PAXRecords["comment"], "\n"):
+		return Refused("the PAX global header holds a line break in its comment")
 	}
 	return nil
 }

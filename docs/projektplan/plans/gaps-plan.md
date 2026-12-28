@@ -299,7 +299,7 @@ H-4973 stays as Q-GEMS-60 decided it: no real gem is known to be refused.
 | [H-4871](../../security/malware-scanning.md#h-4871--a-large-pytorch-archive-that-holds-more-than-torchsave-writes-stays-unscannable) | CLOSE | GAP-90 narrowed it with chain 35; its other two parts stay |
 | [H-4969](../../spec/vulnerability-scanning.md#h-4969--a-debian-or-alpine-name-is-not-evaluated-again-when-a-claim-changes) | CLOSE | GAP-91 |
 | [H-4988](../../spec/architecture.md#h-4988--a-link-whose-target-passes-through-another-link-is-admitted) | CLOSE | GAP-92 |
-| [H-5007](../../spec/architecture.md#h-5007--a-record-of-a-pax-header-that-go-passes-over-is-not-judged) | CLOSE | GAP-92 |
+| [H-5007](../../spec/architecture.md#h-5007--an-attribute-that-a-pax-record-sets-is-not-judged) | NARROW | narrowed by GAP-92b with chain 53 ([Q-ARCH-48930](../../spec/architecture.md#q-arch-48930--a-pax-header-is-refused-in-the-forms-that-readers-of-a-tar-do-not-read-alike)); its new title says what stays |
 | [H-5033](../../security/nuget-publish.md#h-5033--a-package-whose-own-assembly-names-another-packages-symbol-key-answers-it-first) | NARROW | narrowed by GAP-93 with chain 53; its new title says what stays |
 | H-5010 | CLOSE | closed by GAP-94 with chain 52 |
 | [H-4955](../../spec/formats/conda.md#h-4955--a-member-quader-does-not-check-can-keep-pixi-from-a-package) | CLOSE | GAP-95 |

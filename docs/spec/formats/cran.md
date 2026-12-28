@@ -225,7 +225,8 @@ held, each within its bound. The pass has bounds of its own: 100,000 members and
 | R 4.6 binary | `.tar.gz`, `.tar.xz`, `.tar.bz2`, `.tar.zst`, `.tar.zstd` | the same |
 
 - **The top directory** is the package's name, the one directory every member lies below; another member at the top, a name that is not a
-  clean relative path or holds a backslash, a link, a name used twice, an entry with two extension headers of a kind (Q-ARCH-1600), or a second spelling of `<pkg>/DESCRIPTION`
+  clean relative path or holds a backslash, a link, a name used twice, an extension header before an entry (a PAX header or a GNU long name,
+  [Q-ARCH-48930](../architecture.md#q-arch-48930--a-pax-header-is-refused-in-the-forms-that-readers-of-a-tar-do-not-read-alike)), or a second spelling of `<pkg>/DESCRIPTION`
   (`description`, Q-ARCH-1586) refuse the file, naming the member.
 - **The DESCRIPTION** is read by R's DCF rules (Q-CRAN-3) within the bounds Debian's paragraphs have ([debian.md](debian.md)
   R-DEB-034: at most 512 fields, 1 MiB a field), and 1 MiB in all; a field repeated, a name outside printable ASCII or with white space

@@ -32,6 +32,7 @@ type member struct {
 	link       string // a symbolic link's target
 	hard       bool   // link is a hard link's target
 	size       int64  // a declared size other than the body's, for a tar header
+	format     tar.Format
 }
 
 // pkg is a package file a test builds: its DESCRIPTION, its other files, and the sums files R writes over them.
@@ -80,7 +81,7 @@ func tarOf(t testing.TB, ms []member) []byte {
 	var buf bytes.Buffer
 	tw := tar.NewWriter(&buf)
 	for _, m := range ms {
-		h := &tar.Header{Name: m.name, Mode: 0o644, ModTime: time.Unix(1766275879, 0), Typeflag: tar.TypeReg, Size: int64(len(m.body))}
+		h := &tar.Header{Name: m.name, Mode: 0o644, ModTime: time.Unix(1766275879, 0), Typeflag: tar.TypeReg, Size: int64(len(m.body)), Format: m.format}
 		switch {
 		case m.dir:
 			h.Typeflag, h.Mode, h.Size = tar.TypeDir, 0o755, 0
@@ -416,6 +417,7 @@ func TestR_CRAN_004_Refusals(t *testing.T) {
 	ms := src.members()
 	sha := func(body string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(body))) }
 	built := "Built: R 4.6.2; ; 2026-12-20 23:51:19 UTC; unix\n"
+	long := "acmehello/R/" + strings.Repeat("n", 120) // too long for a plain header
 	cases := []struct {
 		name    string
 		archive Archive
@@ -458,6 +460,8 @@ func TestR_CRAN_004_Refusals(t *testing.T) {
 		{"a symbolic link", TarGz, plus(ms, member{name: "acmehello/R/link", link: "hello.R"}), RuleArchive, "", `entry "acmehello/R/link" is a link`},
 		{"a hard link", TarGz, plus(ms, member{name: "acmehello/R/link", link: "acmehello/R/hello.R", hard: true}), RuleArchive, "", "is a hard link"},
 		{"a name used twice", TarGz, plus(ms, member{name: "acmehello/R/hello.R", body: "hello\n"}), RuleArchive, "", "is used by two entries"},
+		{"a PAX header", TarGz, plus(ms, member{name: long, body: "x", format: tar.FormatPAX}), RuleArchive, "", "has a PAX header, and an archive of this format holds none"},
+		{"a GNU long name", TarGz, plus(ms, member{name: long, body: "x", format: tar.FormatGNU}), RuleArchive, "", "has a GNU long name, and an archive of this format holds none"},
 		{"a DESCRIPTION in two letter cases", TarGz, plus(pkg{name: "acmehello", desc: acmeDesc}.members(), member{name: "acmehello/Description", body: acmeDesc}), RuleArchive, "", `entry "acmehello/Description" is another spelling of */DESCRIPTION`},
 		{"a DESCRIPTION in two letter cases, a zip", Zip, plus(pkg{name: "acmehello", desc: acmeDesc + built}.members(), member{name: "acmehello/Description", body: acmeDesc}), RuleArchive, "", `entry "acmehello/Description" is another spelling of */DESCRIPTION`},
 		{"a DESCRIPTION above 1 MiB", TarGz, []member{{name: "acmehello/DESCRIPTION", size: 1<<20 + 1}}, RuleBound, "acmehello/DESCRIPTION", "is larger than 1048576 bytes"},

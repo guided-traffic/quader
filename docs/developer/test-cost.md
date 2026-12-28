@@ -8417,3 +8417,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Render | the key `files-share-link-many`, three states, wide and narrow, English and German | 7 s in each language | 72 links, 68 of them written as rows | the renders' shard: about that |
 
 No client and no end-to-end case. With 25 formats nothing grows: a link knows no format.
+
+## 433. What the rule for the records of a PAX header adds (GAP-92b, 2026-12-28)
+
+The shared tar reader refuses the forms of a PAX header that readers do not read alike, CRAN's reader every extension header, Alpine's an
+entry of another type than `0` to `7` (architecture.md Q-ARCH-48930). Measured on the development machine (`darwin/arm64`) with other work
+running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_ARecordThatReadersCutDifferentlyIsRefused` (8 archives), `TestR_ARCH_028_ARecordThatChangesNothingReadIsAdmitted` (9), one row in the global header's test | 0.02 s at most each, with the race detector | archives of 2 to 3 KiB, built in the test | none measurable |
+| Unit, `internal/formats/apk/apkfile` | `TestR_APK_003_AMemberHoldsEntriesOfTheTypes0To7` (8 packages) | 0.02 s, with the race detector | packages below 1 KiB | none measurable |
+| Unit, `internal/formats/cran/pkgfile` | two rows of `TestR_CRAN_004_Refusals` | 0.01 s each, with the race detector | packages below 1 KiB | none measurable |
+
+A measurement, run once and not kept: the read of 939 real packages, whose counts are in Q-ARCH-48930. No client, no integration case and no
+end-to-end case. With 25 formats nothing grows: the rule stands in the shared reader.

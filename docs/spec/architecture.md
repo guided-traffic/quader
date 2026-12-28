@@ -8067,10 +8067,15 @@ Priority: **MVP** · Covers: quader-only
   archives (`ZipReader.CheckNames`) and tar archives (the option `ReservedNames`); the decision lists the names each format reserves.
 - An entry of a tar has one PAX header, or one GNU long name and one GNU long link, or none. An archive with any other form of these
   extension headers, a sparse entry or an extension header that cannot be followed is refused
-  ([Q-ARCH-1600](#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)). Built: the guard `GuardedTar` of
+  ([Q-ARCH-1600](#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)). So is a PAX header with a line break in a record, with
+  a `size` that is not the plain number of the entry's own header, or with a record that changes how much of an entry is written
+  ([Q-ARCH-48930](#q-arch-48930--a-pax-header-is-refused-in-the-forms-that-readers-of-a-tar-do-not-read-alike)). A record that sets
+  an attribute (an extended attribute, an access list, a file flag, a security label) changes neither name nor content and is not judged
+  ([H-5007](#h-5007--an-attribute-that-a-pax-record-sets-is-not-judged)). Built: the guard `GuardedTar` of
   [tar_headers.go](../../internal/formats/untrusted/tar_headers.go), through which `TarReader` reads; unit
   `TestR_ARCH_028_AnEntryHasOneExtensionHeaderOfAKind`, `TestR_ARCH_028_TheGuardKeepsStepWithTheReader`,
-  `TestR_ARCH_028_TheExtensionHeadersOfRealWritersAreRead`.
+  `TestR_ARCH_028_TheExtensionHeadersOfRealWritersAreRead`, `TestR_ARCH_028_ARecordThatReadersCutDifferentlyIsRefused`,
+  `TestR_ARCH_028_ARecordThatChangesNothingReadIsAdmitted`.
 - A tar reader refuses every link unless the format admits symbolic links (the option `ContainedSymlinks`). It then admits one whose
   target is relative and stays in the package, and refuses an archive with an entry a client would write through one of its links
   ([Q-ARCH-1597](#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)). Built:
@@ -21697,9 +21702,9 @@ unpacker may apply the records to the entries after it, or apply an extension he
 
 | The global header | Answer, for a format that asks |
 |---|---|
-| The archive's first header, the one record `comment`, at most 512 bytes of records | Passed over, counted as an entry |
+| The archive's first header, the one record `comment` without a line break, at most 512 bytes of records | Passed over, counted as an entry |
 | Any other record (`path`, `linkpath`, `size`, `mtime`, `uid`, `GNU.sparse.*`, a vendor's) | Refused: `the PAX global header holds the record "path"` |
-| No record, or more than 512 bytes | Refused |
+| No record, more than 512 bytes, or a line break in the comment ([Q-ARCH-48930](#q-arch-48930--a-pax-header-is-refused-in-the-forms-that-readers-of-a-tar-do-not-read-alike)) | Refused |
 | A second one, one after an entry, one behind an extension header | Refused: `a PAX global header is not the first header of the archive` |
 
 *Which global header is passed over*
@@ -21781,6 +21786,8 @@ under Go's reader.
 | (a) The table's rows, and every extension header in the outer tar of a gem ([formats/rubygems.md](formats/rubygems.md) Q-GEMS-62) (chosen) | Each can be read in two ways; none in a real package | |
 | (b) Count the headers alone | The shortest rule | One header with an empty size or a record twice stays open |
 | (c) Every empty value and every record Quader does not know | The strictest | Real archives carry a vendor's records |
+
+Which forms of a record are refused beside these: [Q-ARCH-48930](#q-arch-48930--a-pax-header-is-refused-in-the-forms-that-readers-of-a-tar-do-not-read-alike).
 
 **Choice:** (a), (a) and (a). Quader cannot read as every client does, so it refuses what they read differently, as R-ARCH-028 already says of
 names. Option (b) of the first table is the next step if a real package with both kinds turns up.
@@ -22294,6 +22301,107 @@ stays each buffer's own rule: the last-used times (R-AUTH-031) and the downloads
 flush that wrote it, the others keep it. The stop of the usage buffer has no wait of its own any more: its flush waits, within the stop's
 deadline. **Applied in the spec:** R-ARCH-024, R-ARCH-032, [usage-and-limits.md](usage-and-limits.md) R-LIM-028.
 
+### Q-ARCH-48930 · A PAX header is refused in the forms that readers of a tar do not read alike
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-92b) — selected from the options below; it stands until the owner
+objects. Built: `recordsFlaw`, `global` and `Type` of [tar_headers.go](../../internal/formats/untrusted/tar_headers.go), `readControl` and
+`readSignature` of [apkfile.go](../../internal/formats/apk/apkfile/apkfile.go), `ReadTar` of
+[pkgfile.go](../../internal/formats/cran/pkgfile/pkgfile.go). Tests (unit, milliseconds):
+`TestR_ARCH_028_ARecordThatReadersCutDifferentlyIsRefused`, `TestR_ARCH_028_ARecordThatChangesNothingReadIsAdmitted`,
+`TestR_APK_003_AMemberHoldsEntriesOfTheTypes0To7`, two rows of `TestR_CRAN_004_Refusals`.
+
+Context: readers of tar archives do not all cut the records of a PAX header in the same way or apply them in the same way. Quader refuses
+the forms in which they differ, so that the names, links and sizes it read are the ones an unpacker writes.
+
+| A PAX header that … | Answer | In the census |
+|---|---|---|
+| holds a record whose key or value contains a line break | Refused: `the PAX header of entry "a" holds a line break in the record "comment"` | 0 of 219,019 records |
+| holds a `size` record that is not a plain decimal number equal to the size in the entry's own header | Refused | 0; no `size` record at all |
+| holds `SCHILY.realsize`, `SUN.holesdata` or a `GNU.sparse.` record | Refused | 0 |
+| names a record twice; holds an empty `path`, `linkpath` or `size`; stands twice before one entry, beside a GNU long name, before a global header or at the archive's end | Refused ([Q-ARCH-1600](#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)) | 0 |
+| is a global header | Only where the format admits it, as the first header, with the one `comment` record, without a line break ([Q-ARCH-1599](#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it)) | 22, each a commit |
+| holds any other record: times, owners, `path`, `linkpath`, `hdrcharset`, `comment`, a vendor's record, an attribute | Admitted; an attribute is not judged ([H-5007](#h-5007--an-attribute-that-a-pax-record-sets-is-not-judged)) | every record of the census |
+
+| Format | Rule of its own | Real packages |
+|---|---|---|
+| CRAN | No extension header is admitted, as in the outer tar of a gem | 0 of 354 hold one |
+| Alpine | The signature and control members of a package hold entries of the types `0` to `7` only | both packages of the test data |
+
+*What the rule goes by*
+
+| Option | For | Against |
+|---|---|---|
+| (a) A list of refused keys | Small | The open cases are mostly forms, not keys |
+| (b) Only records of a list Quader knows | The strictest | Refuses two real npm packages of the census, for a vendor's records; closes no form |
+| **(c) The forms in which readers differ, and the keys that change size or content; all else admitted (chosen)** | Refuses nothing of 939 packages; each refusal is a test on bytes the guard already holds | As good as the sources read; a new unpacker is a new row |
+| (d) No extension header at all | No form to argue about | Refuses real packages of most formats; CRAN's hold none, so CRAN takes it |
+| (e) Leave it | Nothing to build | Quader may check another name, link or size than a client writes |
+
+*A line break in a record*
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Refused in any key and any value, also of the global header (chosen)** | One byte to look for | A binary attribute that holds the byte is refused; the census holds no attribute record |
+| (b) Refused only before something that looks like a record | Refuses less | A longer rule that is easily incomplete, for no real package |
+| (c) Refused only for some formats | Refuses less | An option the next format forgets; no real package needs it |
+
+*The `size` record*
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every one refused | The simplest | A writer that repeats the entry's size in every PAX header exists |
+| **(b) Digits alone, equal to the size in the entry's own header (chosen)** | With or without the record, the entry has one size | An entry of 8 GiB or more, whose size fits the record alone, is refused, also where an installation raises npm's bound that far; by default every bound of an archive is 2 GiB or less |
+| (c) Leave it | Nothing to build | An entry may have two sizes |
+
+*An entry of another type than `0` to `7`*
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refused for every format behind an extension header | One place | Real Hex packages hold files of the old type, a zero byte; nothing shows that their writer never puts a long name before one |
+| **(b) Refused in the two members Quader reads of an Alpine package (chosen)** | What Quader reads there is what a package of Alpine's tools holds | Three lines in a second package |
+| (c) The old type refused everywhere | One rule | Refuses those Hex packages |
+
+*CRAN*
+
+| Option | For | Against |
+|---|---|---|
+| (a) More shared rules | One place | They would refuse real packages of other formats |
+| **(b) No extension header (chosen)** | An option that exists; it holds whichever tar R uses | A package with a path that fits no plain header is refused, although R's own `tar` writes one, with a warning, under a GNU long name; none was seen |
+| (c) Leave it | Nothing to build | As (e) above |
+
+**Choice:** the forms in which readers differ and the keys that change size or content are refused, all else is admitted; CRAN admits no
+extension header, and an Alpine package's own members only the types `0` to `7`. In the order of the tables: (c), (a), (b), (b), (b).
+
+**Rationale:** a rule on forms costs a few comparisons and refuses no real package. Every simpler rule refuses some, and every narrower one
+depends on knowing each reader. Admitted on purpose: times and owners, `path` and `linkpath`, `hdrcharset`, `comment`,
+a vendor's record, an attribute, a header before a folder, an entry of the old type outside Alpine.
+
+Readers examined, from 2026-12-24 to 2026-12-28: Go `archive/tar` 1.27.5, Python `tarfile` 3.12.13 and 3.15.2, node-tar 7.5.22, libarchive
+3.8.12, GNU tar 1.35, the Rust crates `tar` 0.4.47, `astral-tokio-tar` 0.7.1 and `tokio-tar` 0.3.1, Dart `tar` 2.1.0, `erl_tar` of OTP
+29.2.1, hex_core 0.22.0, apk-tools 3.0.8, R 4.6.2, dpkg 1.23.12. Their sources were read; apk-tools 2 was not.
+
+The census of 2026-12-28 [V]: 939 packages of the public registries and copies of earlier measurements, 1,045 tar streams, 392,076 entries,
+186,439 PAX headers with 219,019 records, read through the guard before and after the change. Neither refuses one.
+
+| Packages | Entries | PAX headers | Records by key | Global headers | GNU long names |
+|---|---|---|---|---|---|
+| 35 Conan | 41,338 | 41,338 | `mtime` 41,338, `path` 120 | 0 | 0 |
+| 34 PyPI source distributions | 135,139 | 97,961 | `mtime` 96,363, `path` 33,162 | 0 | 441 |
+| 40 Conda, the info member | 1,082 | 758 | `mtime` 758 | 0 | 0 |
+| The same 40, the package member | 56,492 | 22,961 | `mtime` 22,961, `path` 8 | 0 | 717 |
+| 12 Conda `.tar.bz2`, the first megabyte of each | 259 | 218 | `mtime` 218 | 0 | 0 |
+| 21 Terraform modules | 9,172 | 0 | none | 21, `comment` | 0 |
+| 51 npm | 19,441 | 43, in 2 packages | `atime`, `ctime`, `uid`, `gid`, `SCHILY.dev`, `SCHILY.ino`, `SCHILY.nlink`, 43 each | 1, `comment` | 0 |
+| 224 Helm charts | 22,391 | 0 | none | 0 | 0 |
+| 443 pub | 55,570 | 0 | none | 0 | 394 |
+| 66 Hex, outer tar and contents | 27,955 | 64, in 3 packages | `path` 64 | 0 | 0 |
+| 13 Ansible collections | 23,237 | 23,096 | `mtime` 23,096, `path` 608 | 0 | 0 |
+
+None of them holds a `linkpath` or a `size` record, a record with a line break, an attribute, or a global comment that is no commit.
+
+**Applied in the spec:** R-ARCH-028, Q-ARCH-1599, Q-ARCH-1600; [formats/cran.md](formats/cran.md) R-CRAN-004;
+[formats/alpine.md](formats/alpine.md) R-APK-003.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation
@@ -22324,16 +22432,18 @@ clients create no link when they unpack a module's archive; a person who unpacks
 What makes it real: a publisher who may deploy the package, or an upstream, crafts such an archive, and a later step reads the link on the
 machine that unpacked it.
 
-### H-5007 · A record of a PAX header that Go passes over is not judged
+### H-5007 · An attribute that a PAX record sets is not judged
 
-Component: the tar readers of R-ARCH-028. Subject: every format whose packages are tar archives.
+Component: the tar readers of R-ARCH-028. Subject: every format whose packages are tar archives, but CRAN and the outer tar of a gem, which
+admit no PAX header.
 
-Live today on every upload and every fill of these. The guard over the header blocks
-([Q-ARCH-1600](#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)) admits a PAX header with any record. Quader reads the
-records Go's `archive/tar` knows; whether another unpacker acts on one Go passes over (a character set, a vendor's own record) was not
-examined. None is known to change a name.
+Live today on every upload and every fill of these. A PAX record may set an extended attribute, an access list, a file flag or a security
+label on the file that is written. It changes neither the file's name nor its content. Quader admits the record
+([Q-ARCH-48930](#q-arch-48930--a-pax-header-is-refused-in-the-forms-that-readers-of-a-tar-do-not-read-alike)) and neither shows nor
+judges it. Whether a client sets the attribute depends on the client and its options.
 
-What makes it real: such a record exists, and a publisher who may deploy the package, or an upstream, writes it.
+What makes it real: a publisher who may deploy the package, or an upstream, writes such a record, and the client that unpacks the package
+sets it. No package of the census holds one.
 
 ### H-5124 · A zip's members are not inflated at the upload to check what their headers state
 

@@ -200,7 +200,9 @@ A v2 `.apk` is read through the format's bounded reader (`untrusted`, R-ARCH-028
   reads none larger [V-doc]), then the control member, then the data member. A member boundary is where a gzip member ends; a file
   whose signature members follow its control member, or that has no control member, is refused (`apk_package_invalid`). So is a signature
   or control member with a PAX global header, a sparse entry, an entry with two extension headers of a kind or an extension header without
-  its entry ([Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)).
+  its entry ([Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)), and one with an entry of
+  another type than `0` to `7`, the old type of a file (a zero byte) among them
+  ([Q-ARCH-48930](../architecture.md#q-arch-48930--a-pax-header-is-refused-in-the-forms-that-readers-of-a-tar-do-not-read-alike)).
 - **The control member** is a tar of at most the descriptor's limits (1,000 entries, 64 MiB uncompressed, 100:1), holding `.PKGINFO` of
   at most 1 MiB and the install scripts, which are kept and never run.
 - **The data member** is held to `datahash` as a whole and not unpacked. Of its tar only the first header's name is looked at, so that a
@@ -224,7 +226,7 @@ Acceptance criteria:
 
 - Unit (`internal/formats/apk/apkfile`, about 1 s with the fuzz corpus): Alpine's `libjpeg-9f-r0.apk` (1,268 bytes, committed) reads
   `C:Q13VUldBUyZjwWS1gQKnAhPvkOhZg=`, its `datahash` checked, its signature member named; a package with a changed data byte, with its
-  signature after the control member, with a 65 KiB signature or a control tar of 1,001 entries is refused; a control name in the data
+  signature after the control member, with a 65 KiB signature, a control tar of 1,001 entries or an entry of another type than `0` to `7` is refused; a control name in the data
   member changes no fact of the package; a fuzz target over the reader.
 
 ### R-APK-004 · What is read of a v3 package

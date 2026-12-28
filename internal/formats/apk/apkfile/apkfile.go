@@ -163,7 +163,7 @@ func readSignature(tr *untrusted.GuardedTar, h *tar.Header, b *bounded) (Signatu
 	if !ok {
 		return Signature{}, Invalid(fmt.Sprintf("%q is not a signature of a known type", shorten(h.Name)))
 	}
-	if h.Typeflag != tar.TypeReg {
+	if tr.Type() != tar.TypeReg {
 		return Signature{}, Invalid("a signature is not a regular file")
 	}
 	if h.Size > MaxSignatureBytes {
@@ -188,12 +188,16 @@ func readSignature(tr *untrusted.GuardedTar, h *tar.Header, b *bounded) (Signatu
 	return Signature{Type: typ, KeyName: key, Value: val, Offset: b.m.start, Size: b.m.n - b.m.start}, nil
 }
 
-// readControl reads the control member whose first entry is h: .PKGINFO once, and the names of the scripts, within lim.
+// readControl reads the control member whose first entry is h: .PKGINFO once, and the names of the scripts, within lim. An entry of another
+// type than 0 to 7 refuses it, the old type of a file among them: those are the types of a package's entries (Q-ARCH-48930).
 func readControl(tr *untrusted.GuardedTar, h *tar.Header, b *bounded, lim untrusted.Limits, pkg *Package) (*pkgInfo, error) {
 	var info *pkgInfo
 	for entries := 1; ; entries++ {
 		if entries > lim.Entries {
 			return nil, untrusted.TooLarge(fmt.Sprintf("the control member holds more than %d entries", lim.Entries))
+		}
+		if typ := tr.Type(); typ < tar.TypeReg || typ > tar.TypeCont {
+			return nil, Invalid(fmt.Sprintf("entry %q has an unsupported type (%q)", shorten(h.Name), string(typ)))
 		}
 		name := strings.TrimPrefix(path.Clean(h.Name), "./")
 		switch {

@@ -136,6 +136,7 @@ func TestR_ARCH_028_OnlyTheGlobalHeaderOfGitArchiveIsPassedOver(t *testing.T) {
 		{"uid", members(head(record("uid", "1")), file, last), `the record "uid"`},
 		{"no record", members(head(), file, last), "holds no record"},
 		{"a comment of 600 bytes", members(head(record("comment", strings.Repeat("a", 600))), file, last), "larger than 512 bytes"},
+		{"a line break in the comment", members(head(record("comment", "a\nb")), file, last), "holds a line break in its comment"},
 		{"two of them", members(comment, comment, file, last), place},
 		{"after an entry", members(file, comment, last), place},
 		{"behind a PAX header", members(member(x, "x", record("path", "b"), ""), comment, file, last), place},
