@@ -229,6 +229,7 @@ export const GENERIC_FORMAT: FormatDescriptor = {
   indexState: false,
   reindex: false,
   upstreamSignatures: false,
+  screenUpload: null,
   refusedKeys: [],
   refusedKeysReason: null,
 };
@@ -273,6 +274,7 @@ export const CLAMAV_DEFINITIONS_FORMAT: FormatDescriptor = {
   indexState: false,
   reindex: false,
   upstreamSignatures: false,
+  screenUpload: null,
   refusedKeys: [],
   refusedKeysReason: null,
 };
@@ -361,6 +363,7 @@ export const RICH_SETTINGS_SCHEMA = {
 /** A package format as the catalog could list it: name patterns, versions, tags and settings. */
 export const PACKAGE_FORMAT: FormatDescriptor = {
   ...GENERIC_FORMAT,
+  screenUpload: { served: true, hosts: [] },
   unlistable: false,
   name: 'npm',
   reindex: true,
@@ -682,6 +685,7 @@ export const ANSIBLE_FORMAT: FormatDescriptor = {
 /** Terraform as the catalog lists it: local, remote and virtual, Terraform and OpenTofu, and its two well-known registries (R-TF-001, R-TF-018, R-TF-020). */
 export const TERRAFORM_FORMAT: FormatDescriptor = {
   ...PACKAGE_FORMAT,
+  screenUpload: null,
   name: 'terraform',
   displayName: 'Terraform',
   classes: ['local', 'remote', 'virtual'],

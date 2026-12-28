@@ -3,7 +3,7 @@ import { cleanupMarkActs } from '../../packages/package-acts';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { VisibilityIcon, levelName } from '../../../shared/ui/visibility-level';
 import { DistributionMark } from '../../../shared/ui/distribution-mark';
-import { Component, DestroyRef, WritableSignal, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, LOCALE_ID, WritableSignal, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
 import { AgentForms } from '../../../shared/agent-fill';
 import { Router, RouterLink } from '@angular/router';
 import { ClientCommand } from '../../../views/packages/client-command';
@@ -89,7 +89,9 @@ import { conanAlsoDeleted, deleteFate, trashApplies } from '../trash/trash-model
 import { OllamaRemoteKeyBlock } from '../ollama-remote-key';
 import { TerraformSigningKeys } from '../terraform-signing-keys';
 import { withoutPackageNames } from '../upstream-model';
+import { uploadElsewhere } from './upload-elsewhere';
 import { fileTitle } from '../../../shared/blob-name';
+import { Sentence } from '../../../shared/sentence';
 
 /**
  * The formats whose page has the screen's upload of a package (R-ANS-061, R-NUGET-006, R-NPM-036, R-DEB-006, R-GO-006, R-MVN-006, R-RPM-026,
@@ -132,7 +134,7 @@ export const TYPE_TO_CONFIRM_ABOVE = 100;
  */
 @Component({
   selector: 'quader-repository-content',
-  imports: [Busy, Loading, RepositoryCleanup,
+  imports: [Busy, Loading, RepositoryCleanup, Sentence,
     FormatIconView,
     DistributionMark, VisibilityIcon,
     CdkMenu,
@@ -177,6 +179,7 @@ export class RepositoryContent {
   private readonly frequent = inject(FrequentPlaces);
   private readonly dialog = inject(QuaderDialog);
   private readonly serverAddress = inject(ServerAddress);
+  private readonly locale = inject(LOCALE_ID);
   private readonly baseUrl = resource({ loader: () => this.serverAddress.baseUrl() });
 
   /** Route parameters, bound by the router's component input binding. */
@@ -577,6 +580,17 @@ export class RepositoryContent {
     return valueOf(this.allowed)?.deploy ? 'publisher' : 'other';
   });
 
+  /** Whether this reader may upload into the repository from the screen, whichever host takes it. */
+  private readonly mayUpload = computed(() => {
+    const r = this.repository();
+    return (
+      !!r && UPLOAD_FORMATS.has(r.format) && r.class !== 'remote' && !this.disabled() && !this.systemRepo() && valueOf(this.allowed)?.deploy === true
+    );
+  });
+
+  /** The sentence in the upload's place on a host that does not take it (Q-EP-25990), for the readers the upload has; else null. */
+  protected readonly uploadElsewhere = computed(() => (this.mayUpload() ? uploadElsewhere(this.descriptor(), this.locale) : null));
+
   /**
    * **Upload collection** in the toolbar of the collections (R-ANS-061, Q-UI-1320), **Upload package** in a NuGet, npm, Debian, PyPI or Maven
    * repository's (R-NUGET-006, Q-UI-1364; R-NPM-036, Q-UI-1879; R-DEB-006, Q-DEB-152; R-PYPI-011; R-MVN-006), **Upload chart** in a Helm
@@ -585,13 +599,12 @@ export class RepositoryContent {
    * a Dart and Flutter repository's (formats/pub.md R-PUB-025), an Alpine (apk) one's (formats/alpine.md R-APK-022), a Conda one's
    * (formats/conda.md R-CONDA-022) and a CRAN one's (formats/cran.md R-CRAN-013), and **Upload extension** in a VS Code extension repository's
    * (formats/vsx.md R-VSX-029), where a generic repository's folder has **Upload files**: a repository of these formats that takes a publish, local or virtual (the decision point refuses the deploy of a virtual one without
-   * a deployment target), for a caller who may deploy there; none in a disabled repository or a system one.
+   * a deployment target), for a caller who may deploy there; none in a disabled repository or a system one, and none on a host that
+   * does not take the format's publish, where `uploadElsewhere` stands in its place (R-EP-005, Q-EP-25990).
    */
   protected readonly collectionUpload = computed(() => {
     const r = this.repository();
-    if (!r || !UPLOAD_FORMATS.has(r.format) || r.class === 'remote' || this.disabled() || this.systemRepo() || !valueOf(this.allowed)?.deploy) {
-      return null;
-    }
+    if (!r || !this.mayUpload() || this.uploadElsewhere() !== null) return null;
     return r.format === 'ansible'
       ? { label: $localize`:@@repo.content.upload-collection:Upload collection`, icon: 'upload' }
       : r.format === 'helm'

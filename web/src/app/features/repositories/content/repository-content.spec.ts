@@ -581,6 +581,25 @@ describe('Repository content page', () => {
     expect(act((await open(OCI_REPO)).root)).toEqual([]);
   });
 
+  it('R-EP-005 on a host that takes no publish of the format one sentence stands in the upload\'s place, for who may deploy', async () => {
+    const page = (hosts: readonly string[], deploy = true, cls: RepoDoc['class'] = 'local') =>
+      open({ key: `npm-${cls}`, project: 'web', class: cls, format: 'npm' }, ({ catalog, session }) => {
+        catalog.formatsResult = [GENERIC_FORMAT, { ...PACKAGE_FORMAT, screenUpload: { served: false, hosts: [...hosts] } }];
+        session.allow = (c) => deploy || c.action !== 'deploy';
+      });
+    const sentence = (r: { root: HTMLElement }) => r.root.querySelector('[data-testid="upload-elsewhere"]');
+    const one = await page(['clients.example.com:8443']);
+    expect(one.root.querySelectorAll('quader-repository-items .files-actions button')).toHaveLength(0);
+    expect(text(sentence(one)!)).toBe('This host takes no uploads. Publish with a client through clients.example.com:8443.');
+    expect(sentence(one)!.querySelector('[translate="no"]')?.textContent).toBe('clients.example.com:8443');
+    await expectAccessible(one.root);
+    expect(text(sentence(await page(['a.example.com', 'b.example.com']))!)).toContain('through a.example.com or b.example.com.');
+    expect(text(sentence(await page([]))!)).toBe('This host takes no uploads. Ask an administrator which host does.');
+    // Who is offered no upload anywhere reads no sentence about one.
+    expect(sentence(await page(['clients.example.com'], false))).toBeNull();
+    expect(sentence(await page(['clients.example.com'], true, 'remote'))).toBeNull();
+  });
+
   it('R-NPM-036 an npm repository offers Upload package in its toolbar to who may deploy, and opens npm\'s dialog for it', async () => {
     const npm = (deploy: boolean) => open(NPM_REPO, ({ session }) => void (session.allow = (c) => deploy || c.action !== 'deploy'));
     const act = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('quader-repository-items .files-actions button')];

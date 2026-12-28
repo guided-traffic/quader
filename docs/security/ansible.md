@@ -150,7 +150,6 @@ audit event `package.metadata_changed`; the collection document carries the flag
 
 ## What this does not cover
 
-- [H-2182](../spec/formats/ansible.md#h-2182--the-screens-upload-needs-the-packages-family-on-the-uis-own-endpoint) - the screen's upload needs the packages family on the UI's own endpoint.
 - [H-2181](../spec/formats/ansible.md#h-2181--a-refusal-of-the-archives-identity-comes-after-its-bytes-were-sent) - a refusal of the archive's identity comes after its bytes were sent.
 
 - [H-5060](../spec/formats/ansible.md#h-5060--an-import-task-read-through-a-virtual-repository-asks-no-read-on-the-deployment-target) - an import task read through a virtual repository asks no `read` on the deployment target; its random id guards it.

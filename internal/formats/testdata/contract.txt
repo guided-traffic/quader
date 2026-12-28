@@ -1820,6 +1820,7 @@ discover.PackageInfo: field Description string
 discover.PackageInfo: field DisplayName string
 discover.PackageInfo: field Done bool
 discover.PackageInfo: field Found bool
+discover.PackageInfo: field HeldPart bool
 discover.PackageInfo: field Indexed bool
 discover.PackageInfo: field IndexesRead bool
 discover.PackageInfo: field Name string
@@ -1934,6 +1935,7 @@ discover.ErrBadLevel: value = errors.New("discover: the level is its path joined
 discover.ErrDocumentRefused: value = errors.New("discover: the upstream refused the document to the repository's account")
 discover.ErrMethodUnavailable: value = errors.New("discover: the upstream does not offer the discovery method")
 discover.ErrNotOffered: value = errors.New("discover: the upstream does not offer this catalogue call")
+discover.ErrWithheld: value = errors.New("discover: the call is withheld from the upstream")
 discover.FlagPrerelease: value = "prerelease"
 discover.LinkDocumentation: value LinkKind = "documentation"
 discover.LinkHomepage: value LinkKind = "homepage"

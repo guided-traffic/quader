@@ -2647,8 +2647,9 @@ on the repository's page, by the client's own publish (the owner, 2026-11-25: "d
   no_deploy_target` for a virtual repository without a target); the local administrator holds no token.
 - **An installation with split roles** (the chart: the management API on `api`, the protocols on `packages`): step 1 and step 3 reach `api`,
   step 2 reaches `packages` through the edge's path rules, all on the origin of the page. A single replica of the role `web` or `all` serves
-  the three. The UI of an endpoint whose surface holds no `packages` family has no publish route on its origin
-  ([H-2182](#h-2182--the-screens-upload-needs-the-packages-family-on-the-uis-own-endpoint)).
+  the three. The UI of an endpoint whose surface holds no `packages` family has no publish route on its origin: its pages offer no upload
+  and name the host that takes the publish
+  ([Q-EP-25990](../endpoints.md#q-ep-25990--an-upload-is-offered-only-on-a-host-that-takes-it-and-the-page-names-the-host-that-does)).
 - **The act.** **Upload collection** stands in the toolbar of the collections of a local repository and of a virtual one, where a generic
   repository's folder has **Upload files**, for a caller the page's batched check allows `deploy` there; a reader, a remote repository, a
   disabled one and a system one show none ([Q-UI-1320](../api-and-ui.md#q-ui-1320--upload-collection-stands-in-the-toolbar-of-the-collections-where-upload-files-stands)).
@@ -4571,7 +4572,7 @@ before it landed; the integration replicas run `web`).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `api` issues the session a token of five minutes for this repository; the browser publishes with it on the client's route, `packages` serves it, and the dialog revokes it then (chosen) | Four calls: the token, the publish, the task, the revocation | Every check, the shadowing probes included, is the client's on the role that may make them; no role gains a part; the session stays on `api`, `packages` sees a token, as the owner's trust cut has it (ADR-155) | A short-lived credential in the page's memory; it is in the caller's token list until it is revoked; the page's endpoint must serve the `packages` family (H-2182) |
+| (a) `api` issues the session a token of five minutes for this repository; the browser publishes with it on the client's route, `packages` serves it, and the dialog revokes it then (chosen) | Four calls: the token, the publish, the task, the revocation | Every check, the shadowing probes included, is the client's on the role that may make them; no role gains a part; the session stays on `api`, `packages` sees a token, as the owner's trust cut has it (ADR-155) | A short-lived credential in the page's memory; it is in the caller's token list until it is revoked; the page's endpoint must serve the `packages` family (Q-EP-25990) |
 | (b) The management operation hands the request to the publish route in process (the first build) | One call | One road in code | Works on `web` and `all` only; on `api` there is no dispatcher |
 | (c) Build the format host and the remote engine on `api` | One call | Works everywhere | `api` would fill caches and ask upstreams, against Q-ARCH-294; with the read-only view only, the shadowing check of every first version a remote could serve fails closed |
 | (d) `api` stores the archive and a job on a `worker` publishes it | The task becomes waiting and running | No credential in the browser | A new job kind, task states and a schema change; a publish is no longer processed in the request (Q-ANS-8) |
@@ -5646,13 +5647,6 @@ went, or loses them while it is stored; and a removed lookup takes the facts of 
 another spelling of the case is stored. The role is then shown as `role/<id>` until its next changed lookup. Dormant with the public Galaxy, which
 answers the owner and name asked; the second case needs two spellings and is live but shows nothing until an archive of the role is cached.
 What makes it real: an upstream with aliases for owners.
-
-### H-2182 · The screen's upload needs the packages family on the UI's own endpoint
-
-Stage: the screens' publish (R-ANS-061, Q-ANS-140). The browser sends the archive to the client's publish route on the origin of the page. An
-endpoint whose surface holds the `ui` and `api` families but not `packages` (R-EP-005) answers that route `404`, so the upload fails there
-with the notice of a missing page; the default endpoint holds every family. Live only on an installation that serves the UI on an endpoint of
-its own without the protocols. What makes it real: an administration host apart from the clients' host.
 
 ### H-2181 · A refusal of the archive's identity comes after its bytes were sent
 

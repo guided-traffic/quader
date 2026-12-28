@@ -437,6 +437,10 @@ An endpoint serves only the route families of its `surface`:
   [Q-EP-113](#q-ep-113--an-endpoint-that-names-no-page-answers-without-the-link-and-offers-no-browser-login)) ([ADR-642](../decisions.md#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it),
   [Q-EP-111](#q-ep-111--every-link-to-a-screen-is-built-on-the-web-interfaces-origin-below-ui); the subtest
   `R-EP-005 the web interface is at …` of `TestBaseURL` in [addr_test.go](../../internal/httpserver/addr_test.go), unit, microseconds).
+- **An upload on the screen is offered only where it arrives.** The browser publishes to the origin of the page, so a page on an endpoint
+  that serves no `packages` (or `files`, by the format's publish route), or that is read only (`exposure: rules`), offers no upload of any
+  format. One sentence stands in its place and names the hosts that take the publish, for a signed-in reader only
+  ([Q-EP-25990](#q-ep-25990--an-upload-is-offered-only-on-a-host-that-takes-it-and-the-page-names-the-host-that-does)).
 - **`api` on a further endpoint** serves the management API to token callers. Its content
   operations are subject to the endpoint's exposure (R-EP-014); its capability operations need the
   capability as everywhere. Startup logs a warning that names the endpoint when `api` or
@@ -3615,6 +3619,34 @@ page shows the address of the first further endpoint that serves `scim`, else of
 **Applied in the spec:** R-EP-005, [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-039. Code: `familyOfPath` of
 [surface.go](../../internal/httpserver/surface.go), `validateSCIMSurface` of [endpoints.go](../../internal/config/endpoints.go), `scimOrigin`
 of [scim_api.go](../../internal/api/v1/scim_api.go).
+
+### Q-EP-25990 · An upload is offered only on a host that takes it, and the page names the host that does
+
+Status: **Decided by the development agent** on 2026-12-28 (GAP-71b); it stands until the owner objects. **Built:** `screenUpload` of
+[screen_upload.go](../../internal/api/v1/screen_upload.go), `uploadElsewhere` of
+[upload-elsewhere.ts](../../web/src/app/features/repositories/content/upload-elsewhere.ts). Tests:
+`TestR_EP_005_TheFormatListSaysWhereAScreenUploadIsServed` (unit), cases of `repository-content.spec.ts` and `namespace-page.spec.ts`; the
+renders `repository-rubygems-upload-elsewhere` and `namespace-ansible-upload-elsewhere`.
+
+Context: the screen publishes with a short-lived token to the client's own route on the origin of the page (Q-ANS-140). An installation may
+serve its pages on a host with `surface: [ui, api]` and its clients on another one. The upload button stood there all the same, and the
+upload ended in a `404` of the page's host.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `GET /api/v1/formats` says per format whether this endpoint takes its publish and which hosts do; the page shows the button or one sentence (chosen) | One rule for every format's upload; the page already reads the list; no request more | The list's answer depends on the endpoint and on whether the caller is signed in |
+| (b) The upload goes to the other host from the page | The upload works | A cross-origin request with a credential: every installation would have to configure CORS and one more host in the page's policy |
+| (c) Refuse the upload token with a reason | One place on the server | The person has chosen the file by then |
+| (d) Always serve `packages` on the endpoint with `ui` | Nothing to say | It takes away what a separate host for administration is for |
+
+**Choice:** (a). The answer is made from the endpoint's configured surface, not from what the role of the process leaves of it: the pods of
+role `api` answer the list, and pods of role `packages` take the publish. A host is named only to a signed-in caller, since an endpoint does
+not reveal to a stranger what another one serves; a visitor is offered no upload in any case. An endpoint with `exposure: rules` is named
+nowhere, since it refuses every write. Where no host takes the publish, the sentence sends the reader to an administrator. The publish
+command beside the upload (RubyGems, VS Code extensions, Dart and Flutter, Hex) goes with it, since it names this host. A generic
+repository's **Upload files** goes through the management API and is not affected.
+
+**Applied in the spec:** R-EP-005, [formats/ansible.md](formats/ansible.md) R-ANS-061.
 
 ## What this does not cover
 

@@ -93,13 +93,14 @@ describe('The addresses of a name (R-UI-220)', () => {
 
 describe('The page of a name (R-UI-220)', () => {
   it('R-ANS-061 R-UI-220 an Ansible namespace offers Upload collection with the repositories of its scope the reader may publish into', async () => {
-    const page = async (inputs: Record<string, unknown>, deploy: (repository: string) => boolean) => {
+    const page = async (inputs: Record<string, unknown>, deploy: (repository: string) => boolean, served = true) => {
       const r = await renderScreen(NamespacePage, {
         inputs,
         setup: (get) => {
           const catalog = get(RepositoriesApi) as FakeRepositoriesApi;
           const repo = (project: string, key: string, cls: 'local' | 'remote' | 'virtual') => ({ key, project, class: cls, format: 'ansible', description: '', disabled: false });
           catalog.repositories = [...catalog.repositories, repo('platform', 'collections', 'local'), repo('platform', 'galaxy', 'remote'), repo('web', 'ansible-local', 'local')];
+          catalog.formatsResult = [{ ...ANSIBLE_FORMAT, screenUpload: { served, hosts: served ? [] : ['clients.example.com'] } }, OCI_FORMAT];
           (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'deploy' || deploy(c.repository ?? '');
         },
       });
@@ -123,6 +124,11 @@ describe('The page of a name (R-UI-220)', () => {
     // A reader who may publish nowhere, and a name of another format, have none.
     expect((await page({ project: 'platform', format: 'ansible', name: 'acme' }, () => false)).root.querySelector('[data-testid="namespace-upload"]')).toBeNull();
     expect((await page({ project: 'platform', format: 'oci', name: 'team' }, () => true)).root.querySelector('[data-testid="namespace-upload"]')).toBeNull();
+    // On a host that takes no publish, a sentence names the one that does (Q-EP-25990), for a reader who may publish.
+    const elsewhere = await page({ project: 'platform', format: 'ansible', name: 'acme' }, () => true, false);
+    expect(elsewhere.root.querySelector('[data-testid="namespace-upload"]')).toBeNull();
+    expect(text(elsewhere.root.querySelector('[data-testid="upload-elsewhere"]')!)).toBe('This host takes no uploads. Publish with a client through clients.example.com.');
+    expect((await page({ project: 'platform', format: 'ansible', name: 'acme' }, () => false, false)).root.querySelector('[data-testid="upload-elsewhere"]')).toBeNull();
   });
 
   it('R-UI-220 lists the packages of a namespace in the project with their tags and badge; a reader of the packages sees no publishing', async () => {

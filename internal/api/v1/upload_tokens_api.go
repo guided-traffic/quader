@@ -69,12 +69,7 @@ func (s *Server) CreateUploadToken(w http.ResponseWriter, r *http.Request, proje
 		expires = created.Record.ExpiresAt.UTC()
 	}
 	caps := formats.CapabilitiesOf(f)
-	base := qname.ProtocolBase(f.Descriptor().ProtocolBasePath, addressed)
-	if caps.RawDeployer != nil {
-		// The format publishes a file deployed through /files/ (formats/npm.md R-NPM-036): the screen puts the package at its
-		// canonical path below the repository's files address.
-		base = qname.FilesBase(addressed)
-	}
+	_, base := screenPublishBase(f, caps, addressed)
 	pkg, symbols := caps.ScreenPublisher.ScreenPublish()
 	out := gen.UploadToken{Id: created.Record.ID, Token: created.Secret, ExpiresAt: expires, PublishPath: base + pkg}
 	if symbols != "" {

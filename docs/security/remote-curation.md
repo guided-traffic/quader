@@ -42,7 +42,7 @@ who can make Quader download how much, and what is kept of content that no clien
   |---|---|---|
   | a search | the query, each word, the level searched in and each level above it | an empty page with the note `guarded` |
   | the listing of a level | the level and each level above it | answered from what the repository holds, with the note `guarded` |
-  | a lookup by exact name, its versions, a version's README | the name and each level above it | answered from what the repository holds, with the note `guarded`; never "the upstream has no such name" (Q-CUR-280) |
+  | a lookup by exact name, its versions, a version's README | the name and each level above it | answered from what the repository holds, with the note `guarded`, or `guardedPart` where that is a part of the version list; never "the upstream has no such name" (Q-CUR-280) |
   | the link to a provider's site | not per term: the guard cannot see the typed text | the link carries no text wherever something can be protected (Q-CUR-279) |
   | a reader's ask for an allow | the name and each level above it | neither checked at the upstream nor examined; the ask answers `201` (Q-CUR-282) |
   | the check of an allow, a download ahead's preview | not asked: a decider's explicit act | sent |

@@ -558,6 +558,9 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 		// UpstreamSignatures says whether GET …/upstream-signatures reads what the format's remotes stored of their upstream's
 		// signatures (Q-UI-2379): the composition root offers its read (Options.UpstreamSignatures).
 		UpstreamSignatures bool `json:"upstreamSignatures"`
+		// ScreenUpload says whether the endpoint of the request takes the format's upload from the screen, and which hosts do where it
+		// does not (R-EP-005, Q-EP-25990); null for a format whose packages are not uploaded on the screen.
+		ScreenUpload *gen.FormatScreenUpload `json:"screenUpload"`
 		// RefusedKeys and RefusedKeysReason are the catalog facts of the same names: the keys a repository of the format cannot carry
 		// and why, the detail of the create's 422 reserved_name (R-REPO-002, Q-REPO-650), so the creation form refuses such a key before
 		// it is sent (Q-API-612).
@@ -612,6 +615,7 @@ func (s *Server) ListFormats(w http.ResponseWriter, r *http.Request) {
 			x.VulnerabilityScanning = caps.Vulnerability != nil || caps.ImageScanned != nil
 			x.Yanks = caps.Yanker != nil
 			x.Copies, x.Renames = caps.ItemsCopier != nil, d.CopyRenames
+			x.ScreenUpload = s.screenUpload(r.Context(), f, caps)
 			x.SignatureKinds = signatureKindsOf(f)
 			if m := caps.Remote.Mirror; m != nil {
 				reach := string(m.MirrorReach())

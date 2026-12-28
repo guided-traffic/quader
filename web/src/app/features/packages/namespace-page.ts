@@ -12,7 +12,7 @@ import { knownSort } from '../../api/query';
 import type { SortKey } from '../../api/types';
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { formatName, namespaceDescription, namespacePublishingIntro } from '../../core/format-names';
-import { sentenceParts } from '../../shared/sentence';
+import { Sentence, sentenceParts } from '../../shared/sentence';
 import { ErrorNotice } from '../../shared/error-notice';
 import { PagedResource, failureOf, valueOf } from '../../shared/paged-resource';
 import { DataTable, SortableColumn, TableSort, sortValue, tableSortOf } from '../../shared/ui/data-table';
@@ -47,7 +47,7 @@ type NamespaceSort = (typeof NAMESPACE_SORTS)[number];
  */
 @Component({
   selector: 'quader-namespace-page',
-  imports: [DataTable, DeprecationMark, Disclosure, ErrorNotice, GradeLabel, LatestCell, Loading, MalwareMark, SecurityCell, NoValue, PackageName, PackageTags, PageHeader, PrincipalLine, ProjectLink, PublishersTable, RouterLink, RowDescription, SignatureBadge],
+  imports: [DataTable, DeprecationMark, Disclosure, ErrorNotice, GradeLabel, LatestCell, Loading, MalwareMark, SecurityCell, NoValue, PackageName, PackageTags, PageHeader, PrincipalLine, ProjectLink, PublishersTable, RouterLink, RowDescription, Sentence, SignatureBadge],
   templateUrl: './namespace-page.html',
   styleUrl: './namespace-page.scss',
 })

@@ -8502,8 +8502,9 @@ the integration test before the change: 4 more requests of the upstream per look
 
 **Choice:** (a). The held pages are as fresh as the remote's last read, as a held first page and a v3 remote's stored documents are.
 The mirror's plan and a version probe read a v2 feed through the worker's upstream, which fills each page and writes the next one's row
-before it is read; they never run under the lent upstream. **Applied in the spec:** R-NUGET-035, Q-NUGET-252; the rest of the gap is
-[H-4266](#h-4266--a-guarded-lookup-of-a-v2-id-whose-feed-the-remote-holds-in-part-answers-nothing-held).
+before it is read; they never run under the lent upstream. **Applied in the spec:** R-NUGET-035, Q-NUGET-252. What a guarded lookup
+answers of a feed held in part is
+[Q-NUGET-42900](#q-nuget-42900--a-guarded-lookup-of-a-v2-id-held-in-part-answers-the-held-pages-and-says-that-they-are-a-part).
 
 ### Q-NUGET-256 · A v2 remote answers the .nuspec of a cached version out of its .nupkg
 
@@ -9034,6 +9035,30 @@ The mode `upstream` is the default while the scanning is off, and the claims rul
 otherwise. `@updated` stays the upstream's: a client that compares it alone sees a changed claim with the upstream's next page.
 **Applied in the spec:** R-NUGET-023, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-010.
 
+### Q-NUGET-42900 · A guarded lookup of a v2 ID held in part answers the held pages and says that they are a part
+
+Status: **Decided by the development agent** on 2026-12-28 (GAP-71b); it stands until the owner objects. **Built:** `v2CataloguePages` of
+[catalogue_v2.go](../../../internal/formats/nuget/catalogue_v2.go), `discover.ErrWithheld` and `PackageInfo.HeldPart` of
+[catalogue.go](../../../internal/mirror/discover/catalogue.go), the note `guardedPart` of
+[upstream_catalogue_api.go](../../../internal/api/v1/upstream_catalogue_api.go), `upstreamPackageNoteText` of
+[upstream-package.ts](../../../web/src/app/features/repositories/upstream/upstream-package.ts). Tests:
+`TestR_NUGET_035_ALookupOnAV2UpstreamReadsThePagesTheRemoteHolds` (unit), `TestR_NUGET_035_AGuardedLookupOfAV2IDReadsThePagesTheRemoteHolds`
+(integration), one case of `remote-upstream.spec.ts`; the render `repository-npm-remote-upstream-refused` in the state `guarded-part`.
+
+Context: a v2 feed is stored page by page. Where a read broke off between two pages, the remote holds the first pages only. The lookup of
+an ID the search guard withholds read them, was refused the request for the next page, and answered as if the remote held nothing.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Answer the versions of the held pages before the gap, with a note of its own, `guardedPart` (chosen) | The reader sees what is stored and that it is not all; nothing goes to the upstream | One note and one sentence more |
+| (b) The same with the note `guarded` | No new code | "The versions are those the repository holds" reads as the whole list |
+| (c) Also read held pages behind the gap | A few versions more | Only the page before names a page's address, so the page behind a gap is not found from what is held |
+| (d) Nothing held, as before | Nothing to build | A repository full of an ID's versions says that it holds none |
+
+**Choice:** (a). `total` counts the versions of the part. A held page is as fresh as the remote's last read. A lookup nobody withholds asks
+the upstream for the missing page, as before; one whose upstream fails still fails. **Applied in the spec:** R-NUGET-035,
+[remote-curation.md](../remote-curation.md) R-CUR-008 and R-CUR-009, [api-and-ui.md](../api-and-ui.md) Q-UI-2142.
+
 ## What this does not cover
 
 ### H-2891 · A reader fix does not reach a remote's cached NuGet packages
@@ -9170,15 +9195,6 @@ Stage: R-NUGET-052. Subject: the Chocolatey CLI on Windows (it runs install scri
 files [V-run]), PowerShellGet in Windows PowerShell 5.1, PSResourceGet's credential vault. No machine of this project runs Windows
 (R-NUGET-027's row Windows). Not known therefore: whether Windows PowerShell's .NET Framework sends other requests than PowerShell 7 on
 .NET 10, and how a script's download behaves behind Quader. Live from NV2-8 on.
-
-### H-4266 · A guarded lookup of a v2 ID whose feed the remote holds in part answers nothing held
-
-Stage: the lookup of the tab Upstream on a remote of a v2 upstream (R-NUGET-035, Q-NUGET-255). Subject: an ID the search guard withholds
-whose feed the remote holds only in part: the held pages are read from the store, the first page it does not hold is asked of the
-upstream by its next link, the guard refuses that request, and a refused call answers as if the remote held nothing of the ID. A client's
-version list reads the whole feed and stores every page, so a remote holds a part only where a read broke off between pages. Not built:
-an answer of the held pages' versions marked as a part of the feed. Live from NUGET-READ on; real for a withheld ID of many versions on
-the PowerShell Gallery or Chocolatey whose stored feed is incomplete.
 
 ### H-4475 · nuget.org's terms name Microsoft's own Offerings for Microsoft's products only
 

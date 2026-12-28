@@ -20205,6 +20205,19 @@ export interface components {
             /** @description Its owners; `null` where the caller explains itself and may not read the package. */
             owners: components["schemas"]["PackageOwner"][] | null;
         };
+        FormatScreenUpload: {
+            /**
+             * @description Whether the endpoint of this request serves the route family of the format's publish and is not read only. The upload is
+             *     offered in the web interface only where this is true.
+             */
+            served: boolean;
+            /**
+             * @description The hosts of the installation's other endpoints that take the format's publish, each with its port where the base URL names
+             *     one, in the order of the endpoints' names. Empty where `served` is true, where no other endpoint takes one, and for an
+             *     anonymous caller.
+             */
+            hosts: string[];
+        };
         FormatDescriptor: {
             name: string;
             displayName?: string;
@@ -20366,6 +20379,12 @@ export interface components {
              *     (api-and-ui.md Q-UI-2379): RPM. A remote's settings page asks it to say that its upstream signs while it holds no keys.
              */
             upstreamSignatures: boolean;
+            /**
+             * @description Whether the endpoint of this request takes an upload of the format from the web interface, and which other hosts of the
+             *     installation take the format's publish where it does not (R-EP-005, endpoints.md Q-EP-25990). `null` for a format whose
+             *     packages are not uploaded in the web interface; its client publishes them.
+             */
+            screenUpload: components["schemas"]["FormatScreenUpload"] | null;
             /**
              * @description The repository keys the format's clients read as a part of its protocol, which a repository of the format cannot carry
              *     (R-REPO-002, Q-REPO-650): Conda's subdirs (`noarch`, `linux-64`, …; formats/conda.md Q-CONDA-18). A create with one answers
@@ -32118,12 +32137,13 @@ export interface components {
             /**
              * @description The code of the sentence the screen says in its own language (R-UI-214, Q-UI-2142): `guarded`, the name or a namespace it
              *     lies in is one this repository keeps away from its upstream, so the lookup was answered from what the repository holds and
-             *     not asked of the upstream (R-CUR-008), with no version where it holds nothing; `notAllowed`, in the mode onlyAllowed a
+             *     not asked of the upstream (R-CUR-008), with no version where it holds nothing; `guardedPart`, the same where the repository
+             *     holds a part of the package's version list only, so the versions are those of that part (Q-NUGET-42900); `notAllowed`, in the mode onlyAllowed a
              *     caller who may not set rules is not shown a package the rules do not deliver, as the search leaves out its hit: its name
              *     and the repository's state only, the upstream not asked (Q-CUR-280); `null` for a package the upstream was asked for.
              * @enum {string|null}
              */
-            note: "guarded" | "notAllowed" | null;
+            note: "guarded" | "guardedPart" | "notAllowed" | null;
         };
         /**
          * @description What the answers the lookup read tell of the package's newest version besides its versions (R-CUR-028): npm's latest dist-tag,
@@ -41417,6 +41437,7 @@ export interface operations {
                      *           "indexState": false,
                      *           "reindex": true,
                      *           "upstreamSignatures": false,
+                     *           "screenUpload": null,
                      *           "refusedKeys": [],
                      *           "refusedKeysReason": null,
                      *           "settingsSchema": null

@@ -3957,8 +3957,9 @@ flowchart LR
   P --> E["the engine skips them,<br/>before and after the lock"]
 ```
 
-**Consequences.** A moved name protects the commit the remote learned last, a name the upstream deleted protects its commit while the
-remote answers with it (H-3554), and a name the remote moves within a removal's transaction is learned by the next run (H-3553). The class
+**Consequences.** A moved name protects the commit the remote learned last, a name the remote learned the upstream deleted protects none
+(Q-HF-15490 of [spec/formats/huggingface.md](spec/formats/huggingface.md)), and a name the remote moves within a removal's transaction is
+learned by the next run (H-3553). The class
 local adds its refs to the same kind when FC-11 stores them.
 
 **Alternatives considered.** The stored refs alone: `huggingface_hub` never reads them. The Hub's refs read at the run: a run that fails
@@ -15393,7 +15394,8 @@ on 2026-12-19).
 
 **Consequences.** A command copied from any of the three galleries finds its package on any NuGet remote, and a v2 remote's tab Upstream
 searches and lists versions with their sizes. A lookup the search guard withholds answers every version the remote holds of an ID of
-more pages; only a feed the remote holds in part still answers nothing held (H-4266 of [spec/formats/nuget.md](spec/formats/nuget.md)).
+more pages; of a feed the remote holds in part it answers the pages before the gap and says that they are a part: the request the guard
+refuses ends in `discover.ErrWithheld`, and the format marks the answer with `PackageInfo.HeldPart` (ADR-941).
 A Chocolatey package reads as on Chocolatey's pages, through the one renderer and policy of R-UI-008. The contract's text records one
 constant and one interface more; no format has to implement the interface.
 
@@ -17596,6 +17598,29 @@ and a probe's `200` of an index says nothing of the name).
 
 **Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048; [formats/alpine.md](spec/formats/alpine.md) R-APK-019;
 [architecture.md](spec/architecture.md) R-ARCH-008.
+
+### ADR-941 · A lookup says that a repository holds a part of a package's version list
+
+**Status:** Decided by the development agent on 2026-12-28
+([Q-NUGET-42900](spec/formats/nuget.md#q-nuget-42900--a-guarded-lookup-of-a-v2-id-held-in-part-answers-the-held-pages-and-says-that-they-are-a-part));
+it stands until the owner objects. An addition: `ContractVersion` stays 39.
+
+**Context.** The lookup of a name the search guard withholds is answered from what the remote holds. A NuGet v2 feed is stored page by page,
+and where only its first pages are stored, the request for the next one was refused and the whole lookup answered as if nothing were held.
+A format could not tell that refusal from an upstream that failed, nor say that its answer is a part.
+
+**Decision.** The refusal of a withheld call is `discover.ErrWithheld`, which a format recognises with `errors.Is`. A catalogue that then
+answers from the pages it read sets `PackageInfo.HeldPart`. The API turns it into the note `guardedPart`, and the screen into a sentence.
+A person's explicit act over all versions, which the guard never withholds, would refuse such a part rather than act on it.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the value and the field. NuGet's v2 catalogue uses both; a format whose
+version list is one document needs neither. No migration.
+
+**Alternatives considered.** The engine keeps the pages a format had read when the call was refused: the engine knows no format's pages. An
+answer without a mark: a part would read as the whole list.
+
+**Spec:** [formats/nuget.md](spec/formats/nuget.md) R-NUGET-035, Q-NUGET-42900; [remote-curation.md](spec/remote-curation.md) R-CUR-008,
+R-CUR-009; [architecture.md](spec/architecture.md) R-ARCH-008.
 
 ## Decisions by the development agent
 
@@ -20887,10 +20912,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-76 questions on [spec/endpoints.md](spec/endpoints.md).
+77 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 76 questions</summary>
+<summary>Q-EP: 77 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20970,6 +20995,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-6670](spec/endpoints.md#q-ep-6670--a-further-endpoints-class-has-the-request-figures-of-standard-by-default-and-follows-the-token-services-caller) | A further endpoint's class has the request figures of Standard by default and follows the token service's caller | Decided by the development agent on 2026-12-26 | (a) in both. | — |
 | [Q-EP-11780](spec/endpoints.md#q-ep-11780--a-grant-carries-two-macs-one-checked-without-a-lookup-one-over-the-tokens-stored-hash) | A grant carries two MACs, one checked without a lookup, one over the token's stored hash | Decided by the development agent on 2026-12-26 | (a). 128 bits are far beyond guessing at a server that counts each failure against the address. | [ADR-340](#adr-340--the-format-contract-gains-the-download-grant-of-a-route-and-the-hosts-grants) |
 | [Q-EP-18010](spec/endpoints.md#q-ep-18010--scim-is-a-route-family-of-its-own) | SCIM is a route family of its own | Decided by the development agent on 2026-12-27 | (a) A family `scim` beside `ci_exchange`. | — |
+| [Q-EP-25990](spec/endpoints.md#q-ep-25990--an-upload-is-offered-only-on-a-host-that-takes-it-and-the-page-names-the-host-that-does) | An upload is offered only on a host that takes it, and the page names the host that does | Decided by the development agent on 2026-12-28 (GAP-71b) | (a) `GET /api/v1/formats` says per format whether this endpoint takes its publish and which hosts do; the page shows the button or one sentence | — |
 
 </details>
 
@@ -21839,7 +21865,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-2440](spec/formats/huggingface.md#q-hf-2440--a-listing-the-cache-dropped-during-a-transfer-is-read-again-from-the-stored-pages) | A listing the cache dropped during a transfer is read again from the stored pages | Decided by the development agent on 2026-12-25 | (a) The fill inspection reads the listing again from the pages the remote stores | — |
 | [Q-HF-3640](spec/formats/huggingface.md#q-hf-3640--a-front-matter-is-read-up-to-512-kib-and-100000-nodes) | A front matter is read up to 512 KiB and 100,000 nodes | Decided by the development agent on 2026-12-25 | (a) 512 KiB and 100,000 nodes for every card, the tree charged to the memory guard before it is built | — |
 | [Q-HF-7510](spec/formats/huggingface.md#q-hf-7510--a-former-name-is-answered-with-a-redirect-to-the-current-one) | A former name is answered with a redirect to the current one | Decided by the development agent on 2026-12-26 | (a) `307` to the same route under the current name; the remote stores the name alone under the former one | — |
-| [Q-HF-15490](spec/formats/huggingface.md#q-hf-15490--a-name-the-remote-learned-its-upstream-deleted-protects-no-commit) | A name the remote learned its upstream deleted protects no commit | Decided by the development agent on 2026-12-28 (GAP-71b) | (a) The newest statement about a name counts: refs confirmed after the name's own model info do not list it, or the upstream answered that the revision exists no longer while another document of the model was confirmed after that | — |
+| [Q-HF-15490](spec/formats/huggingface.md#q-hf-15490--a-name-the-remote-learned-its-upstream-deleted-protects-no-commit) | A name the remote learned its upstream deleted protects no commit | Decided by the development agent on 2026-12-28 (GAP-71b) | (a) The newest statement about a name counts: refs confirmed after the name's own model info do not list it, or the upstream answered that the revision exists no longer while another document of the model was confirmed after that | [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
 
 </details>
 
@@ -22384,10 +22410,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-213 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+214 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 213 questions</summary>
+<summary>Q-NUGET: 214 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22604,6 +22630,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-27250](spec/formats/nuget.md#q-nuget-27250--a-search-shows-the-id-as-the-latest-version-the-caller-may-read-declares-it) | A search shows the ID as the latest version the caller may read declares it | Decided by the development agent on 2026-12-27 | (a) The declared ID of the latest visible version the caller may read, for every caller | — |
 | [Q-NUGET-27260](spec/formats/nuget.md#q-nuget-27260--an-upstreams-vulnerability-page-leaves-out-the-internal-names-through-a-virtual-repository) | An upstream's vulnerability page leaves out the internal names through a virtual repository | Decided by the development agent on 2026-12-27 | (a) The rule of R-VULN-010 for the repository the client addressed, applied when the page is served, with the scanning on or off | [ADR-929](#adr-929--a-format-reads-when-an-advisory-of-a-package-was-withdrawn-and-the-internal-names-while-the-scanning-is-off) |
 | [Q-NUGET-34920](spec/formats/nuget.md#q-nuget-34920--a-pdb-is-indexed-only-if-an-assembly-of-its-package-names-it) | A PDB is indexed only if an assembly of its package names it | Decided by the development agent on 2026-12-28 | (a), in the indexing job: an assembly is a compressed member of the `.nupkg`, and the push answers before the indexing as it did. | — |
+| [Q-NUGET-42900](spec/formats/nuget.md#q-nuget-42900--a-guarded-lookup-of-a-v2-id-held-in-part-answers-the-held-pages-and-says-that-they-are-a-part) | A guarded lookup of a v2 ID held in part answers the held pages and says that they are a part | Decided by the development agent on 2026-12-28 (GAP-71b) | (a) Answer the versions of the held pages before the gap, with a note of its own, `guardedPart` | [ADR-941](#adr-941--a-lookup-says-that-a-repository-holds-a-part-of-a-packages-version-list) |
 
 </details>
 

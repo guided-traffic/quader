@@ -1,9 +1,11 @@
-import { Signal, computed, inject, resource } from '@angular/core';
+import { LOCALE_ID, Signal, computed, inject, resource } from '@angular/core';
 import { RepositoriesApi, refOf } from '../../../api/repositories-api';
+import { FormatCatalog } from '../../../core/format-names';
 import { SessionStore } from '../../../core/session-store';
 import { valueOf } from '../../../shared/paged-resource';
 import { QuaderDialog } from '../../../shared/ui/dialog';
 import { AnsibleUploadData, AnsibleUploadDialog } from './ansible-upload-dialog';
+import { uploadElsewhere } from './upload-elsewhere';
 
 /** The most repositories the choice reads: a project, or an installation, holds a handful of Ansible Galaxy repositories. */
 const TARGETS_READ = 100;
@@ -12,6 +14,8 @@ const TARGETS_READ = 100;
 export interface CollectionUpload {
   /** The Ansible Galaxy repositories the reader may publish into, `<project>/<key>`; empty offers no act. */
   readonly targets: Signal<readonly string[]>;
+  /** The sentence in the act's place where there are such repositories and this host takes no upload into them (Q-EP-25990); else null. */
+  readonly elsewhere: Signal<string | null>;
   /** Opens the dialog with them (R-ANS-061). */
   open(): void;
 }
@@ -26,6 +30,8 @@ export function collectionUpload(scope: () => string | null | undefined): Collec
   const repositories = inject(RepositoriesApi);
   const session = inject(SessionStore);
   const dialog = inject(QuaderDialog);
+  const catalog = inject(FormatCatalog);
+  const locale = inject(LOCALE_ID);
   const read = resource({
     params: () => {
       const s = scope();
@@ -42,9 +48,12 @@ export function collectionUpload(scope: () => string | null | undefined): Collec
       }
     },
   });
-  const targets = computed(() => valueOf(read) ?? []);
+  const formats = resource({ params: () => ((valueOf(read) ?? []).length > 0 ? {} : undefined), loader: () => catalog.formats() });
+  const sentence = computed(() => uploadElsewhere((valueOf(formats) ?? []).find((f) => f.name === 'ansible'), locale));
+  const targets = computed(() => (sentence() === null ? (valueOf(read) ?? []) : []));
   return {
     targets,
+    elsewhere: sentence,
     open: () => {
       const data: AnsibleUploadData = { repositories: targets() };
       dialog.open<AnsibleUploadDialog, AnsibleUploadData, boolean>(AnsibleUploadDialog, { data, width: '40rem', maxWidth: '95vw' });

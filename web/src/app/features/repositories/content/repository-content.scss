@@ -74,6 +74,14 @@
   inline-size: min(26rem, 100cqi);
 }
 
+// The sentence in the upload's place on a host that takes none (endpoints.md Q-EP-25990): a line of the toolbar of its own under the
+// filter, so that a sentence with several hosts wraps in the page's width and not beside the filter.
+.upload-elsewhere {
+  color: var(--quader-text-muted);
+  inline-size: 100%;
+  margin-block: 0;
+}
+
 // pub's publish (formats/pub.md R-PUB-025) is two lines read in order, the pubspec's with the repository's address: they take a line of the
 // toolbar each, under the filter and the upload, so neither is cut beside empty room.
 .pub-publish {

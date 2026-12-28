@@ -21,9 +21,6 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
-// errWithheld is the answer of a withheld call's upstream to a request (Q-CUR-280).
-var errWithheld = errors.New("withheld")
-
 // heldUpstream is the catalogue's upstream of a remote that holds the documents of held: Held answers them without a request, and so
 // does Document; withheld, every request is refused, as the search guard refuses a withheld call's (Q-CUR-280).
 type heldUpstream struct {
@@ -42,14 +39,14 @@ func (h heldUpstream) Document(ctx context.Context, path, variant string) ([]byt
 		return d, true, nil
 	}
 	if h.withheld {
-		return nil, false, errWithheld
+		return nil, false, discover.ErrWithheld
 	}
 	return h.Upstream.Document(ctx, path, variant)
 }
 
 func (h heldUpstream) Get(ctx context.Context, target *url.URL, accept string, max int64) (*discover.Response, error) {
 	if h.withheld {
-		return nil, errWithheld
+		return nil, discover.ErrWithheld
 	}
 	return h.Upstream.Get(ctx, target, accept, max)
 }
@@ -64,23 +61,37 @@ func acmePages() (first, second []byte, next string) {
 }
 
 // TestR_NUGET_035_ALookupOnAV2UpstreamReadsThePagesTheRemoteHolds: a lookup reads the pages of the ID's feed the remote holds and asks
-// the upstream nothing for them, so a lookup the search guard withholds answers every version the remote holds (Q-NUGET-255, H-4266
-// closed); a later page the remote does not hold is asked at the next link of the page before, which a withheld lookup refuses. A fake
-// upstream in memory, two pages of two entries; microseconds.
+// the upstream nothing for them, so a lookup the search guard withholds answers every version the remote holds (Q-NUGET-255); a later page
+// the remote does not hold is asked at the next link of the page before. A withheld lookup cannot ask, so it answers the versions of the
+// pages held before it, marked as a part of the feed, and nothing where the first page is not held (Q-NUGET-42900). A fake upstream in
+// memory, two pages of two entries; microseconds.
 func TestR_NUGET_035_ALookupOnAV2UpstreamReadsThePagesTheRemoteHolds(t *testing.T) {
 	first, second, next := acmePages()
 	service := canonDiscovery + "/" + indexFile
+	all, firstPage := []string{"2.0.0", "2.0.0-rc.1", "1.1.0", "1.0.0"}, []string{"1.1.0", "1.0.0"}
+	pages := func(ps ...[]byte) map[string][]byte {
+		held := map[string][]byte{service: []byte(v2Service)}
+		for n, p := range ps {
+			if p != nil {
+				held[V2PagePath("acme.a", n)] = p
+			}
+		}
+		return held
+	}
 	for _, c := range []struct {
 		name     string
 		held     map[string][]byte
 		withheld bool
 		reads    int
+		want     []string
+		part     bool
 		err      error
 	}{
-		{"both pages held", map[string][]byte{service: []byte(v2Service), V2PagePath("acme.a", 0): first, V2PagePath("acme.a", 1): second}, false, 0, nil},
-		{"both pages held, withheld", map[string][]byte{service: []byte(v2Service), V2PagePath("acme.a", 0): first, V2PagePath("acme.a", 1): second}, true, 0, nil},
-		{"the first page held", map[string][]byte{service: []byte(v2Service), V2PagePath("acme.a", 0): first}, false, 1, nil},
-		{"the first page held, withheld", map[string][]byte{service: []byte(v2Service), V2PagePath("acme.a", 0): first}, true, 0, errWithheld},
+		{name: "both pages held", held: pages(first, second), want: all},
+		{name: "both pages held, withheld", held: pages(first, second), withheld: true, want: all},
+		{name: "the first page held", held: pages(first), reads: 1, want: all},
+		{name: "the first page held, withheld", held: pages(first), withheld: true, want: firstPage, part: true},
+		{name: "the second page alone held, withheld", held: pages(nil, second), withheld: true, err: discover.ErrWithheld},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			fake, reads, err := formattest.CatalogueUpstream(formattest.CatalogueCase{
@@ -91,18 +102,15 @@ func TestR_NUGET_035_ALookupOnAV2UpstreamReadsThePagesTheRemoteHolds(t *testing.
 			}
 			u := heldUpstream{Upstream: fake, held: c.held, withheld: c.withheld}
 			p, err := (remoteAdapter{}).Package(context.Background(), u, "Acme.A", discover.VersionsRequest{Limit: 10})
-			if c.err != nil {
-				if !errors.Is(err, c.err) {
-					t.Fatalf("Package = %+v, %v, want %v", p, err, c.err)
-				}
-				return
+			if !errors.Is(err, c.err) {
+				t.Fatalf("Package = %+v, %v, want the error %v", p, err, c.err)
 			}
 			var got []string
 			for _, v := range p.Versions {
 				got = append(got, v.Version)
 			}
-			if err != nil || !p.Found || !slices.Equal(got, []string{"2.0.0", "2.0.0-rc.1", "1.1.0", "1.0.0"}) {
-				t.Fatalf("Package = %v %+v, %v", got, p, err)
+			if p.Found != (c.err == nil) || !slices.Equal(got, c.want) || p.Total != len(c.want) || p.HeldPart != c.part {
+				t.Fatalf("Package = %v %+v, want %v, a part %v", got, p, c.want, c.part)
 			}
 			if n := reads(); n != c.reads {
 				t.Errorf("%d requests, want %d", n, c.reads)

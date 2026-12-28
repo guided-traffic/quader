@@ -8781,3 +8781,20 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 A measurement, run once and not kept: the package list over 110,000 tags with and without the build cache's rule, in
 [formats/oci.md](../spec/formats/oci.md#q-oci-357--a-commit-tag-is-an-images-latest-only-where-the-image-has-no-other-tag). No client and no
 end-to-end case. With 25 formats nothing grows: the list of a mirror is the same for all.
+
+## 457. What the held part of a v2 feed, the host of an upload and a deleted Hugging Face name add (GAP-71b, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/nuget` | two cases more in `TestR_NUGET_035_ALookupOnAV2UpstreamReadsThePagesTheRemoteHolds` | under 0.01 s | feeds of two entries | none measurable |
+| Unit, `internal/formats/huggingface` | `TestR_HF_004_ANameTheUpstreamDeletedKeepsNoCommit`, twelve cases | under 0.01 s | documents of a few hundred bytes | none measurable |
+| Unit, `internal/api/v1` | `TestR_EP_005_TheFormatListSaysWhereAScreenUploadIsServed`, five endpoints | 1.7 s, the first read of the API document; 0.01 s a case after it | none | none measurable |
+| Unit, web | one case more in `repository-content.spec.ts`, assertions in `namespace-page.spec.ts` and `remote-upstream.spec.ts` | under 0.5 s together | the fakes | `web`: under 1 s |
+| Integration, `nuget` | one lookup more in `TestR_NUGET_035_AGuardedLookupOfAV2IDReadsThePagesTheRemoteHolds` | under 0.1 s | none of its own | none measurable |
+| Integration, `huggingfaceremote` | a case of `TestR_HF_004_ACleanupRuleKeepsTheCommitMainNames`, on its replica | 1.8 s | two files of a few hundred bytes | `integration`: 2 s |
+| Renders, on the development machine only | `repository-rubygems-upload-elsewhere`, `namespace-ansible-upload-elsewhere`, one state more of `repository-npm-remote-upstream-refused` | a few seconds each in a language | the formats list changed in the browser | none |
+
+No client and no end-to-end case. With 25 formats nothing grows: the host of an upload is one rule for every format, held by one test over the
+catalog.

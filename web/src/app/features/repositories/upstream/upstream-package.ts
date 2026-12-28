@@ -806,13 +806,16 @@ function firstReadDoneText(levels: readonly string[]): string {
 
 /**
  * The sentence of a lookup's note, in the screen's language (R-UI-214, Q-UI-2142): `guarded`, the name is one the repository keeps away
- * from its upstream, so what it shows is what the repository holds (Q-CUR-280); `notAllowed`, a reader is not shown a package the rules
+ * from its upstream, so what it shows is what the repository holds (Q-CUR-280); `guardedPart`, the same where the repository holds a part
+ * of the version list only (Q-NUGET-42900); `notAllowed`, a reader is not shown a package the rules
  * do not deliver, which they can still request (Q-CUR-280).
  */
 export function upstreamPackageNoteText(note: UpstreamPackage['note']): string | null {
   switch (note) {
     case 'guarded':
       return $localize`:@@upstream.package.note.guarded:This name was not looked up at the upstream, because this repository keeps it away from its upstream. The versions are those the repository holds.`;
+    case 'guardedPart':
+      return $localize`:@@upstream.package.note.guarded-part:This name was not looked up at the upstream, because this repository keeps it away from its upstream. The repository holds only part of the version list; the versions are those of that part.`;
     case 'notAllowed':
       return $localize`:@@upstream.package.note.not-allowed:This package is not allowed in this repository. Its versions at the upstream are shown to those who decide what it delivers; you can request it.`;
     default:

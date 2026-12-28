@@ -201,6 +201,7 @@ import { nestedMembers } from './nested-members';
 import { runningJob } from './job-units';
 import { disclosureCountTip, figureTip, headerCountTip, tabCountTip } from './number-tips';
 import { debUpload } from './deb-upload';
+import { uploadElsewhere } from './upload-hosts';
 import { brokenDeb, debRefused, debRelationLookups, debScripts, debScriptStates, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
 import { managePanels } from './manage-panels';
 import { nugetReindex } from './nuget-reindex';
@@ -7405,6 +7406,8 @@ export const screens: readonly Screen[] = [
   // dialog with rack's .gem chosen and published, the deploy answered by the walk (R-GEMS-011).
   { id: 'repository-rubygems-local', path: `${O}/repositories/${rubygemsRepos.local}`, kinds: ['plain', 'power'], de: true },
   { id: 'repository-rubygems-upload', path: `${O}/repositories/${rubygemsRepos.local}`, kinds: ['power'], walk: gemUpload, de: true },
+  // The same repository on a host that takes no publish (Q-EP-25990): a sentence in the place of the upload and its push line.
+  { id: 'repository-rubygems-upload-elsewhere', path: `${O}/repositories/${rubygemsRepos.local}`, kinds: ['power'], walk: uploadElsewhere('rubygems'), de: true },
   // A Dart and Flutter repository's packages with the two lines of dart pub publish beside Upload package for one who may publish
   // (formats/pub.md R-PUB-025), a reader's without them; an empty one; the virtual's, whose publish goes to its deploy target; the dialog
   // with an archive chosen, refused and published, the deploy answered by the walk (R-PUB-011).
@@ -7448,6 +7451,7 @@ export const screens: readonly Screen[] = [
   { id: 'packages-ansible-find', path: `${O}/packages?format=ansible&q=pip`, kinds: ['plain'], walk: ansibleFind, de: true, tables: packageList },
   { id: 'namespace-ansible', path: `${O}/packages/-/namespaces/ansible/acme`, kinds: ['admin'], walk: namespaceReaderOfConfiguration, de: true, tables: packageList },
   { id: 'namespace-ansible-reader', path: `${O}/packages/-/namespaces/ansible/acme`, kinds: ['plain'], walk: namespaceReaderOfPackages, tables: packageList },
+  { id: 'namespace-ansible-upload-elsewhere', path: `${O}/packages/-/namespaces/ansible/acme`, kinds: ['power'], walk: uploadElsewhere('ansible'), de: true, tables: packageList },
   { id: 'namespace-npm-one', path: `${P}/packages/-/namespaces/npm/${longScope}`, kinds: ['power'], walk: namespaceOnePackage, tables: packageList },
   // The scope @acme with npm-internal's reservation and its owners, then who may publish a new name of it (R-UI-220, R-AUTHZ-024).
   {

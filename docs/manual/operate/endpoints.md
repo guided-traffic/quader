@@ -1,6 +1,6 @@
 # Endpoints and exposure
 
-Open a further listener with its own hosts, certificates and credentials, and limit with exposure rules what an outside audience can read there.
+Open a further listener with its own hosts, certificates and credentials, and limit with exposure rules what outsiders read.
 
 ## What an endpoint is
 
@@ -20,8 +20,9 @@ endpoint is another listener of the same processes, or of its own pool. A reques
 | Rate limit, replica header, concurrency | A class of `server.endpoint_rate_limits`, `X-Quader-Replica`, requests in flight | `external` (200 a second per token, burst 4,000), `never`, 1,024 |
 
 The default endpoint serves every family, accepts every token type unbound and anonymous reads, exposes `all` and fills caches;
-`endpoints.default` tunes it. With a further endpoint, the chart makes the default one answer only the hosts of
-`config.server.base_url` and `additional_base_urls`; add others, such as the in-cluster Service, to `endpoints.default.hosts`.
+`endpoints.default` tunes it. Without `packages` and `files`, its pages offer no uploads and name the endpoint that does. With a further
+endpoint it answers only the hosts of `config.server.base_url` and `additional_base_urls`; add others, the in-cluster
+Service say, to `endpoints.default.hosts`.
 
 `uiBaseUrl` is the UI's address in a further endpoint's answers; `""` means no page links or browser login.
 

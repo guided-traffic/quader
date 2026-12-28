@@ -926,6 +926,15 @@ describe('The tab Upstream of a remote repository', () => {
     );
     expect(text(held.root)).toContain('This repository holds no version of this package.');
 
+    // A list the repository holds a part of says that it is a part (Q-NUGET-42900).
+    const part = await open({
+      url: '/projects/web/repositories/npmjs/upstream?name=%40acme%2Fsecret',
+      fake: (c) => (c.packages['@acme/secret'] = upstreamPackage({ name: '@acme/secret', note: 'guardedPart' })),
+    });
+    expect(text(part.root.querySelector('[data-testid="upstream-package-note"]')!)).toBe(
+      'This name was not looked up at the upstream, because this repository keeps it away from its upstream. The repository holds only part of the version list; the versions are those of that part.',
+    );
+
     const reader = await open({
       manage: false,
       url: '/projects/web/repositories/npmjs/upstream?name=internal-tool',

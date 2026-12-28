@@ -22,6 +22,8 @@
         <ng-container i18n="@@ns.upload-collection">Upload collection</ng-container>
       </button>
     </ng-container>
+  } @else if (upload.elsewhere(); as sentence) {
+    <p meta class="ns-meta" data-testid="upload-elsewhere"><quader-sentence [text]="sentence" /></p>
   }
 </quader-page-header>
 

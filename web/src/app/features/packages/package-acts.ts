@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, Provider, input, signal } from '@angular/core';
+import { Sentence } from '../../shared/sentence';
 import { gateActSlot } from '../../shared/signatures/gate-act';
 import { CLEANUP_MARK_ACTS, FILE_LINK_ACT, GATE_ACT, PACKAGE_OWNERS_ACT, ROLE_UPLOAD_ACT, SIGNATURE_ADD_ACT, VERSION_IMPORT_LOG, VERSION_PROPERTIES, VSX_BLOCK_ACT } from '../../views/acts';
 import { VersionPropertiesAct } from '../properties/version-properties-act';
@@ -17,6 +18,7 @@ import { VsxBlockAct } from './vsx-block-act';
  */
 @Component({
   selector: 'quader-role-upload-act',
+  imports: [Sentence],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (targets().length > 0) {
@@ -26,6 +28,8 @@ import { VsxBlockAct } from './vsx-block-act';
           <ng-container i18n="@@pkg.role.upload">Upload collection</ng-container>
         </button>
       </p>
+    } @else if (elsewhere(); as sentence) {
+      <p class="role-upload" data-testid="upload-elsewhere"><quader-sentence [text]="sentence" /></p>
     }
   `,
   styles: `
@@ -41,6 +45,7 @@ export class RoleUploadAct {
 
   private readonly uploads = collectionUpload(() => this.project() || undefined);
   protected readonly targets = this.uploads.targets;
+  protected readonly elsewhere = this.uploads.elsewhere;
 
   protected upload(): void {
     this.uploads.open();

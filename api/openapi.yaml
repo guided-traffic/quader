@@ -10857,6 +10857,7 @@ paths:
                     indexState: false
                     reindex: true
                     upstreamSignatures: false
+                    screenUpload: null
                     refusedKeys: []
                     refusedKeysReason: null
                     settingsSchema: null
@@ -44649,9 +44650,27 @@ components:
     # <<< M1 authz
     #
     # >>> M1 repository
+    FormatScreenUpload:
+      type: object
+      required: [served, hosts]
+      properties:
+        served:
+          type: boolean
+          description: |
+            Whether the endpoint of this request serves the route family of the format's publish and is not read only. The upload is
+            offered in the web interface only where this is true.
+        hosts:
+          type: array
+          maxItems: 17
+          description: |
+            The hosts of the installation's other endpoints that take the format's publish, each with its port where the base URL names
+            one, in the order of the endpoints' names. Empty where `served` is true, where no other endpoint takes one, and for an
+            anonymous caller.
+          items:
+            type: string
     FormatDescriptor:
       type: object
-      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, packageNames, folderProbe, sourceAccess, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, yanks, copies, renames, mirror, mirrorReach, passThrough, wiki, unlistable, systemOnly, namespaces, signatureKinds, signingKeys, indexState, reindex, upstreamSignatures, refusedKeys, refusedKeysReason, settingsSchema]
+      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, packageNames, folderProbe, sourceAccess, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, yanks, copies, renames, mirror, mirrorReach, passThrough, wiki, unlistable, systemOnly, namespaces, signatureKinds, signingKeys, indexState, reindex, upstreamSignatures, screenUpload, refusedKeys, refusedKeysReason, settingsSchema]
       properties:
         name:
           type: string
@@ -44846,6 +44865,14 @@ components:
           description: |
             Whether `getUpstreamSignatures` reads what the format's remote repositories stored of their upstream's signatures
             (api-and-ui.md Q-UI-2379): RPM. A remote's settings page asks it to say that its upstream signs while it holds no keys.
+        screenUpload:
+          description: |
+            Whether the endpoint of this request takes an upload of the format from the web interface, and which other hosts of the
+            installation take the format's publish where it does not (R-EP-005, endpoints.md Q-EP-25990). `null` for a format whose
+            packages are not uploaded in the web interface; its client publishes them.
+          oneOf:
+            - $ref: "#/components/schemas/FormatScreenUpload"
+            - type: "null"
         refusedKeys:
           type: array
           maxItems: 64
@@ -62041,11 +62068,12 @@ components:
             not found or not shown.
         note:
           type: [string, "null"]
-          enum: [guarded, notAllowed, null]
+          enum: [guarded, guardedPart, notAllowed, null]
           description: |
             The code of the sentence the screen says in its own language (R-UI-214, Q-UI-2142): `guarded`, the name or a namespace it
             lies in is one this repository keeps away from its upstream, so the lookup was answered from what the repository holds and
-            not asked of the upstream (R-CUR-008), with no version where it holds nothing; `notAllowed`, in the mode onlyAllowed a
+            not asked of the upstream (R-CUR-008), with no version where it holds nothing; `guardedPart`, the same where the repository
+            holds a part of the package's version list only, so the versions are those of that part (Q-NUGET-42900); `notAllowed`, in the mode onlyAllowed a
             caller who may not set rules is not shown a package the rules do not deliver, as the search leaves out its hit: its name
             and the repository's state only, the upstream not asked (Q-CUR-280); `null` for a package the upstream was asked for.
     UpstreamAbout:

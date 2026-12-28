@@ -2461,6 +2461,11 @@ type FormatDescriptor struct {
 	// format. `false` where the copy answers another name with `422 rename_not_supported`.
 	Renames bool `json:"renames"`
 
+	// ScreenUpload Whether the endpoint of this request takes an upload of the format from the web interface, and which other hosts of the
+	// installation take the format's publish where it does not (R-EP-005, endpoints.md Q-EP-25990). `null` for a format whose
+	// packages are not uploaded in the web interface; its client publishes them.
+	ScreenUpload *FormatScreenUpload `json:"screenUpload"`
+
 	// SettingsSchema The JSON Schema 2020-12 of the format's settings member of a repository document (the member named
 	// after the format, R-REPO-004), which the create form renders and the service validates a document
 	// against (R-ARCH-008). Its properties may carry `x-quader-classes`, the classes the setting applies to;
@@ -2558,6 +2563,18 @@ type FormatNamespaces struct {
 
 // FormatNamespacesKind defines model for FormatNamespaces.Kind.
 type FormatNamespacesKind string
+
+// FormatScreenUpload defines model for FormatScreenUpload.
+type FormatScreenUpload struct {
+	// Hosts The hosts of the installation's other endpoints that take the format's publish, each with its port where the base URL names
+	// one, in the order of the endpoints' names. Empty where `served` is true, where no other endpoint takes one, and for an
+	// anonymous caller.
+	Hosts []string `json:"hosts"`
+
+	// Served Whether the endpoint of this request serves the route family of the format's publish and is not read only. The upload is
+	// offered in the web interface only where this is true.
+	Served bool `json:"served"`
+}
 
 // FormatSignatureKind defines model for FormatSignatureKind.
 type FormatSignatureKind struct {

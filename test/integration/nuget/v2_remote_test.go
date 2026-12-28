@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"crypto/sha512"
 	"encoding/json"
+	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -188,8 +189,9 @@ func TestR_NUGET_045_TheV2FeedOfARemoteOfAV3Upstream(t *testing.T) {
 
 // TestR_NUGET_035_AGuardedLookupOfAV2IDReadsThePagesTheRemoteHolds: once a client's read stored the five pages of ManyVersionsID, the
 // tab Upstream's lookup of the ID reads them from the store and asks the stub nothing; with a block rule on the package the search
-// guard withholds the lookup, which answers the 200 versions the remote holds, marked guarded (Q-NUGET-255, H-4266 closed). One
-// replica, the stub's five pages of 40 tiny entries; a few seconds.
+// guard withholds the lookup, which answers the 200 versions the remote holds, marked guarded (Q-NUGET-255). Once the store lacks the
+// third page, the withheld lookup answers the 80 versions of the two before it, marked guardedPart, and still asks nothing
+// (Q-NUGET-42900). One replica, the stub's five pages of 40 tiny entries; a few seconds.
 func TestR_NUGET_035_AGuardedLookupOfAV2IDReadsThePagesTheRemoteHolds(t *testing.T) {
 	e := newRemoteEnv(t, remoteOptions{V2: true})
 	rep := e.start(1)[0]
@@ -198,22 +200,26 @@ func TestR_NUGET_035_AGuardedLookupOfAV2IDReadsThePagesTheRemoteHolds(t *testing
 	if l := e.get(rep, rRemote, "v3/flatcontainer/"+id+"/index.json"); l.Status != 200 || e.stub.Counts().V2Feeds(id) != pages {
 		t.Fatalf("version list: %d, %d feed requests, want %d", l.Status, e.stub.Counts().V2Feeds(id), pages)
 	}
-	lookup := func(want any) {
+	// Every lookup has its own limit, so that the catalogue's cache answers none of them.
+	lookup := func(limit, total int, want any) {
 		t.Helper()
-		a := e.st.Do(rep, "GET", "/api/v1/projects/"+testenv.DefaultProject+"/repositories/"+rRemote+"/upstream/package?name="+id+"&limit=50",
-			e.tokReader, nil)
+		a := e.st.Do(rep, "GET", fmt.Sprintf("/api/v1/projects/%s/repositories/%s/upstream/package?name=%s&limit=%d",
+			testenv.DefaultProject, rRemote, id, limit), e.tokReader, nil)
 		m := a.JSON(t)
 		versions, _ := m["versions"].([]any)
-		if a.Status != 200 || m["total"] != float64(nugetstub.ManyVersions) || len(versions) != 50 || m["note"] != want {
+		if a.Status != 200 || m["total"] != float64(total) || len(versions) != limit || m["note"] != want {
 			t.Errorf("the lookup: %d, total %v, %d versions, note %v, want %v: %.300s", a.Status, m["total"], len(versions), m["note"], want, a.Body)
 		}
 		if got := e.stub.Counts().V2Feeds(id); got != pages {
 			t.Errorf("%d feed requests after the lookup, want %d: the held pages are read from the store", got, pages)
 		}
 	}
-	lookup(nil)
+	lookup(50, nugetstub.ManyVersions, nil)
 	e.st.MustPutDeliveryRule(rep, e.tokAdmin, rRemote, testenv.PackageRule(id, "block"))
-	lookup("guarded")
+	lookup(49, nugetstub.ManyVersions, "guarded")
+	e.st.Exec(`DELETE FROM remote_cache_entries c USING repositories r WHERE r.id = c.repo_id AND r.key = $1 AND c.path = $2`,
+		rRemote, id+"/.v2/2.xml")
+	lookup(48, 2*nugetstub.V2PageSize, "guardedPart")
 }
 
 // TestR_NUGET_045_AV2RemoteIsSeenAsHoldingWhatItHolds: what a remote of the stub's v2 feed cached is seen as a v3 remote's is. Its fill

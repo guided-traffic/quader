@@ -45,6 +45,9 @@ choose another endpoint's ceiling and a decision on a detached context keeps it 
   a hidden file, a missing file, an unknown repository and a repository that requires authentication give the same bytes
   apart from `X-Request-Id`, for every subject (Q-EP-4, Q-EP-21). The audit event is `authz.denied` with reason
   `deny.exposure` and the endpoint's name.
+- The list of formats names other endpoints of the installation to a signed-in caller only, and only where the endpoint asked takes no
+  publish of a format: the hosts that take one, never an endpoint with exposure rules (Q-EP-25990;
+  `TestR_EP_005_TheFormatListSaysWhereAScreenUploadIsServed`). An anonymous caller reads that the upload is not served here, and no host.
 - A write on an endpoint with exposure rules answers `403 endpoint_read_only` whether or not its target exists, so the
   refusal reveals nothing either.
 - A raw path of an npm repository under `/files/`, and an item of the items API, passes the ceiling with the package and the

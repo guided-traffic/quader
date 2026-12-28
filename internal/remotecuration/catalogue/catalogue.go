@@ -395,13 +395,13 @@ func (e *Engine) storedLevel(ctx context.Context, t Target, cat discover.Catalog
 }
 
 // stored runs a call the guard withholds from what the repository holds alone (Q-CUR-278, Q-CUR-280): its upstream refuses every request
-// to the network and is lent no kept document (Q-CUR-296), and a call that failed because it was refused answers none, the answer of
-// nothing held. The page is kept under a key of its own, apart from one the upstream answered.
+// to the network with discover.ErrWithheld and is lent no kept document (Q-CUR-296), and a call that failed because it was refused
+// answers none, the answer of nothing held; a format that read a part from the store answers that part (discover.PackageInfo.HeldPart). The page is kept under a key of its own, apart from one the upstream answered.
 func stored[P any](ctx context.Context, e *Engine, t Target, call string, args any, into *P, run func(context.Context, discover.Upstream) (P, error), none P) error {
 	var refused atomic.Bool
 	refuse := func(context.Context) error {
 		refused.Store(true)
-		return errGuarded
+		return discover.ErrWithheld
 	}
 	return e.callWith(ctx, t, call, struct {
 		Withheld bool
@@ -414,9 +414,6 @@ func stored[P any](ctx context.Context, e *Engine, t Target, call string, args a
 		return p, err
 	})
 }
-
-// errGuarded is the answer of a withheld call's upstream to a request it would send to the network.
-var errGuarded = errors.New("catalogue: the call is withheld from the upstream")
 
 // children reads one page of a level through the format and holds it to the page's bounds.
 func children(ctx context.Context, cat discover.Catalogue, u discover.Upstream, rq discover.LevelRequest) (discover.LevelPage, error) {
@@ -474,7 +471,7 @@ func (e *Engine) Package(ctx context.Context, t Target, name string, rq discover
 
 // Versions reads one page of a package's versions of any size, for a preview that counts them (R-CUR-010) and the check of an allow
 // (R-CUR-015): a page of the bulk's bound, so that a document is read once where the format holds the list whole. Their targets are
-// Explicit; a name the guard withholds from another answers 404 catalogue_not_found where the repository holds nothing of it. The name
+// Explicit; a name the guard withholds from another answers 404 catalogue_not_found where the repository holds nothing of it or a part. The name
 // is the package's, as a download or an ask stores it: a copied command is read by the lookup alone (Package), never here, so that what
 // is previewed is what a download of the same name fetches (Q-CUR-286).
 func (e *Engine) Versions(ctx context.Context, t Target, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
@@ -487,6 +484,9 @@ func (e *Engine) Versions(ctx context.Context, t Target, name string, rq discove
 	case err == nil && p.Guarded && !p.Found:
 		return p.PackageInfo, errs.E(errs.NotFound, errs.CodeCatalogueNotFound,
 			t.Repo+" keeps "+name+" away from its upstream and holds nothing of it; it was not looked up there.")
+	case err == nil && p.HeldPart:
+		return discover.PackageInfo{}, errs.E(errs.NotFound, errs.CodeCatalogueNotFound,
+			t.Repo+" keeps "+name+" away from its upstream and holds only a part of its versions; the rest was not looked up there.")
 	case err == nil && p.Partial:
 		// A part of the list stands for the whole neither in a bulk's count nor in the check of an allow (Q-CUR-299): the call answers
 		// as the budget that stopped the read, and the next one reads on.

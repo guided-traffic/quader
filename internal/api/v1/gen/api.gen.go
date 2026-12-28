@@ -11446,6 +11446,7 @@ func (e UpstreamLevelPageNote) Valid() bool {
 // Defines values for UpstreamPackageNote.
 const (
 	UpstreamPackageNoteGuarded     UpstreamPackageNote = "guarded"
+	UpstreamPackageNoteGuardedPart UpstreamPackageNote = "guardedPart"
 	UpstreamPackageNoteLessThannil UpstreamPackageNote = "<nil>"
 	UpstreamPackageNoteNotAllowed  UpstreamPackageNote = "notAllowed"
 )
@@ -11454,6 +11455,8 @@ const (
 func (e UpstreamPackageNote) Valid() bool {
 	switch e {
 	case UpstreamPackageNoteGuarded:
+		return true
+	case UpstreamPackageNoteGuardedPart:
 		return true
 	case UpstreamPackageNoteLessThannil:
 		return true
@@ -21782,6 +21785,11 @@ type FormatDescriptor struct {
 	// format. `false` where the copy answers another name with `422 rename_not_supported`.
 	Renames bool `json:"renames"`
 
+	// ScreenUpload Whether the endpoint of this request takes an upload of the format from the web interface, and which other hosts of the
+	// installation take the format's publish where it does not (R-EP-005, endpoints.md Q-EP-25990). `null` for a format whose
+	// packages are not uploaded in the web interface; its client publishes them.
+	ScreenUpload *FormatScreenUpload `json:"screenUpload"`
+
 	// SettingsSchema The JSON Schema 2020-12 of the format's settings member of a repository document (the member named
 	// after the format, R-REPO-004), which the create form renders and the service validates a document
 	// against (R-ARCH-008). Its properties may carry `x-quader-classes`, the classes the setting applies to;
@@ -21884,6 +21892,18 @@ type FormatNamespaces struct {
 
 // FormatNamespacesKind defines model for FormatNamespaces.Kind.
 type FormatNamespacesKind string
+
+// FormatScreenUpload defines model for FormatScreenUpload.
+type FormatScreenUpload struct {
+	// Hosts The hosts of the installation's other endpoints that take the format's publish, each with its port where the base URL names
+	// one, in the order of the endpoints' names. Empty where `served` is true, where no other endpoint takes one, and for an
+	// anonymous caller.
+	Hosts []string `json:"hosts"`
+
+	// Served Whether the endpoint of this request serves the route family of the format's publish and is not read only. The upload is
+	// offered in the web interface only where this is true.
+	Served bool `json:"served"`
+}
 
 // FormatSignatureKind defines model for FormatSignatureKind.
 type FormatSignatureKind struct {
@@ -33100,7 +33120,8 @@ type UpstreamPackage struct {
 
 	// Note The code of the sentence the screen says in its own language (R-UI-214, Q-UI-2142): `guarded`, the name or a namespace it
 	// lies in is one this repository keeps away from its upstream, so the lookup was answered from what the repository holds and
-	// not asked of the upstream (R-CUR-008), with no version where it holds nothing; `notAllowed`, in the mode onlyAllowed a
+	// not asked of the upstream (R-CUR-008), with no version where it holds nothing; `guardedPart`, the same where the repository
+	// holds a part of the package's version list only, so the versions are those of that part (Q-NUGET-42900); `notAllowed`, in the mode onlyAllowed a
 	// caller who may not set rules is not shown a package the rules do not deliver, as the search leaves out its hit: its name
 	// and the repository's state only, the upstream not asked (Q-CUR-280); `null` for a package the upstream was asked for.
 	Note *UpstreamPackageNote `json:"note"`
@@ -33135,7 +33156,8 @@ type UpstreamPackage struct {
 
 // UpstreamPackageNote The code of the sentence the screen says in its own language (R-UI-214, Q-UI-2142): `guarded`, the name or a namespace it
 // lies in is one this repository keeps away from its upstream, so the lookup was answered from what the repository holds and
-// not asked of the upstream (R-CUR-008), with no version where it holds nothing; `notAllowed`, in the mode onlyAllowed a
+// not asked of the upstream (R-CUR-008), with no version where it holds nothing; `guardedPart`, the same where the repository
+// holds a part of the package's version list only, so the versions are those of that part (Q-NUGET-42900); `notAllowed`, in the mode onlyAllowed a
 // caller who may not set rules is not shown a package the rules do not deliver, as the search leaves out its hit: its name
 // and the repository's state only, the upstream not asked (Q-CUR-280); `null` for a package the upstream was asked for.
 type UpstreamPackageNote string

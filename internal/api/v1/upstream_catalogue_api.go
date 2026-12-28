@@ -55,10 +55,12 @@ type StoredVersions interface {
 }
 
 // The codes of an answer's note, which the screen says in its language (R-UI-214, Q-CUR-280): guarded, the search guard kept the call
-// from the upstream and the answer is what the repository holds; notAllowed, a package the caller is not shown (Q-CUR-14).
+// from the upstream and the answer is what the repository holds; guardedPart, the same of a package whose version list the repository
+// holds in part (formats/nuget.md Q-NUGET-42900); notAllowed, a package the caller is not shown (Q-CUR-14).
 const (
-	noteGuarded    = "guarded"
-	noteNotAllowed = "notAllowed"
+	noteGuarded     = "guarded"
+	noteGuardedPart = "guardedPart"
+	noteNotAllowed  = "notAllowed"
 )
 
 // guardNote is the note of an answer the search guard kept from the upstream, else null.
@@ -67,6 +69,14 @@ func guardNote(guarded bool) any {
 		return noteGuarded
 	}
 	return nil
+}
+
+// packageNote is the note of a lookup's answer: guardNote's, guardedPart where the versions are a part of the list.
+func packageNote(page catalogue.PackagePage) any {
+	if page.Guarded && page.HeldPart {
+		return noteGuardedPart
+	}
+	return guardNote(page.Guarded)
 }
 
 // catalogueCall is what every operation starts with: the decisions, read on the repository, the remote repository, the engine's target.
@@ -614,7 +624,7 @@ func (s *Server) hiddenPackage(c catalogueCall, name string, d rc.Decision) (map
 }
 
 // packageRow is a package with the repository's state of it and of every version of the page; a package the search guard kept from the
-// upstream carries the note guarded (Q-CUR-280).
+// upstream carries the note guarded or guardedPart (packageNote, Q-CUR-280).
 func (s *Server) packageRow(c catalogueCall, page catalogue.PackagePage) (map[string]any, error) {
 	info := page.PackageInfo
 	name := info.Name
@@ -703,7 +713,7 @@ func (s *Server) packageRow(c catalogueCall, page catalogue.PackagePage) (map[st
 		// the wiki's (R-AUTHZ-034).
 		"about":        aboutRow(info.About),
 		"readme":       info.Found && s.o.UpstreamCatalogue.Engine.ServesReadme(c.repo.Format) && mayReadUpstreamWiki(c, name),
-		"note":         guardNote(page.Guarded),
+		"note":         packageNote(page),
 		"askedVersion": nullString(page.Asked),
 	}
 	popularity(out, info.Popularity)

@@ -541,6 +541,13 @@ export async function* upstreamRefusedWalk(p: Page): AsyncGenerator<string> {
   await open(p, '?name=%40acme%2Fbilling-client');
   await expect(p.locator(`${tab} [data-testid="upstream-package-note"]`)).toBeVisible();
   yield 'guarded-lookup';
+  // The same of a name whose version list the repository holds in part, the pages a client read before the block (Q-NUGET-42900).
+  await answerNpm(p, {
+    pkg: (r) => answer<'UpstreamPackage'>(r, { ...guardedPackage(new URL(r.request().url()).searchParams.get('name') ?? '@acme/billing-client'), note: 'guardedPart' }),
+  });
+  await open(p, '?name=%40acme%2Fbilling-client');
+  await expect(p.locator(`${tab} [data-testid="upstream-package-note"]`)).toBeVisible();
+  yield 'guarded-part';
   await leaveRoutes(p);
 }
 

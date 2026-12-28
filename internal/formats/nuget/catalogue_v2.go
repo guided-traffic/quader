@@ -3,6 +3,7 @@ package nuget
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"slices"
@@ -20,7 +21,7 @@ import (
 )
 
 // The upstream catalogue of a remote whose upstream speaks NuGet v2 (formats/nuget.md R-NUGET-035, R-NUGET-045, Q-NUGET-252 to
-// Q-NUGET-255): the PowerShell Gallery's and Chocolatey's feeds. A lookup reads the ID's feed as the remote does, FindPackagesById and
+// Q-NUGET-255, Q-NUGET-42900): the PowerShell Gallery's and Chocolatey's feeds. A lookup reads the ID's feed as the remote does, FindPackagesById and
 // every page its next links name, the pages the remote holds from its store, within the bounds of one ID's feed (Q-NUGET-237); a search
 // asks the upstream's Search() for the newest version of each package; a Chocolatey package's README is its description. Nothing is
 // stored (R-CUR-008).
@@ -130,7 +131,7 @@ func v2Hit(e odata.UpstreamEntry) (discover.Hit, bool) {
 func v2Package(ctx context.Context, u discover.Upstream, lower string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
 	budget := remote.NewBudget(ctx, remote.MaxV2FeedBytes)
 	defer budget.Release()
-	pages, err := v2CataloguePages(ctx, u, lower, budget)
+	pages, part, err := v2CataloguePages(ctx, u, lower, budget)
 	if err != nil || len(pages) == 0 {
 		return discover.PackageInfo{}, err
 	}
@@ -161,7 +162,7 @@ func v2Package(ctx context.Context, u discover.Upstream, lower string, rq discov
 		all[i] = e.facts
 	}
 	newest := newestLeaf{version: es[0].v.URLForm(), description: es[0].description, entry: es[0].raw}
-	info := discover.PackageInfo{Found: true, Name: lower, Description: newest.description, About: newest.about(), Keywords: newest.keywords()}
+	info := discover.PackageInfo{Found: true, HeldPart: part, Name: lower, Description: newest.description, About: newest.about(), Keywords: newest.keywords()}
 	info.Versions, info.Total, info.Cursor, info.Done = discover.PageVersions(all, rq)
 	return info, nil
 }
@@ -213,41 +214,44 @@ func v2Facts(v version.Version, entry json.RawMessage, size int64) discover.Vers
 // fill recorded where the next one lies and a client's read stored it, else at the address the page before names (Get, the upstream's
 // origin or an extra host). The budget is remote.MaxV2FeedBytes bytes and remote.MaxLeaves entries, at most remote.MaxV2Pages pages
 // (Q-NUGET-237). A feed the upstream does not have answers no page; a next page it does not have is an upstream that contradicts itself.
-// A lookup the search guard withholds reads the stored pages alone, so it answers every version the remote holds.
-func v2CataloguePages(ctx context.Context, u discover.Upstream, lower string, budget *remote.Budget) ([]*remote.V2Page, error) {
+// A lookup the search guard withholds reads the stored pages alone, so it answers every version the remote holds. Where the remote does
+// not hold the next page, part is true and the pages are those before it (Q-NUGET-42900); a page stored behind the gap is not read,
+// since no page held names it.
+func v2CataloguePages(ctx context.Context, u discover.Upstream, lower string, budget *remote.Budget) (pages []*remote.V2Page, part bool, err error) {
 	doc, held, err := discover.Held(ctx, u, V2PagePath(lower, 0), documentVariant)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if !held {
 		found := false
 		if doc, found, err = u.Document(ctx, V2PagePath(lower, 0), documentVariant); err != nil || !found {
-			return nil, err
+			return nil, false, err
 		}
 	}
-	var pages []*remote.V2Page
 	for n := 0; ; n++ {
 		page, err := budget.V2Page(doc, lower, u.Base())
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		pages = append(pages, page)
 		if page.Next == nil {
-			return pages, nil
+			return pages, false, nil
 		}
 		if n+1 >= remote.MaxV2Pages {
-			return nil, invalidDocument("The upstream's NuGet v2 feed of " + lower + " has more than " + strconv.Itoa(remote.MaxV2Pages) +
+			return nil, false, invalidDocument("The upstream's NuGet v2 feed of " + lower + " has more than " + strconv.Itoa(remote.MaxV2Pages) +
 				" pages; Quader reads at most that many of one ID.")
 		}
 		if held {
 			if doc, held, err = discover.Held(ctx, u, V2PagePath(lower, n+1), documentVariant); err != nil {
-				return nil, err
+				return nil, false, err
 			} else if held {
 				continue
 			}
 		}
-		if doc, err = v2NextPage(ctx, u, lower, page.Next); err != nil {
-			return nil, err
+		if doc, err = v2NextPage(ctx, u, lower, page.Next); errors.Is(err, discover.ErrWithheld) {
+			return pages, true, nil
+		} else if err != nil {
+			return nil, false, err
 		}
 	}
 }

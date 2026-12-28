@@ -502,6 +502,9 @@ type PackageInfo struct {
 	// Partial says that Versions and Total are those of the part of the upstream's list read so far (Q-CUR-299): the catalogue's budget,
 	// the upstream's rate limit or the call's time stopped the read, the part is kept, and the next call reads on from where it stopped.
 	Partial bool
+	// HeldPart says that Versions and Total are those of the part of the upstream's list the repository holds: the call is withheld from
+	// the upstream ([ErrWithheld]), so the rest is not read, by this call or the next (formats/nuget.md Q-NUGET-42900).
+	HeldPart bool
 	// CommitTags counts the versions of the filtered list whose tag is a hash (formats/oci.md Q-OCI-356): flagged commit and listed after
 	// every other version, so that the screen shows them as a detail of the list; 0 for a format without them.
 	CommitTags int
@@ -543,6 +546,12 @@ type Catalogue interface {
 // ErrNotOffered answers a catalogue call the repository's upstream does not answer (a search where its caps say none, a level where
 // it has none); the API answers 400 catalogue_not_offered (R-CUR-009).
 var ErrNotOffered = errors.New("discover: the upstream does not offer this catalogue call")
+
+// ErrWithheld is the answer of a withheld call's upstream to every request it would send to the network (remote-curation.md R-CUR-008,
+// Q-CUR-280): the search guard keeps the call from the upstream, and the format answers from what the repository holds. A format that
+// read a part of a list from the store before it needed a request answers that part, marked ([PackageInfo.HeldPart]); any other call
+// returns the error, and the engine answers it as nothing held.
+var ErrWithheld = errors.New("discover: the call is withheld from the upstream")
 
 // ErrDocumentRefused is wrapped by the error of a catalogue's Document whose upstream answered 401 or 403: the repository's account may
 // not read it (a gated model's refs, Q-CUR-294). A format that can answer without the document tests it with errors.Is.

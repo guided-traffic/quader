@@ -114,7 +114,9 @@ route, in the Galaxy shape, as a problem with the management API's code. The dia
 XHR-based client the deploy dialog uses ([upload-transfer.ts](../../web/src/app/api/upload-transfer.ts)) and shows the task with the view
 the tab Import log uses ([ansible-import-task.ts](../../web/src/app/features/packages/ansible-import-task.ts)). A page that names no repository (a
 role's, a namespace's) opens it through `collectionUpload` ([ansible-upload-targets.ts](../../web/src/app/features/repositories/content/ansible-upload-targets.ts)),
-which lists the Ansible Galaxy repositories of the page's scope the reader may deploy into. Tests: integration `ansiblelocal`
+which lists the Ansible Galaxy repositories of the page's scope the reader may deploy into. On a host that takes no publish it offers none,
+and `uploadElsewhere` ([upload-elsewhere.ts](../../web/src/app/features/repositories/content/upload-elsewhere.ts), every format's) says
+which host does (Q-EP-25990). Tests: integration `ansiblelocal`
 `screen_publish_test.go` on a replica of the role `api` and one of the role `packages` (the guard of the split roles); the token of a
 virtual repository and its refusals in [upload_tokens_api_test.go](../../internal/api/v1/upload_tokens_api_test.go) (unit); the unit tests of
 the client and the dialog, and the dialog's states

@@ -2160,7 +2160,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     are always asked of the upstream (NUGET-V2-PAGES: read page n through the URL map, one unit test of `VersionProbe` and `MirrorPlan`
     on a fresh two-page v2 remote, and Az's "Dependencies 104" against its raw entry). Chocolatey's descriptions are Markdown and the
     tab shows them raw. NUGET-FOLLOW (chain 31) reads the pages the remote holds for a lookup the guard withholds
-    (H-4266 narrowed: a feed held only in part still answers nothing held), shows a Chocolatey description as its README through the
+    (H-4266 narrowed then, and closed by GAP-71b with chain 59), shows a Chocolatey description as its README through the
     untrusted-markup policy (Q-NUGET-254, Q-NUGET-255), and found Az's 104 dependencies correct.
   - COMPOSER-4: H-4224 closed by COMPOSER-5 (chain 32). No virtual class yet (COMPOSER-8). `composerremote 10` in `weights.txt` is a local run's figure.
   - COMPOSER-READ: `composer require vendor/pkg 1.2.3` reads the name only (left).

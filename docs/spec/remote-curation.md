@@ -860,7 +860,7 @@ Priority: **P1** · Covers: ART-044
   |---|---|---|
   | Search of an upstream that answers searches | the query, each word, the level searched in and each level above it | an empty page with `note: guarded` |
   | Listing of a level | the level and each level above it (`acme`, `acme/team`) | what the repository holds of it (a stored document, Debian's parsed rows), never `unknown`, with `note: guarded` |
-  | Lookup by exact name, its versions and a version's README | the name and each level above it (`@acme`, `@acme/secret`) | what the repository holds of it, with `note: guarded`: the stored versions, else the name with no version and no `404` (the page never says the upstream lacks it); a README the repository does not hold is `none` ([Q-CUR-280](#q-cur-280--a-lookup-is-guarded-and-hides-from-a-reader-what-the-search-hides)) |
+  | Lookup by exact name, its versions and a version's README | the name and each level above it (`@acme`, `@acme/secret`) | what the repository holds of it, with `note: guarded`: the stored versions, else the name with no version and no `404` (the page never says the upstream lacks it); `note: guardedPart` where it holds a part of the version list only ([Q-NUGET-42900](formats/nuget.md#q-nuget-42900--a-guarded-lookup-of-a-v2-id-held-in-part-answers-the-held-pages-and-says-that-they-are-a-part)); a README the repository does not hold is `none` ([Q-CUR-280](#q-cur-280--a-lookup-is-guarded-and-hides-from-a-reader-what-the-search-hides)) |
   | A reader's ask (R-CUR-015) | the name and each level above it | not checked at the upstream and not examined ([Q-CUR-282](#q-cur-282--a-readers-ask-asks-the-upstream-nothing-the-deciders-allow-checks-the-name)) |
   | A download ahead's preview of a section (R-CUR-010), the check of an allow (R-CUR-015) | none: a decider's explicit act asks for what the rules keep away (R-CUR-014, [Q-CUR-281](#q-cur-281--the-explicit-act-passes-the-guard-and-the-notes-are-codes)) | — |
 
@@ -950,7 +950,7 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   `role/<id>`, the only name the rules know it by, therefore answers `notAllowed` when typed as `owner.name` and is found as `role/<id>`.
   Those who may set rules see every hit and every package's versions. In mode `allExceptBlocked` every reader sees every hit, a blocked one
   marked (Q-CUR-14).
-- **A page's `note` is a code** (`guarded`, `notAllowed`, `null`); the screen writes its sentence in the reader's language (R-CUR-018,
+- **A page's `note` is a code** (`guarded`, `guardedPart` of a lookup, `notAllowed`, `null`); the screen writes its sentence in the reader's language (R-CUR-018,
   [Q-CUR-281](#q-cur-281--the-explicit-act-passes-the-guard-and-the-notes-are-codes)).
 - A name in the answers is the format's normalized name; a version the canonical one (R-CUR-006); every text from the upstream is plain
   text.
