@@ -2010,8 +2010,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   - THEME-1 to THEME-SEV2 (landed with chain 54): Cold's forms are Warm's now (pills with an outline, the footer strip, chips, radii
     6/8/12, search 10 px, side bar titles upper case, the chosen segment's outline in both schemes); round-by-meaning shapes stay round.
     The owner rejected every new light High mark on a page of renders and kept `#9c1e18` (a link-like look accepted; `palette.spec.ts`
-    holds that pair at 6, every other at 9). Left: H-4380 (a theme a pipeline sets carries no marker, as other settings Terraform
-    writes); the contrast tables are computed, not measured; Cold not rendered in Firefox or WebKit; the public quader-docs shows Warm
+    holds that pair at 6, every other at 9). Left: the contrast tables are computed, not measured; Cold not rendered in Firefox or WebKit; the public quader-docs shows Warm
     from this release on. Comparison pages (private): the forms `68135283-36b6-4d19-a1f8-15cd33e1bcf1`, the High mark
     `265cf73b-6ba8-4bb3-b91a-c5dc11937def` (32 unused render uploads on the first, kept until the owner says).
   - PUB-FOLD (built, chain 55): the copy carried the search attributes already, not the dependencies (fixed); the fill built a row from a

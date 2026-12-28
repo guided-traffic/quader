@@ -48,9 +48,9 @@ func nonNil(v []attr.Value) []attr.Value {
 }
 
 // namedDocument is the list a write sends of the values: the plain elements in their order, then the sensitive ones sorted by name,
-// each its reference, its value from send or {"set": true}, which keeps the stored value of the same name (Q-REPO-584). false where
+// each its reference, what send holds of it (sealedJSON) or {"set": true}, which keeps the stored value of the same name (Q-REPO-584). false where
 // the values hold none of the three attributes, or one of them is unknown.
-func namedDocument(f field, vals map[string]attr.Value, send map[string]string) ([]any, bool) {
+func namedDocument(f field, vals map[string]attr.Value, send map[string]map[string]any) ([]any, bool) {
 	plain, refs, sealed := vals[f.name], vals[f.name+suffixSecretRef], vals[f.name+suffixSet]
 	held := false
 	for _, v := range []attr.Value{plain, refs, sealed} {
@@ -80,7 +80,7 @@ func namedDocument(f field, vals map[string]attr.Value, send map[string]string) 
 		}
 		secret[n] = map[string]any{"set": true}
 		if v, ok := send[n]; ok {
-			secret[n] = map[string]any{"value": v}
+			secret[n] = v
 		}
 	}
 	names := make([]string, 0, len(secret))
@@ -92,6 +92,25 @@ func namedDocument(f field, vals map[string]attr.Value, send map[string]string) 
 		out = append(out, map[string]any{name.json: n, f.flag: true, value.json: secret[n]})
 	}
 	return out, true
+}
+
+// namedVersion is the version the sealed values of a read's list were stored with (Q-TFP-7780): the one all of them share, null where
+// one has another or none. sealed is false for a list without a sealed value, which has no version to compare.
+func namedVersion(f field, raw any) (version types.Int64, sealed bool) {
+	items, _ := raw.([]any)
+	for _, it := range items {
+		m, _ := it.(map[string]any)
+		held, _ := m[f.fields[1].json].(map[string]any)
+		if m[f.flag] != true || held["set"] != true {
+			continue
+		}
+		v := secretVersion(held)
+		if sealed && !v.Equal(version) {
+			return types.Int64Null(), true
+		}
+		version, sealed = v, true
+	}
+	return version, sealed
 }
 
 // namedPlainNames are the names of a list attribute's plain elements, in lower case; false where the list is unknown.

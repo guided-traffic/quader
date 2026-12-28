@@ -4528,7 +4528,11 @@ Priority: **MVP** · Covers: RMT-005, RMT-006, IAM-045
 - **Secret fields** (`password`, sensitive header values, client-certificate private keys, outbound
   proxy passwords) take one of:
   - `{"value": "…"}`: accepted through the API only, never in startup files
-    ([R-OPS-029](operations-and-observability.md)); sealed at once;
+    ([R-OPS-029](operations-and-observability.md)); sealed at once. It may carry a `version`, a number of the writer's own from 0 to
+    2^53 − 1: a remote's document stores it beside the value and reads `{"set": true, "version": 3}` *(example)*. A new value without one
+    has none, a kept value keeps its own whatever the request says, and beside a `secretRef` it is refused with 422 `secret`. A client
+    that keeps no copy of the value thus sees that another writer replaced it
+    ([Q-TFP-7780](terraform-provider.md#q-tfp-7780--the-version-of-a-write-only-value-is-stored-beside-it));
   - `{"secretRef": {"file": "<domain>/<name>"}}`: the file `<name>` in the folder `<domain>` under
     `config_as_code.secrets_dir`, resolved on every replica at use time under the rules of R-OPS-029, so
     Quader's own secrets can never be routed to an upstream. The folder binds the value ([Q-REPO-493](#q-repo-493--a-mounted-secret-goes-only-to-the-domain-whose-folder-holds-it)):

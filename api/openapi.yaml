@@ -757,7 +757,8 @@ paths:
       description: |
         Replaces the installation's theme (R-UI-294). A reader's own choice (`theme` of the preferences, R-API-021) wins over it.
         While the configuration declares the theme, the answer is `409 managed_by_config` and nothing changes (R-API-037). Writes
-        `system.theme_changed`, and only when the theme changed. Every replica returns the new theme within
+        `system.theme_changed`, and only when the theme changed; the marker of a provisioning pipeline is written with every write
+        of one. Every replica returns the new theme within
         `cluster.epoch_poll_interval` plus 1 s. Refused in read-only maintenance mode like every other write.
       x-quader-ci: provisioning
       x-quader-permission:
@@ -36338,6 +36339,11 @@ components:
           description: |
             Set while the configuration declares the theme (`ui.default_theme`, the Helm value `config.ui.default_theme`): the theme is
             then read-only, and a `PUT` answers `409 managed_by_config` (R-API-037).
+        managedBy:
+          description: |
+            The marker of a provisioning pipeline, only for a holder of `settings:read` and a pipeline whose writes mark; absent for
+            any other caller, on a theme no pipeline marked and while the configuration declares the theme.
+          $ref: "#/components/schemas/ManagedBy"
     ThemeSettingInput:
       type: object
       required: [theme]
@@ -40364,8 +40370,8 @@ components:
           description: A principal reference, by the rules of `createdBy`.
         managedBy:
           description: |
-            The marker of a provisioning pipeline, only for a member of the project and a holder of `projects:read`; absent for any
-            other caller, as on a project no pipeline marked (Q-AUTHZ-470).
+            The marker of a provisioning pipeline, only for a member of the project, a holder of `projects:read` and a pipeline whose
+            writes mark the project; absent for any other caller, as on a project no pipeline marked (Q-AUTHZ-470).
           $ref: "#/components/schemas/ManagedBy"
     ManagedBy:
       type: object
@@ -40374,10 +40380,11 @@ components:
         The marker of an object a provisioning pipeline wrote through the Terraform provider (terraform-provider.md R-TFP-013): the
         pipeline whose write marked it last and the time of that write. A write marks when it carries the provider's header
         `Quader-Managed-By: terraform` and the CI token of a provisioning choice (ci-federation.md R-CI-040); the header of any other
-        caller marks nothing. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
+        caller marks nothing. An answer to a token whose writes mark the objects of its project, or the installation's own, says so:
+        its header `Quader-Managed-By` is the reference of the provisioning choice. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
         the screen and the API change a marked object as any other, which the pipeline's next run writes back unless its code
-        changes. The read of one project, repository, policy or CI mapping, the answer of its write, the list of a project's
-        members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
+        changes. The read of one project, repository, policy or CI mapping and of the installation's theme, the answer of its write,
+        the list of a project's members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
         not. A body that sends it back has it ignored.
       additionalProperties: false
       required: [principal, lastWrite]
@@ -49179,7 +49186,7 @@ components:
           description: Sent with `basic`; ignored with `bearer`. It must not contain a colon.
         password:
           oneOf:
-            - $ref: "#/components/schemas/SecretField"
+            - $ref: "#/components/schemas/RepositorySecretField"
             - type: "null"
           description: |
             The password, or the token with `bearer`. Needed with `bearer`; `basic` needs a username or a password. `{"set": true}`
@@ -49247,6 +49254,7 @@ components:
           default: 15000
         sourceNetwork:
           type: [string, "null"]
+          default: null
           maxLength: 49
           description: |
             An IPv4 or IPv6 CIDR prefix; each replica binds its upstream connections to the first of its
@@ -49284,7 +49292,7 @@ components:
               properties:
                 privateKey:
                   oneOf:
-                    - $ref: "#/components/schemas/SecretField"
+                    - $ref: "#/components/schemas/RepositorySecretField"
                     - type: "null"
                   description: |
                     An unencrypted private key in OpenSSH's or PEM form, at most 8 KiB, used for the hosts `knownHosts` names and no
@@ -49320,7 +49328,7 @@ components:
                   default: ""
                 secretAccessKey:
                   oneOf:
-                    - $ref: "#/components/schemas/SecretField"
+                    - $ref: "#/components/schemas/RepositorySecretField"
                     - type: "null"
                   description: |
                     Signs the requests of `s3::` locations (AWS Signature Version 4) to S3's hosts of AWS and to the extra hosts with
@@ -49343,7 +49351,7 @@ components:
               properties:
                 serviceAccountKey:
                   oneOf:
-                    - $ref: "#/components/schemas/SecretField"
+                    - $ref: "#/components/schemas/RepositorySecretField"
                     - type: "null"
                   description: |
                     The JSON key of a Google service account (type `service_account`, an RSA key, `token_uri`
@@ -49455,6 +49463,7 @@ components:
               description: "`null` is the system value `proxy.max_artifact_bytes`."
             maxMetadataBytes:
               type: [integer, "null"]
+              default: null
               format: int64
               minimum: 1
               description: |
@@ -50059,6 +50068,32 @@ components:
         set:
           type: boolean
           enum: [true]
+    RepositorySecretField:
+      type: object
+      additionalProperties: false
+      description: |
+        The secret of a remote repository, by the rules of `SecretField`, with the version its writer gives the value
+        (R-REPO-033). `version` is stored beside a new `value` and returned with `set`; a new value without one has none. A client
+        that keeps no copy of the value compares the version with its own and sees that another writer replaced the value. It is
+        no secret and Quader does not interpret it. A `version` beside `set: true` is ignored, so a document that was read can be
+        sent back; beside `secretRef` it is `422 validation_failed`.
+      properties:
+        value:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 8192
+        secretRef:
+          $ref: "#/components/schemas/SecretReference"
+        set:
+          type: boolean
+          enum: [true]
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          description: The number the writer of the value gave it.
     RemoteHeader:
       type: object
       additionalProperties: false
@@ -50075,7 +50110,7 @@ components:
           oneOf:
             - type: string
               maxLength: 8192
-            - $ref: "#/components/schemas/SecretField"
+            - $ref: "#/components/schemas/RepositorySecretField"
         sensitive:
           type: boolean
           default: false
@@ -50155,6 +50190,7 @@ components:
             maxLength: 97
         deployTarget:
           type: [string, "null"]
+          default: null
           maxLength: 64
           description: The key of the local member that takes writes (R-REPO-021); `null` makes the repository read-only.
         mergedMetadataTtlSeconds:
@@ -56066,6 +56102,7 @@ components:
           description: Whether the pass stores prerelease versions (R-REPO-051).
         maxBytes:
           type: [integer, "null"]
+          default: null
           format: int64
           minimum: 1048576
           description: |

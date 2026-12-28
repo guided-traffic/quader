@@ -248,7 +248,8 @@ export interface paths {
          * Set the installation's theme
          * @description Replaces the installation's theme (R-UI-294). A reader's own choice (`theme` of the preferences, R-API-021) wins over it.
          *     While the configuration declares the theme, the answer is `409 managed_by_config` and nothing changes (R-API-037). Writes
-         *     `system.theme_changed`, and only when the theme changed. Every replica returns the new theme within
+         *     `system.theme_changed`, and only when the theme changed; the marker of a provisioning pipeline is written with every write
+         *     of one. Every replica returns the new theme within
          *     `cluster.epoch_poll_interval` plus 1 s. Refused in read-only maintenance mode like every other write.
          */
         put: operations["putSystemTheme"];
@@ -14413,6 +14414,11 @@ export interface components {
              *     then read-only, and a `PUT` answers `409 managed_by_config` (R-API-037).
              */
             declared: boolean;
+            /**
+             * @description The marker of a provisioning pipeline, only for a holder of `settings:read` and a pipeline whose writes mark; absent for
+             *     any other caller, on a theme no pipeline marked and while the configuration declares the theme.
+             */
+            managedBy?: components["schemas"]["ManagedBy"];
         };
         ThemeSettingInput: {
             theme: components["schemas"]["Theme"];
@@ -17104,8 +17110,8 @@ export interface components {
             /** @description A principal reference, by the rules of `createdBy`. */
             updatedBy: string | null;
             /**
-             * @description The marker of a provisioning pipeline, only for a member of the project and a holder of `projects:read`; absent for any
-             *     other caller, as on a project no pipeline marked (Q-AUTHZ-470).
+             * @description The marker of a provisioning pipeline, only for a member of the project, a holder of `projects:read` and a pipeline whose
+             *     writes mark the project; absent for any other caller, as on a project no pipeline marked (Q-AUTHZ-470).
              */
             managedBy?: components["schemas"]["ManagedBy"];
         };
@@ -17113,10 +17119,11 @@ export interface components {
          * @description The marker of an object a provisioning pipeline wrote through the Terraform provider (terraform-provider.md R-TFP-013): the
          *     pipeline whose write marked it last and the time of that write. A write marks when it carries the provider's header
          *     `Quader-Managed-By: terraform` and the CI token of a provisioning choice (ci-federation.md R-CI-040); the header of any other
-         *     caller marks nothing. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
+         *     caller marks nothing. An answer to a token whose writes mark the objects of its project, or the installation's own, says so:
+         *     its header `Quader-Managed-By` is the reference of the provisioning choice. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
          *     the screen and the API change a marked object as any other, which the pipeline's next run writes back unless its code
-         *     changes. The read of one project, repository, policy or CI mapping, the answer of its write, the list of a project's
-         *     members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
+         *     changes. The read of one project, repository, policy or CI mapping and of the installation's theme, the answer of its write,
+         *     the list of a project's members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
          *     not. A body that sends it back has it ignored.
          */
         ManagedBy: {
@@ -23287,7 +23294,7 @@ export interface components {
              *     keeps a stored value only while the update leaves `url`, the `sendCredentials` hosts, `forwardAuthOnRedirect` and
              *     `ansible.authUrl` as they were: otherwise 422 `secret_value_required` at `/remote/password`, for every writer (Q-REPO-503).
              */
-            password?: components["schemas"]["SecretField"] | null;
+            password?: components["schemas"]["RepositorySecretField"] | null;
             /**
              * @description A client certificate of Settings › Client certificates (R-REPO-034), presented on the TLS connections to the upstream's
              *     origin and the hosts that receive the credentials, and only to the certificate's `hosts`; `422 unknown` for a name
@@ -23341,8 +23348,9 @@ export interface components {
              *     own interface addresses inside it (Q-REPO-9). Stored as the network. A prefix that holds a
              *     single address is saved with the warning `source_network_single_address`; a value that is not
              *     a prefix is `422 network`.
+             * @default null
              */
-            sourceNetwork?: string | null;
+            sourceNetwork: string | null;
             /**
              * @description Whether a remote of a format without package names (generic) may connect to the private ranges (`10.0.0.0/8`,
              *     `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`, their IPv4-mapped and NAT64 forms), checked on every
@@ -23371,7 +23379,7 @@ export interface components {
                      * @description An unencrypted private key in OpenSSH's or PEM form, at most 8 KiB, used for the hosts `knownHosts` names and no
                      *     other (Q-TF-105). A module location's own `sshkey` takes its place for that location.
                      */
-                    privateKey?: components["schemas"]["SecretField"] | null;
+                    privateKey?: components["schemas"]["RepositorySecretField"] | null;
                     /**
                      * @description The host keys Quader pins, in OpenSSH's known_hosts form: one `<host>[,<host>…] <type> <base64 key>` per line, a host
                      *     as a name, an address or `[host]:port`. Hashed names, wildcards, negations, `@cert-authority` and `@revoked` are refused;
@@ -23397,7 +23405,7 @@ export interface components {
                      *     `sendCredentials`, over https only (Q-TF-106); every other host gets the request anonymous. Given with
                      *     `accessKeyId` or not at all.
                      */
-                    secretAccessKey?: components["schemas"]["SecretField"] | null;
+                    secretAccessKey?: components["schemas"]["RepositorySecretField"] | null;
                     /**
                      * @description What the key may read: `<bucket>` or `<bucket>/<folder>`, each with everything below it; empty: every object the key can
                      *     read. Any other object is asked for without the key, as a public one is (Q-TF-22290). A kept key asks for its value again
@@ -23412,7 +23420,7 @@ export interface components {
                      *     `https://oauth2.googleapis.com/token` or none), at most 8 KiB. Its tokens, of the scope `devstorage.read_only`, go to
                      *     `www.googleapis.com` and `storage.googleapis.com` alone, for `gcs::` locations (Q-TF-107).
                      */
-                    serviceAccountKey?: components["schemas"]["SecretField"] | null;
+                    serviceAccountKey?: components["schemas"]["RepositorySecretField"] | null;
                     /**
                      * @description What the service account's tokens may read, in the form and with the rules of `s3.allowedBuckets`.
                      * @default []
@@ -23486,8 +23494,9 @@ export interface components {
                  * @description The largest metadata document the remote takes. The smallest of this value, the system value
                  *     `proxy.max_metadata_bytes` and the format's own bound applies, so a number above the system value has no
                  *     effect; `null` is the system value.
+                 * @default null
                  */
-                maxMetadataBytes?: number | null;
+                maxMetadataBytes: number | null;
                 /** @default 64 */
                 maxConcurrentFetches: number;
                 /**
@@ -23863,11 +23872,29 @@ export interface components {
             /** @enum {boolean} */
             set?: true;
         };
+        /**
+         * @description The secret of a remote repository, by the rules of `SecretField`, with the version its writer gives the value
+         *     (R-REPO-033). `version` is stored beside a new `value` and returned with `set`; a new value without one has none. A client
+         *     that keeps no copy of the value compares the version with its own and sees that another writer replaced the value. It is
+         *     no secret and Quader does not interpret it. A `version` beside `set: true` is ignored, so a document that was read can be
+         *     sent back; beside `secretRef` it is `422 validation_failed`.
+         */
+        RepositorySecretField: {
+            value?: string;
+            secretRef?: components["schemas"]["SecretReference"];
+            /** @enum {boolean} */
+            set?: true;
+            /**
+             * Format: int64
+             * @description The number the writer of the value gave it.
+             */
+            version?: number;
+        };
         /** @description A custom upstream request header of a remote repository (R-REPO-036). */
         RemoteHeader: {
             name: string;
             /** @description The value, a string; a secret field when `sensitive`. */
-            value: string | components["schemas"]["SecretField"];
+            value: string | components["schemas"]["RepositorySecretField"];
             /**
              * @description The value is a credential, sealed at once and never returned (R-REPO-033).
              * @default false
@@ -23924,8 +23951,11 @@ export interface components {
              *     the member's pointer (R-REPO-018).
              */
             members?: string[];
-            /** @description The key of the local member that takes writes (R-REPO-021); `null` makes the repository read-only. */
-            deployTarget?: string | null;
+            /**
+             * @description The key of the local member that takes writes (R-REPO-021); `null` makes the repository read-only.
+             * @default null
+             */
+            deployTarget: string | null;
             /** @description How long a merged metadata document is cached (R-REPO-020). */
             mergedMetadataTtlSeconds?: number;
             pinning?: {
@@ -28089,8 +28119,9 @@ export interface components {
              * @description Byte bound of the repository's stored content beyond which the pass adds nothing; `null` no bound of its own
              *     (R-REPO-052). A mirror of the format's well-known upstream needs it or a scope (`include`) whose patterns each have a
              *     literal prefix (`422 mirror_unbounded`).
+             * @default null
              */
-            maxBytes?: number | null;
+            maxBytes: number | null;
             /**
              * @description The mirror's scope (remote-curation.md R-CUR-017): name patterns of R-AUTHZ-005, folded by the format's name rule; `[]` is
              *     everything the delivery rules deliver. What a line with a `*` and `[]` reach is the format's `mirrorReach`. A pass stores what the scope and the rules both admit. A format without package names

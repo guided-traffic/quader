@@ -90,7 +90,7 @@ func validateRemote(v *validation, info catalog.Entry, d *Document) {
 		v.put(errs.InvalidValue("/remote", errs.ReasonUnreadable, "the section cannot be read"))
 		return
 	}
-	r := &remoteResolver{v: v, info: info}
+	r := &remoteResolver{v: v, info: info, keptVersions: d.keptVersions}
 	s := r.resolve(in)
 	r.passThrough(&s, d)
 	d.pending = r.pending
@@ -107,6 +107,26 @@ type remoteResolver struct {
 	v       *validation
 	info    catalog.Entry
 	pending []pendingSecret
+	// keptVersions are the versions of the stored values by field (Settings.keptVersions).
+	keptVersions map[string]int64
+}
+
+// kept is the marker of a stored value the document keeps, with the version it was stored with.
+func (r *remoteResolver) kept(field string) *SecretField {
+	f := &SecretField{Set: true}
+	if n, ok := r.keptVersions[field]; ok {
+		f.Version = &n
+	}
+	return f
+}
+
+// secretVersion refuses a version the secret field may not carry (R-REPO-033) and reports whether it stands.
+func (r *remoteResolver) secretVersion(f *SecretField, at string) bool {
+	if why := f.versionProblem(); why != "" {
+		r.v.add(at+"/version", errs.ReasonSecret, why)
+		return false
+	}
+	return true
 }
 
 func (r *remoteResolver) warn(code, pointer, detail string) {
@@ -332,8 +352,9 @@ func (r *remoteResolver) credentials(s *RemoteSettings, in remoteInput) {
 		r.v.add(fieldRemotePassword, errs.ReasonSecret, `"set" is the marker of a stored value and is only ever true`)
 	case f.Value != nil && f.Ref != nil:
 		r.v.add(fieldRemotePassword, errs.ReasonSecret, "give either value or secretRef, not both")
+	case !r.secretVersion(f, fieldRemotePassword):
 	case f.Value != nil:
-		r.sealValue(s, *f.Value)
+		r.sealValue(s, f)
 	case f.Ref != nil:
 		if why := f.Ref.Valid(); why != "" {
 			r.v.add(fieldRemotePassword+"/secretRef", errs.ReasonSecret, why)
@@ -344,7 +365,7 @@ func (r *remoteResolver) credentials(s *RemoteSettings, in remoteInput) {
 		s.Password = &SecretField{Ref: &ref}
 		r.pending = append(r.pending, pendingSecret{field: fieldRemotePassword, op: secretReference, ref: ref})
 	case f.Set:
-		s.Password = &SecretField{Set: true}
+		s.Password = r.kept(fieldRemotePassword)
 		r.pending = append(r.pending, pendingSecret{field: fieldRemotePassword, op: secretKeep})
 	default:
 		r.v.add(fieldRemotePassword, errs.ReasonSecret, `must hold "value" or "secretRef"`)
@@ -373,8 +394,8 @@ func (r *remoteResolver) bound(s *RemoteSettings, ref SecretRef, pointer string)
 	}
 }
 
-func (r *remoteResolver) sealValue(s *RemoteSettings, v observability.Secret) {
-	val := v.Reveal()
+func (r *remoteResolver) sealValue(s *RemoteSettings, f *SecretField) {
+	val := f.Value.Reveal()
 	switch {
 	case val == "":
 		r.v.put(errs.Required(fieldRemotePassword+"/value", "must not be empty"))
@@ -383,8 +404,8 @@ func (r *remoteResolver) sealValue(s *RemoteSettings, v observability.Secret) {
 	case strings.ContainsAny(val, "\r\n\x00"):
 		r.v.add(fieldRemotePassword+"/value", errs.ReasonHeaderValue, "must not contain line breaks or NUL: it travels in a request header")
 	default:
-		s.Password = &SecretField{Set: true}
-		r.pending = append(r.pending, pendingSecret{field: fieldRemotePassword, op: secretSeal, value: v})
+		s.Password = &SecretField{Set: true, Version: f.Version}
+		r.pending = append(r.pending, pendingSecret{field: fieldRemotePassword, op: secretSeal, value: *f.Value})
 	}
 }
 

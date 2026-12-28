@@ -76,7 +76,8 @@ module "web" {
 }
 ```
 
-Raise `password_version` to send a new password.
+Raise `password_version` to send a new password. The version is stored beside it, so a password replaced in Quader's screen is sent again
+by the next apply.
 
 </details>
 

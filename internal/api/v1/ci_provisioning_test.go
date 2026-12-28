@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/managed"
 )
 
 // provisioningGuard is the guard of authorization.md Q-AUTHZ-446 over the operations whose permission is a capability of the
@@ -166,6 +167,44 @@ func TestR_CI_040_TheGateAdmitsAProvisioningTokenOnDeclaredOperationsOnly(t *tes
 	sort.Strings(want)
 	if !slices.Equal(declared, want) {
 		t.Errorf("the operations that declare x-quader-ci: provisioning differ from the bundle's without the guard:\n got %v\nwant %v", declared, want)
+	}
+}
+
+// TestR_TFP_013_TheAnswerNamesTheCallersChoice: the answer to a request whose writes mark names the choice in the provider's header,
+// so that a read tells the provider that its write would mark the object; no other caller's answer carries the header, and a choice
+// narrowed to projects is no writer of the installation's theme, which it may read like anybody.
+func TestR_TFP_013_TheAnswerNamesTheCallersChoice(t *testing.T) {
+	all := provisioningPrincipal(claims.Provisioning{All: true}, true)
+	web := provisioningPrincipal(claims.Provisioning{Projects: []string{"web"}}, true)
+	for _, c := range []struct {
+		name, header, op, project string
+		caller                    httpcaller.Principal
+		marks                     bool
+	}{
+		{name: "the provider with the choice's token", header: managed.HeaderTerraform, caller: all, op: "getSystemTheme", marks: true},
+		{name: "a script of the pipeline", caller: all, op: "getSystemTheme"},
+		{name: "a token without admin", header: managed.HeaderTerraform, caller: provisioningPrincipal(claims.Provisioning{All: true}, false), op: "getSystemTheme"},
+		{name: "a person with the header", header: managed.HeaderTerraform, caller: httpcaller.Principal{Kind: "user", ID: "u", Name: "olga"}, op: "getSystemTheme"},
+		{name: "a narrowed choice in its project", header: managed.HeaderTerraform, caller: web, op: "getProject", project: "web", marks: true},
+		{name: "a narrowed choice in another project", header: managed.HeaderTerraform, caller: web, op: "getProject", project: "ops"},
+		{name: "a narrowed choice at the theme", header: managed.HeaderTerraform, caller: web, op: "getSystemTheme"},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		if c.header != "" {
+			r.Header.Set(managed.Header, c.header)
+		}
+		if c.project != "" {
+			r.SetPathValue("projectKey", c.project)
+		}
+		w := httptest.NewRecorder()
+		_, writes := managed.WriterFrom(markingWriter(w, r.WithContext(httpcaller.WithPrincipal(r.Context(), c.caller)), Operation{ID: c.op}).Context())
+		want := ""
+		if c.marks {
+			want = "ci:gitlab/provisioning:infra"
+		}
+		if got := w.Header().Get(managed.Header); got != want || writes != c.marks {
+			t.Errorf("%s: the answer names %q and its writes mark: %v; want %q", c.name, got, writes, want)
+		}
 	}
 }
 

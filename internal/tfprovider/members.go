@@ -22,6 +22,7 @@ type memberList struct {
 	mu     sync.Mutex
 	loaded bool
 	found  bool // false: the project answered 404
+	marks  bool // the token's writes mark the project's members (R-TFP-013)
 	items  []gen.Member
 }
 
@@ -45,10 +46,18 @@ func (m *memberLists) forget(project string) {
 	delete(m.byProject, project)
 }
 
-// member finds the principal in the project's list: its member, whether it is one, and whether the project exists. The
+// foundMember is what the project's list says of a principal.
+type foundMember struct {
+	gen.Member
+	is      bool // the principal is a member
+	project bool // the project exists
+	marks   bool // the token's writes mark it
+}
+
+// member finds the principal in the project's list. The
 // list is read once per project and run; concurrent refreshes of one project wait for that one read. A failed read is
 // not kept.
-func (a *api) member(ctx context.Context, project, principal string, diags *diag.Diagnostics) (gen.Member, bool, bool) {
+func (a *api) member(ctx context.Context, project, principal string, diags *diag.Diagnostics) foundMember {
 	e := a.members.entry(project)
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -56,22 +65,22 @@ func (a *api) member(ctx context.Context, project, principal string, diags *diag
 		res, err := a.ops.ListProjectMembersWithResponse(ctx, project)
 		if err != nil {
 			diags.AddError("The members of the project "+project+" were not read", err.Error())
-			return gen.Member{}, false, false
+			return foundMember{}
 		}
 		switch {
 		case res.StatusCode() == http.StatusNotFound:
 			e.loaded, e.found = true, false
 		case res.JSON200 != nil:
-			e.loaded, e.found, e.items = true, true, res.JSON200.Items
+			e.loaded, e.found, e.items, e.marks = true, true, res.JSON200.Items, marks(res.HTTPResponse)
 		default:
 			diagnose(diags, answerOf("read the members of the project "+project, res.HTTPResponse, res.Body), nil)
-			return gen.Member{}, false, false
+			return foundMember{}
 		}
 	}
 	for _, it := range e.items {
 		if it.Principal == principal {
-			return it, true, e.found
+			return foundMember{Member: it, is: true, project: e.found, marks: e.marks}
 		}
 	}
-	return gen.Member{}, false, e.found
+	return foundMember{project: e.found}
 }

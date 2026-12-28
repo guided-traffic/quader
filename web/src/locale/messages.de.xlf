@@ -72355,10 +72355,10 @@
       <notes>
         <note category="location">src/app/features/settings/general-settings.html:68,69</note>
         <note category="location">src/app/features/settings/general-settings.html:124,125</note>
-        <note category="location">src/app/features/settings/general-settings.html:165,166</note>
-        <note category="location">src/app/features/settings/general-settings.html:197,198</note>
-        <note category="location">src/app/features/settings/general-settings.html:268,269</note>
-        <note category="location">src/app/features/settings/general-settings.html:345,346</note>
+        <note category="location">src/app/features/settings/general-settings.html:167,168</note>
+        <note category="location">src/app/features/settings/general-settings.html:199,200</note>
+        <note category="location">src/app/features/settings/general-settings.html:270,271</note>
+        <note category="location">src/app/features/settings/general-settings.html:347,348</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -72475,7 +72475,7 @@
     </unit>
     <unit id="general.theme.default">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:141,142</note>
+        <note category="location">src/app/features/settings/general-settings.html:143,144</note>
       </notes>
       <segment>
         <source>Default theme</source>
@@ -72484,7 +72484,7 @@
     </unit>
     <unit id="general.theme.note">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:159,162</note>
+        <note category="location">src/app/features/settings/general-settings.html:161,164</note>
       </notes>
       <segment>
         <source> Every user who chose no theme of their own sees this one, and so does the sign-in page. A user&apos;s choice in their preferences wins. A theme sets the colours only. </source>
@@ -72493,7 +72493,7 @@
     </unit>
     <unit id="general.theme.save-for">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:166,168</note>
+        <note category="location">src/app/features/settings/general-settings.html:168,170</note>
       </notes>
       <segment>
         <source> (theme)</source>
@@ -72502,7 +72502,7 @@
     </unit>
     <unit id="general.release">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:176</note>
+        <note category="location">src/app/features/settings/general-settings.html:178</note>
       </notes>
       <segment>
         <source>Check for newer versions</source>
@@ -72511,7 +72511,7 @@
     </unit>
     <unit id="general.release.enabled">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:187,188</note>
+        <note category="location">src/app/features/settings/general-settings.html:189,190</note>
       </notes>
       <segment>
         <source>Look for a newer version of Quader once a day</source>
@@ -72520,7 +72520,7 @@
     </unit>
     <unit id="general.release.note">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:191,194</note>
+        <note category="location">src/app/features/settings/general-settings.html:193,196</note>
       </notes>
       <segment>
         <source> Quader reads the list of versions in its public chart repository and shows the newest one on the dashboard. The request says nothing about this installation, not even its version. Nothing is installed. </source>
@@ -72529,7 +72529,7 @@
     </unit>
     <unit id="general.release.save-for">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:198,200</note>
+        <note category="location">src/app/features/settings/general-settings.html:200,202</note>
       </notes>
       <segment>
         <source> (check for newer versions)</source>
@@ -72538,7 +72538,7 @@
     </unit>
     <unit id="general.banner">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:210</note>
+        <note category="location">src/app/features/settings/general-settings.html:212</note>
       </notes>
       <segment>
         <source>Banner</source>
@@ -72547,7 +72547,7 @@
     </unit>
     <unit id="general.banner.intro">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:211,213</note>
+        <note category="location">src/app/features/settings/general-settings.html:213,215</note>
       </notes>
       <segment>
         <source>Shown at the top of every screen for every user, including the sign-in page, within a minute after you save.</source>
@@ -72556,7 +72556,7 @@
     </unit>
     <unit id="general.banner.legend">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:218,219</note>
+        <note category="location">src/app/features/settings/general-settings.html:220,221</note>
       </notes>
       <segment>
         <source>Banner settings</source>
@@ -72565,7 +72565,7 @@
     </unit>
     <unit id="general.banner.enabled">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:220,221</note>
+        <note category="location">src/app/features/settings/general-settings.html:222,223</note>
       </notes>
       <segment>
         <source>Show the banner</source>
@@ -72574,7 +72574,7 @@
     </unit>
     <unit id="general.banner.severity">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:224,226</note>
+        <note category="location">src/app/features/settings/general-settings.html:226,228</note>
       </notes>
       <segment>
         <source>Severity</source>
@@ -72583,7 +72583,7 @@
     </unit>
     <unit id="general.banner.title">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:234,236</note>
+        <note category="location">src/app/features/settings/general-settings.html:236,238</note>
       </notes>
       <segment>
         <source>Title (optional)</source>
@@ -72592,7 +72592,7 @@
     </unit>
     <unit id="general.banner.message">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:242,244</note>
+        <note category="location">src/app/features/settings/general-settings.html:244,246</note>
       </notes>
       <segment>
         <source>Banner message</source>
@@ -72601,7 +72601,7 @@
     </unit>
     <unit id="general.banner.preview">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:253,255</note>
+        <note category="location">src/app/features/settings/general-settings.html:255,257</note>
       </notes>
       <segment>
         <source>Preview of the message</source>
@@ -72610,7 +72610,7 @@
     </unit>
     <unit id="general.banner.save-for">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:269,271</note>
+        <note category="location">src/app/features/settings/general-settings.html:271,273</note>
       </notes>
       <segment>
         <source> (banner)</source>
@@ -72619,7 +72619,7 @@
     </unit>
     <unit id="general.mode">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:280,281</note>
+        <note category="location">src/app/features/settings/general-settings.html:282,283</note>
       </notes>
       <segment>
         <source>Maintenance mode</source>
@@ -72628,7 +72628,7 @@
     </unit>
     <unit id="general.mode.intro">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:285,288</note>
+        <note category="location">src/app/features/settings/general-settings.html:287,290</note>
       </notes>
       <segment>
         <source> In read-only mode every write is refused with 503 and the message below, for example during a storage migration or an incident. Downloads, sign-in, creating and revoking tokens, and this switch keep working. </source>
@@ -72637,7 +72637,7 @@
     </unit>
     <unit id="general.mode.state-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:292,293</note>
+        <note category="location">src/app/features/settings/general-settings.html:294,295</note>
       </notes>
       <segment>
         <source>Read-only mode is on.</source>
@@ -72646,7 +72646,7 @@
     </unit>
     <unit id="general.mode.since">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:295</note>
+        <note category="location">src/app/features/settings/general-settings.html:297</note>
       </notes>
       <segment>
         <source>Since</source>
@@ -72655,7 +72655,7 @@
     </unit>
     <unit id="general.mode.by">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:298</note>
+        <note category="location">src/app/features/settings/general-settings.html:300</note>
       </notes>
       <segment>
         <source>by</source>
@@ -72664,7 +72664,7 @@
     </unit>
     <unit id="general.mode.state-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:303,305</note>
+        <note category="location">src/app/features/settings/general-settings.html:305,307</note>
       </notes>
       <segment>
         <source>Normal mode: writes are accepted.</source>
@@ -72673,7 +72673,7 @@
     </unit>
     <unit id="general.mode.legend">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:312,313</note>
+        <note category="location">src/app/features/settings/general-settings.html:314,315</note>
       </notes>
       <segment>
         <source>Maintenance mode settings</source>
@@ -72682,7 +72682,7 @@
     </unit>
     <unit id="general.mode.enabled">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:314,315</note>
+        <note category="location">src/app/features/settings/general-settings.html:316,317</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode</source>
@@ -72691,7 +72691,7 @@
     </unit>
     <unit id="general.mode.message">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:320,321</note>
+        <note category="location">src/app/features/settings/general-settings.html:322,323</note>
       </notes>
       <segment>
         <source>Maintenance message</source>
@@ -72700,7 +72700,7 @@
     </unit>
     <unit id="general.mode.cache-fill">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:328,329</note>
+        <note category="location">src/app/features/settings/general-settings.html:330,331</note>
       </notes>
       <segment>
         <source>Remote repositories keep filling their cache</source>
@@ -72709,7 +72709,7 @@
     </unit>
     <unit id="general.mode.retry-after">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:333,334</note>
+        <note category="location">src/app/features/settings/general-settings.html:335,336</note>
       </notes>
       <segment>
         <source>Retry after (seconds)</source>
@@ -72718,7 +72718,7 @@
     </unit>
     <unit id="general.mode.save-for">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:346,348</note>
+        <note category="location">src/app/features/settings/general-settings.html:348,350</note>
       </notes>
       <segment>
         <source> (maintenance mode)</source>
@@ -72727,7 +72727,7 @@
     </unit>
     <unit id="general.theme.declared">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:147</note>
+        <note category="location">src/app/features/settings/general-settings.ts:152</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.ui.default_theme).</source>
@@ -72736,7 +72736,7 @@
     </unit>
     <unit id="general.release.summary-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:157</note>
+        <note category="location">src/app/features/settings/general-settings.ts:162</note>
       </notes>
       <segment>
         <source>Once a day</source>
@@ -72745,7 +72745,7 @@
     </unit>
     <unit id="general.release.summary-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:157</note>
+        <note category="location">src/app/features/settings/general-settings.ts:162</note>
       </notes>
       <segment>
         <source>Off</source>
@@ -72754,7 +72754,7 @@
     </unit>
     <unit id="general.release.declared">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:159</note>
+        <note category="location">src/app/features/settings/general-settings.ts:164</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.system.release_check).</source>
@@ -72763,7 +72763,7 @@
     </unit>
     <unit id="general.visibility.default-restricted">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:210</note>
+        <note category="location">src/app/features/settings/general-settings.ts:215</note>
       </notes>
       <segment>
         <source>A restricted level cannot be the default.</source>
@@ -72772,7 +72772,7 @@
     </unit>
     <unit id="general.visibility.restrict-default">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:216</note>
+        <note category="location">src/app/features/settings/general-settings.ts:221</note>
       </notes>
       <segment>
         <source>This is the default project visibility, which cannot be restricted.</source>
@@ -72781,7 +72781,7 @@
     </unit>
     <unit id="general.visibility.summary-internal">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:223</note>
+        <note category="location">src/app/features/settings/general-settings.ts:228</note>
       </notes>
       <segment>
         <source>New projects are internal.</source>
@@ -72790,7 +72790,7 @@
     </unit>
     <unit id="general.visibility.summary-public">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:226</note>
+        <note category="location">src/app/features/settings/general-settings.ts:231</note>
       </notes>
       <segment>
         <source>New projects are public.</source>
@@ -72799,7 +72799,7 @@
     </unit>
     <unit id="general.visibility.summary-private">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:229</note>
+        <note category="location">src/app/features/settings/general-settings.ts:234</note>
       </notes>
       <segment>
         <source>New projects are private.</source>
@@ -72808,7 +72808,7 @@
     </unit>
     <unit id="general.visibility.summary-restricted">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:234</note>
+        <note category="location">src/app/features/settings/general-settings.ts:239</note>
       </notes>
       <segment>
         <source>Restricted to administrators: <ph id="0" equiv="levels" disp="names"/>.</source>
@@ -72817,7 +72817,7 @@
     </unit>
     <unit id="general.mode.summary-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:241</note>
+        <note category="location">src/app/features/settings/general-settings.ts:246</note>
       </notes>
       <segment>
         <source>Read-only mode is on: every write is refused.</source>
@@ -72826,7 +72826,7 @@
     </unit>
     <unit id="general.mode.summary-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:242</note>
+        <note category="location">src/app/features/settings/general-settings.ts:247</note>
       </notes>
       <segment>
         <source>Refuse every write during a migration or an incident.</source>
@@ -72835,7 +72835,7 @@
     </unit>
     <unit id="general.banner.severity.info">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:246</note>
+        <note category="location">src/app/features/settings/general-settings.ts:251</note>
       </notes>
       <segment>
         <source>Notice</source>
@@ -72844,7 +72844,7 @@
     </unit>
     <unit id="general.banner.severity.warning">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:247</note>
+        <note category="location">src/app/features/settings/general-settings.ts:252</note>
       </notes>
       <segment>
         <source>Warning</source>
@@ -72853,7 +72853,7 @@
     </unit>
     <unit id="general.banner.severity.critical">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:248</note>
+        <note category="location">src/app/features/settings/general-settings.ts:253</note>
       </notes>
       <segment>
         <source>Critical</source>
@@ -72862,7 +72862,7 @@
     </unit>
     <unit id="general.base-url.config">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:282</note>
+        <note category="location">src/app/features/settings/general-settings.ts:287</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.server.base_url).</source>
@@ -72871,7 +72871,7 @@
     </unit>
     <unit id="general.base-url.request">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:283</note>
+        <note category="location">src/app/features/settings/general-settings.ts:288</note>
       </notes>
       <segment>
         <source>Derived from the request, because config.server.base_url is not set. This is for development only.</source>
@@ -72880,7 +72880,7 @@
     </unit>
     <unit id="general.banner.message-hint">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:286</note>
+        <note category="location">src/app/features/settings/general-settings.ts:291</note>
       </notes>
       <segment>
         <source>Plain text. A link is written [text](https://example.com). Other links stay text. At most <ph id="0" equiv="max" disp="MESSAGE_MAX"/> characters.</source>
@@ -72889,7 +72889,7 @@
     </unit>
     <unit id="general.mode.message-hint">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:287</note>
+        <note category="location">src/app/features/settings/general-settings.ts:292</note>
       </notes>
       <segment>
         <source>Shown to every user and sent with every refused write. At most <ph id="0" equiv="max" disp="MAINTENANCE_MESSAGE_MAX"/> characters.</source>
@@ -72898,7 +72898,7 @@
     </unit>
     <unit id="general.visibility.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:405</note>
+        <note category="location">src/app/features/settings/general-settings.ts:410</note>
       </notes>
       <segment>
         <source>Visibility settings saved.</source>
@@ -72907,7 +72907,7 @@
     </unit>
     <unit id="general.time-format.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:494</note>
+        <note category="location">src/app/features/settings/general-settings.ts:499</note>
       </notes>
       <segment>
         <source>Time format saved.</source>
@@ -72916,7 +72916,7 @@
     </unit>
     <unit id="general.theme.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:522</note>
+        <note category="location">src/app/features/settings/general-settings.ts:528</note>
       </notes>
       <segment>
         <source>Theme saved.</source>
@@ -72925,7 +72925,7 @@
     </unit>
     <unit id="general.release.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:547</note>
+        <note category="location">src/app/features/settings/general-settings.ts:553</note>
       </notes>
       <segment>
         <source>The check for newer versions is on.</source>
@@ -72934,7 +72934,7 @@
     </unit>
     <unit id="general.release.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:548</note>
+        <note category="location">src/app/features/settings/general-settings.ts:554</note>
       </notes>
       <segment>
         <source>The check for newer versions is off.</source>
@@ -72943,7 +72943,7 @@
     </unit>
     <unit id="general.banner.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:594</note>
+        <note category="location">src/app/features/settings/general-settings.ts:600</note>
       </notes>
       <segment>
         <source>Banner saved.</source>
@@ -72952,7 +72952,7 @@
     </unit>
     <unit id="general.mode.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:624</note>
+        <note category="location">src/app/features/settings/general-settings.ts:630</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode is on.</source>
@@ -72961,7 +72961,7 @@
     </unit>
     <unit id="general.mode.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:625</note>
+        <note category="location">src/app/features/settings/general-settings.ts:631</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode is off.</source>
@@ -72970,7 +72970,7 @@
     </unit>
     <unit id="general.mode.confirm-title">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:637</note>
+        <note category="location">src/app/features/settings/general-settings.ts:643</note>
       </notes>
       <segment>
         <source>Switch to read-only maintenance mode?</source>
@@ -72979,7 +72979,7 @@
     </unit>
     <unit id="general.mode.confirm-1">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:639</note>
+        <note category="location">src/app/features/settings/general-settings.ts:645</note>
       </notes>
       <segment>
         <source>Every user&apos;s writes are refused with 503 until you switch the mode off again: publishing, pushing, deleting and every change of the configuration.</source>
@@ -72988,7 +72988,7 @@
     </unit>
     <unit id="general.mode.confirm-2">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:640</note>
+        <note category="location">src/app/features/settings/general-settings.ts:646</note>
       </notes>
       <segment>
         <source>Downloads, sign-in, creating and revoking tokens, and this switch keep working.</source>
@@ -72997,7 +72997,7 @@
     </unit>
     <unit id="general.mode.confirm">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:642</note>
+        <note category="location">src/app/features/settings/general-settings.ts:648</note>
       </notes>
       <segment>
         <source>Switch on</source>

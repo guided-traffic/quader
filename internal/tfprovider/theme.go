@@ -29,8 +29,9 @@ type defaultThemeResource struct{ api *api }
 func newDefaultThemeResource() resource.Resource { return &defaultThemeResource{} }
 
 type defaultThemeModel struct {
-	ID    types.String `tfsdk:"id"`
-	Theme types.String `tfsdk:"theme"`
+	ID      types.String `tfsdk:"id"`
+	Theme   types.String `tfsdk:"theme"`
+	Managed types.Bool   `tfsdk:"managed_by_pipeline"`
 }
 
 func (r *defaultThemeResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -51,6 +52,7 @@ func (r *defaultThemeResource) Schema(_ context.Context, _ resource.SchemaReques
 				Required: true, Description: "cold or warm.",
 				Validators: []validator.String{stringvalidator.OneOf(themes()...)},
 			},
+			attrManagedByPipeline: managedByPipelineAttribute(),
 		},
 	}
 }
@@ -59,36 +61,47 @@ func (r *defaultThemeResource) Configure(_ context.Context, req resource.Configu
 	r.api = configured(req.ProviderData, &resp.Diagnostics)
 }
 
+// ModifyPlan plans the marker of a provisioning pipeline on a theme that has none (R-TFP-013).
+func (r *defaultThemeResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planMarker(ctx, req, resp)
+}
+
 func (r *defaultThemeResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	r.write(ctx, req.Plan.Get, &resp.State, &resp.Diagnostics)
+	r.write(ctx, req.Plan.Get, resp.Private, &resp.State, &resp.Diagnostics)
 }
 
 func (r *defaultThemeResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	r.write(ctx, req.Plan.Get, &resp.State, &resp.Diagnostics)
+	r.write(ctx, req.Plan.Get, resp.Private, &resp.State, &resp.Diagnostics)
 }
 
-// write sets the planned theme and keeps what the server answered.
-func (r *defaultThemeResource) write(ctx context.Context, plan func(context.Context, any) diag.Diagnostics, state stateSetter, diags *diag.Diagnostics) {
+// write sets the planned theme and keeps what the server answered; the same theme again writes the marker alone (R-TFP-013).
+func (r *defaultThemeResource) write(
+	ctx context.Context, plan func(context.Context, any) diag.Diagnostics, private privateSetter, state stateSetter, diags *diag.Diagnostics,
+) {
 	var m defaultThemeModel
 	diags.Append(plan(ctx, &m)...)
 	if diags.HasError() {
 		return
 	}
-	theme, ok := r.api.putTheme(ctx, m.Theme.ValueString(), diags)
+	t, ok := r.api.putTheme(ctx, m.Theme.ValueString(), diags)
 	if !ok {
 		return
 	}
-	m.ID, m.Theme = types.StringValue(defaultThemeID), types.StringValue(theme)
+	setMarks(ctx, private, t.marks, diags)
+	m.ID, m.Theme, m.Managed = types.StringValue(defaultThemeID), types.StringValue(t.theme), markedAfter(m.Managed, t.marked)
 	diags.Append(state.Set(ctx, m)...)
 }
 
 // Read reads the installation's theme, which always exists: a refresh after a change in the screen shows it as drift.
 func (r *defaultThemeResource) Read(ctx context.Context, _ resource.ReadRequest, resp *resource.ReadResponse) {
-	theme, ok := r.api.theme(ctx, &resp.Diagnostics)
+	t, ok := r.api.theme(ctx, &resp.Diagnostics)
 	if !ok {
 		return
 	}
-	resp.Diagnostics.Append(resp.State.Set(ctx, defaultThemeModel{ID: types.StringValue(defaultThemeID), Theme: types.StringValue(theme)})...)
+	setMarks(ctx, resp.Private, t.marks, &resp.Diagnostics)
+	resp.Diagnostics.Append(resp.State.Set(ctx, defaultThemeModel{
+		ID: types.StringValue(defaultThemeID), Theme: types.StringValue(t.theme), Managed: types.BoolValue(t.marked),
+	})...)
 }
 
 // Delete forgets the resource: the installation keeps its theme, which has no absence to return to (R-UI-294).
@@ -104,31 +117,42 @@ func (r *defaultThemeResource) ImportState(ctx context.Context, req resource.Imp
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), defaultThemeID)...)
 }
 
+// installationTheme is what a read or a write of the theme answered: the theme, whether it carries a marker, and whether the token's
+// writes mark it.
+type installationTheme struct {
+	theme         string
+	marked, marks bool
+}
+
+func themeOf(t gen.ThemeSetting, res *http.Response) installationTheme {
+	return installationTheme{theme: string(t.Theme), marked: t.ManagedBy != nil, marks: marks(res)}
+}
+
 // theme reads GET /api/v1/system/theme.
-func (a *api) theme(ctx context.Context, diags *diag.Diagnostics) (string, bool) {
+func (a *api) theme(ctx context.Context, diags *diag.Diagnostics) (installationTheme, bool) {
 	res, err := a.ops.GetSystemThemeWithResponse(ctx)
 	if err != nil {
 		diags.AddError("The installation's theme was not read", err.Error())
-		return "", false
+		return installationTheme{}, false
 	}
 	if res.JSON200 == nil {
 		diagnose(diags, answerOf("read the installation's theme", res.HTTPResponse, res.Body), nil)
-		return "", false
+		return installationTheme{}, false
 	}
-	return string(res.JSON200.Theme), true
+	return themeOf(*res.JSON200, res.HTTPResponse), true
 }
 
 // putTheme sets the installation's theme: PUT /api/v1/system/theme needs no If-Match, the last write wins and a repeat changes
 // nothing (R-API-012). A theme the Helm values declare answers 409 managed_by_config, which names the values.
-func (a *api) putTheme(ctx context.Context, theme string, diags *diag.Diagnostics) (string, bool) {
+func (a *api) putTheme(ctx context.Context, theme string, diags *diag.Diagnostics) (installationTheme, bool) {
 	res, err := a.ops.PutSystemThemeWithResponse(ctx, gen.ThemeSettingInput{Theme: gen.Theme(theme)})
 	if err != nil {
 		diags.AddError("The installation's theme was not set", err.Error())
-		return "", false
+		return installationTheme{}, false
 	}
 	if res.StatusCode() != http.StatusOK || res.JSON200 == nil {
 		diagnose(diags, answerOf("set the installation's theme to "+theme, res.HTTPResponse, res.Body), attrs{"/theme": path.Root("theme")})
-		return "", false
+		return installationTheme{}, false
 	}
-	return string(res.JSON200.Theme), true
+	return themeOf(*res.JSON200, res.HTTPResponse), true
 }

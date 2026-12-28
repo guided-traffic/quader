@@ -409,8 +409,8 @@ disabling, replacing or deleting it revokes the whole token ([Q-CI-128](../spec/
 A restore to before a narrowing of the choice narrows it again, or disables it where the two lists cannot be ordered
 ([backup-and-restore.md](backup-and-restore.md), CI issuers and mappings).
 
-**What it writes is marked, and the marker is no authorization.** A write of a project, a member, a repository, a policy or a CI
-mapping that carries the Terraform provider's header `Quader-Managed-By: terraform` and a provisioning token stores the choice's
+**What it writes is marked, and the marker is no authorization.** A write of a project, a member, a repository, a policy, a CI
+mapping or the installation's theme that carries the Terraform provider's header `Quader-Managed-By: terraform` and a provisioning token stores the choice's
 principal and the time with the object ([R-TFP-013](../spec/terraform-provider.md#r-tfp-013--an-object-a-pipeline-writes-is-marked-as-the-pipelines),
 `markingWriter` of [authorize.go](../../internal/api/v1/authorize.go), [internal/managed](../../internal/managed/managed.go)). The header
 is the client's claim and is read only from a provisioning token
@@ -418,7 +418,9 @@ is the client's claim and is read only from a provisioning token
 credential it marks nothing, so no caller can put a pipeline's notice on an object or name itself in one. No decision of authorization
 reads the table `managed_marker`: a marked object is written, restricted and deleted by whoever may do so on an unmarked one, and the
 screen only adds a notice and a sentence to the restricting act's confirmation. The markers go with the object and with the choice's
-principal (a cascade, also from an issuer's deletion).
+principal (a cascade, also from an issuer's deletion). The answer to a request that marks names the caller's own choice in the same header
+([Q-TFP-7800](../spec/terraform-provider.md#q-tfp-7800--an-unmarked-object-plans-its-marker)). `GET /api/v1/system/theme` is public; the
+theme's marker, which names a pipeline, is told only to a caller with `settings:read` and to a request that marks.
 
 | Request | Marks |
 |---|---|
@@ -496,9 +498,8 @@ The gaps of the spec page whose mechanisms this page describes ([ci-federation.m
 - [H-2981](../spec/ci-federation.md#h-2981--a-provisioning-pipeline-can-give-lasting-access-to-others), [H-2982](../spec/ci-federation.md#h-2982--whoever-may-push-the-pinned-branch-provisions-the-installation): what a provisioning pipeline writes, a project's included, outlives its token and its choice, and whoever may push its branch provisions, or acts as the project's Owner.
 - [H-5037](../spec/ci-federation.md#h-5037--an-issuer-created-again-has-forgotten-the-id-tokens-it-exchanged): an issuer deleted and created again accepts an ID token it already exchanged once more, until the token expires.
 - [H-3010](../spec/authorization.md#h-3010--a-narrowed-choice-is-bound-by-the-project-of-the-path): a narrowed choice is bound by the project of the path.
-- [H-2995](../spec/terraform-provider.md#h-2995--a-restriction-made-in-the-screen-is-given-back-by-the-pipelines-next-run),
-  [H-3031](../spec/terraform-provider.md#h-3031--an-object-the-pipeline-imported-or-never-changed-carries-no-marker) (the provider's
-  page): a restriction in the screen is given back by the pipeline's next run; an imported or unchanged object carries no marker.
+- [H-2995](../spec/terraform-provider.md#h-2995--a-restriction-made-in-the-screen-is-given-back-by-the-pipelines-next-run) (the
+  provider's page): a restriction in the screen is given back by the pipeline's next run.
 
 npm's trusted-publishing exchange rests on these mappings ([npm.md](npm.md#trusted-publishing)); its gap
 [H-31](../spec/formats/npm.md#h-31--trusted-publishing-widens-the-set-of-credentials-that-can-publish) is linked on [npm.md](npm.md).

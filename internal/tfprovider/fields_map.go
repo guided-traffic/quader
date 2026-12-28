@@ -164,6 +164,15 @@ func stringsValue(f field, raw any, prior attr.Value, at string) attr.Value {
 	return types.ListValueMust(types.StringType, vals)
 }
 
+// secretVersion is the version the read shows for a sealed value (Q-TFP-7780); null where the server holds none.
+func secretVersion(raw any) types.Int64 {
+	m, _ := raw.(map[string]any)
+	if n, ok := intValue(m["version"]); ok && m["set"] == true {
+		return types.Int64Value(n)
+	}
+	return types.Int64Null()
+}
+
 // secretValues are a secret member's reference and whether a sealed value is stored, as the read shows them: {"set": true} for
 // a sealed value, the reference itself for a reference, nothing for none.
 func secretValues(raw any) (types.String, types.Bool) {
@@ -306,8 +315,9 @@ func jsonOf(f field, v attr.Value) (any, bool) {
 }
 
 // patchOf is the merge patch from the state's values to the plan's (Q-TFP-6): an object member that both hold is compared member
-// by member, every other member whose planned value differs is sent whole, and a member the plan does not know is not sent. The
-// plan keeps a value the configuration leaves out, so the patch never removes one.
+// by member, every other member whose planned value differs is sent whole, and a member the plan does not know is not sent. A nullable
+// member the plan holds as null is sent as null, which clears it (Q-TFP-7790); the plan keeps every other value the configuration
+// leaves out.
 func patchOf(fs []field, state, plan map[string]attr.Value) map[string]any {
 	out := map[string]any{}
 	for _, f := range fs {
@@ -328,6 +338,9 @@ func patchOf(fs []field, state, plan map[string]attr.Value) map[string]any {
 		p, s := plan[f.name], state[f.name]
 		pj, ok := jsonOf(f, p)
 		if !ok {
+			if f.nullable && p != nil && p.IsNull() && s != nil && !s.IsNull() {
+				out[f.json] = nil
+			}
 			continue
 		}
 		if f.kind == kindObject {

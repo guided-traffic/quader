@@ -134,6 +134,8 @@
     <!-- The theme of every reader who chose none and of every page without a session (R-UI-294): the colours only. -->
     <quader-disclosure i18n-heading="@@general.theme" heading="Theme" [hint]="themeSummary()">
       <form data-agent-form="putSystemTheme" (submit)="saveTheme($event)" novalidate>
+        <!-- A theme a pipeline set: its next run sets it again (terraform-provider.md R-TFP-013). -->
+        <quader-managed-by-note [by]="themeManagedBy()" />
         @if (themeError(); as e) {
           <quader-error-notice [error]="e" />
         }

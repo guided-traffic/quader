@@ -1,10 +1,13 @@
 package tfprovider
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -26,16 +29,88 @@ func credentialDestinations() []string {
 // secretWrite is what decides whether an update sends a secret's write-only value.
 type secretWrite struct {
 	given              bool // the configuration gives the write-only value
-	versionChanged     bool // its version trigger changed
+	versionChanged     bool // the planned version is not the one the stored value has
 	destinationChanged bool // a member of credentialDestinations changed
 	stored             bool // the state's read says a sealed value is stored
 }
 
-// send is the rule of R-TFP-008: a value the configuration gives is sent when its version changes, when the upstream that receives
-// it changes and when the server holds none (it was removed in the screen); otherwise the stored value stays and nothing of it is
-// sent. A create sends every value it is given.
+// send is the rule of R-TFP-008: a value the configuration gives is sent when its version is not the stored one (it was raised, or
+// another writer replaced the value), when the upstream that receives it changes and when the server holds none (it was removed in
+// the screen); otherwise the stored value stays and nothing of it is sent. A create sends every value it is given.
 func (w secretWrite) send() bool {
 	return w.given && (w.versionChanged || w.destinationChanged || !w.stored)
+}
+
+// The version of a write-only value (Q-TFP-7780): a number the provider sends beside the value, the server stores and the read shows.
+// The state holds the stored one, so a value another writer replaced, whose version is another or none, differs from the plan's.
+
+// maxSecretVersion is the largest version the server stores: the largest integer every JSON reader holds exactly.
+const maxSecretVersion = 1<<53 - 1
+
+// sealedJSON is a sealed value as a write sends it, with the planned version.
+func sealedJSON(value string, version attr.Value) map[string]any {
+	out := map[string]any{"value": value}
+	if v, ok := version.(types.Int64); ok && !v.IsNull() && !v.IsUnknown() {
+		out["version"] = v.ValueInt64()
+	}
+	return out
+}
+
+// givesValue reports whether the configuration gives the secret's write-only argument a value: a string, or a map with a name in it.
+func givesValue(wo attr.Value) bool {
+	if wo == nil || wo.IsNull() {
+		return false
+	}
+	if m, ok := wo.(types.Map); ok && !m.IsUnknown() {
+		return len(m.Elements()) > 0
+	}
+	return true
+}
+
+// plannedVersion is the planned version of the secret: the configured one; 0 for a value given without one; none beside a reference;
+// else what the state holds, because without a value nothing is sent that could change it.
+func plannedVersion(s secretMember, cfg, state map[string]attr.Value) attr.Value {
+	if v, ok := cfg[s.woVersionName()].(types.Int64); ok && !v.IsNull() {
+		return v
+	}
+	wo := cfg[s.woName()]
+	if givesValue(wo) {
+		if wo.IsUnknown() {
+			return types.Int64Unknown()
+		}
+		return types.Int64Value(0)
+	}
+	if ref, ok := attrAt(cfg, s.parents, s.f.name+suffixSecretRef).(types.String); ok && !ref.IsNull() {
+		return types.Int64Null()
+	}
+	if v, ok := state[s.woVersionName()].(types.Int64); ok {
+		return v
+	}
+	return types.Int64Null()
+}
+
+// storedVersion is the version of the stored value a document shows. A list of named values without a stored one keeps the prior.
+func storedVersion(fs []field, s secretMember, doc map[string]any, prior attr.Value) attr.Value {
+	raw := at(doc, s.pointer(fs))
+	if s.f.kind != kindNamedValues {
+		return secretVersion(raw)
+	}
+	if v, sealed := namedVersion(s.f, raw); sealed {
+		return v
+	}
+	return priorOr(prior, types.Int64Type)
+}
+
+// validateVersion refuses the version of a value the configuration does not give: nothing would be sent, and the plan would show the
+// version as a change for ever once another writer replaced the value.
+func validateVersion(s secretMember, cfg map[string]attr.Value, diags *diag.Diagnostics) {
+	v, wo := cfg[s.woVersionName()], cfg[s.woName()]
+	if v == nil || v.IsNull() || v.IsUnknown() || (wo != nil && !wo.IsNull()) {
+		return
+	}
+	diags.AddAttributeError(path.Root(s.woVersionName()), "A version without a value",
+		fmt.Sprintf("%s is the version of %s, which is not given; give the value, or leave the version out to keep the stored value.",
+			s.woVersionName(), s.woName()))
 }
 
 // secretToSend is the value an update sends for the secret, and whether it sends one.
@@ -88,9 +163,9 @@ func at(doc map[string]any, pointer string) any {
 }
 
 // namedToSend is the list a write sends of a list of named values whose write-only map the configuration gives, and whether it sends
-// one (R-TFP-008, Q-TFP-44). The map's names are the sensitive elements: a value goes on create, when the version changes, when what
-// receives it changes and for a name the server holds no value of; otherwise {"set": true} keeps the stored one, and the list is sent
-// only when it differs from the state's. Without the map, the merge patch's list (patchOf) keeps every stored value.
+// one (R-TFP-008, Q-TFP-44). The map's names are the sensitive elements: a value goes on create, when the version is not the stored
+// one, when what receives it changes and for a name the server holds no value of; otherwise {"set": true} keeps the stored one, and the
+// list is sent only when it differs from the state's. Without the map, the merge patch's list (patchOf) keeps every stored value.
 func namedToSend(fs []field, s secretMember, cfg, plan, state map[string]attr.Value, create bool) ([]any, bool) {
 	wo, ok := cfg[s.woName()].(types.Map)
 	if !ok || wo.IsNull() || wo.IsUnknown() {
@@ -107,10 +182,10 @@ func namedToSend(fs []field, s secretMember, cfg, plan, state map[string]attr.Va
 		stored[n] = true
 	}
 	resend := create || !valueOr(plan[s.woVersionName()]).Equal(valueOr(state[s.woVersionName()])) || destinationChanged(fs, plan, state)
-	send := map[string]string{}
+	send := map[string]map[string]any{}
 	for n, v := range values {
 		if resend || !stored[n] {
-			send[n] = v
+			send[n] = sealedJSON(v, plan[s.woVersionName()])
 		}
 	}
 	after := attrsAt(plan, s.parents)

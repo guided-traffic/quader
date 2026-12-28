@@ -35,14 +35,15 @@ flowchart LR
 | [cmd/terraform-provider-quader/main.go](../../cmd/terraform-provider-quader/main.go) | `providerserver.Serve`; `-address` (default `terraform.local/quader/quader`, the release names the real one), `-debug` |
 | [provider.go](../../internal/tfprovider/provider.go) | `New(version)`, the provider block, configure: the endpoint's scheme (Q-TFP-17), the token, the defaults, the version warning; `configured` hands the `*api` to a resource |
 | [token.go](../../internal/tfprovider/token.go) | `resolveToken`: `token`, `QUADER_TOKEN`, `TF_TOKEN_<host>`; `tokenVariable` |
-| [api.go](../../internal/tfprovider/api.go) | `api`, `newAPI` (TLS from `ca_file`, no redirect followed), `Do` with the retries, `Quader-Authz-Min-Epoch` and the one resend after `authz_epoch_unknown` (Q-TFP-13), `retryAfter`, `backoffFor` (Q-TFP-14); `prepare` sets `Quader-Managed-By: terraform` on every request (R-TFP-013) |
+| [api.go](../../internal/tfprovider/api.go) | `api`, `newAPI` (TLS from `ca_file`, no redirect followed), `Do` with the retries, `Quader-Authz-Min-Epoch` and the one resend after `authz_epoch_unknown` (Q-TFP-13), `resent` (the answer is one to a repeated request), `retryAfter`, `backoffFor` (Q-TFP-14); `prepare` sets `Quader-Managed-By: terraform` on every request (R-TFP-013) |
 | [rules.go](../../internal/tfprovider/rules.go) | `newIdempotencyKey`, `setETag` and `etagOf` (private state, Q-TFP-16), `gone` (a refresh's 404), `waitJob` (a 202's job) |
-| [diag.go](../../internal/tfprovider/diag.go) | `diagnose`: a problem to diagnostics; `attrs` maps a pointer of `errors[]` to an attribute path; the 401, the 403 `ci_token_restricted`, the 412 with `currentEtag`, the 409 of a value the Helm values declare |
+| [diag.go](../../internal/tfprovider/diag.go) | `diagnose`: a problem to diagnostics; `attrs` maps a pointer of `errors[]` to an attribute path; the 401, the 403 `ci_token_restricted`, the 412 with `currentEtag`, the 409 of a value the Helm values declare; `answer.own`: a 412 that may answer the provider's own repeat (Q-TFP-7810) |
+| [marker.go](../../internal/tfprovider/marker.go) | `managed_by_pipeline` of every resource (Q-TFP-7800): `marks` (the answer's header), `planMarker`, `writesMarker`, `markedAfter` |
 | [project.go](../../internal/tfprovider/project.go) | `quader_project`: replace with `If-Match`, then `/visibility` with the new ETag |
 | [project_data.go](../../internal/tfprovider/project_data.go) | data source `quader_project` |
 | [member.go](../../internal/tfprovider/member.go), [members.go](../../internal/tfprovider/members.go) | `quader_project_member`; the member list read once per project and run, forgotten by a write |
 | [repository.go](../../internal/tfprovider/repository.go) | `quader_repository`: the schema from the table, `validateBlocks` (another class's or format's block refused at plan), `ModifyPlan` (a secret's `_set`), create, merge-patch update, delete with its job in `timeouts.delete`, import `<project>/<key>` |
-| [repository_secret.go](../../internal/tfprovider/repository_secret.go) | when an update sends a write-only value (R-TFP-008): `secretWrite.send`, `credentialDestinations`; of the headers `namedToSend` and `plannedSealed` |
+| [repository_secret.go](../../internal/tfprovider/repository_secret.go) | when an update sends a write-only value (R-TFP-008): `secretWrite.send`, `credentialDestinations`; of the headers `namedToSend` and `plannedSealed`; the version stored beside a value, `plannedVersion`, `storedVersion`, `validateVersion` (Q-TFP-7780) |
 | [repository_data.go](../../internal/tfprovider/repository_data.go) | data sources `quader_repository` and `quader_repository_defaults` |
 | [policy.go](../../internal/tfprovider/policy.go) | `quader_project_policy`: create, merge patch of the description, the resource set and the entries, import `<project>/<name>`; `expandActions`, the server's presets |
 | [ci_mapping.go](../../internal/tfprovider/ci_mapping.go) | `quader_project_ci_mapping` and `quader_ci_mapping`, one type with `project` set or not: `mappingSchema`, the five operations of either tier, replace with `If-Match`, import `<project>/<issuer>/<name>` or `<issuer>/<name>`; `matchForm`, `conditionValidator` |
@@ -87,9 +88,10 @@ flowchart LR
 | a member whose schema is `<Member>Settings` | that format's block, refused at plan on another format |
 | string, boolean, integer, array of strings | an attribute with the schema's enum, pattern, length, bounds, count and uniqueness as validators |
 | object with properties | a nested attribute; every member optional and computed (Q-TFP-23) |
+| a member that may be `null` and whose `default` is `null` | optional, not computed: left out it plans `null`, and the patch clears it (Q-TFP-7790) |
 | array of objects | a list of nested attributes whose members are neither computed nor kept from the state (Q-TFP-24) |
-| a `oneOf` with `SecretField` | `<member>_secret_ref`, `<member>_set` in the block; `<path>_wo`, `<path>_wo_version` at the top level (Q-TFP-21) |
-| an array of objects of a required `name`, a value that is a string or a `SecretField`, and a boolean that makes it secret | `<member>` (the plain elements), `<member>_secret_ref` and `<member>_set` by name in the block; the map `<path>_wo` and `<path>_wo_version` at the top level (`remote.headers`, Q-TFP-44) |
+| a `oneOf` with `RepositorySecretField` | `<member>_secret_ref`, `<member>_set` in the block; `<path>_wo`, `<path>_wo_version` at the top level (Q-TFP-21) |
+| an array of objects of a required `name`, a value that is a string or a `RepositorySecretField`, and a boolean that makes it secret | `<member>` (the plain elements), `<member>_secret_ref` and `<member>_set` by name in the block; the map `<path>_wo` and `<path>_wo_version` at the top level (`remote.headers`, Q-TFP-44) |
 | an array of a string or an object with a required `name` | a list of names (`bastions`) |
 | an object without properties, or another array of objects with a secret | nothing: named in the generated file's header (none today) |
 
@@ -125,7 +127,8 @@ flowchart LR
 A server change that writes another member in its own form adds it to these functions and a row to their test.
 ## The marker of what a pipeline writes
 
-The provider only sends the header; the server decides and stores (R-TFP-013, [ADR-348](../decisions.md#adr-348--what-a-provisioning-pipeline-writes-is-marked-in-one-table-by-the-edges-decision-and-the-services-transactions)).
+The provider sends the header; the server decides, stores and says in the same header of its answer that the caller's writes mark
+(R-TFP-013, [ADR-348](../decisions.md#adr-348--what-a-provisioning-pipeline-writes-is-marked-in-one-table-by-the-edges-decision-and-the-services-transactions)).
 
 ```mermaid
 flowchart LR
@@ -135,15 +138,20 @@ flowchart LR
   s --> t[("managed_marker")]
   t --> r["API answers: managedBy<br/>managed_api.go"]
   r --> ui["UI: quader-managed-by-note,<br/>the confirmations"]
+  r --> pm["provider: planMarker<br/>no marker and the token marks?"]
+  pm -->|"yes: the update writes<br/>the object as it is"| p
 ```
+
+A read answers the header too, so a refresh keeps in private state whether the token marks. After a `412`, each resource's
+`tookEffect` or `asPlanned` compares a fresh read with the plan (Q-TFP-7810); a new resource needs both.
 
 | Where | What |
 |---|---|
 | [internal/managed](../../internal/managed/managed.go) | `Header`, `WriterOf` (who marks, Q-TFP-29), `WithWriter`/`WriterFrom`, `MarkTx` per kind, `Reader` (`Of`, `One`, `Members`), `OneTx` for a create's answer |
-| [authorize.go](../../internal/api/v1/authorize.go) | `markingWriter`: the header and `provisioningOf` of the principal |
+| [authorize.go](../../internal/api/v1/authorize.go) | `markingWriter`: the header and `provisioningOf` of the principal; the answer's header |
 | [managed_api.go](../../internal/api/v1/managed_api.go) | `markerOf` (a read), `markerInTx` (a create's answer), `markerAfterWrite` (an update's answer, logged and left out on a failed read) |
-| [00231_managed_marker.sql](../../internal/meta/postgres/migrations/00231_managed_marker.sql), [managed.sql](../../internal/meta/postgres/queries/managed.sql) | the table, a cascading key per kind and from the writer's principal (Q-TFP-30); the upserts and the reads |
-| `MarkTx` calls | `project.CreateIn`, `Replace`, `SetVisibility` ([crud.go](../../internal/project/crud.go), [visibility.go](../../internal/project/visibility.go)), `putMember` ([members.go](../../internal/project/members.go)), `createTx`/`updateTx` ([repository/service.go](../../internal/repository/service.go)), the policy store's `CreateIn`/`Update` ([authz/store.go](../../internal/authz/store.go)), `createTx`/`replaceTx` ([ci/mappings_write.go](../../internal/ci/mappings_write.go)) |
+| [00231_managed_marker.sql](../../internal/meta/postgres/migrations/00231_managed_marker.sql), [00394_managed_marker_theme.sql](../../internal/meta/postgres/migrations/00394_managed_marker_theme.sql), [managed.sql](../../internal/meta/postgres/queries/managed.sql) | the table, a cascading key per kind and from the writer's principal (Q-TFP-30); the upserts and the reads |
+| `MarkTx` calls | `project.CreateIn`, `Replace`, `SetVisibility` ([crud.go](../../internal/project/crud.go), [visibility.go](../../internal/project/visibility.go)), `putMember` ([members.go](../../internal/project/members.go)), `createTx`/`updateTx` ([repository/service.go](../../internal/repository/service.go)), the policy store's `CreateIn`/`Update` ([authz/store.go](../../internal/authz/store.go)), `createTx`/`replaceTx` ([ci/mappings_write.go](../../internal/ci/mappings_write.go)), `SetTheme` ([sysstate/theme.go](../../internal/sysstate/theme.go)) |
 | [managed-by.ts](../../web/src/app/shared/managed-by.ts), [managed-by-note.ts](../../web/src/app/shared/ui/managed-by-note.ts) | which acts restrict, the confirmation's sentence, the notice |
 
 A resource of a new kind adds a column with its cascading key, a unique index, an upsert and a `MarkTx` call in its service's write;
@@ -234,7 +242,7 @@ platforms is named after the directory; `QUADER_PROVIDER_STAND_IN=<file>` copies
 
 | Tier | Where | Run | Measured |
 |---|---|---|---|
-| Unit | [rules_test.go](../../internal/tfprovider/rules_test.go) (the shared rules against a scripted `httptest` server, the header on every request), [schema_test.go](../../internal/tfprovider/schema_test.go), [repository_test.go](../../internal/tfprovider/repository_test.go) (a row per block, the write-only rules of the password and the headers, the refusal at plan, the destroy's job), [ci_mapping_test.go](../../internal/tfprovider/ci_mapping_test.go) (the server's forms, the import IDs, the tiers' grants) | `go test ./internal/tfprovider/` | 0.5 s |
+| Unit | [rules_test.go](../../internal/tfprovider/rules_test.go) (the shared rules against a scripted `httptest` server, the header on every request), [schema_test.go](../../internal/tfprovider/schema_test.go), [repository_test.go](../../internal/tfprovider/repository_test.go) (a row per block, the write-only rules of the password and the headers, the refusal at plan, the destroy's job), [ci_mapping_test.go](../../internal/tfprovider/ci_mapping_test.go) (the server's forms, the import IDs, the tiers' grants), [drift_test.go](../../internal/tfprovider/drift_test.go) (a replaced secret, a cleared member, a lost answer, an unmarked object, through the provider's protocol of [protocol_test.go](../../internal/tfprovider/protocol_test.go), without a Terraform) | `go test ./internal/tfprovider/` | 1.3 s |
 | Unit, the release | [release_files_test.go](../../internal/formats/terraform/release_files_test.go): both scripts with a stand-in executable against a TLS stand-in of GitHub and the installation whose upload the format's handler answers | `go test -run TestR_TFP_002 ./internal/formats/terraform/` (needs `bash`, `curl`, `jq`) | 0.6 s and 0.2 s |
 | Unit, the documentation | [convert_test.go](../../internal/tools/tfdocs/convert_test.go) (Terraform's JSON form); `make generate-check` (the pages) | `go test ./internal/tools/tfdocs/` | 0.01 s; the generate about 1 s |
 | Architecture | [tfprovider_test.go](../../internal/archtest/tfprovider_test.go) | `go test ./internal/archtest/` | with the whole package |

@@ -31,6 +31,7 @@ import {
   publicUnavailableReason,
 } from '../../shared/ui/visibility-level';
 import { Disclosure } from '../../shared/ui/disclosure';
+import { ManagedByNote } from '../../shared/ui/managed-by-note';
 import { PageHeader } from '../../shared/ui/page-header';
 import { Busy } from '../../shared/ui/busy';
 import { TimePipe } from '../../shared/time-pipe';
@@ -38,6 +39,7 @@ import { timeFormatLabel, timeFormatOptions } from '../../shared/time-format-opt
 import { TimeFormat, isTimeFormat } from '../../shared/time-format';
 import { TimeFormatStore } from '../../core/time-format-store';
 import { ThemeStore } from '../../core/theme-store';
+import { ManagedBy } from '../../shared/managed-by';
 import { THEMES, UiTheme, asTheme } from '../../shared/theme';
 import { THEME_NAMES } from '../profile/preferences';
 import { Unavailable } from '../../shared/ui/unavailable';
@@ -61,7 +63,7 @@ export const MODE_FIELDS: readonly string[] = ['/message', '/retryAfterSeconds']
  * default project visibility, its restricted visibility levels and what is public now (R-UI-053, R-UI-140,
  * `/api/v1/settings/visibility`), the system banner
  * (R-OPS-025), the default form of a time (R-UI-251, `/api/v1/system/time-format`), the installation's theme (R-UI-294,
- * `/api/v1/system/theme`, read-only where the configuration declares it), the daily check for newer versions (R-OPS-1080,
+ * `/api/v1/system/theme`, read-only where the configuration declares it, with the notice of the pipeline that set it), the daily check for newer versions (R-OPS-1080,
  * `/api/v1/system/release-check`, read-only as the theme is) and the read-only maintenance mode (R-OPS-024). The banner and the mode are two documents with a save each, so a
  * change of one never carries an unsaved edit of the other. Switching the mode on asks first, because it refuses every write of every
  * user until it is switched off. After a save the notice shows on this screen at once; on every other screen it appears with the
@@ -79,6 +81,7 @@ export const MODE_FIELDS: readonly string[] = ['/message', '/retryAfterSeconds']
     RouterLink,
     SelectField,
     Disclosure,
+    ManagedByNote,
     TextField,
     Unavailable,
     VisibilityLevelControl,
@@ -135,6 +138,8 @@ export class GeneralSettings {
   /** The stored theme of the installation, whether the configuration declares it, and the one chosen in the control (R-UI-294). */
   protected readonly storedTheme = signal<UiTheme | null>(null);
   protected readonly themeDeclared = signal(false);
+  /** The pipeline that set the theme last, for the notice above the choice. */
+  protected readonly themeManagedBy = signal<ManagedBy | null>(null);
   protected readonly chosenTheme = signal<string>('');
   protected readonly themeError = signal<ApiError | null>(null);
   protected readonly savingTheme = signal(false);
@@ -505,6 +510,7 @@ export class GeneralSettings {
     this.storedTheme.set(theme);
     this.chosenTheme.set(theme);
     this.themeDeclared.set(setting.declared);
+    this.themeManagedBy.set(setting.managedBy ?? null);
   }
 
   protected async saveTheme(event: Event): Promise<void> {

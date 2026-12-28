@@ -1836,6 +1836,7 @@ type ManagedMarker struct {
 	CiMappingID       pgtype.UUID
 	WriterID          pgtype.UUID
 	WrittenAt         pgtype.Timestamptz
+	Theme             pgtype.Bool
 }
 
 type MavenBuild struct {

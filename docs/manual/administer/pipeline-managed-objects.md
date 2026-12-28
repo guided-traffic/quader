@@ -1,6 +1,6 @@
 # Objects a pipeline manages
 
-What the line "Managed by" on a project, member, repository, policy or CI mapping means, and what a change in the screen does to it.
+What the line "Managed by" on a project, a member, a repository, a policy or the theme means, and what a change there does.
 
 ```mermaid
 flowchart LR
@@ -20,6 +20,10 @@ that token shows one line on its page: **Managed by** `<name>` · its next run u
 The name opens the card with the whole principal `ci:<issuer>/provisioning:<name>` and a copy button, here and in a confirmation. A
 member's row shows the pipeline and the time.
 
+An object the pipeline imported, or one its code declares the way it already is, gets the line too: the next plan shows
+`managed_by_pipeline` as a change, and the apply sets it. CI mappings show the line as well; the installation's theme shows it under
+**Admin area › Settings › General › Theme**.
+
 Only the provider's writes from such a token set the line. A person, a script with another token or the same token without the
 provider leave it as it is.
 
@@ -27,7 +31,7 @@ provider leave it as it is.
 
 | Act | What happens |
 |---|---|
-| A change that keeps access: a description, a wider role, an added grant | Saved as always; the line stays |
+| A change that keeps access: a description, a wider role, an added grant, the installation's theme | Saved as always; the line stays |
 | Remove a member or lower its role | A confirmation names the pipeline first |
 | Lower a project's or a repository's visibility | A confirmation names the pipeline first |
 | Delete or narrow a policy or a CI mapping, disable a mapping | A confirmation names the pipeline first |

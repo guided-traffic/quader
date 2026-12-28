@@ -16486,8 +16486,11 @@ Unset everywhere, it is `warm`. A reader's own choice (R-UI-293) wins over all t
 - **Every screen follows within a minute.** The theme is read with the banner at its cadence (R-UI-033, R-UI-213); the administrator's
   own screens follow at once after the save. A reader without a choice sees the new theme in place.
 - **Terraform.** `quader_default_theme` has the import ID `default_theme`. A destroy only forgets it: the installation keeps the theme
-  it has. A theme the values declare fails the apply with the values named (Q-TFP-11). The write carries no marker
-  ([terraform-provider.md](terraform-provider.md) H-4380).
+  it has. A theme the values declare fails the apply with the values named (Q-TFP-11).
+- **A pipeline's theme says so.** A write that marks ([R-TFP-013](terraform-provider.md#r-tfp-013--an-object-a-pipeline-writes-is-marked-as-the-pipelines))
+  marks the theme. The section **Theme** then begins with the notice "Managed by `<principal>` · its next run undoes a change made here ·
+  last written `<time>`"; the theme stays editable. `GET` and `PUT` answer `managedBy` to a caller with `settings:read` and to a request
+  that marks; nobody else is told that a pipeline manages the theme.
 
 Built (2026-12-20, package THEME-1): `ui.default_theme` of [ui.go](../../internal/config/ui.go), [theme.go](../../internal/sysstate/theme.go),
 `GetSystemTheme` and `PutSystemTheme` of [system_state_api.go](../../internal/api/v1/system_state_api.go), the event, the section of
@@ -16502,7 +16505,8 @@ Acceptance criteria:
   unknown theme at `/theme`, and writes one event per change (`TestR_UI_294_TheInstallationsTheme`); the provider sets and reads it and
   reports the `409` as the values' (`TestR_UI_294_TheProviderSetsTheInstallationsTheme`).
 - Vitest ([general-settings.spec.ts](../../web/src/app/features/settings/general-settings.spec.ts)): an administrator's save reaches
-  every reader without a choice at once; a declared theme is read-only, names its key and has no save button.
+  every reader without a choice at once; a declared theme is read-only, names its key and has no save button; a theme a pipeline set names
+  the pipeline and stays editable.
 - Integration (the step "R-UI-294" of `TestR_OPS_025_SystemBanner` in
   [system_state_test.go](../../test/integration/api/system_state_test.go), on the banner's three replicas, eight requests): anonymous
   read of `warm`, a user refused, a mode refused, the administrator's theme on every replica, one event for two writes.

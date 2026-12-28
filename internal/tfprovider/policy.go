@@ -86,6 +86,7 @@ type policyModel struct {
 	Packages     types.Object `tfsdk:"packages"`
 	Paths        types.Object `tfsdk:"paths"`
 	Entries      types.Set    `tfsdk:"entries"`
+	Managed      types.Bool   `tfsdk:"managed_by_pipeline"`
 }
 
 func entryTypes() map[string]attr.Type {
@@ -149,8 +150,9 @@ func (r *policyResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 					listvalidator.ValueStringsAre(stringvalidator.UTF8LengthAtMost(policySelectorMax)),
 				},
 			},
-			"packages": patternAttribute("Package-name globs that narrow the selected repositories."),
-			"paths":    patternAttribute("Path globs that narrow the selected repositories; a package or a folder, never a file."),
+			attrManagedByPipeline: managedByPipelineAttribute(),
+			"packages":            patternAttribute("Package-name globs that narrow the selected repositories."),
+			"paths":               patternAttribute("Path globs that narrow the selected repositories; a package or a folder, never a file."),
 			"entries": schema.SetNestedAttribute{
 				Optional: true,
 				Description: "The actions given to principals, at most one entry per principal. A preset (read, write, maintain, " +
@@ -185,6 +187,11 @@ func (r *policyResource) Configure(_ context.Context, req resource.ConfigureRequ
 	r.api = configured(req.ProviderData, &resp.Diagnostics)
 }
 
+// ModifyPlan plans the marker of a provisioning pipeline on a policy that has none (R-TFP-013).
+func (r *policyResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planMarker(ctx, req, resp)
+}
+
 // policyDoc is a policy as the API answers it, and the part of a body the provider writes.
 type policyDoc struct {
 	Name        string         `json:"name,omitempty"`
@@ -192,6 +199,7 @@ type policyDoc struct {
 	Resources   *policyRes     `json:"resources,omitempty"`
 	Entries     *[]policyEntry `json:"entries,omitempty"`
 	Warnings    []string       `json:"warnings,omitempty"`
+	ManagedBy   *gen.ManagedBy `json:"managedBy,omitempty"`
 }
 
 type policyRes struct {
@@ -263,7 +271,7 @@ func entriesForm(v types.Set) (string, bool) {
 func policyState(project string, d policyDoc, prior policyModel) policyModel {
 	m := policyModel{
 		ID: types.StringValue(project + "/" + d.Name), Project: types.StringValue(project), Name: types.StringValue(d.Name),
-		Description: types.StringValue(deref(d.Description)),
+		Description: types.StringValue(deref(d.Description)), Managed: types.BoolValue(d.ManagedBy != nil),
 	}
 	res := policyRes{}
 	if d.Resources != nil {
@@ -359,12 +367,12 @@ func (r *policyResource) Create(ctx context.Context, req resource.CreateRequest,
 		diagnose(&resp.Diagnostics, answerOf("create the policy "+id, res.HTTPResponse, res.Body), policyFields())
 		return
 	}
-	r.answered(ctx, project, id, res.Body, res.HTTPResponse.Header.Get("ETag"), plan, resp.Private, &resp.State, &resp.Diagnostics)
+	r.answered(ctx, project, id, res.Body, res.HTTPResponse, plan, resp.Private, &resp.State, &resp.Diagnostics)
 }
 
 // answered keeps a write's answer: its warnings, its ETag (read once more when it has none, R-TFP-004) and the state.
 func (r *policyResource) answered(
-	ctx context.Context, project, id string, body []byte, etag string, prior policyModel, private privateSetter,
+	ctx context.Context, project, id string, body []byte, res *http.Response, prior policyModel, private privateSetter,
 	st stateSetter, diags *diag.Diagnostics,
 ) {
 	var d policyDoc
@@ -373,9 +381,10 @@ func (r *policyResource) answered(
 		return
 	}
 	policyWarnings(d, id, diags)
+	etag := res.Header.Get("ETag")
 	if etag == "" {
 		var found bool
-		if d, etag, found = r.read(ctx, project, d.Name, diags); !found {
+		if d, etag, _, found = r.read(ctx, project, d.Name, diags); !found {
 			if !diags.HasError() {
 				diags.AddError("The policy "+id+" vanished", "The policy was written and then not found by the read that followed.")
 			}
@@ -383,7 +392,15 @@ func (r *policyResource) answered(
 		}
 	}
 	setETag(ctx, private, etag, diags)
-	diags.Append(st.Set(ctx, policyState(project, d, prior))...)
+	setMarks(ctx, private, marks(res), diags)
+	r.keep(ctx, project, d, prior, st, diags)
+}
+
+// keep writes the state of a write's document: the marker as planned, which Terraform holds the apply to.
+func (r *policyResource) keep(ctx context.Context, project string, d policyDoc, plan policyModel, st stateSetter, diags *diag.Diagnostics) {
+	next := policyState(project, d, plan)
+	next.Managed = markedAfter(plan.Managed, d.ManagedBy != nil)
+	diags.Append(st.Set(ctx, next)...)
 }
 
 // stateSetter is the state of a create's or an update's response.
@@ -391,26 +408,25 @@ type stateSetter interface {
 	Set(ctx context.Context, val any) diag.Diagnostics
 }
 
-// read reads a policy: the document, its ETag and whether it exists.
-func (r *policyResource) read(ctx context.Context, project, name string, diags *diag.Diagnostics) (policyDoc, string, bool) {
+// read reads a policy: the document, its ETag, whether the token's writes mark it and whether it exists.
+func (r *policyResource) read(ctx context.Context, project, name string, diags *diag.Diagnostics) (d policyDoc, etag string, marking, found bool) {
 	res, err := r.api.ops.GetProjectPermissionPolicyWithResponse(ctx, project, name)
 	if err != nil {
 		diags.AddError("The policy "+project+"/"+name+" was not read", err.Error())
-		return policyDoc{}, "", false
+		return policyDoc{}, "", false, false
 	}
 	if res.StatusCode() != http.StatusOK {
 		if res.StatusCode() != http.StatusNotFound {
 			diagnose(diags, answerOf("read the policy "+project+"/"+name, res.HTTPResponse, res.Body), nil)
 		}
-		return policyDoc{}, "", false
+		return policyDoc{}, "", false, false
 	}
-	var d policyDoc
 	if _, err := decodeInto(res.Body, &d); err != nil {
 		diags.AddError("The policy "+project+"/"+name+" was not read", err.Error())
-		return policyDoc{}, "", false
+		return policyDoc{}, "", false, false
 	}
 	d.Warnings = nil // a read's warnings are no news of this run
-	return d, res.HTTPResponse.Header.Get("ETag"), true
+	return d, res.HTTPResponse.Header.Get("ETag"), marks(res.HTTPResponse), true
 }
 
 // Read refreshes the policy; a 404 removes it from the state (R-TFP-004).
@@ -421,7 +437,7 @@ func (r *policyResource) Read(ctx context.Context, req resource.ReadRequest, res
 		return
 	}
 	project, name := state.Project.ValueString(), state.Name.ValueString()
-	d, etag, found := r.read(ctx, project, name, &resp.Diagnostics)
+	d, etag, marking, found := r.read(ctx, project, name, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -430,20 +446,12 @@ func (r *policyResource) Read(ctx context.Context, req resource.ReadRequest, res
 		return
 	}
 	setETag(ctx, resp.Private, etag, &resp.Diagnostics)
+	setMarks(ctx, resp.Private, marking, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, policyState(project, d, state))...)
 }
 
-// Update sends the merge patch of what changed with the ETag of the last read (Q-TFP-6): the description, the resource set whole,
-// the entries whole.
-func (r *policyResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan, state policyModel
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	project, name := state.Project.ValueString(), state.Name.ValueString()
-	id := project + "/" + name
+// policyPatch is the merge patch from the state to the plan: the description, the resource set whole, the entries whole.
+func policyPatch(plan, state policyModel) policyDoc {
 	var patch policyDoc
 	if known(plan.Description) && !plan.Description.Equal(state.Description) {
 		patch.Description = ptr(plan.Description.ValueString())
@@ -454,7 +462,27 @@ func (r *policyResource) Update(ctx context.Context, req resource.UpdateRequest,
 	if !plan.Entries.Equal(state.Entries) {
 		patch.Entries = entriesOf(plan.Entries)
 	}
-	if patch.Description == nil && patch.Resources == nil && patch.Entries == nil {
+	return patch
+}
+
+// empty reports a patch that changes nothing.
+func (d policyDoc) empty() bool {
+	return d.Description == nil && d.Resources == nil && d.Entries == nil
+}
+
+// Update sends the merge patch of what changed with the ETag of the last read (Q-TFP-6). A planned marker alone sends the empty patch,
+// which writes the marker and changes nothing (R-TFP-013).
+func (r *policyResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan, state policyModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	project, name := state.Project.ValueString(), state.Name.ValueString()
+	id := project + "/" + name
+	patch := policyPatch(plan, state)
+	if patch.empty() && !writesMarker(plan.Managed, state.Managed) {
 		resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 		return
 	}
@@ -474,10 +502,22 @@ func (r *policyResource) Update(ctx context.Context, req resource.UpdateRequest,
 		return
 	}
 	if res.StatusCode() != http.StatusOK {
-		diagnose(&resp.Diagnostics, answerOf("change the policy "+id, res.HTTPResponse, res.Body), policyFields())
+		a := answerOf("change the policy "+id, res.HTTPResponse, res.Body)
+		if a.own() {
+			// The refusal may answer this update's own first sending: it succeeded when the policy is as planned (Q-TFP-7810).
+			var unread diag.Diagnostics
+			if d, etag, _, found := r.read(ctx, project, name, &unread); found {
+				if now := policyState(project, d, plan); policyPatch(plan, now).empty() && !writesMarker(plan.Managed, now.Managed) {
+					setETag(ctx, resp.Private, etag, &resp.Diagnostics)
+					r.keep(ctx, project, d, plan, &resp.State, &resp.Diagnostics)
+					return
+				}
+			}
+		}
+		diagnose(&resp.Diagnostics, a, policyFields())
 		return
 	}
-	r.answered(ctx, project, id, res.Body, res.HTTPResponse.Header.Get("ETag"), plan, resp.Private, &resp.State, &resp.Diagnostics)
+	r.answered(ctx, project, id, res.Body, res.HTTPResponse, plan, resp.Private, &resp.State, &resp.Diagnostics)
 }
 
 // Delete deletes the policy; one already gone is no error.

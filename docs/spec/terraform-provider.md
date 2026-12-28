@@ -75,7 +75,7 @@ member its create and its replace take, so a refresh finds drift and an import f
 | ephemeral `quader_technical_token` | technical tokens of a service account | the secret once at create | the read lacks `ttlSeconds`, `expiresAt`, `scope`, `selfRotatable`; a token is a credential, which a CI token never issues (Q-AUTHZ-446) | later |
 | `quader_policy`, `quader_role_binding` | global policies, role bindings | read gives every input | a role binding is never written by a CI token (Q-AUTHZ-446) | later, static token only for bindings |
 | `quader_ci_issuer` | CI issuers | read gives every input but the request flag `validate` | usually declared in the values; never written by a CI token (Q-AUTHZ-446) | later, static token only |
-| `quader_default_theme` | `GET\|PUT /api/v1/system/theme` ([api-and-ui.md](api-and-ui.md) R-UI-294) | one value; read gives every input; `PUT` sets it and is idempotent; `409 managed_by_config` while the values declare it | an ETag (the last write wins, as in the admin area); a marker (H-4380) | first |
+| `quader_default_theme` | `GET\|PUT /api/v1/system/theme` ([api-and-ui.md](api-and-ui.md) R-UI-294) | one value; read gives every input; `PUT` sets it and is idempotent; `409 managed_by_config` while the values declare it | an ETag (the last write wins, as in the admin area) | first |
 | limits, quotas, exposure rules, endpoints, webhooks, the other instance settings, delivery rules, signature anchors, well-known repositories | their pages | mostly ETag and full reads | delivery rules and signature anchors have no read of one item and no ETag | later |
 
 ## Configuration as code
@@ -209,8 +209,10 @@ Priority: **P1** · Covers: quader-only
 Built (TFP-3): the client wrapper `api.Do` ([api.go](../../internal/tfprovider/api.go)), which every request passes, and the shared
 rules of [rules.go](../../internal/tfprovider/rules.go) and [diag.go](../../internal/tfprovider/diag.go), used by `quader_project` and
 `quader_project_member`; unit tests `TestR_TFP_004_…` against `httptest`, the acceptance criteria in the area `tfprovider`
-(`TestR_TFP_004_ALostCreateAnswerCreatesOneProject` with a project, `TestR_TFP_004_AChangeAfterTheRefreshFailsTheApply`). TFP-4
-added the `timeouts` block of `quader_repository`, whose destroy is the one write that answers 202 (`timeouts { delete = "30m" }`),
+(`TestR_TFP_004_ALostAnswerIsNoSecondWrite` with a project's create and its replace, `TestR_TFP_004_AChangeAfterTheRefreshFailsTheApply`);
+the resources through the provider's protocol against a stub of the API, `TestR_TFP_004_AnUpdateWhoseAnswerWasLostSucceeds`
+([drift_test.go](../../internal/tfprovider/drift_test.go)). TFP-4 added the `timeouts` block of `quader_repository`, whose destroy is
+the one write that answers 202 (`timeouts { delete = "30m" }`),
 and the refusal at plan of another class's or format's block (`validateBlocks` in
 [repository.go](../../internal/tfprovider/repository.go)).
 
@@ -231,8 +233,8 @@ flowchart LR
 | Identity | each resource's `id` is its import ID: `<projectKey>`, `<projectKey>/<repoKey>`, `<projectKey>/<principalRef>`, `<projectKey>/<name>` for a project policy, `<projectKey>/<issuer>/<name>` for a project CI mapping, `<issuer>/<name>` for a system CI mapping, `default_theme` for the installation's theme; `terraform import` and an `import` block take it |
 | Create | sends `Idempotency-Key`, a UUID kept for the retries of that one create, so a retry after a lost answer creates one resource (R-API-014); an answer without an ETag is followed by one read |
 | Update | a merge patch of the changed attributes, or the resource's replace where it has no patch, with the ETag of the last read as `If-Match` (R-API-012), kept in private state ([Q-TFP-6](#q-tfp-6--updates-are-merge-patches-of-what-changed-guarded-by-the-etag-of-the-last-read)); without a kept ETag nothing is sent ([Q-TFP-16](#q-tfp-16--an-update-without-a-kept-etag-is-not-sent)) |
-| `412` | the diagnostic "changed outside Terraform since the last refresh; run plan again" with `currentEtag`; no retry |
-| Unset optional attributes | computed: the server's value is kept in state and never sent back as a change; what a policy or a CI mapping grants is the exception, the configuration's whole ([Q-TFP-25](#q-tfp-25--what-a-policy-or-a-ci-mapping-grants-is-the-configurations-whole)) |
+| `412` | the diagnostic "changed outside Terraform since the last refresh; run plan again" with `currentEtag`; no retry. After a request the provider itself repeated, the object is read again: as planned, the update succeeded; otherwise the diagnostic ([Q-TFP-7810](#q-tfp-7810--a-412-after-the-providers-own-repeat-is-a-success-when-the-object-is-as-planned)) |
+| Unset optional attributes | computed: the server's value is kept in state and never sent back as a change; a nullable member of a repository is the exception, cleared when left out ([Q-TFP-7790](#q-tfp-7790--a-nullable-member-left-out-is-cleared)); what a policy or a CI mapping grants is the exception, the configuration's whole ([Q-TFP-25](#q-tfp-25--what-a-policy-or-a-ci-mapping-grants-is-the-configurations-whole)) |
 | The server's own form | a value the server stores in its own form (a condition's key order, a preset, a resolved default) plans no change and reads in the configuration's spelling ([Q-TFP-26](#q-tfp-26--a-value-the-server-stores-in-its-own-form-is-compared-in-that-form)) |
 | Refresh | a `404` removes the resource from state; every other error fails the refresh |
 | Retries | at most `retries` times on `429` and `503` after `Retry-After`, and on a network error before an answer, with backoff ([Q-TFP-14](#q-tfp-14--a-wait-between-two-attempts-is-at-most-a-minute)); never on another status |
@@ -246,6 +248,7 @@ Acceptance criteria:
 - A create whose answer is lost and that is retried creates one repository, and the replayed answer carries
   `Idempotency-Replayed: true`.
 - A change made in the screen after a refresh makes the next apply fail with the `412` diagnostic and leaves the server unchanged.
+- An update whose answer is lost and that is retried succeeds when the object is as planned, and leaves one change in the audit log.
 
 ### R-TFP-005 · Projects
 Priority: **P1** · Covers: quader-only
@@ -296,7 +299,10 @@ Built (TFP-4, 2026-12-10): [repository.go](../../internal/tfprovider/repository.
   `nuget`, `oci`, `deb`, `ansible`, and each later format's), all generated from the members of `Repository` in `api/openapi.yaml`,
   each with the validators of its schema; a block of another class or format than the resource's is refused at plan;
 - a format adds its block by regenerating the provider and one row of the mapping's unit test, nothing else;
-- a member the configuration leaves out keeps the server's value and is never sent, not even as null (Q-TFP-23); an element of a
+- a member the configuration leaves out keeps the server's value and is never sent (Q-TFP-23). A member whose default is `null` is
+  cleared instead ([Q-TFP-7790](#q-tfp-7790--a-nullable-member-left-out-is-cleared)): `virtual.deploy_target`, `remote.source_network`,
+  `remote.client_certificate`, `remote.limits.max_metadata_bytes`, the `max_bytes` of a mirror and of a sync, `deb.upstream_keys`,
+  `rpm.upstream_keys` and `npm.audit.provider_url`. A block left out as a whole keeps all its members; an element of a
   list of objects (`remote.extra_hosts`, `virtual.pinning.rules`) is sent whole, and a member left out of it takes its default
   (Q-TFP-24); a member the server stores in a normal form (the upstream URL, an extra host's pattern) keeps the configuration's
   spelling, so neither the apply nor the next plan sees a change;
@@ -322,8 +328,10 @@ Built (TFP-4, 2026-12-10): [repository_secret.go](../../internal/tfprovider/repo
 raised version rotates it). Built (LO-93, 2026-12-16): the headers of a remote, [fields_named.go](../../internal/tfprovider/fields_named.go)
 and `namedToSend` of repository_secret.go; unit `TestR_TFP_008_TheSensitiveHeadersAreAWriteOnlyMap`,
 `TestR_TFP_008_AReadSplitsTheHeaders`, `TestR_TFP_008_TheSensitiveHeadersAreSentOnlyWhenTheyMust`,
-`TestR_TFP_008_TheStoredHeaderNamesArePlanned`; the same area test (the upstream receives both headers, no drift, a rotation, an
-import).
+`TestR_TFP_008_TheStoredHeaderNamesArePlanned`; the same area test (the upstream receives both headers, no drift, a rotation, a
+password and a header replaced in the API, an import). The stored version: `TestR_TFP_008_AReplacedSecretIsDrift`
+([drift_test.go](../../internal/tfprovider/drift_test.go)) and the server's rules in
+[secret_version_test.go](../../internal/repository/secret_version_test.go).
 
 A secret the configuration gives is a write-only argument
 ([Q-TFP-7](#q-tfp-7--a-secret-is-a-write-only-argument-with-a-version-trigger)), never in the plan and never in the state
@@ -353,6 +361,18 @@ A secret the configuration gives is a write-only argument
   `ansible.auth_url`: the server can refuse to keep a stored value then, `422 secret_value_required`, Q-REPO-503, Q-REPO-740,
   Q-TF-22300) and when the read shows no stored value; otherwise nothing of it is sent, and the merge
   patch leaves the stored value as it is.
+- The version is stored beside the value and read back
+  ([Q-TFP-7780](#q-tfp-7780--the-version-of-a-write-only-value-is-stored-beside-it), R-REPO-033), so a value replaced outside Terraform is
+  drift:
+
+  | The stored value | The read's version | The next plan |
+  |---|---|---|
+  | sent by the provider | the code's; `0` when the code gives none | nothing |
+  | replaced in the screen or by a client that gives no version | none | the code's version, and the value is sent |
+  | replaced with another version | that one | the code's version, and the value is sent |
+  | replaced by a writer that gives the same version | the same | nothing ([H-5183](#h-5183--a-secret-replaced-under-the-same-version-is-no-drift)) |
+
+  The sensitive headers of one remote share a version; one replaced header sends them all. A version without a value is refused at plan.
 - The state holds `remote.password_set` as the read shows it (`{"set": true}`); with `remote_password_wo` configured it is planned
   `true`, so a secret removed in the screen shows as drift and the next apply sends it again.
 - No resource of the first cut issues a token ([Q-TFP-8](#q-tfp-8--no-resource-of-the-first-cut-issues-a-credential)).
@@ -361,6 +381,7 @@ Acceptance criteria:
 
 - After an apply with `password_wo`, neither the state file nor `terraform show -json` of the saved plan contains the password;
   the upstream receives it.
+- A password replaced in the screen is a change in the next plan, and the apply after it sends the code's password again.
 
 ### R-TFP-009 · Policies and CI mappings
 Priority: **P1** · Covers: quader-only
@@ -520,35 +541,45 @@ Acceptance criteria:
 ### R-TFP-013 · An object a pipeline writes is marked as the pipeline's
 Priority: **P1** · Covers: quader-only
 
-Built (TFP-8, 2026-12-11): the table `managed_marker` ([00231_managed_marker.sql](../../internal/meta/postgres/migrations/00231_managed_marker.sql)),
+Built (TFP-8, 2026-12-11): the table `managed_marker` ([00231_managed_marker.sql](../../internal/meta/postgres/migrations/00231_managed_marker.sql),
+[00394_managed_marker_theme.sql](../../internal/meta/postgres/migrations/00394_managed_marker_theme.sql)),
 [internal/managed](../../internal/managed/managed.go) (`WriterOf`, `MarkTx`, the reader), `markingWriter` of
 [authorize.go](../../internal/api/v1/authorize.go), the answers of [managed_api.go](../../internal/api/v1/managed_api.go), the provider's
-header in `api.prepare` ([api.go](../../internal/tfprovider/api.go)), and in the UI the notice `<quader-managed-by-note>`
+header in `api.prepare` ([api.go](../../internal/tfprovider/api.go)) and its attribute `managed_by_pipeline`
+([marker.go](../../internal/tfprovider/marker.go)), and in the UI the notice `<quader-managed-by-note>`
 ([managed-by-note.ts](../../web/src/app/shared/ui/managed-by-note.ts)) with the confirmations of
 [managed-by.ts](../../web/src/app/shared/managed-by.ts). Tests: `TestR_TFP_013_AProvisioningWriteMarksAndAScreenWriteKeepsIt` and
-`TestR_TFP_013_TheHeaderMarksWithTheWriter` (area `projects`), the unit tests of `internal/managed` and `internal/tfprovider`, the specs
-of `managed-by.spec.ts` and `project-members.spec.ts`; the manual's page
+`TestR_TFP_013_TheHeaderMarksWithTheWriter` (area `projects`), `TestR_TFP_013_AnImportedObjectGetsTheMarker` (area `tfprovider`), the
+unit tests of `internal/managed` and `internal/tfprovider`, the specs
+of `managed-by.spec.ts`, `project-members.spec.ts` and `general-settings.spec.ts`; the manual's page
 [Objects a pipeline manages](../manual/administer/pipeline-managed-objects.md). The owner chose on 2026-12-10 a marker and no lock
 ([Q-TFP-11](#q-tfp-11--the-helm-values-lead-and-lock-terraform-covers-more-marks-what-it-writes-and-locks-nothing),
 [Q-TFP-12](#q-tfp-12--a-restriction-of-a-marked-object-in-the-screen-gets-a-notice-not-a-hold)).
 
 - **Which writes mark.** A create or an update of a project (its visibility included), a project member, a repository, a policy
-  (a project's or the installation's) or a CI mapping (the resources of the first cut and the installation's policies) that carries the provider's header `Quader-Managed-By: terraform` and is
+  (a project's or the installation's), a CI mapping or the installation's theme (the resources of the first cut and the installation's
+  policies) that carries the provider's header `Quader-Managed-By: terraform` and is
   authenticated by the CI token of a provisioning choice (R-CI-040, R-CI-041) whose scope asks for `admin`
   ([Q-TFP-29](#q-tfp-29--the-header-marks-only-from-a-provisioning-choices-token)). The server stores the choice's principal and the
   time with the object, in the write's transaction. The header of any other credential marks nothing, and a provisioning token without
-  the header (a script of the pipeline) marks nothing either. The provider sends the header on every request.
+  the header (a script of the pipeline) marks nothing either. The provider sends the header on every
+  request. A write that changes nothing marks as well.
+- **An object the code did not change.** The answer to a request whose writes mark names the choice in the header `Quader-Managed-By`, a
+  read's too. The provider then plans `managed_by_pipeline = true` on an object without a marker, an imported one or one the code
+  declares the way it is, and the apply writes the marker ([Q-TFP-7800](#q-tfp-7800--an-unmarked-object-plans-its-marker)). An object another choice
+  marked plans nothing, and a token that marks nothing plans nothing.
 - **What it does not do.** No write is refused because of a marker: the screen, the API and other pipelines change a marked object as
   before. A write that does not mark (a person's session, another token, a provisioning token without the header) leaves the marker as
   it is. No authorization reads the marker.
 - **The read.** The read of one project, repository, policy or CI mapping, the answer of its create or update, each member of
-  the list of a project's members and each mapping of the CI view's pipelines answer
+  the list of a project's members, each mapping of the CI view's pipelines and the read of the installation's theme answer
   `"managedBy": {"principal": "ci:gitlab-com/provisioning:platform", "lastWrite": "2026-12-10T13:50:00Z"}` *(example)*; the member is
-  absent on an unmarked object, and on a project for a caller who may not list its members
-  ([Q-AUTHZ-470](authorization.md#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members)); the lists of projects, repositories, policies and mappings never carry it
+  absent on an unmarked object, on a project for a caller who may not list its members
+  ([Q-AUTHZ-470](authorization.md#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members)) and on the theme for a
+  caller without `settings:read`; a request that marks is told both; the lists of projects, repositories, policies and mappings never carry it
   ([Q-TFP-31](#q-tfp-31--the-reads-of-one-object-carry-the-marker-the-lists-do-not)). A body that sends it back has it ignored.
 - **The screen.** A marked object's detail and edit view (the project's settings, the repository's settings, the policy's editor, the
-  mapping's editor) and a marked member's row say "Managed by `<principal>` · its next run undoes a change made here · last written
+  mapping's editor, the section **Theme** of the admin area) and a marked member's row say "Managed by `<principal>` · its next run undoes a change made here · last written
   `<time>`" ([Q-UI-1915](api-and-ui.md#q-ui-1915--a-marked-object-says-so-in-one-line-and-each-act-that-takes-its-access-away-names-the-pipeline)).
   An act that removes or lowers access on a marked object (a member removed or its role lowered, a project's or a repository's
   visibility lowered, a policy or a CI mapping deleted, a policy's or a mapping's save that may take access away, a mapping disabled, a
@@ -566,7 +597,8 @@ Acceptance criteria:
 - A project created through a provisioning choice's token with the header reads `managedBy` with the choice's principal; a change of
   its display name with an administrator's token succeeds and leaves the marker and its time.
 - The header with an administrator's token, or a provisioning token without the header, marks nothing; the header with a provisioning
-  token marks a project, a member, a repository, a policy and a CI mapping; deleting the choice deletes those markers.
+  token marks a project, a member, a repository, a policy, a CI mapping and the theme; deleting the choice deletes those markers.
+- An object imported with a provisioning token plans its marker; after the apply it reads `managedBy`, and the next plan is empty.
 
 ## Security notes
 
@@ -581,9 +613,9 @@ Acceptance criteria:
 
 | Tier | What | Data | Seconds [I] |
 |---|---|---|---|
-| Unit (`internal/tfprovider/...`) | the mapping of every attribute both ways with one row per format block; import IDs; the write-only rules; the ETag in private state; the version warning; the token's sources and scheme; the retry and epoch rules against `httptest`; the validators against the OpenAPI document; a condition and a preset in the server's form, against its own code | in-memory structs | 1 to 2; 0.5 measured for the package |
+| Unit (`internal/tfprovider/...`) | the mapping of every attribute both ways with one row per format block; import IDs; the write-only rules; the ETag in private state; the version warning; the token's sources and scheme; the retry and epoch rules against `httptest`; the validators against the OpenAPI document; a condition and a preset in the server's form, against its own code; drift and a lost answer through the provider's protocol, in process, against a stub of the API | in-memory structs | 1 to 2; 1.3 measured for the package |
 | Unit (`internal/api/v1`, `internal/authz`) | the gate admits a provisioning token only on declared operations; the declaration test refuses `x-quader-ci: provisioning` on an operation of Q-AUTHZ-446's list; the bundle's capabilities | tables | under 1 |
-| Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password and headers; members; a project policy; a project CI mapping from a pick with the issuer's data source; a provisioning token through the issuer double `test/oidcstub` (`testenv.Pipeline`) with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 51.5 measured for the ten tests under the load of the shared machine (2026-12-16), plus about 2 for the pinned Terraform's download (38 MB) |
+| Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password and headers; members; a project policy; a project CI mapping from a pick with the issuer's data source; a provisioning token through the issuer double `test/oidcstub` (`testenv.Pipeline`) with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 51.5 measured for the ten tests under the load of the shared machine (2026-12-16), plus about 2 for the pinned Terraform's download (38 MB); what drift adds stands in [test-cost.md](../developer/test-cost.md#435-what-drift-in-the-terraform-provider-adds-gap-32-2026-12-28) |
 | Integration, area `tfprovider`, the module | `TestR_TFP_011_TheModuleCreatesAProjectWithItsRepositories`: the module from its path with `formats = ["npm"]` and a publisher, through the pinned CLI with the provider in process (reattached), then a second plan with `-detailed-exitcode` and the destroy | bytes: one project, two members, three repositories, one mapping; the remote fetches nothing | 4.1 measured under load (2026-12-16) |
 | Unit (`internal/ci`) | `TestR_TFP_012_TheProvisioningSnippetOfEachKind`: the three kinds parse as YAML, name the first audience, the environment, the scope and ttl, the exports, the backend, init, plan, apply and the revocation in that order; the three refusals | strings | under 0.1 |
 | Component (`web`) | the job beside a choice on the provisioning page, read on opening, its failure and Retry | the fakes | under 0.1 |
@@ -591,7 +623,7 @@ Acceptance criteria:
 | Unit (`internal/formats/terraform`) | R-TFP-002: the release script with a stand-in executable for two platforms; the publish script against a TLS stand-in of GitHub's ID-token endpoint and of the installation, whose upload the format's own handler answers: `201`, Quader's sums equal the release's, the same files again `200`, the token revoked; without the variables no request | bytes: a stand-in of 28 bytes, zips of a few hundred | under 1; 0.6 and 0.2 measured |
 | Unit (`internal/tools/tfdocs`) | R-TFP-002: the documentation's schema in Terraform's JSON form; `make generate-check` compares the generated pages | in-memory schema | 0.01 measured; the generate about 1 |
 | Nightly (`make test-tfprovider-tofu` in the latency job) | the same `tfprovider` area with OpenTofu as `TF_ACC_TERRAFORM_PATH` and `TF_ACC_PROVIDER_HOST=registry.opentofu.org` | as above | about 60; 71 measured for the ten tests under load, load average about 50 (2026-12-16) |
-| Integration, area `projects` | R-TFP-013: the marking write and the screen's write that keeps it; who marks, the five kinds, the end with the choice ([managed_test.go](../../test/integration/projects/managed_test.go)) | ID tokens of `test/oidcstub`; no artifact | 6.8 measured for the two tests, about 5 of them the stack's start |
+| Integration, area `projects` | R-TFP-013: the marking write and the screen's write that keeps it; who marks, the six kinds, the end with the choice ([managed_test.go](../../test/integration/projects/managed_test.go)) | ID tokens of `test/oidcstub`; no artifact | 6.8 measured for the two tests, about 5 of them the stack's start |
 | Web unit (`web/src/app`) | the restricting acts, the confirmation's sentence and the notice ([managed-by.spec.ts](../../web/src/app/shared/managed-by.spec.ts)); a marked member's notice, its role lowered and its removal ([project-members.spec.ts](../../web/src/app/features/projects/project-members.spec.ts)) | fixtures | under 0.2 measured |
 
 No end-to-end set on the kind cluster: the provider is a client of the API, and the stack in process shows everything it does. A
@@ -914,7 +946,7 @@ Status: **Decided by the development agent on 2026-12-10** — selected from the
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Every member optional and computed; the plan keeps the state's value, the patch sends only what the plan changed (chosen) | | a team manages part of a repository in code and the screen keeps the rest (Q-TFP-6); defaults that depend on the format or a preset stay the server's | a member whose `null` means something (`virtual.deploy_target`, `deb.upstream_keys`, `npm.audit.provider_url`) cannot be set back to null from the code (H-3022) |
+| (a) Every member optional and computed; the plan keeps the state's value, the patch sends only what the plan changed (chosen) | | a team manages part of a repository in code and the screen keeps the rest (Q-TFP-6); defaults that depend on the format or a preset stay the server's | a member whose `null` means something cannot be set back to null from the code; since 2026-12-28 one whose default is `null` is an exception (Q-TFP-7790) |
 | (b) An empty string sends null | | clears a nullable string | not generic: an empty string is a value of some members; no form for a number |
 | (c) Not computed, with the schema's defaults | | what the code says is what is stored | the provider would have to know the defaults of every format and preset; a member the code does not name is reset by every apply |
 
@@ -1025,7 +1057,9 @@ until the owner objects.
 revocation of its tokens: disabling or replacing a choice ends its tokens (Q-CI-128) and keeps its markers, since its code still
 declares the objects.
 
-**Applied in the spec:** R-TFP-013; [00231_managed_marker.sql](../../internal/meta/postgres/migrations/00231_managed_marker.sql).
+**Applied in the spec:** R-TFP-013; [00231_managed_marker.sql](../../internal/meta/postgres/migrations/00231_managed_marker.sql). The
+installation's theme has no row of its own to refer to: its column is a flag that at most one marker sets
+([00394_managed_marker_theme.sql](../../internal/meta/postgres/migrations/00394_managed_marker_theme.sql)).
 
 ### Q-TFP-31 · The reads of one object carry the marker, the lists do not
 
@@ -1195,6 +1229,77 @@ value, and every rule of the password (sent when it must, a removal in the scree
 
 **Applied in the spec:** R-TFP-008.
 
+### Q-TFP-7780 · The version of a write-only value is stored beside it
+
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner objects.
+
+Context: the read says only that a value is stored, so a password another writer replaced was no drift.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The writer gives the value a number; the server stores it beside the value, returns it and drops it when a value comes without one (chosen) | `{"value": …, "version": 3}`, read as `{"set": true, "version": 3}` | the provider's own argument `<path>_wo_version` becomes what is stored; a replaced value shows as drift; the number says nothing of the value | a writer that gives the same number is not seen (H-5183) |
+| (b) The server counts each write of a value | | no writer can hide a replacement | the code cannot name the count, so the provider would keep a second number, and an import could not tell whose value is stored |
+| (c) The read returns a digest of the value | | the exact comparison | a digest of a weak password can be guessed offline by every reader of the configuration |
+
+**Choice:** (a). A value without a version in the code has the version 0, so its replacement shows as well. A version without a value is
+refused at plan: nothing could be sent for it. A kept value (`{"set": true}`) keeps its version whatever the request says.
+
+**Applied in the spec:** R-TFP-008, H-5183; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-033.
+
+### Q-TFP-7790 · A nullable member left out is cleared
+
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner objects. It
+narrows Q-TFP-23 for these members.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A member that may be `null` and whose default is `null` is optional and not computed (chosen) | left out it plans `null`, and the patch sends `null` | removing `deploy_target` from the code makes the virtual repository read-only; the code says what is stored; the generator reads both facts from the API's document | a value set in the screen for a member the code does not name is drift and is cleared |
+| (b) A list `clear = ["virtual.deploy_target"]` | | nothing is cleared unasked | a second way to say what leaving out says; it stays in the code for ever |
+| (c) Every nullable member, whatever its default | | one rule | two limits have a default that is a number: leaving them out would remove it (H-3022) |
+
+**Choice:** (a). It holds within a block the code gives: a block left out as a whole keeps its members, the nullable ones included.
+
+**Applied in the spec:** R-TFP-004, R-TFP-007, H-3022.
+
+### Q-TFP-7800 · An unmarked object plans its marker
+
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner objects.
+
+Context: a marker is written with a write, and Terraform writes nothing for an object that is as the code declares it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The answer says that the token's writes mark; the provider plans the computed attribute `managed_by_pipeline` on an object without a marker, and the update writes the object as it is (chosen) | one line in one plan | the plan says what the apply does; `plan` alone changes nothing | the first plan after an import is not empty |
+| (b) A read with the header marks | | no plan line | a `GET`, and so a mere `plan`, writes |
+| (c) The provider marks at import | | | an object that is declared and never imported stays unmarked; an import would write |
+
+**Choice:** (a). An object that another choice marked plans nothing: two pipelines that declare one object would otherwise write it in
+turn for ever. The write that marks is the object's ordinary one:
+
+| Object | The write | Audit event |
+|---|---|---|
+| project, repository, member, theme | the level, an empty patch, the role or the theme it has | none: nothing changed |
+| policy, CI mapping | an empty patch, the same replace | `authz.policy.updated`, `ci.mapping.updated`, without a difference |
+
+An unchanged replace of a mapping keeps the tokens it gave (R-CI-017) and, as every replace, makes the caller the mapping's writer
+([Q-AUTHZ-430](authorization.md)).
+
+**Applied in the spec:** R-TFP-013.
+
+### Q-TFP-7810 · A `412` after the provider's own repeat is a success when the object is as planned
+
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) After a `412` to a request the provider had sent before, it reads the object and compares it with the plan (chosen) | as planned: the update succeeded, the read's ETag is kept; otherwise the diagnostic of R-TFP-004 | a lost answer no longer fails an apply that took effect; a change by somebody else is still refused | one read more after a lost answer |
+| (b) An `Idempotency-Key` on every update | | the first answer is replayed | the server would keep an answer for every update, for a case the ETag already tells |
+| (c) No repeat of an update without an answer | | no `412` of one's own | every short interruption fails the apply |
+
+**Choice:** (a). The object is as planned when an update computed from the read would send nothing, the versions of the write-only values
+and the marker included. The first `412`, to a request sent once, is never read again.
+
+**Applied in the spec:** R-TFP-004.
 
 ## What this does not cover
 
@@ -1208,15 +1313,6 @@ Component: the state of a provisioning pipeline. Subject: whoever reads the stat
 manages: projects, members, policies, mappings with their conditions, upstream URLs. No secret is in it (R-TFP-008), but the
 picture of who may do what is. Live wherever the provider is used; what makes it real is a state backend readable by more people
 than the configuration's screens are. Quader cannot see or protect the backend.
-
-### H-4380 · The installation's theme a pipeline sets carries no marker
-
-Component: `quader_default_theme` ([api-and-ui.md](api-and-ui.md) R-UI-294) and the marker of R-TFP-013. Subject: the installation's
-theme written by a provisioning pipeline. The marker belongs to an object of a project, a repository, a policy or a mapping
-(`managed_marker`, a key per kind); the theme is one value of `system_state` and has none. The admin area's section **Theme** says nothing
-of the pipeline, and an administrator's change there lasts until the next apply sets the code's theme again. Live wherever a pipeline
-declares the resource. It touches colours alone, no access. What shows it: the plan's drift and the audit event `system.theme_changed`,
-whose actor is the job.
 
 ### H-2985 · The repository the pipeline takes the provider from runs code with its token
 
@@ -1234,38 +1330,22 @@ provider's first resources (R-TFP-005, R-TFP-006); the notice of Q-TFP-12 is bui
 What protects: the restricting act's notice (Q-TFP-12), the drift in the plan of the pipeline's log, and the audit event of the
 re-grant, whose actor is the job (Q-AUTHZ-447).
 
-### H-3031 · An object the pipeline imported or never changed carries no marker
+### H-5183 · A secret replaced under the same version is no drift
 
-Component: the marker of R-TFP-013. Subject: an object a pipeline brings under its code by `terraform import`, or one its code declares
-the way it already is, so that the apply writes nothing. A marker is written only with a write; a read, an import and an apply without
-a change write none. Live from TFP-8 for every imported object until its first changed apply; the screen shows no notice and its
-restricting acts ask nothing more than for any object, while the next apply that changes the object gives a restriction back. What
-protects: the drift in the plan of the pipeline's log, and the audit event of the re-grant (Q-AUTHZ-447).
+Component: the version of Q-TFP-7780. Subject: a remote's password, sensitive header or source key that another writer replaced and
+gave the code's version. The version is that writer's claim and stands in the read, so the plan shows nothing and the remote fetches
+with the replacement until the code's version is raised. The screen gives no version, so a replacement there always shows. Live wherever
+the provider manages such a secret; what makes it real is a holder of `repositories:write-config`, or the project's Owner, who hides a
+replacement on purpose. What shows it: the audit event `repository.updated` of the change.
 
-### H-3018 · An update whose answer was lost fails as changed outside Terraform
+### H-3022 · Two limits of a remote cannot be cleared from the code
 
-Component: the retries of R-TFP-004 on a network error. Subject: a replace or a visibility change whose request reached the server
-and whose answer was lost. The retry carries the old ETag and answers `412`; the apply fails with "changed outside Terraform" although
-the change is the provider's own and was applied. Nothing is lost: the next plan reads the server and shows nothing to do. Live for
-every update over an unreliable connection; a create is safe through its `Idempotency-Key`, a member's `PUT` by being idempotent, a
-delete through its `404`.
-
-### H-3021 · A stored password or sensitive header replaced outside Terraform is no drift
-
-Component: the write-only password and sensitive headers of R-TFP-008. Subject: a remote repository's password or a sensitive header's
-value replaced in the screen or through the API by another value. The read says only that a value is stored, so the plan shows nothing
-and the remote fetches with the replacement until the code's version is raised. A removed value, a changed URL and a changed host are
-drift and are corrected. Live wherever the provider manages a remote with `remote_password_wo` or `remote_headers_wo`; what makes it real is a holder of `repositories:write-config` or the project's
-Owner who points the remote at an account of their choosing. What shows it: the audit event `repository.updated` of the change.
-
-### H-3022 · A nullable member cannot be cleared from the code
-
-Component: Q-TFP-23. Subject: a member whose `null` means something: `virtual.deploy_target` (null: the virtual repository takes no
-writes), `deb.upstream_keys`, `remote.source_network`, `npm.audit.provider_url`. Removing it from the code plans no change and leaves
-the stored value, so a team that removes `deploy_target` to make a virtual repository read-only still has it writable. Live for every
-repository the provider manages; what makes it real is an operator who reads the code as the configuration. The screen or the API
-clears such a member; the next plan then shows nothing, because the code does not name it.
-
+Component: Q-TFP-7790. Subject: `remote.limits.max_artifact_bytes` and `remote.limits.max_upstream_requests_per_minute`. Left out of a
+write, each takes a default of the server's that may be a number (the format's, the preset's of the upstream's host), and `null` means
+another thing: the system's bound, or no limit. The configuration cannot tell the two apart, so removing the member from the code plans
+no change and leaves the stored value. Live for every remote the provider manages whose code once set one of them; what makes it real is
+an operator who reads the code as the configuration. What helps: a number in the code, or the member cleared in the screen, which the
+next plan leaves alone.
 
 ### H-3029 · A principal deleted and created again under its name gets back what the code grants
 

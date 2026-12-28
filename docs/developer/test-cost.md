@@ -8455,3 +8455,18 @@ of the bound), and the worst archives within the bounds, of at most 9,990 links.
 | 9,900 links in one folder | 0.03 s | 4 MiB | the archive's end |
 
 No client, no integration case and no end-to-end case. With 25 formats nothing grows: the rule stands in the shared reader.
+
+## 435. What drift in the Terraform provider adds (GAP-32, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tfprovider` | `drift_test.go`: a replaced secret, a cleared member, a lost answer of each kind, an unmarked object of each kind, through the provider's protocol in process against a stub of the API | 0.8 s | objects of a few hundred bytes in memory | `make test`: under 1 s |
+| Unit, `internal/repository` | `secret_version_test.go`: the version of a value stored, kept, dropped and refused | under 0.01 s | documents in memory | none measurable |
+| Unit, `internal/api/v1` | `TestR_TFP_013_TheAnswerNamesTheCallersChoice` | under 0.01 s | none | none measurable |
+| Integration, `tfprovider` | `TestR_TFP_013_AnImportedObjectGetsTheMarker`; two steps more in the password's test, one in the deploy target's, a lost replace in the lost create's | 5 s the new test, 1 to 3 s the steps; the area 43 s alone, 90 s under load | rows, no artifact | `integration`: about 9 s |
+| Integration, `projects` | the theme in the two tests of the marker | milliseconds | one row | none measurable |
+| Unit, `web/` | one case more in `general-settings.spec.ts` | 0.03 s | the fakes | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: a format's block is one row of the mapping's test, as before.

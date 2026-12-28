@@ -10,10 +10,10 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
-// The member managedBy of the five objects a provisioning pipeline marks (terraform-provider.md R-TFP-013): a project, a member, a
-// repository, a project policy and a CI mapping. Who marks is decided in markingWriter (authorize.go); what is marked is written by
-// the services in the transaction of the write (internal/managed). These helpers read the marker for the answers: the read of one
-// object asks the reader after the fact, the answer of an idempotent create asks in the create's transaction, which has not
+// The member managedBy of what a provisioning pipeline marks (terraform-provider.md R-TFP-013): a project, a member, a repository, a
+// project policy, a CI mapping and the installation's theme. Who marks is decided in markingWriter (authorize.go); what is marked is
+// written by the services in the transaction of the write (internal/managed). These helpers read the marker for the answers: the read
+// of one object asks the reader after the fact, the answer of an idempotent create asks in the create's transaction, which has not
 // committed yet, and the answer of an update after its commit, where a failed read cannot undo the write and answers without it.
 
 // managedOut renders a marker; nil for none.

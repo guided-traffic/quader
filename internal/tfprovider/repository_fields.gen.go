@@ -279,6 +279,7 @@ func repositoryFields() []field {
 					json:        "upstreamKeys",
 					kind:        kindString,
 					description: "Remote. ASCII-armored OpenPGP public keys of the upstream, its key file of 1 to 32 certificates and at most 256 KiB: the remote verifies the signatures of its upstream's release documents against them (R-DEB-020). A change of them is checked: text around the blocks is passed over, and so are expired and revoked keys beside a valid one. 422 `invalid_value` answers a file whose keys have expired with the reason `expired` and their `names`, a key too weak to trust with `weak_key`, and a text without a key Quader takes with `public_key`. `null` leaves the remote unverified; a mirror needs them (`422 required`), and a member of a virtual repository too (the reason `needs_other` at the member).",
+					nullable:    true,
 					maxLength:   262144,
 				},
 			},
@@ -538,6 +539,7 @@ func repositoryFields() []field {
 							json:        "providerURL",
 							kind:        kindString,
 							description: "Mode `forward` only. The https registry URL of the advisory provider, without user info, query or fragment; null is the remote's upstream URL. The provider gets the repository's sealed upstream credentials only when it is the upstream's origin or an `extraHosts` entry with `sendCredentials` (R-REPO-033), never through the URL.",
+							nullable:    true,
 							pattern:     "^https://[^/?#@\\s]+(/[^?#\\s]*)?$",
 							maxLength:   2048,
 						},
@@ -815,6 +817,7 @@ func repositoryFields() []field {
 					json:        "clientCertificate",
 					kind:        kindString,
 					description: "A client certificate of Settings › Client certificates (R-REPO-034), presented on the TLS connections to the upstream's origin and the hosts that receive the credentials, and only to the certificate's `hosts`; `422 unknown` for a name no certificate has, `422 certificate_host_refused` for an upstream host outside its `hosts`, also in the unsaved upstream test (Q-REPO-593). An Owner without `repositories:write-config` names none and keeps the one an administrator chose while `url`, the `sendCredentials` hosts and `forwardAuthOnRedirect` stay, otherwise `422 outbound_path_restricted` (Q-REPO-586).",
+					nullable:    true,
 					pattern:     "^[a-z0-9][a-z0-9._-]{0,63}$",
 				},
 				{
@@ -982,6 +985,7 @@ func repositoryFields() []field {
 							json:        "maxMetadataBytes",
 							kind:        kindInt,
 							description: "The largest metadata document the remote takes. The smallest of this value, the system value `proxy.max_metadata_bytes` and the format's own bound applies, so a number above the system value has no effect; `null` is the system value.",
+							nullable:    true,
 							min:         bound(1),
 						},
 						{
@@ -1058,6 +1062,7 @@ func repositoryFields() []field {
 							json:        "maxBytes",
 							kind:        kindInt,
 							description: "Byte bound of the repository's stored content beyond which the pass adds nothing; `null` no bound of its own (R-REPO-052). A mirror of the format's well-known upstream needs it or a scope (`include`) whose patterns each have a literal prefix (`422 mirror_unbounded`).",
+							nullable:    true,
 							min:         bound(1048576),
 						},
 						{
@@ -1135,6 +1140,7 @@ func repositoryFields() []field {
 					json:        "sourceNetwork",
 					kind:        kindString,
 					description: "An IPv4 or IPv6 CIDR prefix; each replica binds its upstream connections to the first of its own interface addresses inside it (Q-REPO-9). Stored as the network. A prefix that holds a single address is saved with the warning `source_network_single_address`; a value that is not a prefix is `422 network`.",
+					nullable:    true,
 					maxLength:   49,
 				},
 				{
@@ -1258,6 +1264,7 @@ func repositoryFields() []field {
 							json:        "maxBytes",
 							kind:        kindInt,
 							description: "The repository's stored bytes (its folded counter) at which its syncs start no run; null for no bound of their own (Q-CUR-246).",
+							nullable:    true,
 							min:         bound(1048576),
 						},
 						{
@@ -1328,6 +1335,7 @@ func repositoryFields() []field {
 					json:        "upstreamKeys",
 					kind:        kindString,
 					description: "Remote repositories (R-RPM-017). The OpenPGP keys that sign the upstream's `repomd.xml`, one key file of 1 to 32 keys; with them the remote stores only metadata one of them verifies. They are checked as `deb.upstreamKeys` is.",
+					nullable:    true,
 					maxLength:   65536,
 				},
 			},
@@ -1409,6 +1417,7 @@ func repositoryFields() []field {
 					json:        "deployTarget",
 					kind:        kindString,
 					description: "The key of the local member that takes writes (R-REPO-021); `null` makes the repository read-only.",
+					nullable:    true,
 					maxLength:   64,
 				},
 				{

@@ -28,11 +28,22 @@ type answer struct {
 	path   string
 	status int
 	body   []byte
+	resent bool // the request was sent before without an answer (Q-TFP-7810)
 }
+
+// stale reports whether the answer is the 412 of an ETag that is no longer the object's.
+func (a answer) stale() bool {
+	var p gen.Problem
+	return a.status == http.StatusPreconditionFailed && json.Unmarshal(a.body, &p) == nil && p.Code == "precondition_failed"
+}
+
+// own reports whether the 412 may answer the provider's own write: the request was sent before, and the lost answer may have been a
+// success that changed the ETag. The write then reads the object again and has succeeded when it is as planned (Q-TFP-7810).
+func (a answer) own() bool { return a.resent && a.stale() }
 
 // answerOf builds an answer from a response of the generated client.
 func answerOf(op string, res *http.Response, body []byte) answer {
-	a := answer{op: op, body: body}
+	a := answer{op: op, body: body, resent: resent(res)}
 	if res != nil {
 		a.status = res.StatusCode
 		if res.Request != nil {
@@ -69,10 +80,14 @@ func diagnose(diags *diag.Diagnostics, a answer, fields attrs) {
 		diags.AddError("The provisioning token may not call this operation",
 			fmt.Sprintf("%s %s (to %s) is not open to a CI token: %s", a.method, a.path, a.op, detail))
 		return
-	case a.status == http.StatusPreconditionFailed && p.Code == "precondition_failed":
-		diags.AddError("Changed outside Terraform since the last refresh; run plan again",
-			fmt.Sprintf("Quader refused to %s: the object changed since Terraform read it (current ETag %s). Nothing was changed.",
-				a.op, deref(p.CurrentEtag)))
+	case a.stale():
+		text := fmt.Sprintf("Quader refused to %s: the object changed since Terraform read it (current ETag %s). ", a.op, deref(p.CurrentEtag))
+		if a.resent {
+			text += "The request was sent again after no answer came, so its first sending may have taken effect before the object changed; the next plan shows what is left."
+		} else {
+			text += "Nothing was changed."
+		}
+		diags.AddError("Changed outside Terraform since the last refresh; run plan again", text)
 		return
 	case a.status == http.StatusConflict && p.Code == "shadowing_unconfirmed":
 		diags.AddError("Local packages would shadow names; confirm them with confirm_shadowing", shadowing(a))

@@ -531,7 +531,13 @@ func (s *Service) Patch(ctx context.Context, c Caller, name qname.Repo, pre Prec
 
 // patchedDocument is the document apply makes of cur, read strictly like a document of a PUT.
 func patchedDocument(cur Document, apply Patcher) (Document, error) {
-	base, err := json.Marshal(cur)
+	// A patch merges into the members of an object: a new value without a version must not meet the stored one's (R-REPO-033).
+	unversioned := cur
+	var err error
+	if unversioned.Remote, err = withoutSecretVersions(cur.Remote); err != nil {
+		return Document{}, err
+	}
+	base, err := json.Marshal(unversioned)
 	if err != nil {
 		return Document{}, err
 	}
@@ -825,6 +831,7 @@ func (s *Service) checkUpdate(cur, nd Document) (Document, *validation) {
 	}
 	nd.Project, nd.Key, nd.Class, nd.Format = cur.Project, cur.Key, cur.Class, cur.Format
 	nd.keysStand = sameArchiveKeys(&cur, &nd)
+	nd.keptVersions = secretVersions(cur.Remote)
 	_, v := validate(s.cat, &nd, false)
 	v.fields = append(imm, v.fields...)
 	return nd, v

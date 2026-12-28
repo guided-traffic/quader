@@ -39,6 +39,7 @@ type memberModel struct {
 	Project   types.String `tfsdk:"project"`
 	Principal types.String `tfsdk:"principal"`
 	Role      types.String `tfsdk:"role"`
+	Managed   types.Bool   `tfsdk:"managed_by_pipeline"`
 }
 
 func (r *memberResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -68,6 +69,7 @@ func (r *memberResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Required: true, Description: "reader, developer, maintainer or owner.",
 				Validators: []validator.String{stringvalidator.OneOf(projectRoles()...)},
 			},
+			attrManagedByPipeline: managedByPipelineAttribute(),
 		},
 	}
 }
@@ -76,21 +78,27 @@ func (r *memberResource) Configure(_ context.Context, req resource.ConfigureRequ
 	r.api = configured(req.ProviderData, &resp.Diagnostics)
 }
 
+// ModifyPlan plans the marker of a provisioning pipeline on a member that has none (R-TFP-013).
+func (r *memberResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planMarker(ctx, req, resp)
+}
+
 func (r *memberResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan memberModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if r.put(ctx, plan, &resp.Diagnostics) {
+	if r.put(ctx, &plan, resp.Private, &resp.Diagnostics) {
 		plan.ID = types.StringValue(plan.Project.ValueString() + "/" + plan.Principal.ValueString())
 		resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 	}
 }
 
 // put sets the member's role: PUT …/members/{principalRef} adds the member or changes its role, needs no If-Match and is
-// idempotent (R-TFP-006). It forgets the project's member list of the run.
-func (r *memberResource) put(ctx context.Context, m memberModel, diags *diag.Diagnostics) bool {
+// idempotent (R-TFP-006); the same role again writes the marker alone (R-TFP-013). It keeps the answer's marker in m and forgets the
+// project's member list of the run.
+func (r *memberResource) put(ctx context.Context, m *memberModel, private privateSetter, diags *diag.Diagnostics) bool {
 	project, principal := m.Project.ValueString(), m.Principal.ValueString()
 	defer r.api.members.forget(project)
 	op := fmt.Sprintf("set the role of %s in the project %s", principal, project)
@@ -103,6 +111,12 @@ func (r *memberResource) put(ctx context.Context, m memberModel, diags *diag.Dia
 		diagnose(diags, answerOf(op, res.HTTPResponse, res.Body), attrs{"/role": path.Root("role")})
 		return false
 	}
+	answered := res.JSON200
+	if answered == nil {
+		answered = res.JSON201
+	}
+	m.Managed = markedAfter(m.Managed, answered != nil && answered.ManagedBy != nil)
+	setMarks(ctx, private, marks(res.HTTPResponse), diags)
 	return true
 }
 
@@ -114,15 +128,16 @@ func (r *memberResource) Read(ctx context.Context, req resource.ReadRequest, res
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	m, isMember, projectFound := r.api.member(ctx, state.Project.ValueString(), state.Principal.ValueString(), &resp.Diagnostics)
+	m := r.api.member(ctx, state.Project.ValueString(), state.Principal.ValueString(), &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if !isMember || !projectFound {
+	if !m.is || !m.project {
 		resp.State.RemoveResource(ctx)
 		return
 	}
-	state.Role = types.StringValue(string(m.Role))
+	state.Role, state.Managed = types.StringValue(string(m.Role)), types.BoolValue(m.ManagedBy != nil)
+	setMarks(ctx, resp.Private, m.marks, &resp.Diagnostics)
 	state.ID = types.StringValue(state.Project.ValueString() + "/" + state.Principal.ValueString())
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
@@ -133,7 +148,7 @@ func (r *memberResource) Update(ctx context.Context, req resource.UpdateRequest,
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if r.put(ctx, plan, &resp.Diagnostics) {
+	if r.put(ctx, &plan, resp.Private, &resp.Diagnostics) {
 		resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 	}
 }

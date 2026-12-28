@@ -181,16 +181,17 @@ func (r *remoteResolver) sourceSecret(field string, f *SecretField, check func(s
 		r.v.add(field, errs.ReasonSecret, `"set" is the marker of a stored value and is only ever true`)
 	case f.Ref != nil:
 		r.v.add(field+"/secretRef", errs.ReasonValueNeeded, "a source credential is given as a value")
+	case !r.secretVersion(f, field):
 	case f.Value != nil:
 		if reason, why := check(f.Value.Reveal()); why != "" {
 			r.v.add(field+"/value", reason, why)
 			return nil
 		}
 		r.pending = append(r.pending, pendingSecret{field: field, op: secretSeal, value: *f.Value})
-		return &SecretField{Set: true}
+		return &SecretField{Set: true, Version: f.Version}
 	case f.Set:
 		r.pending = append(r.pending, pendingSecret{field: field, op: secretKeep})
-		return &SecretField{Set: true}
+		return r.kept(field)
 	default:
 		r.v.add(field, errs.ReasonSecret, `must hold "value"`)
 	}

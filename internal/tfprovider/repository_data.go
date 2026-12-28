@@ -68,7 +68,7 @@ func (d *repositoryDataSource) Read(ctx context.Context, req datasource.ReadRequ
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	doc, _, status := readRepository(ctx, d.api, project.ValueString(), key.ValueString(), &resp.Diagnostics)
+	doc, _, status, _ := readRepository(ctx, d.api, project.ValueString(), key.ValueString(), &resp.Diagnostics)
 	if doc == nil {
 		if status == http.StatusNotFound {
 			resp.Diagnostics.AddError("No repository "+identity(project.ValueString(), key.ValueString()),

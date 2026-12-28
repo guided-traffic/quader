@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -110,6 +111,7 @@ func repositorySchema(fs []field) schema.Schema {
 				"that answer listed, and those the value sent before covered, in a virtual repository (R-REPO-048). Sent with every write; " +
 				"a write that shadows nothing ignores it.",
 		},
+		attrManagedByPipeline: managedByPipelineAttribute(),
 		attrDetach: schema.BoolAttribute{
 			Optional: true,
 			Description: "Destroy removes the repository from the virtual repositories that list it, deploy to it or pin it (R-REPO-013); " +
@@ -125,13 +127,16 @@ func repositorySchema(fs []field) schema.Schema {
 	for _, s := range secretsOf(fs) {
 		attrs[s.woName()] = woAttribute(fs, s)
 		attrs[s.woVersionName()] = schema.Int64Attribute{
-			Optional:    true,
-			Description: fmt.Sprintf("Raise it to send %s again, for a rotation.", s.woName()),
+			Optional: true, Computed: true,
+			Validators: []validator.Int64{int64validator.Between(0, maxSecretVersion)},
+			Description: fmt.Sprintf("A number of yours, stored beside the value and read back: raise it to send %s again, for a rotation. "+
+				"A value given without one has the version 0. A value that was replaced outside Terraform has another version or none, so "+
+				"the next plan sends the configuration's again.", s.woName()),
 		}
 	}
 	return schema.Schema{
 		Description: "A repository of a project: one resource for every format and class, with the block of its class and the block " +
-			"of its format. A member left out keeps the server's value.",
+			"of its format. A member left out keeps the server's value; one that may be null, as its description says, is cleared.",
 		Attributes: attrs,
 		Blocks: map[string]schema.Block{
 			attrTimeouts: schema.SingleNestedBlock{
@@ -241,6 +246,7 @@ func validateBlocks(fs []field, cfg map[string]attr.Value, diags *diag.Diagnosti
 		}
 	}
 	for _, s := range secretsOf(fs) {
+		validateVersion(s, cfg, diags)
 		wo := cfg[s.woName()]
 		if wo == nil || wo.IsNull() {
 			continue
@@ -296,7 +302,8 @@ func attrAt(vals map[string]attr.Value, parents []string, name string) attr.Valu
 
 // ModifyPlan plans whether a secret's value is stored (R-TFP-008): true where the configuration gives the write-only value, so a
 // value removed in the screen plans the value again; false where it gives a reference. Of a list of named values it plans the names
-// of the stored values (plannedSealed).
+// of the stored values (plannedSealed). The version of each value is planned beside it (plannedVersion), and the marker of a
+// provisioning pipeline (planMarker).
 func (r *repositoryResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.Plan.Raw.IsNull() {
 		return
@@ -304,7 +311,9 @@ func (r *repositoryResource) ModifyPlan(ctx context.Context, req resource.Modify
 	cfg := r.whole(ctx, req.Config.Raw, &resp.Diagnostics)
 	plan := r.whole(ctx, req.Plan.Raw, &resp.Diagnostics)
 	state := r.whole(ctx, req.State.Raw, &resp.Diagnostics)
+	planMarker(ctx, req, resp)
 	for _, s := range secretsOf(r.fields) {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root(s.woVersionName()), plannedVersion(s, cfg, state))...)
 		if !holderKnown(plan, s.parents) {
 			continue
 		}
@@ -343,7 +352,8 @@ func holderKnown(vals map[string]attr.Value, parents []string) bool {
 func identity(project, key string) string { return project + "/" + key }
 
 // stateOf is the state of an answer's document: the identity and the members from the document, the resource's own arguments
-// from prior, the plan or the state the write or read started from. The write-only values are never kept.
+// from prior, the plan or the state the write or read started from. The write-only values are never kept; their versions and the
+// marker are the document's.
 func (r *repositoryResource) stateOf(doc map[string]any, prior map[string]attr.Value) map[string]attr.Value {
 	m := valuesOf(r.fields, doc, prior, "")
 	project, _ := doc["project"].(string)
@@ -366,9 +376,28 @@ func (r *repositoryResource) stateOf(doc map[string]any, prior map[string]attr.V
 		if s.f.kind == kindNamedValues {
 			m[s.woName()] = types.MapNull(types.StringType)
 		}
-		m[s.woVersionName()] = priorOr(prior[s.woVersionName()], types.Int64Type)
+		m[s.woVersionName()] = storedVersion(r.fields, s, doc, prior[s.woVersionName()])
 	}
+	m[attrManagedByPipeline] = types.BoolValue(doc["managedBy"] != nil)
 	return m
+}
+
+// written is stateOf after a write: the versions and the marker as planned, which Terraform holds the apply to.
+func (r *repositoryResource) written(doc map[string]any, plan map[string]attr.Value) map[string]attr.Value {
+	m := r.stateOf(doc, plan)
+	for _, s := range secretsOf(r.fields) {
+		if v := plan[s.woVersionName()]; v != nil && !v.IsUnknown() {
+			m[s.woVersionName()] = v
+		}
+	}
+	m[attrManagedByPipeline] = markedAfter(boolAt(plan), doc["managedBy"] != nil)
+	return m
+}
+
+// boolAt is the marker of the attribute values.
+func boolAt(vals map[string]attr.Value) types.Bool {
+	b, _ := vals[attrManagedByPipeline].(types.Bool)
+	return b
 }
 
 // priorOr is the prior value, or the type's null where there is none or it is unknown.
@@ -470,7 +499,7 @@ func (r *repositoryResource) Create(ctx context.Context, req resource.CreateRequ
 	etag := res.HTTPResponse.Header.Get("ETag")
 	if etag == "" {
 		// An answer without an ETag is followed by one read (R-TFP-004).
-		if doc, etag, _ = readRepository(ctx, r.api, project, key, &resp.Diagnostics); doc == nil {
+		if doc, etag, _, _ = readRepository(ctx, r.api, project, key, &resp.Diagnostics); doc == nil {
 			if !resp.Diagnostics.HasError() {
 				resp.Diagnostics.AddError("The repository "+name+" vanished", "The repository was created and then not found by the read that followed.")
 			}
@@ -478,7 +507,8 @@ func (r *repositoryResource) Create(ctx context.Context, req resource.CreateRequ
 		}
 	}
 	setETag(ctx, resp.Private, etag, &resp.Diagnostics)
-	r.set(ctx, &resp.State, r.stateOf(doc, plan), &resp.Diagnostics)
+	setMarks(ctx, resp.Private, marks(res.HTTPResponse), &resp.Diagnostics)
+	r.set(ctx, &resp.State, r.written(doc, plan), &resp.Diagnostics)
 }
 
 // createBody is the document a create sends: the plan's known members, the identity and every write-only value the configuration
@@ -494,7 +524,7 @@ func (r *repositoryResource) createBody(cfg, plan map[string]attr.Value, _, key,
 			continue
 		}
 		if wo, ok := cfg[s.woName()].(types.String); ok && known(wo) {
-			putAt(body, s.pointer(r.fields), map[string]any{"value": wo.ValueString()})
+			putAt(body, s.pointer(r.fields), sealedJSON(wo.ValueString(), plan[s.woVersionName()]))
 		}
 	}
 	return body
@@ -512,7 +542,7 @@ func (r *repositoryResource) updateBody(cfg, plan, state map[string]attr.Value) 
 			continue
 		}
 		if value, send := secretToSend(r.fields, s, cfg, plan, state); send {
-			putAt(patch, s.pointer(r.fields), map[string]any{"value": value})
+			putAt(patch, s.pointer(r.fields), sealedJSON(value, plan[s.woVersionName()]))
 		}
 	}
 	return patch
@@ -533,34 +563,34 @@ func putAt(doc map[string]any, pointer string, value any) {
 	m[segs[len(segs)-1]] = value
 }
 
-// readRepository reads the repository: its document, its ETag and the answer's status; the document is nil on any status but 200,
-// and a 404 is not diagnosed. A reader who receives the consumer view (R-REPO-010) may not read the configuration, which a refresh
-// needs.
-func readRepository(ctx context.Context, a *api, project, key string, diags *diag.Diagnostics) (map[string]any, string, int) {
+// readRepository reads the repository: its document, its ETag, the answer's status and whether the token's writes mark it (marks); the
+// document is nil on any status but 200, and a 404 is not diagnosed. A reader who receives the consumer view (R-REPO-010) may not read
+// the configuration, which a refresh needs.
+func readRepository(ctx context.Context, a *api, project, key string, diags *diag.Diagnostics) (map[string]any, string, int, bool) {
 	name := identity(project, key)
 	res, err := a.ops.GetRepositoryWithResponse(ctx, project, key, &gen.GetRepositoryParams{})
 	if err != nil {
 		diags.AddError("The repository "+name+" was not read", err.Error())
-		return nil, "", 0
+		return nil, "", 0, false
 	}
 	if res.StatusCode() != http.StatusOK {
 		if res.StatusCode() != http.StatusNotFound {
 			diagnose(diags, answerOf("read the repository "+name, res.HTTPResponse, res.Body), nil)
 		}
-		return nil, "", res.StatusCode()
+		return nil, "", res.StatusCode(), false
 	}
 	etag := res.HTTPResponse.Header.Get("ETag")
 	if strings.HasSuffix(strings.Trim(etag, `"`), "-consumer") {
 		diags.AddError("The token may not read the repository's configuration",
 			"Quader answered the read of "+name+" with the consumer view (R-REPO-010): the token needs repositories:read-config or the role Owner of the project.")
-		return nil, "", res.StatusCode()
+		return nil, "", res.StatusCode(), false
 	}
 	doc, err := decode(res.Body)
 	if err != nil {
 		diags.AddError("The repository "+name+" was not read", err.Error())
-		return nil, "", res.StatusCode()
+		return nil, "", res.StatusCode(), false
 	}
-	return doc, etag, res.StatusCode()
+	return doc, etag, res.StatusCode(), marks(res.HTTPResponse)
 }
 
 // Read refreshes the repository; a 404 removes it from the state (R-TFP-004).
@@ -570,16 +600,18 @@ func (r *repositoryResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 	project, key := state[attrProject].(types.String).ValueString(), state[attrKey].(types.String).ValueString()
-	doc, etag, status := readRepository(ctx, r.api, project, key, &resp.Diagnostics)
+	doc, etag, status, marking := readRepository(ctx, r.api, project, key, &resp.Diagnostics)
 	if gone(ctx, status, resp) || doc == nil {
 		return
 	}
 	setETag(ctx, resp.Private, etag, &resp.Diagnostics)
+	setMarks(ctx, resp.Private, marking, &resp.Diagnostics)
 	r.set(ctx, &resp.State, r.stateOf(doc, state), &resp.Diagnostics)
 }
 
 // Update sends the merge patch of what changed with the ETag of the last read (Q-TFP-6), and the write-only values that must go
-// (R-TFP-008). A change of the resource's own arguments alone sends nothing.
+// (R-TFP-008). A change of the resource's own arguments alone sends nothing; a planned marker alone sends the empty patch, which
+// writes the marker and changes nothing (R-TFP-013).
 func (r *repositoryResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	plan := r.whole(ctx, req.Plan.Raw, &resp.Diagnostics)
 	state := r.whole(ctx, req.State.Raw, &resp.Diagnostics)
@@ -590,9 +622,9 @@ func (r *repositoryResource) Update(ctx context.Context, req resource.UpdateRequ
 	project, key := state[attrProject].(types.String).ValueString(), state[attrKey].(types.String).ValueString()
 	name := identity(project, key)
 	patch := r.updateBody(cfg, plan, state)
-	if len(patch) == 0 {
+	if len(patch) == 0 && !writesMarker(boolAt(plan), boolAt(state)) {
 		// Nothing the document holds changed: the members stay as the state has them, the arguments as planned.
-		next := r.stateOf(map[string]any{}, plan)
+		next := r.written(map[string]any{}, plan)
 		for _, f := range r.fields {
 			if f.kind == kindSecret || f.kind == kindNamedValues {
 				next[f.name+suffixSecretRef], next[f.name+suffixSet] = state[f.name+suffixSecretRef], state[f.name+suffixSet]
@@ -623,7 +655,15 @@ func (r *repositoryResource) Update(ctx context.Context, req resource.UpdateRequ
 		return
 	}
 	if res.StatusCode() != http.StatusOK {
-		diagnose(&resp.Diagnostics, answerOf("change the repository "+name, res.HTTPResponse, res.Body), problemFields(res.Body, r.fields, ownFields()))
+		a := answerOf("change the repository "+name, res.HTTPResponse, res.Body)
+		if a.own() {
+			if doc, etag, ok := r.tookEffect(ctx, project, key, cfg, plan); ok {
+				setETag(ctx, resp.Private, etag, &resp.Diagnostics)
+				r.set(ctx, &resp.State, r.written(doc, plan), &resp.Diagnostics)
+				return
+			}
+		}
+		diagnose(&resp.Diagnostics, a, problemFields(res.Body, r.fields, ownFields()))
 		return
 	}
 	doc, err := decode(res.Body)
@@ -633,7 +673,20 @@ func (r *repositoryResource) Update(ctx context.Context, req resource.UpdateRequ
 	}
 	warn(doc, name, &resp.Diagnostics)
 	setETag(ctx, resp.Private, res.HTTPResponse.Header.Get("ETag"), &resp.Diagnostics)
-	r.set(ctx, &resp.State, r.stateOf(doc, plan), &resp.Diagnostics)
+	setMarks(ctx, resp.Private, marks(res.HTTPResponse), &resp.Diagnostics)
+	r.set(ctx, &resp.State, r.written(doc, plan), &resp.Diagnostics)
+}
+
+// tookEffect reads the repository after a 412 that may answer the provider's own write (answer.own) and reports whether it is as
+// planned: nothing is left to send, the versions of the secrets included, and the planned marker is written.
+func (r *repositoryResource) tookEffect(ctx context.Context, project, key string, cfg, plan map[string]attr.Value) (map[string]any, string, bool) {
+	var unread diag.Diagnostics // a read that fails leaves the 412, which the caller diagnoses
+	doc, etag, _, _ := readRepository(ctx, r.api, project, key, &unread)
+	if doc == nil {
+		return nil, "", false
+	}
+	now := r.stateOf(doc, plan)
+	return doc, etag, len(r.updateBody(cfg, plan, now)) == 0 && !writesMarker(boolAt(plan), boolAt(now))
 }
 
 // Delete deletes the repository and waits for its job within timeouts.delete (R-TFP-004); a repository already gone is no

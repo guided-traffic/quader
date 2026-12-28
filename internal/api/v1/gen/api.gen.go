@@ -8599,6 +8599,21 @@ func (e RepositoryResolutionMembersUpstreamState) Valid() bool {
 	}
 }
 
+// Defines values for RepositorySecretFieldSet.
+const (
+	RepositorySecretFieldSetTrue RepositorySecretFieldSet = true
+)
+
+// Valid indicates whether the value is a known member of the RepositorySecretFieldSet enum.
+func (e RepositorySecretFieldSet) Valid() bool {
+	switch e {
+	case RepositorySecretFieldSetTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RepositoryServiceAccountPatchActions.
 const (
 	RepositoryServiceAccountPatchActionsAnnotate  RepositoryServiceAccountPatchActions = "annotate"
@@ -18350,10 +18365,11 @@ type CiMappingInput struct {
 	// ManagedBy The marker of an object a provisioning pipeline wrote through the Terraform provider (terraform-provider.md R-TFP-013): the
 	// pipeline whose write marked it last and the time of that write. A write marks when it carries the provider's header
 	// `Quader-Managed-By: terraform` and the CI token of a provisioning choice (ci-federation.md R-CI-040); the header of any other
-	// caller marks nothing. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
+	// caller marks nothing. An answer to a token whose writes mark the objects of its project, or the installation's own, says so:
+	// its header `Quader-Managed-By` is the reference of the provisioning choice. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
 	// the screen and the API change a marked object as any other, which the pipeline's next run writes back unless its code
-	// changes. The read of one project, repository, policy or CI mapping, the answer of its write, the list of a project's
-	// members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
+	// changes. The read of one project, repository, policy or CI mapping and of the installation's theme, the answer of its write,
+	// the list of a project's members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
 	// not. A body that sends it back has it ignored.
 	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
 
@@ -23810,10 +23826,11 @@ type MalwareWaiting string
 // ManagedBy The marker of an object a provisioning pipeline wrote through the Terraform provider (terraform-provider.md R-TFP-013): the
 // pipeline whose write marked it last and the time of that write. A write marks when it carries the provider's header
 // `Quader-Managed-By: terraform` and the CI token of a provisioning choice (ci-federation.md R-CI-040); the header of any other
-// caller marks nothing. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
+// caller marks nothing. An answer to a token whose writes mark the objects of its project, or the installation's own, says so:
+// its header `Quader-Managed-By` is the reference of the provisioning choice. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
 // the screen and the API change a marked object as any other, which the pipeline's next run writes back unless its code
-// changes. The read of one project, repository, policy or CI mapping, the answer of its write, the list of a project's
-// members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
+// changes. The read of one project, repository, policy or CI mapping and of the installation's theme, the answer of its write,
+// the list of a project's members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
 // not. A body that sends it back has it ignored.
 type ManagedBy struct {
 	// LastWrite The time of the pipeline's last write of the object.
@@ -23889,10 +23906,11 @@ type MemberInput struct {
 	// ManagedBy The marker of an object a provisioning pipeline wrote through the Terraform provider (terraform-provider.md R-TFP-013): the
 	// pipeline whose write marked it last and the time of that write. A write marks when it carries the provider's header
 	// `Quader-Managed-By: terraform` and the CI token of a provisioning choice (ci-federation.md R-CI-040); the header of any other
-	// caller marks nothing. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
+	// caller marks nothing. An answer to a token whose writes mark the objects of its project, or the installation's own, says so:
+	// its header `Quader-Managed-By` is the reference of the provisioning choice. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
 	// the screen and the API change a marked object as any other, which the pipeline's next run writes back unless its code
-	// changes. The read of one project, repository, policy or CI mapping, the answer of its write, the list of a project's
-	// members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
+	// changes. The read of one project, repository, policy or CI mapping and of the installation's theme, the answer of its write,
+	// the list of a project's members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
 	// not. A body that sends it back has it ignored.
 	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
 	Name      *string    `json:"name,omitempty"`
@@ -26192,10 +26210,11 @@ type PermissionPolicyInput struct {
 	// ManagedBy The marker of an object a provisioning pipeline wrote through the Terraform provider (terraform-provider.md R-TFP-013): the
 	// pipeline whose write marked it last and the time of that write. A write marks when it carries the provider's header
 	// `Quader-Managed-By: terraform` and the CI token of a provisioning choice (ci-federation.md R-CI-040); the header of any other
-	// caller marks nothing. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
+	// caller marks nothing. An answer to a token whose writes mark the objects of its project, or the installation's own, says so:
+	// its header `Quader-Managed-By` is the reference of the provisioning choice. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
 	// the screen and the API change a marked object as any other, which the pipeline's next run writes back unless its code
-	// changes. The read of one project, repository, policy or CI mapping, the answer of its write, the list of a project's
-	// members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
+	// changes. The read of one project, repository, policy or CI mapping and of the installation's theme, the answer of its write,
+	// the list of a project's members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
 	// not. A body that sends it back has it ignored.
 	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
 	Name      *string    `json:"name,omitempty"`
@@ -26390,8 +26409,8 @@ type Project struct {
 	// `GET /api/v1/system/overview`), not of a project.
 	LogicalBytes int64 `json:"logicalBytes"`
 
-	// ManagedBy The marker of a provisioning pipeline, only for a member of the project and a holder of `projects:read`; absent for any
-	// other caller, as on a project no pipeline marked (Q-AUTHZ-470).
+	// ManagedBy The marker of a provisioning pipeline, only for a member of the project, a holder of `projects:read` and a pipeline whose
+	// writes mark the project; absent for any other caller, as on a project no pipeline marked (Q-AUTHZ-470).
 	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
 
 	// Members The number of members, users and groups. Only for a caller who may read the members (a member of the project, a holder
@@ -26464,10 +26483,11 @@ type ProjectInput struct {
 	// ManagedBy The marker of an object a provisioning pipeline wrote through the Terraform provider (terraform-provider.md R-TFP-013): the
 	// pipeline whose write marked it last and the time of that write. A write marks when it carries the provider's header
 	// `Quader-Managed-By: terraform` and the CI token of a provisioning choice (ci-federation.md R-CI-040); the header of any other
-	// caller marks nothing. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
+	// caller marks nothing. An answer to a token whose writes mark the objects of its project, or the installation's own, says so:
+	// its header `Quader-Managed-By` is the reference of the provisioning choice. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
 	// the screen and the API change a marked object as any other, which the pipeline's next run writes back unless its code
-	// changes. The read of one project, repository, policy or CI mapping, the answer of its write, the list of a project's
-	// members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
+	// changes. The read of one project, repository, policy or CI mapping and of the installation's theme, the answer of its write,
+	// the list of a project's members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
 	// not. A body that sends it back has it ignored.
 	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
 	Members   *int       `json:"members,omitempty"`
@@ -27655,7 +27675,7 @@ type RemoteSettings struct {
 	// Password The password, or the token with `bearer`. Needed with `bearer`; `basic` needs a username or a password. `{"set": true}`
 	// keeps a stored value only while the update leaves `url`, the `sendCredentials` hosts, `forwardAuthOnRedirect` and
 	// `ansible.authUrl` as they were: otherwise 422 `secret_value_required` at `/remote/password`, for every writer (Q-REPO-503).
-	Password *SecretField `json:"password,omitempty"`
+	Password *RepositorySecretField `json:"password,omitempty"`
 
 	// PrivateAddresses Whether a remote of a format without package names (generic) may connect to the private ranges (`10.0.0.0/8`,
 	// `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`, their IPv4-mapped and NAT64 forms), checked on every
@@ -27691,7 +27711,7 @@ type RemoteSettings struct {
 			// ServiceAccountKey The JSON key of a Google service account (type `service_account`, an RSA key, `token_uri`
 			// `https://oauth2.googleapis.com/token` or none), at most 8 KiB. Its tokens, of the scope `devstorage.read_only`, go to
 			// `www.googleapis.com` and `storage.googleapis.com` alone, for `gcs::` locations (Q-TF-107).
-			ServiceAccountKey *SecretField `json:"serviceAccountKey,omitempty"`
+			ServiceAccountKey *RepositorySecretField `json:"serviceAccountKey,omitempty"`
 		} `json:"gcs,omitempty"`
 		S3 *struct {
 			AccessKeyId *string `json:"accessKeyId,omitempty"`
@@ -27704,7 +27724,7 @@ type RemoteSettings struct {
 			// SecretAccessKey Signs the requests of `s3::` locations (AWS Signature Version 4) to S3's hosts of AWS and to the extra hosts with
 			// `sendCredentials`, over https only (Q-TF-106); every other host gets the request anonymous. Given with
 			// `accessKeyId` or not at all.
-			SecretAccessKey *SecretField `json:"secretAccessKey,omitempty"`
+			SecretAccessKey *RepositorySecretField `json:"secretAccessKey,omitempty"`
 		} `json:"s3,omitempty"`
 		Ssh *struct {
 			// AllowedRepositories What `privateKey` may read: `<host>[:<port>][/<path>]`, a host `knownHosts` pins (port 22 without one), a folder of it or one
@@ -27721,7 +27741,7 @@ type RemoteSettings struct {
 
 			// PrivateKey An unencrypted private key in OpenSSH's or PEM form, at most 8 KiB, used for the hosts `knownHosts` names and no
 			// other (Q-TF-105). A module location's own `sshkey` takes its place for that location.
-			PrivateKey *SecretField `json:"privateKey,omitempty"`
+			PrivateKey *RepositorySecretField `json:"privateKey,omitempty"`
 		} `json:"ssh,omitempty"`
 	} `json:"sources,omitempty"`
 
@@ -28511,6 +28531,26 @@ type RepositoryResolutionMembersDecision string
 // RepositoryResolutionMembersUpstreamState The state of a placeholder, a member of the project `upstream` that is not switched on (R-REPO-068,
 // R-REPO-072); absent for every other member.
 type RepositoryResolutionMembersUpstreamState string
+
+// RepositorySecretField The secret of a remote repository, by the rules of `SecretField`, with the version its writer gives the value
+// (R-REPO-033). `version` is stored beside a new `value` and returned with `set`; a new value without one has none. A client
+// that keeps no copy of the value compares the version with its own and sees that another writer replaced the value. It is
+// no secret and Quader does not interpret it. A `version` beside `set: true` is ignored, so a document that was read can be
+// sent back; beside `secretRef` it is `422 validation_failed`.
+type RepositorySecretField struct {
+	// SecretRef A file under `config_as_code.secrets_dir`, written `<domain>/<name>`: the folder is a host name in lower case or an
+	// IP address, and the value goes only to that host and the hosts below it on a label boundary, at every hop (Q-REPO-493).
+	// A remote repository sends it over https only, plain http to a loopback address aside (Q-REPO-810).
+	SecretRef *SecretReference          `json:"secretRef,omitempty"`
+	Set       *RepositorySecretFieldSet `json:"set,omitempty"`
+	Value     *string                   `json:"value,omitempty"`
+
+	// Version The number the writer of the value gave it.
+	Version *int64 `json:"version,omitempty"`
+}
+
+// RepositorySecretFieldSet defines model for RepositorySecretField.Set.
+type RepositorySecretFieldSet bool
 
 // RepositoryServiceAccountPatch The description and the actions of a repository's account (R-AUTH-046, R-AUTHZ-039). The read-only members of
 // `ServiceAccount` are accepted and ignored.
@@ -31981,6 +32021,10 @@ type ThemeSetting struct {
 	// Declared Set while the configuration declares the theme (`ui.default_theme`, the Helm value `config.ui.default_theme`): the theme is
 	// then read-only, and a `PUT` answers `409 managed_by_config` (R-API-037).
 	Declared bool `json:"declared"`
+
+	// ManagedBy The marker of a provisioning pipeline, only for a holder of `settings:read` and a pipeline whose writes mark; absent for
+	// any other caller, on a theme no pipeline marked and while the configuration declares the theme.
+	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
 
 	// Theme A theme of the UI (R-UI-293): its colours, and nothing else. `cold` is Quader's look before the themes, `warm` the factory
 	// default.
@@ -40525,22 +40569,22 @@ func (t *RemoteHeader_Value) MergeRemoteHeaderValue0(v RemoteHeaderValue0) error
 	return err
 }
 
-// AsSecretField returns the union data inside the RemoteHeader_Value as a SecretField
-func (t RemoteHeader_Value) AsSecretField() (SecretField, error) {
-	var body SecretField
+// AsRepositorySecretField returns the union data inside the RemoteHeader_Value as a RepositorySecretField
+func (t RemoteHeader_Value) AsRepositorySecretField() (RepositorySecretField, error) {
+	var body RepositorySecretField
 	err := json.Unmarshal(t.union, &body)
 	return body, err
 }
 
-// FromSecretField overwrites any union data inside the RemoteHeader_Value as the provided SecretField
-func (t *RemoteHeader_Value) FromSecretField(v SecretField) error {
+// FromRepositorySecretField overwrites any union data inside the RemoteHeader_Value as the provided RepositorySecretField
+func (t *RemoteHeader_Value) FromRepositorySecretField(v RepositorySecretField) error {
 	b, err := json.Marshal(v)
 	t.union = b
 	return err
 }
 
-// MergeSecretField performs a merge with any union data inside the RemoteHeader_Value, using the provided SecretField
-func (t *RemoteHeader_Value) MergeSecretField(v SecretField) error {
+// MergeRepositorySecretField performs a merge with any union data inside the RemoteHeader_Value, using the provided RepositorySecretField
+func (t *RemoteHeader_Value) MergeRepositorySecretField(v RepositorySecretField) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err

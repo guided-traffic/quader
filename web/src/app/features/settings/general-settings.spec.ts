@@ -79,6 +79,7 @@ describe('General settings (R-UI-033)', () => {
     expect(choices.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
     const saveTheme = button(root, /^\s*Save changes\s+\(theme\)\s*$/);
     expect(saveTheme.disabled).toBe(true);
+    expect(root.querySelector('[data-testid="managed-by-note"]')).toBeNull();
     choices[0]!.click();
     await settle(fixture);
     saveTheme.click();
@@ -88,6 +89,14 @@ describe('General settings (R-UI-033)', () => {
     // A reader's own choice wins over the installation's.
     themes.adoptOwn('warm');
     expect(themes.theme()).toBe('warm');
+  });
+
+  it('R-TFP-013 a theme a pipeline set names the pipeline and stays editable', async () => {
+    const managedBy = { principal: 'ci:gitlab-com/provisioning:platform', lastWrite: '2026-12-28T09:00:00Z' };
+    const { root } = await render({ setup: (a) => (a.themeResult = { theme: 'cold', declared: false, managedBy }) });
+    const form = root.querySelector('form[data-agent-form="putSystemTheme"]')!;
+    expect(text(form.querySelector('[data-testid="managed-by-note"]')!)).toContain('Managed by platform');
+    expect([...form.querySelectorAll('[data-testid="general-theme"] button')].map(unavailableReason)).toEqual([null, null]);
   });
 
   it('R-UI-294 a theme the Helm configuration declares is read-only, names its key and has no save button', async () => {

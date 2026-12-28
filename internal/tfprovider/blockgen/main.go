@@ -8,10 +8,11 @@
 //   - a member named by a value of class's enum is that class's block, and a member whose schema is <Member>Settings a format's
 //     block (the convention TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember holds);
 //   - a string, a boolean, an integer, an array of strings, an object with properties and an array of such objects map to their
-//     attribute; a oneOf with SecretField is a secret (R-TFP-008); an array whose items are a string or an object with a required
+//     attribute; a oneOf with RepositorySecretField is a secret (R-TFP-008); an array whose items are a string or an object with a required
 //     name is a list of names;
-//   - an array of objects of exactly a required name, a value that is a oneOf of a string and SecretField, and a boolean that makes
-//     the value a secret is a list of named values (remote.headers, Q-TFP-44);
+//   - an array of objects of exactly a required name, a value that is a oneOf of a string and RepositorySecretField, and a boolean
+//     that makes the value a secret is a list of named values (remote.headers, Q-TFP-44);
+//   - a member that may be null and whose default is null is cleared by leaving it out (R-TFP-007, Q-TFP-7790): it is marked nullable;
 //   - an object without properties is free-form and has no attribute, and so is a list of other objects with a secret: both are
 //     listed in the file's header.
 package main
@@ -125,7 +126,7 @@ func generate(in string) ([]byte, error) {
 type gfield struct {
 	name, json, kind, block, description string
 	def                                  string
-	required                             bool
+	required, nullable                   bool
 	enum, not                            []string
 	pattern                              string
 	minLength, maxLength                 int
@@ -162,6 +163,9 @@ func (g *generator) member(name string, s schema, at string, inList bool) (gfiel
 		if b, err := json.Marshal(d); err == nil && !strings.HasPrefix(string(b), "[") && !strings.HasPrefix(string(b), "{") {
 			f.def = string(b)
 		}
+	}
+	if d, ok := s["default"]; ok && d == nil && slices.Contains(stringsOf(s["type"]), "null") {
+		f.nullable = true
 	}
 	if alts := listOf(s["oneOf"]); len(alts) > 0 {
 		return g.secret(f, alts, at)
@@ -213,13 +217,16 @@ func (g *generator) member(name string, s schema, at string, inList bool) (gfiel
 	return f, true, nil
 }
 
-// secret maps a oneOf: a SecretField (beside null) is a secret member.
+// secretField is the schema of a repository's secret member.
+const secretField = "RepositorySecretField"
+
+// secret maps a oneOf: a RepositorySecretField (beside null) is a secret member.
 func (g *generator) secret(f gfield, alts []any, at string) (gfield, bool, error) {
 	for _, a := range alts {
-		if refName(mapOf(a)) != "SecretField" {
+		if refName(mapOf(a)) != secretField {
 			continue
 		}
-		sf := mapOf(g.schemas["SecretField"]["properties"])
+		sf := mapOf(g.schemas[secretField]["properties"])
 		f.kind = "kindSecret"
 		f.maxLength = intOf(mapOf(sf["value"])["maxLength"])
 		ref := g.schemas[refName(mapOf(sf["secretRef"]))]
@@ -229,7 +236,7 @@ func (g *generator) secret(f gfield, alts []any, at string) (gfield, bool, error
 		}
 		return f, true, nil
 	}
-	return f, false, fmt.Errorf("%s: a oneOf without SecretField has no attribute", at)
+	return f, false, fmt.Errorf("%s: a oneOf without %s has no attribute", at, secretField)
 }
 
 // array maps an array: of strings, of names (a string or an object with a required name), or of objects.
@@ -267,8 +274,8 @@ func (g *generator) array(f gfield, s schema, at string) (gfield, bool, error) {
 	return f, false, fmt.Errorf("%s: an array of %v has no attribute", at, items["type"])
 }
 
-// namedValues maps an array of objects of exactly a required string name, a value that is a oneOf of a string and SecretField, and
-// a boolean flag: a list of named values (Q-TFP-44). false for any other object.
+// namedValues maps an array of objects of exactly a required string name, a value that is a oneOf of a string and
+// RepositorySecretField, and a boolean flag: a list of named values (Q-TFP-44). false for any other object.
 func (g *generator) namedValues(f gfield, items schema, at string) (gfield, bool, error) {
 	props := mapOf(items["properties"])
 	required := stringsOf(items["required"])
@@ -294,7 +301,7 @@ func (g *generator) namedValues(f gfield, items schema, at string) (gfield, bool
 	if typeOf(plain) != "string" {
 		plain, sealed = sealed, plain
 	}
-	if typeOf(plain) != "string" || refName(sealed) != "SecretField" {
+	if typeOf(plain) != "string" || refName(sealed) != secretField {
 		return f, false, nil
 	}
 	secret, _, err := g.secret(gfield{}, alts, at+"/*/"+value)
@@ -353,6 +360,9 @@ func (f gfield) literal(depth int) string {
 	}
 	if f.required {
 		line("required", "true")
+	}
+	if f.nullable {
+		line("nullable", "true")
 	}
 	if len(f.enum) > 0 {
 		line("enum", fmt.Sprintf("%#v", f.enum))

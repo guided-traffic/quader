@@ -138,6 +138,7 @@ func (r *remoteResolver) headerSecret(s *RemoteSettings, out *Header, raw json.R
 		r.v.add(at, errs.ReasonSecret, `"set" is the marker of a stored value and is only ever true`)
 	case f.Value != nil && f.Ref != nil:
 		r.v.add(at, errs.ReasonSecret, "give either value or secretRef, not both")
+	case !r.secretVersion(&f, at):
 	case f.Value != nil:
 		if why := headerValueRule(f.Value.Reveal()); why != "" || f.Value.Reveal() == "" {
 			if why == "" {
@@ -146,7 +147,7 @@ func (r *remoteResolver) headerSecret(s *RemoteSettings, out *Header, raw json.R
 			r.v.add(at+"/value", errs.ReasonHeaderValue, why)
 			return false
 		}
-		out.Secret = &SecretField{Set: true}
+		out.Secret = &SecretField{Set: true, Version: f.Version}
 		r.pending = append(r.pending, pendingSecret{field: field, pointer: at, op: secretSeal, value: *f.Value})
 		return true
 	case f.Ref != nil:
@@ -160,7 +161,7 @@ func (r *remoteResolver) headerSecret(s *RemoteSettings, out *Header, raw json.R
 		r.pending = append(r.pending, pendingSecret{field: field, pointer: at, op: secretReference, ref: ref})
 		return true
 	case f.Set:
-		out.Secret = &SecretField{Set: true}
+		out.Secret = r.kept(field)
 		r.pending = append(r.pending, pendingSecret{field: field, pointer: at, op: secretKeep})
 		return true
 	default:

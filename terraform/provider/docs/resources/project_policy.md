@@ -46,6 +46,7 @@ resource "quader_project_policy" "publish" {
 ### Read-Only
 
 - `id` (String) The import ID: <project>/<name>.
+- `managed_by_pipeline` (Boolean) Whether the object carries the marker of a provisioning pipeline, which Quader's screens show as a notice. With a provisioning token an unmarked object, for example an imported one, plans the marker; with any other token it plans nothing.
 
 <a id="nestedatt--entries"></a>
 ### Nested Schema for `entries`

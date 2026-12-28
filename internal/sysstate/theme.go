@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -67,7 +68,8 @@ func (s *Store) theme(stored string) Theme {
 
 // SetTheme stores the installation's theme (R-UI-294), writes system.theme_changed and notes the change in one transaction. A theme
 // the configuration declares answers 409 managed_by_config and nothing changes; an unknown theme answers 422 with its pointer.
-// Setting the stored theme changes nothing and writes no event.
+// Setting the stored theme changes nothing and writes no event; a pipeline's write marks the theme then too (terraform-provider.md
+// R-TFP-013).
 func (s *Store) SetTheme(ctx context.Context, c Caller, theme string) (Theme, error) {
 	if s.o.DeclaredTheme != "" {
 		return Theme{}, errs.E(errs.Conflict, errs.CodeManagedByConfig,
@@ -79,6 +81,9 @@ func (s *Store) SetTheme(ctx context.Context, c Caller, theme string) (Theme, er
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)
 		if err != nil {
+			return err
+		}
+		if err := managed.MarkTx(ctx, qs, managed.Theme()); err != nil {
 			return err
 		}
 		cur, err := readTheme(ctx, qs)

@@ -48,7 +48,7 @@ async function render(
         // npm-outer contains npm-all through npm-mid: neither may become its member, it would close a cycle (R-REPO-018).
         repo('npm-outer', 'virtual', { virtual: { members: ['npm-mid'] } } as Partial<FakeRepository>),
         repo('npm-mid', 'virtual', { virtual: { members: ['npm-all'] } } as Partial<FakeRepository>),
-        repo('pypi-virtual', 'virtual', { format: 'pypi', virtual: { members: [] } } as Partial<FakeRepository>),
+        repo('pypi-virtual', 'virtual', { format: 'pypi', virtual: { members: [], deployTarget: null } } as Partial<FakeRepository>),
         repo('npm-elsewhere', 'local', {}, 'other'),
         repo('files', 'local', { format: 'generic' }),
         repo('npm-gone', 'local', { lifecycle: 'deleting' } as Partial<FakeRepository>),

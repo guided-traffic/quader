@@ -145,6 +145,32 @@ func TestR_TFP_013_TheHeaderMarksWithTheWriter(t *testing.T) {
 		"grants": map[string]any{"policies": []string{"tfm-read"}},
 	}, true), 201, "the mapping"))
 
+	const theme = "/api/v1/system/theme"
+	e.wantMarked("the theme", e.want(e.do(e.ci, "PUT", theme, map[string]any{"theme": "warm"}, true), 200, "the theme as it is"))
+
+	t.Run("a marking caller is told the marker and that its writes mark", func(t *testing.T) {
+		e := e.at(t)
+		for _, path := range []string{p, p + "/members", p + "/repositories/tfm-npm", p + "/policies/tfm-read", p + "/ci/mappings/" + e.issuer + "/tfm-build", theme} {
+			a := e.do(e.ci, "GET", path, nil, true)
+			doc := e.want(a, 200, path)
+			if got := a.Header.Get(managed.Header); got != e.choiceOwner {
+				t.Errorf("%s: the answer's %s is %q, want %s", path, managed.Header, got, e.choiceOwner)
+			}
+			if path != p+"/members" {
+				e.wantMarked(path, doc)
+			}
+			if a := e.do(e.admin, "GET", path, nil, true); a.Header.Get(managed.Header) != "" {
+				t.Errorf("%s: an administrator's writes mark, says the answer", path)
+			}
+		}
+	})
+	t.Run("the theme's marker is not for everyone", func(t *testing.T) {
+		e := e.at(t)
+		e.wantMarked("an administrator's read", e.want(e.do(e.admin, "GET", theme, nil, false), 200, "the theme"))
+		e.wantUnmarked("an anonymous read", e.want(e.do("", "GET", theme, nil, false), 200, "the theme"))
+		erin := e.s.Token(e.s.User("tfm-erin"), scope.Scope{Inherit: true})
+		e.wantUnmarked("a user's read", e.want(e.do(erin, "GET", theme, nil, false), 200, "the theme"))
+	})
 	t.Run("the reads carry the marker", func(t *testing.T) {
 		e := e.at(t)
 		e.wantMarked("the project", e.want(e.do(e.admin, "GET", p, nil, false), 200, "the project"))
@@ -174,8 +200,8 @@ func TestR_TFP_013_TheHeaderMarksWithTheWriter(t *testing.T) {
 	})
 	t.Run("deleting the choice ends its markers", func(t *testing.T) {
 		e := e.at(t)
-		if n := e.s.Number(`SELECT count(*) FROM managed_marker`); n != 5 {
-			t.Fatalf("%d markers, want 5: the project, the member, the repository, the policy and the mapping", n)
+		if n := e.s.Number(`SELECT count(*) FROM managed_marker`); n != 6 {
+			t.Fatalf("%d markers, want 6: the project, the member, the repository, the policy, the mapping and the theme", n)
 		}
 		e.want(e.do(e.admin, "DELETE", "/api/v1/ci/issuers/"+e.issuer+"/provisioning/"+e.choice, nil, false), 204, "the choice's delete")
 		if n := e.s.Number(`SELECT count(*) FROM managed_marker`); n != 0 {

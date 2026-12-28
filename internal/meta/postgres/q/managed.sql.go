@@ -91,12 +91,23 @@ func (q *Queries) ManagedMarkRepository(ctx context.Context, arg ManagedMarkRepo
 	return err
 }
 
+const managedMarkTheme = `-- name: ManagedMarkTheme :exec
+INSERT INTO managed_marker (theme, writer_id) VALUES (true, $1::text::uuid)
+ON CONFLICT (theme) WHERE theme IS NOT NULL DO UPDATE SET writer_id = EXCLUDED.writer_id, written_at = now()
+`
+
+func (q *Queries) ManagedMarkTheme(ctx context.Context, writerID string) error {
+	_, err := q.db.Exec(ctx, managedMarkTheme, writerID)
+	return err
+}
+
 const managedMarkers = `-- name: ManagedMarkers :many
 SELECT (CASE WHEN m.project_id IS NOT NULL THEN 'project'
              WHEN m.repository_id IS NOT NULL THEN 'repository'
              WHEN m.policy_id IS NOT NULL THEN 'policy'
+             WHEN m.theme THEN 'theme'
              ELSE 'ci_mapping' END)::text AS kind,
-       COALESCE(m.project_id::text, m.repository_id::text, m.policy_id::text, m.ci_mapping_id::text)::text AS object_key,
+       COALESCE(m.project_id::text, m.repository_id::text, m.policy_id::text, m.ci_mapping_id::text, '')::text AS object_key,
        p.kind AS writer_kind, p.name AS writer_name,
        (extract(epoch FROM m.written_at) * 1000000)::bigint AS written_us
   FROM managed_marker m JOIN principal p ON p.id = m.writer_id
@@ -104,6 +115,7 @@ SELECT (CASE WHEN m.project_id IS NOT NULL THEN 'project'
     OR m.repository_id = ANY($2::bigint[])
     OR m.policy_id = ANY($3::text[]::uuid[])
     OR m.ci_mapping_id = ANY($4::text[]::uuid[])
+    OR ($5::boolean AND m.theme)
 `
 
 type ManagedMarkersParams struct {
@@ -111,6 +123,7 @@ type ManagedMarkersParams struct {
 	Repositories []int64
 	Policies     []string
 	CiMappings   []string
+	Theme        bool
 }
 
 type ManagedMarkersRow struct {
@@ -121,7 +134,7 @@ type ManagedMarkersRow struct {
 	WrittenUs  int64
 }
 
-// The markers of the projects, repositories, policies and CI mappings named; each row names its object by kind and key as
+// The markers of the projects, repositories, policies and CI mappings named, and the theme's when it is asked for; each row names its object by kind and key as
 // internal/managed keys it, and its writer by kind and name.
 func (q *Queries) ManagedMarkers(ctx context.Context, arg ManagedMarkersParams) ([]ManagedMarkersRow, error) {
 	rows, err := q.db.Query(ctx, managedMarkers,
@@ -129,6 +142,7 @@ func (q *Queries) ManagedMarkers(ctx context.Context, arg ManagedMarkersParams) 
 		arg.Repositories,
 		arg.Policies,
 		arg.CiMappings,
+		arg.Theme,
 	)
 	if err != nil {
 		return nil, err

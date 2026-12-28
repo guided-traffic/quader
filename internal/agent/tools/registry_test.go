@@ -78,7 +78,7 @@ func TestR_AGENT_005_NoFormInputHoldsASecretField(t *testing.T) {
 			continue
 		}
 		in := marshal(o.Input)
-		for _, mark := range []string{`"writeOnly":true`, `"x-quader-secret"`, `"format":"password"`, `/SecretField"`} {
+		for _, mark := range []string{`"writeOnly":true`, `"x-quader-secret"`, `"format":"password"`, `/SecretField"`, `/RepositorySecretField"`} {
 			if strings.Contains(in, mark) {
 				t.Errorf("the input of the form %s holds %s", f.ID, mark)
 			}

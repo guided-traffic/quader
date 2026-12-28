@@ -6,10 +6,10 @@
 //
 // Who marks is decided once, at the edge, by [WriterOf]: a request that carries the provider's header [Header] with the value
 // [HeaderTerraform] and authenticates with the CI token of a provisioning choice (ci-federation.md R-CI-040). The edge puts the
-// [Writer] into the request's context ([WithWriter]); the five writers (projects, their members, repositories, policies, CI
-// mappings) call [MarkTx] in the transaction of each create and update, which does nothing for a context without a writer. The
-// marker goes with its object and with its writer's principal through the cascading keys of the table managed_marker (migration
-// 00231), so no delete path names it.
+// [Writer] into the request's context ([WithWriter]); the writers (projects, their members, repositories, policies, CI mappings,
+// the installation's theme) call [MarkTx] in the transaction of each create and update, which does nothing for a context without a
+// writer. The marker goes with its object and with its writer's principal through the cascading keys of the table managed_marker
+// (migrations 00231 and 00394), so no delete path names it.
 package managed
 
 import (
@@ -24,7 +24,8 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// Header is the request header the Terraform provider sends on every request (R-TFP-013); HeaderTerraform is its value.
+// Header is the request header the Terraform provider sends on every request (R-TFP-013); HeaderTerraform is its value. The answer to a
+// request whose writes mark carries the same header with the reference of the writer (Q-TFP-7800).
 const (
 	Header          = "Quader-Managed-By"
 	HeaderTerraform = "terraform"
@@ -33,17 +34,18 @@ const (
 // Kind is the kind of a marked object.
 type Kind string
 
-// The kinds a pipeline marks: the resources of the provider's first cut (R-TFP-005 to R-TFP-009).
+// The kinds a pipeline marks: the provider's resources (R-TFP-005 to R-TFP-009, api-and-ui.md R-UI-294).
 const (
 	KindProject    Kind = "project"
 	KindMember     Kind = "member"
 	KindRepository Kind = "repository"
 	KindPolicy     Kind = "policy"
 	KindCIMapping  Kind = "ci_mapping"
+	KindTheme      Kind = "theme"
 )
 
 // Object names one marked object by its kind and its stored identity: the project's, repository's, policy's or mapping's ID, a
-// member's "<project ID>/<principal ID>". It is comparable, so a read's answer is keyed by it.
+// member's "<project ID>/<principal ID>", "" for the installation's one theme. It is comparable, so a read's answer is keyed by it.
 type Object struct {
 	Kind Kind
 	Key  string
@@ -65,6 +67,9 @@ func Policy(id string) Object { return Object{Kind: KindPolicy, Key: id} }
 
 // CIMapping is the CI mapping with the ID.
 func CIMapping(id string) Object { return Object{Kind: KindCIMapping, Key: id} }
+
+// Theme is the installation's theme.
+func Theme() Object { return Object{Kind: KindTheme} }
 
 // Writer is who marks the writes of a request: the principal of the provisioning choice whose token the request carries.
 type Writer struct {
@@ -121,6 +126,8 @@ func MarkTx(ctx context.Context, qs *q.Queries, o Object) error {
 		return qs.ManagedMarkPolicy(ctx, q.ManagedMarkPolicyParams{PolicyID: o.Key, WriterID: w.PrincipalID})
 	case KindCIMapping:
 		return qs.ManagedMarkCiMapping(ctx, q.ManagedMarkCiMappingParams{CiMappingID: o.Key, WriterID: w.PrincipalID})
+	case KindTheme:
+		return qs.ManagedMarkTheme(ctx, w.PrincipalID)
 	}
 	return errors.New("managed: an object of an unknown kind")
 }
@@ -143,8 +150,8 @@ type Reader struct{ db Database }
 // NewReader returns the reader over the database.
 func NewReader(db Database) *Reader { return &Reader{db: db} }
 
-// Of returns the markers of the projects, repositories, policies and CI mappings named, keyed by object; an unmarked object has
-// no entry. A member's marker is read with [Reader.Members].
+// Of returns the markers of the projects, repositories, policies and CI mappings named and of the theme, keyed by object; an unmarked
+// object has no entry. A member's marker is read with [Reader.Members].
 func (r *Reader) Of(ctx context.Context, objs ...Object) (map[Object]Marker, error) {
 	p := q.ManagedMarkersParams{Projects: []string{}, Repositories: []int64{}, Policies: []string{}, CiMappings: []string{}}
 	for _, o := range objs {
@@ -161,6 +168,8 @@ func (r *Reader) Of(ctx context.Context, objs ...Object) (map[Object]Marker, err
 			p.Policies = append(p.Policies, o.Key)
 		case KindCIMapping:
 			p.CiMappings = append(p.CiMappings, o.Key)
+		case KindTheme:
+			p.Theme = true
 		default:
 			return nil, errors.New("managed: Of reads no member: Members does")
 		}

@@ -294,7 +294,7 @@ repository's index job and not in a job of its own, so that no build meets a hal
 cuts at three per replica (Q-RPM-35381). What H-4182 said of a cut file above the cache's bound is by design and stands in that
 decision. GAP-32 narrows H-3022, where the plan said it closes it: two limits of a remote have a default of the server's that
 may be a number, so the code cannot clear them. A stored secret carries the version its writer gave (Q-TFP-7780), and it opens
-[H-5183](../../spec/terraform-provider.md): a secret replaced under the same version shows no drift. The plan had no migration
+[H-5183](../../spec/terraform-provider.md#h-5183--a-secret-replaced-under-the-same-version-is-no-drift): a secret replaced under the same version shows no drift. The plan had no migration
 for the theme's marker; it has one, 00394.
 
 **No question of this plan waits for the owner.** He decided GAP-46's second part on 2026-12-27

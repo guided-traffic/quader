@@ -435,17 +435,17 @@ func TestR_TFP_008_TheWriteOnlyPasswordIsSentOnlyWhenItMust(t *testing.T) {
 		},
 		{"the version raised", given, change(func(_ map[string]any, top map[string]attr.Value) {
 			top["remote_password_wo_version"] = types.Int64Value(2)
-		}), state, `{"remote":{"password":{"value":"s3cret-of-the-test"}}}`},
+		}), state, `{"remote":{"password":{"value":"s3cret-of-the-test","version":2}}}`},
 		{
 			"the upstream URL changed", given, change(func(r map[string]any, _ map[string]attr.Value) { r["url"] = "https://mirror.example.com/" }), state,
-			`{"remote":{"password":{"value":"s3cret-of-the-test"},"url":"https://mirror.example.com/"}}`,
+			`{"remote":{"password":{"value":"s3cret-of-the-test","version":1},"url":"https://mirror.example.com/"}}`,
 		},
 		{"a host now receives the credentials", given, change(func(r map[string]any, _ map[string]attr.Value) {
 			r["extraHosts"] = []any{map[string]any{"pattern": "cdn.example.com", "sendCredentials": true}}
-		}), state, `{"remote":{"extraHosts":[{"pattern":"cdn.example.com","sendCredentials":true}],"password":{"value":"s3cret-of-the-test"}}}`},
+		}), state, `{"remote":{"extraHosts":[{"pattern":"cdn.example.com","sendCredentials":true}],"password":{"value":"s3cret-of-the-test","version":1}}}`},
 		{
 			"credentials on redirects", given, change(func(r map[string]any, _ map[string]attr.Value) { r["forwardAuthOnRedirect"] = true }), state,
-			`{"remote":{"forwardAuthOnRedirect":true,"password":{"value":"s3cret-of-the-test"}}}`,
+			`{"remote":{"forwardAuthOnRedirect":true,"password":{"value":"s3cret-of-the-test","version":1}}}`,
 		},
 		{
 			"another SSH host pinned",
@@ -466,7 +466,7 @@ func TestR_TFP_008_TheWriteOnlyPasswordIsSentOnlyWhenItMust(t *testing.T) {
 		{
 			"removed in the screen", given, change(func(map[string]any, map[string]attr.Value) {}),
 			valuesWith(state, valuesOf(fs, decodeDoc(t, strings.Replace(stored, `"password": {"set": true}, `, "", 1)), nil, "")),
-			`{"remote":{"password":{"value":"s3cret-of-the-test"}}}`,
+			`{"remote":{"password":{"value":"s3cret-of-the-test","version":1}}}`,
 		},
 		{"the URL changed without a value given", map[string]attr.Value{}, change(func(r map[string]any, _ map[string]attr.Value) {
 			r["url"] = "https://mirror.example.com/"
@@ -607,7 +607,7 @@ func TestR_TFP_008_TheSensitiveHeadersAreAWriteOnlyMap(t *testing.T) {
 	s := repositorySchema(repositoryFields())
 	for at, want := range map[string]string{
 		"remote_headers_wo":          "map write-only sensitive optional",
-		"remote_headers_wo_version":  "int optional",
+		"remote_headers_wo_version":  "int optional computed",
 		"remote.headers":             "list optional computed",
 		"remote.headers_secret_ref":  "map optional computed",
 		"remote.headers_set":         "set computed",
@@ -735,20 +735,20 @@ func TestR_TFP_008_TheSensitiveHeadersAreSentOnlyWhenTheyMust(t *testing.T) {
 		{"nothing changed and no map", map[string]attr.Value{}, plan(map[string]attr.Value{}, 1, state, same), state, ""},
 		{
 			"the version raised", given, plan(given, 2, state, same), state,
-			`{"remote":{"headers":[` + plainTenant + `,{"name":"X-Api-Key","sensitive":true,"value":{"value":"` + key + `"}}]}}`,
+			`{"remote":{"headers":[` + plainTenant + `,{"name":"X-Api-Key","sensitive":true,"value":{"value":"` + key + `","version":2}}]}}`,
 		},
 		{
 			"the upstream URL changed", given, plan(given, 1, state, func(r map[string]any) { r["url"] = "https://mirror.example.com/" }), state,
-			`{"remote":{"headers":[` + plainTenant + `,{"name":"X-Api-Key","sensitive":true,"value":{"value":"` + key + `"}}],"url":"https://mirror.example.com/"}}`,
+			`{"remote":{"headers":[` + plainTenant + `,{"name":"X-Api-Key","sensitive":true,"value":{"value":"` + key + `","version":1}}],"url":"https://mirror.example.com/"}}`,
 		},
 		{
 			"removed in the screen", given, plan(given, 1, removedInScreen, same), removedInScreen,
-			`{"remote":{"headers":[` + plainTenant + `,{"name":"X-Api-Key","sensitive":true,"value":{"value":"` + key + `"}}]}}`,
+			`{"remote":{"headers":[` + plainTenant + `,{"name":"X-Api-Key","sensitive":true,"value":{"value":"` + key + `","version":1}}]}}`,
 		},
 		{
 			"a sensitive header added", wo("X-Api-Key", key, "X-Region-Key", "eu-"+key), plan(wo("X-Api-Key", key, "X-Region-Key", "eu-"+key), 1, state, same), state,
 			`{"remote":{"headers":[` + plainTenant + `,{"name":"X-Api-Key","sensitive":true,"value":{"set":true}},` +
-				`{"name":"X-Region-Key","sensitive":true,"value":{"value":"eu-` + key + `"}}]}}`,
+				`{"name":"X-Region-Key","sensitive":true,"value":{"value":"eu-` + key + `","version":1}}]}}`,
 		},
 		{"the sensitive header dropped from the map", wo(), plan(wo(), 1, state, same), state, `{"remote":{"headers":[` + plainTenant + `]}}`},
 		{

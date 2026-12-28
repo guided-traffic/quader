@@ -94,7 +94,7 @@ A remote repository's password (the token with `authMode: bearer`) is a secret f
 
 | Form | In the request | In `repositories.config` and in every read | In `repository_secrets` |
 |---|---|---|---|
-| inline value | `{"value": "…"}`, through the API only | `{"set": true}` | `sealed`: AES-256-GCM under the active key, associated data `(table, column, repo_id, field)` |
+| inline value | `{"value": "…"}`, through the API only, with a `version` of the writer's where it gives one | `{"set": true}` and that `version`: a number the writer chose, which says nothing of the value ([Q-TFP-7780](../spec/terraform-provider.md#q-tfp-7780--the-version-of-a-write-only-value-is-stored-beside-it)) | `sealed`: AES-256-GCM under the active key, associated data `(table, column, repo_id, field)` |
 | reference | `{"secretRef": {"file": "<domain>/<name>"}}` | the reference | `secret_ref` |
 | keep | `{"set": true}` | `{"set": true}` | unchanged; 422 `secret` when there is no sealed value |
 
@@ -505,6 +505,7 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-2](../spec/architecture.md#h-2--the-upload-spool-is-not-encrypted-by-quader): the upload spool is not encrypted by Quader.
 - [H-8](../spec/repositories-and-proxy.md#h-8--the-stored-secret-key-sits-on-every-replica): the stored-secret key sits on every replica.
 - [H-55](../spec/architecture.md#h-55--a-key-file-changed-under-the-same-name-stays-in-memory-until-a-restart): a key file changed under the same name stays in memory until a restart; a chart change of the key list rolls every replica.
+- [H-5183](../spec/terraform-provider.md#h-5183--a-secret-replaced-under-the-same-version-is-no-drift): a remote's secret replaced under the same version is no drift for the Terraform provider.
 - [H-34](../spec/formats/npm.md#h-34--audit-forwarding-discloses-the-dependency-set): the audit forward discloses the dependency set.
 - [H-80](../spec/ha-and-helm.md#h-80--self-hosted-runners-build-the-code-of-every-pull-request): self-hosted runners build the code of every pull request, and its jobs hold `DOCKERHUB_PAT`.
 

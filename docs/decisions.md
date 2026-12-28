@@ -4198,9 +4198,9 @@ configuration, and may link no package of the server (R-TFP-001). The API's guar
 - A create's `Idempotency-Key` is kept across its retries; an update sends the ETag of private state and is refused without one; a
   `412 authz_epoch_unknown` drops the epoch and sends once more.
 
-**Consequences.** A header every request carries, such as the marker of R-TFP-013, is added in `api.Do` alone. A retried update whose
-first answer was lost fails as changed outside Terraform (H-3018 on the provider's page). A new resource adds its operations to the
-generator's list.
+**Consequences.** A header every request carries, such as the marker of R-TFP-013, is added in `api.Do` alone. After a `412` to an
+update the provider itself repeated, the resource reads the object and has succeeded when it is as planned (Q-TFP-7810). A new resource
+adds its operations to the generator's list.
 
 **Alternatives considered.** `internal/outbound`: links the server's egress policy, request log and configuration into the provider.
 `If-Match: *` or a read before an update without an ETag: the lost update `If-Match` exists to prevent. Following redirects: a redirect
@@ -4321,15 +4321,15 @@ when the place it is sent to changes (Q-REPO-503).
 - `internal/tfprovider/blockgen` reads `Repository` of `api/openapi.yaml` and writes `repository_fields.gen.go`, a table of `field`;
   `go generate` and `make generate-check` keep it current. One engine (`fields_schema.go`, `fields_map.go`) builds the schema, the
   validators, the create body, the merge patch, the state and the problem pointers from the table.
-- Every member is optional and computed; one left out keeps the server's value. Members of a list element are not computed and are sent
-  whole.
-- A `SecretField` member gives `<n>_secret_ref`, a computed `<n>_set`, and at the top level a write-only `<path>_wo` with
-  `<path>_wo_version`. The value is sent on a create, on a new version, when the stored password is gone, and when a destination of the
-  credential changes; never otherwise.
+- Every member is optional and computed; one left out keeps the server's value. A nullable member whose default is `null` is not
+  computed: left out it is cleared (Q-TFP-7790). Members of a list element are not computed and are sent whole.
+- A `RepositorySecretField` member gives `<n>_secret_ref`, a computed `<n>_set`, and at the top level a write-only `<path>_wo` with
+  `<path>_wo_version`, which the server stores beside the value and returns (Q-TFP-7780). The value is sent on a create, when the stored
+  version is not the code's, when the stored password is gone, and when a destination of the credential changes; never otherwise.
 - `local` of the OpenAPI is `LocalSettings`, the members the decoder already accepted.
 
-**Consequences.** A new format's `<Format>Settings` member appears as a block on the next `make generate`. A nullable member cannot be
-cleared from the code (H-3022). A password replaced in the screen is no drift (H-3021).
+**Consequences.** A new format's `<Format>Settings` member appears as a block on the next `make generate`. Two limits of a
+remote have a default that is a number and cannot be cleared from the code (H-3022). A password replaced in the screen is drift.
 
 **Alternatives considered.** Generated framework code per block: every rule repeated per format. HashiCorp's OpenAPI generator: no
 `oneOf` secret, merge patch or class block. The write-only argument inside `remote`: refused by the framework while `remote` is computed.
@@ -4377,7 +4377,7 @@ respelled configuration still plans an update. A typed condition block: a condit
 [Q-TFP-31](spec/terraform-provider.md#q-tfp-31--the-reads-of-one-object-carry-the-marker-the-lists-do-not),
 [Q-UI-1915](spec/api-and-ui.md#q-ui-1915--a-marked-object-says-so-in-one-line-and-each-act-that-takes-its-access-away-names-the-pipeline)).
 
-**Context.** Five kinds of object (project, member, repository, policy, CI mapping) are written by five services; who wrote them is
+**Context.** Six kinds of object (project, member, repository, policy, CI mapping, the installation's theme) are written by six services; who wrote them is
 known at the edge, which authenticated the request; the marker has to be stored with the write, end with its object and with the
 choice, and must never be read by an authorization.
 
@@ -4385,13 +4385,16 @@ choice, and must never be read by an authorization.
 - The edge decides who marks: `markingWriter` of `internal/api/v1/authorize.go` puts a `managed.Writer` into the request's context when
   the header `Quader-Managed-By: terraform` comes with a provisioning choice's token. The provider sends the header in `api.prepare`.
 - The services mark: `managed.MarkTx` in the write's transaction, after the write's own checks; it does nothing without a writer.
-- One table `managed_marker`, a cascading key per kind and `writer_id` cascading from `principal`.
+- One table `managed_marker`, a cascading key per kind (a flag for the theme, which has no row) and `writer_id` cascading from
+  `principal`.
+- The answer to a request whose writes mark names the choice in the same header; the provider then plans the marker of an object without
+  one, and the update writes the object as it is (Q-TFP-7800).
 - The API reads the marker for its answers through `managed.Reader` (`Options.Managed`); a create's answer reads it in the create's
   transaction, an update's answer after the commit, logged and left out when the read fails.
 
-**Consequences.** A sixth kind adds a column, a unique index, an upsert and a `MarkTx` call in its service. The ETag of an object does
+**Consequences.** A further kind adds a column, a unique index, an upsert and a `MarkTx` call in its service. The ETag of an object does
 not change with its marker; the JSON answers are `no-store`, so only a client that keeps an ETag itself sees a stale `managedBy`
-after a choice's deletion. An object imported or unchanged carries no marker (H-3031); a replaced choice keeps its markers.
+after a choice's deletion. An object only imported carries no marker until the next apply; a replaced choice keeps its markers.
 
 **Alternatives considered.** The services read the header: the request reaches no service. A column on each table: five migrations of
 hot tables and a statement per table at a choice's end. A lock (Q-TFP-11 (c), (d)): declined by the owner.
@@ -14197,25 +14200,25 @@ it stands until the owner objects. Built: [fields_named.go](../internal/tfprovid
 [repository_secret.go](../internal/tfprovider/repository_secret.go), [blockgen](../internal/tfprovider/blockgen/main.go).
 
 **Context.** ADR-345 left `remote.headers` without an attribute: its elements are plain or sensitive, a sensitive value is a
-`SecretField`, and the framework has no write-only attribute inside a list or a computed object. The server keeps a sensitive value by
+`RepositorySecretField`, and the framework has no write-only attribute inside a list or a computed object. The server keeps a sensitive value by
 its header's name and keeps it for `{"set": true}` (Q-REPO-584).
 
 **Decision.**
-- `blockgen` maps an array of objects of a required `name`, a value that is a string or a `SecretField`, and a boolean that makes it
-  secret to `kindNamedValues`: the plain elements as `<member>`, the references as the map `<member>_secret_ref`, the stored names as
+- `blockgen` maps an array of objects of a required `name`, a value that is a string or a `RepositorySecretField`, and a boolean that
+  makes it secret to `kindNamedValues`: the plain elements as `<member>`, the references as the map `<member>_secret_ref`, the stored names as
   the computed set `<member>_set`, and at the top level the write-only map `<path>_wo` with `<path>_wo_version`.
 - A write sends the list whole: plain elements first in their order, sensitive ones sorted by name, each a reference, a value or
   `{"set": true}`. A value goes on create, on a new version, when its destination changes and for a name the server holds none of.
 - Given, the map is the whole set of sensitive values; left out, the stored ones stay. `<member>_set` is planned from it, so a value
   removed in the screen is sent again.
 
-**Consequences.** The generated file names no member without an attribute. A value replaced outside Terraform is no drift (H-3021). An
+**Consequences.** The generated file names no member without an attribute. A value replaced outside Terraform is drift by the version stored beside it (Q-TFP-7780). An
 error pointer into the list names the list, not the element: the server's index counts plain and sensitive elements together.
 
 **Alternatives considered.** One list with the value marked sensitive (the value in the state); one write-only list of every header (a
 plain header removed in the screen is no drift).
 
-**Spec:** [terraform-provider.md](spec/terraform-provider.md) R-TFP-008, Q-TFP-44, H-3021;
+**Spec:** [terraform-provider.md](spec/terraform-provider.md) R-TFP-008, Q-TFP-44, Q-TFP-7780;
 [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-036.
 
 ### ADR-679 · Every Valkey call ends at its timeout in Quader's code, not in the client library's
@@ -24563,10 +24566,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TFP
 
-36 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
+40 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
 
 <details>
-<summary>Q-TFP: 36 questions</summary>
+<summary>Q-TFP: 40 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24606,6 +24609,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TFP-42](spec/terraform-provider.md#q-tfp-42--the-module-names-principals-by-name) | The module names principals by name | Decided by the development agent on 2026-12-11 | (a) By name, as the resources | — |
 | [Q-TFP-43](spec/terraform-provider.md#q-tfp-43--the-modules-mapping-leaves-enabled-to-the-server) | The module's mapping leaves `enabled` to the server | Decided by the development agent on 2026-12-11 | (a) `enabled` stays optional and computed; the module does not set it | [ADR-350](#adr-350--the-module-quader-project-asks-the-server-for-its-condition-and-addresses-and-a-choices-job-is-a-tier-of-the-snippet) |
 | [Q-TFP-44](spec/terraform-provider.md#q-tfp-44--a-remotes-headers-are-a-plain-list-and-a-write-only-map-of-the-sensitive-values) | A remote's headers are a plain list and a write-only map of the sensitive values | Decided by the development agent on 2026-12-16 | (a) The plain list `remote.headers` of `name` and `value`; the sensitive values a write-only map `remote_headers_wo` by name with `remote_headers_wo_version`; `remote.headers_secret_ref` and `remote.headers_set` by name | [ADR-678](#adr-678--the-provider-writes-a-list-of-named-values-as-a-plain-list-and-a-write-only-map-by-name) |
+| [Q-TFP-7780](spec/terraform-provider.md#q-tfp-7780--the-version-of-a-write-only-value-is-stored-beside-it) | The version of a write-only value is stored beside it | Decided by the development agent on 2026-12-28 | (a) The writer gives the value a number; the server stores it beside the value, returns it and drops it when a value comes without one | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only), [ADR-678](#adr-678--the-provider-writes-a-list-of-named-values-as-a-plain-list-and-a-write-only-map-by-name) |
+| [Q-TFP-7790](spec/terraform-provider.md#q-tfp-7790--a-nullable-member-left-out-is-cleared) | A nullable member left out is cleared | Decided by the development agent on 2026-12-28 | (a) A member that may be `null` and whose default is `null` is optional and not computed | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
+| [Q-TFP-7800](spec/terraform-provider.md#q-tfp-7800--an-unmarked-object-plans-its-marker) | An unmarked object plans its marker | Decided by the development agent on 2026-12-28 | (a) The answer says that the token's writes mark; the provider plans the computed attribute `managed_by_pipeline` on an object without a marker, and the update writes the object as it is | [ADR-348](#adr-348--what-a-provisioning-pipeline-writes-is-marked-in-one-table-by-the-edges-decision-and-the-services-transactions) |
+| [Q-TFP-7810](spec/terraform-provider.md#q-tfp-7810--a-412-after-the-providers-own-repeat-is-a-success-when-the-object-is-as-planned) | A `412` after the provider's own repeat is a success when the object is as planned | Decided by the development agent on 2026-12-28 | (a) After a `412` to a request the provider had sent before, it reads the object and compares it with the plan | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
 
 </details>
 

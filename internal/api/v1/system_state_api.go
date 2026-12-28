@@ -1,13 +1,16 @@
 package v1
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/sysstate"
 )
 
@@ -216,8 +219,28 @@ type themeRequest struct {
 	Theme *string `json:"theme"`
 }
 
-func themeSetting(t sysstate.Theme) gen.ThemeSetting {
-	return gen.ThemeSetting{Theme: gen.Theme(t.Theme), Declared: t.Declared}
+// themeSetting renders the theme with its marker (terraform-provider.md R-TFP-013). A theme the configuration declares has none: a
+// pipeline's write of it is refused.
+func themeSetting(t sysstate.Theme, m *gen.ManagedBy) gen.ThemeSetting {
+	out := gen.ThemeSetting{Theme: gen.Theme(t.Theme), Declared: t.Declared}
+	if !t.Declared {
+		out.ManagedBy = m
+	}
+	return out
+}
+
+// themeMarker reads the theme's marker for a caller who may read the installation's settings, and for a pipeline whose own writes
+// mark; the theme is public, and any other caller is not told that a pipeline manages it.
+func (s *Server) themeMarker(ctx context.Context) (*gen.ManagedBy, error) {
+	if _, marks := managed.WriterFrom(ctx); !marks {
+		if httpcaller.PrincipalFrom(ctx).Anonymous {
+			return nil, nil
+		}
+		if reads, err := s.holds(ctx, string(authz.SettingsRead)); err != nil || !reads {
+			return nil, err
+		}
+	}
+	return s.markerOf(ctx, managed.Theme())
 }
 
 // GetSystemTheme implements GET /api/v1/system/theme (R-UI-294): public, because the sign-in page follows it.
@@ -232,7 +255,12 @@ func (s *Server) GetSystemTheme(w http.ResponseWriter, r *http.Request) {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.getSystemTheme"))
 		return
 	}
-	writeJSON(w, r, http.StatusOK, themeSetting(st.Theme))
+	marker, err := s.themeMarker(r.Context())
+	if err != nil {
+		httpserver.Problem(w, r, errs.Wrap(err, "api.getSystemTheme"))
+		return
+	}
+	writeJSON(w, r, http.StatusOK, themeSetting(st.Theme, marker))
 }
 
 // PutSystemTheme implements PUT /api/v1/system/theme (R-UI-294); settings:write was decided by the shared step. A theme the
@@ -255,5 +283,5 @@ func (s *Server) PutSystemTheme(w http.ResponseWriter, r *http.Request) {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, themeSetting(out))
+	writeJSON(w, r, http.StatusOK, themeSetting(out, s.markerAfterWrite(r, managed.Theme())))
 }

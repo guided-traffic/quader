@@ -30,11 +30,12 @@ The token goes over `https` only (plain `http` to a loopback address alone) and 
 
 ## Known gaps
 
-- **A nullable member cannot be cleared from the code.** A member whose `null` means something (`virtual.deploy_target`,
-  `deb.upstream_keys`, `remote.source_network`, `npm.audit.provider_url`) keeps its stored value when the code removes it. Clear it in
-  the screen or through the API (H-3022 of the specification).
-- **An object is marked only when the provider writes it.** Quader marks an object as the pipeline's when the provider creates or
-  changes it. An object only imported or read stays unmarked until the provider's next write.
+- **Two limits of a remote cannot be cleared from the code.** `remote.limits.max_artifact_bytes` and
+  `remote.limits.max_upstream_requests_per_minute` keep their stored value when the code removes them. Give a number, or clear them in
+  the screen (H-3022 of the specification). Every other member that may be null is cleared when
+  the code gives its block without it.
+- **A replaced secret shows by its version.** Quader never returns a password or a sensitive header, only the version given with it. A
+  value replaced in the screen has none and is planned again; one replaced with the same version is not seen.
 - **A change in the screen is not locked.** The next `apply` writes the code's value again; `plan` shows the difference first.
 
 {{ .SchemaMarkdown | trimspace }}

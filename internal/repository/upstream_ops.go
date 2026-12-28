@@ -1025,6 +1025,15 @@ func setAccount(d *Document, a *UpstreamAccountInput) error {
 	if a == nil {
 		return setRemote(d, map[string]any{"authMode": AuthNone, "username": "", "password": nil})
 	}
+	var versioned struct {
+		Version json.RawMessage `json:"version"`
+	}
+	// A member that is no object is the document's validation's to refuse; only a version, which no account operation takes, is here.
+	_ = json.Unmarshal(a.Password, &versioned)
+	if len(versioned.Version) > 0 {
+		return addressInvalid(errs.InvalidValue("/remote/password/version", errs.ReasonNotForKind,
+			"a version belongs to the secrets of a repository's own document; the account of a well-known repository has none"))
+	}
 	username := ""
 	if a.Username != nil {
 		username = *a.Username

@@ -147,7 +147,7 @@ func TestR_TFP_007_R_TFP_010_LocalRemoteAndVirtual(t *testing.T) {
 	up := newUpstream(t)
 	e := newRemoteEnv(t, up)
 	const project = "tfp-repos"
-	body := func(localDesc string, timeout int) string {
+	body := func(localDesc string, timeout int, deployTarget string) string {
 		return fmt.Sprintf(`resource "quader_project" "p" {
   key          = %q
   display_name = "Repositories"
@@ -189,7 +189,7 @@ resource "quader_repository" "virtual" {
   class   = "virtual"
   virtual = {
     members       = [quader_repository.local.key, quader_repository.remote.key]
-    deploy_target = quader_repository.local.key
+    deploy_target = %s
   }
   npm = {
     latest_strategy = "newest-published"
@@ -206,9 +206,10 @@ data "quader_repository" "virtual" {
   project = quader_project.p.key
   key     = quader_repository.virtual.key
 }
-`, project, localDesc, strings.TrimSuffix(up.srv.URL, "/"), timeout)
+`, project, localDesc, strings.TrimSuffix(up.srv.URL, "/"), timeout, deployTarget)
 	}
-	first, second := config(e.endpoint(), e.token, body("Builds", 5000)), config(e.endpoint(), e.token, body("Builds of the team", 7000))
+	first := config(e.endpoint(), e.token, body("Builds", 5000, "quader_repository.local.key"))
+	second := config(e.endpoint(), e.token, body("Builds of the team", 7000, "null"))
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: providers(),
 		CheckDestroy:             e.reposGone(project, "npm", "npm-local", "npm-remote"),
@@ -257,7 +258,8 @@ resource "quader_repository" "wrong" {
 			},
 			{
 				// A member the configuration does not name is changed in the screen; the next change of a named member is a merge
-				// patch that leaves it as the screen set it, and the plan after is empty.
+				// patch that leaves it as the screen set it, and the plan after is empty. The deploy target the configuration no longer
+				// names is cleared: the virtual repository takes no writes.
 				PreConfig: func() {
 					a := e.do("PATCH", "/api/v1/projects/"+project+"/repositories/npm-remote", map[string]any{"remote": map[string]any{"readTimeoutMs": 30000}},
 						"Content-Type", "application/merge-patch+json", "If-Match", "*")
@@ -269,13 +271,14 @@ resource "quader_repository" "wrong" {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					e.wantRepository(project, "npm-local", map[string]string{"/description": "Builds of the team"}),
 					e.wantRepository(project, "npm-remote", map[string]string{"/remote/connectTimeoutMs": "7000", "/remote/readTimeoutMs": "30000"}),
+					e.wantRepository(project, "npm", map[string]string{"/virtual/deployTarget": "<nil>"}),
 					resource.TestCheckResourceAttr("quader_repository.remote", "remote.read_timeout_ms", "30000"),
 				),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("quader_repository.local", plancheck.ResourceActionUpdate),
 						plancheck.ExpectResourceAction("quader_repository.remote", plancheck.ResourceActionUpdate),
-						plancheck.ExpectResourceAction("quader_repository.virtual", plancheck.ResourceActionNoop),
+						plancheck.ExpectResourceAction("quader_repository.virtual", plancheck.ResourceActionUpdate),
 					},
 					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
@@ -437,7 +440,7 @@ resource "quader_repository" "headers" {
 					probe(first), probeHeaders(firstHeader),
 					resource.TestCheckResourceAttr("quader_repository.remote", "remote.password_set", "true"),
 					e.wantRepository(project, headersKey, map[string]string{
-						"/remote/headers/0/name": "X-Tenant", "/remote/headers/1/name": "X-Api-Key", "/remote/headers/1/value": "map[set:true]",
+						"/remote/headers/0/name": "X-Tenant", "/remote/headers/1/name": "X-Api-Key", "/remote/headers/1/value": "map[set:true version:1]",
 					}),
 					resource.TestCheckResourceAttr("quader_repository.headers", "remote.headers.0.value", "acme"),
 					resource.TestCheckTypeSetElemAttr("quader_repository.headers", "remote.headers_set.*", "X-Api-Key"),
@@ -469,6 +472,36 @@ resource "quader_repository" "headers" {
 				ConfigStateChecks: stateChecks(first, firstHeader),
 			},
 			{
+				// The password and the header's value replaced in the screen: the values it stored have no version, so the plan sends the
+				// configuration's again.
+				PreConfig: func() {
+					for k, remote := range map[string]map[string]any{
+						key: {"password": map[string]any{"value": "another-" + first}},
+						headersKey: {"headers": []any{
+							map[string]any{"name": "X-Tenant", "value": "acme"},
+							map[string]any{"name": "X-Api-Key", "sensitive": true, "value": map[string]any{"value": "another-" + firstHeader}},
+						}},
+					} {
+						if a := e.do("PATCH", "/api/v1/projects/"+project+"/repositories/"+k, map[string]any{"remote": remote},
+							"Content-Type", "application/merge-patch+json", "If-Match", "*"); a.Status != http.StatusOK {
+							t.Fatalf("replacing the secret of %s answered %d %s", k, a.Status, a.Body)
+						}
+					}
+				},
+				Config:          repo(1),
+				ConfigVariables: secrets(first, firstHeader),
+				Check:           resource.ComposeAggregateTestCheckFunc(probe(first), probeHeaders(firstHeader)),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("quader_repository.remote", plancheck.ResourceActionUpdate),
+						plancheck.ExpectResourceAction("quader_repository.headers", plancheck.ResourceActionUpdate),
+						noValue{first},
+					},
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+				ConfigStateChecks: stateChecks(first, firstHeader),
+			},
+			{
 				// A rotation is a raised version.
 				Config:            repo(2),
 				ConfigVariables:   secrets(rotated, rotatedHeader),
@@ -477,14 +510,13 @@ resource "quader_repository" "headers" {
 				ConfigStateChecks: stateChecks(rotated, rotatedHeader),
 			},
 			{
-				// Import by <project>/<key> reads the plain list and the stored name; the version is the configuration's alone.
-				Config:                  repo(2),
-				ConfigVariables:         secrets(rotated, rotatedHeader),
-				ResourceName:            "quader_repository.headers",
-				ImportState:             true,
-				ImportStateId:           project + "/" + headersKey,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"remote_headers_wo_version"},
+				// Import by <project>/<key> reads the plain list, the stored name and the version its value was stored with.
+				Config:            repo(2),
+				ConfigVariables:   secrets(rotated, rotatedHeader),
+				ResourceName:      "quader_repository.headers",
+				ImportState:       true,
+				ImportStateId:     project + "/" + headersKey,
+				ImportStateVerify: true,
 			},
 		},
 	})

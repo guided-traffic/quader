@@ -139,11 +139,14 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 // refused before it is processed, so the epoch is dropped and the request sent once more without it (Q-TFP-13).
 func (a *api) Do(req *http.Request) (*http.Response, error) {
 	ctx := req.Context()
-	droppedEpoch := false
+	droppedEpoch, resent := false, false
 	for attempt, again := 0, false; ; attempt++ {
 		r, sent, err := a.prepare(req, again)
 		if err != nil {
 			return nil, err
+		}
+		if resent {
+			r = r.WithContext(context.WithValue(ctx, resentKey{}, true))
 		}
 		again = true
 		res, err := a.http.Do(r) //nolint:gosec // G704: the URL is the endpoint the operator configured (https, or http to a loopback address) joined with a path of the generated client; no redirect is followed (Q-TFP-17)
@@ -154,6 +157,7 @@ func (a *api) Do(req *http.Request) (*http.Response, error) {
 			if err := a.sleep(ctx, a.backoffFor(attempt)); err != nil {
 				return nil, err
 			}
+			resent = true
 			continue
 		}
 		a.noteEpoch(res)
@@ -167,6 +171,7 @@ func (a *api) Do(req *http.Request) (*http.Response, error) {
 			if err := a.sleep(ctx, wait); err != nil {
 				return nil, err
 			}
+			resent = true
 			continue
 		case res.StatusCode == http.StatusPreconditionFailed && sent > 0 && !droppedEpoch:
 			unknown, kept, err := epochUnknown(res)
@@ -183,6 +188,19 @@ func (a *api) Do(req *http.Request) (*http.Response, error) {
 		}
 		return res, nil
 	}
+}
+
+// resentKey marks the context of a request that was sent before and got no answer, or a 429 or a 503: the first sending may have
+// taken effect (Q-TFP-7810).
+type resentKey struct{}
+
+// resent reports whether the answer is one to a repeated request.
+func resent(res *http.Response) bool {
+	if res == nil || res.Request == nil {
+		return false
+	}
+	again, _ := res.Request.Context().Value(resentKey{}).(bool)
+	return again
 }
 
 // prepare is the request of one sending: a copy with the token, the user agent, the marker of R-TFP-013 and the epoch, and a

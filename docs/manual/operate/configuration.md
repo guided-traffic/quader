@@ -102,7 +102,7 @@ it is Warm. Three places set it:
 |---|---|---|
 | The chart's values | `config.ui.default_theme: cold` *(example)* | Wins; read-only in the admin area, the API and Terraform; a change rolls the pods |
 | **Admin area › Settings › General › Theme** | **Default theme**, **Save changes** | Every open window follows within a minute |
-| Terraform | `resource "quader_default_theme" "this" { theme = "cold" }` *(example)* | The same as the admin area; a change there lasts until the next apply |
+| Terraform | `resource "quader_default_theme" "this" { theme = "cold" }` *(example)* | As the admin area; a change there lasts until the next apply, and the section [names the pipeline](../administer/pipeline-managed-objects.md) |
 
 ![Admin area, Settings, General: the section Theme with the default theme Warm](../shots/general-theme.light.webp)
 

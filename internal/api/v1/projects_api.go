@@ -352,7 +352,7 @@ func (s *Server) projectAnswer(r *http.Request, p project.Project) gen.Project {
 	return out
 }
 
-// projectFigures is projectAnswer without the marker, and whether the caller is told the marker (projectReads.members).
+// projectFigures is projectAnswer without the marker, and whether the caller is told the marker (toldMarker).
 func (s *Server) projectFigures(r *http.Request, p project.Project) (answer gen.Project, marker bool) {
 	roles, all, err := s.memberProjects(r.Context(), string(authz.ProjectsRead))
 	var rd projectReads
@@ -362,7 +362,7 @@ func (s *Server) projectFigures(r *http.Request, p project.Project) (answer gen.
 	if err == nil {
 		var narrowed project.Project
 		if narrowed, err = s.oneForCaller(r.Context(), all, p); err == nil {
-			return toProject(narrowed, authz.ProjectRoleNone, rd), rd.members(p.Key)
+			return toProject(narrowed, authz.ProjectRoleNone, rd), toldMarker(r.Context(), rd, p.Key)
 		}
 	}
 	httpserver.Logger(r.Context()).Warn("project figures: the caller's reads could not be decided, the answer counts none",
@@ -383,6 +383,13 @@ type projectReads struct {
 	// roles are the caller's memberships, owns the projects of which it is an Owner as projectRoleAdmits decides (Owns).
 	roles map[string]authz.ProjectRole
 	owns  map[string]bool
+}
+
+// toldMarker reports whether the caller is told which pipeline marked the project: who may read its members, and a pipeline whose own
+// writes mark (terraform-provider.md R-TFP-013), whose provider asks whether the project carries a marker.
+func toldMarker(ctx context.Context, rd projectReads, key string) bool {
+	_, marks := managed.WriterFrom(ctx)
+	return marks || rd.members(key)
 }
 
 func (rd projectReads) members(key string) bool {
@@ -589,7 +596,7 @@ func (s *Server) GetProject(w http.ResponseWriter, r *http.Request, key string) 
 		rd, err = s.projectReads(r.Context(), sight.roles, sight.all)
 	}
 	var marker *gen.ManagedBy
-	if err == nil && rd.members(key) {
+	if err == nil && toldMarker(r.Context(), rd, key) {
 		marker, err = s.markerOf(r.Context(), managed.Project(p.ID))
 	}
 	if err != nil {

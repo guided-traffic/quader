@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"maps"
 	"net/netip"
 	"net/url"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -324,6 +326,10 @@ type RemoteLimits struct {
 // either {"value": …}, which is sealed at once, or {"secretRef": …}; a read shows
 // {"set": true} for a sealed value and the reference itself. A client that sends
 // back what it read therefore keeps the secret and neither blanks nor leaks it.
+//
+// A value may come with a version, a number of the writer's own: the stored marker keeps it, {"set": true, "version": n}, and a read
+// answers it, so the writer sees that the stored value is still the one it sent. A value that comes without one replaces the version
+// with none; a kept value keeps its version, whatever the request says of it ([Settings.keptVersions]).
 type SecretField struct {
 	// Value is the plaintext of a request. It is never part of the JSON form.
 	Value *observability.Secret
@@ -331,6 +337,8 @@ type SecretField struct {
 	// Set is the read form of a sealed value, and the request form that keeps the
 	// stored one.
 	Set bool
+	// Version is the version of the sealed value, nil for none.
+	Version *int64
 
 	// badSet records "set": false or a request with several forms, which the
 	// validation reports as invalid_secret.
@@ -344,7 +352,10 @@ func (f SecretField) MarshalJSON() ([]byte, error) {
 			SecretRef *SecretRef `json:"secretRef"`
 		}{f.Ref})
 	}
-	return []byte(`{"set":true}`), nil
+	return json.Marshal(struct {
+		Set     bool   `json:"set"`
+		Version *int64 `json:"version,omitempty"`
+	}{true, f.Version})
 }
 
 // UnmarshalJSON reads a request or a stored form. Unknown members are errors.
@@ -353,13 +364,14 @@ func (f *SecretField) UnmarshalJSON(b []byte) error {
 		Value     *string    `json:"value"`
 		SecretRef *SecretRef `json:"secretRef"`
 		Set       *bool      `json:"set"`
+		Version   *int64     `json:"version"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&w); err != nil {
 		return err
 	}
-	*f = SecretField{Ref: w.SecretRef}
+	*f = SecretField{Ref: w.SecretRef, Version: w.Version}
 	if w.Value != nil {
 		v := observability.Secret(*w.Value)
 		f.Value = &v
@@ -527,6 +539,74 @@ func parseStoredRemote(raw json.RawMessage) (*RemoteSettings, error) {
 		return nil, err
 	}
 	return &s, nil
+}
+
+// maxSecretVersion is the largest version of a secret value: the largest integer every JSON reader holds exactly.
+const maxSecretVersion = 1<<53 - 1
+
+// versionProblem is why a request's secret field may not carry its version; "" when it may. A version names a value: a reference has
+// none.
+func (f SecretField) versionProblem() string {
+	switch {
+	case f.Version == nil:
+		return ""
+	case f.Ref != nil:
+		return "a version belongs to a value, not to a secretRef"
+	case *f.Version < 0 || *f.Version > maxSecretVersion:
+		return "a version is a number from 0 to " + strconv.Itoa(maxSecretVersion)
+	}
+	return ""
+}
+
+// sealedMarkers are the markers of the sealed values of a parsed section, by the key of their rows (pendingSecret.field).
+func (s *RemoteSettings) sealedMarkers() map[string]*SecretField {
+	all := map[string]*SecretField{fieldRemotePassword: s.Password}
+	for _, h := range s.Headers {
+		if h.Sensitive {
+			all[h.Field()] = h.Secret
+		}
+	}
+	if s.Sources != nil {
+		all[FieldSourcesSSHKey] = s.Sources.SSH.PrivateKey
+		all[FieldSourcesS3Secret] = s.Sources.S3.SecretAccessKey
+		all[FieldSourcesGCSKey] = s.Sources.GCS.ServiceAccountKey
+	}
+	maps.DeleteFunc(all, func(_ string, f *SecretField) bool { return f == nil || !f.Set })
+	return all
+}
+
+// secretVersions are the versions of the sealed values of a stored remote section, by the key of their rows; a value without a
+// version has no entry, and a section that does not load has none.
+func secretVersions(raw json.RawMessage) map[string]int64 {
+	out := map[string]int64{}
+	if len(raw) == 0 {
+		return out
+	}
+	s, err := parseStoredRemote(raw)
+	if err != nil {
+		return out
+	}
+	for field, f := range s.sealedMarkers() {
+		if f.Version != nil {
+			out[field] = *f.Version
+		}
+	}
+	return out
+}
+
+// withoutSecretVersions is a stored remote section without the versions of its sealed values; a section that holds none as it is.
+func withoutSecretVersions(raw json.RawMessage) (json.RawMessage, error) {
+	if len(secretVersions(raw)) == 0 {
+		return raw, nil
+	}
+	s, err := parseStoredRemote(raw)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range s.sealedMarkers() {
+		f.Version = nil
+	}
+	return json.Marshal(s)
 }
 
 // upstreamIdentityChanged reports whether an update changed what the cached

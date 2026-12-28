@@ -279,6 +279,7 @@ func mappingSchema(project bool) schema.Schema {
 				mapvalidator.ValueStringsAre(stringvalidator.UTF8LengthBetween(1, mappingLabelMax)),
 			},
 		},
+		attrManagedByPipeline: managedByPipelineAttribute(),
 		attrMaxTTL: schema.Int64Attribute{
 			Optional:    true,
 			Description: "The bound of what the mapping gives a token, in seconds; unset is none (R-CI-016).",
@@ -396,6 +397,11 @@ func (r *mappingResource) Configure(_ context.Context, req resource.ConfigureReq
 	r.api = configured(req.ProviderData, &resp.Diagnostics)
 }
 
+// ModifyPlan plans the marker of a provisioning pipeline on a mapping that has none (R-TFP-013).
+func (r *mappingResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planMarker(ctx, req, resp)
+}
+
 // mappingDoc is a mapping as the API answers it, and the body the provider writes (CiMappingInput): every member the
 // configuration decides is sent, so the replace leaves nothing of the stored mapping that the configuration does not name.
 type mappingDoc struct {
@@ -410,6 +416,7 @@ type mappingDoc struct {
 	Options       mappingOptionsDoc  `json:"options"`
 	Labels        *map[string]string `json:"labels,omitempty"`
 	Warnings      []mappingWarning   `json:"warnings,omitempty"`
+	ManagedBy     *gen.ManagedBy     `json:"managedBy,omitempty"`
 }
 
 type mappingOptionsDoc struct {
@@ -579,7 +586,7 @@ func (r *mappingResource) stateOf(d mappingDoc, prior map[string]attr.Value) map
 		attrID: types.StringValue(id.String()), attrIssuer: types.StringValue(id.issuer), attrName: types.StringValue(id.name),
 		attrDescription: types.StringValue(deref(d.Description)), attrPriority: types.Int64Value(d.Priority),
 		attrEnabled: types.BoolValue(d.Enabled == nil || *d.Enabled), attrAllowUnprotect: types.BoolValue(d.Options.AllowUnprotectedRefs),
-		attrMaxTTL: types.Int64PointerValue(d.MaxTTLSeconds),
+		attrMaxTTL: types.Int64PointerValue(d.MaxTTLSeconds), attrManagedByPipeline: types.BoolValue(d.ManagedBy != nil),
 	}
 	if r.project {
 		vals[attrProject] = types.StringValue(id.project)
@@ -711,12 +718,14 @@ type reply struct {
 	method string
 	path   string
 	body   []byte
+	resent bool
+	marks  bool // the token's writes mark the mapping (R-TFP-013)
 }
 
 // replyOf keeps of a generated client's response what the resource reads.
 func replyOf(res *http.Response, body []byte) reply {
 	a := answerOf("", res, body)
-	rep := reply{status: a.status, method: a.method, path: a.path, body: body}
+	rep := reply{status: a.status, method: a.method, path: a.path, body: body, resent: a.resent, marks: marks(res)}
 	if res != nil {
 		rep.etag = res.Header.Get("ETag")
 	}
@@ -725,7 +734,7 @@ func replyOf(res *http.Response, body []byte) reply {
 
 // answer is the reply as the diagnostic of op.
 func (rep reply) answer(op string) answer {
-	return answer{op: op, method: rep.method, path: rep.path, status: rep.status, body: rep.body}
+	return answer{op: op, method: rep.method, path: rep.path, status: rep.status, body: rep.body, resent: rep.resent}
 }
 
 // The operations of the two tiers: the same four, under the issuer's routes or the project's.
@@ -832,7 +841,7 @@ func (r *mappingResource) answered(
 	etag := rep.etag
 	if etag == "" {
 		var found bool
-		if d, etag, found = r.read(ctx, id, diags); !found {
+		if d, etag, _, found = r.read(ctx, id, diags); !found {
 			if !diags.HasError() {
 				diags.AddError("The CI mapping "+id.String()+" vanished", "The mapping was written and then not found by the read that followed.")
 			}
@@ -840,28 +849,35 @@ func (r *mappingResource) answered(
 		}
 	}
 	setETag(ctx, private, etag, diags)
-	r.set(ctx, st, r.stateOf(d, prior), diags)
+	setMarks(ctx, private, rep.marks, diags)
+	r.set(ctx, st, r.written(d, prior), diags)
 }
 
-// read reads a mapping: the document, its ETag and whether it exists.
-func (r *mappingResource) read(ctx context.Context, id mappingID, diags *diag.Diagnostics) (mappingDoc, string, bool) {
+// written is stateOf after a write: the marker as planned, which Terraform holds the apply to.
+func (r *mappingResource) written(d mappingDoc, plan map[string]attr.Value) map[string]attr.Value {
+	vals := r.stateOf(d, plan)
+	vals[attrManagedByPipeline] = markedAfter(boolAt(plan), d.ManagedBy != nil)
+	return vals
+}
+
+// read reads a mapping: the document, its ETag, whether the token's writes mark it and whether it exists.
+func (r *mappingResource) read(ctx context.Context, id mappingID, diags *diag.Diagnostics) (d mappingDoc, etag string, marking, found bool) {
 	rep, err := r.get(ctx, id)
 	if err != nil {
 		diags.AddError("The CI mapping "+id.String()+" was not read", err.Error())
-		return mappingDoc{}, "", false
+		return mappingDoc{}, "", false, false
 	}
 	if rep.status != http.StatusOK {
 		if rep.status != http.StatusNotFound {
 			diagnose(diags, rep.answer("read the CI mapping "+id.String()), nil)
 		}
-		return mappingDoc{}, "", false
+		return mappingDoc{}, "", false, false
 	}
-	var d mappingDoc
 	if _, err := decodeInto(rep.body, &d); err != nil {
 		diags.AddError("The CI mapping "+id.String()+" was not read", err.Error())
-		return mappingDoc{}, "", false
+		return mappingDoc{}, "", false, false
 	}
-	return d, rep.etag, true
+	return d, rep.etag, rep.marks, true
 }
 
 // Read refreshes the mapping; a 404 removes it from the state (R-TFP-004).
@@ -871,7 +887,7 @@ func (r *mappingResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 	id := idOf(state)
-	d, etag, found := r.read(ctx, id, &resp.Diagnostics)
+	d, etag, marking, found := r.read(ctx, id, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -880,11 +896,13 @@ func (r *mappingResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 	setETag(ctx, resp.Private, etag, &resp.Diagnostics)
+	setMarks(ctx, resp.Private, marking, &resp.Diagnostics)
 	r.set(ctx, &resp.State, r.stateOf(d, state), &resp.Diagnostics)
 }
 
 // Update replaces the mapping with the ETag of the last read (R-API-012): a mapping has no merge patch, and the replace sends what
-// the plan holds, the server's values of what the configuration leaves out included.
+// the plan holds, the server's values of what the configuration leaves out included. For a planned marker alone it sends the mapping as it
+// is (R-TFP-013).
 func (r *mappingResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	plan := r.whole(ctx, req.Plan.Raw, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
@@ -906,10 +924,33 @@ func (r *mappingResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 	if rep.status != http.StatusOK {
-		diagnose(&resp.Diagnostics, rep.answer("change the CI mapping "+id.String()), mappingFields())
+		a := rep.answer("change the CI mapping " + id.String())
+		if a.own() {
+			// The refusal may answer this update's own first sending: it succeeded when the mapping is as planned (Q-TFP-7810).
+			var unread diag.Diagnostics
+			if d, etag, _, found := r.read(ctx, id, &unread); found && asPlanned(r.stateOf(d, plan), plan) {
+				setETag(ctx, resp.Private, etag, &resp.Diagnostics)
+				r.set(ctx, &resp.State, r.written(d, plan), &resp.Diagnostics)
+				return
+			}
+		}
+		diagnose(&resp.Diagnostics, a, mappingFields())
 		return
 	}
 	r.answered(ctx, id, rep, plan, resp.Private, &resp.State, &resp.Diagnostics)
+}
+
+// asPlanned reports whether every value the plan knows is the read's; a marker beside an unplanned one is no difference.
+func asPlanned(now, plan map[string]attr.Value) bool {
+	for n, v := range plan {
+		if v == nil || v.IsUnknown() || n == attrManagedByPipeline {
+			continue
+		}
+		if !v.Equal(now[n]) {
+			return false
+		}
+	}
+	return !writesMarker(boolAt(plan), boolAt(now))
 }
 
 // Delete deletes the mapping, which revokes its tokens (R-CI-017); one already gone is no error.

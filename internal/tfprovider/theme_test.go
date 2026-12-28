@@ -30,11 +30,11 @@ func TestR_UI_294_TheProviderSetsTheInstallationsTheme(t *testing.T) {
 		s := newServer(t, themeAnswer("cold", false), themeAnswer("cold", false))
 		a, _ := newTestAPI(t, s, 0)
 		var diags diag.Diagnostics
-		if got, ok := a.putTheme(ctx, "cold", &diags); !ok || got != "cold" {
-			t.Fatalf("put: %q %v %v", got, ok, diags)
+		if got, ok := a.putTheme(ctx, "cold", &diags); !ok || got.theme != "cold" {
+			t.Fatalf("put: %+v %v %v", got, ok, diags)
 		}
-		if got, ok := a.theme(ctx, &diags); !ok || got != "cold" {
-			t.Fatalf("read: %q %v %v", got, ok, diags)
+		if got, ok := a.theme(ctx, &diags); !ok || got.theme != "cold" {
+			t.Fatalf("read: %+v %v %v", got, ok, diags)
 		}
 		got := s.requests()
 		if len(got) != 2 || got[0].method != http.MethodPut || got[0].path != "/api/v1/system/theme" || got[0].body != `{"theme":"cold"}` ||

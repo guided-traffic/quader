@@ -119,6 +119,9 @@ type Settings struct {
 	// keysStand marks an update that leaves deb.upstreamKeys and rpm.upstreamKeys, and acceptExpiredKeys beside them, as they are stored (sameArchiveKeys): they were checked
 	// when they were saved and are not checked again (Q-RPM-1870).
 	keysStand bool
+	// keptVersions are, on an update, the versions of the stored secret values by field: a value the document keeps ({"set": true})
+	// keeps its version (R-REPO-033).
+	keptVersions map[string]int64
 }
 
 // MalwareSettings is the member `malware` of a document (R-MAL-020): onlyChecked serves only checked artifacts from the

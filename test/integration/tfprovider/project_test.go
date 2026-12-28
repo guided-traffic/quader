@@ -99,12 +99,13 @@ data "quader_project" "p" {
 	})
 }
 
-func TestR_TFP_004_ALostCreateAnswerCreatesOneProject(t *testing.T) {
+func TestR_TFP_004_ALostAnswerIsNoSecondWrite(t *testing.T) {
 	e := newEnv(t)
 	p := newProxy(t, e.endpoint())
-	// The first answer to the create is lost after the server stored the project.
+	// The first answer to the create is lost after the server stored the project, and so is the first answer to its replace.
 	p.drop = func(r *http.Request, n int) bool {
-		return r.Method == http.MethodPost && r.URL.Path == "/api/v1/projects" && n == 1
+		return n == 1 && (r.Method == http.MethodPost && r.URL.Path == "/api/v1/projects" ||
+			r.Method == http.MethodPut && r.URL.Path == "/api/v1/projects/tfp-lost")
 	}
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: providers(),
@@ -132,6 +133,23 @@ func TestR_TFP_004_ALostCreateAnswerCreatesOneProject(t *testing.T) {
 				}
 				return nil
 			},
+			ConfigPlanChecks: resource.ConfigPlanChecks{PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
+		}, {
+			// The replace took effect, its repeat is refused for the old ETag, and the project read again is as planned.
+			Config: config(p.srv.URL, e.token, `resource "quader_project" "p" {
+  key          = "tfp-lost"
+  display_name = "Found"
+}`),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				e.wantProject("tfp-lost", map[string]string{"displayName": "Found"}),
+				func(*terraform.State) error {
+					puts := p.exchanges(http.MethodPut, "/api/v1/projects/tfp-lost")
+					if len(puts) != 2 || !puts[0].dropped || puts[0].status != http.StatusOK || puts[1].status != http.StatusPreconditionFailed {
+						return fmt.Errorf("replaces %+v, want the one whose answer was lost and its repeat refused with 412", puts)
+					}
+					return nil
+				},
+			),
 			ConfigPlanChecks: resource.ConfigPlanChecks{PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
 		}},
 	})

@@ -322,23 +322,27 @@ func (s *Server) authorize(pattern string, next http.Handler) http.Handler {
 				return
 			}
 		}
-		next.ServeHTTP(w, withBodyBounds(markingWriter(r), op.bodies))
+		next.ServeHTTP(w, withBodyBounds(markingWriter(w, r, op), op.bodies))
 	})
 }
 
 // markingWriter returns the request carrying the writer whose writes mark their objects (terraform-provider.md R-TFP-013,
-// Q-TFP-29): the provider's header from the token of a provisioning choice. The header of any other caller marks nothing.
-func markingWriter(r *http.Request) *http.Request {
+// Q-TFP-29): the provider's header from the token of a provisioning choice. The header of any other caller marks nothing. The answer
+// names the writer in the same header, on a read too, so that the provider learns from the read of an object that its write would
+// mark it (Q-TFP-7800). A choice narrowed to projects is no writer of what it may read and not write, the installation's theme.
+func markingWriter(w http.ResponseWriter, r *http.Request, op Operation) *http.Request {
 	h := r.Header.Get(managed.Header)
 	if h == "" {
 		return r
 	}
 	p := httpcaller.PrincipalFrom(r.Context())
-	_, provisioning := provisioningOf(p)
-	if w, ok := managed.WriterOf(h, p.ID, provisioning); ok {
-		return r.WithContext(managed.WithWriter(r.Context(), w))
+	prov, provisioning := provisioningOf(p)
+	writer, ok := managed.WriterOf(h, p.ID, provisioning)
+	if !ok || provisioningAdmits(r, op, prov) != nil {
+		return r
 	}
-	return r
+	w.Header().Set(managed.Header, managed.Ref("ci_mapping", p.Name))
+	return r.WithContext(managed.WithWriter(r.Context(), writer))
 }
 
 // ciGate is the admission of CI tokens on the management API (R-CI-013, R-CI-017, Q-CI-18): a CI

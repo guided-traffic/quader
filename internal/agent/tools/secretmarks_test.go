@@ -12,7 +12,7 @@ import (
 // The filter of R-AGENT-005 goes by the API document's marks, so a secret the document does not mark would pass it. This test reads
 // every property and parameter of api/openapi.yaml (in about a quarter of a second, with the document the other tests read) and
 // fails one whose name (secretName) or description says it holds a secret and that carries no mark: writeOnly, format password,
-// x-quader-secret, or the schema SecretField.
+// x-quader-secret, or the schema SecretField or RepositorySecretField.
 
 // secretExceptions are the members whose name or description matches and that hold no secret, each with the reason.
 var secretExceptions = map[string]string{
@@ -48,7 +48,7 @@ func secretMarked(ref *openapi3.SchemaRef, depth int) bool {
 	if ref == nil || depth > 16 {
 		return false
 	}
-	if strings.HasSuffix(ref.Ref, "/SecretField") {
+	if strings.HasSuffix(ref.Ref, "/SecretField") || strings.HasSuffix(ref.Ref, "/RepositorySecretField") {
 		return true
 	}
 	s := ref.Value

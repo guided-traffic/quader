@@ -2883,6 +2883,23 @@ async function* restrictedLevels(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * **Settings › General › Theme** (R-UI-294) opened alone, for a theme a provisioning pipeline set (terraform-provider.md R-TFP-013). The
+ * marker is put into the real answer in the browser: the seeded pipeline is narrowed to one project and could not set the theme.
+ */
+async function* managedTheme(page: Page): AsyncGenerator<string> {
+  const lastWrite = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
+  await answerWith<'ThemeSetting'>(page, '**/api/v1/system/theme', (body) => ({
+    ...body,
+    managedBy: { principal: `ci:${ciIssuer}/provisioning:installation-settings`, lastWrite },
+  }));
+  const section = page.locator('main quader-disclosure').filter({ has: page.locator('form[data-agent-form="putSystemTheme"]') });
+  await section.locator('.toggle').click();
+  await expect(section.locator('.toggle')).toHaveAttribute('aria-expanded', 'true');
+  await settleAct(page);
+  yield 'managed';
+}
+
+/**
  * The caller's visibility choices with the level Internal restricted, answered in the browser from the real answer, so that whether
  * the caller is an administrator stays the server's (R-UI-141). The page is loaded again, because the forms read the choices once.
  */
@@ -8951,6 +8968,15 @@ export const screens: readonly Screen[] = [
   // token with the question of Issue new token, and the token of the Helm configuration with its reason (renders/scim.ts).
   { id: 'admin-settings-auth-scim', path: '/ui/admin/settings/auth', kinds: ['admin'], walk: scimSettings, de: true, states: overlays('replace', 'declared-reason') },
   { id: 'admin-settings-general', path: '/ui/admin/settings/general', kinds: admins, de: true, walk: restrictedLevels },
+  {
+    id: 'admin-settings-general-theme',
+    path: '/ui/admin/settings/general',
+    kinds: ['admin'],
+    walk: managedTheme,
+    de: true,
+    only: narrowAndWide,
+    states: { managed: { widths: narrowAndWide, dark: narrowAndWide } },
+  },
   // The malware scanning's page (R-MAL-023): every state of the administrator's, and the auditor's read-only page with the link to the finds.
   { id: 'admin-settings-malware', path: '/ui/admin/settings/malware', kinds: admins, walk: malwareSettings, de: true },
   { id: 'admin-settings-malware-read', path: '/ui/admin/settings/malware', kinds: ['auditor'] },

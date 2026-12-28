@@ -58,7 +58,8 @@ export TF_TOKEN_quader_example_com="$QUADER_TOKEN"   # example host: quader.exam
 
 1. `terraform init` downloads the provider and writes `.terraform.lock.hcl`. Commit the lock file: it holds the hashes of the version
    your team accepted.
-2. `terraform plan` shows what would change. A change someone made in the screen shows here as drift.
+2. `terraform plan` shows what would change. A change someone made in the screen shows here as drift, a
+   replaced password or sensitive header included.
 3. `terraform apply` writes it. Each object the job changes names the job in its audit event.
 
 After an upgrade of Quader, raise `version` to the new release and run `terraform init -upgrade`.
@@ -67,4 +68,4 @@ After an upgrade of Quader, raise `version` to the new release and run `terrafor
 
 Every resource and data source with its arguments, an example and its import ID:
 [the provider's documentation](https://github.com/guided-traffic/quader/tree/main/terraform/provider/docs). Its index page names
-what the code cannot do yet, such as clearing a member whose empty value means something.
+what the code cannot do yet.

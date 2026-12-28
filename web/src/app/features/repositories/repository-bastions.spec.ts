@@ -42,7 +42,7 @@ async function open(options: {
           description: 'A repository',
           visibility: { artifacts: level, wiki: level },
           bastions: options.bastions ?? [],
-          ...(options.cls === 'virtual' ? { virtual: { members: (options.members ?? []).map((m) => m.key) } } : {}),
+          ...(options.cls === 'virtual' ? { virtual: { members: (options.members ?? []).map((m) => m.key), deployTarget: null } } : {}),
         },
         ...(options.members ?? []).map((m) => ({
           key: m.key,

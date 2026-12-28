@@ -7,8 +7,9 @@ import (
 	"strings"
 )
 
-// Secret fields (R-AGENT-005): a member whose schema is a SecretField, writeOnly, x-quader-secret or of the format password. Such a
-// member is never in a form's input, a fill that names it is refused, and a read answer loses it before the model reads it.
+// Secret fields (R-AGENT-005): a member whose schema is a SecretField or a RepositorySecretField, writeOnly, x-quader-secret or of the
+// format password. Such a member is never in a form's input, a fill that names it is refused, and a read answer loses it before the
+// model reads it.
 
 // secretSchema is a schema that is itself a secret field; defs resolves a reference, seen guards a cycle.
 func secretSchema(s map[string]any, defs func(string) map[string]any, seen map[string]bool) bool {
@@ -19,7 +20,7 @@ func secretSchema(s map[string]any, defs func(string) map[string]any, seen map[s
 		return true
 	}
 	if name := refName(s); name != "" {
-		if name == "SecretField" {
+		if name == "SecretField" || name == "RepositorySecretField" {
 			return true
 		}
 		if seen[name] {

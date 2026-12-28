@@ -16,8 +16,8 @@ const (
 	kindStrings                      // an array of strings
 	kindObject                       // an object with properties: a nested attribute
 	kindObjects                      // an array of objects: a list of nested attributes
-	kindSecret                       // a SecretField (R-REPO-033): a write-only value, a reference, and whether a value is stored
-	// kindNamedValues is an array of objects of a name, a value and a flag that makes the value a SecretField (remote.headers,
+	kindSecret                       // a RepositorySecretField (R-REPO-033): a write-only value, a reference, and whether a value is stored
+	// kindNamedValues is an array of objects of a name, a value and a flag that makes the value a RepositorySecretField (remote.headers,
 	// R-REPO-036): the plain elements as a list of name and value, the secret ones as a write-only map by name, their references
 	// as a map and the names of the stored values as a set (Q-TFP-44).
 	kindNamedValues
@@ -42,9 +42,12 @@ type field struct {
 	// def is the schema's default of a scalar, as JSON. An element of a list of objects is sent whole and matched by position,
 	// so its members are optional and not computed: one left out takes the default, and an answer of the default reads as left out.
 	def string
-	// required holds within an element of a list of objects only; every other member is optional and computed, so the server's
-	// value stays when the configuration leaves it out (R-TFP-004).
+	// required holds within an element of a list of objects only; every other member but a nullable one is optional and
+	// computed, so the server's value stays when the configuration leaves it out (R-TFP-004).
 	required bool
+	// nullable is a member whose default is null: it is optional and not computed, so leaving it out plans null and clears the value
+	// the server holds (Q-TFP-7790).
+	nullable bool
 
 	// The plan-time validators of the member's schema (R-TFP-004). On a kindSecret, maxLength bounds the write-only value and
 	// pattern the reference's file.

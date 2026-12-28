@@ -24,10 +24,10 @@ import (
 
 // The types and schemas of the table's members (fields.go).
 //
-// In a resource every member is optional and computed (R-TFP-004): what the configuration leaves out keeps the server's value,
-// and a refresh takes it. A top-level member keeps its prior value, null included, so a block of another class or format stays
-// null; a nested member keeps a prior value that is not null, so a member the server fills when its block is first set is read
-// from the answer instead of planned as null.
+// In a resource a member is optional and computed (R-TFP-004): what the configuration leaves out keeps the server's value, and a
+// refresh takes it. A nullable member is optional alone: left out it plans null, which clears it (Q-TFP-7790). A top-level member keeps
+// its prior value, null included, so a block of another class or format stays null; a nested member keeps a prior value that is not
+// null, so a member the server fills when its block is first set is read from the answer instead of planned as null.
 
 // attrType is the Terraform type of a member.
 func (f field) attrType() attr.Type {
@@ -140,7 +140,7 @@ func (f field) namedAttributes(m map[string]schema.Attribute) {
 }
 
 func (f field) resourceAttribute(at level) schema.Attribute {
-	if at == levelElement {
+	if at == levelElement || f.nullable {
 		return f.elementAttribute()
 	}
 	top := at == levelTop
@@ -201,9 +201,13 @@ func (f field) resourceAttribute(at level) schema.Attribute {
 	panic("tfprovider: no attribute for the kind of " + f.json)
 }
 
-// elementAttribute is a member of an element of a list of objects: required or optional as its schema says, never computed.
+// elementAttribute is an attribute that is never computed: a member of an element of a list of objects, required or optional as its
+// schema says, and a nullable member.
 func (f field) elementAttribute() schema.Attribute {
 	desc := f.description
+	if f.nullable {
+		desc += " Left out it is null: a value set elsewhere is cleared."
+	}
 	if f.def != "" {
 		desc += " Left out: " + f.def + "."
 	}
@@ -220,7 +224,7 @@ func (f field) elementAttribute() schema.Attribute {
 			Validators: f.listValidators(),
 		}
 	}
-	panic("tfprovider: an element of a list of objects has no attribute for the kind of " + f.json)
+	panic("tfprovider: an element of a list of objects or a nullable member has no attribute for the kind of " + f.json)
 }
 
 // dataAttributes are a data source's attributes of the members: every one computed.

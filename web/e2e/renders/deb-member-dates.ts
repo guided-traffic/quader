@@ -40,7 +40,12 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
   await page.route(repo, (route) =>
     changeReal<'Repository'>(route, (body) => ({
       ...body,
-      virtual: { ...body.virtual, members, effectiveMembers: members.map((key) => ({ key, chain: [] })) },
+      virtual: {
+        ...body.virtual,
+        deployTarget: body.virtual?.deployTarget ?? null,
+        members,
+        effectiveMembers: members.map((key) => ({ key, chain: [] })),
+      },
     })),
   );
   await page.route(list, (route) =>
