@@ -1,21 +1,22 @@
 # Item 9 · The open H gaps, planned as one effort
 
-**State (2026-12-28): planned on 2026-12-21; sixty-eight of its 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
+**State (2026-12-28): planned on 2026-12-21; seventy-one of its 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
 freigegeben"), GAP-49 with chain 30, GAP-23 with chain 31, GAP-50 and GAP-39 with chain 33, GAP-13, GAP-14 and GAP-18 with chain
 35, GAP-21 whole with chain 36, GAP-37, GAP-7, GAP-10, GAP-36 and GAP-41 with chain 39, GAP-35, GAP-74 and GAP-12 with chain 40,
 GAP-6 with chain 42, GAP-24, GAP-25, GAP-15 and GAP-67 whole with chain 43, GAP-33 and GAP-9 with chain 44, GAP-38, GAP-65,
 GAP-26 and GAP-3 with chain 45, GAP-17 whole and GAP-27 with chain 46, GAP-61, GAP-29 and GAP-19 with chain 47, GAP-16, GAP-59,
 GAP-30 and GAP-44 with chain 48, GAP-45, GAP-62, GAP-77, GAP-34, GAP-5, GAP-68, GAP-58 and GAP-63 with chain 49, GAP-42, GAP-75,
 GAP-2 and GAP-46 whole with chain 50, GAP-8, GAP-28, GAP-31, GAP-40, GAP-78 and GAP-57 with chain 51, GAP-81, GAP-82 and GAP-83
-with chain 52, GAP-84, GAP-85 and GAP-86 with chain 53, GAP-32, GAP-56, GAP-87, GAP-88 and GAP-89 with chain 54, and GAP-69 and
-GAP-76 with chain 55. GAP-22 ended with its first part: the second is not built, by decision. Chain 33 also landed the parts
-GAP-22a and GAP-51a, chain 34 the part GAP-51c, chain 38 the parts GAP-4a and GAP-73a, chain 40 the part GAP-67a, and chain 55
-the part GAP-1a. The triage of 2026-12-26 [added eight](#the-30-headings-triaged-on-2026-12-26), GAP-90 to GAP-97, of which
-GAP-90 landed with chain 35, GAP-94 with chain 52 and GAP-92, GAP-93 and GAP-97 with chain 53, and the owner pulled three more
-the same day, [GAP-98 to GAP-100](#g--pulled-by-the-owner-on-2026-12-26), of which GAP-98 landed with chain 36, GAP-99 with
-chain 37 and GAP-100 with chain 50. So 23 packages are left, about 42.5 builder-days [I]. The owner released them into the
-current fix run on 2026-12-25** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen fix lauf mit ein.",
-[step 4](#continue-in-a-separate-session)); 21 are to build, since the rest of GAP-47 and GAP-96 go into packages of
+with chain 52, GAP-84, GAP-85 and GAP-86 with chain 53, GAP-32, GAP-56, GAP-87, GAP-88 and GAP-89 with chain 54, GAP-69 and
+GAP-76 with chain 55, and GAP-1 whole, GAP-11 and GAP-70 with chain 56. GAP-22 ended with its first part: the second is not
+built, by decision. Chain 33 also landed the parts GAP-22a and GAP-51a, chain 34 the part GAP-51c, chain 38 the parts GAP-4a and
+GAP-73a, chain 40 the part GAP-67a, chain 55 the part GAP-1a, and chain 56 the part GAP-72b. The triage of 2026-12-26
+[added eight](#the-30-headings-triaged-on-2026-12-26), GAP-90 to GAP-97, of which GAP-90 landed with chain 35, GAP-94 with chain
+52 and GAP-92, GAP-93 and GAP-97 with chain 53, and the owner pulled three more the same day,
+[GAP-98 to GAP-100](#g--pulled-by-the-owner-on-2026-12-26), of which GAP-98 landed with chain 36, GAP-99 with chain 37 and
+GAP-100 with chain 50. So 20 packages are left, about 36 builder-days [I]. The owner released them into the current fix run on
+2026-12-25** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen fix lauf mit ein.",
+[step 4](#continue-in-a-separate-session)); 18 are to build, since the rest of GAP-47 and GAP-96 go into packages of
 [the fix run](security-fixes-plan.md). A planner took the count again on 2026-12-25 (step 5) and placed them
 [beside the run's other packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of `05ce724f4` are triaged
 and consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages of 173.5 builder-days
@@ -130,7 +131,8 @@ H-4124, H-4131, H-4139, H-4140, H-4146, H-4188, H-4211, H-4212, H-4217, H-4222, 
 H-4403, H-4410, H-4415, H-4416, H-4417, H-4419, H-4420, H-4421, H-4423, H-4427, H-4430, H-4434, H-4438, H-4449, H-4451, H-4452,
 H-4453, H-4455, H-4457, H-4458, H-4460, H-4461, H-4465, H-4507, H-4535, H-4539, H-4543, H-4548, H-4549 and H-4565, narrows
 H-3022, with a new title, and adds H-5183, which left 1,185; chain 55 removes H-569, H-2661, H-2691, H-2700, H-4033, H-4091 and
-H-4145 and adds none, which leaves 1,178.
+H-4145 and adds none, which left 1,178; chain 56 removes H-792, H-793, H-885, H-1002, H-1848, H-1930, H-2143, H-2460 and H-3301,
+narrows H-564, with a new title, and adds H-5180, which leaves 1,170.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest goes into SRF-RANGEOTHERREPLICA-1 and SRF-RANGESTAGED-1. Nine are narrower than their sections say (GAP-2, GAP-3,
@@ -156,17 +158,16 @@ documentation and of RPM and Debian are through. The order in a lane, with this 
 |---|---|
 | CI and tests | GAP-64, GAP-80 |
 | Malware, models, images, advisories | GAP-43, GAP-72a |
-| Single formats (only the packages of one format follow each other) | GAP-72b (in work), GAP-71b, GAP-79 |
-| Alpine | GAP-20, GAP-52, GAP-55 |
+| Single formats (only the packages of one format follow each other) | GAP-71b, GAP-79 |
+| Alpine | GAP-55 (in work), GAP-20, GAP-52 |
 | RubyGems, npm, Maven, pub | GAP-73b |
-| Screens (only the packages of one screen follow each other) | GAP-70 (in work), GAP-66, GAP-71a |
+| Screens (only the packages of one screen follow each other) | GAP-66 (in work), GAP-71a |
 | Bastion | GAP-4b |
 | Conda and CRAN | GAP-51b, GAP-53, GAP-60b, GAP-95, GAP-60a, GAP-54; GAP-96, inside SRF-FORMATCACHE-1 |
 | Downloads from a remote | the rest of GAP-47, inside SRF-RANGEOTHERREPLICA-1 and SRF-RANGESTAGED-1 |
-| Restore, storage, files | GAP-11 (built), GAP-1b (in work); GAP-91 after the bundle CLAIMS |
+| Restore, storage, files | GAP-91 after the bundle CLAIMS, which is in work |
 
-**In work:** GAP-1b, GAP-70 and GAP-72b since 2026-12-28. GAP-11 is built and lands with chain 56; what it left of H-564, the
-age of the newest base backup, is decided first. GAP-22b was started on 2026-12-27 and is not built, by the deciding agent's
+**In work:** GAP-55 and GAP-66 since 2026-12-28. GAP-22b was started on 2026-12-27 and is not built, by the deciding agent's
 decision of that day ([its row](#decided-by-the-development-agent)). The first package of each other lane that waits for nothing
 is free to start. The others start as soon as what they wait for stands in an assembled chain: GAP-51b after the bundle CONDA
 and GAP-91 after the bundle CLAIMS.
@@ -176,7 +177,8 @@ left says stands in [its section](#f--from-the-triage-of-2026-12-26), and no que
 narrows H-5033, where the plan said it closes it. Both measurements were made on 2026-12-28. GAP-93's found no pair of packages
 its rule would refuse, and it landed with chain 53. GAP-92's confirmed its rule on links, and which header records are refused
 was decided again with it: GAP-92 became two packages, GAP-92b for the header records and GAP-92a for the links, which both
-landed with chain 53. GAP-94 landed with chain 52 and GAP-97 with chain 53.
+landed with chain 53. GAP-94 landed with chain 52 and GAP-97 with chain 53. The same day the age of the newest base backup was
+decided, which the first part of GAP-11 had left: it is the part GAP-11b, and both landed with chain 56.
 
 **Decided by the deciding agent on 2026-12-26:** GAP-4a and GAP-73a, which both landed with chain 38. What the plan had
 otherwise stands in the section of each package. **Left to decide:** GAP-53, once SRF-FORMATCACHE-1 has landed (GAP-54 follows
@@ -301,12 +303,31 @@ for the theme's marker; it has one, 00394.
 **Built otherwise than planned, with chain 55:** GAP-1 is built in two halves. GAP-1a closes H-569 and H-4033: the journal
 carries each setting that somebody tightened and each upstream key that somebody took out, for every format that has such keys,
 Hex included, which the plan did not name (Q-REPO-61150, Q-REPO-61180). A pull-through remote of Debian that is left without a
-key is disabled too. GAP-1b, the levels and the members marked external, follows GAP-11; GAP-1 counts as landed only with both.
+key is disabled too. GAP-1b, the levels and the members marked external, landed with chain 56, and with it GAP-1 is whole.
 GAP-76 closes H-4145 with a job that reads the header of each package a remote stored, where the plan had the parse of the
 metadata keep the entries of every package the upstream lists: so only what a remote holds is described, and the upstream is not
 asked again (Q-RPM-43190). It has a migration, 00395, which the plan did not name, and it mends a test of GAP-56. GAP-69 closes
 its four headings. An owner's ID, name and picture go only to whom the project names its people (Q-AUTHZ-9100), and the screen
 of a project's members still reads every page, so that its sort by role stays exact (Q-UI-43630).
+
+**Built otherwise than planned, with chain 56:** GAP-11 is built in two parts. H-793 was a fault and not a missing test:
+Quader's signer kept the key it had derived, so after only the secret access key of an object store was replaced it went on
+signing with the old one until the day ended or the pod restarted. It takes the new key at once now. H-792 is closed: the checks
+that open a restore's session end after the connect timeout, and all of them within the retry budget. The plan had the platform
+check warn when the newest base backup is older than the recovery window. That check cannot know it: PostgreSQL keeps no trace
+of a base backup that was taken from a standby, one that only seeded a standby looks like a real one, and Quader holds no login
+to the archive. So two alerts of the chart say it, from the metric of the backup tool: the newest base backup is older than the
+window, or nothing tells its age (Q-HA-35010). They stand where a recovery window is declared. H-564 stays open under a new
+title. The check of the lifecycle rules counts only rules that reach a connection's blobs or journal (Q-HA-27140), where the
+plan had it look at rules for the whole bucket. GAP-1b closes H-2460, H-885 and H-1002 and opens H-5180, an account that is
+younger than the restore point. Beyond its section it names a group's people when the group is marked after they joined, and it
+replays an entry that takes more than 1,000 memberships away at once, which was skipped before (Q-AUTH-27980, Q-AUTHZ-9160).
+GAP-72b closes H-3301 with a read of its own beside the chart's version and an optional interface of the format contract, since
+the Helm format does not read OCI's names itself (Q-HELM-11660). Images that a chart names only in its templates or values are
+not found; that is a limit of R-HELM-022. GAP-72a, the entries of a tar layer, is left. GAP-70 closes its three headings. A
+signature check that failed is a state in words and no fifth badge, since the four badges are the owner's decision
+(Q-SIG-36110). An image with more than a hundred other tags names those that are names before those that are a hash
+(Q-API-51940).
 
 **No question of this plan waits for the owner.** He decided GAP-46's second part on 2026-12-27
 ([decisions.md](../decisions.md#2026-12-27--a-docker-hub-remote-without-an-account-starts-with-a-limit-for-callers-who-are-not-signed-in)).
@@ -425,9 +446,7 @@ its own set. All times are estimates [I] until the package has run them.
 | ID | Name | Gaps | Days [I] | Depends on | Not at once with |
 |---|---|---|---|---|---|
 | **A** | **Data and security** | | | | |
-| [GAP-1](#gap-1--restore-narrowings) | RESTORE-NARROWINGS | H-2460, H-885, H-1002 (H-569 and H-4033 closed by GAP-1a) | 1.5 | — | — |
 | [GAP-4](#gap-4--bastion-keys) | BASTION-KEYS | H-451 (H-460 and H-2316 closed by GAP-4a) | 1 | — | GAP-43 |
-| [GAP-11](#gap-11--backup-checks) | BACKUP-CHECKS | H-564, H-792, H-793 | 2 | — | — |
 | [GAP-20](#gap-20--shadowing-asks-upstream) | SHADOWING-ASKS-UPSTREAM | H-4036, H-4110, H-4123 | 2.5 | — | — |
 | **B** | **Correctness and availability** | | | | |
 | [GAP-43](#gap-43--bastion-small) | BASTION-SMALL | H-2544, H-2275, H-2276 | 1.5 | — | GAP-4 |
@@ -442,12 +461,11 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-64](#gap-64--proofs-and-measurements) | PROOFS-AND-MEASUREMENTS | H-791, H-3923, H-2497, H-2264 | 2 | — | — |
 | **D** | **Screens** | | | | |
 | [GAP-66](#gap-66--admin-finds) | ADMIN-FINDS | H-2830, H-2831, H-1001, H-2650 | 2.5 | — | — |
-| [GAP-70](#gap-70--screens-versions) | SCREENS-VERSIONS | H-1930, H-1848, H-2143 | 1.5 | — | — |
 | [GAP-71](#gap-71--format-screens) | FORMAT-SCREENS | H-713, H-3426, H-4285, H-4266, H-2182, H-3554 | 3 | — | — |
-| [GAP-72](#gap-72--image-and-chart-pages) | IMAGE-AND-CHART-PAGES | H-3141, H-3301 | 3 | — | — |
+| [GAP-72](#gap-72--image-and-chart-pages) | IMAGE-AND-CHART-PAGES | H-3141 (H-3301 closed by GAP-72b) | 1.5 | — | — |
 | [GAP-73](#gap-73--maven-catalog-and-flutter) | MAVEN-CATALOG-AND-FLUTTER | H-4325 (H-3415 narrowed by GAP-73a) | 1 | — | — |
 | [GAP-79](#gap-79--preset-headers) | PRESET-HEADERS | H-4225, H-4048 | 1 | — | — |
-| [GAP-80](#gap-80--render-and-lint-checks) | RENDER-AND-LINT-CHECKS | H-4143, H-4144 | 1 | GAP-70 (its screens pass first) | — |
+| [GAP-80](#gap-80--render-and-lint-checks) | RENDER-AND-LINT-CHECKS | H-4143, H-4144 | 1 | — | — |
 | **F** | **From the triage of 2026-12-26** | | | | |
 | [GAP-91](#gap-91--claim-rescan-os) | CLAIM-RESCAN-OS | H-4969 | 0.5 | the bundle CLAIMS of the fix run | — |
 | [GAP-95](#gap-95--conda-record-content) | CONDA-RECORD-CONTENT | narrows H-4955 | 0.5 | GAP-60b | GAP-51b |
@@ -455,20 +473,7 @@ its own set. All times are estimates [I] until the package has run them.
 
 ### A · Data and security
 
-<details><summary>4 packages left, 7 builder-days [I], of 41 in GAP-1 to GAP-41</summary>
-
-#### GAP-1 · RESTORE-NARROWINGS
-
-A restore re-applies every narrowing made after its snapshot. The part on a repository's settings and keys landed with chain 55.
-
-- **Closes:** GAP-1b: [H-2460](../../security/visibility.md#h-2460--a-restore-to-before-someone-joined-a-group-that-marks-its-members-external-leaves-them-internal), [H-885](../../security/visibility.md#h-885--the-installations-default-level-is-not-journaled), [H-1002](../../security/visibility.md#h-1002--the-restricted-levels-are-not-journaled).
-- **Landed, GAP-1a** (R-REPO-061, Q-REPO-61150, Q-REPO-61180): the journal carries each setting of a repository that somebody tightened and each upstream key that somebody took out. The replay writes no setting: it disables a repository whose restored setting is looser, until an administrator has looked at it, takes the removed keys out again, and disables a remote that would verify less with the keys left. H-569 and H-4033 are closed.
-- **Change, GAP-1b:** (1) A lowering of the installation's default level and (2) a restriction of a level write a `visibility` entry the replay sets again. (3) An addition to a group that marks its members external journals the member; the replay sets that person's own external flag, so no group grant comes back. Every entry narrows; none widens.
-- **Files:** `internal/visibility/visibility.go` and a replay handler beside it, `internal/auth/principal/groups.go`, `internal/auth/principal/journal_replay.go`; spec `authorization.md`; security `visibility.md`.
-- **Tests:** unit per part (the diff that writes it, the replay that applies it): ms, a few hundred bytes of JSON; one integration case in the journal and restore area that restores, replays and finds the person external again: about 1 s, bytes.
-- **What CI gains:** `make test` under 1 s; the integration leg of the restore area about 1 s; no e2e.
-- **Builder-days [I]:** 1.5. **Depends on:** —.
-- **From:** G3 · G3-P1.
+<details><summary>2 packages left, 3.5 builder-days [I], of 41 in GAP-1 to GAP-41</summary>
 
 #### GAP-4 · BASTION-KEYS
 
@@ -484,18 +489,6 @@ A ranged read of what a Bastion keeps is authenticated. The part on the keys lan
 - **What CI gains:** `make test` under 1 s; no integration, no e2e.
 - **Builder-days [I]:** 1. **Depends on:** —. **Not at once with:** GAP-43.
 - **From:** G1 · BAS-KEYS, with G3-P5's H-1318.
-
-#### GAP-11 · BACKUP-CHECKS
-
-The platform check shows that a base backup exists, and a restore does not stall.
-
-- **Closes:** [H-564](../../spec/ha-and-helm.md#h-564--the-platform-check-does-not-show-that-a-base-backup-exists-or-a-restore-works), [H-792](../../spec/ha-and-helm.md#h-792--a-restore-pod-whose-database-connection-hangs-is-not-shown-to-end), [H-793](../../spec/ha-and-helm.md#h-793--a-changed-object-store-secret-was-not-shown-to-reach-the-pods).
-- **Change:** `backup-check` gains a check of the newest base backup's age against the window and holds a lifecycle rule to the whole bucket. The restore's PostgreSQL connection gets keepalives and `tcp_user_timeout` or a stall bound. A unit test pins that a `static` S3 connection signs with a rotated file (H-793's suspicion that the SDK caches the credential does not hold, G4's note).
-- **Files:** `internal/backup/platform/platform.go`, the restore Job's connection, `internal/blob/s3/credentials.go` (test only); spec `ha-and-helm.md`, `backup-and-restore.md`; security `backup-and-restore.md`.
-- **Tests:** unit against a fake archive and a fake clock (ms); S3 client unit with a stub that checks the signature's key ID (ms).
-- **What CI gains:** `make test` under 1 s.
-- **Builder-days [I]:** 2. **Depends on:** —.
-- **From:** G4 · G4-5.
 
 #### GAP-20 · SHADOWING-ASKS-UPSTREAM
 
@@ -639,7 +632,7 @@ Proofs of an alert and of Podman's mirror, and two measurements written down.
 
 ### D · Screens
 
-<details><summary>7 packages left, 13 builder-days [I], of 15 in GAP-66 to GAP-80</summary>
+<details><summary>6 packages left, 10 builder-days [I], of 15 in GAP-66 to GAP-80</summary>
 
 #### GAP-66 · ADMIN-FINDS
 
@@ -652,18 +645,6 @@ Property sets, a subtree's count, a visibility filter, the CI identity that owns
 - **What CI gains:** `make test` under 1 s; `make web-test` about 1 s.
 - **Builder-days [I]:** 2.5. **Depends on:** —.
 - **From:** G3 · G3-P6.
-
-#### GAP-70 · SCREENS-VERSIONS
-
-Versions and images: a tag filter on the server, a failed signature check's badge, the changelog flag.
-
-- **Closes:** [H-1930](../../spec/api-and-ui.md#h-1930--an-images-tags-past-the-hundred-its-row-names-are-not-shown-and-not-found-by-the-filter), [H-1848](../../spec/api-and-ui.md#h-1848--a-signature-check-that-failed-keeps-a-versions-page-on-the-fast-reads-for-minutes), [H-2143](../../spec/api-and-ui.md#h-2143--a-versions-changelog-is-announced-from-one-holder).
-- **Change:** The list by content takes a tag filter on the server (Q-API-432). A failed signature check gets a badge state of its own, at the slow cadence. The changelog flag is true where any readable holder has one (R-UI-060).
-- **Files:** the list by content, `SignatureBadgeState`, the R-UI-060 view; spec `api-and-ui.md`, `signatures.md`.
-- **Tests:** integration in process: one manifest with 150 tags (about 1 s); unit Go and web (ms); renders.
-- **What CI gains:** integration +1 s; `make web-test` under 1 s.
-- **Builder-days [I]:** 1.5. **Depends on:** —.
-- **From:** G4 · G4-15.
 
 #### GAP-71 · FORMAT-SCREENS
 
@@ -679,14 +660,15 @@ Small screen fixes of the older formats.
 
 #### GAP-72 · IMAGE-AND-CHART-PAGES
 
-What a page shows of an image's layer and a chart's images.
+What a page shows of an image's layer. A chart's images landed with chain 56.
 
-- **Closes:** [H-3141](../../spec/formats/oci.md#h-3141--a-tar-layers-entries-are-not-listed), [H-3301](../../spec/formats/helm.md#h-3301--the-images-of-a-chart-are-read-from-its-annotation-only-and-linked-to-no-finding).
-- **Change:** The tab **Files** lists a tar layer's entries from the model check's walk. A chart's annotated images link the OCI repository that holds them and their grade.
-- **Files:** `internal/formats/oci/view.go`, `internal/formats/helm/view.go`; spec `formats/oci.md`, `formats/helm.md`.
-- **Tests:** unit; integration `oci`, `helm` (about 1 s each); renders.
-- **What CI gains:** integration +2 s.
-- **Builder-days [I]:** 3. **Depends on:** —.
+- **Closes:** GAP-72a: [H-3141](../../spec/formats/oci.md#h-3141--a-tar-layers-entries-are-not-listed).
+- **Landed, GAP-72b** (R-HELM-021, R-HELM-022, Q-HELM-11660): each image a chart names in its annotation is a link to the version held here, with its repository, its grade and its malware scan. An image that nobody holds and one the reader may not open look the same. H-3301 is closed; images named only in templates or values are not found, a limit of R-HELM-022.
+- **Change, GAP-72a:** The tab **Files** lists a tar layer's entries from the model check's walk.
+- **Files:** `internal/formats/oci/view.go`; spec `formats/oci.md`.
+- **Tests:** unit; integration `oci` (about 1 s); renders.
+- **What CI gains:** integration +1 s.
+- **Builder-days [I]:** 1.5. **Depends on:** —.
 - **From:** G5 · G5-FEATURES-1.
 
 #### GAP-73 · MAVEN-CATALOG-AND-FLUTTER
@@ -726,7 +708,7 @@ A render check for the space after a list, and an i18n lint for a label after a 
 - **Files:** the render checks, the i18n lint; spec `api-and-ui.md`.
 - **Tests:** unit of each check on fixtures (ms).
 - **What CI gains:** `make test` under 1 s; the layout legs run the new check.
-- **Builder-days [I]:** 1. **Depends on:** GAP-70 (its screens pass first; those of GAP-69 landed with chain 55).
+- **Builder-days [I]:** 1. **Depends on:** — (the screens of GAP-69 and GAP-70, which pass first, landed with chains 55 and 56).
 - **From:** G4 · G4-16.
 
 </details>
@@ -747,7 +729,7 @@ A Debian or Alpine name is evaluated again when a claim on it changes.
 
 - **Closes:** [H-4969](../../spec/vulnerability-scanning.md#h-4969--a-debian-or-alpine-name-is-not-evaluated-again-when-a-claim-changes).
 - **Change, size S, decided on 2026-12-28:** A change of a claim asks the evaluation's own rule under which source or origin package, in which release or branch, the claimed names are looked up, and queues those. No migration, no screen.
-- **Order:** behind the bundle CLAIMS, which changes the same statements. SRF-LOCKWAITWORDS-1, which words the waits of the claims, landed with chain 52.
+- **Order:** behind the bundle CLAIMS, which changes the same statements and is in work. SRF-LOCKWAITWORDS-1, which words the waits of the claims, landed with chain 52.
 - **Tests:** unit, and one integration case in process.
 - **Builder-days [I]:** 0.5. **Depends on:** the bundle CLAIMS of the fix run.
 
