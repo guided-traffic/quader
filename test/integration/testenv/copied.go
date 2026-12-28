@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // CopiedOut copies a version the remote repository from of the default project has fetched into a new local repository of the format,
@@ -15,7 +17,7 @@ func (s *Stack) CopiedOut(r *Replica, token, format, from, name, version string)
 	repos := "/api/v1/projects/" + DefaultProject + "/repositories"
 	local := format + "-copied"
 	a, cut := s.DoSetup(r, http.MethodPost, repos, token, map[string]any{"key": local, "class": "local", "format": format})
-	if !SetupDone(s.tb, a, cut, "repository_exists") {
+	if !SetupDone(s.tb, a, cut, errs.CodeAlreadyExists) {
 		s.tb.Fatalf("the local repository %s: %d %s", local, a.Status, a.Body)
 	}
 	a = s.Do(r, http.MethodPost, repos+"/"+from+"/packages/"+strings.ReplaceAll(name, "/", "%2f")+"/versions/"+url.PathEscape(version)+"/copy", token,

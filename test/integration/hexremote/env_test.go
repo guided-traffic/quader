@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/errs"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
 	"github.com/guided-traffic/quader/internal/formats/hex/hextest"
 	"github.com/guided-traffic/quader/internal/formats/hex/registry"
@@ -101,7 +102,7 @@ func (e *env) create(key, upstream string, hex map[string]any, more ...map[strin
 	a, cut := e.st.DoSetup(e.r, http.MethodPost, repos, e.admin, map[string]any{
 		"key": key, "class": "remote", "format": "hex", "hex": hex, "remote": remote,
 	})
-	if !testenv.SetupDone(e.t, a, cut, "repository_exists") {
+	if !testenv.SetupDone(e.t, a, cut, errs.CodeAlreadyExists) {
 		e.t.Fatalf("create %s: %d %s", key, a.Status, a.Body)
 	}
 }
