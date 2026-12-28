@@ -3068,7 +3068,8 @@ failed-authentication timeout) are rendered without the format's code and told t
   and its detail names the true wait, rounded once as the main installation's refusals are.
 
 **Consequences.** Main installation and Bastions are upgraded together, as for every raise of the interface. A format to come answers the
-question by what its `WriteError` tells. The main installation's RateLimit field `t` on these formats is not capped (H-2275).
+question by what its `WriteError` tells. The `t` of the main installation's download limits is
+capped too since 2026-12-28; that of its write and endpoint classes is not (H-2275).
 
 ### ADR-300 · A Bastion is a place of the download limits, configured from the main installation, and names nothing of it
 

@@ -147,6 +147,21 @@ func MatrixFormat(format string) bool {
 	return ok && e.MatrixParameters
 }
 
+// toldWait is the wait a client of the request's path is told (catalog.BastionFacts.CapRetryAfter): the format of /api/<format>/, whose
+// error shape renders the path's refusals, says the longest one; nil, the true wait, for every other path.
+func toldWait(r *http.Request) httplimit.ToldWait {
+	rest, ok := strings.CutPrefix(r.URL.Path, "/api/")
+	if !ok {
+		return nil
+	}
+	format, _, _ := strings.Cut(rest, "/")
+	e, ok := catalog.Default().Lookup(format)
+	if !ok {
+		return nil
+	}
+	return e.Bastion.CapRetryAfter
+}
+
 type classLimiter struct {
 	l       *kv.Limiter
 	policy  string // the RateLimit-Policy member after the class name, "q=200;w=4"
@@ -311,16 +326,17 @@ func (s protocolStage) serve(w http.ResponseWriter, r *http.Request, next http.H
 		}
 	}
 	st := s.o.Limits.Check(ctx, charge, received, check)
-	httplimit.SetPolicies(w.Header(), st.Policies)
+	told := toldWait(r)
+	httplimit.SetPolicies(w.Header(), st.Policies, told)
 	if st.Err != nil {
 		httplimit.GiveBackEndpointClass(ctx)
-		httplimit.SetRefusalPolicy(w.Header(), charge)
+		httplimit.SetRefusalPolicy(w.Header(), charge, told)
 		httplimit.Log(ctx, charge)
 		s.o.Limits.Finish(charge)
 		httpserver.Problem(w, r, st.Err)
 		return
 	}
-	cw := httplimit.Wrap(ctx, w, s.o.Limits, charge)
+	cw := httplimit.Wrap(ctx, w, s.o.Limits, charge, told)
 	defer func() {
 		cw.Close()
 		httplimit.Log(ctx, charge)

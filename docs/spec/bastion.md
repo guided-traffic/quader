@@ -14663,8 +14663,8 @@ paths). The question is where the cap lives so that both sides apply the same on
 **Choice:** (a). The cap is `catalog.Facts.Bastion.RetryAfterMax` and `HandshakeFormat.RetryAfterMaxSeconds`; NuGet and Ansible Galaxy declare
 their `maxRetryAfter`, every other format declares nothing. The Bastion caps every `Retry-After` of its own and the `t` of its guard's
 RateLimit field; the detail keeps the true wait (R-BAS-029, R-BAS-091). The main installation's caps and the Bastion's come from one
-place, the format's constant; the main installation's RateLimit field `t` is not capped by it
-([H-2275](#h-2275--the-main-installations-ratelimit-field-tells-a-nuget-or-galaxy-client-the-whole-wait)).
+place, the format's constant. The `t` of the main installation's download limits is capped by it too (R-LIM-020, since 2026-12-28); that of
+its write and endpoint classes is not ([H-2275](#h-2275--the-ratelimit-field-of-the-write-and-endpoint-classes-names-more-than-a-nuget-or-galaxy-clients-longest-wait)).
 
 **Rationale:** the format knows what its clients do with a wait, the Bastion does not; a declaration checked against the format's own
 writer is the one form that cannot drift. The development agent would revisit it when a format's clients need a floor as well as a cap.
@@ -20994,18 +20994,18 @@ of objects of 100 KiB that is about 540 requests of `ListObjectsV2` a second per
 sweeps. `quader_bastion_cache_sweeps_total{trigger="size"}` shows it. What makes it real: a sustained churn of distinct artifacts above the
 rate one sweep evicts.
 
-### H-2275 · The main installation's RateLimit field tells a NuGet or Galaxy client the whole wait
+### H-2275 · The RateLimit field of the write and endpoint classes names more than a NuGet or Galaxy client's longest wait
 
-Stage: stage 7 of the main installation (R-LIM-020) on a NuGet or Ansible Galaxy path. Subject: the RateLimit fields of a refusal, not
-`Retry-After`.
+Stage: the class `package_write` of R-API-016 and the class of a further endpoint, on a NuGet or Ansible Galaxy path of the main
+installation. Subject: the `t` of their RateLimit members, not `Retry-After`.
 
-Live wherever the download limits are in `enforce`. The format's `WriteError` caps `Retry-After`; the limits' writer adds the refusal's
-RateLimit fields only when that `WriteError` writes the status `429` (`Writer.WriteHeader` and `SetRefusalPolicy` of
-[httplimit.go](../../internal/limits/httplimit/httplimit.go)), with the whole wait: a NuGet client blocked for 15 minutes reads
-`Retry-After: 30` and `t=900`. A Bastion's own refusal tells `t=30` (R-BAS-091), so the two sides differ in `t`. No client of either
-format reads the RateLimit fields (formats/nuget.md R-NUGET-032 lists what the NuGet clients read), so nothing waits longer for it. What
-makes it real: a client of either format that starts to read `t`. What would close it: the writer capping the `t` it adds at the
-format's cap of `Retry-After`; the format's `WriteError` cannot, since the fields are added after it ran.
+Live for an upload and on an endpoint with a rate class. Both classes write their member themselves (`setRateLimitFields` of
+[ratelimit.go](../../internal/api/v1/ratelimit.go), `endpointTake.take` of
+[endpoint_ratelimit.go](../../internal/api/v1/endpoint_ratelimit.go)). Their `t` is the rest of the class's window, uncapped: at the defaults
+of `package_write` (10 a second, burst 1,600) up to 160 [derived], while the same refusal's `Retry-After` is at most 30 s. What makes it real: a client that waits for `t`. What would close it: both writers capping the `t` of a
+member with nothing left by `toldWait`, as the download limits do.
+
+*Narrowed on 2026-12-28:* the RateLimit members of the download limits, a block's included, keep the format's longest wait (R-LIM-020).
 
 ### H-2276 · A `dotnet restore` of more than 1,000 packages from one address meets the edge's defaults
 

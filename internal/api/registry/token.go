@@ -207,7 +207,7 @@ func (h *Token) charge(w http.ResponseWriter, r *http.Request, p caller.Principa
 	}
 	admin := h.o.IsAdministrator != nil && h.o.IsAdministrator(r, p)
 	st := c.Retarget(ctx, httplimit.CallerOf(r, p, admin), httpserver.InfoFrom(ctx).Received)
-	httplimit.SetPolicies(w.Header(), st.Policies)
+	httplimit.SetPolicies(w.Header(), st.Policies, nil) // no format of /v2/ declares a longest wait
 	if st.Err != nil {
 		httplimit.GiveBackEndpointClass(ctx)
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
+	"github.com/guided-traffic/quader/internal/limits/httplimit"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -457,5 +458,109 @@ func TestR_LIM_005_AContentRouteDownloadIsChargedAsAFilesDownload(t *testing.T) 
 				t.Fatalf("general limits %v: %d cached bytes counted, want %d", general, cached, len(body))
 			}
 		}
+	}
+}
+
+// R-LIM-020: a RateLimit member of the download limits with nothing left tells the wait of the answer's Retry-After, so its t keeps the
+// longest wait the path's format declares (R-NUGET-002, R-ANS-007): 30 s for NuGet and Ansible Galaxy, the true wait for a format
+// that declares none and for /files/. It holds for the figure stage 7 refuses with, for a figure the handler's download meets and for
+// the request figures; a member with requests left keeps the end of its window. In-memory counters, a fixed clock, no body.
+func TestR_LIM_020_TheRateLimitFieldKeepsTheLongestWaitOfThePathsFormat(t *testing.T) {
+	at := time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)
+	alice := httpcaller.Principal{
+		ID: "u-alice", Name: "alice", Kind: httpcaller.KindUser,
+		Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: "t-1"},
+	}
+	stage := func(t *testing.T, fig limits.Figure, limit int64) (*limits.Engine, http.Handler) {
+		t.Helper()
+		var f limits.Figures
+		f[fig] = limit
+		x := limits.NewIndex(limits.Snapshot{
+			Profiles: []limits.Profile{{ID: "p-one", Key: "one", Name: "one", Figures: f}},
+			Rules: []limits.Rule{{
+				ID: "r-user", Place: limits.InstancePlace(), WhoKind: limits.WhoEvery, WhoRef: limits.EveryUser, Profile: "one",
+			}},
+			Settings: limits.Settings{Mode: limits.ModeEnforce, BlockSeconds: 900, Version: 1},
+		})
+		e := limits.NewEngine(limits.Options{
+			Store: kv.NewMemoryLimits(), Index: func() *limits.Index { return x }, Replica: "r1", LeaseTTL: time.Minute,
+			Share: func() int { return 1 }, Now: func() time.Time { return at },
+		})
+		reg := prometheus.NewRegistry()
+		ls, err := kv.NewLimiterSet(kv.LimiterOptions{Registry: reg})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := NewRateLimit(RateLimitOptions{Config: tightLimits(), Limiters: ls, Registry: reg, Limits: e})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e, s(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if err := e.Admit(r.Context(), limits.FromContext(r.Context())); err != nil {
+				w.WriteHeader(http.StatusTooManyRequests)
+			}
+		}))
+	}
+	// spend ends one request of the caller with what add charges it and flushes it to the counters.
+	spend := func(t *testing.T, e *limits.Engine, add func(*limits.Charge)) {
+		t.Helper()
+		c := e.Begin(httplimit.CallerOfPrincipal(t.Context(), alice, false), qname.Repo{})
+		add(c)
+		e.Finish(c)
+		e.Flush(t.Context())
+	}
+	// member is the RateLimit member of the figure in the last of n answers on the path.
+	member := func(t *testing.T, h http.Handler, path, figure string, n int) string {
+		t.Helper()
+		var rec *httptest.ResponseRecorder
+		for range n {
+			rec = httptest.NewRecorder()
+			h.ServeHTTP(rec, asPrincipal(httptest.NewRequest(http.MethodGet, path, nil), alice))
+		}
+		for _, v := range rec.Header().Values("RateLimit") {
+			if strings.HasPrefix(v, `"`+figure+`"`) {
+				return v
+			}
+		}
+		t.Fatalf("%s: no RateLimit member of %s in %q (status %d)", path, figure, rec.Header().Values("RateLimit"), rec.Code)
+		return ""
+	}
+	for _, p := range []struct {
+		path   string
+		capped bool
+	}{
+		{"/api/nuget/web/nuget-local/index.json", true},
+		{"/api/ansible/web/ansible-local/api/", true},
+		{"/api/npm/web/npm-local/left-pad", false},
+		{"/files/web/nuget-local/a.nupkg", false},
+	} {
+		wait := func(whole string) string {
+			if p.capped {
+				return "30"
+			}
+			return whole
+		}
+		t.Run(p.path, func(t *testing.T) {
+			e, h := stage(t, limits.RefusedPerHour, 1)
+			for range 2 {
+				spend(t, e, func(c *limits.Charge) { c.MarkRefused() })
+			}
+			e.Flush(t.Context()) // sets the marker of the block found due
+			if got, want := member(t, h, p.path, "refused-hour", 1), `"refused-hour";r=0;t=`+wait("900"); got != want {
+				t.Errorf("a block at stage 7: %q, want %q", got, want)
+			}
+			e, h = stage(t, limits.CachedBytesPerHour, 10)
+			spend(t, e, func(c *limits.Charge) { c.AddCached(10) })
+			if got, want := member(t, h, p.path, "cached-hour", 1), `"cached-hour";r=0;t=`+wait("3600"); got != want {
+				t.Errorf("a figure met by the download: %q, want %q", got, want)
+			}
+			_, h = stage(t, limits.RequestsPerHour, 2)
+			if got, want := member(t, h, p.path, "requests-hour", 1), `"requests-hour";r=1;t=3600`; got != want {
+				t.Errorf("requests left: %q, want %q", got, want)
+			}
+			if got, want := member(t, h, p.path, "requests-hour", 2), `"requests-hour";r=0;t=`+wait("3600"); got != want {
+				t.Errorf("no request left: %q, want %q", got, want)
+			}
+		})
 	}
 }

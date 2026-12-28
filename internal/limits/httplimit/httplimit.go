@@ -195,14 +195,27 @@ type Writer struct {
 	ctx    context.Context
 	e      *limits.Engine
 	c      *limits.Charge
+	told   ToldWait
 	pace   *limits.Pace
 	paced  bool
 	status int
 }
 
-// Wrap puts the writer around w.
-func Wrap(ctx context.Context, w http.ResponseWriter, e *limits.Engine, c *limits.Charge) *Writer {
-	return &Writer{ResponseWriter: w, ctx: ctx, e: e, c: c}
+// ToldWait is the wait a client of the path's format is told for a wait (catalog.BastionFacts.CapRetryAfter); nil tells the true wait.
+type ToldWait func(time.Duration) time.Duration
+
+// seconds is the t of a RateLimit member: d in whole seconds, rounded up. A member with nothing left tells the wait of the answer's
+// Retry-After, so it keeps the format's longest wait as that header does; one with something left names the end of its window.
+func (told ToldWait) seconds(d time.Duration, remaining int64) string {
+	if told != nil && remaining <= 0 {
+		d = told(d)
+	}
+	return strconv.FormatInt(int64((d+time.Second-1)/time.Second), 10)
+}
+
+// Wrap puts the writer around w; told is the wait the clients of the request's path are told.
+func Wrap(ctx context.Context, w http.ResponseWriter, e *limits.Engine, c *limits.Charge, told ToldWait) *Writer {
+	return &Writer{ResponseWriter: w, ctx: ctx, e: e, c: c, told: told}
 }
 
 // WriteHeader records the status for the request log; a 429 of the download limits gets the policy of the figure that refused
@@ -211,7 +224,7 @@ func (w *Writer) WriteHeader(code int) {
 	if w.status == 0 {
 		w.status = code
 		if code == http.StatusTooManyRequests {
-			SetRefusalPolicy(w.Header(), w.c)
+			SetRefusalPolicy(w.Header(), w.c, w.told)
 		}
 	}
 	w.ResponseWriter.WriteHeader(code)
@@ -219,8 +232,8 @@ func (w *Writer) WriteHeader(code int) {
 
 // SetRefusalPolicy adds the RateLimit fields of the figure that refused a request beside the request figures' (R-LIM-020,
 // Q-LIM-23): "cached-hour", "uncached-hour", "upstream-hour", "day", "parallel" or "refused-hour", with qu for a figure that
-// counts bytes or downloads in progress. A request no such figure refused gets nothing.
-func SetRefusalPolicy(h http.Header, c *limits.Charge) {
+// counts bytes or downloads in progress. A request no such figure refused gets nothing. told caps the wait of t.
+func SetRefusalPolicy(h http.Header, c *limits.Charge, told ToldWait) {
 	p, ok := c.RefusalPolicy()
 	if !ok {
 		return
@@ -230,7 +243,7 @@ func SetRefusalPolicy(h http.Header, c *limits.Charge) {
 		policy += `;qu="` + p.Unit + `"`
 	}
 	h.Add("RateLimit-Policy", policy)
-	h.Add("RateLimit", `"`+p.Name+`";r=0;t=`+strconv.FormatInt(int64((p.Reset+time.Second-1)/time.Second), 10))
+	h.Add("RateLimit", `"`+p.Name+`";r=0;t=`+told.seconds(p.Reset, 0))
 }
 
 // Write counts and paces.
@@ -309,12 +322,11 @@ func Log(ctx context.Context, c *limits.Charge) {
 }
 
 // SetPolicies sets the RateLimit fields of the request figures (R-LIM-020): added, not set, beside the endpoint's class and
-// the class of R-API-016.
-func SetPolicies(h http.Header, ps []limits.Policy) {
+// the class of R-API-016. told caps the wait of a figure with no request left.
+func SetPolicies(h http.Header, ps []limits.Policy, told ToldWait) {
 	for _, p := range ps {
 		w := int64(p.Window / time.Second)
-		t := int64((p.Reset + time.Second - 1) / time.Second)
 		h.Add("RateLimit-Policy", `"`+p.Name+`";q=`+strconv.FormatInt(p.Quota, 10)+";w="+strconv.FormatInt(w, 10))
-		h.Add("RateLimit", `"`+p.Name+`";r=`+strconv.FormatInt(p.Remaining, 10)+";t="+strconv.FormatInt(t, 10))
+		h.Add("RateLimit", `"`+p.Name+`";r=`+strconv.FormatInt(p.Remaining, 10)+";t="+told.seconds(p.Reset, p.Remaining))
 	}
 }

@@ -1068,7 +1068,7 @@ codes:
   the `t` of the refusal's RateLimit policy and the wait the `detail` names, exactly: "45 seconds", "14 minutes", "113 minutes", and
   from two hours "3 hours" or "2 hours 1 minute". A caller that waits it is never early and waits at most 59 s more than the counters
   need; a byte or upstream figure's wait stays at most its window. A format that caps `Retry-After` (NuGet and Ansible Galaxy at 30 s,
-  for their clients' timeouts) keeps the detail's wait, which is the limit's.
+  for their clients' timeouts) keeps the detail's wait, which is the limit's; the RateLimit field's `t` is capped with `Retry-After`.
 - **A client that retries a refusal** is admitted once it waits what `Retry-After` says: at a request figure that is a second or two;
   at a byte figure it is the rest of the hour or the day, and a client that waits up to that long holds its command for that time
   (podman: about 16 to 20 minutes before it gives up; the manual names the CI job's timeout as the setting for it). A client that
@@ -1092,7 +1092,9 @@ codes:
   every answer on a protocol path that a request figure charged carries `RateLimit-Policy: "requests";q=<burst>;w=<W>,
   "requests-hour";q=<n>;w=3600` (for the figures that are set) and `RateLimit` with `r` and `t` for each; a refusal by another
   figure adds that figure's policy and remaining, with `qu="content-bytes"` for byte figures and `qu="concurrent-requests"` for
-  `parallelTransfers` (`"cached-hour"`, `"uncached-hour"`, `"upstream-hour"`, `"day"`, `"parallel"`, `"refused-hour"`). The endpoint's
+  `parallelTransfers` (`"cached-hour"`, `"uncached-hour"`, `"upstream-hour"`, `"day"`, `"parallel"`, `"refused-hour"`). The `t` of a
+  member with nothing left is at most the longest wait of the path's format (`catalog.BastionFacts.CapRetryAfter`,
+  [bastion.md](bastion.md) R-BAS-091), as `Retry-After` is; a member with something left names the end of its window. The endpoint's
   class and, in `audit`, the R-API-016 class add their own members as today.
 - **Request log**: the fields of R-LIM-030; the `429` names the figure in `limiter` (`limits.<figure>`) and the counter's mode in
   `limit_mode` (`cluster`, or `fallback` while the replica counts its share alone, as R-OPS-010 defines the field;
@@ -1104,6 +1106,8 @@ Acceptance criteria:
   address; `docker pull` prints `error from registry: ` and the `detail` and exits 1; a raw file answers the problem with `figure:
   "cachedBytesPerHour"` (the cases of R-LIM-039; what each client prints is the manual's table).
 - In `audit` no answer carries a `RateLimit` member named after a figure of this page.
+- A caller blocked for 15 minutes reads `Retry-After: 30` and `t=30` on a NuGet and an Ansible Galaxy path, `t=900` on npm's and on
+  `/files/` (`TestR_LIM_020_TheRateLimitFieldKeepsTheLongestWaitOfThePathsFormat`, `internal/api/v1`, milliseconds).
 
 ### R-LIM-021 · The check before a download starts
 Priority: **MVP** · Covers: BEYOND-030

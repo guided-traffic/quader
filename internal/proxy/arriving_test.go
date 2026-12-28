@@ -204,7 +204,7 @@ func (w *arrivingWorld) ask(ctx context.Context, tk *taker, with func(*Request),
 	}
 	var rw http.ResponseWriter = tk
 	if c := limits.FromContext(ctx); c != nil {
-		rw = httplimit.Wrap(ctx, tk, nil, c)
+		rw = httplimit.Wrap(ctx, tk, nil, c, nil)
 	}
 	go func() {
 		var out answered

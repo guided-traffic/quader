@@ -63,7 +63,7 @@ func TestR_LIM_006_TheBodyStreamedToTheLeaderOfAFillIsCountedOnceAsUncachedBytes
 	body := bytes.Repeat([]byte("0123456789abcdef"), (withheldTail+32<<10)/16)
 	resp := &http.Response{StatusCode: http.StatusOK, ContentLength: int64(len(body)), Body: io.NopCloser(slowBody{bytes.NewReader(body)})}
 	rec := httptest.NewRecorder()
-	w := httplimit.Wrap(ctx, rec, le, c)
+	w := httplimit.Wrap(ctx, rec, le, c, nil)
 	s := newStream(w, time.Now)
 	s.charge = c
 	s.begin("application/octet-stream", resp.ContentLength, CacheStatus{Forwarded: "uri-miss", FwdStatus: http.StatusOK, Stored: true}.Header(), nil)

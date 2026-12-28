@@ -93,7 +93,7 @@ func TestR_LIM_020_TheRateLimitPolicyOfEveryFigureThatRefusesBesideTheRequestFig
 				t.Fatal("the figure did not refuse")
 			}
 			h := http.Header{}
-			httplimit.SetRefusalPolicy(h, c)
+			httplimit.SetRefusalPolicy(h, c, nil)
 			name := tc.policy[:strings.Index(tc.policy, ";")]
 			if got := h.Values("RateLimit-Policy"); len(got) != 1 || got[0] != tc.policy {
 				t.Fatalf("RateLimit-Policy %q, want %q", got, tc.policy)
