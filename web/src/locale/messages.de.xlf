@@ -23880,11 +23880,11 @@
     </unit>
     <unit id="ep.inert.text">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-list.ts:73,74</note>
+        <note category="location">src/app/features/endpoints/endpoint-list.ts:73</note>
       </notes>
       <segment>
-        <source>{VAR_PLURAL, plural, =1 {No longer configured: 1 rule without effect.} other {No longer configured: <ph id="0" equiv="INTERPOLATION"/> rules without effect.}}</source>
-        <target>{VAR_PLURAL, plural, =1 {Nicht mehr konfiguriert: 1 Regel ohne Wirkung.} other {Nicht mehr konfiguriert: <ph id="0" equiv="INTERPOLATION"/> Regeln ohne Wirkung.}}</target>
+        <source>{VAR_PLURAL, plural, =1 {No longer configured: 1 rule without effect.} other {No longer configured: <ph id="0" equiv="INTERPOLATION"/> rules without effect.}}</source>
+        <target>{VAR_PLURAL, plural, =1 {Nicht mehr konfiguriert: 1 Regel ohne Wirkung.} other {Nicht mehr konfiguriert: <ph id="0" equiv="INTERPOLATION"/> Regeln ohne Wirkung.}}</target>
       </segment>
     </unit>
     <unit id="ep.list.caption">
@@ -30469,8 +30469,8 @@
         <note category="location">src/app/features/limits/limits-rules-tab.ts:66,67</note>
       </notes>
       <segment>
-        <source>Block time after too many refused requests: <ph id="0" equiv="INTERPOLATION" disp="{{ blockText(s.value.blockSeconds) }}"/></source>
-        <target>Sperrzeit nach zu vielen abgewiesenen Anfragen: <ph id="0" equiv="INTERPOLATION" disp="{{ blockText(s.value.blockSeconds) }}"/></target>
+        <source>Block time after too many refused requests: <ph id="0" equiv="INTERPOLATION" disp="{{ blockText(s.value.blockSeconds) }}"/></source>
+        <target>Sperrzeit nach zu vielen abgewiesenen Anfragen: <ph id="0" equiv="INTERPOLATION" disp="{{ blockText(s.value.blockSeconds) }}"/></target>
       </segment>
     </unit>
     <unit id="limits.block-time.change">
@@ -52821,8 +52821,8 @@
         <note category="location">src/app/features/repositories/mirror-status.ts:360,361</note>
       </notes>
       <segment>
-        <source><pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;help-anchor&quot;&gt;" dispEnd="&lt;/span&gt;">Reading the package indexes: <ph id="1" equiv="INTERPOLATION" disp="{{ i.read | number }}"/> of <ph id="2" equiv="INTERPOLATION_1" disp="{{ i.total | number }}"/></pc><pc id="3" equivStart="START_TAG_QUADER_HELP" equivEnd="CLOSE_TAG_QUADER_HELP" type="other" dispStart="&lt;quader-help [text]=&quot;indexesHelp&quot; [about]=&quot;indexesName&quot; /&gt;" dispEnd="&lt;quader-help [text]=&quot;indexesHelp&quot; [about]=&quot;indexesName&quot; /&gt;"></pc></source>
-        <target><pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;help-anchor&quot;&gt;" dispEnd="&lt;/span&gt;">Liest die Paketindizes: <ph id="1" equiv="INTERPOLATION" disp="{{ i.read | number }}"/> von <ph id="2" equiv="INTERPOLATION_1" disp="{{ i.total | number }}"/></pc><pc id="3" equivStart="START_TAG_QUADER_HELP" equivEnd="CLOSE_TAG_QUADER_HELP" type="other" dispStart="&lt;quader-help [text]=&quot;indexesHelp&quot; [about]=&quot;indexesName&quot; /&gt;" dispEnd="&lt;quader-help [text]=&quot;indexesHelp&quot; [about]=&quot;indexesName&quot; /&gt;"></pc></target>
+        <source><pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;help-anchor&quot;&gt;" dispEnd="&lt;/span&gt;">Reading the package indexes: <ph id="1" equiv="INTERPOLATION" disp="{{ i.read | number }}"/> of <ph id="2" equiv="INTERPOLATION_1" disp="{{ i.total | number }}"/></pc><pc id="3" equivStart="START_TAG_QUADER_HELP" equivEnd="CLOSE_TAG_QUADER_HELP" type="other" dispStart="&lt;quader-help [text]=&quot;indexesHelp&quot; [about]=&quot;indexesName&quot; /&gt;" dispEnd="&lt;quader-help [text]=&quot;indexesHelp&quot; [about]=&quot;indexesName&quot; /&gt;"></pc></source>
+        <target><pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;help-anchor&quot;&gt;" dispEnd="&lt;/span&gt;">Liest die Paketindizes: <ph id="1" equiv="INTERPOLATION" disp="{{ i.read | number }}"/> von <ph id="2" equiv="INTERPOLATION_1" disp="{{ i.total | number }}"/></pc><pc id="3" equivStart="START_TAG_QUADER_HELP" equivEnd="CLOSE_TAG_QUADER_HELP" type="other" dispStart="&lt;quader-help [text]=&quot;indexesHelp&quot; [about]=&quot;indexesName&quot; /&gt;" dispEnd="&lt;quader-help [text]=&quot;indexesHelp&quot; [about]=&quot;indexesName&quot; /&gt;"></pc></target>
       </segment>
     </unit>
     <unit id="mirror.pass.discovery-finished">
@@ -77048,8 +77048,8 @@
         <note category="location">src/app/features/settings/storage/availability-section.html:4,6</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="ICU" disp="{o.availability.target, plural, =1 {Target 1&amp;nbsp;copy per blob} other {Target {{ o.availability.target }}&amp;nbsp;copies per blob}}" subFlows="8947427046163456184"/> · written before answering: <ph id="1" equiv="INTERPOLATION_1" disp="{{ o.availability.minCopies }}"/></source>
-        <target><ph id="0" equiv="ICU" disp="{o.availability.target, plural, =1 {Target 1&amp;nbsp;copy per blob} other {Target {{ o.availability.target }}&amp;nbsp;copies per blob}}" subFlows="8947427046163456184"/> · vor der Antwort geschrieben: <ph id="1" equiv="INTERPOLATION_1" disp="{{ o.availability.minCopies }}"/></target>
+        <source><ph id="0" equiv="ICU" disp="{o.availability.target, plural, =1 {Target 1&amp;nbsp;copy per blob} other {Target {{ o.availability.target }}&amp;nbsp;copies per blob}}" subFlows="8947427046163456184"/> · written before answering: <ph id="1" equiv="INTERPOLATION_1" disp="{{ o.availability.minCopies }}"/></source>
+        <target><ph id="0" equiv="ICU" disp="{o.availability.target, plural, =1 {Target 1&amp;nbsp;copy per blob} other {Target {{ o.availability.target }}&amp;nbsp;copies per blob}}" subFlows="8947427046163456184"/> · vor der Antwort geschrieben: <ph id="1" equiv="INTERPOLATION_1" disp="{{ o.availability.minCopies }}"/></target>
       </segment>
     </unit>
     <unit id="storage.availability.per-blob">
@@ -95068,11 +95068,11 @@
     </unit>
     <unit id="malware.items.more">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.html:184,185</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.html:184</note>
       </notes>
       <segment>
-        <source>{VAR_PLURAL, plural, =1 {More files hold these bytes than the list shows: <ph id="0" equiv="INTERPOLATION"/> in 1 repository.} other {More files hold these bytes than the list shows: <ph id="1" equiv="INTERPOLATION"/> in <ph id="2" equiv="INTERPOLATION_1"/> repositories.}}</source>
-        <target>{VAR_PLURAL, plural, =1 {Mehr Dateien enthalten diese Bytes, als die Liste zeigt: <ph id="0" equiv="INTERPOLATION"/> in 1 Repository.} other {Mehr Dateien enthalten diese Bytes, als die Liste zeigt: <ph id="1" equiv="INTERPOLATION"/> in <ph id="2" equiv="INTERPOLATION_1"/> Repositorys.}}</target>
+        <source>{VAR_PLURAL, plural, =1 {More files hold these bytes than the list shows: <ph id="0" equiv="INTERPOLATION"/> in 1 repository.} other {More files hold these bytes than the list shows: <ph id="1" equiv="INTERPOLATION"/> in <ph id="2" equiv="INTERPOLATION_1"/> repositories.}}</source>
+        <target>{VAR_PLURAL, plural, =1 {Mehr Dateien enthalten diese Bytes, als die Liste zeigt: <ph id="0" equiv="INTERPOLATION"/> in 1 Repository.} other {Mehr Dateien enthalten diese Bytes, als die Liste zeigt: <ph id="1" equiv="INTERPOLATION"/> in <ph id="2" equiv="INTERPOLATION_1"/> Repositorys.}}</target>
       </segment>
     </unit>
     <unit id="malware.items.digest">

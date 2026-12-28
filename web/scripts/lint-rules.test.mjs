@@ -18,7 +18,7 @@ import { focusRingMisuse } from './focus-ring-rule.mjs';
 import { LONG_WORD, compare, glossary, longWords, rewrite, shapes } from './i18n-check.mjs';
 import { countsWithoutOne } from './plural-rule.mjs';
 import { codeText, journeyTextFindings } from './journey-texts-rule.mjs';
-import { NBSP, brokenCounts, brokenCountsInTargets, brokenUnitsInCode } from './count-space-rule.mjs';
+import { NBSP, brokenCounts, brokenCountsInTargets, brokenTemplateLabels, brokenUnitsInCode } from './count-space-rule.mjs';
 import { decisionNumbersInTestNames } from './test-names-rule.mjs';
 import { looseSorts } from './sort-rule.mjs';
 import { tabStripFindings } from './tab-strip-rule.mjs';
@@ -431,6 +431,41 @@ test('R-UI-045 a label and the count after its colon with a plain space between 
     brokenCountsInTargets(german).map((f) => `${f.id}: ${f.words}`),
     ['parted: Servicekonten: {count}'],
   );
+});
+
+test('R-UI-045 a template label whose interpolation follows its colon and a plain space is named, unless the markup or the list of names says it is no count', () => {
+  const ph = (id, name, disp) => `<ph id="${id}" equiv="${name}"${disp ? ` disp="{{ ${disp} }}"` : ''}/>`;
+  const pc = (tag, start, inner) => `<pc id="9" equivStart="START_TAG_${tag}" equivEnd="CLOSE_TAG_${tag}" type="other" dispStart="&lt;${start}&gt;" dispEnd="&lt;/x&gt;">${inner}</pc>`;
+  const source = xliff('', [
+    ['parted', 'src/a.html:1', `Refused polls: ${ph('0', 'INTERPOLATION', 'l.refused')}`],
+    ['kept', 'src/b.html:1', `Refused polls:${NBSP}${ph('0', 'INTERPOLATION', 'l.refused')}`],
+    ['second', 'src/c.html:1', `Of ${ph('0', 'INTERPOLATION', 'name')} (all): ${ph('1', 'INTERPOLATION_1', 'n')}`],
+    ['icu', 'src/d.html:1', `{VAR_PLURAL, plural, =1 {Gone: 1${NBSP}rule.} other {Gone: ${ph('0', 'INTERPOLATION')}${NBSP}rules.}}`],
+    ['bold', 'src/e.html:1', `${pc('STRONG', 'strong', 'Polls:')} ${pc('SPAN', 'span class=&quot;num&quot;', ph('1', 'INTERPOLATION', 'n'))}`],
+    // An identifier and a time say so in the template.
+    ['identifier', 'src/f.html:1', `Detached: ${pc('SPAN', 'span translate=&quot;no&quot;', ph('1', 'INTERPOLATION', 'ids'))}`],
+    ['nested', 'src/g.html:1', `Held: ${pc('CODE', 'code translate=&quot;no&quot;', pc('SPAN', 'span', ph('1', 'INTERPOLATION', 'file')))}.`],
+    ['time', 'src/h.html:1', `Last checked: ${pc('TIME', 'time', ph('1', 'INTERPOLATION', 'at | time'))}`],
+    ['name', 'src/i.html:1', `Given by: ${ph('0', 'INTERPOLATION', 'name')}`],
+    // A text of the code names its placeholders: brokenCounts judges it by the name.
+    ['code', 'src/j.ts:1', `Rule: ${ph('0', 'subject')}`],
+  ]);
+  const names = new Map([['name', "a person's name"]]);
+  assert.deepEqual(
+    brokenTemplateLabels(source, names).map((f) => `${f.id}: ${f.words}`),
+    ['parted: polls: {{{ l.refused }}}', 'second: (all): {{{ n }}}', 'icu: Gone: {INTERPOLATION}', 'bold: Polls: {{{ n }}}'],
+  );
+  // An exception that excuses nothing any more is named, so the list does not outlive its reason.
+  assert.deepEqual(
+    brokenTemplateLabels(source, new Map([...names, ['kept', 'a name'], ['gone', 'a name']])).filter((f) => f.stale).map((f) => f.id),
+    ['kept', 'gone'],
+  );
+  // The German target keeps the space its source keeps, whatever the placeholder is called.
+  const german = xliff('de', [
+    ['parted', 'src/a.html:1', `Refused polls:${NBSP}${ph('0', 'INTERPOLATION', 'l.refused')}`, `Abgelehnte Abfragen: ${ph('0', 'INTERPOLATION', 'l.refused')}`],
+    ['name', 'src/i.html:1', `Given by: ${ph('0', 'INTERPOLATION', 'name')}`, `Gegeben von: ${ph('0', 'INTERPOLATION', 'name')}`],
+  ]);
+  assert.deepEqual(brokenCountsInTargets(german).map((f) => f.id), ['parted']);
 });
 
 test('R-UI-045 a value and its unit in code with a plain space between them are named; a no-break space and a comment pass', () => {

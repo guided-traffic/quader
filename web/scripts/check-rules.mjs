@@ -40,7 +40,8 @@
 //  - R-UI-047: a count before a plural noun is said in the singular for one: an ICU plural in a template, a choice by the count in
 //    the code, or a reviewed exception of the rule (plural-rule.mjs).
 //  - R-UI-045: a count and its noun or unit stand together: a no-break space between them in the translation source, the German
-//    targets and the code's values with a unit (count-space-rule.mjs).
+//    targets and the code's values with a unit; and a value a template names after a colon stays with its label
+//    (count-space-rule.mjs).
 //  - a test's name carries a requirement ID, never a decision's number: no `describe`, `it` or `test` title of a spec, a journey or
 //    a script's test names a `Q-…` or an `ADR-…` (test-names-rule.mjs).
 //  - Q-ARCH-1108: a render answers a call with a body only through the typed helpers of e2e/renders/answer.ts, whose bodies
@@ -79,7 +80,7 @@ import { viewFindings } from './views-rule.mjs';
 import { directTimeFormatting } from './time-format-rule.mjs';
 import { spacedWrappers, spacedWrappersInTargets, unwrappedStops, unwrappedStopsInTargets } from './with-stop-rule.mjs';
 import { countsWithoutOne } from './plural-rule.mjs';
-import { brokenCounts, brokenCountsInTargets, brokenUnitsInCode } from './count-space-rule.mjs';
+import { brokenCounts, brokenCountsInTargets, brokenTemplateLabels, brokenUnitsInCode } from './count-space-rule.mjs';
 import { looseSorts } from './sort-rule.mjs';
 import { untypedAnswers } from './render-answers-rule.mjs';
 import { englishLocators, pageWords } from './walk-words-rule.mjs';
@@ -369,6 +370,14 @@ for (const file of sources.filter((p) => p.endsWith('.ts'))) {
   for (const { id, words } of brokenCountsInTargets(readFileSync(join(root, 'src/locale/messages.de.xlf'), 'utf8'))) {
     failed = true;
     console.error(`R-UI-045: src/locale/messages.de.xlf: unit ${id}: "${words}" can break between the count and its word; put a no-break space (U+00A0) between them`);
+  }
+  for (const { id, words, stale } of brokenTemplateLabels(readFileSync(join(root, 'src/locale/messages.xlf'), 'utf8'))) {
+    failed = true;
+    console.error(
+      stale
+        ? `R-UI-045: ${id}: its entry in NAME_AFTER_LABEL excuses nothing any more; drop it (count-space-rule.mjs)`
+        : `R-UI-045: ${id}: "${words}" can break between the label and its value; write &nbsp; after the colon, or give a name that may be long its reason in NAME_AFTER_LABEL (count-space-rule.mjs)`,
+    );
   }
   const code = sources.filter((p) => /\.(ts|html)$/.test(p) && !p.endsWith('.spec.ts') && !relative(root, p).split(sep).join('/').startsWith('src/app/testing/'));
   for (const file of code) {

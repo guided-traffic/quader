@@ -1749,7 +1749,9 @@ from the `h1` to the end of step 2, code excluded, as the power user, measured o
 - **A count stays with its noun or unit, and with its label** (R-UI-045, Q-UI-2356): `{{ n }}&nbsp;replicas` in a template (an ICU branch too),
   `${n}:count:\u00a0replicas` and `Users:\u00a0${n}:count:` in `$localize`, `` `${n}\u00a0KiB` `` in code, the character U+00A0 in a German target. `npm run lint`
   names a plain space there ([count-space-rule.mjs](../../web/scripts/count-space-rule.mjs)); a placeholder that is a name, not a count,
-  goes into `NO_COUNT` of [plural-rule.mjs](../../web/scripts/plural-rule.mjs) with its reason. `text()` of `testing/screen.ts` folds the
+  goes into `NO_COUNT` of [plural-rule.mjs](../../web/scripts/plural-rule.mjs) with its reason. After a label's colon in a template every
+  interpolation is held; a name or a sentence there goes into `NAME_AFTER_LABEL` of count-space-rule.mjs with its reason, an identifier in a
+  `translate="no"` needs no entry ([Q-UI-59601](../spec/api-and-ui.md#q-ui-59601--an-interpolation-after-a-templates-label-is-a-count-until-the-template-says-otherwise)). `text()` of `testing/screen.ts` folds the
   no-break space into a space; `textContent`, an attribute and `button()` keep it, so their expectations write `\u00a0`. In a
   journey, Playwright's string matchers fold it (`toHaveText`, `toContainText`, `getByText`, `filter({ hasText })`, a role's name,
   `selectOption`'s label); a regular expression in `toHaveText` or `hasText` and a raw `textContent()` do not, so they write `\s`.

@@ -24853,10 +24853,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1302 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1303 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1302 questions</summary>
+<summary>Q-UI: 1303 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26162,6 +26162,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-51530](spec/api-and-ui.md#q-ui-51530--the-projects-list-has-a-choice-of-the-visibility-where-its-levels-differ) | The projects list has a choice of the visibility where its levels differ | Decided by the development agent on 2026-12-28 (package GAP-66) | (a) A labelled choice in the head: **Any**, **Private**, **Internal**, **Public**; shown where the projects seen have more than one level | — |
 | [Q-UI-51531](spec/api-and-ui.md#q-ui-51531--the-box-for-everything-below-says-how-much-it-reaches) | The box for everything below says how much it reaches | Decided by the development agent on 2026-12-28 (package GAP-66) | (a) The count is read when the box is ticked and stands under it; **Save properties** waits for it | — |
 | [Q-UI-51540](spec/api-and-ui.md#q-ui-51540--the-walk-of-a-debian-versions-maintainer-scripts-opens-each-script-once-the-screen-stands-still) | The walk of a Debian version's maintainer scripts opens each script once the screen stands still | Decided by the development agent on 2026-12-28 | (a). | — |
+| [Q-UI-59601](spec/api-and-ui.md#q-ui-59601--an-interpolation-after-a-templates-label-is-a-count-until-the-template-says-otherwise) | An interpolation after a template's label is a count until the template says otherwise | Decided by the development agent on 2026-12-28 (package GAP-80) | (a). | — |
 
 </details>
 

@@ -63,7 +63,7 @@ export function minutesText(seconds: number, locale: string): string {
           <quader-agent-mark [on]="marks.has('blockSeconds')" />
         } @else {
           <p class="line">
-            <span i18n="@@limits.block-time.text">Block time after too many refused requests: {{ blockText(s.value.blockSeconds) }}</span>
+            <span i18n="@@limits.block-time.text">Block time after too many refused requests:&nbsp;{{ blockText(s.value.blockSeconds) }}</span>
             @if (canWrite()) {
               <button class="btn btn-tertiary on-line" type="button" (click)="edit(s.value.blockSeconds)">
                 <ng-container i18n="@@limits.block-time.change">Change</ng-container>

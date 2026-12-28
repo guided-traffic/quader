@@ -9061,3 +9061,13 @@ Measured on the development machine (`darwin/arm64`) with the race detector and 
 
 A run of the integration tier makes one directory a binary and one meta-data file more for each binary that shares another's hash. No
 integration, client or end-to-end case. With 25 formats the test does not grow: its fixture is a module of its own.
+
+## 478. What a template's label adds (GAP-80, 2026-12-28)
+
+The lint of R-UI-045 reads the templates' labels too (api-and-ui.md Q-UI-59601). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Lint, `web/scripts` | `brokenTemplateLabels` over the translation source; one case in `lint-rules.test.mjs` | under 0.1 s | strings | none measurable |
+
+With 25 formats the source grows by their texts, and the lint reads it once.

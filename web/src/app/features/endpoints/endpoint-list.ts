@@ -70,7 +70,7 @@ import { PageHeader } from '../../shared/ui/page-header';
           } @else {
             <td colspan="4">
               <span i18n="@@ep.inert.text"
-                >{e.ruleCount, plural, =1 {No longer configured: 1&nbsp;rule without effect.} other {No longer configured: {{ e.ruleCount }}&nbsp;rules without effect.}}</span
+                >{e.ruleCount, plural, =1 {No longer configured:&nbsp;1&nbsp;rule without effect.} other {No longer configured:&nbsp;{{ e.ruleCount }}&nbsp;rules without effect.}}</span
               >
             </td>
             <td class="num">{{ e.ruleCount }} ({{ e.enabledRuleCount }})</td>

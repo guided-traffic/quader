@@ -357,7 +357,7 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
             <dd>
               @if (readingIndexes(p); as i) {
                 <quader-loading [inline]="true" [status]="false" i18n="@@mirror.pass.reading-indexes"
-                  ><span class="help-anchor">Reading the package indexes: {{ i.read | number }} of {{ i.total | number }}</span><quader-help [text]="indexesHelp" [about]="indexesName" /></quader-loading>
+                  ><span class="help-anchor">Reading the package indexes:&nbsp;{{ i.read | number }} of {{ i.total | number }}</span><quader-help [text]="indexesHelp" [about]="indexesName" /></quader-loading>
               } @else if (p.discoveryDone) {
                 <ng-container i18n="@@mirror.pass.discovery-finished">finished</ng-container>
               } @else {

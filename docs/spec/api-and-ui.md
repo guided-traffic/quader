@@ -8296,7 +8296,8 @@ Priority: **MVP** · Covers: quader-only
   |---|---|---|
   | Source (`messages.xlf`) | a number | any word but a preposition, a conjunction or a verb ("1 of 3" breaks) |
   | Source | a placeholder | a plural noun, a unit, a capitalised word ("3 Critical"), `more`; any word after one named `count`, `n`, `total` …; not where the unit names no count (`NO_COUNT` of plural-rule.mjs) |
-  | Source | a placeholder named `count`, `n`, `total` … | the label before it, ending in a colon ("Service accounts: ⟨count⟩") |
+  | Source, a text of the code | a placeholder named `count`, `n`, `total` … | the label before it, ending in a colon ("Service accounts: ⟨count⟩") |
+  | Source, a template | every interpolation, unless it stands in a `translate="no"` or a `<time>`, or `NAME_AFTER_LABEL` names its text with the reason ([Q-UI-59601](#q-ui-59601--an-interpolation-after-a-templates-label-is-a-count-until-the-template-says-otherwise)) | the label before it, ending in a colon ("Refused polls: ⟨…⟩") |
   | German target | a number or a placeholder | a capitalised word or a unit; any word after a placeholder its source keeps ("3 weitere Treffer"); the colon before a placeholder its source keeps with its label |
   | Code (`.ts`, `.html`) | `${…}`, `{{ … }}` | a unit (`B`, `KiB`, `ms`, `min`, `GB/h` …) or a variable named `unit` |
 - Mechanism (Q-UI-5): Angular's compile-time i18n (`@angular/localize`,
@@ -44826,7 +44827,7 @@ its noun by a no-break space; nothing kept it with a label before it.
 texts, each now kept: a policy's users, groups and service accounts; a token's repository grants (the token lists and the explanation);
 the retried downloads; the invalidated cache; the findings a backup record does not keep; the upstream requests per hour; a connection
 test's stages; the downloads hidden on this device. Two counts of a template take `&nbsp;` by hand (the refused polls of a command-line
-login, the repositories a policy covers), which the lint cannot tell from another value ([H-4144](#h-4144--a-label-and-its-count-in-a-template-are-kept-by-hand)).
+login, the repositories a policy covers). *Changed on 2026-12-28: the lint holds a template's too ([Q-UI-59601](#q-ui-59601--an-interpolation-after-a-templates-label-is-a-count-until-the-template-says-otherwise)).*
 A label of two words still wraps between them ("Service" / "accounts: 1"). **Applied in the spec:** R-UI-045, R-UI-027.
 
 ### Q-UI-2357 · An action or a list in a card stands a paragraph's space under the box before it
@@ -47087,13 +47088,6 @@ Stage: R-UI-038, R-UI-176, [Q-UI-2357](#q-ui-2357--an-action-or-a-list-in-a-card
 Q-UI-2358. **Re-encrypt now** stood 0 px under the list before it on the system page, found by eye in a render and measured by a script of
 the package, not by a check of the renders: no check knows which blocks must keep a space between them. Dormant on the system page; live
 wherever a screen puts a button or a box without margins right after a list or a card; what makes it real is the next screen built so.
-
-### H-4144 · A label and its count in a template are kept by hand
-
-Stage: R-UI-045, [Q-UI-2356](#q-ui-2356--a-label-and-its-count-never-part-a-no-break-space-after-the-colon). The lint knows a count
-only by the name of a `$localize` placeholder (`count`, `n`, `total` …); a template's interpolation is `INTERPOLATION` whatever it holds,
-so "Refused polls:&nbsp;{{ … }}" and "Repositories covered now:&nbsp;{{ … }}" keep their no-break space by hand. Live for every new
-template text of a label and a count; what makes it real is such a text written with a plain space, in a cell narrow enough to wrap there.
 
 ### Q-UI-2424 · A mark and its act say the word of the format's own client
 
@@ -49794,3 +49788,21 @@ owner objects. Built: [properties-dialog.ts](../../web/src/app/features/properti
 **Choice:** (a). The sentence counts the files and folders below; the folder itself is named. Past the bound of one change it says so and
 **Save properties** stays off while the box is ticked. A failed count is shown whole and holds nothing back: the server decides the change.
 **Applied in the spec:** Q-UI-1841; [storage.md](storage.md) R-STOR-020.
+
+### Q-UI-59601 · An interpolation after a template's label is a count until the template says otherwise
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-80) — selected from the options below; it stands until the
+owner objects. Built: `brokenTemplateLabels` and `NAME_AFTER_LABEL` of [count-space-rule.mjs](../../web/scripts/count-space-rule.mjs).
+Tests: `lint-rules.test.mjs`.
+
+Context: the lint knew a count by the name of its `$localize` placeholder
+([Q-UI-2356](#q-ui-2356--a-label-and-its-count-never-part-a-no-break-space-after-the-colon)). A template's interpolation has no name, so
+"Refused polls: ⟨…⟩" kept its no-break space by hand.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Every interpolation after a colon and a plain space is named, except what the markup shows to be an identifier (`translate="no"`) or a time (`<time>`) and what a list names with its reason (chosen)** | A new count is found whatever it is called; an entry that excuses nothing any more is named too | A name or a sentence after a colon needs an entry |
+| (b) Guess a count from the expression (`.length`, `.count`, `\| number`) | No list | Misses `o.availability.minCopies`, and an ICU branch keeps no expression |
+| (c) A no-break space after every colon | No list | A name or a sentence would hang on the label's last word and break elsewhere |
+
+**Choice:** (a). **Applied in the spec:** R-UI-045.

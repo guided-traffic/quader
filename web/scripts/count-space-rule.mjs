@@ -4,6 +4,9 @@
 // character itself in a German target. It holds in every place a text goes (an ICU branch, an attribute, a text of the code), it
 // is no element a translator has to keep, and it reads, copies and is found in the page as a space. Run by check-rules.mjs over
 // the translation source, the German targets and the code; tested by lint-rules.test.mjs.
+// A placeholder of a `$localize` text says by its name whether it is a count. An interpolation of a template has no name, so the rule
+// is turned round there: every one after a label's colon is held (brokenTemplateLabels), unless the template marks it as an identifier
+// (`translate="no"`) or a time (`<time>`), or NAME_AFTER_LABEL names its text with the reason.
 import { NO_COUNT, NOT_NOUN } from './plural-rule.mjs';
 
 export const NBSP = '\u00a0';
@@ -145,6 +148,59 @@ export function brokenCountsInTargets(xlf) {
       if (p.space !== NBSP && label.has(p.count)) out.push({ id, words: `${p.word}: ${show(p.count)}`, count: p.count, word: p.word });
     }
   }
+  return out;
+}
+
+/**
+ * The template texts whose interpolation after a colon is a name, a list of names or a sentence, no count: each with the reason. They
+ * wrap after the colon as any words do.
+ */
+export const NAME_AFTER_LABEL = new Map([
+  ['agent.mark.fields', 'the names of the fields the assistant filled'],
+  ['ci.editor.write-pins', 'the names of the claims'],
+  ['general.contact.note', 'the names of the registries'],
+  ['limits.section.maximum-given', "a limit profile's name"],
+  ['malware.recheck.not-checked', 'the reason, a sentence'],
+  ['pkg.malware.not-checked-why', 'the reason, a sentence'],
+  ['pkg.vuln.findings-filtered', 'the names of the filters'],
+  ['repo.bastions.members', "the members' names"],
+]);
+
+/** An element whose content is no count: an identifier (`translate="no"`) or a time (`<time>`). */
+const NAMED_ELEMENT = /translate=&quot;no&quot;|equivStart="START_TAG_TIME(?:_\d+)?"/;
+const TAG = /<pc\b[^>]*>|<\/pc>|<ph [^>]*\/>/g;
+
+/** A source without the placeholders that stand inside an element whose content is no count. */
+function withoutNamed(text) {
+  const open = [];
+  return text.replace(TAG, (tag) => {
+    if (tag.startsWith('<ph')) return open.includes(true) ? '' : tag;
+    if (tag === '</pc>') open.pop();
+    else open.push(NAMED_ELEMENT.test(tag));
+    return tag;
+  });
+}
+
+/** A label of a template and the interpolation after its colon and a plain space; the label may end in a bracket or a quote. */
+const TEMPLATE_LABEL = /([^\s⟦⟧{}]+):[ \t\n]+(⟦INTERPOLATION(?:_\d+)?\|[^⟧]*⟧)/gu;
+
+/**
+ * The template texts of the translation source whose interpolation follows a label's colon and a plain space: `{ id, words }`, and
+ * `{ id, stale: true }` for an entry of `names` that excuses nothing.
+ * @param {string} xlf
+ * @param {ReadonlyMap<string, string>} names
+ */
+export function brokenTemplateLabels(xlf, names = NAME_AFTER_LABEL) {
+  const out = [];
+  const excused = new Set();
+  for (const [, id, body] of xlf.matchAll(UNIT_RE)) {
+    const source = /<source>([\s\S]*?)<\/source>/.exec(body)?.[1] ?? '';
+    for (const [, word, count] of plain(withoutNamed(source)).matchAll(TEMPLATE_LABEL)) {
+      if (names.has(id)) excused.add(id);
+      else out.push({ id, words: `${word}: ${show(count)}` });
+    }
+  }
+  for (const id of names.keys()) if (!excused.has(id)) out.push({ id, stale: true });
   return out;
 }
 
