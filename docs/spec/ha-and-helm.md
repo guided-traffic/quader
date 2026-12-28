@@ -11447,7 +11447,7 @@ Context: R-HA-007 rows without an R-HA-052 scenario: Sentinel quorum lost, S3 cr
 | Row | Proof (chosen) |
 |---|---|
 | Sentinel quorum lost | e2e `TestHAFaults_ValkeySentinelQuorumLoss` (R-HA-057) |
-| S3 credentials fail | unit `TestGuardBreaker` ("a store that rejects the credential counts as an object-store failure": the circuit, the log line with the credential source and no secret) and `TestErrorMapping` (which codes are credential rejections); no e2e run, see H-793 |
+| S3 credentials fail | unit `TestGuardBreaker` ("a store that rejects the credential counts as an object-store failure": the circuit, the log line with the credential source and no secret) and `TestErrorMapping` (which codes are credential rejections), `TestR_STOR_031_ARotatedSecretSignsTheNextRequests` (a replaced secret key signs the next requests); no e2e run |
 | Spool volume full | integration `TestR_HA_052_SpoolExhaustionAnswers503AndEvictsNothing` (a replica with a 6 MiB budget: `503` with `Retry-After`, `413`, no eviction, the retry succeeds); the dev profile's budget is 2 GiB per replica, so an e2e run would upload gigabytes to prove the same admission |
 | Pooler instance lost | e2e `TestHAPooler_InstanceLoss` (R-HA-058) |
 | PostgreSQL switchover behind the poolers | e2e `TestHAPooler_Switchover` (R-HA-058, Q-HA-302) |
@@ -15585,12 +15585,6 @@ Component: the Jobs `quader-backup` and the restore Job (R-HA-007 rows "Backup p
 | PostgreSQL, restore | not verified | none |
 
 Live today for the restore's PostgreSQL connection: what bounds a load or a statement whose connection stalls is not shown. No scenario denies a running pod its network with a NetworkPolicy.
-
-### H-793 · A changed object-store Secret was not shown to reach the pods
-
-Component: the e2e run of R-HA-007's row "S3 credentials fail" (the first version of `TestHAFaults_ObjectStoreCredentialRejected`, removed). The pinned SeaweedFS of the dev profile rejects a wrong secret key: `TestS3RejectsWrongCredentials` ([s3_test.go](../../test/integration/smoke/s3_test.go)) runs against the same image, the one pin `SEAWEEDFS_IMAGE` of [versions.env](../../tools/versions.env) (Q-ARCH-1290). The removed test replaced `secret-access-key` in the Secret `quader-s3` under load; in the nightly dispatches 42587147342 and 42595613488 no request failed for five minutes, so the changed Secret did not reach the pods within that time.
-
-Live today for that row: whether and when a changed Secret reaches the pods is not shown; the circuit, the log line and the credential codes are proven by unit tests ([guard_test.go](../../internal/blob/guard_test.go), [client_test.go](../../internal/blob/s3/client_test.go)) against a fake store.
 
 ### H-803 · The sizing profiles are not measured
 

@@ -80,6 +80,7 @@ func awsConfig(ctx context.Context, cfg quader.StorageS3, hc *http.Client, log *
 	}
 	if cfg.Credentials.RoleARN != "" {
 		stsc := sts.NewFromConfig(ac, func(o *sts.Options) {
+			o.HTTPSignerV4 = newSTSSigner() // the base credential signs this request, and its secret key may be replaced
 			if cfg.Credentials.STSEndpoint != "" {
 				o.BaseEndpoint = aws.String(cfg.Credentials.STSEndpoint)
 			}

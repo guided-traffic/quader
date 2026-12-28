@@ -50,6 +50,7 @@ the verifying reader or a range.
 | [blobtest/endpoint.go](../../internal/blob/blobtest/endpoint.go) | `blobtest.NewEndpoint`: in-memory stores of the buckets of one endpoint, which copy from each other (`CopyFrom`) |
 | [blobtest/presign.go](../../internal/blob/blobtest/presign.go) | the in-memory store's signed links and its `RoundTrip`, which answers them as a store does; `IgnoreOverride` (a store that ignores an override), `SetCredentialExpiry` (a temporary credential), `HTTPClient` |
 | [s3/credentials.go](../../internal/blob/s3/credentials.go) | credential sources of R-STOR-031, SDK configuration |
+| [s3/signer.go](../../internal/blob/s3/signer.go) | the signer of the S3 clients and of the role assumption: a new SDK signer when the secret key changes, because the SDK's keeps the derived key per access key ID and day |
 | [s3/errors.go](../../internal/blob/s3/errors.go), [s3/idle.go](../../internal/blob/s3/idle.go) | SDK error classification; stall detection |
 
 ## Key layout and digests (R-STOR-001, R-STOR-002)

@@ -85,12 +85,7 @@ func NewFromFactory(ctx context.Context, cfg config.StorageS3, f *outbound.Facto
 	}
 	// one credential provider per client: the copy requests sign with the credentials the main client resolved and cached
 	awsCfg.Credentials = c.API.Options().Credentials
-	c.copyAPI = awss3.NewFromConfig(awsCfg, func(o *awss3.Options) {
-		o.UsePathStyle = c.Config.ForcePathStyle
-		if c.Config.Endpoint != "" {
-			o.BaseEndpoint = aws.String(c.Config.Endpoint)
-		}
-	})
+	c.copyAPI = newAPI(awsCfg, c.Config)
 	return c, nil
 }
 
@@ -163,15 +158,22 @@ func New(ctx context.Context, cfg config.StorageS3, hc *http.Client, opts ...Opt
 	if err != nil {
 		return nil, err
 	}
-	api := awss3.NewFromConfig(awsCfg, func(o *awss3.Options) {
+	api := newAPI(awsCfg, cfg)
+	// a link is signed against the connection's own endpoint; the public address a link names is stage 3's (R-STOR-074)
+	presign := awss3.NewPresignClient(api, func(o *awss3.PresignOptions) { o.Presigner = newS3Signer() })
+	c := &Client{API: api, presign: presign, http: hc, Bucket: cfg.Bucket, Config: cfg, IdleTimeout: cfg.HTTP.IdleTransferTimeout}
+	return c, nil
+}
+
+// newAPI is the SDK's client of a configuration, with a signer that follows a replaced secret key.
+func newAPI(ac aws.Config, cfg config.StorageS3) *awss3.Client {
+	return awss3.NewFromConfig(ac, func(o *awss3.Options) {
+		o.HTTPSignerV4 = newS3Signer()
 		o.UsePathStyle = cfg.ForcePathStyle
 		if cfg.Endpoint != "" {
 			o.BaseEndpoint = aws.String(cfg.Endpoint)
 		}
 	})
-	// a link is signed against the connection's own endpoint; the public address a link names is stage 3's (R-STOR-074)
-	c := &Client{API: api, presign: awss3.NewPresignClient(api), http: hc, Bucket: cfg.Bucket, Config: cfg, IdleTimeout: cfg.HTTP.IdleTransferTimeout}
-	return c, nil
 }
 
 // HTTPClient returns the HTTP client the object store is reached with: the same
