@@ -56,7 +56,7 @@ A channel built on another one, such as bioconda or robostack on conda-forge, ne
 the channel says of it. Best create a virtual repository with conda-forge as its first member.
 
 A remote of a channel on prefix.dev needs `shards.prefix.dev` under **Further hosts**, where its package lists lie. **Test connection**
-passes without it, and a client then gets `foreign_host_denied`.
+fails without it at **Index** and names the host.
 
 **Indexes** in the settings offers **Rebuild all indexes** to whoever may manage the repository, with the state of the last build. A
 virtual repository builds its channel's index again from its members; a local one writes every package's shard again from its records.

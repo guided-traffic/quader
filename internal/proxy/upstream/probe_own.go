@@ -43,6 +43,8 @@ func (p *probeCheck) own(ctx context.Context, s *outbound.Step, name string) err
 		Answer: catalog.ProbeAnswer{
 			Address: p.asked, Status: p.status, ContentType: p.header.Get("Content-Type"), Header: p.header, Reached: p.reached,
 			Body: body, Cut: cut,
+			// The host rule of every fetch of the repository, as the stage Format hands it (Q-ARCH-1384).
+			MayReach: func(u *url.URL) bool { return p.cl.Allowed(u) == nil },
 		},
 		Carry:    p.carry,
 		Settings: p.settings,

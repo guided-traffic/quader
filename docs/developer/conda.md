@@ -93,6 +93,7 @@ flowchart LR
 | [filter.go](../../internal/formats/conda/filter.go) | A caller's read of a channel's documents: `readAccess`, a local's `callerFilter` by the files it holds (Q-CONDA-37), a remote's `remoteFilter` by name (Q-CONDA-47), whose request fills the remote's documents for such a caller on the repository's populate check (`WithRepositoryFill`, Q-CONDA-68) |
 | [presets.go](../../internal/formats/conda/presets.go) | The five presets, Anaconda's three with their terms (Q-CONDA-13, Q-CONDA-50, R-REPO-062) |
 | [probe_hint.go](../../internal/formats/conda/probe_hint.go) | The connection test's four hints (Q-CONDA-48) |
+| [probe_stage.go](../../internal/formats/conda/probe_stage.go) | Its stage `index`: the shard index and the hosts it names (Q-CONDA-20060) |
 | [shadow.go](../../internal/formats/conda/shadow.go) | The shadowing check over the indexes a remote stores, through the data port's `RemoteIndexes` and `OpenDocument` (Q-CONDA-49, Q-ARCH-1330) |
 | [catalogue.go](../../internal/formats/conda/catalogue.go) | The upstream catalogue over seven subdirs, the search with the hint `condaIndex`, `VersionProbe` (Q-CONDA-45) |
 | [remote_purge.go](../../internal/formatdata/conda/remote_purge.go), [fixup/conda.go](../../internal/backup/fixup/conda.go) | The purge of a restore without the remote caches (`conda-remote`, R-BAK-008): each remote's items through the storage delete path, whose hook drops their records, then its cache entries |

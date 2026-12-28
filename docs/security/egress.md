@@ -322,7 +322,7 @@ A connection test of R-UI-288 ([conntest.go](../../internal/outbound/conntest.go
 its stages on the client of the test's purpose, never on a second path: the address policy, the proxy selector, the trust store and the
 client certificate are the ones its real requests meet. Each test takes a fresh connection pool of that client, so a stage is measured on a
 connection the test opened, not one a request before it left open; the pool is closed when the test ends. A format's stage that asks a
-host beside the upstream's, as RubyGems' `index` does, is held to the host rule of the repository's fetches before anything is sent
+host beside the upstream's, as RubyGems' and Conda's `index` do, is held to the host rule of the repository's fetches before anything is sent
 ([Q-ARCH-33800](../spec/architecture.md#q-arch-33800--a-formats-own-stage-of-the-upstream-test-asks-a-host-beside-the-upstreams)). The facts name what the client
 saw: each resolved address with the policy's verdict, the proxy taken (its host, never its user information), the address that answered,
 the certificate's names, issuer and end and the trust store that verified it (`system`, the CA file of `proxy.outbound.tls.ca_files`, or a

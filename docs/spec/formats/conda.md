@@ -96,7 +96,7 @@ requirement names.
 | conda 26.9.4, mamba 2.9.0 and pixi 0.87.0 each install a package of conda-package-handling 1.7.0 and one of 2.0.1, its file linked, without a warning | [V-run] 2026-12-24 | R-CONDA-004, Q-CONDA-82 |
 | A channel's `info` may hold `channel_relations`: `base` and `overrides`, channels a client reads beside this one, before or after it, each a path from this channel's address that starts with `../`, also `../../<x>/<y>`; both index forms carry the same. Whether a client asks its user before it reads such a channel is left open | [V-doc] CEP-42, read on 2026-12-24 | R-CONDA-006, R-CONDA-012, R-CONDA-013, Q-CONDA-83 |
 | A channel's `info` may hold `virtual_package_detectors`: an object from the name of a detector package of the same channel to 1 to 16 names of virtual packages, at most 64 detectors, alike in `repodata.json` and in a shard index. The detector is fetched from the channel that registers it. pixi asks its user once per channel before it runs one. The text is a draft and may change. The heads of five channels' `noarch/repodata.json` (conda-forge on two hosts, Anaconda's `main`, prefix.dev's bioconda and robostack-staging) hold none [V-live] | [V-doc] the draft "Channel Registration of Virtual Package Detectors" (pull request 192 of conda/ceps) and pixi's `docs/advanced/virtual_package_detectors.md`, read on 2026-12-24 | R-CONDA-012, R-CONDA-013, Q-CONDA-87 |
-| prefix.dev answers an index and a package file with `303` to `packages.prefix.dev`, which a remote follows (R-REPO-039). The shard index of its bioconda names `shards.prefix.dev` as `shards_base_url`: without that host in `extraHosts` the connection test passes, a shard answers `502 foreign_host_denied` and conda 26.9.4 ends with an error; with it, conda installed `any2fasta` from the remote, its dependencies from one of conda-forge | [V-run] 2026-12-24 | R-CONDA-012 |
+| prefix.dev answers an index and a package file with `303` to `packages.prefix.dev`, which a remote follows (R-REPO-039). The shard index of its bioconda names `shards.prefix.dev` as `shards_base_url`: without that host in `extraHosts` a shard answers `502 foreign_host_denied` and conda 26.9.4 ends with an error, which the connection test says before the remote is saved (Q-CONDA-20060); with it, conda installed `any2fasta` from the remote, its dependencies from one of conda-forge | [V-run] 2026-12-24 | R-CONDA-012 |
 
 ### An index that names another place for its files
 
@@ -730,7 +730,9 @@ Priority: **P2** · Covers: PKG-CONDA-011
 
 Status: **Built** (CONDA-7, Q-CONDA-39: the probe and the catalogue, [catalogue.go](../../../internal/formats/conda/catalogue.go),
 `TestR_REPO_065_WhatAProbeOfCondaIs`, kit checks 22 and 28. CONDA-8: the presets, [presets.go](../../../internal/formats/conda/presets.go);
-the hint, [probe_hint.go](../../../internal/formats/conda/probe_hint.go), unit `TestR_CONDA_016_TheConnectionTestsHint`; the shadowing check,
+the hint, [probe_hint.go](../../../internal/formats/conda/probe_hint.go), unit `TestR_CONDA_016_TheConnectionTestsHint`; the stage `index`,
+[probe_stage.go](../../../internal/formats/conda/probe_stage.go), unit `TestR_CONDA_016_TheTestReadsWhereAChannelKeepsItsShards` and
+`TestR_CONDA_016_TheStageIndexFailsAsAFillWould`; the shadowing check,
 [shadow.go](../../../internal/formats/conda/shadow.go), unit `TestR_CONDA_016_TheShadowingCheckReadsTheStoredIndexes`, integration
 `condaremote`; the refusal of a first publish through a virtual repository, integration `condavirtual` (CONDA-10)).
 
@@ -751,6 +753,17 @@ the hint, [probe_hint.go](../../../internal/formats/conda/probe_hint.go), unit `
   URL, naming `https://conda.anaconda.org/<channel>/`; `conda_subdir_url` for a URL ending in a subdir, naming the URL before it;
   `conda_anaconda_terms` for a refusal (`4xx`) of `repo.anaconda.com`, naming Anaconda's terms (Q-CONDA-13); `conda_channel_expected` for
   a web page or another body where a channel's index belongs. A preset's URL gets none: a hint fails the test.
+- **Its stage `index`** (`ProbeStager`, Q-CONDA-20060) then reads `noarch/repodata_shards.msgpack.zst` as a fill does and holds the
+  places the index names (R-CONDA-012) to the remote's hosts. Its facts: `packages`, `shardIndex` (`none`), and `shardsHost` and
+  `filesHost` where they are another host than the channel's.
+
+  | The upstream | The stage |
+  |---|---|
+  | has no shard index (`404`, `410`) | passes: clients read the classic index |
+  | names no other host | passes |
+  | names a host for its shards or its files that is not in `extraHosts` | fails with `conda_host_not_allowed`, naming the host |
+  | names a host of `extraHosts` for its shards | asks one shard there; without a `2xx` it fails with `conda_shard_absent` or the request's reason |
+  | answers otherwise, or with an index conda does not read | fails with `conda_shard_index_unreadable` |
 - **The catalogue** (`Catalogue`, Q-CONDA-45): a remote's names are the names of the shard indexes of `noarch` and the six platforms
   conda-forge builds for, its versions of a name those of the name's shards, newest first by conda's order; a subdir without shards is
   read from its classic index. The search finds the names that hold the text; its hint is `condaIndex`.
@@ -760,7 +773,7 @@ the hint, [probe_hint.go](../../../internal/formats/conda/probe_hint.go), unit `
 
 Acceptance criteria:
 
-- Unit (`conda`): the hint's cases; the check over stored indexes. Kit checks 19 and 22. Integration (`condaremote`): the catalogue lists
+- Unit (`conda`, `proxy/upstream`): the hint's cases; the stage `index` over each row of its table; the check over stored indexes. Kit checks 19 and 22. Integration (`condaremote`): the catalogue lists
   the stub's names; the check names a name the remote's stored index lists, and not one it does not, without a request upstream.
   Integration (`condavirtual`): a deployer's first publish through a virtual repository of a name the remote serves is refused with
   `403 shadows_remote_package`, of a name no member serves taken.
@@ -2727,6 +2740,25 @@ Each charge lies above what a run on a development machine held.
 
 A name of ordinary size costs 2 MiB while its commit runs. An index sent as `.zst` holds its 19 MiB until the client has read it. A job has no
 ticket and is charged nothing. **Choice:** (a). **Applied in the spec:** R-CONDA-008, R-CONDA-010; H-5188.
+
+### Q-CONDA-20060 · The connection test reads the shard index and holds the places it names to the remote's hosts
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-SHARDHOST-1) — selected from the options below; it stands until
+the owner objects. **Built:** [probe_stage.go](../../../internal/formats/conda/probe_stage.go); `ProbeAnswer.MayReach` is handed to a
+format's own stages too ([probe_own.go](../../../internal/proxy/upstream/probe_own.go)).
+
+Context: the test read the classic index alone. A channel whose shard index names a host the remote may not reach passed it, and every
+client then got `502 foreign_host_denied`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A stage `index` that reads `noarch`'s shard index, judges both bases, and asks one shard where they lie on a further host (chosen) | The test fails where a client would, and names the host and the setting | At most two requests more; another subdir's index could name another host |
+| (b) The same over every subdir | Nothing is left out | A request for each subdir, for what channels name alike |
+| (c) The hosts of known channels in a list | No request | Wrong for every channel not in it |
+
+**Choice:** (a). The files' host is judged and not asked: no address of a file is known without a shard's records. What the stage holds of
+the index is charged to the memory guard before it is built (ADR-939): five times the decompressed size.
+**Applied in the spec:** R-CONDA-016.
 
 ## What this does not cover
 

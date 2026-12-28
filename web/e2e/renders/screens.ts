@@ -4207,10 +4207,44 @@ async function* condaLocalForm(page: Page): AsyncGenerator<string> {
   yield 'key-refused';
 }
 
+const condaIndexAsked = 'GET https://prefix.dev/bioconda/noarch/repodata_shards.msgpack.zst';
+
+/** The connection test of prefix.dev's bioconda with shards.prefix.dev among the further hosts (formats/conda.md R-CONDA-016). */
+const condaPassed = ((): TestResult => {
+  const probed = passedTest({
+    asked: 'https://prefix.dev/bioconda/noarch/repodata.json',
+    status: '200 OK',
+    format: { probePath: 'noarch/repodata.json', contentType: 'application/json' },
+  });
+  const shard = 'https://shards.prefix.dev/bioconda/noarch/3f1c0a7be25d94c86e0b1f7a2d5c8e934b6071fd8a2ce5b90d47f6138ea2c05b.msgpack.zst';
+  const asked = [condaIndexAsked, `GET ${shard}`].flatMap((value) => [{ name: 'request', value }, { name: 'status', value: '200 OK' }]);
+  const learned = Object.entries({ packages: '4712', shardsHost: 'shards.prefix.dev' }).map(([name, value]) => ({ name, value }));
+  const index = stage('index', 143, {}, { facts: [...asked, ...learned] });
+  return { ...probed, stages: [...probed.stages, index] };
+})();
+
+/** The same test without that further host: the stage index names the host the shards lie on. */
+const condaShardsDenied = failedTest(
+  condaPassed,
+  'index',
+  'conda_host_not_allowed',
+  "The channel's index names https://shards.prefix.dev for its shards, and shards.prefix.dev is neither the upstream's host nor one of the repository's further hosts.",
+  {
+    facts: Object.entries({
+      request: condaIndexAsked,
+      status: '200 OK',
+      packages: '4712',
+      shardsHost: 'shards.prefix.dev',
+    }).map(([name, value]) => ({ name, value })),
+    exchange: exchange('https://prefix.dev/bioconda/noarch/repodata_shards.msgpack.zst', 200, { 'Content-Type': 'application/octet-stream' }, '(\ufffd/\ufffd'),
+  },
+);
+
 /**
  * A new Conda remote (formats/conda.md R-CONDA-022): conda-forge pressed with its channel URL in the field, bioconda and Anaconda's channels
- * beside it; then anaconda.org's web page of conda-forge typed, whose test answers with the format's hint (answered by the route, so
- * anaconda.org is not contacted). Nothing is created.
+ * beside it; prefix.dev's bioconda, whose shards lie on a host of their own, tested without and with that further host; then
+ * anaconda.org's web page of conda-forge typed, whose test answers with the format's hint. The tests are answered by the route, so no
+ * channel is contacted. Nothing is created.
  */
 async function* condaRemoteForm(page: Page): AsyncGenerator<string> {
   await chooseProject(page);
@@ -4218,6 +4252,18 @@ async function* condaRemoteForm(page: Page): AsyncGenerator<string> {
   const upstream = page.locator('quader-upstream-settings');
   await expect(page.locator('#f-remote-url')).toHaveValue('https://conda.anaconda.org/conda-forge/');
   yield 'presets';
+  await page.locator('#f-remote-url').fill('https://prefix.dev/bioconda/');
+  await page.route('**/upstream-tests', (route) => testStream(route, condaShardsDenied));
+  await pressTest(page, upstream);
+  await expect(upstream.locator('[data-stage="index"] [data-testid="connection-test-reason"]')).toBeVisible();
+  yield 'test-index';
+  await page.unroute('**/upstream-tests');
+  await page.route('**/upstream-tests', (route) => testStream(route, condaPassed));
+  await pressTest(page, upstream);
+  await expect(upstream.locator('[data-stage="index"]')).toBeVisible();
+  await expect(upstream.locator('[data-testid="connection-test-reason"]')).toHaveCount(0);
+  yield 'test';
+  await page.unroute('**/upstream-tests');
   await page.locator('#f-remote-url').fill('https://anaconda.org/conda-forge/');
   const body = hintTest(
     'https://anaconda.org/conda-forge/noarch/repodata.json',

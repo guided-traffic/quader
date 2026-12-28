@@ -683,8 +683,8 @@ type ProbeAnswer struct {
 	// names one and wants it for this answer; nil otherwise.
 	Key *ProbeAnswer
 	// MayReach says whether the repository tested may fetch from an address: the upstream's own host or one of its extra hosts, and never
-	// plain http from an https upstream, the rule every fetch of the remote keeps (R-REPO-024 extraHosts). The stage Format fills it, so a
-	// format whose answer names where the remote fetches its files beyond the upstream's URL (a pub listing's archive_url,
+	// plain http from an https upstream, the rule every fetch of the remote keeps (R-REPO-024 extraHosts). The stage Format and a format's own
+	// stages get it, so a format whose answer names where the remote fetches its files beyond the upstream's URL (a pub listing's archive_url,
 	// formats/pub.md R-PUB-017) fails the stage for a host the repository cannot reach (architecture.md Q-ARCH-1384); nil where no
 	// repository's rule is known, which checks nothing.
 	MayReach func(*neturl.URL) bool

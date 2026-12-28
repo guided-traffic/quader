@@ -50260,8 +50260,9 @@ components:
             `cran_index_unreadable`, `cran_file_absent` or `cran_file_mismatch`, VS Code extensions' `vsx_registry_unreadable`,
             `vsx_extension_unreadable`, `vsx_rate_limited` or `vsx_upstream_key_untrusted`, Hex's `hex_key_missing`, `hex_key_list_absent`, `hex_key_list_expired`,
             `hex_key_list_unverified`, `hex_names_unverified`, `hex_names_not_current`, `hex_names_expired`, `hex_names_unreadable` or
-            `hex_other_repository`, RubyGems' `rubygems_index_host_unreadable`, and `foreign_host_denied` for a file a stage asks on a
-            host that is neither the upstream's nor one of the repository's further hosts, which is not asked (Q-ARCH-33800). The formats' hints, of the
+            `hex_other_repository`, RubyGems' `rubygems_index_host_unreadable`, Conda's `conda_shard_index_unreadable`,
+            `conda_host_not_allowed` or `conda_shard_absent`, and `foreign_host_denied` for a file a stage asks on a host that is neither the
+            upstream's nor one of the repository's further hosts, which is not asked (Q-ARCH-33800). The formats' hints, of the
             upstream's stage `format` (ADR-329), whose `detail` is the format's sentence naming the address asked:
             `ansible_api_root_expected`, `nuget_service_index_expected`, `nuget_service_index_incomplete`, `npm_registry_expected`,
             `oci_registry_expected`, `pypi_simple_index_expected`, `helm_index_expected`, `helm_index_unreadable`, `go_proxy_expected`,

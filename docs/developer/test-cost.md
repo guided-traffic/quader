@@ -8742,6 +8742,9 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 |---|---|---|---|---|
 | Unit, `internal/formats/conda` | `TestR_CONDA_018_TheBuildLogsWhatItLeftOut`: a virtual repository's build and a filtered remote's | 0.01 s | three packages of under a kilobyte | none measurable |
 | Unit, `internal/formats/conda` | `TestR_CONDA_008_ACommitsShardIsCharged`, `TestR_CONDA_010_TheCompressorOfAStreamedIndexIsCharged` | 0.02 s and 0.2 s | packages and indexes of under a kilobyte | none measurable |
+| Unit, `internal/proxy/upstream` | `TestR_CONDA_016_TheTestReadsWhereAChannelKeepsItsShards`: seven channels against loopback stubs | 0.1 s | one package of under a kilobyte each | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_016_TheStageIndexFailsAsAFillWould`: four answers and a full memory guard | 0.01 s | one package of under a kilobyte | none measurable |
+| Renders, `new-conda-remote` | two states more, `test-index` and `test` | about 2 s | answered by the route | about 2 s in one leg of `ui-layout` |
 | Integration, `condalocal` | one read more in `TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds` | none measurable | none | none |
 
 No client and no end-to-end case. With 25 formats nothing grows: every case belongs to the Conda format.
