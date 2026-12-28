@@ -1701,6 +1701,99 @@ func (q *Queries) PackageViewProvidedBy(ctx context.Context, versionIds []int64)
 	return items, nil
 }
 
+const packageViewReferenced = `-- name: PackageViewReferenced :many
+SELECT k.place::int AS place, l.id AS version_id, p.repo_id, r.format, (p.name COLLATE "C")::text AS name, p.display_name,
+       l.version::text AS version
+  FROM (SELECT unnest($1::int[]) AS place, unnest($2::bigint[]) AS repo_id,
+               unnest($3::text[]) AS name, unnest($4::text[]) AS version,
+               unnest($5::bytea[]) AS digest) k
+  JOIN packages p ON p.repo_id = k.repo_id AND p.name = k.name
+  JOIN repositories r ON r.id = p.repo_id
+  CROSS JOIN LATERAL (
+       SELECT pv.id, pv.version
+         FROM package_version_listing pv
+        WHERE pv.package_id = p.id AND pv.trashed_at IS NULL
+          AND ((octet_length(k.digest) = 0 AND pv.version = k.version) OR pv.document_sha256 = k.digest)
+          AND NOT (pv.id = ANY($6::bigint[]))
+          AND (p.repo_id = ANY($7::bigint[])
+               OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($8::text[])
+               OR p.id IN (SELECT readable_packages($9::jsonb))
+               OR ($9::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                   AND row_readable(p.repo_id, p.name, pv.version, $9::jsonb)))
+        ORDER BY (pv.version = k.version) DESC, pv.sort_key DESC, (pv.version COLLATE "C") DESC
+        LIMIT 1
+  ) l
+ WHERE p.repo_id = ANY($10::bigint[])
+ ORDER BY k.place
+`
+
+type PackageViewReferencedParams struct {
+	Places   []int32
+	RepoIds  []int64
+	Names    []string
+	Versions []string
+	Digests  [][]byte
+	Withheld []int64
+	Whole    []int64
+	Rows     []string
+	Readable json.RawMessage
+	Scope    []int64
+}
+
+type PackageViewReferencedRow struct {
+	Place       int32
+	VersionID   int64
+	RepoID      int64
+	Format      string
+	Name        string
+	DisplayName string
+	Version     string
+}
+
+// The visible version each reference of another format's document stands for (formats/helm.md R-HELM-022, ADR-938): places, repo_ids,
+// names, versions and digests side by side, one entry per place a reference may be held at. A reference with a digest is the version
+// whose document has it, the one of the reference's version first, then the highest by the format's order; one without is the version of
+// its name. Each package row is reached by its key (packages_repo_id_name_key) and at most one version is read of it; the visibility is
+// the list's, a remote's tags included. An entry whose version is not held or not readable has no row, one like the other.
+func (q *Queries) PackageViewReferenced(ctx context.Context, arg PackageViewReferencedParams) ([]PackageViewReferencedRow, error) {
+	rows, err := q.db.Query(ctx, packageViewReferenced,
+		arg.Places,
+		arg.RepoIds,
+		arg.Names,
+		arg.Versions,
+		arg.Digests,
+		arg.Withheld,
+		arg.Whole,
+		arg.Rows,
+		arg.Readable,
+		arg.Scope,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PackageViewReferencedRow{}
+	for rows.Next() {
+		var i PackageViewReferencedRow
+		if err := rows.Scan(
+			&i.Place,
+			&i.VersionID,
+			&i.RepoID,
+			&i.Format,
+			&i.Name,
+			&i.DisplayName,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const packageViewStoresRefused = `-- name: PackageViewStoresRefused :many
 SELECT e.repo_id::bigint AS repo_id
   FROM (SELECT unnest($1::bigint[]) AS repo_id, unnest($2::text[]) AS name) e

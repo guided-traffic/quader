@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"maps"
 	"sort"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/packages/view"
 )
@@ -46,7 +48,7 @@ func NewViewAdapters(fs []formats.Format, ports formats.DataPorts) *ViewAdapters
 				emb: formats.CapabilitiesOf(f).ViewEmbedder, ranges: formats.CapabilitiesOf(f).DependencyRanges,
 				latest: formats.CapabilitiesOf(f).ViewLatest, wiki: formats.CapabilitiesOf(f).ViewWikiFinder,
 				marks: formats.CapabilitiesOf(f).ViewHolderMarks, current: formats.CapabilitiesOf(f).ViewCurrent,
-				flags: f.Descriptor().PrereleaseFlag != "",
+				flags: f.Descriptor().PrereleaseFlag != "", refs: formats.CapabilitiesOf(f).ReferenceReader, speller: formats.CapabilitiesOf(f).NameSpeller,
 			}
 			v.bridges[id] = b
 			v.by[id] = b
@@ -131,16 +133,21 @@ type viewBridge struct {
 	current formats.ViewCurrenter
 	// flags is true for a format whose data marks a pre-release beside its number (catalog.Facts.PrereleaseFlag, Q-ARCH-1507).
 	flags bool
+	// refs reads the texts other formats' documents name the format's artifacts by (formats.ReferenceReader), nil for a format no document
+	// names; speller names the canonical spelling of a name in a remote (formats.NameSpeller), nil for a format whose names have one.
+	refs    formats.ReferenceReader
+	speller formats.NameSpeller
 }
 
 var (
-	_ view.Embedder     = viewBridge{}
-	_ view.RangeReader  = viewBridge{}
-	_ view.LatestNamer  = viewBridge{}
-	_ view.WikiFinder   = viewBridge{}
-	_ view.HolderMarker = viewBridge{}
-	_ view.Currenter    = viewBridge{}
-	_ view.Flagger      = viewBridge{}
+	_ view.Embedder        = viewBridge{}
+	_ view.RangeReader     = viewBridge{}
+	_ view.ReferenceReader = viewBridge{}
+	_ view.LatestNamer     = viewBridge{}
+	_ view.WikiFinder      = viewBridge{}
+	_ view.HolderMarker    = viewBridge{}
+	_ view.Currenter       = viewBridge{}
+	_ view.Flagger         = viewBridge{}
 )
 
 // FlagsPrereleases reports whether the format's data marks a pre-release beside its number (catalog.Facts.PrereleaseFlag): the view then
@@ -218,6 +225,45 @@ func (b viewBridge) RangeHolds(rng, v string) view.Holds {
 		return view.HoldsNo
 	}
 	return view.HoldsUnknown
+}
+
+// ReadReference reads a text that names an artifact of the format (formats.ReferenceReader, R-HELM-022); a format without references reads
+// none.
+func (b viewBridge) ReadReference(text string) (view.Reference, bool) {
+	if b.refs == nil {
+		return view.Reference{}, false
+	}
+	r, ok := b.refs.ReadReference(text)
+	if !ok {
+		return view.Reference{}, false
+	}
+	out := view.Reference{Host: r.Host, Name: r.Name, Version: r.Version}
+	if r.Digest != "" {
+		d, ok := blob.ParseDigest(strings.TrimPrefix(r.Digest, "sha256:"))
+		if !ok {
+			return view.Reference{}, false
+		}
+		out.Digest = d[:]
+	}
+	return out, true
+}
+
+// ReferencedAt is the referenced package's name in a remote repository of the upstream (formats.ReferenceReader), by the registry and
+// the name alone.
+func (b viewBridge) ReferencedAt(upstreamURL string, r view.Reference) (string, bool) {
+	if b.refs == nil {
+		return "", false
+	}
+	return b.refs.ReferencedAt(upstreamURL, formats.Reference{Host: r.Host, Name: r.Name, Version: r.Version})
+}
+
+// StoredName is the canonical spelling of a name in a remote repository of the upstream (formats.NameSpeller).
+func (b viewBridge) StoredName(upstreamURL, name string) string {
+	if b.speller == nil {
+		return name
+	}
+	canonical, _ := b.speller.NameSpellings(upstreamURL, name)
+	return canonical
 }
 
 // Embedded reads a file a version's package embeds (R-NUGET-038); a format whose packages embed none has none.

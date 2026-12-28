@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { APIRequestContext } from '@playwright/test';
+import { APIRequestContext, Page, expect } from '@playwright/test';
+import { Schema, amend } from './answer';
 import { edge, root } from './paths';
 import { expectStatus, mainProject, otherProject, patient, registryToken, remoteCache, remoteImage, tarGz } from './seed';
 
@@ -25,6 +26,39 @@ export const helmChart = { format: 'helm', name: 'gateway', repo: helmRepos.loca
 
 /** The chart with its provenance file. */
 export const helmSigned = { format: 'helm', name: 'signed', repo: helmRepos.local, version: '0.1.0' } as const;
+
+/**
+ * The Details tab of the chart with its images graded (R-HELM-022). The images held are the server's answer; their grades are set in the
+ * browser, since the render backend scans no image: one clean, one with findings, one whose scan waits. The fourth image is held nowhere.
+ */
+export async function* helmChartImages(page: Page): AsyncGenerator<string> {
+  const url = '**/api/v1/packages/*/versions/*/images';
+  const grades: Partial<Schema<'VulnerabilityGrade'>>[] = [
+    { grade: 'S', state: 'checked', evaluation: 'evaluated', os: 'Alpine 3.22', checkedAt: '2026-12-28T06:12:44Z' },
+    {
+      grade: 'D',
+      state: 'checked',
+      evaluation: 'evaluated',
+      os: 'Debian 13',
+      checkedAt: '2026-12-28T06:12:51Z',
+      open: { critical: 2, high: 14, medium: 37, low: 61, none: 0, unknown: 0 },
+      fixable: 23,
+    },
+    { grade: 'N/A', state: 'queued', stateSince: '2026-12-28T06:12:51Z' },
+  ];
+  await page.route(url, (route) =>
+    amend<'PackageVersionImages'>(route, (body) => {
+      body.items.forEach((image, i) => {
+        if (image.held?.vulnerabilityGrade) Object.assign(image.held.vulnerabilityGrade, grades[i]);
+      });
+      return body;
+    }),
+  );
+  await page.reload();
+  await expect(page.locator('main quader-chart-images tbody a')).toHaveCount(3);
+  yield '';
+  await page.unroute(url);
+}
 
 /** An address of the installation (server.additional_base_urls of deploy/ui-dev/config.sh), as a chart names its images. */
 const registry = 'packages.dmz-berlin.example.com';

@@ -2793,7 +2793,14 @@ What Helm v4.3.3 does on the wire [V-live 2026-12-12: `pkg/pusher/ocipusher.go`,
 
 - **Images.** The chart's `artifacthub.io/images` annotation (in its Chart.yaml, read with its facts, R-OCI-042) is shown as the block
   **Images** of [api-and-ui.md](../api-and-ui.md) Q-UI-2030, by the reader Helm's format uses ([helm.md](helm.md) R-HELM-022), moved into the leaf
-  `internal/formats/chartarchive` ([architecture.md](../architecture.md) Q-ARCH-1210).
+  `internal/formats/chartarchive` ([architecture.md](../architecture.md) Q-ARCH-1210). Each leads to the version held here with its grade, as
+  in a Helm repository ([Q-HELM-11660](helm.md#q-helm-11660--an-image-of-a-chart-leads-to-the-version-held-here)).
+- **How a reference is read** (`ReadReference`, `ReferencedAt` of [references.go](../../../internal/formats/oci/references.go),
+  [ADR-938](../../decisions.md#adr-938--a-format-reads-the-texts-other-formats-documents-name-its-artifacts-by)):
+  `[host[:port]/]name[:tag][@digest]`. The first component is a host when it holds a dot or a colon or is `localhost`; without one the image is
+  Docker Hub's (`docker.io`, with `index.docker.io` and `registry-1.docker.io` one registry), whose names of one component stand below
+  `library/`; without a tag and a digest it is `latest`. A remote holds it when its upstream has the same host and its namespace prefix, if
+  any, is the beginning of the name. A text outside the grammar (an upper-case name, a template expression) is no reference.
 - **Provenance.** A chart's layer of the media type `application/vnd.cncf.helm.chart.provenance.v1.prov` is read by the reader of
   [helm.md](helm.md) R-HELM-023 (the same leaf): an OpenPGP signature, role `publisher`, whose subject is the chart's manifest, valid only when its
   signed text names the SHA-256 of the manifest's chart layer ([signatures.md](../signatures.md) Q-SIG-470). The layer is one cleartext

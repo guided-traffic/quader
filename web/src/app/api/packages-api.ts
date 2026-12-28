@@ -53,6 +53,8 @@ export type PackageNamespace = Schema<'PackageNamespace'>;
 export type NamespaceRepository = Schema<'NamespaceRepository'>;
 export type NamespaceClaim = Schema<'NamespaceClaim'>;
 export type PackageDependents = Schema<'PackageDependents'>;
+export type PackageVersionImages = Schema<'PackageVersionImages'>;
+export type PackageVersionImage = Schema<'PackageVersionImage'>;
 /** The decision of a remote's delivery rules on a package and what made it (remote-curation.md R-CUR-001). */
 export type PackageDeliveryDecision = Schema<'DeliveryDecision'>;
 export type PackageDependent = Schema<'PackageDependent'>;
@@ -307,6 +309,10 @@ export class HttpPackagesApi extends PackagesApi {
         params: cleanQuery({ project }),
       })
     ).body;
+  }
+
+  override async images(packageId: string, version: string): Promise<PackageVersionImages> {
+    return (await this.client.getJson<PackageVersionImages>(`${packageUrl(packageId)}/versions/${seg(version)}/images`)).body;
   }
 
   override async docEntry(

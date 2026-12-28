@@ -617,6 +617,9 @@ type Capabilities struct {
 	// DependencyRanges reads a dependency's range as the format's client does (R-API-086, Q-API-490); nil for a format whose versions
 	// name no dependencies on its own packages, which has no "Used by".
 	DependencyRanges DependencyRanges
+	// ReferenceReader reads the text by which another format's document names an artifact of the format (ADR-938); nil for a format no
+	// document names.
+	ReferenceReader ReferenceReader
 	// PackagePrefixer cuts the prefixes of a repository's packages that the format's setup names ([SetupData.LocalPrefixes],
 	// api-and-ui.md R-API-030); nil for a format whose setup names none.
 	PackagePrefixer PackagePrefixer
@@ -732,6 +735,7 @@ func CapabilitiesOf(f Format) Capabilities {
 	if pp, ok := f.(PackagePrefixer); ok {
 		c.PackagePrefixer = pp
 	}
+	c.ReferenceReader, _ = f.(ReferenceReader)
 	c.SetupFacter, _ = f.(SetupFacter)
 	c.PathExposer, _ = f.(PathExposer)
 	if ra := f.Remote(); ra != nil {

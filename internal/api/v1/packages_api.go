@@ -67,6 +67,9 @@ type PackageServices struct {
 	// answers 503.
 	Bastions           BastionBaseURLs
 	AdditionalBaseURLs []string
+	// OwnOrigins are the addresses of this installation (the base URLs of the server and of every endpoint): an image reference at one of
+	// them names a repository here (formats/helm.md R-HELM-022).
+	OwnOrigins []string
 	// Refresh renews a remote's pages of a package that the package's or a version's screen reads past their period (Q-REPO-625); nil
 	// renews none.
 	Refresh UpstreamRefresh

@@ -440,3 +440,35 @@ func (s *Service) LatestGrades(ctx context.Context, sc Scope, entries []LatestEn
 	}
 	return out, nil
 }
+
+// HeldGrades grades versions of one format, each in the one repository that holds it, by that triple (formats/helm.md R-HELM-022: the images
+// a chart uses), in the scope of the caller; a fixed number of statements whatever their number. A version the caller may not read the findings of, or that its
+// repository no longer holds, has no grade.
+func (s *Service) HeldGrades(ctx context.Context, sn *Snapshot, c Caller, format string, held []store.Candidate) (map[store.Candidate]VersionGrade, error) {
+	f := store.Filter{HasRepos: true, Formats: []string{format}, Statuses: vuln.OpenStatuses()}
+	pairs := make([]store.NameVersion, 0, len(held))
+	asked := make(map[store.Candidate]bool, len(held))
+	for _, h := range held {
+		pairs, asked[h] = append(pairs, store.NameVersion{Name: h.Package, Version: h.Version}), true
+		if !slices.Contains(f.Repos, h.RepoID) {
+			f.Repos = append(f.Repos, h.RepoID)
+		}
+	}
+	for _, p := range pairs {
+		f.Packages = append(f.Packages, p.Name)
+	}
+	sc, err := s.Scope(ctx, sn, c, f)
+	if err != nil {
+		return nil, err
+	}
+	holders, err := s.st.GradeHolders(ctx, sc.Scope, format, pairs, f)
+	if err != nil {
+		return nil, err
+	}
+	holders = slices.DeleteFunc(holders, func(h store.Candidate) bool { return !asked[h] })
+	out := make(map[store.Candidate]VersionGrade, len(holders))
+	err = s.eachGrade(ctx, sc, format, holders, f, func(k holderKey, g VersionGrade) {
+		out[store.Candidate{RepoID: k.repo, Package: k.Name, Version: k.Version}] = g
+	})
+	return out, err
+}

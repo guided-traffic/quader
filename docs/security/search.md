@@ -132,6 +132,22 @@ and the kind each asks for, all of it a publisher's text in a version the caller
   dependent; what it tells is that a repository of the format exists that the caller reads only in part or not at all.
 - The texts (names, ranges, kinds) are shown as text, never as markup; a name is a link only to the dependent's page in Quader.
 
+## Which of a chart's images are held here
+
+The page of a Helm chart leads to its images (`GET /api/v1/packages/{packageId}/versions/{version}/images`,
+[formats/helm.md](../spec/formats/helm.md) R-HELM-022). Subject: whether this installation holds an image a chart names, and what is known
+of it. The names are a publisher's text.
+
+- The chart's version is read as every read of a version: one the caller may not read answers `404`.
+- The repositories an image is looked for in are those of the caller's own scope, decided before a row is read. An image in a repository the
+  caller may not read is answered like one no repository holds, and a virtual repository leads to its members only for a caller who may
+  read it.
+- A name is looked for where it points alone (an address of this installation, or a remote of that registry). A chart therefore cannot make
+  its page show the grade of an image of the same name from another registry.
+- The malware state and the grade follow the rules of the package list for the repository that holds the image. An anonymous caller gets
+  the public ones.
+- No upstream is asked, so opening a chart's page tells no registry anything. At most 64 images are read of a chart.
+
 ## The admin area
 
 The owner's rule (R-UI-099) is a rule of navigation: the field opens a route under `/admin` only for a suggestion marked **Admin

@@ -125,6 +125,25 @@ const (
 	HoldsUnknown Holds = "unknown"
 )
 
+// Reference is what a text names that another format's document writes for an artifact of the adapter's format (formats.Reference): the
+// registry, the package's name in it, and the version or the digest its clients would fetch.
+type Reference struct {
+	Host, Name, Version string
+	// Digest is the SHA-256 the text pins the content by, nil for a text without one.
+	Digest []byte
+}
+
+// ReferenceReader is the optional part of an Adapter whose format's artifacts other formats' documents name by a text
+// (formats.ReferenceReader, formats/helm.md R-HELM-022).
+type ReferenceReader interface {
+	// ReadReference reads the text as the format's clients do; ok is false for a text they refuse and for a format without references.
+	ReadReference(text string) (r Reference, ok bool)
+	// ReferencedAt is the referenced package's name in a remote repository of the upstream; ok is false for another registry.
+	ReferencedAt(upstreamURL string, r Reference) (name string, ok bool)
+	// StoredName is the spelling a remote repository of the upstream stores the package name under (formats.NameSpeller).
+	StoredName(upstreamURL, name string) string
+}
+
 // Size is a version's size as a Sizer reports it (R-API-080): Bytes, which counts only part of the version when Partial, or no
 // number when Unknown.
 type Size struct {

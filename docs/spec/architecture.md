@@ -2837,10 +2837,24 @@ type Capabilities struct {
 	CleanupProtector CleanupProtector  // nil for a format that protects no version from cleanup beyond the core (ADR-331)
 	ModuleLayout  ModuleLayouter       // nil for a format whose repositories name no layout of modules (formats/generic.md R-GENERIC-012, ADR-523)
 	DependencyRanges DependencyRanges  // nil for a format whose versions name no dependencies on its own packages (api-and-ui.md R-API-086, Q-API-490, ADR-333)
+	ReferenceReader  ReferenceReader   // nil for a format no other format's document names an artifact of (formats/helm.md R-HELM-022, ADR-938)
 	PackagePrefixer  PackagePrefixer   // nil for a format whose setup names no prefixes of the local members' packages (api-and-ui.md R-API-030, ADR-473)
 	SetupFacter      SetupFacter       // nil for a format whose setup reads nothing of a repository but its address (formats/rpm.md R-RPM-025, ADR-707)
 	PathExposer      PathExposer       // nil for a format whose stored paths all name the version they belong to (endpoints.md R-EP-014, Q-ARCH-1577)
 }
+
+// ReferenceReader is the optional interface of a Format whose artifacts other formats' documents name by a text of its own grammar (a Helm
+// chart's images, formats/helm.md R-HELM-022, ADR-938). ReadReference reads the text as the format's clients do, false for one they would
+// refuse; ReferencedAt is the package's name in a remote repository of the upstream, false for another registry or another part of it. Both
+// are constants of the format and make no request: the core finds the held version with them, in what the caller may read.
+type ReferenceReader interface {
+	ReadReference(text string) (r Reference, ok bool)
+	ReferencedAt(upstreamURL string, r Reference) (name string, ok bool)
+}
+
+// Reference is what such a text names: the registry's host in lower case with the clients' own default filled in, the normalized package
+// name, the version ("" for a digest alone) and "sha256:<hex>" when the text pins the content.
+type Reference struct{ Host, Name, Version, Digest string }
 
 // SetupFacter is a format whose snippets depend on more of a repository than its address: the folder below it a client reads it at,
 // picked from the folders the repository offers, and what its settings make the client check (formats/rpm.md R-RPM-025, ADR-707). The
@@ -3986,7 +4000,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 80: 41 on the format and 39 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 81: 42 on the format and 39 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from eleven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -4031,6 +4045,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `CleanupProtector` | `CleanupProtector` | the versions a cleanup rule never removes, each with a `Protection` (`ProtectedDistTag`, `ProtectedSuiteNewest`, `ProtectedRef`) | R-STOR-038, ADR-331, [ADR-499](../decisions.md#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
 | `ModuleLayouter` | `ModuleLayout` | the layout a repository's setting names, by which a format without package names gives the cleanup rules and the latest-version lookup modules and versions (`Module`, `Version`, `VersionLine`, `Folder`); refused on a format with a view | R-GENERIC-012, [ADR-523](../decisions.md#adr-523--a-format-without-package-names-reads-modules-by-a-layout-its-repositorys-setting-names) |
 | `DependencyRanges` | `DependencyRanges` | a dependency's range read as the client does, a `RangeVerdict` (`RangeHolds`, `RangeOutside`, `RangeUnknown`), for "Used by" | R-API-086, [ADR-333](../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range) |
+| `ReferenceReader` | `ReferenceReader` | the text by which another format's document names an artifact of the format, and the name it has in a remote of its registry (a Helm chart's images) | R-HELM-022, [ADR-938](../decisions.md#adr-938--a-format-reads-the-texts-other-formats-documents-name-its-artifacts-by) |
 | `PackagePrefixer` | `PackagePrefixer` | a package name cut to the prefix a client's setup takes, for `SetupData.LocalPrefixes` (Go's `GONOSUMDB`) | R-API-030, [ADR-473](../decisions.md#adr-473--a-formats-setup-can-name-the-prefixes-of-the-packages-a-repositorys-local-members-hold) |
 | `SetupFacter` | `SetupFacter` | the folders a client may read a repository at and the facts of the one a setup request names, for `SetupData.Facts` (an RPM repository's roots and keys) | R-RPM-025, [ADR-707](../decisions.md#adr-707--the-format-contract-gains-what-a-formats-setup-reads-of-a-repository) |
 | `PathExposer` | `PathExposer` | the stored files an endpoint with exposure rules does not expose where their path names a digest, for the raw files and the items operations (OCI) | R-EP-014, [Q-ARCH-1577](#q-arch-1577--the-format-contract-gains-the-question-which-stored-paths-an-endpoint-does-not-expose) |

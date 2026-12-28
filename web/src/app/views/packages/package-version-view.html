@@ -1637,19 +1637,12 @@
                     >
                   }
                 }
-                <!-- The images a chart names in its annotation, as text, whichever format stores it: Quader does not resolve them
+                <!-- The images a chart names in its annotation, whichever format stores it, each leading to the version held here
                      (formats/helm.md R-HELM-022, formats/oci.md R-OCI-060). -->
                 @if (chartImages(); as im) {
                   <h2 i18n="@@pkg.chart.images">Images</h2>
                   @if (im.list.length > 0) {
-                    <ul class="plain chart-images" data-testid="chart-images">
-                      @for (i of im.list; track $index) {
-                        <li
-                          ><code translate="no">{{ i.image }}</code
-                          >@if (i.name !== '' && i.name !== i.image) {&ngsp;<span class="secondary-inline" translate="no">{{ i.name }}</span>}</li
-                        >
-                      }
-                    </ul>
+                    <quader-chart-images [images]="im.list" [packageId]="d.packageId" [version]="d.version" [resolve]="imagesResolved()" />
                   }
                   @if (im.omitted > 0) {
                     <p class="hint" i18n="@@pkg.chart.images-omitted"

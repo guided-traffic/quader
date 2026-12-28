@@ -71,6 +71,7 @@ formats.Capabilities: field NameSpellingRewriter NameSpellingRewriter
 formats.Capabilities: field PackagePrefixer PackagePrefixer
 formats.Capabilities: field PathExposer PathExposer
 formats.Capabilities: field RawDeployer RawDeployer
+formats.Capabilities: field ReferenceReader ReferenceReader
 formats.Capabilities: field Remote RemoteCaps
 formats.Capabilities: field RemovalLocker RemovalLocker
 formats.Capabilities: field RepositoryEcosystems RepositoryEcosystems
@@ -638,6 +639,12 @@ formats.ReadScope: method MayRead(qname.Repo, string, string) bool
 formats.ReadScope: method Shape(qname.Repo) ReadShape
 formats.ReadShape: type uint8
 formats.RedirectNamer: method NamesByRedirect(Path, string) bool
+formats.Reference: field Digest string
+formats.Reference: field Host string
+formats.Reference: field Name string
+formats.Reference: field Version string
+formats.ReferenceReader: method ReadReference(string) (Reference, bool)
+formats.ReferenceReader: method ReferencedAt(string, Reference) (string, bool)
 formats.ReferrerFile: field Body []byte
 formats.ReferrerFile: field MediaType string
 formats.ReferrerFile: field Path string

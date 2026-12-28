@@ -7,6 +7,7 @@ import {
   DocsQuery,
   PackageDeliveryDecision,
   PackageDependents,
+  PackageVersionImages,
   PackageDocEntry,
   PackageDocFile,
   PackageDocTree,
@@ -88,6 +89,11 @@ export abstract class PackageReads {
    * project's, as its package list.
    */
   abstract dependents(packageId: string, version: string, project?: string): Promise<PackageDependents>;
+  /**
+   * The images a Helm chart's version names, each with the version held here that the reader may open, its grade and its malware scan
+   * (formats/helm.md R-HELM-022); none for a version of any other kind.
+   */
+  abstract images(packageId: string, version: string): Promise<PackageVersionImages>;
   /**
    * The decision of a remote repository's delivery rules on a package by its name (remote-curation.md R-CUR-001), which a reader of the
    * repository may ask: a VS Code extension's pack and dependencies show each one's (formats/vsx.md R-VSX-025). Null where the application

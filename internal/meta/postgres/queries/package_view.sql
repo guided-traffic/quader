@@ -1263,6 +1263,35 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
  WHERE p.repo_id = ANY(sqlc.arg(scope)::bigint[])
  ORDER BY p.repo_id, p.name, l.version;
 
+-- name: PackageViewReferenced :many
+-- The visible version each reference of another format's document stands for (formats/helm.md R-HELM-022, ADR-938): places, repo_ids,
+-- names, versions and digests side by side, one entry per place a reference may be held at. A reference with a digest is the version
+-- whose document has it, the one of the reference's version first, then the highest by the format's order; one without is the version of
+-- its name. Each package row is reached by its key (packages_repo_id_name_key) and at most one version is read of it; the visibility is
+-- the list's, a remote's tags included. An entry whose version is not held or not readable has no row, one like the other.
+SELECT k.place::int AS place, l.id AS version_id, p.repo_id, r.format, (p.name COLLATE "C")::text AS name, p.display_name,
+       l.version::text AS version
+  FROM (SELECT unnest(sqlc.arg(places)::int[]) AS place, unnest(sqlc.arg(repo_ids)::bigint[]) AS repo_id,
+               unnest(sqlc.arg(names)::text[]) AS name, unnest(sqlc.arg(versions)::text[]) AS version,
+               unnest(sqlc.arg(digests)::bytea[]) AS digest) k
+  JOIN packages p ON p.repo_id = k.repo_id AND p.name = k.name
+  JOIN repositories r ON r.id = p.repo_id
+  CROSS JOIN LATERAL (
+       SELECT pv.id, pv.version
+         FROM package_version_listing pv
+        WHERE pv.package_id = p.id AND pv.trashed_at IS NULL
+          AND ((octet_length(k.digest) = 0 AND pv.version = k.version) OR pv.document_sha256 = k.digest)
+          AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
+          AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
+               OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
+               OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
+               OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
+                   AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
+        ORDER BY (pv.version = k.version) DESC, pv.sort_key DESC, (pv.version COLLATE "C") DESC
+        LIMIT 1
+  ) l
+ WHERE p.repo_id = ANY(sqlc.arg(scope)::bigint[])
+ ORDER BY k.place;
 
 -- name: PackageViewProvided :many
 -- The names the visible versions of a package provide (Debian's Provides, R-API-086, Q-API-457): a package that depends on one of them

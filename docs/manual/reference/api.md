@@ -979,7 +979,7 @@ The configured endpoints and the exposure rules that decide what an endpoint wit
 Packages across repositories, their versions, files and rendered READMEs; the client setup snippets of a repository are in the repositories tag.
 
 <details>
-<summary>23 operations</summary>
+<summary>24 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -988,6 +988,7 @@ Packages across repositories, their versions, files and rendered READMEs; the cl
 | Resolve a package name | `GET` `/api/v1/packages/lookup` | Anyone |
 | Read a package | `GET` `/api/v1/packages/{packageId}` | Anyone |
 | List the packages that depend on a package, marked for one of its versions | `GET` `/api/v1/packages/{packageId}/versions/{version}/dependents` | Anyone |
+| List the container images a Helm chart's version names, with the ones held here | `GET` `/api/v1/packages/{packageId}/versions/{version}/images` | Anyone |
 | List the versions of a package | `GET` `/api/v1/packages/{packageId}/versions` | Anyone |
 | Read a version of a package | `GET` `/api/v1/packages/{packageId}/versions/{version}` | Anyone |
 | Read the rendered README of a version | `GET` `/api/v1/packages/{packageId}/versions/{version}/readme` | Anyone |

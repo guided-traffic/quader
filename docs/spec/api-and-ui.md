@@ -3249,6 +3249,8 @@ is no path for an earlier release's data.
   it, the same packages; a format without dependencies, or none or several, answers `422`
   ([Q-API-459](#q-api-459--the-list-filters-by-dependson-as-by-keyword-planned-for-its-values)).
 - A remote's tab **Upstream** shows none: who depends on a package at an upstream is the upstream's to know, and Quader asks it nothing.
+- The other direction for a Helm chart's images is a read beside it: `GET /api/v1/packages/{packageId}/versions/{version}/images` answers
+  the images the chart names, each with the version held here that the caller may read ([formats/helm.md](formats/helm.md) R-HELM-022).
 
 **The screen** ([Q-UI-1350](#q-ui-1350--used-by-stands-under-the-dependencies-in-their-block),
 [Q-UI-1351](#q-ui-1351--past-50-the-section-says-how-many-more-and-leads-to-the-projects-package-list)): the tab **Details** of a version's
@@ -13814,6 +13816,8 @@ Priority: **P1** · Covers: quader-only
   name the catalogue strips read "Uploaded" and the anchor's scope ([Q-UI-1452](#q-ui-1452--an-origin-and-an-anchor-without-a-name-say-what-they-know)).
 - **No section Used by**: the catalogue holds no package's dependents (`dependents` of the version's view,
   [Q-UI-1446](#q-ui-1446--a-versions-page-at-the-bastion-offers-no-section-used-by)).
+- **A chart's images are names**: the catalogue does not say which of them it holds, so the block lists them without links
+  (formats/helm.md R-HELM-022; the same input).
 - **A namespace is text** (`@team-a` of an npm scope, `team` of an image's path, `acme` of an Ansible namespace): the Bastion has no
   namespace page, so the views draw it without a link (`namespaceLinks` of the package table and the two views, `links` of
   `namespace-of`; [Q-UI-1443](#q-ui-1443--a-namespace-is-text-at-the-bastion-by-an-input-of-the-views)), the main installation unchanged.

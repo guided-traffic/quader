@@ -7109,6 +7109,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/packages/{packageId}/versions/{version}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The server-generated package identifier (R-API-029). */
+                packageId: components["parameters"]["PackageId"];
+                /** @description The version string, percent-encoded. */
+                version: components["parameters"]["PackageVersionPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the container images a Helm chart's version names, with the ones held here
+         * @description The images the chart names in its annotation `artifacthub.io/images` (formats/helm.md R-HELM-022, formats/oci.md R-OCI-060), in the
+         *     annotation's order and as the version's `metadata.images` shows them to the same caller, each with the version the installation
+         *     holds of it (`held`), when it holds one the caller may read. An image at an address of the installation is looked for in the
+         *     repository it names (a virtual repository in its members); any other in the remote repositories of its registry, those of the
+         *     projects that hold the chart first, and never in a repository that holds an image of the same name from elsewhere. An image pinned
+         *     by its digest is the version with that digest, whatever its tag names now. An image that is not held and one the caller may not
+         *     read are answered alike, without `held`. `vulnerabilityGrade` is the grade of the version in that repository, present only in an
+         *     installation that scans. A version that names no images, a version of any other format included, answers none; `404` when the caller
+         *     may read no such version, as every other read of a version. Nothing is asked of an upstream.
+         */
+        get: operations["listPackageVersionImages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/packages/{packageId}/versions": {
         parameters: {
             query?: never;
@@ -21900,6 +21933,38 @@ export interface components {
              * @enum {string}
              */
             holds: "yes" | "no" | "unknown";
+        };
+        /** @description The container images a version names (formats/helm.md R-HELM-022). */
+        PackageVersionImages: {
+            items: components["schemas"]["PackageVersionImage"][];
+        };
+        /** @description An image a version names. Its texts are a publisher's. */
+        PackageVersionImage: {
+            /** @description The reference as the chart writes it. */
+            image: string;
+            /** @description The chart's own name for the image; absent when it gives none. */
+            name?: string;
+            held?: components["schemas"]["PackageVersionImageHeld"];
+        };
+        /** @description The version of the installation an image reference stands for, one the caller may read. */
+        PackageVersionImageHeld: {
+            packageId: string;
+            format: string;
+            /** @description The name the screens show. */
+            name: string;
+            /** @description The normalized name, which the package's address holds. */
+            key: string;
+            /** @description The version, for a container image its tag. */
+            version: string;
+            /** @description The repository that holds it, `<project>/<key>`; behind a virtual repository the member. */
+            repository: string;
+            /** @description The malware state of `version` (R-MAL-039); absent while the scanning is off. */
+            malware?: components["schemas"]["MalwareSummary"];
+            /**
+             * @description The grade of `version` in `repository` (R-VULN-038), only in an installation that scans; for an anonymous caller from the open
+             *     findings of what the levels admit, with the public `state` (Q-VULN-280).
+             */
+            vulnerabilityGrade?: components["schemas"]["VulnerabilityGrade"];
         };
         /**
          * @description A package as the caller sees it (R-API-029): every member is computed from the versions the
@@ -47947,6 +48012,58 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["PackageDependents"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listPackageVersionImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The server-generated package identifier (R-API-029). */
+                packageId: components["parameters"]["PackageId"];
+                /** @description The version string, percent-encoded. */
+                version: components["parameters"]["PackageVersionPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The images. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "image": "quader.example.com/payments/images/gateway:2.4.1",
+                     *           "name": "gateway",
+                     *           "held": {
+                     *             "packageId": "pkg_n5rwsadhmf2gk53bpe",
+                     *             "format": "oci",
+                     *             "name": "gateway",
+                     *             "key": "gateway",
+                     *             "version": "2.4.1",
+                     *             "repository": "payments/images"
+                     *           }
+                     *         },
+                     *         {
+                     *           "image": "docker.io/envoyproxy/envoy:v1.31.2",
+                     *           "name": "envoy"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PackageVersionImages"];
                 };
             };
             401: components["responses"]["Unauthenticated"];

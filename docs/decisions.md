@@ -17521,6 +17521,32 @@ request was built from.
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [formats/debian.md](spec/formats/debian.md) R-DEB-019.
 
+### ADR-938 · A format reads the texts other formats' documents name its artifacts by
+
+**Status:** Decided by the development agent on 2026-12-28
+([Q-HELM-11660](spec/formats/helm.md#q-helm-11660--an-image-of-a-chart-leads-to-the-version-held-here)); it stands until the owner objects.
+An addition: `ContractVersion` stays 39.
+
+**Context.** A Helm chart names container images by references such as `docker.io/bitnami/redis:7.4`. Its page showed them as text. To
+lead to a version held here, the core has to know which registry, image and tag such a text means to a container client, and what the image
+is called in a remote repository of that registry. Only the OCI format knows either, and a format may not import another.
+
+**Decision.** The optional interface `ReferenceReader` (`ReadReference`, `ReferencedAt`), found by `CapabilitiesOf`, with the type
+`Reference` (host, name, version, digest). The OCI format implements it: the host of a short name is Docker Hub's, its names of one
+component stand below `library/`, a reference without a tag and a digest is `latest`, and a remote with a namespace prefix knows an image
+by the rest of its name. The core (`view.Service.Referenced`) looks for the version in the caller's read scope and knows no format's
+grammar.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the interface, the type and the field. The version of a chart gains the
+read `GET /api/v1/packages/{packageId}/versions/{version}/images`. No other format implements the interface; no migration.
+
+**Alternatives considered.** The Helm format reading the references itself: a second grammar of container names beside OCI's, and the
+charts in OCI repositories would need a third. The package list searched by the image's last component: it would lead to an image of the
+same name from another registry.
+
+**Spec:** [formats/helm.md](spec/formats/helm.md) R-HELM-022, Q-HELM-11660; [formats/oci.md](spec/formats/oci.md) R-OCI-060;
+[architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -21438,10 +21464,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-49 questions on [spec/formats/helm.md](spec/formats/helm.md).
+50 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 49 questions</summary>
+<summary>Q-HELM: 50 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21467,7 +21493,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-20](spec/formats/helm.md#q-helm-20--the-shadowing-check-reads-the-rows-of-the-remotes-index) | The shadowing check reads the rows of the remote's index | Decided by the development agent on 2026-12-12 | (a) `NameServer` over the index rows, as Debian's | — |
 | [Q-HELM-21](spec/formats/helm.md#q-helm-21--a-virtual-index-takes-each-version-from-the-first-member-that-has-it) | A virtual index takes each version from the first member that has it | Decided by the development agent on 2026-12-12 | (a) Union of charts; per canonical version the first member's entry; claims first | — |
 | [Q-HELM-22](spec/formats/helm.md#q-helm-22--errors-are-error-) | Errors are `{"error": "<detail>"}` | Decided by the development agent on 2026-12-12 | (a) The shape `npm` of the catalog | — |
-| [Q-HELM-23](spec/formats/helm.md#q-helm-23--the-images-a-chart-names-its-annotation-shown-as-text-linked-to-nothing-yet) | The images a chart names: its annotation, shown as text, linked to nothing yet | Decided by the development agent on 2026-12-12 | (a) `artifacthub.io/images` read at the upload, bounded, shown as text | — |
+| [Q-HELM-23](spec/formats/helm.md#q-helm-23--the-images-a-chart-names-are-those-of-its-annotation) | The images a chart names are those of its annotation | Decided by the development agent on 2026-12-12 | (a) `artifacthub.io/images` read at the upload, bounded, shown as text | — |
 | [Q-HELM-24](spec/formats/helm.md#q-helm-24--the-setup-snippets-read-the-token-from-standard-input) | The setup snippets read the token from standard input | Decided by the development agent on 2026-12-12 | (a) `helm repo add --password-stdin`; `curl --config -`; the plugin reads what `helm repo add` stored | — |
 | [Q-HELM-25](spec/formats/helm.md#q-helm-25--one-e2e-set-of-three-cases-on-the-runners-helm-and-the-pinned-plugin) | One e2e set of three cases, on the runner's Helm and the pinned plugin | Decided by the development agent on 2026-12-12 | (a) Three cases, one per client's difference: install through a virtual with `--verify`, `cm-push`, `dependency update` | — |
 | [Q-HELM-26](spec/formats/helm.md#q-helm-26--chartyaml-is-read-as-helm-reads-yaml) | `Chart.yaml` is read as Helm reads YAML | Decided by the development agent on 2026-12-12 | (a) Helm's reading reproduced over the YAML module's node tree: YAML 1.1's scalars, a number's text as Helm makes it, keys without regard to case, aliases and merge keys within a budget of 100,000 nodes | — |
@@ -21494,6 +21520,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-900](spec/formats/helm.md#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive) | A copy holds the provenance file it brings to the archive | Decided by the development agent on 2026-12-25 | (a) The copy reads the `.prov`, at most 64 KiB, and runs the upload's check on it | — |
 | [Q-HELM-901](spec/formats/helm.md#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take) | A remote's fill reads the archive, and a copy takes only one an upload would take | Decided by the development agent on 2026-12-25 | (a) The fill reads the archive with the upload's reader; the copy takes only an archive the fill could read | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
 | [Q-HELM-3810](spec/formats/helm.md#q-helm-3810--a-remote-reads-an-index-chart-by-chart-up-to-128-mib) | A remote reads an index chart by chart, up to 128 MiB | Decided by the development agent on 2026-12-25 | (a) Cut the index at its charts, parse about 1 MiB of charts at a time, prove each cut with a marker key | — |
+| [Q-HELM-11660](spec/formats/helm.md#q-helm-11660--an-image-of-a-chart-leads-to-the-version-held-here) | An image of a chart leads to the version held here | Decided by the development agent on 2026-12-28 | (a) Each reference resolved to the repository it points at: an address of this installation, or a remote of the reference's registry | [ADR-938](#adr-938--a-format-reads-the-texts-other-formats-documents-name-its-artifacts-by) |
 
 </details>
 

@@ -137,7 +137,7 @@ import { commitTagCopy, fileMove, folderCopy, goUnverifiedCopy, imageCopy, notDe
 import { adminTrash, deletionFiles, imageTrash, repositoryTrash } from './trash';
 import { pypiProject, pypiRepos } from './pypi';
 import { rpmFinding, rpmKeysAndIndex, rpmPackage, rpmRemoteForm, rpmRemoteIndex, rpmRemoteSetup, rpmRemoteTest, rpmRemoteTree, rpmRemoteUnchecked, rpmRepos, rpmSetupFolder, rpmUpload, rpmVirtualForm } from './rpm';
-import { helmChart, helmRepos, helmSigned } from './helm';
+import { helmChart, helmChartImages, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goPrefix, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenRepos } from './maven';
 import { cargoCrate, cargoRepos } from './cargo';
@@ -7555,10 +7555,10 @@ export const screens: readonly Screen[] = [
   { id: 'repository-pypi-cache', path: `${P}/repositories/${pypiRepos.cache}`, kinds: ['plain'], walk: rowOpened },
   { id: 'package-version-pypi-cached-yanked', path: ver(P, pypiProject, pypiProject.yanked), kinds: ['plain'], de: true, walk: pypiUpstreamYank },
   // A Helm chart's version (formats/helm.md R-HELM-021, helm.ts): the README first, the chart's facts, maintainers, three dependencies,
-  // two images and the provenance block in the details, its values; the deprecated version with its banner; the signed fixture with its
+  // four images, three of them held here, and the provenance block in the details, its values; the deprecated version with its banner; the signed fixture with its
   // provenance file; the versions with the deprecated one marked.
   { id: 'package-version-helm', path: ver(O, helmChart, helmChart.version), kinds: ['plain'], de: true },
-  { id: 'package-version-helm-details', path: `${ver(O, helmChart, helmChart.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-helm-details', path: `${ver(O, helmChart, helmChart.version)}?tab=details`, kinds: ['plain'], walk: helmChartImages, de: true },
   { id: 'package-version-helm-values', path: `${ver(O, helmChart, helmChart.version)}?tab=values`, kinds: ['plain'] },
   { id: 'package-version-helm-deprecated', path: ver(O, helmChart, helmChart.deprecated), kinds: ['plain', 'power'], de: true },
   { id: 'package-version-helm-signed', path: `${ver(O, helmSigned, helmSigned.version)}?tab=details`, kinds: ['plain'] },

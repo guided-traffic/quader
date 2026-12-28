@@ -864,7 +864,8 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   R-HELM-014 under it. Virtual: the key, **Members** and **Deployment target**. Periods, mirror, delivery and notes stay in the details.
 - **The version's page** shows the blocks an OCI chart's page shows (R-OCI-042, Q-UI-2030): **Chart** (app version, description, type,
   Kubernetes version, home, sources, keywords), **Maintainers**, the dependencies (name, range, repository, condition, alias), the README
-  first where there is one, **Values**; and **Images**, the images the chart's annotation names as text (R-HELM-022), **Provenance**
+  first where there is one, **Values**; and **Images**, the images the chart's annotation names, each a link to the version
+  held here with its grade, or its text where none is (R-HELM-022), **Provenance**
   (the signature's state, R-HELM-023), **Download** of the archive. The block of the archive's facts names its size **Archive size**: the
   version's size in the facts line counts the archive with its `.prov`. The digest stands in the version's details with a copy action, never
   as a column or a title (R-UI-283). A deprecated version carries the mark and the banner; **Deprecate version** sets the flag alone,
@@ -928,9 +929,21 @@ flowchart LR
   version, by the upload's hook and by a remote's fill (R-HELM-013), and by the task `describe` for a
   version without them.
 - **Images** (Q-HELM-23): the annotation `artifacthub.io/images` (a YAML list of `name` and `image`, at most 64 entries of 512 bytes),
-  shown as text on the version's page. It is read out of the stored annotations when the version is described: entries beyond 64, without
-  `image`, above 512 bytes or no mapping are counted in `omitted`, a text that is no YAML list sets `invalid`. Quader renders no template, so images a chart names only in its templates are not found, and no
-  image is linked to an OCI repository's findings (H-3301).
+  listed on the version's page. It is read out of the stored annotations when the version is described: entries beyond 64, without
+  `image`, above 512 bytes or no mapping are counted in `omitted`, a text that is no YAML list sets `invalid`. Quader renders no template, so images a chart names only in its templates or its values are not
+  found, and a chart without the annotation shows none.
+- **The images held here** (Q-HELM-11660, [ADR-938](../../decisions.md#adr-938--a-format-reads-the-texts-other-formats-documents-name-its-artifacts-by)):
+  `GET /api/v1/packages/{packageId}/versions/{version}/images` answers the images of the page, each with the version that holds it, its
+  repository, its malware state and its vulnerability grade in that repository (R-VULN-038). A reference is read as a container client
+  reads it ([oci.md](oci.md) R-OCI-060) and looked for where it points, never by its name alone:
+  - at an address of this installation (`server.base_url`, the additional ones, an endpoint's) in the repository it names; a virtual
+    repository, when the caller may read it, stands for its members in their order;
+  - at any other address in the remote repositories whose upstream is that registry, those of the projects that hold the chart first, then
+    by name. An image pushed or copied into a local repository under another address is not found through its former one.
+
+  A reference with a digest is the version that has the digest now, whatever its tag names; a digest no tag names any more is not found. The
+  caller's read scope decides before a row is read: an image in a repository the caller may not read is answered like one that is not held.
+  No upstream is asked. The version's own grade stays N/A: a chart's findings are its images', and each image shows its own.
 - **Cleanup rules** read the order of R-HELM-004; `VersionLiner` gives major, minor and patch, and the one line `""` of a format whose
   versions form one line (`v1.2` is 1, 2, 0; a pre-release is in its release's numbers). No version is protected by the format.
 - **Malware**: every archive and `.prov` is scanned and gated as every stored file (R-MAL-013); ClamAV reads tar.gz. When the gate holds
@@ -941,6 +954,11 @@ Acceptance criteria:
 - Unit (`formatdata/helm`): the extractor reads `kubeVersion` (`>=1.29.0-0`, `^1.30`, none, a malformed one declares nothing) and the
   dependencies of v1 and v2 charts (`TestR_HELM_022_TheExtractorReads*`). Unit (`helm`): the ranges and lines of the kit (check 11 of
   `TestR_HELM_001_Conformance`). Unit (`chartarchive`): the image annotation's bounds (`TestR_HELM_022_TheImageAnnotationIsReadWithinItsBounds`).
+- Unit (`oci`): how a reference is read and in which remote it is found (`TestR_OCI_060_AReference*`). Unit (`packages/view`): where a
+  reference is looked for (`TestR_HELM_022_AReferenceIsLookedForAtItsRegistryAlone`). Integration (`ociremote`,
+  `TestR_HELM_022_AChartsImagesLeadToTheVersionsHeldHere`): the read over a local, a virtual and two remote repositories, a digest whose tag
+  moved, and an image the caller may not read; one chart and four images of a few hundred bytes, about 4 s. Web unit
+  (`chart-images.spec.ts`): the list, the table, the digest as a detail.
 - Integration (`helmlocal`, `TestR_HELM_022_AVersionsFactsReachThePlatform`): the store's SQL the twin stands in for, the runtime's and the
   dependencies' rows, the version's page, the search and the deprecation; two archives of 900 and 300 bytes, about 3 s.
 
@@ -1324,14 +1342,14 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-HELM-001, R-HELM-002.
 
-### Q-HELM-23 · The images a chart names: its annotation, shown as text, linked to nothing yet
+### Q-HELM-23 · The images a chart names are those of its annotation
 
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
-| (a) `artifacthub.io/images` read at the upload, bounded, shown as text (chosen) | Cheap: a field of `Chart.yaml`; many public charts carry it [I] | Charts without it show none; no finding is linked (H-3301) |
-| (b) As (a), each image linked to the OCI repository that holds it, with its grade | The question a person asks | Needs a map from a registry host to the remotes that proxy it, and grades per caller: a package of its own |
+| (a) `artifacthub.io/images` read at the upload, bounded, shown as text (chosen) | Cheap: a field of `Chart.yaml`; many public charts carry it [I] | Charts without it show none |
+| (b) As (a), each image linked to the OCI repository that holds it, with its grade | The question a person asks | Needs a map from a registry host to the remotes that proxy it, and grades per caller: a package of its own, [Q-HELM-11660](#q-helm-11660--an-image-of-a-chart-leads-to-the-version-held-here) |
 | (c) Templates rendered with the default values | Finds the images | Runs a chart's templates on the server, outside F3's scope |
 
 **Choice:** (a). **Applied in the spec:** R-HELM-005, R-HELM-021, R-HELM-022. HELM-7 reads the list out of the annotations the upload
@@ -1879,6 +1897,28 @@ it now waits 20 s, and 2 s from then on [V-live, one replica on the integration 
 
 **Applied in the spec:** R-HELM-001, R-HELM-013, Q-HELM-14, H-3304.
 
+### Q-HELM-11660 · An image of a chart leads to the version held here
+
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner objects.
+
+The page of a chart named its images as text. A person who judges a chart by its images had to copy each reference, guess the repository
+and search it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each reference resolved to the repository it points at: an address of this installation, or a remote of the reference's registry (chosen) | The version shown is the one a client gets by that reference; nothing is guessed | An image copied into a local repository under a new address is not found by the old one |
+| (b) As (a), and every local repository that holds an image of the same name | Finds copies | Another registry's image of the same name would be linked and graded as the chart's |
+| (c) Every image, one without a held version marked "not in this installation" by the server | One list | It would tell a caller that a repository it may not read holds the image, or say something false |
+
+**Choice:** (a). Where several remotes of the registry hold the image, the first in the chart's own projects stands, then the first by name:
+one image leads to one page. An image that is not held and one the caller may not read look the same, on the wire and on the page.
+
+The images are a read of their own beside the version (`GET …/versions/{version}/images`), as "Used by" is: the version's page does not
+wait for the grades of 64 images, and the list reads itself again by itself. On the page an image is named by its repository and tag; the
+digest a reference pins is a detail with a copy action (R-UI-283). While nothing is held the block keeps the plain list.
+
+**Applied in the spec:** R-HELM-021, R-HELM-022, R-OCI-060; [ADR-938](../../decisions.md#adr-938--a-format-reads-the-texts-other-formats-documents-name-its-artifacts-by).
+
 ## What this does not cover
 
 ### H-3300 · A remote's archive whose index entry has no digest is stored unverified
@@ -1887,12 +1927,6 @@ Component: the remote's fill (R-HELM-013). Subject: an entry of an upstream inde
 HELM-4 for a remote whose upstream writes such entries. The archive is stored as the upstream sent it and its digest is Quader's; a client's later install checks against Quader's
 index, which states the stored digest. What makes it real: a remote of a hand-made index without digests and an attacker between Quader
 and its archive host, which TLS verification (R-REPO-039) already blocks.
-
-### H-3301 · The images of a chart are read from its annotation only and linked to no finding
-
-Component: the view (R-HELM-022). Subject: a chart's container images. Live since HELM-7. A chart without
-`artifacthub.io/images` shows no images; a chart's images are not graded with it, and the version's grade is N/A. What makes it real: a
-team that judges a chart by its images' findings. A package that maps an image reference to the OCI repository holding it closes it.
 
 ### H-3302 · A chart no claim covers is merged from every member
 

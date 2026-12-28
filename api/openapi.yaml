@@ -19354,6 +19354,56 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/packages/{packageId}/versions/{version}/images:
+    parameters:
+      - $ref: "#/components/parameters/PackageId"
+      - $ref: "#/components/parameters/PackageVersionPath"
+    get:
+      operationId: listPackageVersionImages
+      tags: [packages]
+      summary: List the container images a Helm chart's version names, with the ones held here
+      description: |
+        The images the chart names in its annotation `artifacthub.io/images` (formats/helm.md R-HELM-022, formats/oci.md R-OCI-060), in the
+        annotation's order and as the version's `metadata.images` shows them to the same caller, each with the version the installation
+        holds of it (`held`), when it holds one the caller may read. An image at an address of the installation is looked for in the
+        repository it names (a virtual repository in its members); any other in the remote repositories of its registry, those of the
+        projects that hold the chart first, and never in a repository that holds an image of the same name from elsewhere. An image pinned
+        by its digest is the version with that digest, whatever its tag names now. An image that is not held and one the caller may not
+        read are answered alike, without `held`. `vulnerabilityGrade` is the grade of the version in that repository, present only in an
+        installation that scans. A version that names no images, a version of any other format included, answers none; `404` when the caller
+        may read no such version, as every other read of a version. Nothing is asked of an upstream.
+      x-quader-permission:
+        public: true
+      responses:
+        "200":
+          description: The images.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackageVersionImages"
+              example:
+                items:
+                  - image: "quader.example.com/payments/images/gateway:2.4.1"
+                    name: gateway
+                    held:
+                      packageId: pkg_n5rwsadhmf2gk53bpe
+                      format: oci
+                      name: gateway
+                      key: gateway
+                      version: 2.4.1
+                      repository: payments/images
+                  - image: "docker.io/envoyproxy/envoy:v1.31.2"
+                    name: envoy
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/packages/{packageId}/versions:
     parameters:
       - $ref: "#/components/parameters/PackageId"
@@ -47197,6 +47247,59 @@ components:
           description: |
             Whether `range` holds the version asked about as the format's client reads it when it resolves (Q-API-490): `unknown` for a
             text the format's grammar does not read. On a provided name, the version the asked version's `Provides` names.
+    PackageVersionImages:
+      type: object
+      description: The container images a version names (formats/helm.md R-HELM-022).
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 64
+          items:
+            $ref: "#/components/schemas/PackageVersionImage"
+    PackageVersionImage:
+      type: object
+      description: An image a version names. Its texts are a publisher's.
+      required: [image]
+      properties:
+        image:
+          type: string
+          description: The reference as the chart writes it.
+        name:
+          type: string
+          description: The chart's own name for the image; absent when it gives none.
+        held:
+          $ref: "#/components/schemas/PackageVersionImageHeld"
+    PackageVersionImageHeld:
+      type: object
+      description: The version of the installation an image reference stands for, one the caller may read.
+      required: [packageId, format, name, key, version, repository]
+      properties:
+        packageId:
+          type: string
+          pattern: "^pkg_[0-9A-Za-z]+$"
+        format:
+          type: string
+        name:
+          type: string
+          description: The name the screens show.
+        key:
+          type: string
+          description: The normalized name, which the package's address holds.
+        version:
+          type: string
+          description: The version, for a container image its tag.
+        repository:
+          type: string
+          description: The repository that holds it, `<project>/<key>`; behind a virtual repository the member.
+        malware:
+          $ref: "#/components/schemas/MalwareSummary"
+          description: The malware state of `version` (R-MAL-039); absent while the scanning is off.
+        vulnerabilityGrade:
+          description: |
+            The grade of `version` in `repository` (R-VULN-038), only in an installation that scans; for an anonymous caller from the open
+            findings of what the levels admit, with the public `state` (Q-VULN-280).
+          $ref: "#/components/schemas/VulnerabilityGrade"
     PackageSummary:
       type: object
       description: |

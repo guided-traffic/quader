@@ -406,7 +406,7 @@ export function chartOf(m: Record<string, unknown>): ChartView | null {
   return { facts: facts.filter((f) => f[1] !== ''), maintainers, dependencies, deprecated: c['deprecated'] === true };
 }
 
-/** The images a chart names in its annotation `artifacthub.io/images`, as text (formats/helm.md R-HELM-022). */
+/** The images a chart names in its annotation `artifacthub.io/images`, as it writes them (formats/helm.md R-HELM-022). */
 export interface ChartImages {
   readonly list: readonly { readonly name: string; readonly image: string }[];
   /** Entries not shown: past the bound, or not an image's reference. */

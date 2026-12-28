@@ -51,10 +51,21 @@ A dependency that lies in `charts/` both unpacked and as an archive is packed tw
 | Tab | What it shows |
 |---|---|
 | **README** | the chart's README, read from its archive |
-| **Details** | the chart's facts (app version, type, Kubernetes version, keywords), the archive's size (the facts line above counts the provenance file too), its maintainers, its dependencies with their ranges, repositories, aliases and conditions, the images its annotation names, and its provenance file |
+| **Details** | the chart's facts (app version, type, Kubernetes version, keywords), the archive's size (the facts line above counts the provenance file too), its maintainers, its dependencies with their ranges, repositories, aliases and conditions, the [images](#the-images-of-a-chart) its annotation names, and its provenance file |
 | **Values** | the chart's `values.yaml` as written |
 | **Files** | the archive and its provenance file; the SHA-256 and the SHA-1 behind the fingerprint button |
 
 [**Used by**](../use/packages.md#a-versions-page) on **Details** lists the charts that depend on this one. In an OCI repository these are the charts whose `Chart.yaml` names it at its `oci://` address here; a chart that names it in another registry is not listed.
 
 A deprecated version carries **Deprecated**: Helm still installs it and prints nothing. **Deprecate version** in the version's menu sets it; Helm's index carries the mark alone, without a message. A chart is not checked for vulnerabilities: its vulnerabilities are those of its images.
+
+### The images of a chart
+
+**Images** on **Details** lists the container images the chart names in its annotation `artifacthub.io/images`. An image that is held here is a link to its page, with the repository that holds it, its vulnerability grade and its malware scan. This works for charts in Helm and in OCI repositories.
+
+- An image is found when its address points here, or when a remote repository of its registry has cached it. `docker.io/library/redis:7.4` is found in a remote of Docker Hub.
+- A dash means that no repository you may read holds the image. Pull it once through a remote, and the link appears.
+- An image you copied into a local repository under a new name is not found by its old name.
+- When the chart pins a digest, the link leads to the image with that digest. The digest itself is behind the fingerprint button.
+
+Images that a chart names only in its templates or values are not listed.

@@ -46,6 +46,7 @@ var notShown = map[string]map[string]string{
 		"SignatureCarriers":    "the objects a signature is read with; the kinds are in the table Signatures",
 		"AttestationReferrer":  "the receipt attestation on the format's own wire; what is attested is in the table Signatures",
 		"ModuleLayout":         "the generic format's layout setting, documented by the format",
+		"ReferenceReader":      "how another format's document names an artifact, an inner detail of the screens",
 		"PackagePrefixer":      "the prefixes a setup snippet names, an inner detail of the setup",
 		"SetupFacter":          "what a setup snippet depends on, an inner detail of the setup",
 	},

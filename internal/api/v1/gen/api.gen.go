@@ -25845,6 +25845,48 @@ type PackageVersionDocsSource string
 // PackageVersionDocsState defines model for PackageVersionDocs.State.
 type PackageVersionDocsState string
 
+// PackageVersionImage An image a version names. Its texts are a publisher's.
+type PackageVersionImage struct {
+	// Held The version of the installation an image reference stands for, one the caller may read.
+	Held *PackageVersionImageHeld `json:"held,omitempty"`
+
+	// Image The reference as the chart writes it.
+	Image string `json:"image"`
+
+	// Name The chart's own name for the image; absent when it gives none.
+	Name *string `json:"name,omitempty"`
+}
+
+// PackageVersionImageHeld The version of the installation an image reference stands for, one the caller may read.
+type PackageVersionImageHeld struct {
+	Format string `json:"format"`
+
+	// Key The normalized name, which the package's address holds.
+	Key string `json:"key"`
+
+	// Malware The malware state of `version` (R-MAL-039); absent while the scanning is off.
+	Malware *MalwareSummary `json:"malware,omitempty"`
+
+	// Name The name the screens show.
+	Name      string `json:"name"`
+	PackageId string `json:"packageId"`
+
+	// Repository The repository that holds it, `<project>/<key>`; behind a virtual repository the member.
+	Repository string `json:"repository"`
+
+	// Version The version, for a container image its tag.
+	Version string `json:"version"`
+
+	// VulnerabilityGrade The grade of `version` in `repository` (R-VULN-038), only in an installation that scans; for an anonymous caller from the open
+	// findings of what the levels admit, with the public `state` (Q-VULN-280).
+	VulnerabilityGrade *VulnerabilityGrade `json:"vulnerabilityGrade,omitempty"`
+}
+
+// PackageVersionImages The container images a version names (formats/helm.md R-HELM-022).
+type PackageVersionImages struct {
+	Items []PackageVersionImage `json:"items"`
+}
+
 // PackageVersionList defines model for PackageVersionList.
 type PackageVersionList struct {
 	Items      []PackageVersionSummary `json:"items"`
@@ -41617,6 +41659,9 @@ type ServerInterface interface {
 	// GetPackageVersionIcon Read the icon a version's package embeds
 	// (GET /api/v1/packages/{packageId}/versions/{version}/icon)
 	GetPackageVersionIcon(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath, params GetPackageVersionIconParams)
+	// ListPackageVersionImages List the container images a Helm chart's version names, with the ones held here
+	// (GET /api/v1/packages/{packageId}/versions/{version}/images)
+	ListPackageVersionImages(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath)
 	// GetPackageVersionLicense Read the licence file a version's package embeds
 	// (GET /api/v1/packages/{packageId}/versions/{version}/license)
 	GetPackageVersionLicense(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath, params GetPackageVersionLicenseParams)
@@ -51432,6 +51477,41 @@ func (siw *ServerInterfaceWrapper) GetPackageVersionIcon(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetPackageVersionIcon(w, r, packageId, version, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPackageVersionImages operation middleware
+func (siw *ServerInterfaceWrapper) ListPackageVersionImages(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "packageId" -------------
+	var packageId PackageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "packageId", r.PathValue("packageId"), &packageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "packageId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version PackageVersionPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPackageVersionImages(w, r, packageId, version)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -74266,6 +74346,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/lookup", wrapper.LookupPackage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}", wrapper.GetPackage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/dependents", wrapper.ListPackageVersionDependents)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/images", wrapper.ListPackageVersionImages)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions", wrapper.ListPackageVersions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}", wrapper.GetPackageVersion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/readme", wrapper.GetPackageVersionReadme)

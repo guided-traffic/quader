@@ -10,6 +10,7 @@ import {
   ClientSnippet,
   PackageDeliveryDecision,
   PackageDependents,
+  PackageVersionImages,
   PackageDeprecation,
   PackageDeprecationInput,
   PackageFilters,
@@ -1595,6 +1596,22 @@ export class FakePackagesApi extends PackagesApi {
   dependentsCalls: string[] = [];
   /** The refusal the next call of `dependents` throws once. */
   dependentsFailure: ApiError | null = null;
+
+  /** The images a chart names with those held here, by its package's id (R-HELM-022); a package without an entry names none. */
+  imagesFixtures = new Map<string, PackageVersionImages>();
+  /** Each call of `images`: `<packageId>@<version>`. */
+  imagesCalls: string[] = [];
+  /** The refusal the next call of `images` throws once. */
+  imagesFailure: ApiError | null = null;
+  override async images(packageId: string, version: string): Promise<PackageVersionImages> {
+    this.imagesCalls.push(`${packageId}@${version}`);
+    if (this.imagesFailure) {
+      const e = this.imagesFailure;
+      this.imagesFailure = null;
+      throw e;
+    }
+    return this.imagesFixtures.get(packageId) ?? { items: [] };
+  }
 
   /** The decisions of `deliveryDecision`, by `<repository> <name>`; none answers null. */
   readonly deliveryDecisions = new Map<string, PackageDeliveryDecision>();

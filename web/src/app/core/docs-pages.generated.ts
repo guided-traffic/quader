@@ -193,6 +193,7 @@ export interface DocPages {
     | 'a-versions-page'
     | 'configure-the-client'
     | 'search-the-upstream'
+    | 'the-images-of-a-chart'
     | 'upload-from-the-page';
   'formats/go-modules':
     | 'a-versions-page'

@@ -95,6 +95,7 @@ import {
 import { TerraformPlatforms } from './terraform-platforms';
 import { DependencyList, VersionLinks } from './version-facts';
 import { NoAccess, isNoAccess } from '../../shared/no-access';
+import { ChartImagesBlock } from './chart-images';
 import { UsedBy } from './used-by';
 import { PackageTags } from './package-tags';
 import { VersionSize } from './version-size';
@@ -400,6 +401,7 @@ interface TabEntry {
     TimePipe,
     DistTags,
     DependencyList,
+    ChartImagesBlock,
     UsedBy,
     PackageTags,
     VersionLinks,
@@ -1392,8 +1394,10 @@ export class PackageVersionView {
   );
   /** A Helm chart's values.yaml (R-OCI-042). */
   protected readonly chartValues = computed(() => (CHART_FORMATS.has(this.format()) ? chartValues(this.metadata()) : null));
-  /** The images a chart names, as text, whichever format stores it (formats/helm.md R-HELM-022, formats/oci.md R-OCI-060). */
+  /** The images a chart names, whichever format stores it (formats/helm.md R-HELM-022, formats/oci.md R-OCI-060). */
   protected readonly chartImages = computed(() => (CHART_FORMATS.has(this.format()) ? chartImages(this.metadata()) : null));
+  /** Where the page says who uses a version, it says what is held of a chart's images: the main installation's, not a Bastion's. */
+  protected readonly imagesResolved = computed(() => this.dependents() && this.role() === null);
   /**
    * A chart version's provenance (formats/helm.md R-HELM-023, formats/oci.md R-OCI-060): whether a Helm repository's `.prov` or an OCI
    * chart's provenance layer is stored, and the signature's state where the installation checks it. Null for anything that is no chart.

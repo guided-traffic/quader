@@ -8580,3 +8580,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 The four groups run against a window of 2 h. With 168 h promtool evaluates 10,000 minutes, which took 6 s for each group.
 
 No client and no end-to-end case. With 25 formats nothing grows: the alerts know no format.
+
+## 444. What the images of a chart held here add (GAP-72b, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/oci` | `TestR_OCI_060_AReference*`: how a reference is read, and in which remote it is found | under 0.01 s | texts of a few bytes | none measurable |
+| Unit, `internal/packages/view` | `TestR_HELM_022_*`: the places a reference is looked for, over a topology in memory | under 0.01 s | none | none measurable |
+| Unit, `web/` | `chart-images.spec.ts`, six cases; one case more in `package-version.spec.ts` | 0.4 s | the fakes | none measurable |
+| Integration, `ociremote` | `TestR_HELM_022_AChartsImagesLeadToTheVersionsHeldHere`, one replica; the area 148 s, 145 s before | about 4 s | one chart, four images of a few hundred bytes | `integration`: about 4 s |
+
+No client and no end-to-end case. With 25 formats nothing grows: only a chart names another format's artifacts.

@@ -1164,6 +1164,21 @@ describe('The page of a version (R-UI-111)', () => {
       expect(plain.root.querySelector('quader-used-by')).toBeNull();
     });
 
+    it('R-OCI-060 R-HELM-022 the page of a chart asks which of its images are held here and leads to them', async () => {
+      const reference = 'packages.example.com/web/images/portal/web:1.4.0';
+      const r = await image({ tab: 'details' }, (fake) => {
+        fake.imagesFixtures.set(OCI_PACKAGE.id, {
+          items: [{ image: reference, held: { packageId: 'pkg_web', format: 'oci', name: 'portal/web', key: 'portal/web', version: '1.4.0', repository: 'web/images' } }],
+        });
+        const metadata = { kind: 'helm-chart', chart: { name: 'app', version: '1.2.0' }, images: { list: [{ image: reference }], omitted: 0 } };
+        fake.versionList = fake.versionList.map((v) => (v.format === 'oci' && v.version === '1.2.0' ? { ...v, metadata } : v));
+      });
+      expect(r.fake.imagesCalls).toEqual([`${OCI_PACKAGE.id}@1.2.0`]);
+      expect([...r.root.querySelectorAll('quader-chart-images a')].map((a) => [text(a), a.getAttribute('href')])).toEqual([
+        [reference, '/projects/web/packages/oci/portal/web@1.4.0'],
+      ]);
+    });
+
     it('R-UI-111 R-OCI-031 R-UI-006 the tag leads the title, the digest is a detail; the header shows the OCI logo beside the format by its name', async () => {
       const r = await image();
       expect(text(r.root.querySelector('h1')!)).toBe('team/app 1.2.0');
