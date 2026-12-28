@@ -424,6 +424,8 @@ export async function* debianKeys(page: Page): AsyncGenerator<string> {
   const section = toggle.locator('xpath=ancestor::quader-disclosure[1]');
   const table = section.locator('[data-testid="signing-key-table"]');
   await expect(table.locator('tbody tr')).toHaveCount(3);
+  // The opening section moves its certificates: the press waits for it (Q-UI-2584).
+  await settleAct(page);
   // The next key's certificate, at the table's full width below it (Q-UI-2062).
   const certificate = section.locator('quader-public-keys button.inline-toggle').filter({ hasText: ui('signing-key.state.next', locale) });
   await certificate.click();

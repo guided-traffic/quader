@@ -188,6 +188,8 @@ export async function* keyRotation(page: Page): AsyncGenerator<string> {
   await expect(section.locator('[data-testid="terraform-resign"]')).toBeVisible();
   // The next key's armored public key opened, at the table's full width below it (Q-UI-2062).
   const publicKey = page.locator('main quader-public-keys button.inline-toggle').filter({ hasText: ui('terraform.key.state.next', locale) });
+  // The opening section moves its keys: the press waits for it (Q-UI-2584).
+  await settleAct(page);
   await publicKey.click();
   await expect(publicKey).toHaveAttribute('aria-expanded', 'true');
   yield 'next';

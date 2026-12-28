@@ -493,8 +493,9 @@ command-line logins, which no list shows), and a read that changes something (a 
 
 **A walk acts on what stands still.** The run settles a screen before each picture, not between a walk's acts. So a walk names the
 section it acts in by a mark of its own (a test ID, a class), never as the first of sections that come with different calls, and it
-acts inside a region it has just opened only after `settleAct` of [settle.ts](../../web/e2e/renders/settle.ts)
-([Q-UI-2519](../spec/api-and-ui.md#q-ui-2519--a-walk-acts-on-what-stands-still)):
+presses a control inside or below a region it has just opened or closed only after `settleAct` of
+[settle.ts](../../web/e2e/renders/settle.ts) ([Q-UI-2519](../spec/api-and-ui.md#q-ui-2519--a-walk-acts-on-what-stands-still)). A `yield`
+waits only at the widths its state is taken at (`states` of the screen):
 
 | Walk | Acted on | What happened (failure seen) |
 |---|---|---|

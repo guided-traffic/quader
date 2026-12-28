@@ -2,6 +2,7 @@ import { Page, expect } from '@playwright/test';
 import { rulesOf, scheduleHour, seedRules } from './cleanup';
 import { conanNativeRepos, conanRecipe } from './conan';
 import { Api, mainProject } from './seed';
+import { settleAct } from './settle';
 
 /*
  * A cleanup rule that keeps the newest recipe revision of each version (storage.md R-STOR-038, formats/conan.md Q-CONAN-10510): in
@@ -35,6 +36,8 @@ export async function* revisionsTicked(page: Page): AsyncGenerator<string> {
   const advanced = page.locator('main quader-disclosure .toggle').first();
   await advanced.click();
   await expect(advanced).toHaveAttribute('aria-expanded', 'true');
+  // The opening section moves its conditions: the press waits for it (Q-UI-2584).
+  await settleAct(page);
   await page.locator('#cleanup-keepNewestRevisions input[type="checkbox"]').check();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield '';

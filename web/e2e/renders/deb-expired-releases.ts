@@ -3,6 +3,7 @@ import { ui } from '../texts';
 import { changeReal } from './deb-member-dates';
 import { locale } from './paths';
 import { otherProject } from './seed';
+import { settleAct } from './settle';
 import { TestResult, exchange, passedTest, stage, testStream } from './upstream-test';
 
 /** The fields and banners a walk waits for stand still. */
@@ -49,6 +50,8 @@ export async function* debExpiredReleaseTest(page: Page): AsyncGenerator<string>
   await page.unroute('**/upstream-tests');
   await page.route('**/upstream-tests', (route) => testStream(route, expiredTest(true)));
   await upstream.locator('[data-testid="upstream-open-setting"]').click();
+  // The opening section moves the page and the setting in it: the press waits for it (Q-UI-2584).
+  await settleAct(page);
   await page.locator('#f-deb-acceptExpiredReleases').check();
   await upstream.getByRole('button', { name: ui('upstream.test', locale) }).click();
   await expect(upstream.locator('[data-stage="signature"].state-passed')).toBeVisible();

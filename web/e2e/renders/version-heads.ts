@@ -241,6 +241,8 @@ export async function* rowCommand(page: Page): AsyncGenerator<string> {
   await page.locator('main .name-cell button[aria-controls^="versions-"][aria-expanded="false"]').first().click();
   const versions = page.locator('main .collapse-region.open quader-repository-item-versions');
   await expect(versions.locator('table.data tbody tr').first()).toBeVisible();
+  // The opening row moves its versions: the press waits for it (Q-UI-2584).
+  await settleAct(page);
   await versions.locator('tbody quader-client-command-menu button').first().click();
   await expect(page.locator('.client-command-panel').locator('quader-address-field input, quader-code-window').first()).toBeVisible();
   yield 'menu';

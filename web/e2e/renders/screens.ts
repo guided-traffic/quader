@@ -2093,6 +2093,8 @@ async function* storagePage(page: Page): AsyncGenerator<string> {
   const keys = main.locator('#encryption td button[aria-expanded]').first();
   await keys.click();
   await expect(keys).toHaveAttribute('aria-expanded', 'true');
+  // The opening keys move the problems below them: the press waits for them (Q-UI-2584).
+  await settleAct(page);
   // A cell of the outage named under its strip (Q-UI-1600).
   await main.locator('#problems button.cell[data-tone="warning"]').first().click();
   await expect(main.locator('#problems .picked')).toBeVisible();
@@ -2696,6 +2698,8 @@ async function* mirrorFailures(page: Page): AsyncGenerator<string> {
   await list.first().locator('button[aria-expanded]').first().click();
   const stages = list.first().locator('[data-testid="download-stages"]');
   await expect(stages).toBeVisible();
+  // The opening package moves its stages: the press waits for it (Q-UI-2584).
+  await settleAct(page);
   await stages.locator('quader-technical-details button').first().click();
   await expect(stages.locator('quader-technical-details .collapse-region.open')).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
@@ -2800,6 +2804,8 @@ async function* mirrorReadingIndexes(page: Page): AsyncGenerator<string> {
   }));
   const section = page.locator('main quader-disclosure').filter({ has: page.locator('quader-mirror-settings') });
   await section.locator('.toggle').first().click();
+  // The opening section moves the line of its pass: the press waits for it (Q-UI-2584).
+  await settleAct(page);
   const help = section.locator('[data-testid="mirror-pass"] quader-help button');
   // In the middle of the window, so that the whole line and what the pass has stored show at 390 px too.
   await help.evaluate((e) => e.scrollIntoView({ block: 'center' }));
@@ -3682,6 +3688,8 @@ async function* createErrors(page: Page): AsyncGenerator<string> {
   await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
   await page.locator('#f-includePatterns').fill('@acme/[');
   await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
+  // The closing section moves Create repository up: its press waits for it (Q-UI-2584).
+  await settleAct(page);
   await page.route('**/api/v1/projects/*/repositories', (route) =>
     route.request().method() === 'POST'
       ? problem(route, {
@@ -4999,6 +5007,8 @@ async function* genericRemoteForm(page: Page): AsyncGenerator<string> {
   yield 'details';
   await details.click();
   await expect(details).toHaveAttribute('aria-expanded', 'false');
+  // The closing Details move Advanced settings up: its press waits for them (Q-UI-2584).
+  await settleAct(page);
   await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
   await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
   await expect(page.locator('#f-generic-followChanges')).toBeChecked();

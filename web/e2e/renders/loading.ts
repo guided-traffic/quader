@@ -1,6 +1,7 @@
 import { Page, expect } from '@playwright/test';
 import { problem } from './answer';
 import { holdCalls } from './routes';
+import { settleAct } from './settle';
 import { answerNpm, open, packageUrl, previewUrl, searchUrl, tab } from './upstream';
 
 /**
@@ -37,6 +38,8 @@ export async function* loadingWalk(p: Page): AsyncGenerator<string> {
   yield 'package';
   await release();
   await expect(p.locator(`${tab} quader-upstream-package tbody tr`).first()).toBeVisible();
+  // The opening row moves its versions, and the state `package` is no wait at a width that skips it: the press waits (Q-UI-2584).
+  await settleAct(p);
 
   // A dialog that reads before it shows: the preview of a download ahead.
   const every = p.locator(`${tab} [data-testid="upstream-download-every"]`).first();

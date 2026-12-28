@@ -2,6 +2,7 @@ import { Locator, Page, expect } from '@playwright/test';
 import { Schema, Schemas, amend, answer, read } from './answer';
 import { mirrorFailureItems } from './downloads-why';
 import { ciIssuer, mainProject } from './seed';
+import { settleAct } from './settle';
 import { TestResult, exchange, failedTest, passedTest, testStream } from './upstream-test';
 
 /**
@@ -379,6 +380,8 @@ export async function* signatureRootFailure(page: Page): AsyncGenerator<string> 
   const toggle = section.locator('button.toggle').first();
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  // The opening section moves its Technical details: their press waits for it (Q-UI-2584).
+  await settleAct(page);
   await openDetails(page, section.locator('[data-testid="signature-root"]'));
   yield 'failed';
   await page.unroute(settings);
@@ -431,6 +434,8 @@ export async function* mirrorFailure(page: Page): AsyncGenerator<string> {
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(section.locator('[data-testid="mirror-error"]')).toBeVisible();
   await expect(section.locator('[data-testid="mirror-failures"] > li')).toHaveCount(4);
+  // The opening section moves its Technical details: their press waits for it (Q-UI-2584).
+  await settleAct(page);
   await openDetails(page, section.locator('quader-mirror-status'));
   yield 'failed';
   await page.unroute(`${repo}/mirror/failures*`);

@@ -497,6 +497,8 @@ export async function* bastionLimits(page: Page): AsyncGenerator<string> {
   yield 'details';
   await details.click();
   await expect(details).toHaveAttribute('aria-expanded', 'false');
+  // The closing Details move the next card: its press waits for them (Q-UI-2584).
+  await settleAct(page);
   const presets = partners.locator('.presets button');
   if ((await presets.count()) > 0) {
     await presets.nth(1).click();

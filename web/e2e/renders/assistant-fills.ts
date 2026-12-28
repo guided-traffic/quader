@@ -1,6 +1,7 @@
 import { Page, Route, expect } from '@playwright/test';
 import { TURNS, afterFill, ask, formFillTurn, textTurn } from './assistant-panel';
 import { locale } from './paths';
+import { settleAct } from './settle';
 
 /*
  * The assistant's fill of the forms beyond a new repository (agent.md R-AGENT-011, R-AGENT-014): a dialog whose fill is a map of its
@@ -197,6 +198,8 @@ export const assistantFillsBastion = marksWalk(
       const card = page.locator('main').getByRole('button', { name: 'ui-dev', exact: true });
       if ((await card.getAttribute('aria-expanded')) !== 'true') await card.click();
       await expect(card).toHaveAttribute('aria-expanded', 'true');
+      // The opening card moves its Details: the press waits for it (Q-UI-2584).
+      await settleAct(page);
       const details = page.locator('main .collapse-region.open quader-bastion-limits quader-disclosure.details button[aria-expanded]').first();
       if ((await details.getAttribute('aria-expanded')) !== 'true') await details.click();
       await expect(details).toHaveAttribute('aria-expanded', 'true');
