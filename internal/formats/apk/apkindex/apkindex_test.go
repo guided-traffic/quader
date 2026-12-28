@@ -88,7 +88,7 @@ func TestR_APK_007_TheIndexEqualsApkIndex(t *testing.T) {
 	golden := fixture(t, "testdata/APKINDEX.tar.gz")
 	want := entries(t, golden)
 	pkgs := packages(t)
-	member, err := IndexMember("quader test index", "x86_64", pkgs)
+	member, err := IndexMember("quader test index", "x86_64", pkgs, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestR_APK_007_ASignedIndexVerifies(t *testing.T) {
 	a, b, c := keys(t)
 	var buf bytes.Buffer
 	signers := []Signer{{"alpine-local-1a2b3c4d.rsa.pub", a}, {"alpine-local-5e6f7a8b.rsa.pub", b}}
-	if err := Write(&buf, strings.Repeat("d", 200), "x86_64", packages(t), signers); err != nil {
+	if err := Write(&buf, strings.Repeat("d", 200), "x86_64", packages(t), signers, nil); err != nil {
 		t.Fatal(err)
 	}
 	ix, err := read(buf.Bytes())
@@ -141,7 +141,7 @@ func TestR_APK_007_ASignedIndexVerifies(t *testing.T) {
 func TestR_APK_018_AnIndexIsSignedAgainByteForByte(t *testing.T) {
 	a, b, c := keys(t)
 	var buf bytes.Buffer
-	if err := Write(&buf, "upstream", "x86_64", packages(t), []Signer{{"upstream.rsa.pub", a}}); err != nil {
+	if err := Write(&buf, "upstream", "x86_64", packages(t), []Signer{{"upstream.rsa.pub", a}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	doc := buf.Bytes()
@@ -173,12 +173,12 @@ func TestR_APK_018_AnIndexIsSignedAgainByteForByte(t *testing.T) {
 func TestR_APK_007_RefusedIndexes(t *testing.T) {
 	a, _, _ := keys(t)
 	pkgs := packages(t)
-	member, err := IndexMember("d", "x86_64", pkgs)
+	member, err := IndexMember("d", "x86_64", pkgs, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var signed bytes.Buffer
-	if err := Write(&signed, "d", "x86_64", pkgs, []Signer{{"k.rsa.pub", a}}); err != nil {
+	if err := Write(&signed, "d", "x86_64", pkgs, []Signer{{"k.rsa.pub", a}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sig := signed.Bytes()[:len(signed.Bytes())-len(member)]
@@ -285,7 +285,7 @@ func TestR_APK_015_AnIndexIsHeldToItsSizesAlone(t *testing.T) {
 		Name: "a", Version: "1.0-r0", Arch: "x86_64", Hash: make([]byte, 20), Description: strings.Repeat("d", 1000),
 	}}, 800)
 	var doc bytes.Buffer
-	if err := Write(&doc, "d", "x86_64", pkgs, []Signer{{"k.rsa.pub", a}}); err != nil {
+	if err := Write(&doc, "d", "x86_64", pkgs, []Signer{{"k.rsa.pub", a}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if text := len(Text("x86_64", pkgs)); text < 200*doc.Len() {
@@ -507,7 +507,7 @@ func FuzzR_APK_007_Read(f *testing.F) {
 	f.Add(fixture(f, "testdata/APKINDEX.tar.gz"))
 	a, _, _ := keys(f)
 	var buf bytes.Buffer
-	if err := Write(&buf, "d", "x86_64", packages(f), []Signer{{"k.rsa.pub", a}}); err != nil {
+	if err := Write(&buf, "d", "x86_64", packages(f), []Signer{{"k.rsa.pub", a}}, nil); err != nil {
 		f.Fatal(err)
 	}
 	f.Add(buf.Bytes())
@@ -574,5 +574,42 @@ func TestR_APK_009_AnEntrysSizeIsWhatIsWrittenAndRead(t *testing.T) {
 	b := apkfile.NewBudget(1<<20, func(n int64) error { spent += n; return nil })
 	if err := new(Index).decodeEntries(bytes.NewReader(Text("x86_64", pkgs)), b); err != nil || spent < decoded || spent >= decoded+4*largest {
 		t.Errorf("the whole index spends %d, its entries %d and the largest is %d: %v", spent, decoded, largest, err)
+	}
+}
+
+// TestR_APK_018_AnIndexIsWrittenIntoWhatItCharged: writing an index charges its sorted list, its text, which fits that room, and its
+// compressed member before each is made; an error of the charge ends the write as it is, with nothing written. Unit tier, a few KB.
+func TestR_APK_018_AnIndexIsWrittenIntoWhatItCharged(t *testing.T) {
+	pkgs := packages(t)
+	var charges []int64
+	var buf bytes.Buffer
+	if err := Write(&buf, "d", "x86_64", pkgs, nil, func(n int64) error { charges = append(charges, n); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	text := Text("x86_64", pkgs)
+	if len(charges) < 2 || charges[0] != int64(len(text))+apkfile.InfoSize*int64(len(pkgs)) || cap(text) != len(text) {
+		t.Errorf("charged %v for a text of %d bytes in a room of %d and %d entries", charges, len(text), cap(text), len(pkgs))
+	}
+	var member int64
+	for _, n := range charges[1:] {
+		member += n
+	}
+	if member < int64(buf.Len()) {
+		t.Errorf("%d bytes charged for a member of %d", member, buf.Len())
+	}
+
+	full := errors.New("no room")
+	for refused := range len(charges) {
+		var out bytes.Buffer
+		asked := 0
+		err := Write(&out, "d", "x86_64", pkgs, nil, func(int64) error {
+			if asked++; asked > refused {
+				return full
+			}
+			return nil
+		})
+		if !errors.Is(err, full) || out.Len() != 0 {
+			t.Errorf("without room for charge %d: %v, %d bytes written", refused, err, out.Len())
+		}
 	}
 }

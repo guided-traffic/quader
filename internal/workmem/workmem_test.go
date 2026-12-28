@@ -40,8 +40,8 @@ func TestR_ARCH_005_AMeterChargesAReadersWorkInSteps(t *testing.T) {
 		if err := m.Add(1050); err != nil { // 50 of them are charged already
 			t.Fatal(err)
 		}
-		if l.held != 1300 {
-			t.Fatalf("%d bytes held for 1300 added", l.held)
+		if l.held != 1300 || m.Err() != nil {
+			t.Fatalf("%d bytes held for 1300 added, %v", l.held, m.Err())
 		}
 		m.Release()
 		m.Release()
@@ -60,8 +60,8 @@ func TestR_ARCH_005_AMeterChargesAReadersWorkInSteps(t *testing.T) {
 		if !errors.Is(err, errFull) || added != 210 {
 			t.Fatalf("%v at %d bytes, want the refusal at the third step", err, added)
 		}
-		if err := m.Add(1); !errors.Is(err, errFull) {
-			t.Fatalf("an Add after the refusal returned %v", err)
+		if err := m.Add(1); !errors.Is(err, errFull) || !errors.Is(m.Err(), errFull) {
+			t.Fatalf("an Add after the refusal returned %v, Err %v", err, m.Err())
 		}
 		m.Release()
 		if l.held != 0 {

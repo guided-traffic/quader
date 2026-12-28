@@ -255,6 +255,9 @@ A v3 `.apk` (OpenWrt's, and what `apk mkpkg` writes) is an ADB file of the schem
 - **The identity** is the SHA-256 of the ADB block. A signature block of a package is recorded (its key id), not checked: OpenWrt's are
   unsigned and apk checks the index's identity (R-APK-024).
 - Kept and the properties as R-APK-003, cleaned the same way, the format `v3`.
+- **The memory**: the ADB block and what its package info decodes to are charged to the replica's memory guard before they are held, of an
+  upload, of a check and of a remote's fetch ([Q-APK-45340](#q-apk-45340--what-a-v3-package-decodes-to-is-charged-until-its-request-ends)).
+  Without room the answer is `503 server_busy`, and nothing is stored.
 
 Acceptance criteria:
 
@@ -262,7 +265,9 @@ Acceptance criteria:
   name, version and the SHA-256 its index names; a block that overruns the file, a second `ADB` block and an ADB block of 64 MiB + 1 are
   refused; a fuzz target. `TestR_APK_004_APackagesDataAreTheFilesItsListNames`: a package of `apk mkpkg` (652 bytes, committed) reads, and
   with one byte of a file changed, or a block left out, added or in another place, it is refused;
-  `TestR_APK_004_AFileListIsWalkedWithinBounds`.
+  `TestR_APK_004_AFileListIsWalkedWithinBounds`; `TestR_APK_004_WhatAPackageKeepsIsChargedBeforeItIsRead`.
+- Unit (`internal/formats/apk`, milliseconds): `TestR_APK_004_AV3PackageIsChargedWhileItIsUsed`: an upload and a fetch with room, without
+  room, and a fetch that is refused.
 
 ### R-APK-005 · Names, versions and architectures
 Priority: **P2** · Covers: PKG-APK-001
@@ -624,7 +629,7 @@ flowchart LR
   before, and the fill writes the number of such entries and the first reason to the log. The index is passed through with it, as the upstream signed it.
 
   After a refusal the stored copy, if any, keeps being served until it expires. What the reading holds is charged to the replica's memory
-  guard while it is held (Q-APK-83).
+  guard while it is held (Q-APK-83), and so is what a fetched v3 package decodes to (Q-APK-45340).
 - **OpenWrt's detached `packages.adb.asc`** is passed through as a document beside its index; Quader does not check it (apk does not read
   it [V-docker]).
 - **Packages** are content: stored only when the identity of the bytes equals the one the stored index of the directory names for that
@@ -742,7 +747,8 @@ leaves [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go) and 
   algorithm and size, its key id and the number of packages Quader reads in the index), or the stage fails with `apk_upstream_signature_invalid` naming the key
   the index names, or with `apk_index_unreadable` for an answer that is no index and for a verified one of which no entry reads or whose `pkgname-spec` Quader refuses, which its message names (Q-APK-84). The test of an unsaved section takes the form's member as `settings`
   ([Q-API-601](../api-and-ui.md#q-api-601--the-test-of-an-unsaved-upstream-takes-the-formats-settings-member)); a section without keys
-  reaches the stage, which says that none verifies the index.
+  reaches the stage, which says that none verifies the index. The answer, what it inflates to and what its entries decode to are charged to
+  the replica's memory guard until the test ends; without room the stage fails with `server_busy`, which says nothing about the upstream (Q-REPO-69060).
 - **The probe** of a remote (R-REPO-065) is a `HEAD` of a package file.
 - **Mirror** (R-REPO-050 to R-REPO-052): an apk tree lists neither its directories nor its changes, so a mirror lists the packages of
   the indexes of the directories `apk.mirror.directories` names (method `listing`), or the exact names of its include patterns (method
@@ -764,7 +770,8 @@ Acceptance criteria:
 - Integration (`apkremote`): the connection test's stages against the stub, with the right and with a wrong key.
 
 Built: `TestR_APK_017_AlpinesKeysArePinned` (`alpinekeys`), `TestR_APK_017_OpenWrtsKeysArePinned` (`openwrtkeys`),
-`TestR_APK_017_TheConnectionTestVerifiesTheProbesIndex` and `TestR_APK_017_TheOpenWrtPresetVerifiesItsProbe` (unit),
+`TestR_APK_017_TheConnectionTestVerifiesTheProbesIndex`, `TestR_APK_017_TheOpenWrtPresetVerifiesItsProbe` and
+`TestR_APK_017_AConnectionTestsIndexIsChargedToTheTest` (unit),
 `TestR_APK_017_TheUnsavedTestCarriesTheFormatsMember` (`repository`), `TestR_REPO_024_AFormatsSignatureStageVerifiesTheWholeAnswer`
 (`proxy/upstream`), `TestR_APK_017_TheConnectionTestVerifiesTheIndexWithTheKeys` (`apkremote`); the catalogue and the plan in the kit's
 checks 22 and 28.
@@ -827,6 +834,9 @@ asks the upstream (R-REPO-032), each held to the keys of
   stored, the virtual's settings and key files, the endpoint and its exposure fingerprint (Q-APK-45, Q-APK-74). A kept merge is served while the claims, pin rules and patterns answer for each
   of its names as they did, and made again otherwise. Its `ETag` is the SHA-256 of its bytes; its `Last-Modified` the second it was made,
   at least a second after the previous merge of the same files when the bytes differ (Q-APK-47, H-4119); a client that holds it gets `304`.
+- **Its memory**: the members' entries (Q-APK-83), the copies a merge makes of them and the files it writes are charged to the replica's
+  memory guard before they are made ([Q-APK-45341](#q-apk-45341--the-copies-of-a-merge-are-charged-by-their-sizes-before-they-are-made)).
+  Without room the answer is `503 server_busy`, and no merge is kept.
 - A virtual repository serves no detached `.adb.asc` (Q-APK-48).
 
 Acceptance criteria:
@@ -843,6 +853,8 @@ Acceptance criteria:
   `TestR_APK_018_AnIndexIsSignedAgainByteForByte` in `apkindex` and `adb`;
   `TestR_APK_018_ACallerWhoMayNotFillARemoteMemberGetsWhatItStored` (0.12 s, two packages of about 600 bytes): for a caller who may not
   fill the remote member, both indexes list only the package the member stored; `TestR_APK_015_R_APK_018_AnIndexIsReadByItsSizesWhoeverWroteIt`.
+  The charges: `TestR_APK_018_AMergesCopiesAreCharged`, `TestR_APK_018_AVirtualsAnswerGivesItsChargesBack`,
+  `TestR_APK_018_ABufferIsChargedBeforeItGrows` (`apkfile`) and `TestR_APK_018_AnIndexIsWrittenIntoWhatItCharged` (`adb`, `apkindex`).
 
 ### R-APK-019 · Virtual: packages, claims and the deploy target
 Priority: **P2** · Covers: PKG-APK-007
@@ -1881,14 +1893,16 @@ The hint `apkIndex` is an addition to the format contract: [ADR-697](../../decis
 
 Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
 
-Context: the test charges no work memory (R-REPO-024); a fill reads up to `MaxDocumentBytes` (64 MiB) and 64 MiB uncompressed (R-APK-015).
+Context: a test runs while an administrator waits for it; a fill reads up to `MaxDocumentBytes` (64 MiB) and 64 MiB uncompressed (R-APK-015).
 
 | Option | For | Against |
 |---|---|---|
 | (a) At most 16 MiB of the answer and 64 MiB uncompressed (chosen) | Alpine's `v3.25/community/x86_64/APKINDEX.tar.gz` is 2,513,441 bytes [V-live]; an administrator's test of a hostile address stays small | An upstream with a larger index fails the stage with `response_too_large` though its fills would pass |
-| (b) The fill's bounds | One bound | 64 MiB held and 64 MiB decompressed per test, outside the memory guard |
+| (b) The fill's bounds | One bound | 64 MiB held and 64 MiB decompressed per test |
 
-**Choice:** (a). **Applied in the spec:** R-APK-017.
+**Choice:** (a). What a test holds within these bounds is charged to the replica's memory guard
+([Q-REPO-69060](../repositories-and-proxy.md#q-repo-69060--what-a-connection-test-holds-is-charged-to-the-replicas-memory-guard)).
+**Applied in the spec:** R-APK-017.
 
 ### Q-APK-45 · A virtual merges on a request and keeps the merge in the replica's rendition cache, keyed by its inputs
 
@@ -2815,6 +2829,51 @@ neighbours of `x86_64`.
 **Choice:** (a). A stored package that is read again keeps the architecture it was recorded under, as its indexes may name it no more.
 **Applied in the spec:** R-APK-015.
 
+### Q-APK-45340 · What a v3 package decodes to is charged until its request ends
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-55) — selected from the options below; it stands until the owner
+objects. **Built:** `ReadPackage` of [decode.go](../../../internal/formats/apk/adb/decode.go), `publish` of
+[upload.go](../../../internal/formats/apk/upload.go), `Inspect` of [format.go](../../../internal/formats/apk/format.go), `InspectFill` of
+[remote_fill.go](../../../internal/formats/apk/remote_fill.go). R-APK-004, R-APK-013, R-APK-015.
+
+Context: the ADB block of a v3 package may take 64 MiB and its package info decode to 256 MiB (Q-APK-82). An index was charged for the same
+(Q-APK-83), a package was not. What the reader returns refers to the block, and the commit of the package reads it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Charged as it is read; given back when the upload or the check ends, for a remote when the fetch ends, at once where the package is refused (chosen)** | The guard counts what is held, for as long as it is held; the rule of an index | A commit that waits holds the charge, as it holds the memory |
+| (b) Charged for the length of the read | The shortest charge | The commit goes on to use what is no longer counted |
+| (c) A smaller bound for a package, no charge | No refusal for want of room | Many uploads at once still add up, and the bound would refuse packages that are read today |
+
+**Choice:** (a). A small package is charged one step of 256 KiB. A v2 package is not charged: its reader keeps the `.PKGINFO` alone, at most
+1 MiB (R-APK-003).
+
+**Applied in the spec:** R-APK-004, R-APK-015.
+
+### Q-APK-45341 · The copies of a merge are charged by their sizes, before they are made
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-55) — selected from the options below; it stands until the owner
+objects. **Built:** `mergeDirectory` and `fileMerge` of [merge.go](../../../internal/formats/apk/merge.go), `render` and `release` of
+[virtual.go](../../../internal/formats/apk/virtual.go), `Buffer` of [buffer.go](../../../internal/formats/apk/apkfile/buffer.go), `WriteIndex`
+of [adb/write.go](../../../internal/formats/apk/adb/write.go), `Write` of [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go).
+R-APK-018, R-APK-025. Narrows H-5081.
+
+Context: a merge charged the members' entries (Q-APK-83). Its own copies were not charged: which entry wins, the list of a file, the
+uncompressed index and the file itself. The writers grew their buffers by copying, so an index took several times its size while it was
+written.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Each copy is sized from its entries, charged and then made once at that size; only the compressed file grows, and is charged as it does (chosen)** | The guard is asked before the memory is taken; an index is written without a second copy of itself; a `Packages.adb` past its format's bound is refused before anything is built | The writers walk the entries once more to add up their sizes |
+| (b) A multiple of the members' files | One line | Wrong for a file that compresses well, as for the readers (Q-APK-83) |
+| (c) One merge at a time in a replica | No sizes to know | Requests for unrelated directories wait for each other |
+
+**Choice:** (a). What a file is built from is given back when the file is written; the files and the winners when the request is answered. A
+merge the rendition cache keeps is a copy the cache counts within its own bound. The cut of an endpoint (R-APK-025) uses the same merge and
+is charged the same way. The job that builds a local directory's indexes runs outside a request and charges nothing.
+
+**Applied in the spec:** R-APK-018.
+
 ## What this does not cover
 
 ### H-5091 · The names in a v2 package's data member are not checked
@@ -2830,10 +2889,9 @@ reading every header of the data member, within bounds of its own.
 Component: the merge of a virtual repository (R-APK-018). Subject: a directory several local members hold. Each member's directory is bounded
 (Q-APK-1590), their sum is not: past the 256 MiB one ADB block addresses the virtual's `Packages.adb` of that directory answers
 `409 apk_directory_full`, while its `APKINDEX.tar.gz`, its packages and the members go on (Q-APK-4661). What stays: a client that reads
-`Packages.adb` gets no list of that directory until packages or a member are gone, the publisher of the last package is not told, and what a
-merge writes is not charged to the replica's memory guard, only what it reads. Live since APK-5. What makes it real: a virtual over several
-local members whose directories of one path are nearly full, or holders of `deploy` on them who mean harm. What would end it: a sum over the
-members at the upload.
+`Packages.adb` gets no list of that directory until packages or a member are gone, and the publisher of the last package is not told. Live
+since APK-5. What makes it real: a virtual over several local members whose directories of one path are nearly full, or holders of `deploy`
+on them who mean harm. What would end it: a sum over the members at the upload.
 
 ### H-4192 · A client cannot tell an endpoint's cut from the whole directory by its signature
 
@@ -2895,14 +2953,6 @@ apk still accepts [V-doc]. Live with APK-4. What makes it real: an old private r
 Component: the signature check of a v3 index (R-APK-008, R-APK-016, Q-APK-23). Subject: a remote whose upstream signs `Packages.adb` with an
 EC key of another curve or an Ed25519 key. Live with APK-4. Such a key has no key id in Quader, so no signature block matches and the
 remote refuses the index; whether apk accepts such a key was not checked. What makes it real: an upstream that moves to another key kind.
-
-### H-4035 · The connection test reads an upstream's index outside the memory guard
-
-Component: the stage `signature` (R-APK-017, Q-APK-44). Subject: the replica that runs an administrator's test. Live with APK-4. The test
-holds up to 16 MiB of the answer without a charge to the replica's memory guard. It decompresses up to 64 MiB to check the signature, of
-which it keeps nothing for a v2 index and the ADB block for a v3 one, and decodes the entries, up to 256 MiB (Q-APK-82), only when a key
-of the form verifies the index (Q-APK-81). What makes it real: several tests at once against an address that answers the largest v3 index
-the bounds allow.
 
 ### H-4036 · The shadowing check does not ask an upstream directory a remote never fetched
 

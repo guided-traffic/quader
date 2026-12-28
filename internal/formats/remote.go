@@ -702,7 +702,7 @@ type ProbeNamer interface {
 // its member of the remote's settings, where its remote verifies what it fetches with keys of its settings (formats/alpine.md
 // R-APK-017, Q-ARCH-1335). The test gives it a stage Signature after the stage Format, which it runs on an answer of 2xx only; a
 // verdict with a code fails the stage. ProbeBodyBytes bounds the body the test reads for it; ProbeVerify reads the answer and the
-// settings and nothing else. Register derives the catalog's Verify from it.
+// settings and nothing else, and charges what it builds beyond a small structure with the answer's Charge (ADR-939). Register derives the catalog's Verify from it.
 type ProbeVerifier interface {
 	ProbeBodyBytes() int64
 	ProbeVerify(a ProbeAnswer, settings json.RawMessage) ProbeVerdict

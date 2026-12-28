@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/version"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/storedtext"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // incoming is a package file read and checked: what an upload declares (R-APK-003, R-APK-004).
@@ -40,9 +41,10 @@ type incoming struct {
 
 // readPackage reads a package file from r within lim, telling the generation by its first bytes (R-APK-013): a gzip member is a v2
 // package, `ADB` a v3 one. Every refusal is 422 apk_package_invalid, a crossed bound 413. It is the one reader of an upload, a check and a
-// remote's fill, so what the database refuses is replaced or refused here (Q-APK-120).
-func readPackage(r io.Reader, lim untrusted.Limits) (*incoming, error) {
-	in, err := readGeneration(r, lim)
+// remote's fill, so what the database refuses is replaced or refused here (Q-APK-120). What a v3 package's reading holds is charged with
+// charge, nil for nobody; the package refers to it, so the caller gives it back when it is done with the package (Q-APK-45340).
+func readPackage(r io.Reader, lim untrusted.Limits, charge func(int64) error) (*incoming, error) {
+	in, err := readGeneration(r, lim, charge)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +70,7 @@ func storable(i *apkfile.Info) error {
 	return nil
 }
 
-func readGeneration(r io.Reader, lim untrusted.Limits) (*incoming, error) {
+func readGeneration(r io.Reader, lim untrusted.Limits, charge func(int64) error) (*incoming, error) {
 	br := bufio.NewReader(r)
 	head, _ := br.Peek(3)
 	switch {
@@ -83,7 +85,7 @@ func readGeneration(r io.Reader, lim untrusted.Limits) (*incoming, error) {
 		}
 		return in, nil
 	case bytes.Equal(head, []byte("ADB")):
-		p, err := adb.ReadPackage(br, lim)
+		p, err := adb.ReadPackage(br, lim, charge)
 		if err != nil {
 			return nil, err
 		}
@@ -261,7 +263,9 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 	if err != nil {
 		return outcome{}, ioError(err)
 	}
-	in, err := f.read(ctx, sp)
+	work := workmem.NewMeter(ctx, workStep)
+	defer work.Release() // the commit below reads the package
+	in, err := f.read(ctx, sp, work.Add)
 	if err != nil {
 		return outcome{}, err
 	}
@@ -315,8 +319,8 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 	return o, nil
 }
 
-// read reads the spooled package within the format's bounds.
-func (f *Format) read(ctx context.Context, sp formats.Spooled) (*incoming, error) {
+// read reads the spooled package within the format's bounds, charging what it holds with charge.
+func (f *Format) read(ctx context.Context, sp formats.Spooled, charge func(int64) error) (*incoming, error) {
 	lim := untrusted.DefaultLimits().Tighten(f.Descriptor().Limits)
 	ctx, cancel := lim.Context(ctx)
 	defer cancel()
@@ -325,7 +329,7 @@ func (f *Format) read(ctx context.Context, sp formats.Spooled) (*incoming, error
 		return nil, err
 	}
 	defer func() { _ = rc.Close() }()
-	return readPackage(readerCtx{ctx: ctx, r: rc}, lim)
+	return readPackage(readerCtx{ctx: ctx, r: rc}, lim, charge)
 }
 
 // readerCtx ends a read when the context of the bounds ends.

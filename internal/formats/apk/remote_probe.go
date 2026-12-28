@@ -18,7 +18,7 @@ import (
 // probeIndexBytes bounds the index the test reads: Alpine's v3.25/community/x86_64/APKINDEX.tar.gz is 2,513,441 bytes (2026-12-17).
 const probeIndexBytes = 16 << 20
 
-// probeIndexLimits bound what the probe's index decompresses to: the test charges no work memory, so it reads less than a fill.
+// probeIndexLimits bound what the probe's index decompresses to: no more than a fill's.
 var probeIndexLimits = untrusted.Limits{UncompressedBytes: 64 << 20}
 
 // probeIndexUnreadable is the stage's code of an answer that is no index apk reads: the probe path's file is something else.
@@ -36,14 +36,15 @@ var _ formats.ProbeVerifier = remoteAdapter{}
 func (remoteAdapter) ProbeBodyBytes() int64 { return probeIndexBytes }
 
 // ProbeVerify verifies the probe's index with the keys of the member (R-APK-017). The probe asks an APKINDEX.tar.gz, or the v3 index
-// a preset's probe path names (OpenWrt's packages.adb, signed with an ECDSA P-256 key).
+// a preset's probe path names (OpenWrt's packages.adb, signed with an ECDSA P-256 key). What it reads and decodes is charged to the test
+// (ADR-939), whose refusal for want of memory stands before the verdict.
 func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage) formats.ProbeVerdict {
 	keys, err := keysOf(settings)
 	if err != nil {
 		return verdictOf(a, err)
 	}
 	v3 := strings.HasSuffix(a.Address, ".adb")
-	f, key, err := verifiedIndex(a.Body, v3, keys, probeIndexLimits, nil)
+	f, key, err := verifiedIndex(a.Body, v3, keys, probeIndexLimits, a.Charge)
 	if err != nil {
 		return verdictOf(a, err)
 	}

@@ -688,6 +688,10 @@ type ProbeAnswer struct {
 	// formats/pub.md R-PUB-017) fails the stage for a host the repository cannot reach (architecture.md Q-ARCH-1384); nil where no
 	// repository's rule is known, which checks nothing.
 	MayReach func(*neturl.URL) bool
+	// Charge charges n bytes a Verify is about to hold of the Body, what it inflates and decodes, to the replica's memory guard; the test
+	// gives them back once Verify returned. Verify stops at its error, which fails the stage in place of the verdict (ADR-939). Nil
+	// charges nobody. The Body itself is charged by the test.
+	Charge func(n int64) error
 	// Reached is the address the answer came from after the redirects the client followed, as Address names one; "" where no redirect
 	// was followed. A format's stage names the host a file is served from by it (architecture.md Q-ARCH-1462).
 	Reached string

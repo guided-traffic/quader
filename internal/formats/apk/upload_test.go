@@ -49,7 +49,7 @@ func mustPut(t *testing.T, h *formattest.Host, p string, body []byte, status int
 func TestR_ARCH_028_WhatAPackageSaysOfItselfIsStorable(t *testing.T) {
 	read := func(lines ...string) (*incoming, error) {
 		pkg := apktest.Build(apktest.Spec{Name: "libfoo", Version: "1.0-r0", Arch: "x86_64", Origin: "f\xe9", Info: lines})
-		return readPackage(bytes.NewReader(pkg), New().Descriptor().Limits)
+		return readPackage(bytes.NewReader(pkg), New().Descriptor().Limits, nil)
 	}
 	in, err := read("maintainer = Ren\xe9 <r@example.com>", "commit = a\x00b", "depend = musl")
 	if err != nil || in.info.Maintainer != "Ren\uFFFD <r@example.com>" || in.info.Commit != "a\uFFFDb" || in.info.Origin != "f\uFFFD" {

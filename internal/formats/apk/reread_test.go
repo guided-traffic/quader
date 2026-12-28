@@ -23,7 +23,7 @@ func rereadFixture() *formattest.RereadFixture {
 		Path: remoteDir + "/" + FileName(spec.Name, spec.Version), Taken: taken, Unread: unread,
 		Seed: func(h *formattest.Host) error {
 			for file, body := range map[string][]byte{IndexV2: taken, IndexV3: unread} {
-				in, err := readPackage(bytes.NewReader(body), New().Descriptor().Limits)
+				in, err := readPackage(bytes.NewReader(body), New().Descriptor().Limits, nil)
 				if err != nil {
 					return err
 				}

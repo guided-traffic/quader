@@ -72,7 +72,7 @@ type remotePkg struct {
 
 func newRemotePkg(name, v, arch string) remotePkg {
 	body := apktest.Package(name, v, arch)
-	in, err := readPackage(bytes.NewReader(body), New().Descriptor().Limits)
+	in, err := readPackage(bytes.NewReader(body), New().Descriptor().Limits, nil)
 	if err != nil {
 		panic(err)
 	}
@@ -84,7 +84,7 @@ func newRemotePkg(name, v, arch string) remotePkg {
 // indexV2 is a directory's APKINDEX.tar.gz of the packages, signed by the key; indexV3 its Packages.adb.
 func indexV2(arch string, key *rsa.PrivateKey, pkgs ...remotePkg) []byte {
 	var buf bytes.Buffer
-	if err := apkindex.Write(&buf, "fake upstream", arch, infosOf(pkgs), []apkindex.Signer{{KeyName: "upstream.rsa.pub", Key: key}}); err != nil {
+	if err := apkindex.Write(&buf, "fake upstream", arch, infosOf(pkgs), []apkindex.Signer{{KeyName: "upstream.rsa.pub", Key: key}}, nil); err != nil {
 		panic(err)
 	}
 	return buf.Bytes()

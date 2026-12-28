@@ -24,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // ID is the format name (Q-APK-1).
@@ -119,7 +120,9 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 		return nil, err
 	}
 	defer func() { _ = rc.Close() }()
-	p, err := readPackage(readerCtx{ctx: ctx, r: rc}, in.Limits)
+	work := workmem.NewMeter(ctx, workStep)
+	defer work.Release()
+	p, err := readPackage(readerCtx{ctx: ctx, r: rc}, in.Limits, work.Add)
 	if err == nil {
 		err = p.check(ap, in.Body.Size())
 	}

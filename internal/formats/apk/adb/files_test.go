@@ -17,7 +17,7 @@ import (
 // refusedFor checks a 422 apk_package_invalid whose detail holds why.
 func refusedFor(t *testing.T, name string, file []byte, why string) {
 	t.Helper()
-	_, err := ReadPackage(bytes.NewReader(file), limits)
+	_, err := ReadPackage(bytes.NewReader(file), limits, nil)
 	var e *errs.Error
 	if !errors.As(err, &e) || e.Status() != 422 || e.Code != errs.CodeAPKPackageInvalid || !strings.Contains(e.Detail, why) {
 		t.Errorf("%s: %v, want 422 %s with %q", name, err, errs.CodeAPKPackageInvalid, why)
@@ -30,7 +30,7 @@ func refusedFor(t *testing.T, name string, file []byte, why string) {
 // ADB block, and with it its identity, is the same (Q-APK-22660). Unit tier, files of under 2 KB, milliseconds.
 func TestR_APK_004_APackagesDataAreTheFilesItsListNames(t *testing.T) {
 	raw := fixture(t, "testdata/mkpkg-files.apk")
-	p, err := ReadPackage(bytes.NewReader(raw), limits)
+	p, err := ReadPackage(bytes.NewReader(raw), limits, nil)
 	if err != nil || p.Name != "demo" || p.DataBlocks != 4 {
 		t.Fatalf("the package apk mkpkg wrote: %+v, %v", p, err)
 	}
@@ -39,7 +39,7 @@ func TestR_APK_004_APackagesDataAreTheFilesItsListNames(t *testing.T) {
 		return slices.Concat([]byte("ADB.pckg"), blocks[0], slices.Concat(data...))
 	}
 	top, hard, a, b := blocks[1], blocks[2], blocks[3], blocks[4]
-	if _, err := ReadPackage(bytes.NewReader(pkg(top, hard, a, b)), limits); err != nil {
+	if _, err := ReadPackage(bytes.NewReader(pkg(top, hard, a, b)), limits, nil); err != nil {
 		t.Fatalf("its blocks put together again: %v", err)
 	}
 	changed := slices.Clone(hard)
@@ -68,7 +68,7 @@ func TestR_APK_004_APackagesDataAreTheFilesItsListNames(t *testing.T) {
 
 // listing is a package whose paths dirs writes, followed by the DATA blocks.
 func listing(dirs func(e *encoder) uint32, data ...[]byte) []byte {
-	e := newEncoder()
+	e := newEncoder(4096)
 	info := e.object([]uint32{e.blob("demo"), e.blob("1.0-r0"), 0, 0, e.blob("x86_64")})
 	root := e.object([]uint32{info, dirs(e)})
 	return slices.Concat([]byte("ADB."+SchemaPackage), block(blockADB, e.finish(root)), slices.Concat(data...))
@@ -88,7 +88,7 @@ func TestR_APK_004_AFileListIsWalkedWithinBounds(t *testing.T) {
 	}
 	s1, s256, s512 := sha1.Sum([]byte(content)), sha256.Sum256([]byte(content)), sha512.Sum512([]byte(content)) //nolint:gosec // G401: as at the import
 	for _, sum := range [][]byte{s1[:], s256[:], s512[:]} {
-		if _, err := ReadPackage(bytes.NewReader(listing(oneFile(sum), data)), limits); err != nil {
+		if _, err := ReadPackage(bytes.NewReader(listing(oneFile(sum), data)), limits, nil); err != nil {
 			t.Errorf("a hash of %d bytes: %v", len(sum), err)
 		}
 		other := slices.Clone(sum)

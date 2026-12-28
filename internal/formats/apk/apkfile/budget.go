@@ -13,7 +13,8 @@ const MaxDecodedBytes = 256 << 20
 // What the decoders spend on what they build, beside the bytes they copy: a value twice, since the list that holds it grows by copying,
 // and with an Info the identity and the commit, which are values of their own (TestR_APK_015_WhatADecodeBuildsIsSpentInFull).
 const (
-	InfoBytes       = 2*352 + MaxDigestBytes + 2*MaxDigestBytes
+	InfoSize        = 352 // an Info alone, without what its texts and lists hold
+	InfoBytes       = 2*InfoSize + MaxDigestBytes + 2*MaxDigestBytes
 	DependencyBytes = 2 * 40
 	TextBytes       = 2 * 16
 )

@@ -2,17 +2,21 @@ package upstream
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // signedBodyBytes is the bound of the test format signedfmt: more than the 64 KiB every other stage reads.
@@ -25,6 +29,9 @@ func verifyByKey(a catalog.ProbeAnswer, settings json.RawMessage) catalog.ProbeV
 	}
 	if json.Unmarshal(settings, &m) != nil || m.Key == "" {
 		return catalog.ProbeVerdict{Code: "signedfmt_no_keys", Message: "the remote has no keys"}
+	}
+	if err := a.Charge(int64(len(a.Body))); err != nil {
+		return catalog.ProbeVerdict{Code: "signedfmt_unread", Message: err.Error()}
 	}
 	if !bytes.HasSuffix(a.Body, []byte(m.Key)) {
 		return catalog.ProbeVerdict{Code: "signedfmt_unsigned", Message: a.Address + " is not signed by the key"}
@@ -88,6 +95,68 @@ func TestR_REPO_024_AFormatsSignatureStageVerifiesTheWholeAnswer(t *testing.T) {
 	wantPassed(t, f.clients.TestSaved(t.Context(), other, settings(srv.URL+"/", repository.AuthNone), "", rec))
 	if slices.Contains(rec.planned, StageSignature) {
 		t.Fatalf("a format without a verifier plans %v", rec.planned)
+	}
+}
+
+// roomFor is the memory guard's ticket of a test's request with room for limit bytes; most is the most it held at once.
+type roomFor struct {
+	mu                sync.Mutex
+	limit, held, most int64
+}
+
+func (g *roomFor) ChargeWork(_ context.Context, n int64) (func(), error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.held+n > g.limit {
+		return nil, errs.E(errs.Unavailable, errs.CodeServerBusy, "no room")
+	}
+	g.held += n
+	g.most = max(g.most, g.held)
+	return func() {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		g.held -= n
+	}, nil
+}
+
+// TestR_REPO_024_AConnectionTestIsChargedToTheReplicasMemory: what a test holds of an answer above the 64 KiB every test reads, and what
+// the format's verifier or its own stage says it builds, is charged to the memory guard and given back when the test ends (ADR-939). A replica without
+// room for it fails the stage that needed it as Quader's own refusal, server_busy, never as a verdict on the upstream; a small answer
+// charges nothing for its body. Unit tier, answers of 64 KiB.
+func TestR_REPO_024_AConnectionTestIsChargedToTheReplicasMemory(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/large/") {
+			_, _ = w.Write(bytes.Repeat([]byte("x"), maxProbeBody))
+		}
+		_, _ = w.Write([]byte("key-a"))
+	}))
+	t.Cleanup(srv.Close)
+	f := newFixture(t, fixtureOpts{servers: []*httptest.Server{srv}})
+	for i, c := range []struct {
+		name, path  string
+		format      string
+		limit, most int64
+		stage       string // that fails for want of room, "" for a test that passes
+	}{
+		{"room for all of it", "/large/", "signedfmt", 1 << 20, 2 * probeWorkStep, ""},
+		{"no room for the body", "/large/", "signedfmt", probeWorkStep - 1, 0, StageHTTP},
+		{"room for the body alone", "/large/", "signedfmt", 2*probeWorkStep - 1, probeWorkStep, StageSignature},
+		{"room for the body alone, a stage of the format's own", "/large/", "stagedfmt", probeWorkStep, probeWorkStep, "count"},
+		{"a small answer, room for what is built of it", "/small/", "signedfmt", probeWorkStep, probeWorkStep, ""},
+	} {
+		r := repo(int64(421+i), "r"+strconv.Itoa(421+i), 1)
+		r.Format, r.Config = c.format, []byte(`{"signedfmt":{"key":"key-a"}}`)
+		guard := &roomFor{limit: c.limit}
+		res := f.clients.TestSaved(workmem.With(t.Context(), guard), r, settings(srv.URL+c.path, repository.AuthNone), "", nil)
+		if c.stage == "" && !res.Passed {
+			t.Errorf("%s: %+v", c.name, res.Stages)
+		}
+		if c.stage != "" {
+			wantFailure(t, res, c.stage, ReasonServerBusy)
+		}
+		if guard.held != 0 || guard.most != c.most {
+			t.Errorf("%s: %d bytes held at most, %d after the test; want %d and none", c.name, guard.most, guard.held, c.most)
+		}
 	}
 }
 

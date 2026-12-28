@@ -8644,3 +8644,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: a case belongs to a format whose advisories name another package than the
 stored one.
+
+## 448. What charging the large reads of the Alpine format adds (GAP-55, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy/upstream` | `TestR_REPO_024_AConnectionTestIsChargedToTheReplicasMemory`: room for all, for the body alone (a verifier, a stage of the format's own), for nothing, a small answer | 0.03 s | answers of 64 KiB from a server in process | none measurable |
+| Unit, `internal/formats/apk` | `charge_test.go`: the connection test, a v3 package uploaded and fetched, a merge, a virtual repository's answer | 0.04 s together | packages of 200 bytes, 4,000 entries in memory | none measurable |
+| Unit, `internal/formats/cran` | one case more in `TestR_CRAN_019_TheIndexStageCountsTheEntries`: a replica without room | microseconds | an index of some hundred bytes | none measurable |
+| Unit, `internal/formats/apk/adb`, `apkindex`, `apkfile` | what a writer and a reader charge, and each charge refused | 0.06 s together | 10 KB, one block of 2 MB in memory | none measurable |
+| Unit, `web/` | one code more in the case of the reasons in `server-texts.spec.ts` | none measurable | none | none |
+
+No client, no integration case and no end-to-end case. With 25 formats nothing grows: the charge of a connection test is one for every format.

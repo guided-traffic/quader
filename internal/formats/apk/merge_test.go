@@ -101,7 +101,7 @@ func TestR_APK_018_TheFirstMemberWinsANameAndVersionInBothIndexes(t *testing.T) 
 		{files: memberFiles(t, indexV2("x86_64", upstreamKey(), foo), indexV3(upstreamKey(), foo))},
 		{files: memberFiles(t, indexV2("x86_64", upstreamKey(), other, bar), indexV3(upstreamKey(), other))},
 	}
-	mg, err := mergeDirectory("acme/apk-virtual "+mergeDir, mergeDir, indexFamily(IndexV2), parts, virtualSigner())
+	mg, err := mergeDirectory(t.Context(), "acme/apk-virtual "+mergeDir, mergeDir, indexFamily(IndexV2), parts, virtualSigner(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestR_APK_018_WhatAMemberLetsInIsAllItListsForTheMerge(t *testing.T) {
 		{files: memberFiles(t, indexV2("x86_64", upstreamKey(), mine), nil)},
 		{files: memberFiles(t, indexV2("x86_64", upstreamKey(), theirs, tool), nil), keep: claimed},
 	}
-	mg, err := mergeDirectory("acme/apk-virtual "+mergeDir, mergeDir, indexFamily(IndexV2), parts, virtualSigner())
+	mg, err := mergeDirectory(t.Context(), "acme/apk-virtual "+mergeDir, mergeDir, indexFamily(IndexV2), parts, virtualSigner(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestR_APK_018_OneMembersIndexIsSignedAgainByteForByte(t *testing.T) {
 	tool := newRemotePkg("tool", "2.0-r0", "x86_64")
 	member := memberFiles(t, indexV2("x86_64", upstreamKey(), tool), indexV3(upstreamKey(), tool))
 	parts := []mergePart{{files: []*indexFile{nil, nil}}, {files: member}}
-	mg, err := mergeDirectory("acme/apk-virtual "+mergeDir, mergeDir, indexFamily(IndexV2), parts, virtualSigner())
+	mg, err := mergeDirectory(t.Context(), "acme/apk-virtual "+mergeDir, mergeDir, indexFamily(IndexV2), parts, virtualSigner(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestR_APK_018_AnEntryOfAnotherPkgnameSpecIsLeftOutOfPackagesAdb(t *testing.
 		{files: memberFiles(t, indexV2("x86_64", upstreamKey(), foo), indexV3(upstreamKey(), foo))},
 		{files: memberFiles(t, indexV2("x86_64", upstreamKey(), bar), placed.Bytes())},
 	}
-	mg, err := mergeDirectory("acme/apk-virtual "+mergeDir, mergeDir, indexFamily(IndexV2), parts, virtualSigner())
+	mg, err := mergeDirectory(t.Context(), "acme/apk-virtual "+mergeDir, mergeDir, indexFamily(IndexV2), parts, virtualSigner(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestR_APK_018_AMergedV2IndexHoldsNoLineLongerThanApkReads(t *testing.T) {
 		}, 1},
 		"a list": {[]mergePart{{files: alone}}, 0},
 	} {
-		mg, err := mergeDirectory("acme/apk-virtual "+mergeDir, mergeDir, indexFamily(IndexV2), c.parts, virtualSigner())
+		mg, err := mergeDirectory(t.Context(), "acme/apk-virtual "+mergeDir, mergeDir, indexFamily(IndexV2), c.parts, virtualSigner(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -243,7 +243,7 @@ func TestR_APK_018_AMergedPackagesAdbPastItsFormatIsRefusedAlone(t *testing.T) {
 		return mergePart{files: memberFiles(t, indexV2("x86_64", upstreamKey(), p), indexV3(upstreamKey(), p))}
 	}
 	family := indexFamily(IndexV3)
-	mg, err := mergeDirectory("acme/apk-virtual "+mergeDir, mergeDir, family, []mergePart{member(foo), member(bar)}, virtualSigner())
+	mg, err := mergeDirectory(t.Context(), "acme/apk-virtual "+mergeDir, mergeDir, family, []mergePart{member(foo), member(bar)}, virtualSigner(), nil)
 	if err != nil {
 		t.Fatalf("the merge of the directory fails for one file: %v", err)
 	}
@@ -255,7 +255,7 @@ func TestR_APK_018_AMergedPackagesAdbPastItsFormatIsRefusedAlone(t *testing.T) {
 	}
 
 	// Without the second package the file is written.
-	mg, err = mergeDirectory("acme/apk-virtual "+mergeDir, mergeDir, family, []mergePart{member(foo), member(foo)}, virtualSigner())
+	mg, err = mergeDirectory(t.Context(), "acme/apk-virtual "+mergeDir, mergeDir, family, []mergePart{member(foo), member(foo)}, virtualSigner(), nil)
 	if err != nil || mg.tooLarge[1] || mg.files[1] == nil {
 		t.Errorf("a Packages.adb within the bound: %v, too large %v", err, mg.tooLarge)
 	}
@@ -307,7 +307,7 @@ func TestR_APK_018_AnOpenWrtFeedIsMergedAlone(t *testing.T) {
 		"two members":      {[]mergePart{{files: feed(pkgs[0])}, {files: feed(pkgs[1])}}, 2, "acme/apk-virtual " + openwrtFeed},
 		"one member alone": {[]mergePart{{files: []*indexFile{nil}}, {files: feed(pkgs...)}}, 2, "OpenWrt base"},
 	} {
-		mg, err := mergeDirectory("acme/apk-virtual "+openwrtFeed, openwrtFeed, family, c.parts, virtualSigner())
+		mg, err := mergeDirectory(t.Context(), "acme/apk-virtual "+openwrtFeed, openwrtFeed, family, c.parts, virtualSigner(), nil)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}

@@ -1,7 +1,6 @@
 package adb
 
 import (
-	"bytes"
 	"compress/flate"
 	"crypto"
 	"crypto/sha512"
@@ -24,6 +23,35 @@ type IndexDoc struct {
 	Packages    []apkfile.Info
 	// MaxBytes bounds the ADB block, 0 for what an offset reaches (MaxIndexBytes).
 	MaxBytes int
+	// Charge is asked for the memory of the sorted list and of the ADB block before either is made, nil for nobody
+	// (formats/alpine.md Q-APK-45341). What reaches the writer is the caller's to charge.
+	Charge func(n int64) error
+}
+
+// frameBytes is more than an ADB block holds beside its entries, its description and its pkgname-spec: the header, the list's first slot,
+// the root object and their padding.
+const frameBytes = 128
+
+// blockSize is what the ADB block of ix takes at most, by the sizes of its entries (EntrySize). An index that passes its MaxBytes
+// wherever its entries come to stand is ErrTooLarge here, before anything is made for it.
+func (ix *IndexDoc) blockSize() (int64, error) {
+	size, least := int64(frameBytes+len(ix.Description)+len(ix.PkgnameSpec)), int64(0)
+	for i := range ix.Packages {
+		n, _, err := EntrySize(ix.Packages[i])
+		if err != nil {
+			return 0, err
+		}
+		size += n
+		least += n - 2*7 // the padding EntrySize adds, and as much less than it counts
+	}
+	limit := int64(MaxIndexBytes)
+	if ix.MaxBytes > 0 {
+		limit = min(limit, int64(ix.MaxBytes))
+	}
+	if least > limit {
+		return 0, ErrTooLarge
+	}
+	return size, nil
 }
 
 // MaxIndexBytes is the most an ADB block holds: an offset in it has 28 bits.
@@ -36,8 +64,15 @@ var ErrTooLarge = errors.New("the index is larger than an ADB block can hold")
 // it has, then one signature block of version 0 over SHA-512 per signer in their order, the active key's first during a rotation
 // (R-APK-012). A signer is an RSA key, which is what Quader signs with (Q-APK-4); an ECDSA P-256 key signs too. Values are written
 // as apk-v3(5) describes them, aligned as apk-tools aligns them, and nothing is deduplicated: an index apk reads need not be
-// byte-equal to apk mkndx's. An index past MaxBytes ends with ErrTooLarge at the first package that does not fit.
+// byte-equal to apk mkndx's. An index past MaxBytes is ErrTooLarge, an error of ix.Charge or of w is returned as it is.
 func WriteIndex(w io.Writer, ix IndexDoc, signers []crypto.Signer) error {
+	size, err := ix.blockSize()
+	if err != nil {
+		return err
+	}
+	if err := apkfile.Charge(ix.Charge, size+apkfile.InfoSize*int64(len(ix.Packages))); err != nil {
+		return err
+	}
 	pkgs := slices.Clone(ix.Packages)
 	slices.SortStableFunc(pkgs, func(a, b apkfile.Info) int {
 		if c := strings.Compare(a.Name, b.Name); c != 0 {
@@ -45,7 +80,7 @@ func WriteIndex(w io.Writer, ix IndexDoc, signers []crypto.Signer) error {
 		}
 		return version.Compare(a.Version, b.Version)
 	})
-	e := newEncoder()
+	e := newEncoder(size)
 	e.max = ix.MaxBytes
 	var root [3]uint32
 	root[ndxDescription-1] = e.blob(ix.Description)
@@ -81,15 +116,12 @@ func (x *Frame) Resign(w io.Writer, signers []crypto.Signer) error {
 
 // writeIndexFile writes an index file of the ADB block payload, whose SHA-512 is sum, with a signature block per signer, compressed.
 func writeIndexFile(w io.Writer, payload, sum []byte, signers []crypto.Signer) error {
-	var body bytes.Buffer
-	body.WriteString("ADB." + SchemaIndex)
-	writeBlock(&body, blockADB, payload)
-	for _, s := range signers {
-		sig, err := sign(s, SchemaIndex, sum)
-		if err != nil {
+	sigs := make([][]byte, len(signers))
+	for i, s := range signers {
+		var err error
+		if sigs[i], err = sign(s, SchemaIndex, sum); err != nil {
 			return err
 		}
-		writeBlock(&body, blockSIG, sig)
 	}
 	if _, err := io.WriteString(w, "ADBd"); err != nil {
 		return err
@@ -98,19 +130,31 @@ func writeIndexFile(w io.Writer, payload, sum []byte, signers []crypto.Signer) e
 	if err != nil {
 		return err
 	}
-	if _, err := zw.Write(body.Bytes()); err != nil {
+	if _, err := io.WriteString(zw, "ADB."+SchemaIndex); err != nil {
 		return err
+	}
+	if err := writeBlock(zw, blockADB, payload); err != nil {
+		return err
+	}
+	for _, sig := range sigs {
+		if err := writeBlock(zw, blockSIG, sig); err != nil {
+			return err
+		}
 	}
 	return zw.Close()
 }
 
-func writeBlock(b *bytes.Buffer, typ uint32, payload []byte) {
+// writeBlock writes a block straight to w: the ADB block may be as large as the index, so no copy of it is made.
+func writeBlock(w io.Writer, typ uint32, payload []byte) error {
 	size := len(payload) + 4
 	var h [4]byte
 	binary.LittleEndian.PutUint32(h[:], typ<<30|uint32(size)) //nolint:gosec // G115: WriteIndex keeps a block below blockSizeMax
-	b.Write(h[:])
-	b.Write(payload)
-	b.Write(make([]byte, (8-size%8)%8))
+	for _, b := range [][]byte{h[:], payload, make([]byte, (8-size%8)%8)} {
+		if _, err := w.Write(b); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // encoder appends values to an ADB block's payload. Offsets count from the payload, which starts 12 bytes into an uncompressed
@@ -129,7 +173,8 @@ type encoder struct {
 
 const payloadInFile = 12
 
-func newEncoder() *encoder { return &encoder{p: make([]byte, adbHeader, 4096)} }
+// newEncoder returns an encoder with room for a payload of size bytes.
+func newEncoder(size int64) *encoder { return &encoder{p: make([]byte, adbHeader, size)} }
 
 // at is the offset of the next byte.
 func (e *encoder) at() int {

@@ -87,6 +87,9 @@ func (m *Meter) Add(n int64) error {
 	return nil
 }
 
+// Err is what ended the meter, the guard's refusal or the context's error; nil while there is none.
+func (m *Meter) Err() error { return m.err }
+
 // Release gives back all the meter charged, once what the reader built is garbage. A second call gives nothing back.
 func (m *Meter) Release() {
 	for _, release := range m.releases {

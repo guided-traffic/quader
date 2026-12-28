@@ -17547,6 +17547,26 @@ same name from another registry.
 **Spec:** [formats/helm.md](spec/formats/helm.md) R-HELM-022, Q-HELM-11660; [formats/oci.md](spec/formats/oci.md) R-OCI-060;
 [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-939 · A connection test's verifier charges what it builds
+
+**Status:** Decided by the development agent on 2026-12-28, building package GAP-55
+([Q-REPO-69060](spec/repositories-and-proxy.md#q-repo-69060--what-a-connection-test-holds-is-charged-to-the-replicas-memory-guard)); it stands
+until the owner objects. An addition: `ContractVersion` stays 39.
+
+**Context.** The stage Signature of a connection test hands a format the whole answer. apk inflates and decodes it, to many times its size,
+and `ProbeVerify` had no way to charge that to the replica's memory guard.
+
+**Decision.** `ProbeAnswer.Charge` charges the bytes a verifier is about to hold beyond the body. The verifier stops at its error, and the
+test fails the stage with `server_busy` in place of the verdict. The test gives everything back when the verifier has returned.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the member. apk's verifier uses it. RPM's and Debian's do not: they are
+handed at most 1 and 2 MiB, which the test charges. A verifier that builds more than a small structure has to use it.
+
+**Alternatives considered.** A context as `ProbeVerify`'s first parameter, as `ProbeStage` has one: every verifier would change, and each
+would have to give its charge back and tell a refusal from a verdict itself.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-024; [formats/alpine.md](spec/formats/alpine.md) R-APK-017.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -18111,10 +18131,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-93 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+95 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 93 questions</summary>
+<summary>Q-APK: 95 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18211,6 +18231,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-37450](spec/formats/alpine.md#q-apk-37450--the-setups-lines-name-the-directories-the-repository-holds-a-release-by-the-hosts) | The setup's lines name the directories the repository holds, a release by the host's | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-APK-37451](spec/formats/alpine.md#q-apk-37451--a-version-names-a-fact-once-where-its-files-agree-else-per-file) | A version names a fact once where its files agree, else per file | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-APK-37452](spec/formats/alpine.md#q-apk-37452--a-noarch-package-of-a-feed-is-recorded-as-noarch) | A `noarch` package of a feed is recorded as `noarch` | Decided by the development agent on 2026-12-28 | (a). | — |
+| [Q-APK-45340](spec/formats/alpine.md#q-apk-45340--what-a-v3-package-decodes-to-is-charged-until-its-request-ends) | What a v3 package decodes to is charged until its request ends | Decided by the development agent on 2026-12-28 | (a). | — |
+| [Q-APK-45341](spec/formats/alpine.md#q-apk-45341--the-copies-of-a-merge-are-charged-by-their-sizes-before-they-are-made) | The copies of a merge are charged by their sizes, before they are made | Decided by the development agent on 2026-12-28 | (a). | — |
 
 </details>
 
@@ -23137,10 +23159,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-420 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+421 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 420 questions</summary>
+<summary>Q-REPO: 421 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23564,6 +23586,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-61170](spec/repositories-and-proxy.md#q-repo-61170--a-test-of-what-a-next-key-does-asks-for-the-key-as-a-setup-does) | A test of what a next key does asks for the key as a setup does | Decided by the development agent on 2026-12-28 | (a) The case asks through the stack's setup helper, which sends a request the bound cut again | — |
 | [Q-REPO-61180](spec/repositories-and-proxy.md#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled) | The upstream keys of every format are one part, and a remote left with weaker keys is disabled | Decided by the development agent on 2026-12-28 (package GAP-1a) | (a) One part `upstreamKeysRemoved` for every format, a table of the key settings per format | — |
 | [Q-REPO-69030](spec/repositories-and-proxy.md#q-repo-69030--the-replay-of-a-claims-entry-asks-for-the-names-it-carries-and-decides-an-automatic-claim-as-a-first-publish-does) | The replay of a claims entry asks for the names it carries, and decides an automatic claim as a first publish does | Decided by the development agent on 2026-12-28 | (a) twice. | — |
+| [Q-REPO-69060](spec/repositories-and-proxy.md#q-repo-69060--what-a-connection-test-holds-is-charged-to-the-replicas-memory-guard) | What a connection test holds is charged to the replica's memory guard | Decided by the development agent on 2026-12-28 | (a). | [ADR-939](#adr-939--a-connection-tests-verifier-charges-what-it-builds) |
 
 </details>
 

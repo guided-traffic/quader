@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // stagedBodyBytes is the bound of the test format stagedfmt's own stages: more than the 64 KiB of the stage Format.
@@ -25,6 +26,11 @@ const stagedBodyBytes = 2 * maxProbeBody
 func stagedStage(ctx context.Context, name string, r catalog.ProbeRun) catalog.ProbeVerdict {
 	switch name {
 	case "count":
+		release, err := workmem.Charge(ctx, int64(len(r.Answer.Body)))
+		if err != nil {
+			return catalog.ProbeVerdict{Err: err}
+		}
+		defer release()
 		lines := strings.Split(strings.TrimSpace(string(r.Answer.Body)), "\n")
 		return catalog.ProbeVerdict{Facts: []catalog.ProbeFact{{Name: "entries", Value: strconv.Itoa(len(lines))}}, Carry: lines[0]}
 	case "fetch":

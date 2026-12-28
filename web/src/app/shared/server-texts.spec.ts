@@ -225,6 +225,8 @@ describe('A server text in the screen\'s language (R-UI-214)', () => {
       'deb_release_invalid',
       'valid_until_passed',
       'nothing_signed_asked',
+      'response_too_large',
+      'server_busy',
     ];
     const said = codes.filter((c) => reasonText(c) === general);
     expect(said).toEqual([]);

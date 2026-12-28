@@ -408,9 +408,10 @@ type Signer struct {
 // order of apk-tools 3.0.12, each only when the package has a value but S: and I:, which are always written, a long list on several
 // lines of its letter (Q-APK-4660); DESCRIPTION cut to 160 bytes; modification times 0 and owner root. Ahead of the index member one
 // RSA256 signature member per signer, in their order, the active key's first during a rotation (R-APK-012). An entry with a LongLine is the
-// caller's to keep out.
-func Write(w io.Writer, description, arch string, pkgs []apkfile.Info, signers []Signer) error {
-	member, err := IndexMember(description, arch, pkgs)
+// caller's to keep out. charge is asked for the memory of the sorted list, the text and the index member before they are made, nil for
+// nobody (formats/alpine.md Q-APK-45341); its error and w's are returned as they are. What reaches w is the caller's to charge.
+func Write(w io.Writer, description, arch string, pkgs []apkfile.Info, signers []Signer, charge func(n int64) error) error {
+	member, err := IndexMember(description, arch, pkgs, charge)
 	if err != nil {
 		return err
 	}
@@ -452,13 +453,16 @@ func (x *Frame) Resign(w io.Writer, signers []Signer) error {
 	return err
 }
 
-// IndexMember writes the index member alone: a gzip member of a tar of DESCRIPTION and APKINDEX.
-func IndexMember(description, arch string, pkgs []apkfile.Info) ([]byte, error) {
+// IndexMember writes the index member alone: a gzip member of a tar of DESCRIPTION and APKINDEX. charge is Write's.
+func IndexMember(description, arch string, pkgs []apkfile.Info, charge func(n int64) error) ([]byte, error) {
 	if len(description) > MaxDescriptionBytes {
 		description = description[:MaxDescriptionBytes]
 	}
-	var buf bytes.Buffer
-	zw, err := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+	if err := apkfile.Charge(charge, textSize(arch, pkgs)+apkfile.InfoSize*int64(len(pkgs))); err != nil {
+		return nil, err
+	}
+	buf := apkfile.NewBuffer(charge)
+	zw, err := gzip.NewWriterLevel(buf, gzip.BestCompression)
 	if err != nil {
 		return nil, err
 	}
@@ -496,11 +500,20 @@ func Text(arch string, pkgs []apkfile.Info) []byte {
 		}
 		return version.Compare(a.Version, b.Version)
 	})
-	var b bytes.Buffer
+	b := bytes.NewBuffer(make([]byte, 0, textSize(arch, pkgs)))
 	for _, p := range sorted {
-		writeEntry(&b, arch, p)
+		writeEntry(b, arch, p)
 	}
 	return b.Bytes()
+}
+
+// textSize is the size of Text.
+func textSize(arch string, pkgs []apkfile.Info) (n int64) {
+	for i := range pkgs {
+		size, _ := EntrySize(arch, pkgs[i])
+		n += size
+	}
+	return n
 }
 
 // entryWriter is where writeEntry writes: a buffer, or the counter of EntrySize.

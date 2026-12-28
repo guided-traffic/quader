@@ -216,6 +216,12 @@ addresses, source network and client certificate on Address, and with a `sourceN
   `410` (`probe_not_found`) and another error status (`probe_error`). The hooks are the `probe_hint.go` of the formats with **Hint** in
   [format-capabilities.md](format-capabilities.md#the-upstream-of-a-remote).
 
+The body is read once, in the stage HTTP (`readProbe`): the first 64 KiB for every format, beyond them up to what the format's verifier or its
+own stages read. Each larger buffer is charged to the replica's memory guard before it is made and given back when the test ends
+(`probeCheck.work`). A verifier charges what it builds with `ProbeAnswer.Charge`, given back when the stage Signature ends. A stage of
+the format's own charges through its context. A refusal fails the stage that asked with `server_busy` (`noRoom`), whatever the verdict says
+([Q-REPO-69060](../spec/repositories-and-proxy.md#q-repo-69060--what-a-connection-test-holds-is-charged-to-the-replicas-memory-guard)).
+
 A format's own stages follow (`formats.ProbeStager`, Q-ARCH-1462): each gets the probe's answer up to its `ProbeStageBytes`, what the
 stage before carried, and `Fetch`, a GET below the upstream through the test's client (a path, with a query after its `?` where it has
 one) whose `request` and `status` become the stage's facts and whose answer its exchange; `Fetch` streams the body to the format's writer, keeps its first 64 KiB and ends at 1 GiB

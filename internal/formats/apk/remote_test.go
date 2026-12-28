@@ -182,7 +182,7 @@ func TestR_APK_015_APackageAnUploadWouldRefuseForItsEntryIsMarked(t *testing.T) 
 		{"an origin that is no name", v3Package("libcrypto3", "3.5.0-r0", "a "+large, "small"), "", errs.CodeTooLarge, "v3.25/libcrypto3"},
 		{"a line longer than apk reads", line, "openssl", errs.CodeTooLarge, "v3.25/openssl"},
 	} {
-		in, err := readPackage(bytes.NewReader(c.body), New().Descriptor().Limits)
+		in, err := readPackage(bytes.NewReader(c.body), New().Descriptor().Limits, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}

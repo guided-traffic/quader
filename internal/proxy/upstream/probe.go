@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The codes of Classify, stable like the other codes of the API (R-ARCH-025).
@@ -52,6 +53,8 @@ const (
 	signatureBound  = 10 * time.Second
 	probeSlack      = 5 * time.Second
 	probeFlightRole = "probe"
+	// probeWorkStep is the step in which a test charges what it holds to the replica's memory guard (workmem.Meter).
+	probeWorkStep = 256 << 10
 )
 
 // Classify names the reason a request to an upstream failed, as the stable code
@@ -162,6 +165,8 @@ const (
 	ReasonProbeNotFound          = "probe_not_found"
 	ReasonProbeError             = "probe_error"
 	ReasonResponseTooLarge       = "response_too_large"
+	// ReasonServerBusy is a replica without room in its memory for what the test reads (ADR-939): Quader's own refusal.
+	ReasonServerBusy = errs.CodeServerBusy
 	// ReasonNothingSigned skips the stage Signature of a test that asked the upstream's address, no file it signs (Q-DEB-1321).
 	ReasonNothingSigned = "nothing_signed_asked"
 	// ReasonHostNotAllowed is an address a format's stage asks on a host the repository may not reach (Q-ARCH-33800): the code every fetch
@@ -344,9 +349,10 @@ type probeCheck struct {
 	header     http.Header
 	body       []byte
 	cut        bool
-	whole      []byte // the body up to verifyBytes or stageBytes, for the stage Signature and the format's own stages
-	wholeLen   int    // the body's bytes read, up to one past the larger bound
-	reached    string // the address the answer came from after a redirect, "" for none
+	whole      []byte         // the body up to verifyBytes or stageBytes, for the stage Signature and the format's own stages
+	wholeLen   int            // the body's bytes read, up to one past the larger bound
+	reached    string         // the address the answer came from after a redirect, "" for none
+	work       *workmem.Meter // what the test holds of the body, until it ends
 	exchange   *outbound.Exchange
 	challenged bool // the answer's Bearer challenge led to the registry's token service, whose stage judged the credential
 }
@@ -360,7 +366,8 @@ func (c *Clients) probe(ctx context.Context, cl *Client, q probeOf, progress out
 	s := cl.settings
 	t.AddressFacts(settingsFacts(s)...)
 	file := q.file
-	pc := &probeCheck{t: t, cl: cl, target: cl.origin, file: file, settings: q.settings}
+	pc := &probeCheck{t: t, cl: cl, target: cl.origin, file: file, settings: q.settings, work: workmem.NewMeter(ctx, probeWorkStep)}
+	defer pc.work.Release()
 	var registryRoot bool
 	if e, ok := c.cat.Lookup(q.format); ok {
 		// A preset's URL asks the preset's probe path where the format's is not on that registry (Q-MVN-33).
@@ -434,7 +441,10 @@ func (p *probeCheck) http(ctx context.Context, s *outbound.Step) error {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	whole := max(p.verifyBytes, p.stageBytes)
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, max(int64(maxProbeBody), whole)+1))
+	body, err := readProbe(resp.Body, max(maxProbeBody, whole)+1, p.work.Add)
+	if err != nil {
+		return noRoom(err)
+	}
 	p.cut = len(body) > maxProbeBody
 	p.body = body[:min(len(body), maxProbeBody)]
 	p.wholeLen = len(body)
@@ -451,6 +461,39 @@ func (p *probeCheck) http(ctx context.Context, s *outbound.Step) error {
 		return outbound.Failed(ReasonUpstreamServerError, "GET "+p.asked+" answered "+resp.Status)
 	}
 	return nil
+}
+
+// readProbe reads at most limit bytes of an answer's body; a body that breaks off is what came of it. Its first buffer holds what every
+// test reads (maxProbeBody and the byte past it), part of what an admitted request is charged already; each larger one is charged before
+// it is made. An error is the charge's.
+func readProbe(r io.Reader, limit int64, charge func(int64) error) ([]byte, error) {
+	buf := make([]byte, 0, min(limit, maxProbeBody+1))
+	for {
+		if len(buf) == cap(buf) {
+			if int64(len(buf)) == limit {
+				return buf, nil
+			}
+			room := min(2*int64(cap(buf)), limit)
+			if err := charge(room); err != nil {
+				return nil, err
+			}
+			buf = append(make([]byte, 0, room), buf...)
+		}
+		n, err := r.Read(buf[len(buf):cap(buf)])
+		buf = buf[:len(buf)+n]
+		if err != nil {
+			return buf, nil //nolint:nilerr // the stages judge what came
+		}
+	}
+}
+
+// noRoom fails a stage for a charge the memory guard refused, by Quader's own reason; the end of the test's time or of its request is worded
+// by the test.
+func noRoom(err error) error {
+	if e, ok := errs.As(err); ok && e.Code == errs.CodeServerBusy {
+		return outbound.Failed(ReasonServerBusy, e.Detail)
+	}
+	return err
 }
 
 // send asks the probe's target and names the request and its status on the stage; with a source network the address the replica bound
@@ -662,7 +705,13 @@ func (p *probeCheck) signature(ctx context.Context, s *outbound.Step) error {
 		}
 		a.Key = key
 	}
+	work := workmem.NewMeter(ctx, probeWorkStep)
+	defer work.Release()
+	a.Charge = work.Add
 	v := p.verify(a, p.settings)
+	if err := work.Err(); err != nil {
+		return noRoom(err)
+	}
 	for _, f := range v.Facts {
 		s.Fact(f.Name, f.Value)
 	}

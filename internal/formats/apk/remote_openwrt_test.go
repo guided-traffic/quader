@@ -60,7 +60,7 @@ func openwrtPkgs(t *testing.T) []remotePkg {
 	if err != nil {
 		t.Fatal(err)
 	}
-	in, err := readPackage(bytes.NewReader(v3), New().Descriptor().Limits)
+	in, err := readPackage(bytes.NewReader(v3), New().Descriptor().Limits, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

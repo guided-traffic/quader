@@ -128,8 +128,8 @@ func (remoteAdapter) ProbeStage(ctx context.Context, name string, r formats.Prob
 func probeIndex(ctx context.Context, a formats.ProbeAnswer) formats.ProbeVerdict {
 	gz := strings.HasSuffix(a.Address, ".gz")
 	x, err := readUpstreamIndex(ctx, bytes.NewReader(a.Body), gz, contribDir{kind: dirSource})
-	if e, ok := errs.As(err); ok && e.Kind == errs.Unavailable { // the memory guard's refusal: nothing is known of the index
-		return formats.ProbeVerdict{Code: ReasonIndexUnreadable, Message: "The index of " + a.Address + " is not read now: " + err.Error()}
+	if e, ok := errs.As(err); ok && e.Kind == errs.Unavailable { // the memory guard's refusal: nothing is known of the index, and the test says so (Q-REPO-69060)
+		return formats.ProbeVerdict{Err: err}
 	}
 	if err != nil {
 		detail := "it is not an index R reads"

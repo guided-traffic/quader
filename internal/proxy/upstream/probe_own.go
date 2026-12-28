@@ -58,7 +58,7 @@ func (p *probeCheck) own(ctx context.Context, s *outbound.Step, name string) err
 	p.offer(s, v.Offer)
 	p.carry = v.Carry
 	if v.Err != nil {
-		return v.Err
+		return noRoom(v.Err)
 	}
 	if v.Code != "" {
 		return outbound.Failed(v.Code, v.Message)

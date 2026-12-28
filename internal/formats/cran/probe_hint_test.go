@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/cran/crantest"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
 // factOf is the value of a verdict's fact, "" where it has none.
@@ -72,7 +73,7 @@ func containsWord(s, w string) bool {
 
 // TestR_CRAN_019_TheIndexStageCountsTheEntries: the stage index reads the whole index, gzip-compressed or plain, counts its entries, names
 // the first and carries its file and sum to the stage file; an answer that is no index fails it with cran_index_unreadable (R-CRAN-019,
-// Q-CRAN-76). Microseconds; indexes of a few hundred bytes.
+// Q-CRAN-76), a replica without room for it with the replica's own refusal (Q-REPO-69060). Microseconds; indexes of a few hundred bytes.
 func TestR_CRAN_019_TheIndexStageCountsTheEntries(t *testing.T) {
 	ctx := context.Background()
 	a, b := crantest.Source("alpha", "1.0"), crantest.Source("beta", "2.1-3")
@@ -90,6 +91,12 @@ func TestR_CRAN_019_TheIndexStageCountsTheEntries(t *testing.T) {
 		}
 	}
 	bad := formats.ProbeAnswer{Address: kitUpstream + dirSources + "/" + FilePackagesGz, Status: http.StatusOK, Body: []byte("not gzip")}
+	full := formattest.WorkLedger{Refuse: true}
+	good := formats.ProbeAnswer{Address: kitUpstream + dirSources + "/" + FilePackages, Status: http.StatusOK, Body: plain}
+	v := remoteAdapter{}.ProbeStage(full.In(ctx), StageIndex, formats.ProbeRun{Answer: good})
+	if e, ok := errs.As(v.Err); !ok || e.Code != errs.CodeServerBusy || v.Code != "" {
+		t.Errorf("a replica without room: %+v, want its own refusal", v)
+	}
 	if v := (remoteAdapter{}).ProbeStage(ctx, StageIndex, formats.ProbeRun{Answer: bad}); v.Code != ReasonIndexUnreadable {
 		t.Errorf("a body that is no index: %+v, want %s", v, ReasonIndexUnreadable)
 	}

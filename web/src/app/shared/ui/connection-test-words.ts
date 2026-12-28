@@ -158,6 +158,7 @@ const REASONS: Readonly<Record<string, string>> = {
   pin_claim_not_immutable: $localize`:@@conntest.reason.pin-claim-not-immutable:A pin claim is not one of the CI system's immutable ID claims.`,
   browse_provider_invalid: $localize`:@@conntest.reason.browse-provider-invalid:The pipeline picker names no connection of this CI system.`,
   response_too_large: $localize`:@@conntest.reason.response-too-large:The answer is larger than Quader reads.`,
+  server_busy: $localize`:@@conntest.reason.server-busy:Quader has no memory free for this test right now. This says nothing about the address. Try again in a moment.`,
   too_many_redirects: $localize`:@@conntest.reason.too-many-redirects:The request was redirected too often.`,
   insecure_redirect: $localize`:@@conntest.reason.insecure-redirect:The request was redirected to an address that is not https.`,
   not_a_discovery_document: $localize`:@@conntest.reason.not-a-discovery-document:The answer is not a discovery document.`,

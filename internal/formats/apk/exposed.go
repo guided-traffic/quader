@@ -128,7 +128,7 @@ func exposedKey(rq *formats.Request, dir string, src []*formats.Item, keys []row
 func (f *Format) cutLocal(ctx context.Context, rq *formats.Request, st Store, dir string, family []string, src []*formats.Item) ([]byte, error) {
 	files := make([]*indexFile, len(family))
 	work := workmem.NewMeter(ctx, workStep)
-	defer work.Release() // the merge below reads the entries
+	defer work.Release() // the merge below reads the entries, and the pack copies its files
 	for j, it := range src {
 		if it == nil {
 			continue
@@ -152,8 +152,8 @@ func (f *Format) cutLocal(ctx context.Context, rq *formats.Request, st Store, di
 		return nil, errs.E(errs.Unavailable, errs.CodeUnavailable,
 			"The repository has no primary signing key to sign the indexes of an endpoint with exposure rules (R-APK-010).")
 	}
-	mg, err := mergeDirectory(dirindex.Description(rq.Repo.Name.String(), dir), dir, family,
-		[]mergePart{{files: files, keep: exposedKeep(rq.Endpoint)}}, signers)
+	mg, err := mergeDirectory(ctx, dirindex.Description(rq.Repo.Name.String(), dir), dir, family,
+		[]mergePart{{files: files, keep: exposedKeep(rq.Endpoint)}}, signers, work.Add)
 	if err == nil && slices.Contains(mg.tooLarge, true) { // not reached: a cut takes no more than the published file it is cut from
 		err = errs.E(errs.Internal, errs.CodeInternal, "The cut index of "+dir+" cannot be written.")
 	}

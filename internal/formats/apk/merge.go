@@ -2,6 +2,7 @@ package apk
 
 import (
 	"bytes"
+	"context"
 	"crypto"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The merge of a virtual repository's directory (formats/alpine.md R-APK-018, R-APK-019, Q-APK-9, Q-APK-46): the members' index files of
@@ -169,9 +171,22 @@ func mergeTooLarge(dir, file string) error {
 // entryKey is a name and version as the winners hold them.
 func entryKey(name, version string) string { return name + "\x00" + version }
 
+// mapEntryBytes is what a map takes of an entry whose key and value are at most 24 bytes, its growth included; keyBytes what the text of
+// an entryKey takes beside it, the allocator's rounding included.
+const mapEntryBytes = 64
+
+func keyBytes(name, version string) int64 { return int64(len(name)+1+len(version)) + 16 }
+
 // mergeDirectory merges the parts' files of the directory dir: family names the files, v2's APKINDEX.tar.gz first when it is one of them
-// (indexFamily). description is the virtual repository's (R-APK-007), signers its keys, the primary first.
-func mergeDirectory(description, dir string, family []string, parts []mergePart, signers []dirindex.Signer) (merged, error) {
+// (indexFamily). description is the virtual repository's (R-APK-007), signers its keys, the primary first. What the merge builds is charged
+// to the request of ctx before it is built, a file's copies until the file is written; what it returns, the files and the winners, is
+// charged with stays, nil for nobody, which the caller gives back when it is done with them (Q-APK-45341).
+func mergeDirectory(ctx context.Context, description, dir string, family []string, parts []mergePart, signers []dirindex.Signer,
+	stays func(int64) error,
+) (merged, error) {
+	work := workmem.NewMeter(ctx, workStep)
+	defer work.Release()
+	var keys int64 // of the winners' texts
 	out := merged{files: make([][]byte, len(family)), winners: map[string]int{}, tooLarge: make([]bool, len(family))}
 	kept := make([]map[*apkfile.Info]bool, len(parts))
 	for i, p := range parts {
@@ -186,15 +201,24 @@ func mergeDirectory(description, dir string, family []string, parts []mergePart,
 				if p.keep != nil && !p.keep(*e) {
 					continue
 				}
+				if err := work.Add(mapEntryBytes); err != nil {
+					return merged{}, err
+				}
 				kept[i][e] = true
 				if _, won := out.winners[entryKey(e.Name, e.Version)]; !won {
+					n := keyBytes(e.Name, e.Version)
+					if err := apkfile.Charge(stays, mapEntryBytes+n); err != nil {
+						return merged{}, err
+					}
+					keys += n
 					out.winners[entryKey(e.Name, e.Version)] = i
 				}
 			}
 		}
 	}
 	for j, name := range family {
-		body, dropped, err := mergeFile(description, dir, name != IndexV2, j, parts, kept, out.winners, signers)
+		w := fileMerge{description: description, dir: dir, v3: name != IndexV2, j: j, parts: parts, kept: kept, winners: out.winners, keys: keys}
+		body, dropped, err := w.write(ctx, signers, stays)
 		if errors.Is(err, adb.ErrTooLarge) {
 			out.tooLarge[j] = true
 			continue
@@ -207,18 +231,46 @@ func mergeDirectory(description, dir string, family []string, parts []mergePart,
 	return out, nil
 }
 
-// mergeFile writes the virtual repository's file j of the family: nil when no part has it.
-func mergeFile(description, dir string, v3 bool, j int, parts []mergePart, kept []map[*apkfile.Info]bool, winners map[string]int,
-	signers []dirindex.Signer,
-) ([]byte, int, error) {
+// fileMerge is the merge of one file of the family.
+type fileMerge struct {
+	description, dir string
+	v3               bool
+	j                int // the file's place in the family
+	parts            []mergePart
+	kept             []map[*apkfile.Info]bool
+	winners          map[string]int
+	keys             int64 // what the texts of the winners' keys take
+}
+
+// most is the most entries the file can list: no more than its holders' files do, and each winner once.
+func (m *fileMerge) most() int {
+	n := 0
+	for _, p := range m.parts {
+		if m.j < len(p.files) && p.files[m.j] != nil {
+			n += len(p.files[m.j].entries())
+		}
+	}
+	return min(n, len(m.winners))
+}
+
+// write writes the virtual repository's file: nil when no part has it. The file is charged with stays, what is built for it to the request
+// of ctx until it is written.
+func (m *fileMerge) write(ctx context.Context, signers []dirindex.Signer, stays func(int64) error) ([]byte, int, error) {
+	work := workmem.NewMeter(ctx, workStep)
+	defer work.Release()
+	description, dir, v3, j, parts, kept, winners := m.description, m.dir, m.v3, m.j, m.parts, m.kept, m.winners
+	most := m.most()
+	if err := work.Add(int64(most)*(apkfile.InfoSize+mapEntryBytes) + m.keys); err != nil {
+		return nil, 0, err
+	}
 	var (
 		holders []int
-		list    []apkfile.Info
+		list    = make([]apkfile.Info, 0, most)
 		spec    string
 		dropped int
 		whole   = true // every entry of the one holder is listed
 	)
-	seen := map[string]bool{}
+	seen := make(map[string]bool, most)
 	for i, p := range parts {
 		if j >= len(p.files) || p.files[j] == nil {
 			continue
@@ -258,19 +310,22 @@ func mergeFile(description, dir string, v3 bool, j int, parts []mergePart, kept 
 	if len(holders) == 0 {
 		return nil, 0, nil
 	}
-	var buf bytes.Buffer
+	buf := apkfile.NewBuffer(stays)
 	var err error
 	switch one := parts[holders[0]].files[j]; {
 	case len(holders) == 1 && whole && v3:
-		err = one.v3.Resign(&buf, v3Signers(signers))
+		err = one.v3.Resign(buf, v3Signers(signers))
 	case len(holders) == 1 && whole:
-		err = one.v2.Resign(&buf, v2Signers(signers))
+		err = one.v2.Resign(buf, v2Signers(signers))
 	case v3:
-		err = adb.WriteIndex(&buf, adb.IndexDoc{Description: description, PkgnameSpec: spec, Packages: list, MaxBytes: maxMergedV3}, v3Signers(signers))
+		err = adb.WriteIndex(buf, adb.IndexDoc{Description: description, PkgnameSpec: spec, Packages: list, MaxBytes: maxMergedV3, Charge: work.Add}, v3Signers(signers))
 	default:
-		err = apkindex.Write(&buf, description, dirindex.Arch(dir), list, v2Signers(signers))
+		err = apkindex.Write(buf, description, dirindex.Arch(dir), list, v2Signers(signers), work.Add)
 	}
 	if err != nil {
+		if saysNothing(err) {
+			return nil, 0, err
+		}
 		return nil, 0, errs.E(errs.Internal, errs.CodeInternal, "The merged index of "+dir+" cannot be written.", errs.WithCause(err))
 	}
 	return buf.Bytes(), dropped, nil

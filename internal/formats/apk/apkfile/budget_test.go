@@ -12,8 +12,8 @@ import (
 // TestR_APK_015_WhatADecodeBuildsIsSpentInFull: what the decoders spend on a package, a dependency and a text covers the value twice, so
 // a field added to one of them is spent too. Unit tier.
 func TestR_APK_015_WhatADecodeBuildsIsSpentInFull(t *testing.T) {
-	if n := 2*int64(unsafe.Sizeof(Info{})) + 3*MaxDigestBytes; n > InfoBytes {
-		t.Errorf("a package takes %d bytes, %d are spent", n, InfoBytes)
+	if n := int64(unsafe.Sizeof(Info{})); n > InfoSize || 2*n+3*MaxDigestBytes > InfoBytes {
+		t.Errorf("a package takes %d bytes, %d are spent on one, %d on a decoded one", n, InfoSize, InfoBytes)
 	}
 	if n := 2 * int64(unsafe.Sizeof(version.Dependency{})); n > DependencyBytes {
 		t.Errorf("a dependency takes %d bytes, %d are spent", n, DependencyBytes)

@@ -77,7 +77,7 @@ func Render(description, dir string, pkgs []rows.Package, signers []Signer) (Ind
 	}
 	var out Indexes
 	var b2 bytes.Buffer
-	if err := apkindex.Write(&b2, description, arch, v2, v2Signers); err != nil {
+	if err := apkindex.Write(&b2, description, arch, v2, v2Signers, nil); err != nil {
 		return Indexes{}, fmt.Errorf("apk: render %s/%s: %w", dir, FileV2, err)
 	}
 	out.V2 = b2.Bytes()

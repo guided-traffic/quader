@@ -62,7 +62,7 @@ func publicKey(t testing.TB, name string) crypto.PublicKey {
 // OpenWrt's own packages.adb of releases/25.12.6/packages/x86_64/base names for it (read there on 2026-12-17).
 func TestR_APK_004_OpenWrtsPackageReads(t *testing.T) {
 	raw := fixture(t, "testdata/464xlat-13.apk")
-	p, err := ReadPackage(bytes.NewReader(raw), limits)
+	p, err := ReadPackage(bytes.NewReader(raw), limits, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestR_APK_004_OpenWrtsPackageReads(t *testing.T) {
 // TestR_APK_004_RefusedFiles: the refusals of R-APK-004 on the uncompressed form of 464xlat-13.apk.
 func TestR_APK_004_RefusedFiles(t *testing.T) {
 	plain := inflate(t, fixture(t, "testdata/464xlat-13.apk"))
-	if _, err := ReadPackage(bytes.NewReader(plain), limits); err != nil {
+	if _, err := ReadPackage(bytes.NewReader(plain), limits, nil); err != nil {
 		t.Fatalf("the uncompressed form: %v", err)
 	}
 	blocks := splitBlocks(t, plain)
@@ -117,7 +117,7 @@ func TestR_APK_004_RefusedFiles(t *testing.T) {
 		{"a name outside the grammar", slices.Concat(head, rename(t, adb, "464xlat", "-64xlat")), 422},
 		{"a dependency whose name holds an operator", slices.Concat(head, rename(t, adb, "kmod-nat46", "kmod-nat4=")), 422},
 	} {
-		_, err := ReadPackage(bytes.NewReader(c.file), limits)
+		_, err := ReadPackage(bytes.NewReader(c.file), limits, nil)
 		var e *errs.Error
 		if !errors.As(err, &e) || e.Status() != c.status || (c.status == 422 && e.Code != errs.CodeAPKPackageInvalid) {
 			t.Errorf("%s: %v", c.name, err)
@@ -241,7 +241,7 @@ func FuzzR_APK_004_ReadPackage(f *testing.F) {
 	f.Add(inflate(f, fixture(f, "testdata/464xlat-13.apk")))
 	f.Add(inflate(f, fixture(f, "testdata/mkpkg-files.apk")))
 	f.Fuzz(func(t *testing.T, b []byte) {
-		p, err := ReadPackage(bytes.NewReader(b), limits)
+		p, err := ReadPackage(bytes.NewReader(b), limits, nil)
 		if err == nil && (p.Check() != nil || len(p.Hash) != 32) {
 			t.Fatalf("accepted %+v", p.Info)
 		}
@@ -283,7 +283,7 @@ func v2Info(t testing.TB) apkfile.Info {
 
 func v3Info(t testing.TB) apkfile.Info {
 	t.Helper()
-	p, err := ReadPackage(bytes.NewReader(fixture(t, "testdata/464xlat-13.apk")), limits)
+	p, err := ReadPackage(bytes.NewReader(fixture(t, "testdata/464xlat-13.apk")), limits, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -154,6 +154,15 @@ type vresult struct {
 	at       time.Time
 	partial  bool
 	m        *vmerge
+	// held is what a merge made for this request is charged for its files and winners; nil for a kept one, which the cache holds.
+	held *workmem.Meter
+}
+
+// release gives back what the merge is charged, once its reader is done with it.
+func (r *vresult) release() {
+	if r.held != nil {
+		r.held.Release()
+	}
 }
 
 // handleVirtualIndex answers GET and HEAD of an index of a virtual repository (R-APK-018): the merge of its members' files of the
@@ -170,6 +179,7 @@ func (f *Format) handleVirtualIndex(ctx context.Context, rq *formats.Request, w 
 	if err != nil {
 		return err
 	}
+	defer res.release()
 	if res.m.withheld != nil {
 		return res.m.withheld
 	}
@@ -235,6 +245,7 @@ func (f *Format) packageMember(ctx context.Context, rq *formats.Request, plan *f
 		return nil, err
 	}
 	m, listed := res.member(ap, plan)
+	res.release()
 	if m != nil || (!listed && covers(indexes, plan)) {
 		return m, nil
 	}
@@ -242,6 +253,7 @@ func (f *Format) packageMember(ctx context.Context, rq *formats.Request, plan *f
 		return nil, err
 	}
 	m, _ = res.member(ap, plan)
+	res.release()
 	return m, nil
 }
 
@@ -539,7 +551,8 @@ func (vm *vmerge) key() formats.RenditionKey {
 
 // render reads every member's files, holds a remote member's to its keys, and merges them. A remote member whose file does not read or
 // that its keys no longer verify is left out (R-APK-016, R-REPO-020).
-func (vm *vmerge) render(ctx context.Context) (*vresult, error) {
+// The result is charged until its release.
+func (vm *vmerge) render(ctx context.Context) (_ *vresult, err error) {
 	signers, err := vm.st.Signers(ctx, vm.rq.RepoRef().ID)
 	if err != nil {
 		return nil, err
@@ -570,7 +583,13 @@ func (vm *vmerge) render(ctx context.Context) (*vresult, error) {
 		return nil, first
 	}
 	repo := vm.rq.Repo.Name.String()
-	mg, err := mergeDirectory(dirindex.Description(repo, vm.dir), vm.dir, vm.family, parts, signers)
+	held := workmem.NewMeter(ctx, workStep)
+	defer func() {
+		if err != nil {
+			held.Release()
+		}
+	}()
+	mg, err := mergeDirectory(ctx, dirindex.Description(repo, vm.dir), vm.dir, vm.family, parts, signers, held.Add)
 	if err == nil {
 		err = vm.askErr
 	}
@@ -586,11 +605,10 @@ func (vm *vmerge) render(ctx context.Context) (*vresult, error) {
 		vm.log(ctx).Warn("an index of a virtual repository is refused: its members' packages together are more than the file's format holds",
 			"repository", repo, "dir", vm.dir, "file", vm.family[at])
 	}
-	winners := make(map[string]int, len(mg.winners))
 	for k, part := range mg.winners {
-		winners[k] = owners[part]
+		mg.winners[k] = owners[part]
 	}
-	res := &vresult{files: mg.files, tooLarge: mg.tooLarge, winners: winners, at: vm.f.stamps.date(vm.stampKey(), mg.files, time.Now()), m: vm}
+	res := &vresult{files: mg.files, tooLarge: mg.tooLarge, winners: mg.winners, at: vm.f.stamps.date(vm.stampKey(), mg.files, time.Now()), m: vm, held: held}
 	res.partial = slices.ContainsFunc(vm.ms, func(m *vmember) bool { return m.failure != nil })
 	if res.partial {
 		for _, m := range vm.ms {
@@ -814,6 +832,11 @@ func (vm *vmerge) pack(res *vresult) []byte {
 		wn.WriteByte('\n')
 	}
 	put([]byte(wn.String()))
+	room := 0
+	for _, f := range res.files {
+		room += len(f) + binary.MaxVarintLen64
+	}
+	b.Grow(room) // the files are copied once
 	for j, f := range res.files {
 		switch {
 		case res.tooLarge[j]:

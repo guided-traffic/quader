@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/flate"
 	"errors"
+	"io"
 	"net/http"
 	"runtime"
 	"slices"
@@ -17,7 +18,7 @@ import (
 
 // indexOf is an unsigned v3 index whose list of packages holds the values items returns.
 func indexOf(items func(e *encoder) []uint32) []byte {
-	e := newEncoder()
+	e := newEncoder(4096)
 	list := e.array(items(e))
 	return append([]byte("ADB."+SchemaIndex), block(blockADB, e.finish(e.object([]uint32{0, list})))...)
 }
@@ -102,6 +103,37 @@ func TestR_APK_015_WhatAnIndexKeepsIsChargedBeforeItIsRead(t *testing.T) {
 	}
 }
 
+// TestR_APK_004_WhatAPackageKeepsIsChargedBeforeItIsRead: reading a v3 package charges its ADB block before its bytes are taken and then
+// what is built of it; an error of either charge ends the read as it is, not as a fault of the package. Unit tier, OpenWrt's package of
+// 5 KB.
+func TestR_APK_004_WhatAPackageKeepsIsChargedBeforeItIsRead(t *testing.T) {
+	doc := fixture(t, "testdata/464xlat-13.apk")
+	var charges []int64
+	if _, err := ReadPackage(bytes.NewReader(doc), limits, func(n int64) error { charges = append(charges, n); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	var charged int64
+	for _, n := range charges {
+		charged += n
+	}
+	if len(charges) < 2 || charged < charges[0]+apkfile.InfoBytes {
+		t.Fatalf("charged %v, want the block and what is built of it", charges)
+	}
+	full := errors.New("no room")
+	for refused := range len(charges) {
+		asked := 0
+		_, err := ReadPackage(bytes.NewReader(doc), limits, func(int64) error {
+			if asked++; asked > refused {
+				return full
+			}
+			return nil
+		})
+		if !errors.Is(err, full) {
+			t.Errorf("without room for charge %d of %d: %v", refused+1, len(charges), err)
+		}
+	}
+}
+
 // TestR_APK_015_AnIndexIsHeldToItsSizesAlone: a v3 index that compresses by more than a package may is read, one whose ADB block is past the
 // uncompressed bytes is 413, and a package of the same block is refused by its ratio (R-APK-004, Q-APK-16630). Unit tier, 800 KB built
 // in memory.
@@ -126,7 +158,7 @@ func TestR_APK_015_AnIndexIsHeldToItsSizesAlone(t *testing.T) {
 	zw, _ := flate.NewWriter(pkg, flate.BestCompression)
 	_, _ = zw.Write(bytes.Replace(plain, []byte(SchemaIndex), []byte(SchemaPackage), 1))
 	_ = zw.Close()
-	if _, err := ReadPackage(pkg, limits); !untrusted.IsTooLarge(err) || !strings.Contains(err.Error(), "compresses by more than 100:1") {
+	if _, err := ReadPackage(pkg, limits, nil); !untrusted.IsTooLarge(err) || !strings.Contains(err.Error(), "compresses by more than 100:1") {
 		t.Errorf("a package of the same block: %v, want it refused by its ratio", err)
 	}
 }
@@ -192,5 +224,52 @@ func TestR_APK_008_AnUnreadableEntryCostsOnlyItself(t *testing.T) {
 	}
 	if _, err := x.Decode(apkfile.NewBudget(12<<10, nil)); err == nil || !untrusted.IsTooLarge(err) {
 		t.Errorf("a budget that ends inside an entry: %v, want 413", err)
+	}
+}
+
+// TestR_APK_018_AnIndexIsWrittenIntoWhatItCharged: writing an index charges its sorted list and its ADB block before either is made, and the
+// block fits that room; an error of the charge ends the write as it is, with nothing written; an index whose entries are past MaxBytes
+// ends before anything is charged. Unit tier, entries of a few bytes to 5 KB, and one block of 2 MB built in memory.
+func TestR_APK_018_AnIndexIsWrittenIntoWhatItCharged(t *testing.T) {
+	var pkgs []apkfile.Info
+	for i := range 40 {
+		pkgs = append(pkgs, apkfile.Info{
+			Name: "lib" + strings.Repeat("a", i+1), Version: "1.0-r0", Arch: "x86_64", Hash: bytes.Repeat([]byte{1}, 32),
+			Description: strings.Repeat("d", i*i*3), License: "MIT", Tags: slices.Repeat([]string{"a=b"}, i),
+		})
+	}
+	for n := range len(pkgs) + 1 {
+		var charged int64
+		doc := IndexDoc{Description: strings.Repeat("v", n), Packages: pkgs[:n], Charge: func(n int64) error { charged += n; return nil }}
+		var buf bytes.Buffer
+		if err := WriteIndex(&buf, doc, nil); err != nil {
+			t.Fatal(err)
+		}
+		block := inflate(t, buf.Bytes())
+		if room := charged - apkfile.InfoSize*int64(n); int64(len(block)-payloadInFile) > room || room > int64(len(block))+int64(14*n)+frameBytes {
+			t.Fatalf("%d packages: a block of %d bytes, %d charged for it", n, len(block)-payloadInFile, room)
+		}
+	}
+
+	// The block never grows out of its room: beside what is charged the write makes the compressor, 1.2 MB, alone.
+	var charged int64
+	large := slices.Repeat([]apkfile.Info{{Name: "a", Version: "1", Arch: "x86_64", Hash: []byte{1}, Description: strings.Repeat("d", 50_000)}}, 40)
+	if n := allocated(func() {
+		if err := WriteIndex(io.Discard, IndexDoc{Packages: large, Charge: func(n int64) error { charged += n; return nil }}, nil); err != nil {
+			t.Error(err)
+		}
+	}); n > uint64(charged)+2<<20 { //nolint:gosec // G115: a sum of sizes
+		t.Errorf("the write allocates %d bytes, charged are %d", n, charged)
+	}
+
+	var buf bytes.Buffer
+	full := errors.New("no room")
+	if err := WriteIndex(&buf, IndexDoc{Packages: pkgs, Charge: func(int64) error { return full }}, nil); !errors.Is(err, full) || buf.Len() != 0 {
+		t.Errorf("without room: %v, %d bytes written", err, buf.Len())
+	}
+	asked := false
+	err := WriteIndex(&buf, IndexDoc{Packages: pkgs, MaxBytes: 1 << 10, Charge: func(int64) error { asked = true; return nil }}, nil)
+	if !errors.Is(err, ErrTooLarge) || asked || buf.Len() != 0 {
+		t.Errorf("past MaxBytes: %v, charged %v, %d bytes written", err, asked, buf.Len())
 	}
 }

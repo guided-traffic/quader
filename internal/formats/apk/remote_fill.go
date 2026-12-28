@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The check and the record of a package file a remote fetched (R-APK-015, Q-APK-36): InspectFill reads the file as an upload is read and
@@ -40,8 +41,10 @@ func (remoteAdapter) StreamsFill(formats.Path) bool { return true }
 // InspectFill reads the spooled package within the format's bounds (R-APK-003, R-APK-004) and refuses with 502 apk_identity_mismatch,
 // so that nothing is stored, a file that is no package Quader reads, one that is not the package its file name names, and one whose
 // identity no row of its directory's stored indexes names for that name and version: the identity is what apk itself checks (a v2
-// package's SHA-1, H-4025). Its architecture is not held to the directory, whose name an upstream chooses (Q-APK-51).
-func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
+// package's SHA-1, H-4025). Its architecture is not held to the directory, whose name an upstream chooses (Q-APK-51). What the reading
+// holds is charged to the fetch: the commit reads the package, so the charge is given back when the fetch ends, at once only where the
+// package is refused (Q-APK-45340).
+func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (_ *formats.Inspection, err error) {
 	ap, ok := parsePath(p.Path)
 	if !ok || ap.kind != kindPackage {
 		return nil, nil //nolint:nilnil // no package: nothing to inspect
@@ -51,7 +54,13 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 		return nil, err
 	}
 	defer func() { _ = rd.Close() }()
-	in, err := readPackage(readerCtx{ctx: ctx, r: rd}, a.f.Descriptor().Limits)
+	work := workmem.NewMeter(ctx, workStep)
+	defer func() {
+		if err != nil {
+			work.Release()
+		}
+	}()
+	in, err := readPackage(readerCtx{ctx: ctx, r: rd}, a.f.Descriptor().Limits, work.Add)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

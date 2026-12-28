@@ -233,7 +233,7 @@ func (s *Server) build() error {
 	}
 	for dir, infos := range byDir {
 		var v2, v3 bytes.Buffer
-		if err := apkindex.Write(&v2, "apkstub "+dir, s.arch, infos, []apkindex.Signer{{KeyName: "apkstub-" + s.signer + ".rsa.pub", Key: key}}); err != nil {
+		if err := apkindex.Write(&v2, "apkstub "+dir, s.arch, infos, []apkindex.Signer{{KeyName: "apkstub-" + s.signer + ".rsa.pub", Key: key}}, nil); err != nil {
 			return err
 		}
 		if err := adb.WriteIndex(&v3, adb.IndexDoc{Description: "apkstub " + dir, Packages: infos}, []crypto.Signer{key}); err != nil {
@@ -260,7 +260,7 @@ func (s *Server) dirOf(dir string) string { return strings.TrimSuffix(dir, "/x86
 
 // buildOpenWrt writes the feed: its two packages, their packages.adb signed by the key e, and the detached signature beside it.
 func (s *Server) buildOpenWrt(files map[string][]byte) error {
-	p, err := adb.ReadPackage(bytes.NewReader(s.openwrt), untrusted.DefaultLimits())
+	p, err := adb.ReadPackage(bytes.NewReader(s.openwrt), untrusted.DefaultLimits(), nil)
 	if err != nil {
 		return fmt.Errorf("apkstub: the OpenWrt package does not read: %w", err)
 	}

@@ -28,14 +28,15 @@ type Package struct {
 
 // ReadPackage reads a v3 package from r in one pass: the ADB block whole within lim (UncompressedBytes and Ratio; a compressed file
 // inflates to at most StreamBytes in all), the DATA blocks streamed, each held to the size and the hash the ADB block's file list names for
-// its file (fileList), and dropped; what it builds is at most apkfile.MaxDecodedBytes. Every refusal is 422 apk_package_invalid; a crossed
-// bound is 413; a failure of r is returned as it is.
-func ReadPackage(r io.Reader, lim untrusted.Limits) (*Package, error) {
-	f, err := readFile(r, SchemaPackage, readData, lim, nil)
+// its file (fileList), and dropped; what it builds is at most apkfile.MaxDecodedBytes. The ADB block and what is built of it are charged with
+// charge before they are held, where that is not nil. Every refusal is 422 apk_package_invalid; a crossed bound is 413; an error of charge
+// or of r is returned as it is.
+func ReadPackage(r io.Reader, lim untrusted.Limits, charge func(n int64) error) (*Package, error) {
+	f, err := readFile(r, SchemaPackage, readData, lim, charge)
 	if err != nil {
 		return nil, refuse(err, apkfile.Invalid)
 	}
-	budget := apkfile.NewBudget(apkfile.MaxDecodedBytes, nil)
+	budget := apkfile.NewBudget(apkfile.MaxDecodedBytes, charge)
 	d, err := newDoc(f.adb, budget)
 	if err != nil {
 		return nil, err
