@@ -8551,3 +8551,17 @@ Measured on the development machine (`darwin/arm64`, the Linux case in the Go im
 | Integration, `postgres` | `TestR_BAK_013_ACancelledRestoreEndsWhileTheDatabaseDoesNotAnswer`, a statement and a `COPY` | 0.5 s | a few rows | `integration`: about 1 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: the store, the restore's session and the checks know no format.
+
+## 442. What the replay of the visibility settings and of external members adds (GAP-1b, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/visibility` | the two tests of `journal_replay_test.go`: what an entry names, what it makes of the restored settings | 0.01 s | none | none measurable |
+| Unit, `internal/auth/principal` | the four tests of `journal_external_test.go` | 0.01 s | one list of 20,000 IDs in memory | none measurable |
+| Integration, `backup` | `TestR_AUTH_044_WhoBecameExternalThroughAGroupStaysExternalAfterARestore` | 1.1 s | nine people, five groups | `integration`: about 1 s |
+| Integration, `backup` | `TestR_AUTHZ_036_ANarrowedVisibilitySettingStaysNarrowAfterARestore` | 0.6 s | one row | `integration`: about 1 s |
+| Integration, `projects` | one assertion more in the subtest of the restricted levels | none measurable | none | none |
+
+No client and no end-to-end case. With 25 formats nothing grows: groups and the settings know no format.

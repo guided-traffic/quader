@@ -381,24 +381,32 @@ func (p *PGProvisioner) syncGroups(ctx context.Context, tx meta.Tx, qs *q.Querie
 	if err := NotifyPrincipals(p.notify, tx, ChangeMembership, userID); err != nil {
 		return err
 	}
-	type removedRef struct {
+	type groupRef struct {
 		Group   string `json:"group"`
 		GroupID string `json:"groupId"`
 		Source  string `json:"source"`
 	}
 	var entry struct {
-		User    string       `json:"user"`
-		UserID  string       `json:"userId"`
-		Removed []removedRef `json:"removed"`
+		User    string     `json:"user"`
+		UserID  string     `json:"userId"`
+		Removed []groupRef `json:"removed"`
+		// ExternalAdded are the joined groups that mark their members external: a restore to a point before does not bring the
+		// membership back and marks the user (Q-AUTH-27980).
+		ExternalAdded []groupRef `json:"externalAdded,omitempty"`
 	}
-	entry.User, entry.UserID, entry.Removed = name, userID, []removedRef{}
+	entry.User, entry.UserID, entry.Removed = name, userID, []groupRef{}
 	for _, n := range removed {
-		entry.Removed = append(entry.Removed, removedRef{Group: n, GroupID: have[n], Source: source})
+		entry.Removed = append(entry.Removed, groupRef{Group: n, GroupID: have[n], Source: source})
 	}
 	d := map[string]any{"provider": c.Provider, "added": orEmpty(added), "removed": orEmpty(removed)}
-	if ext, err := addedMarkedGroup(ctx, qs, userID, added); err != nil {
+	marked, err := markedGroupsOf(ctx, qs, userID, added)
+	if err != nil {
 		return err
-	} else if ext {
+	}
+	for _, n := range marked {
+		entry.ExternalAdded = append(entry.ExternalAdded, groupRef{Group: n, GroupID: target[n], Source: source})
+	}
+	if len(marked) > 0 {
 		// The user joined a group that marks its members external (R-AUTH-044): the addition narrows, so a Bastion drops what it
 		// keeps for the user.
 		d["externalAdded"] = true
@@ -455,21 +463,22 @@ func validGroupNames(in []string) []string {
 	return out
 }
 
-// addedMarkedGroup reports whether one of the groups the user was added to marks its members external (R-AUTH-044).
-func addedMarkedGroup(ctx context.Context, qs *q.Queries, userID string, added []string) (bool, error) {
+// markedGroupsOf returns those of the groups the user was added to that mark their members external (R-AUTH-044).
+func markedGroupsOf(ctx context.Context, qs *q.Queries, userID string, added []string) ([]string, error) {
 	if len(added) == 0 {
-		return false, nil
+		return nil, nil
 	}
 	rows, err := qs.IdentityGroupsOfMember(ctx, userID)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
+	var marked []string
 	for _, r := range rows {
 		if r.MembersExternal && slices.Contains(added, r.Name) {
-			return true, nil
+			marked = append(marked, r.Name)
 		}
 	}
-	return false, nil
+	return marked, nil
 }
 
 // first is the first element of ids, "" for none.

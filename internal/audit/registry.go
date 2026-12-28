@@ -112,6 +112,9 @@ var sharedTypes = map[string]bool{
 	// The global offline switch of remote repositories is journaled when it is switched on and not when it is switched off
 	// (repositories-and-proxy.md Q-REPO-578).
 	"proxy.global_offline_changed": true,
+	// The visibility settings are journaled when the default level is lowered or a level is restricted, and not when they widen
+	// (authorization.md Q-AUTHZ-9160).
+	EventSettingsVisibilityChanged: true,
 	// A Bastion registration's change is journaled when it removed networks its Bastion connects from, and no other (R-BAS-017).
 	"bastion.updated": true,
 	// A removed file and a file restored from the trash are journaled by the item store for a person's removal, or a person's rule's,

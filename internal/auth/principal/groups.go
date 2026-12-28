@@ -407,8 +407,9 @@ func updateGroupFields(ctx context.Context, qs *q.Queries, id string, p GroupPat
 }
 
 // recordMembersExternal writes group.external_changed when the patch turned the switch of R-AUTH-044, journaled with the group by
-// ID: a restore to a point before the switch was turned on turns it on again. The group's members change status, so the principal
-// cache is flushed on every replica (ChangeGroup); the members are not each logged.
+// ID and, when it was turned on, with its users: a restore to a point before turns it on again and marks who joined after that point
+// (Q-AUTH-27980). The group's members change status, so the principal cache is flushed on every replica (ChangeGroup); the members are
+// not each logged.
 func (m *Manager) recordMembersExternal(ctx context.Context, tx meta.Tx, c Caller, p GroupPatch, id, name string, before bool) error {
 	if p.MembersExternal == nil || *p.MembersExternal == before {
 		return nil
@@ -417,11 +418,22 @@ func (m *Manager) recordMembersExternal(ctx context.Context, tx meta.Tx, c Calle
 		return err
 	}
 	after := *p.MembersExternal
+	entry := groupExternalEntry{PrincipalID: id, Name: name, Before: before, After: after}
+	if after {
+		rows, err := Queries(tx).IdentityGroupUsersNewest(ctx, q.IdentityGroupUsersNewestParams{GroupID: id, MaxRows: maxMarkedMembers})
+		if err != nil {
+			return err
+		}
+		entry.Members = map[string][]string{}
+		for _, r := range rows {
+			entry.Members[r.Source] = append(entry.Members[r.Source], r.MemberID)
+		}
+	}
 	return m.record(ctx, tx, audit.Event{
 		Type: audit.EventGroupExternalChanged, Outcome: audit.Success, Actor: c.Actor, Source: c.Source,
 		Subject: audit.Subject{Kind: "group", ID: id, Name: name},
 		Details: details(map[string]any{"before": before, "after": after}),
-		Journal: details(map[string]any{"principalId": id, "name": name, "before": before, "after": after}),
+		Journal: details(entry),
 	})
 }
 
@@ -544,7 +556,7 @@ func (m *Manager) PatchMembers(ctx context.Context, c Caller, group, source stri
 		if len(rows) == 0 {
 			return NotFound("The group")
 		}
-		g := groupInfo{id: rows[0].ID, name: rows[0].Name, origin: rows[0].Origin, external: rows[0].MembersExternal}
+		g := groupInfo{id: rows[0].ID, name: rows[0].Name, origin: rows[0].Origin}
 		var changes []memberChange
 		for _, ref := range add {
 			id, kind, err := memberRef(ctx, qs, ref)
@@ -591,8 +603,8 @@ type journalMember struct {
 
 // changeMembers applies membership changes of one group, records the change in
 // the change area auth and writes group.members.changed with the journal entry
-// of the removed memberships (R-AUTH-041). It writes nothing when no row
-// changed.
+// of the removed memberships and of the users a marked group made external
+// (R-AUTH-041, R-AUTH-044). It writes nothing when no row changed.
 func (m *Manager) changeMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, g groupInfo, changes []memberChange) error {
 	if len(changes) == 0 {
 		return nil
@@ -608,6 +620,7 @@ func (m *Manager) changeMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 	var added, removed []memberRefJSON
 	var removedIDs []journalMember
 	var ids []string
+	var applied []memberChange // those that changed a row
 	for _, ch := range changes {
 		if ch.add {
 			if err := refuseProjectAccount(ctx, qs, ch); err != nil {
@@ -626,6 +639,7 @@ func (m *Manager) changeMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 			if len(rows) > 0 {
 				added = append(added, memberRefJSON{Member: ch.name, Source: ch.source})
 				ids = append(ids, ch.id)
+				applied = append(applied, ch)
 			}
 			continue
 		}
@@ -634,6 +648,7 @@ func (m *Manager) changeMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 			return err
 		}
 		if len(rows) > 0 {
+			applied = append(applied, ch)
 			removed = append(removed, memberRefJSON{Member: ch.name, Source: ch.source})
 			removedIDs = append(removedIDs, journalMember{Member: ch.name, MemberID: ch.id, Source: ch.source})
 			ids = append(ids, ch.id)
@@ -652,19 +667,45 @@ func (m *Manager) changeMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 		Group   string          `json:"group"`
 		GroupID string          `json:"groupId"`
 		Removed []journalMember `json:"removed"`
+		// ExternalAdded are the users the group made external by joining it, by source: a restore to a point before does not bring
+		// the membership back and marks them themselves (Q-AUTH-27980).
+		ExternalAdded map[string][]string `json:"externalAdded,omitempty"`
 	}
 	d := map[string]any{"added": orEmpty(added), "removed": orEmpty(removed)}
-	if g.external {
+	e := entry{Group: g.name, GroupID: g.id, Removed: orEmpty(removedIDs)}
+	marks, err := qs.IdentityGroupMarksExternal(ctx, g.id)
+	if err != nil {
+		return err
+	}
+	if marks {
 		// An addition to a group that marks its members external narrows what the member reads (R-AUTH-044): a Bastion drops what
 		// it keeps for the added members too.
 		d["membersExternal"] = true
+		e.ExternalAdded = usersJoined(applied)
 	}
 	return m.record(ctx, tx, audit.Event{
 		Type: audit.EventGroupMembersChanged, Outcome: audit.Success, Actor: c.Actor, Source: c.Source,
 		Subject: audit.Subject{Kind: "group", ID: g.id, Name: g.name},
 		Details: details(d),
-		Journal: details(entry{Group: g.name, GroupID: g.id, Removed: orEmpty(removedIDs)}),
+		Journal: details(e),
 	})
+}
+
+// usersJoined returns the users that hold a membership after the applied changes which they did not hold before, by source.
+func usersJoined(applied []memberChange) map[string][]string {
+	type key struct{ id, source string }
+	stays := map[key]bool{}
+	for _, ch := range applied {
+		stays[key{ch.id, ch.source}] = ch.add && ch.kind == KindUser
+	}
+	out := map[string][]string{}
+	for _, ch := range applied {
+		if k := (key{ch.id, ch.source}); stays[k] {
+			out[ch.source] = append(out[ch.source], ch.id)
+			stays[k] = false // once
+		}
+	}
+	return out
 }
 
 func orEmpty[T any](s []T) []T {

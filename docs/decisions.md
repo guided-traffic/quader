@@ -18720,10 +18720,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-176 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+177 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 176 questions</summary>
+<summary>Q-AUTH: 177 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18903,15 +18903,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-20122](spec/identity-and-authentication.md#q-auth-20122--a-session-cookie-that-names-no-session-counts-as-a-rejected-credential) | A session cookie that names no session counts as a rejected credential | Decided by the development agent | (b) Only a cookie that names no row counts; the throttle is asked before a lookup, and a session validated a short time ago passes it | — |
 | [Q-AUTH-20123](spec/identity-and-authentication.md#q-auth-20123--a-worker-repeats-the-end-of-a-removed-provider-once-no-replica-lists-it-any-more) | A worker repeats the end of a removed provider once no replica lists it any more | Decided by the development agent | (b) Repeat once after the worker's start, as soon as no live replica lists a provider this one does not | — |
 | [Q-AUTH-20124](spec/identity-and-authentication.md#q-auth-20124--a-signature-counter-that-does-not-grow-is-reported-not-refused) | A signature counter that does not grow is reported, not refused | Decided by the development agent | (b) Let it in, mark the audit event, count it and fire a critical alert | — |
+| [Q-AUTH-27980](spec/identity-and-authentication.md#q-auth-27980--a-restore-marks-who-a-group-had-made-external-and-brings-no-membership-back) | A restore marks who a group had made external and brings no membership back | Decided by the development agent on 2026-12-28 (package GAP-1b) | (a) The entry names the person, and the replay sets their own flag | — |
 
 </details>
 
 ### Q-AUTHZ
 
-210 questions on [spec/authorization.md](spec/authorization.md).
+211 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 210 questions</summary>
+<summary>Q-AUTHZ: 211 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19125,6 +19126,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-1220](spec/authorization.md#q-authz-1220--a-project-holds-at-most-500-policies-and-5000-patterns) | A project holds at most 500 policies and 5,000 patterns | Decided by the development agent on 2026-12-25 | (a), with 500 policies, so that a policy per repository and role fits; the count only bounds the grants a decision walks. | — |
 | [Q-AUTHZ-1300](spec/authorization.md#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write) | A repository write that widens asks for a recent sign-in inside the write | Decided by the development agent | (a) The write asks when the document widens | — |
 | [Q-AUTHZ-9100](spec/authorization.md#q-authz-9100--an-owners-id-display-name-and-avatar-are-told-to-whom-a-project-names-its-people) | An owner's ID, display name and avatar are told to whom a project names its people | Decided by the development agent on 2026-12-28 (package GAP-69) | (a) `id`, `displayName` and `avatarUrl` by the rule of [Q-AUTHZ-470](spec/authorization.md#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members) | — |
+| [Q-AUTHZ-9160](spec/authorization.md#q-authz-9160--a-lowered-default-level-and-a-restricted-level-are-journaled-and-replayed) | A lowered default level and a restricted level are journaled and replayed | Decided by the development agent on 2026-12-28 (package GAP-1b) | (a) An entry only for what narrows, replayed onto the restored settings | — |
 
 </details>
 

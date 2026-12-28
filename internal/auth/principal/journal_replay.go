@@ -3,9 +3,7 @@ package principal
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"regexp"
-	"strings"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/cluster"
@@ -21,7 +19,8 @@ import (
 //   - a deleted user or service account is disabled, not deleted, so a mistaken entry stays reversible and the
 //     account's tokens fail all the same (R-AUTH-016, R-AUTH-020);
 //   - a deleted group is deleted, which removes its memberships and the role bindings and policy entries that named it;
-//   - a removed membership is removed with its source; added members are never replayed;
+//   - a removed membership is removed with its source; an added one is never replayed, and a user it made external is marked external
+//     instead (journal_external.go, Q-AUTH-27980);
 //   - a group update clears the auto-join flag when the entry cleared it, and never sets it (R-AUTH-019, Q-AUTH-198);
 //   - a user's external flag and a group's switch that marks its members external are set again when the entry set them, and
 //     never cleared (R-AUTH-044).
@@ -173,58 +172,9 @@ func replayDeleteGroup(ctx context.Context, tx meta.Tx, env journal.Env, o journ
 	return o.Result(journal.Applied, g.Name), NotifyPrincipals(env, tx, ChangeGroup, g.ID)
 }
 
-// removedMembership is one removed membership of group.members.changed and user.groups.synced.
-type removedMembership struct {
-	GroupID  string `json:"groupId"`
-	MemberID string `json:"memberId"`
-	Source   string `json:"source"`
-}
-
-func replayGroupMembers(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
-	var e struct {
-		GroupID string `json:"groupId"`
-		Removed []struct {
-			MemberID string `json:"memberId"`
-			Source   string `json:"source"`
-		} `json:"removed"`
-	}
-	if !o.Into(&e) || !journal.IsUUID(e.GroupID) || len(e.Removed) > 1000 {
-		return o.Malformed("groupId is not an ID"), nil
-	}
-	rs := make([]removedMembership, 0, len(e.Removed))
-	for _, r := range e.Removed {
-		if !journal.IsUUID(r.MemberID) || r.Source == "" {
-			return o.Malformed("a removed member is not an ID with a source"), nil
-		}
-		rs = append(rs, removedMembership{GroupID: e.GroupID, MemberID: r.MemberID, Source: r.Source})
-	}
-	return removeMemberships(ctx, tx, env, o, rs)
-}
-
-func replayUserGroups(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
-	var e struct {
-		UserID  string `json:"userId"`
-		Removed []struct {
-			GroupID string `json:"groupId"`
-			Source  string `json:"source"`
-		} `json:"removed"`
-	}
-	if !o.Into(&e) || !journal.IsUUID(e.UserID) || len(e.Removed) > 1000 {
-		return o.Malformed("userId is not an ID"), nil
-	}
-	rs := make([]removedMembership, 0, len(e.Removed))
-	for _, r := range e.Removed {
-		if !journal.IsUUID(r.GroupID) || r.Source == "" {
-			return o.Malformed("a removed group is not an ID with a source"), nil
-		}
-		rs = append(rs, removedMembership{GroupID: r.GroupID, MemberID: e.UserID, Source: r.Source})
-	}
-	return removeMemberships(ctx, tx, env, o, rs)
-}
-
 // removeMemberships removes each membership as recorded. The outcome is applied when any row went, subject unknown when
 // the restored database holds none of the groups or members, and already in effect otherwise.
-func removeMemberships(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object, rs []removedMembership) (journal.Result, error) {
+func removeMemberships(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object, rs []membership) (journal.Result, error) {
 	qs := Queries(tx)
 	var changed []string
 	known := false
@@ -402,7 +352,7 @@ func replayGroupUpdated(ctx context.Context, tx meta.Tx, env journal.Env, o jour
 	if err != nil || e.RenamedFrom == "" {
 		return r, err
 	}
-	detached, roles, err := replayRenameDetach(ctx, tx, env, e, g, locked[0].SyncDetached)
+	detached, note, err := replayRenameDetach(ctx, tx, env, e, g, locked[0])
 	if err != nil || !detached {
 		return r, err
 	}
@@ -416,11 +366,9 @@ func replayGroupUpdated(ctx context.Context, tx meta.Tx, env journal.Env, o jour
 	default:
 		r.Outcome, r.Detail = journal.Applied, json.RawMessage(`{"parts":["syncDetached"]}`)
 	}
-	if len(roles) > 0 {
-		// A detached group that holds a role binding loses the members the identity provider put into it, and with them
-		// the role: the line names the roles so that an administrator sees it (Q-AUTH-206).
-		r.Subject = fmt.Sprintf("%s (detached from group synchronization; holds the role binding %s)", g.Name, strings.Join(roles, ", "))
-	}
+	// A detached group that holds a role binding loses the members the identity provider put into it, and with them the
+	// role: the line names the roles so that an administrator sees it (Q-AUTH-206).
+	r.Subject = g.Name + note
 	return r, nil
 }
 
@@ -449,25 +397,38 @@ func replayAutoJoin(ctx context.Context, tx meta.Tx, o journal.Object, e groupUp
 // replayRenameDetach is the rename part of group.updated (Q-AUTH-206). It reports whether it changed the group: a group
 // that already carries the journaled name (the restore point lies after the rename) or is detached is already in effect.
 // Otherwise the group is detached from group synchronization and loses its memberships of source oidc:*, which the
-// provider's group of the old name filled; the manual, auto and scim memberships and the group's bindings stay. The roles
-// the group is bound to are returned for the line the replay prints.
-func replayRenameDetach(ctx context.Context, tx meta.Tx, env journal.Env, e groupUpdatedEntry, g q.IdentityPrincipalByIDRow, detached bool) (changed bool, roles []string, err error) {
-	if detached || g.Name == e.Name {
-		return false, nil, nil
+// provider's group of the old name filled; the manual, auto and scim memberships and the group's bindings stay. A user the
+// lost membership made external is marked external (Q-AUTH-27980). note is what the line the replay prints says of it.
+func replayRenameDetach(
+	ctx context.Context, tx meta.Tx, env journal.Env, e groupUpdatedEntry, g q.IdentityPrincipalByIDRow, locked q.IdentityLockGroupRow,
+) (changed bool, note string, err error) {
+	if locked.SyncDetached || g.Name == e.Name {
+		return false, "", nil
 	}
 	qs := Queries(tx)
 	if err := qs.IdentityUpdateGroup(ctx, q.IdentityUpdateGroupParams{ID: g.ID, SetSyncDetached: true, SyncDetached: true}); err != nil {
-		return false, nil, err
+		return false, "", err
 	}
-	if _, err := qs.IdentityDeleteOIDCMemberships(ctx, g.ID); err != nil {
-		return false, nil, err
-	}
-	roles, err = qs.IdentityGroupRoles(ctx, g.ID)
+	gone, err := qs.IdentityDeleteOIDCMemberships(ctx, g.ID)
 	if err != nil {
-		return false, nil, err
+		return false, "", err
+	}
+	var marked []string
+	if locked.MembersExternal {
+		left := make([]membership, len(gone))
+		for i, m := range gone {
+			left[i] = membership{GroupID: g.ID, MemberID: m.MemberID, Source: m.Source}
+		}
+		if marked, _, err = markJoined(ctx, tx, env, left); err != nil {
+			return false, "", err
+		}
+	}
+	roles, err := qs.IdentityGroupRoles(ctx, g.ID)
+	if err != nil {
+		return false, "", err
 	}
 	// The group change flushes the principal cache, which holds the memberships.
-	return true, roles, NotifyPrincipals(env, tx, ChangeGroup, g.ID)
+	return true, detachNote(roles, marked), NotifyPrincipals(env, tx, ChangeGroup, g.ID)
 }
 
 // replayUserExternal replays user.external_changed (R-AUTH-044, R-AUTH-041). Setting the flag narrows what the user reads, so an
@@ -499,41 +460,4 @@ func replayUserExternal(ctx context.Context, tx meta.Tx, env journal.Env, o jour
 		return journal.Result{}, err
 	}
 	return o.Result(journal.Applied, u.Name), NotifyPrincipals(env, tx, ChangePrincipal, u.ID)
-}
-
-// replayGroupExternal replays group.external_changed (R-AUTH-044, R-AUTH-041). Turning the switch on narrows what every member
-// reads, so an entry whose after-value is true turns it on again; turning it off widens and is never replayed. The members'
-// status lives in the principal cache, so the group change flushes it on every replica.
-func replayGroupExternal(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
-	var e struct {
-		PrincipalID string `json:"principalId"`
-		After       *bool  `json:"after"`
-	}
-	if !o.Into(&e) || !journal.IsUUID(e.PrincipalID) || e.After == nil {
-		return o.Malformed("principalId or after is missing"), nil
-	}
-	qs := Queries(tx)
-	g, found, err := principalOf(ctx, qs, e.PrincipalID, KindGroup)
-	if err != nil {
-		return journal.Result{}, err
-	}
-	if !found {
-		return o.Result(journal.SubjectUnknown, e.PrincipalID), nil
-	}
-	if !*e.After {
-		return o.Result(journal.Skipped, g.Name), nil // turning the switch off widens
-	}
-	locked, err := qs.IdentityLockGroup(ctx, g.ID)
-	switch {
-	case err != nil:
-		return journal.Result{}, err
-	case len(locked) == 0:
-		return o.Result(journal.SubjectUnknown, g.Name), nil
-	case locked[0].MembersExternal:
-		return o.Result(journal.AlreadyInEffect, g.Name), nil
-	}
-	if err := qs.IdentityUpdateGroup(ctx, q.IdentityUpdateGroupParams{ID: g.ID, SetMembersExternal: true, MembersExternal: true}); err != nil {
-		return journal.Result{}, err
-	}
-	return o.Result(journal.Applied, g.Name), NotifyPrincipals(env, tx, ChangeGroup, g.ID)
 }

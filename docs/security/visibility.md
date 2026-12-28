@@ -218,6 +218,9 @@ told that an administrator could set a level nobody can. The forms read the same
 (R-API-076); what they show is a courtesy, the write decides. A refusal writes no audit event of its own; the change of the setting
 writes `settings.visibility.changed` with both sets before and after.
 
+A restore keeps what was tightened after the backup: the replay lowers the default level again, restricts a level again, and marks a
+person external who had become so through a group ([backup-and-restore.md](backup-and-restore.md#what-a-wrong-entry-can-do-and-how-an-administrator-recovers)).
+
 ## The wiki
 
 The wiki of a repository is the documentation Quader serves or shows apart from the files: npm's `readme` members, the NuGet README
@@ -350,12 +353,6 @@ installation does (Q-BAS-148): a Bastion on the internet is a door to every `int
 narrows it (R-AUTHZ-013); revoking the token ends it within the revocation bound and, at a Bastion, the feed's poll interval. What
 makes it real: a leaked personal token and a door reachable from where it leaked.
 
-### H-885 · The installation's default level is not journaled
-
-Component: `/api/v1/settings/visibility` (R-API-056). Subject: projects and repositories created after a restore. Dormant until a
-restore goes back to a point before the default was lowered: the restored default is the older, more open one, and objects created
-afterwards take it until an administrator lowers it again. Nothing that existed opens: the default decides only creations.
-
 ### H-1001 · Restricting a level closes nothing that has it
 
 Component: the restricted levels of R-AUTHZ-037 (rule 2, Q-AUTHZ-285). Subject: projects and repositories that had a level when an
@@ -364,13 +361,6 @@ administrator restricted it. Live on every restriction: a repository an Owner ma
 (`publicObjects`, the first 100 of each kind), and `GET /api/v1/repositories?visibility=internal` the repositories at `internal`; the
 projects list has no filter by level, so an `internal` project is found only by reading each. What closes it: the administrator lowers the projects or the repositories (a project's lowering cascades, R-AUTHZ-033 rule 3).
 What makes it real: content opened by an Owner before the restriction that the administrator meant to close with it.
-
-### H-1002 · The restricted levels are not journaled
-
-Component: `restrictedLevels` of `/api/v1/settings/visibility` (R-API-075). Subject: the choices of levels after a restore. Dormant
-until a restore goes back to a point before a level was restricted: the restored settings restrict less, and until an administrator
-restricts the level again, Owners may choose it. Nothing opens by the restore itself; what an Owner opens in between stays open
-(H-1001).
 
 ### H-1052 · A technical token or a private CI's token reads every `internal` repository, not only what it was made for
 
@@ -399,13 +389,11 @@ cannot narrow its token to an `internal` repository that no grant of its mapping
 leaked technical token or private CI token on an installation that keeps content `internal` that such a caller should not read; that
 content belongs `private`, granted to the groups of the people who read it.
 
-### H-2460 · A restore to before someone joined a group that marks its members external leaves them internal
+### H-5180 · A person whose account is younger than the restore point comes back internal
 
-Component: the external status of R-AUTH-044 (the person's own flag or membership in a group with "Members are external") and the
-restore's replay of the journal (R-AUTH-041). Subject: a person added to a marked group after the restore point. Live on every
-installation that restores while a marked group gained members after that point. The replay never re-adds a membership (re-adding one
-would also restore the group's grants), so the person is in no marked group after the restore and reads what an internal user reads
-until an administrator adds them again or sets their own flag; the journal holds membership removals only, so nothing lists the
-additions that were lost. What bounds it: a person whose identity provider's group sync puts them into the marked group is external
-again at their next sign-in, and their personal tokens and the credentials they issued (Q-AUTHZ-430) follow within the revocation bound after it. What makes it real: a restore on an installation whose partners are
-marked through a local group, followed by a partner's read of `internal` content before an administrator repairs the membership.
+Component: the replay of the external status (R-AUTH-044) and just-in-time provisioning (R-AUTH-007). Subject: a person whose account was
+created after the restore point and was external, by their own flag or through a group. Live on an installation that restores and
+creates accounts at the first sign-in (`jit`). The restored database holds no such account, so the replay reports `subject unknown`; the
+person's next sign-in creates the account anew, and it is internal. What bounds it: a person whose identity provider puts them into a
+marked group is external from that sign-in on, and the credentials of the lost account are gone. What makes it real: a partner invited
+after the backup and marked by hand signs in after the restore and reads `internal` content before an administrator marks them again.

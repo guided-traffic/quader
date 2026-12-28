@@ -2747,8 +2747,8 @@ restricted levels, R-API-075):
   repositories are.
 - `restrictedLevels` is R-API-075.
 - A change writes `settings.visibility.changed` with `defaultLevel` and `restrictedLevels` before and after
-  ([Q-API-332](#q-api-332--one-audit-event-carries-both-settings-before-and-after)); it is not journaled, because it decides only later writes
-  ([authorization.md](authorization.md) R-AUTHZ-036). The values are read in the transaction that creates or changes a project or
+  ([Q-API-332](#q-api-332--one-audit-event-carries-both-settings-before-and-after)); one that lowers the default or restricts a level is
+  journaled, so a restore repeats it ([authorization.md](authorization.md) R-AUTHZ-036). The values are read in the transaction that creates or changes a project or
   a repository and are cached nowhere. The `ETag` moves with both.
 
 Schemas in `api/openapi.yaml`: `VisibilityLevel` (enum `private`, `internal`, `public`), `VisibilitySettings`,
@@ -2825,6 +2825,7 @@ Owned by [authorization.md](authorization.md) [R-AUTHZ-037](authorization.md#r-a
   ([Q-AUTHZ-284](authorization.md#q-authz-284--the-default-level-is-never-restricted-and-a-restricted-level-never-becomes-the-default)). A patch may change both members at once; the result is checked.
 - **Audit.** `settings.visibility.changed` with `{"before": {"defaultLevel": …, "restrictedLevels": […]}, "after": {…}}`
   ([Q-API-332](#q-api-332--one-audit-event-carries-both-settings-before-and-after)); a patch that changes nothing records nothing.
+  A level restricted anew is journaled (R-AUTHZ-036).
 - **What it changes.** Later choices of a level by callers without `security-settings:write`; no stored level of a project or a
   repository (R-AUTHZ-037 rule 4).
 

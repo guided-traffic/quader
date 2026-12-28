@@ -112,6 +112,7 @@ func noFeedEntry() map[string]string {
 		audit.EventSigningRemoved: "stops the signing identity; the keys document and the npm documents it changes reach a Bastion as their new revisions (R-SIG-048)",
 		audit.EventSigningRetired: "withdraws a signing identity; the keys document and the npm documents it changes reach a Bastion as their new revisions (R-SIG-048)",
 		// The signed links of the object store (storage.md R-STOR-014): a Bastion's request never gets one (R-STOR-070 step 2).
+		audit.EventSettingsVisibilityChanged:   "decides which level an object created or changed later may take; it changes no stored level and no grant, so nothing a Bastion keeps (R-AUTHZ-036)",
 		audit.EventProxyGlobalOfflineChanged:   "stops the main installation's remote repositories from contacting their upstreams, never what is stored or who reads it; a Bastion fetches from the main installation, never from an upstream (R-REPO-031)",
 		audit.EventStorageDownloadLinksChanged: "switches how the main installation hands its clients a download, never what it serves: a Bastion's forward is never answered with a link (R-STOR-070 step 2)",
 		// The handover per blob (R-BAS-071): bastion.handover.enabled is not journaled, so the feed never reads it (Q-BAS-285).

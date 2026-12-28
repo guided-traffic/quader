@@ -3123,8 +3123,8 @@ export interface paths {
          *     holds it answers `422 validation_failed` with the reason `restricted_default`. While the default endpoint admits no request
          *     without a credential, a `defaultLevel` of `public` answers `409 public_not_allowed`. The other members of the answer are
          *     read-only and ignored, so a body obtained by `GET` can be sent back. A session needs a recent authentication
-         *     (`401 reauthentication_required`). Writes `settings.visibility.changed` with both settings before and after; the change
-         *     is not journaled.
+         *     (`401 reauthentication_required`). Writes `settings.visibility.changed` with both settings before and after; a
+         *     change that lowers the default or restricts a level is journaled, so a restore repeats it.
          */
         patch: operations["updateVisibilitySettings"];
         trace?: never;

@@ -1167,8 +1167,6 @@ func (m *Manager) PatchUserGroups(ctx context.Context, c Caller, name string, ad
 
 type groupInfo struct {
 	id, name, origin string
-	// external: the group marks its members external (R-AUTH-044).
-	external bool
 }
 
 // resolveGroups looks up the named groups; an unknown one is a 404.
@@ -1185,7 +1183,7 @@ func resolveGroups(ctx context.Context, qs *q.Queries, names []string) (map[stri
 		if len(rows) == 0 {
 			return nil, NotFound("The group " + n)
 		}
-		out[n] = groupInfo{id: rows[0].ID, name: rows[0].Name, origin: rows[0].Origin, external: rows[0].MembersExternal}
+		out[n] = groupInfo{id: rows[0].ID, name: rows[0].Name, origin: rows[0].Origin}
 	}
 	return out, nil
 }

@@ -1,5 +1,8 @@
 package audit
 
+// EventSettingsVisibilityChanged is a change of the installation's default visibility level or of its restricted levels (R-API-056).
+const EventSettingsVisibilityChanged = "settings.visibility.changed"
+
 // The event types of authorization (R-AUTHZ-029). Names follow the contract of
 // docs/developer/m1-contracts.md; the journal flag marks the events that remove
 // access or update an access-bearing object, so a restore cannot undo them
@@ -65,10 +68,10 @@ func init() {
 			`"before":{"type":"object"},"after":{"type":"object"},"epoch":{"type":"integer"},` +
 			`"cause":{"type":"string","enum":["request","project","move"]}}}`,
 	})
-	// The installation's default visibility level (R-API-056): the level before and after. It decides only objects created
-	// later, so it is not journaled (R-AUTHZ-036).
+	// The installation's default visibility level and the levels restricted to administrators (R-API-056), before and after. A change
+	// that lowers the default or restricts a level carries the journal entry, so a restore replays it (R-AUTHZ-036, Q-AUTHZ-9160).
 	Register(EventType{
-		Name: "settings.visibility.changed", Category: CategoryConfig, Mode: Transactional,
+		Name: EventSettingsVisibilityChanged, Category: CategoryConfig, Mode: Transactional, Journal: JournalRevocation, Entry: EntryOptional,
 		Schema: `{"type":"object","properties":{"before":{"type":"object","properties":{"defaultLevel":{"type":"string"}}},` +
 			`"after":{"type":"object","properties":{"defaultLevel":{"type":"string"}}}}}`,
 	})

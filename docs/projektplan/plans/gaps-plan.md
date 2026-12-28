@@ -916,8 +916,8 @@ triage file is corrected and says so.
 |---|---|---|---|
 | H-569 | the diff a repository update writes | `internal/repository/narrowed.go:26-49` | agreed; closed by GAP-1a with chain 55 [V] |
 | H-4033 | the key part of the replay | `internal/repository/journal_replay.go:955-964` | agreed: Debian's alone; extended to every format by GAP-1a with chain 55 [V] |
-| [H-885](../../security/visibility.md#h-885--the-installations-default-level-is-not-journaled) | the journaled visibility events | `internal/visibility/visibility.go:320-327` | agreed (also H-1002) [V] |
-| [H-2460](../../security/visibility.md#h-2460--a-restore-to-before-someone-joined-a-group-that-marks-its-members-external-leaves-them-internal) | the principal's replay | `internal/auth/principal/journal_replay.go:24` | agreed [V] |
+| H-885 | the journaled visibility events | `internal/visibility/visibility.go:320-327` | agreed (also H-1002); both closed by GAP-1b with chain 56 [V] |
+| H-2460 | the principal's replay | `internal/auth/principal/journal_replay.go:24` | agreed; closed by GAP-1b with chain 56 [V] |
 | [H-50](../../spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers) | NuGet's replay | `internal/formatdata/nuget/journal_replay.go:16-20`, `:236-242` | agreed; narrowed with chain 80 [V] |
 | H-630, closed by GAP-2 | the release record and the restore's fixup | `internal/meta/postgres/migrations/00062_deb_remote.sql:9-19`, `internal/backup/fixup/deb.go:17-20` | agreed [V] |
 | H-644 (ended with chain 79) | OCI's replay | `internal/formatdata/oci/journal_replay.go:30` | agreed [V] |

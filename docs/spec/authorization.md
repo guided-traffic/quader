@@ -640,7 +640,7 @@ Priority: **MVP** · Covers: quader-only
 
 | Change | Operation | Audit event | Journal |
 |---|---|---|---|
-| The installation's default and its restricted levels | `PATCH /api/v1/settings/visibility` (R-API-056, R-API-075) | `settings.visibility.changed`, `defaultLevel` and `restrictedLevels` before and after | no: it decides only later writes and changes no stored level (R-AUTHZ-037 rule 4) |
+| The installation's default and its restricted levels | `PATCH /api/v1/settings/visibility` (R-API-056, R-API-075) | `settings.visibility.changed`, `defaultLevel` and `restrictedLevels` before and after | `journal: revocation` when the change lowers the default or restricts a level, replay below ([Q-AUTHZ-9160](#q-authz-9160--a-lowered-default-level-and-a-restricted-level-are-journaled-and-replayed)) |
 | A project's level | `PUT /api/v1/projects/{projectKey}/visibility` (R-API-057) | `authz.project.visibility_changed`: project ID and key, the level before and after, the lowered repositories | `journal: revocation`, comparator below |
 | A repository's levels | the repository document (R-REPO-004); the cascade of R-AUTHZ-033 rule 3 | `authz.settings.changed` with `visibility.artifacts` and `visibility.wiki` before and after, and `cause` (`request`, `project`, `move`) | `journal: revocation`, the settings comparator of R-AUTHZ-031 |
 | A user's `external` flag | `PATCH /api/v1/users/{username}` ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-044) | `user.external_changed` | `journal: revocation`: setting it narrows |
@@ -648,6 +648,10 @@ Priority: **MVP** · Covers: quader-only
 - **Level comparator.** `narrows(current, after)` for `authz.project.visibility_changed` answers true only when the project
   exists in the restored database and `after.level` comes no later than the current level in the order `private`,
   `internal`, `public`. Replay sets the project's level and cascades to its repositories as rule 3 of R-AUTHZ-033 says.
+- **Replay of the installation's settings.** The entry is `{defaultLowered, levelsRestricted}`, each only when the change did it. The
+  replay sets the default to the lower of the restored and the journaled level and adds the levels to the restricted ones; it never
+  raises the default. The default is never restricted (R-AUTHZ-037): one that would be goes down to the next level that is not, and
+  when there is none, `private` is the default and stays unrestricted, which the line names.
 - **Propagation** ([Q-AUTHZ-275](#q-authz-275--a-level-reaches-every-replica-through-the-grant-index-the-external-flag-through-the-principal-cache)):
 
   | What changed | Written with | Reaches | Bound |
@@ -7761,6 +7765,26 @@ The development agent would revisit this with the repository document's `PUT` se
 to revert here as well.
 
 **Applied in the spec:** R-AUTHZ-033 rule 4, R-API-057.
+
+### Q-AUTHZ-9160 · A lowered default level and a restricted level are journaled and replayed
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-1b) — selected from the options below; it stands until the owner
+objects. Code: [journal_replay.go](../../internal/visibility/journal_replay.go). Tests:
+`TestR_AUTHZ_036_OnlyWhatNarrowsTheVisibilitySettingsIsJournaled`, `TestR_AUTHZ_036_AReplayedVisibilitySettingOnlyNarrows` (unit),
+`TestR_AUTHZ_036_ANarrowedVisibilitySettingStaysNarrowAfterARestore` (integration area `backup`).
+
+Context: the change was not journaled, because it decides only later writes. After a restore to a point before it, the older and more open
+default decided every creation, and an Owner could choose a level an administrator had taken away, until somebody noticed.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An entry only for what narrows, replayed onto the restored settings (chosen) | `{defaultLowered, levelsRestricted}` | A change that widens writes nothing a replay could apply; each part is applied on its own | The two parts can meet the rule that the default is never restricted |
+| (b) An entry with both settings before and after, under the update rule | As `settings.auth.changed` | One form | A set that widens in one level and narrows in another is skipped or suspended as a whole, and there is nothing to disable |
+| (c) A line in the restore's report | No replay | Little code | It is open until somebody reads the line |
+
+**Choice:** (a). Where the parts meet, the lower default wins: `private` is the most closed level, so who may choose it opens nothing.
+
+**Applied in the spec:** R-AUTHZ-036; [api-and-ui.md](api-and-ui.md) R-API-056, R-API-075; [ha-and-helm.md](ha-and-helm.md) R-HA-054.
 
 ### Q-AUTHZ-1300 · A repository write that widens asks for a recent sign-in inside the write
 

@@ -258,7 +258,7 @@ func TestR_API_056_TheInstallationsVisibilitySettings(t *testing.T) {
 			t.Errorf("old %s, new %s", f.level("old"), f.level("new"))
 		}
 		if f.events("settings.visibility.changed") != 1 || f.journal("settings.visibility.changed") != 0 {
-			t.Error("the change is recorded once and not journaled")
+			t.Error("a raised default is recorded once and not journaled")
 		}
 	})
 	t.Run("R-API-056 the stale tag is 412 and the read-only members of a GET body are ignored", func(t *testing.T) {
@@ -406,6 +406,9 @@ func TestR_AUTHZ_037_RestrictedLevels(t *testing.T) {
 			f.e.Text("SELECT details->'after'->>'restrictedLevels' FROM audit_event WHERE action = 'settings.visibility.changed'") != `["public"]` ||
 			f.e.Text("SELECT details->'before'->>'restrictedLevels' FROM audit_event WHERE action = 'settings.visibility.changed'") != `[]` {
 			t.Error("settings.visibility.changed does not carry the set before and after")
+		}
+		if f.journal("settings.visibility.changed") != 1 {
+			t.Error("the restriction of a level is journaled")
 		}
 	})
 	t.Run("the default is never restricted, and a restricted level never becomes the default", func(t *testing.T) {

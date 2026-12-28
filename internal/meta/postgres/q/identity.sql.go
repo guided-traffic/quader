@@ -370,6 +370,17 @@ func (q *Queries) IdentityCountTokensOfPrincipal(ctx context.Context, principalI
 	return count, err
 }
 
+const identityCountUsersOf = `-- name: IdentityCountUsersOf :one
+SELECT count(*) FROM app_user WHERE principal_id = ANY($1::text[]::uuid[])
+`
+
+func (q *Queries) IdentityCountUsersOf(ctx context.Context, ids []string) (int64, error) {
+	row := q.db.QueryRow(ctx, identityCountUsersOf, ids)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const identityDeclaredRoles = `-- name: IdentityDeclaredRoles :many
 SELECT role FROM authz_role_binding
  WHERE principal_id = $1::text::uuid AND source = 'configuration'
@@ -501,23 +512,28 @@ func (q *Queries) IdentityDeleteMembershipsOfRemovedProviders(ctx context.Contex
 const identityDeleteOIDCMemberships = `-- name: IdentityDeleteOIDCMemberships :many
 DELETE FROM group_membership
  WHERE group_id = $1::text::uuid AND source LIKE 'oidc:%'
-RETURNING member_id::text AS member_id
+RETURNING member_id::text AS member_id, source
 `
 
+type IdentityDeleteOIDCMembershipsRow struct {
+	MemberID string
+	Source   string
+}
+
 // Replay of a group rename (Q-AUTH-206): the memberships a group synchronization wrote, of every provider.
-func (q *Queries) IdentityDeleteOIDCMemberships(ctx context.Context, groupID string) ([]string, error) {
+func (q *Queries) IdentityDeleteOIDCMemberships(ctx context.Context, groupID string) ([]IdentityDeleteOIDCMembershipsRow, error) {
 	rows, err := q.db.Query(ctx, identityDeleteOIDCMemberships, groupID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []IdentityDeleteOIDCMembershipsRow{}
 	for rows.Next() {
-		var member_id string
-		if err := rows.Scan(&member_id); err != nil {
+		var i IdentityDeleteOIDCMembershipsRow
+		if err := rows.Scan(&i.MemberID, &i.Source); err != nil {
 			return nil, err
 		}
-		items = append(items, member_id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1043,6 +1059,19 @@ func (q *Queries) IdentityGroupHasAdminRole(ctx context.Context, id string) (boo
 	return exists, err
 }
 
+const identityGroupMarksExternal = `-- name: IdentityGroupMarksExternal :one
+SELECT EXISTS (SELECT 1 FROM user_group WHERE principal_id = $1::text::uuid AND members_external)::bool AS marks
+`
+
+// Whether a group marks its members external (R-AUTH-044). A statement after the insert of a membership reads it: the insert waits for
+// a change of the switch, which holds the group's row lock, and a change of the switch waits for the insert.
+func (q *Queries) IdentityGroupMarksExternal(ctx context.Context, id string) (bool, error) {
+	row := q.db.QueryRow(ctx, identityGroupMarksExternal, id)
+	var marks bool
+	err := row.Scan(&marks)
+	return marks, err
+}
+
 const identityGroupMemberPage = `-- name: IdentityGroupMemberPage :many
 
 SELECT mp.kind AS member_kind, mp.name AS member_name, array_agg(m.source ORDER BY m.source)::text[] AS sources,
@@ -1185,6 +1214,45 @@ func (q *Queries) IdentityGroupUsersHoldRole(ctx context.Context, groupID string
 	var held bool
 	err := row.Scan(&held)
 	return held, err
+}
+
+const identityGroupUsersNewest = `-- name: IdentityGroupUsersNewest :many
+SELECT m.member_id::text AS member_id, m.source
+  FROM group_membership m JOIN app_user u ON u.principal_id = m.member_id
+ WHERE m.group_id = $1::text::uuid AND NOT u.is_break_glass
+ ORDER BY m.added_at DESC, m.member_id, m.source
+ LIMIT $2::int
+`
+
+type IdentityGroupUsersNewestParams struct {
+	GroupID string
+	MaxRows int32
+}
+
+type IdentityGroupUsersNewestRow struct {
+	MemberID string
+	Source   string
+}
+
+// The memberships of a group's users, who joined last first: whom the journal entry of a switch turned on names (Q-AUTH-27980).
+func (q *Queries) IdentityGroupUsersNewest(ctx context.Context, arg IdentityGroupUsersNewestParams) ([]IdentityGroupUsersNewestRow, error) {
+	rows, err := q.db.Query(ctx, identityGroupUsersNewest, arg.GroupID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdentityGroupUsersNewestRow{}
+	for rows.Next() {
+		var i IdentityGroupUsersNewestRow
+		if err := rows.Scan(&i.MemberID, &i.Source); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const identityGroupsByName = `-- name: IdentityGroupsByName :many
@@ -2844,6 +2912,45 @@ func (q *Queries) IdentityMarkExpiryNotified(ctx context.Context, id string) ([]
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const identityMarkJoinedExternal = `-- name: IdentityMarkJoinedExternal :many
+UPDATE app_user u SET external = true
+  FROM principal p
+ WHERE p.id = u.principal_id AND NOT u.external AND NOT u.is_break_glass
+   AND u.principal_id IN (
+       SELECT j.member_id FROM jsonb_to_recordset($1::text::jsonb) AS j(group_id uuid, member_id uuid, source text)
+        WHERE NOT EXISTS (
+              SELECT 1 FROM group_membership m JOIN user_group g ON g.principal_id = m.group_id
+               WHERE m.group_id = j.group_id AND m.member_id = j.member_id AND m.source = j.source AND g.members_external))
+RETURNING p.id::text AS id, p.name
+`
+
+type IdentityMarkJoinedExternalRow struct {
+	ID   string
+	Name string
+}
+
+// Replay of a membership that made its member external (Q-AUTH-27980): the user of each {group_id, member_id, source} gets the own flag,
+// unless this database holds exactly that membership in a group that marks its members external. The local administrator never.
+func (q *Queries) IdentityMarkJoinedExternal(ctx context.Context, joined string) ([]IdentityMarkJoinedExternalRow, error) {
+	rows, err := q.db.Query(ctx, identityMarkJoinedExternal, joined)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdentityMarkJoinedExternalRow{}
+	for rows.Next() {
+		var i IdentityMarkJoinedExternalRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

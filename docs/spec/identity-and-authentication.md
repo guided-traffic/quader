@@ -1883,7 +1883,9 @@ flowchart LR
 - **What the screens say.** The user record carries `external` (the own flag), `isExternal` and `externalVia` (`direct`,
   `group:<name>`, as `adminVia`); the group record carries `membersExternal`. `GET /api/v1/users?external=` filters by the status.
 - **Journal.** Setting the flag and turning a switch on narrow, so a restore to a point before either sets it again; clearing
-  either is not replayed (R-AUTH-041). An addition to a marked group is not replayed (added members never are, R-AUTH-041).
+  either is not replayed (R-AUTH-041). A membership that was added is not replayed, since it grants what the group grants; a person it
+  had made external gets their own flag instead ([Q-AUTH-27980](#q-auth-27980--a-restore-marks-who-a-group-had-made-external-and-brings-no-membership-back)), which stays when they leave the group,
+  until an administrator clears it.
 - **What it does not change.** Project memberships, grants, roles, tokens and sessions stay; a credential the user issued is not
   revoked. The status never refuses a login.
 
@@ -4619,11 +4621,11 @@ is MVP. `quader admin post-restore` re-applies it after a platform restore (Q-HA
 | `bastion.disabled`, `bastion.deleted` | The registration's principal ID, name and the way of the disable ([bastion.md](bastion.md) R-BAS-004, Q-BAS-145, R-BAS-133) | Disable the registration in that way, never more lightly; hard for a deletion |
 | `bastion.handover.disabled` | The registration's principal ID and name ([bastion.md](bastion.md) R-BAS-071) | Switch the registration's handover per blob off |
 | `bastion.updated` | The registration's principal ID and name, and the networks removed, only when the change removed some ([bastion.md](bastion.md) R-BAS-017) | Remove those networks from the registration's list |
-| `group.members.changed` | The group, and the removed memberships, each with its member and source (`manual`, `auto`, `scim`) | Remove each removed membership with its source |
-| `user.groups.synced` | The user, and the removed memberships, each with its group and source `oidc:<providerId>` | Remove each removed membership with its source |
+| `group.members.changed` | The group, and the removed memberships, each with its member and source (`manual`, `auto`, `scim`); `externalAdded`, the users who joined, by source, when the group marks its members external | Remove each removed membership with its source; set the `external` flag of each user who joined (rule below) |
+| `user.groups.synced` | The user, and the removed memberships, each with its group and source `oidc:<providerId>`; `externalAdded`, the joined groups that mark their members external | Remove each removed membership with its source; set the user's `external` flag for a joined one (rule below) |
 | `settings.auth.changed` | On every change: `tokens.pat.maxTTLSeconds` and `tokens.sat.maxTTLSeconds` before and after (`null` is the YAML value); the defaults and the expiry notice are not part of the entry | Update rule with the comparators below, value by value ([Q-AUTH-207](#q-auth-207--the-token-lifetime-maxima-are-journaled-and-the-replay-lowers-each-to-the-smaller-value)) |
 | `user.external_changed` | Principal ID and username; `external` before and after (R-AUTH-044) | Update rule with the comparator below: set the flag, never clear it |
-| `group.external_changed` | Principal ID and name of the group; `membersExternal` before and after (R-AUTH-044) | The same comparator on the switch: turn it on, never off |
+| `group.external_changed` | Principal ID and name of the group; `membersExternal` before and after (R-AUTH-044); when it was turned on `members`, the group's users by source, the 20,000 who joined last | The same comparator on the switch: turn it on, never off; set the `external` flag of the users whose membership the restored database lacks (rule below) |
 
 - **Replay never deletes a user or service account.** A replayed deletion disables the principal,
   which already makes its tokens fail with `principal_disabled` (R-AUTH-016, R-AUTH-020), and
@@ -4631,8 +4633,12 @@ is MVP. `quader admin post-restore` re-applies it after a platform restore (Q-HA
   user (R-AUTH-021 re-enables only `dormant`); an administrator deletes the user again.
 - **Membership removals are the journaled part.** Every path that removes a membership writes one
   of the two membership events, including `PATCH /api/v1/users/{username}/groups` (as
-  `group.members.changed`) and SCIM group changes. Added memberships are not part of the entry and
-  are never replayed.
+  `group.members.changed`) and SCIM group changes. An added membership is never replayed.
+- **Who a group made external** (R-AUTH-044, [Q-AUTH-27980](#q-auth-27980--a-restore-marks-who-a-group-had-made-external-and-brings-no-membership-back)). The replay sets the own flag of each user an
+  entry names, unless the restored database holds exactly that membership (group, member, source) in a group that marks its members:
+  that user is external through the group. The group itself may be unknown. When the replay of a rename deletes the `oidc:*` memberships
+  of a marked group (Q-AUTH-206), it sets the flag of those members too. The local administrator is never marked, and service accounts
+  have no such status. The line names whom the replay marked, at most 20.
 - **Comparator for the external flag and a group's switch** (R-AUTH-044). `narrows(current, after)` is true when `after` is
   `true` (external narrows internal) or equals the current value of the user or group of the journaled ID, and false when `after`
   is `false` while the current value is `true`. Replay can therefore set either but never clear it; an entry that cleared it is
@@ -9002,6 +9008,29 @@ reported once.
 
 **Applied in the spec:** R-AUTH-048, R-AUTH-041; [ha-and-helm.md](ha-and-helm.md) R-HA-045. Code: `advanceCounter` of
 [breakglass.go](../../internal/auth/oidc/breakglass.go), `AdvanceBreakGlassKeyCounter` of the login queries.
+
+### Q-AUTH-27980 · A restore marks who a group had made external and brings no membership back
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-1b) — selected from the options below; it stands until the owner
+objects. Code: [journal_external.go](../../internal/auth/principal/journal_external.go). Tests: `journal_external_test.go` (unit),
+`TestR_AUTH_044_WhoBecameExternalThroughAGroupStaysExternalAfterARestore` (integration area `backup`).
+
+Context: joining a group that marks its members external narrows what a person reads. The replay adds no membership, so after a restore to
+a point before the join the person was internal until an administrator repaired it. The same held for who had joined a group before
+its switch was turned on, both after the restore point.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The entry names the person, and the replay sets their own flag (chosen) | `externalAdded` of the two membership events, `members` of the switch | Only narrows: no grant of the group comes back; works for a group the restored database lacks | The flag stays after the person joins again or leaves; an administrator clears it |
+| (b) Replay the membership | The state of before | Nothing to clear | Brings back every grant of the group, against R-HA-054 |
+| (c) Name the lost joins in the restore's report | No change of data | Nothing to clear | The person reads `internal` content until somebody acts |
+
+**Choice:** (a). The switch's entry names at most 20,000 memberships, who joined last first, so that it stays below the 1 MiB an entry
+holds. The readers of the membership entries accept 30,000 memberships, more than an entry holds; they refused an entry with more than
+1,000, although one SCIM request can remove more. A join that was undone before the restore point but lies in the replay margin marks the
+person as well.
+
+**Applied in the spec:** R-AUTH-044, R-AUTH-041; [ha-and-helm.md](ha-and-helm.md) R-HA-054.
 
 ## What this does not cover
 

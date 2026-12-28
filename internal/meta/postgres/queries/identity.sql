@@ -452,7 +452,36 @@ SELECT principal_id::text AS id, auto_join, sync_detached, members_external FROM
 -- Replay of a group rename (Q-AUTH-206): the memberships a group synchronization wrote, of every provider.
 DELETE FROM group_membership
  WHERE group_id = sqlc.arg(group_id)::text::uuid AND source LIKE 'oidc:%'
-RETURNING member_id::text AS member_id;
+RETURNING member_id::text AS member_id, source;
+
+-- name: IdentityGroupMarksExternal :one
+-- Whether a group marks its members external (R-AUTH-044). A statement after the insert of a membership reads it: the insert waits for
+-- a change of the switch, which holds the group's row lock, and a change of the switch waits for the insert.
+SELECT EXISTS (SELECT 1 FROM user_group WHERE principal_id = sqlc.arg(id)::text::uuid AND members_external)::bool AS marks;
+
+-- name: IdentityGroupUsersNewest :many
+-- The memberships of a group's users, who joined last first: whom the journal entry of a switch turned on names (Q-AUTH-27980).
+SELECT m.member_id::text AS member_id, m.source
+  FROM group_membership m JOIN app_user u ON u.principal_id = m.member_id
+ WHERE m.group_id = sqlc.arg(group_id)::text::uuid AND NOT u.is_break_glass
+ ORDER BY m.added_at DESC, m.member_id, m.source
+ LIMIT sqlc.arg(max_rows)::int;
+
+-- name: IdentityCountUsersOf :one
+SELECT count(*) FROM app_user WHERE principal_id = ANY(sqlc.arg(ids)::text[]::uuid[]);
+
+-- name: IdentityMarkJoinedExternal :many
+-- Replay of a membership that made its member external (Q-AUTH-27980): the user of each {group_id, member_id, source} gets the own flag,
+-- unless this database holds exactly that membership in a group that marks its members external. The local administrator never.
+UPDATE app_user u SET external = true
+  FROM principal p
+ WHERE p.id = u.principal_id AND NOT u.external AND NOT u.is_break_glass
+   AND u.principal_id IN (
+       SELECT j.member_id FROM jsonb_to_recordset(sqlc.arg(joined)::text::jsonb) AS j(group_id uuid, member_id uuid, source text)
+        WHERE NOT EXISTS (
+              SELECT 1 FROM group_membership m JOIN user_group g ON g.principal_id = m.group_id
+               WHERE m.group_id = j.group_id AND m.member_id = j.member_id AND m.source = j.source AND g.members_external))
+RETURNING p.id::text AS id, p.name;
 
 -- name: IdentityHoldsRole :one
 -- Whether a principal holds a system role, through a binding of its own or of a

@@ -334,8 +334,8 @@ func Apply(before Rules, p Patch) (Rules, error) {
 // reason restricted_default when the default would be one of the restricted levels (Q-AUTHZ-284); 409
 // public_not_allowed for a default that becomes public while public is unavailable; 412 for a stale version. It records
 // settings.visibility.changed with the default and the restricted levels before and after, in the same transaction; a patch that
-// changes nothing records nothing. The change is not journaled and reaches no cache: the values are read in the transaction that
-// creates or changes a project or a repository.
+// changes nothing records nothing. A change that lowers the default or restricts a level is journaled (Q-AUTHZ-9160). No change reaches
+// a cache: the values are read in the transaction that creates or changes a project or a repository.
 func (s *Service) Update(ctx context.Context, c Caller, expected int64, p Patch) (Settings, error) {
 	p, err := CheckPatch(p)
 	if err != nil {
@@ -383,7 +383,7 @@ func (s *Service) Update(ctx context.Context, c Caller, expected int64, p Patch)
 }
 
 // ChangedEvent is settings.visibility.changed (R-AUTHZ-036, Q-API-332) with the default and the restricted levels before and
-// after.
+// after, and with the journal entry of what the change narrows; one that narrows nothing has none.
 func ChangedEvent(c Caller, before, after Rules) audit.Event {
 	type state struct {
 		DefaultLevel     string   `json:"defaultLevel"`
@@ -402,8 +402,14 @@ func ChangedEvent(c Caller, before, after Rules) audit.Event {
 	if err != nil {
 		panic(err) // strings and slices of strings always marshal
 	}
-	return audit.Event{
-		Type: "settings.visibility.changed", Actor: c.Actor, Source: c.Source, Outcome: audit.Success,
+	ev := audit.Event{
+		Type: audit.EventSettingsVisibilityChanged, Actor: c.Actor, Source: c.Source, Outcome: audit.Success,
 		Subject: audit.Subject{Kind: "settings", Name: "visibility"}, Details: details,
 	}
+	if n, ok := narrowingOf(before, after); ok {
+		if ev.Journal, err = json.Marshal(n); err != nil {
+			panic(err) // strings and slices of strings always marshal
+		}
+	}
+	return ev
 }

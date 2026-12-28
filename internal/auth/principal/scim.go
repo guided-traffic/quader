@@ -492,7 +492,7 @@ func (m *Manager) SCIMCreateGroup(ctx context.Context, c Caller, name, externalI
 		if err := qs.ScimSetGroupExternalID(ctx, q.ScimSetGroupExternalIDParams{ID: g.ID, ExternalID: externalID}); err != nil {
 			return err
 		}
-		if err := m.scimChangeMembers(ctx, tx, qs, c, groupInfo{id: g.ID, name: name, origin: "scim", external: g.MembersExternal}, SCIMMembers{Add: members}); err != nil {
+		if err := m.scimChangeMembers(ctx, tx, qs, c, groupInfo{id: g.ID, name: name, origin: "scim"}, SCIMMembers{Add: members}); err != nil {
 			return err
 		}
 		out, err = scimGroup(ctx, qs, g.ID, true)
@@ -535,7 +535,7 @@ func (m *Manager) SCIMUpdateGroup(ctx context.Context, c Caller, id string, name
 		if len(rows) == 0 {
 			return NotFound("The group")
 		}
-		g := groupInfo{id: id, name: cur.Name, origin: "scim", external: rows[0].MembersExternal}
+		g := groupInfo{id: id, name: cur.Name, origin: "scim"}
 		if name != nil && *name != cur.Name {
 			if err := m.scimRenameGroup(ctx, tx, qs, c, id, cur.Name, *name, rows[0].AutoJoin); err != nil {
 				return err
