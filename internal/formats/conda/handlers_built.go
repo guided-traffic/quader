@@ -136,7 +136,8 @@ func serveBuild(ctx context.Context, rq *formats.Request, w http.ResponseWriter,
 	open := storedOpener(st, b.Doc, true)
 	if keep != nil {
 		w.WriteHeader(http.StatusOK)
-		return writeMerged(ctx, w, cp.subdir, []repodata.Member{{Open: open, Keep: keep}}, wantZst)
+		_, err = writeMerged(ctx, w, cp.subdir, []repodata.Member{{Open: open, Keep: keep}}, wantZst)
+		return err
 	}
 	var rc io.ReadCloser
 	if wantZst {

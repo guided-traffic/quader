@@ -8733,3 +8733,13 @@ development machine (`darwin/arm64`) with other work running beside it [V].
 
 A measurement, run once and not kept: what one page allocates, in Q-OCI-21020. No client and no end-to-end case. With 25 formats nothing
 grows: only an image has layers.
+
+## 454. What the follow-ups of the Conda format add (BUNDLE-CONDA-1, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | `TestR_CONDA_018_TheBuildLogsWhatItLeftOut`: a virtual repository's build and a filtered remote's | 0.01 s | three packages of under a kilobyte | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: every case belongs to the Conda format.

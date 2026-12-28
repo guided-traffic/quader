@@ -221,7 +221,8 @@ func TestR_CONDA_010_WhatARenderHoldsDoesNotGrow(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			return writeMerged(context.Background(), w, "linux-64", members, false)
+			_, err = writeMerged(context.Background(), w, "linux-64", members, false)
+			return err
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

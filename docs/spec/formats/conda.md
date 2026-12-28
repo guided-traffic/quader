@@ -826,7 +826,7 @@ Status: **Built** (CONDA-5: the merge, [merge.go](../../../internal/formats/cond
 [handlers_built.go](../../../internal/formats/conda/handlers_built.go), the rows and the queue's side of
 [build.go](../../../internal/formatdata/conda/build.go), the handler and the members of
 [wire_conda_index.go](../../../internal/app/wire_conda_index.go); unit `TestR_CONDA_018_TheBuildMakesTheChoiceOfTheVirtualRepository`,
-`TestR_CONDA_018_AReindexWritesALocalRepositorysShardsAgain`, kit check 23 over a remote's build; integration `condavirtual`
+`TestR_CONDA_018_TheBuildLogsWhatItLeftOut`, `TestR_CONDA_018_AReindexWritesALocalRepositorysShardsAgain`, kit check 23 over a remote's build; integration `condavirtual`
 `TestR_CONDA_018_TheBuiltClassicIndex`, `condaremote`).
 
 A virtual over a remote of conda-forge would render half a gigabyte of JSON at a request; a remote with rules would filter as much. This is
@@ -870,7 +870,8 @@ sequenceDiagram
   (R-CONDA-003), or whose `name`, `version` or `build`, or `subdir` or `fn` where it has them, is not the file name's and the index's, or that
   has a `url` or `urls` that is not empty (Q-CONDA-80), is left out (Q-CONDA-77): a client takes all of these from the members of these exact
   names, so such a record would bring a name in from a member it does not come from, a version the rules refuse, or a file past Quader.
-  A client of the build does not see its file, and no log line and no metric says so.
+  A client of the build does not see its file; the job logs, per member of a build that left records out, how many, with the repository, the
+  subdir and the member. A merge at the request (H-4130) logs nothing.
   The merge holds the names met and a 128-bit hash of each file name written, never a record, within 500,000 names and 2,000,000 records
   [I] (conda-forge's noarch: 24,416 and 406,250 [V-live]); a merge past either fails, and the old build stays served.
 - **A local member** is read from its rows, a section per pass, never as a document (Q-CONDA-1590): its records are its uploads', each held
@@ -2330,7 +2331,7 @@ record's members. The merge compared the name alone and read it without regard t
 
 | Option | For | Against |
 |---|---|---|
-| (a) `name`, `version` and `build`, and `subdir` and `fn` where present, are compared by their exact names; a record that differs is left out and counted (chosen) | The rule of a file name that does not read, widened; one bad record costs itself | Nothing shows it: the merge's count (`MergeStats`) reaches no log and no metric |
+| (a) `name`, `version` and `build`, and `subdir` and `fn` where present, are compared by their exact names; a record that differs is left out and counted (chosen) | The rule of a file name that does not read, widened; one bad record costs itself | Only the log of the job that builds the index shows it (`logLeftOut` of [build.go](../../../internal/formats/conda/build.go)) |
 | (b) The member's index is refused | Loud | One bad record of an upstream takes a whole channel away |
 
 **Choice:** (a). `Name` beside `name` is another member and is not refused: no client reads it. A record that names a member twice refuses the

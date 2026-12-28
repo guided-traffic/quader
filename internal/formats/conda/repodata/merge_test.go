@@ -86,8 +86,8 @@ func TestR_CONDA_018_TheMergeOfMembersByName(t *testing.T) {
 	if !slices.Equal(files, want) || info.Subdir != "linux-64" {
 		t.Fatalf("merged\n%v\nwant\n%v", files, want)
 	}
-	if stats.Written != len(want) || stats.Unreadable != 1 || stats.Duplicate != 1 {
-		t.Fatalf("stats %+v", stats)
+	if want := []repodata.MergeStats{{Written: 2}, {Written: 3, Unreadable: 1}, {Written: 3, Duplicate: 1}, {}}; !slices.Equal(stats, want) {
+		t.Fatalf("the members' counts %+v, want %+v", stats, want)
 	}
 	if local.opened != 2 || forge.opened != 2 || bio.opened != 2 {
 		t.Fatalf("opened %d, %d, %d times, want twice each", local.opened, forge.opened, bio.opened)
@@ -140,7 +140,7 @@ func TestR_CONDA_018_ARecordIsHeldToItsFileName(t *testing.T) {
 		doc := &opener{doc: []byte(`{"packages.conda":{"a-1-0.conda":` + c.record + `}}`)}
 		w := repodata.NewWriter(io.Discard, "noarch")
 		stats, err := repodata.Merge(context.Background(), w, []repodata.Member{{Open: doc.open}}, nil, untrusted.Limits{})
-		if c.refused != untrusted.IsRefused(err) || !c.refused && err != nil || stats != (repodata.MergeStats{Written: c.written, Unreadable: c.unreadable}) {
+		if c.refused != untrusted.IsRefused(err) || !c.refused && err != nil || !slices.Equal(stats, []repodata.MergeStats{{Written: c.written, Unreadable: c.unreadable}}) {
 			t.Errorf("%s: %+v, %v", c.name, stats, err)
 		}
 	}

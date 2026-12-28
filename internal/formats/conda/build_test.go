@@ -1,17 +1,21 @@
 package conda
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
+	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/qname"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
@@ -167,6 +171,58 @@ func TestR_CONDA_018_TheBuildMakesTheChoiceOfTheVirtualRepository(t *testing.T) 
 	fx.run(t, noarch, true)
 	if got, _ := fx.files(t, noarch); !slices.Contains(got, condatest.FileName(fresh)) {
 		t.Errorf("the reindex's build lists %v, without acme-fresh", got)
+	}
+}
+
+// TestR_CONDA_018_TheBuildLogsWhatItLeftOut: the job says in one line per member how many records of its index it left out, with the
+// repository, the subdir and the member, for a virtual repository and for a remote with rules, whose one member is itself; a build that
+// left nothing out says nothing. Unit, the twin, two packages of under a kilobyte, milliseconds.
+func TestR_CONDA_018_TheBuildLogsWhatItLeftOut(t *testing.T) {
+	hello := condatest.Spec{Name: "acme-hello", Version: "1.0.0", Build: "py_0", Noarch: "python"}
+	other := condatest.Spec{Name: "acme-other", Version: "1.0", Build: "py_0", Noarch: "python"}
+	fx := newBuildFixture(t, []condatest.Spec{{Name: "acme-local", Version: "1.0", Build: "py_0", Noarch: "python"}}, []condatest.Spec{hello, other})
+	remote := fx.src.repos[30].Members[0].Ref
+	blocked, err := rules.Compile(rc.AllExceptBlocked, 1, []rules.Rule{{Kind: rc.KindPackage, Name: "acme-blocked", Effect: rc.Block}}, nil, rules.Canon{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fx.src.repos[20] = BuildRepo{Ref: remote, Serving: 1, Rules: blocked}
+	logged := func(id int64) []map[string]any {
+		t.Helper()
+		var log bytes.Buffer
+		ctx := observability.ContextWithLogger(t.Context(), slog.New(slog.NewJSONHandler(&log, nil)))
+		if err := RunIndex(ctx, fx.t, fx.src, id, []string{noarch}, true, time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		var out []map[string]any
+		for d := json.NewDecoder(&log); d.More(); {
+			var line map[string]any
+			if err := d.Decode(&line); err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, line)
+		}
+		return out
+	}
+	if got := logged(30); len(got) != 0 {
+		t.Errorf("a build that left nothing out logged %v", got)
+	}
+	// The record of acme-hello says another version than its file name.
+	plain := condatest.NewChannel([]condatest.Spec{hello, other}, condatest.ChannelOptions{}).Docs[noarch+"/"+FileRepodata]
+	zst, err := repodata.Compress(bytes.Replace(plain, []byte(`"version":"1.0.0"`), []byte(`"version":"9.0.0"`), 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fx.t.storeDocument(20, noarch+"/"+FileRepodataZst, zst)
+	for id, repo := range map[int64]string{30: "it/all", 20: "it/remote"} {
+		got := logged(id)
+		if len(got) != 1 {
+			t.Fatalf("the build of %s logged %v, want one line", repo, got)
+		}
+		l := got[0]
+		if l["repository"] != repo || l["member"] != "it/remote" || l["subdir"] != noarch || l["unreadable"] != 1.0 || l["duplicate"] != 0.0 {
+			t.Errorf("the build of %s logged %v", repo, l)
+		}
 	}
 }
 

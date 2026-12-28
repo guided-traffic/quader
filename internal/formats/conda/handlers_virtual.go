@@ -388,7 +388,8 @@ func (f *Format) handleVirtualRepodata(ctx context.Context, rq *formats.Request,
 	if rq.Method == http.MethodHead {
 		return nil
 	}
-	return writeMerged(ctx, w, cp.subdir, members, zst)
+	_, err = writeMerged(ctx, w, cp.subdir, members, zst)
+	return err
 }
 
 // classicMembers are the members of the request's merge of the view's subdir: a remote member's classic index read through its engine.
@@ -451,26 +452,28 @@ func (v *vview) mergeMembers(st Store, show func(int, string) bool,
 	return out, nil
 }
 
-// writeMerged writes the merge of the members' classic indexes of a subdir, compressed when zst.
-func writeMerged(ctx context.Context, w io.Writer, subdir string, members []repodata.Member, zst bool) error {
+// writeMerged writes the merge of the members' classic indexes of a subdir, compressed when zst, and returns the merge's counts of each
+// member.
+func writeMerged(ctx context.Context, w io.Writer, subdir string, members []repodata.Member, zst bool) ([]repodata.MergeStats, error) {
 	out := w
 	var zw io.WriteCloser
 	if zst {
 		var err error
 		if zw, err = repodata.NewCompressor(w); err != nil {
-			return err
+			return nil, err
 		}
 		out = zw
 	}
 	cw := repodata.NewWriter(out, subdir)
-	if _, err := repodata.Merge(ctx, cw, members, nil, untrusted.DefaultLimits()); err != nil {
-		return err
+	stats, err := repodata.Merge(ctx, cw, members, nil, untrusted.DefaultLimits())
+	if err != nil {
+		return nil, err
 	}
 	if err := cw.Close(); err != nil {
-		return err
+		return nil, err
 	}
 	if zw != nil {
-		return zw.Close()
+		return stats, zw.Close()
 	}
-	return nil
+	return stats, nil
 }

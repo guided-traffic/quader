@@ -61,6 +61,9 @@ passes without it, and a client then gets `foreign_host_denied`.
 **Indexes** in the settings offers **Rebuild all indexes** to whoever may manage the repository, with the state of the last build. A
 virtual repository builds its channel's index again from its members; a local one writes every package's shard again from its records.
 
+A build leaves out an entry of an upstream's index that names another package than its file, or an address of its own: a client that
+reads the whole list does not find that file. The log says how many entries, of which member and subdir.
+
 ## A version's page
 
 | Tab | What it shows |

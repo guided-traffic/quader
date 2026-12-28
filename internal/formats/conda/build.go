@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
@@ -241,16 +242,37 @@ func buildSubdir(ctx context.Context, st Store, r BuildRepo, subdir string, rein
 		return st.RequestBuild(ctx, r.Ref.ID, subdir)
 	}
 	b := rows.Build{RepoID: r.Ref.ID, Subdir: subdir, Fingerprint: fp, Members: memberIDs(members)}
-	var write func(io.Writer) error
+	var write buildWriter
 	if r.Ref.Class == formats.Remote {
 		write = remoteBuild(ctx, st, states[0], subdir)
 	} else if write, err = virtualBuild(ctx, st, r, subdir, states); err != nil {
 		return failBuild(ctx, st, b, err)
 	}
-	if err := st.PutBuild(ctx, b, write); err != nil {
+	var stats []repodata.MergeStats
+	if err := st.PutBuild(ctx, b, func(w io.Writer) (err error) {
+		stats, err = write(w)
+		return err
+	}); err != nil {
 		return failBuild(ctx, st, b, err)
 	}
+	logLeftOut(ctx, r.Ref, subdir, members, stats)
 	return nil
+}
+
+// buildWriter writes a build and returns the merge's counts of each member of the build, in their order.
+type buildWriter func(io.Writer) ([]repodata.MergeStats, error)
+
+// logLeftOut says of each member how many records of its index a stored build left out (Q-CONDA-77), which no answer to a client does.
+func logLeftOut(ctx context.Context, repo formats.RepoRef, subdir string, members []BuildMember, stats []repodata.MergeStats) {
+	for i, s := range stats {
+		if s.Unreadable+s.Duplicate == 0 {
+			continue
+		}
+		observability.LoggerFrom(ctx).Info("the built classic index of a Conda repository left out records of a member's index: unreadable are "+
+			"those that are not of the file they stand under or name an address of their own, duplicate those of a file listed before",
+			"repository", repo.Name.String(), "subdir", subdir, "member", members[i].Ref.Name.String(),
+			"unreadable", s.Unreadable, "duplicate", s.Duplicate)
+	}
 }
 
 // failBuild records that the build of a state failed, so that a request for the same state answers at once; the old build stays served.
@@ -269,12 +291,12 @@ func failBuild(ctx context.Context, st Store, b rows.Build, err error) error {
 }
 
 // remoteBuild writes a remote's classic index under its rules: the records of the versions they deliver (R-CONDA-015), compressed.
-func remoteBuild(ctx context.Context, st Store, s mstate, subdir string) func(io.Writer) error {
+func remoteBuild(ctx context.Context, st Store, s mstate, subdir string) buildWriter {
 	member := repodata.Member{Keep: classicKeep(s.m.Rules, nil)}
 	if s.sub.has(s.sub.classic) {
 		member.Open = storedOpener(st, s.sub.classic, s.sub.zst)
 	}
-	return func(w io.Writer) error {
+	return func(w io.Writer) ([]repodata.MergeStats, error) {
 		return writeMerged(ctx, w, subdir, []repodata.Member{member}, true)
 	}
 }
@@ -296,7 +318,7 @@ func storedDocument(st Store, d rows.StoredDocument) *formats.RemoteDocument {
 // virtualBuild makes R-CONDA-017's choice of a virtual repository's subdir from the members' stored states, with the claims of the
 // repository model, and returns the writer of the merge it keeps: the code of the request's choice (choice, part, pick) and of its merge
 // (mergeMembers), with the members' stored indexes in place of the engine's.
-func virtualBuild(ctx context.Context, st Store, r BuildRepo, subdir string, states []mstate) (func(io.Writer) error, error) {
+func virtualBuild(ctx context.Context, st Store, r BuildRepo, subdir string, states []mstate) (buildWriter, error) {
 	v := &vview{subdir: subdir, ms: make([]*vmember, len(states))}
 	for i, s := range states {
 		m := &vmember{
@@ -343,7 +365,7 @@ func virtualBuild(ctx context.Context, st Store, r BuildRepo, subdir string, sta
 	if err != nil {
 		return nil, err
 	}
-	return func(w io.Writer) error { return writeMerged(ctx, w, subdir, members, true) }, nil
+	return func(w io.Writer) ([]repodata.MergeStats, error) { return writeMerged(ctx, w, subdir, members, true) }, nil
 }
 
 // storedHeld is what a remote member holds of a subdir as the build reads it (Q-CONDA-56): without rules its stored shard index, else its

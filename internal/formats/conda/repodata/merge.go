@@ -50,7 +50,7 @@ type Rows struct {
 	Read func(ctx context.Context, t condapkg.Type, keep func(condapkg.FileName) bool, add func(Entry) error) error
 }
 
-// MergeStats counts what a merge wrote and left out.
+// MergeStats counts what a merge wrote and left out of one member.
 type MergeStats struct {
 	// Written is the records written.
 	Written int
@@ -69,16 +69,17 @@ type MergeStats struct {
 // The merge streams: the first pass over each member, in order, learns its names and writes its .tar.bz2 records, the second writes
 // its .conda records, so a member's index is read twice and never held; what the merge holds is a name's first member and the hashes
 // of the file names written, within MaxMergedNames and MaxMergedRecords. A member's index is read by [Reader] within l; its refusal or
-// failure ends the merge. A member's Rows are read once, a section per pass, and only their names are held. The caller closes w.
-func Merge(ctx context.Context, w *Writer, members []Member, claimed func(name string) (int, bool), l untrusted.Limits) (MergeStats, error) {
+// failure ends the merge. A member's Rows are read once, a section per pass, and only their names are held. The counts are one of each
+// member, in the members' order. The caller closes w.
+func Merge(ctx context.Context, w *Writer, members []Member, claimed func(name string) (int, bool), l untrusted.Limits) ([]MergeStats, error) {
 	m := &merge{
-		w: w, members: members, claimed: claimed, first: map[string]int{}, written: map[[16]byte]bool{}, l: l,
+		w: w, members: members, claimed: claimed, first: map[string]int{}, written: map[[16]byte]bool{}, l: l, stats: make([]MergeStats, len(members)),
 		maxNames: MaxMergedNames, maxRecords: MaxMergedRecords,
 	}
 	return m.run(ctx)
 }
 
-func (m *merge) run(ctx context.Context) (MergeStats, error) {
+func (m *merge) run(ctx context.Context) ([]MergeStats, error) {
 	for _, t := range []condapkg.Type{condapkg.TarBz2, condapkg.Conda} {
 		for i := range m.members {
 			if err := m.pass(ctx, i, t); err != nil {
@@ -96,7 +97,7 @@ type merge struct {
 	first   map[string]int // a name's first member
 	written map[[16]byte]bool
 	l       untrusted.Limits
-	stats   MergeStats
+	stats   []MergeStats // of each member
 	// maxNames and maxRecords are MaxMergedNames and MaxMergedRecords.
 	maxNames, maxRecords int
 }
@@ -138,7 +139,7 @@ func (m *merge) rows(ctx context.Context, i int, t condapkg.Type, learn bool) er
 	}
 	keep := func(f condapkg.FileName) bool { return (mb.Keep == nil || mb.Keep(f)) && m.owner(f.Name) == i }
 	return mb.Rows.Read(ctx, t, keep, func(e Entry) error {
-		m.stats.Written++
+		m.stats[i].Written++
 		return m.w.Add(t, e.File, e.Record)
 	})
 }
@@ -169,7 +170,7 @@ func (m *merge) entry(i int, t condapkg.Type, learn bool, e Entry) error {
 	f, err := condapkg.ParseFileName(e.File)
 	if err != nil || f.Type != e.Type {
 		if e.Type == t {
-			m.stats.Unreadable++
+			m.stats[i].Unreadable++
 		}
 		return nil
 	}
@@ -185,20 +186,20 @@ func (m *merge) entry(i int, t condapkg.Type, learn bool, e Entry) error {
 		return nil
 	}
 	if !recordIdentity(e, f, m.w.subdir) {
-		m.stats.Unreadable++
+		m.stats[i].Unreadable++
 		return nil
 	}
 	h := sha256.Sum256([]byte(e.File))
 	key := [16]byte(h[:16])
 	if m.written[key] {
-		m.stats.Duplicate++
+		m.stats[i].Duplicate++
 		return nil
 	}
 	if len(m.written) == m.maxRecords {
 		return fmt.Errorf("%w: more than %d records", ErrMergeTooLarge, m.maxRecords)
 	}
 	m.written[key] = true
-	m.stats.Written++
+	m.stats[i].Written++
 	return m.w.Add(e.Type, e.File, e.Record)
 }
 
