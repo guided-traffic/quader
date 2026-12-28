@@ -185,6 +185,7 @@ var ownerRightsReads = map[string]string{
 	"getUserAvatarImage":           "an image by its digest, readable by every authenticated caller (Q-AUTH-195); nothing of the caller's account",
 	"getRepositoryMirror":          "decided through the decision point with the scope (requireMirrorReader)",
 	"listRepositoryMirrorFailures": "as getRepositoryMirror (requireMirrorReader, R-REPO-086)",
+	"listRepositoryMirrorSkipped":  "as getRepositoryMirror (requireMirrorReader, Q-REPO-69110)",
 	"getBastion": "endpoints:read or limits:read through the decision point with the scope (GetBastion, R-BAS-093); nothing of the " +
 		"caller's account",
 	"listDeliveryRules": "decided through the decision point with the scope (requireRuleReader, R-CUR-005)",

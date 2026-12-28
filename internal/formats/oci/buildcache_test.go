@@ -145,7 +145,7 @@ func TestR_OCI_056_AMirrorPlanAndAProbeLeaveAForeignImageOutAndFetchNoURL(t *tes
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("planned %v, want the image with urls and the index's platform without a foreign layer: %v", got, want)
 	}
-	if len(plan.Skipped) != 1 || plan.Skipped[0].Version != "2" || !strings.Contains(plan.Skipped[0].Reason, digestOfString("l2")) {
+	if len(plan.Skipped) != 1 || plan.Skipped[0].Version != "2" || plan.Skipped[0].Why != discover.SkipForeignLayer || !strings.Contains(plan.Skipped[0].Reason, digestOfString("l2")) {
 		t.Errorf("skipped %+v, want the tag 2 with the refusal that names its foreign layer", plan.Skipped)
 	}
 

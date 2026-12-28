@@ -27308,6 +27308,7 @@ paths:
                 errors: {consecutiveFailures: 0, lastAt: null, lastCode: null, lastMessage: null}
                 rateLimit: {waits: 12, waitSeconds: 340, lastAt: "2026-11-04T10:20:31Z", lastStatus: 429, until: null}
                 bound: {reached: null, at: null, maxBytes: 107374182400, usedBytes: 9200000000}
+                versionsSkipped: 2
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -27409,6 +27410,69 @@ paths:
                           expected: null
                           ms: 41
                           answeredHost: null
+                nextCursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/skipped:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - name: repoKey
+        in: path
+        required: true
+        description: The repository key (R-REPO-002).
+        schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
+          type: string
+          pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
+          minLength: 2
+          maxLength: 64
+    get:
+      operationId: listRepositoryMirrorSkipped
+      tags: [repositories]
+      summary: List the versions a remote repository's mirror left out
+      description: |
+        The versions the passes left out because the upstream's artifact cannot be stored, by package and version (R-REPO-056,
+        Q-REPO-69110): each with the reason, the format's own sentence and when the package's plan left it out. The next plan of the
+        package replaces them; a restore and a change of the mode remove them. At most 1,000 of a package are kept, the newest. Cursor
+        pagination (R-API-010). Needs what the status needs (`repositories:read-config`, `manage` on the repository, or
+        administration of its project); a repository that is hidden from the caller answers `404`, a local or virtual one
+        `422 not_applicable`.
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of versions.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MirrorSkippedPage"
+              example:
+                items:
+                  - name: library/busybox
+                    version: "1.23"
+                    reason: docker_schema1
+                    detail: The upstream served a manifest of Docker schema 1, which the registry does not serve (MANIFEST_INVALID).
+                    at: "2026-12-28T09:14:03Z"
                 nextCursor: null
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -56605,6 +56669,43 @@ components:
         at:
           type: string
           format: date-time
+    MirrorSkippedPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MirrorSkippedVersion"
+        nextCursor:
+          type: [string, "null"]
+    MirrorSkippedVersion:
+      type: object
+      additionalProperties: false
+      description: A version a mirror's pass left out because the upstream's artifact cannot be stored (Q-REPO-69110).
+      required: [name, version, reason, detail, at]
+      properties:
+        name:
+          type: string
+          description: The package.
+        version:
+          type: string
+        reason:
+          type: string
+          enum: [docker_schema1, foreign_layer, not_accepted]
+          x-enum-varnames: [MirrorSkipDockerSchema1, MirrorSkipForeignLayer, MirrorSkipNotAccepted]
+          description: |
+            `docker_schema1`: the image is in Docker's manifest format of schema 1 (R-OCI-022); `foreign_layer`: the image has a layer
+            that lies outside the registry (R-OCI-056); `not_accepted`: the format does not accept the upstream's document for another
+            reason, which `detail` names.
+        detail:
+          type: string
+          description: The format's own sentence, a technical detail without a URL or a credential.
+        at:
+          type: string
+          format: date-time
+          description: When the last plan of the package left the version out.
     MirrorRunRequest:
       type: object
       additionalProperties: false
@@ -57152,7 +57253,7 @@ components:
       description: |
         The status of the mirror of a remote repository (R-REPO-056), read from PostgreSQL. `pass` and `lastCompletePass` are
         `null` when there is none.
-      required: [mode, state, pass, lastCompletePass, nextPassAt, lastFullPassAt, errors, rateLimit, bound]
+      required: [mode, state, pass, lastCompletePass, nextPassAt, lastFullPassAt, errors, rateLimit, bound, versionsSkipped]
       properties:
         mode:
           type: string
@@ -57189,6 +57290,11 @@ components:
           $ref: "#/components/schemas/MirrorRateLimit"
         bound:
           $ref: "#/components/schemas/MirrorBound"
+        versionsSkipped:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The versions `GET …/mirror/skipped` lists, those the passes left out because they cannot be stored (Q-REPO-69110).
     MirrorPass:
       type: object
       description: The pass in progress.

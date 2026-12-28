@@ -46,8 +46,9 @@ import { ImageDetails } from './image-details';
 import { checksumStateHint, checksumStateText, goModule, goRequires } from './go-facts';
 import { cargoCrate, cargoDependencies, cargoFeatures, cargoLinks } from './cargo-facts';
 import { composerDependencies, composerLinks, composerMetadataLinks, composerPackage, composerSuggests } from './composer-facts';
-import { MavenFileRow, mavenDependencies, mavenEarlierBuilds, mavenFacts, mavenFiles, mavenLicenseUrl, mavenLinks } from './maven-facts';
+import { MavenFileRow, mavenDependencies, mavenEarlierBuilds, mavenFacts, mavenFiles, mavenLicenseUrl, mavenLinks, mavenRelocation } from './maven-facts';
 import { MavenBuildsBlock } from './maven-builds';
+import { MavenMoved } from './maven-moved';
 import { ChartDependency, ImagePart, chartImages, chartOf, chartProvenanceStored, chartValues, heldReason, imageFact, imageFactList, imageLinks, imageParts, kindWord } from './image-facts';
 import { CodeWindow } from '../../shared/code/code-window';
 import { PackageReadmeView } from './package-readme';
@@ -350,6 +351,7 @@ interface TabEntry {
     DeprecationMark,
     EarlierImagesBlock,
     MavenBuildsBlock,
+    MavenMoved,
     HashDetails,
     Help,
     Loading,
@@ -941,6 +943,11 @@ export class PackageVersionView {
         unnamedFormat(f);
         return [];
     }
+  });
+  /** Where the POM says the artifact moved (formats/maven.md R-MVN-021, Q-MVN-13650); null for every other version. */
+  protected readonly mavenMoved = computed(() => {
+    const d = this.detail();
+    return d?.format === 'maven' ? mavenRelocation(d.metadata, d.name, d.version) : null;
   });
   /** The platforms a role's archive names, with their releases (R-ANS-056). */
   protected readonly rolePlatforms = computed(() => rolePlatforms(this.detail()));

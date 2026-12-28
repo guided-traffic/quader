@@ -3509,20 +3509,22 @@ settings said.
 
 **Decision.**
 
-- `discover.Plan` gains `Skipped []Skip` (`Version`, `Reason`). OCI's `MirrorPlan` fills it for each refused tag.
+- `discover.Plan` gains `Skipped []Skip` (`Version`, `Reason`, `Why`). OCI's `MirrorPlan` fills it for each refused tag. `Reason` is
+  the format's sentence, `Why` one of a closed list (`discover.SkipReasons`: `docker_schema1`, `foreign_layer`, `not_accepted`), added on
+  2026-12-28 for the screens.
 - The engine logs each skip with its reason and counts them per attempt as `versionsSkipped` in the job's result and in the details of
-  `mirror.pass_completed`. The count is not stored with the pass, and the status screen does not show it.
+  `mirror.pass_completed`. Since 2026-12-28 it keeps them per package, and the mirror's status lists them (Q-REPO-69110).
 - `ContractVersion` stays (R-ARCH-025: an addition); `internal/formats/testdata/contract.txt` changes in the same change.
 
-**Consequences.** An operator finds a skipped tag in the log and its count in the job and the audit trail. A format that never skips
-leaves the field empty and changes nothing.
+**Consequences.** A person finds a skipped tag with its reason on the mirror's status, an operator also in the log and its count in the
+job and the audit trail. A format that never skips leaves the field empty and changes nothing.
 
 **Alternatives considered.** Failing the name on a refused manifest (one schema 1 tag would keep an image from ever being mirrored,
-Q-OCI-182). A line on the status screen (a UI choice, left open in H-713).
+Q-OCI-182).
 
-**Revisit condition:** a status screen that lists a pass's skipped versions.
+**Revisit condition:** a format whose skips fit none of the three reasons.
 
-**Spec:** [spec/formats/oci.md](spec/formats/oci.md) Q-OCI-182; [spec/operations-and-observability.md](spec/operations-and-observability.md) the event `mirror.pass_completed`.
+**Spec:** [spec/formats/oci.md](spec/formats/oci.md) Q-OCI-182; [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-056, Q-REPO-69110; [spec/operations-and-observability.md](spec/operations-and-observability.md) the event `mirror.pass_completed`.
 
 ### ADR-321 · A format that walks a virtual repository's members itself counts the resolution
 
@@ -22159,10 +22161,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-64 questions on [spec/formats/maven.md](spec/formats/maven.md).
+65 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 64 questions</summary>
+<summary>Q-MVN: 65 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22230,6 +22232,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-64](spec/formats/maven.md#q-mvn-64--a-packages-name-has-at-most-1024-bytes) | A package's name has at most 1,024 bytes | Decided by the development agent on 2026-12-24 | (a) The layout refuses a longer name, for a file and for each level of a document's folder | — |
 | [Q-MVN-850](spec/formats/maven.md#q-mvn-850--a-copy-asks-the-targets-version-policy-as-a-deploy-does) | A copy asks the target's version policy as a deploy does | Decided by the development agent on 2026-12-25 | (a) The copy asks the deploy's rule and answers its code, `version_policy` | — |
 | [Q-MVN-5720](spec/formats/maven.md#q-mvn-5720--a-repositorys-archetype-catalogxml-is-computed-from-what-the-caller-can-fetch-in-every-class) | A repository's `archetype-catalog.xml` is computed from what the caller can fetch, in every class | Decided by the development agent on 2026-12-26 | (b) Computed in every class, an archetype known by the descriptor in its JAR | — |
+| [Q-MVN-13650](spec/formats/maven.md#q-mvn-13650--moved-to-links-to-the-new-coordinates-wherever-the-project-holds-them) | Moved to links to the new coordinates wherever the project holds them | Decided by the development agent on 2026-12-28 | (a). | — |
 
 </details>
 
@@ -23198,10 +23201,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-421 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+422 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 421 questions</summary>
+<summary>Q-REPO: 422 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23626,6 +23629,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-61180](spec/repositories-and-proxy.md#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled) | The upstream keys of every format are one part, and a remote left with weaker keys is disabled | Decided by the development agent on 2026-12-28 (package GAP-1a) | (a) One part `upstreamKeysRemoved` for every format, a table of the key settings per format | — |
 | [Q-REPO-69030](spec/repositories-and-proxy.md#q-repo-69030--the-replay-of-a-claims-entry-asks-for-the-names-it-carries-and-decides-an-automatic-claim-as-a-first-publish-does) | The replay of a claims entry asks for the names it carries, and decides an automatic claim as a first publish does | Decided by the development agent on 2026-12-28 | (a) twice. | — |
 | [Q-REPO-69060](spec/repositories-and-proxy.md#q-repo-69060--what-a-connection-test-holds-is-charged-to-the-replicas-memory-guard) | What a connection test holds is charged to the replica's memory guard | Decided by the development agent on 2026-12-28 | (a). | [ADR-939](#adr-939--a-connection-tests-verifier-charges-what-it-builds) |
+| [Q-REPO-69110](spec/repositories-and-proxy.md#q-repo-69110--the-versions-a-mirror-left-out-are-rows-of-their-own-replaced-by-the-packages-next-plan) | The versions a mirror left out are rows of their own, replaced by the package's next plan | Decided by the development agent on 2026-12-28 | (a). | [ADR-320](#adr-320--a-mirror-plan-names-the-versions-it-leaves-out) |
 
 </details>
 

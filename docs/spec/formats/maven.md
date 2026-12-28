@@ -163,7 +163,7 @@ descriptor; `GET /api/v1/formats` returns it:
 
 - The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RawDeployer`, `ScreenPublisher`, `VulnerabilityAdapter`,
   `VersionLiner`, `DependencyRanges` and `Exposure`; on its remote adapter `Catalogue`, `VersionProber`, `MirrorLister` and `ProbeHinter`;
-  no `NameServer`, as an artifact's document is its package document (R-REPO-048). It implements no `Yanker` and no `Deprecator` (Maven has neither; a relocation is H-3426) and no `VersionCopier`
+  no `NameServer`, as an artifact's document is its package document (R-REPO-048). It implements no `Yanker` and no `Deprecator` (Maven has neither; a relocation is a fact of the version, R-MVN-021) and no `VersionCopier`
   (Q-MVN-14).
 - `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/maven`, `internal/formatdata/maven` and
   the composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The one platform change F7 needs names no
@@ -896,6 +896,10 @@ version's file list carries (`PackageFile.sha1`, [storage.md](../storage.md) R-S
   build and **Earlier builds**, each named by its time and number, ten rows, then **Show all** growing the page. A file is named by the
   name Maven resolves it by (`http-client-4.3-SNAPSHOT.jar`), its stamped stored name a detail
   ([Q-MVN-46](#q-mvn-46--a-file-is-named-by-its-coordinates-a-build-by-its-number-and-time)).
+- An artifact its POM relocates (`distributionManagement/relocation`) says **Moved to** with the new coordinates and the POM's message. The
+  coordinates link to the artifact's page where the project holds it in a repository the reader may read; else they are text
+  ([Q-MVN-13650](#q-mvn-13650--moved-to-links-to-the-new-coordinates-wherever-the-project-holds-them); web unit `maven-moved.spec.ts`,
+  render `package-version-maven-moved`).
 - A file's SHA-1, SHA-256 and the `.asc`'s fingerprint stand in the file's details with a copy action, never as a name or a column
   (R-UI-283). The views read again by themselves while a deploy runs (R-UI-213) and load with the spinner (R-UI-217).
 
@@ -2343,6 +2347,25 @@ Context: Q-MVN-3 answered what a deploy writes: no client uploads a catalogue. I
 need a scan of the repository's versions. A remote whose upstream's catalogue can be had lists that one alone (H-5109). A `PUT` stays
 `400 invalid_path` and says that the catalogue is computed. **Applied in the spec:** R-MVN-001, R-MVN-002, R-MVN-014, R-MVN-016, R-MVN-4900.
 
+### Q-MVN-13650 · Moved to links to the new coordinates wherever the project holds them
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-71a) — selected from the options below; it stands until the owner
+objects. **Built:** `mavenRelocation` of [maven-facts.ts](../../../web/src/app/views/packages/maven-facts.ts),
+[maven-moved.ts](../../../web/src/app/views/packages/maven-moved.ts). Tests: `maven-facts.spec.ts`, `maven-moved.spec.ts` (web unit).
+
+Context: the version page named a relocated artifact's new coordinates as text. The dependencies' names link where a repository that holds
+the version holds them too, since a client resolves them there ([api-and-ui.md](../api-and-ui.md) R-UI-221).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The package list asked for the new name in the whole project, the package's page linked (chosen)** | A move often leads to another team's repository; the page a link opens is the project's and says which repository holds it | One read of a page that names a relocation |
+| (b) The dependencies' lookup, in the repositories that hold the version | No read of its own | No link where the new artifact lies in another repository of the project |
+| (c) A link to the named version | One click less | The version is often not held while a later one is |
+
+**Choice:** (a). The list answers only what the reader may read, so an artifact they may not read looks as one nobody holds. A
+part the relocation leaves out (group, name, version) is the artifact's own, as the POM's rule says; a relocation that changes the version
+alone links nothing, since it leads to the same page. **Applied in the spec:** R-MVN-021.
+
 ## What this does not cover
 
 ### H-3414 · A Sigstore bundle beside a file is not verified
@@ -2375,11 +2398,6 @@ refuse a deploy in the meantime; with the sweep on, superseded builds wait for t
 ### H-3425 · The repositories a POM names are reached directly by a client without the mirror
 
 Component: R-MVN-017. Subject: a build whose settings have no `mirrorOf *`. Live for any such client; Quader never sees those requests.
-
-### H-3426 · A relocation is shown but not followed
-
-Component: the screens (R-MVN-021). Subject: a POM with `distributionManagement/relocation`. Live since MVN-10: the version page
-names the new coordinates (**Moved to**) and links nothing.
 
 ### H-3454 · A release the upstream replaced goes unnoticed
 

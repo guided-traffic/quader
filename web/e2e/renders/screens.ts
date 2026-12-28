@@ -140,7 +140,7 @@ import { pypiProject, pypiRepos } from './pypi';
 import { rpmFinding, rpmKeysAndIndex, rpmPackage, rpmRemoteForm, rpmRemoteIndex, rpmRemoteSetup, rpmRemoteTest, rpmRemoteTree, rpmRemoteUnchecked, rpmRepos, rpmSetupFolder, rpmUpload, rpmVirtualForm } from './rpm';
 import { helmChart, helmChartImages, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goPrefix, goRepos, moduleZip } from './go';
-import { mavenArtifact, mavenRepos } from './maven';
+import { mavenArtifact, mavenMoney, mavenMoved, mavenRepos } from './maven';
 import { cargoCrate, cargoRepos } from './cargo';
 import { gemFile, rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem, rubygemsUpload } from './rubygems';
 import { composerAbandoned, composerPackage, composerRepos, composerUploadArchive } from './composer';
@@ -2627,6 +2627,7 @@ const unboundedStatus: Schema<'MirrorStatus'> = {
   errors: { consecutiveFailures: 0, lastAt: null, lastCode: null, lastMessage: null },
   rateLimit: { waits: 0, waitSeconds: 0, lastAt: null, lastStatus: null, until: null },
   bound: { reached: null, at: null, maxBytes: null, usedBytes: 0 },
+  versionsSkipped: 0,
 };
 
 /**
@@ -2702,6 +2703,44 @@ async function* mirrorFailures(page: Page): AsyncGenerator<string> {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
+/**
+ * The versions a mirror left out (R-REPO-056, Q-REPO-69110): the section Mirror of an OCI remote stored as a bounded mirror whose last
+ * pass was complete and left five tags out, **Show them** beside the count and the table under the facts, each version with the reason,
+ * a tag that is a commit's hash as "Commit tag" with the hash behind its button (R-UI-283); then the first one's technical details open.
+ * The status and the versions are answered in the browser as the server answers them; nothing is saved.
+ */
+async function* mirrorSkipped(page: Page): AsyncGenerator<string> {
+  const repo = `**/api/v1/projects/${otherProject}/repositories/${remoteCache.key}`;
+  const schema1 = 'The upstream served a manifest of Docker schema 1, which the registry does not serve (MANIFEST_INVALID).';
+  const foreign =
+    'the layer sha256:3889bb8d808bbae6fa5a33e07093e65c31371bcf9e4c38c21be6b9af52ad1548 has the media type application/vnd.docker.image.rootfs.foreign.diff.tar.gzip: its bytes are outside the registry';
+  const at = '2026-11-23T08:09:41Z';
+  const items: Schema<'MirrorSkippedPage'>['items'] = [
+    { name: 'library/golang', version: '1.10-windowsservercore', reason: 'foreign_layer', detail: foreign, at },
+    { name: 'library/postgres', version: '8.4', reason: 'docker_schema1', detail: schema1, at },
+    { name: 'library/postgres', version: '9.0.22', reason: 'docker_schema1', detail: schema1, at },
+    { name: 'tools/release-notes', version: '076e1794aa2de8bde4445d532c7910cebb94ab6a', reason: 'docker_schema1', detail: schema1, at },
+    { name: 'tools/release-notes', version: 'nightly', reason: 'not_accepted', detail: 'the manifest names no config', at },
+  ];
+  await page.route(`${repo}/mirror`, (route) => answer<'MirrorStatus'>(route, { ...scheduledStatus, versionsSkipped: items.length }));
+  await page.route(`${repo}/mirror/skipped*`, (route) => answer<'MirrorSkippedPage'>(route, { items, nextCursor: null }));
+  await answerWith<'Repository'>(page, repo, (r) => ({
+    ...mirrored(r, { include: ['library/*', 'tools/*'], maxBytes: 10_737_418_240 }),
+    ...(r.oci ? { oci: { ...r.oci, mirror: formatMirror.oci } } : {}),
+  }));
+  const section = page.locator('main quader-disclosure').filter({ has: page.locator('quader-mirror-settings') });
+  await section.locator('.toggle').first().click();
+  const rows = section.locator('[data-testid="mirror-skipped"] tbody tr');
+  await expect(rows).toHaveCount(items.length);
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield '';
+  await rows.first().locator('quader-technical-details button').click();
+  await expect(rows.first().locator('quader-technical-details .collapse-region.open')).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield 'details';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
 /** A mirror status of a bounded mirror between two passes, after a complete one, as the server answers it. */
 const scheduledStatus: Schema<'MirrorStatus'> = {
   mode: 'mirror',
@@ -2725,6 +2764,7 @@ const scheduledStatus: Schema<'MirrorStatus'> = {
   errors: { consecutiveFailures: 0, lastAt: null, lastCode: null, lastMessage: null },
   rateLimit: { waits: 3, waitSeconds: 95, lastAt: '2026-11-23T08:06:12Z', lastStatus: 429, until: null },
   bound: { reached: null, at: null, maxBytes: 10_737_418_240, usedBytes: 3_435_973_837 },
+  versionsSkipped: 0,
 };
 
 /**
@@ -7690,6 +7730,8 @@ export const screens: readonly Screen[] = [
   // earlier builds, ten rows and Show all; the artifact's versions, the snapshot marked.
   { id: 'package-version-maven', path: `${ver(O, mavenArtifact, mavenArtifact.version)}?tab=files`, kinds: ['plain'], de: true },
   { id: 'package-version-maven-details', path: `${ver(O, mavenArtifact, mavenArtifact.version)}?tab=details`, kinds: ['plain'], de: true },
+  // An artifact its publisher relocated (formats/maven.md R-MVN-021, Q-MVN-13650): Moved to links to the new coordinates' page.
+  { id: 'package-version-maven-moved', path: `${ver(O, mavenMoney, mavenMoney.version)}?tab=details`, kinds: ['plain'], walk: mavenMoved, de: true },
   { id: 'package-version-maven-snapshot', path: `${ver(O, mavenArtifact, mavenArtifact.snapshot)}?tab=files`, kinds: ['plain'], walk: mavenEarlierBuilds, de: true },
   { id: 'package-maven-versions', path: pkg(O, mavenArtifact), kinds: ['plain'], de: true, tables: versionList },
   // A crate's version (formats/cargo.md R-CARGO-023, cargo.ts): the README first; the block Crate with the .crate's checksum as a detail
@@ -8619,6 +8661,8 @@ export const screens: readonly Screen[] = [
   { id: 'repository-settings-npm-mirror-storage-bound', path: `${P}/repositories/npmjs/settings`, kinds: ['admin'], walk: mirrorStorageBound, de: true },
   // A mirror's failed packages, each saying why (R-REPO-086, R-UI-299): in the settings and in the consumer view of a holder of manage.
   { id: 'mirror-failures', path: `${P}/repositories/npmjs/settings`, kinds: ['admin', 'plain'], walk: mirrorFailures, de: true },
+  // The versions a mirror left out, each with the reason (R-REPO-056, Q-REPO-69110).
+  { id: 'mirror-skipped', path: `${O}/repositories/${remoteCache.key}/settings`, kinds: ['admin'], walk: mirrorSkipped, de: true },
   // The section Delivery opened by the tab Upstream's Change (R-CUR-018): the mode, the examination's switch and its days; the
   // remote guidedtraffic delivers only what is allowed.
   { id: 'repository-settings-npm-delivery', path: `${P}/repositories/npmjs/settings#delivery`, kinds: owners },

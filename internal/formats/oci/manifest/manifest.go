@@ -55,11 +55,14 @@ func ForeignMediaTypes() []string {
 	}
 }
 
+// ForeignLayerWords stand in every refusal of a foreign layer; the mirror's plan tells the refusal by them.
+const ForeignLayerWords = "its bytes are outside the registry"
+
 // ForeignLayerError is the refusal of a manifest that names a foreign layer (R-OCI-056): MANIFEST_INVALID, naming the layer and why. A
 // client fetches such a layer from the addresses its descriptor names and never from the registry, so the registry serves no image
 // that has one, whether it is pushed, fetched, copied or was stored before (Q-OCI-344, Q-OCI-346).
 func ForeignLayerError(digest, mediaType string) error {
-	return invalidf("the layer %s has the media type %s: its bytes are outside the registry, and a client would fetch them from "+
+	return invalidf("the layer %s has the media type %s: "+ForeignLayerWords+", and a client would fetch them from "+
 		"elsewhere; the registry does not accept an image with such a layer", digest, mediaType)
 }
 

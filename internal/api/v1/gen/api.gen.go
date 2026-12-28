@@ -5995,6 +5995,27 @@ func (e MirrorSettingsDiscovery) Valid() bool {
 	}
 }
 
+// Defines values for MirrorSkippedVersionReason.
+const (
+	MirrorSkipDockerSchema1 MirrorSkippedVersionReason = "docker_schema1"
+	MirrorSkipForeignLayer  MirrorSkippedVersionReason = "foreign_layer"
+	MirrorSkipNotAccepted   MirrorSkippedVersionReason = "not_accepted"
+)
+
+// Valid indicates whether the value is a known member of the MirrorSkippedVersionReason enum.
+func (e MirrorSkippedVersionReason) Valid() bool {
+	switch e {
+	case MirrorSkipDockerSchema1:
+		return true
+	case MirrorSkipForeignLayer:
+		return true
+	case MirrorSkipNotAccepted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MirrorStatusMode.
 const (
 	MirrorStatusModeMirror      MirrorStatusMode = "mirror"
@@ -24221,6 +24242,35 @@ type MirrorSettings struct {
 // MirrorSettingsDiscovery How the pass discovers names (R-REPO-051); `auto` tries feed, listing and names in that order.
 type MirrorSettingsDiscovery string
 
+// MirrorSkippedPage defines model for MirrorSkippedPage.
+type MirrorSkippedPage struct {
+	Items      []MirrorSkippedVersion `json:"items"`
+	NextCursor *string                `json:"nextCursor"`
+}
+
+// MirrorSkippedVersion A version a mirror's pass left out because the upstream's artifact cannot be stored (Q-REPO-69110).
+type MirrorSkippedVersion struct {
+	// At When the last plan of the package left the version out.
+	At time.Time `json:"at"`
+
+	// Detail The format's own sentence, a technical detail without a URL or a credential.
+	Detail string `json:"detail"`
+
+	// Name The package.
+	Name string `json:"name"`
+
+	// Reason `docker_schema1`: the image is in Docker's manifest format of schema 1 (R-OCI-022); `foreign_layer`: the image has a layer
+	// that lies outside the registry (R-OCI-056); `not_accepted`: the format does not accept the upstream's document for another
+	// reason, which `detail` names.
+	Reason  MirrorSkippedVersionReason `json:"reason"`
+	Version string                     `json:"version"`
+}
+
+// MirrorSkippedVersionReason `docker_schema1`: the image is in Docker's manifest format of schema 1 (R-OCI-022); `foreign_layer`: the image has a layer
+// that lies outside the registry (R-OCI-056); `not_accepted`: the format does not accept the upstream's document for another
+// reason, which `detail` names.
+type MirrorSkippedVersionReason string
+
 // MirrorStatus The status of the mirror of a remote repository (R-REPO-056), read from PostgreSQL. `pass` and `lastCompletePass` are
 // `null` when there is none.
 type MirrorStatus struct {
@@ -24244,6 +24294,9 @@ type MirrorStatus struct {
 	// its job runs; `waiting` while a pass is in progress and no job runs it, for a long rate-limit wait, a failure or a
 	// release, until the next job; `scheduled` otherwise. The first of these that holds is the state, in this order.
 	State MirrorStatusState `json:"state"`
+
+	// VersionsSkipped The versions `GET …/mirror/skipped` lists, those the passes left out because they cannot be stored (Q-REPO-69110).
+	VersionsSkipped int64 `json:"versionsSkipped"`
 }
 
 // MirrorStatusMode The repository's `remote.mode` (R-REPO-050).
@@ -37793,6 +37846,15 @@ type RunRepositoryMirrorParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// ListRepositoryMirrorSkippedParams defines parameters for ListRepositoryMirrorSkipped.
+type ListRepositoryMirrorSkippedParams struct {
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ClearPackageDeprecationParams defines parameters for ClearPackageDeprecation.
 type ClearPackageDeprecationParams struct {
 	// Version The version, for a format that deprecates versions.
@@ -42225,6 +42287,9 @@ type ServerInterface interface {
 	// RunRepositoryMirror Request a pass of a remote repository's mirror now
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run)
 	RunRepositoryMirror(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params RunRepositoryMirrorParams)
+	// ListRepositoryMirrorSkipped List the versions a remote repository's mirror left out
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/skipped)
+	ListRepositoryMirrorSkipped(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params ListRepositoryMirrorSkippedParams)
 	// MoveRepository Move a repository to another project
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/move)
 	MoveRepository(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
@@ -60894,6 +60959,70 @@ func (siw *ServerInterfaceWrapper) RunRepositoryMirror(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListRepositoryMirrorSkipped operation middleware
+func (siw *ServerInterfaceWrapper) ListRepositoryMirrorSkipped(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRepositoryMirrorSkippedParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRepositoryMirrorSkipped(w, r, projectKey, repoKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MoveRepository operation middleware
 func (siw *ServerInterfaceWrapper) MoveRepository(w http.ResponseWriter, r *http.Request) {
 
@@ -74786,6 +74915,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/attestation", wrapper.GetAttestation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror", wrapper.GetRepositoryMirror)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/failures", wrapper.ListRepositoryMirrorFailures)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/skipped", wrapper.ListRepositoryMirrorSkipped)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run", wrapper.RunRepositoryMirror)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/delivery-rules", wrapper.ListDeliveryRules)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/delivery-rules", wrapper.PutDeliveryRule)

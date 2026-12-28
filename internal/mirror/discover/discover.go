@@ -155,14 +155,34 @@ type Plan struct {
 	// maxVersionsPerPackage and includePrereleases to this order (R-REPO-051).
 	Items []Item
 	// Skipped are the versions the format leaves out because the upstream's artifact cannot be stored (an OCI tag whose
-	// manifest the registry does not accept); the engine logs and counts each. A format that never skips leaves it empty.
+	// manifest the registry does not accept); the engine logs and counts each and keeps them for the mirror's status (Q-REPO-69110). A
+	// format that never skips leaves it empty.
 	Skipped []Skip
 }
 
-// Skip is a version of a plan that is left out, and why.
+// Skip is a version of a plan that is left out, with the format's own sentence of the reason, a technical detail, and Why, the reason as a
+// screen words it.
 type Skip struct {
-	Version, Reason string
+	Version string
+	Reason  string
+	Why     SkipReason
 }
+
+// SkipReason is why a format leaves a version out of its plan. Each has a sentence on the screens (api-and-ui.md R-UI-299).
+type SkipReason string
+
+// The reasons.
+const (
+	// SkipSchema1: the image is in Docker's manifest format of schema 1.
+	SkipSchema1 SkipReason = "docker_schema1"
+	// SkipForeignLayer: the image has a layer that lies outside the registry (R-OCI-056).
+	SkipForeignLayer SkipReason = "foreign_layer"
+	// SkipNotAccepted: the upstream's document is one the format does not accept for another reason, which the detail names.
+	SkipNotAccepted SkipReason = "not_accepted"
+)
+
+// SkipReasons are the reasons a format may give.
+func SkipReasons() []SkipReason { return []SkipReason{SkipSchema1, SkipForeignLayer, SkipNotAccepted} }
 
 // Response is an answer of the upstream to [Upstream.Get] that is not a rate limit.
 type Response struct {

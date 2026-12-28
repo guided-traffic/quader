@@ -10898,6 +10898,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/skipped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the versions a remote repository's mirror left out
+         * @description The versions the passes left out because the upstream's artifact cannot be stored, by package and version (R-REPO-056,
+         *     Q-REPO-69110): each with the reason, the format's own sentence and when the package's plan left it out. The next plan of the
+         *     package replaces them; a restore and a change of the mode remove them. At most 1,000 of a package are kept, the newest. Cursor
+         *     pagination (R-API-010). Needs what the status needs (`repositories:read-config`, `manage` on the repository, or
+         *     administration of its project); a repository that is hidden from the caller answers `404`, a local or virtual one
+         *     `422 not_applicable`.
+         */
+        get: operations["listRepositoryMirrorSkipped"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run": {
         parameters: {
             query?: never;
@@ -28419,6 +28449,30 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
+        MirrorSkippedPage: {
+            items: components["schemas"]["MirrorSkippedVersion"][];
+            nextCursor: string | null;
+        };
+        /** @description A version a mirror's pass left out because the upstream's artifact cannot be stored (Q-REPO-69110). */
+        MirrorSkippedVersion: {
+            /** @description The package. */
+            name: string;
+            version: string;
+            /**
+             * @description `docker_schema1`: the image is in Docker's manifest format of schema 1 (R-OCI-022); `foreign_layer`: the image has a layer
+             *     that lies outside the registry (R-OCI-056); `not_accepted`: the format does not accept the upstream's document for another
+             *     reason, which `detail` names.
+             * @enum {string}
+             */
+            reason: "docker_schema1" | "foreign_layer" | "not_accepted";
+            /** @description The format's own sentence, a technical detail without a URL or a credential. */
+            detail: string;
+            /**
+             * Format: date-time
+             * @description When the last plan of the package left the version out.
+             */
+            at: string;
+        };
         /** @description The optional body of `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run` (R-REPO-056). */
         MirrorRunRequest: {
             /**
@@ -28761,6 +28815,11 @@ export interface components {
             errors: components["schemas"]["MirrorErrors"];
             rateLimit: components["schemas"]["MirrorRateLimit"];
             bound: components["schemas"]["MirrorBound"];
+            /**
+             * Format: int64
+             * @description The versions `GET …/mirror/skipped` lists, those the passes left out because they cannot be stored (Q-REPO-69110).
+             */
+            versionsSkipped: number;
         };
         /** @description The pass in progress. */
         MirrorPass: {
@@ -54830,7 +54889,8 @@ export interface operations {
                      *         "at": null,
                      *         "maxBytes": 107374182400,
                      *         "usedBytes": 9200000000
-                     *       }
+                     *       },
+                     *       "versionsSkipped": 2
                      *     }
                      */
                     "application/json": components["schemas"]["MirrorStatus"];
@@ -54930,6 +54990,59 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["MirrorFailurePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listRepositoryMirrorSkipped: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002). */
+                repoKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of versions. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "name": "library/busybox",
+                     *           "version": "1.23",
+                     *           "reason": "docker_schema1",
+                     *           "detail": "The upstream served a manifest of Docker schema 1, which the registry does not serve (MANIFEST_INVALID).",
+                     *           "at": "2026-12-28T09:14:03Z"
+                     *         }
+                     *       ],
+                     *       "nextCursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MirrorSkippedPage"];
                 };
             };
             400: components["responses"]["BadRequest"];

@@ -49,6 +49,35 @@ DELETE FROM mirror_pending p
 -- A restore: the pending names are transient (R-REPO-058).
 DELETE FROM mirror_pending;
 
+-- name: MirrorDeleteInactiveSkipped :execrows
+-- The versions the passes of a repository that is not in mode mirror any more left out (Q-REPO-69110), as its pending names.
+DELETE FROM mirror_skipped k
+ WHERE k.repo_id = ANY(sqlc.arg(left_ids)::bigint[])
+   AND NOT EXISTS (SELECT 1 FROM mirror_state s JOIN job j ON j.id = s.pass_job_id
+                    WHERE s.repo_id = k.repo_id AND j.state IN ('queued', 'running', 'cancelling'));
+
+-- name: MirrorDeleteAllSkipped :execrows
+-- A restore: the versions left out are transient as the pending names are (R-REPO-058, Q-REPO-69110).
+DELETE FROM mirror_skipped;
+
+-- name: MirrorSkippedReplace :exec
+-- The versions a package's plan left out take the place of those of its plan before (Q-REPO-69110), in the transaction of the package's
+-- result, after its fenced statement. The arrays stand side by side and name each version once. skipped_at is never before the pass's
+-- start, whichever process's clock wrote either, so the end of a full pass tells a row of its own from an older one.
+WITH gone AS (
+    DELETE FROM mirror_skipped k
+     WHERE k.repo_id = sqlc.arg(repo_id)::bigint AND k.name = sqlc.arg(name)::text AND k.version <> ALL(sqlc.arg(versions)::text[])
+)
+INSERT INTO mirror_skipped (repo_id, name, version, reason, detail, skipped_at)
+SELECT s.repo_id, sqlc.arg(name)::text, v.version, v.reason, v.detail,
+       GREATEST(to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0), s.pass_started_at)
+  FROM mirror_state s
+ CROSS JOIN (SELECT unnest(sqlc.arg(versions)::text[]) AS version, unnest(sqlc.arg(reasons)::text[]) AS reason,
+                    unnest(sqlc.arg(details)::text[]) AS detail) v
+ WHERE s.repo_id = sqlc.arg(repo_id)::bigint
+ON CONFLICT (repo_id, name, version) DO UPDATE
+   SET reason = EXCLUDED.reason, detail = EXCLUDED.detail, skipped_at = EXCLUDED.skipped_at;
+
 -- name: MirrorStateGet :one
 SELECT repo_id,
        COALESCE(extract(epoch FROM next_pass_at) * 1000000, 0)::bigint AS next_pass_us,
@@ -219,7 +248,8 @@ WITH f AS (
 SELECT (SELECT count(*) FROM u)::bigint AS fenced, (SELECT count(*) FROM i)::bigint AS added;
 
 -- name: MirrorPackageDone :one
--- R-REPO-053 step 3: the pending row is deleted and the counters grow, in one statement.
+-- R-REPO-053 step 3: the pending row is deleted and the counters grow, in one statement. The versions an earlier plan of the package
+-- left out go too; MirrorSkippedReplace writes those of this one (Q-REPO-69110).
 WITH f AS (
     SELECT repo_id FROM mirror_state
      WHERE repo_id = sqlc.arg(repo_id)::bigint
@@ -227,6 +257,8 @@ WITH f AS (
        FOR UPDATE
 ), d AS (
     DELETE FROM mirror_pending p USING f WHERE p.repo_id = f.repo_id AND p.name = sqlc.arg(name)::text RETURNING 1
+), k AS (
+    DELETE FROM mirror_skipped k USING f WHERE k.repo_id = f.repo_id AND k.name = sqlc.arg(name)::text RETURNING 1
 ), u AS (
     UPDATE mirror_state s
        SET pass_packages_done = s.pass_packages_done + 1,
@@ -333,15 +365,25 @@ UPDATE mirror_state
 -- name: MirrorEndPass :one
 -- R-REPO-053 step 4 and the stops: the summary, the cursor for the next incremental pass (advance), the pass cleared unless it
 -- is kept (a pause, offline), the pending names deleted when the mode changed, the bound, the failure count reset. fenced is 0
--- when the fence is not ours; bound_new says that the bound was not set before (the transition of R-REPO-052).
+-- when the fence is not ours; bound_new says that the bound was not set before (the transition of R-REPO-052). A version left out
+-- (Q-REPO-69110) goes with the pending names, and at the end of a full pass that discovered everything when the pass did not name its
+-- package: a package that still waits after its attempts keeps what its last plan said.
 WITH f AS (
-    SELECT repo_id, bound_reached IS NULL AS bound_was_null
+    SELECT repo_id, bound_reached IS NULL AS bound_was_null, pass_started_at,
+           pass_kind = 'full' AND pass_discovery_complete AS saw_everything
       FROM mirror_state
      WHERE repo_id = sqlc.arg(repo_id)::bigint
        AND pass_job_id = sqlc.arg(job_id)::text::uuid AND pass_holder = sqlc.arg(holder)::text::uuid
        FOR UPDATE
 ), d AS (
     DELETE FROM mirror_pending p USING f WHERE p.repo_id = f.repo_id AND sqlc.arg(clear_pending)::boolean RETURNING 1
+), k AS (
+    DELETE FROM mirror_skipped k USING f
+     WHERE k.repo_id = f.repo_id
+       AND (sqlc.arg(clear_pending)::boolean
+            OR (sqlc.arg(advance)::boolean AND f.saw_everything AND k.skipped_at < f.pass_started_at
+                AND NOT EXISTS (SELECT 1 FROM mirror_pending p WHERE p.repo_id = k.repo_id AND p.name = k.name)))
+ RETURNING 1
 ), u AS (
     UPDATE mirror_state s
        SET last_pass = sqlc.arg(last_pass)::text::jsonb,

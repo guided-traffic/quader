@@ -275,7 +275,8 @@ expands from the environment in `settings.xml`, so the API's credential modes ap
 |---|---|
 | [setup.go](../../internal/formats/maven/setup.go) | The two clients, `optionNames` for kit check 8 (`<password>`, `PasswordCredentials`), the eight templates and their parts |
 | [guide.go](../../internal/formats/maven/guide.go), [guide/](../../internal/formats/maven/guide/) | The guide's sections by class; the Kotlin DSL, the `<dependency>` block and `pluginManagement` stand here, not in a snippet |
-| [maven-facts.ts](../../web/src/app/views/packages/maven-facts.ts) | The version page's facts, links, licence, dependencies by scope, the files named by coordinates (Q-MVN-46), the earlier builds, `buildOf` of a stamp |
+| [maven-facts.ts](../../web/src/app/views/packages/maven-facts.ts) | The version page's facts, links, licence, dependencies by scope, the files named by coordinates (Q-MVN-46), the earlier builds, `buildOf` of a stamp, where the artifact moved (`mavenRelocation`) |
+| [maven-moved.ts](../../web/src/app/views/packages/maven-moved.ts) | **Moved to**: the new coordinates, a link where the project holds them (Q-MVN-13650) |
 | [maven-builds.ts](../../web/src/app/views/packages/maven-builds.ts) | **Earlier builds**: ten rows, then **Show all**; the stamp and the pinned version in a row's details |
 | [maven-upload-plan.ts](../../web/src/app/features/repositories/content/maven-upload-plan.ts) | The screen's upload (R-MVN-006, Q-MVN-50): `readPom` reads the coordinates as `pom.Coordinates` does, `planUpload` names each file's path or why it is not sent |
 | [maven-upload-dialog.ts](../../web/src/app/features/repositories/content/maven-upload-dialog.ts), [maven-api.ts](../../web/src/app/api/maven-api.ts) | **Upload package**: the plan's rows, then one `PUT` through `/files/` per file with an upload token of its own, the POM first, the first refusal holding back the rest |

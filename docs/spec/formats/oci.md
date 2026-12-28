@@ -1357,7 +1357,8 @@ Acceptance criteria:
   `TestR_API_010_APageOfARemotesTagsReadsNoTagPastItsLimit`, area `ociremote`).
 - An image tagged `main`, `edge` and `latest`, then by five newer builds named by their commit alone, has `latest` as its `latestVersion`; an
   image of commit tags alone its newest commit tag (Q-OCI-357; `TestR_OCI_031_ACommitTagIsTheLatestOnlyOfAnImageThatHasNothingElse`, area
-  `postgres`, about 0.2 s, rows of bytes).
+  `postgres`, about 0.6 s, rows of bytes). The filters `deprecated` and `signed` and the sort `grade` of the package list read the same
+  latest: an image whose newest tag is a build cache is found by `signed` when its `main` is signed (the same test).
 
 ### R-OCI-032 · OCI on n replicas, without Valkey and during a drain
 Priority: **P1** · Covers: quader-only
@@ -1649,7 +1650,7 @@ named (Q-OCI-16).
   1. the tag document `<name>/_tags/<tag>` through `discover.Upstream.Document` (stored before the attempt: revalidated by `HEAD`,
      R-OCI-022, so an unchanged tag costs no manifest `GET`); a manifest the registry does not accept (Docker schema 1, a document
      the reader refuses) gives the tag no items and does not fail the name; the plan names it in `Skipped` with the refusal, which the
-     engine logs and counts as `versionsSkipped` (Q-OCI-182);
+     engine logs, counts as `versionsSkipped` and lists on the mirror's status (Q-OCI-182);
   2. for an index, the child manifests whose platform is in `oci.platforms` (all when empty), plus each attestation entry
      whose `vnd.docker.reference.digest` names a kept child, each read through `discover.Upstream.Artifact` (filled and
      verified like any artifact, then read back within 4 MiB; a stored one costs no request). `os/arch` matches every variant of
@@ -3412,14 +3413,15 @@ has the stub record no manifest request for `1.0` or `2.0`, tags the bound drops
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The Upstream the engine lends tells the plan the bounds (`discover.Bounded`, Q-ARCH-415); the plan leaves out the tags the engine would drop; a manifest the registry refuses (`MANIFEST_INVALID`) gives the tag no items (chosen) | A tag outside the bound costs nothing; one old tag does not fail an image every pass | The plan repeats the arithmetic of `SelectItems` for tags | The skipped tag is logged and counted (`versionsSkipped`), not shown on the status screen |
+| (a) The Upstream the engine lends tells the plan the bounds (`discover.Bounded`, Q-ARCH-415); the plan leaves out the tags the engine would drop; a manifest the registry refuses (`MANIFEST_INVALID`) gives the tag no items (chosen) | A tag outside the bound costs nothing; one old tag does not fail an image every pass | The plan repeats the arithmetic of `SelectItems` for tags | The image lacks the tag; the mirror's status says which and why (Q-REPO-69110) |
 | (b) Plan every tag and let the engine drop | No duplicate rule | | A first pass costs every selected tag, and Docker Hub counts them |
 | (c) Fail the name on a refused manifest | Visible | | One schema 1 tag keeps an image from ever being mirrored |
 
 **Choice:** (a).
 
-**Rationale:** the bound is the operator's wish to spend less; a plan that reads first defeats it. Since 2026-11-28 the plan names a skipped tag (`discover.Plan.Skipped`): the pass logs it and counts it in the job's result and
-`mirror.pass_completed`; the status screen does not show it ([H-713](../../security/oci-remote.md#h-713--a-skipped-tag-is-not-shown-on-the-repositorys-status)).
+**Rationale:** the bound is the operator's wish to spend less; a plan that reads first defeats it. The plan names a skipped tag with its reason (`discover.Plan.Skipped`): Docker schema 1, a layer outside the registry (R-OCI-056), or
+another manifest the registry does not accept. The pass logs and counts it, and the mirror's status lists it
+([Q-REPO-69110](../repositories-and-proxy.md#q-repo-69110--the-versions-a-mirror-left-out-are-rows-of-their-own-replaced-by-the-packages-next-plan)).
 
 **Applied in the spec:** [Mirror discovery](#mirror-discovery). Code: `MirrorPlan`, `invalidManifest` in [mirror_plan.go](../../../internal/formats/oci/mirror_plan.go). Tests: `TestR_REPO_051_ThePlanOfAnImageReadsOnlyTheTagsTheEngineKeeps`,
 `TestInvalidManifestsAreSkipped`, `TestR_REPO_053_TheVersionsAPlanSkipsAreCounted`, `TestR_OCI_026_ACatalogPassStoresTheSelectedTagsWithTheirBlobsAndSurvivesTheUpstream`.
@@ -6712,6 +6714,20 @@ an image and already lists commit tags last.
 | (b) A stored flag `commit` of each version row and each tag entry, a partial index without commit tags and a fourth candidate of `PackageViewLatest` | Each latest is one index walk, whatever the number of commit tags | A column and two indexes over every version of every format for a rule of one format; a migration that fills them |
 | (c) A commit tag's sort key below every other tag's | Every order agrees with no new walk | The lists order unranked tags by time, not by key: the key orders nothing there, and a change of the key's encoding refills every OCI key |
 
+The list's own latest passes over a build cache too (2026-12-28, package GAP-71a): `PackageViewList` joins the manifest's artifact type,
+only for the filters `deprecated` and `signed` and the sort `grade`, and orders a cache's tag after every other. The three kept their class
+of time, measured once on the integration stack with one image name per version, 110,000 tags, 10,000 of them caches (an administrator, a
+page of 50):
+
+| Question | Before | After |
+|---|---|---|
+| `sort=name`, `sort=updatedAt`, which read no type | 9 ms, 0.24 s | 9 ms, 0.24 s |
+| `sort=grade` | 1.2 s | 1.5 s |
+| `signed` | 1.3 s | 1.5 s |
+| `deprecated` | 1.1 s | 1.3 s |
+
+A partial index on the artifact type saved nothing, so there is none.
+
 ```mermaid
 flowchart LR
   O["the order's choice<br/>(R-API-029)"] --> C{"a build cache<br/>or a commit tag?"}
@@ -7384,14 +7400,6 @@ rendered and sanitized as every README is, so what it shows is the author's text
 *Kept on 2026-12-02 by the development agent (decision #17):* delivery rules and gates decide what is delivered, not what is read about
 (Q-CUR-267 of [remote-curation.md](../remote-curation.md)). Whoever decides on the package needs its README, which is sanitized text
 and no artifact a client gets; the wiki's read still holds.
-
-### H-4285 · The package list's filters and its sort grade still read a build cache as an image's latest
-
-`latestVersion` passes over a build cache through the format's `ViewLatestNamer` (R-OCI-053); the list's own latest of its filters
-`deprecated` and `signed` and of its sort `grade` (`latest_vid` and `latest_version` of `PackageViewList`) is chosen in SQL without the
-manifest's artifact type, which it passes over only for a commit tag ([Q-OCI-357](#q-oci-357--a-commit-tag-is-an-images-latest-only-where-the-image-has-no-other-tag)).
-An image without a version tag whose newest tag is `buildcache` is therefore not found by `signed` when its `main` is signed, and sorts last
-by `grade`, whose stored version is `main`. Live for such images; a version tag or a cache pushed before the other tags hides it.
 
 ### H-3740 · A foreign layer the manifest's row does not record is not seen when the manifest is served
 

@@ -95,6 +95,63 @@ func (q *Queries) MirrorRequestPass(ctx context.Context, arg MirrorRequestPassPa
 	return err
 }
 
+const mirrorSkippedList = `-- name: MirrorSkippedList :many
+SELECT name, version, reason, detail, skipped_at
+  FROM mirror_skipped
+ WHERE repo_id = $1::bigint
+   AND (name, version) > ($2::text, $3::text)
+ ORDER BY name, version
+ LIMIT $4::int
+`
+
+type MirrorSkippedListParams struct {
+	RepoID        int64
+	CursorName    string
+	CursorVersion string
+	RowLimit      int32
+}
+
+type MirrorSkippedListRow struct {
+	Name      string
+	Version   string
+	Reason    string
+	Detail    string
+	SkippedAt pgtype.Timestamptz
+}
+
+// The versions the passes left out, by package and version, keyset after (cursor_name, cursor_version), both ” for the first page
+// (Q-REPO-69110, R-API-010): no row has an empty version.
+func (q *Queries) MirrorSkippedList(ctx context.Context, arg MirrorSkippedListParams) ([]MirrorSkippedListRow, error) {
+	rows, err := q.db.Query(ctx, mirrorSkippedList,
+		arg.RepoID,
+		arg.CursorName,
+		arg.CursorVersion,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MirrorSkippedListRow{}
+	for rows.Next() {
+		var i MirrorSkippedListRow
+		if err := rows.Scan(
+			&i.Name,
+			&i.Version,
+			&i.Reason,
+			&i.Detail,
+			&i.SkippedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mirrorStatusRead = `-- name: MirrorStatusRead :many
 
 SELECT (s.repo_id IS NOT NULL)::boolean AS has_state,
@@ -107,6 +164,7 @@ SELECT (s.repo_id IS NOT NULL)::boolean AS has_state,
        s.bound_reached, s.bound_reached_at,
        j.kind AS job_kind, COALESCE(j.state::text, '')::text AS job_state,
        (SELECT count(*) FROM mirror_pending p WHERE p.repo_id = $1::bigint AND p.attempts < $2::int)::bigint AS pending,
+       (SELECT count(*) FROM mirror_skipped k WHERE k.repo_id = $1::bigint)::bigint AS versions_skipped,
        COALESCE(u.logical_bytes, 0)::bigint AS used_bytes
   FROM (SELECT $1::bigint AS id) r
   LEFT JOIN mirror_state s ON s.repo_id = r.id
@@ -150,12 +208,13 @@ type MirrorStatusReadRow struct {
 	JobKind              pgtype.Text
 	JobState             string
 	Pending              int64
+	VersionsSkipped      int64
 	UsedBytes            int64
 }
 
-// Statements of the mirror's status, failures and run operations (R-REPO-056, R-REPO-086, work package D,
-// docs/developer/mirror.md). The engine's statements are in mirror.sql. These touch mirror_state and mirror_pending as the API
-// may: the status and the failures read them, the run writes only pass_requested_at, pass_requested_by and pass_requested_full
+// Statements of the mirror's status, failures, skipped versions and run operations (R-REPO-056, R-REPO-086, Q-REPO-69110, work package D,
+// docs/developer/mirror.md). The engine's statements are in mirror.sql. These touch mirror_state, mirror_pending and mirror_skipped as the
+// API may: the status and the lists read them, the run writes only pass_requested_at, pass_requested_by and pass_requested_full
 // (never an engine column, so a request cannot move a fence, a cursor or a counter).
 // One row for the repository, whether or not the dispatch has created its mirror_state row yet: has_state says which. The
 // pending count, the usage counters and the owning job are joined here so that the answer is one statement of one
@@ -200,6 +259,7 @@ func (q *Queries) MirrorStatusRead(ctx context.Context, arg MirrorStatusReadPara
 			&i.JobKind,
 			&i.JobState,
 			&i.Pending,
+			&i.VersionsSkipped,
 			&i.UsedBytes,
 		); err != nil {
 			return nil, err

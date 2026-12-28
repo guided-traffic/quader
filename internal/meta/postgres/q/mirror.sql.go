@@ -223,6 +223,19 @@ func (q *Queries) MirrorDeleteAllPending(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const mirrorDeleteAllSkipped = `-- name: MirrorDeleteAllSkipped :execrows
+DELETE FROM mirror_skipped
+`
+
+// A restore: the versions left out are transient as the pending names are (R-REPO-058, Q-REPO-69110).
+func (q *Queries) MirrorDeleteAllSkipped(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, mirrorDeleteAllSkipped)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const mirrorDeleteInactivePending = `-- name: MirrorDeleteInactivePending :execrows
 DELETE FROM mirror_pending p
  WHERE p.repo_id = ANY($1::bigint[])
@@ -234,6 +247,22 @@ DELETE FROM mirror_pending p
 // rediscovers them. The names of a pass whose job is still queued or running stay for that job's own end (Q-REPO-700).
 func (q *Queries) MirrorDeleteInactivePending(ctx context.Context, leftIds []int64) (int64, error) {
 	result, err := q.db.Exec(ctx, mirrorDeleteInactivePending, leftIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const mirrorDeleteInactiveSkipped = `-- name: MirrorDeleteInactiveSkipped :execrows
+DELETE FROM mirror_skipped k
+ WHERE k.repo_id = ANY($1::bigint[])
+   AND NOT EXISTS (SELECT 1 FROM mirror_state s JOIN job j ON j.id = s.pass_job_id
+                    WHERE s.repo_id = k.repo_id AND j.state IN ('queued', 'running', 'cancelling'))
+`
+
+// The versions the passes of a repository that is not in mode mirror any more left out (Q-REPO-69110), as its pending names.
+func (q *Queries) MirrorDeleteInactiveSkipped(ctx context.Context, leftIds []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, mirrorDeleteInactiveSkipped, leftIds)
 	if err != nil {
 		return 0, err
 	}
@@ -320,23 +349,31 @@ func (q *Queries) MirrorDue(ctx context.Context, arg MirrorDueParams) ([]int64, 
 
 const mirrorEndPass = `-- name: MirrorEndPass :one
 WITH f AS (
-    SELECT repo_id, bound_reached IS NULL AS bound_was_null
+    SELECT repo_id, bound_reached IS NULL AS bound_was_null, pass_started_at,
+           pass_kind = 'full' AND pass_discovery_complete AS saw_everything
       FROM mirror_state
      WHERE repo_id = $1::bigint
        AND pass_job_id = $2::text::uuid AND pass_holder = $3::text::uuid
        FOR UPDATE
 ), d AS (
     DELETE FROM mirror_pending p USING f WHERE p.repo_id = f.repo_id AND $4::boolean RETURNING 1
+), k AS (
+    DELETE FROM mirror_skipped k USING f
+     WHERE k.repo_id = f.repo_id
+       AND ($4::boolean
+            OR ($5::boolean AND f.saw_everything AND k.skipped_at < f.pass_started_at
+                AND NOT EXISTS (SELECT 1 FROM mirror_pending p WHERE p.repo_id = k.repo_id AND p.name = k.name)))
+ RETURNING 1
 ), u AS (
     UPDATE mirror_state s
-       SET last_pass = $5::text::jsonb,
-           feed_cursor = CASE WHEN $6::boolean THEN s.pass_cursor ELSE s.feed_cursor END,
-           feed_method = CASE WHEN $6::boolean THEN s.pass_method ELSE s.feed_method END,
-           last_full_pass_at = CASE WHEN $6::boolean AND s.pass_kind = 'full'
+       SET last_pass = $6::text::jsonb,
+           feed_cursor = CASE WHEN $5::boolean THEN s.pass_cursor ELSE s.feed_cursor END,
+           feed_method = CASE WHEN $5::boolean THEN s.pass_method ELSE s.feed_method END,
+           last_full_pass_at = CASE WHEN $5::boolean AND s.pass_kind = 'full'
                                     THEN to_timestamp($7::bigint / 1000000.0) ELSE s.last_full_pass_at END,
            last_complete_pass_at = CASE WHEN $8::boolean
                                         THEN to_timestamp($7::bigint / 1000000.0) ELSE s.last_complete_pass_at END,
-           patterns_fingerprint = CASE WHEN $6::boolean THEN $9::bytea ELSE s.patterns_fingerprint END,
+           patterns_fingerprint = CASE WHEN $5::boolean THEN $9::bytea ELSE s.patterns_fingerprint END,
            pass_started_at = CASE WHEN $10::boolean THEN s.pass_started_at ELSE NULL END,
            pass_kind = CASE WHEN $10::boolean THEN s.pass_kind ELSE NULL END,
            pass_method = CASE WHEN $10::boolean THEN s.pass_method ELSE NULL END,
@@ -373,8 +410,8 @@ type MirrorEndPassParams struct {
 	JobID         string
 	Holder        string
 	ClearPending  bool
-	LastPass      string
 	Advance       bool
+	LastPass      string
 	NowUs         int64
 	Completed     bool
 	Fingerprint   []byte
@@ -392,15 +429,17 @@ type MirrorEndPassRow struct {
 
 // R-REPO-053 step 4 and the stops: the summary, the cursor for the next incremental pass (advance), the pass cleared unless it
 // is kept (a pause, offline), the pending names deleted when the mode changed, the bound, the failure count reset. fenced is 0
-// when the fence is not ours; bound_new says that the bound was not set before (the transition of R-REPO-052).
+// when the fence is not ours; bound_new says that the bound was not set before (the transition of R-REPO-052). A version left out
+// (Q-REPO-69110) goes with the pending names, and at the end of a full pass that discovered everything when the pass did not name its
+// package: a package that still waits after its attempts keeps what its last plan said.
 func (q *Queries) MirrorEndPass(ctx context.Context, arg MirrorEndPassParams) (MirrorEndPassRow, error) {
 	row := q.db.QueryRow(ctx, mirrorEndPass,
 		arg.RepoID,
 		arg.JobID,
 		arg.Holder,
 		arg.ClearPending,
-		arg.LastPass,
 		arg.Advance,
+		arg.LastPass,
 		arg.NowUs,
 		arg.Completed,
 		arg.Fingerprint,
@@ -624,6 +663,8 @@ WITH f AS (
        FOR UPDATE
 ), d AS (
     DELETE FROM mirror_pending p USING f WHERE p.repo_id = f.repo_id AND p.name = $4::text RETURNING 1
+), k AS (
+    DELETE FROM mirror_skipped k USING f WHERE k.repo_id = f.repo_id AND k.name = $4::text RETURNING 1
 ), u AS (
     UPDATE mirror_state s
        SET pass_packages_done = s.pass_packages_done + 1,
@@ -646,7 +687,8 @@ type MirrorPackageDoneParams struct {
 	Bytes  int64
 }
 
-// R-REPO-053 step 3: the pending row is deleted and the counters grow, in one statement.
+// R-REPO-053 step 3: the pending row is deleted and the counters grow, in one statement. The versions an earlier plan of the package
+// left out go too; MirrorSkippedReplace writes those of this one (Q-REPO-69110).
 func (q *Queries) MirrorPackageDone(ctx context.Context, arg MirrorPackageDoneParams) (int64, error) {
 	row := q.db.QueryRow(ctx, mirrorPackageDone,
 		arg.RepoID,
@@ -1020,6 +1062,46 @@ func (q *Queries) MirrorShareRateLimit(ctx context.Context, arg MirrorShareRateL
 		arg.UntilUs,
 		arg.Hinted,
 		arg.Status,
+	)
+	return err
+}
+
+const mirrorSkippedReplace = `-- name: MirrorSkippedReplace :exec
+WITH gone AS (
+    DELETE FROM mirror_skipped k
+     WHERE k.repo_id = $6::bigint AND k.name = $1::text AND k.version <> ALL($3::text[])
+)
+INSERT INTO mirror_skipped (repo_id, name, version, reason, detail, skipped_at)
+SELECT s.repo_id, $1::text, v.version, v.reason, v.detail,
+       GREATEST(to_timestamp($2::bigint / 1000000.0), s.pass_started_at)
+  FROM mirror_state s
+ CROSS JOIN (SELECT unnest($3::text[]) AS version, unnest($4::text[]) AS reason,
+                    unnest($5::text[]) AS detail) v
+ WHERE s.repo_id = $6::bigint
+ON CONFLICT (repo_id, name, version) DO UPDATE
+   SET reason = EXCLUDED.reason, detail = EXCLUDED.detail, skipped_at = EXCLUDED.skipped_at
+`
+
+type MirrorSkippedReplaceParams struct {
+	Name     string
+	NowUs    int64
+	Versions []string
+	Reasons  []string
+	Details  []string
+	RepoID   int64
+}
+
+// The versions a package's plan left out take the place of those of its plan before (Q-REPO-69110), in the transaction of the package's
+// result, after its fenced statement. The arrays stand side by side and name each version once. skipped_at is never before the pass's
+// start, whichever process's clock wrote either, so the end of a full pass tells a row of its own from an older one.
+func (q *Queries) MirrorSkippedReplace(ctx context.Context, arg MirrorSkippedReplaceParams) error {
+	_, err := q.db.Exec(ctx, mirrorSkippedReplace,
+		arg.Name,
+		arg.NowUs,
+		arg.Versions,
+		arg.Reasons,
+		arg.Details,
+		arg.RepoID,
 	)
 	return err
 }

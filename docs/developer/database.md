@@ -2430,3 +2430,12 @@ date is older than 30 days (`DocumentStampsPrune`), so no task cleans the table.
 date. Export class `transient` (R-BAK-004). The statements are in
 [document_stamps.sql](../../internal/meta/postgres/queries/document_stamps.sql), run by
 [formatdata/docstamp](../../internal/formatdata/docstamp/docstamp.go). Expand phase only, nothing is filled.
+
+## The versions a mirror left out (00398)
+
+[00398_mirror_skipped](../../internal/meta/postgres/migrations/00398_mirror_skipped.sql) adds `mirror_skipped`: a row per package and
+version a mirror's plan left out, with `reason` (a check holds the three of `discover.SkipReasons`), `detail` and `skipped_at`
+([Q-REPO-69110](../spec/repositories-and-proxy.md#q-repo-69110--the-versions-a-mirror-left-out-are-rows-of-their-own-replaced-by-the-packages-next-plan)).
+The primary key is the order and the cursor of `MirrorSkippedList`; `skipped_at` is never before the pass's start, so the end of a full pass
+tells its own rows from older ones. The purge of a retired well-known remote removes the rows (`upstream_repository_purge`, replaced in the
+same file). Export class `transient` (R-BAK-004). Expand phase only, nothing is filled.

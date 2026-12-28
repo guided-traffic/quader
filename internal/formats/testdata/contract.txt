@@ -1891,6 +1891,8 @@ discover.SiteSearch: field Query string
 discover.SiteSearch: field URL string
 discover.Skip: field Reason string
 discover.Skip: field Version string
+discover.Skip: field Why SkipReason
+discover.SkipReason: type string
 discover.StoredArtifact: field Open func(context.Context) (io.ReadCloser, error)
 discover.StoredArtifact: field Size int64
 discover.Typed: field Name string
@@ -2013,3 +2015,6 @@ discover.SearchUpstream: value SearchKind = "upstream"
 discover.SiteModules: value SiteKind = "modules"
 discover.SitePackages: value SiteKind = "packages"
 discover.SiteProviders: value SiteKind = "providers"
+discover.SkipForeignLayer: value SkipReason = "foreign_layer"
+discover.SkipNotAccepted: value SkipReason = "not_accepted"
+discover.SkipSchema1: value SkipReason = "docker_schema1"

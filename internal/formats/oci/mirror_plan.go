@@ -53,8 +53,8 @@ func (a remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name
 		if err != nil {
 			return discover.Plan{}, err
 		}
-		if skip != "" {
-			plan.Skipped = append(plan.Skipped, discover.Skip{Version: ct.Tag, Reason: skip})
+		if skip != nil {
+			plan.Skipped = append(plan.Skipped, *skip)
 		}
 		plan.Items = append(plan.Items, items...)
 	}
@@ -64,48 +64,57 @@ func (a remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name
 // tagItems returns the items of one tag: the blob entries of an index (R-OCI-053) and its child manifests that the platforms select, and
 // of every selected image manifest its config and its layers, each with the size its descriptor announces. Every item carries the tag as its version. A tag
 // the upstream no longer has has no items; one whose manifest the registry does not accept (Docker schema 1, a manifest that fails
-// the reader) has none either and returns why as skip, which the engine logs and counts (H-713 narrowed): one such tag does not fail
-// the name.
-func (a remoteAdapter) tagItems(ctx context.Context, u discover.Upstream, name string, ct chosenTag, ms MirrorSettings) (items []discover.Item, skip string, err error) {
+// the reader) has none either and returns why as skip, which the mirror's status lists (Q-OCI-182): one such tag does not fail the
+// name.
+func (a remoteAdapter) tagItems(ctx context.Context, u discover.Upstream, name string, ct chosenTag, ms MirrorSettings) (items []discover.Item, skip *discover.Skip, err error) {
 	doc, found, err := u.Document(ctx, TagPath(name, ct.Tag), "")
 	if err != nil {
 		if invalidManifest(err) {
-			return nil, skipReason(err), nil
+			return nil, skipOf(ct.Tag, err), nil
 		}
-		return nil, "", err
+		return nil, nil, err
 	}
 	if !found {
-		return nil, "", nil
+		return nil, nil, nil
 	}
 	fm, err := a.f.readFetched(name, doc)
 	if err != nil {
-		return nil, skipReason(err), nil
+		return nil, skipOf(ct.Tag, err), nil
 	}
 	// The kept tag's manifest asks for its signatures as the background fetch does, and what it finds is stored now (signatures.md
 	// R-SIG-025: "Referrers are not mirrored" is superseded).
 	if !fm.attachment && !IsAttachmentTag(ct.Tag) {
 		if err := fetchImageSignatures(ctx, u, name, fm.m.Digest, doc); err != nil {
-			return nil, "", err
+			return nil, nil, err
 		}
 	}
 	b := &itemBuilder{name: name, version: ct.Tag, pinned: ct.Pinned, at: map[string]int{}, read: map[string]bool{}}
 	m := fm.m
 	if m.Type == manifest.TypeImage {
 		b.image(m)
-		return b.items, "", nil
+		return b.items, nil, nil
 	}
 	if err := a.indexItems(ctx, u, b, name, doc, m, ms.Platforms, maxIndexDepth); err != nil {
-		return nil, "", err
+		return nil, nil, err
 	}
-	return b.items, "", nil
+	return b.items, nil, nil
 }
 
-// skipReason is the sentence of a refused manifest that a skipped tag carries: the refusal's detail, or its text.
-func skipReason(err error) string {
+// skipOf is the skip of a tag whose manifest was refused, with the refusal's sentence: its detail, or its text. The reason is told by the
+// words of the refusals (schema1Words, manifest.ForeignLayerWords), as invalidManifest tells the refusal itself: one another replica's
+// fetch met arrives as its text.
+func skipOf(tag string, err error) *discover.Skip {
+	s := &discover.Skip{Version: tag, Why: discover.SkipNotAccepted, Reason: err.Error()}
 	if ee, ok := errs.As(err); ok && ee.Detail != "" {
-		return ee.Detail
+		s.Reason = ee.Detail
 	}
-	return err.Error()
+	switch {
+	case strings.Contains(s.Reason, schema1Words):
+		s.Why = discover.SkipSchema1
+	case strings.Contains(s.Reason, manifest.ForeignLayerWords):
+		s.Why = discover.SkipForeignLayer
+	}
+	return s
 }
 
 // maxIndexDepth bounds the indexes a plan reads into: the tag's index and an index nested in it. Each level selects at most

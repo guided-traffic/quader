@@ -1572,6 +1572,7 @@ Semantics, payloads and status codes: [repositories-and-proxy.md](repositories-a
 | POST | `/api/v1/projects/{projectKey}/upstream-tests` | Probe an unsaved remote configuration | as create |
 | GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/resolution?path=` | Explain how a virtual repository resolves a client path | `read` |
 | GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror` | The status of a remote repository's mirror ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-056) | as the full configuration read |
+| GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/skipped` | The versions the mirror's passes left out, with the reason of each (R-REPO-056, [Q-REPO-69110](repositories-and-proxy.md#q-repo-69110--the-versions-a-mirror-left-out-are-rows-of-their-own-replaced-by-the-packages-next-plan)) | as the full configuration read |
 | POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run` | Request a pass of the mirror now; 202 with the job, 409 while one is queued or running (R-REPO-056) | as update |
 
 `POST /api/v1/repositories` and the item routes `/api/v1/repositories/{key}…` do not exist: a repository is created
@@ -6538,7 +6539,7 @@ Priority: **MVP** · Covers: UI-031
   **No bound** is a mirror of a well-known registry stored without its bound, which does not run, and plans no next pass,
   [remote-curation.md](remote-curation.md) Q-CUR-43), the pass
   in progress with its counts and its job, the last complete pass, the next pass, the last error, the rate-limit waits and the
-  bound. While a pass is in progress (`running`, `waiting`) the status is read again every 5 s, every 30 s while none is (a pass the
+  bound. **Versions left out** counts the versions the passes could not store, and **Show them** opens the list with the reason of each (Q-REPO-69110). While a pass is in progress (`running`, `waiting`) the status is read again every 5 s, every 30 s while none is (a pass the
   schedule starts shows without a reload, R-UI-213), and no longer once the section is closed or the page left. A caller who may change the repository (the permission of Save, Q-UI-120) has **Pause** and **Resume**, which `PATCH`
   `remote.mirror.paused` with `If-Match` and nothing else of the form (a 412 opens the conflict dialog of R-UI-042), and **Run a
   pass now** (`POST …/mirror/run`, and **Run a full pass** from its menu), which shows the queued job with a link to the jobs of

@@ -23,6 +23,8 @@ import {
   FormatDescriptor,
   MirrorFailure,
   MirrorFailurePage,
+  MirrorSkippedPage,
+  MirrorSkippedVersion,
   MirrorStatus,
   UpstreamSignatures,
   Repository,
@@ -1172,6 +1174,20 @@ export class FakeRepositoriesApi extends RepositoriesApi {
     return structuredClone({ items, nextCursor: next });
   }
 
+  /** The versions `GET …/mirror/skipped` pages through; `mirrorSkippedError` fails the next read. */
+  mirrorSkippedItems: MirrorSkippedVersion[] = [];
+  mirrorSkippedError: ApiError | null = null;
+  mirrorSkippedCalls: { key: string; cursor: string | null; limit: number }[] = [];
+
+  override async mirrorSkipped(key: string, cursor: string | null, limit: number): Promise<MirrorSkippedPage> {
+    this.mirrorSkippedCalls.push({ key, cursor, limit });
+    if (this.mirrorSkippedError) throw this.mirrorSkippedError;
+    const from = cursor === null ? 0 : Number(cursor);
+    const items = this.mirrorSkippedItems.slice(from, from + limit);
+    const next = from + limit < this.mirrorSkippedItems.length ? String(from + limit) : null;
+    return structuredClone({ items, nextCursor: next });
+  }
+
   override async runMirror(key: string, full: boolean, idempotencyKey: string): Promise<JobReference> {
     this.mirrorRuns.push({ key, full, idempotencyKey });
     if (this.runMirrorError) throw this.runMirrorError;
@@ -1379,6 +1395,7 @@ export function sampleMirrorStatus(over: Partial<MirrorStatus> = {}): MirrorStat
     errors: { consecutiveFailures: 0, lastAt: null, lastCode: null, lastMessage: null },
     rateLimit: { waits: 0, waitSeconds: 0, lastAt: null, lastStatus: null, until: null },
     bound: { reached: null, at: null, maxBytes: null, usedBytes: 9200000000 },
+    versionsSkipped: 0,
     ...over,
   };
 }

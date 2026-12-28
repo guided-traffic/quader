@@ -1,5 +1,5 @@
 import { PackageFile } from '../../api/packages-api';
-import { buildOf, mavenDependencies, mavenEarlierBuilds, mavenFacts, mavenFiles, pinnedVersion } from './maven-facts';
+import { buildOf, mavenDependencies, mavenEarlierBuilds, mavenFacts, mavenFiles, mavenRelocation, pinnedVersion } from './maven-facts';
 
 /** A snapshot version as the format's view sends it (formats/maven.md R-MVN-021, internal/formats/maven/view.go). */
 const base = 'org/acme/platform/http-client/4.3-SNAPSHOT/';
@@ -44,6 +44,20 @@ describe('A Maven version is named by its coordinates and its builds by number a
     expect(facts.get('Parent')).toBe('org.acme:parent:7');
     expect(facts.get('Java')).toBe('Java 17 or later');
     expect([...facts.values()].join(' ')).not.toContain('20261212.093011');
+  });
+
+  it('R-MVN-021 reads where the artifact moved, a part the POM leaves out as its own', () => {
+    const moved = (relocation: object) => mavenRelocation({ kind: 'maven-artifact', pom: { relocation } }, 'org.acme:money', '1.1.0');
+    expect(moved({ groupId: 'org.acme.finance', message: 'Moved.' })).toEqual({
+      name: 'org.acme.finance:money',
+      coordinates: 'org.acme.finance:money:1.1.0',
+      message: 'Moved.',
+    });
+    expect(moved({ artifactId: 'amounts', version: '2.0.0' })).toEqual({ name: 'org.acme:amounts', coordinates: 'org.acme:amounts:2.0.0', message: '' });
+    expect(moved({ version: '1.1.1' })).toEqual({ name: null, coordinates: 'org.acme:money:1.1.1', message: '' });
+    expect(moved({ message: 'No successor.' })).toEqual({ name: null, coordinates: '', message: 'No successor.' });
+    expect(moved({})).toBeNull();
+    expect(mavenRelocation(metadata, 'org.acme:http-client', '4.3-SNAPSHOT')).toBeNull();
   });
 
   it('R-MVN-021 groups the dependencies by scope, with the type where it is not a JAR and an optional one marked', () => {

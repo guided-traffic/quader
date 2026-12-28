@@ -8764,3 +8764,20 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: the fetch of an index beside a published path is tested once, a format adds
 the paths it names.
+
+## 456. What the versions a mirror left out, a relocated Maven artifact and the list's latest add (GAP-71a, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/mirror` | `TestR_REPO_056_TheVersionsAPlanSkipsAreKeptWithTheirReason`, `TestR_REPO_056_AtMostAThousandSkippedVersionsOfAPackageAreKept` | under 0.01 s each | the memory store; 1,001 versions of a few bytes | none measurable |
+| Unit, `internal/api/v1` | `TestR_REPO_056_TheVersionsAMirrorLeftOutAreListed` | under 0.01 s | three rows in memory | none measurable |
+| Unit, web | `mirror-skipped.spec.ts` (four cases), `maven-moved.spec.ts` (three), one case more in `maven-facts.spec.ts` | 0.3 s together | answers of at most 21 rows | `web`: under 1 s |
+| Integration, `mirrorapi` | `TestR_REPO_056_TheVersionsAPassLeftOutAreListed` | 1.0 s | four rows through the store, no pass | `integration`: 1 s |
+| Integration, `postgres` | one subtest of `TestR_OCI_031_ACommitTagIsTheLatestOnlyOfAnImageThatHasNothingElse` | 0.06 s | six images of two or three tags | none measurable |
+| Renders, on the development machine only | `mirror-skipped`, `package-version-maven-moved` | 7 s and 3 s in a language | answered in the browser | none |
+
+A measurement, run once and not kept: the package list over 110,000 tags with and without the build cache's rule, in
+[formats/oci.md](../spec/formats/oci.md#q-oci-357--a-commit-tag-is-an-images-latest-only-where-the-image-has-no-other-tag). No client and no
+end-to-end case. With 25 formats nothing grows: the list of a mirror is the same for all.

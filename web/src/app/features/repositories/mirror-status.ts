@@ -28,6 +28,7 @@ import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
 import { Help } from '../../shared/ui/help';
 import { MirrorFailures } from './mirror-failures';
+import { MirrorSkipped } from './mirror-skipped';
 
 /** The status is read again this often while a pass is in progress (R-UI-021, Q-UI-119). */
 export const MIRROR_POLL_INTERVAL_MS = 5_000;
@@ -200,13 +201,14 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
  * words, the pass in progress, the last complete pass, the next pass, the last error, the rate-limit
  * waits and the bound, read from `GET /api/v1/repositories/{key}/mirror`. While a pass is in progress
  * the status is read again every few seconds; the polling ends when the panel is left. Where a pass left packages failed, their list
- * stands under the status, each saying why (`<quader-mirror-failures>`, R-REPO-086), and the count links to it. **Pause** and
+ * stands under the status, each saying why (`<quader-mirror-failures>`, R-REPO-086), and the count links to it; so do the versions the
+ * passes left out (`<quader-mirror-skipped>`, Q-REPO-69110). **Pause** and
  * **Resume** are the parent's patch of the document (`setPaused`); **Run a pass now** and, from its
  * menu, **Run a full pass** post `…/mirror/run` here.
  */
 @Component({
   selector: 'quader-mirror-status',
-  imports: [Busy, Loading, TimePipe, DecimalPipe, NgTemplateOutlet, CdkMenu, CdkMenuItem, CdkMenuTrigger, RouterLink, ErrorNotice, TechnicalDetails, MirrorFailures, Help],
+  imports: [Busy, Loading, TimePipe, DecimalPipe, NgTemplateOutlet, CdkMenu, CdkMenuItem, CdkMenuTrigger, RouterLink, ErrorNotice, TechnicalDetails, MirrorFailures, MirrorSkipped, Help],
   template: `
     <section class="status" aria-labelledby="mirror-status-heading">
       <h2 id="mirror-status-heading" i18n="@@mirror.status.heading">Mirror status</h2>
@@ -390,6 +392,15 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
             <dd>{{ l.packages | number }}</dd>
             <dt i18n="@@mirror.pass.failed">Packages failed</dt>
             <dd>{{ l.packagesFailed | number }}<ng-container *ngTemplateOutlet="showFailed; context: { n: l.packagesFailed }" /></dd>
+            <!-- The versions the upstream has and Quader cannot store (Q-REPO-69110): only where the mirror left one out. -->
+            @if (s.versionsSkipped > 0) {
+              <dt i18n="@@mirror.last.skipped">Versions left out</dt>
+              <dd data-testid="mirror-skipped-count">
+                {{ s.versionsSkipped | number }}&ngsp;<button type="button" class="btn btn-tertiary on-line" (click)="showSkipped()">
+                  <ng-container i18n="@@mirror.failures.show">Show them</ng-container>
+                </button>
+              </dd>
+            }
             <dt i18n="@@mirror.pass.items">Items stored</dt>
             <dd>{{ l.itemsStored | number }}</dd>
             <dt i18n="@@mirror.pass.bytes">Bytes stored</dt>
@@ -517,6 +528,10 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
         @if (failedShown()) {
           <!-- The packages the passes left failed, each saying why, with its details on demand (R-REPO-086, R-UI-299). -->
           <quader-mirror-failures #failures [key]="key()" [active]="active()" />
+        }
+        @if (s.versionsSkipped > 0) {
+          <!-- The versions the passes left out, each saying why (R-REPO-056, Q-REPO-69110). -->
+          <quader-mirror-skipped #skipped [key]="key()" [active]="active()" />
         }
       } @else {
         <quader-loading i18n="@@mirror.status.loading">Loading the status.</quader-loading>
@@ -650,6 +665,7 @@ export class MirrorStatusPanel {
     return !!s && mirrorActive(s.state);
   });
   private readonly failures = viewChild<MirrorFailures>('failures');
+  private readonly skipped = viewChild<MirrorSkipped>('skipped');
 
   private generation = 0;
 
@@ -680,6 +696,10 @@ export class MirrorStatusPanel {
 
   protected showFailures(): void {
     this.failures()?.show();
+  }
+
+  protected showSkipped(): void {
+    this.skipped()?.show();
   }
 
   protected kind = kindText;

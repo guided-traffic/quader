@@ -3,6 +3,8 @@ package mirror
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -146,6 +148,9 @@ func (p *pass) feed(ctx context.Context, names chan<- PendingName) int {
 // pkgState is what one package's attempt did so far.
 type pkgState struct {
 	items, bytes int64
+	// planned says that the attempt has its plan, and skipped are the versions the plan leaves out, as the status lists them.
+	planned bool
+	skipped []discover.Skip
 }
 
 // fillPackage fills one package: its plan, then each artifact the version bounds keep (R-REPO-051). The package leaves the
@@ -171,6 +176,7 @@ func (p *pass) fillPackage(ctx context.Context, pn PendingName) {
 		p.afterError(ctx, pn, st, err)
 		return
 	}
+	st.planned, st.skipped = true, keptSkips(plan.Skipped)
 	var transient, permanent *remotecuration.Failure
 	stored := map[string]bool{} // the paths this attempt stored or found: an artifact that two versions name is filled once
 	for _, item := range SelectItems(plan.Items, rs.Mirror.IncludePrereleases, rs.Mirror.MaxVersionsPerPackage, deliveredOf(repo, name)) {
@@ -238,9 +244,44 @@ func (p *pass) fillPackage(ctx context.Context, pn PendingName) {
 
 // finishPackage deletes the package's pending row and raises the counters.
 func (p *pass) finishPackage(ctx context.Context, name string, st pkgState) {
-	if p.wrote(p.e.o.Store.PackageDone(ctx, p.fence, PackageResult{Name: name, Items: st.items, Bytes: st.bytes, Now: p.e.o.Clock.Now()})) {
+	if p.wrote(p.e.o.Store.PackageDone(ctx, p.fence, PackageResult{
+		Name: name, Items: st.items, Bytes: st.bytes, Now: p.e.o.Clock.Now(), Planned: st.planned, Skipped: st.skipped,
+	})) {
 		p.add(func(c *counters) { c.done++; c.items += st.items; c.bytes += st.bytes })
 	}
+}
+
+// The bounds of the versions left out that the status lists (Q-REPO-69110): the first of a package's plan, the newest; the job's result and
+// the event count every one.
+const (
+	maxSkipsKept   = 1000
+	maxSkipVersion = 512
+	maxSkipDetail  = 1024
+)
+
+// keptSkips are a plan's skipped versions as the status lists them: each version once, the detail without a URL or a credential and
+// cut to its bound.
+func keptSkips(in []discover.Skip) []discover.Skip {
+	out := make([]discover.Skip, 0, min(len(in), maxSkipsKept))
+	seen := map[string]bool{}
+	for _, s := range in {
+		if len(out) == maxSkipsKept {
+			break
+		}
+		if s.Version == "" || len(s.Version) > maxSkipVersion || seen[s.Version] {
+			continue
+		}
+		seen[s.Version] = true
+		if !slices.Contains(discover.SkipReasons(), s.Why) {
+			s.Why = discover.SkipNotAccepted
+		}
+		s.Reason = strings.ReplaceAll(strings.ToValidUTF8(sanitize(s.Reason), "?"), "\x00", "?")
+		if len(s.Reason) > maxSkipDetail {
+			s.Reason = strings.ToValidUTF8(s.Reason[:maxSkipDetail], "")
+		}
+		out = append(out, s)
+	}
+	return out
 }
 
 // plan asks the format for the package's plan under the window and marks its items' pre-releases (Q-ARCH-1509). An artifact the format's plan stores itself, to read what it names
@@ -256,7 +297,7 @@ func (p *pass) plan(ctx context.Context, name string, st *pkgState) (plan discov
 	p.e.markPrereleases(repo.Format, plan.Items)
 	if err == nil && len(plan.Skipped) > 0 {
 		for _, s := range plan.Skipped {
-			p.log.Warn("mirror: a version is skipped", "name", name, "version", s.Version, "reason", s.Reason)
+			p.log.Warn("mirror: a version is skipped", "name", name, "version", s.Version, "reason", s.Why, "detail", sanitize(s.Reason))
 		}
 		p.add(func(c *counters) { c.skipped += int64(len(plan.Skipped)) })
 	}
@@ -363,6 +404,7 @@ func (p *pass) failPackage(ctx context.Context, pn PendingName, st pkgState, f *
 	f.Fit()
 	attempts, ferr := p.e.o.Store.PackageFailed(ctx, p.fence, PackageResult{
 		Name: pn.Name, Items: st.items, Bytes: st.bytes, Now: now, Failure: f, Permanent: permanent,
+		Planned: st.planned, Skipped: st.skipped,
 	})
 	if !p.wrote(ferr) {
 		return

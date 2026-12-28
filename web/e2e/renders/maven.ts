@@ -1,5 +1,6 @@
-import { APIRequestContext } from '@playwright/test';
+import { APIRequestContext, Page, expect } from '@playwright/test';
 import { zipArchive } from './advisories';
+import { amend, answer, read } from './answer';
 import { expectStatus, patient } from './seed';
 
 /*
@@ -25,6 +26,9 @@ const GROUP = 'org.acme.platform';
 
 /** The release and the snapshot version as the screens open them. */
 export const mavenArtifact = { format: 'maven', name: `${GROUP}:http-client`, repo: mavenRepos.local, version: '4.2.0', snapshot: '4.3-SNAPSHOT' } as const;
+
+/** The small library http-client names. */
+export const mavenMoney = { format: 'maven', name: `${GROUP}:money`, repo: mavenRepos.local, version: '1.1.0' } as const;
 
 /** The builds of the snapshot version: its stamps, oldest first. */
 export const mavenBuilds: readonly string[] = Array.from({ length: 12 }, (_, i) => {
@@ -117,4 +121,33 @@ export async function seedMaven(ctx: APIRequestContext, project: string, token: 
     await put(`${file}.pom`, pom('http-client', mavenArtifact.snapshot));
     await put(`${file}.jar`, jar('http-client', stamp));
   }
+}
+
+/**
+ * An artifact its publisher relocated (formats/maven.md R-MVN-021, Q-MVN-13650): the version's facts name the new coordinates under
+ * **Moved to**, a link where the project holds them, with the publisher's message. The seed relocates nothing: the relocation and the
+ * lookup of the new name are answered in the browser as the server answers them.
+ */
+export async function* mavenMoved(page: Page): AsyncGenerator<string> {
+  const moved = 'org.acme.finance:money';
+  await page.route(`**/api/v1/packages/*/versions/${mavenMoney.version}`, (route) =>
+    amend<'PackageVersion'>(route, (body) => {
+      const pom = body.metadata['pom'] as Record<string, unknown> | undefined;
+      const relocation = { groupId: 'org.acme.finance', version: '2.0.0', message: 'The finance team publishes this library now.' };
+      return { ...body, metadata: { ...body.metadata, pom: { ...pom, relocation } } };
+    }),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/packages' && url.searchParams.getAll('name').includes(moved),
+    async (route) => {
+      const url = new URL(route.request().url());
+      url.searchParams.set('name', mavenMoney.name);
+      const held = await read<'PackageList'>(await route.fetch({ url: url.href }));
+      await answer<'PackageList'>(route, { ...held, items: held.items.map((i) => ({ ...i, name: moved, key: moved })) });
+    },
+  );
+  await page.reload();
+  await expect(page.locator('main [data-testid="maven-moved"] a')).toHaveText(`${moved}:2.0.0`);
+  yield '';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 }

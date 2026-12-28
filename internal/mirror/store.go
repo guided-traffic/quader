@@ -10,7 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/remotecuration"
 )
 
-// The persistence port of the engine: mirror_state and mirror_pending (R-REPO-053's data model). The PostgreSQL
+// The persistence port of the engine: mirror_state, mirror_pending (R-REPO-053's data model) and mirror_skipped (Q-REPO-69110). The PostgreSQL
 // implementation is PGStore; the engine's unit tests use an in-memory one. Every method that writes for a pass takes the
 // pass's Fence and returns ErrFenceLost when no row matches it (Q-ARCH-287).
 
@@ -119,6 +119,10 @@ type PackageResult struct {
 	Failure *remotecuration.Failure
 	// Permanent makes PackageFailed take the package to MaxPackageAttempts at once: no retry of this pass changes the failure.
 	Permanent bool
+	// Planned says that the attempt has a plan, and Skipped are the versions that plan leaves out, each once (Q-REPO-69110): they take the
+	// place of those of the package's plan before. A failure without a plan leaves those as they are.
+	Planned bool
+	Skipped []discover.Skip
 }
 
 // End is the end of a pass or of its job (R-REPO-053 step 4, the stops).

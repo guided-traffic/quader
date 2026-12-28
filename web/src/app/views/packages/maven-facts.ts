@@ -30,6 +30,27 @@ export function pinnedVersion(version: string, stamp: string): string {
   return version.replace(/-SNAPSHOT$/, '') + '-' + stamp;
 }
 
+/** Where the POM says the artifact moved (`distributionManagement/relocation`, formats/maven.md Q-MVN-13650). */
+export interface MavenRelocation {
+  /** The package's name `groupId:artifactId` the relocation leads to; null where it is the artifact's own, a move of the version alone. */
+  readonly name: string | null;
+  /** `groupId:artifactId:version`, '' where the relocation carries a message alone. */
+  readonly coordinates: string;
+  /** The publisher's message, '' for none. */
+  readonly message: string;
+}
+
+/** The relocation of the version `name` at `version`: a part the POM leaves out is the artifact's own; null where nothing moved. */
+export function mavenRelocation(m: Record<string, unknown>, name: string, version: string): MavenRelocation | null {
+  if (!isMavenArtifact(m)) return null;
+  const r = rec(rec(m['pom'])['relocation']);
+  const message = str(r['message']);
+  if (coordinates(r) === '') return message === '' ? null : { name: null, coordinates: '', message };
+  const [group = '', artifact = ''] = name.split(':');
+  const target = `${str(r['groupId']) || group}:${str(r['artifactId']) || artifact}`;
+  return { name: target === name ? null : target, coordinates: `${target}:${str(r['version']) || version}`, message };
+}
+
 /** `groupId:artifactId:version` of a coordinates object, its parts that are there. */
 function coordinates(v: unknown): string {
   const c = rec(v);
@@ -37,14 +58,12 @@ function coordinates(v: unknown): string {
 }
 
 /**
- * The facts of the section **Package details** (R-UI-221): the POM's name and packaging, its parent, the SCM's tag, a relocation, the
+ * The facts of the section **Package details** (R-UI-221): the POM's name and packaging, its parent, the SCM's tag, the
  * Java the main JAR's classes need, a plugin's goal prefix, and a snapshot version's newest build by its number and time.
  */
 export function mavenFacts(m: Record<string, unknown>): [string, string][] {
   if (!isMavenArtifact(m)) return [];
   const pom = rec(m['pom']);
-  const relocation = rec(pom['relocation']);
-  const moved = coordinates(relocation);
   const plugin = rec(m['plugin']);
   const java = str(m['java']);
   const newest = newestBuild(m);
@@ -55,10 +74,6 @@ export function mavenFacts(m: Record<string, unknown>): [string, string][] {
     [$localize`:@@pkg.maven.java:Java`, java === '' ? '' : $localize`:@@pkg.maven.java-value:Java ${java}:line: or later`],
     [$localize`:@@pkg.maven.plugin:Plugin prefix`, str(plugin['goalPrefix'])],
     [$localize`:@@pkg.maven.scm-tag:Source tag`, str(rec(pom['scm'])['tag'])],
-    [
-      $localize`:@@pkg.maven.relocation:Moved to`,
-      moved === '' && str(relocation['message']) === '' ? '' : [moved, str(relocation['message'])].filter((p) => p !== '').join(' · '),
-    ],
     [
       $localize`:@@pkg.maven.newest-build:Newest build`,
       newest === null ? '' : $localize`:@@pkg.maven.build-of:Build ${newest.number}:number:, built ${formatTime(newest.at)}:time:`,

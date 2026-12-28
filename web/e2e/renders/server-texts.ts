@@ -417,6 +417,7 @@ export async function* mirrorFailure(page: Page): AsyncGenerator<string> {
     },
     rateLimit: { waits: 0, waitSeconds: 0, lastAt: null, lastStatus: null, until: null },
     bound: { reached: null, at: null, maxBytes: null, usedBytes: 9_126_805_504 },
+    versionsSkipped: 0,
   };
   await page.route(`${repo}/mirror`, (route) => answer<'MirrorStatus'>(route, status));
   // The pass's failed packages, the latest first, a page of 126 (R-REPO-086).

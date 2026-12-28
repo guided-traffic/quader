@@ -19,7 +19,7 @@ import (
 // a commit tag; the format's statement OCINamedLatest names latest, edge and main in its place, newest first, for any commit tag asked,
 // and nothing for a named tag; the package list's own latest (the filter deprecated, the sort grade) reads latest. An image of commit tags
 // alone keeps its newest commit tag. Each tag of internal/formats/oci/testdata/commit-tags.json, pushed after main, is a commit tag to
-// both statements where commitTag says so. Integration in process against the stack's PostgreSQL, rows of bytes, no image pushed;
+// both statements where commitTag says so. A build cache is the list's latest only of an image that is nothing else (R-OCI-053). Integration in process against the stack's PostgreSQL, rows of bytes, no image pushed;
 // milliseconds after the database's clone.
 func TestR_OCI_031_ACommitTagIsTheLatestOnlyOfAnImageThatHasNothingElse(t *testing.T) {
 	st := getStack(t)
@@ -108,6 +108,46 @@ func TestR_OCI_031_ACommitTagIsTheLatestOnlyOfAnImageThatHasNothingElse(t *testi
 		}
 		if got := kept(newest); len(got) != 0 {
 			t.Errorf("the packages whose latest is cosign's newest commit tag: %v, want none", got)
+		}
+	})
+
+	caches := f.repo("oci-build-caches", "oci", "local")
+	t.Run("the package list's latest passes over the build caches", func(t *testing.T) {
+		const rank = 7
+		// Each image's tags, the oldest first, those of BuildKit's cache among them (formats/oci.md R-OCI-053), and its latest: a cache is one
+		// only where the image is nothing else, and then by the order of the versions.
+		cases := []struct {
+			name   string
+			tags   []string
+			cached []string
+			latest string
+		}{
+			{"a cache newer than main", []string{"main", "buildcache"}, []string{"buildcache"}, "main"},
+			{"a cache under a version", []string{"main", "1.4.0"}, []string{"1.4.0"}, "main"},
+			{"a cache newer than a commit tag", []string{commits[0], "buildcache"}, []string{"buildcache"}, commits[0]},
+			{"a version beside a cache", []string{"1.4.0", "main", "buildcache"}, []string{"buildcache"}, "1.4.0"},
+			{"caches alone", []string{"1.4.0", "2.0.0-rc.1", "main"}, []string{"1.4.0", "2.0.0-rc.1", "main"}, "1.4.0"},
+			{"caches alone, a commit's the newest", []string{"main", commits[0]}, []string{"main", commits[0]}, commits[0]},
+		}
+		latest := make([]int64, len(cases))
+		for i, c := range cases {
+			name := fmt.Sprintf("caches/%02d", i)
+			latest[i] = tags(caches, name, c.tags...)[c.latest]
+			mustExec(t, admin, `UPDATE quader.oci_manifests m SET artifact_type = $3 FROM quader.package_versions v
+				JOIN quader.packages p ON p.id = v.package_id
+				WHERE p.repo_id = $1 AND p.name = $2 AND v.version = ANY($4) AND m.repo_id = p.repo_id AND m.name = p.name AND m.digest = v.document_sha256`,
+				caches, name, manifest.MediaTypeBuildCacheConfig, c.cached)
+			mustExec(t, admin, "UPDATE quader.packages SET grade_rank = $3, grade_version = $4 WHERE repo_id = $1 AND name = $2", caches, name, rank, c.latest)
+		}
+		filtered, sorted := list(caches, "name", latest...), list(caches, "grade")
+		for i, c := range cases {
+			is := func(r q.PackageViewListRow) bool { return r.Name == fmt.Sprintf("caches/%02d", i) }
+			if !slices.ContainsFunc(filtered, is) {
+				t.Errorf("a filter: %s: the latest is not %s", c.name, c.latest)
+			}
+			if !slices.ContainsFunc(sorted, func(r q.PackageViewListRow) bool { return is(r) && r.GradeKey == rank }) {
+				t.Errorf("the grade: %s: the latest is not %s", c.name, c.latest)
+			}
 		}
 	})
 

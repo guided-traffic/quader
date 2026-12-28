@@ -1489,12 +1489,16 @@ order:
   that an administrator can, [Q-UI-1061](../spec/api-and-ui.md#q-ui-1061--a-mirror-without-its-bound-offers-no-run-and-says-who-can-set-the-bound)); only `scheduled` after a complete pass is `ok` (green), `failing` is `bad`, `bound_reached` is `warn`, `running` uses the primary colour.
 - *Facts.* The groups (pass in progress, last complete pass, next pass, last error, rate-limit waits, bound) stand in one `.fact-groups` of `_catalog-screens.scss`, each `dl` a subgrid: one term column as wide as the widest term of all groups, here two columns at every width (the owner's rule of 2026-11-29; the render check `facts-lines`).
   While the pass's job runs and its index step is not through (`pass.readingIndexes`), **Discovery** is a `quader-loading` with the sentence "Reading the package indexes: 7 of 24" and its help sign; the poll of the panel moves the count.
+- *The versions left out.* [mirror-skipped.ts](../../web/src/app/features/repositories/mirror-skipped.ts) (`quader-mirror-skipped`,
+  [Q-REPO-69110](../spec/repositories-and-proxy.md#q-repo-69110--the-versions-a-mirror-left-out-are-rows-of-their-own-replaced-by-the-packages-next-plan))
+  stands under the failed packages while `versionsSkipped` is above 0; the fact **Versions left out** leads to it. A reason is a sentence of
+  `skippedReason`, a commit tag a detail (R-UI-283).
 - *Buttons.* `canChange` is `canWrite() && lifecycle !== 'deleting'` of the edit form, the permission of Save (Q-UI-120): **Pause**, **Resume** and the run. `canRun` is `canManage()`, Save or `manage` by the page's check: the run alone. **Pause** and **Resume** emit `setPaused`; `RepositoryDetail.setMirrorPaused`
   patches `{remote: {mirror: {paused}}}` with the loaded `ETag`, takes the answer as the new baseline with `takeStored` (the form keeps its other edits) and settles a 412 in `handlePauseError`: a stored
   document that already says it is a success, otherwise `ConflictResolver.resolve` with the two sides of the settings. **Run a pass now** and **Run a full pass** call `RepositoriesApi.runMirror`
   (`POST …/mirror/run`, `{full}`, a fresh `Idempotency-Key`), and are disabled in the state `unbounded` with the reason beside them (`#mirror-run-why`); `runError` turns `mirror_pass_running` (with its `job` extension), `mirror_off`, `mirror_paused` and `not_applicable` into the sentences under the buttons and
   leaves every other error to `quader-error-notice`. The jobs screen has no route per job, so the job is shown with its id and state and a link to `/admin/system/jobs?kind=mirror-pass`.
-- *Tests.* [mirror-status.spec.ts](../../web/src/app/features/repositories/mirror-status.spec.ts) (the panel alone: every state, the facts, polling, buttons, run, axe) and
+- *Tests.* [mirror-status.spec.ts](../../web/src/app/features/repositories/mirror-status.spec.ts) (the panel alone: every state, the facts, polling, buttons, run, axe), `mirror-skipped.spec.ts` and
   [mirror-tab.spec.ts](../../web/src/app/features/repositories/mirror-tab.spec.ts) (the tab in the edit form: who sees what, pause and resume with `If-Match`, the 412 paths).
 
 **A format that needs more.** A setting the subset cannot express (a list of strings, a choice between shapes) is first a case for extending

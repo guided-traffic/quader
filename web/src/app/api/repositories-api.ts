@@ -25,6 +25,9 @@ export type MirrorState = MirrorStatus['state'];
 export type MirrorFailure = Schema<'MirrorFailure'>;
 /** One page of a mirror's failed packages, the latest first. */
 export type MirrorFailurePage = Schema<'MirrorFailurePage'>;
+/** A version a mirror's passes left out, with the reason (R-REPO-056, Q-REPO-69110). */
+export type MirrorSkippedVersion = Schema<'MirrorSkippedVersion'>;
+export type MirrorSkippedPage = Schema<'MirrorSkippedPage'>;
 export type RepositoryResolution = Schema<'RepositoryResolution'>;
 /** The body of a cache invalidation: an absent path is the whole repository, an absent scope `metadata` (R-API-024). */
 export type CacheInvalidation = Partial<Schema<'CacheInvalidateRequest'>>;
@@ -181,6 +184,8 @@ export abstract class RepositoriesApi {
   abstract mirrorStatus(ref: string): Promise<MirrorStatus>;
   /** `GET …/repositories/{key}/mirror/failures`: the mirror's failed packages, the latest first, one page (R-REPO-086). */
   abstract mirrorFailures(ref: string, cursor: string | null, limit: number): Promise<MirrorFailurePage>;
+  /** `GET …/repositories/{key}/mirror/skipped`: the versions the passes left out, by package and version, one page (R-REPO-056). */
+  abstract mirrorSkipped(ref: string, cursor: string | null, limit: number): Promise<MirrorSkippedPage>;
   /**
    * `GET …/repositories/{key}/upstream-signatures`: the roots of a remote whose stored upstream signature a key could check while it holds
    * none, and the keys' setting (Q-UI-2379); only for a format whose descriptor says `upstreamSignatures`.
@@ -312,6 +317,12 @@ export class HttpRepositoriesApi extends RepositoriesApi {
     const params: Record<string, string | number> = { limit };
     if (cursor) params['cursor'] = cursor;
     return (await this.client.getJson<MirrorFailurePage>(`${repositoryUrl(ref)}/mirror/failures`, { params })).body;
+  }
+
+  async mirrorSkipped(ref: string, cursor: string | null, limit: number): Promise<MirrorSkippedPage> {
+    const params: Record<string, string | number> = { limit };
+    if (cursor) params['cursor'] = cursor;
+    return (await this.client.getJson<MirrorSkippedPage>(`${repositoryUrl(ref)}/mirror/skipped`, { params })).body;
   }
 
   async upstreamSignatures(ref: string): Promise<UpstreamSignatures> {

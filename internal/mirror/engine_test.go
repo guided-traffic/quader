@@ -5,12 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration"
@@ -56,7 +59,10 @@ func TestR_REPO_053_TheVersionsAPlanSkipsAreCounted(t *testing.T) {
 	g.plan("a", "1.0.0")
 	g.plan("b", "1.0.0")
 	p := g.lister.plans["a"]
-	p.Skipped = []discover.Skip{{Version: "old", Reason: "MANIFEST_INVALID: schema 1"}, {Version: "older", Reason: "MANIFEST_INVALID: schema 1"}}
+	p.Skipped = []discover.Skip{
+		{Version: "old", Why: discover.SkipSchema1, Reason: "schema 1, read from https://registry.example.org/v2/a?token=x"},
+		{Version: "older", Why: discover.SkipNotAccepted, Reason: "no config"},
+	}
 	g.lister.plans["a"] = p
 	res, err := g.run()
 	if err != nil {
@@ -72,6 +78,52 @@ func TestR_REPO_053_TheVersionsAPlanSkipsAreCounted(t *testing.T) {
 	var d map[string]any
 	_ = json.Unmarshal(evs[0].Details, &d)
 	mustEqual(t, "event", fmt.Sprint(d["versionsSkipped"]), "2")
+}
+
+// R-REPO-056, Q-REPO-69110: the store gets the versions a package's plan leaves out with the package's result, each once with its reason
+// and its sentence without a URL; the package's next plan takes their place, a failure before a plan leaves them, and a failure after one
+// writes them. Unit, milliseconds, one item of 100 bytes.
+func TestR_REPO_056_TheVersionsAPlanSkipsAreKeptWithTheirReason(t *testing.T) {
+	g := newRig(t, nil, "")
+	pass := func(skips ...discover.Skip) {
+		t.Helper()
+		g.names("a")
+		g.plan("a", "1.0.0")
+		p := g.lister.plans["a"]
+		p.Skipped = skips
+		g.lister.plans["a"] = p
+		g.clock.advance(24 * time.Hour)
+		if _, err := g.run(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	kept := func() string { return fmt.Sprint(g.store.skippedOf(rigRepoID, "a")) }
+
+	old := discover.Skip{Version: "old", Why: discover.SkipSchema1, Reason: "schema 1, read from https://registry.example.org/v2/a?token=x"}
+	pass(old, old, discover.Skip{Version: "", Why: discover.SkipSchema1}, discover.Skip{Version: strings.Repeat("v", 600), Why: discover.SkipSchema1})
+	mustEqual(t, "a version once, the detail without the URL", kept(), "[{old schema 1, read from registry.example.org docker_schema1}]")
+
+	g.host.fill = func(discover.Item, int) (FillResult, error) {
+		return FillResult{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream answered 503.")
+	}
+	pass(discover.Skip{Version: "older", Why: discover.SkipForeignLayer, Reason: "a layer"})
+	mustEqual(t, "a package that failed after its plan", kept(), "[{older a layer foreign_layer}]")
+
+	g.host.fill = nil
+	pass()
+	mustEqual(t, "a plan that leaves nothing out", kept(), "[]")
+}
+
+// Q-REPO-69110: a plan that leaves out more versions than the status keeps names the first, the newest. Unit, microseconds.
+func TestR_REPO_056_AtMostAThousandSkippedVersionsOfAPackageAreKept(t *testing.T) {
+	in := make([]discover.Skip, maxSkipsKept+5)
+	for i := range in {
+		in[i] = discover.Skip{Version: strconv.Itoa(i), Why: discover.SkipNotAccepted, Reason: strings.Repeat("ü", maxSkipDetail)}
+	}
+	out := keptSkips(in)
+	if len(out) != maxSkipsKept || out[0].Version != "0" || len(out[0].Reason) > maxSkipDetail || !utf8.ValidString(out[0].Reason) {
+		t.Errorf("%d kept, the first %q with a detail of %d bytes", len(out), out[0].Version, len(out[0].Reason))
+	}
 }
 
 // R-REPO-053: a pass claims, discovers, fills in name order, ends with the summary, clears the pass and sets the next one to its

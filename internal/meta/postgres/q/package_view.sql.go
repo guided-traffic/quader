@@ -1185,24 +1185,27 @@ WITH walk AS (
 ), vis AS (
   SELECT pv.id AS vid, pv.version, pv.created_at, (p.name COLLATE "C")::text AS name, p.display_name, r.format, pv.sort_key,
          pv.prerelease, COALESCE(p.name_fold, '') AS name_fold, COALESCE(p.display_fold, '') AS display_fold,
-         p.grade_rank, p.grade_version
+         p.grade_rank, p.grade_version, bc.digest IS NOT NULL AS build_cache
     FROM package_version_listing pv
     JOIN packages p ON p.id = pv.package_id
     JOIN repositories r ON r.id = p.repo_id
+    LEFT JOIN oci_manifests bc ON ($13::boolean OR $14::boolean OR $1::text = 'grade')
+          AND r.format = 'oci' AND bc.artifact_type = 'application/vnd.buildkit.cacheconfig.v0'
+          AND bc.repo_id = p.repo_id AND bc.name = p.name AND bc.digest = pv.document_sha256
    WHERE pv.trashed_at IS NULL
      AND NOT (pv.id = ANY($6::bigint[]))
-     AND (cardinality($13::text[]) = 0 OR r.format = ANY($13::text[]))
-     AND (NOT $14::boolean OR p.repo_id = ANY($15::bigint[]))
-     AND ($16::text = '' OR starts_with(p.name_fold, $16::text))
-     AND ($17::text = '' OR p.id = ANY(ARRAY(
-           SELECT m.id FROM packages m WHERE m.name_fold LIKE $18::text OR m.display_fold LIKE $18::text
+     AND (cardinality($15::text[]) = 0 OR r.format = ANY($15::text[]))
+     AND (NOT $16::boolean OR p.repo_id = ANY($17::bigint[]))
+     AND ($18::text = '' OR starts_with(p.name_fold, $18::text))
+     AND ($19::text = '' OR p.id = ANY(ARRAY(
+           SELECT m.id FROM packages m WHERE m.name_fold LIKE $20::text OR m.display_fold LIKE $20::text
            UNION
            SELECT m.id FROM packages m
-            WHERE $19::text <> '' AND (m.name_fold ~ $19::text OR m.display_fold ~ $19::text)
+            WHERE $21::text <> '' AND (m.name_fold ~ $21::text OR m.display_fold ~ $21::text)
            UNION
-           SELECT l.package_id FROM package_version_listing l WHERE l.id = ANY($20::bigint[]))))
-     AND ($21::text = '' OR (r.format = $22::text AND (p.name COLLATE "C") = $21::text))
-     AND (cardinality($23::text[]) = 0 OR (p.name COLLATE "C") = ANY($23::text[]))
+           SELECT l.package_id FROM package_version_listing l WHERE l.id = ANY($22::bigint[]))))
+     AND ($23::text = '' OR (r.format = $24::text AND (p.name COLLATE "C") = $23::text))
+     AND (cardinality($25::text[]) = 0 OR (p.name COLLATE "C") = ANY($25::text[]))
      AND (NOT $3::boolean OR (p.name COLLATE "C") = ANY(ARRAY(SELECT w.name FROM walk w)))
      AND (p.repo_id = ANY($7::bigint[])
           OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($8::text[])
@@ -1211,36 +1214,38 @@ WITH walk AS (
               AND row_readable(p.repo_id, p.name, pv.version, $9::jsonb)))
 ), qr AS (
   -- The two lists side by side: unnest in the select list zips arrays of one length.
-  SELECT unnest($20::bigint[]) AS id, unnest($24::integer[]) AS rank
+  SELECT unnest($22::bigint[]) AS id, unnest($26::integer[]) AS rank
 ), grouped AS (
   SELECT v.format, v.name, min(v.display_name)::text AS display_name,
          min(v.created_at)::timestamptz AS created_at, max(v.created_at)::timestamptz AS updated_at,
          count(DISTINCT v.version)::bigint AS version_count,
-         (CASE WHEN $17::text = '' THEN 0
-               ELSE GREATEST((CASE WHEN min(v.name_fold) = $17::text THEN 5000
-                                   WHEN starts_with(min(v.name_fold), $17::text) THEN 4000
-                                   WHEN min(v.name_fold) ~ $25::text THEN 3000
-                                   WHEN strpos(min(v.name_fold), $17::text) > 0 THEN 2000
-                                   WHEN $19::text <> '' AND min(v.name_fold) ~ $19::text THEN 1000
+         (CASE WHEN $19::text = '' THEN 0
+               ELSE GREATEST((CASE WHEN min(v.name_fold) = $19::text THEN 5000
+                                   WHEN starts_with(min(v.name_fold), $19::text) THEN 4000
+                                   WHEN min(v.name_fold) ~ $27::text THEN 3000
+                                   WHEN strpos(min(v.name_fold), $19::text) > 0 THEN 2000
+                                   WHEN $21::text <> '' AND min(v.name_fold) ~ $21::text THEN 1000
                                    ELSE 0 END),
-                             (CASE WHEN min(v.display_fold) = $17::text THEN 5000
-                                   WHEN starts_with(min(v.display_fold), $17::text) THEN 4000
-                                   WHEN min(v.display_fold) ~ $25::text THEN 3000
-                                   WHEN strpos(min(v.display_fold), $17::text) > 0 THEN 2000
-                                   WHEN $19::text <> '' AND min(v.display_fold) ~ $19::text THEN 1000
+                             (CASE WHEN min(v.display_fold) = $19::text THEN 5000
+                                   WHEN starts_with(min(v.display_fold), $19::text) THEN 4000
+                                   WHEN min(v.display_fold) ~ $27::text THEN 3000
+                                   WHEN strpos(min(v.display_fold), $19::text) > 0 THEN 2000
+                                   WHEN $21::text <> '' AND min(v.display_fold) ~ $21::text THEN 1000
                                    ELSE 0 END)) END)::bigint AS name_rank,
          max(qr.rank)::integer AS q_rank,
-         (array_agg(v.vid ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
+         (array_agg(v.vid ORDER BY v.build_cache,
+                                   CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
                                         WHEN v.sort_key >= '\x01'::bytea THEN 1
-                                        WHEN v.format = 'oci' AND (v.version ~ '^sha-[0-9a-f]{7,64}$' OR (v.version ~ '^[0-9a-f]{7,64}$'
+                                        WHEN v.format = 'oci' AND NOT v.build_cache AND (v.version ~ '^sha-[0-9a-f]{7,64}$' OR (v.version ~ '^[0-9a-f]{7,64}$'
                                              AND v.version ~ '[0-9]' AND v.version ~ '[a-f]')) THEN 3 ELSE 2 END,
                                    CASE WHEN v.sort_key >= '\x01'::bytea THEN v.sort_key END DESC NULLS LAST,
                                    CASE WHEN v.sort_key >= '\x01'::bytea THEN v.created_at END, CASE WHEN v.sort_key >= '\x01'::bytea THEN v.vid END,
                                    v.created_at DESC, v.version DESC)
-            FILTER (WHERE $26::boolean OR $27::boolean))[1]::bigint AS latest_vid,
-         (array_agg(v.version ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
+            FILTER (WHERE $13::boolean OR $14::boolean))[1]::bigint AS latest_vid,
+         (array_agg(v.version ORDER BY v.build_cache,
+                                       CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
                                             WHEN v.sort_key >= '\x01'::bytea THEN 1
-                                            WHEN v.format = 'oci' AND (v.version ~ '^sha-[0-9a-f]{7,64}$' OR (v.version ~ '^[0-9a-f]{7,64}$'
+                                            WHEN v.format = 'oci' AND NOT v.build_cache AND (v.version ~ '^sha-[0-9a-f]{7,64}$' OR (v.version ~ '^[0-9a-f]{7,64}$'
                                                  AND v.version ~ '[0-9]' AND v.version ~ '[a-f]')) THEN 3 ELSE 2 END,
                                        CASE WHEN v.sort_key >= '\x01'::bytea THEN v.sort_key END DESC NULLS LAST,
                                        CASE WHEN v.sort_key >= '\x01'::bytea THEN v.created_at END, CASE WHEN v.sort_key >= '\x01'::bytea THEN v.vid END,
@@ -1251,9 +1256,9 @@ WITH walk AS (
     FROM vis v
     LEFT JOIN qr ON qr.id = v.vid
    GROUP BY v.format, v.name
-  HAVING ($17::text = '' OR strpos(min(v.name_fold), $17::text) > 0
-          OR strpos(min(v.display_fold), $17::text) > 0 OR bool_or(qr.id IS NOT NULL)
-          OR ($19::text <> '' AND (min(v.name_fold) ~ $19::text OR min(v.display_fold) ~ $19::text)))
+  HAVING ($19::text = '' OR strpos(min(v.name_fold), $19::text) > 0
+          OR strpos(min(v.display_fold), $19::text) > 0 OR bool_or(qr.id IS NOT NULL)
+          OR ($21::text <> '' AND (min(v.name_fold) ~ $21::text OR min(v.display_fold) ~ $21::text)))
      AND ($28::text = '' OR bool_or(v.vid = ANY($29::bigint[])))
      AND (NOT $30::boolean OR bool_or(v.vid = ANY($31::bigint[])))
      AND (NOT $32::boolean OR min(v.created_at) >= NULLIF($33::text, '')::timestamptz)
@@ -1277,8 +1282,8 @@ WITH walk AS (
 ), page AS (
   SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_count, g.relevance, g.grade_key
     FROM ranked g
-   WHERE (NOT $27::boolean OR g.latest_vid = ANY($36::bigint[]))
-     AND (NOT $26::boolean OR EXISTS (
+   WHERE (NOT $14::boolean OR g.latest_vid = ANY($36::bigint[]))
+     AND (NOT $13::boolean OR EXISTS (
            SELECT 1
              FROM package_version_listing lv
              JOIN packages lp ON lp.id = lv.package_id
@@ -1330,7 +1335,7 @@ WITH walk AS (
     FROM page g
     JOIN repositories r ON r.format = g.format
     JOIN packages p ON p.repo_id = r.id AND p.name = g.name
-   WHERE (NOT $14::boolean OR p.repo_id = ANY($15::bigint[]))
+   WHERE (NOT $16::boolean OR p.repo_id = ANY($17::bigint[]))
      AND (p.repo_id = ANY($7::bigint[]) OR cardinality($8::text[]) > 0
           OR $9::jsonb -> p.repo_id::text IS NOT NULL)
 ), dl AS (
@@ -1428,6 +1433,8 @@ type PackageViewListParams struct {
 	AfterFormat    string
 	MaxRows        int32
 	HasAfter       bool
+	Signed         bool
+	Deprecated     bool
 	Formats        []string
 	HasRepos       bool
 	Repos          []int64
@@ -1441,8 +1448,6 @@ type PackageViewListParams struct {
 	Names          []string
 	QRanks         []int32
 	QWord          string
-	Signed         bool
-	Deprecated     bool
 	Keyword        string
 	KeywordIds     []int64
 	Depends        bool
@@ -1525,7 +1530,9 @@ type PackageViewListRow struct {
 // image's commit tag (formats/oci.md Q-OCI-357: what OCI's ViewLatest names in place of one, the rule of commit_tag.go), the highest key
 // first, among equal keys (one version in two repositories) the first stored, and among unranked ones the newest; a row whose key is not
 // filled yet counts as unranked. The aggregate that picks
-// it reads nothing while neither filter is asked (FILTER).
+// it reads nothing while neither filter is asked (FILTER). A build cache (formats/oci.md R-OCI-053: the row's artifact type, both forms;
+// vis.build_cache, joined only while a filter or the sort grade needs a latest) comes after every other version of its image, commit tags
+// included, and an image of caches alone keeps the order's own choice, as OCI's ViewLatest leaves it.
 // depends keeps the packages with a visible version among depends_ids, the versions that depend on the name the filter dependsOn asks
 // (R-API-086, PackageViewDependentVersions). A list of ids is a constant only in a custom plan, where "= ANY" is hashed and the clause of
 // a filter not asked is planned away; the caller plans the statement for its values whenever a list of ids is given (Q-API-459).
@@ -1564,6 +1571,8 @@ func (q *Queries) PackageViewList(ctx context.Context, arg PackageViewListParams
 		arg.AfterFormat,
 		arg.MaxRows,
 		arg.HasAfter,
+		arg.Signed,
+		arg.Deprecated,
 		arg.Formats,
 		arg.HasRepos,
 		arg.Repos,
@@ -1577,8 +1586,6 @@ func (q *Queries) PackageViewList(ctx context.Context, arg PackageViewListParams
 		arg.Names,
 		arg.QRanks,
 		arg.QWord,
-		arg.Signed,
-		arg.Deprecated,
 		arg.Keyword,
 		arg.KeywordIds,
 		arg.Depends,

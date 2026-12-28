@@ -59,6 +59,11 @@ export const allowed = [
     expression: 'dep.message',
     why: "the deprecation message the upstream's publisher wrote for the newest version (R-CUR-028), the package's own text, translate=no",
   },
+  {
+    file: 'src/app/views/packages/maven-moved.ts',
+    expression: 'moved().message',
+    why: "the message of a POM's relocation as its publisher wrote it (R-MVN-021), the package's own text, translate=no",
+  },
 ];
 
 /**

@@ -1,6 +1,6 @@
--- Statements of the mirror's status, failures and run operations (R-REPO-056, R-REPO-086, work package D,
--- docs/developer/mirror.md). The engine's statements are in mirror.sql. These touch mirror_state and mirror_pending as the API
--- may: the status and the failures read them, the run writes only pass_requested_at, pass_requested_by and pass_requested_full
+-- Statements of the mirror's status, failures, skipped versions and run operations (R-REPO-056, R-REPO-086, Q-REPO-69110, work package D,
+-- docs/developer/mirror.md). The engine's statements are in mirror.sql. These touch mirror_state, mirror_pending and mirror_skipped as the
+-- API may: the status and the lists read them, the run writes only pass_requested_at, pass_requested_by and pass_requested_full
 -- (never an engine column, so a request cannot move a fence, a cursor or a counter).
 
 -- name: MirrorStatusRead :many
@@ -17,6 +17,7 @@ SELECT (s.repo_id IS NOT NULL)::boolean AS has_state,
        s.bound_reached, s.bound_reached_at,
        j.kind AS job_kind, COALESCE(j.state::text, '')::text AS job_state,
        (SELECT count(*) FROM mirror_pending p WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.attempts < sqlc.arg(max_attempts)::int)::bigint AS pending,
+       (SELECT count(*) FROM mirror_skipped k WHERE k.repo_id = sqlc.arg(repo_id)::bigint)::bigint AS versions_skipped,
        COALESCE(u.logical_bytes, 0)::bigint AS used_bytes
   FROM (SELECT sqlc.arg(repo_id)::bigint AS id) r
   LEFT JOIN mirror_state s ON s.repo_id = r.id
@@ -45,4 +46,14 @@ SELECT name, attempts, failure, failed_at
    AND failure IS NOT NULL
    AND (NOT sqlc.arg(has_cursor)::boolean OR (failed_at, name) < (sqlc.arg(cursor_at)::text::timestamptz, sqlc.arg(cursor_name)::text))
  ORDER BY failed_at DESC, name DESC
+ LIMIT sqlc.arg(row_limit)::int;
+
+-- name: MirrorSkippedList :many
+-- The versions the passes left out, by package and version, keyset after (cursor_name, cursor_version), both '' for the first page
+-- (Q-REPO-69110, R-API-010): no row has an empty version.
+SELECT name, version, reason, detail, skipped_at
+  FROM mirror_skipped
+ WHERE repo_id = sqlc.arg(repo_id)::bigint
+   AND (name, version) > (sqlc.arg(cursor_name)::text, sqlc.arg(cursor_version)::text)
+ ORDER BY name, version
  LIMIT sqlc.arg(row_limit)::int;

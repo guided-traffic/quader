@@ -23660,9 +23660,9 @@
         <note category="location">src/app/views/files/folder-view.ts:247</note>
         <note category="location">src/app/views/packages/package-detail-view.ts:438</note>
         <note category="location">src/app/views/packages/package-table.ts:174</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1000</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1013</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:2152</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1007</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1020</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2159</note>
         <note category="location">src/app/views/repositories/repository-item-versions.ts:299</note>
         <note category="location">src/app/views/repositories/repository-items.ts:263</note>
       </notes>
@@ -51771,7 +51771,7 @@
     <unit id="mirror.discovery.feed">
       <notes>
         <note category="location">src/app/features/repositories/mirror-settings.ts:54</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:152</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:153</note>
       </notes>
       <segment>
         <source>Change feed</source>
@@ -51781,7 +51781,7 @@
     <unit id="mirror.discovery.listing">
       <notes>
         <note category="location">src/app/features/repositories/mirror-settings.ts:56</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:154</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:155</note>
       </notes>
       <segment>
         <source>Listing</source>
@@ -51791,7 +51791,7 @@
     <unit id="mirror.discovery.names">
       <notes>
         <note category="location">src/app/features/repositories/mirror-settings.ts:58</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:156</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:157</note>
       </notes>
       <segment>
         <source>Names list</source>
@@ -52118,9 +52118,108 @@
         <target>Byte an gespeichertem Inhalt, ab dem ein Durchlauf nichts mehr hinzufügt. Mindestens 1048576. Leer heißt keine eigene Grenze.</target>
       </segment>
     </unit>
+    <unit id="mirror.skipped.schema1">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-skipped.ts:19</note>
+      </notes>
+      <segment>
+        <source>The image is in Docker&apos;s old manifest format (schema 1), which Quader does not store.</source>
+        <target>Das Image hat Dockers altes Manifest-Format (Schema 1), das Quader nicht speichert.</target>
+      </segment>
+    </unit>
+    <unit id="mirror.skipped.foreign-layer">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-skipped.ts:21</note>
+      </notes>
+      <segment>
+        <source>A layer of the image lies outside the registry, so Quader cannot store the whole image.</source>
+        <target>Ein Layer des Images liegt außerhalb der Registry, deshalb kann Quader das Image nicht vollständig speichern.</target>
+      </segment>
+    </unit>
+    <unit id="mirror.skipped.not-accepted">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-skipped.ts:23</note>
+      </notes>
+      <segment>
+        <source>The upstream&apos;s manifest is not one that Quader accepts.</source>
+        <target>Das Manifest des Upstreams nimmt Quader nicht an.</target>
+      </segment>
+    </unit>
+    <unit id="mirror.skipped.heading">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-skipped.ts:64,65</note>
+      </notes>
+      <segment>
+        <source>Versions left out</source>
+        <target>Ausgelassene Versionen</target>
+      </segment>
+    </unit>
+    <unit id="mirror.skipped.intro">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-skipped.ts:65,67</note>
+      </notes>
+      <segment>
+        <source>Quader cannot store these versions. A pass checks them again when it reads the package.</source>
+        <target>Diese Versionen kann Quader nicht speichern. Ein Durchlauf prüft sie erneut, wenn er das Paket liest.</target>
+      </segment>
+    </unit>
+    <unit id="mirror.skipped.loading">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-skipped.ts:71,72</note>
+      </notes>
+      <segment>
+        <source>Loading the versions left out.</source>
+        <target>Die ausgelassenen Versionen werden geladen.</target>
+      </segment>
+    </unit>
+    <unit id="mirror.skipped.caption">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-skipped.ts:132</note>
+      </notes>
+      <segment>
+        <source>Versions the mirror left out</source>
+        <target>Versionen, die der Mirror ausgelassen hat</target>
+      </segment>
+    </unit>
+    <unit id="mirror.skipped.none">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-skipped.ts:133</note>
+      </notes>
+      <segment>
+        <source>The mirror leaves no version out now.</source>
+        <target>Der Mirror lässt jetzt keine Version aus.</target>
+      </segment>
+    </unit>
+    <unit id="mirror.skipped.col.package">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-skipped.ts:135</note>
+      </notes>
+      <segment>
+        <source>Package</source>
+        <target>Paket</target>
+      </segment>
+    </unit>
+    <unit id="mirror.skipped.col.version">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-skipped.ts:136</note>
+      </notes>
+      <segment>
+        <source>Version</source>
+        <target>Version</target>
+      </segment>
+    </unit>
+    <unit id="mirror.skipped.col.why">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-skipped.ts:137</note>
+      </notes>
+      <segment>
+        <source>Why</source>
+        <target>Warum</target>
+      </segment>
+    </unit>
     <unit id="mirror.state.off">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:59</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:60</note>
       </notes>
       <segment>
         <source>Off</source>
@@ -52129,7 +52228,7 @@
     </unit>
     <unit id="mirror.state.off.text">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:62</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:63</note>
       </notes>
       <segment>
         <source>The repository is in pull-through mode: no pass runs.</source>
@@ -52138,7 +52237,7 @@
     </unit>
     <unit id="mirror.state.paused">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:66</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:67</note>
       </notes>
       <segment>
         <source>Paused</source>
@@ -52147,7 +52246,7 @@
     </unit>
     <unit id="mirror.state.paused.text">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:69</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:70</note>
       </notes>
       <segment>
         <source>No pass starts. Resume the mirror to continue.</source>
@@ -52156,7 +52255,7 @@
     </unit>
     <unit id="mirror.state.unbounded">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:73</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:74</note>
       </notes>
       <segment>
         <source>No bound</source>
@@ -52165,7 +52264,7 @@
     </unit>
     <unit id="mirror.state.unbounded.text">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:77</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:78</note>
       </notes>
       <segment>
         <source>No pass starts: a mirror of a well-known registry needs packages to mirror whose patterns each start with a literal part, or a storage limit. Set one in the mirror settings and save.</source>
@@ -52174,7 +52273,7 @@
     </unit>
     <unit id="mirror.state.unbounded.text-restricted">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:78</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:79</note>
       </notes>
       <segment>
         <source>No pass starts: a mirror of a well-known registry needs packages to mirror whose patterns each start with a literal part, or a storage limit. Only an administrator of the installation can set one.</source>
@@ -52183,7 +52282,7 @@
     </unit>
     <unit id="mirror.state.running">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:82</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:83</note>
       </notes>
       <segment>
         <source>Running</source>
@@ -52192,7 +52291,7 @@
     </unit>
     <unit id="mirror.state.running.text">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:85</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:86</note>
       </notes>
       <segment>
         <source>A pass is in progress.</source>
@@ -52201,7 +52300,7 @@
     </unit>
     <unit id="mirror.state.waiting">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:89</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:90</note>
       </notes>
       <segment>
         <source>Waiting</source>
@@ -52210,7 +52309,7 @@
     </unit>
     <unit id="mirror.state.waiting.text">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:92</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:93</note>
       </notes>
       <segment>
         <source>A pass is in progress and waits for its next run, after a long rate-limit wait, a failure or a release.</source>
@@ -52219,7 +52318,7 @@
     </unit>
     <unit id="mirror.state.bound">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:96</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:97</note>
       </notes>
       <segment>
         <source>Bound reached</source>
@@ -52228,7 +52327,7 @@
     </unit>
     <unit id="mirror.state.bound.text">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:99</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:100</note>
       </notes>
       <segment>
         <source>A storage bound stops the additions of the mirror. Raise the bound or make room.</source>
@@ -52237,7 +52336,7 @@
     </unit>
     <unit id="mirror.state.failing">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:103</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:104</note>
       </notes>
       <segment>
         <source>Failing</source>
@@ -52246,7 +52345,7 @@
     </unit>
     <unit id="mirror.state.failing.text-one">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:108</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:109</note>
       </notes>
       <segment>
         <source>The last pass failed.</source>
@@ -52255,7 +52354,7 @@
     </unit>
     <unit id="mirror.state.failing.text">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:109</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:110</note>
       </notes>
       <segment>
         <source>The last passes failed <ph id="0" equiv="count" disp="status.errors.consecutiveFailures"/> times in a row.</source>
@@ -52264,7 +52363,7 @@
     </unit>
     <unit id="mirror.state.scheduled">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:113</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:114</note>
       </notes>
       <segment>
         <source>Scheduled</source>
@@ -52273,7 +52372,7 @@
     </unit>
     <unit id="mirror.state.scheduled.text">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:116</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:117</note>
       </notes>
       <segment>
         <source>No pass is in progress; the next one starts when it is due.</source>
@@ -52282,7 +52381,7 @@
     </unit>
     <unit id="mirror.outcome.complete">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:129</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:130</note>
       </notes>
       <segment>
         <source>Complete</source>
@@ -52291,7 +52390,7 @@
     </unit>
     <unit id="mirror.outcome.partial">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:131</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:132</note>
       </notes>
       <segment>
         <source>Partial: some packages failed</source>
@@ -52300,7 +52399,7 @@
     </unit>
     <unit id="mirror.outcome.bound">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:133</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:134</note>
       </notes>
       <segment>
         <source>Stopped at a storage bound</source>
@@ -52309,7 +52408,7 @@
     </unit>
     <unit id="mirror.outcome.offline">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:135</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:136</note>
       </notes>
       <segment>
         <source>Not run: the repository is offline</source>
@@ -52318,7 +52417,7 @@
     </unit>
     <unit id="mirror.outcome.stopped">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:137</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:138</note>
       </notes>
       <segment>
         <source>Stopped before the end</source>
@@ -52327,7 +52426,7 @@
     </unit>
     <unit id="mirror.kind.full">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:145</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:146</note>
       </notes>
       <segment>
         <source>Full</source>
@@ -52336,7 +52435,7 @@
     </unit>
     <unit id="mirror.kind.incremental">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:146</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:147</note>
       </notes>
       <segment>
         <source>Incremental</source>
@@ -52345,7 +52444,7 @@
     </unit>
     <unit id="mirror.bound.bytes">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:165</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:166</note>
       </notes>
       <segment>
         <source>the storage limit of the mirror</source>
@@ -52354,7 +52453,7 @@
     </unit>
     <unit id="mirror.bound.quota">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:167</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:168</note>
       </notes>
       <segment>
         <source>the storage quota of the project</source>
@@ -52363,7 +52462,7 @@
     </unit>
     <unit id="mirror.bound.capacity">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:169</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:170</note>
       </notes>
       <segment>
         <source>the warning level of the installation&apos;s storage</source>
@@ -52372,7 +52471,7 @@
     </unit>
     <unit id="mirror.error.discovery-unavailable">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:180</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:181</note>
       </notes>
       <segment>
         <source>The upstream does not offer the way of listing its packages that the mirror is set to use.</source>
@@ -52381,7 +52480,7 @@
     </unit>
     <unit id="mirror.error.discovery-failed">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:182</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:183</note>
       </notes>
       <segment>
         <source>Listing the upstream&apos;s packages failed.</source>
@@ -52390,7 +52489,7 @@
     </unit>
     <unit id="mirror.error.discovery-stalled">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:184</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:185</note>
       </notes>
       <segment>
         <source>Listing the upstream&apos;s packages stopped making progress.</source>
@@ -52399,7 +52498,7 @@
     </unit>
     <unit id="mirror.error.cursor">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:186</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:187</note>
       </notes>
       <segment>
         <source>The upstream&apos;s listing cannot be followed: its position is too large to keep.</source>
@@ -52408,7 +52507,7 @@
     </unit>
     <unit id="mirror.error.not-applicable">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:188</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:189</note>
       </notes>
       <segment>
         <source>This format has no way of listing an upstream&apos;s packages.</source>
@@ -52417,7 +52516,7 @@
     </unit>
     <unit id="mirror.error.upstream">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:190</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:191</note>
       </notes>
       <segment>
         <source>The upstream could not be reached.</source>
@@ -52426,7 +52525,7 @@
     </unit>
     <unit id="mirror.error.internal">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:192</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:193</note>
       </notes>
       <segment>
         <source>An error of the installation itself stopped the pass.</source>
@@ -52435,7 +52534,7 @@
     </unit>
     <unit id="mirror.error.other">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:194</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:195</note>
       </notes>
       <segment>
         <source>The pass failed.</source>
@@ -52444,7 +52543,7 @@
     </unit>
     <unit id="mirror.status.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:212,214</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:214,216</note>
       </notes>
       <segment>
         <source>Mirror status</source>
@@ -52453,7 +52552,7 @@
     </unit>
     <unit id="mirror.resume">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:233,234</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:235,236</note>
       </notes>
       <segment>
         <source>Resume</source>
@@ -52462,7 +52561,7 @@
     </unit>
     <unit id="mirror.pause">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:237,238</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:239,240</note>
       </notes>
       <segment>
         <source>Pause</source>
@@ -52471,7 +52570,7 @@
     </unit>
     <unit id="mirror.run">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:249,250</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:251,252</note>
       </notes>
       <segment>
         <source>Run a pass now</source>
@@ -52480,7 +52579,7 @@
     </unit>
     <unit id="mirror.run.more">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:257,258</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:259,260</note>
       </notes>
       <segment>
         <source>More ways to run a pass</source>
@@ -52489,7 +52588,7 @@
     </unit>
     <unit id="mirror.run.full">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:265,266</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:267,268</note>
       </notes>
       <segment>
         <source>Run a full pass</source>
@@ -52498,7 +52597,7 @@
     </unit>
     <unit id="mirror.run.why-unbounded">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:271,274</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:273,276</note>
       </notes>
       <segment>
         <source>No pass runs until the mirror has a bound.</source>
@@ -52507,7 +52606,7 @@
     </unit>
     <unit id="mirror.run.started-full">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:283,284</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:285,286</note>
       </notes>
       <segment>
         <source>A full pass is queued.</source>
@@ -52516,7 +52615,7 @@
     </unit>
     <unit id="mirror.run.started">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:285,286</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:287,288</note>
       </notes>
       <segment>
         <source>A pass is queued.</source>
@@ -52525,7 +52624,7 @@
     </unit>
     <unit id="mirror.run.running">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:293,294</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:295,296</note>
       </notes>
       <segment>
         <source>A pass is already queued or running.</source>
@@ -52534,7 +52633,7 @@
     </unit>
     <unit id="mirror.run.off">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:302,303</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:304,305</note>
       </notes>
       <segment>
         <source>The repository is in pull-through mode; there is no mirror to run. Choose mode mirror and save first.</source>
@@ -52543,7 +52642,7 @@
     </unit>
     <unit id="mirror.run.paused">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:308,309</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:310,311</note>
       </notes>
       <segment>
         <source>The mirror is paused. Resume it to run a pass.</source>
@@ -52552,7 +52651,7 @@
     </unit>
     <unit id="mirror.run.unbounded">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:314,315</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:316,317</note>
       </notes>
       <segment>
         <source>The mirror has no bound, so no pass runs. Set the packages to mirror or a storage limit and save first.</source>
@@ -52561,7 +52660,7 @@
     </unit>
     <unit id="mirror.run.not-applicable">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:320,322</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:322,324</note>
       </notes>
       <segment>
         <source>Only a remote repository has a mirror.</source>
@@ -52570,7 +52669,7 @@
     </unit>
     <unit id="mirror.pass.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:334,335</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:336,337</note>
       </notes>
       <segment>
         <source>Pass in progress</source>
@@ -52579,8 +52678,8 @@
     </unit>
     <unit id="mirror.pass.kind">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:336,337</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:381,382</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:338,339</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:383,384</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -52589,8 +52688,8 @@
     </unit>
     <unit id="mirror.pass.method">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:338,339</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:383,384</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:340,341</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:385,386</note>
       </notes>
       <segment>
         <source>Discovery method</source>
@@ -52599,7 +52698,7 @@
     </unit>
     <unit id="mirror.pass.started">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:340,341</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:342,343</note>
       </notes>
       <segment>
         <source>Started</source>
@@ -52608,7 +52707,7 @@
     </unit>
     <unit id="mirror.pass.names">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:342,343</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:344,345</note>
       </notes>
       <segment>
         <source>Names discovered</source>
@@ -52617,7 +52716,7 @@
     </unit>
     <unit id="mirror.pass.done">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:344,345</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:346,347</note>
       </notes>
       <segment>
         <source>Packages done</source>
@@ -52626,7 +52725,7 @@
     </unit>
     <unit id="mirror.pass.pending">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:346,347</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:348,349</note>
       </notes>
       <segment>
         <source>Packages pending</source>
@@ -52635,8 +52734,8 @@
     </unit>
     <unit id="mirror.pass.failed">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:348,349</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:391,392</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:350,351</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:393,394</note>
       </notes>
       <segment>
         <source>Packages failed</source>
@@ -52645,8 +52744,8 @@
     </unit>
     <unit id="mirror.pass.items">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:350,351</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:393,394</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:352,353</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:404,405</note>
       </notes>
       <segment>
         <source>Items stored</source>
@@ -52655,8 +52754,8 @@
     </unit>
     <unit id="mirror.pass.bytes">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:352,353</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:395,396</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:354,355</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:406,407</note>
       </notes>
       <segment>
         <source>Bytes stored</source>
@@ -52665,7 +52764,7 @@
     </unit>
     <unit id="mirror.pass.discovery-done">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:354,356</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:356,358</note>
       </notes>
       <segment>
         <source>Discovery</source>
@@ -52674,7 +52773,7 @@
     </unit>
     <unit id="mirror.pass.reading-indexes">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:358,359</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:360,361</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;help-anchor&quot;&gt;" dispEnd="&lt;/span&gt;">Reading the package indexes: <ph id="1" equiv="INTERPOLATION" disp="{{ i.read | number }}"/> of <ph id="2" equiv="INTERPOLATION_1" disp="{{ i.total | number }}"/></pc><pc id="3" equivStart="START_TAG_QUADER_HELP" equivEnd="CLOSE_TAG_QUADER_HELP" type="other" dispStart="&lt;quader-help [text]=&quot;indexesHelp&quot; [about]=&quot;indexesName&quot; /&gt;" dispEnd="&lt;quader-help [text]=&quot;indexesHelp&quot; [about]=&quot;indexesName&quot; /&gt;"></pc></source>
@@ -52683,7 +52782,7 @@
     </unit>
     <unit id="mirror.pass.discovery-finished">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:360,362</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:362,364</note>
       </notes>
       <segment>
         <source>finished</source>
@@ -52692,7 +52791,7 @@
     </unit>
     <unit id="mirror.pass.discovery-running">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:362,364</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:364,366</note>
       </notes>
       <segment>
         <source>still running</source>
@@ -52701,7 +52800,7 @@
     </unit>
     <unit id="mirror.pass.job">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:366,367</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:368,369</note>
       </notes>
       <segment>
         <source>Job</source>
@@ -52710,7 +52809,7 @@
     </unit>
     <unit id="mirror.pass.no-job">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:370,372</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:372,374</note>
       </notes>
       <segment>
         <source>The job has been removed.</source>
@@ -52719,7 +52818,7 @@
     </unit>
     <unit id="mirror.last.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:376,377</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:378,379</note>
       </notes>
       <segment>
         <source>Last complete pass</source>
@@ -52728,7 +52827,7 @@
     </unit>
     <unit id="mirror.last.outcome">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:379,380</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:381,382</note>
       </notes>
       <segment>
         <source>Outcome</source>
@@ -52737,7 +52836,7 @@
     </unit>
     <unit id="mirror.last.started">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:385,386</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:387,388</note>
       </notes>
       <segment>
         <source>Started</source>
@@ -52746,7 +52845,7 @@
     </unit>
     <unit id="mirror.last.finished">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:387,388</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:389,390</note>
       </notes>
       <segment>
         <source>Finished</source>
@@ -52755,16 +52854,35 @@
     </unit>
     <unit id="mirror.last.packages">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:389,390</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:391,392</note>
       </notes>
       <segment>
         <source>Packages</source>
         <target>Pakete</target>
       </segment>
     </unit>
+    <unit id="mirror.last.skipped">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-status.ts:397,398</note>
+      </notes>
+      <segment>
+        <source>Versions left out</source>
+        <target>Ausgelassene Versionen</target>
+      </segment>
+    </unit>
+    <unit id="mirror.failures.show">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-status.ts:400,401</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:545,547</note>
+      </notes>
+      <segment>
+        <source>Show them</source>
+        <target>Anzeigen</target>
+      </segment>
+    </unit>
     <unit id="mirror.last.discovery">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:397,399</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:408,410</note>
       </notes>
       <segment>
         <source>Discovery saw everything</source>
@@ -52773,7 +52891,7 @@
     </unit>
     <unit id="mirror.last.yes">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:400,401</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:411,412</note>
       </notes>
       <segment>
         <source>Yes</source>
@@ -52782,7 +52900,7 @@
     </unit>
     <unit id="mirror.last.no">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:404,405</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:415,416</note>
       </notes>
       <segment>
         <source>No</source>
@@ -52791,7 +52909,7 @@
     </unit>
     <unit id="mirror.last.none">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:414,417</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:425,428</note>
       </notes>
       <segment>
         <source>No pass has completed yet.</source>
@@ -52800,7 +52918,7 @@
     </unit>
     <unit id="mirror.next.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:417,418</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:428,429</note>
       </notes>
       <segment>
         <source>Next pass</source>
@@ -52809,7 +52927,7 @@
     </unit>
     <unit id="mirror.next.at">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:420,421</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:431,432</note>
       </notes>
       <segment>
         <source>Due</source>
@@ -52818,7 +52936,7 @@
     </unit>
     <unit id="mirror.next.none">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:422,423</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:433,434</note>
       </notes>
       <segment>
         <source>No pass is planned.</source>
@@ -52827,7 +52945,7 @@
     </unit>
     <unit id="mirror.next.dispatch">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:426,428</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:437,439</note>
       </notes>
       <segment>
         <source>At the next dispatch, within a minute.</source>
@@ -52836,7 +52954,7 @@
     </unit>
     <unit id="mirror.next.full">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:429,431</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:440,442</note>
       </notes>
       <segment>
         <source>Last full pass</source>
@@ -52845,7 +52963,7 @@
     </unit>
     <unit id="mirror.error.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:439,440</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:450,451</note>
       </notes>
       <segment>
         <source>Last error</source>
@@ -52854,7 +52972,7 @@
     </unit>
     <unit id="mirror.error.reason">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:443,445</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:454,456</note>
       </notes>
       <segment>
         <source>Reason</source>
@@ -52863,7 +52981,7 @@
     </unit>
     <unit id="mirror.error.at">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:448,450</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:459,461</note>
       </notes>
       <segment>
         <source>Time</source>
@@ -52872,7 +52990,7 @@
     </unit>
     <unit id="mirror.error.failures">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:456,457</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:467,468</note>
       </notes>
       <segment>
         <source>Failures in a row</source>
@@ -52881,7 +52999,7 @@
     </unit>
     <unit id="mirror.error.none">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:460,463</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:471,474</note>
       </notes>
       <segment>
         <source>No error.</source>
@@ -52890,7 +53008,7 @@
     </unit>
     <unit id="mirror.rate.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:463,464</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:474,475</note>
       </notes>
       <segment>
         <source>Rate-limit waits</source>
@@ -52899,7 +53017,7 @@
     </unit>
     <unit id="mirror.rate.waits">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:465,466</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:476,477</note>
       </notes>
       <segment>
         <source>Waits</source>
@@ -52908,7 +53026,7 @@
     </unit>
     <unit id="mirror.rate.seconds">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:467,468</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:478,479</note>
       </notes>
       <segment>
         <source>Seconds waited</source>
@@ -52917,7 +53035,7 @@
     </unit>
     <unit id="mirror.rate.last">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:469,471</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:480,482</note>
       </notes>
       <segment>
         <source>Last answer</source>
@@ -52926,8 +53044,8 @@
     </unit>
     <unit id="mirror.rate.at">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:474</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:508</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:485</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:519</note>
       </notes>
       <segment>
         <source>at</source>
@@ -52936,7 +53054,7 @@
     </unit>
     <unit id="mirror.rate.until">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:481,482</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:492,493</note>
       </notes>
       <segment>
         <source>Waiting until</source>
@@ -52945,7 +53063,7 @@
     </unit>
     <unit id="mirror.bound.heading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:486,487</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:497,498</note>
       </notes>
       <segment>
         <source>Bound</source>
@@ -52954,7 +53072,7 @@
     </unit>
     <unit id="mirror.bound.max">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:488,490</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:499,501</note>
       </notes>
       <segment>
         <source>Storage limit</source>
@@ -52963,7 +53081,7 @@
     </unit>
     <unit id="mirror.bound.unlimited">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:493,495</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:504,506</note>
       </notes>
       <segment>
         <source>No limit of its own</source>
@@ -52972,7 +53090,7 @@
     </unit>
     <unit id="mirror.bound.used">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:496,497</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:507,508</note>
       </notes>
       <segment>
         <source>Stored</source>
@@ -52981,7 +53099,7 @@
     </unit>
     <unit id="mirror.bound.reached">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:498,500</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:509,511</note>
       </notes>
       <segment>
         <source>Reached</source>
@@ -52990,7 +53108,7 @@
     </unit>
     <unit id="mirror.bound.reached-yes">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:503,505</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:514,516</note>
       </notes>
       <segment>
         <source>Yes</source>
@@ -52999,7 +53117,7 @@
     </unit>
     <unit id="mirror.bound.reached-by">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:506,507</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:517,518</note>
       </notes>
       <segment>
         <source>by <ph id="0" equiv="INTERPOLATION" disp="{{ boundKind(kind) }}"/></source>
@@ -53008,7 +53126,7 @@
     </unit>
     <unit id="mirror.bound.no">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:511,513</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:522,524</note>
       </notes>
       <segment>
         <source>No</source>
@@ -53017,25 +53135,16 @@
     </unit>
     <unit id="mirror.status.loading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:522,524</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:537,539</note>
       </notes>
       <segment>
         <source>Loading the status.</source>
         <target>Der Status wird geladen.</target>
       </segment>
     </unit>
-    <unit id="mirror.failures.show">
-      <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:530,532</note>
-      </notes>
-      <segment>
-        <source>Show them</source>
-        <target>Anzeigen</target>
-      </segment>
-    </unit>
     <unit id="mirror.job.link">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:537,539</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:552,554</note>
       </notes>
       <segment>
         <source>Open the mirror jobs</source>
@@ -53044,7 +53153,7 @@
     </unit>
     <unit id="mirror.job.is">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:539</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:554</note>
       </notes>
       <segment>
         <source>job</source>
@@ -53053,7 +53162,7 @@
     </unit>
     <unit id="mirror.pass.reading-indexes.name">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:632</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:647</note>
       </notes>
       <segment>
         <source>the package indexes</source>
@@ -53062,7 +53171,7 @@
     </unit>
     <unit id="mirror.pass.reading-indexes.help">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:633</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:648</note>
       </notes>
       <segment>
         <source>The upstream&apos;s lists of packages, sources and descriptions the mirror covers. A pass that is interrupted here goes on where it stopped.</source>
@@ -66061,7 +66170,7 @@
         <note category="location">src/app/views/packages/conda-facts.ts:106</note>
         <note category="location">src/app/views/packages/cran-facts.ts:160</note>
         <note category="location">src/app/views/packages/image-facts.ts:318</note>
-        <note category="location">src/app/views/packages/maven-facts.ts:84</note>
+        <note category="location">src/app/views/packages/maven-facts.ts:99</note>
         <note category="location">src/app/views/packages/pub-facts.ts:90</note>
         <note category="location">src/app/views/packages/rubygems-facts.ts:100</note>
         <note category="location">src/app/views/packages/version-metadata.ts:758</note>
@@ -66106,7 +66215,7 @@
         <note category="location">src/app/views/packages/composer-facts.ts:130</note>
         <note category="location">src/app/views/packages/conda-facts.ts:108</note>
         <note category="location">src/app/views/packages/image-facts.ts:320</note>
-        <note category="location">src/app/views/packages/maven-facts.ts:85</note>
+        <note category="location">src/app/views/packages/maven-facts.ts:100</note>
         <note category="location">src/app/views/packages/pub-facts.ts:91</note>
         <note category="location">src/app/views/packages/rubygems-facts.ts:101</note>
         <note category="location">src/app/views/packages/version-metadata.ts:761</note>
@@ -66201,7 +66310,7 @@
     <unit id="pkg.readme.none">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:234</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:770</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:772</note>
       </notes>
       <segment>
         <source>This version has no README to show.</source>
@@ -111814,7 +111923,7 @@
     <unit id="pkg.ver.copy-commit">
       <notes>
         <note category="location">src/app/views/packages/apk-facts.ts:145</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:777</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:779</note>
       </notes>
       <segment>
         <source>Copy commit hash</source>
@@ -113969,7 +114078,7 @@
     <unit id="pkg.layers.heading">
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:108,109</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1627</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1634</note>
       </notes>
       <segment>
         <source>Layers</source>
@@ -114081,8 +114190,8 @@
         <note category="location">src/app/views/packages/ollama-model.ts:278</note>
         <note category="location">src/app/views/packages/package-version-view.html:1707,1708</note>
         <note category="location">src/app/views/packages/package-version-view.html:1752,1753</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:2141</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:2168</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2148</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2175</note>
       </notes>
       <segment>
         <source>Media type</source>
@@ -114093,9 +114202,9 @@
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:255</note>
         <note category="location">src/app/views/packages/image-details.ts:260</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:2142</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:2150</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:2169</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2149</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2157</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2176</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -114730,7 +114839,7 @@
     <unit id="pkg.maven.builds.stamp">
       <notes>
         <note category="location">src/app/views/packages/maven-builds.ts:47,48</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1911</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1918</note>
       </notes>
       <segment>
         <source>Build stamp</source>
@@ -114767,7 +114876,7 @@
     <unit id="pkg.maven.builds.copy-stamp">
       <notes>
         <note category="location">src/app/views/packages/maven-builds.ts:156</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1911</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1918</note>
       </notes>
       <segment>
         <source>Copy the build stamp</source>
@@ -114812,7 +114921,7 @@
     </unit>
     <unit id="pkg.maven.name">
       <notes>
-        <note category="location">src/app/views/packages/maven-facts.ts:52</note>
+        <note category="location">src/app/views/packages/maven-facts.ts:71</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -114821,7 +114930,7 @@
     </unit>
     <unit id="pkg.maven.packaging">
       <notes>
-        <note category="location">src/app/views/packages/maven-facts.ts:53</note>
+        <note category="location">src/app/views/packages/maven-facts.ts:72</note>
       </notes>
       <segment>
         <source>Packaging</source>
@@ -114830,7 +114939,7 @@
     </unit>
     <unit id="pkg.maven.parent">
       <notes>
-        <note category="location">src/app/views/packages/maven-facts.ts:54</note>
+        <note category="location">src/app/views/packages/maven-facts.ts:73</note>
       </notes>
       <segment>
         <source>Parent</source>
@@ -114839,7 +114948,7 @@
     </unit>
     <unit id="pkg.maven.java">
       <notes>
-        <note category="location">src/app/views/packages/maven-facts.ts:55</note>
+        <note category="location">src/app/views/packages/maven-facts.ts:74</note>
       </notes>
       <segment>
         <source>Java</source>
@@ -114848,7 +114957,7 @@
     </unit>
     <unit id="pkg.maven.java-value">
       <notes>
-        <note category="location">src/app/views/packages/maven-facts.ts:55</note>
+        <note category="location">src/app/views/packages/maven-facts.ts:74</note>
       </notes>
       <segment>
         <source>Java <ph id="0" equiv="line" disp="java"/> or later</source>
@@ -114857,7 +114966,7 @@
     </unit>
     <unit id="pkg.maven.plugin">
       <notes>
-        <note category="location">src/app/views/packages/maven-facts.ts:56</note>
+        <note category="location">src/app/views/packages/maven-facts.ts:75</note>
       </notes>
       <segment>
         <source>Plugin prefix</source>
@@ -114866,25 +114975,16 @@
     </unit>
     <unit id="pkg.maven.scm-tag">
       <notes>
-        <note category="location">src/app/views/packages/maven-facts.ts:57</note>
+        <note category="location">src/app/views/packages/maven-facts.ts:76</note>
       </notes>
       <segment>
         <source>Source tag</source>
         <target>Quell-Tag</target>
       </segment>
     </unit>
-    <unit id="pkg.maven.relocation">
-      <notes>
-        <note category="location">src/app/views/packages/maven-facts.ts:59</note>
-      </notes>
-      <segment>
-        <source>Moved to</source>
-        <target>Umgezogen nach</target>
-      </segment>
-    </unit>
     <unit id="pkg.maven.newest-build">
       <notes>
-        <note category="location">src/app/views/packages/maven-facts.ts:63</note>
+        <note category="location">src/app/views/packages/maven-facts.ts:78</note>
       </notes>
       <segment>
         <source>Newest build</source>
@@ -114893,7 +114993,7 @@
     </unit>
     <unit id="pkg.maven.build-of">
       <notes>
-        <note category="location">src/app/views/packages/maven-facts.ts:64</note>
+        <note category="location">src/app/views/packages/maven-facts.ts:79</note>
       </notes>
       <segment>
         <source>Build <ph id="0" equiv="number" disp="newest.number"/>, built <ph id="1" equiv="time" disp="formatTime(newest.at)"/></source>
@@ -114902,7 +115002,7 @@
     </unit>
     <unit id="pkg.maven.optional">
       <notes>
-        <note category="location">src/app/views/packages/maven-facts.ts:103</note>
+        <note category="location">src/app/views/packages/maven-facts.ts:118</note>
       </notes>
       <segment>
         <source>optional</source>
@@ -114911,7 +115011,7 @@
     </unit>
     <unit id="pkg.maven.kind.module">
       <notes>
-        <note category="location">src/app/views/packages/maven-facts.ts:142</note>
+        <note category="location">src/app/views/packages/maven-facts.ts:157</note>
       </notes>
       <segment>
         <source>Gradle module metadata</source>
@@ -114920,7 +115020,7 @@
     </unit>
     <unit id="pkg.maven.kind.sources">
       <notes>
-        <note category="location">src/app/views/packages/maven-facts.ts:145</note>
+        <note category="location">src/app/views/packages/maven-facts.ts:160</note>
       </notes>
       <segment>
         <source>Sources</source>
@@ -114929,7 +115029,7 @@
     </unit>
     <unit id="pkg.maven.kind.javadoc">
       <notes>
-        <note category="location">src/app/views/packages/maven-facts.ts:146</note>
+        <note category="location">src/app/views/packages/maven-facts.ts:161</note>
       </notes>
       <segment>
         <source>Javadoc</source>
@@ -114938,7 +115038,7 @@
     </unit>
     <unit id="pkg.maven.kind.tests">
       <notes>
-        <note category="location">src/app/views/packages/maven-facts.ts:147</note>
+        <note category="location">src/app/views/packages/maven-facts.ts:162</note>
       </notes>
       <segment>
         <source>Tests</source>
@@ -116004,7 +116104,7 @@
     <unit id="pkg.ver.never-title">
       <notes>
         <note category="location">src/app/views/packages/package-detail-view.ts:497</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:2161</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2168</note>
       </notes>
       <segment>
         <source>No client has downloaded this version through Quader yet.</source>
@@ -116627,7 +116727,7 @@
     <unit id="pkg.conan.binaries">
       <notes>
         <note category="location">src/app/views/packages/package-version-view.html:973,974</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:997</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1004</note>
       </notes>
       <segment>
         <source>Binaries</source>
@@ -117094,7 +117194,7 @@
       <notes>
         <note category="location">src/app/views/packages/package-version-view.html:1512,1513</note>
         <note category="location">src/app/views/packages/package-version-view.html:1563,1564</note>
-        <note category="location">src/app/views/packages/package-version-view.html:1980,1981</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1985,1986</note>
       </notes>
       <segment>
         <source>Authors</source>
@@ -117490,9 +117590,18 @@
         <target>Paketdetails</target>
       </segment>
     </unit>
+    <unit id="pkg.maven.relocation">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:1906,1907</note>
+      </notes>
+      <segment>
+        <source>Moved to</source>
+        <target>Umgezogen nach</target>
+      </segment>
+    </unit>
     <unit id="pkg.role.platforms">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1906,1908</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1911,1913</note>
       </notes>
       <segment>
         <source>Platforms</source>
@@ -117501,7 +117610,7 @@
     </unit>
     <unit id="pkg.meta.frameworks">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1917,1919</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1922,1924</note>
       </notes>
       <segment>
         <source>Target frameworks</source>
@@ -117510,7 +117619,7 @@
     </unit>
     <unit id="pkg.meta.dependency-frameworks">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1927,1929</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1932,1934</note>
       </notes>
       <segment>
         <source>Frameworks of the dependencies</source>
@@ -117519,7 +117628,7 @@
     </unit>
     <unit id="pkg.meta.symbols">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1938,1939</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1943,1944</note>
       </notes>
       <segment>
         <source>Symbols</source>
@@ -117528,7 +117637,7 @@
     </unit>
     <unit id="pkg.meta.symbols-served">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1941,1942</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1946,1947</note>
       </notes>
       <segment>
         <source>Symbol package held: <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ sym.file }}"/></pc>.</pc> The symbol server <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="4" equiv="INTERPOLATION_1" disp="{{ server }}"/></pc> serves its symbols to a debugger.</source>
@@ -117537,7 +117646,7 @@
     </unit>
     <unit id="pkg.meta.symbols-held">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1943,1944</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1948,1949</note>
       </notes>
       <segment>
         <source>Symbol package held: <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ sym.file }}"/></pc>.</pc></source>
@@ -117546,7 +117655,7 @@
     </unit>
     <unit id="pkg.meta.deb-source">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1949,1950</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1954,1955</note>
       </notes>
       <segment>
         <source>Source package</source>
@@ -117555,7 +117664,7 @@
     </unit>
     <unit id="pkg.meta.terraform-platforms">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1958,1959</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1963,1964</note>
       </notes>
       <segment>
         <source>Platforms</source>
@@ -117564,7 +117673,7 @@
     </unit>
     <unit id="pkg.repo.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.html:1989,1990</note>
+        <note category="location">src/app/views/packages/package-version-view.html:1994,1995</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -117573,7 +117682,7 @@
     </unit>
     <unit id="pkg.chart.dep.alias">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:298</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:299</note>
       </notes>
       <segment>
         <source>as <ph id="0" equiv="alias" disp="d.alias"/></source>
@@ -117582,7 +117691,7 @@
     </unit>
     <unit id="pkg.chart.dep.condition">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:299</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:300</note>
       </notes>
       <segment>
         <source>when <ph id="0" equiv="condition" disp="d.condition"/></source>
@@ -117591,7 +117700,7 @@
     </unit>
     <unit id="pkg.tab.contents-count-one">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:309</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:310</note>
       </notes>
       <segment>
         <source>1 entry in this version</source>
@@ -117600,7 +117709,7 @@
     </unit>
     <unit id="pkg.tab.contents-count">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:309</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:310</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> entries in this version</source>
@@ -117609,7 +117718,7 @@
     </unit>
     <unit id="pkg.tab.vulnerabilities">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:593</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:595</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -117618,7 +117727,7 @@
     </unit>
     <unit id="pkg.tab.readme">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:602</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:604</note>
       </notes>
       <segment>
         <source>README</source>
@@ -117627,7 +117736,7 @@
     </unit>
     <unit id="pkg.tab.dataset-card">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:604</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:606</note>
       </notes>
       <segment>
         <source>Dataset card</source>
@@ -117636,7 +117745,7 @@
     </unit>
     <unit id="pkg.tab.model-card">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:605</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:607</note>
       </notes>
       <segment>
         <source>Model card</source>
@@ -117645,7 +117754,7 @@
     </unit>
     <unit id="pkg.tab.ollama-models">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:615</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:617</note>
       </notes>
       <segment>
         <source>Models</source>
@@ -117654,7 +117763,7 @@
     </unit>
     <unit id="pkg.tab.ollama-model">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:615</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:617</note>
       </notes>
       <segment>
         <source>Model</source>
@@ -117663,7 +117772,7 @@
     </unit>
     <unit id="pkg.tab.documentation">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:621</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:623</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -117672,7 +117781,7 @@
     </unit>
     <unit id="pkg.tab.contents">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:627</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:629</note>
       </notes>
       <segment>
         <source>Contents</source>
@@ -117681,7 +117790,7 @@
     </unit>
     <unit id="pkg.tab.inputs">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:635</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:637</note>
       </notes>
       <segment>
         <source>Inputs</source>
@@ -117690,7 +117799,7 @@
     </unit>
     <unit id="pkg.tab.submodules">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:636</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:638</note>
       </notes>
       <segment>
         <source>Submodules</source>
@@ -117699,7 +117808,7 @@
     </unit>
     <unit id="pkg.tab.examples">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:637</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:639</note>
       </notes>
       <segment>
         <source>Examples</source>
@@ -117708,7 +117817,7 @@
     </unit>
     <unit id="pkg.tab.values">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:639</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:641</note>
       </notes>
       <segment>
         <source>Values</source>
@@ -117717,7 +117826,7 @@
     </unit>
     <unit id="pkg.tab.revisions">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:643</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:645</note>
       </notes>
       <segment>
         <source>Revisions</source>
@@ -117726,7 +117835,7 @@
     </unit>
     <unit id="pkg.tab.files">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:643</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:645</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -117735,7 +117844,7 @@
     </unit>
     <unit id="pkg.tab.signatures">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:646</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:648</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -117744,7 +117853,7 @@
     </unit>
     <unit id="pkg.tab.details">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:647</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:649</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -117753,7 +117862,7 @@
     </unit>
     <unit id="pkg.tab.changelog">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:650</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:652</note>
       </notes>
       <segment>
         <source>Changelog</source>
@@ -117762,7 +117871,7 @@
     </unit>
     <unit id="pkg.tab.import-log">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:652</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:654</note>
       </notes>
       <segment>
         <source>Import log</source>
@@ -117771,7 +117880,7 @@
     </unit>
     <unit id="pkg.readme.no-dataset-card">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:772</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:774</note>
       </notes>
       <segment>
         <source>This commit has no dataset card to show.</source>
@@ -117780,7 +117889,7 @@
     </unit>
     <unit id="pkg.readme.no-model-card">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:773</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:775</note>
       </notes>
       <segment>
         <source>This commit has no model card to show.</source>
@@ -117789,7 +117898,7 @@
     </unit>
     <unit id="pkg.used-by.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:869</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:871</note>
       </notes>
       <segment>
         <source>Used by</source>
@@ -117798,7 +117907,7 @@
     </unit>
     <unit id="pkg.used-by.help">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:870</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:872</note>
       </notes>
       <segment>
         <source>Each package by its newest version that uses this version. A mark shows where its range asks for another version or cannot be read.</source>
@@ -117807,7 +117916,7 @@
     </unit>
     <unit id="pkg.meta.copy-fact">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:960</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:967</note>
       </notes>
       <segment>
         <source>Copy <ph id="0" equiv="fact" disp="label"/></source>
@@ -117816,7 +117925,7 @@
     </unit>
     <unit id="pkg.conan.revision.published">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:993</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1000</note>
       </notes>
       <segment>
         <source>Published <ph id="0" equiv="time" disp="at"/></source>
@@ -117825,7 +117934,7 @@
     </unit>
     <unit id="pkg.conan.revision.uploaded">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:993</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1000</note>
       </notes>
       <segment>
         <source>Uploaded <ph id="0" equiv="time" disp="at"/></source>
@@ -117834,7 +117943,7 @@
     </unit>
     <unit id="pkg.conan.revision">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:996</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1003</note>
       </notes>
       <segment>
         <source>Recipe revision</source>
@@ -117843,14 +117952,14 @@
     </unit>
     <unit id="pkg.file.signature">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:998</note>
         <note category="location">src/app/views/packages/package-version-view.ts:1005</note>
         <note category="location">src/app/views/packages/package-version-view.ts:1012</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1836</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1873</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1886</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1902</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:2076</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1019</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1843</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1880</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1893</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1909</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2083</note>
       </notes>
       <segment>
         <source>Signature</source>
@@ -117859,12 +117968,12 @@
     </unit>
     <unit id="pkg.file.path">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1003</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1828</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1880</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1899</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1919</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:2074</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1010</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1835</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1887</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1906</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1926</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2081</note>
       </notes>
       <segment>
         <source>File</source>
@@ -117873,7 +117982,7 @@
     </unit>
     <unit id="pkg.conan.binaries.configuration">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1008</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1015</note>
       </notes>
       <segment>
         <source>Configuration</source>
@@ -117882,7 +117991,7 @@
     </unit>
     <unit id="pkg.conan.binaries.published">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1009</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1016</note>
       </notes>
       <segment>
         <source>Published</source>
@@ -117891,7 +118000,7 @@
     </unit>
     <unit id="pkg.conan.binaries.size">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1010</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1017</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -117900,7 +118009,7 @@
     </unit>
     <unit id="pkg.conan.revisions.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1122</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1129</note>
       </notes>
       <segment>
         <source>Recipe revisions of the version, the newest first</source>
@@ -117909,7 +118018,7 @@
     </unit>
     <unit id="pkg.conan.recipe-files.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1123</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1130</note>
       </notes>
       <segment>
         <source>Files of the recipe revision shown</source>
@@ -117918,7 +118027,7 @@
     </unit>
     <unit id="pkg.conan.binaries.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1124</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1131</note>
       </notes>
       <segment>
         <source>Binaries of the recipe revision shown</source>
@@ -117927,7 +118036,7 @@
     </unit>
     <unit id="pkg.conan.binaries.none">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1125</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1132</note>
       </notes>
       <segment>
         <source>No binary of this recipe revision is in the repository: a client builds it from source.</source>
@@ -117936,7 +118045,7 @@
     </unit>
     <unit id="pkg.conan.pending.details">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1126</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1133</note>
       </notes>
       <segment>
         <source>Details of the unfinished upload</source>
@@ -117945,7 +118054,7 @@
     </unit>
     <unit id="pkg.conan.recipe-revision-hash">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1142</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1149</note>
       </notes>
       <segment>
         <source>Recipe revision</source>
@@ -117954,7 +118063,7 @@
     </unit>
     <unit id="pkg.conan.copy-recipe-revision">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1144</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1151</note>
       </notes>
       <segment>
         <source>Copy the recipe revision</source>
@@ -117963,8 +118072,8 @@
     </unit>
     <unit id="pkg.conan.package-id">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1148</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1159</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1155</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1166</note>
       </notes>
       <segment>
         <source>Package ID</source>
@@ -117973,8 +118082,8 @@
     </unit>
     <unit id="pkg.conan.copy-package-id">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1148</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1159</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1155</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1166</note>
       </notes>
       <segment>
         <source>Copy the package ID</source>
@@ -117983,7 +118092,7 @@
     </unit>
     <unit id="pkg.conan.revision.details">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1153</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1160</note>
       </notes>
       <segment>
         <source>Details of the recipe revision <ph id="0" equiv="name" disp="this.conanRevisionName(r)"/></source>
@@ -117992,7 +118101,7 @@
     </unit>
     <unit id="pkg.conan.package-revision">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1161</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1168</note>
       </notes>
       <segment>
         <source>Package revision</source>
@@ -118001,7 +118110,7 @@
     </unit>
     <unit id="pkg.conan.copy-package-revision">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1163</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1170</note>
       </notes>
       <segment>
         <source>Copy the package revision</source>
@@ -118010,7 +118119,7 @@
     </unit>
     <unit id="pkg.conan.binary-settings">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1168</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1175</note>
       </notes>
       <segment>
         <source>Settings and options</source>
@@ -118019,7 +118128,7 @@
     </unit>
     <unit id="pkg.conan.copy-settings">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1170</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1177</note>
       </notes>
       <segment>
         <source>Copy the settings and options</source>
@@ -118028,7 +118137,7 @@
     </unit>
     <unit id="pkg.conan.binary-details">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1177</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1184</note>
       </notes>
       <segment>
         <source>Details of the binary <ph id="0" equiv="configuration" disp="configurationName(row.binary)"/></source>
@@ -118037,7 +118146,7 @@
     </unit>
     <unit id="pkg.unencrypted-source.detail">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1192</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1199</note>
       </notes>
       <segment>
         <source>In <ph id="0" equiv="repositories" disp="list"/> this version was fetched over HTTP without TLS. Without a checksum in the address of its source, it could have been changed on the way.</source>
@@ -118046,7 +118155,7 @@
     </unit>
     <unit id="pkg.runs.build">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1250</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1257</note>
       </notes>
       <segment>
         <source>Adds build logic that runs in every build of a project that references it:</source>
@@ -118055,7 +118164,7 @@
     </unit>
     <unit id="pkg.runs.analyzers">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1253</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1260</note>
       </notes>
       <segment>
         <source>Adds analyzers or source generators that run in the compiler:</source>
@@ -118064,7 +118173,7 @@
     </unit>
     <unit id="pkg.runs.scripts">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1256</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1263</note>
       </notes>
       <segment>
         <source>Runs PowerShell scripts when Visual Studio installs it into a packages.config project:</source>
@@ -118073,7 +118182,7 @@
     </unit>
     <unit id="pkg.runs.chocolatey">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1262</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1269</note>
       </notes>
       <segment>
         <source>Runs PowerShell scripts when Chocolatey installs, upgrades or uninstalls it:</source>
@@ -118082,7 +118191,7 @@
     </unit>
     <unit id="pkg.runs.chocolatey-downloads">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1264</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1271</note>
       </notes>
       <segment>
         <source>A script may download further files from addresses it names; those downloads do not pass through Quader.</source>
@@ -118091,7 +118200,7 @@
     </unit>
     <unit id="pkg.meta.deb-copyright-file">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1295</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1302</note>
       </notes>
       <segment>
         <source>Copyright file</source>
@@ -118100,7 +118209,7 @@
     </unit>
     <unit id="pkg.go.copy-sum">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1305</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1312</note>
       </notes>
       <segment>
         <source>Copy the go.sum lines</source>
@@ -118109,7 +118218,7 @@
     </unit>
     <unit id="pkg.cargo.copy-checksum">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1313</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1320</note>
       </notes>
       <segment>
         <source>Copy the checksum</source>
@@ -118118,7 +118227,7 @@
     </unit>
     <unit id="pkg.composer.copy-reference">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1324</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1331</note>
       </notes>
       <segment>
         <source>Copy the reference</source>
@@ -118127,7 +118236,7 @@
     </unit>
     <unit id="pkg.composer.copy-shasum">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1325</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1332</note>
       </notes>
       <segment>
         <source>Copy the SHA-1</source>
@@ -118136,7 +118245,7 @@
     </unit>
     <unit id="pkg.chart.copy-values">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1412</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1419</note>
       </notes>
       <segment>
         <source>Copy values.yaml</source>
@@ -118145,7 +118254,7 @@
     </unit>
     <unit id="pkg.image.other-tags">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1559</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1566</note>
       </notes>
       <segment>
         <source>Other tags of this image</source>
@@ -118154,7 +118263,7 @@
     </unit>
     <unit id="pkg.image.open-platform">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1623</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1630</note>
       </notes>
       <segment>
         <source>Configuration and layers of <ph id="0" equiv="platform" disp="platform"/></source>
@@ -118163,7 +118272,7 @@
     </unit>
     <unit id="pkg.image.details">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1627</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1634</note>
       </notes>
       <segment>
         <source>Configuration, layers and history</source>
@@ -118172,7 +118281,7 @@
     </unit>
     <unit id="pkg.image.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1632</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1639</note>
       </notes>
       <segment>
         <source>Image</source>
@@ -118181,8 +118290,8 @@
     </unit>
     <unit id="pkg.model.heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1634</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:2163</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1641</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2170</note>
       </notes>
       <segment>
         <source>Model</source>
@@ -118191,7 +118300,7 @@
     </unit>
     <unit id="pkg.image.artifact-heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1635</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1642</note>
       </notes>
       <segment>
         <source>Artifact</source>
@@ -118200,7 +118309,7 @@
     </unit>
     <unit id="pkg.image.archive-size">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1643</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1650</note>
       </notes>
       <segment>
         <source>Archive size</source>
@@ -118209,7 +118318,7 @@
     </unit>
     <unit id="pkg.image.total-size">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1643</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1650</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -118218,7 +118327,7 @@
     </unit>
     <unit id="pkg.file.manifest-name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1685</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1692</note>
       </notes>
       <segment>
         <source>Manifest</source>
@@ -118227,7 +118336,7 @@
     </unit>
     <unit id="pkg.file.config-name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1686</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1693</note>
       </notes>
       <segment>
         <source>Config</source>
@@ -118236,7 +118345,7 @@
     </unit>
     <unit id="pkg.file.layer-name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1688</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1695</note>
       </notes>
       <segment>
         <source>Layer <ph id="0" equiv="number" disp="n"/></source>
@@ -118245,7 +118354,7 @@
     </unit>
     <unit id="pkg.file.part-of">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1696</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1703</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="part" disp="part"/> of <ph id="1" equiv="platform" disp="platform"/></source>
@@ -118254,7 +118363,7 @@
     </unit>
     <unit id="clamav.member.name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1737</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1744</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -118263,7 +118372,7 @@
     </unit>
     <unit id="pkg.file.size">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1738</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1745</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -118272,7 +118381,7 @@
     </unit>
     <unit id="clamav.member.lines">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1741</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1748</note>
       </notes>
       <segment>
         <source>Lines</source>
@@ -118281,7 +118390,7 @@
     </unit>
     <unit id="clamav.member.lines-help">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1743</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1750</note>
       </notes>
       <segment>
         <source>The member&apos;s lines that are neither empty nor a comment.</source>
@@ -118290,7 +118399,7 @@
     </unit>
     <unit id="clamav.members">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1746</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1753</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -118299,7 +118408,7 @@
     </unit>
     <unit id="clamav.checksums">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1747</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1754</note>
       </notes>
       <segment>
         <source>Checksums of the archive</source>
@@ -118308,7 +118417,7 @@
     </unit>
     <unit id="clamav.member.digests">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1748</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1755</note>
       </notes>
       <segment>
         <source>SHA-256 of each member</source>
@@ -118317,7 +118426,7 @@
     </unit>
     <unit id="pypi.file.python">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1830</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1837</note>
       </notes>
       <segment>
         <source>Python</source>
@@ -118326,7 +118435,7 @@
     </unit>
     <unit id="pypi.file.platform">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1831</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1838</note>
       </notes>
       <segment>
         <source>Platform</source>
@@ -118335,7 +118444,7 @@
     </unit>
     <unit id="pypi.file.uploaded">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1832</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1839</note>
       </notes>
       <segment>
         <source>Uploaded</source>
@@ -118344,7 +118453,7 @@
     </unit>
     <unit id="pypi.file.wheel">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1840</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1847</note>
       </notes>
       <segment>
         <source>Wheel</source>
@@ -118353,7 +118462,7 @@
     </unit>
     <unit id="pypi.file.source">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1840</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1847</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -118362,7 +118471,7 @@
     </unit>
     <unit id="pypi.file.tags">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1845</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1852</note>
       </notes>
       <segment>
         <source>Tags</source>
@@ -118371,7 +118480,7 @@
     </unit>
     <unit id="pypi.file.tags-copy">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1845</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1852</note>
       </notes>
       <segment>
         <source>Copy the tags</source>
@@ -118380,7 +118489,7 @@
     </unit>
     <unit id="pypi.file.source-built">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1848</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1855</note>
       </notes>
       <segment>
         <source>Built when installed</source>
@@ -118389,7 +118498,7 @@
     </unit>
     <unit id="pkg.cran.platform">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1869</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1876</note>
       </notes>
       <segment>
         <source>Platform</source>
@@ -118398,7 +118507,7 @@
     </unit>
     <unit id="pkg.cran.platform.help">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1869</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1876</note>
       </notes>
       <segment>
         <source>Under each platform stand the name and the size of its file.</source>
@@ -118407,8 +118516,8 @@
     </unit>
     <unit id="pkg.conda.published">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1871</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1884</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1878</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1891</note>
       </notes>
       <segment>
         <source>Published</source>
@@ -118417,7 +118526,7 @@
     </unit>
     <unit id="pkg.conda.subdir">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1882</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1889</note>
       </notes>
       <segment>
         <source>Subdir</source>
@@ -118426,7 +118535,7 @@
     </unit>
     <unit id="pkg.conda.build">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1883</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1890</note>
       </notes>
       <segment>
         <source>Build</source>
@@ -118435,7 +118544,7 @@
     </unit>
     <unit id="pkg.maven.file.stored">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1900</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1907</note>
       </notes>
       <segment>
         <source>Deployed</source>
@@ -118444,7 +118553,7 @@
     </unit>
     <unit id="pkg.maven.file.stored-as">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1908</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1915</note>
       </notes>
       <segment>
         <source>Stored as</source>
@@ -118453,7 +118562,7 @@
     </unit>
     <unit id="pkg.maven.file.copy-name">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1908</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1915</note>
       </notes>
       <segment>
         <source>Copy the file name</source>
@@ -118462,7 +118571,7 @@
     </unit>
     <unit id="pkg.maven.file.signed">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1915</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1922</note>
       </notes>
       <segment>
         <source>signed</source>
@@ -118471,7 +118580,7 @@
     </unit>
     <unit id="pkg.file.held">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1920</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1927</note>
       </notes>
       <segment>
         <source>In Quader</source>
@@ -118480,7 +118589,7 @@
     </unit>
     <unit id="pkg.file.model-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1923</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1930</note>
       </notes>
       <segment>
         <source>Files of this commit</source>
@@ -118489,7 +118598,7 @@
     </unit>
     <unit id="pkg.file.download-link">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:2133</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2140</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -118498,7 +118607,7 @@
     </unit>
     <unit id="pkg.repo.repository">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:2135</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2142</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -118507,7 +118616,7 @@
     </unit>
     <unit id="pkg.repo.class">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:2136</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2143</note>
       </notes>
       <segment>
         <source>Class</source>
@@ -118516,7 +118625,7 @@
     </unit>
     <unit id="pkg.image.platform">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:2140</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2147</note>
       </notes>
       <segment>
         <source>Platform</source>
@@ -118525,7 +118634,7 @@
     </unit>
     <unit id="pkg.image.platforms-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:2144</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2151</note>
       </notes>
       <segment>
         <source>Platforms of this image index</source>
@@ -118534,7 +118643,7 @@
     </unit>
     <unit id="pkg.file.model-file">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:2148</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2155</note>
       </notes>
       <segment>
         <source>File</source>
@@ -118543,7 +118652,7 @@
     </unit>
     <unit id="pkg.file.part">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:2149</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2156</note>
       </notes>
       <segment>
         <source>Part</source>
@@ -118552,7 +118661,7 @@
     </unit>
     <unit id="pkg.file.oci-model-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:2155</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2162</note>
       </notes>
       <segment>
         <source>Manifest, config and files of the model</source>
@@ -118561,7 +118670,7 @@
     </unit>
     <unit id="pkg.file.image-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:2157</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2164</note>
       </notes>
       <segment>
         <source>Manifest, config and layers of the image</source>
@@ -118570,7 +118679,7 @@
     </unit>
     <unit id="pkg.file.platform-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:2158</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2165</note>
       </notes>
       <segment>
         <source>Manifest, config and layers of <ph id="0" equiv="platform" disp="platform"/></source>
@@ -118579,7 +118688,7 @@
     </unit>
     <unit id="pkg.image.not-fetched-title">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:2160</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2167</note>
       </notes>
       <segment>
         <source>No client has fetched this platform through Quader yet, so its manifest and its size are not held.</source>
@@ -118588,7 +118697,7 @@
     </unit>
     <unit id="pkg.image.copy-digest">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:2162</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2169</note>
       </notes>
       <segment>
         <source>Copy digest</source>
@@ -118597,7 +118706,7 @@
     </unit>
     <unit id="pkg.ollama.list-heading">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:2164</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2171</note>
       </notes>
       <segment>
         <source>Model list</source>
@@ -118606,7 +118715,7 @@
     </unit>
     <unit id="pkg.ollama.layers-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:2165</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2172</note>
       </notes>
       <segment>
         <source>Layers of this model with their media types and sizes</source>
@@ -118615,7 +118724,7 @@
     </unit>
     <unit id="pkg.ollama.col.layer">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:2167</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2174</note>
       </notes>
       <segment>
         <source>Layer</source>
@@ -118624,7 +118733,7 @@
     </unit>
     <unit id="pkg.file.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:2171</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2178</note>
       </notes>
       <segment>
         <source>Files of this version</source>
@@ -118633,7 +118742,7 @@
     </unit>
     <unit id="pkg.repo.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:2174</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:2181</note>
       </notes>
       <segment>
         <source>Repositories that hold this version</source>

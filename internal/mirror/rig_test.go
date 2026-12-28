@@ -92,6 +92,8 @@ type memStore struct {
 	lastPass    map[int64]json.RawMessage
 	// progress is every step of the index step a pass stored, "<read>/<total>".
 	progress []string
+	// skipped are each package's versions its last plan left out, by "<repository>/<name>" (mirror_skipped).
+	skipped map[string][]discover.Skip
 	// paused counts the waits for the upstream's quota.
 	paused int
 }
@@ -103,7 +105,7 @@ type memPending struct {
 }
 
 func newMemStore(c *fakeClock) *memStore {
-	return &memStore{clock: c, states: map[int64]*State{}, pending: map[int64]map[string]*memPending{}, held: map[int64][]string{}, lastPass: map[int64]json.RawMessage{}, logical: map[int64]int64{}}
+	return &memStore{clock: c, states: map[int64]*State{}, pending: map[int64]map[string]*memPending{}, held: map[int64][]string{}, lastPass: map[int64]json.RawMessage{}, logical: map[int64]int64{}, skipped: map[string][]discover.Skip{}}
 }
 
 func (s *memStore) fence(f Fence, op string) (*State, error) {
@@ -357,10 +359,25 @@ func (s *memStore) PackageDone(_ context.Context, f Fence, r PackageResult) erro
 		return err
 	}
 	delete(s.pending[f.RepoID], r.Name)
+	s.keepSkipped(f, r)
 	st.PassPackagesDone++
 	st.PassItemsStored += r.Items
 	st.PassBytesStored += r.Bytes
 	return nil
+}
+
+// keepSkipped replaces the versions a package's plan left out by those of the result.
+func (s *memStore) keepSkipped(f Fence, r PackageResult) {
+	key := fmt.Sprintf("%d/%s", f.RepoID, r.Name)
+	if delete(s.skipped, key); len(r.Skipped) > 0 {
+		s.skipped[key] = r.Skipped
+	}
+}
+
+func (s *memStore) skippedOf(id int64, name string) []discover.Skip {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.skipped[fmt.Sprintf("%d/%s", id, name)]
 }
 
 func (s *memStore) PackageFailed(_ context.Context, f Fence, r PackageResult) (int, error) {
@@ -377,6 +394,9 @@ func (s *memStore) PackageFailed(_ context.Context, f Fence, r PackageResult) (i
 	}
 	p.notBefore = r.Now.Add(time.Duration(p.attempts) * PackageRetryStep)
 	p.failure = r.Failure
+	if r.Planned {
+		s.keepSkipped(f, r)
+	}
 	if p.attempts >= MaxPackageAttempts {
 		st.PassPackagesFailed++
 	}

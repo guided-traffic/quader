@@ -1893,13 +1893,18 @@
                      NuGet's with its frameworks and symbols, Debian's control fields with its source package and copyright
                      file, an Ansible collection's Ansible versions, a role's platforms, an image's annotations and labels, a Terraform provider's protocols
                      and the key ID of its signature. -->
-                @if (packageFacts().length > 0 || rolePlatforms().length > 0 || debSource() || frameworks().folders.length > 0 || frameworks().dependencies.length > 0 || symbols()) {
+                @if (packageFacts().length > 0 || mavenMoved() || rolePlatforms().length > 0 || debSource() || frameworks().folders.length > 0 || frameworks().dependencies.length > 0 || symbols()) {
                   <h2 i18n="@@pkg.meta.facts">Package details</h2>
                   <dl class="facts" [attr.data-testid]="packageFactsId()">
                     @for (f of packageFacts(); track f[0]) {
                       <dt>{{ f[0] }}</dt>
                       <!-- A fact that is a hash (an image's revision, its base image's digest, a source commit) is copied whole (R-UI-283). -->
                       <dd translate="no">{{ f[1] }}@if (isHash(f[1])) {<quader-copy-button class="on-line" [value]="f[1]" [label]="copyFact(f[0])" [quiet]="true" />}</dd>
+                    }
+                    <!-- An artifact its publisher moved: the new coordinates, a link where the project holds them (formats/maven.md Q-MVN-13650). -->
+                    @if (mavenMoved(); as moved) {
+                      <dt i18n="@@pkg.maven.relocation">Moved to</dt>
+                      <dd><quader-maven-moved [moved]="moved" [project]="project()" data-testid="maven-moved" /></dd>
                     }
                     <!-- The platforms a role's archive names, one a line with its releases (formats/ansible.md R-ANS-056). -->
                     @if (rolePlatforms().length > 0) {

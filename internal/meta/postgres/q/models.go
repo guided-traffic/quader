@@ -1883,6 +1883,15 @@ type MirrorPending struct {
 	FailedAt  pgtype.Timestamptz
 }
 
+type MirrorSkipped struct {
+	RepoID    int64
+	Name      string
+	Version   string
+	Reason    string
+	Detail    string
+	SkippedAt pgtype.Timestamptz
+}
+
 type MirrorState struct {
 	RepoID                int64
 	NextPassAt            pgtype.Timestamptz

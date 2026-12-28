@@ -94,7 +94,10 @@ func (s *PGStore) ClearInactive(ctx context.Context, left []int64) error {
 		if _, err := qs.MirrorClearInactivePasses(ctx, left); err != nil {
 			return err
 		}
-		_, err := qs.MirrorDeleteInactivePending(ctx, left)
+		if _, err := qs.MirrorDeleteInactivePending(ctx, left); err != nil {
+			return err
+		}
+		_, err := qs.MirrorDeleteInactiveSkipped(ctx, left)
 		return err
 	})
 }
@@ -260,14 +263,27 @@ func (s *PGStore) NextWake(ctx context.Context, repoID int64, now time.Time) (t 
 	return fromUs(v), err
 }
 
-// PackageDone deletes the pending row and raises the counters.
+// replaceSkipped writes the versions the package's plan leaves out in the place of those of its plan before, in the transaction of the
+// package's result.
+func replaceSkipped(ctx context.Context, qs *q.Queries, f Fence, r PackageResult) error {
+	arg := q.MirrorSkippedReplaceParams{RepoID: f.RepoID, Name: r.Name, NowUs: r.Now.UnixMicro(), Versions: []string{}, Reasons: []string{}, Details: []string{}}
+	for _, s := range r.Skipped {
+		arg.Versions, arg.Reasons, arg.Details = append(arg.Versions, s.Version), append(arg.Reasons, string(s.Why)), append(arg.Details, s.Reason)
+	}
+	return qs.MirrorSkippedReplace(ctx, arg)
+}
+
+// PackageDone deletes the pending row, raises the counters and keeps the versions the plan leaves out.
 func (s *PGStore) PackageDone(ctx context.Context, f Fence, r PackageResult) error {
 	return s.write(ctx, func(qs *q.Queries) error {
 		n, err := qs.MirrorPackageDone(ctx, q.MirrorPackageDoneParams{RepoID: f.RepoID, JobID: f.JobID, Holder: f.Holder, Name: r.Name, Items: r.Items, Bytes: r.Bytes})
 		if err != nil {
 			return err
 		}
-		return fenced(n)
+		if err := fenced(n); err != nil || len(r.Skipped) == 0 {
+			return err
+		}
+		return replaceSkipped(ctx, qs, f, r)
 	})
 }
 
@@ -289,7 +305,10 @@ func (s *PGStore) PackageFailed(ctx context.Context, f Fence, r PackageResult) (
 			return e
 		}
 		attempts = int(row.Attempts)
-		return fenced(row.Fenced)
+		if e := fenced(row.Fenced); e != nil || !r.Planned {
+			return e
+		}
+		return replaceSkipped(ctx, qs, f, r)
 	})
 	return attempts, err
 }
@@ -424,6 +443,9 @@ func (s *PGStore) Gauges(ctx context.Context) (out []GaugeRow, err error) {
 func (s *PGStore) ClearAfterRestore(ctx context.Context, now time.Time, withoutRemoteCaches bool) (rows int64, err error) {
 	err = s.write(ctx, func(qs *q.Queries) (e error) {
 		if _, e = qs.MirrorDeleteAllPending(ctx); e != nil {
+			return e
+		}
+		if _, e = qs.MirrorDeleteAllSkipped(ctx); e != nil {
 			return e
 		}
 		rows, e = qs.MirrorRestoreClear(ctx, q.MirrorRestoreClearParams{NowUs: now.UnixMicro(), WithoutRemoteCaches: withoutRemoteCaches})

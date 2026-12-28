@@ -119,30 +119,31 @@ rules and these bounds admit:
 
 A mirror of a well-known registry's address needs a bound: patterns that each start with a literal part (`@types/*`, not `*` or
 `@*/*`), or a storage limit. The server refuses it otherwise; any other upstream saves with a warning. An Owner without
-`repositories:write-config` may only pause a mirror or turn it back to pull-through.
+`repositories:write-config` may only pause a mirror or turn it off.
 
 ### The status of a mirror
 
-**Mirror status** heads the section and refreshes itself:
+**Mirror status** refreshes itself:
 
 | State | Meaning |
 |---|---|
 | **Off** | Pull-through; no pass runs |
 | **Paused** | No pass starts |
-| **No bound** | A well-known registry without patterns or a limit: no pass runs |
+| **No bound** | A well-known registry without patterns or limit: no pass runs |
 | **Scheduled** | The next pass starts when due |
-| **Running**, **Waiting** | A pass is in progress; **Waiting** after a rate limit, a failure or a release |
+| **Running**, **Waiting** | In progress; **Waiting** after a rate limit, a failure or a release |
 | **Bound reached** | The storage limit, a quota or the store's capacity stops additions |
-| **Failing** | Three or more passes in a row failed |
+| **Failing** | Three passes in a row failed |
 
-Under it: the running, last and next pass, last error, rate-limit waits (a pass leaves clients a limit's last tenth), bound. With
+Under it: running, last and next pass, last error, rate-limit waits (clients keep a limit's last tenth), bound. With
 `repositories:write-config` or as the project's Owner, **Pause**, **Resume** and **Run a pass now** act at once; its arrow: **Run
 a full pass**. A Maintainer gets **Run a pass now** without **Pause**; who may not read the configuration finds the status under the
-repository's facts. Without `repositories:write-config` ask 10 minutes after the last pass ended (`mirror_pass_too_soon`). The job's
-kind is `mirror-pass` ([Monitor](../operate/monitor.md#jobs)).
+repository's facts. Without `repositories:write-config` ask 10 minutes after the last pass (`mirror_pass_too_soon`). The job is a
+`mirror-pass` ([Monitor](../operate/monitor.md#jobs)).
 
-**Show them** beside **Packages failed** lists each package, newest first: why, whether a pass tries again, and,
-opened, the stages and facts of [a row of Downloads](remote-downloads.md#the-tab-downloads).
+**Show them** beside **Packages failed** lists each package, newest first: why, whether a pass tries again, and
+[its stages](remote-downloads.md#the-tab-downloads). Beside **Versions left out**, what Quader cannot store and why:
+images in Docker's old format (schema 1) or with a layer outside the registry.
 
 ## Delivery of a remote repository
 

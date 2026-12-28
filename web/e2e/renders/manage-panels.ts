@@ -24,6 +24,7 @@ const MIRROR_STATUS: Schema<'MirrorStatus'> = {
   errors: { consecutiveFailures: 0, lastAt: null, lastCode: null, lastMessage: null },
   rateLimit: { waits: 0, waitSeconds: 0, lastAt: null, lastStatus: null, until: null },
   bound: { reached: null, at: null, maxBytes: 10_737_418_240, usedBytes: 48_234_496 },
+  versionsSkipped: 0,
 };
 
 /**

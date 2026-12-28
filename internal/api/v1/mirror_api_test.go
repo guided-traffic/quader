@@ -57,6 +57,18 @@ type fakeMirror struct {
 	requests []mirrorRequest
 	// failures are the failed packages, the latest first, as the statement orders them.
 	failures []MirrorFailure
+	// skipped are the versions the passes left out, by package and version.
+	skipped []MirrorSkipped
+}
+
+func (f *fakeMirror) Skipped(_ context.Context, _ int64, after MirrorSkipped, limit int) ([]MirrorSkipped, error) {
+	var out []MirrorSkipped
+	for _, x := range f.skipped {
+		if len(out) < limit && (x.Name > after.Name || (x.Name == after.Name && x.Version > after.Version)) {
+			out = append(out, x)
+		}
+	}
+	return out, nil
 }
 
 func (f *fakeMirror) Failures(_ context.Context, _ int64, after *MirrorFailure, limit int) ([]MirrorFailure, error) {
@@ -373,7 +385,7 @@ func TestR_REPO_056_MirrorStatusDocument(t *testing.T) {
 		  "nextPassAt": "2026-11-04T11:00:00Z", "lastFullPassAt": "2026-11-03T13:12:09Z",
 		  "errors": {"consecutiveFailures": 0, "lastAt": null, "lastCode": null, "lastMessage": null},
 		  "rateLimit": {"waits": 12, "waitSeconds": 340, "lastAt": "2026-11-04T10:20:31Z", "lastStatus": 429, "until": null},
-		  "bound": {"reached": null, "at": null, "maxBytes": 107374182400, "usedBytes": 9200000000}
+		  "bound": {"reached": null, "at": null, "maxBytes": 107374182400, "usedBytes": 9200000000}, "versionsSkipped": 0
 		}`), &want)
 		if !reflect.DeepEqual(got, want) {
 			g, _ := json.MarshalIndent(got, "", " ")
@@ -814,4 +826,42 @@ func TestR_REPO_086_TheMirrorsFailuresGoToItsReaders(t *testing.T) {
 			t.Errorf("page 2: %v", m)
 		}
 	})
+}
+
+// TestR_REPO_056_TheVersionsAMirrorLeftOutAreListed: GET …/mirror/skipped answers the versions the passes left out by package and version
+// to a reader of the configuration, one page after the other, and 403 to a reader of the repository; the status counts them. Unit tier,
+// microseconds, two rows.
+func TestR_REPO_056_TheVersionsAMirrorLeftOutAreListed(t *testing.T) {
+	val := newValidator(t)
+	at := time.Date(2026, 12, 28, 9, 14, 3, 0, time.UTC)
+	served := func(f *fakeMirror) {
+		f.row.VersionsSkipped = 2
+		f.skipped = []MirrorSkipped{
+			{Name: "library/busybox", Version: "1.22", Reason: "docker_schema1", Detail: "Docker schema 1.", At: at},
+			{Name: "library/busybox", Version: "1.23", Reason: "foreign_layer", Detail: "A layer outside the registry.", At: at},
+		}
+	}
+	read := func(path string) map[string]any {
+		t.Helper()
+		w := newMirrorEnv(t, val, readConfigCaller, mirrorDecider{}, served).do("GET", path, "", nil)
+		var m map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &m); err != nil || w.Code != 200 {
+			t.Fatalf("%s: %d %s %v", path, w.Code, w.Body, err)
+		}
+		return m
+	}
+	first := read(mirrorPath + "/skipped?limit=1")
+	next, _ := first["nextCursor"].(string)
+	want := map[string]any{"name": "library/busybox", "version": "1.22", "reason": "docker_schema1", "detail": "Docker schema 1.", "at": "2026-12-28T09:14:03Z"}
+	if items := first["items"].([]any); len(items) != 1 || !reflect.DeepEqual(items[0], want) || next == "" {
+		t.Fatalf("page 1 = %v", first)
+	}
+	second := read(mirrorPath + "/skipped?limit=1&cursor=" + next)
+	if items := second["items"].([]any); len(items) != 1 || items[0].(map[string]any)["version"] != "1.23" || second["nextCursor"] != nil {
+		t.Errorf("page 2 = %v", second)
+	}
+	if n := read(mirrorPath)["versionsSkipped"]; n != float64(2) {
+		t.Errorf("the status counts %v versions, want 2", n)
+	}
+	problem(t, newMirrorEnv(t, val, readOnlyCaller, mirrorDecider{read: true}, served).do("GET", mirrorPath+"/skipped", "", nil), 403, "forbidden")
 }

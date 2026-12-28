@@ -51,7 +51,9 @@
 -- image's commit tag (formats/oci.md Q-OCI-357: what OCI's ViewLatest names in place of one, the rule of commit_tag.go), the highest key
 -- first, among equal keys (one version in two repositories) the first stored, and among unranked ones the newest; a row whose key is not
 -- filled yet counts as unranked. The aggregate that picks
--- it reads nothing while neither filter is asked (FILTER).
+-- it reads nothing while neither filter is asked (FILTER). A build cache (formats/oci.md R-OCI-053: the row's artifact type, both forms;
+-- vis.build_cache, joined only while a filter or the sort grade needs a latest) comes after every other version of its image, commit tags
+-- included, and an image of caches alone keeps the order's own choice, as OCI's ViewLatest leaves it.
 -- depends keeps the packages with a visible version among depends_ids, the versions that depend on the name the filter dependsOn asks
 -- (R-API-086, PackageViewDependentVersions). A list of ids is a constant only in a custom plan, where "= ANY" is hashed and the clause of
 -- a filter not asked is planned away; the caller plans the statement for its values whenever a list of ids is given (Q-API-459).
@@ -119,10 +121,13 @@ WITH walk AS (
 ), vis AS (
   SELECT pv.id AS vid, pv.version, pv.created_at, (p.name COLLATE "C")::text AS name, p.display_name, r.format, pv.sort_key,
          pv.prerelease, COALESCE(p.name_fold, '') AS name_fold, COALESCE(p.display_fold, '') AS display_fold,
-         p.grade_rank, p.grade_version
+         p.grade_rank, p.grade_version, bc.digest IS NOT NULL AS build_cache
     FROM package_version_listing pv
     JOIN packages p ON p.id = pv.package_id
     JOIN repositories r ON r.id = p.repo_id
+    LEFT JOIN oci_manifests bc ON (sqlc.arg(signed)::boolean OR sqlc.arg(deprecated)::boolean OR sqlc.arg(sort)::text = 'grade')
+          AND r.format = 'oci' AND bc.artifact_type = 'application/vnd.buildkit.cacheconfig.v0'
+          AND bc.repo_id = p.repo_id AND bc.name = p.name AND bc.digest = pv.document_sha256
    WHERE pv.trashed_at IS NULL
      AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
      AND (cardinality(sqlc.arg(formats)::text[]) = 0 OR r.format = ANY(sqlc.arg(formats)::text[]))
@@ -164,17 +169,19 @@ WITH walk AS (
                                    WHEN sqlc.arg(q_similar)::text <> '' AND min(v.display_fold) ~ sqlc.arg(q_similar)::text THEN 1000
                                    ELSE 0 END)) END)::bigint AS name_rank,
          max(qr.rank)::integer AS q_rank,
-         (array_agg(v.vid ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
+         (array_agg(v.vid ORDER BY v.build_cache,
+                                   CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
                                         WHEN v.sort_key >= '\x01'::bytea THEN 1
-                                        WHEN v.format = 'oci' AND (v.version ~ '^sha-[0-9a-f]{7,64}$' OR (v.version ~ '^[0-9a-f]{7,64}$'
+                                        WHEN v.format = 'oci' AND NOT v.build_cache AND (v.version ~ '^sha-[0-9a-f]{7,64}$' OR (v.version ~ '^[0-9a-f]{7,64}$'
                                              AND v.version ~ '[0-9]' AND v.version ~ '[a-f]')) THEN 3 ELSE 2 END,
                                    CASE WHEN v.sort_key >= '\x01'::bytea THEN v.sort_key END DESC NULLS LAST,
                                    CASE WHEN v.sort_key >= '\x01'::bytea THEN v.created_at END, CASE WHEN v.sort_key >= '\x01'::bytea THEN v.vid END,
                                    v.created_at DESC, v.version DESC)
             FILTER (WHERE sqlc.arg(signed)::boolean OR sqlc.arg(deprecated)::boolean))[1]::bigint AS latest_vid,
-         (array_agg(v.version ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
+         (array_agg(v.version ORDER BY v.build_cache,
+                                       CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
                                             WHEN v.sort_key >= '\x01'::bytea THEN 1
-                                            WHEN v.format = 'oci' AND (v.version ~ '^sha-[0-9a-f]{7,64}$' OR (v.version ~ '^[0-9a-f]{7,64}$'
+                                            WHEN v.format = 'oci' AND NOT v.build_cache AND (v.version ~ '^sha-[0-9a-f]{7,64}$' OR (v.version ~ '^[0-9a-f]{7,64}$'
                                                  AND v.version ~ '[0-9]' AND v.version ~ '[a-f]')) THEN 3 ELSE 2 END,
                                        CASE WHEN v.sort_key >= '\x01'::bytea THEN v.sort_key END DESC NULLS LAST,
                                        CASE WHEN v.sort_key >= '\x01'::bytea THEN v.created_at END, CASE WHEN v.sort_key >= '\x01'::bytea THEN v.vid END,

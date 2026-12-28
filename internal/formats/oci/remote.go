@@ -195,6 +195,9 @@ func (remoteAdapter) UpstreamQuery(ctx context.Context, rc formats.RemoteContext
 	return req, nil
 }
 
+// schema1Words name the format in every refusal of such a manifest, the parser's included; the mirror's plan tells the refusal by them.
+const schema1Words = "Docker schema 1"
+
 // schema1Types are the media types of Docker's schema 1, which the registry does not serve (R-OCI-022).
 func schema1Type(ct string) bool {
 	mt, _, err := mime.ParseMediaType(ct)
@@ -221,7 +224,7 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	case t.isManifest():
 		if schema1Type(resp.Header.Get("Content-Type")) {
 			return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
-				"The upstream served a manifest of Docker schema 1, which the registry does not serve (MANIFEST_INVALID).")
+				"The upstream served a manifest of "+schema1Words+", which the registry does not serve (MANIFEST_INVALID).")
 		}
 		// A manifest is read within 4 MiB before it is spooled, not after (R-OCI-020).
 		if resp.ContentLength > MaxDocumentBytes {
@@ -534,7 +537,7 @@ func schemaOne(data []byte) bool {
 func (f *Format) readFetched(name string, data []byte) (*fillManifest, error) {
 	if schemaOne(data) {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
-			"The upstream served a manifest of Docker schema 1, which the registry does not serve (MANIFEST_INVALID).")
+			"The upstream served a manifest of "+schema1Words+", which the registry does not serve (MANIFEST_INVALID).")
 	}
 	m, err := manifest.Parse(data, fetchedMediaType(data), f.parseLimits())
 	if err != nil {

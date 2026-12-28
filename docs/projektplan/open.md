@@ -2179,7 +2179,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
     built, chain 33: a tag wholly of 7 to 64 hex characters with a digit and a letter is a commit tag, listed after the named ones under
     "Commit tags (N)", in the checksums card of its image's row, and named "Commit tag of <time>" on its page, Q-OCI-356, Q-UI-2395; a
     stored list's Latest, a key of the database, can still be a commit tag, named "Commit tag" by the screen: LATEST-COMMIT, built, chain 35: an image's Latest is its newest named tag,
-    Q-OCI-357; H-4285: the list's filters `deprecated` and `signed` and its sort `grade` still read a build cache as Latest); a whole list of cosign takes about three lookups' worth of the person's budget (30 a minute), which the screen says; another
+    Q-OCI-357; H-4285, closed by GAP-71a with chain 59: the list's filters `deprecated` and `signed` and its sort `grade` read a build cache as Latest); a whole list of cosign takes about three lookups' worth of the person's budget (30 a minute), which the screen says; another
     replica reads its own (H-4272). The lander's gate 34 met a render answer of chain 29 without the `partial` OCI-PAGES adds, as gate 33
     did with `displayName`, gate 35 with both and gate 36 with HASH-TAGS's `commitTags`, gate 37 with a name broken inside itself in the German list of a
     Composer virtual (mended by the lander: a name breaks after its slash) and gate 38 with the end-of-life count both RubyGems and

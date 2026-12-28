@@ -97,6 +97,15 @@ type MirrorState interface {
 	// Failures reads up to limit of the repository's pending names that keep a failure, the latest first, after the one after
 	// names (nil: from the first), R-REPO-086.
 	Failures(ctx context.Context, repoID int64, after *MirrorFailure, limit int) ([]MirrorFailure, error)
+	// Skipped reads up to limit of the versions the repository's passes left out, by package and version, after the one after names
+	// (zero: from the first), Q-REPO-69110.
+	Skipped(ctx context.Context, repoID int64, after MirrorSkipped, limit int) ([]MirrorSkipped, error)
+}
+
+// MirrorSkipped is a version a pass left out (Q-REPO-69110): the reason of the format's contract (discover.SkipReason) and its sentence.
+type MirrorSkipped struct {
+	Name, Version, Reason, Detail string
+	At                            time.Time
 }
 
 // MirrorFailure is a pending name of a mirror that keeps a failure (R-REPO-086): the attempts of the current pass, the failure in
@@ -152,6 +161,8 @@ type MirrorRow struct {
 
 	Pending   int64
 	UsedBytes int64
+	// VersionsSkipped are the versions the passes left out, as Skipped lists them.
+	VersionsSkipped int64
 }
 
 // pgMirrorState is the PostgreSQL implementation of MirrorState.
@@ -214,7 +225,7 @@ func (p pgMirrorState) Status(ctx context.Context, repoID int64) (MirrorRow, err
 		BoundReachedAt: timeOf(r.BoundReachedAt.Valid, r.BoundReachedAt.Time),
 
 		JobKind: r.JobKind.String, JobState: r.JobState,
-		Pending: r.Pending, UsedBytes: r.UsedBytes,
+		Pending: r.Pending, UsedBytes: r.UsedBytes, VersionsSkipped: r.VersionsSkipped,
 	}
 	if r.LastRateLimitStatus.Valid {
 		st := int(r.LastRateLimitStatus.Int32)
@@ -256,6 +267,24 @@ func (p pgMirrorState) Failures(ctx context.Context, repoID int64, after *Mirror
 				return fmt.Errorf("the failure of the pending name %q does not read: %w", r.Name, err)
 			}
 			out = append(out, f)
+		}
+		return nil
+	})
+	return out, err
+}
+
+func (p pgMirrorState) Skipped(ctx context.Context, repoID int64, after MirrorSkipped, limit int) ([]MirrorSkipped, error) {
+	var out []MirrorSkipped
+	err := p.store.Read(ctx, func(db q.DBTX) error {
+		rows, err := q.New(db).MirrorSkippedList(ctx, q.MirrorSkippedListParams{
+			RepoID: repoID, CursorName: after.Name, CursorVersion: after.Version, RowLimit: int32(max(limit, 1)), //nolint:gosec // a page size, bounded by the caller
+		})
+		if err != nil {
+			return err
+		}
+		out = make([]MirrorSkipped, 0, len(rows))
+		for _, r := range rows {
+			out = append(out, MirrorSkipped{Name: r.Name, Version: r.Version, Reason: r.Reason, Detail: r.Detail, At: r.SkippedAt.Time.UTC()})
 		}
 		return nil
 	})
@@ -454,6 +483,45 @@ func (s *Server) ListRepositoryMirrorFailures(w http.ResponseWriter, r *http.Req
 	WritePage(w, r, MapPage(page, func(f MirrorFailure) map[string]any { return mirrorFailureView(f, upstream) }))
 }
 
+// ListRepositoryMirrorSkipped implements GET …/mirror/skipped (R-REPO-056, Q-REPO-69110): the versions the mirror's passes left out, by
+// package and version, to the readers of the status. The detail is the format's sentence, which every reader gets, as a failure's detail.
+func (s *Server) ListRepositoryMirrorSkipped(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, _ gen.ListRepositoryMirrorSkippedParams) {
+	key := qname.Repo{Project: projectKey, Key: repoKeyText}
+	ctx := r.Context()
+	state, err := s.mirrorState()
+	if err == nil {
+		ctx, _, err = s.requireMirrorReader(ctx, key)
+	}
+	var t MirrorTarget
+	if err == nil {
+		t, err = s.mirrorRemote(ctx, key)
+	}
+	var lq ListQuery
+	if err == nil {
+		lq, err = ParseList(r, ListSpec{}, s.o.API.Paging)
+	}
+	var after MirrorSkipped
+	if err == nil && lq.After != nil {
+		if len(lq.After) == 2 {
+			after.Name, after.Version = lq.After[0], lq.After[1]
+		} else {
+			err = invalidCursor()
+		}
+	}
+	var rows []MirrorSkipped
+	if err == nil {
+		rows, err = state.Skipped(ctx, t.ID, after, lq.FetchLimit())
+	}
+	if err != nil {
+		httpserver.Problem(w, r, errs.Wrap(err, "api.listRepositoryMirrorSkipped"))
+		return
+	}
+	page := NewPage(lq, rows, func(v MirrorSkipped) []string { return []string{v.Name, v.Version} })
+	WritePage(w, r, MapPage(page, func(v MirrorSkipped) gen.MirrorSkippedVersion {
+		return gen.MirrorSkippedVersion{Name: v.Name, Version: v.Version, Reason: gen.MirrorSkippedVersionReason(v.Reason), Detail: v.Detail, At: v.At}
+	}))
+}
+
 // mirrorFailureView is a failed package as the list answers it (R-REPO-086): permanent where the failure is one every attempt
 // repeats, which the pass does not retry (Q-REPO-697).
 func mirrorFailureView(f MirrorFailure, upstream bool) map[string]any {
@@ -494,6 +562,8 @@ func buildMirrorStatus(t MirrorTarget, row MirrorRow) gen.MirrorStatus {
 			LastStatus: row.LastRateLimitStatus, Until: aheadOf(row.RateLimitedUntil, time.Now()),
 		},
 		Bound: gen.MirrorBound{At: row.BoundReachedAt, MaxBytes: rs.Mirror.MaxBytes, UsedBytes: row.UsedBytes},
+
+		VersionsSkipped: row.VersionsSkipped,
 	}
 	if row.BoundReached != "" {
 		k := gen.MirrorBoundKind(row.BoundReached)

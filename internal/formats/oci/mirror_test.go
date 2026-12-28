@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -456,8 +457,9 @@ func TestR_OCI_026_AnIndexInsideAnIndexIsPlannedOneLevelDeep(t *testing.T) {
 // the 422 for a platform and the restriction, and the pass itself is proven under R-REPO-051 in test/integration/mirror.
 func TestInvalidManifestsAreSkipped(t *testing.T) {
 	f := newFake(t, "https://registry.example.com/", `{"mirror":{"tags":["*"]}}`)
-	f.get = func(*url.URL) *discover.Response { return tagsAnswer("good", "old") }
+	f.get = func(*url.URL) *discover.Response { return tagsAnswer("good", "old", "odd") }
 	good, _ := imageManifest("c", "l")
+	f.docs[TagPath("acme/c", "odd")] = []byte(`{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","layers":[]}`)
 	f.docs[TagPath("acme/c", "good")] = good
 	f.docs[TagPath("acme/c", "old")] = []byte(`{"schemaVersion":1,"name":"acme/c"}`)
 	plan, err := adapter().MirrorPlan(context.Background(), f, "acme/c")
@@ -468,9 +470,15 @@ func TestInvalidManifestsAreSkipped(t *testing.T) {
 	if got := pathsOf(plan.Items); !reflect.DeepEqual(got, want) {
 		t.Errorf("items %v, want %v", got, want)
 	}
-	// The refused tag is named with its reason, so the engine logs and counts it.
-	if len(plan.Skipped) != 1 || plan.Skipped[0].Version != "old" || plan.Skipped[0].Reason == "" {
-		t.Errorf("skipped %+v", plan.Skipped)
+	// Each refused tag is named with its reason and the refusal's sentence, which the mirror's status shows (Q-OCI-182).
+	why := map[string]discover.SkipReason{}
+	for _, s := range plan.Skipped {
+		if why[s.Version] = s.Why; s.Reason == "" {
+			t.Errorf("%s has no sentence", s.Version)
+		}
+	}
+	if want := map[string]discover.SkipReason{"old": discover.SkipSchema1, "odd": discover.SkipNotAccepted}; !maps.Equal(why, want) {
+		t.Errorf("skipped %v, want %v", why, want)
 	}
 }
 

@@ -6491,6 +6491,16 @@ CREATE TABLE mirror_pending (
   CHECK ((failure IS NULL) = (failed_at IS NULL)),
   PRIMARY KEY (repo_id, name)
 );
+
+CREATE TABLE mirror_skipped (                      -- the versions the plans left out, Q-REPO-69110, migration 00398
+  repo_id     bigint NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
+  name        text COLLATE "C" NOT NULL CHECK (length(name) <= 1024),
+  version     text COLLATE "C" NOT NULL CHECK (length(version) BETWEEN 1 AND 512),
+  reason      text NOT NULL CHECK (reason IN ('docker_schema1', 'foreign_layer', 'not_accepted')),
+  detail      text NOT NULL CHECK (length(detail) <= 1024),
+  skipped_at  timestamptz NOT NULL,
+  PRIMARY KEY (repo_id, name, version)
+);
 ```
 
 Acceptance criteria (integration):
@@ -6678,6 +6688,7 @@ Priority: **MVP** · Covers: API-084, API-085
 | Method and path | Purpose | Response | Permission |
 |---|---|---|---|
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror` | The mirror's status | 200 with the document below | as the full configuration read (R-REPO-010): `repositories:read-config`, `manage` on the repository, or the role `owner` in its project; 422 `not_applicable` for a local or virtual repository (Q-API-199) |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/skipped?cursor=&limit=` | The versions the passes left out, by package and version | 200 with a page of `{"name", "version", "reason", "detail", "at"}` | as the status |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run` | Request a pass now; body `{"full": false}` (optional) | 202 with the job reference of R-API-015 | as an update (R-REPO-011): `repositories:write-config`, or `manage` on the repository, which the roles `maintainer` and `owner` hold on their project's repositories (Q-API-199) |
 
 ```json
@@ -6699,7 +6710,8 @@ Priority: **MVP** · Covers: API-084, API-085
   "lastFullPassAt": "2026-11-03T13:12:09Z",
   "errors": {"consecutiveFailures": 0, "lastAt": null, "lastCode": null, "lastMessage": null},
   "rateLimit": {"waits": 12, "waitSeconds": 340, "lastAt": "2026-11-04T10:20:31Z", "lastStatus": 429, "until": null},
-  "bound": {"reached": null, "at": null, "maxBytes": 107374182400, "usedBytes": 9200000000}
+  "bound": {"reached": null, "at": null, "maxBytes": 107374182400, "usedBytes": 9200000000},
+  "versionsSkipped": 2
 }
 ```
 
@@ -6723,6 +6735,11 @@ Priority: **MVP** · Covers: API-084, API-085
   `bound_reached`, `offline`, `stopped`; Q-REPO-155); `lastCompletePass.outcome` is one of them; `pass` and
   `lastCompletePass` are `null` when there is none. `errors.lastMessage` names hosts, never a URL or a credential
   (R-REPO-024's rule for the upstream test).
+- `versionsSkipped` counts the rows of `GET …/mirror/skipped`: the versions a package's plan left out because the upstream's artifact
+  cannot be stored, each with its `reason` (`docker_schema1`, `foreign_layer`, `not_accepted`), the format's sentence as `detail` and the
+  time of the plan ([Q-REPO-69110](#q-repo-69110--the-versions-a-mirror-left-out-are-rows-of-their-own-replaced-by-the-packages-next-plan)).
+  Today only an OCI plan leaves versions out ([formats/oci.md](formats/oci.md) Q-OCI-182). A version outside the mirror's bounds or patterns is
+  not one of them: the settings say so already.
 - The run operation records the request and enqueues the pass; a running or queued pass answers 409
   `mirror_pass_running` naming its job; a remote in mode `pullThrough` answers 409 `mirror_off`, a paused one 409
   `mirror_paused`; 422 `mirror_unbounded` for a mirror whose state is `unbounded` (Q-CUR-43); 409 `mirror_rate_limited` with the extension `until` while the upstream's wait lies ahead (Q-REPO-187); 409 `mirror_pass_too_soon` with the extension `until` while the last pass, complete or failed, ended less than 10 minutes ago and the caller holds no `repositories:write-config` ([Q-REPO-492](#q-repo-492--a-maintainer-requests-a-mirror-pass-at-most-10-minutes-after-the-last-one-ended)); a local or virtual repository 422 `not_applicable`. `{"full": true}` makes the requested pass full. The
@@ -6731,7 +6748,10 @@ Priority: **MVP** · Covers: API-084, API-085
 - **Pause and resume** are the member `remote.mirror.paused`, changed with the repository's `PATCH` and its `If-Match`
   (R-REPO-011, Q-REPO-141); there is no separate operation.
 - The passes are jobs: `GET /api/v1/system/jobs?kind=mirror-pass` lists them (R-OPS-019).
-- The admin UI shows this status on the remote repository's screen ([api-and-ui.md](api-and-ui.md) R-UI-021, Q-UI-104).
+- The admin UI shows this status on the remote repository's screen ([api-and-ui.md](api-and-ui.md) R-UI-021, Q-UI-104). **Versions left
+  out** with **Show them** leads to the table beside the failed packages
+  ([mirror-skipped.ts](../../web/src/app/features/repositories/mirror-skipped.ts)): the package, the version and why, in one sentence, with
+  the format's text under **Technical details**.
 
 Acceptance criteria:
 
@@ -6744,6 +6764,10 @@ Acceptance criteria:
   `mirror_off`; on a local repository 422 `not_applicable`.
 - `PATCH` with `{"remote": {"mirror": {"paused": true}}}` makes the status `paused` and ends a running pass before its next
   package.
+- A plan that leaves two tags out: the status counts two and the list names both with their reasons; the package's next plan without
+  them empties the list (`TestR_REPO_056_TheVersionsAPassLeftOutAreListed`, area `mirrorapi`, about 1 s, four rows through the store;
+  `TestR_REPO_056_TheVersionsAPlanSkipsAreKeptWithTheirReason`, `TestR_REPO_056_AtMostAThousandSkippedVersionsOfAPackageAreKept` and
+  `TestR_REPO_056_TheVersionsAMirrorLeftOutAreListed`, unit; `mirror-skipped.spec.ts`, web unit; render `mirror-skipped`).
 
 ### R-REPO-086 · A mirror's failed packages say why
 Priority: **P1** · Covers: quader-only
@@ -6862,7 +6886,7 @@ Rules:
 - **Valkey grants nothing here either.** Dispatch, passes, the fence, the cursors and the bounds are in PostgreSQL. The only
   value from Valkey is the yield signal, which can only stop background fetches early.
 - **Backup** ([backup-and-restore.md](backup-and-restore.md) R-BAK-004, Q-REPO-147). `mirror_state` has the export class
-  `data`, `mirror_pending` `transient`. A restore keeps the state of the last complete pass (its cursor matches the restored
+  `data`, `mirror_pending` and `mirror_skipped` `transient`. A restore keeps the state of the last complete pass (its cursor matches the restored
   cache, both being of one snapshot) and clears the pass in progress, `pass_requested_*`, `rate_limited_until` and
   `bound_reached`, and sets `next_pass_at` to the restore time, so the first pass after a restore rediscovers what the
   interrupted pass had pending. A restore without remote caches (R-BAK-008) also clears `feed_cursor`, `last_full_pass_at`
@@ -17441,6 +17465,36 @@ CRAN's and Hex's own stages charged what they build, and their refusal read as a
 request asks for it (R-ARCH-005): a test alone on its replica is never refused, another waits up to two seconds.
 
 **Applied in the spec:** R-REPO-024's table of stages; [formats/alpine.md](formats/alpine.md) R-APK-017.
+
+### Q-REPO-69110 · The versions a mirror left out are rows of their own, replaced by the package's next plan
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-71a) — selected from the options below; it stands until the owner
+objects. **Built:** migration 00398 (`mirror_skipped`), `keptSkips` of [fill.go](../../internal/mirror/fill.go), `replaceSkipped` of
+[store_pg.go](../../internal/mirror/store_pg.go), `ListRepositoryMirrorSkipped` of
+[mirror_api.go](../../internal/api/v1/mirror_api.go), [mirror-skipped.ts](../../web/src/app/features/repositories/mirror-skipped.ts).
+
+Context: a plan names the versions it leaves out ([ADR-320](../decisions.md#adr-320--a-mirror-plan-names-the-versions-it-leaves-out)). Only
+the log said which and why, so a person saw a complete pass and an image that lacks a tag.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A row per version, with a list of its own beside the failed packages (chosen)** | Every version is named, paged and sorted; an incremental pass that reads one package keeps what stands of the others | A table and an operation |
+| (b) The list inside `last_pass` | No table | One document grows with the skips and needs a cut; an incremental pass's summary would forget every package it did not read |
+| (c) Only the count in the status | One number | Does not answer which or why |
+
+**Choice:** (a). The rules of the rows:
+
+| When | What happens to the rows |
+|---|---|
+| A package's attempt had its plan, done or failed | The package's rows become the plan's, in the transaction of the attempt's result, behind the pass's fence |
+| An attempt failed before its plan | They stay |
+| A full pass that saw everything ends | Rows older than the pass go: their package is no longer mirrored or no longer at the upstream |
+| The mode leaves mirror, or a restore | All go (transient, as the pending names) |
+
+At most 1,000 versions of a package are kept, in the plan's order; the log and the job's `versionsSkipped` count all. `detail` loses every URL but its
+host, as the pass's error text does. The reasons are a closed list of the format contract (`discover.SkipReason`), so that a screen says them
+in the reader's language. **Applied in the spec:** R-REPO-053 (the data model), R-REPO-056, R-REPO-058, [formats/oci.md](formats/oci.md)
+Q-OCI-182.
 
 ## What this does not cover
 

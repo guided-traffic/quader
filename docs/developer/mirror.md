@@ -98,12 +98,13 @@ share from [test/stubkit](../../test/stubkit/throttle.go) (one `stubkit.Throttle
 `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run` (`runRepositoryMirror`), R-REPO-056. The decisions are Q-API-196
 to Q-API-200 and Q-REPO-163 to Q-REPO-166. `GET …/mirror/failures` (`listRepositoryMirrorFailures`, R-REPO-086) lists the failed
 packages to the status's readers, each failure through the download queue's `failureView`, so the line of what an upstream wrote is
-the queue's code (Q-REPO-696).
+the queue's code (Q-REPO-696). `GET …/mirror/skipped` (`listRepositoryMirrorSkipped`, R-REPO-056) lists the versions the passes left out,
+by package and version, to the same readers (Q-REPO-69110).
 
 | File | Responsibility |
 |---|---|
-| [internal/api/v1/mirror_api.go](../../internal/api/v1/mirror_api.go) | the three handlers; the permission decisions (`requireMirrorReader`, `requireMirrorWriter`, `hiddenOr`, `mirrorUpstreamReader`); the failed packages (`mirrorFailureView`, `mirrorFailureCursor`); the state derivation (`mirrorStateOf`); the status document (`buildMirrorStatus`, `decodeLastPass`); the enqueue and the request in one transaction (`enqueueMirrorPass`); `MirrorServices`, `MirrorState` and `MirrorRepositories`, the seams that the handler tests replace, with the PostgreSQL implementation `pgMirrorState` |
-| [internal/meta/postgres/queries/mirror_api.sql](../../internal/meta/postgres/queries/mirror_api.sql) | `MirrorStatusRead` (one row from the repository outwards: the state row if any, the owning job, the count of `mirror_pending`, `repository_usage.logical_bytes`), `MirrorFailuresList` (the failed packages by `failed_at` and name, latest first) and `MirrorRequestPass` (the only write) |
+| [internal/api/v1/mirror_api.go](../../internal/api/v1/mirror_api.go) | the handlers; the permission decisions (`requireMirrorReader`, `requireMirrorWriter`, `hiddenOr`, `mirrorUpstreamReader`); the failed packages (`mirrorFailureView`, `mirrorFailureCursor`); the versions left out (`ListRepositoryMirrorSkipped`); the state derivation (`mirrorStateOf`); the status document (`buildMirrorStatus`, `decodeLastPass`); the enqueue and the request in one transaction (`enqueueMirrorPass`); `MirrorServices`, `MirrorState` and `MirrorRepositories`, the seams that the handler tests replace, with the PostgreSQL implementation `pgMirrorState` |
+| [internal/meta/postgres/queries/mirror_api.sql](../../internal/meta/postgres/queries/mirror_api.sql) | `MirrorStatusRead` (one row from the repository outwards: the state row if any, the owning job, the counts of `mirror_pending` and `mirror_skipped`, `repository_usage.logical_bytes`), `MirrorFailuresList` (the failed packages by `failed_at` and name, latest first), `MirrorSkippedList` (by name and version) and `MirrorRequestPass` (the only write) |
 | [internal/audit/events_mirror_api.go](../../internal/audit/events_mirror_api.go) | the type `mirror.pass_requested`; C registers the other `mirror.*` types in its own file |
 | [internal/errs/codes.go](../../internal/errs/codes.go) | `mirror_pass_running`, `mirror_off`, `mirror_paused` (all 409) |
 | [internal/api/v1/repositories_api.go](../../internal/api/v1/repositories_api.go) | `ListFormats` serves `mirror` from the catalog fact (`mirrorFact`) |
@@ -251,6 +252,9 @@ The next attempt of a stopped pass runs the step again: no page of names is stor
 - **A package's failure** is `mirror_pending.failure` (jsonb, the download queue's `remotecuration.Failure` without `earlier`, at most
   8 KiB) with its time `failed_at`, written by `MirrorPackageFailed` (migration 00329, R-REPO-086). It stays until the package is filled
   or its row goes; a new pass sets the attempts to 0 and keeps it (Q-REPO-698).
+- **The versions left out** are the rows of `mirror_skipped` (migration 00398, Q-REPO-69110): `PackageResult.Skipped` of an attempt that had
+  its plan (`Planned`) replaces the package's rows in the transaction of its result (`replaceSkipped`); `MirrorEndPass` removes at the end of
+  a full pass that saw everything the rows older than the pass whose package is not pending.
 - **`rate_limited_until`** is set by every wait of a pass (the end of the wait), also a short one, and cleared by an end; the claim leaves it;
   the same write upserts the repository's `remote_download_limits` row (`MirrorShareRateLimit`), so the download queue holds too (R-CUR-011);
   a job that starts while it lies ahead is skipped, and the run operation answers 409 `mirror_rate_limited` with `until` while it lies
@@ -262,7 +266,7 @@ The next attempt of a stopped pass runs the step again: no page of names is stor
   `failing` is `consecutive_failures >= 3`.
 - **The job results**: `{"outcome", "kind", "method", "packages", "packagesFailed", "itemsStored", "bytesStored",
   "discoveryComplete", "versionsSkipped"}` for an end (`versionsSkipped`: the versions the attempt's plans named in `Plan.Skipped`, each
-  also logged with its reason), `{"deferred": "rate_limited", "until": <RFC 3339>}` for a long wait,
+  also logged with its `reason` and `detail`), `{"deferred": "rate_limited", "until": <RFC 3339>}` for a long wait,
   `{"outcome": "stopped", "reason": "fence_lost"}`, `{"skipped": "repository_gone" | "not_mirror" | "paused"}` for a job that
   started nothing (`invalid_document` and `rate_limited` are new); the dispatch's `{"repositories", "enqueued"}`. A failed attempt ends the job with the error
   `mirror pass failed (<code>): <message>`.

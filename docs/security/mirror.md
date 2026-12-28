@@ -85,9 +85,15 @@ or `repositories:write-config` and the system role `admin` (`mirrorUpstreamReade
 | `manage` on the repository (a Maintainer, an Owner), `repositories:write-config`, `admin` | yes | yes |
 | `read` on the repository alone | `403` | `403` |
 
+The versions a pass left out (`mirror_skipped`, `GET …/mirror/skipped`,
+[Q-REPO-69110](../spec/repositories-and-proxy.md#q-repo-69110--the-versions-a-mirror-left-out-are-rows-of-their-own-replaced-by-the-packages-next-plan))
+go to the same readers; a reader of `read` alone gets `403`. Their number and their text are the upstream's to grow, so both are bounded:
+1,000 versions of a package, a version of at most 512 bytes, a sentence of at most 1,024 with every URL reduced to its host (`keptSkips`,
+[fill.go](../../internal/mirror/fill.go)). The writes stand behind the pass's fence.
+
 ## What a restore leaves
 
-`mirror_state` is data, `mirror_pending` transient ([tables_mirror.go](../../internal/meta/postgres/tables_mirror.go)). The restore
+`mirror_state` is data, `mirror_pending` and `mirror_skipped` transient ([tables_mirror.go](../../internal/meta/postgres/tables_mirror.go)). The restore
 rule of R-REPO-058 is one statement, `RestoreResetMirrorState`, which the restore runs as its fix-up `mirror-state` in the one transaction
 of its step 6 ([backup/fixup/mirror_state.go](../../internal/backup/fixup/mirror_state.go),
 [backup_restore.sql](../../internal/meta/postgres/queries/backup_restore.sql)): the pass in progress and its fence, the request, the
