@@ -243,7 +243,7 @@ Status: **Built** (2026-12-21, package VSX-9): the paragraph `setup-vsx-vscode` 
 - Quader offers no VS Code setup (Q-VSX-5). The setup page names VS Code, says in one sentence that it reads extensions only from
   Microsoft's Marketplace or, for organizations with the GitHub or Microsoft Entra accounts VS Code asks for, from a private marketplace,
   and lists the editors of R-VSX-004. The policy path for such organizations is not offered until a run with such an account shows what
-  VS Code sends (H-4430).
+  VS Code sends.
 - The version page's download of a `.vsix` is the download every format's file has, not a VS Code setup.
 
 Acceptance criteria:
@@ -308,7 +308,7 @@ searched through it once [V-run]; VSX-7: the minimum release age in every answer
   (Q-VSX-54). An upstream that cannot be reached answers an empty page (H-4440).
 - **The flags** decide what each extension carries: every version or the newest alone (`IncludeLatestVersionOnly`), the newest stable
   and the newest pre-release (`IncludeLatestPrereleaseAndStableVersionOnly`), files, version properties, the asset URI, categories and
-  tags. Statistics (install count, rating) are never carried (Q-VSX-22).
+  tags. Statistics (install count, rating) are never carried (Q-VSX-22): the editors' lists show no counts and no stars.
 - **The answer** `{"results": [{"extensions": [...], "resultMetadata": [{"metadataType": "ResultCount", "metadataItems": [{"name":
   "TotalCount", "count"}]}]}]}`, `Content-Type: application/json`: per extension `extensionId` and `publisher.publisherId` (R-VSX-009),
   `extensionName`, `displayName`, `shortDescription`, `publisher.publisherName` and `displayName`, `publishedDate`, `lastUpdated`,
@@ -396,7 +396,10 @@ kept, [ids.go](../../../internal/formats/vsx/ids.go), unit `TestR_VSX_009_*`, in
   the metadata period, as every document (Q-VSX-51), so the update check of an editor that moved from Open VSX to Quader finds its
   extensions. An answer that names nothing leaves the UUID out and is kept the same way; the upstream's `404` for the negative period
   (R-REPO-028). The answer names the extension by the UUID asked, which VS Code compares with the one it holds. Quader's UUID of an
-  extension the repository has not read yet is asked as a foreign one (H-4539).
+  extension the repository has not read yet is asked as a foreign one: the upstream knows none of Quader's, so it is left out for the
+  metadata period, and VS Code then asks by the name [V-doc] and finds the extension. An extension installed from the Visual Studio
+  Marketplace holds a UUID neither Quader nor Open VSX knows, and VS Code compares the UUIDs where both sides have one [V-doc], so it is
+  not updated until it is installed again from the repository [I] (Q-VSX-11).
 
 Acceptance criteria:
 
@@ -431,9 +434,10 @@ flowchart LR
   `publishedBy`, `verified`, `versionAlias`, `allVersions` (`latest`, `pre-release`, then each version newest first, to its URL),
   `files`, `downloads` (each platform of the version to its `.vsix`), `engines`, `categories`, `tags`, `license`, `homepage`,
   `repository`, `bugs`, `dependencies`, `bundledExtensions`, `deprecated`, `downloadable`. A member the rows do not hold is left out
-  (Q-VSX-56); statistics, reviews and `namespaceAccess` are not carried (Q-VSX-22). Every URL is Quader's. An extension or a version the
-  upstream does not have, or that the view hides, is `404`; a package or a version the delivery rules refuse is their refusal, before the
-  upstream is asked.
+  (Q-VSX-56): `extensionKind`, the trusted-publishing mark, `namespaceUrl`, `reviewsUrl`, and `publishedBy` where the upstream's object has
+  none; so is `replacement`, whose URL is the upstream's page. Statistics, reviews and `namespaceAccess` are not carried (Q-VSX-22), so
+  Theia shows no download count and no rating. Every URL is Quader's. An extension or a version the upstream does not have, or that the view
+  hides, is `404`; a package or a version the delivery rules refuse is their refusal, before the upstream is asked.
 - `files`: `download` and `manifest` always (the manifest read from the `.vsix` where the upstream lists none, R-VSX-008), `sha256` and
   `signature` with `publicKey` where the upstream lists them, `readme`, `changelog`, `license`, `icon` and `vsixmanifest` where the
   upstream lists them (Q-VSX-52), each below `file/` under Quader's name of it (Q-VSX-57).
@@ -446,7 +450,10 @@ flowchart LR
   of at most 100, Q-VSX-58) and `offset` (at most 2,147,483,647, as in the search, Q-VSX-119): one extension's versions (Q-VSX-55), every one newest first where all are asked, else the newest
   of each platform, universal first; v2's objects carry their `url` and `allVersions` only for `links`, v1's always `allVersions`.
   `totalSize` counts what the parameters select. An extension the caller may not read, the view hides or the upstream does not have is an
-  empty page; a query that names no extension is `400` (Q-VSX-55); a parameter Open VSX refuses is `400` with Open VSX's sentence.
+  empty page; a query that names no extension (`namespaceName` or `namespaceUuid` alone, or no parameter) is `400` with the parameters it
+  needs, where Open VSX lists the namespace's or the registry's versions; no client is known to ask one (Q-VSX-55). `namespaceUuid` beside
+  an extension is Quader's of the namespace (R-VSX-009), and Open VSX's selects nothing; a parameter Open VSX refuses is `400` with Open
+  VSX's sentence.
 - `api/-/search` with `query`, `category`, `targetPlatform`, `size` (default 18, a page of at most 100), `offset`, `sortBy`, `sortOrder`,
   `includeAllVersions`: passed to the upstream's search without versions, each hit read as R-VSX-007 reads a search's hit and rendered
   from the rows as Open VSX's `SearchEntryJson` (its newest version of the platform asked, its `.vsix` and icon, `allVersions` with each
@@ -1001,14 +1008,15 @@ order), per extension (Q-VSX-30):
   asked, else `404` (Q-VSX-95).
 - **The gallery's query** asks the merged document of each extension it names (`Resolver.Metadata` per extension [V]), at most the 100
   criteria of Q-VSX-9; each is kept in the merged-metadata cache and dropped by a local member's publish (R-REPO-020's `rev_seq` check).
-- **A search** (Q-VSX-31): the local members' hits from their rows (R-VSX-030) first, then the remote members' through their upstreams,
-  without a hit that a claim or a pin rule keeps away from the member that found it (`searchguard.KeepsPackage` [V], the exact ID,
-  [Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)); each ID once, from the
-  member the virtual would serve it from. A page is the window of that list: the remote members are asked from the offset past the local
-  members' hits; a remote hit left out leaves its page shorter; `TotalCount` is the sum of the members' counts, less the hits
-  left out of a window that reaches the end of the list ([Q-VSX-2800](#q-vsx-2800--a-window-that-reaches-the-end-counts-the-hits-it-lists), H-4449).
-  A text or category with a word that a claim, a pin rule or a delivery rule keeps away from a remote member is not sent to its upstream
-  (Q-VSX-1690), and a member the caller may not fill is not searched (Q-VSX-96).
+- **A search** (Q-VSX-31): the local members' hits from their rows (R-VSX-030) first, whatever their match, then the remote members' through
+  their upstreams, without a hit that a claim or a pin rule keeps away from the member that found it (`searchguard.KeepsPackage` [V], the
+  exact ID, [Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)); each ID
+  once, from the member the virtual would serve it from. A page is the window of that list: the remote members are asked from the offset
+  past the local members' hits; a remote hit left out leaves its page shorter; `TotalCount` is the sum of the members' counts, less the hits
+  left out of a window that reaches the end of the list ([Q-VSX-2800](#q-vsx-2800--a-window-that-reaches-the-end-counts-the-hits-it-lists)):
+  while more hits follow the page it counts those left out too. An extension two remote members find is one hit of a page, may come again on
+  a later page, and is counted twice there. A text or category with a word that a claim, a pin rule or a delivery rule keeps away from a
+  remote member is not sent to its upstream (Q-VSX-1690), and a member the caller may not fill is not searched (Q-VSX-96).
 - A remote member that cannot be read is left out and the merge is partial (R-REPO-020): `Cache-Status: quader; detail=partial`; a merge
   that lists no version is `502`, not `404`.
 - The gallery IDs are the same in every member and in the virtual (Q-VSX-11): an editor moved from a remote's URL to the virtual's keeps
@@ -1365,7 +1373,7 @@ Q-API-433 of [api-and-ui.md](../api-and-ui.md), R-CUR-007 and R-CUR-010 of [remo
 
 | Catalog ID | Priority | Note |
 |---|---|---|
-| — | — | VS Code through the policy `ExtensionGalleryServiceUrl` for organizations whose accounts VS Code admits (R-VSX-005, H-4430). |
+| — | — | VS Code through the policy `ExtensionGalleryServiceUrl` for organizations whose accounts VS Code admits (R-VSX-005). |
 | PKG-AI-020 | P2 | JetBrains plugins: a format of its own, not planned here. |
 
 ## Security notes
@@ -1495,7 +1503,7 @@ the software that only allow you to use it in certain ways" [V-live]; the accoun
 | (b) The policy path for organizations with eligible accounts | Reaches VS Code where its account check admits the users | Not run; what VS Code sends (a bearer of Entra ID, the gallery manifest's capabilities) not seen; Quader would answer a manifest whose use beside Microsoft's private marketplace was not read in its terms |
 | (c) A `.vsix` download with `code --install-extension <file>` as the setup | Works today | An installed extension is then updated from the Marketplace by VS Code, outside Quader (not run) |
 
-**Choice:** (a). **Applied in the spec:** R-VSX-005, H-4430.
+**Choice:** (a). **Applied in the spec:** R-VSX-005, the Deferred table.
 
 ### Q-VSX-6 · Cursor (Grok Build) is not offered
 
@@ -1572,7 +1580,7 @@ resolves one [V-live].
 
 | Option | For | Against |
 |---|---|---|
-| (a) UUID version 5 of the folded ID; a foreign UUID resolved through the upstream once and kept (chosen) | Stable across repositories and installations without storage; an editor moved from Open VSX keeps its update checks | A UUID of the Marketplace is resolved by nobody (H-4434) |
+| (a) UUID version 5 of the folded ID; a foreign UUID resolved through the upstream once and kept (chosen) | Stable across repositories and installations without storage; an editor moved from Open VSX keeps its update checks | A UUID of the Marketplace is resolved by nobody |
 | (b) A random UUID per repository and extension | — | Stored; differs between repositories |
 | (c) Open VSX's UUIDs, learned from its gallery API | The same as before the move | Reads a second upstream protocol for one field |
 
@@ -1840,7 +1848,7 @@ Status: **Decided by the development agent** on 2026-12-20 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) The local members' hits, then the remote members', claims and pins applied, each ID once (chosen) | The organization's extensions are found first; a remote's hit of a claimed name is never shown | No ranking across members (H-4449) |
+| (a) The local members' hits, then the remote members', claims and pins applied, each ID once (chosen) | The organization's extensions are found first; a remote's hit of a claimed name is never shown | No ranking across members |
 | (b) The remote's search alone | One ranking | The organization's own extensions are never found by a search |
 | (c) Interleaved by a score | One list | The members' scores do not compare: the upstream's is its own |
 
@@ -2221,7 +2229,7 @@ has read; Theia, ovsx and a downstream Quader always name one extension (by ID, 
 
 | Option | For | Against |
 |---|---|---|
-| (a) The query names one extension, by `extensionId`, `namespaceName` with `extensionName`, or `extensionUuid`; anything else `400` with the parameters it needs (chosen) | Every client of this page is answered; the answer is the extension's, read through the engine like a lookup; a client that asks more learns why | A namespace's listing by query is not served (H-4548) |
+| (a) The query names one extension, by `extensionId`, `namespaceName` with `extensionName`, or `extensionUuid`; anything else `400` with the parameters it needs (chosen) | Every client of this page is answered; the answer is the extension's, read through the engine like a lookup; a client that asks more learns why | A namespace's listing by query is not served |
 | (b) A query of a namespace passed to the upstream's query and its hits read as lookups | Open VSX's answer for a namespace | A page of a namespace's hundreds of versions read one extension at a time; no client of this page asks it |
 | (c) Such a query answered with an empty page | No `400` | Says "none" where the repository does not know; a client cannot tell the difference |
 
@@ -2235,12 +2243,13 @@ the owner objects.
 
 Context: Open VSX's `ExtensionJson` has about 50 members [V-doc]; the rows of R-VSX-013 hold an extension's facts as the upstream's newest
 object wrote them and per version its platform, timestamp, pre-release flag, engine, dependencies, pack and listed files. Theia reads
-`publishedBy` beside `verified` to show who published [V-doc] (`vsx-extensions-model.ts`); `extensionKind`, `replacement`,
-`publishedWithTrustedPublishing`, `namespaceUrl`, `reviewsUrl` and the statistics are in no row.
+`publishedBy` beside `verified` to show who published [V-doc] (`vsx-extensions-model.ts`); `extensionKind`,
+`publishedWithTrustedPublishing`, `namespaceUrl`, `reviewsUrl` and the statistics are in no row; `replacement` is kept for the extension's
+page alone.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The members the rows hold, `publishedBy` kept with the facts; one the rows do not hold left out; `downloadable` always `true` (chosen) | No member says something the repository does not know; one more fact in the facts' JSON, no column | Theia shows no download count and no rating (Q-VSX-22); an `extensionKind` the upstream sent is not passed on (H-4549) |
+| (a) The members the rows hold, `publishedBy` kept with the facts; one the rows do not hold left out; `downloadable` always `true` (chosen) | No member says something the repository does not know; one more fact in the facts' JSON, no column | Theia shows no download count and no rating (Q-VSX-22); an `extensionKind` the upstream sent is not passed on |
 | (b) Each object read from the upstream's stored page and its URLs rewritten | Every member the upstream wrote | A second rendering beside the rows; the view's filter would have to rewrite `allVersions` and `downloads` of a document it does not own |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-010. Built: `restObject` and `object` of
@@ -3252,13 +3261,13 @@ a search that found one claimed extension answered no hit and a count of 1.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) A window that reaches the end of the members' hits counts none it leaves out; an earlier one states the sum (chosen)** | An empty answer says 0; a client that pages by the count still reaches every hit | An earlier window counts hits it does not list (H-4449) |
+| **(a) A window that reaches the end of the members' hits counts none it leaves out; an earlier one states the sum (chosen)** | An empty answer says 0; a client that pages by the count still reaches every hit | An earlier window counts hits it does not list |
 | (b) Every window takes out what it leaves out | One rule | An editor reads as many pages as the first count says, and would miss the last hits |
 | (c) Each page is filled from the upstream until it is whole | Exact pages | Every page reads the upstream from its start |
 
 **Choice:** (a). The hits of a local member are counted after each was decided, as before (Q-VSX-88).
 
-**Applied in the spec:** R-VSX-031, H-4449. Code: `virtualHits.count` of [virtualsearch.go](../../../internal/formats/vsx/virtualsearch.go). Tested
+**Applied in the spec:** R-VSX-031. Code: `virtualHits.count` of [virtualsearch.go](../../../internal/formats/vsx/virtualsearch.go). Tested
 by `TestR_VSX_031_ASearchIsOneWindowOverTheMembers` (unit).
 
 ### Q-VSX-4430 · A `package.json` of a `.vsix` may hold 4 MiB
@@ -3414,11 +3423,6 @@ VSX's `VersionsJson` as known when this was built [I]; it was not compared with 
 
 ## What this does not cover
 
-### H-4430 · VS Code itself is not served
-
-Component: the setup (R-VSX-005). Subject: VS Code 1.151.1. **Live** for every VS Code user: its CLI asks the Marketplace whatever is set,
-its workbench takes another gallery only for an account its check admits, and that path was not run.
-
 ### H-4431 · Editors without a credential read only public repositories
 
 Component: authentication (R-VSX-006). Subject: VSCodium, Kiro, Theia, ovsx's reads, and Devin Desktop unless it sends one. **Live**: an
@@ -3435,11 +3439,6 @@ Component: the fill (Q-VSX-14). Subject: older versions on open-vsx.org, and any
 remote with upstream keys (Q-VSX-9660). **Live**: they are checked by identity and digest alone and shown with **No signature**, so an
 upstream that is taken over can leave the signature of a new version out. The release age and the delivery rules hold it back.
 
-### H-4434 · A Marketplace UUID is resolved by nobody
-
-Component: the IDs (R-VSX-009). Subject: an extension installed from the Visual Studio Marketplace into an editor that then reads Quader.
-**Live** there: its update check names a UUID neither Quader nor Open VSX knows, so it is not updated until it is installed again.
-
 ### H-4436 · Kiro, Devin Desktop and Theia read no control manifest
 
 Component: R-VSX-023. **Live** for them: an extension Quader blocks after it was installed stays installed there; its updates are refused.
@@ -3448,10 +3447,6 @@ Component: R-VSX-023. **Live** for them: an extension Quader blocks after it was
 
 Component: R-VSX-021. Subject: an extension pack of which one member is blocked. **Live**: the editor installs the members that are
 delivered and reports the one that fails; Quader cannot make the editor refuse the pack as a whole.
-
-### H-4438 · Ratings, reviews and install counts are not served
-
-Component: R-VSX-007 (Q-VSX-22). **Live**: the editors' lists show no counts or stars.
 
 ### H-4440 · A search needs the upstream
 
@@ -3521,36 +3516,6 @@ Component: R-VSX-027, R-VSX-034. Subject: on a refused exchange ovsx prints the 
 `<registry>/user-settings/trusted-publishers` [V-doc] `trusted-publishing.ts`, a page of open-vsx.org's web interface; on Quader that URL
 is a `404`. **Live**: the error itself names the reason where `ci.exchange.expose_reason` is on, the guide and the setup say the mapping
 is the trust, and **Test with claims** of a project's CI identity shows which leaf failed.
-
-### H-4449 · The virtual's search ranks no hits across its members
-
-Component: R-VSX-031 (Q-VSX-31). Subject: a search of an editor's extensions view through a virtual. **Live** since VSX-12: the
-local members' hits stand before the remote's whatever their match; a remote hit that a claim keeps away or that a local member also
-holds is left out of its page, which is then shorter, and `TotalCount` counts it while more hits follow the page (Q-VSX-2800). An extension
-that two remote members find is one hit of a page and may come again on a later one; `TotalCount` counts it twice there too.
-
-### H-4539 · Quader's UUID of an extension a repository has not read is asked upstream
-
-Component: the IDs (R-VSX-009). Subject: an editor that installed an extension from one Quader repository and checks for updates against
-another that never read it. **Live** there: the UUID is no row, so it is asked the upstream as a foreign one, which knows no Quader UUID;
-the empty answer is kept for the metadata period and the UUID left out. VS Code then asks by name for the extensions its UUIDs did not
-find [V-doc] (`extensionGalleryService.ts` of 1.151.1), so the update is found; an editor that does not would miss it.
-
-### H-4548 · A REST query of a namespace is refused
-
-Component: the queries (R-VSX-010, Q-VSX-55). Subject: `api/v2/-/query` and `api/-/query` with `namespaceName` alone, `namespaceUuid`
-alone or no parameter. **Live** for a client that asks it, of which none is known: the answer is `400` with the parameters a query needs,
-where Open VSX lists the namespace's or the registry's versions. `namespaceUuid` beside an extension narrows only by Quader's UUID of the
-namespace (R-VSX-009), so Open VSX's UUID of a namespace names nothing.
-
-### H-4549 · An object lacks the members the rows do not hold
-
-Component: the REST answers (R-VSX-010, Q-VSX-56). Subject: Theia's extension view and its check of the verified mark, which read
-`publishedBy.loginName`, `downloadCount`, `averageRating`, `reviewCount`, `namespaceUrl` and `reviewsUrl` [V-doc] (`ovsx-types.ts`,
-`vsx-extensions-model.ts`). **Live** for every remote: `publishedBy` is passed on where the upstream's object carries it; an upstream
-that sends none (the stub of the integration tier) leaves Theia's check to log that the publisher is unknown and to show the extension
-as not verified; the statistics and the reviews are not shown (Q-VSX-22); `extensionKind`, `replacement` and the trusted-publishing
-mark are not passed on.
 
 ### H-4577 · A publisher blocked but for one extension stays installed
 

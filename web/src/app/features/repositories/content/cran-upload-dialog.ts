@@ -44,7 +44,7 @@ interface Uploaded {
  * dropped. The screen reads its DESCRIPTION (a `.tar.gz`, `.tgz` or `.zip`) and proposes the path R reads it at, shown before the upload:
  * a source package below `src/contrib`, a Windows binary below the R version of its Built, a macOS binary below a build of that R version,
  * chosen from the ones R uses or typed. An R 4.6 binary in xz, bzip2 or Zstandard is named by its file name, its R version, system and
- * build typed (H-4543). Only what Built leaves open is a field. The server reads the file again and answers a path that does not fit with
+ * build typed (Q-CRAN-62). Only what Built leaves open is a field. The server reads the file again and answers a path that does not fit with
  * the one that does; the answer is the package with a link to its version, a refusal the error notice. The frame is Conda's.
  */
 @Component({

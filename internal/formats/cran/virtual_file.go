@@ -15,7 +15,7 @@ import (
 // or a remote's Path (R-CRAN-020, Q-CRAN-83), after the read of the virtual repository's path: of the members of the name's plan (its
 // claims, pin rules and patterns, the caller's read on each), the member whose index of the directory lists the name first, so that the
 // file is the one its index entry describes, then the others in the resolution order, so that a later member's version stays reachable by
-// its path (H-4423). A miss goes on to the next member, and so does a failure of a remote member, which is the answer when none serves it
+// its path (R-CRAN-020). A miss goes on to the next member, and so does a failure of a remote member, which is the answer when none serves it
 // (R-REPO-019 step 7); any other error ends the request.
 func (f *Format) handleVirtualFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, loc location) error {
 	missing := notServed(rq.Path.Path)

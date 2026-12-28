@@ -258,7 +258,7 @@ member where the caller may read it (R-VSX-034, VSX-13).
    account of the plans its `product.json` lists (GitHub Enterprise and GitHub's business and enterprise seats) or an Entra work account.
    One run with such an account would show what VS Code sends and whether it can be offered (about 1.5 builder-days for the gallery
    manifest and the setup [I]). **Recommendation: not offered until such a run; if you or a customer has such an account, a run of an hour
-   settles it** (H-4430).
+   settles it** (R-VSX-005).
 4. **Answered by the owner on 2026-12-21: "Option A", no for now.** A registry signature of Quader's on a local extension, for `ovsx verify`? Your rule of 2026-11-19 (R-SIG-044) brings a registry
    signature that a client checks with one command back to you. `ovsx verify <id> --registryUrl <repo>` is such a command, but only for
    Open VSX's own form: pure Ed25519 over the whole `.vsix`, a key at `api/-/public-key/<id>` [V-doc]. The installation's signing identity

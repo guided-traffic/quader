@@ -202,12 +202,12 @@ build to choose, the three creation flows and the connection test's file-host hi
 
 None. The nearest to one, each decided and standing until the owner objects:
 
-- **The Bioconductor presets name one release** (Q-CRAN-23, H-4415): 3.24, the release for R 4.6, raised by the Quader release after
+- **The Bioconductor presets name one release** (Q-CRAN-23): 3.24, the release for R 4.6, raised by the Quader release after
   Bioconductor's next one. Recommended as decided: the `release` alias would move a remote to the next R's packages on Bioconductor's
   release day, under the users of the R it served the day before; a team on an older R types its version into the field.
-- **A virtual takes each name from its first member** (Q-CRAN-27, H-4423): a CRAN member ordered before an R-universe member keeps
+- **A virtual takes each name from its first member** (Q-CRAN-27): a CRAN member ordered before an R-universe member keeps
   CRAN's releases ahead of a universe's development versions, and a later member's newer release is reached by its version, not by
   `install.packages("<pkg>")`. Recommended as decided: the order is the repository owner's choice, as in every other format of Quader.
-- **The index lists the newest version of a name** (Q-CRAN-8, H-4410), as CRAN does: an R too old for the newest version installs an
+- **The index lists the newest version of a name** (Q-CRAN-8), as CRAN does: an R too old for the newest version installs an
   older one by its version. Recommended as decided: listing every version would let R choose by itself, but renv's and pak's handling of
   such an index is untested and no public repository serves one.

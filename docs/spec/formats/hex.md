@@ -92,7 +92,7 @@ stand-in repository that signed its registry with an RSA key of its own, served 
 | `mix deps.get`, `mix hex.outdated` and `mix hex.audit` print a version's `advisories` and `retired` status from `packages/<name>`; `mix hex.audit` exits non-zero when a locked version has either | [V-doc] `remote_converger.ex`, `hex.audit.ex` | R-HEX-024 |
 | rebar3 3.28.1 forces the URL of a repository named `hexpm` to `rebar_packages_cdn` (default `https://repo.hex.pm`); a `{repos, [...]}` entry for `hexpm` is merged over hex_core's defaults, so `repo_public_key` with `repo_root_keys => undefined` verifies with one key; `HEX_REPOS_KEY` is sent as `Authorization: <key>` and is not traded | [V-doc] `rebar_hex_repos.erl`, `rebar_state.erl`; [V-run] | R-HEX-022, Q-HEX-32 |
 | rebar3 3.27.0, the version `erlang:29.2-slim` ships, vendors a hex_core without root keys; 3.28.1 vendors the one of this page | [V-doc] the diff of the two tags | R-HEX-021 |
-| Gleam 1.19.2 reads `https://repo.hex.pm/` and `https://hex.pm/api/` from constants and verifies with hex.pm's RSA key compiled in; it reads no variable for another repository | [V-doc] `hexpm/src/lib.rs`, `compiler-core/src/hex.rs` | R-HEX-021, H-4453 |
+| Gleam 1.19.2 reads `https://repo.hex.pm/` and `https://hex.pm/api/` from constants and verifies with hex.pm's RSA key compiled in; it reads no variable for another repository | [V-doc] `hexpm/src/lib.rs`, `compiler-core/src/hex.rs` | R-HEX-021 |
 | A package name is 2 to 63 bytes of `\A[a-z][a-z0-9_]*\z` and does not end with `_` (hex.pm's server) | [V-doc] hex.pm `package.ex` | R-HEX-003 |
 | hex.pm refuses 107 reserved names for a new package; it still lists 17 names of an older rule (`addressBook`, `yEnc`, `wax_`, `t__`) and 3 reserved ones (`elixirc`, `search`, `stats`) among 23,947; every one of its 190,005 versions is read by Elixir's `Version` and has no build metadata | [V-doc] hex.pm `package.ex`; [V-live] `versions` on 2026-12-21 | R-HEX-003 |
 | hex.pm refuses a release's version with build metadata or a pre-release over 64 bytes, and a requirement over 255 bytes or with `!=` | [V-doc] hex.pm `lib/hexpm/ecto/{version,changeset}.ex`, `requirement.ex` | R-HEX-003 |
@@ -156,9 +156,10 @@ remote, [remote_serve.go](../../../internal/formats/hex/remote_serve.go), whose 
 - **The client's name for the repository is `hexpm`** (Q-HEX-6): the setup replaces the client's default repository with the Quader
   repository (R-HEX-022), so a dependency without `repo:` resolves through Quader, and a client uses one Quader repository; a virtual
   repository joins locals and remotes behind that one URL (R-HEX-019).
-- **Every other path** below `<repo>/` answers `404`; below `<repo>/api/` with R-HEX-008's term body. Not served: `keys/intermediate`
-  and `keys/signing` (Q-HEX-3), `repos/<org>/…` (Q-HEX-27), `policies/<name>` (H-4461), `api/oauth/token` (Q-HEX-9), the API's owners,
-  search, keys, organizations and `publish` (Q-HEX-20).
+- **Every other path** below `<repo>/` answers `404`, below `<repo>/api/` with R-HEX-008's term body, and refuses a token sent without a
+  scheme with `401` (R-HEX-007). Not served: `keys/intermediate` and `keys/signing` (Q-HEX-3), `repos/<org>/…` (Q-HEX-27),
+  `policies/<name>`, the dependency policies of an organization that `HEX_POLICY` names (Deferred), `api/oauth/token` (Q-HEX-9), the API's
+  owners, search, keys, organizations and `publish` (Q-HEX-20).
 - The raw path `/files/<p>/<r>/…` serves the stored tarballs and documentation read-only and takes a deploy at
   `tarballs/<name>-<version>.tar` alone (R-HEX-011).
 - The reindex of R-REPO-016 answers `405` for the format: every resource is rendered from rows (Q-HEX-16; PKG-HEX-015's recalculation).
@@ -300,7 +301,8 @@ the keys panel's one file `public_key`, the primary key's.
   other format declares it, and their remotes answer `not_applicable` as before.
 - **Rotation `announce`** (Q-HEX-5): a next key is generated or imported beside the primary and shown with its fingerprint; resources are
   signed by the primary alone (a Hex client holds one key); the promotion switches the signing key at once, and every client must be set up
-  with the new key (H-4451). The key screen says so before the promotion.
+  with the new key: until then it refuses what the repository serves. Root keys (Q-HEX-3) would avoid that and are not served. The key
+  screen says so before the promotion.
 - **`<repo>/public_key`** answers the primary key's PEM (`SubjectPublicKeyInfo`, `text/plain`) to a caller who may read the repository
   (Q-HEX-10); the API of R-REPO-080 serves the primary and the next key. The screens show the key's fingerprint as Mix prints it (`mix hex.repo show`:
   `SHA256:` and the unpadded Base64 of the SHA-256 of the key's SSH encoding) beside the custody's, as a detail (R-UI-283).
@@ -316,8 +318,9 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-HEX-013
 
 Status: **Built** (2026-12-21, package HEX-6): the scheme `bare` on every route and `hex` in `bareTokenFormats`; unit
-`TestR_BAS_019_*` (`bastion/engine`), integration `hexlocal`. A path that is no route declares no scheme, so a token without one is no
-credential there and an anonymous caller of a private repository hears the challenge, as on Cargo's and RubyGems' paths (R-AUTH-001).
+`TestR_BAS_019_*` (`bastion/engine`), integration `hexlocal`. A path that is no route declares no scheme, so a token sent without a scheme
+is no credential there and is refused with `401` and the challenge, a valid one too, as on Cargo's and RubyGems' paths (R-AUTH-001); a
+request without a credential, or with the token as `Bearer` or Basic, gets the `404`.
 
 - **The token as Hex sends it** (Q-HEX-8): every route declares the scheme `bare` (`formats.AuthSchemeBare` [V]), so `Authorization:
   <token>` is read as a Quader token besides `Bearer` and Basic; the Bastion's `bareTokenFormats` names `hex` ([credential.go](../../../internal/bastion/engine/credential.go) [V]).
@@ -369,13 +372,13 @@ Status: **Built** (2026-12-21, packages HEX-6 and ANON-ROUTE): the route's const
 kit, integration `hexlocal`.
 
 `<repo>/installs/hex-1.x.csv` answers `200`, `text/csv`, an empty body with its `ETag`, to every caller (Q-HEX-19): Mix reads it without a
-credential once a day, and an empty list is "no newer Hex version" [V-doc]. The route declares a constant answer (Q-HEX-113,
-[architecture.md](../architecture.md) Q-ARCH-1500): the dispatcher gives it before the repository is looked up and reads no credential,
-so a private, an internal, a hidden and a missing repository name get the same bytes, and the file tells nobody which repositories exist.
-Behind a Bastion an anonymous caller can still hear the challenge
+credential once a day, and an empty list is "no newer Hex version" [V-doc], so Mix never hints at a newer Hex client. The route declares a
+constant answer (Q-HEX-113, [architecture.md](../architecture.md) Q-ARCH-1500): the dispatcher gives it before the repository is looked up
+and reads no credential, so a private, an internal, a hidden and a missing repository name get the same bytes, and the file tells nobody
+which repositories exist. Behind a Bastion an anonymous caller can still hear the challenge
 ([H-4673](../../security/roles-and-trust-boundaries.md#h-4673--behind-a-bastion-the-constant-answer-is-the-repositorys-read)), and an
-endpoint that admits no anonymous request answers it `401` ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-724).
-Quader stores no such file and fetches none from an upstream; a deploy of it is refused (R-HEX-011).
+endpoint that admits no anonymous request answers it `401` ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-724). Quader
+stores no such file and fetches none from an upstream; a deploy of it is refused (R-HEX-011).
 
 Acceptance criteria:
 
@@ -403,7 +406,8 @@ integration `hexlocal`. `deploy` is checked on the release once the body is read
   gate holds the version as for every upload (R-MAL-013).
 - `owner` in the query (`--organization`) is ignored: Quader's members decide who publishes (Q-HEX-20).
 - **rebar3_hex** sends the same request (`rebar3_hex_client:publish` calls `hex_api_release:publish` [V-doc]); a staged answer is never
-  sent (H-4460).
+  sent: a publish is served at once, and no release waits for a person's approval; the malware gate and the delivery rules alone hold one
+  back.
 
 Acceptance criteria:
 
@@ -500,7 +504,7 @@ is R-HEX-017's (HEX-8). Package HEX-12: **Documentation** on the release's page 
   `404` without documentation.
 - **`GET <repo>/docs/<name>-<version>.tar.gz`** serves it for `mix hex.docs fetch`: `application/gzip`, its SHA-256 as the strong `ETag`,
   `Cache-Control: private, no-cache`, since a publish replaces it. Whoever reads the package reads it (Q-HEX-66). Quader does not render
-  documentation (H-4458).
+  documentation (Q-HEX-17): this command and the download on the release's page are the ways to it.
 - **It follows its release** into the trash, back out of it, out of the repository and into a copy (R-HEX-014, Q-HEX-67). A remote's belongs
   to its release's version too, whichever of the two files a client asked first.
 
@@ -626,7 +630,9 @@ Status: **Built** (HEX-4: the verification, [keylists.go](../../../internal/form
   wins and the held tarball goes, in the same transaction (Q-HEX-74, Q-HEX-108, R-HEX-017). A requirement is
   kept as written, one Hex does not read included. A release Quader cannot list is left out (Q-HEX-76). hex.pm's advisories are not
   copied (R-HEX-024); the fields Quader does not know are kept and served.
-- **`names` and `versions`** of a remote list the packages and releases it holds (Q-HEX-24, H-4455).
+- **`names` and `versions`** of a remote list only the packages and releases whose tarball it holds (Q-HEX-24), where `packages/<name>`
+  lists every release of the upstream's: a tool that walks a repository by `names` sees no more than that. Neither client reads them in a
+  resolution [V-run].
 - **The upstream's credential** (`Authorization` as the upstream wants it, R-REPO-024) is sent as the repository's settings say; hex.pm's
   public repository needs none.
 
@@ -808,9 +814,9 @@ Status: **Built** (package HEX-13): the set `hex` runs Mix and rebar3 against Qu
   A Hex client older than 2.8.0 is not tested.
 - **rebar3 3.28.1** for consuming (`rebar3 get-deps`, `rebar3 compile`, `rebar3 upgrade`); `rebar3 hex publish` of rebar3_hex 7.5.1 sends Mix's publish
   request [V-doc] and is not tested apart. rebar3 3.27.0 is not tested.
-- **Gleam is not supported** (H-4453): it reads hex.pm's addresses and key from constants [V-doc].
-- Not served (Q-HEX-20): `mix hex.owner`, `mix hex.package search`, `mix hex.user` and `mix hex.organization`, which manage hex.pm's
-  accounts.
+- **Gleam is not supported** (Q-HEX-30): it reads hex.pm's addresses and key from constants [V-doc].
+- Not served (Q-HEX-20): `mix hex.owner`, `mix hex.package search`, `mix hex.user` and `mix hex.organization`, which ask hex.pm's accounts
+  and its search: Quader has no route for them and refuses their requests (R-HEX-007).
 
 Acceptance criteria:
 
@@ -1053,7 +1059,7 @@ are checked with (Q-REPO-720 to Q-REPO-722), R-ARCH-008's `RemovedDocuments.Evid
 
 | Catalog ID | Priority | Note |
 |---|---|---|
-| PKG-HEX-006 | P2 | Organization repositories of hex.pm (Q-HEX-27): hex.pm authorizes them with a token the organization's key is traded for at hex.pm's API, which Quader cannot verify without an organization; a remote of `https://repo.hex.pm/repos/<org>/` is not offered, and `organization:` dependencies do not resolve through Quader (H-4452). |
+| PKG-HEX-006 | P2 | Organization repositories of hex.pm (Q-HEX-27): hex.pm authorizes them with a token the organization's key is traded for at hex.pm's API, which Quader cannot verify without an organization; a remote of `https://repo.hex.pm/repos/<org>/` is not offered, and `organization:` dependencies do not resolve through Quader. An organization's dependency policies (`policies/<name>`) are not served either. |
 
 ## Security notes
 
@@ -1119,7 +1125,7 @@ rotation model ([formats.go](../../../internal/formats/formats.go) `KeyKindRSA` 
 
 | Option | For | Against |
 |---|---|---|
-| (a) One RSA key, `signature` only (chosen) | The custody's kind `rsa` as it is; both clients accept it; nothing is signed per answer | A key change reconfigures every client (H-4451); no freshness (H-4463) |
+| (a) One RSA key, `signature` only (chosen) | The custody's kind `rsa` as it is; both clients accept it; nothing is signed per answer | A key change reconfigures every client; no freshness (H-4463) |
 | (b) Root keys with ECDSA key lists and a freshness header | Key changes without reconfiguring clients; freshness | A new key kind, two lists to keep, a signature per answer; the client is set up with several root keys and a threshold |
 
 **Choice:** (a). **Applied in the spec:** R-HEX-004, R-HEX-006.
@@ -1146,7 +1152,7 @@ Context: a Hex client holds one key; `Signed.signature` holds one signature [V-d
 
 | Option | For | Against |
 |---|---|---|
-| (a) `announce`: the next key shown and served by the API beside the primary, resources signed by the primary until the promotion (chosen) | An administrator can hand the next key out before the switch | Clients still fail until they take the new key (H-4451) |
+| (a) `announce`: the next key shown and served by the API beside the primary, resources signed by the primary until the promotion (chosen) | An administrator can hand the next key out before the switch | Clients still fail until they take the new key |
 | (b) `co-sign` | — | One signature field: impossible |
 
 **Choice:** (a). **Applied in the spec:** R-HEX-006.
@@ -1310,7 +1316,7 @@ Context: `mix hex.publish` publishes the documentation after the release [V-doc]
 
 | Option | For | Against |
 |---|---|---|
-| (a) Stored beside the release, served for `mix hex.docs fetch` (chosen) | `mix hex.publish` works as written; docs offline | No hosted site (H-4458) |
+| (a) Stored beside the release, served for `mix hex.docs fetch` (chosen) | `mix hex.publish` works as written; docs offline | No hosted site |
 | (b) Refused | Nothing to store | Every publisher must remember `mix hex.publish package` |
 
 **Choice:** (a). **Applied in the spec:** R-HEX-013.
@@ -1334,7 +1340,7 @@ Context: Mix reads it without a credential daily and prints an error for a failu
 
 | Option | For | Against |
 |---|---|---|
-| (a) An empty `200` everywhere (chosen) | No error line; reveals nothing | No hint of a new Hex version (H-4465) |
+| (a) An empty `200` everywhere (chosen) | No error line; reveals nothing | No hint of a new Hex version |
 | (b) `404` | Nothing to build | "Failed to check for new Hex version" daily |
 | (c) A remote passes hex.pm's | Update hints | An anonymous route that depends on the repository |
 
@@ -1348,7 +1354,7 @@ Context: `mix hex.publish` without `--yes` reads the package anonymously and `us
 
 | Option | For | Against |
 |---|---|---|
-| (a) `packages/<name>` and `users/me` answered (chosen) | The publish's prompt and `mix hex.info` work | Owners, keys and organizations fail with "Page not found" (H-4457) |
+| (a) `packages/<name>` and `users/me` answered (chosen) | The publish's prompt and `mix hex.info` work | The commands for owners, keys and organizations are refused |
 | (b) Every route of hex.pm's API | Parity | Accounts and owners are Quader's members and tokens |
 
 **Choice:** (a). **Applied in the spec:** R-HEX-002, R-HEX-015.
@@ -1396,7 +1402,7 @@ Context: neither client reads them in a resolution [V-run]; hex.pm's `names` is 
 
 | Option | For | Against |
 |---|---|---|
-| (a) Rendered from the held rows (chosen) | Cheap; consistent with `packages/<name>` | A tool that walks `names` sees the cache (H-4455) |
+| (a) Rendered from the held rows (chosen) | Cheap; names nothing the remote does not hold | A tool that walks `names` sees the cache; `packages/<name>` lists more |
 | (b) The upstream's, re-signed | Complete | 1.8 MB decoded and signed per period, names the remote holds nothing of |
 
 **Choice:** (a). **Applied in the spec:** R-HEX-016.
@@ -1434,10 +1440,10 @@ and not with `HEX_REPOS_KEY` [V-doc]; verifying a remote of one needs an organiz
 
 | Option | For | Against |
 |---|---|---|
-| (a) Deferred (chosen) | Nothing built that cannot be tested | `organization:` dependencies do not resolve through Quader (H-4452) |
+| (a) Deferred (chosen) | Nothing built that cannot be tested | `organization:` dependencies do not resolve through Quader |
 | (b) A remote of `repos/<org>/` that trades the key | The catalog's PKG-HEX-006 | Unverified against hex.pm; a second credential flow |
 
-**Choice:** (a). **Applied in the spec:** the Deferred table, H-4452.
+**Choice:** (a). **Applied in the spec:** the Deferred table.
 
 ### Q-HEX-28 · Virtual: union by version, the first member wins a version, signed with the virtual's key
 
@@ -1469,7 +1475,7 @@ Context: the newest releases on 2026-12-20 [V-live]; Gleam has no repository set
 
 | Option | For | Against |
 |---|---|---|
-| (a) Mix and rebar3, the newest of each (chosen) | Both run against the stand-in [V-run] | Gleam's users are left out (H-4453) |
+| (a) Mix and rebar3, the newest of each (chosen) | Both run against the stand-in [V-run] | Gleam's users are left out |
 | (b) Mix only, as the catalog | One client | Erlang projects use rebar3 |
 
 **Choice:** (a). **Applied in the spec:** R-HEX-021.
@@ -2752,52 +2758,15 @@ Component: the client's setup. Subject: a user's Quader token. **Live** whenever
 omits the flag: Mix posts `HEX_REPOS_KEY` to `https://hex.pm/api/oauth/token` before its first request [V-doc, V-run]. Quader cannot see
 or stop it; its snippets always carry the flag and the guide says why (R-HEX-022).
 
-### H-4451 · A key change reconfigures every client
-
-Component: R-HEX-006. Subject: every client of a repository. **Live** at each promotion of a next key: clients fail until they take the
-new key; root keys (Q-HEX-3) would avoid it and are not served.
-
-### H-4452 · Organization repositories of hex.pm are not proxied
-
-Component: the remote class. Subject: `organization:` dependencies. **Live**: a project that depends on a private organization package of
-hex.pm cannot resolve it through Quader (Q-HEX-27).
-
-### H-4453 · Gleam cannot use Quader
-
-Component: R-HEX-021. Subject: Gleam projects. **Live**: Gleam 1.19.2 reads hex.pm's addresses and key from constants [V-doc].
-
 ### H-4454 · `HEX_MIRROR` is no way to Quader
 
 Component: R-HEX-022. Subject: a user who sets it anyway. **Dormant** for Mix, which refuses [V-run]; **live** for rebar3, which then checks
 no signature [V-run].
 
-### H-4455 · A remote's `names` and `versions` list only what it holds
-
-Component: R-HEX-016. Subject: tools that walk a repository by `names`. **Live**; resolution is not affected [V-run].
-
-### H-4457 · Owners, keys, organizations and package search of the API are not served
-
-Component: R-HEX-015. Subject: `mix hex.owner`, `mix hex.user key`, `mix hex.organization`, `mix hex.package search`. **Live**: they fail with
-"Page not found".
-
-### H-4458 · Documentation is stored, not rendered
-
-Component: R-HEX-013. Subject: browsing a package's documentation in Quader. **Live**: `mix hex.docs fetch` and a download of the file are
-the ways to it.
-
 ### H-4459 · Publishing with a Workload Identity is not served
 
 Component: R-HEX-010. Subject: CI that publishes with GitHub's OIDC token (`GET /oidc/audience`, the jwt-bearer exchange). **Live**: such a
 job needs `HEX_API_KEY`.
-
-### H-4460 · Staged publishing is not served
-
-Component: R-HEX-010. Subject: a release that waits for a person's approval. **Live**: Quader publishes at once; its own gates (malware,
-policy) decide what is served.
-
-### H-4461 · Organization dependency policies are not served
-
-Component: R-HEX-002. Subject: `policies/<name>` and `HEX_POLICY`. **Live**: a client set up to read a policy from Quader fails to.
 
 ### H-4462 · A token passed with `--auth-key` is stored in plain text
 
@@ -2814,10 +2783,6 @@ Quader; single-key mode has no freshness header.
 Component: R-HEX-024. Subject: an installation whose OSV source is off or narrowed without `Hex`. **Live** there: the client sees no
 advisory, although hex.pm publishes them. The release's page and the project's report say why (`ecosystem_not_imported`, or that the data is
 not there yet); the registry has no field for a reason, so Mix prints nothing.
-
-### H-4465 · No hint of a new Hex client
-
-Component: R-HEX-009. Subject: Mix users. **Live**: the empty `installs/hex-1.x.csv` never says that a newer Hex exists.
 
 ### H-4522 · A `metadata.config` with an atom the client does not know is taken
 

@@ -3331,7 +3331,7 @@ Priority: **MVP** · Covers: RMT-004
 | `vsx` | `open-vsx` | Open VSX | `https://open-vsx.org/` | `openvsx.eclipsecontent.org`, no credential (the host open-vsx.org redirects every file to; no terms: Open VSX's terms leave each extension under its publisher's licence and restrict no proxy, [formats/vsx.md](formats/vsx.md) R-VSX-016, Q-VSX-8) | yes |
 | `hex` | `hex-pm` | hex.pm | `https://repo.hex.pm/` | none (its tarballs and key lists are on the same host; carries hex.pm's three root keys as `hex.upstreamRootKeys`, which the remote checks its key lists and every registry file against; no terms: hex.pm's terms allow access through its published interfaces, [formats/hex.md](formats/hex.md) R-HEX-018, Q-HEX-25) | yes |
 | `cran` | `cran` | CRAN | `https://cloud.r-project.org/` | none: the indexes, `Archive/` and every binary tree are served by the same host (no terms: CRAN's Mirror HOWTO sets no rule of use and the packages carry their authors' licenses, [formats/cran.md](formats/cran.md) R-CRAN-019, Q-CRAN-23) | yes |
-| `cran` | `bioconductor` | Bioconductor | `https://bioconductor.org/packages/3.24/bioc/` | none (the release for R 4.6, raised by the release after Bioconductor's next one, [formats/cran.md](formats/cran.md) H-4415) | |
+| `cran` | `bioconductor` | Bioconductor | `https://bioconductor.org/packages/3.24/bioc/` | none (the release for R 4.6, raised by the release after Bioconductor's next one, [formats/cran.md](formats/cran.md) R-CRAN-019) | |
 | `cran` | `bioconductor-annotation` | Bioconductor annotation | `https://bioconductor.org/packages/3.24/data/annotation/` | none (as above) | |
 | `cran` | `bioconductor-experiment` | Bioconductor experiment | `https://bioconductor.org/packages/3.24/data/experiment/` | none (as above) | |
 

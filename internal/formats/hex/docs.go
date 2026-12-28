@@ -12,7 +12,7 @@ import (
 )
 
 // The documentation of a release (R-HEX-013): a gzipped tar beside the tarball, published by `mix hex.publish docs`, read by `mix
-// hex.docs fetch` and never rendered (H-4458). It belongs to its release's version, so a delete, a copy and a restore of the version
+// hex.docs fetch` and never rendered (Q-HEX-17). It belongs to its release's version, so a delete, a copy and a restore of the version
 // take it along; unlike the tarball it may be published again.
 
 // MediaDocs is the media type a documentation tarball is stored and served with.

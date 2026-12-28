@@ -657,7 +657,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 - **Editor extensions planned** ([vsx-plan.md](plans/vsx-plan.md), [vsx.md](../spec/formats/vsx.md); R-VSX-001–026, Q-VSX-1–24,
   H-4430–4445; VSX-1 to VSX-10, 25 builder-days, longest chain about 15 days): a remote of Open VSX only; an unmodified VS Code cannot be
   pointed at Quader by its user (its CLI ignores the gallery setting, run; its desktop app takes another gallery only for a signed-in
-  business or work account, not run, H-4430); Cursor, renamed Grok Build on 2026-11-30, documents no setting for another gallery; the
+  business or work account, not run, R-VSX-005); Cursor, renamed Grok Build on 2026-11-30, documents no setting for another gallery; the
   Marketplace's terms forbid a feed of its extensions for other editors, so no Marketplace preset. VSCodium, Kiro and Theia send no
   credential (the repository must be public); code-server sends a token. Open VSX signs each `.vsix` (Ed25519), checked at the first
   fetch; OSV's `VSCode` ecosystem holds 21 malicious-package records. The owner, 2026-12-20: "Ja, lokal und virtuell nach VSX-10 einplanen" — the planner
@@ -666,8 +666,8 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 - **CRAN planned** ([cran-plan.md](plans/cran-plan.md), [cran.md](../spec/formats/cran.md); R-CRAN-001–028, Q-CRAN-1–37,
   H-4410–4427; CRAN-1 to CRAN-12, 30 builder-days, longest chain about 18 days; no question for the owner): R 4.6.2 with renv 1.3.1,
   remotes 2.5.0 and pak 0.11.2 run against a logging stand-in; presets the CRAN cloud mirror (default) and Bioconductor 3.24's three
-  repositories, pinned and raised by a release (H-4415); a virtual takes each name from its first member (H-4423); the index lists the
-  newest version of each name, as CRAN does (H-4410); the client image (`r-base` 4.6.2, about 405 MB) loads only in CRAN's own leg and
+  repositories, pinned and raised by a release (Q-CRAN-23); a virtual takes each name from its first member (Q-CRAN-27); the index lists the
+  newest version of each name, as CRAN does (Q-CRAN-8); the client image (`r-base` 4.6.2, about 405 MB) loads only in CRAN's own leg and
   the nightly. Not checked: pak's install of an older version by number, pak's `METADATA2.gz` against a private repository, amd64.
 - **Hex planned** ([hex-plan.md](plans/hex-plan.md), [hex.md](../spec/formats/hex.md); R-HEX-001–027, Q-HEX-1–39, H-4450–4465;
   HEX-1 to HEX-13, 29.5 builder-days, longest chain about 15.5 days; HEX-1 gives a remote its own signing key, ADR-835, contract raised):

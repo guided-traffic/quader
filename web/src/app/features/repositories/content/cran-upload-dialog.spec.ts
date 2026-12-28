@@ -78,7 +78,7 @@ describe('Upload R package of a CRAN repository (R-CRAN-013)', () => {
     await expectAccessible(d.root);
   });
 
-  it('R-CRAN-013 H-4543 an R 4.6 binary the browser does not read asks the R version, the system and the build', async () => {
+  it('R-CRAN-013 an R 4.6 binary the browser does not read asks the R version, the system and the build', async () => {
     const d = await open();
     await d.choose(new File([new Uint8Array(128)], 'acmehello_1.0.0_R_x86_64-pc-linux-gnu.tar.xz'));
     expect(d.input('minor')!.value).toBe('4.6');

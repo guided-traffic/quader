@@ -44,7 +44,7 @@ The screen's upload (`ScreenPublish` of [screen.go](../../internal/formats/cran/
 `/files/` with a five-minute upload token. The dialog reads the file's `DESCRIPTION` in the browser (`readCranFacts` of
 [cran-api.ts](../../web/src/app/api/cran-api.ts)) and proposes the path (`cranPath`): a source below `src/contrib`, a binary by
 `Built` and its archive; an R 4.6 binary in xz, bzip2 or Zstandard is named by its file name, its R version, system and build typed
-(Q-CRAN-62, H-4543).
+(Q-CRAN-62).
 
 ## Removal, restore, copy and move
 

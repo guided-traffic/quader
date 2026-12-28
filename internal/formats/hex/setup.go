@@ -3,7 +3,7 @@ package hex
 import "github.com/guided-traffic/quader/internal/formats"
 
 // The clients of the format's setup (R-HEX-021, R-HEX-022), each with the major the e2e set runs (Q-HEX-30): Mix with the Hex client
-// and rebar3. Gleam reads hex.pm's addresses from constants and is no client (H-4453); rebar3_hex's publish sends Mix's request and is
+// and rebar3. Gleam reads hex.pm's addresses from constants and is no client (Q-HEX-30); rebar3_hex's publish sends Mix's request and is
 // not offered apart.
 const (
 	ClientMix    = "mix"
