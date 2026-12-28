@@ -22277,10 +22277,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-212 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+213 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 212 questions</summary>
+<summary>Q-NUGET: 213 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22496,6 +22496,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-27240](spec/formats/nuget.md#q-nuget-27240--a-package-ranks-by-the-latest-version-the-caller-may-read) | A package ranks by the latest version the caller may read | Decided by the development agent on 2026-12-27 | (a) The statement gives a candidate one row per rank its versions have; the format keeps the row whose rank is that of the latest version the caller may read | — |
 | [Q-NUGET-27250](spec/formats/nuget.md#q-nuget-27250--a-search-shows-the-id-as-the-latest-version-the-caller-may-read-declares-it) | A search shows the ID as the latest version the caller may read declares it | Decided by the development agent on 2026-12-27 | (a) The declared ID of the latest visible version the caller may read, for every caller | — |
 | [Q-NUGET-27260](spec/formats/nuget.md#q-nuget-27260--an-upstreams-vulnerability-page-leaves-out-the-internal-names-through-a-virtual-repository) | An upstream's vulnerability page leaves out the internal names through a virtual repository | Decided by the development agent on 2026-12-27 | (a) The rule of R-VULN-010 for the repository the client addressed, applied when the page is served, with the scanning on or off | [ADR-929](#adr-929--a-format-reads-when-an-advisory-of-a-package-was-withdrawn-and-the-internal-names-while-the-scanning-is-off) |
+| [Q-NUGET-34920](spec/formats/nuget.md#q-nuget-34920--a-pdb-is-indexed-only-if-an-assembly-of-its-package-names-it) | A PDB is indexed only if an assembly of its package names it | Decided by the development agent on 2026-12-28 | (a), in the indexing job: an assembly is a compressed member of the `.nupkg`, and the push answers before the indexing as it did. | — |
 
 </details>
 

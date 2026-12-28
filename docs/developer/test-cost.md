@@ -8390,3 +8390,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `bastioniface` | `TestR_BAS_015_AnEntryIsReturnedAfterItsCommitWhateverItsTransactionsLength` | 0.4 s | two events | `integration`: about 1 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: the writer and the feed know no format.
+
+## 431. What the binding of a PDB to its package adds (GAP-93, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/nuget/symbols` | `TestR_NUGET_021_AnAssemblyNamesThePdbADebuggerAsksFor`, `TestR_NUGET_021_ABrokenAssemblyNamesNothing` (21 files and a failing reader) | under 0.01 s | the 4 KB assembly that was there, crafted ones of about 600 bytes | none measurable |
+| Unit, `internal/formatdata/nuget` | `TestR_NUGET_021_APdbIsPublishedOnlyIfAnAssemblyOfItsPackageNamesIt` (11 archives), `TestR_NUGET_021_AReadTheStoreFailedDecidesNothing`, `TestR_NUGET_021_TheAssembliesOfAPackageNameABoundedNumberOfPdbs` | under 0.01 s | archives under a kilobyte, one with 300 KiB of zeros in memory | none measurable |
+| Integration, `nuget` | `TestR_NUGET_021_APdbNoAssemblyOfItsPackageNamesIsNotIndexed` | 2.2 s with its environment | the 8 KB package that was there, one under a kilobyte with a PDB of 10 KB | `integration` about 2 s |
+| Integration, `nuget` | three tests whose packages now hold an assembly | none measurable | about 600 bytes a package | none measurable |
+
+No client and no end-to-end case more: `TestNuGetSymbolsDotnetSymbol` packs its pair with the SDK. With 25 formats nothing grows: only NuGet
+has symbol packages.

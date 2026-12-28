@@ -398,7 +398,7 @@ gauge (R-NUGET-025, R-NUGET-028, Q-NUGET-181).
 | File | Responsibility |
 |---|---|
 | [handlers_symbols.go](../../internal/formats/nuget/handlers_symbols.go) | `readSymbols` (the archive and `.nuspec` rules, the `SymbolsPackage` type, then `symbols.Validate`), `handleSymbolPush` (the spool, the permission on the declared ID, the lookup of the version, the replay or the 409, the commit), `commitSymbols` (the `OnCommit` of the `.snupkg`: package row lock, the live version, the claim, the link to the version, the symbol row) |
-| [symbols](../../internal/formats/nuget/symbols/symbols.go) | A leaf: the allowed entry extensions, the `.pdb` signatures (`Sniff`: `BSJB`, `Microsoft C/C++ MSF 7.00`), `Validate` over an opened archive; [pdb.go](../../internal/formats/nuget/symbols/pdb.go) `Identify`: the key's index of a Portable PDB (the `#Pdb` stream's PDB ID, `ffffffff`) and its checksum (SHA-256 with the PDB ID zeroed), of a Windows PDB (the MSF directory, the info stream's GUID, the DBI stream's age, `ffffffff` refused), every offset checked against the file; `FilePath`, the path of an extracted PDB. Its testdata is a symbol package and its assembly a .NET 10 SDK built (12 KB) |
+| [symbols](../../internal/formats/nuget/symbols/symbols.go) | A leaf: the allowed entry extensions, the `.pdb` signatures (`Sniff`: `BSJB`, `Microsoft C/C++ MSF 7.00`), `Validate` over an opened archive; [pdb.go](../../internal/formats/nuget/symbols/pdb.go) `Identify`: the key's index of a Portable PDB (the `#Pdb` stream's PDB ID, `ffffffff`) and its checksum (SHA-256 with the PDB ID zeroed), of a Windows PDB (the MSF directory, the info stream's GUID, the DBI stream's age, `ffffffff` refused), every offset checked against the file; [pe.go](../../internal/formats/nuget/symbols/pe.go) `AssemblyIndexes`: the PDBs an assembly names (the CodeView entries of a PE file's debug directory), in the form of the key's index, read by hand because `debug/pe` is not written for hostile input; `FilePath`, the path of an extracted PDB. Its testdata is a symbol package and its assembly a .NET 10 SDK built (12 KB) |
 | [nupkg/head.go](../../internal/formats/nuget/nupkg/head.go) | `Archive.Head`: the first bytes of one entry, held to the compression ratio, not counted against the read budget |
 | [internal/formatdata/nuget/symbols.go](../../internal/formatdata/nuget/symbols.go) | The job kind `nuget-symbol-index` (`RegisterIndexJob`, queue `index`, exclusive; the handler built by [wire_nuget_symbols.go](../../internal/app/wire_nuget_symbols.go) on a replica that claims jobs), the enqueue in the transaction of `Store.InsertSymbolPackage`, `Indexer.Run`, and `Store.SymbolFiles`, the server's read; the statements are [nuget_symbols.sql](../../internal/meta/postgres/queries/nuget_symbols.sql) |
 | [internal/formatdata/nuget/nuspec_job.go](../../internal/formatdata/nuget/nuspec_job.go) | The job kind `nuget-nuspec-extract` (`RegisterNuspecJob`, queue `index`, exclusive per version; the handler built by [wire_nuget_symbols.go](../../internal/app/wire_nuget_symbols.go)), enqueued by `Store.CopyVersion` for a copy that took no `.nuspec`, five seconds ahead when the store has an extractor bound; `NuspecExtractor.Run` reads the entry from the stored `.nupkg` and commits it through the item store with the payload `rows.ExtractedNuspec`, which `commitExtractedNuspec` of [hooks.go](../../internal/formats/nuget/hooks.go) links to the version (Q-NUGET-193); the statement is `NuGetNuspecTarget` of [nuget_copy.sql](../../internal/meta/postgres/queries/nuget_copy.sql) |
@@ -427,12 +427,19 @@ package_versions ──< nuget_symbol_package (item_id = the .snupkg) ──< nu
 A statement that asks for the version's symbol package joins the live item (`trashed_at IS NULL`).
 
 The twin (`nugettest.Store`) logs the rows in `SymbolJobs`, and answers `SymbolFiles` from `AddSymbolFile`, the file added first in front.
+A test whose symbol package has to be indexed builds its package's assembly with `nugettest.Assembly`
+([assembly.go](../../internal/formats/nuget/nugettest/assembly.go)), which names the PDBs it is given.
 
 How an indexing run goes (`Indexer.Run`): it reads the symbol package's row (gone, or indexed already, ends it); opens the stored
-`.snupkg` with ranged reads (`nupkg.Open` over the blob reader); for each `.pdb` entry spools it from `Archive.Stream`, reads its identity
-(`symbols.Identify`) and publishes it as a generated item at `symbols.FilePath` through the publication port with the spooled body
+`.snupkg` and the version's `.nupkg` with ranged reads (`openStored` of
+[symbols_archive.go](../../internal/formatdata/nuget/symbols_archive.go): 256 KiB at least per read, and a read the object store failed is
+never taken for a damaged archive); for each `.pdb` entry reads the assembly at its path (`assemblies` of
+[symbols_assemblies.go](../../internal/formatdata/nuget/symbols_assemblies.go)), spools the `.pdb` from `Archive.Stream`, reads its identity
+(`symbols.Identify`), reads further assemblies only if none so far names it, with the `.pdb`'s spool closed, and publishes it as a
+generated item at `symbols.FilePath` through the publication port with the spooled body
 (`items.GeneratedFile.Spooled`), whose transaction links the item to its version and writes its key (`NuGetLinkSymbolFile`); then a last
-publication locks the row and sets `indexed_at` (`NuGetFinishSymbolIndex`). A PDB that does not parse, or that no spool can take, sets
+publication locks the row and sets `indexed_at` (`NuGetFinishSymbolIndex`). A PDB that does not parse, that no assembly names
+(Q-NUGET-34920), or that no spool can take, sets
 `index_error` instead, removes what the run published, logs and counts it (`quader_nuget_symbol_index_failures_total`); an object store or
 a spool that is full for now fails the attempt. A key is served only once `indexed_at` is set (`NuGetSymbolFiles`).
 
@@ -485,10 +492,12 @@ Tests: `go test ./internal/formats/nuget/ ./internal/formats/nuget/symbols/ ./in
 `TestR_NUGET_021_*`, `TestR_NUGET_022_*`), [test/integration/nuget/symbols_test.go](../../test/integration/nuget/symbols_test.go) (the rows,
 the job on a `worker`, two replicas, the delete),
 [symbol_trash_test.go](../../test/integration/nuget/symbol_trash_test.go) (one deleted, pushed again, restored, purged), [symbol_server_test.go](../../test/integration/nuget/symbol_server_test.go) (the
-real symbol package indexed and served, a remote of a symbol server that answers as nuget.org's does, the virtual walk) and
+real symbol package indexed and served, one whose PDB no assembly of its package names, a remote of a symbol server that
+answers as nuget.org's does, the virtual walk) and
 [symbol_reindex_test.go](../../test/integration/nuget/symbol_reindex_test.go) (the gauge's rows, the task's selection, the reindex of a
 failed package through the API and a worker); the reindex's steps and the gauge's folding under the label cap are unit tests of
-[symbols_reindex_test.go](../../internal/formatdata/nuget/symbols_reindex_test.go). A debugger's own tool runs in the end-to-end set
+[symbols_reindex_test.go](../../internal/formatdata/nuget/symbols_reindex_test.go), the matching of PDBs and assemblies of
+[symbols_assemblies_test.go](../../internal/formatdata/nuget/symbols_assemblies_test.go). A debugger's own tool runs in the end-to-end set
 `nuget`: [nuget_symbols_test.go](../../test/e2e/nuget_symbols_test.go) packs a library with its `.snupkg`, pushes both and fetches the
 PDB with dotnet-symbol of the clients image, with the token as PAT and without it. What dotnet-symbol sends (one key shape, a PAT as
 Basic) and the measurement against nuget.org's live symbol server are in R-NUGET-021 and R-NUGET-022; Visual Studio and WinDbg were

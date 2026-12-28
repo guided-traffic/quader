@@ -119,6 +119,12 @@ beyond the compression ratio of the archive rules, so a crafted `.pdb` costs no 
 PDBs on a `worker` (R-NUGET-021), and a reindex (`manage` on the repository, R-NUGET-025) only queues that job again; its re-parse of the stored packages reads them with the push's reader and bounds and writes rows, never stored bytes (Q-NUGET-182). The symbol push reads its body in full before the permission on the ID is decided, like the package push
 ([H-334](#h-334--a-push-is-read-in-full-before-the-permission-on-its-id-can-be-decided)).
 
+A PDB is indexed only if an assembly of the version's own `.nupkg` names its GUID and age; otherwise the symbol package serves nothing and
+ends with `no_assembly` ([Q-NUGET-34920](../spec/formats/nuget.md#q-nuget-34920--a-pdb-is-indexed-only-if-an-assembly-of-its-package-names-it)).
+Symbols alone therefore take no key of another package; two published packages can still hold one key
+([H-5033](#h-5033--a-package-whose-own-assembly-names-another-packages-symbol-key-answers-it-first)). The assembly is hostile input like the PDB: [pe.go](../../internal/formats/nuget/symbols/pe.go) reads its headers and debug directory within
+fixed bounds.
+
 A symbol key names a file and a build, not a package, so several packages may hold it. The symbol package pushed first answers, and a request
 that names checksums gets only a Portable PDB that has one of them: a later push neither replaces nor hides a file
 ([Q-NUGET-267](../spec/formats/nuget.md#q-nuget-267--of-several-files-under-one-symbol-key-the-one-pushed-first-answers)).
@@ -173,7 +179,7 @@ replica the spool up to the repository's upload limit, the read of the central d
 without a row. The cost is bounded by the upload size limit and the spool budget (503 with `Retry-After` of at most 30 s when it is exhausted); a repository where
 `deploy` is granted to many principals widens it.
 
-### H-5033 · A symbol key is not bound to the package whose assembly it names
+### H-5033 · A package whose own assembly names another package's symbol key answers it first
 
 Stage: the lookup of a symbol key in a local NuGet repository (`localSymbol` of
 [handlers_symbols_serve.go](../../internal/formats/nuget/handlers_symbols_serve.go), `NuGetSymbolFiles` of
@@ -182,8 +188,8 @@ Stage: the lookup of a symbol key in a local NuGet repository (`localSymbol` of
 Subject: a request without `SymbolChecksum`, and every request for a Windows PDB, which has no checksum; the packages of a local repository
 in which several principals hold `deploy`.
 
-Live today. A symbol package may hold a PDB of any name and any ID; nothing compares it with an assembly of the package it belongs to.
+Live today. A symbol key names a build and no package, so two packages of a repository can each ship an assembly that names it. The symbol
+package pushed first answers.
 
-What makes it real: a principal with `deploy` on an ID of its own pushes a file under another package's key before that package's symbols are
-pushed, for example while a package waits for its promotion into the repository. The key then answers with that file until its symbol package is
-deleted. A request that names the checksum of the right Portable PDB still gets the right one.
+What makes it real: publishers who do not trust each other share one repository. Separate repositories are the boundary between them. A
+request that names the checksum of the right Portable PDB gets the right one in any case.

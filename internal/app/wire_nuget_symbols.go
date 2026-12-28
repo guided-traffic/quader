@@ -17,7 +17,7 @@ import (
 
 // startNuGetSymbols builds the handlers of the jobs nuget-symbol-index (formats/nuget.md R-NUGET-021), nuget-nuspec-extract (Q-NUGET-193)
 // and nuget-reindex (R-NUGET-025) on a replica that claims jobs: the indexer over the NuGet data port, the item store (built later by the
-// files area, so it is found when a run starts), the spool budget that decides which .pdb can never be spooled, and the counter of the
+// files area, so it is found when a run starts), the spool budget that decides which file can never be spooled, the push's package reader limits, and the counter of the
 // packages that end with index_error (R-NUGET-028); the extraction of a copied version's .nuspec with the push's package reader limits;
 // the reindex clears index_error and queues the indexing again.
 func (a *App) startNuGetSymbols(in infra, ports map[formats.ID]any) {
@@ -28,7 +28,7 @@ func (a *App) startNuGetSymbols(in infra, ports map[formats.ID]any) {
 	m := a.tele.metrics
 	repos := m.Repos()
 	failures := m.NewCounterVec("quader_nuget_symbol_index_failures_total",
-		"NuGet symbol packages whose indexing ended with index_error, by reason (unparseable, too_large; R-NUGET-021, R-NUGET-028).",
+		"NuGet symbol packages whose indexing ended with index_error, by reason (unparseable, no_assembly, too_large; R-NUGET-021, R-NUGET-028).",
 		"repo", "reason")
 	repos.DeleteOnForget(failures) // the series leave with the repository (R-OPS-007)
 	x := &nugetdata.Indexer{
@@ -42,7 +42,8 @@ func (a *App) startNuGetSymbols(in infra, ports map[formats.ID]any) {
 		Failed: func(repo qname.Repo, reason string) {
 			failures.WithLabelValues(repos.Value("quader_nuget_symbol_index_failures_total", repo.String()), reason).Inc()
 		},
-		Log: a.log.With("component", "nuget-symbol-index"),
+		Limits: nugetformat.ArchiveLimits(a.cfg.NuGet),
+		Log:    a.log.With("component", "nuget-symbol-index"),
 	}
 	if in.blobs != nil {
 		x.SpoolBudget = in.blobs.Spool().Budget()

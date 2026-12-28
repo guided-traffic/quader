@@ -5,6 +5,7 @@ package nuget
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"io"
 	"net/http"
 	"os"
@@ -15,6 +16,8 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/formats/nuget/nugettest"
+	"github.com/guided-traffic/quader/internal/formats/nuget/symbols"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -61,6 +64,20 @@ func pdbIn(t testing.TB, snupkg []byte) []byte {
 	}
 	t.Fatal("no .pdb in the symbol package")
 	return nil
+}
+
+// assemblyOf is an assembly that names these PDBs, as a build's names its own.
+func assemblyOf(t testing.TB, pdbs ...[]byte) string {
+	t.Helper()
+	indexes := make([]string, len(pdbs))
+	for i, pdb := range pdbs {
+		id, err := symbols.Identify(context.Background(), bytes.NewReader(pdb), int64(len(pdb)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		indexes[i] = id.Index
+	}
+	return string(nugettest.Assembly(indexes...))
 }
 
 // TestR_NUGET_021_ADebuggerGetsThePdbOfAnIndexedSymbolPackageByItsKey: after the push of a package and its symbol package a key
@@ -182,7 +199,9 @@ func TestR_NUGET_021_ALaterSymbolPackageNeitherReplacesNorHidesAFile(t *testing.
 			t.Fatalf("%s: %d %s", repo, ans.Status, ans.Body)
 		}
 	}
-	e.mustPush(a, "nuget-local", e.tokDev, nupkg(t, pkgSpec{id: "Acme.Other", version: "9.0.0"}))
+	e.mustPush(a, "nuget-local", e.tokDev, nupkg(t, pkgSpec{id: "Acme.Other", version: "9.0.0", entries: map[string]string{
+		"lib/net10.0/Acme.Symbols.dll": assemblyOf(t, later),
+	}}))
 	other := snupkg(t, "Acme.Other", "9.0.0", "", map[string]string{"lib/net10.0/Acme.Symbols.pdb": string(later)})
 	if ans := e.pushSymbols(a, "nuget-local", e.tokDev, other); ans.Status != 201 {
 		t.Fatalf("the later package: %d %s", ans.Status, ans.Body)
@@ -206,6 +225,52 @@ func TestR_NUGET_021_ALaterSymbolPackageNeitherReplacesNorHidesAFile(t *testing.
 		if ans.Status != 200 || !bytes.Equal(ans.Body, c.want) {
 			t.Errorf("%s: %d, %d bytes, which are the first package's: %v", c.name, ans.Status, len(ans.Body), bytes.Equal(ans.Body, first))
 		}
+	}
+}
+
+// TestR_NUGET_021_APdbNoAssemblyOfItsPackageNamesIsNotIndexed: a symbol package whose PDB no assembly of its version's .nupkg names is
+// stored and serves nothing: it ends with index_error no_assembly, which the counter names, no file is extracted and the key answers 404.
+// The package whose assembly names the PDB, pushed later, answers the key with its own file (Q-NUGET-34920). One installation, the parser's
+// 8 KB package and one of a few hundred bytes with a PDB of the same key.
+func TestR_NUGET_021_APdbNoAssemblyOfItsPackageNamesIsNotIndexed(t *testing.T) {
+	e := newWriteEnv(t)
+	a := e.replica("web-a")
+	worker := e.st.Start(t, testenv.ReplicaOptions{Name: "worker-a", Role: "worker", Env: []string{"QUADER_JOBS_POLL_INTERVAL=200ms"}})
+	sym := symbolTestdata(t, "Acme.Symbols.1.0.0.snupkg")
+	pdb := pdbIn(t, sym)
+	foreign := bytes.Clone(pdb)
+	foreign[len(foreign)-1] ^= 0xff // another file with the same PDB ID, so of the same key
+	key := func() testenv.Answer {
+		return e.st.Do(a, "GET", "/api/nuget/it/nuget-local/v3/symbols/"+symKey, e.tokReader, nil)
+	}
+
+	e.mustPush(a, "nuget-local", e.tokDev, nupkg(t, pkgSpec{id: "Acme.Other", version: "1.0.0", entries: map[string]string{
+		"lib/net10.0/Acme.Symbols.dll": assemblyOf(t, rebuiltPDB(t)),
+	}}))
+	if ans := e.pushSymbols(a, "nuget-local", e.tokDev, snupkg(t, "Acme.Other", "1.0.0", "", map[string]string{"lib/net10.0/Acme.Symbols.pdb": string(foreign)})); ans.Status != 201 {
+		t.Fatalf("the symbol push: %d %s", ans.Status, ans.Body)
+	}
+	e.indexed()
+	if got := e.st.Text(`SELECT COALESCE(index_error, 'indexed') FROM nuget_symbol_package`); got != "no_assembly" {
+		t.Errorf("the symbol package ended with %q, want no_assembly", got)
+	}
+	if ans := key(); ans.Status != 404 {
+		t.Errorf("the key of a PDB no assembly of its package names: %d, want 404", ans.Status)
+	}
+	if got := e.st.Number(`SELECT count(*) FROM items WHERE path LIKE '%/.symbols/%' AND trashed_at IS NULL`); got != 0 {
+		t.Errorf("%d extracted files", got)
+	}
+	if got := sumSeries(worker.Metrics(t), `quader_nuget_symbol_index_failures_total{reason="no_assembly"`); got != 1 {
+		t.Errorf("the counter of no_assembly = %v, want 1", got)
+	}
+
+	e.mustPush(a, "nuget-local", e.tokDev, symbolTestdata(t, "Acme.Symbols.1.0.0.nupkg"))
+	if ans := e.pushSymbols(a, "nuget-local", e.tokDev, sym); ans.Status != 201 {
+		t.Fatalf("the symbol push of the PDB's own package: %d %s", ans.Status, ans.Body)
+	}
+	e.indexed()
+	if ans := key(); ans.Status != 200 || !bytes.Equal(ans.Body, pdb) {
+		t.Errorf("the key after the push of its own package: %d, %d bytes", ans.Status, len(ans.Body))
 	}
 }
 

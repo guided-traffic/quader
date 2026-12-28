@@ -168,7 +168,7 @@ func (e *pastEnv) last(name string) *string {
 }
 
 // build is a package archive, built once: a is the one a step pushes, any other name another build of the same version, sym the symbol
-// package and sym2 that of another build.
+// package and sym2 that of another build; the package's assembly names the PDBs of both.
 func (e *pastEnv) build(name, version, which string) []byte {
 	key := name + version + which
 	switch {
@@ -178,7 +178,9 @@ func (e *pastEnv) build(name, version, which string) []byte {
 	case which == "sym2":
 		e.builds[key] = snupkg(e.t, name, version, "", map[string]string{"lib/" + name + ".pdb": string(rebuiltPDB(e.t))})
 	default:
-		e.builds[key] = nupkg(e.t, pkgSpec{id: name, version: version, description: "build " + which})
+		e.builds[key] = nupkg(e.t, pkgSpec{id: name, version: version, description: "build " + which, entries: map[string]string{
+			"lib/" + name + ".dll": assemblyOf(e.t, pdbIn(e.t, symbolTestdata(e.t, "Acme.Symbols.1.0.0.snupkg")), rebuiltPDB(e.t)),
+		}})
 	}
 	return e.builds[key]
 }

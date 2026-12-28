@@ -2011,6 +2011,11 @@ eight bytes. Verified against the assembly and the symbol package a .NET 10 SDK 
     is removed with the version's other files, or with its symbol package alone (R-NUGET-020). Its key is computed and stored lowercased. For a Portable PDB the job also computes
     the checksum: SHA-256 over the file with the 20-byte PDB ID zeroed
     ([PE/COFF PDB checksum entry](https://github.com/dotnet/runtime/blob/main/docs/design/specs/PE-COFF.md)).
+  - A `.pdb` is published only if an assembly of the version's `.nupkg` (`.dll`, `.exe`, `.winmd`) names it: a CodeView entry of the
+    assembly's debug directory holds the GUID and the age of its key, for a Portable PDB the mark of a Portable PDB in place of the
+    age. The assembly at the `.pdb`'s own path is read first, the others only for a `.pdb` that one does not name; each is spooled as a
+    `.pdb` is, never two files at a time, and read at most once. Both archives are read within the limits of `nuget.archive`
+    ([Q-NUGET-34920](#q-nuget-34920--a-pdb-is-indexed-only-if-an-assembly-of-its-package-names-it)).
   - The last transaction locks the `nuget_symbol_package` row and sets `indexed_at`, unless it is set already; a key is served
     only once it is set. A job released by a drain ([ha-and-helm.md](../ha-and-helm.md) R-HA-011), retried after a crash or started
     by a reindex therefore serves nothing it did not finish, and a run that starts again publishes the same items (an identical file
@@ -2018,10 +2023,11 @@ eight bytes. Verified against the assembly and the symbol package a .NET 10 SDK 
     sweep ([storage.md](../storage.md) R-STOR-026)
     ([Q-NUGET-179](#q-nuget-179--a-symbol-packages-pdbs-are-generated-items-of-its-version-published-one-by-one-and-served-once-indexed_at-is-set)).
   - A package that cannot be indexed is not retried forever. A `.pdb` whose streams cannot be
-    parsed, or one larger than the worker's spool can reserve, sets `index_error` (`unparseable`,
-    `too_large`) together with `indexed_at`, is logged and counted (R-NUGET-028), and the job
+    parsed, one that no assembly of the package names, or a file larger than the worker's spool can reserve, sets `index_error`
+    (`unparseable`, `no_assembly`, `too_large`) together with `indexed_at`, is logged and counted (R-NUGET-028), and the job
     succeeds; that package's keys answer 404, and the PDBs the run published of it are removed in the transaction that sets
-    `index_error`. `too_large` is a `.pdb` larger than the worker's spool budget or the installation's largest upload. Transient
+    `index_error`. `too_large` is a `.pdb`, or an assembly the job has to read, larger than the worker's
+    spool budget or the installation's largest upload, or a package whose assemblies name more than 131,070 PDBs. Transient
     failures (object storage, a spool reservation that may succeed later) fail the attempt, and R-ARCH-016 retries it with backoff.
     A reindex (R-NUGET-025) clears `index_error` and tries again; a package whose job failed after its attempts is queued again by
     the task `describe` (R-NUGET-020).
@@ -2091,6 +2097,8 @@ Acceptance criteria:
 - A `.snupkg` whose `.pdb` carries a valid Portable PDB signature but a corrupt `#Pdb` stream ends
   with `index_error = 'unparseable'`; a valid symbol package pushed after it is servable within the
   bound above.
+- A `.snupkg` whose `.pdb` no assembly of its version's `.nupkg` names ends with `index_error = 'no_assembly'` and its key answers 404;
+  the package whose assembly names it answers the key once its own symbols are indexed.
 - Visual Studio 2022 with Just My Code off and `<feed>/symbols/` as symbol location steps into
   `Acme.Widgets` source when debugging a consumer (manual check, recorded per release; not run, H-2855).
 
@@ -8822,7 +8830,7 @@ ID replaced a file; and the checksum was compared after the first 100 rows, so e
 
 | Option | For | Against |
 |---|---|---|
-| (a) The symbol package pushed first answers, and the request's checksums are asked in the statement, before its bound (chosen) | A later push changes no answer; one assembly shipped in two packages keeps working; no table, no refusal | Who pushes a key first answers it ([H-5033](../../security/nuget-publish.md#h-5033--a-symbol-key-is-not-bound-to-the-package-whose-assembly-it-names)) |
+| (a) The symbol package pushed first answers, and the request's checksums are asked in the statement, before its bound (chosen) | A later push changes no answer; one assembly shipped in two packages keeps working; no table, no refusal | Who pushes a key first answers it ([H-5033](../../security/nuget-publish.md#h-5033--a-package-whose-own-assembly-names-another-packages-symbol-key-answers-it-first)) |
 | (b) One package owns a key, and another's file is refused at indexing | Nothing is ambiguous | Refuses one assembly shipped in two packages; who comes first blocks the rightful package for good |
 | (c) Write the gap down | No code | The checksum stays avoidable |
 
@@ -8832,6 +8840,34 @@ Portable PDBs, is `unparseable`. Measured once on 2026-12-24: 20 symbol packages
 36 older packages with PDBs inside hold 37 Windows PDBs, of ages 1 to 44. Tests:
 `TestR_NUGET_021_ALocalRepositoryServesTheFirstPushedFileTheChecksumsAdmit`, `TestR_NUGET_021_ABrokenPdbIsUnparseable` (unit),
 `TestR_NUGET_021_ALaterSymbolPackageNeitherReplacesNorHidesAFile` (integration).
+
+### Q-NUGET-34920 · A PDB is indexed only if an assembly of its package names it
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-93, which narrows H-5033) — selected from the options below; it
+stands until the owner objects. **Built:** `AssemblyIndexes` of [pe.go](../../../internal/formats/nuget/symbols/pe.go), `assemblies` of
+[symbols_assemblies.go](../../../internal/formatdata/nuget/symbols_assemblies.go), `publishNamed` of
+[symbols.go](../../../internal/formatdata/nuget/symbols.go). R-NUGET-021.
+
+Context: a symbol package could hold a PDB of any name and any GUID, and nothing compared it with the package it was pushed for.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Index a PDB only if an assembly of its version's `.nupkg` names its GUID and age (chosen) | A key is served only beside a published version whose assembly leads to it, which is listed and scanned; the log and a metric name symbols of another build | Two packages that each ship such an assembly still share the key ([H-5033](../../security/nuget-publish.md#h-5033--a-package-whose-own-assembly-names-another-packages-symbol-key-answers-it-first)) |
+| (b) (a), and the PDB's checksum equals the one the assembly states | Tells a PDB of another build with the same GUID | One more way to refuse a real package |
+| (c) One package owns a key | Nothing is ambiguous | Declined in [Q-NUGET-267](#q-nuget-267--of-several-files-under-one-symbol-key-the-one-pushed-first-answers): one assembly is shipped in two packages |
+| (d) Record the keys of every assembly at its push; the first package owns the key | Settled before the symbols come | Every push reads every assembly, a table of its own; the second package with the same assembly loses its symbols |
+| (e) Answer no file where several differ and the request names no checksum | Never another build's file | A later push would hide a file, which Q-NUGET-267 rules out |
+| (f) Write the gap down | No code | A key says nothing of the package that serves it |
+
+**Choice:** (a), in the indexing job: an assembly is a compressed member of the `.nupkg`, and the push answers before the indexing as it did.
+The GUID and the age are compared, which are the key; the file name is not, since a build step may rename a PDB. One PDB that no assembly
+names ends the whole symbol package, as one that cannot be parsed does. An assembly that cannot be read names nothing. Measured once on
+2026-12-28 with this reader: of 40 much used package IDs of nuget.org 20 have a symbol package, and each of their 88 PDBs, all Portable, is
+named by the assembly at its own path. No Windows PDB was among them. Tests:
+`TestR_NUGET_021_AnAssemblyNamesThePdbADebuggerAsksFor`, `TestR_NUGET_021_ABrokenAssemblyNamesNothing`,
+`TestR_NUGET_021_APdbIsPublishedOnlyIfAnAssemblyOfItsPackageNamesIt`, `TestR_NUGET_021_AReadTheStoreFailedDecidesNothing`,
+`TestR_NUGET_021_TheAssembliesOfAPackageNameABoundedNumberOfPdbs` (unit),
+`TestR_NUGET_021_APdbNoAssemblyOfItsPackageNamesIsNotIndexed` (integration).
 
 ### Q-NUGET-930 · A dependency group's framework that holds a separator is refused at the push
 

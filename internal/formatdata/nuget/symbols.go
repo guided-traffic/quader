@@ -43,10 +43,13 @@ const (
 
 // The reasons of index_error (R-NUGET-021).
 const (
-	// ReasonUnparseable: a .pdb's streams cannot be read as its kind declares them, or the archive no longer reads.
+	// ReasonUnparseable: a .pdb's streams cannot be read as its kind declares them, or an archive no longer reads.
 	ReasonUnparseable = "unparseable"
-	// ReasonTooLarge: a .pdb is larger than the worker's spool can ever reserve.
+	// ReasonTooLarge: a .pdb, or an assembly the run has to read, is larger than the worker's spool can ever reserve, or the
+	// assemblies name more PDBs than a run keeps.
 	ReasonTooLarge = "too_large"
+	// ReasonNoAssembly: no assembly of the version's .nupkg names a .pdb of the symbol package (Q-NUGET-34920).
+	ReasonNoAssembly = "no_assembly"
 )
 
 // IndexArgs are the arguments of an indexing job.
@@ -117,9 +120,11 @@ type Indexer struct {
 	Store *Store
 	// Items is the item store; a func, because the composition root builds it after the job kinds.
 	Items func() ItemStore
-	// SpoolBudget is the replica's spool budget: a .pdb larger than it can never be spooled, and its package ends with
-	// too_large instead of being retried.
+	// SpoolBudget is the replica's spool budget: a .pdb or an assembly larger than it can never be spooled, and its package ends
+	// with too_large instead of being retried.
 	SpoolBudget int64
+	// Limits are the bounds a push read both archives within.
+	Limits nupkg.Limits
 	// Failed counts a package that ended with index_error (quader_nuget_symbol_index_failures_total, R-NUGET-028); nil counts
 	// nothing.
 	Failed func(repo qname.Repo, reason string)
@@ -151,12 +156,12 @@ func (e *errIndexFailed) Unwrap() error { return e.err }
 func failed(reason string, err error) error { return &errIndexFailed{reason: reason, err: err} }
 
 // Run indexes one symbol package (R-NUGET-021). It reads the stored .snupkg with ranged reads (the central directory, then each
-// .pdb entry), spools one .pdb at a time, reads its key and, for a Portable PDB, its checksum, and publishes it as a generated
-// item of the version with its key in the same transaction. The last transaction locks the symbol package's row and sets
-// indexed_at, unless an earlier run did: a key is served only once it is set, so a run that was cut off serves nothing it did
-// not finish, and a retried run writes the same items and rows again. A .pdb that cannot be parsed or that no spool can take
-// ends the package with index_error, removes what the run published of it, is logged and counted, and the job succeeds; an
-// object store or a spool that fails for now fails the attempt, and the queue retries it.
+// .pdb entry), spools one .pdb at a time, reads its key and, for a Portable PDB, its checksum, and, if an assembly of the version's
+// .nupkg names it, publishes it as a generated item of the version with its key in the same transaction. The last transaction locks the
+// symbol package's row and sets indexed_at, unless an earlier run did: a key is served only once it is set, so a run that was cut off
+// serves nothing it did not finish, and a retried run writes the same items and rows again. A .pdb that cannot be parsed, that no
+// assembly names or that no spool can take ends the package with index_error, removes what the run published of it, is logged and
+// counted, and the job succeeds; an object store or a spool that fails for now fails the attempt, and the queue retries it.
 func (x *Indexer) Run(ctx context.Context, run *jobs.Run) error {
 	var args IndexArgs
 	if err := json.Unmarshal(run.Args, &args); err != nil || args.ItemID <= 0 {
@@ -209,7 +214,7 @@ func (x *Indexer) target(ctx context.Context, itemID int64) (indexTarget, bool, 
 		rows, err = qs.NuGetSymbolPackageForIndex(ctx, itemID)
 		return err
 	})
-	if err != nil || len(rows) == 0 || !rows[0].Size.Valid {
+	if err != nil || len(rows) == 0 || !rows[0].Size.Valid || !rows[0].PackageSize.Valid {
 		return indexTarget{}, false, err
 	}
 	return indexTarget{itemID: itemID, row: rows[0]}, true, nil
@@ -218,20 +223,21 @@ func (x *Indexer) target(ctx context.Context, itemID int64) (indexTarget, bool, 
 // extract publishes every .pdb of the symbol package and returns the paths it published, also those of a run that ends with a
 // failure, so that finish removes them.
 func (x *Indexer) extract(ctx context.Context, st ItemStore, t indexTarget) ([]repository.Cleaned, error) {
-	size := t.row.Size.Int64
-	a, err := nupkg.Open(ctx, x.Store.o.Blobs.ReaderAt(ctx, t.row.BlobSha256, size), size, nupkg.Limits{})
+	a, err := x.open(ctx, t.row.BlobSha256, t.row.Size.Int64)
 	if err != nil {
-		if nupkg.IsRefusal(err) {
-			return nil, failed(ReasonUnparseable, err)
-		}
 		return nil, err
 	}
+	pkg, err := x.open(ctx, t.row.PackageSha256, t.row.PackageSize.Int64)
+	if err != nil {
+		return nil, err
+	}
+	asm := newAssemblies(pkg.Archive, func(ctx context.Context, e nupkg.Entry) ([]string, error) { return x.namedBy(ctx, st, pkg, e) })
 	var published []repository.Cleaned
 	for _, e := range a.Entries() {
 		if e.Dir || !symbols.IsPDB(e.Path) {
 			continue
 		}
-		p, err := x.publish(ctx, st, t, a, e)
+		p, err := x.publishNamed(ctx, st, t, a, e, asm)
 		if err != nil {
 			return published, err
 		}
@@ -240,41 +246,101 @@ func (x *Indexer) extract(ctx context.Context, st ItemStore, t indexTarget) ([]r
 	return published, nil
 }
 
-// publish spools one .pdb, reads its identity and publishes it with its key.
-func (x *Indexer) publish(ctx context.Context, st ItemStore, t indexTarget, a *nupkg.Archive, e nupkg.Entry) (repository.Cleaned, error) {
+// open opens a stored archive.
+func (x *Indexer) open(ctx context.Context, sha256 []byte, size int64) (*storedArchive, error) {
+	return openStored(ctx, x.Store.o.Blobs.ReaderAt(ctx, sha256, size), size, x.Limits)
+}
+
+// errUnnamed: no assembly read so far names the PDB of this index.
+type errUnnamed struct{ index string }
+
+func (e *errUnnamed) Error() string { return "no assembly read so far names the PDB " + e.index }
+
+// publishNamed publishes one .pdb if an assembly of the package names it. The assembly at the .pdb's own path is read first, where a build
+// puts it, and the others only for a .pdb that one does not name. The run holds one spooled file at a time, so that two that fit the spool
+// budget one by one never wait for each other: a .pdb the others have to be read for is spooled again.
+func (x *Indexer) publishNamed(ctx context.Context, st ItemStore, t indexTarget, a *storedArchive, e nupkg.Entry, asm *assemblies) (repository.Cleaned, error) {
+	if err := asm.beside(ctx, e.Path); err != nil {
+		return repository.Cleaned{}, err
+	}
+	p, err := x.publish(ctx, st, t, a, e, asm)
+	var unnamed *errUnnamed
+	if !errors.As(err, &unnamed) {
+		return p, err
+	}
+	named, err := asm.find(ctx, unnamed.index)
+	switch {
+	case err != nil:
+		return repository.Cleaned{}, err
+	case !named:
+		return repository.Cleaned{}, failed(ReasonNoAssembly, fmt.Errorf("%s: no assembly of the package names this PDB", e.Path))
+	}
+	return x.publish(ctx, st, t, a, e, asm)
+}
+
+// namedBy spools one assembly and reads which PDBs it names. One whose bytes do not inflate as declared names none.
+func (x *Indexer) namedBy(ctx context.Context, st ItemStore, pkg *storedArchive, e nupkg.Entry) ([]string, error) {
+	sp, ra, err := x.spool(ctx, st, pkg, e)
+	var fail *errIndexFailed
+	switch {
+	case errors.As(err, &fail) && fail.reason == ReasonUnparseable:
+		return nil, nil
+	case err != nil:
+		return nil, err
+	}
+	defer func() { _ = sp.Close() }()
+	return symbols.AssemblyIndexes(ra, sp.Size)
+}
+
+// spool spools one entry of an archive; the caller closes it.
+func (x *Indexer) spool(ctx context.Context, st ItemStore, a *storedArchive, e nupkg.Entry) (*items.Spooled, io.ReaderAt, error) {
 	if x.SpoolBudget > 0 && e.Size > x.SpoolBudget {
-		return repository.Cleaned{}, failed(ReasonTooLarge, fmt.Errorf("%s holds %d bytes, more than the spool budget of %d", e.Path, e.Size, x.SpoolBudget))
+		return nil, nil, failed(ReasonTooLarge, fmt.Errorf("%s holds %d bytes, more than the spool budget of %d", e.Path, e.Size, x.SpoolBudget))
 	}
 	body, err := a.Stream(ctx, e)
 	if err != nil {
-		return repository.Cleaned{}, refusalOr(err)
+		return nil, nil, a.fault(err)
 	}
 	sp, err := st.Spool(ctx, body, items.IngestOptions{ContentLength: e.Size, MaxSize: e.Size})
 	_ = body.Close()
 	switch {
 	case errors.Is(err, blob.ErrTooLarge):
-		return repository.Cleaned{}, failed(ReasonTooLarge, err)
+		return nil, nil, failed(ReasonTooLarge, err)
 	case err != nil:
 		if cerr := ctx.Err(); cerr != nil {
-			return repository.Cleaned{}, cerr
+			return nil, nil, cerr
 		}
-		// A spool that is full for now is retried; an entry whose bytes do not inflate as declared is broken for good.
-		if errors.Is(err, blob.ErrSpoolFull) || !isBodyFault(err) {
-			return repository.Cleaned{}, err
+		// A spool that is full for now and an object store that failed are retried; an entry whose bytes do not inflate as declared is
+		// broken for good.
+		if a.from.err != nil || errors.Is(err, blob.ErrSpoolFull) || !isBodyFault(err) {
+			return nil, nil, a.fault(err)
 		}
-		return repository.Cleaned{}, failed(ReasonUnparseable, err)
+		return nil, nil, failed(ReasonUnparseable, err)
 	}
-	defer func() { _ = sp.Close() }()
 	ra, ok := sp.ReaderAt()
 	if !ok {
-		return repository.Cleaned{}, errs.E(errs.Internal, errs.CodeInternal, "nuget-symbol-index: the spooled .pdb cannot be read")
+		_ = sp.Close()
+		return nil, nil, errs.E(errs.Internal, errs.CodeInternal, "nuget-symbol-index: the spooled file cannot be read")
 	}
+	return sp, ra, nil
+}
+
+// publish spools one .pdb, reads its identity and publishes it with its key; one that no assembly read so far names is errUnnamed.
+func (x *Indexer) publish(ctx context.Context, st ItemStore, t indexTarget, a *storedArchive, e nupkg.Entry, asm *assemblies) (repository.Cleaned, error) {
+	sp, ra, err := x.spool(ctx, st, a, e)
+	if err != nil {
+		return repository.Cleaned{}, err
+	}
+	defer func() { _ = sp.Close() }()
 	id, err := symbols.Identify(ctx, ra, sp.Size)
 	if errors.Is(err, symbols.ErrUnparseable) {
 		return repository.Cleaned{}, failed(ReasonUnparseable, fmt.Errorf("%s: %w", e.Path, err))
 	}
 	if err != nil {
 		return repository.Cleaned{}, err
+	}
+	if !asm.names(id.Index) {
+		return repository.Cleaned{}, &errUnnamed{index: id.Index}
 	}
 	p := repository.Cleaned{Path: symbols.FilePath(t.row.LowerID, t.row.LowerVersion, e.Path)}
 	key := id.Key(e.Path)
@@ -298,21 +364,13 @@ func (x *Indexer) publish(ctx context.Context, st ItemStore, t indexTarget, a *n
 	return p, err
 }
 
-// refusalOr turns the archive reader's refusal of an entry into the package's failure; any other error stays as it is.
-func refusalOr(err error) error {
-	if nupkg.IsRefusal(err) {
-		return failed(ReasonUnparseable, err)
-	}
-	return err
-}
-
 // isBodyFault reports whether the spool refused the body for what its bytes are: a length that differs from the declaration,
-// or a stream that does not inflate or whose CRC-32 differs (the errors of the standard library's ZIP reader), as opposed to a
-// fault of the spool or of the object store, which may pass.
+// or a stream that does not inflate, ends early or whose CRC-32 differs (the errors of the standard library's ZIP reader), as opposed to
+// a fault of the spool, which may pass. The caller asks it only where no read of the object store failed.
 func isBodyFault(err error) bool {
 	var corrupt flate.CorruptInputError
-	return errors.Is(err, blob.ErrLengthMismatch) || errors.Is(err, zip.ErrChecksum) || errors.Is(err, zip.ErrFormat) ||
-		errors.As(err, &corrupt)
+	return errors.Is(err, blob.ErrLengthMismatch) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, zip.ErrChecksum) ||
+		errors.Is(err, zip.ErrFormat) || errors.As(err, &corrupt)
 }
 
 // finish sets indexed_at, with the reason of a failure. A failed package keeps no key: the generated items the run published

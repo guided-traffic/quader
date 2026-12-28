@@ -125,8 +125,12 @@ func TestR_NUGET_020_ASymbolPackageInTheTrashCanDoesNotBlockTheNextPush(t *testi
 	e := strash{w, web, "nuget-local"}
 	raced := strash{w, web, "nuget-hard"}
 	first := symbolTestdata(t, "Acme.Symbols.1.0.0.snupkg")
+	// The version's assembly names the PDBs of both builds.
+	version100 := nupkg(t, pkgSpec{id: "Acme.Symbols", version: "1.0.0", entries: map[string]string{
+		"lib/net10.0/Acme.Symbols.dll": assemblyOf(t, pdbIn(t, first), rebuiltPDB(t)),
+	}})
 	for _, r := range []strash{e, raced} {
-		r.mustPush(web, r.repo, r.tokDev, symbolTestdata(t, "Acme.Symbols.1.0.0.nupkg"))
+		r.mustPush(web, r.repo, r.tokDev, version100)
 		r.symbols(first)
 	}
 	// No worker runs yet: the job of the first one waits when the second one is pushed.

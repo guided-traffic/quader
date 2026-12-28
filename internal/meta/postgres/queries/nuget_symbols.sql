@@ -3,11 +3,14 @@
 -- own statement, NuGetInsertSymbolPackage, is in nuget_local.sql: it runs in the transaction of the push.
 
 -- name: NuGetSymbolPackageForIndex :many
--- What the indexing job of one symbol package reads by its .snupkg item: its blob and size, the repository and the ID and version of
--- the package it belongs to, and the indexing state. No row: it is gone or in the trash, and the job has nothing to do.
+-- What the indexing job of one symbol package reads by its .snupkg item: its blob and size, those of the version's .nupkg (the lead item),
+-- whose assemblies name the PDBs that belong to it, the repository and the ID and version of the package, and the indexing state. No row:
+-- the symbol package or its .nupkg is gone or in the trash, and the job has nothing to do.
 SELECT sp.version_id,
        i.blob_sha256,
        i.size,
+       lead.blob_sha256 AS package_sha256,
+       lead.size AS package_size,
        p.repo_id AS repository_id,
        r.class AS repository_class,
        pr.key AS project_key,
@@ -19,6 +22,7 @@ SELECT sp.version_id,
   FROM nuget_symbol_package sp
   JOIN items i ON i.id = sp.item_id AND i.trashed_at IS NULL
   JOIN package_versions pv ON pv.id = sp.version_id
+  JOIN items lead ON lead.id = pv.lead_item_id AND lead.trashed_at IS NULL
   JOIN packages p ON p.id = pv.package_id
   JOIN repositories r ON r.id = p.repo_id
   JOIN project pr ON pr.id = r.project_id
