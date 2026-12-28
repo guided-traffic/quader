@@ -69,7 +69,7 @@ func TestR_LIM_006_TheBodyStreamedToTheLeaderOfAFillIsCountedOnceAsUncachedBytes
 	s.begin("application/octet-stream", resp.ContentLength, CacheStatus{Forwarded: "uri-miss", FwdStatus: http.StatusOK, Stored: true}.Header(), nil)
 
 	f := &fetcher{e: &Engine{o: Options{Config: hsProxyConfig(t)}}, rq: Request{Kind: Artifact}, charge: c}
-	r, done := f.bodyReader(ctx, resp, teeWriter(s))
+	r, done := f.bodyReader(ctx, resp, bodySink(nil, s))
 	if _, err := io.Copy(io.Discard, r); err != nil {
 		t.Fatal(err)
 	}

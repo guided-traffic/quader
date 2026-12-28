@@ -27,8 +27,9 @@ import (
 //	  GET of the whole file ◀──────── drop, say why ◀───────── 200, 416, another file
 //
 // The pipeline behind the answer (the checks before the first byte, the verification, the commit) sees a 206 as the 200 of the whole
-// file whose first bytes are staged already. The leader's own client is held back and served from the store, as every request that
-// waits: the parts of an unfinished multipart upload cannot be read back (Q-STOR-856).
+// file whose first bytes are staged already. The parts of an unfinished multipart upload cannot be read back (Q-STOR-856): a client that
+// asks for the first bytes waits for the stored file, the leader's included; one that asks for a part behind them reads it as it arrives
+// ([fetcher.offerWindow]).
 
 // The reasons a stage was dropped and its file fetched from the first byte: the label of quader_remote_staged_fills_restarted_total,
 // the member restarted of a download's progress and of a failure.
@@ -220,14 +221,14 @@ func (f *fetcher) leaveStage(ctx context.Context) {
 
 // ingestStaged stages the body: behind the stage's bytes when the fetch continues one, else from the first part on. A fill that is cut
 // and keeps its stage says so once in the log.
-func (f *fetcher) ingestStaged(ctx context.Context, body io.Reader, resp *http.Response) (*uploads.Fill, error) {
+func (f *fetcher) ingestStaged(ctx context.Context, body io.Reader, resp *http.Response) (stagedFill, error) {
 	o := uploads.FillOptions{
 		Path: f.rq.Path, Declared: resp.ContentLength, Facts: f.stageFacts(resp),
 		Refused:  func(err error) bool { return errors.Is(err, errTooLargeBody) },
 		Recorded: func(n int64) { AttemptLogOf(ctx).staged(n); f.transfer.keep() },
 	}
 	var (
-		fill *uploads.Fill
+		fill stagedFill
 		err  error
 	)
 	if resp.ContentLength < 0 { // its room and its share of the spool follow what arrives (Q-STOR-28720, Q-STOR-28730)
@@ -247,8 +248,13 @@ func (f *fetcher) ingestStaged(ctx context.Context, body io.Reader, resp *http.R
 		f.e.m.stagedContinued.Inc()
 		f.e.m.stagedResumedBytes.Add(float64(f.res.from))
 		f.e.log.Info("a cut remote fill continues", "repo", f.rq.Remote.Repo.Name, "path", f.rq.Path, "offset", f.res.from, "size", resp.ContentLength)
+	}
+	switch {
+	case f.e.stageFill != nil:
+		fill, err = f.e.stageFill(ctx, body, o)
+	case f.res.continuing():
 		fill, err = f.e.o.Stager.ContinueStage(ctx, f.res.stage, body, o)
-	} else {
+	default:
 		fill, err = f.e.o.Stager.StageFill(ctx, f.rq.Remote.id, body, o)
 	}
 	var cut *uploads.CutError

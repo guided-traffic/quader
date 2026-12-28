@@ -481,8 +481,11 @@ func (c *Config) validateStorageCoupling(r *Report) {
 }
 
 // validateFillStages holds the age of a cut fill's stage below that of an unfinished multipart upload, both counted from its creation
-// (R-STOR-118, Q-STOR-852).
+// (R-STOR-118, Q-STOR-852), and a read window that is not off at 1 MiB or more (Q-REPO-77150).
 func (c *Config) validateFillStages(r *Report) {
+	if w := c.Proxy.StagedFills.ReadWindow; w > 0 && w < MiB {
+		r.Add("proxy.staged_fills.read_window", "(%d bytes) must be 0, which keeps no window, or at least 1MiB (R-STOR-118)", int64(w))
+	}
 	if c.Proxy.StagedFills.StageMaxAge >= c.Storage.Orphans.MultipartMaxAge {
 		r.Add("proxy.staged_fills.stage_max_age", "(%s) must be below storage.orphans.multipart_max_age (%s): the orphan sweep aborts the multipart upload of an older stage (R-STOR-118)",
 			c.Proxy.StagedFills.StageMaxAge, c.Storage.Orphans.MultipartMaxAge)

@@ -4609,6 +4609,17 @@
               "type": "integer",
               "x-quader-env": "QUADER_PROXY_STAGED_FILLS_MAX_CALLER_PERCENT"
             },
+            "read_window": {
+              "default": "256MiB",
+              "description": "Of a fill staged for a client: how many of its newest bytes the replica keeps in its spool, so that every request but the first client's reads the file while it arrives; on the spool's budget and the share of the caller that fetches, and without it when the spool has no room; 0 keeps none, else at least 1MiB (R-STOR-118).",
+              "type": [
+                "string",
+                "integer"
+              ],
+              "x-quader-env": "QUADER_PROXY_STAGED_FILLS_READ_WINDOW",
+              "x-quader-minimum": "0",
+              "x-quader-type": "bytes"
+            },
             "stage_max_age": {
               "default": "20h",
               "description": "How long, from its first byte, a remote fill that was cut stays in the object store so that the next fetch of the file continues it; below storage.orphans.multipart_max_age and the bucket's own rule for unfinished uploads (R-STOR-118).",

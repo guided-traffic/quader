@@ -27,6 +27,7 @@ the verifying reader or a range.
 | [spool.go](../../internal/blob/spool.go) | `Spool`: admission, the budget, spool files, the single hashing pass (its file written through `syncwrite.Writer`, flushed every 32 MiB, Q-STOR-486), cleanup |
 | [store.go](../../internal/blob/store.go), [commit.go](../../internal/blob/commit.go) | `Store`, `Ingest`, `Bound` (a body parsed as it arrives, held to `Ingest`'s maximum, ADR-629), `Commit` (the commit protocol), `Lookup` |
 | [arrival.go](../../internal/blob/arrival.go) | `Arrival`: a body of announced length read while the spool receives it; `Retain` and `Release` count it on the reader's share |
+| [window.go](../../internal/blob/window.go) | `Window`: the newest bytes of a staged fill in a ring of the spool, read while it arrives (R-STOR-118); `ErrPassed` for what the ring replaced |
 | [transfer.go](../../internal/blob/transfer.go) | single `PutObject` or multipart from the spool file, part sizing, abort; `preparePart`, the checksum pass of a part that also hashes the plaintext, compared with the upload before the last part is sent |
 | [staged.go](../../internal/blob/staged.go), [spool_segment.go](../../internal/blob/spool_segment.go) | the staging area of the upload sessions: `SessionKey`, `Staged` (a blob that is in the bucket already, committed by a server-side copy), `Spool.IngestSegment` (one part of a request, behind the recorded tail, through the session's hash functions) |
 | [gc_uploads.go](../../internal/blob/gc_uploads.go) | the session step of a collection run: expiry, `RemoveSession`, the cleaning of each session on its own connection (R-STOR-054) |
@@ -93,6 +94,7 @@ Store.Ingest(body, IngestOptions) ─▶ *Spooled ─▶ Store.Commit(spooled, l
   | an upload, a session's segment | `authz.Subject.UploaderKey` through `blob.UploaderOf`; anonymous uploads share `anonymous` | `Spooled.Close` |
   | a remote's fill | `proxy.CallerFacts.SpoolKey`, from `spoolKey` of [formathost/remote.go](../../internal/formathost/remote.go): the uploader's key, else the anonymous address prefix; empty for a background request | `Spooled.Close`, also while readers hold the file |
   | an arriving file | the reader's, given to `Arrival.Retain`, which refuses a reader beyond its share | `Arrival.Release` |
+  | a window | the owner's, given to `Spool.Window`, and each reader's, given to `Window.Retain` | `Window.Close`, `Window.Release`, or `Window.drop` |
   | a report, a `Hold` | empty | — |
 - Bodies of known length up to `storage.spool.memory_threshold` stay in memory and use no budget; every other body goes
   to a new file, mode `0600`, named by a random UUID, in `storage.spool.dir`.
@@ -106,6 +108,10 @@ Store.Ingest(body, IngestOptions) ─▶ *Spooled ─▶ Store.Commit(spooled, l
   R-REPO-026). `ReadAt` waits until its bytes are there, or answers the error the body ended with. Each reader calls `Retain` before it
   reads and `Release` after: the file and the budget go when `Close` and the last `Release` have run. Bytes read this way are unverified;
   what may leave is the caller's to decide.
+- `Spool.Window` is the same for a body the spool does not hold whole. The writer waits for no reader: it raises the lowest readable offset
+  before it overwrites, and `ReadAt` compares it again after the read, so a reader gets `ErrPassed` and never another offset's bytes. A
+  window is the first to go: `reserve` tries `take`, and before it refuses it drops windows (`yield`, the oldest first, for a caller's share
+  only those that count on it), unless all of them would not make the room. A new window takes nothing from another.
 - The free-space probe is `statfs` (`spool_unix.go`); on a platform without it the `min_free_bytes` check is skipped.
 
 All errors are `*errs.Error` values with the sentinel as cause (`errors.Is(err, blob.ErrSpoolFull)`).

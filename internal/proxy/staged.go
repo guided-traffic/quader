@@ -29,11 +29,40 @@ type Stager interface {
 	ContinueStage(ctx context.Context, st uploads.Stage, body io.Reader, o uploads.FillOptions) (*uploads.Fill, error)
 }
 
+// stagedFill is what a fetch does with what the stager made of its body; *uploads.Fill is one.
+type stagedFill interface {
+	Staged() bool
+	Spooled() *blob.Spooled
+	Commit(ctx context.Context, commit uploads.CommitFunc) error
+	Close() error
+}
+
 // stages says that the artifact's body goes through the stager: one whose announced length is above one part, or unknown and so maybe
 // above it. A body the format's fill hook reads is spooled whole, since the hook reads it from the spool; so is every body on a replica
 // without a stager, and none that is passed through, which the object store never receives (R-REPO-044).
 func (f *fetcher) stages(contentLength int64) bool {
 	return f.mayStage() && (f.res.continuing() || contentLength < 0 || contentLength > f.e.o.Stager.PartSize())
+}
+
+// offerWindow hands the file a fetch is about to stage to the requests that wait for its flight: its newest bytes, of which the replica
+// keeps proxy.staged_fills.read_window in the spool, on the share of the caller that leads the fetch (R-STOR-118, Q-REPO-77140). A client
+// the fetch writes to reads nothing of it. It is nil for a file that is spooled whole or not offered ([fetcher.offers]), and where the
+// spool has no room: the file is staged without, and everybody but that client waits for the stored one.
+func (f *fetcher) offerWindow(resp *http.Response, tees bool) *blob.Window {
+	size, length := int64(f.e.o.Config.StagedFills.ReadWindow), resp.ContentLength
+	if size == 0 || f.e.o.Spool == nil || length <= f.res.from || !f.stages(length) || !f.offers(length) {
+		return nil
+	}
+	w, err := f.e.o.Spool.Window(length, f.res.from, size, f.rq.spoolKey())
+	if err != nil {
+		f.e.m.stagedWindow.WithLabelValues(windowNone).Inc()
+		if f.e.throttle("staged_window", time.Minute) {
+			f.e.log.Debug("a remote fill is staged without a read window: the spool has no room for one", "repo", f.rq.Remote.Repo.Name, "path", f.rq.Path, "error", err)
+		}
+		return nil
+	}
+	f.arrives(w, resp, !tees)
+	return w
 }
 
 // hookTakesStaged says that the format's fill hook, if it has one for the path, reads the size and the digests alone ([StagedFill]).
@@ -48,7 +77,7 @@ func hookTakesStaged(rq Request) bool {
 // ingest reads the fetched body of an artifact (storage.md R-STOR-114, R-STOR-118): into the spool when it is at most one part, or when
 // the replica stages nothing; otherwise as a staged fill, which the returned fill commits and its Close aborts. The spooled body of a
 // staged fill carries its digests alone.
-func (f *fetcher) ingest(ctx context.Context, body io.Reader, resp *http.Response) (*items.Spooled, *uploads.Fill, error) {
+func (f *fetcher) ingest(ctx context.Context, body io.Reader, resp *http.Response) (*items.Spooled, stagedFill, error) {
 	if !f.stages(resp.ContentLength) {
 		sp, err := f.e.o.Items.Spool(ctx, body, items.IngestOptions{
 			ContentLength: resp.ContentLength, Caller: f.rq.spoolKey(), Fill: true, Arriving: f.offer(resp),
@@ -78,7 +107,7 @@ func (f *fetcher) stagedFailure(err error) error {
 
 // commitStaged finalizes a staged fill: the item commit of spec runs on the staged blob, and the end of the fill's session is written in
 // its transaction after spec's own Extra (R-STOR-118). It returns what the item commit returned.
-func commitStaged(ctx context.Context, its ItemStore, fill *uploads.Fill, spec items.CommitSpec) (items.CommitResult, error) {
+func commitStaged(ctx context.Context, its ItemStore, fill stagedFill, spec items.CommitSpec) (items.CommitResult, error) {
 	var out items.CommitResult
 	extra := spec.Extra
 	err := fill.Commit(ctx, func(ctx context.Context, staged *blob.Spooled, markDone func(context.Context, meta.Tx, int64) error) error {

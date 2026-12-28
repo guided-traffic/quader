@@ -29,6 +29,7 @@ import (
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/uploads"
 	"github.com/guided-traffic/quader/internal/vuln/enforce"
 )
 
@@ -101,8 +102,8 @@ type Options struct {
 	Items  ItemStore
 	Blobs  BlobStore
 	// Spool is the replica's spool, which holds a fill whole (storage.md R-STOR-114): an item whose announced length it can never
-	// hold is refused before its first byte, unless the stager stages it (R-STOR-118). Nil checks nothing before the body; the spool still
-	// refuses it as it arrives.
+	// hold is refused before its first byte, unless the stager stages it (R-STOR-118), and it keeps the window a staged one is read from.
+	// Nil checks nothing before the body, which the spool still refuses as it arrives, and keeps no window.
 	Spool *blob.Spool
 	// Stager stages an artifact larger than one part in the object store, so the spool holds a part of it at a time (storage.md
 	// R-STOR-118); nil spools every fill whole.
@@ -208,6 +209,9 @@ type Engine struct {
 	flights map[string]*flight
 	// releaseHold, when set, takes the place of release for the holds lead gives back: a test sees them without a Valkey behind.
 	releaseHold func(*kv.FlightHold, kv.Outcome)
+	// stageFill, when set, takes the place of the stager's StageFill and ContinueStage: a test commits a staged fill without an object
+	// store behind.
+	stageFill func(ctx context.Context, body io.Reader, o uploads.FillOptions) (stagedFill, error)
 
 	qmu    sync.Mutex
 	qcalls map[queryKey]*queryCall

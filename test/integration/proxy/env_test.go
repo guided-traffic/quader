@@ -597,7 +597,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 		if r.uploads, err = uploads.New(uploads.Options{DB: r.db, Connections: conns, Spool: r.blobs.Spool(), Storage: cfg, Log: quiet}); err != nil {
 			t.Fatal(err)
 		}
-		po.Stager = r.uploads
+		po.Stager, po.Spool = r.uploads, r.blobs.Spool()
 	}
 	if o.blobs != nil {
 		po.Blobs = o.blobs(r.blobs)

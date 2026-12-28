@@ -166,7 +166,7 @@ flowchart LR
 | Property | Where | Effect |
 |---|---|---|
 | `origin` `fill`, no principal | the row, migration [00239](../../internal/meta/postgres/migrations/00239_upload_sessions_origin.sql) | `row.matches` refuses it: no request can continue, finalize or abort a fill |
-| Not counted for a caller's uploads | `UploadStagedBytes`, the cap of `UploadInsertSession`, `row.uploader` | a fill takes nothing of a caller's staged bytes, open sessions or spool share; only the first part of a file of unknown length counts on that share until it is staged |
+| Not counted for a caller's uploads | `UploadStagedBytes`, the cap of `UploadInsertSession`, `row.uploader` | a fill takes nothing of a caller's staged bytes, open sessions or spool share; only the first part of a file of unknown length counts on that share until it is staged, and the read window of a file of announced length while it is held ([Q-REPO-77150](../spec/repositories-and-proxy.md#q-repo-77150--the-window-of-a-staged-file-holds-its-newest-256-mib-and-gives-way-where-the-spool-is-short)) |
 | Bounded per replica and per caller | `stagedBound` of [staged_bound.go](../../internal/proxy/staged_bound.go), storage.md [Q-STOR-716](../spec/storage.md#q-stor-716--a-replicas-staged-fills-are-bounded-by-their-bytes-in-total-and-per-caller) | the bytes a replica stages at once stay within `proxy.staged_fills.max_bytes` (1 TiB), a caller's within a quarter of it, keyed as the download limits key it (an anonymous client by its address prefix); beyond it `503` with `Retry-After`, a fill above the share 502. A length the upstream announced is reserved whole, one it did not as the parts arrive, each before it is held ([Q-STOR-28720](../spec/storage.md#q-stor-28720--a-staged-fill-of-unknown-length-reserves-what-has-arrived-and-one-part-ahead)) |
 | Ended by its fetch | `Fill.Close` | a fill that failed a check is aborted and its objects removed, with a context of its own; one that was only cut keeps its parts |
 | Collected by its own age | [gc_uploads.go](../../internal/blob/gc_uploads.go), the orphan sweep | a cut fill nobody continues within `proxy.staged_fills.stage_max_age` (20 h, below the sweep's age) is aborted |
@@ -181,7 +181,7 @@ What keeps two files or two accounts apart:
 | What one account was given completed with another's, or for a changed address | the row's key: a SHA-256 of the upstream's address, the authentication mode, the user name, the secret's reference, the client certificate and the headers; a different key drops the stage. The key holds no secret's value, so a password changed in place keeps the stage |
 | Two replicas writing one stage | the claim on the row, checked in the statement that records each part; a replica that lost it records nothing |
 | A stage of another repository | it is found by the repository's id and the path |
-| A stage read before its check | staged bytes are never served; a client whose request continues a stage is answered from the committed blob |
+| A stage read before its check | staged bytes are never served; a client whose request continues a stage reads what this fetch brings, or the committed blob, and the file's last 64 KiB after the check of the whole |
 
 ## What this does not cover
 

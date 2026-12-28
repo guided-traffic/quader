@@ -526,11 +526,16 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 	// The upstream log record completes with the body, before this function returns:
 	// it reads the status of the response the client is going to get.
 	f.box.set(CacheStatus{Forwarded: "uri-miss", FwdStatus: resp.StatusCode, Stored: true}.Header())
-	sink := teeWriter(tee)
-	defer func() { f.arriving.end() }()
-	body, bodyDone := f.bodyReader(ctx, resp, sink)
+	window := f.offerWindow(resp, tee != nil)
+	defer func() {
+		f.arriving.end()
+		window.Finish(errWithheld) // of a fetch that panicked: nobody waits for its bytes
+		_ = window.Close()
+	}()
+	body, bodyDone := f.bodyReader(ctx, resp, bodySink(window, tee))
 	sp, fill, err := f.ingest(ctx, body, resp)
 	bodyDone()
+	window.Finish(err)
 	if err != nil {
 		return f.bodyFailure(ctx, err, idle)
 	}
@@ -582,11 +587,11 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 			if refused := f.unstoredRefusal(ctx, sp, early); refused != nil {
 				return flightResult{err: refused, status: resp.StatusCode}
 			}
+			f.arriving.release(sp.SHA256, true)
+			f.arriving.settle(f.unstored(sp.Digests))
 			if fill != nil && tee == nil {
 				return flightResult{err: err} // a staged body is in the store that cannot be asked, not in the spool: nothing to pass on
 			}
-			f.arriving.release(sp.SHA256, true)
-			f.arriving.settle(f.unstored(sp.Digests))
 			if tee == nil && f.st.stream != nil && !f.leaderReads && resp.ContentLength >= 0 {
 				// Verified, and inspected where the format inspects, so the leader's client, which waited for the stored file, may have
 				// it now; its status line leaves after the commit failed, so it is known to count nothing (Q-BAS-576).
@@ -609,9 +614,9 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 }
 
 // tees says that the fetch writes the body to the leader's client while it receives it: a file that is staged, which cannot be read back
-// (Q-STOR-856), from its first byte on. Every client reads a spooled file from the spool instead, so that none paces its fetch
-// ([fetcher.offer]). The upstream must have announced the length: a body of unknown length can cross the size limit after the status line
-// is out, and R-REPO-040 owes the client a 502, not a cut transfer.
+// (Q-STOR-856), from its first byte on. Every other client reads the window the spool keeps of it, and every client a spooled file from
+// the spool, so that none of them paces the fetch ([fetcher.offers]). The upstream must have announced the length: a body of unknown
+// length can cross the size limit after the status line is out, and R-REPO-040 owes the client a 502, not a cut transfer.
 func (f *fetcher) tees(contentLength int64) bool {
 	return f.st.stream != nil && contentLength >= 0 && f.stages(contentLength) && !f.res.continuing() && !fillHeld(f.rq, contentLength)
 }
@@ -776,13 +781,18 @@ func streamedETag(rq Request) string {
 	return `"` + hex.EncodeToString(rq.Expected.SHA256) + `"`
 }
 
-// teeWriter returns the stream as an io.Writer, nil when there is none (a nil
-// *stream in an interface would not be nil).
-func teeWriter(s *stream) io.Writer {
-	if s == nil {
+// bodySink is who gets the body of a fetch beside the store, nil for nobody: the window of a staged file first, then the leader's client,
+// whose write may take its time.
+func bodySink(w *blob.Window, s *stream) io.Writer {
+	switch {
+	case w == nil && s == nil:
 		return nil
+	case w == nil:
+		return s
+	case s == nil:
+		return w
 	}
-	return s
+	return io.MultiWriter(w, s)
 }
 
 // passThrough ends a fetch whose artifact could not be stored because the object

@@ -89,7 +89,7 @@ win, read-only. The gauge `quader_storage_quota_used_ratio` carries the share fo
 
 ## Large files
 
-Pushes in chunks and remote files above one part hold one spool part; the rest, and packages the format reads first, are whole.
+Pushes in chunks and remote files above one part hold one spool part; others are whole.
 
 | Transfer | Bounded by | Default |
 |---|---|---|
@@ -99,7 +99,8 @@ Pushes in chunks and remote files above one part hold one spool part; the rest, 
 | Remote's file | the remote's `limits.maxArtifactBytes`, else `config.proxy.max_artifact_bytes` | 10 GiB |
 | The spool | `packages.spool.sizeLimit` or `worker.spool.sizeLimit`, minus `spool.headroom` | 18 GiB, 3 GiB |
 | One caller's part of it | `config.storage.spool.max_principal_percent` | 50 % |
-| Large remote files, per replica (announced size, else what arrived) | `config.proxy.staged_fills.max_bytes`, a caller `max_caller_percent` | 1 TiB, 25 % |
+| Large remote files, per replica | `config.proxy.staged_fills.max_bytes`, a caller `max_caller_percent` | 1 TiB, 25 % |
+| Their newest bytes on the spool, for other clients meanwhile | `config.proxy.staged_fills.read_window` | 256 MiB |
 | Fetches at once from one remote | its `limits.maxConcurrentFetches`; a caller `config.proxy.max_caller_fetch_percent` | 64, 75 % |
 | A cut large file kept to continue | `config.proxy.staged_fills.stage_max_age` | 20 h |
 

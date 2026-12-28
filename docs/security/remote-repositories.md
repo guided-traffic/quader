@@ -200,11 +200,14 @@ flowchart LR
 
 The request that fetches (the leader) may get the body while it arrives, and so may every other `GET` of the same replica for the file,
 whole or with one range ([artifact.go](../../internal/proxy/artifact.go) `artifactBody`, `fillHeld`, `tailAtVerification`;
-[integrity.go](../../internal/proxy/integrity.go) `stream` for a staged file; [arriving.go](../../internal/proxy/arriving.go) for a spooled one). **The file's last 64 KiB
-never leave before its checks**, to whichever request: the end a client gets is a checked file's. A part that ends before them is a
+[integrity.go](../../internal/proxy/integrity.go) `stream` for a staged file; [arriving.go](../../internal/proxy/arriving.go) for a spooled one and for the window the spool keeps of a staged one). **The file's last
+64 KiB never leave before its checks**, to whichever request: the end a client gets is a checked file's. A part that ends before them is a
 complete answer of unchecked bytes, of the same standing as the head of a whole answer
 ([H-5111](#h-5111--parts-of-a-refused-fetch-and-of-a-later-one-can-meet-in-one-client),
 [Q-REPO-13410](../spec/repositories-and-proxy.md#q-repo-13410--everything-but-a-files-last-64-kib-may-leave-before-the-checks-to-a-part-as-to-the-whole)).
+A reader the window of a staged file has passed goes on from the blob of the digest its own fetch computed, once that is committed and the
+gate of the body's digest has let it pass
+([Q-REPO-77140](../spec/repositories-and-proxy.md#q-repo-77140--a-staged-file-is-read-from-a-window-of-the-spool-and-from-the-stored-file-where-the-fetch-passed-the-reader)).
 The requests that wait are served from the stored item, through the format's serve check and the gates.
 
 ```mermaid
@@ -219,7 +222,7 @@ A fill takes one of three roads:
 
 | Road | When | What a client that reads the arriving file receives when a check refuses |
 |---|---|---|
-| Held whole | the malware gate is strict, a signature gate applies, or the vulnerability check before the fetch leaves the answer to the stored file (`HoldFill`, R-VULN-015); the format's hook reads the path and does not stream it; the body fits in 64 KiB or announces no length; a resumed staged fill; a `Range` of a staged file | no byte; the answer every request of the flight gets (`502`, the gate's refusal) |
+| Held whole | the malware gate is strict, a signature gate applies, or the vulnerability check before the fetch leaves the answer to the stored file (`HoldFill`, R-VULN-015); the format's hook reads the path and does not stream it; the body fits in 64 KiB or announces no length; the first client's whole `GET` of a resumed staged fill; a place of a staged file its window has passed | no byte; the answer every request of the flight gets (`502`, the gate's refusal) |
 | Streamed | every other `GET` | the status line, the announced length and at most all but the file's last 64 KiB (a part that ends before them whole), then the connection is closed (HTTP/2: the stream reset), so the client's own length check fails |
 | Streamed, tail at verification | the address fixes a SHA-256 the body is verified against (R-REPO-078 rule 2: OCI and Ollama by digest, Debian's by-hash files, a Hugging Face LFS file, a Conda shard, an RPM repodata file) | as streamed; the last 64 KiB leave after the hook and the gate below, before the commit |
 
@@ -242,7 +245,10 @@ A write to a client that stalls is bounded by one minute, after which that clien
 A client that reads slowly keeps the spooled file. How much one caller keeps, as the client of a fetch or as a reader, is bounded with its
 uploads by its share of the replica's spool: beyond it a fetch answers `503` with `Retry-After`, and a reader waits for the stored file
 ([Q-STOR-21380](../spec/storage.md#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives)).
-A file above one part is bounded by its caller's share of the staged fills instead ([upload-sessions.md](upload-sessions.md#a-remotes-fill)).
+A file above one part is bounded by its caller's share of the staged fills instead ([upload-sessions.md](upload-sessions.md#a-remotes-fill));
+the window the spool keeps of it, `proxy.staged_fills.read_window`, counts on the shares of the callers that fetch and read it, and gives
+way to a body that finds no room
+([Q-REPO-77150](../spec/repositories-and-proxy.md#q-repo-77150--the-window-of-a-staged-file-holds-its-newest-256-mib-and-gives-way-where-the-spool-is-short)).
 
 <details>
 <summary>Per format: what is held, what streams, and what checks a file before its last bytes leave</summary>

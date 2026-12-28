@@ -32,6 +32,7 @@ type metrics struct {
 	stagedContinued    prometheus.Counter
 	stagedRestarted    *prometheus.CounterVec
 	stagedResumedBytes prometheus.Counter
+	stagedWindow       *prometheus.CounterVec
 	// The take-overs of background fetches by clients (takeover.go).
 	takeovers    *prometheus.CounterVec
 	takeoverLost prometheus.Counter
@@ -122,6 +123,10 @@ func newMetrics(reg prometheus.Registerer) *metrics {
 			Name: "quader_remote_staged_fill_resumed_bytes_total",
 			Help: "Bytes continued remote fills found staged and did not fetch again (R-STOR-118).",
 		}),
+		stagedWindow: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "quader_remote_staged_window_readers_total",
+			Help: "Requests for a file that arrived staged in the object store, by outcome: read from the window its fetch keeps in the spool (read), begun there and ended from the stored file (continued), or passed by the window before their first byte and left to the stored file (stored); none counts the fills the spool had no room for a window for (R-STOR-118).",
+		}, []string{"outcome"}),
 		takeovers: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "quader_remote_takeovers_total",
 			Help: "Background fetches whose file a client asked for while it arrived, on the replica that ran them: cut at once (cut), almost done and waited for (finished), waited for in vain and cut (overdue), or waited for and ended without the file for another reason (failed) (R-REPO-078).",
@@ -132,7 +137,7 @@ func newMetrics(reg prometheus.Registerer) *metrics {
 		}),
 	}
 	if reg != nil {
-		reg.MustRegister(m.takeovers, m.takeoverLost, m.stagedContinued, m.stagedRestarted, m.stagedResumedBytes, m.lookups, m.upstreamReqs, m.upstreamDur, m.upstreamUp, m.collapsed, m.sourceNet,
+		reg.MustRegister(m.takeovers, m.takeoverLost, m.stagedContinued, m.stagedRestarted, m.stagedResumedBytes, m.stagedWindow, m.lookups, m.upstreamReqs, m.upstreamDur, m.upstreamUp, m.collapsed, m.sourceNet,
 			m.bypass, m.queueWait, m.slotRefusals, m.paced, m.paceWait, m.integrity, m.egressDenied, m.fillRefused, m.tokens, m.stagedBytes, m.stagedRefuse)
 	}
 	for _, r := range []string{bypassValkey, bypassWaitTimeout, bypassDraining} {
@@ -143,6 +148,9 @@ func newMetrics(reg prometheus.Registerer) *metrics {
 	}
 	for _, o := range []string{takeoverCut, takeoverFinished, takeoverOverdue, takeoverFailed} {
 		m.takeovers.WithLabelValues(o)
+	}
+	for _, o := range []string{windowRead, windowContinued, windowStored, windowNone} {
+		m.stagedWindow.WithLabelValues(o)
 	}
 	for _, r := range RestartReasons() {
 		m.stagedRestarted.WithLabelValues(r)
@@ -166,6 +174,27 @@ func (m *metrics) forget(name string) {
 	m.integrity.DeletePartialMatch(l)
 	m.egressDenied.DeletePartialMatch(l)
 	m.tokens.DeletePartialMatch(l)
+}
+
+// The outcomes of quader_remote_staged_window_readers_total (arriving.go).
+const (
+	windowRead      = "read"
+	windowContinued = "continued"
+	windowStored    = "stored"
+	windowNone      = "none"
+)
+
+// windowReader counts an answer from a window that came to its end, or that the window had passed before its first byte.
+func (m *metrics) windowReader(r *arrivingReader) {
+	switch {
+	case r.failed && r.passed:
+		m.stagedWindow.WithLabelValues(windowStored).Inc()
+	case r.broke != nil || r.off == 0 || r.off < r.end:
+	case r.passed:
+		m.stagedWindow.WithLabelValues(windowContinued).Inc()
+	default:
+		m.stagedWindow.WithLabelValues(windowRead).Inc()
+	}
 }
 
 // The outcomes of quader_oci_upstream_token_requests_total (R-OCI-034).

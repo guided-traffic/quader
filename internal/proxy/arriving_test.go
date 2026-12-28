@@ -44,7 +44,9 @@ type arrivingWorld struct {
 	rest chan struct{} // closed: the upstream sends the second half
 	// asked, when set, runs before the upstream answers a request for path.
 	asked func(path string)
-	kept  *keepingItems
+	// answers, when set, takes the place of the upstream's answer.
+	answers http.HandlerFunc
+	kept    *keepingItems
 }
 
 // keepingItems is an item store that finds what it committed.
@@ -84,6 +86,10 @@ func newArrivingWorld(t *testing.T) *arrivingWorld {
 	w.largeWorld = newLargeWorld(t, func(rw http.ResponseWriter, r *http.Request) {
 		if w.asked != nil {
 			w.asked(r.URL.Path)
+		}
+		if w.answers != nil {
+			w.answers(rw, r)
+			return
 		}
 		rw.Header().Set("Content-Length", strconv.Itoa(arrivingSize))
 		_, _ = rw.Write(w.body[:arrivingHalf])

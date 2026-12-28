@@ -350,6 +350,7 @@ proxy:
   staged_fills:
     max_bytes: 1TiB                  # default; at least 1MiB, per replica: the bytes of the fills staged in the object store at once, of an unknown length what has arrived (R-STOR-118)
     max_caller_percent: 25           # default; 1 to 100, of max_bytes for the fills one caller leads
+    read_window: 256MiB              # default; 0 for none, else at least 1MiB: the newest bytes of a client's staged fill kept in the spool for its readers
     stage_max_age: 20h               # default; at least 1m, below storage.orphans.multipart_max_age: how long a cut fill can be continued, from its first byte
 npm:
   publish:

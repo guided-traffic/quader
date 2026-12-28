@@ -14,8 +14,10 @@ import (
 	"hash"
 	"io"
 	"log/slog"
+	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -61,6 +63,7 @@ type Spool struct {
 	reserved int64
 	byCaller map[string]int64
 	warnedAt time.Time
+	windows  []*Window // those that hold room, the oldest first
 }
 
 // SpoolOption configures a Spool.
@@ -196,23 +199,45 @@ func (s *Spool) Reserved() int64 {
 func (s *Spool) Share() int64 { return s.share }
 
 // reserve takes n bytes of the budget for a body of caller (empty: no caller's) that holds own bytes already, or fails with
-// ErrSpoolFull when the budget or the free space of the volume cannot cover it, with ErrSpoolShare when the caller's share cannot.
+// ErrSpoolFull when the budget or the free space of the volume cannot cover it, with ErrSpoolShare when the caller's share cannot. Before
+// it fails it takes back the room of the windows (window.go), which only spare a reader a wait.
 func (s *Spool) reserve(n int64, caller string, own int64) error {
+	for {
+		no := s.take(n, caller, own)
+		if no == nil {
+			return nil
+		}
+		if !s.yield(no, caller) {
+			s.metrics.reject(no.reason)
+			return no.err
+		}
+	}
+}
+
+// noRoom is why the spool does not take a body: the label of the rejection, the answer, and how many bytes are missing.
+type noRoom struct {
+	reason string
+	err    error
+	short  int64
+}
+
+const noShare = "principal_share"
+
+// take is reserve without the windows and the count of a rejection: nil when the bytes are taken.
+func (s *Spool) take(n int64, caller string, own int64) *noRoom {
 	free, ferr := s.free(s.dir)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.reserved+n > s.max {
-		s.metrics.reject("spool_budget")
-		return spoolFull("this replica has no spool budget left for the upload")
+		return &noRoom{"spool_budget", spoolFull("this replica has no spool budget left for the upload"), s.reserved + n - s.max}
 	}
 	if s.beyondShare(n, caller, own) {
-		s.metrics.reject("principal_share")
-		return spoolShare(s.byCaller[caller], s.share)
+		held := s.byCaller[caller]
+		return &noRoom{noShare, spoolShare(held, s.share), min(held-own, held+n-s.share)}
 	}
 	if ferr == nil {
-		if free < uint64(s.minFree) || free-uint64(s.minFree) < uint64(n) { //nolint:gosec // both are non-negative
-			s.metrics.reject("spool_volume")
-			return spoolFull("the spool volume of this replica is nearly full")
+		if room := int64(min(free, math.MaxInt64)) - s.minFree; room < n { //nolint:gosec // bounded above
+			return &noRoom{"spool_volume", spoolFull("the spool volume of this replica is nearly full"), n - room}
 		}
 	}
 	s.reserved += n
@@ -225,6 +250,35 @@ func (s *Spool) reserve(n int64, caller string, own int64) error {
 		s.log.Warn("spool budget is above its warning level", "reserved_bytes", s.reserved, "max_bytes", s.max, "warn_percent", s.warnPercent)
 	}
 	return nil
+}
+
+// yield drops windows until what a body of caller is short of is free, the oldest first, for the caller's share only those that count on
+// it; none when all of them would not make the room.
+func (s *Spool) yield(no *noRoom, caller string) bool {
+	s.mu.Lock()
+	windows := slices.Clone(s.windows)
+	s.mu.Unlock()
+	short := no.short
+	for i, w := range windows {
+		if no.reason == noShare && !w.pays(caller) {
+			continue
+		}
+		if short -= w.room; short <= 0 {
+			for _, w := range windows[:i+1] {
+				w.drop(caller, no.reason == noShare)
+			}
+			return true
+		}
+	}
+	return false
+}
+
+// forget gives the room of w back to the budget.
+func (s *Spool) forget(w *Window) {
+	s.mu.Lock()
+	s.windows = slices.DeleteFunc(s.windows, func(o *Window) bool { return o == w })
+	s.mu.Unlock()
+	s.release(w.room)
 }
 
 // beyondShare says that n more bytes for a body that holds own bytes already would pass the caller's share. A caller whose other bodies

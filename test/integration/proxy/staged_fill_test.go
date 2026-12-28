@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"sync"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/blob"
@@ -26,8 +27,11 @@ import (
 const stagedPart = 5 << 20
 
 // stagingReplica is a replica whose fills above 5 MiB are staged, on a spool budget of 1 GiB.
-func (e *env) stagingReplica(name string) *replica {
-	return e.newReplica(name, replicaOpts{stager: true, storage: func(s *config.Storage) {
+func (e *env) stagingReplica(name string) *replica { return e.windowReplica(name, nil) }
+
+// windowReplica is a stagingReplica whose proxy configuration set changes.
+func (e *env) windowReplica(name string, set func(*config.Proxy)) *replica {
+	return e.newReplica(name, replicaOpts{stager: true, proxy: set, storage: func(s *config.Storage) {
 		s.Uploads.PartSize = stagedPart
 		s.Spool.MaxBytes = 1 << 30
 	}})
@@ -94,6 +98,86 @@ func TestR_STOR_118_AFillAboveOnePartIsStoredThroughItsSession(t *testing.T) {
 	}
 	if n := e.number("SELECT count(*) FROM items WHERE path = 'pkg/m/-/m-2.tgz'"); n != 0 {
 		t.Fatalf("a body whose digest differs was stored: %d items", n)
+	}
+	e.nothingStaged(t)
+}
+
+// slowClient is a client's connection that takes nothing after its status line until takes is closed.
+type slowClient struct {
+	*streamed
+	once         sync.Once
+	asked, takes chan struct{}
+}
+
+func (s *slowClient) Write(p []byte) (int, error) {
+	s.once.Do(func() { close(s.asked) })
+	<-s.takes
+	return s.streamed.Write(p)
+}
+
+// TestR_REPO_026_AStagedFileIsReadFromItsWindowAndFromTheStore: with a window of 1 MiB, a request that joins the fetch of a body of one
+// part and 1 KiB has its part while the upstream holds the last bytes, and one that began and fell behind the window gets the rest from
+// the blob the fetch committed. The real stager, commit and store; one body, one second.
+func TestR_REPO_026_AStagedFileIsReadFromItsWindowAndFromTheStore(t *testing.T) {
+	const (
+		size, sent = stagedPart + 1<<10, 2 << 20
+		from       = sent - 512<<10
+		path       = "pkg/m/-/m-3.tgz"
+	)
+	e := newEnv(t)
+	up := e.upstream()
+	body := make([]byte, size)
+	_, _ = rand.Read(body)
+	most, last := make(chan struct{}), make(chan struct{})
+	up.Set("/"+path, proxytest.Route{Handler: func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Content-Length", strconv.Itoa(size))
+		at := 0
+		for _, step := range []struct {
+			to   int
+			when <-chan struct{}
+		}{{sent, nil}, {size - 100, most}, {size, last}} {
+			if step.when != nil {
+				select {
+				case <-step.when:
+				case <-r.Context().Done():
+					return
+				}
+			}
+			_, _ = w.Write(body[at:step.to])
+			w.(http.Flusher).Flush()
+			at = step.to
+		}
+	}})
+	rem := e.remote("window", up, fiftyGB)
+	r := e.windowReplica("a", func(c *config.Proxy) { c.StagedFills.ReadWindow = 1 << 20 })
+
+	slow := &slowClient{streamed: newStreamed(), asked: make(chan struct{}), takes: make(chan struct{})}
+	done := make(chan error, 1)
+	go func() {
+		req := httptest.NewRequest(http.MethodGet, "/"+path, nil)
+		req.Header.Set("Range", "bytes="+strconv.Itoa(from)+"-")
+		rq := r.request(rem, path, proxy.Artifact, func(rq *proxy.Request) { rq.Serve, rq.Arriving = r.serveFunc(), arrivingAnswer(req) })
+		done <- r.engine.Artifact(context.Background(), rq, slow, req)
+	}()
+	<-slow.asked
+	close(most)
+	part := r.artifactWith(rem, http.MethodGet, path, http.Header{"Range": {"bytes=5000000-5009999"}})
+	if part.status != http.StatusPartialContent || !bytes.Equal(part.body, body[5000000:5010000]) {
+		t.Fatalf("a part before the end of the fetch: %d, %d bytes, %v", part.status, len(part.body), part.err)
+	}
+	close(last)
+	close(slow.takes)
+	if err := <-done; err != nil || slow.code != http.StatusPartialContent || !bytes.Equal(slow.body.Bytes(), body[from:]) {
+		t.Fatalf("the reader the fetch passed: %v, %d, %d of %d bytes", err, slow.code, slow.body.Len(), size-from)
+	}
+	for outcome, want := range map[string]float64{"read": 1, "continued": 1, "stored": 0, "none": 0} {
+		if n := r.metric("quader_remote_staged_window_readers_total", "outcome", outcome); n != want {
+			t.Errorf("%v readers with the outcome %s, want %v", n, outcome, want)
+		}
+	}
+	if n := up.Count("GET", "/"+path); n != 1 {
+		t.Fatalf("the upstream saw %d downloads", n)
 	}
 	e.nothingStaged(t)
 }

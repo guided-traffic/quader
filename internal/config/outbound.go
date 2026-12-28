@@ -53,10 +53,13 @@ type Proxy struct {
 
 // ProxyStagedFills bounds the bytes of the remote fills one replica stages in the object store at once, in total and per caller (storage.md
 // R-STOR-118, Q-STOR-716): a fill reserves its announced length before its first byte, one of unknown length the parts it has received and one
-// ahead (Q-STOR-28720). StageMaxAge is how long a cut fill can be continued (Q-STOR-852).
+// ahead (Q-STOR-28720). ReadWindow is what the spool keeps of such a fill for its readers (Q-REPO-77140), StageMaxAge how long a cut fill can
+// be continued (Q-STOR-852).
 type ProxyStagedFills struct {
 	MaxBytes         ByteSize `yaml:"max_bytes" default:"1TiB" validate:"min=1MiB" doc:"Per replica: the bytes of the remote fills it stages in the object store at once, an announced length whole, a file of unknown length as it arrives; a fill beyond it answers 503 with Retry-After, a mirror's waits (R-STOR-118)."`
 	MaxCallerPercent int      `yaml:"max_caller_percent" default:"25" validate:"min=1,max=100" doc:"Share of max_bytes the fills one caller leads may hold on a replica (a user, a token, a CI project, an anonymous client's address); a fill larger than the share is refused with 502 upstream_item_too_large (R-STOR-118)."`
+
+	ReadWindow ByteSize `yaml:"read_window" default:"256MiB" validate:"min=0" doc:"Of a fill staged for a client: how many of its newest bytes the replica keeps in its spool, so that every request but the first client's reads the file while it arrives; on the spool's budget and the share of the caller that fetches, and without it when the spool has no room; 0 keeps none, else at least 1MiB (R-STOR-118)."`
 
 	StageMaxAge time.Duration `yaml:"stage_max_age" default:"20h" validate:"min=1m" doc:"How long, from its first byte, a remote fill that was cut stays in the object store so that the next fetch of the file continues it; below storage.orphans.multipart_max_age and the bucket's own rule for unfinished uploads (R-STOR-118)."`
 }

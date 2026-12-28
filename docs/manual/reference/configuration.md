@@ -747,7 +747,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `proxy`
 
 <details>
-<summary>46 keys</summary>
+<summary>47 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -795,6 +795,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `proxy.queue_timeout_seconds` `QUADER_PROXY_QUEUE_TIMEOUT_SECONDS` | integer, 0 to 600; default `10` | How long a fetch waits for a free slot before it answers 503 with Retry-After: 5; 0 refuses at once. |
 | `proxy.staged_fills.max_bytes` `QUADER_PROXY_STAGED_FILLS_MAX_BYTES` | size, at least 1MiB; default `1TiB` | Per replica: the bytes of the remote fills it stages in the object store at once, an announced length whole, a file of unknown length as it arrives; a fill beyond it answers 503 with Retry-After, a mirror's waits. |
 | `proxy.staged_fills.max_caller_percent` `QUADER_PROXY_STAGED_FILLS_MAX_CALLER_PERCENT` | integer, 1 to 100; default `25` | Share of max\_bytes the fills one caller leads may hold on a replica (a user, a token, a CI project, an anonymous client's address); a fill larger than the share is refused with 502 upstream\_item\_too\_large. |
+| `proxy.staged_fills.read_window` `QUADER_PROXY_STAGED_FILLS_READ_WINDOW` | size, at least 0; default `256MiB` | Of a fill staged for a client: how many of its newest bytes the replica keeps in its spool, so that every request but the first client's reads the file while it arrives; on the spool's budget and the share of the caller that fetches, and without it when the spool has no room; 0 keeps none, else at least 1MiB. |
 | `proxy.staged_fills.stage_max_age` `QUADER_PROXY_STAGED_FILLS_STAGE_MAX_AGE` | duration, at least 1m; default `20h` | How long, from its first byte, a remote fill that was cut stays in the object store so that the next fetch of the file continues it; below storage.orphans.multipart\_max\_age and the bucket's own rule for unfinished uploads. |
 | `proxy.upstream_downloads.publish_interval` `QUADER_PROXY_UPSTREAM_DOWNLOADS_PUBLISH_INTERVAL` | duration, 1s to 30s; default `2s` | How often a replica writes its running downloads from upstreams to PostgreSQL, and how often an open overview reads them again. |
 

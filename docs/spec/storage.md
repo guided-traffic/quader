@@ -591,7 +591,7 @@ request ─▶ authorize (deploy, overwrite) ─▶ admission ─▶ spool + has
    (success, error, client disconnect). A body of announced length can be read while it arrives, by the requests of a remote's file
    ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-026): file and reservation then go when the ingest and the last
    reader have let go ([Q-REPO-13420](repositories-and-proxy.md#q-repo-13420--a-reader-holds-the-spooled-file-until-it-ends-each-write-within-a-minute)),
-   and each of them pays from its caller's share until it lets go. At startup a replica MUST delete every file in its spool
+   and each of them pays from its caller's share until it lets go. The window of a staged file (R-STOR-118) goes the same way. At startup a replica MUST delete every file in its spool
    directory, because no spool file survives its request.
 7. **No state between requests.** Nothing an upload leaves in the spool or in memory is used by a
    later request (INV-18): the next request of the same client may reach any replica. A protocol
@@ -643,17 +643,21 @@ fetched files count together ([Q-STOR-21380](#q-stor-21380--a-callers-share-of-t
 | A remote's file or document its request fetches | from the reservation to the end of the fetch, also while others still read the file; while it reads the file itself, the next row | `503` with `Retry-After`; an expired document is served from its stored copy where R-REPO-027 allows it. A request that waited for the same fetch fetches on its own share |
 | A file it reads while it arrives (R-REPO-026), its own request's or another's | from the first byte to the end of its answer, also after the fetch, once per caller and file | It waits for the stored file |
 | The first part of a remote's file whose length the upstream did not announce | from the reservation until it is staged; a file of at most one part to the end of the fetch | `503` with `Retry-After` |
+| The window of a staged file (R-STOR-118): the caller whose request fetches it, and each that reads it | its size, from its creation or the reader's first byte to the end of the fetch or of the answer | The file is staged without a window; the reader waits for the stored file |
 | A body in memory (up to `memory_threshold`); every other part of a staged fill (R-STOR-118 has its own share) | on nobody | — |
 | A mirror's pass, a background download, a report and every other write of the product itself | on nobody; the budget alone bounds it | — |
 
 - **The caller** is its principal or a CI job's token (each exchange issues one). An anonymous caller's fetches count on its address as
   the limits count it (R-LIM-002); anonymous uploads would share one key ([Q-STOR-8790](#q-stor-8790--an-anonymous-callers-upload-sessions-belong-to-its-address)).
 - **A caller that holds nothing** is admitted for one body, whatever its size, so no file a remote admits is refused for good.
+- **A window gives way.** A body that finds no room on the budget, the volume or its caller's share takes that of a window; its readers go
+  on from the stored file ([Q-REPO-77150](repositories-and-proxy.md#q-repo-77150--the-window-of-a-staged-file-holds-its-newest-256-mib-and-gives-way-where-the-spool-is-short)).
 - **The refusal** is Quader's own, never the upstream's, and names both figures and the setting.
 - **Per replica, in memory:** what is protected is one replica's budget, and no count across replicas has to be cleaned up after a crash.
 
 Built 2026-12-06 for uploads (W68-C), 2026-12-27 for fetched files (SRF-ARRIVINGHOLD-1): `reserve`, `charge` and `discharge` of
-[spool.go](../../internal/blob/spool.go), `Retain` and `Release` of [arrival.go](../../internal/blob/arrival.go), `spoolKey` of
+[spool.go](../../internal/blob/spool.go), `Retain` and `Release` of [arrival.go](../../internal/blob/arrival.go) and
+[window.go](../../internal/blob/window.go), `spoolKey` of
 [remote.go](../../internal/formathost/remote.go).
 
 Metrics (names per [operations-and-observability.md](operations-and-observability.md)
@@ -806,7 +810,8 @@ of [artifact.go](../../internal/proxy/artifact.go), and `stagedRoom`, asked by t
 [stage.go](../../internal/uploads/stage.go); `ProxyStagedFills` of [outbound.go](../../internal/config/outbound.go). The
 continuation of a cut fill (package FILL-RESUME, 2026-12-21): [resume.go](../../internal/proxy/resume.go) and
 [stage.go](../../internal/uploads/stage.go), the columns `fill_path` and `fill_facts`
-([00336](../../internal/meta/postgres/migrations/00336_fill_stage.sql)). Needed by
+([00336](../../internal/meta/postgres/migrations/00336_fill_stage.sql)). The read window (package SRF-RANGESTAGED-1, 2026-12-28):
+[window.go](../../internal/blob/window.go) and `offerWindow` of [staged.go](../../internal/proxy/staged.go). Needed by
 [formats/oci.md](formats/oci.md) R-OCI-051, [formats/huggingface.md](formats/huggingface.md) R-HF-011 and
 [formats/ollama.md](formats/ollama.md) R-OLL-010; it holds for every format ([Q-STOR-711](#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is),
 [ADR-390](../decisions.md#adr-390--a-fill-larger-than-one-part-is-staged-in-the-object-store)).
@@ -815,6 +820,7 @@ continuation of a cut fill (package FILL-RESUME, 2026-12-21): [resume.go](../../
 flowchart LR
   U["upstream body"] --> H["hash, one pass"]
   H --> C["leader's client:<br/>bytes as they arrive"]
+  H --> W["spool: the read window,<br/>for every other reader"]
   H --> P["spool: one part"]
   P --> M["multipart upload of<br/>_uploads/&lt;id&gt;/data"]
   M --> V{"size and digest<br/>verified?"}
@@ -833,6 +839,21 @@ flowchart LR
 - **The client.** The leader's client receives the body while it arrives and the withheld tail once the body is verified (R-REPO-041,
   [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-078 rule 2), at whose pace the fill then runs
   ([H-5145](repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-paces-it)).
+- **The read window** ([Q-REPO-77140](repositories-and-proxy.md#q-repo-77140--a-staged-file-is-read-from-a-window-of-the-spool-and-from-the-stored-file-where-the-fetch-passed-the-reader)).
+  Beside the staging, a client's fill of announced length writes its newest `proxy.staged_fills.read_window` bytes to a file of the spool.
+  Every request of the replica but the first client's whole `GET` reads the file from there while it arrives: a part, and a client that
+  joins while the start is still in it.
+
+  | The reader's next byte | It |
+  |---|---|
+  | has not arrived | waits for it |
+  | is in the window | gets it, the file's last 64 KiB once the file is checked and stored (R-REPO-041) |
+  | was passed by the window, or lies in the staged part of a continued fill | is answered from the stored file: whole when no byte has left, else from where it stands |
+
+  The window counts on the spool's budget and on the share of the caller that fetches (R-STOR-004). Where the spool has no room the file is
+  staged without one, and a body that needs the room takes it back
+  ([Q-REPO-77150](repositories-and-proxy.md#q-repo-77150--the-window-of-a-staged-file-holds-its-newest-256-mib-and-gives-way-where-the-spool-is-short)).
+  A mirror's pass, a background download and a file held from its clients (R-REPO-041) have none.
 - **Verify, then finalize.** After the last byte the size and every announced digest are compared (R-STOR-004 step 4); a mismatch aborts
   the multipart upload and stores nothing. A verified fill runs the finalize of R-STOR-011 (the last part, `CompleteMultipartUpload`, the
   server-side copy to the content address, the commit in the transaction that links the item), on an encrypted connection as a session's
@@ -896,7 +917,7 @@ flowchart LR
   | How long it waits | `proxy.staged_fills.stage_max_age` from its first byte, 20 h; then the collection aborts it ([Q-STOR-852](#q-stor-852--a-stage-waits-20-hours-from-its-first-byte)) |
   | A whole file whose commit was cut | the next fill commits it and asks the upstream nothing |
   | At a drain | the fill ends at its current part ([Q-STOR-855](#q-stor-855--a-drain-ends-a-staged-fill-at-its-current-part-and-a-pre-emption-at-once), R-ARCH-024 step 4) |
-  | The client that leads a continued fill | is answered from the store once it is committed ([Q-STOR-856](#q-stor-856--the-client-that-leads-a-continued-fill-is-served-from-the-store), [H-4632](#h-4632--a-client-waits-without-a-byte-while-its-request-continues-a-stage)) |
+  | The client that leads a continued fill | reads the window when it asks for a part behind the staged bytes, else is answered from the store once it is committed ([Q-STOR-856](#q-stor-856--the-client-that-leads-a-continued-fill-is-served-from-the-store), [H-4632](#h-4632--a-client-waits-without-a-byte-while-its-request-continues-a-stage)) |
 
   Whatever is continued is verified as a whole before it is committed, against the restored digests. A spooled fill (at most one part) is
   as it was: it has nothing to continue.
@@ -907,9 +928,10 @@ flowchart LR
   | `quader_remote_staged_fill_resumed_bytes_total` | bytes not fetched again |
   | `quader_storage_fill_stage_bytes` | what the waiting and running stages hold, after each collection run |
   | The log | one line per cut, continuation and restart, with the path, the offset and the reason, and one per expired stage |
+  | `quader_remote_staged_window_readers_total{outcome}` | requests read from the window (`read`), ended from the stored file (`continued`), left to it (`stored`); fills the spool gave no window (`none`) |
   | The download's progress and details | [operations-and-observability.md](operations-and-observability.md) R-OPS-049, [api-and-ui.md](api-and-ui.md) R-UI-299 |
 
-- A `Range` of a staged fill in flight waits for it, and so does every request that joins it: the file lies in no spool
+- What the window does not serve waits for the stored file
   ([repositories-and-proxy.md](repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact) H-2928).
 
 ```yaml
@@ -917,6 +939,7 @@ proxy:
   staged_fills:
     max_bytes: 1TiB           # default; at least 1MiB, per replica: the bytes of the fills it stages at once, an announced length whole
     max_caller_percent: 25    # default; 1 to 100, of max_bytes for the fills one caller leads
+    read_window: 256MiB       # default; 0 for none, else at least 1MiB: the newest bytes of a client's staged fill kept in the spool for its readers
     stage_max_age: 20h        # default; at least 1m, below storage.orphans.multipart_max_age: how long a cut fill can be continued
 ```
 
@@ -950,7 +973,20 @@ Acceptance criteria — "large" is a declared size and a few streamed parts, nev
   part asks nothing and counts on its caller until it is closed; a longer one asks for two parts before anything is staged and for one more
   before each further part; a refusal leaves no row and no object; an announced body asks nothing.
 - Unit (`internal/config`, milliseconds, `TestR_STOR_118_TheStagedFillsOfAReplicaHaveABoundAndACallersShare`): the defaults and the share,
-  a bound below 1 MiB, a share outside 1 to 100 and a `stage_max_age` not below `storage.orphans.multipart_max_age` refused naming the key.
+  a bound below 1 MiB, a share outside 1 to 100, a `stage_max_age` not below `storage.orphans.multipart_max_age` and a `read_window` between
+  0 and 1 MiB refused naming the key.
+- Unit (`internal/blob`, milliseconds, rings of a few hundred bytes, `TestR_STOR_118_AWindowHoldsTheNewestBytesOfABody`,
+  `…AReaderOfAWindowNeverGetsAnotherOffsetsBytes`, `…AWindowCountsOnTheSpoolLikeASpooledBody`,
+  `…AWindowGivesItsRoomToABodyThatFindsNone`, `…AWindowTheVolumeRefusesEndsAndTheBodyGoesOn`): what the ring replaced is never read; the
+  budget and the shares come back once; no window makes a body be refused.
+- Unit (`internal/proxy`, 256 KiB a request, 0.1 s in all): a part, a leader's part and a second client read a staged file before its commit,
+  and none has a byte of the last 64 KiB then (`TestR_REPO_026_APartOfAStagedFileIsReadWhileItArrives`,
+  `…ASecondClientOfAStagedFileReadsAlong`); a passed reader is answered from the stored file, and cut where the file is refused or not
+  stored (`…AReaderTheFetchPassedIsAnsweredFromTheStoredFile`); without a window everybody but the first client waits
+  (`TestR_STOR_118_AFillWithoutAWindowIsAsBefore`); a part behind a continued fill's stage is read
+  (`TestR_STOR_118_APartBehindTheStagedBytesIsReadWhileTheRestArrives`).
+- Integration (area `proxy`, about a second, 5 MiB and 1 KiB, a window of 1 MiB,
+  `TestR_REPO_026_AStagedFileIsReadFromItsWindowAndFromTheStore`): the same with the real stager, commit and store.
 - Unit (`internal/uploads`, milliseconds, parts of 16 bytes, `TestR_STOR_118_ACutFillContinuesAtItsPartBoundary`): a fill cut in its third
   part goes on behind the second, and its four digests are the whole body's. `…OneFillLeadsAStage`: a second claim is refused while the
   first is renewed and given once it ran out. `…WhatACutKeeps`: a body too long, a digest that differs and a fill without facts keep
@@ -15895,7 +15931,8 @@ which S3 cannot read.
 | (b) Fetch the staged bytes a second time for the client | The client streams at once | The bytes the stage saved are fetched again |
 | (c) Stream to the client from the first byte and drop the stage | R-REPO-078 rule 1 as it was | A client's request throws away a background download of any size |
 
-**Choice:** (a). **Rationale:** the wait is the time of the rest, and a client that resumes with a `Range` is held today already.
+**Choice:** (a). **Rationale:** the wait is the time of the rest. A client that resumes with a `Range` behind the staged bytes reads them as
+they arrive since 2026-12-28 ([Q-REPO-77140](repositories-and-proxy.md#q-repo-77140--a-staged-file-is-read-from-a-window-of-the-spool-and-from-the-stored-file-where-the-fetch-passed-the-reader)).
 **Applied in the spec:** R-STOR-118; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-078 rule 1.
 
 ### Q-STOR-857 · The item store tells a hook what another file still holds
@@ -16680,7 +16717,7 @@ had a share per caller; a spooled fetch had none.
 |---|---|---|
 | (a) Leave it, and write the gap down | Nothing to build | One caller can hold a replica's whole spool |
 | (b) A faster minimum pace for a reader | A file is let go sooner | It cuts real clients on slow lines, and the first client keeps the old pace |
-| (c) After the commit a reader goes on from the stored blob | A reader holds the spool no longer than the fetch | Two sources in one answer; the first client holds the file as before |
+| (c) After the commit a reader goes on from the stored blob | A reader holds the spool no longer than the fetch | Two sources in one answer; the first client holds the file as before. Built since for a staged file whose window has passed the reader (Q-REPO-77140) |
 | (d) A caller's share covers what it fetches and reads (chosen) | Bounds the first client and the reader alike, with the setting uploads have; a reader beyond it loses only the early bytes | Several callers together still fill a spool ([H-14](#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole)); anonymous clients behind one address share one share |
 | (e) No client paces a fetch: the first client reads the arriving file as every other, and (c) | The spool is held for the upstream's transfer alone | It replaces the first client's stream; the first half is built since, for a spooled file ([Q-REPO-31350](repositories-and-proxy.md#q-repo-31350--a-spooled-file-is-fetched-at-the-upstreams-pace-and-every-client-reads-it-from-the-spool)) |
 | (f) Under pressure the spool lets go of files only readers hold | Unnoticed without pressure | Cuts answers in the middle; does nothing about the first client |
@@ -17183,7 +17220,7 @@ between the two uploads; an administrator sets the coordinates.
 
 Component: the staged fill (R-STOR-118, `artifactBody` of [artifact.go](../../internal/proxy/artifact.go)). Subject: a client that asks for
 a large file whose fill was cut. **Live.** Its request leads the rest of the fill and is answered from the store after the commit
-(Q-STOR-856): with 25 GB of 30 GB left at 100 MB/s, after some 4 minutes. What makes it real: a client whose read timeout is shorter; it
+(Q-STOR-856), unless it asks for a part that begins at or behind the staged bytes (Q-REPO-77140): with 25 GB of 30 GB left at 100 MB/s, after some 4 minutes. What makes it real: a client whose read timeout is shorter; it
 gives up, the fill goes on (R-REPO-026), and the client's retry is served or waits again. It closes when a staged part can be read before
 the upload is complete, which needs another staging layout (Q-STOR-851 option (c)).
 

@@ -8850,3 +8850,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `blob` | `TestR_STOR_024_AShutdownEndsTheSettleWaitBetweenTwoPasses` | 0.5 s | three blobs of 2,000 bytes | `integration`: under 1 s |
 
 The collector is tested against PostgreSQL only, so there is no unit case. With 25 formats nothing grows: collection knows no format.
+
+## 462. What reading a staged file while it arrives adds (SRF-RANGESTAGED-1, 2026-12-28)
+
+A file above one part is read from a window of the spool while it arrives (storage.md R-STOR-118, Q-REPO-77140). Measured on the development
+machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/blob` | five tests of `window_test.go`: the ring, a reader beside a writer that wraps 400 times, the shares, the room given back, a volume that refuses | 0.03 s in all | at most 40 KB | none measurable |
+| Unit, `internal/proxy` | five tests of `staged_window_test.go`, eleven cases, a part of 64 KiB and a window of 96 or 128 KiB | 0.1 s in all | 256 KiB a request | none measurable |
+| Unit, `internal/config` | three rows more in the table of `staged_fills` | under 0.01 s each | none | none measurable |
+| Integration, `proxy` | `TestR_REPO_026_AStagedFileIsReadFromItsWindowAndFromTheStore`: the real stager, commit and store | 1.1 s | one body of 5 MiB and 1 KiB, the least S3 takes as two parts | `integration`: 1.1 s |
+
+No client and no end-to-end case. With 25 formats nothing grows: the engine reads for all of them.
