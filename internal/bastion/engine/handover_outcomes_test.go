@@ -15,7 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
 )
 
-// TestR_BAS_075_TheReplicaKeepsEachConnectionsLastHandover: the account the replica's status reports (H-1480) is empty before a
+// TestR_BAS_075_TheReplicaKeepsEachConnectionsLastHandover: the account the replica's status reports is empty before a
 // handover, holds a read's time for its connection, and for each outcome that is not a read the outcome, its time, the store's
 // status where it answered one and the reason: a 403 of the store (fallback), a read cut after 128 KiB (continued), bytes that are
 // not the blob (refused). A failure leaves the connection's last read, and one connection's failure leaves another's state. Blobs of

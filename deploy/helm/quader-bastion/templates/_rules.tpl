@@ -98,7 +98,7 @@ spec page used min() for "every replica", which fires on one replica.
     severity: warning
   annotations:
     summary: Download events were dropped before they reached the main installation's audit.
-    description: The audit buffer was full (R-BAS-039, H-391).
+    description: The audit buffer was full (R-BAS-039).
 - alert: QuaderBastionCacheCorrupt
   expr: increase(quader_bastion_cache_corrupt_total{ {{ $s }} }[1h]) > 0
   labels:

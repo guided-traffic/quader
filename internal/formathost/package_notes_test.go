@@ -154,7 +154,7 @@ func (hidingScoper) ReadScopeOn(context.Context, *authz.Index, authz.Subject, qn
 }
 
 // TestR_BAS_013_ARefusedQuestionMakesA404MeanLess: after a lookup noted something missing, a question the host answers no (WikiReadable,
-// a path of PathsAllowed, a row of the read scope) makes a 404 of the request mean less, as a refused Authorize does (H-441); a question
+// a path of PathsAllowed, a row of the read scope) makes a 404 of the request mean less, as a refused Authorize does (R-BAS-013); a question
 // it answers yes leaves the 404 absent.
 func TestR_BAS_013_ARefusedQuestionMakesA404MeanLess(t *testing.T) {
 	d := &notingDecider{deny: map[string]bool{"secret": true}}

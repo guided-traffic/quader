@@ -18,7 +18,7 @@ import (
 // and nothing noted made the 404 mean less (a refused decision, a serve-time refusal, a NotFound of the remote engine that is no upstream
 // 404), and a Bastion then keeps a negative entry for every full reader. The notes say that something was missing, not what; the kit
 // Host notes what the production Host notes and names what each lookup missed, and the check holds a format's routes to what the notes
-// alone cannot see (H-441): an absent 404 of a request that addresses a package (the package Classify places its canonical path in, or
+// alone cannot see: an absent 404 of a request that addresses a package (the package Classify places its canonical path in, or
 // one its decisions name) rests on a lookup of what it addresses - the package, a file of it or the canonical path that a local
 // repository does not hold, or a document the upstream answered 404 for - and not on an optional row of another package after which the
 // route answered 404 for a reason of its own.

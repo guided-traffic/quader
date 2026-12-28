@@ -52,7 +52,7 @@ interface ConnectionReport {
   failure: ReportedFailure | null;
 }
 
-/** The replicas' reports of each connection, by its id (H-1480): what a Bastion read, not what the main installation can sign. */
+/** The replicas' reports of each connection, by its id: what a Bastion read, not what the main installation can sign. */
 function reportsOf(status: Bastion['status']): Map<string, ConnectionReport> {
   const out = new Map<string, ConnectionReport>();
   for (const s of status) {
@@ -67,7 +67,7 @@ function reportsOf(status: Bastion['status']): Map<string, ConnectionReport> {
 }
 
 /**
- * How one connection's handovers went (R-BAS-075, H-1480): `failing` while a replica's last failure is newer than every read,
+ * How one connection's handovers went (R-BAS-075): `failing` while a replica's last failure is newer than every read,
  * `working` after a read, `untried` while no replica read from it or failed; `unusable` where the main installation cannot hand its
  * files over at all (R-STOR-096); `none` where the viewer cannot list the connections and no replica reported one.
  */
@@ -138,7 +138,7 @@ function rowOf(name: string, report: ConnectionReport | undefined): HandoverRow 
 }
 
 /**
- * The lines under a card's switch while its direct reads are on (R-BAS-071, R-BAS-075, H-1480): for each connection of the settings'
+ * The lines under a card's switch while its direct reads are on (R-BAS-071, R-BAS-075): for each connection of the settings'
  * answer, in its order, the reasons where the main installation cannot hand its files over (Q-BAS-295; a plain and an encrypted
  * connection alike, by `handoverUsable` and `handoverReasons`, since an encrypted one's files are read with each file's key, Q-BAS-300),
  * and otherwise what the
@@ -179,7 +179,7 @@ export function handoverRows(status: Bastion['status'], connections: readonly Do
  * (`endpoints:write`) switches it, which reads the registration for its `ETag` (the list carries none) and sends the merge patch
  * `{"handover": …}` with it; a refusal, the `412` of a change made in between included, stands under the row and the switch keeps the
  * state the server has. Who may only read sees the word **On** or **Off** in the switch's place (Q-UI-960 for a row).
- * While it is on, one line per connection says how its direct reads go ([handoverRows], H-1480): a warning where the main installation
+ * While it is on, one line per connection says how its direct reads go ([handoverRows]): a warning where the main installation
  * cannot hand its files over (Q-BAS-295, Q-BAS-300) or where a replica's last handover of it failed, a plain line where a replica read
  * from it or none tried yet; a warning brings one link to the storage settings, where its address and test link stand. `connections`
  * is the answer of `GET /api/v1/download-links/settings`, null where the viewer may not read it, so only the connections the replicas
@@ -268,7 +268,7 @@ export class BastionHandover {
   protected readonly switchLabel = computed(
     () => $localize`:@@bastion.handover.switch-label:Direct reads from the object store for ${this.bastion().name}:name:`,
   );
-  /** The connections' lines while the direct reads are on (H-1480): what the replicas read, failed or never tried, per connection. */
+  /** The connections' lines while the direct reads are on: what the replicas read, failed or never tried, per connection. */
   protected readonly rows = computed(() => (this.on() ? handoverRows(this.bastion().status, this.connections()) : []));
   /** A line warns: the link to the storage settings, where a connection's address and test link stand, follows. */
   protected readonly warns = computed(() => this.rows().some((r) => r.warn));

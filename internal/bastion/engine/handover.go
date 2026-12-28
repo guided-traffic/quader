@@ -113,7 +113,7 @@ func (e *engine) onHandover(q *rq, resp *mainclient.Response, sent time.Time) {
 	if h == nil {
 		// A value the interface refuses comes from this main installation's way of handing over, not from one blob: it would
 		// be refused at the next miss again (Q-BAS-293).
-		// It names no connection, so the replica's account of the connections holds nothing of it (H-1480).
+		// It names no connection, so the replica's account of the connections holds nothing of it.
 		e.fallback(q, "", resp.HandoverErr, true)
 		return
 	}

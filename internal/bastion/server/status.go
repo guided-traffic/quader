@@ -55,7 +55,7 @@ func (r *reporting) status() iface.ReplicaStatus {
 		sharing = r.sharing
 	}
 	st.SharedState = iface.SharedState{State: sharing(), Replicas: max(r.replicas, 1)}
-	// What the replica met reading each connection's handovers: the Bastions screen shows it per connection (R-BAS-075, H-1480).
+	// What the replica met reading each connection's handovers: the Bastions screen shows it per connection (R-BAS-075).
 	st.Handovers = r.handovers.States()
 	m := r.m
 	// The cache: what the replica's view of its backend holds and may hold, and what of it is protected (the Bastion's own figure

@@ -181,7 +181,7 @@ What the main installation does with a request that claims to come from a Bastio
 | Forwarded write | A Bastion refuses every write itself (R-BAS-095); a forward of one that reaches the main installation anyway is authenticated like a read (`401` without a credential where anonymous requests are refused) and, after the route match, refused `403 read_only` before any decision, handler or body read, unless its route is a read that takes a body ([R-BAS-014](../spec/bastion.md#r-bas-014--writes-through-a-bastion-are-refused-by-the-main-installation); no other route serves below the package families, `httpserver.CheckDoors`). A forwarded `GET` or `HEAD` of a route whose kind writes (`Upload`, `Delete`, `Admin`: Hugging Face's Xet write token, OCI's upload status) is refused the same way, so no write credential is issued through a Bastion ([Q-BAS-571](../spec/bastion.md#q-bas-571--a-xet-upload-through-a-bastion-is-refused-at-its-first-request-the-write-tokens)) | [mark.go](../../internal/api/bastionmark/mark.go) |
 | Check | The caller's credential is validated by the authentication stage of the default endpoint as a direct request from the caller's address: the endpoint's token types, the failed-credential throttle and `token.rejected` apply to that address, never to the Bastion's. A subject that is not usable gets no shapes; the shapes of a usable one are decided on the caller's own subject, as at the main installation's door, with no mark of the Bastion (Q-BAS-148). No `authz.denied` is written, and the request log line stays the registration's ([Q-BAS-119](../spec/bastion.md#q-bas-119--the-check-runs-the-credential-through-a-stage-that-records-nothing-in-the-request-log)). | [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go) |
 | Feed | Entries carry IDs and qualified repository names only. A cursor that is gone, from the future beyond the lookback or older than the audit retention, or too far behind, answers `reset`, never a truncated list. A synthetic cursor that consumed a late commit names it, so its loss resets too ([Q-BAS-587](../spec/bastion.md#q-bas-587--a-synthetic-cursor-names-the-newest-event-it-returned-behind-it)); a read without entries answers the database's time as the cursor, so no Bastion's clock shortens the lookback for late commits ([Q-BAS-15532](../spec/bastion.md#q-bas-15532--the-feeds-empty-answer-carries-the-main-installations-time)); what a reset cannot see is H-3876. An event whose target cannot be read drops every answer. Every journaled event is either mapped or listed with the reason it narrows nothing a Bastion keeps, held to the audit registry by a test; moving a repository to another project and removing or re-roling a project member drop every permission answer ([Q-BAS-120](../spec/bastion.md#q-bas-120--unassigning-a-repository-from-a-project-drops-every-permission-answer-and-every-journaled-event-is-classified)). A restore makes the feed answer reset to a Bastion whose cursor lies before it, because the journal replay re-applies narrowings without writing audit events (R-REPO-061). A narrowed repository and a new claim end the cached answers of the repository and of the virtual repositories over it (`content`), a `global` claim every answer (`grants`), so a name that a member removal, a pattern or a claim took away is not served from a Bastion's cache for the entry's period ([Q-BAS-146](../spec/bastion.md#q-bas-146--a-content-narrowing-and-a-claim-of-scope-members-yield-a-content-entry-a-global-claim-yields-grants)). | [feed.go](../../internal/bastionmain/feed.go) |
-| Download intake | Events are recorded as `artifact.downloaded` marked `origin: bastion` with the registration's name, a time in the future at the time of receipt; a lost, expired or malformed event is counted in `bastion.downloads.dropped`. A batch is charged to its registration by its events (`bastions.downloads.events_per_second`, in units of 100); beyond it the answer is `429` and nothing is recorded ([Q-BAS-117](../spec/bastion.md#q-bas-117--download-events-are-charged-to-their-registration-by-their-count), [H-468](../spec/bastion.md#h-468--the-download-budget-is-per-registration-so-many-registrations-at-their-budget-still-fill-the-audit-buffer)). The time the Bastion reports is trusted ([H-439](../spec/bastion.md#h-439--download-events-enter-the-audit-trail-with-the-time-the-bastion-reports)). | [downloads.go](../../internal/bastionmain/downloads.go) |
+| Download intake | Events are recorded as `artifact.downloaded` marked `origin: bastion` with the registration's name, a time in the future at the time of receipt; a lost, expired or malformed event is counted in `bastion.downloads.dropped`. A batch is charged to its registration by its events (`bastions.downloads.events_per_second`, in units of 100); beyond it the answer is `429` and nothing is recorded ([Q-BAS-117](../spec/bastion.md#q-bas-117--download-events-are-charged-to-their-registration-by-their-count), [H-468](../spec/bastion.md#h-468--the-download-budget-is-per-registration-so-many-registrations-at-their-budget-still-fill-the-audit-buffer)). The time the Bastion reports is trusted, so an event can land behind the position of a reader that follows the trail by time ([R-BAS-016](../spec/bastion.md#r-bas-016--download-intake)). | [downloads.go](../../internal/bastionmain/downloads.go) |
 | Last contact | Written at most once a minute per replica, at most 256 rows per registration; a change of a reported value is `bastion.contact`. The values are what the Bastion says about itself, except the address, which is the one the main installation saw. | [contact.go](../../internal/bastionmain/contact.go) |
 
 `Quader-Bastion-Authorization` is redacted like `Authorization` in every log, span and support bundle: the key rule of R-OPS-013 matches
@@ -323,7 +323,8 @@ backstop; a Bastion sends none. The code is
   needs a `full` shape, a lookup that found the item missing for every subject, and no refusal, pattern refusal, serve-time check or
   remote member that could not tell on the way; every other `404` is `pass` ([Q-BAS-70](../spec/bastion.md#q-bas-70--absent-is-derived-from-the-notes-of-the-cores-lookups-and-only-for-a-full-reader)).
   A refused wiki question, a refused path of a listing and a hidden row count as refusals, and kit check 25 holds every format's `absent`
-  `404`s to a lookup of the package the request addresses (R-BAS-024). The residual risk is [H-441](../spec/bastion.md#h-441--absent-rests-on-the-notes-of-the-cores-lookups-not-on-the-routes).
+  `404`s to a lookup of the package the request addresses (R-BAS-024). What the check's cases do not reach is said in
+  [R-BAS-013](../spec/bastion.md#r-bas-013--marking-of-responses-to-bastion-requests).
 - **`full` is checked against the decision point.** A full shape never meets a refused read: `TestR_BAS_012_ShapeAgreesWithTheDecisionPoint`
   asks the decision point for every read of its fixture, the wiki of every package included, and `content:metadata-read` alone, a scope
   that narrows, exposure rules and a missing populate right are all `partial`. So are a wiki read and a fill of a frozen mirror that only a
@@ -446,8 +447,8 @@ one is a miss, and the sweeps of the new replicas' first hour delete it and the 
 (Q-BAS-215). What the key does not protect: a taken-over Bastion pod, which holds the key
 ([H-1327](../spec/bastion.md#h-1327--a-taken-over-bastion-pod-holds-the-cache-key)); the old tree after a key change until it is swept
 ([H-1326](../spec/bastion.md#h-1326--after-a-key-change-the-old-tree-stays-readable-to-a-holder-of-the-old-key-until-the-sweep-has-deleted-it));
-the answers in Valkey, which stay signed only; and the download events a draining replica spooled under the old layout during a key change
-([H-1325](../spec/bastion.md#h-1325--a-change-of-the-cache-key-loses-the-download-events-spooled-under-the-old-layout)).
+the answers in Valkey, which stay signed only; and the download events a draining replica spooled under the old layout, which a key change
+during an outage of the main installation loses ([R-BAS-061](../spec/bastion.md#r-bas-061--the-cache-encrypted-in-the-stored-format)).
 
 ## The link to the main installation
 
@@ -728,7 +729,7 @@ What it means for trust, mechanism by mechanism:
 | A rolling upgrade | A replica answers a file of another release's bundle `404`; the page loads itself again ([H-2324](#h-2324--a-page-of-one-release-asks-a-replica-of-another-for-a-file-its-bundle-lacks)) | R-BAS-116 |
 | A generic repository's files | A public generic repository's folders and files are the main installation's views without an act (W-35's P9d): a file downloads through the Bastion's own package route, its commands are the catalogue's set-up of its path, and no upload, delete or statistic is in the bundle. A signed file's report of its signatures (signer, anchor, time proof, origin) is a document of the catalogue through the strip, as a version's is, and the page's section Signatures shows it (R-BAS-103); its malware verdict carries its check's time and set and is classed as its folder's row is (Q-BAS-493) | R-UI-229, R-BAS-118 |
 | The documentation (W-35's P11) | A version's README and documentation travel only while the registration's `docs` is on and a public repository that holds the version has a public wiki; without them the version announces none (`hasReadme` false). With `docs` off the data path answers no documentation, no hit of the documentation's search and no Debian changelog or copyright at once, before the builder's next run. The search inside a version runs in the browser over the tree; the search across packages reads the replica's index, whose memory `bastion.gui.docs_index_max_bytes` bounds ([H-2338](#h-2338--a-search-of-the-documentation-across-packages-for-a-common-word-reads-every-entry-that-holds-it)) | R-BAS-124 to R-BAS-126 |
-| A package's grades per version (W-35's P9e) | The document `packages/<id>/vulnerabilities` is the main installation's anonymous answer, open findings only, through the strip, which takes each grade's `checkedAt` out ([H-2407](../spec/bastion.md#h-2407--a-bastions-grade-in-a-list-says-nothing-of-when-and-against-which-database-it-was-checked)) | R-BAS-128, Q-BAS-403 |
+| A package's grades per version (W-35's P9e) | The document `packages/<id>/vulnerabilities` is the main installation's anonymous answer, open findings only, through the strip, which takes each grade's `checkedAt` and `database` out: a list's grade names neither, a version's page both ([R-BAS-103](../spec/bastion.md#r-bas-103--the-grammar-of-a-documents-path)) | R-BAS-128, Q-BAS-403 |
 | Set up client (W-35's P9e) | The snippets are the catalogue's set-up documents, rendered with `credentials=none` and `bastion=<name>`: the Bastion's address, no login line, no publish step, no token field and no guide of the main installation; a repository the public set does not hold gets none. The clients offered are the catalogue's document `formats` (interface version 30): the product's facts of every format, the same for every visitor and every registration; of `GET /api/v1/formats` it keeps no preset, default or schema and not the installation's base URL | R-BAS-129, R-BAS-104, Q-BAS-590 |
 | The age | A replica serves its copy whatever its age and every page says how old it is; a narrowing made during an outage stays visible until the link returns ([H-2319](#h-2319--a-narrowing-made-during-an-outage-stays-on-the-pages-until-the-link-returns)) | R-BAS-111, R-BAS-120 |
 | Hide repositories (W-40's P2) | The replica applies the switch at once and keeps it in its signed state record: no repository's index, no list of repositories, a single repository's name and format alone, and no repository in the crawler's text or the sitemap. It hides the presentation, not the facts: the data keep each version's holders with their keys and classes, and every command names a key ([H-2439](#h-2439--with-hide-repositories-the-pages-name-no-repository-but-the-data-a-browser-reads-keep-each-versions-holders-and-every-command-names-a-key)) | R-BAS-131, R-BAS-112, R-BAS-118, R-BAS-132 |
@@ -793,15 +794,11 @@ marked [derived] are calculated from the defaults, not measured.
   bandwidth;
 - [H-383](../spec/bastion.md#h-383--during-the-grace-period-a-token-revoked-at-the-main-installation-reads-on-at-the-bastion):
   revocations, and a repository disabled, during an outage of the main installation;
-- [H-384](../spec/bastion.md#h-384--a-version-newly-published-appears-at-the-bastion-only-after-the-metadata-period): new versions
-  and security fixes after the metadata period;
 - [H-385](../spec/bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period):
   the withdrawals the feed does not carry (a deleted, moved or overwritten file, the vulnerability enforcement switched on), for registry
   tokens and readers narrowed by package too;
 - [H-1102](../spec/bastion.md#h-1102--the-bastion-serves-what-it-cached-for-up-to-ten-minutes-after-the-switch-is-turned-on):
   the malware scanning's switch turned on, until the cached artifact's next revalidation;
-- [H-2407](../spec/bastion.md#h-2407--a-bastions-grade-in-a-list-says-nothing-of-when-and-against-which-database-it-was-checked): a grade in a
-  Bastion's list names no time of its check and no database; a version's page does since W-36's P8, the split kept on 2026-12-04 as details on demand;
 - [H-386](../spec/bastion.md#h-386--whoever-holds-the-bastion-token-can-test-credentials-name-client-addresses-and-add-download-events):
   what the holder of the Bastion token can do;
 - [H-387](../spec/bastion.md#h-387--the-signing-key-and-write-access-to-the-bastions-valkey-or-bucket-together-forge-answers-and-entries):
@@ -810,24 +807,16 @@ marked [derived] are calculated from the defaults, not measured.
   anonymous miss floods;
 - [H-390](../spec/bastion.md#h-390--the-time-of-an-answer-tells-a-caller-whether-others-fetched-a-package-recently): what the
   timing of a hit tells;
-- [H-391](../spec/bastion.md#h-391--download-events-lost-to-a-full-buffer-a-crash-or-an-ephemeral-spool-are-missing-from-the-audit):
-  download events lost before they reach the audit;
 - [H-428](../spec/bastion.md#h-428--the-ops-listener-of-a-bastion-serves-its-metrics-without-authentication): the ops listener's
   metrics carry no authentication by default (`config.metrics.auth: static` asks for a token);
 - [H-432](../spec/bastion.md#h-432--the-edge-limit-counts-per-tcp-peer-address-and-has-no-burst): the edge limit keys on the TCP
   peer address, counts at each controller replica on its own and has no burst;
 - [H-434](../spec/bastion.md#h-434--a-controller-that-ignores-the-annotations-turns-the-edge-limit-and-routing-off-silently): a
   controller that ignores the Ingress annotations turns the edge limit and routing off silently;
-- [H-437](../spec/bastion.md#h-437--a-bastion-tokens-last-use-is-one-value-per-token-at-the-granularity-of-the-last-used-buffer): the last
-  use of a Bastion token is one value per token;
 - [H-438](../spec/bastion.md#h-438--the-interface-calls-of-a-bastion-share-the-read-budget-of-its-token): the interface calls of a
   Bastion share the read budget of its token;
-- [H-439](../spec/bastion.md#h-439--download-events-enter-the-audit-trail-with-the-time-the-bastion-reports): download events enter
-  the audit trail with the time the Bastion reports, behind the position of a tailing consumer;
 - [H-440](../spec/bastion.md#h-440--an-address-that-sends-rejected-bastion-tokens-is-refused-its-valid-bastion-token-for-a-minute): an
   address that sends rejected Bastion tokens is refused its valid one for a minute;
-- [H-441](../spec/bastion.md#h-441--absent-rests-on-the-notes-of-the-cores-lookups-not-on-the-routes): the class `absent` rests on the
-  notes of the core's lookups;
 - [H-446](../spec/bastion.md#h-446--the-connection-to-the-main-installation-is-not-under-the-egress-address-policy): the
   connection to the main installation is not under the egress address policy;
 - [H-447](../spec/bastion.md#h-447--a-background-refresh-keeps-the-token-string-beyond-its-request): a background refresh keeps the
@@ -842,8 +831,6 @@ marked [derived] are calculated from the defaults, not measured.
   entries of evicted bytes stay until read and are not counted in the size;
 - [H-453](../spec/bastion.md#h-453--objects-and-markers-are-not-signed-a-replaced-object-is-found-only-when-it-is-read-and-markers-steer-eviction):
   objects and markers are not signed;
-- [H-454](../spec/bastion.md#h-454--the-gauge-of-blocked-addresses-counts-the-blocks-a-replica-knows): the gauge of blocked addresses
-  is per replica;
 - [H-455](../spec/bastion.md#h-455--every-request-costs-the-bastions-valkey-round-trips-and-an-unblocked-flood-from-many-addresses-costs-it-per-request):
   the load a flood from many addresses puts on the Bastion's Valkey;
 - [H-456](../spec/bastion.md#h-456--a-block-or-a-timeout-set-without-valkey-or-while-it-is-unavailable-is-forgotten-when-the-replica-restarts):
@@ -868,28 +855,15 @@ marked [derived] are calculated from the defaults, not measured.
   every pull with a registry token costs the main installation its token request and the first read of the new token, two requests for a
   warm Docker pull since the anonymous `HEAD` is answered at the Bastion (live for every image pulled with a registry token; a load and not
   a confidentiality matter);
-- [H-1243](../spec/bastion.md#h-1243--a-plain-index-path-of-a-debian-remote-without-by-hash-can-disagree-with-the-inrelease-a-bastion-serves):
-  a plain index path of a Debian remote without by-hash can disagree with the `InRelease` a Bastion serves (live for such remotes);
 - [H-1244](../spec/bastion.md#h-1244--cold-fills-of-large-blobs-hold-budget-slots-and-spool-for-the-length-of-their-transfer):
   cold fills of large blobs hold budget slots and spool for their transfer (live where large layers are readable through a Bastion);
 - [H-1245](../spec/bastion.md#h-1245--a-caller-on-another-replica-waits-for-a-running-fill-without-a-byte-up-to-fill_wait_max):
   a caller on another replica waits for a running fill without a byte (live on the bucket backend with Valkey and several replicas);
 - [H-1246](../spec/bastion.md#h-1246--a-compromised-bastion-can-serve-an-older-genuine-document-of-a-repository): a compromised Bastion
   can serve an older genuine document (live for a taken-over pod);
-- [H-1247](../spec/bastion.md#h-1247--the-certificate-admission-of-the-clamav-definitions-does-not-reach-a-bastion): the certificate
-  admission of the ClamAV definitions does not reach a Bastion (a limit of the design);
-- [H-3735](../spec/bastion.md#h-3735--during-a-rolling-update-that-moves-a-bound-host-a-bastion-can-follow-a-replica-with-the-old-binding):
-  during a rolling update that moves a bound host a Bastion can follow a replica with the old binding, up to one handshake interval after
-  the last old replica answered (dormant until a bound host is moved; the bytes it serves are the old repository's, to its readers only);
-- [H-1290](../spec/bastion.md#h-1290--a-miss-streamed-before-the-object-store-refused-its-commit-is-marked-as-counted): a miss streamed
-  before the object store refused its commit is marked as counted (live while the object store is unavailable; the Bastion's events name
-  real deliveries after the main installation's audited first one, and no count moves, until the Bastion revalidates the entry, kept by
-  Q-BAS-578);
 - [H-1296](../spec/bastion.md#h-1296--a-bastion-asks-the-main-installation-for-each-databases-cld-once-per-negative-period-and-replica):
   a Bastion asks the main installation for each database's `.cld` once per negative period and replica (live, a load and not a
   confidentiality matter);
-- [H-1325](../spec/bastion.md#h-1325--a-change-of-the-cache-key-loses-the-download-events-spooled-under-the-old-layout): a change of the
-  cache key loses the download events spooled under the old layout (live only for a key change during an outage of the main installation);
 - [H-1326](../spec/bastion.md#h-1326--after-a-key-change-the-old-tree-stays-readable-to-a-holder-of-the-old-key-until-the-sweep-has-deleted-it):
   after a key change the old tree stays readable to a holder of the old key until the sweep has deleted it (live after every key change;
   it matters for a leaked key);
@@ -1124,7 +1098,7 @@ the address from `server.trusted_proxies` closes it.
 Stage: R-BAS-094, R-BAS-023 (package E14a, built). Subject: anonymous callers of a repository whose metadata changes. Live on every
 Bastion whose main installation admits anonymous reads. A narrowing the feed does not carry reaches anonymous callers within
 `metadata_revalidate_after` (1 minute by default), as it reaches full readers of a shared document
-([H-384](../spec/bastion.md#h-384--a-version-newly-published-appears-at-the-bastion-only-after-the-metadata-period),
+([R-BAS-023](../spec/bastion.md#r-bas-023--documents-shared-for-confirmed-full-readers-per-caller-otherwise),
 [H-385](../spec/bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period)), and
 so does a new version. Before E14a an anonymous private document was revalidated on every use. What the feed carries (an unpublish, a
 deletion, a download block, a lowered visibility) ends the copy within the feed's bound ([H-2351](#h-2351--a-withdrawal-reaches-an-anonymous-callers-kept-document-within-the-feeds-bound-no-longer-at-its-next-read)).

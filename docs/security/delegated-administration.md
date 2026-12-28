@@ -291,8 +291,6 @@ The gaps of these mechanisms recorded on the spec pages are linked here; the one
   remote repository probes the addresses the outbound rules allow.
 - [H-394](../spec/authorization.md#h-394--whoever-controls-a-project-administrator-group-administers-the-project): whoever controls
   the group, at the identity provider or with `identities:write` in Quader, holds the group's role, Owner included.
-- [H-398](../spec/authorization.md#h-398--a-failed-project-delete-can-leave-the-project-without-some-of-its-policies): a project
-  delete that fails after the policy deletions leaves the project with fewer policies.
 - [H-2790](#h-2790--a-delegated-manager-reads-the-installations-names-by-prefix): a delegated manager reads names by prefix as an
   Owner does.
 

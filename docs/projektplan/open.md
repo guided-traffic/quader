@@ -2406,7 +2406,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   - H-3677: more charts than the cache holds, viewed in turn, cost one inflation a view; concurrent first views each inflate
     (no single-flight). Accepted.
   - H-1290's rest: a miss streamed before its commit failed has sent the counted mark already; SW-25 kept it, bounded by the
-    revalidation (Q-BAS-578).
+    revalidation (Q-BAS-578); a sentence of the rule since GAP-83.
     H-3678: a fresh replica before a main installation of another release knows its own release's formats until the handshake.
   - H-4397, which holds H-3226's rest: a model without `latest` the remote never fetched is seen by the pushed tag only (no upstream lists tags,
     H-3114); accepted.

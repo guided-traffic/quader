@@ -35,7 +35,7 @@ func (l lateDownItems) Commit(ctx context.Context, spec items.CommitSpec) (items
 // the status line of an answer whose body it does not store, so a Bastion's marking does not say counted (Q-BAS-576): a pass-through
 // (R-REPO-044), streamed or spooled, and a held fill whose commit the object store refused, which the leader's client then gets whole
 // from the spool. A stored miss is not told. A streamed miss whose commit fails is not told either: its status line left before the
-// commit (H-1290). The engine of the large-file tests, bodies of 80 KiB and 5 bytes; about 0.1 s.
+// commit (Q-BAS-578). The engine of the large-file tests, bodies of 80 KiB and 5 bytes; about 0.1 s.
 func TestR_BAS_059_AnArtifactTheEngineDoesNotStoreIsToldUncountedBeforeItsStatusLine(t *testing.T) {
 	const size = 80 << 10
 	w := newLargeWorld(t, func(rw http.ResponseWriter, r *http.Request) {

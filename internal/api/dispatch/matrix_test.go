@@ -12,7 +12,7 @@ import (
 // TestR_STOR_009_AFormatsAddressTakesMatrixParametersWhereItDeclaresThem: on the address of a format that declares MatrixParameters
 // (Maven), a PUT's parameters after the repository key are its properties and the key is the repository's; a read is served by the
 // address without them, a malformed one included; a PUT's malformed parameters are 400. On any other format's address a key with ";"
-// stays no key (storage.md R-STOR-009, H-2810; formats/maven.md Q-MVN-51). Strings; microseconds.
+// stays no key (storage.md R-STOR-009; formats/maven.md Q-MVN-51). Strings; microseconds.
 func TestR_STOR_009_AFormatsAddressTakesMatrixParametersWhereItDeclaresThem(t *testing.T) {
 	d := &Dispatcher{matrixed: map[string]bool{"maven": true, "npm": false}}
 	const put = "/api/maven/web/maven-local;build.number=17;targets=linux,darwin/org/acme/lib/1.0/lib-1.0.jar"

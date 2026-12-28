@@ -1748,10 +1748,11 @@ revocation journal of [ha-and-helm.md](ha-and-helm.md) R-HA-054 is MVP, and R-HA
 restore of a Quader backup replays it, so every restore replays it at MVP; a backup restore must not
 be weaker than a PITR restore.
 
-- In R-BAK-021 step 8, before the verification, `quader backup restore` replays the journal
-  entries that are newer than `manifest.snapshotAt − backup.revocation_journal.replay_margin`,
-  with R-HA-054's replay rules and output, and writes `system.restore.journal_replayed` with the
-  counts.
+- In R-BAK-021 step 8, before the verification, `quader backup restore` replays the journal entries that are newer than
+  `manifest.snapshotAt − backup.revocation_journal.replay_margin`, with R-HA-054's replay rules and output, and writes
+  `system.restore.journal_replayed` with the counts. As after a platform restore, no changed object has an audit event of its own
+  ([Q-AUTHZ-232](authorization.md#q-authz-232--what-a-replay-writes-besides-the-object-it-changes-and-how-the-comparators-compare)): which
+  policy the replay suspended says only the run's output, so keep it and read its `suspended` lines.
 - **Only signed entries.** An entry is applied only when its signature holds under a key of the restore's key ring and it names the
   installation of the manifest ([Q-HA-588](ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). Every other object below the prefix is listed with its reason, and the summary at the end of
   the restore repeats the warning ([Q-HA-589](ha-and-helm.md#q-ha-589--the-replay-applies-signed-entries-alone-reports-every-other-object-and-stops-only-for-a-key)).
@@ -4533,10 +4534,6 @@ Component: `backup_run` and the hold of R-BAK-007. Subject: storage reclamation.
 ### H-555 · The run history is only as trustworthy as the backup role
 
 Component: `backup_run`, the API of R-API-050 and the alerts of R-BAK-014. Subject: the statement "the last backup succeeded". The summary, the overdue mark and `QuaderBackupStale` are computed from rows that the backup role writes, so a compromised role or a process with write access to the table can record a success for a backup that was never written. The scheduled verification (Q-BAK-85) checks that statement against the target: it selects the newest backup from the target's listing, not from the table, and records what it found in `backup_verification`, which the backup role may read and not write; `QuaderBackupTargetBehind` fires when the target's newest backup is older than the run table's bound, and `QuaderBackupVerifyFindings` when it has findings or the target holds none. What stays open, each live today: (1) **a consistent fake backup**, which passes the verification: [H-46](#h-46--backup-integrity-is-not-authenticated); (2) **installations without `database.backup_role`**: the backup pod holds the runtime login, which writes `backup_verification` too; the summary's `verification.backupLoginSeparate` is false there and the Backups tab says so; (3) **between two verifications** (a day by default) the run table alone speaks. Mitigation: set `database.backup_role` (R-BAK-015), Object Lock on the target, and the alerts above.
-
-### H-557 · A replay writes no audit event per changed object
-
-Component: `quader admin post-restore` and the journal replay (R-HA-025 step 4, R-HA-054). Subject: the restored installation after a platform restore. Post-restore runs `quader admin storage verify` over every live blob and prints the count of referenced blobs whose objects are missing (Q-HA-213); a check that could not run is a line of the output, and the operator then runs the command before resuming deletions. A replay records its changes in its output lines and in one `system.restore.journal_replayed` event, not in one audit event per object (Q-AUTHZ-232), so the audit trail of a restored installation does not say which policy a replay suspended; the output of the run does. Entries naming `ownershipDomain` and the other settings that live in the configuration file are not replayed (R-AUTHZ-031). Live in the MVP in every platform restore. Mitigation: keep the output of the post-restore run, and read the suspended lines.
 
 ### H-568 · The restore across releases and across PostgreSQL major versions is not run by the drill
 

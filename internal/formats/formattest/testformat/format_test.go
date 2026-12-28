@@ -458,7 +458,7 @@ func TestR_BAS_086_KitCheck21(t *testing.T) {
 }
 
 // TestR_BAS_024_KitCheck25: a package document whose 404 rests on the empty lookup of another package's row fails check 25 and no other
-// check (H-441), and a fixture whose read routes answer no 404 fails it as well. That npm, NuGet, OCI, Debian, Ansible Galaxy and the
+// check, and a fixture whose read routes answer no 404 fails it as well. That npm, NuGet, OCI, Debian, Ansible Galaxy and the
 // ClamAV definitions pass it, and that generic skips it, is each format's TestR_ARCH_010_Conformance.
 func TestR_BAS_024_KitCheck25(t *testing.T) {
 	notInspect := slices.DeleteFunc(formattest.Checks(), func(c formattest.Check) bool { return c == formattest.CheckInspect })

@@ -256,7 +256,7 @@ type Facts struct {
 	// (storage.md R-STOR-009): a PUT stores them as properties of what it stores, every other method ignores them, because the
 	// format's build tools template a deploy URL with them and read the format's documents from the same URL during the deploy
 	// (Maven, formats/maven.md Q-MVN-51). A format whose clients cannot put them there, or whose documents carry addresses built from
-	// the request, declares false (storage.md H-2810), and a key with ";" is then no key on its address.
+	// the request, declares false (storage.md R-STOR-009), and a key with ";" is then no key on its address.
 	MatrixParameters bool
 	// OwnershipDefault is the packageOwnership a local repository of the format
 	// holds while its document does not set one (R-AUTHZ-018, Q-AUTHZ-2): enforce

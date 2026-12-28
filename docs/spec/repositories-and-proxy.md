@@ -14435,7 +14435,7 @@ audit trail, with `audit.record_downloads` on, only in the request log ([Q-REPO-
 
 **Choice:** (a). A body cut before its end (a refusal of the gate, a digest mismatch, a client gone) is no download, as for a stored one.
 **Applied in the spec:** R-REPO-044, [operations-and-observability.md](operations-and-observability.md) R-OPS-015 and its table of
-events, [bastion.md](bastion.md) H-1290.
+events, [bastion.md](bastion.md) R-BAS-059.
 
 ### Q-REPO-606 · The switch cuts the fetches running on a replica at its epoch there
 

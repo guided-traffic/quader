@@ -256,7 +256,7 @@ const (
 	DecidesLateOffLocal Defect = "decides-late-off-local"
 	// AbsentAfterAnotherLookup lets the package document route look up the optional package row "<name>-docs" before it renders, and
 	// answer 404 for a package without versions all the same: the lookup notes something missing for every subject, so the main
-	// installation marks the 404 absent on a row the request does not address. Check 25 (bastion.md R-BAS-013, H-441).
+	// installation marks the 404 absent on a row the request does not address. Check 25 (bastion.md R-BAS-013).
 	AbsentAfterAnotherLookup Defect = "absent-after-another-lookup"
 	// DropsChallenge renders a refusal without a credential as 401 without the WWW-Authenticate the error carries: a client is never told
 	// to authenticate. Check 7 (identity-and-authentication.md R-AUTH-002).

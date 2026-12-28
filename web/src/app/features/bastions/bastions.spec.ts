@@ -681,7 +681,7 @@ describe('Direct reads from the object store on a Bastion card (R-BAS-071)', () 
     });
   const kinds = (el: Element): (string | null)[] => [...el.querySelectorAll('[data-testid="bastion-handover-line"]')].map((p) => p.getAttribute('data-kind'));
 
-  it('R-BAS-075 each connection a Bastion can read says what its replicas read: working with the last read, failing with the store\'s answer, or not read yet (H-1480)', async () => {
+  it('R-BAS-075 each connection a Bastion can read says what its replicas read: working with the last read, failing with the store\'s answer, or not read yet', async () => {
     // Every instant once: the fixture and the expected sentences format the same ones, so the test holds at any time of day (an
     // instant taken again for the expectation crossed midnight between the two reads of the clock and named another day). The
     // clock starts 15 ms before the local midnight and runs on, so every run crosses it while the screen renders.
@@ -1791,7 +1791,7 @@ describe('Several Bastions, each a card that folds (R-UI-240)', () => {
     expect(kinds(sampleBastion({ state: 'disableUnconfirmed', disabled: { mode: 'soft', at: inDays(-1) }, contacts: [], tokens: [] }))).toEqual([]);
     expect(kinds(sampleBastion({ switches: { handover: false, gui: true, docs: false, hideRepositories: false }, catalogue: { outcome: 'stopped', reason: 'anonymous_requests_refused', checkedAt: inDays(0), builtAt: null } }))).toEqual(['catalogue']);
     expect(kinds(sampleBastion({ switches: handoverSwitches(true) }), [linkConnection({ name: 'archive', handoverUsable: false, handoverReasons: [{ code: 'not_https', detail: null }] })])).toEqual(['handover']);
-    // A connection whose last handover at a replica failed warns too (H-1480); one read or not tried yet does not.
+    // A connection whose last handover at a replica failed warns too; one read or not tried yet does not.
     const handover = (failure: boolean): Bastion =>
       sampleBastion({
         switches: handoverSwitches(true),

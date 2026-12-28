@@ -2183,7 +2183,7 @@ of a running fill (Q-BAS-172); the withdrawals of the three formats are `content
 
 **Consequences.** The Bastion's code learns one family and no format; the interface rises to version 4. A warm image pull costs the main
 installation one conditional request per manifest and blob until read shapes per package exist (H-1242). The ClamAV definitions reach a
-Bastion without their client certificates (H-1247).
+Bastion without their client certificates (R-BAS-056).
 
 **Alternatives considered.** A key at the Bastion to issue registry tokens (a minting key in the DMZ); a `Basic` challenge instead of the
 token flow (no anonymous pulls); facts of a format compiled into the Bastion (a Bastion release per format); a decision per format (each
@@ -3034,7 +3034,7 @@ showed 960 KiB in an area of 896 KiB after the fifteenth of 32 fills.
 gets the pod evicted; under a flood fills are passed through unkept and the sweep lists once a second (H-2271). On a shared bucket the bound
 is an estimate (H-2270). The order of eviction and what a churn of distinct artifacts costs the network are unchanged (H-2290) and wait for the
 owner's decisions of W-34. The bytes between the two sides are visible per registration and class and bounded by nothing per Bastion
-(H-2273); a handover's bytes are counted at the Bastion only (H-2274). No migration, no interface change; unit tests of about 0.5 s and one
+(H-2273); a handover's bytes are counted at the Bastion only (R-BAS-090). No migration, no interface change; unit tests of about 0.5 s and one
 integration case of 0.14 s.
 
 **Alternatives considered.** A sweep inside the commit; the file system's free space; a shorter interval; a shared counter in Valkey; marks
@@ -3043,7 +3043,7 @@ of their own in the chart; the spool counted in the areas.
 **Revisit condition:** a measurement that shows H-2270 matters (then a counter per area in Valkey), or the owner's decision on protecting
 what was served twice, which changes what a sweep evicts.
 
-**Spec:** [bastion.md](spec/bastion.md) R-BAS-089, R-BAS-090, R-BAS-031, R-BAS-040, R-BAS-008, Q-BAS-301 to Q-BAS-307, H-2270, H-2271, H-2273, H-2274, H-2290.
+**Spec:** [bastion.md](spec/bastion.md) R-BAS-089, R-BAS-090, R-BAS-031, R-BAS-040, R-BAS-008, Q-BAS-301 to Q-BAS-307, H-2270, H-2271, H-2273, H-2290.
 
 ### ADR-299 · The longest wait a format's client is told is a fact of the format
 
@@ -4391,7 +4391,7 @@ choice, and must never be read by an authorization.
 
 **Consequences.** A sixth kind adds a column, a unique index, an upsert and a `MarkTx` call in its service. The ETag of an object does
 not change with its marker; the JSON answers are `no-store`, so only a client that keeps an ETag itself sees a stale `managedBy`
-after a choice's deletion. An object imported or unchanged carries no marker (H-3031); a replaced choice keeps its markers (H-3032).
+after a choice's deletion. An object imported or unchanged carries no marker (H-3031); a replaced choice keeps its markers.
 
 **Alternatives considered.** The services read the header: the request reaches no service. A column on each table: five migrations of
 hot tables and a statement per table at a choice's end. A lock (Q-TFP-11 (c), (d)): declined by the owner.
@@ -8349,7 +8349,7 @@ flowchart LR
 ```
 
 **Consequences.** Every format with claims or owners copies through the same path; its copier calls `Claim` and `AutoClaim` as its
-publish does. A configuration change between the check and the commit fails the whole copy with `503` (storage.md H-3526).
+publish does. A configuration change between the check and the commit fails the whole copy with `503` (storage.md R-STOR-019).
 
 **Alternatives considered.** A synthetic protocol request for the copy: headers and a route no client sent. The check inside each
 format's copier: probes inside the transaction. Ownership decided before the transaction: a concurrent publish could claim between.
@@ -14108,7 +14108,7 @@ format's own address, with them (`…/maven-local;build.number=17/`). And a raw 
   files service answers a checksum file (`201` with the file's description, `202` pending), the second `201` without a body.
 
 **Consequences.** A format adds nothing for properties at deploy. A format whose registry address renders absolute links stays without
-the fact (H-2810). Through a Bastion such an address with parameters is not classified and not served, as on `/files/` (R-BAS-018).
+the fact (R-STOR-009). Through a Bastion such an address with parameters is not classified and not served, as on `/files/` (R-BAS-018).
 
 **Alternatives considered.** Reading the parameters in each format's handler: a second parser and annotate decision per format. Handing
 a Maven checksum file through `/files/` to the files service's sidecar path: a second rule beside the format's, which also had to tell a

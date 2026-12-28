@@ -75,7 +75,7 @@ func TestR_BAS_023_ASharedDocumentIsAskedAboutAgainAfterThePeriodAndANewVersionA
 	if s.main.count() != before+1 {
 		t.Fatal("the 304 did not renew the entry")
 	}
-	// a new version: the next revalidation replaces the entry (H-384)
+	// a new version: the next revalidation replaces the entry (R-BAS-023)
 	s.site.mu.Lock()
 	s.site.docs[doc] = "version 2"
 	s.site.mu.Unlock()

@@ -6274,7 +6274,7 @@ restored on purpose [V, `replayManifestDeleted`].
 | (c) The restore deletes the deletion's journal entry | No second event | The journal is append-only and already shipped to the object store |
 
 **Choice:** (a), as Ansible's `ansible.tombstone.cleared` did for its tombstone. The Bastion feed yields no entry for the event: a restore widens what is served, as a
-publish does, and a Bastion's negative entry for the name ends after `negative_period` (bastion.md R-BAS-024, H-384). **Applied in the spec:** R-OCI-033; [storage.md](../storage.md) R-STOR-023.
+publish does, and a Bastion's negative entry for the name ends after `negative_period` (bastion.md R-BAS-024). **Applied in the spec:** R-OCI-033; [storage.md](../storage.md) R-STOR-023.
 
 ### Q-OCI-340 · A manifest in the trash can holds nothing against a deletion
 

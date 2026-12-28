@@ -82,7 +82,7 @@ func TestR_BAS_137_TheStatusCarriesTheSharedStatesWordAndTheReplicas(t *testing.
 }
 
 // TestR_BAS_075_TheStatusCarriesTheHandoversOfEachConnection: a replica's status carries the engine's account of the handovers per
-// connection as it stands (H-1480), none before a handover and none without a link client. No data.
+// connection as it stands, none before a handover and none without a link client. No data.
 func TestR_BAS_075_TheStatusCarriesTheHandoversOfEachConnection(t *testing.T) {
 	m, err := bmetrics.New(nil)
 	if err != nil {

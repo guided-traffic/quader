@@ -142,8 +142,10 @@ the publish needs; until the owner sets them up the job attaches the files to th
 
 - The provider's version is Quader's: the release that tags `vX.Y.Z` builds the provider `X.Y.Z` from the same commit
   ([Q-TFP-3](#q-tfp-3--the-provider-has-quaders-version-and-warns-on-a-different-server)).
-- At configure the provider reads `GET /api/v1/system/version`. Another server version gives one warning that names both versions;
-  it is not an error. A server that refuses the read (`system.public_version` off and a token that may not read it) gives no warning.
+- At configure the provider reads `GET /api/v1/system/version`. Another server version gives one warning that names both versions; it is not
+  an error. Before the first stable release an attribute may change its meaning between two releases, which the provider does not detect, so
+  the warning stands after every upgrade of the server until the pipeline's lock file names the new provider. A server that refuses the read
+  (`system.public_version` off and a token that may not read it) gives no warning.
 - The release builds `terraform-provider-quader_X.Y.Z_<os>_<arch>.zip` for `linux` and `darwin` on `amd64` and `arm64` and for
   `windows` on `amd64`, `terraform-provider-quader_X.Y.Z_SHA256SUMS` and `terraform-provider-quader_X.Y.Z_manifest.json` with
   `protocol_versions ["6.0"]`, the files the provider registry protocol asks for
@@ -554,8 +556,10 @@ of `managed-by.spec.ts` and `project-members.spec.ts`; the manual's page
   its code changes too (Q-TFP-12).
 - **The end.** The marker goes with its object. Deleting a provisioning choice deletes the markers that name its principal in the same
   transaction, also when an issuer's deletion takes the choice with it; disabling or replacing a choice keeps them
-  ([Q-TFP-30](#q-tfp-30--one-table-a-cascading-key-per-kind-and-the-writers-principal-end-the-marker)). An object the code stops
-  declaring without a destroy (a `removed` block, `terraform state rm`) keeps its marker; the time of the last write shows its age.
+  ([Q-TFP-30](#q-tfp-30--one-table-a-cascading-key-per-kind-and-the-writers-principal-end-the-marker)). An object the code stops declaring
+  without a destroy (a `removed` block, `terraform state rm`) keeps its marker; the time of the last write shows its age. The notice
+  therefore names the choice that wrote the object, not code that declares it today: it errs on the safe side and can say that a pipeline
+  may give access back where none will.
 
 Acceptance criteria:
 
@@ -643,7 +647,7 @@ Status: **Decided by the development agent on 2026-12-10** — selected from the
 | (b) A version of its own | | a provider release only when it changes | a compatibility table to keep; before 1.0 every API change breaks it |
 | (c) Quader's version, an error on a different server | | no silent mismatch | an upgrade of the server would stop every pipeline until its lock file moves |
 
-**Choice:** (a). **Rationale:** the meaning of a mismatch is not knowable in general (H-2984); a warning tells the operator without
+**Choice:** (a). **Rationale:** the meaning of a mismatch is not knowable in general; a warning tells the operator without
 stopping a pipeline in the minute between an upgrade and its lock file's update.
 
 **Applied in the spec:** R-TFP-002.
@@ -1019,7 +1023,7 @@ until the owner objects.
 
 **Choice:** (a). The end of a choice is its principal's deletion (`deleteOf` and the issuer's cascade both delete it), not the
 revocation of its tokens: disabling or replacing a choice ends its tokens (Q-CI-128) and keeps its markers, since its code still
-declares the objects (H-3032).
+declares the objects.
 
 **Applied in the spec:** R-TFP-013; [00231_managed_marker.sql](../../internal/meta/postgres/migrations/00231_managed_marker.sql).
 
@@ -1214,12 +1218,6 @@ of the pipeline, and an administrator's change there lasts until the next apply 
 declares the resource. It touches colours alone, no access. What shows it: the plan's drift and the audit event `system.theme_changed`,
 whose actor is the job.
 
-### H-2984 · A provider and a server of different versions only warn
-
-Component: the version check of R-TFP-002. Subject: a provider of one release against a server of another. Before the first stable
-release an attribute may change its meaning between two releases; the provider warns and goes on, and a change of meaning is not
-detected. Live after every upgrade of the server until the pipeline's lock file names the new provider.
-
 ### H-2985 · The repository the pipeline takes the provider from runs code with its token
 
 Component: `terraform init` from Quader's Terraform repository. Subject: whoever may deploy a provider package into that repository
@@ -1243,13 +1241,6 @@ the way it already is, so that the apply writes nothing. A marker is written onl
 a change write none. Live from TFP-8 for every imported object until its first changed apply; the screen shows no notice and its
 restricting acts ask nothing more than for any object, while the next apply that changes the object gives a restriction back. What
 protects: the drift in the plan of the pipeline's log, and the audit event of the re-grant (Q-AUTHZ-447).
-
-### H-3032 · The notice names the choice, not the code that declares the object today
-
-Component: the marker of R-TFP-013. Subject: a marked object whose pipeline no longer declares it: its code dropped the resource
-without a destroy, or an administrator replaced or disabled the choice (a replace keeps its principal and so its markers,
-Q-TFP-30). The notice still names the choice until the object is deleted or the choice is; the time of the last write shows its age.
-Live from TFP-8. It errs on the safe side: the reader is told a pipeline may give access back where none will.
 
 ### H-3018 · An update whose answer was lost fails as changed outside Terraform
 

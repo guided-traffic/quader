@@ -32,9 +32,6 @@ them, what a writer cannot reach, and what the bounds keep a writer from doing t
 
 ## What this does not cover
 
-- [H-2810](../spec/storage.md#h-2810--properties-at-deploy-through-a-registry-address-need-the-header): properties at deploy through a
-  registry address need the header.
-
 ### H-2812 · A property is as readable as its item, whatever it holds
 
 Component: item properties (R-STOR-020). Subject: every writer of a property and every reader of the item, an anonymous one of a public

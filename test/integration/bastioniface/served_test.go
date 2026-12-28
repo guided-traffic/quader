@@ -15,7 +15,7 @@ import (
 // TestR_BAS_140_ABastionsCacheHitsMoveTheDownloadStatisticsOfTheItemsItDistributes: a report of served downloads, taken while
 // audit.record_downloads is off, adds its counts to every live item of the repositories the registration distributes that holds the
 // content, through a virtual repository into the members the registration distributes and no other, and nothing for content no item
-// holds (a fill whose commit failed at the main installation, H-1290), with the last download placed
+// holds (a fill whose commit failed at the main installation, Q-BAS-578), with the last download placed
 // back from the time of receipt by its distance to the report's time of sending (the replica's clock is two hours off and moves
 // nothing); the same report sent again counts nothing twice; every report notes the registration's time of report, and a loss its time.
 // Integration with PostgreSQL and no Bastion, about 1 s, three items over two blobs of a few bytes.

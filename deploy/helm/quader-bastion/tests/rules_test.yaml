@@ -233,7 +233,7 @@ tests:
           - exp_labels: {severity: warning, namespace: default, service: quader-bastion-ops, pod: p1}
             exp_annotations:
               summary: Download events were dropped before they reached the main installation's audit.
-              description: The audit buffer was full (R-BAS-039, H-391).
+              description: The audit buffer was full (R-BAS-039).
 
   # --- QuaderBastionCacheCorrupt -------------------------------------------------------------------------
   - name: QuaderBastionCacheCorrupt fires when content failed its check

@@ -129,7 +129,7 @@ func toBastionLimits(b bastionmain.Registration) gen.Bastion {
 	return out
 }
 
-// handoversOf are a replica's direct reads per connection as a holder of endpoints:read reads them (R-BAS-075, H-1480): [] for none.
+// handoversOf are a replica's direct reads per connection as a holder of endpoints:read reads them (R-BAS-075): [] for none.
 func handoversOf(st bastionmain.ReplicaState) *[]gen.BastionHandoverState {
 	out := make([]gen.BastionHandoverState, 0, len(st.Status.Handovers))
 	viaJSON(st.Status.Handovers, &out)

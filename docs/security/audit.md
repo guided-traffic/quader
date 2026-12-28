@@ -159,8 +159,8 @@ installation writes two events about its dealings with Bastions itself. All thre
   any of them ([H-386](../spec/bastion.md#h-386--whoever-holds-the-bastion-token-can-test-credentials-name-client-addresses-and-add-download-events)),
   which is why the event is marked and the registration's name is not the Bastion's to choose. `occurred_at` is the reported time, the
   time of receipt for a future one (a Bastion cannot write into the future), and the writer places it in the partition of that time. A
-  consumer that follows the trail by time can miss an event that lands behind its position
-  ([H-439](../spec/bastion.md#h-439--download-events-enter-the-audit-trail-with-the-time-the-bastion-reports)).
+  consumer that follows the trail by time can miss an event that lands behind its position, by up to `bastions.downloads.max_age`
+  ([R-BAS-016](../spec/bastion.md#r-bas-016--download-intake)).
 - `bastion.downloads.dropped` records events the Bastion lost or the intake dropped, so the loss is in the trail itself.
 - `bastion.contact` records the first report of a replica and a change of what it reports; the actor is the registration.
 - `bastion.deployments.changed` records a contact that raised a registration's live deployments above one (R-BAS-138); it carries
@@ -232,5 +232,6 @@ events that reached the table or were dropped, so a killed replica leaves no log
 What makes it real: an OOM kill or node loss during a burst of denials. Transactional events are not affected.
 
 The gaps of the Bastion interface's audit events are recorded with the Bastion's mechanisms on [the spec page](../spec/bastion.md#what-this-does-not-cover)
-and linked from [bastion.md](bastion.md#what-this-does-not-cover): [H-439](../spec/bastion.md#h-439--download-events-enter-the-audit-trail-with-the-time-the-bastion-reports)
-is the one that concerns this trail.
+and linked from [bastion.md](bastion.md#what-this-does-not-cover): [H-386](../spec/bastion.md#h-386--whoever-holds-the-bastion-token-can-test-credentials-name-client-addresses-and-add-download-events)
+and [H-468](../spec/bastion.md#h-468--the-download-budget-is-per-registration-so-many-registrations-at-their-budget-still-fill-the-audit-buffer)
+concern this trail. Which downloads a Bastion can lose is said in [R-BAS-039](../spec/bastion.md#r-bas-039--reporting-downloads-served-from-the-cache).

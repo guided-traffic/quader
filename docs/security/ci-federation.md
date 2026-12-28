@@ -497,10 +497,8 @@ The gaps of the spec page whose mechanisms this page describes ([ci-federation.m
 - [H-5037](../spec/ci-federation.md#h-5037--an-issuer-created-again-has-forgotten-the-id-tokens-it-exchanged): an issuer deleted and created again accepts an ID token it already exchanged once more, until the token expires.
 - [H-3010](../spec/authorization.md#h-3010--a-narrowed-choice-is-bound-by-the-project-of-the-path): a narrowed choice is bound by the project of the path.
 - [H-2995](../spec/terraform-provider.md#h-2995--a-restriction-made-in-the-screen-is-given-back-by-the-pipelines-next-run),
-  [H-3031](../spec/terraform-provider.md#h-3031--an-object-the-pipeline-imported-or-never-changed-carries-no-marker),
-  [H-3032](../spec/terraform-provider.md#h-3032--the-notice-names-the-choice-not-the-code-that-declares-the-object-today) (the
-  provider's page): a restriction in the screen is given back by the pipeline's next run; an imported or unchanged object carries no
-  marker; the notice names the choice, not the code.
+  [H-3031](../spec/terraform-provider.md#h-3031--an-object-the-pipeline-imported-or-never-changed-carries-no-marker) (the provider's
+  page): a restriction in the screen is given back by the pipeline's next run; an imported or unchanged object carries no marker.
 
 npm's trusted-publishing exchange rests on these mappings ([npm.md](npm.md#trusted-publishing)); its gap
 [H-31](../spec/formats/npm.md#h-31--trusted-publishing-widens-the-set-of-credentials-that-can-publish) is linked on [npm.md](npm.md).

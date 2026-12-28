@@ -2686,7 +2686,9 @@ Both halves are built: the effective read (#113, Q-AUTHZ-361) and the explanatio
 
   - `sources` name a policy (its name within its project), a project role, the repository's own service account (`account`,
     R-AUTHZ-039), a system role that holds `content:bypass` (`system-role`), or a CI mapping's inline grant (`ci-inline` with its
-    ordinal, and its selectors and patterns as `template` where they render from a job's claims).
+    ordinal, and its selectors and patterns as `template` where they render from a job's claims). A principal that holds its actions
+    through a group is listed as the group, as the policies name it; the group's page lists its members and the CI view the mappings that
+    carry its grants.
   - `publish`, for a local repository, applies R-AUTHZ-018 and the reservation to what the principal holds, in the order of rule 1:
     `bypass` (`content:bypass`), `none` (no `deploy`), `manage` (`deploy` and `manage`), `free` (ownership not checked, or a name
     nobody owns or reserves), `owner` (an owner of the name, or of the reservation that decides a name without owners and versions,
@@ -3024,8 +3026,9 @@ Each deletion carries the version read before it as its `If-Match` and names the
 between in another project or instance-wide is never removed ([Q-AUTHZ-204](#q-authz-204--a-project-delete-passes-the-version-it-read-as-the-if-match-of-each-policy-deletion),
 [Q-AUTHZ-199](#q-authz-199--a-delegates-policy-write-is-checked-under-the-policy-lock-and-its-project-lookups-run-in-the-writes-transaction)).
 Everything a client can cause is refused before the first policy is deleted; the delete is not one transaction
-([Q-AUTHZ-192](#q-authz-192--a-project-delete-is-not-one-transaction),
-[H-398](#h-398--a-failed-project-delete-can-leave-the-project-without-some-of-its-policies)).
+([Q-AUTHZ-192](#q-authz-192--a-project-delete-is-not-one-transaction)). A crash of the replica, or a repository assigned between the policy
+deletions and the closing transaction, leaves the project with fewer policies than it had: that takes access away and grants nothing, and
+the delete can be repeated, but the deleted policies do not come back.
 
 **The declaration.** An operation that members may call declares `permission: <capability>`, `project: path.projectKey`
 and `projectRole: owner` or `projectRole: reader` (R-API-008). The shared step admits the holder of the capability, or a
@@ -6100,7 +6103,7 @@ then the project. The policy store opens a transaction of its own per deletion.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Read and refuse first, delete the policies, then one closing transaction that locks, counts again and deletes the project (chosen) | A read refuses an unknown project, a stale `If-Match` and a project that is not empty before any policy is touched; the closing transaction repeats the checks under the project's row lock, and a policy created meanwhile sends the delete round again (three rounds at most) | Uses the policy store unchanged; a refused delete deletes nothing in every case a client can cause; the foreign keys of repositories and service accounts remain the safety net | A failure between the policy deletions and the closing transaction (a crash, a repository assigned in the gap) leaves a project without some of its policies (H-398) |
+| (a) Read and refuse first, delete the policies, then one closing transaction that locks, counts again and deletes the project (chosen) | A read refuses an unknown project, a stale `If-Match` and a project that is not empty before any policy is touched; the closing transaction repeats the checks under the project's row lock, and a policy created meanwhile sends the delete round again (three rounds at most) | Uses the policy store unchanged; a refused delete deletes nothing in every case a client can cause; the foreign keys of repositories and service accounts remain the safety net | A failure between the policy deletions and the closing transaction (a crash, a repository assigned in the gap) leaves a project without some of its policies |
 | (b) A policy-store method on the caller's transaction | One transaction | Atomic | A change in the policy store, which another work package owns |
 | (c) Rely on the cascade | `ON DELETE CASCADE` only | Less code | Q-AUTHZ-185 (c): unaudited, unjournaled deletions |
 
@@ -6110,7 +6113,7 @@ then the project. The policy store opens a transaction of its own per deletion.
 in a window of milliseconds, and its result (a project with fewer policies than it had) takes access away and never grants.
 The development agent revisits it when the policy store offers a deletion on the caller's transaction.
 
-**Applied in the spec:** R-AUTHZ-026 (deleting a project). Gap: [H-398](#h-398--a-failed-project-delete-can-leave-the-project-without-some-of-its-policies).
+**Applied in the spec:** R-AUTHZ-026 (deleting a project).
 
 ### Q-AUTHZ-193 · What an administrator write that changes nothing does
 
@@ -9606,15 +9609,6 @@ reaches the group's role in the project, the role Owner included, and what an en
 
 No event says that a project's Owners changed. A group bound to a system role is guarded against the last two (R-AUTHZ-011).
 
-### H-398 · A failed project delete can leave the project without some of its policies
-
-A project is deleted by deleting its policies one by one through the policy store, each in a transaction of its own, and then
-the project (Q-AUTHZ-192). Everything a client can cause is refused before the first policy deletion (an unknown project, a
-stale `If-Match`, a repository or service account that remains). A crash of the replica, or a repository assigned in the
-milliseconds between the policy deletions and the closing transaction, leaves the project with fewer policies than it had; every
-deletion is audited and journaled as any policy deletion, and nothing grants. The delete answers 409 or 5xx and can be
-repeated; the policies are not restored.
-
 ### H-2650 · The effective read cannot say which CI job owns a name
 
 A writing CI inline grant with `ownership: bind_project` claims a name for the job's project identity (`ci:<issuer>:repo:<id>`,
@@ -9631,10 +9625,3 @@ project in their path that declare `x-quader-ci: provisioning` and carry a `proj
 when it differs from the route), and a limit assignment's `projectId` and `projectPath` name a CI system's project, not Quader's. The
 operations that take `project` as a query filter name no project in their path and are refused to a narrowed choice. Dormant; what
 makes it real: an operation added later that takes a second project in its body and is declared for provisioning.
-
-### H-2651 · The effective read names a group, not its members
-
-A principal that holds actions through a group is listed as the group (R-AUTHZ-024, Q-AUTHZ-361), as the policies name it; who is in
-the group at the moment, and which CI mappings carry its grants, the group's page and the CI view say. An owning group's members
-that hold `deploy` themselves are listed with `publish: owner`. Live for every group with actions on a repository; a reader who
-wants the people opens the group.

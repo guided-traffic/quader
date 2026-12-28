@@ -30,7 +30,7 @@ export interface HeadWarning {
 /**
  * The warnings of a Bastion's card beyond its state (R-UI-240, Q-UI-1665), in the order the card shows their lines: the web interface
  * that builds nothing, a connection whose files still come through the main installation (one the main installation cannot hand over, or
- * one whose last handover at a replica failed, H-1480), the edge's figure below the flood figures, an
+ * one whose last handover at a replica failed), the edge's figure below the flood figures, an
  * address the Bastion connects from that is not listed (or none listed after a contact), the replicas (different versions, a deployment
  * silent beside another, a Valkey unreachable or refused as the main installation's, Q-UI-1667) and a token expired or about to expire.
  * The same rules as the lines themselves. The state **Contact lost** or **Disable not confirmed** is the badge's and not repeated: no

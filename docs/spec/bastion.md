@@ -9,7 +9,7 @@ suite `make e2e SET=bastion` and `SET=bastion-long` (R-BAS-049, [developer/e2e.m
 [ADR-142](../decisions.md#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta); the development agent's
 decisions are Q-BAS-22 to Q-BAS-131, for the owner's walkthrough. The owner's decision of 2026-11-22 that a Bastion serves every
 format as the main installation does is specified in [Every format](#every-format) (R-BAS-050 to R-BAS-060, Q-BAS-165 to Q-BAS-190,
-Q-BAS-195 to Q-BAS-207, H-1242 to H-1249, H-1290, H-1295, H-1296) and built: the two contracts and kit check 19 (R-BAS-058 and the wire of
+Q-BAS-195 to Q-BAS-207, H-1242, H-1244 to H-1246, H-1296) and built: the two contracts and kit check 19 (R-BAS-058 and the wire of
 R-BAS-057), the main installation's side, the Bastion's side, and the client case on kind with the manual (R-BAS-060); it
 supersedes in place what R-BAS-003, R-BAS-015, R-BAS-018, R-BAS-019, R-BAS-021, R-BAS-022, R-BAS-029, R-BAS-039 and the deferred table
 said about the formats a Bastion leaves out. The owner's decision 12 (b) of the same day, the handover of a link and of the data key per
@@ -466,10 +466,15 @@ The renewal is manual (owner, [Q-BAS-19](#q-bas-19--the-bastion-token-is-renewed
    of the file is noticed by a check of its identity (the file behind the link, its size and its time) every second, so a
    rotation of the mounted Secret does not wait for the interval
    ([Q-BAS-77](#q-bas-77--the-token-file-is-watched-by-a-one-second-identity-check-besides-the-interval-read)).
-4. The administrator revokes the old token once the screen of R-BAS-007 shows the new token's `lastUsedAt` from every replica's
-   contact. A replica that still uses a revoked token gets `401 bastion_token_invalid` to a call of its own (handshake, feed,
-   check, download batch) and treats the main installation as unreachable (R-BAS-027; the same answer to a forward is not that statement,
-   [Q-BAS-121](#q-bas-121--a-path-is-classified-as-the-main-installations-router-will-read-it-and-a-token-refusal-on-a-forward-is-no-statement-about-the-bastions-token)), `quader_bastion_main_token_refused` is 1 and `QuaderBastionTokenRefused` fires (R-BAS-041).
+4. The administrator revokes the old token once every replica uses the new one. The new token's `lastUsedAt` on the screen of R-BAS-007
+   shows only that some replica did: it is one value per token, written at most once per `auth.tokens.last_used_granularity` (5 minutes by
+   default, R-AUTH-031). Which token a replica uses is told by the replica: its `quader_bastion_token_remaining_seconds` follows the token
+   in use, and its log line `bastion token reloaded` names the new token's hint. The contact a replica leaves records the token's ID, which
+   no answer and no screen shows. A replica that still uses a revoked token gets `401 bastion_token_invalid` to a call of its own
+   (handshake, feed, check, download batch) and treats the main installation as unreachable (R-BAS-027; the same answer to a forward is not
+   that statement,
+   [Q-BAS-121](#q-bas-121--a-path-is-classified-as-the-main-installations-router-will-read-it-and-a-token-refusal-on-a-forward-is-no-statement-about-the-bastions-token)),
+   `quader_bastion_main_token_refused` is 1 and `QuaderBastionTokenRefused` fires (R-BAS-041).
 
 - **Remaining lifetime.** The handshake returns the expiry of the token in use (R-BAS-010). The Bastion exports
   `quader_bastion_token_remaining_seconds` and logs a warning at start and then once a day while the remaining lifetime is below
@@ -700,8 +705,7 @@ The Bastion interface has a version of its own, separate from the release number
   20, the feed kind `rule` (R-BAS-015, [Q-BAS-553](#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once));
   21, a caller's limits and a usage row name the rules whose figures the main installation chose, `rules` (R-BAS-096,
   [Q-BAS-555](#q-bas-555--a-caller-in-several-groups-is-charged-at-a-bastion-the-figures-the-main-installation-computes));
-  22, the status's `handovers`, each connection's last read and last failed handover at the replica (R-BAS-075,
-  [H-1480](#h-1480--the-bastions-screen-shows-what-the-main-installation-can-sign-not-what-a-bastion-can-read));
+  22, the status's `handovers`, each connection's last read and last failed handover at the replica (R-BAS-075);
   23, the catalogue's kind of a signed generic file's report of its signatures (R-BAS-103, H-2328);
   24, the reporting batch's `served`, a replica's count of its cache hits per content (R-BAS-140,
   [Q-BAS-561](#q-bas-561--a-bastion-reports-its-cache-hits-per-content-once-a-minute-and-the-cleanup-condition-waits-for-its-reports));
@@ -950,6 +954,10 @@ recognized Bastion request; no format code is involved, because the dispatcher k
   point, a hidden item and a serve-time refusal are `pass`, so a negative entry never stands for a hidden item (R-BAS-024). How
   the lookups tell the marking without format code, and why `absent` needs a `full` shape as well, is
   [Q-BAS-70](#q-bas-70--absent-is-derived-from-the-notes-of-the-cores-lookups-and-only-for-a-full-reader).
+  Resting on the core's lookups, the class errs toward `pass`: a missing version of a package a local repository holds, or a `404` after a
+  lookup through a format's own data port, is `pass`, and the Bastion asks again each time. A route that misses an optional row of its
+  own and answers `404` for another reason would be `absent` wrongly; kit check 25 holds every format to that (R-BAS-024) as far as its
+  content cases reach.
 - `shared` follows from the shape and the route kind alone: a document of a `full` subject is the unfiltered rendition for the
   Bastion's host, and its ETag is the same for every `full` subject (R-NPM-013's inputs). A format whose document varies by
   anything but the repository's content and the request headers it names in `Vary` must render such a route as `Volatile`; the
@@ -1186,7 +1194,10 @@ most `bastions.downloads.max_batch` (owner, [Q-BAS-13](#q-bas-13--downloads-serv
   `repository` (the qualified name) and `project`, `path` (the request path, `/files/-/<name>` for a link; the Bastion knows no item
   path), `details.sha256`, `details.origin: "bastion"`, `details.bastion: <registration name>`, `details.replica`, and
   `occurred_at = at`. An event whose `at` lies in the future is recorded at the time of receipt; one older than
-  `bastions.downloads.max_age` is not recorded and is counted as dropped.
+  `bastions.downloads.max_age` is not recorded and is counted as dropped. So an event lands in the trail behind newer ones, by seconds
+  as a rule and by up to `max_age` after an outage: a consumer that follows the trail by time (an export, a tail of
+  `GET /api/v1/audit/events`) misses it unless it reads the last window again, for which it can filter on the registration. A shorter
+  `max_age` narrows the window. The feed (R-BAS-015) reads no download event.
 - **A spooled event once** ([Q-BAS-546](#q-bas-546--a-spooled-download-event-carries-an-id-and-the-main-installation-records-each-id-once)).
   An event a replica spooled carries `id`, a lowercase UUID (R-BAS-039). The intake inserts each `id` into `bastion_spooled_event`
   (`ON CONFLICT DO NOTHING`) after every refusal of the batch was decided and records only the events whose `id` it inserted; an `id` it
@@ -1746,7 +1757,10 @@ for the metadata period with each caller for whom the main installation confirme
   `repomd.xml.asc`, `Release` with `Release.gpg`, as the format declares them (`pairedDocuments`, R-BAS-057). The Bastion fills and
   revalidates the two together, and serves neither without a request unless it holds the other one of the same generation. Built:
   [pair.go](../../internal/bastion/engine/pair.go).
-- Metadata of a new version reaches a `full` caller within `metadata_revalidate_after` (H-384).
+- **What is newly published** reaches a `full` caller within the period: a new version and a moved tag within
+  `metadata_revalidate_after`, a name asked for before it existed within `negative_period` (R-BAS-024), because publishes are not in the
+  feed ([Q-BAS-30](#q-bas-30--the-feed-also-carries-withdrawn-content)). An install right after a security fix was published can so get
+  the version before it once more; shorter periods narrow that.
 
 ```yaml
 bastion:
@@ -1787,14 +1801,14 @@ Names the main installation does not have are answered at the Bastion, because a
 - *Changed on 2026-12-03 by [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package):* a caller without a shape answer is forwarded, as for an unknown path, with no check before
   it; the marking of the answer, or the check in the background after a refusal (R-BAS-022), supplies its shape for the next read. Every
   caller's first read of a path costs one request, whether the path has a negative entry, an entry or nothing.
-- A publish of the name at the main installation appears at the Bastion after `negative_period` at the latest (H-384).
-- *Amended on 2026-12-04 (H-441 narrowed):* what a format owes the marking of a `404` is **kit check 25**. The kit's host notes what the
-  production host notes (R-BAS-013) and names what each lookup missed; an `absent` `404` of a request that addresses a package (the package
-  `Classify` places its canonical path in, or one its decisions named) must rest on a lookup of that package, a file of it, its canonical
-  path, or a document the upstream answered `404` for. The check judges every content case of a read route on a repository that holds
-  nothing, every case that expects `404` on its seed, and every `Remote` document on an upstream that holds nothing; a format whose read
-  routes answer no `404` fails it. A refused `WikiReadable`, a refused path of `PathsAllowed` and a hidden row of the read scope note
-  `unknown` at the production host as a refused `Authorize` does, so a `404` after any refusal is `pass`.
+- A publish of the name at the main installation appears at the Bastion after `negative_period` at the latest (R-BAS-023).
+- *Amended on 2026-12-04:* what a format owes the marking of a `404` is **kit check 25**. The kit's host notes what the production host
+  notes (R-BAS-013) and names what each lookup missed; an `absent` `404` of a request that addresses a package (the package `Classify`
+  places its canonical path in, or one its decisions named) must rest on a lookup of that package, a file of it, its canonical path, or a
+  document the upstream answered `404` for. The check judges every content case of a read route on a repository that holds nothing, every
+  case that expects `404` on its seed, and every `Remote` document on an upstream that holds nothing; a format whose read routes answer no
+  `404` fails it. A refused `WikiReadable`, a refused path of `PathsAllowed` and a hidden row of the read scope note `unknown` at the
+  production host as a refused `Authorize` does, so a `404` after any refusal is `pass`.
 
 ```yaml
 bastion:
@@ -2331,14 +2345,18 @@ what the Bastion may read: never the main installation's object store (Q-BAS-10)
 - **The spool of fills.** With a key the volume backend spools its fills on the pod's temporary volume, as the bucket backend does, and
   writes only the sealed object to the cache volume; the chart sizes `tmp` for it
   ([Q-BAS-214](#q-bas-214--with-a-key-the-volume-backend-spools-its-fills-on-the-pods-temporary-volume)).
-- **A new key, a lost key.** A key change gives a new identifier and so an empty tree: every read is a miss until refilled (performance only).
-  The sweep of R-BAS-031 deletes the trees of other identifiers and, with a key, the plain layout of a cache that ran without one; a cache
-  without a key deletes every tree. It does so in each sweep of a replica's first hour after its start and in every later sweep that follows
-  one that still found something, at most 10,000 objects per sweep
+- **A new key, a lost key.** A key change gives a new identifier and so an empty tree: every read is a miss until refilled (performance
+  only). The sweep of R-BAS-031 deletes the trees of other identifiers and, with a key, the plain layout of a cache that ran without one; a
+  cache without a key deletes every tree. It does so in each sweep of a replica's first hour after its start and in every later sweep that
+  follows one that still found something, at most 10,000 objects per sweep
   ([Q-BAS-215](#q-bas-215--the-sweep-of-other-layouts-deletes-them-in-a-replicas-first-hour-and-while-it-still-finds-some)). A lost key
-  costs the cache, nothing else. What a key change leaves open is [H-1325](#h-1325--a-change-of-the-cache-key-loses-the-download-events-spooled-under-the-old-layout)
-  and [H-1326](#h-1326--after-a-key-change-the-old-tree-stays-readable-to-a-holder-of-the-old-key-until-the-sweep-has-deleted-it); what the
-  key does not protect, [H-1327](#h-1327--a-taken-over-bastion-pod-holds-the-cache-key).
+  costs the cache and nothing else, while the main installation is reachable. A rollout that changes, sets or removes the key during an
+  outage of the main installation also loses the download events its draining replicas spooled (R-BAS-039): a replica cannot read a tree of
+  another key, with a key it delivers no plain spool file, since whoever can write the cache store could have written it
+  ([Q-BAS-213](#q-bas-213--entries-and-the-spools-files-are-objects-of-the-format-bound-to-their-names)), and the sweep deletes them. What a
+  key change leaves open is
+  [H-1326](#h-1326--after-a-key-change-the-old-tree-stays-readable-to-a-holder-of-the-old-key-until-the-sweep-has-deleted-it); what the key
+  does not protect, [H-1327](#h-1327--a-taken-over-bastion-pod-holds-the-cache-key).
 - **What stays in the clear, and why**
   ([H-1318](../security/stored-content-visibility.md#h-1318--the-bastions-cache-shows-sizes-counts-and-times-and-stays-plain-without-a-key)):
   the number and sizes of objects (which give away the plaintext sizes), their times, and the modification times of the access markers, which
@@ -2702,9 +2720,13 @@ Priority: **MVP** · Covers: quader-only
   requests are not logged one by one (a counter and one log line per block).
 - With Valkey the block list is shared: a block set by one replica holds on every replica at its next request. Without Valkey
   each replica blocks by its own count ([H-2449](../security/bastion.md#h-2449--without-valkey-every-limit-and-block-counts-per-replica)).
-- `quader_bastion_blocks_total{reason}`, `quader_bastion_blocked_addresses`, and the log line `bastion address blocked` with the
-  address, the reason, the duration and the count: the number of blocks of the address within 24 h, this one included
-  (Q-BAS-92). The reason of the metric is `refusals`; the log line names the kind of refusal that crossed the threshold.
+- `quader_bastion_blocks_total{reason}`, `quader_bastion_blocked_addresses`, and the log line `bastion address blocked` with the address,
+  the reason, the duration and the count: the number of blocks of the address within 24 h, this one included (Q-BAS-92). The reason of the
+  metric is `refusals`; the log line names the kind of refusal that crossed the threshold. The gauge counts the blocks this replica set or
+  met: with Valkey another replica's block enters it when the address asks here, so the sum over the replicas counts a block once per
+  replica that knows it, and no figure is the number of blocked addresses
+  ([Q-BAS-94](#q-bas-94--the-guard-decides-the-engine-renders-and-counts-a-failure-of-the-shared-state-admits)). The blocks hold whatever
+  the gauge says.
 
 ```json
 "blocking": {"threshold": 3000, "windowSeconds": 60, "durationSeconds": 900, "maxDurationSeconds": 86400},
@@ -2852,7 +2874,11 @@ Priority: **MVP** · Covers: RMT-041
   ([Q-BAS-45](#q-bas-45--downloads-are-buffered-in-memory-and-spooled-at-shutdown)).
 - At shutdown the replica sends its buffer within the drain; what it cannot send it writes to the cache backend's
   `audit-spool/`, at most `bastion.audit.spool_max_events`, and any replica sends spooled files once the main installation is
-  reachable, deleting each after a `2xx`. With a volume backend the spool survives only with a persistent volume (H-391).
+  reachable, deleting each after a `2xx`. With a volume backend the spool survives only with a persistent volume.
+- **What is lost** is missing from the main installation's audit: an event that finds the buffer full, which is counted and reported; the
+  buffer of a replica that crashes, which only its last scraped metrics show (as at the main installation,
+  [H-122](../security/audit.md#h-122--a-crashed-replica-loses-the-buffered-asynchronous-events-and-its-open-summaries)); the spool of an
+  ephemeral volume, deleted with its pod; and the spool under another cache key (R-BAS-061).
 - A drain writes one spool file, one batch of at most `batch_size` events per line, the unreported `dropped` count on the first
   line; `spool_max_events` bounds one drain's file. A batch the main installation refuses as a whole (`400`, `413`, `422`) is
   dropped and counted, every other failure is retried; a spool file of which some lines were delivered is replaced by one with
@@ -3042,8 +3068,10 @@ byte, and the Bastion counted the bytes of its fills by their source without the
   main installation; `store`, the object store through a handover, R-BAS-074) and by the budget class of the caller whose request started the
   fill (`authenticated`, `anonymous`). The bytes a Bastion read through a handover are thereby apart from those it read from the main
   installation. A body the Bastion does not keep (a pass-through, R-BAS-021) and a document kept from memory are read from the main
-  installation without a fill; they are in `quader_bastion_bytes_served_total{source="main"}`, without a class
-  ([H-2274](#h-2274--the-main-installation-counts-no-handover-and-the-bastion-counts-only-its-fills-by-class)).
+  installation without a fill; they are in `quader_bastion_bytes_served_total{source="main"}`, without a class.
+- **The two do not add up to each other.** The Bastion's bytes by class cover its fills only, and a handover's bytes are counted at the
+  Bastion alone: the main installation counts the handover in `quader_storage_download_handovers_total` and no byte of it. For what the
+  main installation sent, its own figure is the complete one.
 - The figures count; what bounds the bytes per registration is the Bastion's throughput (R-BAS-097, enforced at the Bastion).
 
 Acceptance criteria (unit, `internal/api/bastionmark` and `internal/bastion/engine`):
@@ -3797,7 +3825,7 @@ and [Q-BAS-195](#q-bas-195--on-a-bound-host-every-path-below-v2-but-the-core-rou
 to [Q-BAS-203](#q-bas-203--the-galaxy-clients-scheme-token-is-a-credential-of-the-protocol-family-keyed-apart) and package D's
 [Q-BAS-204](#q-bas-204--the-set-oci-runs-in-a-profile-of-its-own-that-carries-the-main-installations-side-of-its-bastion) to
 [Q-BAS-207](#q-bas-207--the-case-runs-on-a-push-that-changes-ocis-own-paths-and-in-the-nightly),
-the open gaps H-1242 to H-1249, H-1290, H-1295 and H-1296 of [What this does not cover](#what-this-does-not-cover), the record
+the open gaps H-1242, H-1244 to H-1246 and H-1296 of [What this does not cover](#what-this-does-not-cover), the record
 [ADR-238](../decisions.md#adr-238--a-bastion-serves-every-format-the-registry-root-the-formats-bastion-facts-and-the-handshakes-format-table).
 
 <details>
@@ -4034,7 +4062,7 @@ What a Bastion keeps of the registry follows from the kinds of the format's rout
 
 | Route | Kind | At the Bastion |
 |---|---|---|
-| Manifest by tag (`GET`, `HEAD …/manifests/<tag>`) | `Metadata` | a document: shared for a `full` reader, the caller's private copy otherwise; revalidated after `metadata_revalidate_after`, so a moved tag reaches the Bastion within the period ([H-384](#h-384--a-version-newly-published-appears-at-the-bastion-only-after-the-metadata-period)). A `HEAD` of the tag fills the document by a `GET` and is answered from it (R-BAS-021, Q-BAS-475; true since 2026-11-26, before which only a `GET` kept it) |
+| Manifest by tag (`GET`, `HEAD …/manifests/<tag>`) | `Metadata` | a document: shared for a `full` reader, the caller's private copy otherwise; revalidated after `metadata_revalidate_after`, so a moved tag reaches the Bastion within the period (R-BAS-023). A `HEAD` of the tag fills the document by a `GET` and is answered from it (R-BAS-021, Q-BAS-475; true since 2026-11-26, before which only a `GET` kept it) |
 | Manifest by digest, blob (`GET`, `HEAD`) | `Download` | an artifact, kept under its content address, immutable |
 | Tags list | `Metadata` | a document, with its `Link` for the next page |
 | Referrers | `Volatile` | `pass`: forwarded per request, never kept, so a signature or an attestation pushed at the main installation is listed through a Bastion at once |
@@ -4157,7 +4185,8 @@ Priority: **MVP** · Covers: DIST-024
   read names; those files are immutable artifacts, and the main installation keeps them for `deb.by_hash_keep` and at least three
   generations (R-DEB-012), longer than the period. An `apt update` that meets an `InRelease` up to a period old therefore reads exactly
   the indexes it names. The plain path of an index (an upstream without by-hash, a flat repository) can disagree with that `InRelease`
-  for up to the period ([H-1243](#h-1243--a-plain-index-path-of-a-debian-remote-without-by-hash-can-disagree-with-the-inrelease-a-bastion-serves)).
+  for up to the period when the upstream publishes in between; APT then keeps its previous list until its next update. The main
+  installation has the same race for the time between the two requests.
 - **`Release` and `Release.gpg`**, which a client reads that takes no `InRelease`, are one pair (R-BAS-023, [Q-BAS-45060](#q-bas-45060--a-bastion-keeps-a-document-and-its-signature-as-one-pair)).
 - **Unreachable.** While the main installation is unreachable an `InRelease` is served for the grace period, and a by-hash file it names
   that the Bastion has not cached answers `503`; APT keeps its previous list for that index.
@@ -4223,7 +4252,8 @@ Priority: **MVP** · Covers: quader-only
 - **No client certificate through a Bastion** ([Q-BAS-176](#q-bas-176--the-clamav-definitions-through-a-bastion-anonymous-and-tokens-no-client-certificate)).
   The certificate subject exists only on an endpoint whose TLS ends at Quader and verifies the chain (R-CLAMAV-010); a Bastion's forward
   reaches the default endpoint, which admits no certificates, and Quader never reads a certificate from a header (Q-CLAMAV-8). The
-  certificate admission stays a further endpoint of the main installation ([H-1247](#h-1247--the-certificate-admission-of-the-clamav-definitions-does-not-reach-a-bastion)).
+  certificate admission stays a further endpoint of the main installation: a ClamAV installation outside the company that has no token,
+  while the repository is below `public`, must reach that endpoint itself.
 - **Containers above 64 MiB are kept.** The routes are `Metadata` (Q-CLAMAV-2), so a container is a document; a container above the
   memory bound of documents is spooled by its content address (R-BAS-021, Q-BAS-173) instead of passed through to every `freshclam`.
 - **`freshclam`'s check is answered from the cache.** `Range: bytes=0-511` with `If-Modified-Since` is `304` when the entry's
@@ -4287,22 +4317,27 @@ Priority: **MVP** · Covers: quader-only
 - **Bound hosts** ([Q-BAS-178](#q-bas-178--a-host-the-main-installation-binds-is-served-by-a-bastion-whose-base-url-is-that-host)).
   `boundRepository` is the qualified name the default endpoint's `host_roots` binds the Bastion's host to (R-EP-006), when the main
   installation serves that repository there, and `boundFormat` its format; both are absent otherwise
-  ([Q-BAS-188](#q-bas-188--the-bound-repository-is-named-as-the-match-of-v2-reads-the-binding), [Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)). A handshake
-  that names one without the other, or a format the table does not list with a bound prefix, fails (`Handshake.ValidateBinding`). A
-  Bastion with a binding serves the bound format's `boundPrefixes` as that repository: a declared path on an exact match
-  (`/.well-known/terraform.json` of a Terraform repository; an escaped spelling is not served), and for a format with `/v2/` (OCI's
-  registry root, Ollama's `BoundRegistry`, [endpoints.md](endpoints.md) R-EP-022) every path below `/v2/` but the core routes
+  ([Q-BAS-188](#q-bas-188--the-bound-repository-is-named-as-the-match-of-v2-reads-the-binding),
+  [Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)).
+  A handshake that names one without the other, or a format the table does not list with a bound prefix, fails
+  (`Handshake.ValidateBinding`). A Bastion with a binding serves the bound format's `boundPrefixes` as that repository: a declared path on
+  an exact match (`/.well-known/terraform.json` of a Terraform repository; an escaped spelling is not served), and for a format with `/v2/`
+  (OCI's registry root, Ollama's `BoundRegistry`, [endpoints.md](endpoints.md) R-EP-022) every path below `/v2/` but the core routes
   (`/v2/library/alpine/manifests/3` is `web/docker-hub`, image `library/alpine`), as the main installation's dispatcher reads it (R-OCI-029,
-  [Q-BAS-195](#q-bas-195--on-a-bound-host-every-path-below-v2-but-the-core-routes-is-the-bound-repository-as-the-main-installation-reads-it)), so a Docker Engine with
-  `registry-mirrors: ["https://mirror-bastion.example.com"]` *(example)* pulls through it (R-OCI-029). A Docker Engine mirror through
-  Bastions is one release of the chart per bound host. A change of the default endpoint's `host_roots` reaches every Bastion within one
-  feed poll ([Q-BAS-579](#q-bas-579--a-change-of-host_roots-is-recorded-at-a-replicas-start-and-reaches-every-bastion-as-a-settings-entry)),
-  and what a Bastion kept under a bound path for another repository than the request's serves only after the conditional request
-  ([Q-BAS-580](#q-bas-580--what-a-bastion-kept-under-a-key-serves-only-the-repository-it-was-kept-for)). The main installation reads the
-  binding of the Bastion's host from the response base URL its re-derivation of a recognized Bastion request resolved to (the Bastion's
-  address in its registration's `egress`, Q-BAS-430): the default endpoint without a host set binds by the request's own host, which for a
-  forward is the main installation's (`bastionForwarded` in [wire_bastion.go](../../internal/app/wire_bastion.go); found by
-  `TestR_BAS_057_ABoundHostThroughABastion` and fixed with the Bastion's side).
+  [Q-BAS-195](#q-bas-195--on-a-bound-host-every-path-below-v2-but-the-core-routes-is-the-bound-repository-as-the-main-installation-reads-it)),
+  so a Docker Engine with `registry-mirrors: ["https://mirror-bastion.example.com"]` *(example)* pulls through it (R-OCI-029). A Docker
+  Engine mirror through Bastions is one release of the chart per bound host. A change of the default endpoint's `host_roots` reaches every
+  Bastion within one feed poll
+  ([Q-BAS-579](#q-bas-579--a-change-of-host_roots-is-recorded-at-a-replicas-start-and-reaches-every-bastion-as-a-settings-entry)), and what
+  a Bastion kept under a bound path for another repository than the request's serves only after the conditional request
+  ([Q-BAS-580](#q-bas-580--what-a-bastion-kept-under-a-key-serves-only-the-repository-it-was-kept-for)). During the main installation's
+  rolling update that handshake can reach a replica that still runs the old `host_roots`: the Bastion then keeps the old binding until its
+  next handshake, at most `bastion.main.handshake_interval` (1 minute) after the last old replica answered one, and serves what it kept for
+  the old repository to that repository's readers only. The main installation's own replicas disagree for the same time. The main
+  installation reads the binding of the Bastion's host from the response base URL its re-derivation of a recognized Bastion request resolved
+  to (the Bastion's address in its registration's `egress`, Q-BAS-430): the default endpoint without a host set binds by the request's own
+  host, which for a forward is the main installation's (`bastionForwarded` in [wire_bastion.go](../../internal/app/wire_bastion.go); found
+  by `TestR_BAS_057_ABoundHostThroughABastion` and fixed with the Bastion's side).
 - **A download grant** ([endpoints.md](endpoints.md) R-EP-021, R-EP-023) in the query of a request without `Authorization` is a credential
   of its own on every family, as at the main installation, and never the anonymous caller ([Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)). The Bastion reads its
   form and its expiry (`iface.DownloadGrantExpiry`), refuses another form and an expired one `401 invalid_grant` without a request or a
@@ -4529,26 +4564,27 @@ The existing rules hold for every format: a hit at the Bastion is not counted at
 "Later"), and a download the Bastion serves from its cache is reported to the main installation's audit (R-BAS-016, Q-BAS-13).
 
 - **What a download is, is the main installation's.** The marking gains `Quader-Bastion-Counted: download` (`iface.Marking.Counted`) on a
-  response whose serving counted a download at the main installation (the item store's download recording notes it, as its lookups note `absent`, Q-BAS-70);
-  the Bastion records it on the entry and reports every serve of that entry from its cache, a hit or a check answered `304`
-  ([Q-BAS-177](#q-bas-177--a-bastion-reports-a-hit-as-a-download-when-the-main-installation-counted-its-fill-as-one)).
-  *Built on 2026-11-22, the main installation's side (package B), where the code disagreed with the sentence above:* the download
-  recording (`items.Store.Served`) runs after the body, the marking goes out with the status line, so a note there would never reach a
-  header. The note is made at the status line of an answer the core counts once its body is complete - a `GET` answered `200`, or `206`
-  from byte 0 - by the writer of the three serves that count (`bastionmain.CountingWriter`): the item store's serve (every format's stored
-  artifacts and documents, local, remote hit and virtual), the remote engine's artifact answer (its streamed miss) and `/files/`
+  response whose serving counted a download at the main installation (the item store's download recording notes it, as its lookups note
+  `absent`, Q-BAS-70); the Bastion records it on the entry and reports every serve of that entry from its cache, a hit or a check answered
+  `304` ([Q-BAS-177](#q-bas-177--a-bastion-reports-a-hit-as-a-download-when-the-main-installation-counted-its-fill-as-one)). *Built on
+  2026-11-22, the main installation's side (package B), where the code disagreed with the sentence above:* the download recording
+  (`items.Store.Served`) runs after the body, the marking goes out with the status line, so a note there would never reach a header. The
+  note is made at the status line of an answer the core counts once its body is complete - a `GET` answered `200`, or `206` from byte 0 - by
+  the writer of the three serves that count (`bastionmain.CountingWriter`): the item store's serve (every format's stored artifacts and
+  documents, local, remote hit and virtual), the remote engine's artifact answer (its streamed miss) and `/files/`
   ([Q-BAS-186](#q-bas-186--a-counted-download-is-noted-at-the-status-line-of-the-serve-that-counts-it)). The fourth place the main
-  installation counts, `ItemStore.RecordDownload` of a document a format answers itself (a remote OCI tag's manifest, Q-OCI-222), notes
-  the count too, and the format records it before its status line (it counted after the body before; the bytes are in memory and a `200`
+  installation counts, `ItemStore.RecordDownload` of a document a format answers itself (a remote OCI tag's manifest, Q-OCI-222), notes the
+  count too, and the format records it before its status line (it counted after the body before; the bytes are in memory and a `200`
   follows, so it counts the same requests). Every call of `items.Store.Served` for a stored item is therefore preceded by the note on a
-  Bastion request, which is how the marking follows the main installation's own rule of a download for every format. The marking sets `Counted` on a `200`
-  only. *Since 2026-12-14 ([Q-BAS-576](#q-bas-576--an-answer-the-main-installation-does-not-store-is-not-marked-counted-where-that-is-known-before-its-status-line)):*
-  an answer the remote engine starts from a body it does not store is not marked: a remote's pass-through (R-REPO-044) and a held fill
-  whose commit the object store refused (`proxy.Request.Uncounted`, `bastionmain.NoteUnstored`). Marked although not counted: a miss
-  streamed before its commit found the object store unavailable
-  ([H-1290](#h-1290--a-miss-streamed-before-the-object-store-refused-its-commit-is-marked-as-counted)); *since 2026-12-15
-  ([Q-BAS-578](#q-bas-578--a-miss-streamed-before-its-commit-failed-keeps-its-counted-mark-until-the-bastion-revalidates-it)) by
-  decision:* its mark holds until the Bastion revalidates the entry, whose answer then replaces it.
+  Bastion request, which is how the marking follows the main installation's own rule of a download for every format. The marking sets
+  `Counted` on a `200` only. *Since 2026-12-14
+  ([Q-BAS-576](#q-bas-576--an-answer-the-main-installation-does-not-store-is-not-marked-counted-where-that-is-known-before-its-status-line)):*
+  an answer the remote engine starts from a body it does not store is not marked: a remote's pass-through (R-REPO-044) and a held fill whose
+  commit the object store refused (`proxy.Request.Uncounted`, `bastionmain.NoteUnstored`). Marked although not counted: a miss above 64 KiB,
+  streamed before its commit found the object store unavailable; *since 2026-12-15
+  ([Q-BAS-578](#q-bas-578--a-miss-streamed-before-its-commit-failed-keeps-its-counted-mark-until-the-bastion-revalidates-it)) by decision:*
+  its mark holds until the Bastion revalidates the entry, whose answer then replaces it. Until then each serve from the cache is reported as
+  `artifact.downloaded`. Those events name real deliveries, and no count moves, since no item holds the content (R-BAS-140).
 - **An image.** By the main installation's rule (formats/oci.md Q-OCI-222), a pull of a tag is the download of its manifest by the tag or
   by its digest, a `HEAD` is none, and a blob is a download of its item. Through a Bastion: `docker pull` of a warm single-platform image
   `GET`s the tag (a document, counted at its fill, so reported) and the blobs (artifacts, reported); containerd `HEAD`s the tag (not
@@ -4854,26 +4890,25 @@ handshake, the snapshot and the registry and replay handler are unit tests (`Tes
 `bastionreg`'s (`TestR_BAS_071_TheSwitchIsPerRegistration`).
 
 *As built on 2026-11-23, the screen (package 5):* every card holds `<quader-bastion-handover>`
-([bastion-handover.ts](../../web/src/app/features/bastions/bastion-handover.ts)) between its actions and **Last contact**: for a holder
-of `endpoints:write` the heading **Direct reads from the object store** and the switch (`quader-switch`, named "Direct reads from the
-object store for <name>"), for who may only read the settings pages' sentence "**Direct reads from the object store** are on." or "are
-off." in their place ([Q-UI-960](api-and-ui.md#q-ui-960--who-may-only-read-a-cards-switch-reads-it-as-the-settings-pages-say-a-switch-to-an-auditor)),
-and the sentence "Large files go from the object store to this
-Bastion by a link per file; the main installation decides and counts every download as before." (Q-BAS-296). A change reads the
-registration for its `ETag` (the list carries none) and sends `PATCH {"handover": true|false}` with it; a refusal, a `412` of a change
-made in between included, stands under the sentence, and the switch keeps the state the server has. While the switch is on, the page
-reads `GET /api/v1/download-links/settings` once per load of the list, only for a viewer with `settings:read`
-([bastion-list.ts](../../web/src/app/features/bastions/bastion-list.ts)), and the card shows a line per connection a Bastion cannot read,
-"A Bastion gets the files of <name> through the main installation: <reasons>.", one clause per reason of R-STOR-096 (`not_https` "its
-address does not use https", `quader_host` "its address lies under <host>, an address of Quader", `link_check_failed` "its object store
-did not answer a test link as expected (<detail>)") and for an encrypted connection "the connection is encrypted"; where a plain connection
-is among them, the link **Public addresses in the storage settings** to `/admin/settings/storage#details`, which opens the page's
-**Details** (Q-BAS-295). Without `settings:read`, or when the read fails, the card shows the switch and its sentence alone. What the card
-cannot show, whether a Bastion's network reaches the store, is
-[H-1480](#h-1480--the-bastions-screen-shows-what-the-main-installation-can-sign-not-what-a-bastion-can-read). The Vitest
-criterion is `bastions.spec.ts`, "Direct reads from the object store on a Bastion card (R-BAS-071)": the switch off for a new
-registration, on with a connection's `not_https` and an encrypted connection's line and the link, every clause, the `412` and a refusal,
-the reader's sentence, no read without `settings:read`, and a read that fails.
+([bastion-handover.ts](../../web/src/app/features/bastions/bastion-handover.ts)) between its actions and **Last contact**: for a holder of
+`endpoints:write` the heading **Direct reads from the object store** and the switch (`quader-switch`, named "Direct reads from the object
+store for <name>"), for who may only read the settings pages' sentence "**Direct reads from the object store** are on." or "are off." in
+their place
+([Q-UI-960](api-and-ui.md#q-ui-960--who-may-only-read-a-cards-switch-reads-it-as-the-settings-pages-say-a-switch-to-an-auditor)), and the
+sentence "Large files go from the object store to this Bastion by a link per file; the main installation decides and counts every download
+as before." (Q-BAS-296). A change reads the registration for its `ETag` (the list carries none) and sends `PATCH {"handover": true|false}`
+with it; a refusal, a `412` of a change made in between included, stands under the sentence, and the switch keeps the state the server has.
+While the switch is on, the page reads `GET /api/v1/download-links/settings` once per load of the list, only for a viewer with
+`settings:read` ([bastion-list.ts](../../web/src/app/features/bastions/bastion-list.ts)), and the card shows a line per connection a Bastion
+cannot read, "A Bastion gets the files of <name> through the main installation: <reasons>.", one clause per reason of R-STOR-096
+(`not_https` "its address does not use https", `quader_host` "its address lies under <host>, an address of Quader", `link_check_failed` "its
+object store did not answer a test link as expected (<detail>)") and for an encrypted connection "the connection is encrypted"; where a
+plain connection is among them, the link **Public addresses in the storage settings** to `/admin/settings/storage#details`, which opens the
+page's **Details** (Q-BAS-295). Without `settings:read`, or when the read fails, the card shows the switch and its sentence alone. Since
+2026-12-03 the card also says whether the Bastion reads the store (below). The Vitest criterion is `bastions.spec.ts`, "Direct reads from
+the object store on a Bastion card (R-BAS-071)": the switch off for a new registration, on with a connection's `not_https` and an encrypted
+connection's line and the link, every clause, the `412` and a refusal, the reader's sentence, no read without `settings:read`, and a read
+that fails.
 
 *As built on 2026-11-23, the join of the data keys (package 4) with the screen (Q-BAS-300):* the sentence is "Large files go from the
 object store to this Bastion by a link per file, and for an encrypted store with that file's key; the main installation decides and counts
@@ -4897,10 +4932,9 @@ of <name> still come through the main installation: <reasons>.", one line in the
 "R-BAS-071 the line that a Bastion is handed each file's key shows only while an encrypted connection exists, before the switch is on
 too", and the cases above in their row's words.
 
-*Amended on 2026-12-03 ([H-1480](#h-1480--the-bastions-screen-shows-what-the-main-installation-can-sign-not-what-a-bastion-can-read)):*
-while the switch is on, the card says per connection what the Bastion's replicas read (their reports, R-BAS-075), so an empty card never
-reads as working. `handoverRows` of [bastion-handover.ts](../../web/src/app/features/bastions/bastion-handover.ts) decides each line from
-the newest read and the newest failure of any replica:
+*Amended on 2026-12-03:* while the switch is on, the card says per connection what the Bastion's replicas read (their reports, R-BAS-075),
+so an empty card never reads as working. `handoverRows` of [bastion-handover.ts](../../web/src/app/features/bastions/bastion-handover.ts)
+decides each line from the newest read and the newest failure of any replica:
 
 | State | When | Line |
 |---|---|---|
@@ -5194,10 +5228,9 @@ release. Besides the criteria above, `TestR_BAS_075_ADirectReadThatFails` shows 
 not the `ETag`'s and a link on a host of the Bastion or of the main installation fall back without a read and start the cooldown, so that the
 next miss offers nothing (Q-BAS-293), and that a continuation answered `200`, or `206` with another `ETag`, fails the fill.
 
-*Added on 2026-12-03 ([H-1480](#h-1480--the-bastions-screen-shows-what-the-main-installation-can-sign-not-what-a-bastion-can-read), interface
-version 22):* each outcome also enters the replica's account of the connection the handover named (`handover.Outcomes` in
-[outcomes.go](../../internal/bastion/handover/outcomes.go)), and the replica's status (R-LIM-045) reports it as `handovers`, so the card
-(R-BAS-071) shows what a Bastion read:
+*Added on 2026-12-03 (interface version 22):* each outcome also enters the replica's account of the connection the handover named
+(`handover.Outcomes` in [outcomes.go](../../internal/bastion/handover/outcomes.go)), and the replica's status (R-LIM-045) reports it as
+`handovers`, so the card (R-BAS-071) shows what a Bastion read:
 
 ```mermaid
 flowchart LR
@@ -5214,10 +5247,11 @@ flowchart LR
   network error or another failure) and `reason`, the error's text without its package's prefix, which names neither the link nor a key.
 - **Bounds:** at most 16 connections (twice `storage.connections`' 8), the one heard of longest ago replaced; a connection id of at most
   128 bytes; a reason of at most 512 bytes, cut on a character. The main installation refuses a status outside them (`ReplicaStatus.Validate`).
-- **What is not in it:** a handover value the interface refuses names no connection; it counts `fallback` and is logged as before. A
-  handover whose request ended before its read started counts `abandoned` and is logged so, and is not in the account: it says nothing of
-  the store's path (Q-BAS-583). A failure after the first byte that ends the fill without an outcome (a body shorter than announced, a
-  spool that cannot be written) is in neither the metric nor the account. The account lives in the replica's memory and starts empty with it.
+- **What is not in it**, and so not on the card: a handover value the interface refuses names no connection; it counts `fallback` and is
+  logged as before, and only a main installation that writes a value its own interface refuses sends one. A handover whose request ended
+  before its read started counts `abandoned` and is logged so, and is not in the account: it says nothing of the store's path (Q-BAS-583). A
+  failure after the first byte that ends the fill without an outcome (a body shorter than announced, a spool that cannot be written) is in
+  neither the metric nor the account. The account lives in the replica's memory and starts empty with it.
 
 Unit tests (each milliseconds): `TestR_BAS_075_TheReplicaKeepsEachConnectionsLastHandover` (`internal/bastion/engine`, blobs of 8 to
 192 KiB: none before a handover, a read, a `403` as `fallback`, a cut as `continued`, other bytes as `refused`, one connection's failure
@@ -7324,7 +7358,10 @@ A document of the catalogue is named by a path of this grammar (`iface.Catalogue
 - **Nor the database or the analyser's version of a grade** ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-051,
   Q-VULN-296; W-36's P7): a grade's `database` moves into the version's `state` with its `checkedAt`, as a scanned manifest's does with
   its `scannedAt`, since it changes with every rescan under a new database; `scannerVersion` is dropped from every document, as a malware
-  state's `engine` is ([H-2407](#h-2407--a-bastions-grade-in-a-list-says-nothing-of-when-and-against-which-database-it-was-checked)).
+  state's `engine` is. A list's grade, which has no state to read, therefore names neither the time of its check nor the database; the
+  version's page names both and compares the database with today's
+  ([Q-BAS-490](#q-bas-490--todays-signatures-travel-in-the-catalogues-state-without-the-import-the-engine-and-staleness)). That split,
+  the grade in the list and its details on the page, is R-UI-067's.
 
 *Built on 2026-11-26 (P5 with E7):* the grammar as pure functions. *Built on 2026-11-26 (P6):* the builder's documents and its duty
 above: every time member goes into the version's state by JSON pointer (R-BAS-106, Q-BAS-359; `TestR_BAS_103_NoDocumentCarriesATimeOfItsCheck`). *Built on 2026-12-04 (H-2328):* the form of a signed generic file's report, interface version 23.
@@ -9756,7 +9793,7 @@ Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an
 main installation is unreachable and sends them later; events lost to a full buffer are counted and reported." The development
 agent records no revisit condition.
 
-**Applied in the spec:** R-BAS-016, R-BAS-039; H-391.
+**Applied in the spec:** R-BAS-016, R-BAS-039.
 
 ### Q-BAS-14 · No web interface at the Bastion
 
@@ -10386,7 +10423,7 @@ Status: **Decided by the development agent** — selected from the options below
 **Rationale:** the owner wants buffered events sent later (Q-BAS-13); drains during outages are the case to cover. The
 development agent would revisit this if crashes lose material numbers of events; (c) in batches would follow.
 
-**Applied in the spec:** R-BAS-039; H-391.
+**Applied in the spec:** R-BAS-039.
 
 ### Q-BAS-46 · Default periods and limits
 
@@ -10994,7 +11031,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The remote engine marks the `NotFound` it answers for an upstream 404 or 410 (`errs.WithAbsent`); the host's local lookups and the remote wrappers note into a per-request record whether something was found missing for every subject or something made the 404 mean less; the Mark stage sets `absent` for a `404` of a read route when the shape is `full`, something was missing and nothing was unknown (chosen) | No format code is involved; a refusal, a serve-time check, a pattern refusal, a remote member that could not tell and a package row the lookup holds are all `unknown` or `found` | Exact where the lookups are the core's; a hidden item is never absent because a `full` reader has nothing hidden by grant | The record is filled by the lookups the core makes, not by the routes: a lookup a format makes through its own data port is not seen (H-441) |
+| (a) The remote engine marks the `NotFound` it answers for an upstream 404 or 410 (`errs.WithAbsent`); the host's local lookups and the remote wrappers note into a per-request record whether something was found missing for every subject or something made the 404 mean less; the Mark stage sets `absent` for a `404` of a read route when the shape is `full`, something was missing and nothing was unknown (chosen) | No format code is involved; a refusal, a serve-time check, a pattern refusal, a remote member that could not tell and a package row the lookup holds are all `unknown` or `found` | Exact where the lookups are the core's; a hidden item is never absent because a `full` reader has nothing hidden by grant | The record is filled by the lookups the core makes, not by the routes: a lookup a format makes through its own data port is not seen (R-BAS-013) |
 | (b) Each format returns a typed error for a missing item | The format says it | Exact per route | Format code in every route of every format; against R-BAS-013 and Q-BAS-27 |
 | (c) `absent` for every `404` of a read route | The status alone | Trivial | A hidden item or a blocked version would stand as a negative entry (R-BAS-024) |
 
@@ -11012,7 +11049,7 @@ only (Q-BAS-42), so a `partial` or `none` caller's `404` is `pass` whatever the 
 remote answers are the upstream's, so they are subject-independent; a local package lookup is by repository and name; everything
 else that produces a `404` is either decided by subject (the decision point) or by state that can change without the item
 changing (a block, a tombstone), which Q-BAS-27 already routes to `pass`. The development agent would revisit the choice if a
-format route is found that answers a `404` of its own after an empty lookup (H-441); the contract then gains a typed reason on the
+format route is found that answers a `404` of its own after an empty lookup; the contract then gains a typed reason on the
 format's side.
 
 **Applied in the spec:** R-BAS-013, R-BAS-024; code: `internal/errs` (`Absent`), `internal/proxy`, `internal/formathost`,
@@ -11533,7 +11570,7 @@ Status: **Decided by the development agent** — selected from the options below
 what it decided. Two additions to the contract: `Verdict.Quiet` (a blocked address is not logged request by request, R-BAS-037; the
 engine keeps such a request out of the request log), and `shared.State.Timeouts`, the failed-authentication timeouts, a list of the kind of
 the block list in a family of its own. `quader_bastion_blocked_addresses` is the number of blocks the replica set or served (Valkey has
-no command for the size of a family that the ACL user may run), refreshed every 5 s and after a block (H-454). The placeholder `guard.Stub` and
+no command for the size of a family that the ACL user may run), refreshed every 5 s and after a block. The placeholder `guard.Stub` and
 `guard.IsStub` are removed; the role builds real components only (Q-BAS-100). The development agent would revisit the fail-open rule if a
 defect of the state were found to hide a missing limit for long: the guard would then count the errors in a metric.
 
@@ -12973,7 +13010,7 @@ the by-hash files of three generations and `by_hash_keep` (R-DEB-012), and the D
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The release documents and the plain indexes are documents of the metadata period; by-hash files are immutable artifacts (chosen) | The kinds of R-DEB-003 decide, no rule of the format | An `apt update` storm costs the main installation one conditional request per suite and period; APT fetches by hash, which cannot disagree | A plain index path (an upstream without by-hash, a flat repository) can disagree with the `InRelease` for up to the period ([H-1243](#h-1243--a-plain-index-path-of-a-debian-remote-without-by-hash-can-disagree-with-the-inrelease-a-bastion-serves)) |
+| (a) The release documents and the plain indexes are documents of the metadata period; by-hash files are immutable artifacts (chosen) | The kinds of R-DEB-003 decide, no rule of the format | An `apt update` storm costs the main installation one conditional request per suite and period; APT fetches by hash, which cannot disagree | A plain index path (an upstream without by-hash, a flat repository) can disagree with the `InRelease` for up to the period |
 | (b) The release documents are revalidated on every request | A conditional per `apt update` | Exact for every client | The main installation answers every `apt update` of every client; the Bastion takes no load off for metadata |
 | (c) Plain index paths are never kept | `pass` for them | Exact for clients without by-hash | A whole index transfer per such request; needs a route-level rule of the format |
 
@@ -13006,7 +13043,7 @@ and its forward reaches the default endpoint, which admits no certificates (R-CL
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The endpoint is served through a Bastion to the anonymous caller and to tokens; the certificate admission stays a further endpoint of the main installation (chosen) | `PrivateMirror https://packages.example.com/api/clamav/upstream/clamav` at `public` | Nothing new to trust; a ClamAV outside the company updates from the Bastion at the default level | An installation outside that must use a certificate reaches the main installation's certificate endpoint, not the Bastion ([H-1247](#h-1247--the-certificate-admission-of-the-clamav-definitions-does-not-reach-a-bastion)) |
+| (a) The endpoint is served through a Bastion to the anonymous caller and to tokens; the certificate admission stays a further endpoint of the main installation (chosen) | `PrivateMirror https://packages.example.com/api/clamav/upstream/clamav` at `public` | Nothing new to trust; a ClamAV outside the company updates from the Bastion at the default level | An installation outside that must use a certificate reaches the main installation's certificate endpoint, not the Bastion |
 | (b) The Bastion verifies client certificates and vouches for them to the main installation | A header signed with the Bastion token | Certificates through a Bastion | The main installation would take a certificate's identity from a header, which Q-CLAMAV-8 excludes; the Bastion would decide who is a reader |
 | (c) TLS passthrough through the Bastion to the main installation's certificate endpoint | A relay | Certificates end at Quader | No cache; the main installation's endpoint carries the load and must be reachable through the Bastion |
 
@@ -13221,7 +13258,7 @@ the marking calls counted, so a counted download the marking misses is missing f
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The writer of a counting serve notes the count when it writes the status line of a download it counts once complete: a `GET` answered `200`, or `206` from byte 0 (`bastionmain.CountingWriter`, at the item store's serve, the remote engine's artifact answer and `/files/`) (chosen) | A statement of the rule's verdict, made when the answer starts | Every format's stored artifacts and documents and `/files/` are marked without format code; the condition is R-STOR-015's, read from the status line; an ordinary request pays nothing (the writer is returned unwrapped); `RecordDownload` notes as well, and OCI records a remote tag before its status line | A format that counts a download of an answer it writes itself must record it before its status line; an answer that starts as a counted download and is then not counted is marked ([H-1290](#h-1290--a-miss-streamed-before-the-object-store-refused-its-commit-is-marked-as-counted)) |
+| (a) The writer of a counting serve notes the count when it writes the status line of a download it counts once complete: a `GET` answered `200`, or `206` from byte 0 (`bastionmain.CountingWriter`, at the item store's serve, the remote engine's artifact answer and `/files/`) (chosen) | A statement of the rule's verdict, made when the answer starts | Every format's stored artifacts and documents and `/files/` are marked without format code; the condition is R-STOR-015's, read from the status line; an ordinary request pays nothing (the writer is returned unwrapped); `RecordDownload` notes as well, and OCI records a remote tag before its status line | A format that counts a download of an answer it writes itself must record it before its status line; an answer that starts as a counted download and is then not counted is marked (Q-BAS-578) |
 | (b) The note where the recording counts | As the sentence of R-BAS-059 reads | Exact | After the status line: no response is ever marked |
 | (c) A trailer `Quader-Bastion-Counted` after the body | The note when the count happens | Exact, also for an aborted body | A content answer always carries `Content-Length` (R-STOR-012), and HTTP/1.1 sends trailers only with chunked framing; proxies drop trailers; the interface defines the member as a header (A's version 4) |
 | (d) The marking derives it from the route kind and the status | `artifact` means counted | No note at all | The rule of what a download is would live in the marking, and a document that counts (the manifest of an OCI tag, Q-OCI-222) would not be marked |
@@ -18744,7 +18781,7 @@ was full. Content pulled only through a Bastion counted as not downloaded and a 
   reason to trade these two.
 - **The clock** is the main installation's, as `asOf` is the server's ([api-and-ui.md](api-and-ui.md) Q-UI-1701): it takes from the
   replica only a distance, `sentAt` − `last`, and places it back from its own time of receipt, so a replica's clock that is off moves
-  nothing (unlike the events' times, [H-439](#h-439--download-events-enter-the-audit-trail-with-the-time-the-bastion-reports)).
+  nothing (unlike the events' times, R-BAS-016).
 - **Idempotent:** each report with rows or a loss has a UUID, kept once in `bastion_spooled_event` in the transaction that moves the
   statistics; a waiting report keeps its ID and is never merged, and no new cut is made while one waits, which also bounds the memory of an
   outage at one cut and one count (100,000 contents each, `downloads.MaxServedContents`, the usage buffer's bound, Q-LIM-308).
@@ -19114,22 +19151,22 @@ streamed before that refusal.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The engine tells the host before the status line of a body it does not store (`proxy.Request.Uncounted`), and the marking leaves the note out (`bastionmain.NoteUnstored`) (chosen) | Wherever it is known in time: a pass-through, a held fill replayed from the spool | No interface change; a few lines | A miss streamed before the refusal keeps the note ([H-1290](#h-1290--a-miss-streamed-before-the-object-store-refused-its-commit-is-marked-as-counted)) |
+| (a) The engine tells the host before the status line of a body it does not store (`proxy.Request.Uncounted`), and the marking leaves the note out (`bastionmain.NoteUnstored`) (chosen) | Wherever it is known in time: a pass-through, a held fill replayed from the spool | No interface change; a few lines | A miss streamed before the refusal keeps the note (Q-BAS-578) |
 | (b) A trailer after the body that takes the note back | Closes the streamed case too | Exact | A change of the interface (a version), and a Bastion's fill reads trailers |
 | (c) Hold the fill of every forward of a Bastion until the commit | No status line before the commit | Exact | A cold large artifact reaches the Bastion only after the main installation fetched and stored it whole |
 | (d) The intake records a reported download only of content the repository holds | Closes every path | No interface change | Drops the record of a real delivery of an item evicted or deleted meanwhile |
 
-**Choice:** (a). **Applied in the spec:** R-BAS-059, H-1290.
+**Choice:** (a). **Applied in the spec:** R-BAS-059.
 
 ### Q-BAS-578 · A miss streamed before its commit failed keeps its counted mark until the Bastion revalidates it
 
 Status: **Decided by the development agent** on 2026-12-15, building package SW-25 — selected from the options below; it stands until the
 owner objects.
 
-Context: R-BAS-059, [Q-BAS-576](#q-bas-576--an-answer-the-main-installation-does-not-store-is-not-marked-counted-where-that-is-known-before-its-status-line),
-[H-1290](#h-1290--a-miss-streamed-before-the-object-store-refused-its-commit-is-marked-as-counted). The remote engine writes the status
-line of a miss above 64 KiB before its commit; when the object store refuses the commit, the answer carries `Quader-Bastion-Counted`
-although the main installation recorded nothing. What the mark moves, read from the code:
+Context: R-BAS-059,
+[Q-BAS-576](#q-bas-576--an-answer-the-main-installation-does-not-store-is-not-marked-counted-where-that-is-known-before-its-status-line).
+The remote engine writes the status line of a miss above 64 KiB before its commit; when the object store refuses the commit, the answer
+carries `Quader-Bastion-Counted` although the main installation recorded nothing. What the mark moves, read from the code:
 
 | What reads the mark | Effect while the Bastion keeps the entry marked |
 |---|---|
@@ -19153,7 +19190,8 @@ comes only from a stored item and keeps the mark, rightly. During a longer outag
 
 **Choice:** (a). **Rationale:** the mark misstates nothing a person or a job acts on; it adds audit events of real deliveries in a window
 the revalidation already bounds. Every option that removes them costs more than they weigh: (b) a dependency on every hop with a silent
-failure, (c) latency at all times, (d) and (e) records of real deliveries. **Applied in the spec:** R-BAS-059, H-1290.
+failure, (c) latency at all times, (d) and (e) records of real deliveries. The owner kept it so on 2026-12-15 ("(a) So lassen").
+**Applied in the spec:** R-BAS-059.
 
 ### Q-BAS-579 · A change of host_roots is recorded at a replica's start and reaches every Bastion as a settings entry
 
@@ -19166,12 +19204,12 @@ Bastion learned a moved binding at its next handshake, up to `bastion.main.hands
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A replica with a client listener compares its `host_roots` at start with the ones the database recorded (`system_state` `bound_hosts`) and records a change with `endpoint.host_roots.changed`, which the feed maps to `settings` (chosen) | A query file, an audit event, a start step; no migration, no interface change | Every Bastion asks for the handshake within one poll; the row's lock makes replicas that start together write one event; a replica whose write fails starts anyway and the Bastions keep the handshake interval | During a rolling update the handshake can reach a replica of the old configuration ([H-3735](#h-3735--during-a-rolling-update-that-moves-a-bound-host-a-bastion-can-follow-a-replica-with-the-old-binding)) |
+| (a) A replica with a client listener compares its `host_roots` at start with the ones the database recorded (`system_state` `bound_hosts`) and records a change with `endpoint.host_roots.changed`, which the feed maps to `settings` (chosen) | A query file, an audit event, a start step; no migration, no interface change | Every Bastion asks for the handshake within one poll; the row's lock makes replicas that start together write one event; a replica whose write fails starts anyway and the Bastions keep the handshake interval | During a rolling update the handshake can reach a replica of the old configuration (R-BAS-057); a handshake that names the binding the database recorded would close that |
 | (b) `quader migrate` records the change | One writer, already applying declared state | No start step | It runs before the rollout (a pre-upgrade hook): every Bastion would handshake with the old replicas and keep the old binding |
 | (c) The forward's answer names the binding and the Bastion handshakes on a difference | No record | Follows the replica that answers | A path the Bastion serves from its cache sends no forward; an interface change |
 
 **Choice:** (a). The event is not journaled: a restore brings back no binding, the configuration holds it. **Applied in the spec:**
-R-BAS-015, R-BAS-057, H-1248 (closed), H-3735; [operations-and-observability.md](operations-and-observability.md) R-OPS-014. Code:
+R-BAS-015, R-BAS-057, H-1248 (closed); [operations-and-observability.md](operations-and-observability.md) R-OPS-014. Code:
 [binding.go](../../internal/bastionmain/binding.go), `recordBoundHosts` of [wire_bastion.go](../../internal/app/wire_bastion.go), the
 mapping of [feed.go](../../internal/bastionmain/feed.go).
 
@@ -20342,15 +20380,6 @@ the Bastion off from the main installation keeps a revoked token working for tha
 main installation together with a revocation, or with a repository disabled because of what it holds. `grace_period: 0` closes it at the
 price of availability during outages; an operator who must end it at once stops the Bastion's replicas.
 
-### H-384 · A version newly published appears at the Bastion only after the metadata period
-
-Stage: R-BAS-023 and R-BAS-024. Subject: the freshness of what Bastion consumers install, security fixes included.
-
-Live on every Bastion. A caller who reads the whole repository sees a new version, a moved tag and a
-new name only after `metadata_revalidate_after` (1 minute) or `negative_period` (1 minute), because publishes are not in the feed
-(Q-BAS-30). A consumer that installs right after a security fix was published can get the vulnerable version once more. What
-makes it real: a fix published and consumed through a Bastion within the period; shorter periods narrow it.
-
 ### H-385 · A withdrawal the feed does not carry reaches the Bastion within the artifact revalidation period
 
 Stage: the coverage of R-BAS-015, and R-BAS-022. Subject: content the main installation no longer serves after a change that yields no
@@ -20378,17 +20407,17 @@ download it through a Bastion. Shorter periods narrow it.
 Stage: the Bastion interface (R-BAS-005, R-BAS-011, R-BAS-016, R-BAS-017). Subject: the main installation's failed-credential
 throttle, its audit trail, and the token and principal IDs of the feed.
 
-Live wherever a Bastion token exists. The token is a bearer secret in a Secret of the Bastion's
-namespace, accepted from any address. Its holder can ask the check about any credential with a client address of its choice, so
-the main installation's throttle and its `token.rejected` events count against that address (since E13 and 2026-11-30 an address it names
-counts only from its registration's networks, in the check and in the download intake, Q-BAS-432); add `artifact.downloaded` events
-for any principal and path, at most `bastions.downloads.events_per_second` a second (Q-BAS-117; always marked with the registration's
-name, so attributable to the Bastion, not to the principal);
-and read the token and principal IDs of the feed. It cannot read a package, write content or issue a token. Since interface version 8
-it also reads the registration's public catalogue while the web interface is on (R-BAS-101,
-[H-2305](../security/bastion.md#h-2305--the-bastion-token-reads-its-registrations-public-catalogue-in-bulk)) and learns the configuration the
-handshake delivers ([H-2307](../security/bastion.md#h-2307--a-bastions-configuration-tells-its-holder-the-rules-and-networks-of-its-place)). What makes it real: a
-compromised Bastion pod or a leaked Secret; revoking the token ends it, and the last contact on the screen of R-BAS-007 shows
+Live wherever a Bastion token exists. The token is a bearer secret in a Secret of the Bastion's namespace, accepted from any address. Its
+holder can ask the check about any credential with a client address of its choice, so the main installation's throttle and its
+`token.rejected` events count against that address (since E13 and 2026-11-30 an address it names counts only from its registration's
+networks, in the check and in the download intake, Q-BAS-432); add `artifact.downloaded` events for any principal, path and time within
+`bastions.downloads.max_age`, at most `bastions.downloads.events_per_second` a second (Q-BAS-117; always marked with the registration's
+name, so attributable to the Bastion, not to the principal); and read the token and principal IDs of the feed. It cannot read a package,
+write content or issue a token. Since interface version 8 it also reads the registration's public catalogue while the web interface is on
+(R-BAS-101, [H-2305](../security/bastion.md#h-2305--the-bastion-token-reads-its-registrations-public-catalogue-in-bulk)) and learns the
+configuration the handshake delivers
+([H-2307](../security/bastion.md#h-2307--a-bastions-configuration-tells-its-holder-the-rules-and-networks-of-its-place)). What makes it
+real: a compromised Bastion pod or a leaked Secret; revoking the token ends it, and the last contact on the screen of R-BAS-007 shows
 unknown addresses.
 
 ### H-387 · The signing key and write access to the Bastion's Valkey or bucket together forge answers and entries
@@ -20427,16 +20456,6 @@ caller who may read a package learns from the time whether it was cached, that i
 cache's lifetime. `Cache-Status` is not sent (Q-BAS-40), but the timing remains. What makes it real: parties sharing one Bastion
 who must not learn each other's dependencies; a Bastion per audience closes it.
 
-### H-391 · Download events lost to a full buffer, a crash or an ephemeral spool are missing from the audit
-
-Stage: R-BAS-039. Subject: the completeness of the main installation's download audit for downloads served by a Bastion.
-
-Live with `audit.record_downloads: true`. A full buffer drops events (counted and reported in the
-audit); a crashed replica loses its buffer, counted nowhere but in its last scraped metrics; a drain during an outage of the main
-installation spools to the cache backend, which with an ephemeral volume is deleted with the pod. It is the Bastion's form of
-[H-122](../security/audit.md#h-122--a-crashed-replica-loses-the-buffered-asynchronous-events-and-its-open-summaries). What makes it
-real: long outages of the main installation, crashes, and the volume backend without a persistent volume.
-
 ### H-428 · The ops listener of a Bastion serves its metrics without authentication
 
 Stage: R-BAS-040 and R-BAS-047. Subject: what the series of the Bastion tell a party that reaches the ops port.
@@ -20473,19 +20492,6 @@ absent (the Bastion's own limits and blocking still hold), and with `routeByPath
 instead of one (performance only, the volumes together hold less). What makes it real: a different ingress class, or a hardened
 HAProxy Ingress; NOTES.txt names the dependence, and the e2e run checks the annotations against the local profile's controller only.
 
-### H-437 · A Bastion token's last use is one value per token, at the granularity of the last-used buffer
-
-Stage: R-BAS-004 (the registration's tokens) and R-BAS-006 step 4, with R-AUTH-031. Subject: the evidence that every replica of a
-Bastion uses the new token before the old one is revoked.
-
-Live on every registration with two tokens. `lastUsedAt` is written from the replicas' last-used buffers, one value per token, at most
-once per `auth.tokens.last_used_granularity` (5 minutes by default): it shows that some replica used the token recently, not that every
-replica did. The per-replica evidence is the last contact (`bastion_contact.token_id`, written by the handshake), which names the token
-each replica used at its last handshake, up to `bastion.main.handshake_interval` old. What makes it real: an administrator who revokes
-the old token on the strength of the new token's `lastUsedAt` alone, with a replica that has not reloaded its Secret; the screen of
-R-BAS-007 shows the contacts next to the tokens, and a replica that still uses a revoked token gets `bastion_token_invalid` and treats
-the main installation as unreachable (R-BAS-027).
-
 ### H-438 · The interface calls of a Bastion share the read budget of its token
 
 Stage: the general limits of R-API-016 on the Bastion interface (Q-BAS-65). Subject: the availability of the check, the feed and the
@@ -20498,18 +20504,6 @@ concurrency budget towards the main installation (R-BAS-025), which is far below
 and the Bastion treats it as the main installation not answering. What makes it real: a cold Bastion in front of thousands of distinct
 credentials arriving within seconds, or a raised concurrency budget; `api.rate_limits.read` is the knob. The same budget bounds a
 compromised Bastion token (H-386), which is a feature.
-
-### H-439 · Download events enter the audit trail with the time the Bastion reports
-
-Stage: R-BAS-016 and the keyset readers of the audit trail (R-OPS-017). Subject: consumers that follow the trail by `(occurred_at, id)`.
-
-Live wherever `audit.record_downloads` is on and a Bastion reports. An `artifact.downloaded` event is stored with `occurred_at` set to the time
-the Bastion gives, up to `bastions.downloads.max_age` (30 days) before its arrival, and the Bastion buffers for minutes: the event lands
-behind the position of a consumer that already read past that instant (an export that pages by time, a SIEM that tails the trail) and that
-consumer never sees it unless it re-reads. The holder of the Bastion token can place events anywhere in the last 30 days (H-386). The events
-carry `origin: bastion` and the registration, so they are recognizable; the feed (R-BAS-015) reads no download event and is not affected.
-What makes it real: a tailing consumer of `GET /api/v1/audit/events` or of the export that must see every download; a shorter
-`max_age` narrows the window, and the consumer can filter on the registration and re-read the last window.
 
 ### H-440 · An address that sends rejected Bastion tokens is refused its valid Bastion token for a minute
 
@@ -20524,26 +20518,6 @@ recently, passes; one that is neither - after a restart of the main installation
 `429` without a lookup, a valid one included. What makes it real: another workload behind the same egress address that sends 300 or more
 rejected Bastion tokens to the main installation within a minute, or a Bastion whose own token was revoked and keeps calling;
 `auth.rate_limit.exempt_cidrs` with the Bastion's egress address closes it, at the price of letting that address guess tokens.
-### H-441 · `absent` rests on the notes of the core's lookups, not on the routes
-
-Stage: R-BAS-013 and R-BAS-024, the marking of a `404`. Subject: a negative entry at the Bastion for an item that is merely
-refused or blocked for everyone.
-
-Live on every Bastion from the day the Mark stage is wired; it errs towards `pass`, so the live part is speed, and the dormant
-part is correctness. Speed: a missing version of a package a local repository holds, and every route whose lookup goes through a
-format's own data port (NuGet's registration and flat container, npm's version and dist-tag documents), is `pass`, so the
-Bastion asks the main installation each time. Correctness: `absent` needs a note of a missing lookup and none of anything
-unknown. A route that looks up an optional row (found is not an error), then answers a `404` for a reason of its own that is no
-refusal and no serve-time check, would be marked `absent` for a `full` reader. Verified in this repository: the lookups of
-`formathost` and `files`, and the `404` paths of the npm and NuGet routes that reach `Authorize` or `ServeCheck`. Not verified:
-every `404` of every handler of both formats. What makes it real: a new format route of that shape.
-
-Narrowed on 2026-12-04 by kit check 25 (R-BAS-024): an `absent` `404` of a request that addresses a package must rest on a lookup of that
-package, a file of it or a document the upstream answered `404` for, checked for every format over its content cases and `Remote`
-documents; and a refused `WikiReadable`, path of `PathsAllowed` or row of the read scope notes `unknown`. What is left: a `404` the
-fixture's cases do not reach, and a route that finds an optional file of its own package missing and answers `404` for state of that
-package the lookups do not see (a version withheld in the format's own rows).
-
 ### H-446 · The connection to the main installation is not under the egress address policy
 
 Stage: R-BAS-044, `bastion.main.url`. Subject: where the Bastion token and the callers' credentials are sent.
@@ -20632,16 +20606,6 @@ refreshes the markers of worthless objects makes a sweep evict the useful ones i
 both cost a refill. What makes it real: the compromise of the Bastion's bucket credential (H-387's setting, without the key). With a cache key
 (R-BAS-061) a replaced object is refused at its record or its first changed segment, before a byte of it leaves; the markers, empty, still
 steer eviction by their times.
-
-### H-454 · The gauge of blocked addresses counts the blocks a replica knows
-
-Stage: R-BAS-037, `quader_bastion_blocked_addresses`. Subject: the number an operator reads.
-
-Live on every Bastion with the guard. The gauge is the number of blocks that the replica set or served; with Valkey a block set by
-another replica enters the count of this one when a request from the address reaches it. A replica that has not seen the address does
-not count it, and the sum over the replicas counts a block once per replica that knows it. The block itself is not affected. What
-makes it real: reading the sum or the maximum of the gauge as the number of blocked addresses; Valkey has no command for the size of
-the family that the Bastion's ACL user may run.
 
 ### H-455 · Every request costs the Bastion's Valkey round trips, and an unblocked flood from many addresses costs it per request
 
@@ -20829,22 +20793,6 @@ retry), or a main installation for which these requests matter. What would close
 answers carried in the token service's answer ([Q-BAS-245](#q-bas-245--when-the-bastion-asks) option (d)); meanwhile
 `bastion.blocking.exempt_cidrs` or higher limits for such an address.
 
-### H-1243 · A plain index path of a Debian remote without by-hash can disagree with the InRelease a Bastion serves
-
-Stage: R-BAS-055, documents of the metadata period. Subject: an `apt update` through a Bastion of a remote repository whose upstream does
-not announce `Acquire-By-Hash`, and of a flat repository (Q-DEB-23).
-
-Live for such repositories only: every release Quader writes, and the Debian and Ubuntu archives, announce by-hash. The Bastion keeps the `InRelease` and the plain path of each index as separate documents, each revalidated after
-`metadata_revalidate_after`; when the upstream publishes in between, a client can read an `InRelease` of one generation and an index of
-another, and APT refuses the index with "Hash Sum mismatch" and keeps its previous list until its next update. The main installation
-has the same race between two requests, for the time between them; the Bastion widens it to the period (1 minute by default). What
-makes it real: an `apt update` through a Bastion within a period after such an upstream published. What closes it: revalidating the
-release documents on every request (Q-BAS-174 option (b)).
-
-*Kept on 2026-12-02 by the development agent (decision #83):* Q-BAS-174 revisits its option (b) only when a "Hash Sum mismatch" through a
-Bastion is reported, and none has been. Only upstreams without by-hash and flat repositories are affected, and APT keeps its previous lists
-until its next update.
-
 ### H-1244 · Cold fills of large blobs hold budget slots and spool for the length of their transfer
 
 Stage: R-BAS-054, R-BAS-025, R-BAS-030. Subject: the availability of misses at the Bastion for other callers.
@@ -20888,47 +20836,6 @@ for as long as it is served, and a tag's earlier manifest is accepted by every i
 age of a tag. The same holds for npm's and NuGet's documents. What makes it real: a taken-over Bastion pod serving the clients that
 trust it. What narrows it: `Valid-Until` on Quader's own releases (Debian's deferred table), and pulls by digest.
 
-### H-1247 · The certificate admission of the ClamAV definitions does not reach a Bastion
-
-Stage: R-BAS-056, Q-BAS-176. Subject: a ClamAV installation outside the company that is admitted by its client certificate only.
-
-Dormant: a limit of the design, not a weakness. A Bastion serves the ClamAV definitions to the anonymous caller and to tokens; an
-installation that has no token and whose repository level is below `public` reaches the main installation's certificate endpoint, which
-must then be reachable from where it runs. What makes it real: a company that keeps the definitions at `internal` and wants its
-external ClamAV installations admitted by certificate through a Bastion.
-
-### H-3735 · During a rolling update that moves a bound host a Bastion can follow a replica with the old binding
-
-Stage: R-BAS-057, [Q-BAS-579](#q-bas-579--a-change-of-host_roots-is-recorded-at-a-replicas-start-and-reaches-every-bastion-as-a-settings-entry).
-Subject: which repository's bytes a Bastion serves at a moved bound host's paths from what it keeps.
-
-Dormant until an administrator moves a bound host to another repository; live then for the length of the main installation's rolling
-update. The first replica that starts with the new `host_roots` writes the `settings` entry; the handshake it makes every Bastion ask for
-reaches any replica, possibly one that still runs the old configuration, and the Bastion then keeps the old binding until its next
-handshake (`bastion.main.handshake_interval`, at most 1 minute after the last old replica answered one). In that time it serves what it
-kept for the old repository at the host's paths to callers whose answers say they read the old repository in full; no caller receives
-bytes its answers do not admit ([Q-BAS-580](#q-bas-580--what-a-bastion-kept-under-a-key-serves-only-the-repository-it-was-kept-for)).
-The main installation's own replicas disagree on the binding for the same time. What makes it real: a client that pulls through the
-Bastion at the moved host during the rollout and the minute after it. What would close it: a handshake that names the binding the
-database recorded instead of the answering replica's own.
-
-### H-1290 · A miss streamed before the object store refused its commit is marked as counted
-
-Stage: R-BAS-059, the counted note at the status line of the remote engine's artifact answer (Q-BAS-186, Q-BAS-576, Q-BAS-578). Subject:
-the main installation's audit trail of the downloads a Bastion serves from its cache.
-
-Live while the main installation's object store is unavailable: the remote engine streams a miss above 64 KiB to the first caller and
-writes its status line, with `Quader-Bastion-Counted`, before the commit; the commit fails and the body is passed through, not stored,
-counted on no item, and audited as the first delivery (`passThrough` in [artifact.go](../../internal/proxy/artifact.go),
-[repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-605). A Bastion that keeps the answer (its `ETag` a content address, an OCI
-blob) reports each `GET` it serves from it as `artifact.downloaded` until it revalidates the entry, after
-`bastion.cache.artifact_revalidate_after` (default 10 minutes) or a `content` entry of the feed; the revalidation's answer then replaces
-the mark. The events name real deliveries after an audited first one, as for a stored item; what the mark misstates is the count:
-download counts, the last download, a cleanup rule's selection and the usage figures move nothing, since no item holds the content
-(R-BAS-140). Kept by decision ([Q-BAS-578](#q-bas-578--a-miss-streamed-before-its-commit-failed-keeps-its-counted-mark-until-the-bastion-revalidates-it)), and by the
-owner on 2026-12-15 ("(a) So lassen"): what would close it is a signal after the body every hop passes, or holding every fill until its
-commit.
-
 ### H-1296 · A Bastion asks the main installation for each database's .cld once per negative period and replica
 
 Stage: R-BAS-056, R-BAS-024. Subject: the request load on the main installation, not a confidentiality property.
@@ -20937,17 +20844,6 @@ Live wherever ClamAV installations update through a Bastion. `freshclam` asks fo
 `.cld` answers `404` and the core notes the file missing for every caller (R-CLAMAV-004), so the marking says `absent` and a Bastion
 keeps the answer for `negative_period`: one forward per database, negative period and replica, no longer one per run. What makes the rest
 real: many replicas with a short negative period. Raising `negative_period` lowers it.
-
-### H-1325 · A change of the cache key loses the download events spooled under the old layout
-
-Stage: R-BAS-039's audit spool and R-BAS-061. Subject: the download events of cached hits, which reach the main installation's audit trail.
-
-Live during a rollout that changes, sets or removes `secrets.cacheKey` while the main installation cannot be reached. A draining replica of the
-old configuration writes the events it could not send to the audit spool in its own layout; a replica of the new one cannot read a tree of
-another key, and with a key it delivers no plain spool file, because whoever can write the cache store could have written one (Q-BAS-213).
-The sweep of other layouts then deletes them (Q-BAS-215). What makes it real: an outage of the main installation during such a rollout; the
-lost events are missing from the audit as those of [H-391](#h-391--download-events-lost-to-a-full-buffer-a-crash-or-an-ephemeral-spool-are-missing-from-the-audit)
-are. A key change while the main installation is reachable loses nothing.
 
 ### H-1326 · After a key change the old tree stays readable to a holder of the old key until the sweep has deleted it
 
@@ -20988,27 +20884,6 @@ lists in `NoContent` that no other read serves, nor a `Remote` document that nee
 versions).
 
 
-### H-1480 · The Bastions screen shows what the main installation can sign, not what a Bastion can read
-
-Stage: the card's lines of R-BAS-071 (package 5 of [the build plan](../developer/bastion-handover.md)). Subject: an administrator's view of
-whether the direct reads work, not a confidentiality or integrity property.
-
-Dormant until a registration's handover is on. The card names a connection only when the settings' answer says it cannot serve a handover
-(R-STOR-096): its address is not `https` or is a host of Quader, or the replica that answered could not read its own link. A connection whose
-address the main installation reaches but a Bastion's network does not, whose certificate a Bastion does not trust, or whose host name is
-the one a Bastion knows as the main installation's (Q-BAS-281: the main installation does not know a Bastion's `bastion.main.url`) shows
-nothing on the card, and every large file of it goes through the main installation after a fallback. What a Bastion met is on the Bastion:
-`quader_bastion_handovers_total{outcome}`, the store's codes under `quader_outbound_requests_total{kind="bastion_handover"}`, the alert `QuaderBastionHandoverFailing` and its log line (R-BAS-075), which the main
-installation does not receive. What makes it real: an administrator who switches the handover on, sees no line on the card and reads that as
-working. The manual says how to see that it works ([Direct reads from the object store](../manual/bastion/direct-reads.md)), and
-the test link is run from the Bastion's network. What would close it: the Bastion's report (R-BAS-059) carrying its outcomes per
-connection, which the card would show.
-
-*Narrowed on 2026-12-03 (R-BAS-075, R-BAS-071, interface version 22):* every replica's status carries per connection its last read and its
-last failed handover with the store's status and the reason, and the card shows each connection as working, failing or not read yet; a
-failure is a warning of the card and of its folded head. Open: a handover value the Bastion's interface refuses names no connection, so it
-reaches the metric and the log, not the card; it comes only from a main installation whose code writes a value its own interface refuses.
-
 ### H-2270 · A replica learns another replica's writes to a shared bucket only at its own listings
 
 Stage: R-BAS-089, the estimate of a replica of the bucket backend
@@ -21038,18 +20913,6 @@ than a sweep frees room (a flood of distinct artifacts, H-2290), or the backend 
 of objects of 100 KiB that is about 540 requests of `ListObjectsV2` a second per replica, and fills are passed through unkept between two
 sweeps. `quader_bastion_cache_sweeps_total{trigger="size"}` shows it. What makes it real: a sustained churn of distinct artifacts above the
 rate one sweep evicts.
-
-### H-2274 · The main installation counts no handover, and the Bastion counts only its fills by class
-
-Stage: R-BAS-090. Subject: an operator's view of the bytes between the two sides, not a confidentiality or integrity property.
-
-Live where a registration's handover is on, and on every Bastion for bodies it does not keep. A handover's bytes go from the object store to
-the Bastion: the main installation writes an empty body and counts the handover in `quader_storage_download_handovers_total`, not its bytes
-in `quader_bastion_forwarded_bytes_total`; the Bastion counts them as `quader_bastion_fill_bytes_total{source="store"}`. A body the Bastion
-passes through unkept and a document kept from memory are read from the main installation without a fill: they are in
-`quader_bastion_bytes_served_total{source="main"}`, by no class, so the Bastion's own figures by class cover its fills only, and the main
-installation's figure is the complete one for what it sent. What makes it real: an operator who adds the Bastion's fill bytes and expects the
-main installation's figure.
 
 ### H-2275 · The main installation's RateLimit field tells a NuGet or Galaxy client the whole wait
 
@@ -21106,26 +20969,6 @@ person's under the preset Internet. *Today:* live as described; since E9a the fi
 sets them on the registration, and since E9b each caller with a credential is also charged its own budget at the Bastion's place, which
 does not lift the per-address figures.
 
-### H-2407 · A Bastion's grade in a list says nothing of when and against which database it was checked
-
-Stage: the catalogue's documents of a package's grades per version (`packages/<id>/vulnerabilities`, Q-BAS-403) and of the index, and the
-Bastion's grade in the shared lists. Subject: a visitor who wants to judge how current an image's grade is, not a confidentiality or
-integrity property.
-
-Live on every Bastion, narrowed by W-36's P8. The main installation's grade names when an image was scanned, by `vuln-scanner-trivy` and
-against which database, and its screens compare that database with today's (R-VULN-051, R-VULN-052). The catalogue keeps the time of a
-check and the database out of its documents, so that a rescan under a new database changes none of them (Q-VULN-296). On a version's page
-the Bastion puts them back from the version's state and compares them with today's database, which the catalogue's state carries since
-interface version 11 ([Q-BAS-490](#q-bas-490--todays-signatures-travel-in-the-catalogues-state-without-the-import-the-engine-and-staleness)):
-its details say when, by which unit, the database then and today and how current. A list's grade has no state to read them from: the
-versions table's and a package list's grade open with the rule and the counts only, as a list's malware mark names no class
-([malware-scanning.md](malware-scanning.md) Q-MAL-139). The analyser's version and the time the installation fetched today's database stay
-out everywhere (B.15 of W-36's plan). What would close it: the check's time and database of every version in a state of the package (a new
-kind of the catalogue's grammar), which a list then reads once.
-
-*Kept on 2026-12-04 by the development agent:* a list shows the grade, and the version's page shows when, by which unit and against which
-database. That split is the owner's "simple by default, details on demand" (R-UI-067), so the gap stays as it is.
-
 ### H-2576 · A Bastion reports its cache hits per registration and content, not per replica and file
 
 Stage: R-BAS-140, [storage.md](storage.md) R-STOR-038 (the cleanup condition `notDownloadedForDays`). Subject: the download statistics of
@@ -21150,7 +20993,7 @@ repository whose registration's reports are overdue or lost one within the rule'
   repositories for ever; each run says so by name in its skipped row. Disabling or deleting the registration ends it.
 - **Other readers of the last download.** A sweep that removes content by `last_download_at` on its own (outside the cleanup rules) takes
   the stamp, but holds back for an overdue registration only where it asks `BastionServedUnknown` as the rules do.
-- A volume backend without a persistent volume loses the spooled reports with the pod, as the spooled events (H-391).
+- A volume backend without a persistent volume loses the spooled reports with the pod, as the spooled events (R-BAS-039).
 
 ### H-5176 · Two replicas with a cache of their own can serve the halves of a pair from two generations
 

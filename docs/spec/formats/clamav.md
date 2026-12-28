@@ -418,7 +418,7 @@ option for it, and `freshclam` sends no token and no header of its own (read in 
 - **Not through a Bastion.** A Bastion's TLS ends at the Bastion and its forward reaches the default endpoint, which admits no
   certificates; Quader reads no certificate from a header. A ClamAV installation outside the company updates through a Bastion at
   `public` or with a token, and with its certificate only from this endpoint
-  ([bastion.md](../bastion.md#h-1247--the-certificate-admission-of-the-clamav-definitions-does-not-reach-a-bastion) H-1247).
+  ([bastion.md](../bastion.md#r-bas-056--the-clamav-definitions-through-a-bastion) R-BAS-056).
 
 Acceptance criteria:
 

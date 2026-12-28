@@ -2071,7 +2071,7 @@ write theirs, which numbers the next snapshot build.
 | (b) As `/files/`: a `PUT` reads them, a read answers `404` | One rule for both addresses | Maven reads no document during the deploy: each snapshot build is number 1 again, and a release's document is rebuilt from nothing |
 | (c) Keep the header alone | Nothing to build | A CI that cannot set a header on `mvn deploy` sets no property |
 
-**Choice:** (a). Every other format's address keeps a key with `;` as no key ([storage.md](../storage.md) H-2810). **Applied in the
+**Choice:** (a). Every other format's address keeps a key with `;` as no key ([storage.md](../storage.md) R-STOR-009). **Applied in the
 spec:** R-MVN-006, [storage.md](../storage.md) R-STOR-009.
 
 ### Q-MVN-52 · Through /files/ a checksum file and a maven-metadata.xml are taken as the Maven route takes them

@@ -1290,8 +1290,10 @@ Priority: **P1** · Covers: ART-003
   a `403` there stores nothing. An identical
   re-upload writes them and records `artifact.properties_changed` (`deploy: true`). A folder (`PUT …/dir/`) is created without
   properties (`400`). A request that stores no file ignores the header.
-- Matrix parameters in the registry addresses of the formats whose clients cannot send a header (npm, NuGet, OCI, Ansible Galaxy,
-  Debian) are not read: H-2810. In every other format's address a key with `;` stays no key.
+- In every other format's registry address a key with `;` stays no key: a parameter there would reach the absolute addresses a format builds
+  from the request into the documents it serves (a packument, a registration, a service index). A client that cannot send a header
+  (`npm publish`, `dotnet nuget push`, `docker push`, `ansible-galaxy collection publish`) sets no property at deploy; its job sets them
+  afterwards with `PATCH …/properties` (R-STOR-020), or a proxy before Quader adds `Quader-Properties`.
 
 Acceptance criteria:
 
@@ -3068,6 +3070,9 @@ Content-Type: application/json
     operation. Its probes hold no transaction open and store nothing.
   - A refused item is reported per item with `shadows_remote_package` or `shadow_check_unavailable`
     and left unchanged, like any other per-item error under `stopOnError`.
+  - A configuration change between the check and the commit that moves what L is exposed to (the members of a virtual repository, a member's
+    or a claim's configuration) fails the whole transaction, every item of it, with `503 shadow_check_unavailable` and `Retry-After`.
+    Nothing is stored, and the retried copy is checked on the new configuration (R-REPO-048).
   - A caller holding `manage` on the coordinate in L, or `content:bypass`, proceeds as R-REPO-048's
     outcome table says. The audit event `repository.remote_package_shadowed` is then written in the
     operation's transaction.
@@ -7510,13 +7515,14 @@ their journal entries and the deletion events behave exactly as for a person's d
 ### R-STOR-037 · Cleanup rule model and lifecycle
 Priority: **P1** · Covers: RET-001, RET-013, RET-019
 
-- **Two scopes, one model.** A rule belongs to one repository, written by a holder of `manage` and `delete` on it (the role `admin`
-  holds both everywhere), or is instance-wide, written by the system role `admin`, with `spec.formats` (at least one) and
-  `spec.repositories` (selectors of an instance context, [authorization.md](authorization.md) R-AUTHZ-004, matched by name when a run
-  starts, [Q-STOR-551](#q-stor-551--an-instance-wide-rules-selectors-are-matched-by-name-when-a-run-starts)). The same conditions,
-  engine and runs serve both. A repository lists its own rules and, read only (`readOnly: true`), the instance-wide rules that reach it,
-  each as what it does to this repository: `marks` and `warnings` are this repository's, `spec.repositories` is left out and `createdBy`,
-  `updatedBy` and `lastRun` are `null`, for every caller
+- **Two scopes, one model.** A rule belongs to one repository, written by a holder of `manage` and `delete` on it (the role `admin` holds
+  both everywhere), or is instance-wide, written by the system role `admin`, with `spec.formats` (at least one) and `spec.repositories`
+  (selectors of an instance context, [authorization.md](authorization.md) R-AUTHZ-004, matched by name when a run starts,
+  [Q-STOR-551](#q-stor-551--an-instance-wide-rules-selectors-are-matched-by-name-when-a-run-starts): a repository deleted and created again
+  under an included name is cleaned as the old one was, and one under an excluded name stays protected). The same conditions, engine and
+  runs serve both. A repository lists its own rules and, read only (`readOnly: true`), the instance-wide rules that reach it, each as what
+  it does to this repository: `marks` and `warnings` are this repository's, `spec.repositories` is left out and `createdBy`, `updatedBy` and
+  `lastRun` are `null`, for every caller
   ([Q-STOR-1221](#q-stor-1221--a-repositorys-list-says-of-an-instance-wide-rule-what-it-does-to-that-repository)).
 - **Which repositories have rules** (`cleanup.Eligible`, the one place that decides it): local and remote repositories. A virtual
   repository holds no content of its own and a system repository of the project `upstream` is cleaned by the product: both answer
@@ -13466,7 +13472,7 @@ Status: **Decided by the development agent** under the owner's rule of no backwa
 
 | Option | For | Against |
 |---|---|---|
-| (a) Both lists matched by name when a run starts (chosen) | One rule for include and exclude; an exclude protects whatever repository carries the name, as R-STOR-038 asked | A repository deleted and created again under an included name is reached again (H-2578) |
+| (a) Both lists matched by name when a run starts (chosen) | One rule for include and exclude; an exclude protects whatever repository carries the name, as R-STOR-038 asked | A repository deleted and created again under an included name is reached again |
 | (b) Key selectors of the include stored by ID (the specified model) | A re-created repository is not reached | A second binding of selectors beside authorization's, and a rule whose includes all vanished is "inert" |
 
 **Choice:** (a).
@@ -17080,22 +17086,6 @@ has and previews a rule over them reads 0 while another repository holds them. I
 it was not decided separately. Closing it means counting within the rule's repository, and the figure would then no longer say what the
 store regains.
 
-### H-2578 · An instance-wide cleanup rule reaches a repository created again under an included name
-
-Stage: R-STOR-037, [Q-STOR-551](#q-stor-551--an-instance-wide-rules-selectors-are-matched-by-name-when-a-run-starts). Subject: every
-instance-wide rule whose `repositories.include` names a repository by key. The selectors are matched by name when a run starts: a
-repository deleted and created again under that name is cleaned by the rule as the old one was. Dormant until an administrator writes
-such a rule and a repository is re-created under its name; an exclude protects by name, so a protected name stays protected.
-
-### H-2810 · Properties at deploy through a registry address need the header
-
-Component: the deploy routes of npm, NuGet, OCI, Ansible Galaxy and Debian (R-STOR-009). Subject: a CI job whose client cannot send a
-request header (`npm publish`, `dotnet nuget push`, `docker push`, `ansible-galaxy collection publish`). Live today: these clients can
-annotate what they upload only afterwards, through `PATCH …/properties`, or through a proxy that adds `Quader-Properties`. Matrix
-parameters are read only in the repository-key segment of `/files/` on `PUT`: those routes build absolute addresses from the request
-into the documents they serve (a packument, a registration, a service index), and a parameter echoed into such a document is a risk the
-week of W-STOR did not take. Closed when matrix parameters are read in a format's registry address without reaching what it renders.
-
 ### H-2820 · A checksum file read through a Bastion reaches the main installation every time
 
 Component: the checksum files of `/files/` (R-STOR-010) through a Bastion ([bastion.md](bastion.md) R-BAS-058). Subject: a build that
@@ -17141,16 +17131,6 @@ and the hook sees no content. A file in git (not LFS) is checked by its git blob
 no content at hand, and its fill is refused with 502. The Hub's documentation puts a file above 10 MB into LFS (not checked against the Hub
 here), so only a part size between 5 MiB and 10 MiB makes it real. Closed when the staged fill computes the git blob digest in its one
 pass, or the hook tells a file in git from an LFS file before the fetch.
-
-### H-3526 · A configuration change while a copy runs fails the whole copy
-
-Component: the auto claim's pre-commit confirmation ([repository/routing.go](../../internal/repository/routing.go) `errExposureChanged`),
-reached by a copy through Q-STOR-762. Subject: a copy or a copy job's batch into a format with claims that gives the target the first
-version of a name outside its claims. Live, and rare: when a virtual repository's members, a member's or a claim's configuration change
-between the shadowing check and the commit, or a version of the name the check found in the target is removed in that time, the commit
-answers `503 shadow_check_unavailable` with `Retry-After` for the whole transaction, every unit of the request included, not only the
-version whose name moved. It fails closed: nothing is stored, and the retried copy is checked on the new configuration. What makes it
-worse: a large synchronous copy into a repository whose virtual repositories change often.
 
 ### H-4704 · A file stored again after its deletion stays in the trash can after a restore
 

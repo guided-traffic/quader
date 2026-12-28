@@ -10,7 +10,7 @@ import (
 )
 
 // TestR_BAS_059_AnArtifactsCountedMarkHoldsUntilItsRevalidation: the counted mark of a kept artifact decides its reports only until
-// the Bastion revalidates it (Q-BAS-578, H-1290). The main installation marks a miss it streamed before its commit failed; the Bastion
+// the Bastion revalidates it (Q-BAS-578). The main installation marks a miss it streamed before its commit failed; the Bastion
 // reports the hits of that fill until bastion.cache.artifact_revalidate_after. Its conditional request then meets content the main
 // installation does not hold, which is a miss there again, answered 200 with the mark of what that miss does: unmarked (the body was not
 // stored this time either, or the remote passes through), the entry takes it and its hits are reported no more; a 304, which only a stored
@@ -38,7 +38,7 @@ func TestR_BAS_059_AnArtifactsCountedMarkHoldsUntilItsRevalidation(t *testing.T)
 				if f.Kind == mainclient.KindConditional {
 					return resp(c.later, m, http.Header{"Etag": {etag}}, c.laterBody), nil
 				}
-				m.Counted = true // the miss the main installation streamed before its commit failed (H-1290)
+				m.Counted = true // the miss the main installation streamed before its commit failed (Q-BAS-578)
 				return resp(http.StatusOK, m, http.Header{"Etag": {etag}}, body), nil
 			}
 			for range 2 {

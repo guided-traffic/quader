@@ -13254,7 +13254,7 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   configuration." with the base URL of the newest contact, "Not built: the Bastion reported no base URL."), under the pair of rows of
   the web interface, so the two switches stand together; under the row of the direct reads one line per connection whose files still come through the main installation, with the link
   to the storage settings (*since 2026-12-03* one per connection with what the replicas read, a failure as a warning, [bastion.md](bastion.md)
-  R-BAS-071, H-1480); at the head of **Limits** the edge ("The ingress refuses more than 60 requests a second per address, below this
+  R-BAS-071); at the head of **Limits** the edge ("The ingress refuses more than 60 requests a second per address, below this
   Bastion's flood figures.") and R-UI-243's.
 - **Who sees what** (R-UI-067): a holder of `limits:write` changes the limits, the mode and the throughput; a holder of `endpoints:write`
   the switches and the egress addresses (Q-BAS-325); a reader sees the same rows with each control's value in words, **On** or **Off**,
@@ -14366,7 +14366,7 @@ sees the main installation's word and the details a visitor can judge, nothing o
 - **An image's grade the same way** (R-UI-091, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-051, R-VULN-052): the
   Bastion's application binds the read of today's vulnerability database to `/ui/data/v1/vulnerabilities/database`, so a version's page
   says when the image was scanned, by `vuln-scanner-trivy`, the database then and today with their dates and how current; no Trivy version
-  and no "fetched". A list's grade has the rule and the counts only (H-2407).
+  and no "fetched". A list's grade has the rule and the counts only (bastion.md R-BAS-103).
 - **Every time** is the installation's form (R-UI-250, bastion.md R-BAS-128).
 
 *Built on 2026-11-27 (W-36 P8):* the binding ([reads.ts](../../web/src/bastion/data/reads.ts)), the class
@@ -38083,7 +38083,7 @@ owner objects. R-UI-091, R-UI-213, [vulnerability-scanning.md](vulnerability-sca
 | (b) A read when a card opens | | No read before it is wanted | The card's lines arrive after it opened, a load in a card (R-UI-217) |
 
 **Choice:** (a). The Bastion's application binds the read to its own data since W-36's P8 (R-UI-258): a version's page compares the
-database then with today's there too; a list's grade names neither (H-2407). **Applied in the spec:** R-UI-091.
+database then with today's there too; a list's grade names neither. **Applied in the spec:** R-UI-091.
 
 ### Q-UI-1537 · What a grade's details say
 
@@ -40509,7 +40509,7 @@ objects. R-API-048, R-UI-007, R-UI-220.
 | Who changes them | Offered to a holder of `manage` (`authz/check` on the package) or `content:bypass`, and to an owner, itself or through a group (`authz/me` principals), that holds `deploy` there: R-AUTHZ-019's rule. The server decides; a refused owner stands at the field in the screen's words (the codes of Q-UI-1730), any other refusal above the owners with its request ID |
 | The last owner | Its button is **Release**, for a holder of `manage` alone, after a confirmation that says the next version then needs someone who manages the repository; an owner sees no button there (409 `last_owner` otherwise) |
 | The person field | R-UI-150 with the kinds and the source of the section **Names** (Q-UI-1731): the project's lookup for its Owner and `identities:read`, else its members; CI mapping for `ci:read` or the Owner |
-| Who may publish | A fold **Who may publish the next version** (a package) or **Who may publish a new name** (each repository of the page of a name), offered where the effective read admits the caller (`policies:read`, or `manage` on the package or the repository), read when opened and every 30 s while open. Rows: every principal with `deploy` (a verdict other than `none`), those who may publish first; **Principal**, **Through** (a role in a project, a policy as a link, the repository's service account, a system role, a CI mapping's grant with "only for the jobs whose claims match"), for a namespace **Names**, and **May publish** in words (As an owner, Manages the repository, Administrator, Yes, Only if added as an owner, Only if named in the reservation, Only through someone who manages the repository). Ten rows, then **Show all N** grows the page (R-UI-215). One line under it: a token can hold less than its owner; a group's members publish through the group (H-2651) |
+| Who may publish | A fold **Who may publish the next version** (a package) or **Who may publish a new name** (each repository of the page of a name), offered where the effective read admits the caller (`policies:read`, or `manage` on the package or the repository), read when opened and every 30 s while open. Rows: every principal with `deploy` (a verdict other than `none`), those who may publish first; **Principal**, **Through** (a role in a project, a policy as a link, the repository's service account, a system role, a CI mapping's grant with "only for the jobs whose claims match"), for a namespace **Names**, and **May publish** in words (As an owner, Manages the repository, Administrator, Yes, Only if added as an owner, Only if named in the reservation, Only through someone who manages the repository). Ten rows, then **Show all N** grows the page (R-UI-215). One line under it: a token can hold less than its owner; a group's members publish through the group (R-AUTHZ-024) |
 | A plain reader | Sees the owners and nothing to change or open: the read of the owners needs `read` (R-AUTHZ-019) |
 | The Bastion | No owners: the block is the main installation's act at `PACKAGE_OWNERS_ACT` (R-UI-223) |
 

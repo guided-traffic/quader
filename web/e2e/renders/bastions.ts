@@ -997,7 +997,7 @@ export async function* bastionsRead(page: Page): AsyncGenerator<string> {
 }
 
 /**
- * Three connections a Bastion can read (R-BAS-075, H-1480): `default` read two minutes ago, `eu-backup-frankfurt` whose last handover a
+ * Three connections a Bastion can read (R-BAS-075): `default` read two minutes ago, `eu-backup-frankfurt` whose last handover a
  * replica of `dmz-frankfurt-edge` fell back from at a 403 of the store three minutes ago after a read the day before, and `archive`, which
  * no replica read yet.
  */
@@ -1012,7 +1012,7 @@ const readsReported: NonNullable<Report['handovers']> = [
 ];
 
 /**
- * **Admin area › Bastions**, what a Bastion's replicas read from the object store (R-BAS-075, H-1480): `dmz-frankfurt-edge` with its
+ * **Admin area › Bastions**, what a Bastion's replicas read from the object store (R-BAS-075): `dmz-frankfurt-edge` with its
  * direct reads on and a line per connection, working with the time of its last read, failing with the store's 403, the replica and the
  * time, and not read yet; its folded head names the failure. In German too.
  */

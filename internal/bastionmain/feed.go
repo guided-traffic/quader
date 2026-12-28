@@ -85,7 +85,7 @@ func noFeedEntry() map[string]string {
 		"authz.ownership.released":         "bounds who may publish a package name (R-AUTHZ-018); a read is never decided by ownership",
 		audit.EventAnsibleTombstoneCleared: "frees the number of a deleted Ansible Galaxy version, which widens what may be published and changes no byte a Bastion holds (Q-BAS-175)",
 		// A restore from the trash (storage.md R-STOR-023) serves again the bytes a deletion withheld: it widens what is read, as a publish
-		// does, and a Bastion's negative entry for the name ends after negative_period (R-BAS-024, H-384).
+		// does, and a Bastion's negative entry for the name ends after negative_period (R-BAS-024).
 		audit.EventNPMVersionRestored: "frees the number of a deleted npm version whose same integrity came back, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
 		// The dist-tags and the deprecations (formats/npm.md R-NPM-047, formats/nuget.md R-NUGET-033) are journaled for the replay after a
 		// restore. Each is part of a package's document, whose revision it raises.
