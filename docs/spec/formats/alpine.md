@@ -628,7 +628,8 @@ flowchart LR
   file name (`FillInspector`; `502` `apk_identity_mismatch` otherwise, nothing stored); a package no stored index names makes the remote
   read the directory's `APKINDEX.tar.gz`, then its `Packages.adb`, then OpenWrt's `packages.adb` (Q-APK-52), and is refused with `404`
   when none lists it (Q-APK-38). A client that asks for a package before its index therefore triggers the index's fill. The package's
-  architecture is not held to its directory, whose name the upstream chooses (OpenWrt's `base`, Q-APK-51). A fetched package gets a row
+  architecture is not held to its directory, whose name the upstream chooses (OpenWrt's `base`, Q-APK-51); a `noarch` package of such a
+  feed is recorded as `noarch`, one of Alpine's under its directory's architecture (Q-APK-37452). A fetched package gets a row
   in `apk_packages` and its version, as an upload does, without a claim and without a mark of its directory, whose indexes are the
   upstream's (Q-APK-36). A v2 package's identity is a SHA-1, as apk's own check is (H-4025).
 - **A package an upload would refuse for its entry** (R-APK-013: its size, or a line apk does not read) is stored and served as its
@@ -896,14 +897,29 @@ Built (2026-12-18, package APK-10): the e2e set `apk` ([apk_clients_test.go](../
 Priority: **P2** · Covers: PKG-APK-013
 
 Built (2026-12-17, package APK-8): [setup.go](../../../internal/formats/apk/setup.go) (the clients and their templates),
+[setup_dirs.go](../../../internal/formats/apk/setup_dirs.go) (the directories the lines name, 2026-12-28, package GAP-78),
 [guide.go](../../../internal/formats/apk/guide.go) and [guide/](../../../internal/formats/apk/guide/) (the guide). Tests:
-`TestR_APK_021_TheSnippetsOfEveryClassAndClient` (unit), the kit's check 8 (every client configures and installs, every template renders
+`TestR_APK_021_TheSnippetsOfEveryClassAndClient`, `TestR_APK_021_TheLinesNameTheDirectoriesOfTheRepository` and
+`TestR_APK_021_ASetupNamesTheDirectoriesOfReadableMembersOnly` (unit), a subtest each of the integration tests of the local and the virtual
+class, the kit's check 8 (every client configures and installs, every template renders
 with and without credentials), `TestR_API_030_RenderedSnippetIdsMatchTheUIFixture`.
 
 The setup of a repository (R-API-030) offers two clients (Q-APK-6), **Alpine** (`apk`) and **OpenWrt** (`apk-openwrt`). Every snippet is
-run as root. Its repository line names the release the host runs on Alpine and OpenWrt's `25.12/main` as the example to edit, not the
-directories the repository holds (Q-APK-59); its keys are every file `-/keys/` lists. The token never stands on a command line or in a
-file another user reads (Q-APK-60):
+run as root. Its lines name the directories the repository holds packages in, of a virtual one those of the local members the caller may
+read (Q-APK-37450); its keys are every file `-/keys/` lists. The token never stands on a command line or in a file another user reads
+(Q-APK-60).
+
+| The repository holds | A line on Alpine | A line on OpenWrt |
+|---|---|---|
+| nothing yet | `v<the host's release>/main` | `<the host's release>/main` |
+| `v3.24/main`, `v3.25/main`, `v3.25/community` | `v<the host's release>/main` and `…/community`, each once | none |
+| `25.12/main` | none | `<the host's release>/main` |
+| `edge/testing`, `latest-stable/main` | as it is, where no release has the same directory | none |
+| `platform/tools`, a layout of its own | as it is | as it is |
+| an architecture directory at the top | the repository's address | the repository's address |
+
+A client that is left without a line gets the one of an empty repository. At most 16 lines; a comment says how many directories more there
+are.
 
 ```mermaid
 flowchart LR
@@ -922,7 +938,7 @@ flowchart LR
   printf 'machine %s login %s password %s\n' quader.example.com <user> "${QUADER_TOKEN}" >> /root/.netrc
   for k in $(wget -qO- --header "Authorization: Basic …" <repo>-/keys/); do wget -q --header "…" -O "/etc/apk/keys/$k" "<repo>-/keys/$k"; done
   line=<repo>"v$(cut -d. -f1,2 /etc/alpine-release)/main"
-  grep -qxF "$line" /etc/apk/repositories || echo "$line" >> /etc/apk/repositories
+  grep -qxF "$line" /etc/apk/repositories || echo "$line" >> /etc/apk/repositories   # both lines once per directory
   apk update
   ```
 
@@ -936,7 +952,7 @@ flowchart LR
   repo="https://quader:${QUADER_TOKEN}@quader.example.com/api/apk/<p>/<r>/"
   for k in $(wget -qO- "${repo}-/keys/"); do wget -q -O "/etc/apk/keys/$k" "${repo}-/keys/$k"; done
   touch /etc/apk/repositories.d/quader-<p>-<r>.list && chmod 600 /etc/apk/repositories.d/quader-<p>-<r>.list
-  echo "v3 ${repo}25.12/main" > /etc/apk/repositories.d/quader-<p>-<r>.list
+  echo "v3 ${repo}$(. /etc/openwrt_release; echo "${DISTRIB_RELEASE%.*}")/main" > /etc/apk/repositories.d/quader-<p>-<r>.list   # >> for the next
   apk update
   ```
 
@@ -965,7 +981,8 @@ form's trust hints (Q-UI-2367), the unsaved connection test's upstream keys (Q-U
 (2026-12-20, package UI-SMALL, [Q-UI-2450](../api-and-ui.md#q-ui-2450--the-upload-of-an-apk-and-a-conda-package-asks-only-for-the-directories-of-its-path)):
 [apk-upload-dialog.ts](../../../web/src/app/features/repositories/content/apk-upload-dialog.ts), web unit `apk-upload-dialog.spec.ts`,
 render `repository-apk-upload`. Tests: integration
-`TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage` (the version page and the search) and
+`TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage` (the version page and the search), unit
+`TestR_APK_022_AVersionNamesTheFactsOfEachFileThatDiffers` and `apk-facts.spec.ts` (a version's files that differ), integration
 `TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys` (the package count); the web unit specs of the panels.
 
 By the owner's "simple by default" (R-UI-067):
@@ -989,7 +1006,8 @@ By the owner's "simple by default" (R-UI-067):
 - **A package version** shows the name, the version, the description, **Origin**, the architecture directories that hold it, **License**,
   the maintainer, the installed size, the build time, the provider priority, the URL and the relations (**Depends**, **Provides**,
   **Install if**, **Replaces**) as written, a `!` marked as a conflict, none linked and no **Used by** (Q-APK-57); each file's SHA-256, index
-  checksum and data hash and the commit stand in the details with a copy action (R-UI-283). A version's facts are its first file's (H-4148).
+  checksum and data hash and the commit stand in the details with a copy action (R-UI-283). A fact or a relation that differs between the
+  version's files is named with the architectures that declare it (`aarch64: 4.4 MiB · x86_64: 4.6 MiB`, Q-APK-37451).
   Of a remote's package marked `apk.unread` it shows the name, the version, the architecture, the installed size, the checksums and at most
   the origin; the mark stands among the file's properties (R-APK-015).
 - **The signing keys** in the repository's settings: each key by its creation, the key file's address of the primary and of a next key
@@ -1956,11 +1974,11 @@ end in a feed (`base`), `packages` or a kernel's `kmods/<version>` [V-live], so 
 
 | Option | For | Against |
 |---|---|---|
-| (a) The file name and the identity a row of the directory's indexes names; the row and `apk.arch` name the directory's name when the package is built for it or for `noarch`, else the package's own architecture (chosen) | The identity is what apk checks; Alpine's rows stay as they were; no migration | A `noarch` package of an OpenWrt feed is recorded under the feed's name (H-4138) |
+| (a) The file name and the identity a row of the directory's indexes names; the row and `apk.arch` name the directory's name when the package is built for it or for `noarch`, else the package's own architecture (chosen) | The identity is what apk checks; Alpine's rows stay as they were; no migration | A `noarch` package of an OpenWrt feed is recorded under the feed's name (changed by Q-APK-37452) |
 | (b) The package's own architecture always | One rule | Alpine's `noarch` package of two architecture directories gets the same `apk.arch` and `apk.path` twice |
 | (c) Lift the table's check for a remote's rows | The directory's name always | A migration; a row whose architecture is no architecture |
 
-**Choice:** (a). **Applied in the spec:** R-APK-015.
+**Choice:** (a), amended by [Q-APK-37452](#q-apk-37452--a-noarch-package-of-a-feed-is-recorded-as-noarch). **Applied in the spec:** R-APK-015.
 
 ### Q-APK-52 · A package no row names is looked up in `packages.adb` third
 
@@ -2046,11 +2064,11 @@ repository, not the directories it holds (`formats.SetupData`, R-API-030 [V]).
 
 | Option | For | Against |
 |---|---|---|
-| (a) Alpine's line reads the host's branch (`v$(cut -d. -f1,2 /etc/alpine-release)/main`); OpenWrt's names `25.12/main` as the example the guide says to edit (chosen) | Right for a host of every Alpine release, with no change of the shared setup data | A local repository whose packages stand elsewhere needs its line edited (H-4147) |
+| (a) Alpine's line reads the host's branch (`v$(cut -d. -f1,2 /etc/alpine-release)/main`); OpenWrt's names `25.12/main` as the example the guide says to edit (chosen) | Right for a host of every Alpine release, with no change of the shared setup data | A local repository whose packages stand elsewhere needs its line edited |
 | (b) The setup data gains the repository's directories | The real paths | A query of the format's rows in every setup of every format; a shared type's change for one format |
 | (c) A fixed `v3.25/main` | Simple | Wrong on every other release |
 
-**Choice:** (a). **Applied in the spec:** R-APK-021.
+**Choice:** (a), replaced on 2026-12-28 by [Q-APK-37450](#q-apk-37450--the-setups-lines-name-the-directories-the-repository-holds-a-release-by-the-hosts). **Applied in the spec:** R-APK-021.
 
 ### Q-APK-60 · The token stays out of files others read and off the upload's command line
 
@@ -2727,6 +2745,66 @@ packages reads no index (Q-AUTHZ-457), and an index lists every package of its d
 direct downloads. A stored index counts whatever its age, as at the remote, and the package is held to its entry (Q-APK-51). The comparison
 is about what is fetched: the answer is the virtual repository's own `404`, and the remote addressed directly words its answer itself.
 
+### Q-APK-37450 · The setup's lines name the directories the repository holds, a release by the host's
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-78) — selected from the options below; it stands until the owner
+objects. **Built:** [setup_dirs.go](../../../internal/formats/apk/setup_dirs.go), the templates of
+[setup.go](../../../internal/formats/apk/setup.go), `setupUnits` of [setup_facts.go](../../../internal/api/v1/setup_facts.go).
+R-APK-021. Replaces the choice of Q-APK-59.
+
+Context: the setup's data can carry facts of the repository since Q-ARCH-1346, among them the units of its index state, which for apk are
+the architecture directories.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A line per directory, one of a release written with the host's release, for its own distribution alone (chosen)** | A host reads every directory meant for it and none of another release; the snippet stays right after an upgrade of the host | A host of a release the repository holds nothing for gets a line without an index (H-5174) |
+| (b) Every directory as it is stored | What is written exists | A repository with `v3.24/main` and `v3.25/main` gives each host both, so a host installs packages of another release |
+| (c) A choice of the directory on the page, as RPM's folder | One line, picked | A question in the plain path that the host's release answers; a repository of two directories needs two runs |
+
+**Choice:** (a). `edge` and `latest-stable` are Alpine's rolling directories: named only where no release has the same directory, so that no
+host mixes them with its release. A snippet has at most 16 lines and says in a comment how many directories it leaves out. A virtual
+repository keeps no index of its own (Q-REPO-682), so its directories are those of its local members the caller may read; a remote
+member's are the distribution's lines, which the snippet rewrites. No request names a directory (`SetupRoot`).
+**Applied in the spec:** R-APK-021; [architecture.md](../architecture.md) R-ARCH-008 (`SetupRepo.Units`).
+
+### Q-APK-37451 · A version names a fact once where its files agree, else per file
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-78) — selected from the options below; it stands until the owner
+objects. **Built:** `metadataOf` of [view.go](../../../internal/formats/apk/view.go),
+[apk-facts.ts](../../../web/src/app/views/packages/apk-facts.ts). R-APK-022.
+
+Context: a version has one file per architecture directory. Each is a build of its own: its size, its build time and its dependencies
+(`so:libc.musl-x86_64.so.1`) differ as a rule, its origin or licence where two sources were built under one name.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A fact at the top of the metadata where every file declares it alike, else in each file that declares it; of a relation the shared entries at the top, the rest in the files (chosen)** | Nothing is shown as every file's that is one file's; a version whose files agree reads as before | A reader of the metadata looks in two places |
+| (b) Every fact in every file | One place | The page and the answer repeat ten facts per architecture |
+| (c) The first file's facts and a mark that others differ | Small | The difference is what the reader wants to know |
+
+**Choice:** (a). The page writes one row per fact, each value after its architectures (`aarch64: 4.4 MiB · x86_64: 4.6 MiB`), and a group
+of relations per file as a conda version's page does (Q-CONDA-66); files below different directories are named by the whole directory. A
+commit that differs stands behind its file's checksums button (R-UI-283). The licences are those of every file.
+**Applied in the spec:** R-APK-022.
+
+### Q-APK-37452 · A `noarch` package of a feed is recorded as `noarch`
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-78) — selected from the options below; it stands until the owner
+objects. **Built:** `recordedAt` and `isFeed` of [remote_fill.go](../../../internal/formats/apk/remote_fill.go). R-APK-015. Amends the
+choice (a) of Q-APK-51.
+
+Context: the last name of an OpenWrt directory is a feed (`base`), so a `noarch` package stood under the architecture `base` beside
+neighbours of `x86_64`.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `noarch`, where OpenWrt's `packages.adb` alone lists the package (chosen)** | The index names the tree: Alpine's clients never read `packages.adb`; the table allows `noarch` | An Alpine tree that serves only `packages.adb` would count as feeds; no client could use it |
+| (b) `noarch`, where the directory's name is no known architecture | No look at the index | A list of architectures to keep; a new one of Alpine's would be recorded wrongly |
+| (c) The architecture of the directory's neighbours | Filters by `x86_64` find it | A guess from other packages, which changes with what was fetched first |
+
+**Choice:** (a). A stored package that is read again keeps the architecture it was recorded under, as its indexes may name it no more.
+**Applied in the spec:** R-APK-015.
+
 ## What this does not cover
 
 ### H-5091 · The names in a v2 package's data member are not checked
@@ -2755,19 +2833,13 @@ other; the signature binds the index to the repository, not to the endpoint. Liv
 does not stop that hands a client the other endpoint's index; the client then lists packages the endpoint does not serve (their download
 answers `404`) or misses some it does. What would end it: a key per endpoint, named by that endpoint's setup, as for RPM (rpm.md H-4178).
 
-### H-4147 · The setup's line names the host's branch, not where a local repository's packages stand
+### H-5174 · A host of a release the repository holds nothing for gets a line without an index
 
-Component: the setup (R-APK-021, Q-APK-59). Subject: a local or virtual repository whose packages stand outside `v<branch>/main` (an
-`edge/testing`, a layout of its own) and every OpenWrt host. Live with APK-8. The snippet adds the host's branch on Alpine and `25.12/main` on
-OpenWrt; `apk update` reads an index the repository does not have and installs nothing from it, without an error. What makes it real: a
-team that copies the snippet unchanged for packages it uploaded under another path.
-
-### H-4148 · A version's facts are those of its first file
-
-Component: `Describe` of [view.go](../../../internal/formats/apk/view.go) (R-APK-022). Subject: a version whose files in two architecture
-directories carry different control data (an origin, a description, dependencies). Live with APK-8. The page shows the facts of the file
-first by its path; each file's checksums are its own. What makes it real: a package built twice from different sources under one name and
-version, which the page then shows as one.
+Component: the setup (R-APK-021, Q-APK-37450). Subject: a host whose Alpine or OpenWrt release has no directory in a local or virtual
+repository, such as an Alpine 3.25 host and packages below `v3.24/main` alone. Live since GAP-78, before it for every directory. The
+snippet writes the host's release, and the API does not know the host; `apk update` reads an index the repository does not have. What
+makes it real: hosts upgraded to a release before the team published for it. What would end it: a snippet that asks the repository for
+the host's directory before it adds the line.
 
 ### H-4020 · On OpenWrt the token stands in a file
 
@@ -2852,13 +2924,6 @@ Component: `ServesName` (R-APK-019, Q-APK-50). Subject: the first publish of a n
 member. Live with APK-5. The check reads what the remote stored; a name the upstream lists only in a directory no client fetched through
 the remote is not found, the publish passes, and the virtual repository's clients get the local package where they may have meant the
 upstream's. What makes it real: a local name equal to an upstream name in a directory nobody read through the remote yet.
-
-### H-4138 · A `noarch` package of an OpenWrt feed is recorded under the feed's name
-
-Component: the remote's record of a fetched package (R-APK-015, Q-APK-51). Subject: the `apk.arch` property and the row of a `noarch`
-package fetched from a directory that names no architecture (17 of 743 in 25.12.6's `x86_64/base` [V-live]). Live with APK-9. The
-screens show the feed (`base`) as its architecture, where its neighbours show `x86_64`. What makes it real: a person who filters or reads a
-remote's files by architecture.
 
 ### H-4139 · A virtual repository's OpenWrt feed lists no local member's packages
 

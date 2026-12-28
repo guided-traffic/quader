@@ -34,6 +34,8 @@ type incoming struct {
 	takes rows.Entries
 	// unread is the code of the refusal an upload of the file gets for its entry, for a remote's fill; "" for a file within the rule.
 	unread string
+	// at is the path a remote records the package under (recordedAt); zero for an upload, whose path is the request's.
+	at apkPath
 }
 
 // readPackage reads a package file from r within lim, telling the generation by its first bytes (R-APK-013): a gzip member is a v2
@@ -144,16 +146,6 @@ func (in *incoming) checkName(ap apkPath) error {
 	return nil
 }
 
-// fetchedAt is the path a remote records a fetched package under (Q-APK-51): ap, whose last directory is the architecture of the row and
-// of `apk.arch` when the package is built for it or for noarch (Alpine's tree), otherwise the package's own architecture (an OpenWrt
-// feed such as `base`, a target's `packages`, a kernel's `kmods/<version>`), which apk_packages holds a row's architecture to.
-func fetchedAt(ap apkPath, i apkfile.Info) apkPath {
-	if i.Arch != ap.arch && i.Arch != noarch {
-		ap.arch = i.Arch
-	}
-	return ap
-}
-
 // noarch is the architecture of a package that runs on every one (R-APK-005).
 const noarch = "noarch"
 
@@ -182,7 +174,7 @@ func texts(ds []version.Dependency) []string {
 
 // properties are the read-only properties of a package file (R-APK-003): its name, version and origin, and the directory it stands in,
 // as `apk.path` (the directories above the architecture directory) and `apk.arch` (the directory's architecture, also for a noarch
-// package).
+// package). A package of a remote's feed has its own architecture and no `apk.path` (recordedAt).
 func properties(ap apkPath, i apkfile.Info) map[string]string {
 	p := map[string]string{"apk.name": i.Name, "apk.version": i.Version, "apk.arch": ap.arch}
 	if parent, _, ok := strings.Cut(ap.dir, "/"+ap.arch); ok && strings.HasSuffix(ap.dir, "/"+ap.arch) {

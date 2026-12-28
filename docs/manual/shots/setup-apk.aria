@@ -20,7 +20,7 @@
 - button "More options"
 - region "Configure":
   - heading "Configure" [level=2]
-  - paragraph: Run as root. Installs the keys and adds the line for this host's release. Repeat after a key rotation.
+  - paragraph: Run as root. Installs the keys and adds the repository's lines. Repeat after a key rotation.
   - figure "Command, shell":
     - text: shell
     - button "Copy snippet"

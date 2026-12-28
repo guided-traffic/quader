@@ -973,11 +973,11 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
       return text($localize`:@@setup.caption.apt-publish:The package is in the index within moments.`);
     // apk's keys are files a key rotation adds to; a remote passes the distribution's signed indexes through (formats/alpine.md R-APK-021).
     case 'apk.configure.local':
-      return text($localize`:@@setup.caption.apk-local:Run as root. Installs the keys and adds the line for this host's release. Repeat after a key rotation.`);
+      return text($localize`:@@setup.caption.apk-local:Run as root. Installs the keys and adds the repository's lines. Repeat after a key rotation.`);
     case 'apk.configure.remote':
       return text($localize`:@@setup.caption.apk-remote:Run as root. Points the lines of Alpine's mirrors at this repository; apk keeps checking Alpine's own keys.`);
     case 'apk.configure.virtual':
-      return text($localize`:@@setup.caption.apk-virtual:Run as root. Installs the keys, points Alpine's mirror lines here and adds the line. Repeat after a key rotation.`);
+      return text($localize`:@@setup.caption.apk-virtual:Run as root. Installs the keys, points Alpine's mirror lines here and adds its lines. Repeat after a key rotation.`);
     case 'apk-openwrt.configure.local':
       return text($localize`:@@setup.caption.apk-openwrt-local:Run as root. Installs the keys and adds a list file only root reads. Repeat after a key rotation.`);
     case 'apk-openwrt.configure.remote':

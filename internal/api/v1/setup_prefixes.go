@@ -30,10 +30,19 @@ func readsLocalPrefixes(templates []formats.SetupTemplate) bool {
 	return false
 }
 
-// localMembers are the local repositories whose packages a repository's setup names: the repository itself when it is local, the local
-// members of a virtual one (through a virtual member too, each once), none for a remote.
+// localMembers are the names of localRepositories.
 func localMembers(repo repository.Repository) []qname.Repo {
 	var out []qname.Repo
+	for _, r := range localRepositories(repo) {
+		out = append(out, r.Name)
+	}
+	return out
+}
+
+// localRepositories are the local repositories whose packages a repository's setup names: the repository itself when it is local, the
+// local members of a virtual one (through a virtual member too, each once), none for a remote.
+func localRepositories(repo repository.Repository) []repository.Repository {
+	var out []repository.Repository
 	seen := map[qname.Repo]bool{}
 	var walk func(r repository.Repository)
 	walk = func(r repository.Repository) {
@@ -43,7 +52,7 @@ func localMembers(repo repository.Repository) []qname.Repo {
 		seen[r.Name] = true
 		switch r.Class {
 		case repository.Local:
-			out = append(out, r.Name)
+			out = append(out, r)
 		case repository.Virtual:
 			for _, m := range r.Members() {
 				walk(m)

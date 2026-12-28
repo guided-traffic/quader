@@ -4,7 +4,8 @@ import { formatTime } from '../../shared/time-format';
 import { DependencyEntry, DependencyGroup } from './version-metadata';
 
 /*
- * An apk version's facts as its page shows them (formats/alpine.md R-APK-022): the server's metadata (view.go of the format) read into
+ * An apk version's facts as its page shows them (formats/alpine.md R-APK-022): the server's metadata (view.go of the format), in which a
+ * fact every file declares alike stands at the top and a differing one in each file (Q-APK-37451), read into
  * **Package details** (the origin, the architecture directories that hold it, the maintainer, the installed size, the build time and the
  * commit), its relations as the one block of dependencies, and per file the identity an index names it by and a v2 package's datahash,
  * which are details (R-UI-283): they stand behind a file's checksums button with a copy action, never as a title or a column.
@@ -19,20 +20,51 @@ function files(m: Record<string, unknown>): Record<string, unknown>[] {
   return Array.isArray(m['files']) ? m['files'].map(rec) : [];
 }
 
+/**
+ * The files' names in a fact or a relation of theirs, by index: the architecture (the last segment of the directory) where all lie below
+ * one directory, else the whole directory, so that a file of another branch is told apart.
+ */
+function fileNames(fs: readonly Record<string, unknown>[]): string[] {
+  const dirs = fs.map((f) => str(f['directory']));
+  const parents = new Set(dirs.map((d) => d.slice(0, d.lastIndexOf('/') + 1)));
+  return parents.size > 1 ? dirs : dirs.map((d) => d.slice(d.lastIndexOf('/') + 1));
+}
+
+/**
+ * One fact as text: the version's where every file declares it alike, else each distinct value after the files that declare it
+ * (`aarch64: 4.4 MiB · x86_64: 4.6 MiB`, Q-APK-37451); "" for none.
+ */
+function fact(m: Record<string, unknown>, key: string, show: (v: unknown) => string): string {
+  const all = show(m[key]);
+  if (all !== '') return all;
+  const fs = files(m);
+  const names = fileNames(fs);
+  const values = new Map<string, string[]>();
+  fs.forEach((f, i) => {
+    const text = show(f[key]);
+    if (text !== '') values.set(text, [...(values.get(text) ?? []), names[i]!]);
+  });
+  return [...values].map(([text, of]) => `${of.join(', ')}: ${text}`).join(' · ');
+}
+
 /** The facts of **Package details**, in the order apk's `apk info -a` prints them where it has them; an absent one is left out. */
 export function apkFacts(m: Record<string, unknown>): [string, string][] {
   const dirs = [...new Set(files(m).map((f) => str(f['directory'])).filter((d) => d !== ''))];
-  const installed = m['installedSize'];
-  const built = str(m['buildTime']);
-  const priority = m['providerPriority'];
+  const built = (v: unknown): string => (str(v) !== '' ? formatTime(str(v)) : '');
+  // The page shows the description, the home page and the licences of a version whose files agree in its header; here stand those of
+  // files that differ.
+  const differing = (key: string): string => (m[key] === undefined ? fact(m, key, str) : '');
   const entries: [string, string][] = [
-    [$localize`:@@pkg.meta.apk-origin:Origin`, str(m['origin'])],
+    [$localize`:@@pkg.meta.apk-description:Description`, differing('description')],
+    [$localize`:@@pkg.meta.homepage:Homepage`, differing('homepage')],
+    [$localize`:@@pkg.meta.apk-license:License`, differing('license')],
+    [$localize`:@@pkg.meta.apk-origin:Origin`, fact(m, 'origin', str)],
     [$localize`:@@pkg.meta.apk-directories:Architecture directories`, dirs.join(', ')],
-    [$localize`:@@pkg.meta.apk-maintainer:Maintainer`, str(m['maintainer'])],
-    [$localize`:@@pkg.meta.apk-installed-size:Installed size`, typeof installed === 'number' && installed > 0 ? formatSize(installed) : ''],
-    [$localize`:@@pkg.meta.apk-built:Built`, built !== '' ? formatTime(built) : ''],
-    [$localize`:@@pkg.meta.apk-provider-priority:Provider priority`, typeof priority === 'number' ? String(priority) : ''],
-    // A commit is a hash: it stands in the details with its copy action (R-UI-283).
+    [$localize`:@@pkg.meta.apk-maintainer:Maintainer`, fact(m, 'maintainer', str)],
+    [$localize`:@@pkg.meta.apk-installed-size:Installed size`, fact(m, 'installedSize', (v) => (typeof v === 'number' && v > 0 ? formatSize(v) : ''))],
+    [$localize`:@@pkg.meta.apk-built:Built`, fact(m, 'buildTime', built)],
+    [$localize`:@@pkg.meta.apk-provider-priority:Provider priority`, fact(m, 'providerPriority', (v) => (typeof v === 'number' ? String(v) : ''))],
+    // A commit is a hash: it stands in the details with its copy action (R-UI-283), one that differs behind its file's checksums button.
     [$localize`:@@pkg.meta.apk-commit:Commit`, str(m['commit'])],
   ];
   return entries.filter((e) => e[1] !== '');
@@ -50,24 +82,40 @@ function relation(written: string, conflict: string): DependencyEntry {
   return { alternatives: [{ name: linked, written: name, qualifiers: constraint }], mark: negated ? conflict : null };
 }
 
-/** The relations of an apk version as the one block of dependencies (R-UI-221): Depends, Provides, Install if and Replaces, as apk names them. */
+/**
+ * The relations of an apk version as the one block of dependencies (R-UI-221): Depends, Provides, Install if and Replaces, as apk names
+ * them. What every file declares stands once, `depends · every file` where files have more of their own, which follow named by the files
+ * that declare the same (`depends · x86_64`, Q-APK-37451).
+ */
 export function apkDependencies(m: Record<string, unknown>): DependencyGroup[] {
   const conflict = $localize`:@@pkg.apk.conflict:conflicts`;
-  const groups: [string, string][] = [
+  const fs = files(m);
+  const names = fileNames(fs);
+  const relations: [string, string][] = [
     ['depends', 'depends'],
     ['provides', 'provides'],
     ['installIf', 'install_if'],
     ['replaces', 'replaces'],
   ];
-  return groups.flatMap(([key, label]): DependencyGroup[] => {
-    const entries = strs(m[key]).map((r) => relation(r, conflict));
-    return entries.length > 0 ? [{ label, entries, text: null }] : [];
+  return relations.flatMap(([key, label]): DependencyGroup[] => {
+    const own = new Map<string, { written: string[]; of: string[] }>();
+    fs.forEach((f, i) => {
+      const written = strs(f[key]);
+      const at = own.get(JSON.stringify(written)) ?? { written, of: [] };
+      at.of.push(names[i]!);
+      if (written.length > 0) own.set(JSON.stringify(written), at);
+    });
+    const group = (l: string, written: readonly string[]): DependencyGroup => ({ label: l, entries: written.map((r) => relation(r, conflict)), text: null });
+    const shared = strs(m[key]);
+    const every = own.size > 0 ? `${label} · ${$localize`:@@pkg.meta.conda-every-file:every file`}` : label;
+    return [...(shared.length > 0 ? [group(every, shared)] : []), ...[...own.values()].map((r) => group(`${label} · ${r.of.join(', ')}`, r.written))];
   });
 }
 
 /**
  * The hashes of an apk file beyond its SHA-256 and SHA-1 (R-APK-022, R-UI-283): the identity an index names it by (`Q1…` of a v2 package,
- * `Q2…` of a v3 one) and a v2 package's datahash; none for a file the metadata does not list.
+ * `Q2…` of a v3 one), a v2 package's datahash, and the commit it was built from where the version's files name different ones; none for
+ * a file the metadata does not list.
  */
 export function apkFileHashes(m: Record<string, unknown>, path: string): HashFact[] {
   const f = files(m).find((x) => str(x['path']) === path);
@@ -87,6 +135,14 @@ export function apkFileHashes(m: Record<string, unknown>, path: string): HashFac
       label: $localize`:@@hash.apk-datahash:Data hash`,
       value: datahash,
       copyLabel: $localize`:@@hash.copy-apk-datahash:Copy data hash`,
+    });
+  }
+  const commit = str(f['commit']);
+  if (commit !== '') {
+    out.push({
+      label: $localize`:@@pkg.meta.apk-commit:Commit`,
+      value: commit,
+      copyLabel: $localize`:@@pkg.ver.copy-commit:Copy commit hash`,
     });
   }
   return out;

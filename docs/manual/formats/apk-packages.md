@@ -11,10 +11,10 @@ Install and upload apk packages for Alpine Linux and OpenWrt, cache their distri
 ## Configure the client
 
 **Set up client** has two tabs, **Alpine** (apk 2.14 and 3.0, Alpine 3.22 to 3.25) and **OpenWrt** (apk 3.0). Every snippet runs as
-root, installs every key file `-/keys/` lists into `/etc/apk/keys/` (not for a remote), adds the repository's line and runs
+root, installs every key file `-/keys/` lists into `/etc/apk/keys/` (not for a remote), adds the repository's lines and runs
 `apk update`. Nothing turns verification off.
 
-![Set up client of a local apk repository on Alpine: the token in /root/.netrc, the keys, the line of the host's release](../shots/setup-apk.light.webp)
+![Set up client of a local apk repository on Alpine: the token in /root/.netrc, the keys, the line of the repository's directory](../shots/setup-apk.light.webp)
 
 ```sh
 # example: the repository platform/alpine-local on Alpine
@@ -34,8 +34,15 @@ apk update
 | Alpine | `/root/.netrc`, made readable by root before the token is written; apk sends it after the `401`. Never in `/etc/apk/repositories`, which every user reads |
 | OpenWrt | the address of a list file of its own, `/etc/apk/repositories.d/quader-<project>-<repository>.list`, readable by root only: OpenWrt's apk reads no `.netrc` |
 
-The line names the host's Alpine branch (`v3.25/main` on Alpine 3.25), on OpenWrt `25.12/main` as an example: write the directory your
-packages stand in if it is another. For a remote or a virtual repository the snippet rewrites the lines of Alpine's mirrors, or
+The lines name the directories your packages stand in; of a virtual repository those of the local members you may read:
+
+| Your packages stand in | The line on a host |
+|---|---|
+| nothing yet, or a release (`v3.24/main`, `v3.25/main`) | the directory of the host's own release: `v3.25/main` on Alpine 3.25, `25.12/main` on OpenWrt 25.12 |
+| `edge/testing` | as it is, on Alpine |
+| a layout of your own (`platform/tools`) | as it is |
+
+Publish for every release your hosts run: a line of a release you have no packages for finds no index. For a remote or a virtual repository the snippet rewrites the lines of Alpine's mirrors, or
 OpenWrt's `distfeeds.list`, to the repository. A **Public** repository's snippets carry no token. Without the key, apk 3 stops
 `apk update` with `UNTRUSTED signature`; apk 2.14 (Alpine 3.22) only warns and goes on without the repository.
 
@@ -99,7 +106,7 @@ and upgrades nothing; repeat the command ([Requests answered 503](../operate/tro
 
 | Tab | What it shows |
 |---|---|
-| **Details** | **Origin**, the architecture directories that hold the version, the maintainer, the installed size, the build time, the URL and the licence; the relations as apk writes them (`depends`, `provides`, `install_if`, `replaces`), a `!` marked as a conflict, none linked |
+| **Details** | **Origin**, the architecture directories that hold the version, the maintainer, the installed size, the build time, the URL and the licence, with the architectures behind each value where the files differ (`aarch64: 4.4 MiB · x86_64: 4.6 MiB`); the relations as apk writes them (`depends`, `provides`, `install_if`, `replaces`), a `!` marked as a conflict, none linked, those of one architecture in a group of their own |
 | **Files** | one `.apk` per architecture directory; its checksums button shows the SHA-256, the index checksum (`Q1…`, `Q2…`) and a v2 package's data hash, each with a copy button |
 
 The search finds a package by its origin as a keyword and by a word of its description.

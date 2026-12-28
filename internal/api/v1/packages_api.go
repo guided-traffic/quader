@@ -1275,11 +1275,6 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 		return gen.ClientSetup{}, err
 	}
 
-	facts, rooted, err := s.setupFacts(ctx, f, repo, p.Root)
-	if err != nil {
-		return gen.ClientSetup{}, err
-	}
-
 	bastion := p.Bastion != nil
 	registry, registryKey, err := setupRegistry(ctx, ps, p, f, repoKey, repo.NumericID())
 	if err != nil {
@@ -1287,6 +1282,10 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 	}
 
 	ctx, acc, err := requestHolder(ctx, ps.Decider, repoKey)
+	if err != nil {
+		return gen.ClientSetup{}, err
+	}
+	facts, rooted, err := s.setupFacts(ctx, acc, f, repo, p.Root)
 	if err != nil {
 		return gen.ClientSetup{}, err
 	}

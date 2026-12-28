@@ -286,7 +286,8 @@ type SetupRepo struct {
 	// Config is the repository document as stored (R-REPO-004), without secrets: the format reads its own member.
 	Config json.RawMessage
 	// Units are the units of the repository's index in the order its index state lists them (R-API-090): an RPM repository's roots, for a
-	// remote the roots it holds of its upstream. None for a format without an index state.
+	// remote the roots it holds of its upstream. A virtual repository that keeps no index of its own has those of its local members the
+	// reader may read (formats/alpine.md Q-APK-37450). None for a format without an index state.
 	Units []string
 	// Unchecked are the units of a remote repository whose stored upstream signature no key checks, because the repository holds none
 	// (api-and-ui.md Q-UI-2379). None for another class and for a format whose remotes store no signature.
@@ -337,12 +338,23 @@ func HostVariable(prefix, host string) string {
 // formatbase is formatBase; bundlehost, bundlevar, userinfo and gemhost are bundleHost, bundleVariable, withUserinfo and gemHost, the
 // forms RubyGems and Bundler name a source by (formats/rubygems.md R-GEMS-023). trimslash drops one trailing slash of a URL, for a client
 // that joins the base and a path with a slash of its own (freshclam's PrivateMirror, formats/clamav.md Q-CLAMAV-16; a Conan remote,
-// formats/conan.md R-CONAN-025), in a guide as in a snippet.
+// formats/conan.md R-CONAN-025), in a guide as in a snippet. lines is factLines: the entries of a fact that holds several, one a line
+// (the directories of an apk repository, formats/alpine.md Q-APK-37450).
 func SetupFuncs() template.FuncMap {
 	return template.FuncMap{
 		"hostvar": HostVariable, "hostport": HostPort, "registryname": registryName, "envname": envName, "formatbase": formatBase,
 		"bundlehost": bundleHost, "bundlevar": bundleVariable, "userinfo": withUserinfo, "gemhost": gemHost, "trimslash": trimSlash,
+		"lines": factLines,
 	}
+}
+
+// factLines are the lines of a fact ([SetupFacts.Facts]) that holds several values, a few by its format's bound; none for a fact
+// not set.
+func factLines(fact string) []string {
+	if fact == "" {
+		return nil
+	}
+	return slices.Collect(strings.SplitSeq(fact, "\n"))
 }
 
 // trimSlash drops one trailing slash of a URL.

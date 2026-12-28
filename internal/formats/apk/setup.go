@@ -23,7 +23,7 @@ func clients() []formats.Client {
 const (
 	tplUser = `{{if .Username}}{{shell .Username}}{{else}}quader{{end}}`
 	// tplList names the list file of OpenWrt's snippet after the project and the repository, so two repositories never share one.
-	tplList = `/etc/apk/repositories.d/quader-{{or .Project "<project>"}}-{{or .Key "<repository>"}}.list`
+	tplList = `/etc/apk/repositories.d/quader-{{or $.Project "<project>"}}-{{or $.Key "<repository>"}}.list`
 
 	// alpineNetrc writes the credential apk reads after a 401 into /root/.netrc, made readable by root alone before the token is in it:
 	// /etc/apk/repositories is readable by every user (Q-APK-6). libfetch matches the host without its port.
@@ -40,9 +40,15 @@ done
   wget -qO "/etc/apk/keys/$k" {{shell (printf "%s-/keys/" .RegistryURL)}}"$k"
 done
 {{end}}`
-	// alpineLine adds the branch directory of the client's own release once: `v3.25/main` on Alpine 3.25.
-	alpineLine = `line={{shell .RegistryURL}}"v$(cut -d. -f1,2 /etc/alpine-release)/main"
-grep -qxF "$line" /etc/apk/repositories || echo "$line" >> /etc/apk/repositories
+	// alpineLine adds a line for each directory the repository's packages stand in (SetupFacts), once; while there is none, for `main` of
+	// the host's release.
+	alpineLine = `{{range lines (index .Facts "` + factAlpine + `")}}line={{if eq . "` + topDir + `"}}{{shell (trimslash $.RegistryURL)}}{{else}}{{shell $.RegistryURL}}"{{.}}"{{end}}
+` + alpineAdd + `{{else}}line={{shell .RegistryURL}}"` + alpineRelease + `/main"
+` + alpineAdd + `{{end}}{{with index .Facts "` + factAlpineMore + `"}}` + moreDirs + `{{end}}`
+	alpineAdd = `grep -qxF "$line" /etc/apk/repositories || echo "$line" >> /etc/apk/repositories
+`
+	// moreDirs says how many directories the snippet does not name (maxSetupDirs).
+	moreDirs = `# {{.}} more directories of the repository are not named here.
 `
 	// alpineRewrite points the lines of Alpine's two mirrors at the repository: a remote or a virtual repository over Alpine's tree.
 	alpineRewrite = `sed -i 's#https://cdn.alpinelinux.org/#{{.RegistryURL}}#; s#https://dl-cdn.alpinelinux.org/alpine/#{{.RegistryURL}}#' /etc/apk/repositories
@@ -54,11 +60,11 @@ grep -qxF "$line" /etc/apk/repositories || echo "$line" >> /etc/apk/repositories
 {{end}}`
 	openwrtKeys = `for k in $(wget -qO- "${repo}-/keys/"); do wget -qO "/etc/apk/keys/$k" "${repo}-/keys/$k"; done
 `
-	// openwrtLine writes the repository's v3 line into a list file only root reads (H-4020); 25.12/main is the example directory above the
-	// architecture directories.
+	// openwrtLine writes the repository's v3 lines into a list file only root reads (H-4020), one for each directory as alpineLine.
 	openwrtLine = `touch ` + tplList + ` && chmod 600 ` + tplList + `
-echo "v3 ${repo}25.12/main" > ` + tplList + `
-`
+{{range $i, $dir := lines (index .Facts "` + factOpenWrt + `")}}echo "v3 {{if eq $dir "` + topDir + `"}}${repo%/}{{else}}${repo}{{$dir}}{{end}}" {{if $i}}>>{{else}}>{{end}} ` + tplList + `
+{{else}}echo "v3 ${repo}` + openwrtRelease + `/main" > ` + tplList + `
+{{end}}{{with index .Facts "` + factOpenWrtMore + `"}}` + moreDirs + `{{end}}`
 	// openwrtRewrite points OpenWrt's feeds at the repository and makes the file, which then holds the token, root's alone (H-4020).
 	openwrtRewrite = `chmod 600 /etc/apk/repositories.d/distfeeds.list
 sed -i "s#https://downloads.openwrt.org/#${repo}#" /etc/apk/repositories.d/distfeeds.list
@@ -90,9 +96,9 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 		{ID: "apk.virtual.configure", Client: ClientAlpine, Section: "configure", Lang: "shell", Classes: virtual, Template: alpineNetrc + alpineKeys + alpineRewrite + alpineLine + update},
 		{ID: "apk.install", Client: ClientAlpine, Section: "install", Lang: "shell", Template: install, VersionSpec: "=" + formats.SetupVersionRef},
 		{ID: "apk.curl.publish", Client: ClientAlpine, Section: "publish", Lang: "shell", Classes: writable, Template: publish, Examples: []string{"hello-1.0-r0.apk", "v3.25/main"}},
-		{ID: "apk-openwrt.local.configure", Client: ClientOpenWrt, Section: "configure", Lang: "shell", Classes: local, Template: openwrtRepo + openwrtKeys + openwrtLine + update, Examples: []string{"25.12/main"}},
+		{ID: "apk-openwrt.local.configure", Client: ClientOpenWrt, Section: "configure", Lang: "shell", Classes: local, Template: openwrtRepo + openwrtKeys + openwrtLine + update},
 		{ID: "apk-openwrt.remote.configure", Client: ClientOpenWrt, Section: "configure", Lang: "shell", Classes: remote, Template: openwrtRepo + openwrtRewrite + update},
-		{ID: "apk-openwrt.virtual.configure", Client: ClientOpenWrt, Section: "configure", Lang: "shell", Classes: virtual, Template: openwrtRepo + openwrtKeys + openwrtRewrite + openwrtLine + update, Examples: []string{"25.12/main"}},
+		{ID: "apk-openwrt.virtual.configure", Client: ClientOpenWrt, Section: "configure", Lang: "shell", Classes: virtual, Template: openwrtRepo + openwrtKeys + openwrtRewrite + openwrtLine + update},
 		{ID: "apk-openwrt.install", Client: ClientOpenWrt, Section: "install", Lang: "shell", Template: install, VersionSpec: "=" + formats.SetupVersionRef},
 		{ID: "apk-openwrt.curl.publish", Client: ClientOpenWrt, Section: "publish", Lang: "shell", Classes: writable, Template: publishOpenWrt, Examples: []string{"hello-1.0-r0.apk", "25.12/main"}},
 	}

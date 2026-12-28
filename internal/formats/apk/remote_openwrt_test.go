@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/apk/adb"
 	"github.com/guided-traffic/quader/internal/formats/apk/openwrtkeys"
+	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
@@ -140,5 +141,52 @@ func TestR_APK_017_TheOpenWrtPresetVerifiesItsProbe(t *testing.T) {
 	}
 	if v := (remoteAdapter{f: New()}).ProbeVerify(a, p.Settings); v.Code == "" {
 		t.Fatal("OpenWrt's own keys verify the index of a test key")
+	}
+}
+
+// TestR_APK_015_ANoarchPackageIsRecordedUnderAnArchitecture: a noarch package a remote fetched from a directory whose index is OpenWrt's
+// packages.adb is recorded with the architecture noarch, in its row and in apk.arch, and never under the feed's name; one of an
+// architecture directory of Alpine's tree keeps the directory's (Q-APK-51). Read a second time, when its directory's indexes name it no
+// more, each keeps what it was recorded under. Unit tier, two packages of about 600 bytes.
+func TestR_APK_015_ANoarchPackageIsRecordedUnderAnArchitecture(t *testing.T) {
+	for _, c := range []struct {
+		dir, index, arch, parent string
+	}{
+		{openwrtFeed, IndexOpenWrt, "noarch", ""},
+		{remoteDir, IndexV2, "x86_64", "v3.25/main"},
+		{remoteDir, IndexV3, "x86_64", "v3.25/main"},
+	} {
+		p := newRemotePkg("ca-bundle", "20260713-r1", "noarch")
+		path := c.dir + "/" + FileName(p.info.Name, p.info.Version)
+		o := remoteHost()
+		o.Class, o.RemoteURL = formats.Remote, "https://apk.upstream.test/"
+		h := formattest.NewHost(New(), o)
+		index := c.dir + "/" + c.index
+		if err := twinOf(h).PutRemoteIndex(t.Context(), nil, h.Ref().ID, rows.RemoteIndex{Path: index, Dir: c.dir}, entriesOf(index, c.dir, infosOf([]remotePkg{p}))); err != nil {
+			t.Fatal(err)
+		}
+		rc := formats.RemoteContext{Repo: h.Repo(), Data: twinOf(h)}
+		inspect := func() *formats.Inspection {
+			ins, err := remoteAdapter{f: New()}.InspectFill(t.Context(), rc, formats.Path{Path: path}, formattest.Spool(p.body))
+			if err != nil {
+				t.Fatalf("%s: %v", index, err)
+			}
+			return ins
+		}
+		cm, err := h.Fill(t.Context(), formats.Path{Path: path}, MediaType, p.body, inspect())
+		if err != nil {
+			t.Fatalf("%s: the fill: %v", index, err)
+		}
+		props, row := h.ItemProperties(cm.Item.ID), twinOf(h).rows[cm.Item.ID]
+		if props["apk.arch"] != c.arch || props["apk.path"] != c.parent || row.Arch != c.arch || row.PackageArch != "noarch" || row.Dir != c.dir {
+			t.Errorf("%s: properties %v, the row's architecture %q in %s; want %q", index, props, row.Arch, row.Dir, c.arch)
+		}
+		if err := twinOf(h).DropRemoteIndexes(t.Context(), nil, h.Ref().ID, []string{index}); err != nil {
+			t.Fatal(err)
+		}
+		rc.Reread = true
+		if again := inspect(); again.Properties["apk.arch"] != c.arch || again.Properties["apk.path"] != c.parent {
+			t.Errorf("%s: read a second time it has the properties %v", index, again.Properties)
+		}
 	}
 }

@@ -2,7 +2,9 @@ package apk
 
 import (
 	"bytes"
+	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"text/template"
@@ -34,8 +36,8 @@ const setupRepo = "https://quader.example.com:8443/api/apk/acme/alpine/"
 
 // TestR_APK_021_TheSnippetsOfEveryClassAndClient renders the snippets of R-APK-021 for each class and client, for a repository that needs a
 // credential and for one open to anonymous readers (Q-APK-6): on Alpine the token in /root/.netrc made root's before it is written and
-// under the host without its port, the key files of -/keys/ fetched with the token in a header, the line of the host's own branch added
-// once, the mirrors' lines rewritten for a remote and a virtual; on OpenWrt the token in the URL of a list file made root's before it is
+// under the host without its port, the key files of -/keys/ fetched with the token in a header, the line of the host's own release added
+// once while the repository names no directory (Q-APK-37450), the mirrors' lines rewritten for a remote and a virtual; on OpenWrt the token in the URL of a list file made root's before it is
 // written, distfeeds.list rewritten and made root's; no key step for a remote, no credential without one, and never --allow-untrusted or
 // the token in /etc/apk/repositories. Strings, milliseconds.
 func TestR_APK_021_TheSnippetsOfEveryClassAndClient(t *testing.T) {
@@ -53,7 +55,8 @@ func TestR_APK_021_TheSnippetsOfEveryClassAndClient(t *testing.T) {
 	owrtAuth := "repo=\"https://quader:" + formats.SetupTokenRef + "@quader.example.com:8443/api/apk/acme/alpine/\"\n"
 	owrtAnon := "repo=" + setupRepo + "\n"
 	owrtKeys := "for k in $(wget -qO- \"${repo}-/keys/\"); do"
-	owrtLine := "touch " + list + " && chmod 600 " + list + "\necho \"v3 ${repo}25.12/main\" > " + list + "\n"
+	owrtHost := `$(. /etc/openwrt_release; echo "${DISTRIB_RELEASE%.*}")`
+	owrtLine := "touch " + list + " && chmod 600 " + list + "\necho \"v3 ${repo}" + owrtHost + "/main\" > " + list + "\n"
 	owrtRewrite := "chmod 600 /etc/apk/repositories.d/distfeeds.list\nsed -i \"s#https://downloads.openwrt.org/#${repo}#\" /etc/apk/repositories.d/distfeeds.list\n"
 
 	type want struct{ has, lacks []string }
@@ -110,5 +113,93 @@ func TestR_APK_021_TheSnippetsOfEveryClassAndClient(t *testing.T) {
 		if publish != (c.class != formats.Remote) {
 			t.Errorf("%s %s: a publish snippet %v, want %v", c.class, c.client, publish, c.class != formats.Remote)
 		}
+	}
+}
+
+// TestR_APK_021_TheLinesNameTheDirectoriesOfTheRepository: the configure snippets of a local and a virtual repository add a line for each
+// directory above its architecture directories: one of a release by the release of the host, whatever releases there are, and for its own
+// distribution alone; any other as it is, edge only where no release has the same directory, the repository's address for a top
+// architecture directory; 16 lines at most, the host's release first, and how many more there are (Q-APK-37450). A remote's snippet
+// names none, and a request names no folder. Strings, milliseconds.
+func TestR_APK_021_TheLinesNameTheDirectoriesOfTheRepository(t *testing.T) {
+	f := New()
+	sf := formats.CapabilitiesOf(f).SetupFacter
+	if sf == nil {
+		t.Fatal("the format reads nothing of a repository for its setup")
+	}
+	if !sf.SetupRoot("") || sf.SetupRoot("v3.25/main") {
+		t.Error("a request names a folder of an apk repository")
+	}
+	const alpine, openwrt = `v$(cut -d. -f1,2 /etc/alpine-release)`, `$(. /etc/openwrt_release; echo "${DISTRIB_RELEASE%.*}")`
+	top := strings.TrimSuffix(setupRepo, "/")
+	named := func(dir string) string { return setupRepo + `"` + dir + `"` }
+	var many []string
+	for i := range 18 {
+		many = append(many, fmt.Sprintf("team%02d/x86_64", i))
+	}
+	for _, c := range []struct {
+		name              string
+		units             []string
+		alpine, openwrt   []string
+		more, moreOpenWrt string
+	}{
+		{"none yet", nil, []string{named(alpine + "/main")}, []string{"${repo}" + openwrt + "/main"}, "", ""},
+		{
+			"releases, a layout of its own and edge",
+			[]string{"25.12/main/x86_64", "edge/main/x86_64", "edge/testing/x86_64", "platform/tools/aarch64", "platform/tools/x86_64", "v3.24/main/x86_64", "v3.25/community/x86_64", "v3.25/main/x86_64"},
+			[]string{named(alpine + "/main"), named(alpine + "/community"), named("edge/testing"), named("platform/tools")},
+			[]string{"${repo}" + openwrt + "/main", "${repo}platform/tools"},
+			"", "",
+		},
+		{"the top", []string{"x86_64"}, []string{top}, []string{"${repo%/}"}, "", ""},
+		{"a release alone", []string{"v3.25/x86_64"}, []string{named(alpine)}, []string{"${repo}" + openwrt + "/main"}, "", ""},
+		{"no directory of the layout", []string{"a b/x86_64", "$(id)/x86_64", ""}, []string{named(alpine + "/main")}, []string{"${repo}" + openwrt + "/main"}, "", ""},
+		{"more than a snippet names", append(slices.Clone(many), "v3.25/main/x86_64"), nil, nil, "# 3 more directories", "# 2 more directories"},
+	} {
+		for _, class := range []formats.Class{formats.Local, formats.Virtual} {
+			facts := sf.SetupFacts(formats.SetupRepo{Class: class, Units: c.units})
+			if facts.Roots != nil || facts.Root != "" {
+				t.Errorf("%s: the answer offers folders: %+v", c.name, facts)
+			}
+			var lines, routers []string
+			for _, tpl := range formats.SetupTemplatesOf(f, class) {
+				if tpl.Section != "configure" {
+					continue
+				}
+				out := renderSetup(t, tpl, formats.SetupData{RegistryURL: setupRepo, Project: "acme", Key: "alpine", Facts: facts.Facts})
+				more := c.more
+				if tpl.Client == ClientOpenWrt {
+					more = c.moreOpenWrt
+				}
+				if (more != "") != strings.Contains(out, " more directories") || !strings.Contains(out, more) {
+					t.Errorf("%s, %s %s: want %q in\n%s", c.name, class, tpl.Client, more, out)
+				}
+				for l := range strings.Lines(out) {
+					if at, ok := strings.CutPrefix(strings.TrimSuffix(l, "\n"), "line="); ok {
+						lines = append(lines, at)
+					}
+					if rest, ok := strings.CutPrefix(l, `echo "v3 `); ok {
+						to := map[bool]string{true: `" > `, false: `" >> `}[len(routers) == 0]
+						at, file, _ := strings.Cut(rest, to)
+						if file != "/etc/apk/repositories.d/quader-acme-alpine.list\n" {
+							t.Errorf("%s: %s writes %q", c.name, tpl.ID, l)
+						}
+						routers = append(routers, at)
+					}
+				}
+			}
+			if c.more != "" {
+				if len(lines) != 16 || len(routers) != 16 || lines[0] != named(alpine+"/main") {
+					t.Errorf("%s: %d and %d lines, the first %q", c.name, len(lines), len(routers), lines[0])
+				}
+				continue
+			}
+			if !slices.Equal(lines, c.alpine) || !slices.Equal(routers, c.openwrt) {
+				t.Errorf("%s, %s:\n%q\nwant\n%q\nand on OpenWrt\n%q\nwant\n%q", c.name, class, lines, c.alpine, routers, c.openwrt)
+			}
+		}
+	}
+	if facts := sf.SetupFacts(formats.SetupRepo{Class: formats.Remote, Units: []string{"v3.25/main/x86_64"}}); len(facts.Facts) != 0 {
+		t.Errorf("a remote's facts: %v", facts.Facts)
 	}
 }

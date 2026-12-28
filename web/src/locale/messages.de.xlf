@@ -65889,6 +65889,7 @@
     <unit id="pkg.meta.homepage">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:32</note>
+        <note category="location">src/app/views/packages/apk-facts.ts:59</note>
         <note category="location">src/app/views/packages/cargo-facts.ts:122</note>
         <note category="location">src/app/views/packages/composer-facts.ts:153</note>
         <note category="location">src/app/views/packages/conan-facts.ts:288</note>
@@ -84495,8 +84496,8 @@
         <note category="location">src/app/features/setup/clients.ts:976</note>
       </notes>
       <segment>
-        <source>Run as root. Installs the keys and adds the line for this host&apos;s release. Repeat after a key rotation.</source>
-        <target>Als root ausführen. Installiert die Schlüssel und fügt die Zeile für das Release dieses Hosts hinzu. Nach einer Schlüsselrotation wiederholen.</target>
+        <source>Run as root. Installs the keys and adds the repository&apos;s lines. Repeat after a key rotation.</source>
+        <target>Als root ausführen. Installiert die Schlüssel und fügt die Zeilen des Repositorys hinzu. Nach einer Schlüsselrotation wiederholen.</target>
       </segment>
     </unit>
     <unit id="setup.caption.apk-remote">
@@ -84513,8 +84514,8 @@
         <note category="location">src/app/features/setup/clients.ts:980</note>
       </notes>
       <segment>
-        <source>Run as root. Installs the keys, points Alpine&apos;s mirror lines here and adds the line. Repeat after a key rotation.</source>
-        <target>Als root ausführen. Installiert die Schlüssel, richtet die Mirror-Zeilen von Alpine hierher und fügt die Zeile hinzu. Nach einer Schlüsselrotation wiederholen.</target>
+        <source>Run as root. Installs the keys, points Alpine&apos;s mirror lines here and adds its lines. Repeat after a key rotation.</source>
+        <target>Als root ausführen. Installiert die Schlüssel, richtet die Mirror-Zeilen von Alpine hierher und fügt eigene Zeilen hinzu. Nach einer Schlüsselrotation wiederholen.</target>
       </segment>
     </unit>
     <unit id="setup.caption.apk-openwrt-local">
@@ -111435,9 +111436,27 @@
         <target>Auslieferungsregeln, Einschluss- und Ausschlussmuster und Berechtigungen nennen eine Rolle bei der Nummer der Galaxy, nicht bei Eigentümer und Name.</target>
       </segment>
     </unit>
+    <unit id="pkg.meta.apk-description">
+      <notes>
+        <note category="location">src/app/views/packages/apk-facts.ts:58</note>
+      </notes>
+      <segment>
+        <source>Description</source>
+        <target>Beschreibung</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.apk-license">
+      <notes>
+        <note category="location">src/app/views/packages/apk-facts.ts:60</note>
+      </notes>
+      <segment>
+        <source>License</source>
+        <target>Lizenz</target>
+      </segment>
+    </unit>
     <unit id="pkg.meta.apk-origin">
       <notes>
-        <note category="location">src/app/views/packages/apk-facts.ts:29</note>
+        <note category="location">src/app/views/packages/apk-facts.ts:61</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -111446,7 +111465,7 @@
     </unit>
     <unit id="pkg.meta.apk-directories">
       <notes>
-        <note category="location">src/app/views/packages/apk-facts.ts:30</note>
+        <note category="location">src/app/views/packages/apk-facts.ts:62</note>
       </notes>
       <segment>
         <source>Architecture directories</source>
@@ -111455,7 +111474,7 @@
     </unit>
     <unit id="pkg.meta.apk-maintainer">
       <notes>
-        <note category="location">src/app/views/packages/apk-facts.ts:31</note>
+        <note category="location">src/app/views/packages/apk-facts.ts:63</note>
       </notes>
       <segment>
         <source>Maintainer</source>
@@ -111464,7 +111483,7 @@
     </unit>
     <unit id="pkg.meta.apk-installed-size">
       <notes>
-        <note category="location">src/app/views/packages/apk-facts.ts:32</note>
+        <note category="location">src/app/views/packages/apk-facts.ts:64</note>
       </notes>
       <segment>
         <source>Installed size</source>
@@ -111473,7 +111492,7 @@
     </unit>
     <unit id="pkg.meta.apk-built">
       <notes>
-        <note category="location">src/app/views/packages/apk-facts.ts:33</note>
+        <note category="location">src/app/views/packages/apk-facts.ts:65</note>
       </notes>
       <segment>
         <source>Built</source>
@@ -111482,7 +111501,7 @@
     </unit>
     <unit id="pkg.meta.apk-provider-priority">
       <notes>
-        <note category="location">src/app/views/packages/apk-facts.ts:34</note>
+        <note category="location">src/app/views/packages/apk-facts.ts:66</note>
       </notes>
       <segment>
         <source>Provider priority</source>
@@ -111491,7 +111510,8 @@
     </unit>
     <unit id="pkg.meta.apk-commit">
       <notes>
-        <note category="location">src/app/views/packages/apk-facts.ts:36</note>
+        <note category="location">src/app/views/packages/apk-facts.ts:68</note>
+        <note category="location">src/app/views/packages/apk-facts.ts:143</note>
       </notes>
       <segment>
         <source>Commit</source>
@@ -111500,16 +111520,26 @@
     </unit>
     <unit id="pkg.apk.conflict">
       <notes>
-        <note category="location">src/app/views/packages/apk-facts.ts:55</note>
+        <note category="location">src/app/views/packages/apk-facts.ts:91</note>
       </notes>
       <segment>
         <source>conflicts</source>
         <target>steht im Konflikt</target>
       </segment>
     </unit>
+    <unit id="pkg.meta.conda-every-file">
+      <notes>
+        <note category="location">src/app/views/packages/apk-facts.ts:110</note>
+        <note category="location">src/app/views/packages/conda-facts.ts:149</note>
+      </notes>
+      <segment>
+        <source>every file</source>
+        <target>alle Dateien</target>
+      </segment>
+    </unit>
     <unit id="hash.apk-identity">
       <notes>
-        <note category="location">src/app/views/packages/apk-facts.ts:79</note>
+        <note category="location">src/app/views/packages/apk-facts.ts:127</note>
       </notes>
       <segment>
         <source>Index checksum</source>
@@ -111518,7 +111548,7 @@
     </unit>
     <unit id="hash.copy-apk-identity">
       <notes>
-        <note category="location">src/app/views/packages/apk-facts.ts:81</note>
+        <note category="location">src/app/views/packages/apk-facts.ts:129</note>
       </notes>
       <segment>
         <source>Copy index checksum</source>
@@ -111527,7 +111557,7 @@
     </unit>
     <unit id="hash.apk-datahash">
       <notes>
-        <note category="location">src/app/views/packages/apk-facts.ts:87</note>
+        <note category="location">src/app/views/packages/apk-facts.ts:135</note>
       </notes>
       <segment>
         <source>Data hash</source>
@@ -111536,11 +111566,21 @@
     </unit>
     <unit id="hash.copy-apk-datahash">
       <notes>
-        <note category="location">src/app/views/packages/apk-facts.ts:89</note>
+        <note category="location">src/app/views/packages/apk-facts.ts:137</note>
       </notes>
       <segment>
         <source>Copy data hash</source>
         <target>Daten-Hash kopieren</target>
+      </segment>
+    </unit>
+    <unit id="pkg.ver.copy-commit">
+      <notes>
+        <note category="location">src/app/views/packages/apk-facts.ts:145</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:773</note>
+      </notes>
+      <segment>
+        <source>Copy commit hash</source>
+        <target>Commit-Hash kopieren</target>
       </segment>
     </unit>
     <unit id="pkg.cargo.optional">
@@ -112262,15 +112302,6 @@
       <segment>
         <source>Noarch</source>
         <target>Noarch</target>
-      </segment>
-    </unit>
-    <unit id="pkg.meta.conda-every-file">
-      <notes>
-        <note category="location">src/app/views/packages/conda-facts.ts:149</note>
-      </notes>
-      <segment>
-        <source>every file</source>
-        <target>alle Dateien</target>
       </segment>
     </unit>
     <unit id="hash.md5">
@@ -117316,15 +117347,6 @@
       <segment>
         <source>This commit has no model card to show.</source>
         <target>Für diesen Commit gibt es keine Modellkarte zum Anzeigen.</target>
-      </segment>
-    </unit>
-    <unit id="pkg.ver.copy-commit">
-      <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:773</note>
-      </notes>
-      <segment>
-        <source>Copy commit hash</source>
-        <target>Commit-Hash kopieren</target>
       </segment>
     </unit>
     <unit id="pkg.used-by.heading">

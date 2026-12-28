@@ -208,7 +208,7 @@ func TestR_APK_015_APackageAnUploadWouldRefuseForItsEntryIsMarked(t *testing.T) 
 		if k, ok := advisorykey.KeyOf("", row.Dir, row.Name, row.Origin); !ok || k != c.key {
 			t.Errorf("%s: the advisories match it by %q, want %q", c.name, k, c.key)
 		}
-		want := in.row(formats.CommitEvent{Item: cm.Item, Repo: h.Ref(), Size: int64(len(c.body)), Digests: formats.Digests{SHA256: row.SHA256[:]}}, fetchedAt(mustPath(t, path), in.info))
+		want := in.row(formats.CommitEvent{Item: cm.Item, Repo: h.Ref(), Size: int64(len(c.body)), Digests: formats.Digests{SHA256: row.SHA256[:]}}, mustPath(t, path))
 		if c.unread != "" {
 			want.Origin, want.BuildTime, want.ProviderPriority = c.origin, 0, 0
 			want.Description, want.URL, want.License, want.Maintainer, want.Commit = "", "", "", "", ""

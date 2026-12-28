@@ -99,6 +99,26 @@ func TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage(t 
 		}
 	})
 
+	t.Run("R-APK-021 the setup names the directories of the packages", func(t *testing.T) {
+		e := e.at(t)
+		setup := func() string {
+			t.Helper()
+			a := e.st.Do(e.r, http.MethodGet, "/api/v1/projects/"+project+"/repositories/"+repo+"/client-setup?client=apk&credentials=none", e.tokC, nil)
+			if a.Status != http.StatusOK {
+				t.Fatalf("the client setup: %d %s", a.Status, a.Body)
+			}
+			return string(a.Body)
+		}
+		const release, own = `/etc/alpine-release)/main`, `platform/tools`
+		if out := setup(); strings.Count(out, "line=") != 1 || !strings.Contains(out, release) {
+			t.Errorf("with v3.25/main alone the setup is %s", out)
+		}
+		status(t, e.put(e.tokA, own+"/x86_64/acme-tool-1.0-r0.apk", apktest.Package("acme-tool", "1.0-r0", "x86_64")), http.StatusCreated, "")
+		if out := setup(); strings.Count(out, "line=") != 2 || !strings.Contains(out, release) || !strings.Contains(out, own) {
+			t.Errorf("with a package in %s the setup is %s", own, out)
+		}
+	})
+
 	t.Run("the version page reads its rows, and the search finds an origin and a description", func(t *testing.T) {
 		e := e.at(t)
 		// The version page of R-APK-022: libfoo 1.0-r0 lies in two architecture directories, libjpeg names what Alpine's .PKGINFO says.
@@ -115,6 +135,16 @@ func TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage(t 
 		slices.Sort(dirs)
 		if !slices.Equal(dirs, []string{"v3.25/main/aarch64", "v3.25/main/x86_64"}) {
 			t.Errorf("libfoo's directories %v", dirs)
+		}
+		// The build for x86_64 alone names an origin, so its file does and the version does not; the home page is both files' (Q-APK-37451).
+		for _, f := range files {
+			f := f.(map[string]any)
+			if want := map[string]any{"v3.25/main/aarch64": nil, "v3.25/main/x86_64": "foo"}[f["directory"].(string)]; f["origin"] != want || f["homepage"] != nil {
+				t.Errorf("%v names the origin %v and the home page %v", f["directory"], f["origin"], f["homepage"])
+			}
+		}
+		if md["origin"] != nil || md["homepage"] != "https://example.com/libfoo" {
+			t.Errorf("libfoo's metadata: %v", md)
 		}
 		jpeg := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+url.PathEscape(view.ID("apk", "libjpeg"))+"/versions/9f-r0", e.tokC, nil).JSON(t)
 		md, _ = jpeg["metadata"].(map[string]any)

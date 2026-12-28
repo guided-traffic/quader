@@ -8276,3 +8276,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Vitest | one Bastion more in the cases of the badge's snippet and panel | under 0.1 s | none | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the address and its key know no format.
+
+## 422. What the screens of an apk repository add (GAP-78, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/apk` | `TestR_APK_021_TheLinesNameTheDirectoriesOfTheRepository`, `TestR_APK_022_AVersionNamesTheFactsOfEachFileThatDiffers`, `TestR_APK_015_ANoarchPackageIsRecordedUnderAnArchitecture` | 0.08 s, nearly all of it the four fills of the third | strings, two rows, packages of about 600 bytes | none measurable |
+| Unit, `internal/api/v1` | `TestR_APK_021_ASetupNamesTheDirectoriesOfReadableMembersOnly` | under 0.01 s | none | none measurable |
+| Unit, `web/` | `apk-facts.spec.ts`, three cases | 0.02 s | objects of two and three files | none measurable |
+| Integration, `apklocal` | one subtest of three requests, more assertions in the version page's | 0.08 s | one package of about 600 bytes | none measurable |
+| Integration, `apkvirtual` | one subtest of three requests | 0.12 s | one package of about 600 bytes, one token | none measurable |
+
+No client and no end-to-end case, no render more. With 25 formats nothing grows: a format whose setup names no directory reads no unit.

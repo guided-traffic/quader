@@ -204,6 +204,23 @@ func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t 
 		}
 	})
 
+	t.Run("R-APK-021 the setup names the directories of the local members its reader may read", func(t *testing.T) {
+		e := e.at(t)
+		const own = "platform/tools"
+		if a := e.put(virtual, own+"/x86_64/acme-tool-1.0-r0.apk", apktest.Package("acme-tool", "1.0-r0", "x86_64")); a.Status != http.StatusCreated {
+			t.Fatalf("PUT acme-tool = %d %s", a.Status, a.Body)
+		}
+		for who, c := range map[string]struct {
+			token string
+			names bool
+		}{"a reader of the member": {e.carol, true}, "a reader of the virtual repository alone": {e.virtualAlone, false}} {
+			a := e.st.Do(e.r, http.MethodGet, "/api/v1/projects/"+project+"/repositories/"+virtual+"/client-setup?client=apk&credentials=none", c.token, nil)
+			if a.Status != http.StatusOK || !strings.Contains(string(a.Body), "/etc/alpine-release)/main") || strings.Contains(string(a.Body), own) != c.names {
+				t.Errorf("%s: %d %s", who, a.Status, a.Body)
+			}
+		}
+	})
+
 	t.Run("R-APK-018 a directory one member holds is its index signed again", func(t *testing.T) {
 		e := e.at(t)
 		community := apkstub.CommunityDir
