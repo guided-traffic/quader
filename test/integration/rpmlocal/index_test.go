@@ -559,6 +559,7 @@ func TestR_RPM_002_AChangeOfTheFolderDepth(t *testing.T) {
 	}
 	e.waitRoot(root)
 	e.waitNoBuild()
+	built := e.waitRoot(root).Generation // one build or several took the four writes
 	_, before := e.metadata(root)
 	depth := func(d int) testenv.Answer {
 		return e.st.Do(e.r, http.MethodPatch, e.api(""), e.admin, map[string]any{"rpm": map[string]any{"depth": d}},
@@ -585,8 +586,8 @@ func TestR_RPM_002_AChangeOfTheFolderDepth(t *testing.T) {
 	if n := e.rows("a.root = 'el10' AND a.state = 'live'"); n != 2 {
 		t.Errorf("%d packages lie in the new root while the others move, want the uploaded and the restored one", n)
 	}
-	if us := e.units("", 0); len(us) != 2 || us[0].Unit != "el10" || us[0].State != "pending" || us[0].Generation != 0 || us[1].Generation != 1 {
-		t.Errorf("the roots while the packages move: %+v, want el10 pending without a generation and the old root with its first", us)
+	if us := e.units("", 0); len(us) != 2 || us[0].Unit != "el10" || us[0].State != "pending" || us[0].Generation != 0 || us[1].Generation != built {
+		t.Errorf("the roots while the packages move: %+v, want el10 pending without a generation and the old root still at its generation %d", us, built)
 	}
 	release()
 	e.waitRoot("el10")
