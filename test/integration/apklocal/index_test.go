@@ -280,8 +280,9 @@ func TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKe
 
 	t.Run("a next key co-signs both indexes", func(t *testing.T) {
 		e := e.at(t)
-		a := e.st.Do(e.r, http.MethodPost, e.api("/signing-keys"), e.admin, map[string]any{"generate": true})
-		if a.Status != http.StatusCreated {
+		// What is asserted is the co-signing, not how long a key takes: the key is asked for as primaryKey asks for the first.
+		a, cut := e.st.DoSetup(e.r, http.MethodPost, e.api("/signing-keys"), e.admin, map[string]any{"generate": true})
+		if !testenv.SetupDone(t, a, cut, "signing_key_state") {
 			t.Fatalf("the next key = %d %s", a.Status, a.Body)
 		}
 		u := e.waitDir(indexDir)

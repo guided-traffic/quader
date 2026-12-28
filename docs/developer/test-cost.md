@@ -8470,3 +8470,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `web/` | one case more in `general-settings.spec.ts` | 0.03 s | the fakes | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: a format's block is one row of the mapping's test, as before.
+
+## 436. What a next signing key made before its transaction adds (SRF-KEYGENLOCK-1, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repokeys` | `TestR_REPO_080_ANextKeyIsGeneratedWithNoTransactionOpen`, `…_ARefusedRequestGeneratesNoKey`, `…_AKeyMadeForNothingIsCleared`, over the fake kind | under 0.01 s each | none | none measurable |
+| Integration, `apklocal` | no case more: the next key of the co-signing case is asked for through the stack's setup helper | as before | as before | none |
+
+No client and no end-to-end case. With 25 formats nothing grows: the custody is one for every format.

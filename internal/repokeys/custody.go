@@ -20,7 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/secrets"
 )
 
-// keyLead is how far before the creating transaction a generated key's creation time lies, so that every signature Quader makes with it
+// keyLead is how far before the database's time a generated key's creation time lies, so that every signature Quader makes with it
 // is later than the key on every client whose clock trails the database by less than that (R-DEB-015, Q-DEB-30, R-RPM-007).
 const keyLead = time.Hour
 
@@ -101,8 +101,9 @@ func lookup(ctx context.Context, rs rowStore, repoID int64, lock bool) (repoRef,
 }
 
 // OnCreated is the creation hook of every format that declares keys (Q-REPO-273): in the transaction that creates a local or virtual
-// repository, or a remote one of a format that declares Remotes, it generates the primary key, then runs the format's own hook. ref is
-// "<project>/<key>", the user ID's suffix; any other remote gets nothing.
+// repository, or a remote one of a format that declares Remotes, it generates the primary key, then runs the format's own hook. The
+// transaction is the creation's, so this key, unlike a next one (CreateNext), is made while it is open. ref is "<project>/<key>", the
+// user ID's suffix; any other remote gets nothing.
 func (c *Custody) OnCreated(ctx context.Context, tx meta.Tx, repoID int64, ref, class string) error {
 	rs, err := c.rowsOf(tx)
 	if err != nil {
@@ -124,7 +125,11 @@ func (c *Custody) OnCreated(ctx context.Context, tx meta.Tx, repoID int64, ref, 
 	if ref != "" {
 		repo.Ref = ref
 	}
-	m, err := c.generate(ctx, rs, f.Kind, ownerOf(repo.Ref))
+	now, err := rs.now(ctx)
+	if err != nil {
+		return err
+	}
+	m, err := generate(f.Kind, ownerOf(repo.Ref), now)
 	if err != nil {
 		return err
 	}
@@ -142,12 +147,8 @@ func (c *Custody) OnCreated(ctx context.Context, tx meta.Tx, repoID int64, ref, 
 	return nil
 }
 
-// generate makes a key with the database's clock: created an hour before now.
-func (c *Custody) generate(ctx context.Context, rs rowStore, k Kind, owner Owner) (Material, error) {
-	now, err := rs.now(ctx)
-	if err != nil {
-		return Material{}, err
-	}
+// generate makes a key at the database's time now: created an hour before it.
+func generate(k Kind, owner Owner, now time.Time) (Material, error) {
 	return k.Generate(owner, now.Add(-keyLead), now)
 }
 
@@ -295,10 +296,11 @@ type NewKey struct {
 	Actor      string
 }
 
-// readImport reads and opens an imported key before the transaction that stores it: opening a protected key costs what its protection
-// asks for, which the kind bounds, and no row lock or connection is held while it runs. The repository and the time are read in a
-// transaction of their own.
-func (c *Custody) readImport(ctx context.Context, in NewKey) (Material, error) {
+// nextMaterial generates or imports the key of a request before the transaction that stores it: making a key and opening a protected one
+// take processor time, and no row lock or connection is held while they run (Q-REPO-61160). The repository, the time and, for a key to
+// generate, the state of the keys are read in a transaction of their own, without a lock; CreateNext checks the state again under the
+// lock. A request that has ended gets no key. The caller clears the secret.
+func (c *Custody) nextMaterial(ctx context.Context, in NewKey) (Material, error) {
 	var (
 		kind  Kind
 		owner Owner
@@ -309,33 +311,59 @@ func (c *Custody) readImport(ctx context.Context, in NewKey) (Material, error) {
 		if err != nil {
 			return err
 		}
+		if in.Generate {
+			ks, err := rs.keys(ctx, in.RepoID, false)
+			if err != nil {
+				return err
+			}
+			if err := ks.checkCreateNext(); err != nil {
+				return err
+			}
+		}
 		kind, owner = f.Kind, ownerOf(repo.Ref)
 		now, err = rs.now(ctx)
 		return err
 	}); err != nil {
 		return Material{}, err
 	}
-	m, err := kind.Import(owner, in.Armored, in.Passphrase, now)
+	if err := ctx.Err(); err != nil {
+		return Material{}, err
+	}
+	var m Material
+	var err error
+	if in.Generate {
+		m, err = generate(kind, owner, now)
+	} else {
+		m, err = kind.Import(owner, in.Armored, in.Passphrase, now)
+	}
 	if errors.Is(err, ErrRefused) {
 		return Material{}, errs.E(errs.Unprocessable, errs.CodeSigningKeyUnsupported, "The signing key is refused: "+err.Error(), errs.WithCause(err))
 	}
-	return m, err
+	if err != nil {
+		return Material{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		clear(m.Secret)
+		return Material{}, err
+	}
+	return m, nil
 }
 
 // CreateNext adds the next key, generated or imported (R-REPO-080). A repository has at most one: a second answers 409
 // signing_key_state. An imported key the kind refuses answers 422 signing_key_unsupported; a fingerprint any repository holds in any
 // state answers 409 signing_key_known, so a retired or withheld key cannot come back by import (Q-DEB-31).
 func (c *Custody) CreateNext(ctx context.Context, in NewKey) (Key, error) {
-	var imported Material
-	if !in.Generate {
-		var err error
-		if imported, err = c.readImport(ctx, in); err != nil {
-			return Key{}, err
-		}
-		defer clear(imported.Secret)
+	made, err := c.nextMaterial(ctx, in)
+	if err != nil {
+		return Key{}, err
+	}
+	defer clear(made.Secret)
+	origin := OriginImported
+	if in.Generate {
+		origin = OriginGenerated
 	}
 	var out Key
-	err := c.inTx(ctx, func(tx meta.Tx, rs rowStore) error {
+	err = c.inTx(ctx, func(tx meta.Tx, rs rowStore) error {
 		repo, f, err := lookup(ctx, rs, in.RepoID, true)
 		if err != nil {
 			return err
@@ -347,25 +375,16 @@ func (c *Custody) CreateNext(ctx context.Context, in NewKey) (Key, error) {
 		if err := ks.checkCreateNext(); err != nil {
 			return err
 		}
-		origin, m := OriginImported, imported
-		if in.Generate {
-			origin = OriginGenerated
-			if m, err = c.generate(ctx, rs, f.Kind, ownerOf(repo.Ref)); err != nil {
-				return err
-			}
-		} else {
-			// The insert clears the secret it seals; an attempt the runner repeats seals the import again.
-			m.Secret = slices.Clone(imported.Secret)
-		}
-		known, err := rs.known(ctx, m.Fingerprint)
+		known, err := rs.known(ctx, made.Fingerprint)
 		if err != nil {
-			clear(m.Secret)
 			return err
 		}
 		if known {
-			clear(m.Secret)
 			return errs.E(errs.Conflict, errs.CodeSigningKeyKnown, "This key is known to Quader already, in this or another repository.")
 		}
+		// The insert clears the secret it seals; an attempt the runner repeats seals the same key again.
+		m := made
+		m.Secret = slices.Clone(made.Secret)
 		if err := c.insert(ctx, rs, repo, f.Kind, m, StateNext, origin, in.Actor); err != nil {
 			if uniqueViolation(err) {
 				return stateError("The key is known already, or the repository's keys changed meanwhile: try again (R-REPO-080).")

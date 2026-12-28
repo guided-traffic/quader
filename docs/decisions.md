@@ -23100,10 +23100,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-415 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+417 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 415 questions</summary>
+<summary>Q-REPO: 417 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23522,6 +23522,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-53350](spec/repositories-and-proxy.md#q-repo-53350--a-request-quader-ended-itself-counts-toward-no-circuit) | A request Quader ended itself counts toward no circuit | Decided by the development agent on 2026-12-28 | (a), for the caller's cancel and deadline and for the shutdown. | — |
 | [Q-REPO-53360](spec/repositories-and-proxy.md#q-repo-53360--whose-end-a-request-met-is-asked-of-the-callers-context-not-of-the-error) | Whose end a request met is asked of the caller's context, not of the error | Decided by the development agent on 2026-12-28 | (c) The engine asks whether the context it was called with has ended | — |
 | [Q-REPO-53370](spec/repositories-and-proxy.md#q-repo-53370--a-confirmation-covers-the-names-its-sender-was-shown-in-whichever-list-and-answer) | A confirmation covers the names its sender was shown, in whichever list and answer | Decided by the development agent on 2026-12-28 (package SRF-SHADOWTOKENRETRY-1) | (c) The names shown, each answer's confirmation carrying on what was confirmed before | — |
+| [Q-REPO-61160](spec/repositories-and-proxy.md#q-repo-61160--a-next-key-is-made-before-the-transaction-that-stores-it) | A next key is made before the transaction that stores it | Decided by the development agent on 2026-12-28 | (a) The request stays synchronous; the key is made before the transaction | — |
+| [Q-REPO-61170](spec/repositories-and-proxy.md#q-repo-61170--a-test-of-what-a-next-key-does-asks-for-the-key-as-a-setup-does) | A test of what a next key does asks for the key as a setup does | Decided by the development agent on 2026-12-28 | (a) The case asks through the stack's setup helper, which sends a request the bound cut again | — |
 
 </details>
 

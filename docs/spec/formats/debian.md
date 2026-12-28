@@ -855,7 +855,7 @@ Debian's clients need.
   subkeys. Algorithm 27 (Ed25519 of RFC 9580), which the OpenPGP module writes by default, is never generated or imported:
   GnuPG 2.2 and 2.4, the verifier of Debian 12 and of Ubuntu 22.04 and 24.04, cannot read it (verified, see
   [Client and library behaviour](#client-and-library-behaviour-this-page-relies-on)).
-- **The key's creation time** (Q-DEB-30) is the creating transaction's PostgreSQL time minus one hour, so every signature Quader
+- **The key's creation time** (Q-DEB-30) is PostgreSQL's time when Quader makes it, minus one hour, so every signature Quader
   makes with it is later than the key (R-DEB-016), on every client whose clock trails the database by less than that hour; `sqv`
   refuses a signature made before its key (verified).
 - **The binding self-signature carries the key's creation time** (Q-DEB-40). `sqv` checks a signing key against its binding
@@ -899,7 +899,7 @@ Acceptance criteria:
 
 - After `deb-local` is created, `GET …/signing-keys` lists one `primary` key with `algorithm` 22 whose `origin` is
   `generated`, and the sealed column's value starts with `v1:<active key id>:`; a unit test parses the generated certificate and
-  asserts public-key algorithm 22, packet version 4, no expiry, a key creation time one hour before the creating transaction's
+  asserts public-key algorithm 22, packet version 4, no expiry, a key creation time one hour before the database's
   time, and a binding self-signature whose creation time equals the key's (so `bound_since` equals `key_created`).
 - A unit test fails when `repo_signing_keys.private_key` is missing from the sealed-column registry; no answer of the key
   operations, and no line of the request log, contains `PRIVATE KEY BLOCK`.

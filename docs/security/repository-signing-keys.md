@@ -62,10 +62,13 @@ of a restore (below).
 
 - **Generation.** For the kind `openpgp`, Quader generates an OpenPGP v4 key, public-key algorithm 22 (EdDSALegacy) over Ed25519, with
   the system's random source, in the process that serves the request or creates the repository
-  ([openpgp.Generate](../../internal/openpgp/secret.go)). Its creation time is the database's transaction time minus one hour and its
+  ([openpgp.Generate](../../internal/openpgp/secret.go)). Its creation time is the database's time when it is made, minus one hour, and its
   binding self-signature carries that time, so no signature Quader makes precedes its key. For the kind `rsa`, an RSA key of 4,096 bits
   from the same source ([rsa.go](../../internal/repokeys/rsa.go)); it has no creation time a client checks, and its fingerprint is the
-  SHA-256 of its public part. Generating it takes about a second of one core, inside the transaction that creates the repository.
+  SHA-256 of its public part. A next key is generated with no transaction open, so neither a database connection nor the repository's row
+  is held meanwhile, and its secret is cleared where it is not stored
+  ([Q-REPO-61160](../spec/repositories-and-proxy.md#q-repo-61160--a-next-key-is-made-before-the-transaction-that-stores-it)); a
+  repository's first key is generated inside the transaction that creates the repository.
 - **Sealing.** The secret key is stored in `repo_signing_keys.private_key`, sealed with the stored-secret key ring (AES-256-GCM) under the
   row's id as additional data ([data-and-secret-flow.md](data-and-secret-flow.md#the-stored-secret-key-ring)). The id is made before the
   insert, so a sealed value cannot be moved to another row or repository and still open (integration test

@@ -72,10 +72,24 @@ type fakeDB struct {
 	changed []int64
 	created []string
 	events  []audit.Event
+	// open is set while a transaction runs, and opened counts them; rerun makes each one run twice, as the runner's retry after a lost
+	// connection does: the first attempt is rolled back.
+	open   bool
+	opened int
+	rerun  bool
 }
 
 func (d *fakeDB) InTx(_ context.Context, fn func(tx meta.Tx) error) error {
+	d.open = true
+	d.opened++
+	defer func() { d.open = false }()
 	saved, events := slices.Clone(d.rows), len(d.events)
+	if d.rerun {
+		if err := fn(fakeTx{}); err != nil {
+			return err
+		}
+		d.rows, d.events = slices.Clone(saved), d.events[:events]
+	}
 	if err := fn(fakeTx{}); err != nil {
 		d.rows, d.events = saved, d.events[:events]
 		return err

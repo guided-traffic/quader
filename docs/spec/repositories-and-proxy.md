@@ -7150,6 +7150,18 @@ stateDiagram-v2
   R-DEB-017) or `announce` (the next key is served with the primary in the public block, the index is signed by the primary alone,
   RPM's R-RPM-008). The operations are the same for both, Debian's of today: create the next key (generated or imported), promote it,
   retire the next key or a withheld one, reinstate a withheld one. A key is withheld only by the journal's replay after a restore.
+  Creating the next key answers with the key, in one request; what is held meanwhile
+  ([Q-REPO-61160](#q-repo-61160--a-next-key-is-made-before-the-transaction-that-stores-it)):
+
+  | Step | Held |
+  |---|---|
+  | 1. The repository is read and, for a key to generate, the state of its keys; what they refuse is refused, and no key is made | nothing after the read |
+  | 2. The key is generated, or the import opened, which costs processor time on the replica that answers | no transaction, no lock, no database connection |
+  | 3. The state is checked again, the key stored, the format's index marked changed, the event recorded | the repository's row, in one transaction |
+
+  Of two requests at once, both may make a key; one stores its own, the other answers 409 `signing_key_state`. A request that
+  `api.handler_timeout` ends in step 2 (503 `handler_timeout`, [api-and-ui.md](api-and-ui.md) R-API-017) has stored nothing and is sent
+  again; if the cut met the end of step 3, the key may be stored, and the next request answers 409 `signing_key_state`.
   Creating the next key and reinstating a withheld one through a session need a recent authentication, promoting one does not ([api-and-ui.md](api-and-ui.md) R-API-007).
 - **The format's data port signs** ([Q-ARCH-1503](architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key)):
   the custody opens a key for the port alone, and the format's code gets a signature (RPM's `SignRepoMD`, Hex's `SignRegistry`) or, where
@@ -17218,6 +17230,48 @@ Context: the error of an ended request is whatever cause its caller gave, so the
 **Choice:** (c). One lost count is met by the next request.
 
 **Applied in the spec:** R-REPO-029.
+
+### Q-REPO-61160 · A next key is made before the transaction that stores it
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-KEYGENLOCK-1) — selected from the options below; it stands until
+the owner objects. **Built:** `nextMaterial` and `CreateNext` of [custody.go](../../internal/repokeys/custody.go). Tests:
+`TestR_REPO_080_ANextKeyIsGeneratedWithNoTransactionOpen`, `TestR_REPO_080_ARefusedRequestGeneratesNoKey`,
+`TestR_REPO_080_AKeyMadeForNothingIsCleared` (unit).
+
+Context: a next key was generated inside the transaction that stores it, so a database connection and the repository's row lock were held
+while it was made, and every other change that locks the row waited. An import was already read before the transaction.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The request stays synchronous; the key is made before the transaction (chosen) | The request answers with the key, as the screen expects; the lock and the connection are free meanwhile | On a replica with very little processor the request can meet `api.handler_timeout` and is sent again |
+| (b) A job makes the key, the request answers `202` | No request meets the bound | A new job kind, a state "being generated" in the list, and every caller polls |
+| (c) A longer bound for this route | One value | No route has a bound of its own; the lock is still held |
+
+**Choice:** (a). A transaction the runner repeats stores the same key again. A request that has ended makes no key and opens no further
+transaction; the prime search itself is not interrupted. The first key of a repository is still made inside the transaction that creates
+the repository ([Q-REPO-273](#q-repo-273--a-formats-data-port-adds-rows-in-the-transaction-that-creates-its-repository)), which belongs to
+the repository service.
+
+**Applied in the spec:** R-REPO-080, [formats/debian.md](formats/debian.md) R-DEB-015.
+
+### Q-REPO-61170 · A test of what a next key does asks for the key as a setup does
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-KEYGENLOCK-1) — selected from the options below; it stands until
+the owner objects. **Built:** the case "a next key co-signs both indexes" of
+[apklocal](../../test/integration/apklocal/index_test.go).
+
+Context: the integration stack sets a short `api.handler_timeout`, and how long an RSA key takes depends on the host. The case asserts the
+co-signing.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The case asks through the stack's setup helper, which sends a request the bound cut again (chosen) | The first key of the same test is asked for so; every assertion stays | A key is made per attempt |
+| (b) The case imports a key it made | No request generates | The area loses its one next key that Quader generates |
+| (c) A longer bound for the area's stack | One value | The short bound is what shows a handler that works long |
+
+**Choice:** (a).
+
+**Applied in the spec:** none; R-REPO-080 is unchanged by it.
 
 ## What this does not cover
 
