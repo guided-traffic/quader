@@ -168,14 +168,17 @@ jobs:
   lint:
     name: Code Linting
     runs-on: self-hosted
-    timeout-minutes: 25
+    # Every step has a bound and the job's covers their sum, so slow set-up steps never take the linter's time (Q-ARCH-64480).
+    timeout-minutes: 120
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Load the tool pins
+        timeout-minutes: 2
         uses: ./.github/actions/load-pins
 
       - name: Set up Go
@@ -222,6 +225,7 @@ jobs:
       # what changed since; the key moves once a day, so a day saves once (Q-ARCH-1271). golangci-lint keys every entry by the files'
       # content and the configuration, so an older cache costs misses, never a stale finding.
       - name: The key of the lint's cache
+        timeout-minutes: 2
         id: lint_cache_key
         run: |
           echo "prefix=golangci-lint-cache-${GOLANGCI_LINT_VERSION}-$(go env GOVERSION)-${RUNNER_OS}-${RUNNER_ARCH}-" >> "$GITHUB_OUTPUT"
@@ -238,7 +242,9 @@ jobs:
           key: ${{ steps.lint_cache_key.outputs.prefix }}${{ steps.lint_cache_key.outputs.day }}
           restore-keys: ${{ steps.lint_cache_key.outputs.prefix }}
 
+      # Above LINT_TIMEOUT of the Makefile, so a hung linter ends with its own message.
       - name: make lint
+        timeout-minutes: 30
         run: make lint
 
       - name: Save the lint's cache of the day
@@ -261,14 +267,16 @@ jobs:
   gosec:
     name: GoSec Security Scan
     runs-on: self-hosted
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Load the tool pins
+        timeout-minutes: 2
         uses: ./.github/actions/load-pins
 
       - name: Set up Go
@@ -301,19 +309,22 @@ jobs:
         uses: ./.github/actions/go-build-cache
 
       - name: make gosec
+        timeout-minutes: 30
         run: make gosec
 
   govulncheck:
     name: Vulnerability Check
     runs-on: self-hosted
-    timeout-minutes: 30
+    timeout-minutes: 95
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Load the tool pins
+        timeout-minutes: 2
         uses: ./.github/actions/load-pins
 
       - name: Set up Go
@@ -347,19 +358,22 @@ jobs:
           version: ${{ env.GOVULNCHECK_VERSION }}
 
       - name: make vuln
+        timeout-minutes: 30
         run: make vuln
 
   cyclomatic-complexity:
     name: Cyclomatic Complexity
     runs-on: self-hosted
-    timeout-minutes: 20
+    timeout-minutes: 75
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Load the tool pins
+        timeout-minutes: 2
         uses: ./.github/actions/load-pins
 
       - name: Set up Go
@@ -386,9 +400,11 @@ jobs:
           version: ${{ env.GOCYCLO_VERSION }}
 
       - name: make cyclo
+        timeout-minutes: 10
         run: make cyclo
 
       - name: Complexity report
+        timeout-minutes: 10
         if: always()
         run: |
           {
@@ -406,9 +422,10 @@ jobs:
   generate:
     name: generate
     runs-on: self-hosted
-    timeout-minutes: 20
+    timeout-minutes: 80
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -429,11 +446,13 @@ jobs:
         uses: ./.github/actions/build-tools
 
       - name: make generate-check
+        timeout-minutes: 20
         run: make generate-check
 
       # The reference solution of the NuGet tests (perf/nuget/reference) regenerated from the counting upstream's package
       # set and compared with the committed files (Q-ARCH-279).
       - name: make nuget-reference-check
+        timeout-minutes: 20
         run: make nuget-reference-check
 
   # The golden vectors of the NuGet version, range and ID rules regenerated with NuGet.Versioning in the pinned
@@ -3377,14 +3396,16 @@ jobs:
   workflows:
     name: workflow files and shell scripts
     runs-on: self-hosted
-    timeout-minutes: 10
+    timeout-minutes: 45
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Load the tool pins
+        timeout-minutes: 2
         uses: ./.github/actions/load-pins
 
       - name: Set up Go
@@ -3412,6 +3433,7 @@ jobs:
         run: make shellcheck
 
       - name: Check the workflow files with actionlint and their run scripts with shellcheck
+        timeout-minutes: 10
         run: make actionlint
 
   # R-ARCH-025 and R-ARCH-026: the OpenAPI document has no breaking change, the migration files only add to
@@ -3678,9 +3700,10 @@ jobs:
   release-tooling:
     name: Release Tooling
     runs-on: self-hosted
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - name: Checkout
+        timeout-minutes: 10
         uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -3712,6 +3735,7 @@ jobs:
         uses: ./.github/actions/build-tools
 
       - name: make test-release-tooling
+        timeout-minutes: 15
         run: make test-release-tooling
 
   # The version from the commits since the last tag, the release notes, the tag and the GitHub release (.releaserc.json;

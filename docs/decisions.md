@@ -18188,10 +18188,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-517 questions on [spec/architecture.md](spec/architecture.md).
+518 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 517 questions</summary>
+<summary>Q-ARCH: 518 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18712,6 +18712,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-48850](spec/architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes) | A change that waits too long for another one says so, in one of two codes | Decided by the development agent on 2026-12-28 | (a) At the statement that only takes a lock, by the code that takes it; (a) At the statement that only takes a lock, by the code that takes it | — |
 | [Q-ARCH-48930](spec/architecture.md#q-arch-48930--a-pax-header-is-refused-in-the-forms-that-readers-of-a-tar-do-not-read-alike) | A PAX header is refused in the forms that readers of a tar do not read alike | Decided by the development agent on 2026-12-28 | the forms in which readers differ and the keys that change size or content are refused, all else is admitted; CRAN admits no extension header, and an Alpine package's own members only the types `0` to `7`. | — |
 | [Q-ARCH-56650](spec/architecture.md#q-arch-56650--a-link-is-followed-through-the-other-links-of-its-archive-and-refused-when-its-way-leaves-it) | A link is followed through the other links of its archive and refused when its way leaves it | Decided by the development agent on 2026-12-28 | a link is followed through the links of its archive and refused when its way leaves the archive or cannot be followed; the last step of its target is not followed. | — |
+| [Q-ARCH-64480](spec/architecture.md#q-arch-64480--a-gating-jobs-bound-covers-the-sum-of-its-steps-bounds) | A gating job's bound covers the sum of its steps' bounds | Decided by the development agent on 2026-12-28 | (a), for `lint` and the gating jobs that run only make targets after the same set-up steps: `gosec`, `govulncheck`, `cyclomatic-complexity`, `generate`, `workflows` and `release-tooling`. | — |
 
 </details>
 

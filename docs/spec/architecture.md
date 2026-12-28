@@ -22503,6 +22503,34 @@ development agent revisits the rule when a real package is refused for a link th
 
 **Applied in the spec:** R-ARCH-028, Q-ARCH-1597; [formats/terraform.md](formats/terraform.md) R-TF-017.
 
+### Q-ARCH-64480 · A gating job's bound covers the sum of its steps' bounds
+
+Status: **Decided by the development agent on 2026-12-28** (package BUNDLE-LOADTESTS-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: the bound of the job `lint` was smaller than the sum of its steps' bounds. Set-up steps that are slow, and still inside their own
+bounds, then take the time of the linter, and the job's bound ends it. Semantic Release needs the job and skips the release.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Every step has a bound that fits it, and the job's covers their sum and five minutes for the runner's own work (chosen)** | What ends is the step that hangs, by its name; slow set-up steps take nothing from the check | A job whose steps all hang just short of their bounds holds its runner longer |
+| (b) A longer bound of the job alone | One line | `make lint` has no bound of its own, and the next step added brings the fault back |
+| (c) No bounds of the steps, only the job's | Fewer lines | A hung download holds the job to its end and is not named |
+| (d) The job is started again when its bound ended it | Nothing to size | Hides a job that hangs |
+
+**Choice:** (a), for `lint` and the gating jobs that run only make targets after the same set-up steps: `gosec`, `govulncheck`,
+`cyclomatic-complexity`, `generate`, `workflows` and `release-tooling`. The step `make lint` has 30 minutes, above the linter's own limit of
+20 (`LINT_TIMEOUT`), so a hung linter ends with its own message.
+
+**Rationale:** a job's bound is there for what no step's bound catches. Below the sum it ends healthy runs.
+
+The other gating jobs keep a limit of their own until their steps are sized: the image builds, the scans, the web's and the chart's checks,
+the unit tests, the smaller checks beside them, and Semantic Release itself.
+
+**Applied:** [release.yml](../../.github/workflows/release.yml); `TestAGatingJobsBoundCoversItsSteps`, whose `ownLimit` names the jobs that
+are left ([workflows_test.go](../../internal/tools/ciworkflows/workflows_test.go));
+[releasing.md](../developer/releasing.md#the-steps-that-download-in-the-gating-jobs).
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

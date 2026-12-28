@@ -480,7 +480,7 @@ The numbers, measured in the green run before it (Test and Release 44372205911, 
 | `apt-get update` | 60 s | 3 to 35 s, median 8 s; 34 MB of indexes; the 35 s held the stall of 22 s | about 1.7 times the slowest, which itself held a stall |
 | Download of the packages | 90 s | 2 to 14 s for 82 to 102 MB (`build-essential` is 87 packages, with ClamAV 99) | more than six times the slowest; 1 MB/s still finishes |
 | Unpacking | 120 s | the whole install step, update and download included, took 7 to 45 s | several times the longest whole step |
-| Step `timeout-minutes` of a package step in a gating job | 9 | – | above the script's worst case, 2 × 70 + 2 × 100 + 130 = 470 s, so the script's own message comes first; below the 15 minutes of the shortest job that installs packages (`build without Node.js`, `Release Tooling`) |
+| Step `timeout-minutes` of a package step in a gating job | 9 | – | above the script's worst case, 2 × 70 + 2 × 100 + 130 = 470 s, so the script's own message comes first; below the 15 minutes of the shortest job that installs packages (`build without Node.js`) |
 
 Not chosen: `Acquire::ForceIPv4`. The hung run's log names no address family, and the outage of F-117 broke IPv6 and IPv4
 alike; forcing IPv4 would take away the family that works when IPv4 is the broken one.
@@ -509,12 +509,17 @@ until its limit: 9 minutes for a package step (above), 5 for `actions/setup-go`,
 `azure/setup-kubectl`, `freshclam` and `npm ci` (the slowest of them in the green run: `actions/setup-node` with
 the npm cache, 92 s), 10 for the Go modules ([go-modules](../../.github/actions/go-modules/action.yml), whose download is bounded at
 300 s by [go-mod-download.sh](../../.github/scripts/go-mod-download.sh)) and for a Go tool ([go-tool](../../.github/actions/go-tool/action.yml),
-`go install` bounded at 300 s; 8 in the 10-minute job `workflows`). `TestTheGatingJobsBoundTheirDownloads` holds this, and that a
+`go install` bounded at 300 s; 8 in the job `workflows`). `TestTheGatingJobsBoundTheirDownloads` holds this, and that a
 package step's bound lies between the script's worst case and the job's limit. The modules are downloaded in that step and nowhere
 else: it comes right after the Go setup, before any step that runs make or go (`TestEveryGoJobRestoresTheCompleteModuleCache`), and a
 make target after it finds every module of `go.sum` in the cache (F-156: before, `make chart-test` downloaded 75 modules inside the
-target, and one stalled for 16 minutes). Left to the job's limit: `actions/checkout`, the artifact and cache actions,
-`npx semantic-release`, and the make targets themselves (the image builds and the scans).
+target, and one stalled for 16 minutes). 
+In `lint`, `gosec`, `govulncheck`, `cyclomatic-complexity`, `generate`, `workflows` and `release-tooling` every step has a bound, the
+checkout and the make target too, and the job's bound covers their sum and five minutes for the runner's own work, so it never ends a job
+whose steps are all inside theirs ([Q-ARCH-64480](../spec/architecture.md#q-arch-64480--a-gating-jobs-bound-covers-the-sum-of-its-steps-bounds)).
+`TestAGatingJobsBoundCoversItsSteps` holds this and lists the other gating jobs, which leave to the job's limit: `actions/checkout`, the
+artifact and cache actions, `npx semantic-release`, and the make targets themselves (the image builds and the scans).
+
 Outside the gating jobs the script bounds itself; the Playwright steps of the kind legs, whose `--with-deps` runs apt itself
 on a runner that lacks the browser's libraries, have `timeout-minutes: 25`: the step took 101 s in a green run (`npm ci` included), and over 10 minutes on the night of
 2026-11-18, when the archive's mirror delivered the fonts at about 50 kB/s without ever stalling; a bound of 10 minutes failed
@@ -724,8 +729,8 @@ Locally: `make sbom-generator-check` (Docker with buildx and `jq`).
 Both run through the same pinned golangci-lint (`GOLANGCI_LINT_VERSION`), with the linter settings of
 [.golangci.yml](../../.golangci.yml). An accepted gosec finding carries its reason in the code
 (`//nolint:gosec // reason`) or in the configuration; the standalone gosec binary does not read those
-annotations, so the repository runs gosec through golangci-lint and has one gosec version. Both targets pass the one time limit, `LINT_TIMEOUT` of the [Makefile](../../Makefile) (20 minutes, below the 25 of the lint
-job; `.golangci.yml` sets none), and `--allow-serial-runners`, so a second run on one machine waits for the first
+annotations, so the repository runs gosec through golangci-lint and has one gosec version. Both targets pass the one time limit, `LINT_TIMEOUT` of the [Makefile](../../Makefile) (20 minutes, below the 30 of the
+step that runs either; `.golangci.yml` sets none), and `--allow-serial-runners`, so a second run on one machine waits for the first
 ([build-and-test.md](build-and-test.md#targets)).
 
 ### Compatibility

@@ -468,6 +468,45 @@ func TestTheGatingJobsBoundTheirDownloads(t *testing.T) {
 	}
 }
 
+// ownLimit are the gating jobs whose bound is still a limit of its own: a step of theirs has no bound, or the job's does not cover
+// them (Q-ARCH-64480). A job leaves the list with the change that bounds its steps; none joins it.
+var ownLimit = []string{
+	"versions", "nuget-vectors", "build-no-node", "unit", "web", "malware-scan", "chart", "image", "sbom-generator", "container-scan",
+	"coverage", "semantic-release",
+}
+
+// A gating job's bound never ends a job whose steps are all inside theirs: every step has a bound, and the job's covers their sum and
+// the five minutes left for what the runner does before the first step and after the last (Q-ARCH-64480).
+func TestAGatingJobsBoundCoversItsSteps(t *testing.T) {
+	const runnersOwn = 5
+	w := loadWorkflows(t)["release.yml"]
+	release := w.Jobs["semantic-release"]
+	var needs []string
+	if err := release.Needs.Decode(&needs); err != nil || len(needs) == 0 {
+		t.Fatalf("the needs of semantic-release: %v %v", needs, err)
+	}
+	for _, name := range append(needs, "semantic-release") {
+		j := w.Jobs[name]
+		sum, unbounded := 0, []string{}
+		for _, s := range j.Steps {
+			limit, ok := minutes(s.TimeoutMinutes)
+			if !ok {
+				unbounded = append(unbounded, s.Name)
+			}
+			sum += limit
+		}
+		limit, ok := minutes(j.TimeoutMinutes)
+		covers := ok && len(unbounded) == 0 && limit >= sum+runnersOwn
+		switch listed := slices.Contains(ownLimit, name); {
+		case !covers && !listed:
+			t.Errorf("job %s: timeout-minutes %d, its steps' bounds are %d in all and the runner needs %d; steps without a bound: %q",
+				name, limit, sum, runnersOwn, unbounded)
+		case covers && listed:
+			t.Errorf("job %s covers its steps now: take it out of ownLimit", name)
+		}
+	}
+}
+
 // The layout checks of the UI run in Test and Release on every push (owner, 2026-11-19; R-UI-176, Q-ARCH-510): their fixtures and the
 // states of the dialogs once, in the job ui-layout-fixtures, and the screens of the push in the legs of ui-layout, each the part
 // SHARD=i/n with i the leg's number and n the number of legs (Q-ARCH-1071). Which screens are the push's is the output screens of
