@@ -13,30 +13,29 @@ SR-002 as signed backups (Ed25519 and ML-DSA-65, both required; the key in the b
 fills (`backup.signing.existingSecret`, made with `quader backup keygen`), and a backup no trusted key signed is refused from
 then on.
 
-**Chain 50 lands eleven packages in seventeen commits**, five of
-[plans/gaps-plan.md](plans/gaps-plan.md#read-against-main-on-2026-12-25) and six beside them: GAP-42 (the check times of a
-Bastion's catalogue follow a newer check, and its documentation index is bounded), GAP-75 (a crate of a Cargo remote and a
-Composer version get their facts once, when the file is stored), GAP-2 (a restore without the caches keeps the newest release a
-Debian remote had verified), the second part of GAP-46 (a Docker Hub remote without an account starts with an hourly limit for
-callers who are not signed in), GAP-100 (the page of an Ansible role shows its licence, minimum version, platforms and entry
-points), SRF-READERDEADLINE-1 (a package that takes too long to read is refused with a sentence that says so),
-SRF-MEMBERPROBEWAIT-1 (a change of a repository's settings does not wait for a silent upstream), SRF-GEMSBUILDTRIGGER-1 (a
-changed description builds no index), SRF-ANCHOREXPIRY-1 (the expiry of a trust anchor), SRF-GEMSINDEXWAIT-1 (a test of the
-RubyGems connection test waits for the index build before it counts) and SRF-FLUSHORDER-1 (a replica that stops keeps the
-download counts it was just writing). It stands on chain 49, which is on `main` since 00:06 on 2026-12-28 with thirteen packages
-in twenty-two commits and is released as v0.413.0; the last two mend the two red jobs of its push run
-([section 3](#3--findings-of-tests-and-ci)). After chain 50 come, in this order:
+**Chain 51 lands eight packages in nine commits**, six of
+[plans/gaps-plan.md](plans/gaps-plan.md#read-against-main-on-2026-12-25) and two beside them: GAP-8 (a version an advisory marks
+malicious leaves every Bastion within seconds, which was so before and is tested now), GAP-28 (a signature past the end date its
+signer set reads as expired and passes no gate, a private Sigstore trust root may not contradict the public one, and a project
+has at most 32 trust anchors), GAP-31 (an RPM remote's settings list its folders and why an update was refused), GAP-40 (a
+status badge is read on the address it names), GAP-78 (the setup lines of an Alpine repository name the folders its packages
+stand in, and a version shows the facts of each architecture), GAP-57 (a Bastion keeps a signed RPM or Debian index and its
+signature together, and Mix shows why a request was refused), SRF-REPOSAVELOCK-1 (saving a repository's settings during a
+publication ends with a plain answer) and SRF-IDEMPOTENTLOCKWAIT-1 (a repeated request hears that the first is still running
+only while it runs). It stands on chain 50, which landed on 2026-12-28 with eleven packages in seventeen commits; what those
+packages change stands in [section 4](#4--waiting-for-the-owner). After chain 51 come, in this order:
 
-1. built, and next to land: GAP-8 (an automatic download block reaches every Bastion within seconds, which was so before and is
-   tested now), GAP-28 (what the trust step stores is judged: a signed expiry, a foreign timestamp authority, the number of a
-   project's anchors), SRF-REPOSAVELOCK-1 (saving a repository's settings during a publication ends with a plain answer) and
-   GAP-40 (a status badge is read on the endpoint it names). In work: GAP-31 (an RPM remote's roots are visible and its keys
-   asked), GAP-78 (the setup line of an Alpine repository and the facts of each architecture) and SRF-IDEMPOTENTLOCKWAIT-1 (a
-   key's request is called running only while it runs). Nothing waits for his look;
-2. waiting for a builder: the other eight rows
-   [decided on 2026-12-28](plans/security-fixes-plan.md#the-order-of-the-follow-ups), four of them once the next chain is
-   assembled; SRF-INSTALLSCRIPTS-1, since GAP-100 has landed, GAP-92, since SRF-READERDEADLINE-1 has landed, GAP-57 and
-   SRF-ENTRIESMEASURE-1. What each builds stands in its frame, and what is his to reverse in section 4;
+1. built, and next to land: SRF-CANCELCAUSECIRCUIT-1 (a request Quader itself cut does not count as a failure of the upstream),
+   SRF-SHADOWTOKENRETRY-1 (a confirmed settings change is not asked for again because an upstream answered other names),
+   SRF-FLUSHORDER-2 (a replica that stops keeps counting its downloads against the limits until its stop), SRF-DEBFLOORURL-1 (a
+   Debian remote pointed at a new address starts its protection against older releases anew) and GAP-81 (texts on gaps that were
+   closed or wrong). In work: GAP-82 (duplicate gap headings are merged), SRF-LOCKWAITWORDS-1 (a wait for one of Quader's own
+   locks says that something is busy) and SRF-FEEDLOOKBACK-1 (an audit event carries the moment its change took effect). Nothing
+   waits for his look;
+2. waiting for a builder: SRF-BADGEEXPIRED-1, and SRF-REPOSAVEGATE-1 after SRF-LOCKWAITWORDS-1, the two rows left of those
+   [decided on 2026-12-28](plans/security-fixes-plan.md#the-order-of-the-follow-ups); GAP-94, and GAP-97 after SRF-FLUSHORDER-2;
+   SRF-INSTALLSCRIPTS-1, since GAP-100 has landed, and SRF-ENTRIESMEASURE-1. GAP-92 and GAP-93 wait for a measurement at the
+   public registries first. What each builds stands in its frame, and what is his to reverse in section 4;
 3. decided later: GAP-53, once SRF-FORMATCACHE-1 has landed; and SRF-SPARSECHECK-1, for which SRF-ZIPMEMBERKINDS-1 waits;
 4. [the order of the plan](plans/security-fixes-plan.md#the-order-of-the-follow-ups), and the lanes of
    [plans/gaps-plan.md](plans/gaps-plan.md#read-against-main-on-2026-12-25).
@@ -80,21 +79,24 @@ values set neither the limit nor the slots (read on 2026-12-27). **Since v0.411.
 **Since v0.412.0 there:** two migrations, 00379 and 00380, and nothing to set; every stored image that Grype analysed is
 analysed once more in the background. **Since v0.413.0 there:** four migrations, 00381 to 00384, and nothing to set; the
 interface between the main installation and its Bastion is version 36, and the first sync of the advisories after it imports
-those of crates.io once in full. **What waits for it:** chain 50, which has four migrations, 00385 to 00388, and nothing to set;
-after it the built indexes of RubyGems, Debian, RPM and conda are built once more, and the cached archives of Ansible roles are
-read once in the background. A crate or a Composer version stored before shows its new facts once it is stored again, and a
-Docker Hub remote that existed before gets no limit by itself.
+those of crates.io once in full. **What waits for it:** chain 50, which has landed with four migrations, 00385 to 00388, and
+nothing to set; after it the built indexes of RubyGems, Debian, RPM and conda are built once more, and the cached archives of
+Ansible roles are read once in the background. A crate or a Composer version stored before shows its new facts once it is stored
+again, and a Docker Hub remote that existed before gets no limit by itself. And chain 51, which has three migrations, 00389 to
+00391, and nothing to set: the stored pictures of the status badges are dropped and drawn again when they are asked for, and a
+repository that serves only verified artifacts stops serving one whose only passing signature is past its signer's end date. The
+interface between the main installation and its Bastion becomes version 37 with it, so both are upgraded together.
 
 **Planned on 2026-12-23** (the owner: "Lass uns gleich die nächsten Finding-fixes planen"):
 [plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49 packages (about 52
 builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds. Its queue
 runs on his word of the same day ("Option A, immer … high agenten": the free slot takes the next package, its builder at effort
 high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); three hundred and
-seventy-two packages have landed. **The list is through: every finding that gets a fix is fixed, 319 of the 329.** Of the other
+seventy-four packages have landed. **The list is through: every finding that gets a fix is fixed, 319 of the 329.** Of the other
 ten, 8 are written down as gaps (SR-075, SR-082, SR-097, SR-121, SR-134, SR-140, SR-178, SR-256) and 2 do not hold (SR-099, SR-241).
 What is left are the follow-ups the builders reported and what is found on the way. By his words of 2026-12-25 all of it is
 built, before anything else starts
-([decisions.md](decisions.md#2026-12-25--everything-found-on-the-way-is-planned-and-built-the-whole-list-first)): 439 rows, in
+([decisions.md](decisions.md#2026-12-25--everything-found-on-the-way-is-planned-and-built-the-whole-list-first)): 451 rows, in
 35 bundles and the decided packages beside them, in [one order](plans/security-fixes-plan.md#the-order-of-the-follow-ups). Since
 the same day the packages of [plans/gaps-plan.md](plans/gaps-plan.md) belong to this run as well (item 6 below, "Item 9");
 GAP-49, GAP-23, GAP-50, GAP-39, GAP-90, GAP-13, GAP-14, GAP-18, GAP-21, GAP-98, GAP-99, GAP-37, GAP-7, GAP-10, GAP-36, GAP-41,
@@ -175,48 +177,49 @@ worked on and shown to him; the rule holds for the security fixes, not for other
 - Then the other follow-ups of item 7.
 - **Item 9** belongs to the current run since the owner's word of 2026-12-25 (item 6 below).
 - **Free identifiers:** the next are Q-ARCH from 1603 (1591, 1592 and 1595 are free below it; 1680 to 1683, 1710, 1960, 2670,
-  4300, 5540, 7330, 7331, 10760 to 10763, 10800, 14990, 20740, 26810, 33160, 33440, 33800, 40690, 40700 and 41240 are used), H
-  from 5180 (5174 is reserved for GAP-78 and 5179 for GAP-31, which are in work, and 5175 is used by GAP-28, which is built;
-  5028, 5036, 5040, 5043, 5051, 5053, 5056, 5057, 5066, 5067, 5069, 5071 to 5080, 5084, 5087, 5088, 5090, 5092, 5093, 5095,
-  5097, 5106, 5108, 5113, 5115, 5116, 5119, 5122, 5123, 5125, 5127, 5130 to 5139, 5141, 5143, 5144, 5146 to 5149, 5151 to 5155,
-  5157 to 5165, 5167 to 5169, 5171 to 5173, 5176, 5178, 4999, 5003, 5004, 5006, 5008, 5009, 5011 and 5014 are free below it),
-  Q-HA from 592 (1100, 1101, 2130, 2131, 3800, 4320, 4960, 8270, 12860 and 19320 are used), Q-BAK from 155 (190 to 192, 900,
-  1970, 1971 and 8520 are used), Q-NUGET from 269 (268 is free below it, 930, 3840, 8150, 13580, 20170, 27240, 27250 and 27260
-  are used), Q-OLL from 85, Q-UI from 2627 (2720, 3430 to 3433, 3550, 7500, 13410 and 20610 are used), Q-CUR from 347 (345 and
-  346 are free below it, 440, 1350, 2660 and 9860 are used), Q-STOR from 875 (871 is free below it, 1220, 1221, 1340 to 1343,
-  1380, 1381, 1420, 2210, 3800, 8750, 8790, 9110, 9230, 15180, 15190, 21380, 21500, 21501, 21860, 21870, 21880, 36060, 36070,
-  43600 and, in steps of ten, 28720 to 28760 are used), Q-REPO from 748 (810, 811, 1400, 1401, 1440, 2270, 2271, 5220, 5380,
-  8410 to 8413, 8570, 8610, 13400, 13410, 13420, 18850, 24640, 31350, 31360, 31370, 31380, 38640, 45760, 45790 and, in steps of
-  ten, 38290 to 38330 are used), Q-MVN from 65 (850 and 5720 are used), Q-TF from 123 (160, 790, 2420, 8650, 15400, 15410,
-  15420, 22290 and 22300 are used), Q-VULN from 405 (500, 3850, 9560, 16500, 16510, 16590, 16600 and 16610 are used), Q-MAL from
-  180 (1840, 5150, 8780 to 8782, 12610, 12620, 16770, 16780, 21410, 21420, 26850, 26860, 26870, 26930, 26970, 32960, 32970,
-  39080, 39090, 45550, 45600, 45610, 45620, 52450, 52460, 59570 and 59580 are used), Q-AUTH from 705 (750, 810 to 813, 900,
-  1290, 1360, 2030, 3980, 8170, 8180, 13850 and 20120 to 20124 are used), Q-CI after 260 (200, 201, 250, 770, 850 and 7080 are
-  used), Q-OPS after 551 (600, 1230, 2260, 5530 and 9800 are used), Q-IMP after 50 (5040 is used), Q-BAS from 606 (850, 851,
-  1480, 5950, 5951, 6310, 10460, 15530 to 15533, 22810, 22830, 30160, 30161, 37520, 37530, 37540, 44950 and 44960 are used),
-  Q-AGENT from 78, Q-SIG from 543 (610, 620, 1250 to 1252, 2080, 2200 to 2202, 2240 to 2254, 3440, 4040, 8750, 8751, 14380 and
-  20770 are used), Q-NPM from 143 (140 is free below it, 180, 850, 1830 to 1832, 3460, 7690 and 14280 are used), Q-CARGO from 69
-  (740, 1650, 2760, 5750 to 5752, 13020, 13021 and 20420 are used), Q-VSX from 120 (780, 1690, 2800, 4430, 9660 to 9663, 16920
-  and 16930 are used), Q-PYPI after 112 (380 and 7170 are used), Q-HEX after 170 (600 is used), Q-LIM from 316 (660 to 666, 780,
-  4170, 4171, 10040, 17250 and 17251 are used), Q-ANS from 181 (180 is free below it, 220, 250, 251, 1360, 5390 to 5394, 9940,
-  14850, 19880 and 20240 are used), Q-DEB from 308 (304 to 307 are free below it, 380, 1170, 1320, 1321, 2720, 6670 to 6677,
-  7390, 11860, 12660, 17210, 17220, 17230, 23060 to 23062, 30090 and 37510 are used), Q-OCI from 371 (920, 921, 2590, 5740 and
-  13060 are used), Q-RPM from 218 (211 is free below it, 680, 1750, 1870 to 1873, 2900, 4250, 6120, 9710, 9830 and, in steps of
-  ten, 13820 to 13860 and 20090 to 20110, and 14500 to 14502 are used), Q-APK from 86 (85 is free below it, 120, 1590 to 1593,
-  4660 to 4663, 8170, 11840, 11880, 16630, 16631, 22660, 22661 and 29940 are used), Q-GEMS from 69 (100, 2010, 5800, 12790,
-  12791, 19940 and 19941 are used), Q-CONAN from 84 (81 is free below it, 1190, 3180, 10490, 10500 and 10510 are used), Q-CONDA
-  from 88 (78 is free below it, 1590, 1591, 4620 and 12060 are used), Q-PUB from 65 (100, 310, 2380, 2420, 2421 and 9490 are
-  used), Q-GO from 47 (350, 780, 781, 860, 1770, 3600, 5320, 5321, 10790 to 10792, 16940, 16941, 17100 and 23370 to 23373 are
-  used), Q-HELM from 47 (80, 110, 900, 901 and 3810 are used), Q-GENERIC from 54 (3800 and 3801 are used), Q-CRAN from 124 (5270
-  and 5271 are used), Q-HF from 190 (730 to 732, 2440, 3640 and 7510 are used), Q-API from 653 (641 to 649 are free below it,
-  1160, 1240, 1400 to 1402, 2110, 7100, 7500, 7501, 13410 and 13411 are used), Q-AUTHZ from 474 (471 is free below it, 540, 541,
-  550, 1140 to 1142, 1180, 1220 and 1300 are used), ADR from 935, migrations from 00389 (the next to land takes it). Q-EP-3280,
-  Q-EP-6670, Q-EP-11780, Q-EP-18010, Q-COMPOSER-7450 and Q-COMPOSER-7451 are used. Builders at work leave a distance of tens
-  above the highest number, so a prefix can have gaps; look before taking one. What the security fixes left unused below those
-  stands in [security-fixes-plan.md](plans/security-fixes-plan.md#in-work). Unused from before: Q-ARCH-1520, 1521, 1525, 1527,
-  1538, 1540, 1547, 1552 and 1553, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707,
-  H-4712, H-4713, H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, H-4741, H-4745, H-4746, H-4748, H-4752, Q-OCI-363,
-  Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
+  4300, 5540, 7330, 7331, 10760 to 10763, 10800, 14990, 20740, 26810, 33160, 33440, 33800, 40690, 40700, 41240, 41250 and 48830
+  are used), H from 5182 (5180 is reserved for GAP-82, which is in work, and 5181 for GAP-94; 5028, 5036, 5040, 5043, 5051,
+  5053, 5056, 5057, 5066, 5067, 5069, 5071 to 5080, 5084, 5087, 5088, 5090, 5092, 5093, 5095, 5097, 5106, 5108, 5113, 5115,
+  5116, 5119, 5122, 5123, 5125, 5127, 5130 to 5139, 5141, 5143, 5144, 5146 to 5149, 5151 to 5155, 5157 to 5165, 5167 to 5169,
+  5171 to 5173, 5178, 4999, 5003, 5004, 5006, 5008, 5009, 5011 and 5014 are free below it), Q-HA from 592 (1100, 1101, 2130,
+  2131, 3800, 4320, 4960, 8270, 12860 and 19320 are used), Q-BAK from 155 (190 to 192, 900, 1970, 1971 and 8520 are used),
+  Q-NUGET from 269 (268 is free below it, 930, 3840, 8150, 13580, 20170, 27240, 27250 and 27260 are used), Q-OLL from 85, Q-UI
+  from 2627 (2720, 3430 to 3433, 3550, 7500, 13410, 20610, 28100 and 28110 are used), Q-CUR from 347 (345 and 346 are free below
+  it, 440, 1350, 2660 and 9860 are used), Q-STOR from 875 (871 is free below it, 1220, 1221, 1340 to 1343, 1380, 1381, 1420,
+  2210, 3800, 8750, 8790, 9110, 9230, 15180, 15190, 21380, 21500, 21501, 21860, 21870, 21880, 36060, 36070, 43600 and, in steps
+  of ten, 28720 to 28760 are used), Q-REPO from 748 (810, 811, 1400, 1401, 1440, 2270, 2271, 5220, 5380, 8410 to 8413, 8570,
+  8610, 13400, 13410, 13420, 18850, 24640, 31350, 31360, 31370, 31380, 38640, 45760, 45790 and, in steps of ten, 38290 to 38330
+  are used, and 53350 to 53370, in steps of ten, by two packages that are built), Q-MVN from 65 (850 and 5720 are used), Q-TF
+  from 123 (160, 790, 2420, 8650, 15400, 15410, 15420, 22290 and 22300 are used), Q-VULN from 405 (500, 3850, 9560, 16500,
+  16510, 16590, 16600 and 16610 are used), Q-MAL from 180 (1840, 5150, 8780 to 8782, 12610, 12620, 16770, 16780, 21410, 21420,
+  26850, 26860, 26870, 26930, 26970, 32960, 32970, 39080, 39090, 45550, 45600, 45610, 45620, 52450, 52460, 59570 and 59580 are
+  used), Q-AUTH from 705 (750, 810 to 813, 900, 1290, 1360, 2030, 3980, 8170, 8180, 13850 and 20120 to 20124 are used), Q-CI
+  after 260 (200, 201, 250, 770, 850 and 7080 are used), Q-OPS after 551 (600, 1230, 2260, 5530 and 9800 are used), Q-IMP after
+  50 (5040 is used), Q-BAS from 606 (850, 851, 1480, 5950, 5951, 6310, 10460, 15530 to 15533, 22810, 22830, 30160, 30161, 37520,
+  37530, 37540, 44950, 44960 and 45060 are used), Q-AGENT from 78, Q-SIG from 543 (610, 620, 1250 to 1252, 2080, 2200 to 2202,
+  2240 to 2254, 3440, 4040, 8750, 8751, 14380, 20770 and, in steps of ten, 28240 to 28270 are used), Q-NPM from 143 (140 is free
+  below it, 180, 850, 1830 to 1832, 3460, 7690 and 14280 are used), Q-CARGO from 69 (740, 1650, 2760, 5750 to 5752, 13020, 13021
+  and 20420 are used), Q-VSX from 120 (780, 1690, 2800, 4430, 9660 to 9663, 16920 and 16930 are used), Q-PYPI after 112 (380 and
+  7170 are used), Q-HEX after 170 (600 and 8120 are used), Q-LIM from 316 (660 to 666, 780, 4170, 4171, 10040, 17250, 17251 and
+  24840 are used), Q-ANS from 181 (180 is free below it, 220, 250, 251, 1360, 5390 to 5394, 9940, 14850, 19880 and 20240 are
+  used), Q-DEB from 308 (304 to 307 are free below it, 380, 1170, 1320, 1321, 2720, 6670 to 6677, 7390, 11860, 12660, 17210,
+  17220, 17230, 23060 to 23062, 30090, 37510 and 45090 are used), Q-OCI from 371 (920, 921, 2590, 5740 and 13060 are used),
+  Q-RPM from 218 (211 is free below it, 680, 1750, 1870 to 1873, 2900, 4250, 6120, 9710, 9830 and, in steps of ten, 13820 to
+  13860, 20090 to 20110 and 27610 to 27630, and 14500 to 14502 are used), Q-APK from 86 (85 is free below it, 120, 1590 to 1593,
+  4660 to 4663, 8170, 11840, 11880, 16630, 16631, 22660, 22661, 29940 and 37450 to 37452 are used), Q-GEMS from 69 (100, 2010,
+  5800, 12790, 12791, 19940 and 19941 are used), Q-CONAN from 84 (81 is free below it, 1190, 3180, 10490, 10500 and 10510 are
+  used), Q-CONDA from 88 (78 is free below it, 1590, 1591, 4620 and 12060 are used), Q-PUB from 65 (100, 310, 2380, 2420, 2421
+  and 9490 are used), Q-GO from 47 (350, 780, 781, 860, 1770, 3600, 5320, 5321, 10790 to 10792, 16940, 16941, 17100 and 23370 to
+  23373 are used), Q-HELM from 47 (80, 110, 900, 901 and 3810 are used), Q-GENERIC from 54 (3800 and 3801 are used), Q-CRAN from
+  124 (5270 and 5271 are used), Q-HF from 190 (730 to 732, 2440, 3640 and 7510 are used), Q-API from 653 (641 to 649 are free
+  below it, 1160, 1240, 1400 to 1402, 2110, 7100, 7500, 7501, 13410, 13411, 20900, 20901 and 20960 are used), Q-AUTHZ from 474
+  (471 is free below it, 540, 541, 550, 1140 to 1142, 1180, 1220 and 1300 are used), ADR from 937, migrations from 00392 (the
+  next to land takes it). Q-EP-3280, Q-EP-6670, Q-EP-11780, Q-EP-18010, Q-COMPOSER-7450 and Q-COMPOSER-7451 are used. Builders
+  at work leave a distance of tens above the highest number, so a prefix can have gaps; look before taking one. What the
+  security fixes left unused below those stands in [security-fixes-plan.md](plans/security-fixes-plan.md#in-work). Unused from
+  before: Q-ARCH-1520, 1521, 1525, 1527, 1538, 1540, 1547, 1552 and 1553, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690
+  to H-4692, H-4703, H-4706, H-4707, H-4712, H-4713, H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, H-4741, H-4745,
+  H-4746, H-4748, H-4752, Q-OCI-363, Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
    chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
@@ -354,18 +357,19 @@ worked on and shown to him; the rule holds for the security fixes, not for other
    GAP-35, GAP-74 and GAP-12 with chain 40, GAP-6 with chain 42, GAP-24, GAP-25, GAP-15 and the rest of GAP-67 with chain 43,
    GAP-33 and GAP-9 with chain 44, GAP-38, GAP-65, GAP-26 and GAP-3 with chain 45, GAP-17 and GAP-27 with chain 46, GAP-61,
    GAP-29 and GAP-19 with chain 47, GAP-16, GAP-59, GAP-30 and GAP-44 with chain 48, GAP-45, GAP-62, GAP-77, GAP-34, GAP-5,
-   GAP-68, GAP-58 and GAP-63 with chain 49, GAP-42, GAP-75, GAP-2, the rest of GAP-46 and GAP-100 with chain 50, and beside the
-   packages H-746 and H-3144 (item 8); GAP-22 ended with its first part; 46 are left, with the eight the triage of 2026-12-26
-   added and the three he pulled the same day. A planner read them against `main` on 2026-12-25 ([the
-   result](plans/gaps-plan.md#read-against-main-on-2026-12-25)): 1,527 open headings that day (1,456 with chain 50), 81 of them
-   without a triage row; 87 packages to build then in 99 builds, in fourteen lanes beside the list of the follow-ups, at most
-   four builders at once. They add about 2.0 to 3.4 days, and the whole run ends after about 4.0 to 5.6 days if it goes on
-   through the nights [I]. GAP-49 took one builder about an hour. GAP-22a and GAP-51a, which let something real through, and
-   GAP-18b landed with chain 33. With chain 34 landed GAP-51c, GAP-21a and GAP-21c, with chain 38 GAP-4a and GAP-73a, with chain
-   40 GAP-67a, with chain 48 the first part of GAP-46 ([the sections](plans/gaps-plan.md#packages)). The 30 headings nobody had
-   triaged [were read the same night](plans/gaps-plan.md#the-30-headings-triaged-on-2026-12-26): 16 stay as accepted limits, 5
-   belong to packages of the plan, and 9 make the new packages GAP-90 to GAP-97. No package waits for a discussion of its own
-   any more; that rule of his of 2026-12-21 is replaced. The plan's question on the parked items is answered whole
+   GAP-68, GAP-58 and GAP-63 with chain 49, GAP-42, GAP-75, GAP-2, the rest of GAP-46 and GAP-100 with chain 50, GAP-8, GAP-28,
+   GAP-31, GAP-40, GAP-78 and GAP-57 with chain 51, and beside the packages H-746 and H-3144 (item 8); GAP-22 ended with its
+   first part; 40 are left, with the eight the triage of 2026-12-26 added and the three he pulled the same day. A planner read
+   them against `main` on 2026-12-25 ([the result](plans/gaps-plan.md#read-against-main-on-2026-12-25)): 1,527 open headings
+   that day (1,444 with chain 51), 81 of them without a triage row; 87 packages to build then in 99 builds, in fourteen lanes
+   beside the list of the follow-ups, at most four builders at once. They add about 2.0 to 3.4 days, and the whole run ends
+   after about 4.0 to 5.6 days if it goes on through the nights [I]. GAP-49 took one builder about an hour. GAP-22a and GAP-51a,
+   which let something real through, and GAP-18b landed with chain 33. With chain 34 landed GAP-51c, GAP-21a and GAP-21c, with
+   chain 38 GAP-4a and GAP-73a, with chain 40 GAP-67a, with chain 48 the first part of GAP-46
+   ([the sections](plans/gaps-plan.md#packages)). The 30 headings nobody had triaged
+   [were read the same night](plans/gaps-plan.md#the-30-headings-triaged-on-2026-12-26): 16 stay as accepted limits, 5 belong to
+   packages of the plan, and 9 make the new packages GAP-90 to GAP-97. No package waits for a discussion of its own any more;
+   that rule of his of 2026-12-21 is replaced. The plan's question on the parked items is answered whole
    ([decisions.md](decisions.md#2026-12-26--four-of-the-parked-gaps-are-built-three-stay-parked)), and what a package changes is
    shown to him.
 7. **Follow-ups found tonight:** a changelog shown as Markdown (FOLLOW-1's item 3, its own package); a web resource's first read of a
@@ -2218,7 +2222,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 
 - **What KIT-CEIL, RPM-KEYS-FORM, RPM-CUT, EP-FIX and UI-HANG left** (their builders, 2026-12-18; landed with chain 16):
   - KIT-CEIL: H-4185 (closed by APK-EP in chain 17); H-4186 and H-4187 closed by EP-FIX. About 1 s more in the unit leg.
-  - RPM-KEYS-FORM: H-4179 open; the offer of a shipped key was not run against a live openSUSE host with the real test client (Leap
+  - RPM-KEYS-FORM: H-4179 closed by GAP-31; the offer of a shipped key was not run against a live openSUSE host with the real test client (Leap
     15.6's published `repomd.xml.key` expired on 2026-06-19, the preset's copy was renewed to 2030-05-26).
   - RPM-CUT: H-4182 narrowed (a cut above the cache's bound, and every cut after an hour, is cut again; a cut of BaseOS took 4.58 s and
     allocated 1,148 MB in all, EPEL 12.10 s and 2,293 MB with a peak of about 150 MiB of heap, measured; about seven concurrent cuts
@@ -2293,9 +2297,9 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 - **What RPM-11 and APK-8 left** (their builders, 2026-12-18):
   - RPM-11: the creation form names RPM's `paths` setting in `repository-create.ts` instead of reading it from the settings schema; a
     fact of the schema once a second format needs it. zypper and a remote without upstream keys: settled by RPM-12 (Q-RPM-79).
-  - APK-8: H-4147 (a local repository whose packages stand outside `v<branch>/main` needs its setup line edited by hand) and H-4148 (a
-    version shows the facts of its first file by path) stay open, accepted by the builder's recommendation: the guide says to edit the
-    line, and the files of one version differ only by architecture.
+  - APK-8: H-4147 (a local repository whose packages stand outside `v<branch>/main` needs its setup line edited by hand) and
+    H-4148 (a version shows the facts of its first file by path) stayed open, accepted by the builder's recommendation; GAP-78
+    closed both with chain 51.
 
 - **What LO-89, LO-86, LO-44, LO-43 and LO-88 left** (their builders, 2026-12-15):
   - Not run: the go command against a streamed zip cut before its end (the cut is derived to be a failed download); a NuGet client
@@ -2449,6 +2453,17 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 
 ## 3 · Findings of tests and CI
 
+- **Chain 50's second gate was green, and it was pushed on 2026-12-28 (17 commits).** The gate ran from 03:36:53 to 05:21:57 on
+  2026-12-28: every step was ok, 56 integration areas among them, 175 screens in English and 46 in German, none failed and no
+  finding of the layout. The first gate had been red in one area, `ocilocal`, for a fault the chain had brought: a change of a
+  remote whose stored row holds no remote section ended with a server error, since the starting ceiling was read from that
+  section. Quader's own writes always store it; only a row written straight into the database lacks it. Such a remote starts
+  with no ceiling now ([R-LIM-015](../spec/usage-and-limits.md#r-lim-015--the-ceilings-of-a-remote-repository)); the mend is
+  part of GAP-46's second commit. Looked at, in both languages: the list of trust anchors with the state of each set, a
+  project's anchors, and the indexes of a virtual Debian repository with the sentences of a failed build. The screens the gate
+  does not render (the page and the documentation of an Ansible role, a Cargo and a Composer version, an OCI remote's settings)
+  were rendered by hand. Its push run and its release are not read yet.
+
 - **Chain 49's gate was green, and it was pushed at 00:06 on 2026-12-28 (22 commits).** The gate ran on the new tip from
   22:27:53 to 23:58:07 on 2026-12-27: every step was ok, 38 integration areas among them, 177 screens in English and 44 in
   German, none failed and no finding of the layout. Looked at, in both languages, both schemes, wide and narrow: the section
@@ -2456,7 +2471,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   and its form, and the list of packages filtered by what depends on a chart, which was rendered by hand after the gate. No
   render key shows the cleanup run's reason for a Bastion's lost count, the licence line of a RustSec advisory, and the trash
   can's cause and the copy's note of Conan; unit and integration tests cover them. Its push run (52185686074) ended with 52 jobs
-  passed, 20 skipped and two red, which gate no release; chain 50 mends both. `integration (shard c)`, the area
+  passed, 20 skipped and two red, which gate no release; chain 50 mended both. `integration (shard c)`, the area
   `rubygemsremote`: the test's fault alone. It counted the requests to an index host beside an index build that the case before
   had queued; it waits for that build now (SRF-GEMSINDEXWAIT-1). `integration (shard b)`, the area `files`: a fault of the
   product. A flush of the download counts that came while the buffer's own loop was writing its batch returned without waiting
@@ -4036,16 +4051,71 @@ reverse:
   chain 49's run showed it. **What he should know:** if the database does not take them before the deadline, the replica logs
   how many downloads and repositories were lost, and a crash loses at most one interval, as before. No screen, no setting. He
   can reverse it.
+- **A signature past the end date its signer set reads as expired** (GAP-28, landed with chain 51;
+  [Q-SIG-28240](../spec/signatures.md#q-sig-28240--a-signature-past-the-end-date-its-signer-set-is-judged-when-it-is-read),
+  [Q-SIG-28250](../spec/signatures.md#q-sig-28250--an-own-trust-root-is-held-to-the-public-roots-timestamp-authorities-when-it-is-saved),
+  [Q-SIG-28260](../spec/signatures.md#q-sig-28260--a-project-holds-at-most-32-trust-anchors-a-constant)). A repository that
+  serves only verified artifacts no longer hands such an artifact out, unless another signature passes; the version's tab
+  **Signatures** says that it has expired, with the date. A Sigstore trust root of the installation's own that names the public
+  timestamp authority under another chain is refused when it is saved. A project holds at most 32 trust anchors. **What he
+  should know:** only a Notation signature can carry such a date; a Bastion that holds the artifact serves it for up to ten
+  minutes longer
+  ([H-5175](../security/artifact-signatures.md#h-5175--a-bastion-serves-a-gated-artifact-for-up-to-ten-minutes-after-its-signatures-end-date));
+  and the badge in lists and in the page's head still reads "signer not trusted" until SRF-BADGEEXPIRED-1 is built. One
+  migration, 00389. He can reverse each.
+- **The settings of an RPM remote list its folders and why an update was refused** (GAP-31, landed with chain 51;
+  [Q-RPM-27610](../spec/formats/rpm.md#q-rpm-27610--a-remote-names-the-folders-it-holds-with-their-revision-and-a-refusal),
+  [Q-RPM-27620](../spec/formats/rpm.md#q-rpm-27620--the-setup-of-a-remote-without-keys-says-what-its-metadata-rests-on),
+  [Q-RPM-27630](../spec/formats/rpm.md#q-rpm-27630--the-connection-test-of-a-trees-top-takes-a-folder-of-the-tree)). The section
+  **Indexes** shows each folder's revision, its last change and, where newer metadata of the upstream was refused, since when,
+  why and which key it names. The client setup of a remote without upstream keys begins with a comment that its metadata rests
+  on TLS. The connection test of a mirror's top folder can be tried at one of its folders. **What he should know:** a remote
+  takes an older signed state of its upstream again; the section shows it by its date, and nothing refuses it
+  ([H-5179](../spec/formats/rpm.md#h-5179--a-remote-takes-an-older-signed-repomdxml-again), SRF-RPMREVISIONBACK-1). One
+  migration, 00390. He can reverse each.
+- **A status badge shows what a visitor of its address sees** (GAP-40, landed with chain 51;
+  [Q-API-20900](../spec/api-and-ui.md#q-api-20900--a-kept-badge-belongs-to-the-endpoint-it-was-asked-on),
+  [Q-API-20901](../spec/api-and-ui.md#q-api-20901--a-repositorys-bastions-say-whether-their-web-interface-is-on)). An endpoint
+  that hides a version no longer shows that version's state, and the snippet of the panel **Badge** names a Bastion only while
+  its web interface is on. One migration, 00391. He can reverse each.
+- **A save of a repository's settings that meets many uploads says so** (SRF-REPOSAVELOCK-1, landed with chain 51;
+  [Q-ARCH-41250](../spec/architecture.md#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out)).
+  The answer is that the repository is being written to, that nothing was changed and that trying again in a moment helps; it
+  blamed the database before. A deletion answers the same. **What he should know:** the save still waits for open uploads;
+  SRF-REPOSAVEGATE-1 is to let it go first. He can reverse it.
+- **A repeated request hears that the first is still running only while it runs** (SRF-IDEMPOTENTLOCKWAIT-1, landed with chain
+  51;
+  [Q-API-20960](../spec/api-and-ui.md#q-api-20960--only-the-wait-for-the-keys-row-answers-that-the-first-request-is-still-running)).
+  It matters to scripts that send an `Idempotency-Key`. No screen, no setting. He can reverse it.
+- **A version an advisory marks malicious leaves every Bastion within seconds** (GAP-8, landed with chain 51). It was so before;
+  a test shows it now, and
+  [H-385](../spec/bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period)
+  lists the changes a Bastion learns only at its next check of a file, ten minutes by default. Nothing to decide.
+- **The setup of an Alpine repository names its own folders** (GAP-78, landed with chain 51;
+  [Q-APK-37450](../spec/formats/alpine.md#q-apk-37450--the-setups-lines-name-the-directories-the-repository-holds-a-release-by-the-hosts),
+  [Q-APK-37451](../spec/formats/alpine.md#q-apk-37451--a-version-names-a-fact-once-where-its-files-agree-else-per-file),
+  [Q-APK-37452](../spec/formats/alpine.md#q-apk-37452--a-noarch-package-of-a-feed-is-recorded-as-noarch)). The snippet has a
+  line for each folder the packages stand in, at most 16; a folder of a release is written with the release of the host that
+  runs it. Of a virtual repository it names the folders of the local members the reader may read. A version's details show a
+  size, a build time or a dependency with its architecture where the files differ. **What he should know:** a host whose release
+  has no packages in the repository still gets a line, and `apk update` finds no index there
+  ([H-5174](../spec/formats/alpine.md#h-5174--a-host-of-a-release-the-repository-holds-nothing-for-gets-a-line-without-an-index)).
+  No migration. He can reverse each.
+- **A signed RPM or Debian index read through a Bastion comes with its own signature** (GAP-57, landed with chain 51;
+  [Q-BAS-45060](../spec/bastion.md#q-bas-45060--a-bastion-keeps-a-document-and-its-signature-as-one-pair),
+  [Q-HEX-8120](../spec/formats/hex.md#q-hex-8120--a-bastion-answers-below-api-in-erlang-terms)). A Bastion could serve the index
+  of one build with the signature of another for up to a minute. A publish with Mix at a Bastion now says why it was refused,
+  where it printed the status alone. **What he should know:** the main installation and the Bastion are upgraded together, since
+  their interface is version 37. Two replicas of a Bastion with a cache of their own can still differ for a short time
+  ([H-5176](../spec/bastion.md#h-5176--two-replicas-with-a-cache-of-their-own-can-serve-the-halves-of-a-pair-from-two-generations)).
+  He can reverse each.
 - **What the next packages change that he would notice** ([the lanes](plans/gaps-plan.md#read-against-main-on-2026-12-25)).
-  Built: with SRF-REPOSAVELOCK-1 a save of a repository's settings that meets many uploads says that the repository is being
-  written to and nothing was changed. With GAP-28 a Notation signature past the end date its signer signed reads as expired, a
-  repository that serves only verified artifacts no longer hands the artifact out, and a project holds at most 32 trust anchors.
-  With GAP-40 a status badge shows what a visitor of that address sees, and its snippet names only addresses that answer. GAP-8
-  changes nothing he would notice: a version an advisory marks malicious leaves every Bastion within seconds, as before, and a
-  test shows it now. Decided: with SRF-BADGEEXPIRED-1 the badge of an expired signature reads "expired" everywhere. With
-  SRF-DEBFLOORURL-1 a Debian remote pointed at a new address starts its protection against older releases anew; the rule said
-  the opposite before. The seven German sentences of SRF-LOCKWAITWORDS-1 are worth his read once it is built. He can reverse
-  each before it lands.
+  Built: with SRF-DEBFLOORURL-1 a Debian remote whose address is changed serves the new mirror's releases also when they are
+  older than the old mirror's last one; the rule said the opposite before. Decided: with SRF-BADGEEXPIRED-1 the badge of an
+  expired signature reads "expired" everywhere. The seven German sentences of SRF-LOCKWAITWORDS-1 are worth his read once it is
+  built. GAP-93 narrows its gap, where the plan said it closes it: separate repositories stay the boundary between publishers
+  who do not trust each other. GAP-97 changes the dialog of a file's links, which shows the working links first and loads more
+  on demand. He can reverse each before it lands.
 - **GAP-22b, which he released, is not built** (decided by the deciding agent on 2026-12-27;
   [Q-CONDA-12060](../spec/formats/conda.md#q-conda-12060--the-content-of-a-conda-package-beside-info-stays-unread)). It was to
   read a conda `.tar.bz2` to its end instead of stopping after `info/`. The whole walk decodes the whole file inside the
@@ -5142,6 +5212,31 @@ For his information, nothing to decide:
   changes what the pages of a crate and a Composer version show, and the form of a Docker Hub remote without an account holds the
   value 380. The other packages change no screen. The new state of the confirmation is shown by `make ui-states` alone; no key
   shows a crate a remote fetched or that starting value of 380 (SRF-RENDERKEYS-1). Not run by the builders: real clients.
+- **For the release notes of chain 51:** (GAP-28) A signature past the end date its signer set reads as expired and no longer
+  passes a repository that serves only verified artifacts; a private Sigstore trust root that contradicts the public one is
+  refused when it is saved, and a project holds at most 32 trust anchors. (GAP-31) An RPM remote's settings list its folders
+  with their revision and why an update was refused, the client setup says when a remote's metadata rests on TLS alone, and the
+  connection test of a mirror's top folder can be tried at one of its folders. (GAP-40) A status badge shows what a visitor of
+  its own address sees, and its snippet names only a Bastion whose web interface is on. (GAP-78) The setup of an Alpine
+  repository names the directories its packages stand in, a version shows what differs between its architectures, and a `noarch`
+  package of an OpenWrt feed is recorded as `noarch`. (GAP-57) A signed RPM or Debian index read through a Bastion comes with
+  its own signature, and Mix shows why a request was refused; upgrade the main installation and its Bastions together.
+  (SRF-REPOSAVELOCK-1) A save or a deletion of a repository that is being written to says so instead of blaming the database.
+  (SRF-IDEMPOTENTLOCKWAIT-1) A repeated create that waited for another change no longer says that the first request is still
+  running.
+- **To know, with chain 51's release; nothing to decide:** three migrations, 00389 to 00391. The interface between the main
+  installation and a Bastion is at version 37, so both are upgraded together. The format contract stays at 39, with two
+  additions (ADR-935, ADR-936). No new configuration key. New codes: `503 repository_busy` with `Retry-After` and `409
+  anchor_limit_reached`. A signature's `trust` has the state `expired`, a repository's Bastions carry `webInterface`, the index
+  state of an RPM remote answers its folders in `upstream` where it answered `422`, and a format's descriptor has `folderProbe`.
+  Trust anchors declared in the Helm values are held to the new check of a trust root too.
+- **Seen on the way with chain 51:** the tab **Signatures** of a version has the state "expired", the sentence of a refused
+  artifact names the end date as a second cause, an RPM remote's settings have the list **Indexes**, its connection test offers
+  **Try a folder**, its client setup can begin with a comment, a refused save of a repository's settings has a sentence of its
+  own, and the setup and the details of an Alpine package name folders and architectures; the other packages change no screen.
+  No render key shows that sentence, nor the panel **Badge** of a repository whose Bastion shows no pages (SRF-RENDERKEYS-1).
+  Not run by the builders: real clients, among them dnf, apt and Mix through a Bastion. OpenWrt's `packages.adb.asc` may be a
+  further pair for a Bastion; it is to be checked with the next change of the format apk.
 - **The red shard of chain 15's CI run held no failed test:** Docker could not stop the object store's container at the end of
   the job; since chain 16 the teardown prints which leftover processes it finds and tries once more, and if the warning appears
   in a run, its list names the holder.
