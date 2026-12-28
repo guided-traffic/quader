@@ -87,6 +87,12 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
 | The operator of the Helm values | anchors of the scope `configuration`, applied by `quader migrate` | read-only in the API (`409 anchor_managed`); the material is public, mounted from ConfigMaps into the migrate Job only, never from a Secret (R-SIG-018); the values win after a restore: an anchor the replay removed is created again by the next migration, so a declared anchor is withdrawn in the values (Q-AUTHZ-235) |
 | A writer of `deb.upstreamKeys`, `rpm.upstreamKeys` or `apk.upstreamKeys` | which releases, `repomd.xml` or indexes the remote stores, and with which keys the integrity check matches the signatures that remote attaches: a match makes them `valid` | not what reads as trusted: those keys are no anchors, so a signature they match reads **Signed · signer not trusted** and passes no gate; they reach only the signatures their own remote attaches ([Q-SIG-31](../spec/signatures.md#q-sig-31--debians-upstream-keys-stay-the-remotes-condition-and-are-no-anchor), [Q-SIG-515](../spec/signatures.md#q-sig-515--an-rpm-or-apk-remotes-upstream-keys-check-its-packages-signatures-and-are-no-anchor)) |
 
+**After a restore** the replay of the revocation journal judges an anchor by the material it stores, also while it is switched off
+([R-SIG-041](../spec/signatures.md#r-sig-041--backups-restores-and-replicas),
+[journal_anchor.go](../../internal/signatures/store/journal_anchor.go)). A switched-off anchor that still holds a certificate or a key a
+journaled change removed loses it and stays off. An anchor whose material differs from the journaled state in another way is switched off and
+listed as `suspended` with that state: compare the two before you switch it on.
+
 ## What a verdict rests on
 
 - **The integrity check is a fact of bytes**, made once per signature object and subject and shown in every repository that carries an

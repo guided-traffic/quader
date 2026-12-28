@@ -234,7 +234,7 @@ func readMax(raw json.RawMessage) *maxAfter {
 }
 
 // maxOrder is the comparator of a lifetime maximum (R-AUTH-026, R-AUTH-040): a value is narrower the shorter it is, and nil,
-// the YAML value, is the longest. The order is total, so the update rule of R-HA-054 never reaches its third case: a
+// the YAML value, is the longest. The order is total, so the update rule of R-HA-054 never reaches its suspension: a
 // journaled value that is not at most the current one is longer than it, which a restore to an earlier point never
 // produced and a replay never writes.
 type maxOrder struct{}

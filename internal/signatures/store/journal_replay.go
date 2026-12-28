@@ -20,7 +20,8 @@ import (
 //   - signature.anchor.removed removes the anchor of the id, scope and key again;
 //   - signature.anchor.updated that narrowed switches the anchor off or sets its narrower material again, by the update rule of
 //     R-HA-054 (journal.ApplyUpdate): applied when the journaled state narrows the restored one, skipped when the change only widened,
-//     and suspended (switched off) otherwise;
+//     already in effect when the anchor's stored material is within the journaled one, and suspended (switched off) otherwise; an anchor
+//     that is off already loses the material the change removed and stays off ([decideAnchor]);
 //   - signature.signer.blocked blocks the signer again;
 //   - signature.settings.changed that turned the switch off turns it off again;
 //   - signature.release.withdrawn withdraws the release of the repository's gate again (stage 3, R-SIG-076).
@@ -68,22 +69,6 @@ func replayAnchorRemoved(ctx context.Context, tx meta.Tx, env journal.Env, o jou
 	return o.Result(journal.Applied, subject), nil
 }
 
-// anchorNarrower is the comparator of R-HA-054's update rule for an anchor: after narrows current when it is switched off, or switched
-// on with fingerprints all of which current has and current is switched on too.
-type anchorNarrower struct{ kind string }
-
-func (n anchorNarrower) Narrows(current, after AnchorState) bool {
-	if !after.Enabled {
-		return true
-	}
-	if !current.Enabled {
-		return false
-	}
-	a := fingerprintValues(fingerprintsOf(n.kind, storedMaterial(after.Material)))
-	c := fingerprintValues(fingerprintsOf(n.kind, storedMaterial(current.Material)))
-	return subsetOf(a, c)
-}
-
 func replayAnchorUpdated(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
 	var e AnchorUpdatedEntry
 	if !o.Into(&e) || e.ID <= 0 || !anchors.KindValid(e.Kind) {
@@ -102,29 +87,20 @@ func replayAnchorUpdated(ctx context.Context, tx meta.Tx, env journal.Env, o jou
 		return o.Result(journal.SubjectUnknown, subject), nil
 	}
 	cur := rows[0]
-	current := AnchorState{Enabled: cur.Enabled, Material: cur.Material}
 	if len(e.After.Material) == 0 || !json.Valid(e.After.Material) {
 		return o.Malformed("names no material"), nil
 	}
-	if current.Enabled == e.After.Enabled && sameMaterial(current.Material, normalized(e.After.Material)) {
-		return o.Result(journal.AlreadyInEffect, subject), nil
-	}
-	write := func(enabled bool, material json.RawMessage) error {
+	current := AnchorState{Enabled: cur.Enabled, Material: cur.Material}
+	outcome, detail, err := decideAnchor(current, e, func(enabled bool, material json.RawMessage) error {
 		_, err := qs.SignatureAnchorUpdate(ctx, q.SignatureAnchorUpdateParams{
 			ID: cur.ID, Title: cur.Title, Kind: cur.Kind, Material: material, Enabled: enabled, Note: cur.Note,
 		})
 		return err
-	}
-	outcome, detail, err := journal.ApplyUpdate[AnchorState](anchorNarrower{kind: e.Kind}, current, e.Before, e.After, journal.UpdateActions{
-		Apply: func() error { return write(e.After.Enabled, normalized(e.After.Material)) },
-		Suspend: func() (json.RawMessage, error) {
-			return details(e.After), write(false, cur.Material)
-		},
 	})
 	if err != nil {
 		return journal.Result{}, err
 	}
-	if outcome != journal.Skipped {
+	if outcome == journal.Applied || outcome == journal.Suspended {
 		if err := replayed(ctx, qs, tx, env); err != nil {
 			return journal.Result{}, err
 		}

@@ -168,7 +168,9 @@ func Events() []string {
 // Narrower is the comparator narrows(current, after) of R-HA-054's update rule, written by the page that owns the object
 // (R-AUTHZ-031 for policies, memberships and repository settings; R-EP-020 for exposure rules; R-CI-020 for issuers and
 // mappings). Narrows answers true only when after grants nothing that current does not, and false whenever it cannot tell.
-// An emptied include list, for example, is unrestricted and never narrows.
+// An emptied include list, for example, is unrestricted and never narrows. [ApplyUpdate] asks it in both directions, the
+// after-state against the object's state and the object's state against the after-state, so it must answer false in either
+// position for a state it cannot read or compare.
 type Narrower[T any] interface {
 	Narrows(current, after T) bool
 }
@@ -186,16 +188,24 @@ type UpdateActions struct {
 //  1. if cmp.Narrows(current, after), the access-bearing fields are set to the after-state: Applied;
 //  2. otherwise, if the journaled before-state is contained in the after-state (cmp.Narrows(after, before): the change only
 //     added access), the entry is Skipped, because access granted after the point in time is not restored;
-//  3. otherwise the object is suspended: Suspended, with the after-state in the detail.
+//  3. otherwise, if the object grants nothing that the after-state does not (cmp.Narrows(after, current)), what the change took
+//     away is gone already: AlreadyInEffect, and neither action runs. An entry replayed again after a later narrowing of the
+//     same object, or one the restored database holds together with that later one, ends here. A comparator that takes an object
+//     that is switched off for narrower says nothing of what the object stores: its handler compares that before it reports the
+//     outcome, as the trust anchor's does;
+//  4. otherwise the object is suspended: Suspended, with the after-state in the detail.
 //
-// Rule 3 is a narrowing on top of a broadening that the restored database lacks; applying it to the older state could keep
-// access the narrowing removed, so replay fails closed. The before-state can only choose between rules 2 and 3.
+// Rule 4 is a narrowing on top of a broadening that the restored database lacks; applying it to the older state could keep
+// access the narrowing removed, so replay fails closed. The before-state only decides whether the entry is skipped. A caller
+// that does more for an entry than its actions do it for Applied and Suspended alone: the other outcomes change nothing.
 func ApplyUpdate[T any](cmp Narrower[T], current, before, after T, act UpdateActions) (Outcome, json.RawMessage, error) {
 	switch {
 	case cmp.Narrows(current, after):
 		return Applied, nil, act.Apply()
 	case cmp.Narrows(after, before):
 		return Skipped, nil, nil
+	case cmp.Narrows(after, current):
+		return AlreadyInEffect, nil, nil
 	}
 	detail, err := act.Suspend()
 	return Suspended, detail, err

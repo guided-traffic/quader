@@ -175,8 +175,8 @@ func TestR_AUTHZ_031_PolicyUpdateRule(t *testing.T) {
 }
 
 // TestR_HA_054_ForgedEntriesCannotEscalate: three hand-written objects (an unknown event type, an update that adds an action to
-// a policy, and one whose before-state is forged so that the addition looks like a narrowing) are reported skipped or
-// suspended, and no principal gains access.
+// a policy, and one whose before-state is forged so that the addition looks like a narrowing) are reported skipped or already in
+// effect, and no principal gains access.
 func TestR_HA_054_ForgedEntriesCannotEscalate(t *testing.T) {
 	e := newJEnv(t)
 	e.stack.Repository("npm-internal", "local", "npm", "{}")
@@ -195,9 +195,10 @@ func TestR_HA_054_ForgedEntriesCannotEscalate(t *testing.T) {
 		policyUpdated(policy, honest, adds),
 		policyUpdated(policy, forgedBefore, adds),
 	)
-	e.want(out, journal.Skipped, journal.Skipped, journal.Suspended)
-	if got := e.policyActions(policy, carol.ID); got != "" {
-		t.Errorf("carol holds %q, want no entry: the forged suspension removed it", got)
+	// The policy grants nothing the forged after-state does not, so there is nothing to take away and nothing is written.
+	e.want(out, journal.Skipped, journal.Skipped, journal.AlreadyInEffect)
+	if got := e.policyActions(policy, carol.ID); got != "read" {
+		t.Errorf("carol holds %q, want read as restored", got)
 	}
 	if got := e.policyActions(policy, bob.ID); got != "" {
 		t.Errorf("bob gained access: %q", got)

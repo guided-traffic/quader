@@ -8625,5 +8625,8 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `querybudget` | `TestR_REPO_023_RemovingClaimsCostsOneStatementWhateverTheirNumber` | 2.5 s, most of it a replica's start | two repositories with 42 claims of a few bytes, two requests | `integration`: about 3 s |
 | Integration, `repository` | one request more in the subtest of a reservation's owners | none measurable | none | none |
 | Integration, `vulnfindings` | three cases more in `TestR_VULN_011_TheCommitEvaluationReadsTheClaimsAndTheRepositoryInItsTransaction` | under 0.1 s | three claims | none measurable |
+| Unit, `internal/journal`, `internal/authz`, `internal/ci` | three cases more in `TestApplyUpdate`, `TestR_HA_054_ASecondPassOverTwoNarrowingsChangesNothing`, `TestR_HA_054_AnEntryIsComparedByTheSettingsItNames`, one case more of the issuer comparator | none measurable | none | none |
+| Unit, `internal/signatures/store` | `TestR_SIG_041_AnAnchorIsInEffectOnlyWithItsMaterial`, twenty-two anchors, `TestR_SIG_041_ASwitchedOffAnchorKeepsNoRemovedKey`, one assertion more in `TestR_SIG_039_WhatNarrowsIsJournaled` | none measurable | keys and certificates made by the test, the shipped trust root | none |
+| Integration, `backup` | one read and one entry more in `TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase` | none measurable | one entry | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the claims and their replay know no format.

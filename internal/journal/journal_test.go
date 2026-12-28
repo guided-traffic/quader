@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -112,7 +114,7 @@ func TestApplyUpdate(t *testing.T) {
 			t.Fatalf("out=%s applied=%v suspended=%v err=%v", out, applied, suspended, err)
 		}
 	})
-	t.Run("R-HA-054 case 3: a narrowing on top of a broadening is suspended with the after-state", func(t *testing.T) {
+	t.Run("R-HA-054 case 4: a narrowing on top of a broadening is suspended with the after-state", func(t *testing.T) {
 		reset()
 		// The restored state lacks "x", which the journal says was added and then partly removed: the after-state "y"
 		// is not contained in current and does not contain before.
@@ -121,6 +123,64 @@ func TestApplyUpdate(t *testing.T) {
 			t.Fatalf("out=%s detail=%s applied=%v suspended=%v err=%v", out, detail, applied, suspended, err)
 		}
 	})
+	t.Run("R-HA-054 case 3: an object already within the after-state is in effect, and neither action runs", func(t *testing.T) {
+		reset()
+		out, detail, err := ApplyUpdate(setCmp{}, set("a"), set("a", "b", "c"), set("a", "b"), act)
+		if err != nil || out != AlreadyInEffect || applied || suspended || detail != nil {
+			t.Fatalf("out=%s detail=%s applied=%v suspended=%v err=%v", out, detail, applied, suspended, err)
+		}
+	})
+	t.Run("R-HA-054 a narrowing whose after-state lacks something the object grants is suspended", func(t *testing.T) {
+		reset()
+		out, _, err := ApplyUpdate(setCmp{}, set("a", "x"), set("a", "b", "c"), set("a", "b"), act)
+		if err != nil || out != Suspended || applied || !suspended {
+			t.Fatalf("out=%s applied=%v suspended=%v err=%v", out, applied, suspended, err)
+		}
+	})
+	t.Run("R-HA-054 a change that only added access is skipped, also when the object is narrower", func(t *testing.T) {
+		reset()
+		out, _, err := ApplyUpdate(setCmp{}, set("a"), set("a", "b"), set("a", "b", "c"), act)
+		if err != nil || out != Skipped || applied || suspended {
+			t.Fatalf("out=%s applied=%v suspended=%v err=%v", out, applied, suspended, err)
+		}
+	})
+}
+
+// TestR_HA_054_ASecondPassOverTwoNarrowingsChangesNothing: two narrowings of one object are applied once. Replayed again, or
+// replayed once on a database that holds both, they are in effect.
+func TestR_HA_054_ASecondPassOverTwoNarrowingsChangesNothing(t *testing.T) {
+	type state = map[string]bool
+	chain := []state{{"a": true, "b": true, "c": true}, {"a": true, "b": true}, {"a": true}}
+	pass := func(object *state) []Outcome {
+		var got []Outcome
+		for i := 1; i < len(chain); i++ {
+			if maps.Equal(*object, chain[i]) { // the domains answer an equal state before they ask the rule (Q-EP-77)
+				got = append(got, AlreadyInEffect)
+				continue
+			}
+			out, _, err := ApplyUpdate(setCmp{}, *object, chain[i-1], chain[i], UpdateActions{
+				Apply:   func() error { *object = chain[i]; return nil },
+				Suspend: func() (json.RawMessage, error) { *object = state{}; return nil, nil },
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got = append(got, out)
+		}
+		return got
+	}
+	last := chain[len(chain)-1]
+	restored, holdsBoth := chain[0], last
+	if got := pass(&restored); !slices.Equal(got, []Outcome{Applied, Applied}) || !maps.Equal(restored, last) {
+		t.Fatalf("first pass: %v, object %v", got, restored)
+	}
+	want := []Outcome{AlreadyInEffect, AlreadyInEffect}
+	if got := pass(&restored); !slices.Equal(got, want) || !maps.Equal(restored, last) {
+		t.Errorf("second pass: %v, object %v, want %v and the object unchanged", got, restored, want)
+	}
+	if got := pass(&holdsBoth); !slices.Equal(got, want) || !maps.Equal(holdsBoth, last) {
+		t.Errorf("one pass on the last state: %v, object %v, want %v and the object unchanged", got, holdsBoth, want)
+	}
 }
 
 func TestRegistry(t *testing.T) {

@@ -1821,6 +1821,8 @@ Acceptance criteria:
   output lists `token.revoked … applied`.
 - A restore whose Job is killed during the replay and resumed lists each entry once as `applied`
   and, on the second pass, as `already in effect`; the token stays revoked.
+- An object narrowed twice after the snapshot is, after a second replay, as the first pass left it, and both entries read
+  `already in effect` ([Q-HA-35020](ha-and-helm.md#q-ha-35020--an-update-whose-object-is-already-within-its-after-state-is-in-effect)).
 - A pending identity link removed, an exclude pattern added and a claim created after the snapshot are in effect after the
   restore, and a second replay reports each `already in effect`.
 - A Hugging Face model whose commit was removed after the snapshot answers `404` after the replay of its `artifact.deleted` entries,

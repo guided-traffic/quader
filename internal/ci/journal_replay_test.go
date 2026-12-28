@@ -132,7 +132,7 @@ func TestR_CI_020_TheIssuerComparator(t *testing.T) {
 			t.Error("not available to available must not narrow")
 		}
 	})
-	t.Run("R-CI-020 an added audience is skipped, and a forged before-state turns it into a suspension, never an acceptance", func(t *testing.T) {
+	t.Run("R-CI-020 an added audience is skipped, and no forged before-state turns it into an acceptance", func(t *testing.T) {
 		cur := journaledIssuer(base)
 		after := with(func(is *Issuer) { is.AllowedAudiences = append(is.AllowedAudiences, "https://new.example.com") })
 		if got := ciOutcome[issuerJournalState](t, cmp, cur, cur, after); got != journal.Skipped {
@@ -141,8 +141,13 @@ func TestR_CI_020_TheIssuerComparator(t *testing.T) {
 		forged := with(func(is *Issuer) {
 			is.AllowedAudiences = append(is.AllowedAudiences, "https://new.example.com", "https://forged.example.com")
 		})
-		if got := ciOutcome[issuerJournalState](t, cmp, cur, forged, after); got != journal.Suspended {
-			t.Errorf("a forged before-state: %s, want suspended", got)
+		// The issuer accepts nothing the after-state does not: there is nothing to take away, and nothing is written.
+		if got := ciOutcome[issuerJournalState](t, cmp, cur, forged, after); got != journal.AlreadyInEffect {
+			t.Errorf("a forged before-state: %s, want already in effect", got)
+		}
+		replaced := with(func(is *Issuer) { is.AllowedAudiences = []string{"https://new.example.com"} })
+		if got := ciOutcome[issuerJournalState](t, cmp, cur, forged, replaced); got != journal.Suspended {
+			t.Errorf("a forged before-state and a replaced audience: %s, want suspended", got)
 		}
 	})
 }

@@ -323,7 +323,7 @@ func (autoJoinOrder) Narrows(current, after bool) bool { return !after || curren
 
 // replayGroupUpdated replays the two parts of a group.updated entry. The auto-join part is the update rule of R-HA-054 on
 // the flag: a flag the entry cleared is cleared (applied), one it set is never set (skipped, case 2). With two values the
-// rule cannot reach case 3: the only change that is neither a narrowing nor contained in its before-state is an equal one,
+// rule never suspends: the only change that is neither a narrowing nor contained in its before-state is an equal one,
 // which is already in effect. The rename part (Q-AUTH-206) never renames: the group keeps its restored name and is
 // detached from group synchronization. The description of a group is not access-bearing and is not replayed; replay never
 // changes an identifying field. The outcome is applied when either part changed something, and a suspension of the flag

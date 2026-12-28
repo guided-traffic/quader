@@ -2225,13 +2225,26 @@ Priority: **P1** · Covers: quader-only
   stored root would look newer than every snapshot to come, and every refresh would fail as a step back. None of these columns carries a name the rule reserves
   for revision columns (`rev_seq`, `revision`, `epoch`, `*_version`).
 - **Restores.** The journal re-applies what narrowed after the restore point: a removed or switched-off anchor, a block, the switch turned
-  off ([authorization.md](authorization.md) R-AUTHZ-031); an anchor added after it is lost, which narrows.
+  off ([authorization.md](authorization.md) R-AUTHZ-031); an anchor added after it is lost, which narrows. An update of an anchor follows
+  the update rule of [ha-and-helm.md](ha-and-helm.md) R-HA-054, and the anchor counts by what it stores, whether it is switched on or off
+  (Q-HA-35020):
+  - It is `already in effect` only when the stored material is within the journaled after-state: every certificate and key is one of the
+    after-state's unchanged, a public key also with an earlier expiry; the use of a CA anchor is equal, its `subject` holds every
+    attribute of the after-state's, and its `subjectAltNames` are some of the after-state's where that names any; a Sigstore identity is
+    equal in every member.
+  - An anchor that is switched off and differs from the after-state only by certificates or keys the change removed gets the
+    after-state's material and stays off (`applied`).
+  - Any other anchor the after-state does not narrow is suspended: switched off with its material kept, and the after-state is printed. A
+    second pass reports it `suspended` again.
+  - Material that does not parse, or holds a member this version does not know, is within nothing.
 - **Replicas.** The jobs run once in the installation (`coalesce`, `exclusive`); every replica reads anchors, blocks and the switch from a
   snapshot that the change area `signature_anchors` refreshes within R-ARCH-018's bound; a screen reads the stored rows, so every replica
   shows the same.
 
 Acceptance criteria: integration (area `signatures`, about 3 s): a backup with an anchor, a block and the switch on, restored into a fresh
-installation, keeps the three and recomputes the trust rows; a block recorded after the backup is re-applied by the journal.
+installation, keeps the three and recomputes the trust rows; a block recorded after the backup is re-applied by the journal. Unit
+(`internal/signatures/store`, milliseconds): what the replay makes of an anchor, on and off, of each kind, and what a second pass reports
+(`TestR_SIG_041_AnAnchorIsInEffectOnlyWithItsMaterial`, `TestR_SIG_041_ASwitchedOffAnchorKeepsNoRemovedKey`).
 
 ### R-SIG-042 · The tests and what they cost
 Priority: **P1** · Covers: quader-only

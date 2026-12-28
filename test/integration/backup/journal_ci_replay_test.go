@@ -435,13 +435,36 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 	t.Run("R-BAK-024 a second replay applies nothing again", func(t *testing.T) {
 		rst := rst.at(t)
 		again, _ := rst.replay(store, tw.copied, rst.changes)
-		for _, r := range again.Results {
-			if strings.HasPrefix(r.Event, "ci.") && r.Outcome == journal.Applied {
-				t.Errorf("second pass: %s", r.Line())
+		suspended := map[string]bool{}
+		for _, r := range sum.Results {
+			if r.Outcome == journal.Suspended {
+				suspended[r.Subject] = true
 			}
 		}
+		var infra []journal.Outcome
+		for _, r := range again.Results {
+			if !strings.HasPrefix(r.Event, "ci.") {
+				continue
+			}
+			if r.Outcome == journal.Applied || r.Outcome == journal.Suspended && !suspended[r.Subject] {
+				t.Errorf("second pass: %s", r.Line())
+			}
+			if r.Event+" "+r.Subject == "ci.mapping.updated gitlab-g/provisioning:infra" {
+				infra = append(infra, r.Outcome)
+			}
+		}
+		if !slices.Equal(infra, []journal.Outcome{journal.AlreadyInEffect, journal.AlreadyInEffect}) {
+			t.Errorf("infra: %v, want both narrowings in effect", infra)
+		}
+		m, err := rsvc.mappings.GetProvisioning(ctx, "gitlab-g", "infra")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p := m.Options.Provisioning; !m.Enabled || p == nil || !slices.Equal(p.Projects, narrowed.Projects) {
+			t.Errorf("infra after the second pass = enabled %v, administers %+v: enabled, the named projects", m.Enabled, p)
+		}
 	})
-	t.Run("R-CI-020 a hand-written ci.issuer.updated that adds an audience is skipped, a forged before-state suspends the issuer", func(t *testing.T) {
+	t.Run("R-CI-020 a hand-written ci.issuer.updated that adds an audience is skipped, and a forged before-state brings no new audience", func(t *testing.T) {
 		rst := rst.at(t)
 		cur, err := rsvc.issuers.Get(ctx, "gitlab-c")
 		if err != nil {
@@ -484,8 +507,10 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 		now := cur.AllowedAudiences[0]
 		added := put(rec(now), rec(now, "https://new.example.com"))
 		forgedBefore := put(rec(now, "https://new.example.com", "https://x.example.com"), rec(now, "https://new.example.com"))
+		replaced := put(rec(now, "https://new.example.com"), rec("https://new.example.com"))
 		res, _ := rst.replay(forged, time.Now().Add(-time.Minute), rst.changes)
-		want := map[string]journal.Outcome{added: journal.Skipped, forgedBefore: journal.Suspended}
+		// The issuer accepts nothing the second after-state does not, so it is in effect; the third lacks what the issuer accepts.
+		want := map[string]journal.Outcome{added: journal.Skipped, forgedBefore: journal.AlreadyInEffect, replaced: journal.Suspended}
 		for _, r := range res.Results {
 			if r.Outcome != want[r.ID] {
 				t.Errorf("%s: %s, want %s (%s)", r.ID, r.Outcome, want[r.ID], r.Detail)

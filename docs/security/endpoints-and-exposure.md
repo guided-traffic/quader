@@ -5,8 +5,8 @@ the decision point, the rate-limit class of an endpoint and the operations that 
 formats on an endpoint: the filter of npm's local documents, member names in the virtual engine and the cache-fill policy in
 the remote and virtual engines; npm's and NuGet's local, remote and virtual documents are filtered too. A restore replays the
 journaled exposure changes ([journal_replay_exposure.go](../../internal/authz/journal_replay_exposure.go)): a deleted rule is deleted
-again, an update that narrows the restored rule is applied, one that only added exposure is skipped, and any other update suspends the
-rule (the update rule of R-HA-054, [journal/replay.go](../../internal/journal/replay.go), `ApplyUpdate`).
+again, an update that narrows the restored rule is applied, one that only added exposure is skipped, one whose after-state the rule is already
+within changes nothing, and any other update suspends the rule (the update rule of R-HA-054, [journal/replay.go](../../internal/journal/replay.go), `ApplyUpdate`).
 
 This page says what an audience that reaches a further endpoint can present, what it can retrieve, what a refusal tells it,
 and how fast a change of what it may retrieve takes effect. The listener, host and surface rules that decide which endpoint a

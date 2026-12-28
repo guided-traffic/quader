@@ -611,6 +611,17 @@ func settingsInEffect(current, after repoSettings) bool {
 	return true
 }
 
+// settingsNamed is the part of the repository's settings that an entry names. An entry holds the members its change touched, so
+// the others say nothing about it: the comparator, asked whether the repository is within the after-state, must not meet them. A
+// named setting the repository does not set is kept as "", which the comparator cannot tell.
+func settingsNamed(current, after repoSettings) repoSettings {
+	named := make(repoSettings, len(after))
+	for k := range after {
+		named[k] = current[k]
+	}
+	return named
+}
+
 // settingsWrite writes the journaled settings of one repository under its row lock: the members of its configuration document and
 // its level columns, followed by the change notifications.
 type settingsWrite struct {
@@ -730,7 +741,7 @@ func replaySettings(ctx context.Context, qs *q.Queries, env journal.Env, tx meta
 		Apply:   func() error { return w.apply(ctx) },
 		Suspend: func() (json.RawMessage, error) { return w.suspend(ctx) },
 	}
-	out, detail, err := journal.ApplyUpdate[repoSettings](settingsOrder{}, current, before, after, act)
+	out, detail, err := journal.ApplyUpdate[repoSettings](settingsOrder{}, settingsNamed(current, after), before, after, act)
 	r := o.Result(out, subject)
 	r.Detail = detail
 	return r, err

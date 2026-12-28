@@ -4284,13 +4284,23 @@ restore does not revive it and it is not journaled.
      identifying fields (names, keys).
   2. False, and the journaled before-state is contained in the after-state (the change only added
      access): the entry is skipped (`skipped`). Access granted after *t* is not restored.
-  3. False otherwise: the object is suspended (`suspended`). A policy loses all its entries, an
+  3. False, and the object's current state is contained in the after-state (`narrows(after,
+     current)`): the entry is `already in effect` and nothing is written. Contained means what the
+     object stores, not only what it grants while it is switched off. What the change took away the
+     object then does not hold either, so there is nothing left to remove. An entry replayed again
+     after a later narrowing of the same object ends here
+     ([Q-HA-35020](#q-ha-35020--an-update-whose-object-is-already-within-its-after-state-is-in-effect)).
+     A switched-off trust anchor whose material is not within the after-state is no such case: the
+     material the change removed is taken from it and it stays off (`applied`), or it is suspended
+     ([signatures.md](signatures.md) R-SIG-041).
+  4. False otherwise: the object is suspended (`suspended`). A policy loses all its entries, an
      issuer or mapping is disabled, an access setting takes its most restrictive value. The output
      prints the journaled after-state, so an administrator can review and re-apply it.
 
-  Case 3 is a narrowing on top of a broadening that the restored database lacks. Applying it to the
+  Case 4 is a narrowing on top of a broadening that the restored database lacks, where the object
+  still grants something the after-state does not. Applying it to the
   older state could keep access the narrowing removed, so replay fails closed instead. Comparators
-  MUST be conservative: an emptied include list, for example, is unrestricted under R-AUTHZ-005, so
+  MUST be conservative, in both directions they are asked: an emptied include list, for example, is unrestricted under R-AUTHZ-005, so
   removing the last include pattern never counts as narrowing.
 - **Handlers check a signed entry all the same.** The signature says that this installation wrote an entry, not that the entry fits the
   restored database: the entry may be older than the configuration, two entries may come from replicas whose clocks differ, and whoever
@@ -4307,10 +4317,11 @@ restore does not revive it and it is not journaled.
   additions of one version the restored database does not hold that name different bytes leave its number refusing every package
   ([formats/nuget.md](formats/nuget.md) R-NUGET-033, Q-NUGET-112). An update is
   applied only when it grants nothing beyond the
-  object's current state, and its before-state only chooses between skipping and
-  suspending. An entry of an unknown event type is reported and skipped. An entry that holds a value the database refuses (SQLSTATE class 22, 23 or 54: a NUL byte, a text beyond a limit, a constraint) is rolled back and reported `skipped` with its subject, and the replay goes on; a lost connection or a serialization failure still ends it. The subject of a printed line comes from the entry or the restored database: it is printed quoted, and it, the detail and the note of a result pass the scrubber ([operations-and-observability.md](operations-and-observability.md) R-OPS-013), in the output and in the stored report.
+  object's current state; its before-state only decides whether it is skipped, and an object that
+  already grants nothing beyond the after-state is left as it is. An entry of an unknown event type is reported and skipped. An entry that holds a value the database refuses (SQLSTATE class 22, 23 or 54: a NUL byte, a text beyond a limit, a constraint) is rolled back and reported `skipped` with its subject, and the replay goes on; a lost connection or a serialization failure still ends it. The subject of a printed line comes from the entry or the restored database: it is printed quoted, and it, the detail and the note of a result pass the scrubber ([operations-and-observability.md](operations-and-observability.md) R-OPS-013), in the output and in the stored report.
 - Within the replay margin (below), an update that is already reflected in the restored database
-  can undo a broadening made shortly before *t*. Replay then fails closed, too.
+  can undo a broadening made shortly before *t*. Replay then fails closed, too. Two narrowings of one
+  object that the restored database already holds are both `already in effect`.
 - **Follow-up work.** A handler whose narrowing needs work that runs later (the re-evaluation of a
   repository whose scanning it strengthened, R-REPO-061) writes the job row in its own transaction,
   so the job exists exactly when the entry's change commits; the workers that start after the
@@ -4394,6 +4405,12 @@ is counted `skipped`, and is part of the closing `WARNING`, the last line of bot
 - It prints one line per entry (`applied`, `already in effect`, `subject unknown`, `skipped`,
   `suspended`) and writes the audit event `system.restore.journal_replayed` with the
   count of each outcome ([Q-ARCH-1542](architecture.md#q-arch-1542--a-replay-says-of-a-removal-that-it-is-applied-or-already-in-effect-never-that-a-version-came-back)).
+- What a second pass prints for an update entry whose object the first pass suspended depends on what the suspension left. A repository
+  whose settings were taken to their most restrictive values reads `already in effect`, and so does a policy whose entries were
+  removed, when its selectors and patterns are within the after-state: neither holds anything the change removed. A CI issuer or
+  mapping, a service account, an exposure rule and a trust anchor, which are switched off and keep what they store, read `suspended`
+  again unless that is within the after-state; an issuer or a mapping does so in any case while the after-state is switched on. A
+  project member who was removed is `subject unknown`. The `suspended` lines of the first pass are the ones to review.
 - The margin covers transactions whose last step came before *t* and whose commit came after it: `at` is the time of that step
   ([Q-BAS-52670](bastion.md#q-bas-52670--an-audit-event-is-written-in-the-last-step-before-its-commit-and-carries-the-time-of-that-step)).
 - With bucket versioning and the restore credential of R-HA-025 step 5 (`--credentials-file`),
@@ -4454,13 +4471,14 @@ Acceptance criteria:
   `token.revoked … applied`.
 - Remove `deploy` from a policy entry and unbind `admin` from a group, then restore to a point
   before both changes and run `post-restore`: the entry holds only `read`, and the group's members
-  are not administrators. A policy that was first broadened and then narrowed after *t* ends
-  `suspended` and grants nothing.
+  are not administrators. A policy that was first broadened after *t* and then lost an action it
+  held at *t* ends `suspended` and grants nothing. An object narrowed twice after *t* is, after a
+  second replay, as the first one left it, and both entries are `already in effect`.
 - With the S3 store stopped, revoking a token takes effect at once; its journal object appears
   within `ship_interval` after the store returns.
 - Three signed entries that fit nothing (one with an unknown event type, one whose after-state adds an
   action to a policy, one whose before-state makes the addition look like a
-  narrowing) are reported `skipped` or `suspended`, and no principal gains access.
+  narrowing) are reported `skipped`, `already in effect` or `suspended`, and no principal gains access.
 - On a versioned bucket, overwrite the object of a revoked token with the runtime credential and plant a second one, then restore to before
   the revocation with the restore credential: the token is rejected with `401`, neither forged object is applied, and both are listed
   with their reason and in the closing warning.
@@ -16001,3 +16019,33 @@ archived, so that a list of `ok` does not read as if base backups were checked.
 would revisit this if PostgreSQL itself recorded base backups.
 
 **Applied in the spec:** R-HA-023, R-HA-045, H-564; `deploy/helm/quader/templates/_rules.tpl`, `internal/backup/platform`.
+
+### Q-HA-35020 · An update whose object is already within its after-state is in effect
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: a resumed replay starts again at the first entry (R-BAK-024). It meets the database the first pass left, or a fresh copy when the
+restore's earlier steps ran again, and must be right on both. The update rule of R-HA-054 had no case of its own for an object that was
+narrowed further since the entry.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (A) The rule gets a case: an object that grants nothing beyond the after-state is `already in effect` (chosen) | The comparator is asked in the other direction before the object is suspended | Right on both databases without a stored state, also for a first replay whose margin holds both changes; one function, so it holds for every domain | An object that the replay itself disabled is still reported `suspended` where the comparator requires the enabled flag to be equal (CI), or where what it stores is wider than the after-state; it stays off |
+| (B) Remember the applied entries and skip them on a resumed replay | A table of entry IDs | Every entry of the second pass reads `already in effect`, without a comparator | A migration; the memory must survive what a resume survives and be void when the earlier steps ran again; a first replay inside the margin is not covered |
+| (C) Leave the rule and restate the pages | No code | Nothing to build | The replay is not idempotent, which R-BAK-024 asks |
+| (D) Each caller compares before it asks the rule | One line in each domain | The shared function stays | The same line in every domain; the next one forgets it |
+
+**Choice:** (A). The case stands after the skip, so a change that only added access keeps its line `skipped`, and before the suspension it
+replaces. An object that is switched off counts by what it stores, because switching it on brings all of it back: the trust anchor's handler
+reports an entry in effect only when the anchor's material, with every member, is within the after-state, and its comparator proves nothing
+with material that does not parse ([signatures.md](signatures.md) R-SIG-041). No other comparator changes. An entry of
+`authz.settings.changed` names only the settings its change touched, so the comparator is given those settings of the repository alone.
+
+**Rationale:** a comparator answers true only when the second state grants nothing that the first does not, so what the change took away, the
+object does not hold either. The development agent would revisit this if a comparator were needed that can answer in one direction only.
+
+**Applied in the spec:** R-HA-054, R-BAK-024 ([backup-and-restore.md](backup-and-restore.md)), R-CI-020
+([ci-federation.md](ci-federation.md)), R-EP-020 ([endpoints.md](endpoints.md)), R-AUTHZ-031 ([authorization.md](authorization.md)), R-SIG-041
+([signatures.md](signatures.md)); `internal/journal/replay.go`, `internal/signatures/store/journal_anchor.go`. Tests: `TestApplyUpdate`, `TestR_HA_054_ASecondPassOverTwoNarrowingsChangesNothing`,
+`TestR_HA_054_AnEntryIsComparedByTheSettingsItNames`, `TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase`,
+`TestR_SIG_041_AnAnchorIsInEffectOnlyWithItsMaterial`, `TestR_SIG_041_ASwitchedOffAnchorKeepsNoRemovedKey`.

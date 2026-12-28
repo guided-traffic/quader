@@ -138,6 +138,15 @@ func TestR_SIG_039_WhatNarrowsIsJournaled(t *testing.T) {
 			t.Errorf("%s: the replay's comparator says %v, want %v", c.name, got, c.replay)
 		}
 	}
+	// Material that does not parse is within nothing, on either side and whatever the switch says.
+	for name, unread := range map[string]json.RawMessage{"no key": json.RawMessage(`{"publicKey":{"keys":[{"pem":"x"}]}}`), "no JSON": json.RawMessage(`{`)} {
+		for _, enabled := range []bool{true, false} {
+			u := AnchorState{Enabled: enabled, Material: unread}
+			if (anchorNarrower{kind: k}).Narrows(on(a), u) || (anchorNarrower{kind: k}).Narrows(u, on(a)) || (anchorNarrower{kind: k}).Narrows(u, off(a)) {
+				t.Errorf("%s, switched on %v: the replay's comparator proves a narrowing with material that does not parse", name, enabled)
+			}
+		}
+	}
 }
 
 // TestR_SIG_041_TheReplayRefusesWhatIsNoEntry: an entry that does not read is reported malformed before anything is written.

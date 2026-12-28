@@ -4656,7 +4656,7 @@ is MVP. `quader admin post-restore` re-applies it after a platform restore (Q-HA
 - **Comparator for the token lifetime maxima** (R-AUTH-026, R-AUTH-040). For each maximum, `narrows(current, after)` is true
   when `after` is not `null` and at most `current`, where `null` stands for the YAML value and is the longest. Replay sets each
   maximum to the smaller of its current and its journaled after-value and leaves a value that would grow; with a total order
-  case 3 of R-HA-054 cannot occur. A runtime default above the new maximum is lowered to it, so the default never exceeds the
+  the suspension of R-HA-054 cannot occur. A runtime default above the new maximum is lowered to it, so the default never exceeds the
   maximum (R-AUTH-040). The parts of the entry (each maximum) are read independently: a part that is
   missing, or holds a maximum below 60 seconds (the least the API accepts) or above 100 years (`max=876000h`, the bound of
   `auth.tokens.pat.max_ttl` and `auth.tokens.sat.max_ttl` and of the settings API, so the producer never writes what the

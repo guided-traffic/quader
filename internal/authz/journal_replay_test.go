@@ -121,6 +121,32 @@ func TestR_AUTHZ_031_SettingsComparator(t *testing.T) {
 	}
 }
 
+// TestR_HA_054_AnEntryIsComparedByTheSettingsItNames: a repository has more access settings than an entry names. A repository
+// that is as narrow as the entry's after-state in the named ones is in effect, whatever the others are.
+func TestR_HA_054_AnEntryIsComparedByTheSettingsItNames(t *testing.T) {
+	current := repoSettings{"hideExistence": "inherit", "unlisted": "false", settingArtifactsLevel: "private", settingWikiLevel: "internal"}
+	before := repoSettings{settingArtifactsLevel: "public", settingWikiLevel: "public"}
+	after := repoSettings{settingArtifactsLevel: "internal", settingWikiLevel: "internal"}
+	run := func(current repoSettings) journal.Outcome {
+		out, _, err := journal.ApplyUpdate[repoSettings](settingsOrder{}, settingsNamed(current, after), before, after, journal.UpdateActions{
+			Apply: func() error { return nil }, Suspend: func() (json.RawMessage, error) { return nil, nil },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	if got := run(current); got != journal.AlreadyInEffect {
+		t.Errorf("a level lowered further since = %s, want already in effect", got)
+	}
+	if got := run(repoSettings{settingArtifactsLevel: "private", settingWikiLevel: "public"}); got != journal.Suspended {
+		t.Errorf("one level lower and one higher = %s, want suspended", got)
+	}
+	if got := run(repoSettings{settingArtifactsLevel: "private"}); got != journal.Suspended {
+		t.Errorf("a named setting the repository does not set = %s, want suspended", got)
+	}
+}
+
 func TestR_AUTHZ_031_WriteSettingOnlyWhereItApplies(t *testing.T) {
 	doc := map[string]json.RawMessage{"description": json.RawMessage(`"x"`), "remote": json.RawMessage(`{"url":"https://u","n":12345678901234567890}`)}
 	if writeSetting("local", doc, "cacheFillAction", "deploy") {

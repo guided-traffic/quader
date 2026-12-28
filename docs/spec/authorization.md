@@ -3783,7 +3783,8 @@ restore from a scheduled backup an MVP path. For this page:
   A change of any of them writes `authz.settings.changed` in the transaction of the repository
   update, next to the repository page's own event. `narrows(current, after)` answers true only
   when, for every setting the entry names, the value of `after` comes no later in the order than
-  the current value. Suspension sets every setting the entry names to its most restrictive value.
+  the current value. Only the settings the entry names are compared, in either direction the update rule asks
+  ([ha-and-helm.md](ha-and-helm.md) Q-HA-35020). Suspension sets every setting the entry names to its most restrictive value.
 - **Not journaled.** The `authz.*` settings of this page (R-AUTHZ-017, R-AUTHZ-028,
   R-AUTHZ-029) are configuration-file keys ([api-and-ui.md](api-and-ui.md) R-API-037), so a
   restore does not change them; a setting that later moves into PostgreSQL joins the table above

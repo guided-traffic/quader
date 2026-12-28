@@ -156,7 +156,13 @@ the same-bucket check of R-BAK-002 what it compares against the source.
 2. In a file `journal_replay.go` of the package that owns the object, call `journal.Register(journal.Handler{Domain, Events, Apply})`
    from `init`. `Apply` runs in its own transaction as the owner, must be idempotent and must never grant or delete.
    Where repeating an act the backup holds would undo what came after it, ask `held.Event` first ([held.go](../../internal/journal/held/held.go), Q-ARCH-1524).
-3. For an update event implement `journal.Narrower[T]` for the object's access-bearing state and call `journal.ApplyUpdate`.
+3. For an update event implement `journal.Narrower[T]` for the object's access-bearing state and call `journal.ApplyUpdate`. The rule asks
+   the comparator in both directions: `Narrows(current, after)` to apply, `Narrows(after, current)` to see that the object is within the
+   after-state already ([Q-HA-35020](../spec/ha-and-helm.md#q-ha-35020--an-update-whose-object-is-already-within-its-after-state-is-in-effect)).
+   It must answer false in either position when it cannot tell, and the state it gets holds only what the entry names. Where it takes an
+   object that is switched off for narrower, the handler compares what the object stores before it reports `already in effect`
+   ([journal_anchor.go](../../internal/signatures/store/journal_anchor.go)). What a handler does
+   beyond the two actions it does for `Applied` and `Suspended` alone.
 4. An act whose entry can pass the audit writer's 1 MiB is cut into parts: set `Handler.PartOf`, which verifies a part and names its
    group, and let `Apply` act on `Object.Parts` together (Q-BAK-138; the item store's `filesPart` is the example).
 5. Test with the cases of the owning page's acceptance criteria: `applied`, `already in effect`, `subject unknown`, `skipped`,

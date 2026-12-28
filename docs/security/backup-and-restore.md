@@ -188,7 +188,8 @@ flowchart LR
 
 A handler checks a signed entry all the same, because the entry may not fit the restored database and because whoever holds the key ring can
 sign any ([H-4751](#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)). Replay never grants access: a removal only removes, an
-update is applied only when the comparator proves that it grants nothing beyond the current state, and the generic rule fails closed
+update is applied only when the comparator proves that it grants nothing beyond the current state, an object that already grants nothing beyond
+the after-state is left as it is, and every other narrowing fails closed: the object is suspended
 ([replay.go](../../internal/journal/replay.go), `ApplyUpdate`, tested in `TestApplyUpdate`).
 
 ## Deleting from the target

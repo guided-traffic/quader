@@ -1706,8 +1706,10 @@ re-applies them.
 - **Subject.** Replay finds the rule by endpoint and name, which never change, and acts only when
   the restored rule has the entry's rule ID and repository ID; otherwise the entry is `subject
   unknown`. A deletion whose rule the restored database does not hold is `already in effect`, and
-  so is an update whose after-state the rule already has, so a resumed replay reports the entries
-  it applied that way
+  so is an update whose after-state the rule already has or is already within, so a resumed replay
+  reports the entries it applied that way ([ha-and-helm.md](ha-and-helm.md) Q-HA-35020). A disabled rule
+  counts by its lists and its range: an update of a rule that the replay itself disabled is `already in effect` when they are within
+  the after-state, and is reported `suspended` again and changes nothing more when they are not
   ([Q-EP-77](#q-ep-77--how-replay-identifies-an-exposure-rule-and-what-a-missing-foreign-or-already-narrowed-rule-reports)).
 - **Unreadable states.** A journaled before- or after-state that is not exactly the state the
   rule service writes (an unknown or missing member, another type), or an after-state the API
@@ -2888,7 +2890,7 @@ rule.
 
 **Choice:** (c).
 **Rationale:** Replay must not keep exposure a narrowing removed, and suspending is the update rule's own answer when it cannot tell;
-a forged entry gains nothing it could not gain with a well-formed after-state, which case 3 of R-HA-054 suspends anyway. The development
+a forged entry gains nothing it could not gain with a well-formed after-state, which case 4 of R-HA-054 suspends anyway. The development
 agent would revisit this if a later release changes the state's members, which would then be read by version rather than refused.
 **Applied:** R-EP-020 ("Unreadable states"); `readExposureState` and `journalState` in `internal/authz/journal_replay_exposure.go`.
 

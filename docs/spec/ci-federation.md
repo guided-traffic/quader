@@ -2347,7 +2347,7 @@ reference to a PEM bundle, not key material.
   (one `ci.mapping.deleted` per mapping), the deletion of a delegation (R-CI-023), a
   configuration-document apply (R-OPS-030), and every revocation cause of R-CI-017, including the
   bulk revocation above.
-- **Suspended means disabled.** When the update rule suspends an issuer or a mapping (case 3 of
+- **Suspended means disabled.** When the update rule suspends an issuer or a mapping (case 4 of
   R-HA-054), replay disables it as in the table, and the output prints the journaled after-state for
   review. Replay never deletes an issuer or a mapping, so a mistaken or forged entry stays
   reversible: an administrator enables the object again.
@@ -2364,8 +2364,11 @@ reference to a PEM bundle, not key material.
 - **Subject and idempotence.** Replay finds an issuer or a mapping by its ID and acts only when the
   restored mapping belongs to the entry's CI issuer and tier; a missing or foreign object is `subject
   unknown`. A disable or delete entry of an object that is disabled already, and an update entry
-  whose after-state the object already has, are `already in effect`, so a resumed replay reports
-  them so ([endpoints.md](endpoints.md) Q-EP-77 decides the same for exposure rules). Like every
+  whose after-state the object already has or is already within, are `already in effect`, so a
+  resumed replay reports them so ([endpoints.md](endpoints.md) Q-EP-77 decides the same for exposure
+  rules, [ha-and-helm.md](ha-and-helm.md) Q-HA-35020 for every update). One exception: an update entry of an issuer or a
+  mapping that the replay itself disabled, for a later entry or as a step of the fall-through rule above, is
+  reported `suspended` again and changes nothing more. Like every
   replayed change, the disables and the token revocations notify their change areas (`ci_mappings`,
   `authz`, `auth`) and write no audit event of their own
   ([authorization.md](authorization.md) Q-AUTHZ-232); `ci.token.revoked` is replayed with
@@ -2476,8 +2479,8 @@ The task `ci-issuance-retention` (R-CI-030) deletes issuance records whose `expi
   - A provisioning choice (R-CI-040) is narrowed from `"all"` to `["web", "team-*"]`: replay applies it, and the choice
     administers those projects alone.
   - A hand-written journal object for `ci.issuer.updated` whose after-state adds an audience, and
-    one whose before-state is forged to make that addition look like a removal, end `skipped` or
-    `suspended`, and the issuer accepts no new audience.
+    one whose before-state is forged to make that addition look like a removal, end `skipped` and
+    `already in effect`, and the issuer accepts no new audience. One whose after-state replaces the audience ends `suspended`.
 
 ### R-CI-021 · Exchange endpoint hardening
 Priority: **MVP** · Covers: CIOIDC-018
