@@ -4,7 +4,8 @@
 // a name its document's path and its other spelling. The decision point compiles it (authz.RowCompiler), the package view and the
 // NuGet search pass it to their statements as one JSON value, and the database's functions readable_packages and row_readable
 // (migration 00193) evaluate it. Evaluator is the same evaluation in Go: the tests hold the decision point, this evaluation and the database's to one answer.
-// A caller's read set (formats.ReadSet) filters a document by it and names it in the rendition cache by its Fingerprint.
+// A caller's read set (formats.ReadSet) filters a document by it, and the format host makes the key the document is kept under from its
+// Fingerprint.
 //
 // A filter of a repository is readable when one of its alternatives holds; an alternative holds when each of its factors has a set
 // that holds; a set holds when the name, the document's path and the version pass each of its dimensions. An alternative without
@@ -127,7 +128,8 @@ func (r Repo) Versioned() bool {
 // Fingerprint names what the filter decides: two filters of one fingerprint are one evaluation, so they allow the same rows (architecture.md
 // Q-ARCH-80570). It hashes the filter with its alternatives, the factors of each and the sets of each factor sorted and each once, since they
 // are joined by "or", "and" and "or": the order the grants were met in does not show. The rules stay in their order, as the first that
-// matches decides. Two wordings of one decision may have two fingerprints.
+// matches decides. Two wordings of one decision may have two fingerprints. It is no validator and never leaves the host: what a rendition key
+// and an ETag carry is the read set's fingerprint, which the host makes of it with the installation's key (formats.ReadSet).
 func (r Repo) Fingerprint() [sha256.Size]byte {
 	text := "rowfilter 1\n" + rulesText(r.Document) + rulesText(r.Spelling) + sorted(r.Alts, func(a [][]Set) string {
 		return sorted(a, func(f []Set) string { return sorted(f, Set.text) })

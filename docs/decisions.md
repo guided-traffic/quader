@@ -17678,17 +17678,19 @@ the owner objects. An addition: `ContractVersion` stays 39.
 put into a rendition's key. So such a document was rendered at each request.
 
 **Decision.** `ReadScope.ReadSet(repo)` answers a `ReadSet`, or `false` where the decision point does not compile the caller's rows.
-`Fingerprint` is the hash of the compiled rows, `Reads(name)` their evaluation. `RenditionKey` has the field `ReadSet`. `NoCompiledRows`
-answers `false`, so a scope that embeds it needs no change.
+`Fingerprint` stands for the compiled rows on that repository, made with a key of the installation's key ring
+([Q-ARCH-88660](spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)); `Reads(name)` is
+their evaluation. `RenditionKey` has the field `ReadSet`. `NoCompiledRows` answers `false`, so a scope that embeds it needs no change.
 
 **Consequences.** `internal/formats/testdata/contract.txt` records the methods, the type and the field. A format that keeps a filtered
-document filters it with `Reads` and leaves the key's field empty only for a document every caller of the endpoint shares. The kit's host
-takes a caller with a read set (`HostOptions.Reader`).
+document filters it with `Reads` and leaves the key's field empty only for a document every caller of the endpoint shares. A host without
+the key answers `false`. The kit's host takes a caller with a read set (`HostOptions.Reader`).
 
 **Alternatives considered.** A function over `CompileRows`: the package of the contract cannot note a Bastion's record. The epoch of the
 grants: every change of any grant would drop every filtered document.
 
-**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-012; [formats/conda.md](spec/formats/conda.md) Q-CONDA-36150.
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-012, R-ARCH-021; [formats/conda.md](spec/formats/conda.md)
+Q-CONDA-36150.
 
 ## Decisions by the development agent
 
@@ -18364,10 +18366,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-523 questions on [spec/architecture.md](spec/architecture.md).
+524 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 523 questions</summary>
+<summary>Q-ARCH: 524 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18894,6 +18896,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-72510](spec/architecture.md#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core) | What a format keeps parsed of a stored document lives in one cache of the core | Decided by the development agent on 2026-12-28 | (a). | [ADR-942](#adr-942--the-host-lends-the-formats-one-cache-for-what-they-keep-parsed) |
 | [Q-ARCH-72520](spec/architecture.md#q-arch-72520--the-readings-have-a-budget-of-their-own-of-128-mib) | The readings have a budget of their own of 128 MiB | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-ARCH-80570](spec/architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry) | A caller's read of a repository is a value a rendition key can carry | Decided by the development agent on 2026-12-28 | (a). | [ADR-944](#adr-944--a-read-scope-states-a-callers-read-of-a-repository-as-a-value) |
+| [Q-ARCH-88660](spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation) | The fingerprint of a read set is made with a key of the installation | Decided by the development agent on 2026-12-28 | (a). | [ADR-944](#adr-944--a-read-scope-states-a-callers-read-of-a-repository-as-a-value) |
 
 </details>
 
@@ -20391,10 +20394,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-92 questions on [spec/formats/conda.md](spec/formats/conda.md).
+93 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 92 questions</summary>
+<summary>Q-CONDA: 93 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20490,6 +20493,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-28090](spec/formats/conda.md#q-conda-28090--a-virtuals-choice-is-bounded-in-names-charged-while-it-is-made-and-kept-within-the-readings-budget) | A virtual's choice is bounded in names, charged while it is made and kept within the readings' budget | Decided by the development agent on 2026-12-28 | (a). | [ADR-942](#adr-942--the-host-lends-the-formats-one-cache-for-what-they-keep-parsed) |
 | [Q-CONDA-28100](spec/formats/conda.md#q-conda-28100--a-classic-index-past-one-reading-is-kept-in-parts) | A classic index past one reading is kept in parts | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-CONDA-36150](spec/formats/conda.md#q-conda-36150--a-filtered-index-is-kept-under-the-callers-read-set) | A filtered index is kept under the caller's read set | Decided by the development agent on 2026-12-28 | (a) and (a). | [ADR-944](#adr-944--a-read-scope-states-a-callers-read-of-a-repository-as-a-value) |
+| [Q-CONDA-44240](spec/formats/conda.md#q-conda-44240--what-a-filtered-index-needs-of-the-upstream-is-fetched-by-each-caller-for-itself) | What a filtered index needs of the upstream is fetched by each caller for itself | Decided by the development agent on 2026-12-28 | (a). | — |
 
 </details>
 

@@ -826,8 +826,9 @@ if !ok {
 	// render with scope.MayRead for this request; keep nothing
 }
 key.ReadSet, key.Endpoint, key.Exposure = set.Fingerprint(), rq.Endpoint.Name, rq.Endpoint.ExposureFingerprint
-// ETag: a hash of every field of key. If-None-Match first, then:
-body, err := rq.Host.Renditions().Load(ctx, key, func(ctx context.Context) ([]byte, error) { return render(set.Reads) })
+// ETag: a hash of every field of key. If-None-Match first, then a kept rendering (Renditions().Get), then:
+whole, err := source(ctx, rq) // the caller's own fetches and refusals
+body, err := rq.Host.Renditions().Load(ctx, key, func(context.Context) ([]byte, error) { return filter(whole, set.Reads) })
 ```
 
 | Rule | Why |
@@ -835,6 +836,8 @@ body, err := rq.Host.Renditions().Load(ctx, key, func(ctx context.Context) ([]by
 | `set.Reads` filters, never `MayRead` beside the fingerprint | One fingerprint is one filter only when that filter is what renders |
 | Ask `Fingerprint` only for an answer that is keyed | It is a decision without a package (R-BAS-081); a request of one package asks `Reads` alone |
 | No read set, nothing kept | There is no key that says for whom else the document holds |
+| Fetch before `Load`: the function passed to it filters what the request holds and asks the remote engine nothing | A fetch is decided for the caller that makes it; its refusal is that caller's (Q-CONDA-44240; a fetch the format makes for the document: a reading the formats' cache joins is shared with its outcome) |
+| Put the fingerprint in the key and hash the key; never hash a pattern, a grant or a name the caller is not shown into a validator | The fingerprint is keyed ([Q-ARCH-88660](../spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)); a hash of your own is not |
 | Past the bound of a held document: stream with the same `ETag` | A `304` needs no kept bytes; the writer must give held and streamed the same bytes |
 
 Conda's remote is the first user ([conda.md](conda.md), `kept.go`).

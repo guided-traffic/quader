@@ -192,9 +192,12 @@ To keep a bad version from callers, an operator uses what decides a version: a t
   the fingerprint of the caller's compiled decision on the repository, and the evaluation of that same decision filters the document. Two
   callers share it only when their own renders would give the same bytes. The fingerprint is made at each request from the subject and the
   current grants, never read from the request, so a removed grant ends the sharing when it ends every other read; a `304` confirms only a
-  copy of the caller's present key. A caller whose decision is not compiled, a CI identity among them, gets a document of its own, of which
+  copy of the caller's present key. The fingerprint is made with a key of the installation's key ring and names
+  the repository, and every replica makes the same one. A rotation of the ring's active key changes every such `ETag` once: each client downloads
+  the document once more ([Q-ARCH-88660](../spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)). A caller whose decision is not compiled, a CI identity among them, gets a document of its own, of which
   nothing is kept ([Q-ARCH-80570](../spec/architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry),
-  `TestR_CONDA_015_AFilteredIndexIsKeptPerReadSet`, `TestR_ARCH_012_TheReadSetOfACallerIsAValue`).
+  `TestR_CONDA_015_AFilteredIndexIsKeptPerReadSet`, `TestR_ARCH_012_TheReadSetOfACallerIsAValue`,
+  `TestR_ARCH_012_AReadSetsFingerprintIsKeyed`).
 - The repositories of one project (`GET /api/v1/projects/{projectKey}/repositories`) answer an empty page only to a caller that sees
   the project: a holder of `projects:read` or `repositories:read-config`, a member (within its token's scope), or a caller that reads
   one of its repositories whatever the filters. To anyone else a project that exists and one that does not both answer 404 with the

@@ -3,6 +3,8 @@ package formathost
 import (
 	"cmp"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
 	"net/url"
@@ -45,17 +47,34 @@ type VirtualEngine interface {
 
 var _ VirtualEngine = (*virtual.Resolver)(nil)
 
+// ReadSetKeyInfo is the purpose under which the key ring derives the key of a read set's fingerprint (KeyRing.Derive, R-ARCH-021).
+const ReadSetKeyInfo = "quader read set v1"
+
+// ReadSetKeySize is the size of that key.
+const ReadSetKeySize = 32
+
+// ReadSetKeys are the keys a read set's fingerprint is made with: secrets.DerivedKeys of the ring under ReadSetKeyInfo. The active one is
+// used alone, since nothing made with it is stored.
+type ReadSetKeys interface {
+	Active() (id string, key []byte)
+}
+
 // NewResolver builds the Resolver a Host hands to formats over the virtual engine. scoper is the
-// decision point as the unaudited read scope of a listing; nil makes ReadScope refuse. formats
-// finds a registered format; nil is formats.Lookup.
-func NewResolver(engine VirtualEngine, scoper authz.ReadScoper, find func(id string) (formats.Format, bool)) (formats.Resolver, error) {
+// decision point as the unaudited read scope of a listing; nil makes ReadScope refuse. find
+// finds a registered format; nil is formats.Lookup. readSets are the keys of the read sets'
+// fingerprints; with nil no caller has a read set, so no filtered document is kept.
+func NewResolver(engine VirtualEngine, scoper authz.ReadScoper, find func(id string) (formats.Format, bool), readSets ReadSetKeys) (formats.Resolver, error) {
 	if engine == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "formathost: no virtual engine")
 	}
 	if find == nil {
 		find = formats.Lookup
 	}
-	return &resolver{e: engine, scoper: scoper, find: find, caps: formats.RemoteCapabilities}, nil
+	r := &resolver{e: engine, scoper: scoper, find: find, caps: formats.RemoteCapabilities}
+	if readSets != nil {
+		_, r.readSetKey = readSets.Active()
+	}
+	return r, nil
 }
 
 type resolver struct {
@@ -64,6 +83,8 @@ type resolver struct {
 	find   func(id string) (formats.Format, bool)
 	// caps are the remote capabilities a format registered (formats.RemoteCapabilities).
 	caps func(formats.ID) formats.RemoteCaps
+	// readSetKey makes the read sets' fingerprints; empty hands out no read set.
+	readSetKey []byte
 }
 
 var _ formats.Resolver = (*resolver)(nil)
@@ -251,15 +272,14 @@ func (r *resolver) ReadScope(ctx context.Context, rq *formats.Request, repos []q
 	if err != nil {
 		return nil, err
 	}
-	return readScope{rs: rs, ctx: ctx, notes: bastionmain.NotesPackages(ctx), names: func(repo qname.Repo) (catalog.Names, bool) {
+	return readScope{rs: rs, ctx: ctx, notes: bastionmain.NotesPackages(ctx), key: r.readSetKey, names: func(repo qname.Repo) (string, catalog.Names, bool) {
 		return r.namesOf(rq, repo)
 	}}, nil
 }
 
-// namesOf is the name rule of the format of the request's repository or of a member of it, nil for a format without one; ok is false for
-// any other repository.
-func (r *resolver) namesOf(rq *formats.Request, repo qname.Repo) (catalog.Names, bool) {
-	format := ""
+// namesOf is the format of the request's repository or of a member of it with its name rule, nil for a format without one; ok is false
+// for any other repository.
+func (r *resolver) namesOf(rq *formats.Request, repo qname.Repo) (format string, names catalog.Names, ok bool) {
 	if rq.Repo.Name == repo {
 		format = rq.Repo.Format
 	} else if i := slices.IndexFunc(rq.Repo.Members(), func(m repository.Repository) bool { return m.Name == repo }); i >= 0 {
@@ -267,9 +287,9 @@ func (r *resolver) namesOf(rq *formats.Request, repo qname.Repo) (catalog.Names,
 	}
 	f, ok := r.find(format)
 	if !ok {
-		return nil, false
+		return "", nil, false
 	}
-	return f.Descriptor().Names, true
+	return format, f.Descriptor().Names, true
 }
 
 // readScope converts the decision point's shapes to the contract's. On a recognized Bastion request (notes) each MayRead row is
@@ -279,8 +299,9 @@ type readScope struct {
 	rs    authz.ReadScope
 	ctx   context.Context
 	notes bool
-	// names finds the name rule of a repository's format (resolver.namesOf).
-	names func(repo qname.Repo) (catalog.Names, bool)
+	// key makes the read sets' fingerprints (resolver.readSetKey); names finds a repository's format and its name rule (resolver.namesOf).
+	key   []byte
+	names func(repo qname.Repo) (string, catalog.Names, bool)
 }
 
 func (s readScope) Shape(repo qname.Repo) formats.ReadShape {
@@ -316,34 +337,48 @@ func (s readScope) note(pkg string, ok bool) bool {
 	return ok
 }
 
-// ReadSet implements [formats.ReadScope]: the compiled row decision as a value (Q-ARCH-80570). It is the one place that makes a fingerprint.
+// ReadSet implements [formats.ReadScope]: the compiled row decision as a value (Q-ARCH-80570). It is the one place that makes a fingerprint,
+// and makes none without a key.
 func (s readScope) ReadSet(repo qname.Repo) (formats.ReadSet, bool) {
+	if len(s.key) == 0 {
+		return nil, false
+	}
 	filter, ok := s.CompileRows(repo)
 	if !ok {
 		return nil, false
 	}
-	names, ok := s.names(repo)
+	format, names, ok := s.names(repo)
 	if !ok {
 		return nil, false
 	}
-	return readSet{scope: s, filter: filter, names: names, evaluator: sync.OnceValue(filter.Evaluator)}, true
+	return readSet{scope: s, repo: repo, format: format, filter: filter, names: names, evaluator: sync.OnceValue(filter.Evaluator)}, true
 }
 
 // readSet is a caller's read of one repository: what it answers is the evaluation of filter and nothing else, so two of one fingerprint
 // answer alike. The expressions are compiled at the first name: an answer that needs the fingerprint alone compiles none.
 type readSet struct {
 	scope     readScope
+	repo      qname.Repo
+	format    string
 	filter    rowfilter.Repo
 	names     catalog.Names
 	evaluator func() *rowfilter.Evaluator
 }
 
+// Fingerprint is an HMAC under the installation's key over the repository, its format, whose name rule Reads folds a name by, and the
+// digest of the filter: the same on every replica of one key ring, and another once the ring's active key is another.
 func (r readSet) Fingerprint() string {
 	if r.scope.notes {
 		bastionmain.NotePackage(r.scope.ctx, "") // a document kept under the fingerprint draws on every name (R-BAS-081)
 	}
+	m := hmac.New(sha256.New, r.scope.key)
+	for _, s := range []string{"read set 1", r.repo.String(), r.format} {
+		m.Write([]byte(s))
+		m.Write([]byte{0})
+	}
 	sum := r.filter.Fingerprint()
-	return hex.EncodeToString(sum[:])
+	m.Write(sum[:])
+	return hex.EncodeToString(m.Sum(nil))
 }
 
 // Reads evaluates the filter on the name as the format stores it, the form the filter is stated over and MayRead folds a name to; a

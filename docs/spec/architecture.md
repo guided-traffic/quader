@@ -7164,6 +7164,9 @@ the assistant's model endpoint (`agent_settings.api_key`, [agent.md](agent.md) R
   `quader revocation journal v1`. The active key signs, every key of the ring verifies ([Q-HA-588](ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)).
 - List cursors: sealed with AES-256-GCM under keys derived in the same way, with info `quader list cursor v1` and, for the nonce,
   `quader list cursor nonce v1` ([Q-API-2110](api-and-ui.md#q-api-2110--the-cursor-of-every-list-is-sealed-with-the-installations-key)).
+- Read sets: the fingerprint of what a caller reads of a repository is an HMAC-SHA-256 under a key derived in the same way, with info
+  `quader read set v1`; the active key alone makes it, and nothing made with it is stored
+  ([Q-ARCH-88660](#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)).
 - Rotation. Every replica must be able to decrypt with a key before any replica seals with it.
   Rotation therefore takes two roll-outs before the re-encryption; the chart side is in
   [ha-and-helm.md](ha-and-helm.md) R-HA-027.
@@ -22704,7 +22707,7 @@ small budgets.
 ### Q-ARCH-80570 · A caller's read of a repository is a value a rendition key can carry
 
 Status: **Decided by the development agent on 2026-12-28** (package GAP-53a) — selected from the options below; it stands until the owner
-objects. **Built:** `Fingerprint` of [rowfilter.go](../../internal/rowfilter/rowfilter.go), `ReadSet` of
+objects. **Built:** `Repo.Fingerprint` of [rowfilter.go](../../internal/rowfilter/rowfilter.go), `ReadSet` of
 [virtual.go](../../internal/formats/virtual.go) and its one implementation in [formathost/virtual.go](../../internal/formathost/virtual.go),
 `RenditionKey.ReadSet` of [host.go](../../internal/formats/host.go).
 
@@ -22725,14 +22728,49 @@ decision point already states a caller's read of a repository as data, the compi
 | The filter that renders is the evaluation of the value the fingerprint is of, so one fingerprint is one filter | `readSet`; `TestR_API_029_ReadScopeAgreesWithTheDecisionPoint` finds no fingerprint with two decision tables |
 | The canonical form sorts what is joined by "or" and by "and" and keeps the rewrite rules in their order | `TestR_API_029_AFingerprintNamesWhatAFilterDecides` |
 | The fingerprint comes from the subject's decision on the request's own index, never from the request | `ReadScope.ReadSet` is the one place that makes one |
+| The fingerprint is made with a key of the installation's key ring and names the repository: a validator made from it stands for one read set of one repository, and every replica makes the same one ([Q-ARCH-88660](#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)) | `readSet.Fingerprint`; `TestR_ARCH_012_AReadSetsFingerprintIsKeyed` |
 | Where the rows are not compiled (a CI identity, an exposure rule with a version range) there is no fingerprint, and nothing is kept | `TestR_ARCH_012_TheReadSetOfACallerIsAValue` |
+| What a document needs of the upstream is fetched for each caller before the render the callers share | the format; `TestR_CONDA_015_AFetchIsItsCallersOwn` |
 | A filtered document is never put under a key without a read set | the format, as [developer/formats.md](../developer/formats.md#keeping-a-document-filtered-for-its-caller) says |
 
 A removed grant changes the key when it changes every other decision of the replica (R-AUTHZ-028). The kept documents share
-`cache.rendition_bytes` with every other rendering and leave as the least recently used or after an hour.
+`cache.rendition_bytes` with every other rendering and leave as the least recently used or after an hour. A rotation of the key ring's
+active key changes each validator once.
 
 **Applied in the spec:** R-ARCH-008, R-ARCH-012; [formats/conda.md](formats/conda.md) Q-CONDA-36150 is the first user; [bastion.md](bastion.md)
 R-BAS-081.
+
+### Q-ARCH-88660 · The fingerprint of a read set is made with a key of the installation
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-READSETVALIDATOR-1) — selected from the options below; it stands
+until the owner objects. **Built:** `readSet.Fingerprint` and `ReadSetKeyInfo` of
+[formathost/virtual.go](../../internal/formathost/virtual.go), the key in `wireKeys` of [wire_keys.go](../../internal/app/wire_keys.go).
+
+Context: the validator of a filtered document is a hash of its key, and the key holds the fingerprint of the caller's read set
+(Q-ARCH-80570). What the fingerprint is made with decides which replicas agree on that validator, and when it changes.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The host makes the fingerprint with a key it derives from the key ring (chosen)** | Every replica holds the ring, so every replica makes the same validator and answers `304` from the key alone; made once for every format; no new secret, setting or stored value | A rotation of the active key changes each validator once |
+| (b) Each format keys its own `ETag` | The same for one format | Every format that keeps a filtered document needs the key and the rule again |
+| (c) A random key per process | No wiring | A replica knows no other's validator: behind a balancer most revalidations become full answers, and a restart ends all of them |
+| (d) The hash of the document's bytes | No key | A `304` needs the bytes: a render wherever they are not kept, and none for a document that is streamed |
+
+**Choice:** (a). `Fingerprint` is
+
+```text
+hex( HMAC-SHA-256( key, "read set 1" 0 <project>/<repository> 0 <format> 0 rowfilter.Repo.Fingerprint() ) )
+```
+
+The key is the derivation of the ring's active key for `quader read set v1` (R-ARCH-021). The repository and the format stand in it because
+`Reads` folds a name by the format's rule: one fingerprint is one answer for every name, whatever else a format puts into its key. A host
+without the key hands out no read set, and nothing is kept.
+
+Nothing made with the key is stored. After a rotation each client downloads each filtered document once more; while the roll-out runs, a
+client that reaches old and new replicas in turn is answered in full. A validator of an older key of the ring is not recognised: that would
+save one download per client and rotation, and cost every format a second comparison.
+
+**Applied in the spec:** R-ARCH-021, Q-ARCH-80570.
 
 ## What this does not cover
 

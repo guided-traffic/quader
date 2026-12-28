@@ -10,10 +10,12 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
@@ -194,16 +196,15 @@ func TestR_CONDA_015_AFilteredIndexIsKeptPerReadSet(t *testing.T) {
 func TestR_CONDA_015_CallersOfOneReadSetShareARender(t *testing.T) {
 	for _, name := range indexNames {
 		t.Run(name, func(t *testing.T) {
-			who := formattest.Reader{Reads: only(kitPackage), Set: "kit"}
+			started, waiting := make(chan struct{}), make(chan struct{})
+			var once sync.Once
+			who := formattest.Reader{Set: "kit", Reads: func(n string) bool {
+				once.Do(func() { close(started); <-waiting }) // the first render is held where it filters
+				return n == kitPackage
+			}}
 			h, remote := viewHost(t, false, heldIndexBytes, &who)
 			var reads atomic.Int64
-			started, waiting := make(chan struct{}), make(chan struct{})
-			remote.read = func() {
-				if reads.Add(1) == 1 {
-					close(started)
-					<-waiting
-				}
-			}
+			remote.read = func() { reads.Add(1) }
 			type answer struct {
 				r   *formattest.Response
 				err error
@@ -232,6 +233,60 @@ func TestR_CONDA_015_CallersOfOneReadSetShareARender(t *testing.T) {
 				t.Errorf("two callers read the stored index %d times, one reads it %d times", both, one)
 			}
 		})
+	}
+}
+
+// firstRefused is the kit's upstream whose first fetch of a file waits for release and is refused, as a fetch its caller may not make.
+type firstRefused struct {
+	*formattest.MemRemote
+	fetches          atomic.Int64
+	started, release chan struct{}
+}
+
+func (r *firstRefused) Artifact(ctx context.Context, rq *formats.Request, p formats.Path, want formats.Digests, w http.ResponseWriter) error {
+	if r.fetches.Add(1) > 1 {
+		return r.MemRemote.Artifact(ctx, rq, p, want, w)
+	}
+	close(r.started)
+	<-r.release
+	return errs.E(errs.Forbidden, errs.CodePopulateNotPermitted, "not this caller")
+}
+
+// TestR_CONDA_015_AFetchIsItsCallersOwn: two callers of one read set ask a shard index whose rendering needs a shard the remote has not
+// stored; the refusal of the first one's fetch is the first one's answer, and the second one, who may fetch, gets its index. Unit tier,
+// the kit's upstream of two packages, milliseconds.
+func TestR_CONDA_015_AFetchIsItsCallersOwn(t *testing.T) {
+	remote := &firstRefused{MemRemote: kitRemote(kitKept), started: make(chan struct{}), release: make(chan struct{})}
+	o := hostOptions()
+	o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, remote
+	o.Reader = func() formattest.Reader { return formattest.Reader{Reads: only(kitPackage), Set: "kit"} }
+	o.Delivery = &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{
+		{Kind: rc.KindVersion, Name: kitPackage, Version: kitRefused, Effect: rc.Block},
+	}}
+	h := formattest.NewHost(New(), o)
+	type answer struct {
+		r   *formattest.Response
+		err error
+	}
+	ask := func() chan answer {
+		out := make(chan answer, 1)
+		go func() { r, err := get(h, noarch+"/"+FileShardIndex); out <- answer{r, err} }()
+		return out
+	}
+	first := ask()
+	<-remote.started
+	second := ask()
+	for end := time.Now().Add(10 * time.Second); remote.fetches.Load() < 2 && h.RenderWaiters() == 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Error("the second request neither fetched nor waited")
+			break
+		}
+	}
+	close(remote.release)
+	a, b := <-first, <-second
+	must(t, a.r, a.err, http.StatusForbidden)
+	if got := listed(t, FileShardIndex, must(t, b.r, b.err, http.StatusOK).Body.Bytes()); !slices.Equal(got, []string{kitPackage}) {
+		t.Errorf("the second caller's index lists %v", got)
 	}
 }
 

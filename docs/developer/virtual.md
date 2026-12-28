@@ -417,7 +417,7 @@ what it needs of its neighbours it declares as interfaces ([Q-REPO-111](../spec/
 | [explain.go](../../internal/virtual/explain.go) | `Explain` and the `Explanation` of the API; a member of `upstream` as `upstream/<key>`, named to every caller, a placeholder with `upstreamState` |
 | [metrics.go](../../internal/virtual/metrics.go) | `quader_virtual_resolutions_total`, `quader_shadow_checks_total` |
 | [virtualtest](../../internal/virtual/virtualtest/) | the fakes and fixtures: repositories with members, `Rows` (package rows), `Merger` (a test format), `Remote` (a programmable remote engine), `Artifacts` (tiers), `Router`, `NewDecider` (the real decision point over a few grants) |
-| [formathost/virtual.go](../../internal/formathost/virtual.go) | `NewResolver` (the `formats.Resolver` over the engine), `NewVirtualLocals` (`Locals` over the package rows and the item store) |
+| [formathost/virtual.go](../../internal/formathost/virtual.go) | `NewResolver` (the `formats.Resolver` over the engine; the key of the read sets' fingerprints, `ReadSetKeyInfo`), `NewVirtualLocals` (`Locals` over the package rows and the item store) |
 | [api/v1/resolution_api.go](../../internal/api/v1/resolution_api.go) | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/resolution?path=` |
 | [app/wire_virtual_engine.go](../../internal/app/wire_virtual_engine.go) | the wiring step `virtual-engine` (inputs: `infra`, `virtualArea`, `authzArea`; the item store from the files area): builds the engine as a component; `resolutionExplainer` for the API; `newVirtualEngine`, which the builder of a worker's format host calls too, with `CacheBytes: 0` (no cache, no component to start) (Q-ARCH-26810) |
 
@@ -677,7 +677,7 @@ type Remotes interface {
 
 `RemoteCall` carries the remote and virtual repositories, the path, variant and package, the subject (for the audit and the upstream log, with
 `flight_role: probe` for a probe) and the endpoint. Two more lines complete the wiring for the formats with a virtual class: the Host
-takes `formathost.NewResolver(engine, nil)` as `Options.Resolver` in `wireFormatHost`
+takes `formathost.NewResolver(engine, readScoper, nil, readSets)` as `Options.Resolver` in `wireFormatHost`
 ([wire_formats.go](../../internal/app/wire_formats.go); the step takes `virtualEngineArea` as an input, requires the engine and runs after `wireVirtualEngine`, which takes the item store from `filesArea`), and the format's writer calls `ShadowCheck`
 (npm: `shadowCheck` in [publish.go](../../internal/formats/npm/publish.go); a proceeding outcome reaches the publish transaction, which writes `repository.remote_package_shadowed` and `shadowCheck: undetermined`).
 The management API already takes the engine (`Options.Resolution`, set in `startClient` of [app.go](../../internal/app/app.go) by `resolutionExplainer`).

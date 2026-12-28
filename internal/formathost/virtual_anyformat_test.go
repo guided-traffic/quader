@@ -65,7 +65,7 @@ func anyFormatBridge(t *testing.T) (*bridge, filesFmt, func(id string) (formats.
 		}
 		return nil, false
 	}
-	r, err := NewResolver(b.eng, nil, find)
+	r, err := NewResolver(b.eng, nil, find, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestR_GENERIC_027_ARemoteMemberOfAFilesFormatIsFilledByItsRoute(t *testing.
 		}
 		return nil, false
 	}
-	r, err := NewResolver(b.eng, nil, find)
+	r, err := NewResolver(b.eng, nil, find, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

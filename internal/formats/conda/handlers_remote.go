@@ -74,24 +74,28 @@ func (f *Format) handleRemoteShardIndex(ctx context.Context, rq *formats.Request
 }
 
 // viewedIndex is a remote's shard index as a caller whose read depends on the package gets it, with its ETag; the body is nil when ifNone
-// names the ETag. It is kept under the caller's read set, so a revalidation reads no index and one rendering serves every caller of the
-// set (Q-CONDA-36150); a caller without one gets it rendered at the request, with the ETag of its bytes.
+// names the ETag. It is kept under the caller's read set, so a revalidation reads no index and one filtering serves every caller of the
+// set (Q-CONDA-36150). What it is filtered from is read, and fetched, by each caller for itself before that: a refusal of a fetch is its
+// caller's own. A caller without a read set gets it filtered at the request, with the ETag of its bytes.
 func (f *Format) viewedIndex(ctx context.Context, rq *formats.Request, s served, v *callerView, ifNone string) (body []byte, etag string, err error) {
-	render := func(ctx context.Context) ([]byte, error) {
-		whole, err := f.indexBody(ctx, rq, s)
-		if err != nil {
-			return nil, err
-		}
-		return filterIndex(whole, v.reads)
-	}
-	if key, ok := v.key(rq, s.key); ok {
+	key, keyed := v.key(rq, s.key)
+	if keyed {
 		if etag = keyETag(key, nil); ifNoneMatch(ifNone, etag) {
 			return nil, etag, nil
 		}
-		body, err = rq.Host.Renditions().Load(ctx, key, render)
+		if body, ok := rq.Host.Renditions().Get(key); ok {
+			return body, etag, nil
+		}
+	}
+	whole, err := f.indexBody(ctx, rq, s)
+	if err != nil {
+		return nil, "", err
+	}
+	if keyed {
+		body, err = rq.Host.Renditions().Load(ctx, key, func(context.Context) ([]byte, error) { return filterIndex(whole, v.reads) })
 		return body, etag, err
 	}
-	if body, err = render(ctx); err != nil {
+	if body, err = filterIndex(whole, v.reads); err != nil {
 		return nil, "", err
 	}
 	sum := sha256.Sum256(body)

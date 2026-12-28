@@ -43,7 +43,7 @@ func TestR_ARCH_001_TheSeamOfAHostWithoutAnEngineSaysThatAnotherReplicaAsks(t *t
 	matched := 0
 	find := func(string) (formats.Format, bool) { return fetchingFormat{matched: &matched}, true }
 	eng := &fakeEngine{shadowed: virtual.ShadowOutcome{Unasked: true}}
-	resolver, err := NewResolver(eng, nil, find)
+	resolver, err := NewResolver(eng, nil, find, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

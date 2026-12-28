@@ -277,7 +277,7 @@ func (b *mirrorHostBuilder) answerCallers(o *formathost.Options) error {
 		}
 		b.virtual = eng
 	}
-	resolver, err := formathost.NewResolver(b.virtual, a.readScoper(), nil)
+	resolver, err := formathost.NewResolver(b.virtual, a.readScoper(), nil, b.in.readSets)
 	if err != nil {
 		return err
 	}

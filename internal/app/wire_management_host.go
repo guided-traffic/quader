@@ -39,7 +39,7 @@ func (a *App) wireManagementHost(_ context.Context, in infra, repo repositoryAre
 	if err != nil {
 		return managementHostArea{}, err
 	}
-	resolver, err := formathost.NewResolver(ve.engine, a.readScoper(), nil)
+	resolver, err := formathost.NewResolver(ve.engine, a.readScoper(), nil, in.readSets)
 	if err != nil {
 		return managementHostArea{}, err
 	}

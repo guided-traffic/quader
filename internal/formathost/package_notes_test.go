@@ -70,7 +70,7 @@ func TestR_BAS_081_TheHostNotesThePackageOfEveryDecision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := NewResolver(struct{ VirtualEngine }{}, rowScoper{}, func(string) (formats.Format, bool) { return f, true })
+	res, err := NewResolver(struct{ VirtualEngine }{}, rowScoper{}, func(string) (formats.Format, bool) { return f, true }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestR_BAS_013_ARefusedQuestionMakesA404MeanLess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := NewResolver(struct{ VirtualEngine }{}, hidingScoper{}, func(string) (formats.Format, bool) { return f, true })
+	res, err := NewResolver(struct{ VirtualEngine }{}, hidingScoper{}, func(string) (formats.Format, bool) { return f, true }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

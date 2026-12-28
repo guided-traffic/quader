@@ -8891,3 +8891,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `condaremote` | twelve reads more in the case of a caller who may read one name, and a second user | under 1 s | the stub's channel of a few names | none measurable |
 
 No client and no end-to-end case. With 25 formats: the read set is tested once; a format that keeps a filtered document adds one unit case.
+
+## 465. What the key of a read set's fingerprint adds (SRF-READSETVALIDATOR-1, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | `TestR_ARCH_012_AReadSetsFingerprintIsKeyed`, over a decision point of two repositories | under 0.01 s | one policy | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_015_AFetchIsItsCallersOwn`: two requests of one shard index | 0.02 s | two packages of under a kilobyte | none measurable |
+
+No integration, client or end-to-end case: `condaremote`'s second user of one grant shows that the key reaches a replica's host. With 25
+formats nothing grows: the fingerprint is made and tested once.

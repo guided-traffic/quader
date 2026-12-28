@@ -1,7 +1,9 @@
 package formathost
 
 import (
+	"bytes"
 	"context"
+	"encoding/hex"
 	"testing"
 	"time"
 
@@ -34,19 +36,26 @@ func (readSetFormat) Descriptor() formats.Descriptor {
 	return formats.Descriptor{Facts: probeFacts, ContractVersion: formats.ContractVersion, Names: writtenNames{}}
 }
 
-// readSetSource is the decision point's snapshot of the remote it/key, whose names lib* the group dev reads, except *-dev.
+// readSetSource is the decision point's snapshot of the remotes it/key and it/second, whose names lib* the group dev reads by one policy,
+// except *-dev.
 type readSetSource struct{}
 
 func (readSetSource) Snapshot(context.Context) (*authz.Snapshot, error) {
 	return &authz.Snapshot{
 		Started:  time.Now(),
 		Projects: []q.AuthzBuildProjectsRow{{ID: "p1", Key: "it"}},
-		Repositories: []q.AuthzBuildRepositoriesRow{{
-			ID: 42, Key: "key", Class: "remote", Format: "probe", Config: []byte(`{}`), ProjectID: "p1", ProjectKey: "it",
-			VisibilityArtifacts: "private", VisibilityWiki: "private",
-		}},
+		Repositories: []q.AuthzBuildRepositoriesRow{
+			{
+				ID: 42, Key: "key", Class: "remote", Format: "probe", Config: []byte(`{}`), ProjectID: "p1", ProjectKey: "it",
+				VisibilityArtifacts: "private", VisibilityWiki: "private",
+			},
+			{
+				ID: 43, Key: "second", Class: "remote", Format: "probe", Config: []byte(`{}`), ProjectID: "p1", ProjectKey: "it",
+				VisibilityArtifacts: "private", VisibilityWiki: "private",
+			},
+		},
 		Policies:  []q.AuthzBuildPoliciesRow{{ID: "libs", Name: "libs", ResourceType: "repository"}},
-		Selectors: []q.AuthzBuildSelectorsRow{{PolicyID: "libs", Kind: "key", RepositoryID: 42}},
+		Selectors: []q.AuthzBuildSelectorsRow{{PolicyID: "libs", Kind: "key", RepositoryID: 42}, {PolicyID: "libs", Kind: "key", RepositoryID: 43}},
 		Patterns: []q.AuthzBuildPatternsRow{
 			{PolicyID: "libs", Dimension: "package", Mode: "include", Pattern: "lib*"},
 			{PolicyID: "libs", Dimension: "package", Mode: "exclude", Pattern: "*-dev"},
@@ -64,8 +73,22 @@ func (noChanges) AreaState(string) (int64, time.Time)    { return 0, time.Time{}
 func (noChanges) FreshWithin(time.Duration) bool         { return true }
 func (noChanges) Notify(meta.Tx, string, int, any) error { return nil }
 
+// readSetKey is a fixed key of the read sets' fingerprints.
+type readSetKey byte
+
+func (k readSetKey) Active() (string, []byte) {
+	return "test", bytes.Repeat([]byte{byte(k)}, ReadSetKeySize)
+}
+
 // readSetHost asks the host over a real decision point for the read set of a subject on it/key.
 func readSetHost(t *testing.T) func(context.Context, authz.Subject) (formats.ReadSet, bool) {
+	t.Helper()
+	ask := readSetsUnder(t, readSetKey(1))
+	return func(ctx context.Context, sub authz.Subject) (formats.ReadSet, bool) { return ask(ctx, sub, "key") }
+}
+
+// readSetsUnder is readSetHost under the keys, for a repository of the project it by its key.
+func readSetsUnder(t *testing.T, keys ReadSetKeys) func(context.Context, authz.Subject, string) (formats.ReadSet, bool) {
 	t.Helper()
 	reg := catalog.NewRegistry()
 	reg.Register(catalog.Entry{Facts: probeFacts, Names: writtenNames{}})
@@ -78,12 +101,13 @@ func readSetHost(t *testing.T) func(context.Context, authz.Subject) (formats.Rea
 	if err := e.Refresh(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	res, err := NewResolver(struct{ VirtualEngine }{}, e, func(id string) (formats.Format, bool) { return readSetFormat{}, id == "probe" })
+	res, err := NewResolver(struct{ VirtualEngine }{}, e, func(id string) (formats.Format, bool) { return readSetFormat{}, id == "probe" }, keys)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return func(ctx context.Context, sub authz.Subject) (formats.ReadSet, bool) {
+	return func(ctx context.Context, sub authz.Subject, key string) (formats.ReadSet, bool) {
 		rq := testRequest(formats.Metadata)
+		rq.Repo.Name = qr(key)
 		rq.Repo.Class, rq.Subject, rq.Index = formats.Remote, sub, e.Index()
 		s, err := res.ReadScope(ctx, rq, []qname.Repo{rq.Repo.Name})
 		if err != nil {
@@ -129,6 +153,40 @@ func TestR_ARCH_012_TheReadSetOfACallerIsAValue(t *testing.T) {
 	}
 	if _, ok := ask(t.Context(), authz.Subject{Kind: principal.KindCI, ID: "ci", Mappings: []string{"ci:gitlab/acme"}}); ok {
 		t.Error("a CI identity has a read set")
+	}
+}
+
+// TestR_ARCH_012_AReadSetsFingerprintIsKeyed: a fingerprint is a fixed function of the key, the repository and the decision, so every
+// replica of one key ring makes the same one; another key or another repository of the same grants has another, the digest of the
+// compiled rows is none, and a host without a key hands out no read set. Unit tier, two repositories and one policy, milliseconds.
+func TestR_ARCH_012_AReadSetsFingerprintIsKeyed(t *testing.T) {
+	of := func(keys ReadSetKeys, repo string) formats.ReadSet {
+		t.Helper()
+		s, ok := readSetsUnder(t, keys)(t.Context(), devUser("mia"), repo)
+		if !ok {
+			t.Fatalf("no read set of %s", repo)
+		}
+		return s
+	}
+	set := of(readSetKey(1), "key")
+	const want = "9861850178b4077e19e044bbae095ab3ce6a0a04803b6ad7f13aec811da405b0"
+	if got := set.Fingerprint(); got != want {
+		t.Errorf("the fingerprint is %s, want %s", got, want)
+	}
+	rows := set.(readSet).filter.Fingerprint()
+	for name, other := range map[string]string{
+		"another key": of(readSetKey(2), "key").Fingerprint(), "another repository": of(readSetKey(1), "second").Fingerprint(),
+		"the digest of the rows": hex.EncodeToString(rows[:]),
+	} {
+		if other == set.Fingerprint() {
+			t.Errorf("%s has the same fingerprint", name)
+		}
+	}
+	if second := of(readSetKey(1), "second").(readSet).filter.Fingerprint(); second != rows {
+		t.Error("the two repositories are read by two filters: the case shows nothing of the repository")
+	}
+	if _, ok := readSetsUnder(t, nil)(t.Context(), devUser("mia"), "key"); ok {
+		t.Error("a host without a key hands out a read set")
 	}
 }
 

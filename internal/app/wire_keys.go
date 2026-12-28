@@ -6,6 +6,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/proxy/offline"
 	"github.com/guided-traffic/quader/internal/releasecheck"
@@ -28,6 +29,10 @@ func (a *App) wireKeys(context.Context) (keysArea, error) {
 	if err != nil {
 		return keysArea{}, err
 	}
+	readSets, err := ring.Derive(formathost.ReadSetKeyInfo, formathost.ReadSetKeySize)
+	if err != nil {
+		return keysArea{}, err
+	}
 	opts := []outbound.Option{
 		outbound.WithTracer(a.tele.tracer), outbound.WithMetrics(outbound.NewMetrics(a.tele.metrics)),
 		outbound.WithUpstreamLog(a.log), outbound.WithVersion(a.versionString()),
@@ -38,7 +43,7 @@ func (a *App) wireKeys(context.Context) (keysArea, error) {
 	}
 	out := outbound.New(cfg.Proxy.Outbound, opts...)
 	a.health.AddReadiness("outbound", func(context.Context) error { return out.Err() }, true)
-	return keysArea{ring: ring, paging: paging, out: out}, nil
+	return keysArea{ring: ring, paging: paging, readSets: readSets, out: out}, nil
 }
 
 // listPaging is the paging of every list of this replica, its cursors sealed with keys of the ring (R-API-010).
@@ -59,11 +64,11 @@ func listPaging(cfg config.API, ring *secrets.KeyRing) (edge.Paging, error) {
 func (a *App) wireInfra(ctx context.Context, keys keysArea, pg postgresArea, au auditArea, bl blobArea, co coordArea) (infra, error) {
 	in := infra{
 		db: pg.db, facts: pg.facts, changes: co.changes, caches: co.caches, signals: co.signals, queue: co.queue,
-		blobs: bl.store, vk: co.vk, ring: keys.ring, out: keys.out, rec: au.rec,
+		blobs: bl.store, vk: co.vk, ring: keys.ring, readSets: keys.readSets, out: keys.out, rec: au.rec,
 	}
 	if err := requireInputs(AreaInfra,
 		given("database", in.db), given("change log", in.changes), given("cache registry", in.caches), given("signals", in.signals),
-		given("job queue", in.queue), given("blob store", in.blobs), given("valkey client", in.vk), given("key ring", in.ring),
+		given("job queue", in.queue), given("blob store", in.blobs), given("valkey client", in.vk), given("key ring", in.ring), given("read set keys", in.readSets),
 		given("outbound factory", in.out), given("audit recorder", in.rec)); err != nil {
 		return infra{}, err
 	}

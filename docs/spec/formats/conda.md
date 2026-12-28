@@ -697,7 +697,8 @@ integration `condaremote`. CONDA-8, Q-CONDA-47: the caller's filter, `remoteFilt
 `TestR_AUTHZ_008_AFillForACallerWhoseReadDependsOnTheNameIsDecidedAnywhereInTheRepository`, integration `condaremote`.
 GAP-53a, Q-CONDA-36150: the kept filtered indexes, `viewedIndex` of [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go),
 [kept.go](../../../internal/formats/conda/kept.go); unit `TestR_CONDA_015_AFilteredIndexIsKeptPerReadSet`,
-`TestR_CONDA_015_CallersOfOneReadSetShareARender`, `TestR_CONDA_015_AFilteredIndexThatIsNotHeldIsStreamed`, integration `condaremote`).
+`TestR_CONDA_015_CallersOfOneReadSetShareARender`, `TestR_CONDA_015_AFilteredIndexThatIsNotHeldIsStreamed`, integration `condaremote`;
+SRF-READSETVALIDATOR-1, Q-CONDA-44240: unit `TestR_CONDA_015_AFetchIsItsCallersOwn`).
 
 The delivery rules of R-CUR-001 decide by name, and by version only for the names a `package` rule with a range or a `version` rule names.
 So a remote filters its indexes without reading every shard (Q-CONDA-11):
@@ -2874,12 +2875,33 @@ the endpoint with its exposure, the render versions and the read set. Nothing is
 | `If-None-Match` names the key's `ETag` | `304`; no index is opened |
 | The rendering is kept | It, with its length |
 | It is not, and fits what a request holds of an index (32 MiB, and an eighth of the cache's budget to be kept) | Rendered once for every request that waits for it, kept, sent |
-| It does not fit, or the replica has no memory free to hold it | Filtered while it is sent, with the `ETag` and without a length; the key is marked, so that the next request does not try to hold it |
+| It does not fit, or the replica has no memory free to hold it | Filtered while it is sent, with the `ETag` and without a length; the key is marked for at most the cache's hour, so that the next request does not try to hold it |
 | The scope states no read set | Made for the caller: the shard index with the `ETag` of its bytes, the classic index without one. Nothing is kept |
 
-Held and streamed bytes come from one writer and one compressor, so the strong `ETag` holds for both.
+Held and streamed bytes come from one writer and one compressor, so the strong `ETag` holds for both. The caller's own fetch of the
+remote's rendition comes before the shared filtering (Q-CONDA-44240).
 
 **Applied in the spec:** R-CONDA-013, R-CONDA-015; H-4044, H-4113.
+
+### Q-CONDA-44240 · What a filtered index needs of the upstream is fetched by each caller for itself
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-READSETVALIDATOR-1) — selected from the options below; it stands
+until the owner objects. **Built:** `viewedIndex` of [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go).
+
+Context: callers of one read set share one filtering (Q-CONDA-36150). Under a rule that decides a version, the shard index it filters needs
+shards the remote may not have stored, and whether a fetch is allowed is decided for the caller that makes it (R-AUTHZ-008).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Each caller reads and fetches the remote's rendition for itself; the callers share the filtering alone (chosen)** | An answer to a fetch is its caller's by construction; a rule every format can follow | Callers who ask at the same moment render the remote's rendition once each, until the first has kept it, as callers who read every name do |
+| (b) The rendition cache gives a waiter no error of the render it waited for | Holds for every key | Every format's failing render would run once per waiter |
+
+**Choice:** (a). The order is: the key's `ETag`, a `304`, a kept index, the caller's own rendition, the shared filtering. The classic index
+is read or built for each caller before the shared render, which opens the stored bytes. One exception: when the stored object turns out
+to be lost at that moment, the engine fetches it again within the shared render ([Q-REPO-203](../repositories-and-proxy.md#q-repo-203--a-document-found-lost-when-its-bytes-are-read-is-filled-again-once-and-served-only-with-the-digest-the-request-read)), and the
+requests that wait share the outcome.
+
+**Applied in the spec:** R-CONDA-015.
 
 ## What this does not cover
 

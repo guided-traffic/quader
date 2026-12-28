@@ -48,7 +48,9 @@ import (
 type keysArea struct {
 	ring   *secrets.KeyRing
 	paging edge.Paging
-	out    *outbound.Factory
+	// readSets are the ring's keys of the read sets' fingerprints (formathost.ReadSetKeyInfo).
+	readSets formathost.ReadSetKeys
+	out      *outbound.Factory
 }
 
 // postgresArea is the connected database and the system facts read from it once
@@ -106,8 +108,10 @@ type infra struct {
 	blobs   *blob.Store
 	vk      *kv.Valkey
 	ring    *secrets.KeyRing
-	out     *outbound.Factory
-	rec     audit.Recorder
+	// readSets are the keys every format host's resolver makes the read sets' fingerprints with (keysArea).
+	readSets formathost.ReadSetKeys
+	out      *outbound.Factory
+	rec      audit.Recorder
 	// sys is the banner and the read-only maintenance mode (R-OPS-024, R-OPS-025), the one store every enforcement point asks.
 	sys *sysstate.Store
 	// offline is the global offline mode of remote repositories, the configuration's key and the runtime switch (R-REPO-031), which

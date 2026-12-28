@@ -230,8 +230,10 @@ type ReadScope interface {
 
 // ReadSet is what a caller reads of the packages of one repository, as a value.
 type ReadSet interface {
-	// Fingerprint is the same for two read sets only when Reads answers alike for every name. It names no package and no pattern. It
-	// stands for the decision of every name, so asking it is a decision that names no package (bastion.md R-BAS-081).
+	// Fingerprint is the same for two read sets only when they are of one repository and Reads answers alike for every name. It names no
+	// package and no pattern. The host makes it with a key of the installation's key ring, so a validator may be a hash of it: every
+	// replica makes the same one, and a rotation of the active key changes it once. It stands for the decision of every name, so asking
+	// it is a decision that names no package (bastion.md R-BAS-081).
 	Fingerprint() string
 	// Reads is MayRead(repo, name, "") for every name. The empty string is none and is not read; MayRead takes it for a question about the
 	// repository.

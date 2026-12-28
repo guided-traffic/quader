@@ -277,7 +277,7 @@ func newBridge(t *testing.T) *bridge {
 	ad := &virtAdapter{strategy: formats.Merge}
 	f := virtFormat{a: ad, refuse: map[string]error{}}
 	eng := &fakeEngine{}
-	r, err := NewResolver(eng, nil, func(id string) (formats.Format, bool) { return f, id == "virtfmt" })
+	r, err := NewResolver(eng, nil, func(id string) (formats.Format, bool) { return f, id == "virtfmt" }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +295,7 @@ func newBridge(t *testing.T) *bridge {
 }
 
 func TestNewResolverNeedsAnEngine(t *testing.T) {
-	if _, err := NewResolver(nil, nil, nil); err == nil {
+	if _, err := NewResolver(nil, nil, nil, nil); err == nil {
 		t.Fatal("accepted no engine")
 	}
 }
@@ -656,7 +656,7 @@ func TestR_API_029_BridgeReadScope(t *testing.T) {
 	scope := fixedScope{"all-repo": authz.ReadAll, "rows-repo": authz.ReadRows}
 	t.Run("the shapes and the row decision of the decision point reach the format", func(t *testing.T) {
 		b := newBridge(t)
-		r, err := NewResolver(b.eng, fixedScoper{scope}, nil)
+		r, err := NewResolver(b.eng, fixedScoper{scope}, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -680,7 +680,7 @@ func TestR_API_029_BridgeReadScope(t *testing.T) {
 	t.Run("R-AUTHZ-009 the rows are decided through the repository the client addressed", func(t *testing.T) {
 		b := newBridge(t)
 		rec := &recordingScoper{}
-		r, err := NewResolver(b.eng, rec, nil)
+		r, err := NewResolver(b.eng, rec, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -153,7 +153,10 @@ the active key's derivation signs, every key's verifies. A purpose is a constant
 revocation journal's is `quader revocation journal v1` ([authenticator.go](../../internal/journal/authenticator.go), [Q-HA-588](../spec/ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). It
 is the one whose signatures outlive a rotation in a bucket: `secret_key_canary.journal_signed_until` holds, per key, the time of the
 newest entry it signed. The cursors of the lists are sealed under `quader list cursor v1` and `quader list cursor nonce v1`
-([cursor.go](../../internal/api/edge/cursor.go)); a cursor ends with its key. A new purpose whose signatures are stored needs such a rule too, or its data is lost with the key file.
+([cursor.go](../../internal/api/edge/cursor.go)); a cursor ends with its key. The fingerprint of a caller's read set is made under
+`quader read set v1` ([formathost/virtual.go](../../internal/formathost/virtual.go), [Q-ARCH-88660](../spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation))
+with the active key's derivation alone: nothing made with it is stored, and after a rotation each client downloads each filtered document
+once more. A new purpose whose signatures are stored needs such a rule too, or its data is lost with the key file.
 
 ## What is deliberately not here
 
