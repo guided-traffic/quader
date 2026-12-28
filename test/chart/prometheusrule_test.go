@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 )
 
 type alertSeverity struct{ name, severity string }
@@ -69,6 +71,8 @@ func alertSeverities() []alertSeverity {
 		{"QuaderGCStale", "warning"},
 		{"QuaderDeletionsPaused", "warning"},
 		{"QuaderBackupCheckFailed", "critical"},
+		{"QuaderDatabaseBaseBackupStale", "critical"},
+		{"QuaderDatabaseBaseBackupUnwatched", "warning"},
 		{"QuaderRevocationJournalBacklog", "warning"},
 		{"QuaderRevocationJournalQuarantined", "critical"},
 		{"QuaderAuditEventsDropped", "critical"},
@@ -174,7 +178,7 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 			"QuaderTLSCertificateExpiring": "1h", "QuaderTLSCertificateExpired": "", "QuaderTLSRevocationListStale": "15m", "QuaderClientCertificateExpiring": "1h",
 			"QuaderBlobMissing": "", "QuaderGCStale": "1h", "QuaderDeletionsPaused": "", "QuaderValkeyUnavailable": "2m", "QuaderValkeyUnavailableSingleReplica": "5m",
 			"QuaderValkeySentinelsDegraded": "5m", "QuaderValkeyFailoverFlapping": "", "QuaderValkeyPrimaryDisagreement": "5m", "QuaderBastionCallersPooled": "15m",
-			"QuaderBackupCheckFailed": "1h", "QuaderRevocationJournalBacklog": "15m", "QuaderRevocationJournalQuarantined": "", "QuaderAuditEventsDropped": "", "QuaderLocalAdministratorSignedIn": "", "QuaderSecurityKeyCounterStalled": "", "QuaderBackupStale": "", "QuaderBackupFailed": "", "QuaderBackupRunningLong": "",
+			"QuaderBackupCheckFailed": "1h", "QuaderDatabaseBaseBackupStale": "1h", "QuaderDatabaseBaseBackupUnwatched": "1h", "QuaderRevocationJournalBacklog": "15m", "QuaderRevocationJournalQuarantined": "", "QuaderAuditEventsDropped": "", "QuaderLocalAdministratorSignedIn": "", "QuaderSecurityKeyCounterStalled": "", "QuaderBackupStale": "", "QuaderBackupFailed": "", "QuaderBackupRunningLong": "",
 			"QuaderBackupGlobalHoldLong": "30m", "QuaderBackupSourceDamage": "", "QuaderBackupVerifyFindings": "", "QuaderBackupVerifyStale": "",
 			"QuaderBackupTargetBehind": "",
 			// R-SIG-039's table and R-SIG-075's.
@@ -226,11 +230,13 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 			exprs[str(r, "alert")] = str(r, "expr")
 		}
 		for name, want := range map[string]string{
-			"QuaderBackupCheckFailed":          `min(quader_backup_check_ok{ namespace="default" }) == 0`,
-			"QuaderRevocationJournalBacklog":   `max by (connection) (quader_revocation_journal_pending{ namespace="default" }) > 0`,
-			"QuaderAuditEventsDropped":         `sum by (reason) (increase(quader_audit_events_dropped_total{ namespace="default" }[1h])) > 0`,
-			"QuaderLocalAdministratorSignedIn": `sum(increase(quader_auth_attempts_total{ namespace="default",method="breakglass",outcome="success" }[1h])) > 0`,
-			"QuaderObjectStoreUnreachable":     `min(quader_storage_s3_circuit_open{ namespace="default" }) == 1`,
+			"QuaderBackupCheckFailed":           `min(quader_backup_check_ok{ namespace="default" }) == 0`,
+			"QuaderDatabaseBaseBackupStale":     `time() - (max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="default"})) > 7200`,
+			"QuaderDatabaseBaseBackupUnwatched": `absent(max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="default"}))`,
+			"QuaderRevocationJournalBacklog":    `max by (connection) (quader_revocation_journal_pending{ namespace="default" }) > 0`,
+			"QuaderAuditEventsDropped":          `sum by (reason) (increase(quader_audit_events_dropped_total{ namespace="default" }[1h])) > 0`,
+			"QuaderLocalAdministratorSignedIn":  `sum(increase(quader_auth_attempts_total{ namespace="default",method="breakglass",outcome="success" }[1h])) > 0`,
+			"QuaderObjectStoreUnreachable":      `min(quader_storage_s3_circuit_open{ namespace="default" }) == 1`,
 			"QuaderObjectStoreConnectionUnreachable": `min by (connection) (quader_storage_s3_circuit_open{ namespace="default" }) == 1 unless on () ` +
 				`(min(quader_storage_s3_circuit_open{ namespace="default" }) == 1)`,
 			"QuaderObjectStoreUnreachableSingleReplica": `max by (connection) (quader_storage_s3_circuit_open{ namespace="default" }) == 1 and ` +
@@ -250,8 +256,12 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 		}
 	})
 
-	t.Run("every metric an expression reads is a metric of the catalogue the binary exports or of kube-state-metrics", func(t *testing.T) {
+	t.Run("every metric an expression reads is a metric of the catalogue the binary exports, of kube-state-metrics or the backup tool's of values.yaml", func(t *testing.T) {
 		t.Parallel()
+		backupTool := foreignFamilies(defaultBaseBackupTimestamp(t))
+		if len(backupTool) != 1 {
+			t.Fatalf("the default of metrics.prometheusRule.baseBackupTimestamp reads %v, want one family", backupTool)
+		}
 		// The families the binary registers, found by name in the Go sources: a rule that reads a name no code registers fails here.
 		var src strings.Builder
 		for _, dir := range []string{"internal"} {
@@ -265,6 +275,11 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 			})
 		}
 		for _, r := range renderedRules(t) {
+			for _, m := range foreignFamilies(str(r, "expr")) {
+				if m != backupTool[0] {
+					t.Errorf("%s reads %s, which neither Quader nor kube-state-metrics exports", str(r, "alert"), m)
+				}
+			}
 			for _, m := range metricNames(str(r, "expr")) {
 				if strings.HasPrefix(m, "kube_") {
 					continue
@@ -351,7 +366,113 @@ func TestR_HA_045_PrometheusRule(t *testing.T) {
 	})
 }
 
-// metricNames returns the identifiers of an expression that look like a metric: they start with quader_ or kube_.
+// TestR_HA_023_TheBaseBackupAlertsReadTheBackupToolsMetric (R-HA-023, R-HA-045): the two alerts on PostgreSQL's newest base backup
+// render for a declared recovery window, which is their bound, and read metrics.prometheusRule.baseBackupTimestamp.
+func TestR_HA_023_TheBaseBackupAlertsReadTheBackupToolsMetric(t *testing.T) {
+	t.Parallel()
+	const stale, unwatched = "QuaderDatabaseBaseBackupStale", "QuaderDatabaseBaseBackupUnwatched"
+	exprs := func(t *testing.T, sets ...string) map[string]string {
+		t.Helper()
+		out := map[string]string{}
+		for _, r := range renderedRules(t, sets...) {
+			if name := str(r, "alert"); name == stale || name == unwatched {
+				out[name] = str(r, "expr")
+			}
+		}
+		return out
+	}
+
+	t.Run("neither renders without a declared window or with an empty expression", func(t *testing.T) {
+		t.Parallel()
+		for _, set := range []string{"config.backup.recovery_window=null", "config.backup.recovery_window=0", "metrics.prometheusRule.baseBackupTimestamp="} {
+			if got := exprs(t, set); len(got) != 0 {
+				t.Errorf("%s renders %v", set, got)
+			}
+		}
+	})
+
+	t.Run("they follow the window and do not depend on Quader's own backup", func(t *testing.T) {
+		t.Parallel()
+		got := exprs(t, "config.backup.recovery_window=168h", "config.backup.object_versioning=true", "backup.enabled=false")
+		if !strings.HasSuffix(got[stale], " > 604800") || got[unwatched] == "" {
+			t.Errorf("expressions = %v, want the bound 604800 s", got)
+		}
+	})
+
+	t.Run("an operator's expression stands in both, whatever characters it holds", func(t *testing.T) {
+		t.Parallel()
+		values := filepath.Join(t.TempDir(), "values.yaml")
+		if err := os.WriteFile(values, []byte(`metrics:
+  prometheusRule:
+    baseBackupTimestamp: |
+      max(backup_tool_last_success{job="db: main #1", cluster="{{ .Release.Name }}"})
+`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_, docs := render(t, []string{monitoringSet(), values})
+		const mine = `max(backup_tool_last_success{job="db: main #1", cluster="quader"})`
+		got := map[string]string{}
+		for _, r := range list(find(docs, "PrometheusRule", "quader"), "spec", "groups", "0", "rules") {
+			got[str(r, "alert")] = str(r, "expr")
+		}
+		if got[stale] != "time() - ("+mine+") > 7200" || got[unwatched] != "absent("+mine+")" {
+			t.Errorf("expressions = %q and %q", got[stale], got[unwatched])
+		}
+	})
+
+	t.Run("a window the chart cannot read is refused by its name", func(t *testing.T) {
+		t.Parallel()
+		renderFails(t, []string{monitoringSet()}, []string{"config.backup.recovery_window=7d"}, "config.backup.recovery_window", "7d")
+	})
+
+	t.Run("the platform check names alerts the chart has", func(t *testing.T) {
+		t.Parallel()
+		raw, err := os.ReadFile(filepath.Join(repoRoot, "internal", "backup", "platform", "platform.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		named := regexp.MustCompile(`Quader[A-Z][A-Za-z]+`).FindAllString(string(raw), -1)
+		for _, want := range []string{stale, unwatched} {
+			if !slices.Contains(named, want) {
+				t.Errorf("platform.go does not name %s", want)
+			}
+		}
+		for _, n := range named {
+			if !slices.ContainsFunc(alertSeverities(), func(a alertSeverity) bool { return a.name == n }) {
+				t.Errorf("platform.go names %s, which is no alert of the chart", n)
+			}
+		}
+	})
+}
+
+// defaultBaseBackupTimestamp is the default of metrics.prometheusRule.baseBackupTimestamp in values.yaml.
+func defaultBaseBackupTimestamp(t *testing.T) string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(chartDir, "values.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var values map[string]any
+	if err := yaml.Unmarshal(raw, &values); err != nil {
+		t.Fatal(err)
+	}
+	return str(values, "metrics", "prometheusRule", "baseBackupTimestamp")
+}
+
+// familyPattern is a metric with a selector, whoever exports it.
+var familyPattern = regexp.MustCompile(`([a-zA-Z_:][a-zA-Z0-9_:]*)\{`)
+
+// foreignFamilies are the metrics with a selector in expr that are neither Quader's nor kube-state-metrics'.
+func foreignFamilies(expr string) []string {
+	var out []string
+	for _, m := range familyPattern.FindAllStringSubmatch(expr, -1) {
+		if !strings.HasPrefix(m[1], "quader_") && !strings.HasPrefix(m[1], "kube_") {
+			out = append(out, m[1])
+		}
+	}
+	return out
+}
+
 // selectorPattern is a metric with its selector: the family and the text between the braces.
 var selectorPattern = regexp.MustCompile(`\b(quader_[a-z0-9_]+|kube_[a-z0-9_]+)\{([^}]*)\}`)
 
@@ -398,6 +519,7 @@ func registeredLabels(code, family string) ([]string, bool) {
 	return labels, true
 }
 
+// metricNames returns the identifiers of an expression that look like a metric: they start with quader_ or kube_.
 func metricNames(expr string) []string {
 	var out []string
 	for _, f := range strings.FieldsFunc(expr, func(r rune) bool {

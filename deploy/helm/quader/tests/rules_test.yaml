@@ -1816,6 +1816,62 @@ tests:
       - {eval_time: 50m, alertname: QuaderBackupCheckFailed, exp_alerts: []}
       - {eval_time: 90m, alertname: QuaderBackupCheckFailed, exp_alerts: []}
 
+  # === R-HA-023, R-HA-045: PostgreSQL's base backups ============================================================
+  # The backup tool's metric is the UNIX time of the newest base backup, 0 before the first; every PostgreSQL pod exports it. The bound is
+  # config.backup.recovery_window, 2h (120 min) in ci/monitoring.yaml.
+  - name: "QuaderDatabaseBaseBackupStale fires when the newest base backup any pod reports has been older than the window for an hour"
+    interval: 1m
+    input_series:
+      - {series: "barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace=\"default\",pod=\"quader-db-1\"}", values: "600x220"}
+      - {series: "barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace=\"default\",pod=\"quader-db-2\"}", values: "60x220"}
+      - {series: "barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace=\"other\",pod=\"other-db-1\"}", values: "7200x220"}
+    alert_rule_test:
+      - {eval_time: 185m, alertname: QuaderDatabaseBaseBackupStale, exp_alerts: []}
+      - eval_time: 195m
+        alertname: QuaderDatabaseBaseBackupStale
+        exp_alerts:
+          - exp_labels: {severity: "critical"}
+            exp_annotations:
+              summary: "The newest base backup of PostgreSQL is older than the declared recovery window, or there is none."
+              description: "The backup tool's metric gives the newest base backup a time further back than config.backup.recovery_window, or 0 because none was taken yet (R-HA-023). A restore to a point in time starts from a base backup and replays every WAL segment after it, so it takes ever longer, and without a base backup it is not possible. Look at the backup tool's schedule and its last runs (CloudNativePG: the ScheduledBackup and Backup objects of the cluster) and take a base backup now. metrics.prometheusRule.baseBackupTimestamp holds the expression this alert reads."
+
+  - name: "QuaderDatabaseBaseBackupStale fires for the value 0 of a database without a base backup, and QuaderDatabaseBaseBackupUnwatched stays silent"
+    interval: 1m
+    input_series:
+      - {series: "barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace=\"default\",pod=\"quader-db-1\"}", values: "0x200"}
+    alert_rule_test:
+      - {eval_time: 185m, alertname: QuaderDatabaseBaseBackupUnwatched, exp_alerts: []}
+      - eval_time: 185m
+        alertname: QuaderDatabaseBaseBackupStale
+        exp_alerts:
+          - exp_labels: {severity: "critical"}
+            exp_annotations:
+              summary: "The newest base backup of PostgreSQL is older than the declared recovery window, or there is none."
+              description: "The backup tool's metric gives the newest base backup a time further back than config.backup.recovery_window, or 0 because none was taken yet (R-HA-023). A restore to a point in time starts from a base backup and replays every WAL segment after it, so it takes ever longer, and without a base backup it is not possible. Look at the backup tool's schedule and its last runs (CloudNativePG: the ScheduledBackup and Backup objects of the cluster) and take a base backup now. metrics.prometheusRule.baseBackupTimestamp holds the expression this alert reads."
+
+  - name: "QuaderDatabaseBaseBackupStale stays silent while a base backup is taken within every window"
+    interval: 1m
+    input_series:
+      - {series: "barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace=\"default\",pod=\"quader-db-1\"}", values: "0x59 3600x59 7200x59 10800x119"}
+    alert_rule_test:
+      - {eval_time: 290m, alertname: QuaderDatabaseBaseBackupStale, exp_alerts: []}
+
+  - name: "QuaderDatabaseBaseBackupUnwatched fires when no series of the release's namespace has existed for an hour, and resolves with the first"
+    interval: 1m
+    input_series:
+      - {series: "barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace=\"default\",pod=\"quader-db-1\"}", values: "_x90 0x60"}
+      - {series: "barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace=\"other\",pod=\"other-db-1\"}", values: "0x150"}
+    alert_rule_test:
+      - {eval_time: 55m, alertname: QuaderDatabaseBaseBackupUnwatched, exp_alerts: []}
+      - eval_time: 65m
+        alertname: QuaderDatabaseBaseBackupUnwatched
+        exp_alerts:
+          - exp_labels: {severity: "warning"}
+            exp_annotations:
+              summary: "No metric tells how old the newest base backup of PostgreSQL is."
+              description: "The installation declares config.backup.recovery_window, and for an hour this Prometheus has held no series for metrics.prometheusRule.baseBackupTimestamp, so no alert would tell that base backups stopped (R-HA-023). The default reads the metric of the Barman Cloud plugin of CloudNativePG in the namespace of the release. Have this Prometheus scrape the PostgreSQL pods, and name their namespace in the expression if it is another one; or set the expression to the metric of your backup tool; or set it to an empty string if base backups are watched elsewhere."
+      - {eval_time: 100m, alertname: QuaderDatabaseBaseBackupUnwatched, exp_alerts: []}
+
 
   # === R-HA-054, R-HA-045: a journal row that was set aside =====================================================
   - name: "QuaderRevocationJournalQuarantined fires on an increase of the counter and resolves an hour after the last one"

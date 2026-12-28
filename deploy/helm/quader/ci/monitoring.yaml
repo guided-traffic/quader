@@ -1,12 +1,13 @@
 # The ServiceMonitor, the PrometheusRule (the alerts of the vulnerability scanning) and the vulnerabilities section
-# the chart reads, with the backup on so that the rule holds the alerts of the backup runs as well. The rules are rendered
-# into a rule file and tested with promtool (deploy/helm/quader/tests/rules_test.yaml, test/chart).
+# the chart reads, with the backup on so that the rule holds the alerts of the backup runs as well, and a recovery window declared for
+# the alerts on PostgreSQL's base backups. The rules are rendered into a rule file and tested with promtool (deploy/helm/quader/tests/rules_test.yaml, test/chart).
 backup:
   enabled: true
 config:
   backup:
     target:
       bucket: quader-backups
+    recovery_window: 2h                            # short, because a promtool test runs a minute at a time from 0 past the window
   server:
     base_url: https://quader.example.com
   database:

@@ -60,10 +60,9 @@ Valkey holds no only copy: while it is gone nothing fails, and replicas run degr
 
 ### Object store and storage
 
-While another connection answers, only blobs the failing one alone holds answer `503`; an outage never marks a blob missing. A full store, or one over its quota, is no outage and raises none of these alerts.
-Uploads answer `507 quota_exceeded` with the connection and the store's code, reads go on. The log says `the object store
-refuses writes because it is full or over its quota` once a minute; `quader_storage_upload_rejections_total{reason="store_full"}`
-counts the refusals. Free space or raise the quota.
+While another connection answers, only blobs the failing one alone holds answer `503`; an outage never marks a blob missing. A full store, or one over
+its quota, raises none of these alerts: uploads answer `507 quota_exceeded` with the connection and the store's code, reads go on, and
+the log says so once a minute (`quader_storage_upload_rejections_total{reason="store_full"}`). Free space or raise the quota.
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
@@ -92,20 +91,22 @@ Quader re-reads every file, keeps the old one when a new one does not load, and 
 
 ### Backup and the revocation journal
 
-The backup alerts exist only with `backup.enabled: true`.
+The first eight need `backup.enabled: true`, those on base backups a declared `config.backup.recovery_window`.
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
-| `QuaderBackupStale` | C | No backup succeeded in 1.5 times the expected interval, or none ever | The [Backups tab](backup-and-restore.md#the-backups-tab), the CronJob (suspended, missed deadline), the last Job's log |
+| `QuaderBackupStale` | C | No backup succeeded within 1.5 expected intervals, or ever | The [Backups tab](backup-and-restore.md#the-backups-tab), the CronJob (suspended, late), its last log |
 | `QuaderBackupFailed` | C | The newest run failed, none succeeded since | Its error and the [exit code](backup-and-restore.md#restore-a-backup) |
-| `QuaderBackupRunningLong` | W | A run has lasted over half the interval | Its progress; a stalled run ends itself |
-| `QuaderBackupGlobalHoldLong` | W | A backup has held garbage collection for 30 minutes | The active run |
-| `QuaderBackupSourceDamage` | C | The newest backup found blobs damaged or missing | [Storage](storage.md#availability); restore the objects (`quader admin storage restore-versions`) or upload them, then back up |
+| `QuaderBackupRunningLong` | W | A run lasts over half the interval | Its progress; a stalled run ends itself |
+| `QuaderBackupGlobalHoldLong` | W | A backup holds garbage collection for 30 minutes | The active run |
+| `QuaderBackupSourceDamage` | C | The newest backup found blobs damaged or missing | [Storage](storage.md#availability); `quader admin storage restore-versions` or a new upload, then back up |
 | `QuaderBackupVerifyFindings` | C | The newest verification found missing, damaged or [unsigned](protect-backups.md) objects, or no complete backup | `GET /api/v1/system/backups/verifications`; take a backup; the target's lifecycle rules |
-| `QuaderBackupTargetBehind` | C | The newest backup in the target was past its overdue bound when verified | Compare the runs with `quader backup list`; the target, its lifecycle rules, the backup's login ([verify](backup-and-restore.md#check-that-a-backup-restores)) |
-| `QuaderBackupVerifyStale` | W | No verification of the target was recorded lately | The CronJob `quader-backup-verify` and its last pod; exit `2` naming H-555 means its login may not write the record |
+| `QuaderBackupTargetBehind` | C | The newest backup in the target was past its overdue bound when verified | The runs against `quader backup list`; the target's lifecycle rules, the backup's login ([verify](backup-and-restore.md#check-that-a-backup-restores)) |
+| `QuaderBackupVerifyStale` | W | No recent verification | The CronJob `quader-backup-verify` and its last pod; exit `2` naming H-555: its login may not write the record |
 | `QuaderBackupCheckFailed` | C | A declared platform protection does not hold; `check` names it | `quader admin backup check` ([point in time](backup-and-restore.md#restore-to-a-point-in-time)) |
-| `QuaderRevocationJournalBacklog` | W | Journal entries have waited 15 minutes to ship | Workers on queue `journal`; object store; the credential's write access to `_journal/` |
+| `QuaderDatabaseBaseBackupStale` | C | PostgreSQL's newest base backup is older than the recovery window, or none exists | The backup tool's last runs; take one |
+| `QuaderDatabaseBaseBackupUnwatched` | W | No metric tells its age | [Scrape it](backup-and-restore.md#restore-to-a-point-in-time) |
+| `QuaderRevocationJournalBacklog` | W | Journal entries wait over 15 minutes | Workers on queue `journal`; the object store; write access to `_journal/` |
 | `QuaderRevocationJournalQuarantined` | C | A change could not be journaled | The shipper's log; repair the change and back up again |
 
 ### Vulnerability scanning

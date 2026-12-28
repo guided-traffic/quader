@@ -6,7 +6,8 @@
 // A check exists only for what the operator declared: with backup.recovery_window and backup.object_versioning at their
 // defaults nothing is checked and the gauge has no series, so an installation that relies on quader's own backup alone is not
 // alerted for the absence of a protection it never claimed. A setting the credential may not read is unknown and has no
-// series either ("otherwise unknown", R-HA-023); it is neither a pass nor an alarm.
+// series either ("otherwise unknown", R-HA-023); it is neither a pass nor an alarm. The base backups of PostgreSQL are unknown on every
+// installation (Q-HA-35010): only the archive or the backup tool knows them, and the chart's alerts read the tool's metric.
 package platform
 
 import (
@@ -32,6 +33,7 @@ import (
 const (
 	CheckArchiveMode      = "archive_mode"
 	CheckArchiveOutcome   = "archive_outcome"
+	CheckBaseBackup       = "base_backup" // always unknown, so never a series: it names what the checks do not see
 	CheckObjectVersioning = "object_versioning"
 	CheckNoncurrentExpiry = "noncurrent_expiry"
 	CheckGracePeriod      = "grace_period"
@@ -156,6 +158,7 @@ func (c Checker) Run(ctx context.Context) (Report, error) {
 				}
 				add(CheckArchiveOutcome, st, format, args...)
 			}
+			add(CheckBaseBackup, StatusUnknown, "Quader cannot see PostgreSQL's base backups, only the archive and the backup tool know them: the chart's alerts QuaderDatabaseBaseBackupStale and QuaderDatabaseBaseBackupUnwatched read the backup tool's metric (metrics.prometheusRule)")
 		} else {
 			add(CheckArchiveMode, StatusFailed, "archive_mode is %s: PostgreSQL archives no WAL, so a restore to a point in time within the recovery window %s is not possible", mode, s.RecoveryWindow)
 		}

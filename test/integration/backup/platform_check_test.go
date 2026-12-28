@@ -76,8 +76,11 @@ func TestR_HA_023_PlatformCheckAgainstTheStack(t *testing.T) {
 		if mode == "on" || mode == "always" {
 			want = platform.StatusOK
 		}
-		var got platform.Status
+		var got, baseBackup platform.Status
 		for _, r := range rep.Results {
+			if r.Check == platform.CheckBaseBackup {
+				baseBackup = r.Status
+			}
 			if r.Check == platform.CheckArchiveMode {
 				got = r.Status
 				if !strings.Contains(r.Detail, mode) {
@@ -87,6 +90,9 @@ func TestR_HA_023_PlatformCheckAgainstTheStack(t *testing.T) {
 		}
 		if got != want {
 			t.Errorf("archive_mode %q: status %q, want %q", mode, got, want)
+		}
+		if archives := want == platform.StatusOK; archives != (baseBackup == platform.StatusUnknown) {
+			t.Errorf("archive_mode %q: base_backup %q, want unknown only on a server that archives", mode, baseBackup)
 		}
 	})
 

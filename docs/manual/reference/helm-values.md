@@ -872,7 +872,7 @@ One identity per installation: a key with a code-signing certificate of your CA,
 </details>
 
 <details>
-<summary>Monitoring (the ServiceMonitor and the alerts of the chart) · 11 values</summary>
+<summary>Monitoring (the ServiceMonitor and the alerts of the chart) · 12 values</summary>
 
 | Value | Default and description |
 |---|---|
@@ -886,6 +886,7 @@ One identity per installation: a key with a code-signing certificate of your CA,
 | `metrics.prometheusRule.enabled` | `false`; needs the Prometheus operator's CRDs |
 | `metrics.prometheusRule.labels` | `{}`; example: {release: kube-prometheus-stack} |
 | `metrics.prometheusRule.disabledAlerts` | `[]`; example: \[QuaderVulnerabilitySyncFailing\] |
+| `metrics.prometheusRule.baseBackupTimestamp` | `max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="{{ .Release.Namespace }}"})`; With config.backup.recovery\_window declared: a PromQL expression, rendered as a template, for the UNIX time of PostgreSQL's newest base backup, 0 when there is none. One alert fires when it is older than the window, one when it has no value. The default reads the Barman Cloud plugin of CloudNativePG, whose PostgreSQL pods your Prometheus must scrape; "" renders neither alert. example: max(cnpg\_collector\_last\_available\_backup\_timestamp{namespace="quader"}) for the operator's own backups without the plugin |
 | `metrics.prometheusRule.extraRules` | `[]`; appended after the alerts of the chart |
 
 </details>

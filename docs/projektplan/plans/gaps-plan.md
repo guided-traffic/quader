@@ -956,7 +956,7 @@ triage file is corrected and says so.
 | H-4028, closed by GAP-15 | apk's decoder | `internal/formats/apk/adb/decode.go:28-32` | agreed [V] |
 | [H-3231](../../spec/formats/generic.md#h-3231--a-generic-remote-can-serve-a-file-its-upstream-has-replaced) | the generic remote | `internal/formats/generic/remote.go:17-19` | agreed; narrowed by GAP-14 with chain 35 [V] |
 | H-900, closed by GAP-13 | the Ansible remote's queries | `internal/meta/postgres/queries/ansible_remote.sql:88-99` | agreed [V] |
-| [H-564](../../spec/ha-and-helm.md#h-564--the-platform-check-does-not-show-that-a-base-backup-exists-or-a-restore-works) | the platform backup | `internal/backup/platform/platform.go:28-34` | agreed [V] |
+| [H-564](../../spec/ha-and-helm.md#h-564--the-base-backup-alerts-are-tested-as-rules-on-a-metric-of-the-backup-tool-and-nothing-shows-that-a-restore-works) | the platform backup | `internal/backup/platform/platform.go:28-34` | agreed; narrowed by GAP-11 and GAP-11b with chain 56, with a new title [V] |
 | H-3761, closed by GAP-18b | Go's verification | `internal/formats/go/verify.go:130-145` | agreed [V] |
 | H-3734, closed by GAP-17a | the Terraform git pack and `go.mod` | `internal/formats/terraform/git_pack.go:10`, `:109`; no `sha1cd` in `go.mod` then | agreed [V] |
 | H-3575, closed by GAP-19 | NuGet's upstream vulnerability page | `internal/formats/nuget/vuln_upstream.go:313-316` | agreed [V] |

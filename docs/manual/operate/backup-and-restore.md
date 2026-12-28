@@ -38,7 +38,7 @@ config:
     expected_interval: 24h     # default: for Overdue and QuaderBackupStale
 ```
 
-The chart and the commands refuse a connection's bucket as the target. Prefer another account, with Object Lock of at least `keep_last` times `expected_interval`.
+A connection's bucket is refused as the target. Prefer another account, with Object Lock of at least `keep_last` times `expected_interval`.
 
 | The backup pod reaches | With |
 |---|---|
@@ -50,7 +50,7 @@ The chart and the commands refuse a connection's bucket as the target. Prefer an
 > Keep a copy of `secrets.encryption` and the export of the storage keys (`quader admin storage keys export`) outside the cluster and
 > away from the target. A restore stops when the key ring cannot open the backup, and without the key ring every encrypted blob is lost.
 
-Every value: [`backup` keys](../reference/configuration.md#backup), [Helm values](../reference/helm-values.md#chart-quader).
+Values: [`backup` keys](../reference/configuration.md#backup), [Helm values](../reference/helm-values.md#chart-quader).
 
 Without a signing key, whoever can write to the target decides what a restore loads: [sign and encrypt the backups](protect-backups.md).
 
@@ -65,7 +65,7 @@ The read-only tab shows the last success (**Overdue** past 1.5 expected interval
 **Runs** and the **Stored backups**. **Start a backup now** gives the `kubectl` command; one backup runs at a time. A drain ends a run as
 **Interrupted**; the Job retries it.
 
-**Verification** shows the newest check of the target, **Verifications** each with its findings.
+**Verification** shows the target's newest check, **Verifications** all.
 
 ## Check that a backup restores
 
@@ -83,15 +83,14 @@ kubectl -n quader create job quader-verify-deep \
 kubectl -n quader logs -f job/quader-verify-deep
 ```
 
-`--deep` hashes every blob object, `--key-ring <dir>` decrypts encrypted ones. Findings exit `5`; the next backup copies each damaged
-blob again, or names it. Only a restore into a
-second namespace proves the backup. `backup list` and `backup delete <id>` run as Jobs from `quader-backup`. A
-backup is complete when `<prefix>/backups/<id>/manifest.json` exists.
+`--deep` hashes every blob object, `--key-ring <dir>` decrypts encrypted ones. Findings exit `5`; the next backup copies damaged
+blobs again, or names them. Only a restore into a second namespace proves the backup. `backup list` and `backup delete <id>` run as Jobs
+from `quader-backup`. A complete backup has `<prefix>/backups/<id>/manifest.json`.
 
 ## Restore a backup
 
-A restore goes into a new installation with an empty schema and prefixes, and applies the migrations and the revocation journal
-itself. It checks first and exits `6` naming the first check that fails:
+A restore goes into a new installation with an empty schema and prefixes, and applies the migrations and the revocation journal.
+It exits `6` naming the first check that fails:
 
 | Check | Holds when |
 |---|---|
@@ -125,7 +124,7 @@ helm upgrade quader quader/quader -n quader -f values.yaml \
 ```
 
 Set the same zero on every pool. An interrupted restore resumes in the Job's next pod; `restore.extraArgs: [--check]` only checks.
-After an exit without retry, fix the cause, delete the Job and repeat the install as `helm upgrade`: it resumes.
+After an exit without retry, fix the cause, delete the Job and repeat the install as `helm upgrade`.
 
 | Exit | Means |
 |---|---|
@@ -154,7 +153,9 @@ With the old installation stopped, `--set restore.existingBlobs=reuse` keeps the
 
 This needs PostgreSQL archived outside the connections' buckets, and each connection's bucket versioned or a
 `storage.gc.grace_period` that covers the window. Declare `config.backup.recovery_window` and `object_versioning`: with neither, Quader
-does not start. The daily `backup-check` checks both (`QuaderBackupCheckFailed`), not base backups' age: your backup tool must.
+does not start. The daily `backup-check` checks both (`QuaderBackupCheckFailed`), but cannot see base backups:
+`QuaderDatabaseBaseBackupStale` reads their age from CloudNativePG's Barman Cloud plugin. Scrape the PostgreSQL pods, or set
+`metrics.prometheusRule.baseBackupTimestamp` for another tool.
 
 1. Upgrade with `postRestore.hold=true` and every role and pool at zero, delete running backup Jobs, wait 30 seconds.
 2. Recover PostgreSQL into a new cluster at *t* (CloudNativePG: `bootstrap.recovery` with `recoveryTarget.targetTime`).

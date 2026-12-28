@@ -3752,11 +3752,16 @@ The platform layer is recommended, not required; its checks and rules are MVP (Q
     when it reaches the connection's blobs or revocation journal
     ([Q-HA-27140](#q-ha-27140--a-lifecycle-rule-counts-when-it-reaches-the-connections-blobs-or-journal));
   - `SHOW archive_mode` on the database;
-  - whether `storage.gc.grace_period` covers `backup.recovery_window` (R-HA-024).
+  - whether `storage.gc.grace_period` covers `backup.recovery_window` (R-HA-024);
+  - `base_backup`, always "unknown" while WAL is archived: Quader cannot see PostgreSQL's base backups.
 
   The result is exported as the gauge `quader_backup_check_ok{check}` by the daily task
   `backup-check` (default schedule `40 5 * * *`,
   [operations-and-observability.md](operations-and-observability.md) R-OPS-019).
+- **Base backups.** With a declared `backup.recovery_window` two alerts of the chart (R-HA-045) read the backup tool's metric of its newest
+  base backup, the expression `metrics.prometheusRule.baseBackupTimestamp`: one when it is older than the window or none exists, one when
+  the metric is not there
+  ([Q-HA-35010](#q-ha-35010--the-age-of-the-newest-base-backup-comes-from-the-backup-tools-metric-read-by-two-alerts-of-the-chart)).
 
 **Status.** Built (phase 7): the task `backup-check` (`40 5 * * *`, kind `backup-check` in the `maintenance` queue), the command
 `quader admin backup check` and the gauge, in [internal/backup/platform](../../internal/backup/platform); the startup rule below is
@@ -3764,9 +3769,9 @@ The platform layer is recommended, not required; its checks and rules are MVP (Q
 declared: [Q-HA-151](#q-ha-151--the-platform-check-verifies-what-the-operator-declared-and-nothing-else),
 [Q-HA-152](#q-ha-152--backuprecovery_window-and-backupobject_versioning-are-config-keys-with-the-startup-rule-of-r-ha-024),
 [Q-HA-153](#q-ha-153--quader-admin-backup-check-runs-the-checks-without-storing-them-and-exits-5-on-a-failed-one). The check names the
-results `archive_mode`, `archive_outcome`, `object_versioning`, `noncurrent_expiry` and `grace_period`; `archive_outcome` reads
+results `archive_mode`, `archive_outcome`, `base_backup`, `object_versioning`, `noncurrent_expiry` and `grace_period`; `archive_outcome` reads
 `pg_stat_archiver` while `archive_mode` is on and fails when the archive command's newest attempt failed (unknown before the first
-attempt, which a fresh primary after a failover shows until it archives); the two bucket checks run once per connection of the configuration and carry its id in the result and in the label `connection` (empty for the others). Its gap is [H-564](#h-564--the-platform-check-does-not-show-that-a-base-backup-exists-or-a-restore-works).
+attempt, which a fresh primary after a failover shows until it archives); the two bucket checks run once per connection of the configuration and carry its id in the result and in the label `connection` (empty for the others). Its gap is [H-564](#h-564--the-base-backup-alerts-are-tested-as-rules-on-a-metric-of-the-backup-tool-and-nothing-shows-that-a-restore-works).
 
 Configuration:
 
@@ -5406,7 +5411,7 @@ config:
     finalize_timeout: 30s               # × 2 < lease_duration
     verify_sample: 1000
     run_history: 2160h                  # backup_run rows kept 90 days
-    recovery_window: 0s                 # undeclared; example: 168h (R-HA-024)
+    recovery_window: 0s                 # undeclared; example: 168h (R-HA-024); the chart reads it for the alerts on base backups (R-HA-023)
     object_versioning: false
     revocation_journal:                 # R-HA-054 (MVP, Q-HA-9)
       enabled: true
@@ -5860,6 +5865,7 @@ metrics:
     enabled: false
     labels: {}
     disabledAlerts: []                  # example: [QuaderSpoolNearlyFull]
+    baseBackupTimestamp: max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="{{ .Release.Namespace }}"})   # the backup tool's time of PostgreSQL's newest base backup (R-HA-023); "" renders neither alert
     extraRules: []
 
 # ── Migrations and restore ─────────────────────────────────────────────────
@@ -6775,7 +6781,7 @@ the IPv6 client address of the `curl -6` request.
 ### R-HA-045 · Monitoring integration
 Priority: **MVP** · Covers: HA-055
 
-**Status.** The PrometheusRule is rendered by the main chart with `metrics.prometheusRule.{enabled,labels,disabledAlerts,extraRules}`
+**Status.** The PrometheusRule is rendered by the main chart with `metrics.prometheusRule.{enabled,labels,disabledAlerts,baseBackupTimestamp,extraRules}`
 (`disabledAlerts` refuses a name that is no alert), checked by `promtool check rules` and tested by `promtool test rules`
 ([deploy/helm/quader/tests/rules_test.yaml](../../deploy/helm/quader/tests/rules_test.yaml), `make chart-test`), one test in which the alert fires and one in
 which it stays silent per alert. It carries the eight alerts of the vulnerability scanning ([vulnerability-scanning.md](vulnerability-scanning.md)
@@ -6811,7 +6817,9 @@ two gauges that have no series until the event happened (Q-OPS-180) are handled 
 as `or vector(0)`, and `QuaderBackupStale` has a clause for a backup that never succeeded ([Q-OPS-182](operations-and-observability.md#q-ops-182--the-clause-of-quaderbackupstale-for-a-backup-that-never-succeeded-reads-its-window-from-the-chart)).
 The six alerts of the backup runs are rendered only while `backup.enabled` is true
 ([Q-HA-17](#q-ha-17--the-backup-cronjob-is-off-by-default)): with the backup off no run ever succeeds, and that clause would fire one
-interval after every such installation started. `QuaderBackupCheckFailed` and the journal's alerts are rendered either way, because the
+interval after every such installation started. `QuaderDatabaseBaseBackupStale` and `QuaderDatabaseBaseBackupUnwatched` (R-HA-023) are
+rendered while `config.backup.recovery_window` is declared and `metrics.prometheusRule.baseBackupTimestamp` is not empty; their metric is the
+backup tool's ([H-564](#h-564--the-base-backup-alerts-are-tested-as-rules-on-a-metric-of-the-backup-tool-and-nothing-shows-that-a-restore-works)). `QuaderBackupCheckFailed` and the journal's alerts are rendered either way, because the
 platform check and the journal serve the platform restore as well.
 
 `QuaderBackupCheckFailed` reads `quader_backup_check_ok{check}`, which every replica exports from the report that the task `backup-check` stored in
@@ -6821,7 +6829,7 @@ below that need a Prometheus scraping a running profile run in the profile `aler
 ServiceMonitor and PrometheusRule (`TestAlerts_R_OPS_046_...`, [alerts_test.go](../../test/e2e/alerts_test.go)): Valkey stopped, one replica cut off from
 Valkey, three failovers, PostgreSQL fenced for three minutes, a role scaled below two replicas, a killed backup run and a suspended CronJob with the
 interval at a minute, and the scenario "Maintenance stays quiet" (Q-HA-264). The object store stopped is not among them: `QuaderObjectStoreUnreachable`
-is tested by its rule tests only. The production example values render the ServiceMonitor and the PrometheusRule with every alert (`TestR_HA_045_ProductionExample`).
+is tested by its rule tests only. The production example values render the ServiceMonitor and the PrometheusRule with every alert but the two on base backups, because they declare no recovery window (`TestR_HA_045_ProductionExample`).
 
 MVP since 2026-10-28. INV-12 requires that a Valkey outage is alerted on, the backup alerts of
 [backup-and-restore.md](backup-and-restore.md) R-BAK-014 are MVP, and MVP acceptance criteria
@@ -6878,6 +6886,8 @@ templates over metrics the MVP already exports, so the change adds no backend wo
 | `QuaderGCStale` | `time() - max(quader_gc_last_success_timestamp_seconds) > 172800` | 1h | warning |
 | `QuaderDeletionsPaused` | `time() - max(quader_deletions_paused_since_timestamp_seconds) > 86400`: the deletion pause (R-HA-025) has been set for a day, so nothing is deleted and storage only grows; the gauge has no series while deletions run, every `web` and `worker` replica reads it from PostgreSQL, and a pause whose time cannot be read reports 0 and fires ([backup-and-restore.md](backup-and-restore.md) Q-BAK-130). The time itself is the hold, so no `for` | 0m | warning |
 | `QuaderBackupCheckFailed` | `min(quader_backup_check_ok) == 0` | 1h | critical |
+| `QuaderDatabaseBaseBackupStale` | `time() - (<baseBackupTimestamp>) > <backup.recovery_window in seconds>`: PostgreSQL's newest base backup is older than the declared window, or its time is 0 because there is none (R-HA-023) | 1h | critical |
+| `QuaderDatabaseBaseBackupUnwatched` | `absent(<baseBackupTimestamp>)`: this Prometheus has no such metric (R-HA-023) | 1h | warning |
 | `QuaderRevocationJournalBacklog` | `max by (connection) (quader_revocation_journal_pending) > 0` (R-HA-054, per connection) | 15m | warning |
 | `QuaderRevocationJournalQuarantined` | `sum(increase(quader_revocation_journal_quarantined_total[1h])) > 0`: an outbox row that could not be encoded was set aside, so a change is missing from the journal (R-HA-054, Q-HA-162) | 0m | critical |
 | `QuaderAuditEventsDropped` | `sum by (reason) (increase(quader_audit_events_dropped_total[1h])) > 0`: an access event never reached the audit table and is in the log stream only ([operations-and-observability.md](operations-and-observability.md) R-OPS-015). One event is a loss, so no `for`, critical like the other losses, and the hour keeps it visible; one alert per `reason` (`buffer_full`, `refused`, `shutdown`), which names what to look at | 0m | critical |
@@ -15561,24 +15571,20 @@ design.
   runners are ephemeral pods ([releasing.md](../developer/releasing.md#ci)), which bounds what a build leaves behind. What a
   running job can reach from the pod's network is not verified here.
 
-### H-564 · The platform check does not show that a base backup exists or a restore works
+### H-564 · The base backup alerts are tested as rules on a metric of the backup tool, and nothing shows that a restore works
 
-Component: the task `backup-check` and `quader admin backup check` (R-HA-023). Subject: whether a point-in-time restore would work.
-`archive_outcome` raises `QuaderBackupCheckFailed` when the archive command fails ([platform.go](../../internal/backup/platform/platform.go)).
-No check shows that a base backup exists, how old the newest one is, or that a restore has been tried.
+Component: `QuaderDatabaseBaseBackupStale` and `QuaderDatabaseBaseBackupUnwatched` ([_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl),
+[Q-HA-35010](#q-ha-35010--the-age-of-the-newest-base-backup-comes-from-the-backup-tools-metric-read-by-two-alerts-of-the-chart)). Subject: whether a
+point-in-time restore would work.
 
-PostgreSQL itself cannot tell (tried on 18.7, 2026-12-28):
+- The alerts read a metric Quader does not export; its name is the backup tool's. `promtool test rules` feeds given series to the expressions.
+  No test runs a Prometheus beside a database that archives: the profile `alerts` has no platform layer, the set `backup-pitr` no Prometheus.
+- Without the Prometheus operator nothing warns of base backups that stopped; `quader admin backup check` says `base_backup unknown`.
+- A tool that reports a base backup the archive no longer holds is believed.
+- No part of an installation tries a restore: the drill of R-HA-025 runs nightly on the dev stack.
 
-| Base backup | What the primary shows of it afterwards |
-|---|---|
-| taken from the primary | its backup history file in `pg_wal`, which only a role with `pg_monitor` may list |
-| taken from a standby, CloudNativePG's default | nothing |
-| none, a `pg_basebackup` only seeded a standby | the same file as the first row |
-
-The answer is in the archive or with the backup tool, and Quader holds a credential for neither.
-
-Live whenever `backup.recovery_window` is declared. What makes it real: base backups that stopped while WAL archiving goes on. What helps:
-an alert of the backup tool on its newest base backup, and the restore drill of R-HA-025, which the installation does not run by itself.
+Live whenever `backup.recovery_window` is declared. What makes it real: a restore that fails although every check and alert is quiet. What
+helps: the restore drill of R-HA-025, run by the operator.
 
 ### H-791 · The Sentinel alert is tested as a rule, not as an alert of a running installation
 
@@ -15952,3 +15958,46 @@ Context: `noncurrent_expiry` (R-HA-023) took the shortest rule of the bucket, wh
 this if Quader tagged its objects.
 
 **Applied in the spec:** R-HA-023; `internal/backup/platform`, `internal/blob/s3/protection.go`.
+
+### Q-HA-35010 · The age of the newest base backup comes from the backup tool's metric, read by two alerts of the chart
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: a restore to a point in time starts from a base backup. `backup-check` (R-HA-023) sees that WAL is archived, not that base backups
+are still taken.
+
+**1. Where the age comes from.**
+
+| Option | For | Against |
+|---|---|---|
+| (a) Alerts of the chart on the backup tool's own metric, through one expression the operator can replace (chosen) | The age against the declared window, "none yet" and "nothing to see"; works with the Barman Cloud plugin of CloudNativePG as it is and with another tool by one value | Needs the Prometheus operator and a scrape of the PostgreSQL pods |
+| (b) A credential of Quader's that lists the archive | The age in Quader's own check | Every worker holds a login to the bucket R-HA-023 keeps away from Quader; one tool's layout; nothing for a managed database |
+| (c) Ask PostgreSQL | No other party | It cannot tell, see below |
+| (d) Ask the cluster's API for the backup objects | The tool's own state | R-HA-033: Quader never calls the Kubernetes API, and the chart renders no Role |
+| (e) A rule in the manual to copy into `extraRules` | Nothing to build | No warning unless the operator builds it, a bound beside the declared window, no test |
+
+What the primary shows of a base backup afterwards (tried on PostgreSQL 18.7, 2026-12-28):
+
+| Base backup | On the primary |
+|---|---|
+| taken from the primary | its backup history file in `pg_wal`, which only a role with `pg_monitor` may list |
+| taken from a standby, CloudNativePG's default | nothing |
+| none, a `pg_basebackup` only seeded a standby | the same file as the first row |
+
+**2. When the metric is not there.**
+
+| Option | For | Against |
+|---|---|---|
+| (a) Silence | Nothing to set for another tool | A database nobody scrapes looks like one whose base backups are fine |
+| (b) One critical alert for both | One name | Calls "cannot be seen" the same as "too old" |
+| (c) Two alerts: too old or none is critical, no metric is a warning (chosen) | Each says only what is known | An installation with another tool sets one value once |
+
+**Choice:** 1 (a) and 2 (c). `metrics.prometheusRule.baseBackupTimestamp` holds the expression; an empty string renders neither alert. The bound
+is `config.backup.recovery_window`, so there is no second number to keep in step, and without a declared window neither renders. The chart does
+not see a window set only through an environment variable. `quader admin backup check` adds the line `base_backup unknown` while WAL is
+archived, so that a list of `ok` does not read as if base backups were checked.
+
+**Rationale:** only the backup tool knows, and its metric can be read without a credential or an API of the cluster. The development agent
+would revisit this if PostgreSQL itself recorded base backups.
+
+**Applied in the spec:** R-HA-023, R-HA-045, H-564; `deploy/helm/quader/templates/_rules.tpl`, `internal/backup/platform`.

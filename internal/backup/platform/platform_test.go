@@ -105,6 +105,35 @@ func TestR_HA_023_PlatformChecks(t *testing.T) {
 		}
 	})
 
+	t.Run("with archiving on, base backups are unknown, the detail names the chart's alerts, and the gauge has no series", func(t *testing.T) {
+		rep, err := platform.Checker{ArchiveMode: mode("on", nil), Settings: platform.Settings{RecoveryWindow: day, GracePeriod: day}}.Run(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(rep.Results, func(r platform.Result) bool { return r.Check == platform.CheckBaseBackup })
+		if i < 0 || rep.Results[i].Status != platform.StatusUnknown {
+			t.Fatalf("results = %+v, want base_backup unknown", rep.Results)
+		}
+		for _, alert := range []string{"QuaderDatabaseBaseBackupStale", "QuaderDatabaseBaseBackupUnwatched"} {
+			if !strings.Contains(rep.Results[i].Detail, alert) {
+				t.Errorf("detail %q does not name %s", rep.Results[i].Detail, alert)
+			}
+		}
+		g := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "quader_backup_check_ok"}, []string{"check", "connection"})
+		platform.Export(g, rep)
+		if got := gather(t, g); len(got) != 2 || got[platform.CheckArchiveMode] != 1 || got[platform.CheckGracePeriod] != 1 {
+			t.Errorf("series = %v, want archive_mode and grace_period alone", got)
+		}
+		for name, c := range map[string]platform.Checker{
+			"archiving off": {ArchiveMode: mode("off", nil), Settings: platform.Settings{RecoveryWindow: day, GracePeriod: day}},
+			"no window":     {ArchiveMode: mode("on", nil), Settings: platform.Settings{GracePeriod: day}},
+		} {
+			if st, ok := run(t, c)[platform.CheckBaseBackup]; ok {
+				t.Errorf("%s: base_backup = %s, want no result", name, st)
+			}
+		}
+	})
+
 	t.Run("the grace period must cover the window, or the bucket must be versioned", func(t *testing.T) {
 		short := platform.Settings{RecoveryWindow: 7 * day, GracePeriod: day}
 		if got := run(t, platform.Checker{ArchiveMode: mode("on", nil), Settings: short})[platform.CheckGracePeriod]; got != platform.StatusFailed {

@@ -8565,3 +8565,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `projects` | one assertion more in the subtest of the restricted levels | none measurable | none | none |
 
 No client and no end-to-end case. With 25 formats nothing grows: groups and the settings know no format.
+
+## 443. What the alerts on PostgreSQL's base backups add (GAP-11b, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Chart, `prometheusrule_test.go` | `TestR_HA_023_TheBaseBackupAlertsReadTheBackupToolsMetric`: six renders beside each other | 1.2 s | rendered YAML | the chart job: about 2 s |
+| Chart, `rules_test.yaml` | four groups of promtool: too old, none yet, taken in time, no metric | 0.3 s each | one to three series | in the row above |
+| Unit, `internal/backup/platform` | one subtest of `TestR_HA_023_PlatformChecks` | none measurable | none | none |
+| Integration, `backup` | one assertion in the case of the declared window | none measurable | none | none |
+
+The four groups run against a window of 2 h. With 168 h promtool evaluates 10,000 minutes, which took 6 s for each group.
+
+No client and no end-to-end case. With 25 formats nothing grows: the alerts know no format.

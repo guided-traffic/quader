@@ -4,7 +4,8 @@ stable. Rendered: the alerts of the vulnerability scanning (R-VULN-024), the two
 Q-OPS-160, Q-OPS-171), QuaderBlobMissing (R-HA-024, Q-STOR-152), QuaderBlobCorrupt and
 the rows of R-HA-045's table: the general ones, the object-store alerts per connection (storage.md R-STOR-060, Q-HA-391, Q-HA-393),
 QuaderStorageUnknownKey (storage.md R-STOR-088: records of storage keys the database lacks, never destroyed_key),
-QuaderDeletionsPaused (a deletion pause older than a day, R-HA-025), QuaderBackupCheckFailed (the platform check task backup-check, R-HA-023), QuaderRevocationJournalBacklog (R-HA-054, per
+QuaderDeletionsPaused (a deletion pause older than a day, R-HA-025), QuaderBackupCheckFailed (the platform check task backup-check, R-HA-023), the two on
+PostgreSQL's base backups (R-HA-023), QuaderRevocationJournalBacklog (R-HA-054, per
 connection), QuaderAuditEventsDropped (R-OPS-015, by reason), QuaderLocalAdministratorSignedIn and QuaderSecurityKeyCounterStalled (R-AUTH-048) and the six QuaderBackup* alerts of the backup runs (R-BAK-014): every alert of the table. An alert whose metric a
 package of the several connections has not registered yet stays silent, as every alert does on a series that is absent. The six of the malware scanning (R-MAL-026) render while config.malware.enabled, the three
 of the signatures on artifacts (R-SIG-039) while config.signatures.enabled, the four of the signing identity (R-SIG-057) while config.signing.enabled.
@@ -19,6 +20,10 @@ the last success as "or vector(0)", and QuaderBackupStale has a clause for a suc
 longer than config.backup.expected_interval, which the chart reads for the window, because the alert has no series to
 read the interval from before the first success.
 
+The two alerts on PostgreSQL's base backups (R-HA-023, Q-HA-35010) are rendered while config.backup.recovery_window is declared, which is
+their bound, and metrics.prometheusRule.baseBackupTimestamp is not empty. Quader does not see base backups, so the expression reads the
+metric of the backup tool; where it has no series, the second alert says so instead of staying silent.
+
 Every selector is scoped to the namespace of the release, because one Prometheus can scrape several
 installations and a max() over all of them would blend their states. A scrape through the Prometheus
 operator (the chart's ServiceMonitor, or a PodMonitor) always carries the namespace label.
@@ -32,6 +37,9 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
 {{- $stale := include "quader.seconds" (dig "vulnerabilities" "stale_after" "24h" .Values.config) -}}
 {{- $interval := include "quader.seconds" (dig "backup" "expected_interval" "24h" .Values.config) -}}
 {{- $verifyInterval := include "quader.seconds" (dig "backup" "verify_expected_interval" "24h" .Values.config) -}}
+{{- $window := toString (default "0s" (dig "backup" "recovery_window" "0s" .Values.config)) -}}
+{{- $windowSeconds := div (include "quader.durationMs" (dict "key" "config.backup.recovery_window" "value" (ternary "0s" $window (eq $window "0"))) | int64) 1000 -}}
+{{- $baseBackup := tpl (default "" .Values.metrics.prometheusRule.baseBackupTimestamp) . | trim -}}
 {{- $malwareStale := include "quader.seconds" (dig "malware" "database" "stale_after" "48h" .Values.config) -}}
 - alert: QuaderReplicasNotReady
   expr: min by (deployment) (kube_deployment_status_replicas_available{ {{ $ns }},deployment=~{{ $roles | quote }} }) < 2
@@ -437,6 +445,24 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
   annotations:
     summary: A platform protection that the installation declares does not hold.
     description: The task backup-check (R-HA-023) found that the point-in-time recovery of PostgreSQL or the versioning of the blob bucket that backup.recovery_window and backup.object_versioning declare is missing, or that the grace period of the garbage collection does not cover the window. The label check names it (archive_mode, object_versioning, noncurrent_expiry, grace_period); quader admin backup check prints the reason. A check the credential may not read, or that is not declared, has no series and does not fire.
+{{- if and (gt $windowSeconds 0) $baseBackup }}
+- alert: QuaderDatabaseBaseBackupStale
+  expr: {{ printf "time() - (%s) > %d" $baseBackup $windowSeconds | quote }}
+  for: 1h
+  labels:
+    severity: critical
+  annotations:
+    summary: The newest base backup of PostgreSQL is older than the declared recovery window, or there is none.
+    description: 'The backup tool''s metric gives the newest base backup a time further back than config.backup.recovery_window, or 0 because none was taken yet (R-HA-023). A restore to a point in time starts from a base backup and replays every WAL segment after it, so it takes ever longer, and without a base backup it is not possible. Look at the backup tool''s schedule and its last runs (CloudNativePG: the ScheduledBackup and Backup objects of the cluster) and take a base backup now. metrics.prometheusRule.baseBackupTimestamp holds the expression this alert reads.'
+- alert: QuaderDatabaseBaseBackupUnwatched
+  expr: {{ printf "absent(%s)" $baseBackup | quote }}
+  for: 1h
+  labels:
+    severity: warning
+  annotations:
+    summary: No metric tells how old the newest base backup of PostgreSQL is.
+    description: The installation declares config.backup.recovery_window, and for an hour this Prometheus has held no series for metrics.prometheusRule.baseBackupTimestamp, so no alert would tell that base backups stopped (R-HA-023). The default reads the metric of the Barman Cloud plugin of CloudNativePG in the namespace of the release. Have this Prometheus scrape the PostgreSQL pods, and name their namespace in the expression if it is another one; or set the expression to the metric of your backup tool; or set it to an empty string if base backups are watched elsewhere.
+{{- end }}
 - alert: QuaderRevocationJournalBacklog
   expr: max by (connection) (quader_revocation_journal_pending{ {{ $ns }} }) > 0
   for: 15m
@@ -585,5 +611,5 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
 
 {{/* The names of every alert the chart can render, for the check of disabledAlerts. */}}
 {{- define "quader.rules.names" -}}
-{{- toJson (list "QuaderReplicasNotReady" "QuaderDatabaseUnreachable" "QuaderObjectStoreUnreachable" "QuaderObjectStoreConnectionUnreachable" "QuaderObjectStoreUnreachableSingleReplica" "QuaderStorageReplicationBacklog" "QuaderStorageCopyDamaged" "QuaderStorageScrubBehind" "QuaderStorageConnectionDetached" "QuaderStorageUnknownKey" "QuaderDatabasePoolSaturated" "QuaderControlConnectionWaits" "QuaderJobsStuck" "QuaderLeaseLost" "QuaderMixedVersions" "QuaderSpoolNearlyFull" "QuaderTLSCertificateExpiring" "QuaderTLSCertificateExpired" "QuaderTLSRevocationListStale" "QuaderClientCertificateExpiring" "QuaderVulnerabilityDataStale" "QuaderVulnerabilitySyncFailing" "QuaderVulnerabilityRecordsRejected" "QuaderVulnerabilityRecordsInvalid" "QuaderVulnerabilityMaliciousRecordRejected" "QuaderVulnerabilityClaimedNameMalicious" "QuaderVulnerabilityImageScansFailing" "QuaderVulnerabilityImageScannerUnavailable" "QuaderVulnerabilityEvaluationFailing" "QuaderVulnerabilitySyncWorkerLost" "QuaderMalwareFound" "QuaderMalwareDatabaseStale" "QuaderMalwareDatabaseMissing" "QuaderMalwareScannerUnavailable" "QuaderMalwareChecksOverdue" "QuaderMalwareBacklog" "QuaderSignatureInvalid" "QuaderSignatureBacklog" "QuaderSignatureTrustRootStale" "QuaderSignatureGatePending" "QuaderSigningIdentityExpiring" "QuaderSigningIdentityExpired" "QuaderSigningIdentityNotLoaded" "QuaderSigningBacklog" "QuaderMirrorFailing" "QuaderMirrorStale" "QuaderBlobMissing" "QuaderBlobCorrupt" "QuaderGCStale" "QuaderDeletionsPaused" "QuaderBackupCheckFailed" "QuaderRevocationJournalBacklog" "QuaderRevocationJournalQuarantined" "QuaderAuditEventsDropped" "QuaderLocalAdministratorSignedIn" "QuaderSecurityKeyCounterStalled" "QuaderValkeyUnavailable" "QuaderValkeyUnavailableSingleReplica" "QuaderValkeySentinelsDegraded" "QuaderValkeyFailoverFlapping" "QuaderValkeyPrimaryDisagreement" "QuaderBastionCallersPooled" "QuaderBackupStale" "QuaderBackupFailed" "QuaderBackupRunningLong" "QuaderBackupGlobalHoldLong" "QuaderBackupSourceDamage" "QuaderBackupVerifyFindings" "QuaderBackupVerifyStale" "QuaderBackupTargetBehind") -}}
+{{- toJson (list "QuaderReplicasNotReady" "QuaderDatabaseUnreachable" "QuaderObjectStoreUnreachable" "QuaderObjectStoreConnectionUnreachable" "QuaderObjectStoreUnreachableSingleReplica" "QuaderStorageReplicationBacklog" "QuaderStorageCopyDamaged" "QuaderStorageScrubBehind" "QuaderStorageConnectionDetached" "QuaderStorageUnknownKey" "QuaderDatabasePoolSaturated" "QuaderControlConnectionWaits" "QuaderJobsStuck" "QuaderLeaseLost" "QuaderMixedVersions" "QuaderSpoolNearlyFull" "QuaderTLSCertificateExpiring" "QuaderTLSCertificateExpired" "QuaderTLSRevocationListStale" "QuaderClientCertificateExpiring" "QuaderVulnerabilityDataStale" "QuaderVulnerabilitySyncFailing" "QuaderVulnerabilityRecordsRejected" "QuaderVulnerabilityRecordsInvalid" "QuaderVulnerabilityMaliciousRecordRejected" "QuaderVulnerabilityClaimedNameMalicious" "QuaderVulnerabilityImageScansFailing" "QuaderVulnerabilityImageScannerUnavailable" "QuaderVulnerabilityEvaluationFailing" "QuaderVulnerabilitySyncWorkerLost" "QuaderMalwareFound" "QuaderMalwareDatabaseStale" "QuaderMalwareDatabaseMissing" "QuaderMalwareScannerUnavailable" "QuaderMalwareChecksOverdue" "QuaderMalwareBacklog" "QuaderSignatureInvalid" "QuaderSignatureBacklog" "QuaderSignatureTrustRootStale" "QuaderSignatureGatePending" "QuaderSigningIdentityExpiring" "QuaderSigningIdentityExpired" "QuaderSigningIdentityNotLoaded" "QuaderSigningBacklog" "QuaderMirrorFailing" "QuaderMirrorStale" "QuaderBlobMissing" "QuaderBlobCorrupt" "QuaderGCStale" "QuaderDeletionsPaused" "QuaderBackupCheckFailed" "QuaderDatabaseBaseBackupStale" "QuaderDatabaseBaseBackupUnwatched" "QuaderRevocationJournalBacklog" "QuaderRevocationJournalQuarantined" "QuaderAuditEventsDropped" "QuaderLocalAdministratorSignedIn" "QuaderSecurityKeyCounterStalled" "QuaderValkeyUnavailable" "QuaderValkeyUnavailableSingleReplica" "QuaderValkeySentinelsDegraded" "QuaderValkeyFailoverFlapping" "QuaderValkeyPrimaryDisagreement" "QuaderBastionCallersPooled" "QuaderBackupStale" "QuaderBackupFailed" "QuaderBackupRunningLong" "QuaderBackupGlobalHoldLong" "QuaderBackupSourceDamage" "QuaderBackupVerifyFindings" "QuaderBackupVerifyStale" "QuaderBackupTargetBehind") -}}
 {{- end -}}
