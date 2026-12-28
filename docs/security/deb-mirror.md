@@ -29,7 +29,7 @@ mirror status reads "Discovery saw everything: No" with the notes beside it (Q-D
 Who may change what a mirror covers: a holder of `repositories:write-config`. A project Owner keeps `deb.mirror`, the patterns, the
 upstream URL and the mode as stored and may pause the pass (422 `admin_only`, Q-REPO-142, Q-REPO-193, Q-REPO-295). Removing a key
 from a mirror's `deb.upstreamKeys` leaves it unverified: the validation refuses an update that would leave a mirror without keys, and the
-replay of a restore disables a mirror that a journaled removal would leave without them ([deb-remote.md](deb-remote.md#the-journal-and-the-restore)).
+replay of a restore disables a remote that a journaled removal would leave without them ([deb-remote.md](deb-remote.md#the-journal-and-the-restore)).
 
 ## A pass that is stopped while it reads the indexes
 

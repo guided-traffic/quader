@@ -664,7 +664,7 @@ func (s *Service) updateTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 		return Stored{}, err
 	}
 	if nd.Class == Remote {
-		if err := s.remoteUpdated(ctx, tx, qs, c, row.ID, cur, nd, before); err != nil {
+		if nd.replaced, err = s.remoteUpdated(ctx, tx, qs, c, row.ID, cur, nd, before); err != nil {
 			return Stored{}, err
 		}
 	}
@@ -1082,10 +1082,11 @@ func (s *Service) recordUpdate(ctx context.Context, tx meta.Tx, c Caller, r Repo
 	narrowed := s.narrowing(r, cur, nd, curRel, rel)
 	// Switching the clients of upstream/clamav off narrows who reads it (R-REPO-075): journaled, so a restore keeps it off.
 	narrowed.ClientsOff = c.product.clients && c.product.reason == ReasonClientsOff
+	narrowed.SettingsTightened = narrowed.SettingsTightened.recorded(c, nd.replaced)
 	if err := s.recordNarrowed(ctx, tx, c, r, narrowed); err != nil {
 		return err
 	}
-	distrusted := debKeysDistrusted(cur, nd, narrowed.DebUpstreamKeysRemoved)
+	distrusted := debKeysDistrusted(cur, nd, narrowed.UpstreamKeysRemoved)
 	if err := runKeysRemovedHooks(ctx, tx, CreatedRepo{ID: r.NumericID(), Name: r.Name, Format: r.Format}, distrusted); err != nil {
 		return err
 	}

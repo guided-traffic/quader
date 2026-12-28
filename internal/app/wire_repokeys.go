@@ -67,8 +67,8 @@ func bindProcessHooks(ports map[formats.ID]any, custody *repokeys.Custody) error
 }
 
 // BindReplayHooks makes the process's hooks that the journal's replay reaches follow data ports over db (Q-ARCH-1511): every format's
-// binding of its signing keys, which the replay of a key's promotion or retirement reads (repokeys.Declared), and Debian's hook of
-// removed upstream keys, which the replay of a narrowing runs. The replay creates no repository and signs nothing, so the custody, its
+// binding of its signing keys, which the replay of a key's promotion or retirement reads (repokeys.Declared), and Debian's and Hex's hooks
+// of removed upstream keys, which the replay of a narrowing runs. The replay creates no repository and signs nothing, so the custody, its
 // key ring and the creation hooks stay unbound. It is for `quader backup restore` and `quader admin post-restore`, whose process runs
 // no replica and ends with the session; a process that runs a replica keeps the replica's hooks, which the replay reaches as well.
 // The ports' job queue writes declared kinds in the entry's transaction (jobs.DeclaredQueue, Q-ARCH-1512): the index build a key change
@@ -83,6 +83,9 @@ func BindReplayHooks(db meta.Runner, rec audit.Recorder, log *slog.Logger) error
 		return fmt.Errorf("formats: the replay's hooks need the data port of deb")
 	}
 	bindDebHooks(deb)
+	if err := bindHexReplayHook(ports, log); err != nil {
+		return err
+	}
 	_, err = bindKeyFormats(ports)
 	return err
 }

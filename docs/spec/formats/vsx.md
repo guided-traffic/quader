@@ -642,6 +642,8 @@ integration `signatures` and `vsxremote` (`remote_test.go`). 2026-12-26, package
   | none | any | has to verify with it; a key that cannot be read is **Key unavailable** |
 
   A version that lists no signature is stored as **No signature** in every row (H-4433). What is stored stays served when the setting changes.
+  A key taken out stays out after a restore, which disables a remote left without one
+  ([Q-REPO-61180](../repositories-and-proxy.md#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled)).
 - **What it proves**: with upstream keys, that the holder of one of them signed the `.vsix`, whoever answers at the upstream's address.
   Without, only that it is the one the upstream's API host signed, though open-vsx.org serves the file from another host [V-live].
 - **The store**: a signature object of the scheme `openvsx-ed25519`, role `registry`, subject the `.vsix` by its SHA-256 (R-SIG-003). The

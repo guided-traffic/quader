@@ -68,11 +68,16 @@ func validateAPK(v *validation, info catalog.Entry, d *Document) {
 		v.put(errs.InvalidValue(apkKeysPointer, reason, err.Error()))
 		return
 	}
-	list := make([]apkListedKey, len(parsed))
-	for i, k := range parsed {
+	m[debKeyList] = apkKeyListOf(parsed)
+	d.APK = remarshalMember(m, d.APK)
+}
+
+// apkKeyListOf is the read-only list of the keys of apk.upstreamKeys, in their order.
+func apkKeyListOf(keys []adb.PublicKey) json.RawMessage {
+	list := make([]apkListedKey, len(keys))
+	for i, k := range keys {
 		list[i] = apkListedKey{Algorithm: k.Algorithm, Bits: k.Bits, KeyID: hex.EncodeToString(k.ID[:])}
 	}
 	raw, _ := json.Marshal(list) //nolint:errchkjson // strings and ints always marshal
-	m[debKeyList] = raw
-	d.APK = remarshalMember(m, d.APK)
+	return raw
 }

@@ -19767,7 +19767,9 @@ only defined IDs are counted, since Q- and H- headings share the catalogue's sha
 
 Status: **Decided by the development agent on 2026-12-22** (package TIDY-2) — selected from the options below; it stands until the owner
 objects. Superseded in part by [Q-ARCH-1512](#q-arch-1512--the-replay-of-a-restore-queues-its-follow-up-work-as-declared-jobs): the
-replay's ports queue declared jobs instead of refusing. Built: `restoreItemStore` of
+replay's ports queue declared jobs instead of refusing. The replay reaches a third hook since
+[Q-REPO-61180](repositories-and-proxy.md#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled): Hex's of removed upstream
+keys, bound the same way. Built: `restoreItemStore` of
 [wire_restore_items.go](../../internal/app/wire_restore_items.go), `BindReplayHooks` of [wire_repokeys.go](../../internal/app/wire_repokeys.go),
 called by `quader backup restore` and `quader admin post-restore`; unit `TestR_HA_054_ARestoreOrAReplayTakesOverNoHookOfTheProcess`.
 

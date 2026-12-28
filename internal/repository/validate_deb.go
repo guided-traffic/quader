@@ -161,14 +161,8 @@ func remarshalMember(m map[string]json.RawMessage, old json.RawMessage) json.Raw
 	return canonicalObject(out)
 }
 
-// debKeysOf is deb.upstreamKeys of a member: the armored text, "" for none or null.
-func debKeysOf(m map[string]json.RawMessage) string {
-	var s *string
-	if raw, ok := m["upstreamKeys"]; ok && json.Unmarshal(raw, &s) == nil && s != nil {
-		return trimKeys(*s)
-	}
-	return ""
-}
+// debKeysOf is upstreamKeys of a format's member: the text, "" for none or null.
+func debKeysOf(m map[string]json.RawMessage) string { return keyTextOf(m, "upstreamKeys") }
 
 func trimKeys(s string) string {
 	for len(s) > 0 && (s[0] == ' ' || s[0] == '\n' || s[0] == '\r' || s[0] == '\t') {
@@ -194,18 +188,6 @@ func debMemberUnverified(format, class string, config []byte) bool {
 	return debKeysOf(doc.Deb) == ""
 }
 
-// debFingerprintsOf lists the fingerprints of the certificates in a deb member's upstreamKeys, in the order they are saved. The keys
-// were checked when they were saved; a certificate that has expired since still has its fingerprint. A block that does not read has
-// none.
-func debFingerprintsOf(member json.RawMessage) []string {
-	certs := debCertificatesOf(member)
-	out := make([]string, 0, len(certs))
-	for _, c := range certs {
-		out = append(out, c.Fingerprint)
-	}
-	return out
-}
-
 // debCertificatesOf reads the certificates of a deb member's upstreamKeys as they are stored, none for a block that does not read.
 func debCertificatesOf(member json.RawMessage) []openpgp.Certificate {
 	keys := debKeysOf(debMemberMap(member))
@@ -220,32 +202,19 @@ func debCertificatesOf(member json.RawMessage) []openpgp.Certificate {
 }
 
 // debKeysDistrusted lists the fingerprints whose releases an update leaves without a key that verifies them for sure: those it takes out
-// (debKeysRemoved), and where it switches deb.acceptExpiredKeys off, the keys that have expired. The remote verifies the releases
-// they verified again from the stored bytes (Q-DEB-7390).
+// (upstreamKeysRemoved), and where it switches deb.acceptExpiredKeys off, the keys that have expired. The remote verifies the releases
+// they verified again from the stored bytes (Q-DEB-7390). None for another format, whose update hooks see the new keys themselves.
 func debKeysDistrusted(cur, nd *Document, removed []string) []string {
-	if cur.Format != debFormat || cur.Class != Remote || !acceptsExpiredKeys(debMemberMap(cur.Deb)) || acceptsExpiredKeys(debMemberMap(nd.Deb)) {
+	if cur.Format != debFormat {
+		return nil
+	}
+	if cur.Class != Remote || !acceptsExpiredKeys(debMemberMap(cur.Deb)) || acceptsExpiredKeys(debMemberMap(nd.Deb)) {
 		return removed
 	}
 	out := slices.Clone(removed)
 	for _, c := range debCertificatesOf(cur.Deb) {
 		if c.HasExpiredSigner(time.Now()) && !slices.Contains(out, c.Fingerprint) {
 			out = append(out, c.Fingerprint)
-		}
-	}
-	return out
-}
-
-// debKeysRemoved lists the fingerprints the update takes out of deb.upstreamKeys of a remote repository (R-DEB-020, Q-DEB-42): the
-// fingerprints of the stored member that the new member lacks. A repository that is no remote Debian repository removes none.
-func debKeysRemoved(cur, nd *Document) []string {
-	if cur.Format != debFormat || cur.Class != Remote {
-		return nil
-	}
-	after := debFingerprintsOf(nd.Deb)
-	var out []string
-	for _, fp := range debFingerprintsOf(cur.Deb) {
-		if !slices.Contains(after, fp) && !slices.Contains(out, fp) {
-			out = append(out, fp)
 		}
 	}
 	return out

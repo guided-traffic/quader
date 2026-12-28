@@ -580,7 +580,6 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 - [H-612](#h-612--a-failing-token-service-is-asked-by-every-request): a failing token service is asked by every request, and no circuit protects it.
 - [H-613](#h-613--one-upstream-can-evict-the-tokens-of-other-repositories-from-a-replicas-cache): the token cache is shared, with no cap per repository.
 - [H-970](#h-970--a-presets-credential-host-is-fixed-in-the-repository-when-it-is-created): a preset's credential host is copied into a repository when it is created, and a later correction of the preset does not reach it.
-- [H-569](backup-and-restore.md#h-569--upstream-storage-and-format-settings-of-a-repository-come-back-with-a-restore): a restore brings back the upstream URL, the credential's hosts, the integrity settings and the offline mode of the restore point.
 - [H-3574](#h-3574--the-offline-switch-stops-the-remotes-not-the-installations-other-outbound-clients): the global offline switch stops the remotes, not the installation's other outbound clients.
 - [H-3610](malware-scanning.md#h-3610--an-artifact-passed-through-is-never-scanned): an artifact passed through is never scanned.
 - [H-1110](malware-scanning.md#h-1110--with-the-switch-off-new-content-is-served-before-it-is-scanned): where the malware gate is not

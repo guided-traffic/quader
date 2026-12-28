@@ -54,9 +54,9 @@ func TestR_RPM_017_R_DEB_020_ARemotesUpstreamKeysAreTakenAsPublished(t *testing.
 				raw := d.RPM
 				if format == debFormat {
 					raw = d.Deb
-					if got := len(debFingerprintsOf(raw)); got != c.read {
-						t.Errorf("%s: %d fingerprints read from the stored text, want %d", name, got, c.read)
-					}
+				}
+				if got := len(upstreamKeyIDs(&d)); got != c.read {
+					t.Errorf("%s: %d fingerprints read from the stored text, want %d", name, got, c.read)
 				}
 				if got := debKeysOf(debMemberMap(raw)); got != strings.TrimSpace(c.keys) {
 					t.Errorf("%s: the stored text is not the pasted one", name)

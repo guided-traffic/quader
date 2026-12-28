@@ -5,18 +5,25 @@ package hexremote
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
+	"encoding/pem"
 	"net/http"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/app"
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/fixup"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formats/hex/hextest"
 	"github.com/guided-traffic/quader/internal/formats/hex/registry"
+	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/packages/view"
@@ -313,6 +320,63 @@ func TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository(t *testing.T) {
 			t.Errorf("read anew: %v, %d held tarballs; want the release and its tarball", got, e.items(key, p))
 		}
 	})
+
+	// Last: it closes the remote. The key is the one the case above set.
+	t.Run("R-REPO-061 the replay of the key's removal drops what it verified and closes the remote left without a key", func(t *testing.T) {
+		e := e.at(t)
+		if n := e.count("hex_packages", remote); n == 0 {
+			t.Fatal("no package document is stored before the replay")
+		}
+		if o := e.replayKeyRemoved(remote, e.stub.Keys.PublicKeyPEM()); o != journal.Suspended {
+			t.Errorf("the replay = %s, want suspended", o)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM remote_cache_entries WHERE repo_id = $1 AND kind <> 'artifact'`, e.repoID(remote)) + e.count("hex_packages", remote); n != 0 {
+			t.Errorf("%d documents and rows of what the removed key verified are left", n)
+		}
+		if c := e.st.Text(`SELECT concat(config->>'disabled', ' ', config->'hex'->>'upstreamPublicKey') FROM repositories WHERE id = $1`, e.repoID(remote)); c != "true " {
+			t.Errorf("the restored document says %q, want it disabled without the key", c)
+		}
+	})
+}
+
+// replayKeyRemoved applies the journal entry of an update that took a key out of a remote, with the hooks the commands of a restore bind
+// (app.BindReplayHooks).
+func (e *env) replayKeyRemoved(key, keyPEM string) journal.Outcome {
+	e.t.Helper()
+	block, _ := pem.Decode([]byte(keyPEM))
+	if block == nil {
+		e.t.Fatal("the key is no PEM block")
+	}
+	sum := sha256.Sum256(block.Bytes)
+	entry, err := json.Marshal(map[string]any{
+		"repositoryId": strconv.FormatInt(e.repoID(key), 10), "key": project + "/" + key, "upstreamKeysRemoved": []string{hex.EncodeToString(sum[:])},
+	})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	db, err := postgres.Open(context.Background(), e.st.DatabaseConfig(), "hex-replay", meta.RoleWeb, testenv.Quiet())
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer db.Close()
+	if err := app.BindReplayHooks(db, audit.Nop{}, testenv.Quiet()); err != nil {
+		e.t.Fatal(err)
+	}
+	h, ok := journal.HandlerFor(audit.EventRepositoryNarrowed)
+	if !ok {
+		e.t.Fatal("no replay handler for repository.narrowed")
+	}
+	now := time.Now()
+	o := journal.Object{V: journal.Version, ID: "11111111-2222-4333-8444-555555555555", At: now.Add(-time.Minute).UTC(), Event: audit.EventRepositoryNarrowed, Entry: entry}
+	var res journal.Result
+	if err := db.InTx(context.Background(), func(tx meta.Tx) error {
+		var err error
+		res, err = h.Apply(context.Background(), tx, journal.Env{Now: now, RestoredTo: now.Add(-time.Hour)}, o)
+		return err
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+	return res.Outcome
 }
 
 // advised seeds one record of the ecosystem Hex, for osvstub.HexVuln before 1.0.1, with the ecosystem complete, and has the requests after

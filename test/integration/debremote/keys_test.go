@@ -217,7 +217,7 @@ func TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtua
 	}
 	n := 0
 	for _, j := range e.st.Journal(t, "repository.narrowed") {
-		if s := string(j.Raw); strings.Contains(s, "debUpstreamKeysRemoved") && strings.Contains(s, fp) {
+		if s := string(j.Raw); strings.Contains(s, "upstreamKeysRemoved") && strings.Contains(s, fp) {
 			n++
 		}
 	}
@@ -358,7 +358,7 @@ func TestR_DEB_020_AReleaseAnotherKeyAlsoVerifiesIsVerifiedAgainByTheJobWithoutA
 	// The removal is journaled as a part of repository.narrowed; the replica's shipper may have moved the entry to the store by now.
 	n := 0
 	for _, j := range e.st.Journal(t, "repository.narrowed") {
-		if s := string(j.Raw); strings.Contains(s, "debUpstreamKeysRemoved") && strings.Contains(s, first) {
+		if s := string(j.Raw); strings.Contains(s, "upstreamKeysRemoved") && strings.Contains(s, first) {
 			n++
 		}
 	}
@@ -460,7 +460,7 @@ func TestR_DEB_032_TheReplayOfARemovalTakesTheFingerprintsOutOfTheRestoredDocume
 		t.Fatal("no replay handler for repository.narrowed")
 	}
 	apply := func(removed ...string) journal.Result {
-		entry, _ := json.Marshal(map[string]any{"repositoryId": strconv.FormatInt(id, 10), "key": project + "/kc-replay", "debUpstreamKeysRemoved": removed})
+		entry, _ := json.Marshal(map[string]any{"repositoryId": strconv.FormatInt(id, 10), "key": project + "/kc-replay", "upstreamKeysRemoved": removed})
 		o := journal.Object{V: journal.Version, ID: "11111111-2222-4333-8444-555555555555", At: time.Now().Add(-time.Minute).UTC(), Event: audit.EventRepositoryNarrowed, Entry: entry}
 		if err := o.Validate(); err != nil {
 			t.Fatal(err)

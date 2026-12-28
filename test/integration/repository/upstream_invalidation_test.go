@@ -60,8 +60,8 @@ func TestUpstreamChangeInvalidatesTheCache(t *testing.T) {
 		if got := e.scalar(`SELECT count(*) FROM cluster_change WHERE area = 'cache_invalidation'`); got != changes+1 {
 			t.Fatalf("change rows %d -> %d", changes, got)
 		}
-		// The update's own event and the invalidation's.
-		if got := len(r.rec.types()); got != events+2 {
+		// The update's own event, the invalidation's and repository.narrowed: the address before it is withdrawn (R-REPO-061).
+		if got := len(r.rec.types()); got != events+3 {
 			t.Fatalf("events %d -> %d: %v", events, got, r.rec.types())
 		}
 	})

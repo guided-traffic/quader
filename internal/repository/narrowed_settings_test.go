@@ -1,0 +1,392 @@
+package repository
+
+import (
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/qname"
+)
+
+func docOf(t *testing.T, class Class, format, members string) *Document {
+	t.Helper()
+	d := &Document{Class: class, Format: format}
+	if err := json.Unmarshal([]byte("{"+members+"}"), d); err != nil {
+		t.Fatalf("%s: %v", members, err)
+	}
+	return d
+}
+
+func partsOf(s *Service, cur, nd *Document) []string {
+	r := Repository{ID: "9", Name: qname.Repo{Project: "web", Key: "r"}, Class: cur.Class, Format: cur.Format}
+	return s.narrowing(r, cur, nd, nil, nil).parts()
+}
+
+// TestR_REPO_061_ATightenedSettingIsAPartOfTheEntry: a change of a setting that narrows how Quader reaches an upstream or what it takes
+// from an upstream or a client writes the part settingsTightened; the change back, which widens, writes none.
+func TestR_REPO_061_ATightenedSettingIsAPartOfTheEntry(t *testing.T) {
+	s := &Service{cat: vulnCatalog()}
+	for _, c := range []struct {
+		name          string
+		class         Class
+		format        string
+		before, after string
+		// back is true where the change back tightens as well: another upstream is no wider and no narrower one.
+		back bool
+	}{
+		{"another upstream", Remote, "npm", `"remote":{"url":"https://a.test/"}`, `"remote":{"url":"https://b.test/"}`, true},
+		{"an extra host gone", Remote, "npm", `"remote":{"extraHosts":[{"pattern":"a.test"},{"pattern":"b.test"}]}`, `"remote":{"extraHosts":[{"pattern":"b.test"}]}`, false},
+		{
+			"an extra host without the credential", Remote, "npm", `"remote":{"extraHosts":[{"pattern":"a.test","sendCredentials":true}]}`,
+			`"remote":{"extraHosts":[{"pattern":"a.test"}]}`, false,
+		},
+		{"no credential after a redirect", Remote, "npm", `"remote":{"forwardAuthOnRedirect":true}`, `"remote":{"forwardAuthOnRedirect":false}`, false},
+		{"a stricter checksum policy", Remote, "generic", `"remote":{"integrity":{"checksumPolicy":"ignore"}}`, `"remote":{"integrity":{"checksumPolicy":"require"}}`, false},
+		{
+			"a content type less", Remote, "generic", `"remote":{"integrity":{"allowedContentTypes":["text/html","text/xml"]}}`,
+			`"remote":{"integrity":{"allowedContentTypes":["text/xml"]}}`, false,
+		},
+		{
+			"unexpected content types blocked", Remote, "generic", `"remote":{"integrity":{"blockUnexpectedContentTypes":false}}`,
+			`"remote":{"integrity":{"blockUnexpectedContentTypes":true}}`, false,
+		},
+		{"offline", Remote, "npm", `"remote":{"availability":{"mode":"online"}}`, `"remote":{"availability":{"mode":"offline"}}`, false},
+		{"a mirror paused", Remote, "npm", `"remote":{"mode":"mirror","mirror":{"paused":false}}`, `"remote":{"mode":"mirror","mirror":{"paused":true}}`, false},
+		{"a mirror's scope", Remote, "npm", `"remote":{"mode":"mirror","mirror":{"include":[]}}`, `"remote":{"mode":"mirror","mirror":{"include":["@a/*"]}}`, false},
+		{
+			"a mirror with fewer versions", Remote, "npm", `"remote":{"mode":"mirror","mirror":{"maxVersionsPerPackage":0}}`,
+			`"remote":{"mode":"mirror","mirror":{"maxVersionsPerPackage":3}}`, false,
+		},
+		{"no mirror any more", Remote, "npm", `"remote":{"mode":"mirror"}`, `"remote":{"mode":"pullThrough"}`, false},
+		{"a smaller artifact", Remote, "npm", `"remote":{"limits":{"maxArtifactBytes":2000}}`, `"remote":{"limits":{"maxArtifactBytes":1000}}`, false},
+		{"no private addresses", Remote, "generic", `"remote":{"privateAddresses":true}`, `"remote":{"privateAddresses":false}`, false},
+		{"a smaller upload", Local, "npm", ``, `"storage":{"maxUploadSize":1000}`, false},
+		{"npm: removed versions", Remote, "npm", ``, `"npm":{"serveRemovedVersions":false}`, false},
+		{"npm: the guard of latest", Local, "npm", `"npm":{"latestGuard":false}`, ``, false},
+		{"npm: audits answered here", Remote, "npm", `"npm":{"audit":{"mode":"forward"}}`, `"npm":{"audit":{"mode":"local"}}`, false},
+		{
+			"npm: another audit provider", Remote, "npm", `"npm":{"audit":{"mode":"forward","providerURL":"https://a.test/"}}`,
+			`"npm":{"audit":{"mode":"forward","providerURL":"https://b.test/"}}`, true,
+		},
+		{"npm: a smaller audit", Remote, "npm", ``, `"npm":{"audit":{"maxBodySize":"4KiB"}}`, false},
+		{"nuget: no forwarded search", Remote, "nuget", ``, `"nuget":{"forwardSearch":false}`, false},
+		{"nuget: no upstream advisories", Remote, "nuget", `"nuget":{"vulnerabilityInfo":"upstream"}`, `"nuget":{"vulnerabilityInfo":"off"}`, false},
+		{"nuget: another delete mode", Local, "nuget", `"nuget":{"deleteMode":"delete"}`, ``, true},
+		{"deb: expired keys", Remote, "deb", `"deb":{"acceptExpiredKeys":true}`, `"deb":{"acceptExpiredKeys":false}`, false},
+		{"vsx: a longer wait", Remote, "vsx", ``, `"vsx":{"minimumReleaseAge":30}`, false},
+		{"maven: releases only", Local, "maven", ``, `"maven":{"versionPolicy":"releases"}`, false},
+		{"go: a path is checked", Remote, "go", `"go":{"privatePaths":"a.test,b.test"}`, `"go":{"privatePaths":"b.test"}`, false},
+		{"rpm: the first key", Remote, "rpm", ``, `"rpm":{"upstreamKeys":"a key"}`, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cur, nd := docOf(t, c.class, c.format, c.before), docOf(t, c.class, c.format, c.after)
+			if got := partsOf(s, cur, nd); !slices.Contains(got, "settingsTightened") {
+				t.Errorf("parts %v, want settingsTightened", got)
+			}
+			if got := partsOf(s, nd, cur); slices.Contains(got, "settingsTightened") != c.back {
+				t.Errorf("the change back: parts %v, want settingsTightened %v", got, c.back)
+			}
+			if got := partsOf(s, nd, nd); len(got) != 0 {
+				t.Errorf("no change: parts %v", got)
+			}
+		})
+	}
+}
+
+func pemOf(t *testing.T, pub any) string {
+	t.Helper()
+	der, err := x509.MarshalPKIXPublicKey(pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))
+}
+
+func p256PEM(t *testing.T) string {
+	t.Helper()
+	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pemOf(t, &k.PublicKey)
+}
+
+func ed25519PEM(t *testing.T) string {
+	t.Helper()
+	pub, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pemOf(t, pub)
+}
+
+// member is a format's key setting as the text of a document.
+func keyMember(format, member string, keys ...string) string {
+	raw, _ := json.Marshal(map[string]any{format: map[string]string{member: strings.Join(keys, "")}})
+	return strings.TrimSuffix(strings.TrimPrefix(string(raw), "{"), "}")
+}
+
+// TestR_REPO_061_ARemovedUpstreamKeyIsAPartOfTheEntryInEveryFormat: a key taken out of a remote's upstream keys writes the part
+// upstreamKeysRemoved in every format with such a list; a key added writes none.
+func TestR_REPO_061_ARemovedUpstreamKeyIsAPartOfTheEntryInEveryFormat(t *testing.T) {
+	s := &Service{cat: vulnCatalog()}
+	for _, c := range []struct {
+		format, member string
+		key            func(*testing.T) string
+	}{
+		{"apk", "upstreamKeys", p256PEM}, {"vsx", "upstreamKeys", ed25519PEM}, {"hex", "upstreamRootKeys", p256PEM},
+	} {
+		t.Run(c.format, func(t *testing.T) {
+			a, b, third := c.key(t), c.key(t), c.key(t)
+			two := docOf(t, Remote, c.format, keyMember(c.format, c.member, a, b))
+			one := docOf(t, Remote, c.format, keyMember(c.format, c.member, b))
+			if got := partsOf(s, two, one); !slices.Contains(got, "upstreamKeysRemoved") {
+				t.Errorf("a key taken out: parts %v, want upstreamKeysRemoved", got)
+			}
+			three := docOf(t, Remote, c.format, keyMember(c.format, c.member, a, b, third))
+			if got := partsOf(s, two, three); len(got) != 0 {
+				t.Errorf("a key added: parts %v, want none", got)
+			}
+		})
+	}
+}
+
+// replayOf is the replay of an entry on a restored document, without a database: the parts under test need none here.
+func replayOf(t *testing.T, class Class, format, members string) *replayer {
+	t.Helper()
+	d, set, ok := decodeStored([]byte("{" + members + "}"))
+	if !ok {
+		t.Fatalf("%s does not read", members)
+	}
+	return &replayer{id: 9, name: qname.Repo{Project: "web", Key: "r"}, class: class, format: format, doc: d, set: set}
+}
+
+// TestR_REPO_061_ALooserRestoredSettingClosesTheRepository: the replay compares the restored value with the journaled one by the rule that
+// wrote it. A restored value as strict or stricter leaves the entry in effect; a looser one disables the repository.
+func TestR_REPO_061_ALooserRestoredSettingClosesTheRepository(t *testing.T) {
+	entry := func(pointer, value string) *tightenedSettings {
+		return &tightenedSettings{Values: map[string]json.RawMessage{pointer: json.RawMessage(value)}}
+	}
+	for _, c := range []struct {
+		name, restored string
+		part           *tightenedSettings
+		closed         bool
+	}{
+		{"online again", `"remote":{"availability":{"mode":"online"}}`, entry("/remote/availability/mode", `"offline"`), true},
+		{"offline already", `"remote":{"availability":{"mode":"offline"}}`, entry("/remote/availability/mode", `"offline"`), false},
+		{"a stricter policy", `"remote":{"integrity":{"checksumPolicy":"require"}}`, entry("/remote/integrity/checksumPolicy", `"verify-if-available"`), false},
+		{"the old upstream", `"remote":{"url":"https://a.test/"}`, entry("/remote/url", `"https://b.test/"`), true},
+		{"no bound", ``, entry("/storage/maxUploadSize", `1000`), true},
+		{"a lower bound", `"storage":{"maxUploadSize":10}`, entry("/storage/maxUploadSize", `1000`), false},
+		{"without its first key", `"vsx":{}`, entry("/vsx/upstreamKeys", `"set"`), true},
+		{"with a key", `"vsx":{"upstreamKeys":"a key"}`, entry("/vsx/upstreamKeys", `"set"`), false},
+		{"a pause of what is no mirror", `"remote":{"mode":"pullThrough"}`, entry("/remote/mirror/paused", `true`), false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := replayOf(t, Remote, "vsx", c.restored)
+			if err := r.settingsTightened(c.part); err != nil {
+				t.Fatal(err)
+			}
+			if r.disabled != c.closed {
+				t.Errorf("disabled %v, want %v", r.disabled, c.closed)
+			}
+		})
+	}
+}
+
+// TestR_REPO_061_AReplayTakesTheRemovedKeysOutAndClosesARemoteLeftWeaker: the replay of upstreamKeysRemoved keeps the other keys, and
+// disables a remote that would verify its upstream less strictly without the removed ones.
+func TestR_REPO_061_AReplayTakesTheRemovedKeysOutAndClosesARemoteLeftWeaker(t *testing.T) {
+	ed := []string{ed25519PEM(t), ed25519PEM(t)}
+	ec := []string{p256PEM(t), p256PEM(t), p256PEM(t)}
+	idsOf := func(format, members string) []string {
+		return upstreamKeyIDs(docOf(t, Remote, format, members))
+	}
+	for _, c := range []struct {
+		name, format, member string
+		keys                 []string
+		remove               int
+		closed               bool
+	}{
+		{"one of two", "vsx", "upstreamKeys", ed, 1, false},
+		{"the last one", "vsx", "upstreamKeys", ed[:1], 1, true},
+		{"apk", "apk", "upstreamKeys", ec, 2, false},
+		{"hex keeps two root keys", "hex", "upstreamRootKeys", ec, 1, false},
+		{"hex would ask for one signature in place of two", "hex", "upstreamRootKeys", ec, 2, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			restored := keyMember(c.format, c.member, c.keys...)
+			ids := idsOf(c.format, restored)
+			if len(ids) != len(c.keys) || !allOf(ids, validKeyID) {
+				t.Fatalf("the keys are named %v", ids)
+			}
+			r := replayOf(t, Remote, c.format, restored)
+			if err := r.upstreamKeysRemoved(ids[:c.remove]); err != nil {
+				t.Fatal(err)
+			}
+			raw, err := json.Marshal(r.doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := idsOf(c.format, strings.TrimSuffix(strings.TrimPrefix(string(raw), "{"), "}"))
+			if !slices.Equal(got, ids[c.remove:]) || r.disabled != c.closed {
+				t.Errorf("%d keys left, disabled %v; want %d and %v", len(got), r.disabled, len(ids)-c.remove, c.closed)
+			}
+			if !slices.Equal(r.changed, []string{partUpstreamKeysRemoved}) {
+				t.Errorf("changed %v", r.changed)
+			}
+		})
+	}
+}
+
+// notJournaled are the settings of a remote, of storage and of the formats that no part of repository.narrowed carries, each with the
+// reason (Q-REPO-61150). A restore brings them back as they were.
+func notJournaled() map[string]string {
+	const (
+		load     = "paces or times requests; what is reached and what is taken stay"
+		ahead    = "chooses what is fetched before a client asks; a client's request fetches the same"
+		shown    = "chooses how content is listed, named, merged or indexed"
+		kept     = "chooses how long or how much is kept"
+		separate = "a part or an event of its own"
+		secret   = "a credential: the part names its field and the time, never a value"
+	)
+	out := map[string]string{}
+	for reason, pointers := range map[string][]string{
+		secret: {
+			"/remote/password", "/remote/headers", "/remote/sources/ssh/privateKey", "/remote/sources/s3/secretAccessKey",
+			"/remote/sources/gcs/serviceAccountKey",
+		},
+		separate: {
+			"/remote/cacheFillAction", "/remote/delivery/mode", "/storage/downloadLinks", "/apk/upstreamKeys", "/hex/upstreamRootKeys",
+			"/hex/upstreamPublicKey",
+		},
+		load: {
+			"/remote/connectTimeoutMs", "/remote/readTimeoutMs", "/remote/limits/maxConcurrentFetches",
+			"/remote/limits/maxUpstreamRequestsPerMinute", "/remote/availability/failureThreshold", "/remote/availability/circuitOpenSeconds",
+			"/remote/mirror/intervalSeconds", "/remote/mirror/fullPassIntervalSeconds", "/remote/mirror/concurrency", "/remote/mirror/discovery",
+			"/remote/syncs/intervalSeconds", "/npm/audit/timeout",
+		},
+		ahead: {
+			"/remote/downloadOnProbe", "/remote/delivery/examineOnRequest", "/remote/syncs/paused", "/remote/syncs/maxBytes",
+			"/ansible/fetchDocumentation", "/generic/followChanges", "/huggingface/downloadFiles", "/oci/platforms",
+		},
+		kept: {
+			"/remote/cache/storeArtifacts", "/remote/cache/metadataTtlSeconds", "/remote/cache/metadataRefreshTimeoutSeconds",
+			"/remote/cache/notFoundTtlSeconds", "/remote/cache/maxStaleSeconds", "/remote/cache/unusedRetentionHours",
+			"/remote/delivery/examinedRetentionDays", "/storage/quota", "/maven/snapshotBuildSweep", "/maven/snapshotBuildRetentionDays",
+			"/oci/untaggedManifestRetentionDays",
+		},
+		shown: {
+			"/composer/securityAdvisories", "/deb/architectures", "/deb/compression", "/deb/origin", "/deb/label", "/deb/suites",
+			"/deb/components", "/generic/moduleLayout", "/npm/latestStrategy", "/npm/distTagStrategy", "/npm/externalDependencies",
+			"/rpm/depth", "/rpm/paths",
+		},
+	} {
+		for _, p := range pointers {
+			out[p] = reason
+		}
+	}
+	return out
+}
+
+// TestR_REPO_061_EverySettingIsJournaledOrNamedAsNot: every member of remote and storage and every setting of a format's schema is a rule
+// of settingRules or named with its reason, so a new setting is decided when it is added; no rule names a setting that is gone.
+func TestR_REPO_061_EverySettingIsJournaledOrNamedAsNot(t *testing.T) {
+	settings := map[string]bool{"/storage/" + storageMaxUploadSize: true, "/storage/" + storageQuota: true, "/storage/" + storageDownloadLinks: true}
+	section, err := json.Marshal(RemoteSettings{Sources: &RemoteSources{}, OutboundProxy: OutboundProxy{Name: new(string)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaves(section, "/remote", settings)
+	files, err := filepath.Glob("../formats/*/settings.schema.json")
+	if err != nil || len(files) < 10 {
+		t.Fatalf("%d settings schemas: %v", len(files), err)
+	}
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var s schemaNode
+		if err := json.Unmarshal(raw, &s); err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		s.leaves("/"+filepath.Base(filepath.Dir(f)), settings)
+	}
+	journaled := map[string]bool{}
+	for _, r := range settingRules() {
+		journaled[r.pointer] = true
+	}
+	named := notJournaled()
+	for p := range settings {
+		if _, ok := named[p]; ok == journaled[p] {
+			t.Errorf("%s: a rule %v and a reason against one %v; it needs exactly one", p, journaled[p], ok)
+		}
+	}
+	for p := range journaled {
+		if !settings[p] {
+			t.Errorf("the rule %s names no setting", p)
+		}
+	}
+	for p, reason := range named {
+		if !settings[p] {
+			t.Errorf("%s is no setting (%s)", p, reason)
+		}
+	}
+}
+
+// leaves adds the pointers of an object's members that are no objects themselves.
+func leaves(raw json.RawMessage, at string, out map[string]bool) {
+	for k, v := range objectMembers(raw) {
+		if m := objectMembers(v); m != nil {
+			leaves(v, at+"/"+k, out)
+			continue
+		}
+		out[at+"/"+k] = true
+	}
+}
+
+type schemaNode struct {
+	Properties map[string]schemaNode `json:"properties"`
+}
+
+func (s schemaNode) leaves(at string, out map[string]bool) {
+	if len(s.Properties) == 0 {
+		out[at] = true
+		return
+	}
+	for k, p := range s.Properties {
+		p.leaves(at+"/"+k, out)
+	}
+}
+
+// TestR_REPO_061_AnEntryOfSettingsAndKeysIsReadStrictly: a setting no update journals, a value of another type and a key named by anything
+// but its identifier make the entry malformed.
+func TestR_REPO_061_AnEntryOfSettingsAndKeysIsReadStrictly(t *testing.T) {
+	for entry, ok := range map[string]bool{
+		`{"settingsTightened":{"values":{"/remote/availability/mode":"offline"}}}`:          true,
+		`{"settingsTightened":{"credentials":{"/remote/password":"2026-12-28T10:00:00Z"}}}`: true,
+		`{"settingsTightened":{"values":{"/remote/connectTimeoutMs":10}}}`:                  false,
+		`{"settingsTightened":{"values":{"/remote/forwardAuthOnRedirect":"no"}}}`:           false,
+		`{"upstreamKeysRemoved":["` + strings.Repeat("0a", 16) + `"]}`:                      true,
+		`{"upstreamKeysRemoved":["` + strings.Repeat("0a", 17) + `"]}`:                      false,
+		`{"upstreamKeysRemoved":["` + strings.Repeat("0A", 32) + `"]}`:                      false,
+	} {
+		var e narrowedEntry
+		if err := json.Unmarshal([]byte(entry), &e); err != nil {
+			t.Fatal(err)
+		}
+		if why := checkSettingsParts(e); (why == "") != ok {
+			t.Errorf("%s: %q", entry, why)
+		}
+	}
+}

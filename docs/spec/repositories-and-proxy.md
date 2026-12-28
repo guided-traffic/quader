@@ -942,7 +942,7 @@ R-REPO-004) and the entry is reported `suspended`.
 
 | Audit event, flagged `journal: revocation` | Recorded | Entry carries |
 |---|---|---|
-| `repository.narrowed` | By an update (R-REPO-011) whose change narrows one of the parts below, beside its `repository.updated`, in the same transaction; an update that narrows nothing records none ([Q-REPO-245](#q-repo-245--a-narrowing-update-records-repositorynarrowed-beside-repositoryupdated-with-only-the-parts-that-narrowed)) | `repositoryId` (decimal text, as `repository.disabled` carries it), `key` (the qualified name, for display), and each part that narrowed, only when it did: `include`, `excludeAdded`, `autoClaim`, `membersRemoved`, `pinsAdded`, `pinMembersRemoved`, `vulnerabilities`, `malware`, `debUpstreamKeysRemoved`, `clientsOff`, `signatures` and `downloadLinks` |
+| `repository.narrowed` | By an update (R-REPO-011) whose change narrows one of the parts below, beside its `repository.updated`, in the same transaction; an update that narrows nothing records none ([Q-REPO-245](#q-repo-245--a-narrowing-update-records-repositorynarrowed-beside-repositoryupdated-with-only-the-parts-that-narrowed)) | `repositoryId` (decimal text, as `repository.disabled` carries it), `key` (the qualified name, for display), and each part that narrowed, only when it did: `include`, `excludeAdded`, `autoClaim`, `membersRemoved`, `pinsAdded`, `pinMembersRemoved`, `vulnerabilities`, `malware`, `upstreamKeysRemoved`, `settingsTightened`, `clientsOff`, `signatures` and `downloadLinks` |
 | `remote.examination.discarded` | By a discard of what a remote stores and its delivery rules do not deliver, and by the task that removes it after its days ([remote-curation.md](remote-curation.md) R-CUR-016) | `repositoryId`, `key`, `name`, `version` (absent for a package); replay evicts what the restored repository stores of the subject and still does not deliver, and nothing else |
 | `repository.claims_changed` | By every change of a repository's claims (R-REPO-023): a claims write of the API and the auto claim of a first publish; every event carries its entry ([Q-REPO-250](#q-repo-250--every-claims-change-carries-a-journal-entry-and-a-replayed-manual-claim-that-overlaps-another-repositorys-claim-disables-its-repository)) | `repositoryId`, `key`, `source` (`manual`, `auto`) and `added`: the claims created and those widened from `members` to `global`, each `{pattern, scope}`; a removal and a narrowing to `members` widen and are not part of it. `reserved` and `ownersRemoved`, present when the change has any: the reservations created with their owners, and the owners taken from reservations that stayed, each `{pattern, owners: [{principalId, display}]}`, for a CI repository `{ciIssuerId, ciRepositoryId, display}` (R-AUTHZ-031). A change one event would not hold is several events of one `claimsVersion`, each with a complete entry, and a reservation stands in the entry that adds its claim ([Q-REPO-5220](#q-repo-5220--a-change-of-claims-is-recorded-whatever-its-size-in-as-many-events-as-it-needs)). The `added` list of the event's details keeps listing every claim whose scope changed, a narrowing included, as R-OPS-016 has it |
 
@@ -962,11 +962,14 @@ transaction that writes them (the comparison that fills `changes`):
 | `rules` (the delivery rules of a remote, [remote-curation.md](remote-curation.md) R-CUR-006), recorded by a write of the rules, which is no update of the document | a `block` is added, an `allow` removed, or an `allow` turned into a `block`, or a range of versions set on a package's allow | `rules`: `{"blocksAdded": [<subject>], "allowsRemoved": [<subject>], "rangesNarrowed": [{"name", "fromVersion", "toVersion", "toInclusive"}]}`, a subject as `{"kind", "pattern" \| "name" [, "version"]}`; replay adds the blocks, removes the allows (an allow with a range only where its package level without it delivers nothing), keeps the narrower of the restored and the journaled range ([remote-curation.md](remote-curation.md) R-CUR-026, Q-CUR-225), and disables the repository when its rule set would exceed `proxy.delivery.max_rules` |
 | `remote.delivery.mode` (R-CUR-001) | it goes from `allExceptBlocked` to `onlyAllowed` | `deliveryMode: "onlyAllowed"`; replay sets it |
 | `storage.downloadLinks` ([storage.md](storage.md) R-STOR-014) | its effective value (an absent member is `true`) goes from true to false | `downloadLinksOff: true`; replay sets the member `false` and keeps the rest of `storage` |
+| the keys of a remote's upstream: `deb.upstreamKeys`, `rpm.upstreamKeys`, `apk.upstreamKeys`, `vsx.upstreamKeys`, `hex.upstreamRootKeys`, `hex.upstreamPublicKey` | a key of the old text is not in the new one | `upstreamKeysRemoved`: each by its OpenPGP fingerprint, an apk key by its key ID, another by the SHA-256 of its public key ([Q-REPO-61180](#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled)) |
+| how a repository reaches its upstream and what it takes from it or from a client: the settings of [Q-REPO-61150](#q-repo-61150--a-setting-tightened-after-the-backup-disables-its-repository-after-a-restore-until-an-administrator-has-looked-at-it) | the update tightens one by the rule of that setting, or replaces or removes a stored credential | `settingsTightened`: `{"values": {"<JSON pointer>": <the new value>}, "credentials": {"<field>": "<time of the write>"}}`; nothing of a credential or of a key's text |
 
 The other members are not journaled ([Q-REPO-246](#q-repo-246--patterns-auto-claims-virtual-members-pin-rules-and-the-vulnerabilities-member-are-journaled-upstream-storage-and-format-settings-are-not)):
-`description`, `adminNotes`, `priorityMember`, `virtual.deployTarget`, `virtual.mergedMetadataTtlSeconds`, the `remote` section
-apart from `cacheFillAction` and `delivery.mode`, `storage` apart from `downloadLinks`, `local.ownershipDomain` and the format members. A restore reverts them; the
-security-relevant ones are [H-569](../security/backup-and-restore.md#h-569--upstream-storage-and-format-settings-of-a-repository-come-back-with-a-restore).
+`description`, `adminNotes`, `priorityMember`, `virtual.deployTarget`, `virtual.mergedMetadataTtlSeconds`, `local.ownershipDomain`, and
+the settings of `remote`, `storage` and the formats that pace requests, choose what is fetched ahead, how long it is kept or how it is
+listed. A restore reverts them. `TestR_REPO_061_EverySettingIsJournaledOrNamedAsNot` names each with its reason and fails for a new
+setting that is in neither list.
 `disabled`, `visibility`, `hideExistence`, `local.packageOwnership` and `remote.cacheFillAction` keep the events of
 R-AUTHZ-031. A widening part of an update that also narrows (a pattern added to an include list, a member added) is not part of
 the entry.
@@ -998,10 +1001,17 @@ administrator enables it again.
    `matchPublicAdvisories` moved, a `vuln-rescan` of the repository is enqueued in the same transaction
    ([ha-and-helm.md](ha-and-helm.md) [Q-HA-180](ha-and-helm.md#q-ha-180--a-replay-handler-starts-follow-up-work-by-writing-a-job-row-in-its-own-transaction)).
    A repository without the member (virtual, or of a format without the vulnerability adapter) leaves the part out.
+8. `upstreamKeysRemoved`: the named keys leave the restored key text and the read-only list beside it; other keys stay. What the
+   removed keys had verified is dropped as an update drops it. A remote that verifies less with the keys left is disabled: one without
+   a key, and a Hex remote whose root keys fell below two ([Q-REPO-61180](#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled)).
+9. `settingsTightened`, judged on the restored document before step 8 changes it: where a restored setting is looser than the journaled
+   value by the setting's rule, or a restored credential is older than the journaled write, the repository is disabled. No setting is
+   written; the printed entry names each with its value ([Q-REPO-61150](#q-repo-61150--a-setting-tightened-after-the-backup-disables-its-repository-after-a-restore-until-an-administrator-has-looked-at-it)).
 
 A pattern that steps 1, 2 and 6 write is checked as an update checks it (the format's pattern rules, R-REPO-008); an entry with a
 pattern that fails the check, with an ID that is no ID, with a list longer than an update can write (100 patterns, the members a
-virtual repository can hold, the pin patterns it can hold) or with no part at all is skipped as malformed, before anything is written. A changed repository raises `config_version` and is told to the change
+virtual repository can hold, the pin patterns it can hold, 32 keys), with a key that is no key's name, with a setting that no update
+journals or a value it cannot hold, or with no part at all is skipped as malformed, before anything is written. A changed repository raises `config_version` and is told to the change
 areas `repo_config` and `authz`, as the replay of a setting is; the replay writes no audit event. The outcome is `suspended` when a
 part disabled the repository, `applied` when a part changed it, and `already in effect` otherwise; a repository that is disabled
 already stays as it is and a part that fails closed there reports nothing, so a second replay finds every entry `already in effect`.
@@ -1039,6 +1049,10 @@ Acceptance criteria (project `web`: `npm-internal` local with `local.autoClaim: 
   because `npm-internal` holds claims of scope `members` and `npm-all` keeps `npmjs`.
 - After *t*, `vulnerabilities.blockMalicious` is set to `true` on `npmjs`, which was `false` at *t*. After the restore the member
   reads `true`.
+- After *t*, `forwardAuthOnRedirect` is switched off, `integrity.checksumPolicy` set to `require` or the password replaced on `npmjs`.
+  After the restore `npmjs` is disabled, the entry is `suspended` and printed with the settings. A setting loosened after *t* disables
+  nothing.
+- After *t*, one of two keys leaves `apk.upstreamKeys` of a remote. After the restore the remote holds the other key alone and serves.
 - Hand-written entries: a `repository.narrowed` whose `include` shares no pattern with the restored list disables the
   repository (`suspended`); a manual claim that overlaps a claim of another member of `npm-all` is created and its repository is
   disabled; no entry adds a member, a pattern to an include list or a member to a pin rule.
@@ -10926,7 +10940,7 @@ another in).
 |---|---|---|---|
 | (a) Flag `repository.updated`, entry with the whole document before and after, replayed by the update rule of R-HA-054 | One event; the comparator decides | No new event name | An update that narrows one part and widens another is neither a narrowing nor contained in its before-state, so it is suspended whenever the restored state differs from the after-state: almost every mixed update would disable its repository; every description change ships a document |
 | (b) A dedicated `repository.narrowed` beside `repository.updated`, written only when the comparison finds a narrowing part, with only those parts (chosen) | The precedent of `repository.disabled` (Q-AUTHZ-238) and `authz.settings.changed` | Each part is a removal the replay re-applies to whatever state it finds; the widening half of a mixed update is never replayed; the audit trail can be filtered for narrowings; the Bastion's feed reads one event (Q-BAS-146) | One more event name; the writer compares two states |
-| (c) Not journaled | — | Nothing to build | The gap of H-569 stays |
+| (c) Not journaled | — | Nothing to build | A restore widens again what was narrowed |
 
 **Choice:** (b). The writer is `recordUpdate` in `internal/repository/service.go`: it has the stored and the new document and,
 for a virtual repository, the stored and the new rows (`curRel`, `rel`, by repository ID).
@@ -10938,7 +10952,9 @@ narrowing parts that cannot be expressed as a removal.
 
 ### Q-REPO-246 · Patterns, auto claims, virtual members, pin rules and the vulnerabilities member are journaled; upstream, storage and format settings are not
 
-Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects. Superseded in part by
+[Q-REPO-61150](#q-repo-61150--a-setting-tightened-after-the-backup-disables-its-repository-after-a-restore-until-an-administrator-has-looked-at-it):
+a tightened upstream, storage or format setting is journaled and disables the repository at the replay.
 
 Context: the repository document has more members that a change can tighten (R-REPO-004, R-REPO-024). R-HA-054 journals what
 bears access and what withdraws a version.
@@ -10952,19 +10968,19 @@ bears access and what withdraws a version.
 | `disabled`, `visibility`, `hideExistence`, `local.packageOwnership`, `remote.cacheFillAction` | by R-AUTHZ-031 | Their own events |
 | `virtual.deployTarget` | no | A write through the virtual address runs with the target's permissions (R-REPO-021): the target routes, it grants nothing |
 | `priorityMember`, `virtual.mergedMetadataTtlSeconds`, `description`, `adminNotes` | no | Order, freshness and text: none changes what a caller may reach |
-| `remote` (URL, extra hosts, credentials, integrity, availability, mirror) and `storage` | no, H-569 | They decide how Quader talks to an upstream and what it accepts from it and from clients, not what a caller may reach; re-applying them cannot be checked against the restored upstream state |
-| format members (`npm`, `nuget`) | no, H-569 | The format pages own them (R-REPO-004); a format page that withholds versions through a member flags its own event |
+| `remote` (URL, extra hosts, credentials, integrity, availability, mirror) and `storage` | no, until Q-REPO-61150 | They decide how Quader talks to an upstream and what it accepts from it and from clients, not what a caller may reach; re-applying them cannot be checked against the restored upstream state |
+| format members (`npm`, `nuget`) | no, until Q-REPO-61150 | The format pages own them (R-REPO-004); a format page that withholds versions through a member flags its own event |
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The members of the first table that bear access or withhold content (chosen) | As above | Every journaled part has an order or a removal the replay can apply without widening | The upstream and format settings come back with a restore (H-569) |
+| (a) The members of the first table that bear access or withhold content (chosen) | As above | Every journaled part has an order or a removal the replay can apply without widening | The upstream and format settings come back with a restore |
 | (b) Every member that can be ordered | Upstream hardening too (`forwardAuthOnRedirect` off, an extra host removed, `checksumPolicy: require`) | Fewer reverts | Orders for settings that bear no access, each with its own replay rule; an extra host removed while the URL changed has no meaningful replay |
 
 **Choice:** (a).
 **Rationale:** the journal re-applies decisions about access and content; how Quader reaches an upstream is configuration that
-an operator re-checks after a restore, and H-569 names each case. The development agent would revisit this when an upstream
+an operator re-checks after a restore. The development agent would revisit this when an upstream
 setting starts deciding who may read what, or when a format page asks for its member.
-**Applied:** R-REPO-061 (the not-journaled list); [backup-and-restore.md](../security/backup-and-restore.md) H-569.
+**Applied:** R-REPO-061 (the not-journaled list).
 
 ### Q-REPO-247 · A replayed include list keeps the patterns both lists hold, and none left disables the repository
 
@@ -11361,7 +11377,9 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-REPO-300 · A format is told when an update takes fingerprints out of a remote's keys
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6). Since
+[Q-REPO-61180](#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled) the hook runs for the keys of every
+format that registers one: Debian and Hex.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11393,7 +11411,9 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-REPO-302 · The replay of removed upstream keys is the eighth step and fails closed
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6). Superseded in part by
+[Q-REPO-61180](#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled): the step holds for every format, and a
+pull-through remote left without a key is disabled too.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11405,7 +11425,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Rationale:** Every part of the replay removes (R-REPO-061).
 
-**Applied in the spec:** R-REPO-061, R-DEB-032. Code: [journal_replay.go](../../internal/repository/journal_replay.go) `debUpstreamKeysRemoved`.
+**Applied in the spec:** R-REPO-061, R-DEB-032. Code: [journal_replay_settings.go](../../internal/repository/journal_replay_settings.go) `upstreamKeysRemoved`.
 
 ### Q-REPO-303 · The upstream of a background run can read a stored document without a request
 
@@ -13333,6 +13353,82 @@ confirmed was asked for again.
 `TestR_REPO_048_AConfirmationOfOtherCandidatesCoversItsListsOnly`, `TestR_REPO_048_AValueThatIsNoConfirmationConfirmsNothing`,
 `TestR_REPO_048_TheLengthOfAConfirmationIsBounded` (unit), `TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent` (integration
 `virtual`).
+
+### Q-REPO-61150 · A setting tightened after the backup disables its repository after a restore until an administrator has looked at it
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-1a) — selected from the options below; it stands until the owner
+objects. Supersedes the rows `remote`, `storage` and format members of
+[Q-REPO-246](#q-repo-246--patterns-auto-claims-virtual-members-pin-rules-and-the-vulnerabilities-member-are-journaled-upstream-storage-and-format-settings-are-not).
+
+Context: a restore brought back the upstream address, the hosts that get the credential, the credential itself, the integrity policy,
+the offline mode, the upload limit and the formats' own switches as they were at the backup, whatever an administrator had closed since.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The entry names each tightened setting with its new value; the replay compares by the same rule and disables the repository where the restored setting is looser (chosen) | Nothing is fetched or accepted under a setting an administrator withdrew; the printed entry says what to set | A repository is closed until somebody has looked at it |
+| (b) The replay writes the journaled value | No repository closes | An address, a host list or a mode of another day beside the rest of a restored section is a state nobody saved; a credential cannot be written at all |
+| (c) The replay only reports | Nothing closes | The remote sends the restored credential to the withdrawn address until somebody reads the report |
+
+**Choice:** (a).
+
+| Settings (JSON pointer) | Tightened when |
+|---|---|
+| `/remote/url`, `/remote/username`, `/remote/clientCertificate`, `/remote/outboundProxy/name`, `/remote/sources/s3/accessKeyId`, `/npm/audit/providerURL`, `/nuget/symbolServerUrl`, `/ansible/authUrl`, `/ansible/clientId`; `/remote/authMode` from a mode that sends a credential; `/remote/outboundProxy/mode` | a value that was set is another or none |
+| `/remote/sourceNetwork`, `/nuget/deleteMode`, `/hex/upstreamRepositoryName` | any other value |
+| `/remote/extraHosts` | a host is gone or gets the credential no more |
+| `/remote/forwardAuthOnRedirect`, `/remote/privateAddresses`, `/remote/mirror/includePrereleases`, `/npm/serveRemovedVersions`, `/nuget/forwardSearch`, `/deb/acceptExpiredKeys`, `/deb/acceptExpiredReleases`, `/rpm/acceptExpiredKeys`, `/deb/mirror/sources` | switched off |
+| `/remote/integrity/blockUnexpectedContentTypes`, `/remote/mirror/paused`, `/npm/latestGuard` | switched on |
+| `/remote/integrity/checksumPolicy`, `/remote/availability/mode`, `/remote/mode` | towards `require`, `offline`, `pullThrough` |
+| `/remote/limits/maxArtifactBytes`, `/remote/limits/maxMetadataBytes`, `/remote/mirror/maxVersionsPerPackage`, `/remote/mirror/maxBytes`, `/storage/maxUploadSize`, `/npm/audit/maxBodySize` | lowered, or set where there was none |
+| `/remote/integrity/allowedContentTypes`, `/remote/mirror/include`, `/remote/sources/ssh/knownHosts`, `/remote/sources/ssh/allowedRepositories`, `/remote/sources/s3/allowedBuckets`, `/remote/sources/gcs/allowedBuckets`, `/go/privatePaths`, `/vsx/minimumReleaseAgeExceptions`, `/deb/mirror/suites`, `/deb/mirror/components`, `/deb/mirror/architectures`, `/deb/mirror/translations`, `/apk/mirror/directories`, `/oci/mirror/tags` | an entry is gone; `/oci/mirror/excludeTags`: one is added |
+| `/npm/audit/mode`, `/nuget/vulnerabilityInfo` | away from `forward`, `upstream` |
+| `/maven/versionPolicy`, `/go/checksumDatabase`, `/vsx/minimumReleaseAge` | another policy than both kinds; another database; a longer age |
+| `/deb/upstreamKeys`, `/rpm/upstreamKeys`, `/vsx/upstreamKeys` | keys where there were none |
+
+- **A `mirror` setting counts only on a mirror.** A mirror switched to pull-through is `/remote/mode`.
+- **A credential is journaled by its field and the time of its write**, never by its value: password, sensitive header, key of a module
+  source. The restored row is compared by its own time. A write that sends the stored value again replaces nothing and records nothing, so
+  a client that repeats its whole configuration writes no entry.
+- **What the binary's catalog or a declared account writes is left out**: `quader migrate` writes it again before a replica serves.
+- **A second replay** closes a repository again only while a restored setting is still the looser one.
+
+**Applied in the spec:** R-REPO-061; [ha-and-helm.md](ha-and-helm.md) R-HA-054. Code:
+[tightened.go](../../internal/repository/tightened.go) (`settingRules`, one row per setting, read by the writer and the replay),
+[journal_replay_settings.go](../../internal/repository/journal_replay_settings.go). Tests: `TestR_REPO_061_…` of
+[narrowed_settings_test.go](../../internal/repository/narrowed_settings_test.go) (unit) and of
+[journal_repository_settings_test.go](../../test/integration/backup/journal_repository_settings_test.go) (integration `backup`).
+
+### Q-REPO-61180 · The upstream keys of every format are one part, and a remote left with weaker keys is disabled
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-1a) — selected from the options below; it stands until the owner
+objects. Supersedes [Q-REPO-302](#q-repo-302--the-replay-of-removed-upstream-keys-is-the-eighth-step-and-fails-closed) in part.
+
+Context: only Debian's removed keys were journaled. A key taken out of the keys of an RPM, Alpine, VS Code or Hex remote was trusted again
+after a restore.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One part `upstreamKeysRemoved` for every format, a table of the key settings per format (chosen) | A format with keys adds one row; one rule at the replay | A Debian pull-through remote left without a key is closed, where it used to serve unverified |
+| (b) A part per format | Each format its rule | The list of an event's parts grows with every format |
+| (c) Journal the keys that stay | The replay sets them | A key added after the backup would come with it, which widens |
+
+**Choice:** (a). Every entry of the part takes a key out; none adds one.
+
+| After the replay the remote holds | It is |
+|---|---|
+| another key of its set | served, verified with the keys left |
+| no key | disabled: it would store what its upstream sends without checking it |
+| for Hex: one root key where there were more, or none | disabled: two of several root keys must sign, but one of one, and none leaves the check to the public key |
+| no key, in the project `upstream` | served: `quader migrate` writes the catalog's keys before a replica serves. A mirror, or a member of a Debian virtual repository, is disabled |
+
+What the removed keys verified: Debian's hook clears the mark of its releases and queues their check, Hex's drops the stored documents, as
+an update does. RPM and Alpine check a stored index against the keys in force at each use.
+
+**Applied in the spec:** R-REPO-061; [debian.md](formats/debian.md) R-DEB-020, R-DEB-032; [alpine.md](formats/alpine.md) R-APK-016;
+[rpm.md](formats/rpm.md) R-RPM-017; [hex.md](formats/hex.md) R-HEX-016; [vsx.md](formats/vsx.md) R-VSX-015. Code:
+[upstream_keys.go](../../internal/repository/upstream_keys.go), `hexReplayHook` of
+[upstream_evidence.go](../../internal/app/upstream_evidence.go). Tests: as in Q-REPO-61150; the Hex documents in the last subtest of
+`TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository` (integration `hexremote`).
 
 ### Q-REPO-503 · Every writer gives an upstream secret again where it would go somewhere new
 

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/qname"
 
@@ -108,6 +109,10 @@ type Settings struct {
 	// of the upstream's signatures; an absent member, or one without fetch, is the default (on). The job signature-fetch reads it from the
 	// stored document.
 	Signatures *SignatureSettings `json:"signatures,omitempty"`
+
+	// replaced are the stored credentials an update replaced or removed, with the time of the write (remoteUpdated); recordUpdate
+	// journals them (tightened.go).
+	replaced map[string]time.Time
 
 	// pending are the secret fields of the validated document that still have to
 	// be written to repository_secrets. They carry the plaintext of a request, so

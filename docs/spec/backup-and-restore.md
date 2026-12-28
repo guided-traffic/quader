@@ -1789,7 +1789,7 @@ be weaker than a PITR restore.
   ```
 - **Repository entries.** The narrowings of a repository's content and its claims made after the snapshot
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-061) are re-applied to the restored repositories; where a
-  part could widen, the repository is disabled and listed `suspended`. A `vuln-rescan` that such an entry enqueues runs when
+  part could widen, or a setting tightened since came back looser, the repository is disabled and listed `suspended`. A `vuln-rescan` that such an entry enqueues runs when
   the workers start, after the restore.
 - **Destroyed storage keys.** The entries of `system.storage.keys_destroyed` newer than the snapshot destroy the keys the backup brought
   back, before any replica starts (R-HA-054, [storage.md](storage.md) R-STOR-097,

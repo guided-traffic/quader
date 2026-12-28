@@ -704,6 +704,8 @@ of [handlers_remote.go](../../../internal/formats/apk/handlers_remote.go).
     n -->|yes| ok
     n -->|no| e
   ```
+- **A key taken out stays out after a restore**: the removal is journaled by the key id and repeated by the replay; a remote left without
+  a key is disabled ([Q-REPO-61180](../repositories-and-proxy.md#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled)).
 - The repository document lists the keys read-only, each with its key id, its algorithm and its size; the key id is a detail
   (R-UI-283).
 
@@ -2893,12 +2895,6 @@ apk still accepts [V-doc]. Live with APK-4. What makes it real: an old private r
 Component: the signature check of a v3 index (R-APK-008, R-APK-016, Q-APK-23). Subject: a remote whose upstream signs `Packages.adb` with an
 EC key of another curve or an Ed25519 key. Live with APK-4. Such a key has no key id in Quader, so no signature block matches and the
 remote refuses the index; whether apk accepts such a key was not checked. What makes it real: an upstream that moves to another key kind.
-
-### H-4033 · A key taken out of `apk.upstreamKeys` comes back with a restore
-
-Component: the revocation journal (repositories-and-proxy.md R-REPO-061). Subject: a remote whose administrator removed a compromised key.
-Live with APK-4. Debian's removed keys are a narrowing the journal replays after a restore (R-DEB-020); apk's are not, so a restore from a
-backup taken before the removal trusts the key again. What makes it real: a restore after a key compromise.
 
 ### H-4035 · The connection test reads an upstream's index outside the memory guard
 

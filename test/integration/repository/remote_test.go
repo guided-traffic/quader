@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -518,7 +519,9 @@ func TestRemoteSecrets(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 a new value replaces the old one on the next request, and moves the version", func(t *testing.T) {
+		e := e.at(t)
 		before, _ := r.svc.Get(ctx, qr("npm-partner"))
+		n := r.rec.count()
 		st, err := r.svc.Patch(ctx, caller, qr("npm-partner"), repository.MatchAny(), mergePatch(`{"remote":{"password":{"value":"rotated-token"}}}`))
 		if err != nil {
 			t.Fatal(err)
@@ -526,11 +529,35 @@ func TestRemoteSecrets(t *testing.T) {
 		if st.Repository.Version != before.Repository.Version+1 {
 			t.Fatalf("version %d -> %d", before.Repository.Version, st.Repository.Version)
 		}
-		if got := r.rec.last(); got.Type != repository.EventUpdated || !strings.Contains(string(got.Details), `"remote"`) || strings.Contains(string(got.Details), "rotated-token") {
+		evs := r.rec.since(n)
+		if got := evs[0]; got.Type != repository.EventUpdated || !strings.Contains(string(got.Details), `"remote"`) || strings.Contains(string(got.Details), "rotated-token") {
 			t.Fatalf("event = %s %s", got.Type, got.Details)
 		}
 		if res := r.test(t, "npm-partner"); !res.Passed || stub.last(t) != "Bearer rotated-token" {
 			t.Fatalf("%+v %q", res, stub.last(t))
+		}
+		// R-REPO-061: the entry names the credential's field and the time of its row, never the value; the same value again is no rotation.
+		entry, parts := narrowedOf(t, evs)
+		var part struct {
+			Values      map[string]json.RawMessage
+			Credentials map[string]time.Time
+		}
+		if err := json.Unmarshal(entry["settingsTightened"], &part); err != nil || !slices.Equal(parts, []string{"settingsTightened"}) {
+			t.Fatalf("parts %v, %v", parts, err)
+		}
+		written := e.scalar(`SELECT (extract(epoch FROM updated_at) * 1000000)::bigint FROM repository_secrets WHERE repo_id = $1`, r.repoID(t, e, "npm-partner"))
+		if len(part.Credentials) != 1 || part.Credentials["/remote/password"].UnixMicro() != written || len(part.Values) != 0 {
+			t.Errorf("the part %+v, want the time of the password's row alone", part)
+		}
+		if strings.Contains(string(entry["settingsTightened"]), "rotated-token") {
+			t.Error("the entry carries the credential")
+		}
+		n = r.rec.count()
+		if _, err := r.svc.Patch(ctx, caller, qr("npm-partner"), repository.MatchAny(), mergePatch(`{"remote":{"password":{"value":"rotated-token"}}}`)); err != nil {
+			t.Fatal(err)
+		}
+		if _, parts := narrowedOf(t, r.rec.since(n)); parts != nil {
+			t.Errorf("the same value sent again is journaled: %v", parts)
 		}
 	})
 

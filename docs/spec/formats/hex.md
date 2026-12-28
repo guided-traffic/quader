@@ -621,6 +621,8 @@ Status: **Built** (HEX-4: the verification, [keylists.go](../../../internal/form
 - **A change of the keys** (`hex.upstreamRootKeys`, `hex.upstreamPublicKey`, `hex.upstreamRepositoryName`) drops every package, `names`
   and key list the remote stored, in the update's transaction (Q-HEX-110, R-REPO-011). The next request reads them anew; while the upstream
   fails, it answers the failure (R-UI-299), never what the old key checked. The held tarballs stay.
+  A key taken out stays out after a restore, which drops the same documents and disables a remote whose root keys fell below two or that
+  has none left ([Q-REPO-61180](../repositories-and-proxy.md#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled)).
 - **The periods** (Q-HEX-71): a package and the key lists are fresh for 600 s, an absence for 600 s; no request is conditional. A key the
   upstream changed within the period answers `502` until the lists are read again.
 - **Stored as rows** (Q-HEX-22): each release of the verified `Package` with its checksums, dependencies, retirement and publication

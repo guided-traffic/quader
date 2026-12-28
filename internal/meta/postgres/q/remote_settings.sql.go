@@ -113,6 +113,51 @@ func (q *Queries) ListSealedRepositorySecretsAfter(ctx context.Context, arg List
 	return items, nil
 }
 
+const repositorySecretClock = `-- name: RepositorySecretClock :one
+SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint AS now_us
+`
+
+// The time of a credential's removal, by the clock its row would have been written with.
+func (q *Queries) RepositorySecretClock(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, repositorySecretClock)
+	var now_us int64
+	err := row.Scan(&now_us)
+	return now_us, err
+}
+
+const repositorySecretTimes = `-- name: RepositorySecretTimes :many
+SELECT field, (extract(epoch FROM updated_at) * 1000000)::bigint AS updated_us
+  FROM repository_secrets
+ WHERE repo_id = $1::bigint
+`
+
+type RepositorySecretTimesRow struct {
+	Field     string
+	UpdatedUs int64
+}
+
+// When each of the repository's secret fields was written, in microseconds of the epoch: what an entry of repository.narrowed carries of
+// a replaced credential and what its replay compares (R-REPO-061).
+func (q *Queries) RepositorySecretTimes(ctx context.Context, repoID int64) ([]RepositorySecretTimesRow, error) {
+	rows, err := q.db.Query(ctx, repositorySecretTimes, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RepositorySecretTimesRow{}
+	for rows.Next() {
+		var i RepositorySecretTimesRow
+		if err := rows.Scan(&i.Field, &i.UpdatedUs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateSealedRepositorySecret = `-- name: UpdateSealedRepositorySecret :exec
 UPDATE repository_secrets
    SET sealed = $1::text
@@ -131,10 +176,10 @@ func (q *Queries) UpdateSealedRepositorySecret(ctx context.Context, arg UpdateSe
 }
 
 const upsertReferenceRepositorySecret = `-- name: UpsertReferenceRepositorySecret :exec
-INSERT INTO repository_secrets (repo_id, field, sealed, secret_ref)
-VALUES ($1::bigint, $2::text, NULL, $3::text::jsonb)
+INSERT INTO repository_secrets (repo_id, field, sealed, secret_ref, updated_at)
+VALUES ($1::bigint, $2::text, NULL, $3::text::jsonb, clock_timestamp())
 ON CONFLICT (repo_id, field) DO UPDATE
-   SET sealed = NULL, secret_ref = EXCLUDED.secret_ref, updated_at = now()
+   SET sealed = NULL, secret_ref = EXCLUDED.secret_ref, updated_at = EXCLUDED.updated_at
 `
 
 type UpsertReferenceRepositorySecretParams struct {
@@ -149,10 +194,10 @@ func (q *Queries) UpsertReferenceRepositorySecret(ctx context.Context, arg Upser
 }
 
 const upsertSealedRepositorySecret = `-- name: UpsertSealedRepositorySecret :exec
-INSERT INTO repository_secrets (repo_id, field, sealed, secret_ref)
-VALUES ($1::bigint, $2::text, $3::text, NULL)
+INSERT INTO repository_secrets (repo_id, field, sealed, secret_ref, updated_at)
+VALUES ($1::bigint, $2::text, $3::text, NULL, clock_timestamp())
 ON CONFLICT (repo_id, field) DO UPDATE
-   SET sealed = EXCLUDED.sealed, secret_ref = NULL, updated_at = now()
+   SET sealed = EXCLUDED.sealed, secret_ref = NULL, updated_at = EXCLUDED.updated_at
 `
 
 type UpsertSealedRepositorySecretParams struct {
@@ -163,6 +208,8 @@ type UpsertSealedRepositorySecretParams struct {
 
 // The write of an inline value. The sealed text carries the repository id and the
 // field in its associated data, so the row cannot be moved without breaking it.
+// updated_at is the clock's time under the repository's lock, not the transaction's
+// start: the replay of a replaced credential orders the writes by it (R-REPO-061).
 func (q *Queries) UpsertSealedRepositorySecret(ctx context.Context, arg UpsertSealedRepositorySecretParams) error {
 	_, err := q.db.Exec(ctx, upsertSealedRepositorySecret, arg.RepoID, arg.Field, arg.Sealed)
 	return err

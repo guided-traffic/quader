@@ -158,6 +158,19 @@ so the rescan of a strengthened `vulnerabilities` member is written by `jobs.Enq
 which `internal/app/wire_vuln_eval.go` registers (Q-HA-180, Q-ARCH-1392); the workers that start after the restore find the row
 by polling `jobs.poll_interval`.
 
+Two parts have files of their own:
+
+| File | Holds |
+|---|---|
+| [tightened.go](../../internal/repository/tightened.go) | `settingRules`: one row per setting whose tightening is journaled (JSON pointer, kind, value when absent, rule). `tightenedPart` writes the part `settingsTightened` from it, and the replay compares with the same row. The credentials come from `remoteUpdated`, which returns the time of each one it replaced or removed |
+| [upstream_keys.go](../../internal/repository/upstream_keys.go) | `upstreamKeySettings`: the key settings of each format, how a key is named and how a text is written without one; `upstreamKeysRemoved` writes the part |
+| [journal_replay_settings.go](../../internal/repository/journal_replay_settings.go) | the strict reading and the replay of both |
+
+**A new setting** of `remote`, `storage` or a format needs a row in `settingRules` or a reason in `notJournaled` of
+[narrowed_settings_test.go](../../internal/repository/narrowed_settings_test.go); the unit test fails until it has one. **A new format whose
+remotes verify with keys** needs a row in `upstreamKeySettings`, and a hook (`RegisterKeysRemovedHook`, bound in `BindReplayHooks`) when it
+stores what a key verified.
+
 ### Delete
 
 `Delete` locks the row, sets `lifecycle = 'deleting'` (version + 1), records `repository.deleted` with
@@ -324,6 +337,7 @@ name-pattern table of R-AUTHZ-005 through it.
 | unit, integration | [internal/repository/quicksetup_test.go](../../internal/repository/quicksetup_test.go), [test/integration/repository/quicksetup_test.go](../../test/integration/repository/quicksetup_test.go), [test/integration/api/repository_quick_setup_test.go](../../test/integration/api/repository_quick_setup_test.go) | quick setup: the parts' rules; a set is created with its members; a refused key rolls back all three; a taken key moves the next set to `-2`; the wire form (R-REPO-015, R-API-023) |
 | integration | [test/integration/repository/journal_narrowed_test.go](../../test/integration/repository/journal_narrowed_test.go) | the writer of R-REPO-061 through `Service`: which update records `repository.narrowed` with which parts, that a description, a widening, a refused and a failed update record none, and the entry of every claims change |
 | integration | [test/integration/backup/journal_repository_narrowing_test.go](../../test/integration/backup/journal_repository_narrowing_test.go) | the replay of both events into the copy of a database made at *t*, one test per step of R-REPO-061 with a restored state that differs, the fail-closed cases, the rescan row and a worker that takes it by polling, and the second replay applying nothing |
+| integration | [test/integration/backup/journal_repository_settings_test.go](../../test/integration/backup/journal_repository_settings_test.go) | tightened settings and a replaced credential of five repositories, restored and replayed: disabled, or served with the apk key gone again |
 | integration | [test/integration/api](../../test/integration/api/) (`upstream_test.go`) | both upstream-test operations over HTTP on a real database, every answer validated against the OpenAPI document |
 | integration | [test/integration/files](../../test/integration/files/) (`repository_api_test.go`) | the repository API over HTTP on two replicas: the contract suite of E1.6 (`apitest.RunContract`: cursor walk, ETag with If-Match, merge patch, idempotency keys), validation, permissions, the consumer view, list visibility, the delete job on a worker, an idempotent create replayed through the other replica |
 

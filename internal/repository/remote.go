@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -639,15 +640,23 @@ func (s *Service) upstreamEvidenceChanged(before, after Document) bool {
 }
 
 // remoteUpdated writes what an update of a remote changes beside its row: its secrets, what is cached of its upstream and the ceiling
-// it starts with.
-func (s *Service) remoteUpdated(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, id int64, before, after Document, repo Repository) error {
+// it starts with. It returns the stored credentials the update replaced or removed, with the time of the write.
+func (s *Service) remoteUpdated(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, id int64, before, after Document, repo Repository) (map[string]time.Time, error) {
+	fields, err := s.replacedCredentials(ctx, qs, id, after.pending)
+	if err != nil {
+		return nil, err
+	}
 	if err := s.writeSecrets(ctx, tx, id, after.pending); err != nil {
-		return err
+		return nil, err
+	}
+	replaced, err := credentialTimes(ctx, qs, id, fields)
+	if err != nil {
+		return nil, err
 	}
 	if err := s.upstreamChanged(ctx, tx, c, before, after, repo); err != nil {
-		return err
+		return nil, err
 	}
-	return s.startCeiling(ctx, tx, qs, c, id, repo.Name, &before, after)
+	return replaced, s.startCeiling(ctx, tx, qs, c, id, repo.Name, &before, after)
 }
 
 // upstreamChanged calls the invalidation hook inside the transaction of an update.

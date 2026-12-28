@@ -163,8 +163,9 @@ and the deploy target the grant index uses for the virtual gate (R-AUTHZ-009) ar
     claim is created and its repository disabled, and a claim of a disabled repository stays in effect (Q-REPO-250).
 
   An entry never adds a member, a pattern to an include list or a member to a pin rule, and an auto claim is not created where
-  another repository's claim covers the name. The settings that are not journaled are listed under
-  [H-569](backup-and-restore.md#h-569--upstream-storage-and-format-settings-of-a-repository-come-back-with-a-restore).
+  another repository's claim covers the name. A setting of the upstream, of uploads or of the format that was tightened after the
+  restore point disables the repository until an administrator has looked at it
+  ([Q-REPO-61150](../spec/repositories-and-proxy.md#q-repo-61150--a-setting-tightened-after-the-backup-disables-its-repository-after-a-restore-until-an-administrator-has-looked-at-it)).
 
 ### For whom a prefix is reserved is shown to who manages the repository or reads its configuration
 

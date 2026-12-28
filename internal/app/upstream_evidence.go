@@ -4,10 +4,12 @@ import (
 	"context"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
+	hexformat "github.com/guided-traffic/quader/internal/formats/hex"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
@@ -43,10 +45,41 @@ func migrationDocuments(db meta.Runner, rec audit.Recorder, log *slog.Logger) fu
 		if err != nil {
 			return nil, err
 		}
-		bindings, err := bindFormatPorts(formats.List(), ports)
-		if err != nil {
-			return nil, err
-		}
-		return formathost.NewHooks(formathost.Deps{Bindings: bindings, Signals: silentSignals{}, Log: log.With("component", "migrate-documents")}), nil
+		return portDocuments(ports, log.With("component", "migrate-documents"))
 	})
+}
+
+// portDocuments are the format hooks that drop a remote's document rows, over the given data ports.
+func portDocuments(ports map[formats.ID]any, log *slog.Logger) (remotecache.Documents, error) {
+	bindings, err := bindFormatPorts(formats.List(), ports)
+	if err != nil {
+		return nil, err
+	}
+	return formathost.NewHooks(formathost.Deps{Bindings: bindings, Signals: silentSignals{}, Log: log}), nil
+}
+
+// hexReplayHook holds the format hooks the replay drops a Hex remote's documents with, registered once per process like debHook.
+var hexReplayHook struct {
+	once sync.Once
+	docs atomic.Pointer[remotecache.Documents]
+}
+
+// bindHexReplayHook binds what the replay of removed upstream keys does to a Hex remote (repositories-and-proxy.md R-REPO-061,
+// Q-REPO-61180): its stored metadata documents were verified with the keys the entry names, so they are dropped as an update of the keys
+// drops them (upstreamChanged) and read from the upstream again. The updates of a replica do not run this hook.
+func bindHexReplayHook(ports map[formats.ID]any, log *slog.Logger) error {
+	docs, err := portDocuments(ports, log.With("component", "replay-documents"))
+	if err != nil {
+		return err
+	}
+	hexReplayHook.docs.Store(&docs)
+	hexReplayHook.once.Do(func() {
+		repository.RegisterKeysRemovedHook(string(hexformat.ID), func(ctx context.Context, tx meta.Tx, repo repository.CreatedRepo, _ []string) error {
+			_, err := remotecache.DropDocuments(ctx, tx, *hexReplayHook.docs.Load(), items.RepoRef{
+				ID: repo.ID, Name: repo.Name, Class: string(repository.Remote), Format: repo.Format,
+			})
+			return err
+		})
+	})
+	return nil
 }

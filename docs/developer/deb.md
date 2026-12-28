@@ -496,7 +496,7 @@ keys are checked on save and their fingerprints derived; `acceptExpiredKeys` and
 an update that removes fingerprints runs the keys-removed hook (the data port clears `verified_by` and enqueues the re-verification); a fill
 and a re-verification record a release under the keys and the address their transaction reads with `UpstreamNow` (a share lock of the repository's row), so
 one that spans the change is checked again (`checkRelease` in `OnFill`, Q-DEB-133); the update journals
-`debUpstreamKeysRemoved` in `repository.narrowed`; the replay is step 8 and disables a mirror or member left without keys.
+`upstreamKeysRemoved` in `repository.narrowed`; the replay is step 8 and disables a remote left without keys.
 
 **Dispatcher.** `deb <URL> ./` requests `<URL>/./InRelease`; the router has no redirect for it (`HandleUncleaned`), the dispatcher cleans the path after
 dropping the first `.` segment and hands the format the path as received, and `Format.Match` reads the leading `./` (Q-ARCH-385, Q-DEB-39).
@@ -632,7 +632,7 @@ dispatcher's and the decision point's unit tests; APT reads a virtual repository
   by the member generations in `inputs`.
 - **Signing keys** ([repokeys/journal.go](../../internal/repokeys/journal.go)): `repository.signing_key.promoted` and `.retired` withhold
   keys and never erase them; the table of cases is in [security/repository-signing-keys.md](../security/repository-signing-keys.md#the-withheld-state-and-the-replay-of-a-restore).
-- **Upstream keys**: the `debUpstreamKeysRemoved` part of `repository.narrowed` is step 8 of [journal_replay.go](../../internal/repository/journal_replay.go).
+- **Upstream keys**: the `upstreamKeysRemoved` part of `repository.narrowed` is step 8, in [journal_replay_settings.go](../../internal/repository/journal_replay_settings.go).
 - **The fix-up** ([backup/fixup/deb.go](../../internal/backup/fixup/deb.go)) enqueues a full build of every local and virtual repository and, for a restore
   without remote caches, purges the remote rows but the floors (`PurgeRemoteCaches`).
 

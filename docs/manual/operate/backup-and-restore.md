@@ -183,7 +183,7 @@ Only in these lines, a part of a name that looks like a credential reads `[REDAC
 |---|---|---|
 | `applied`, `already in effect`, `subject unknown` | The removal holds | Nothing |
 | `skipped` | An update that only added access, or a removal not replayed | Grant it or repeat the removal |
-| `suspended` | Applying it could widen access: the object is disabled | Correct it and enable it ([After a restore](../administer/repositories.md#after-a-restore)) |
+| `suspended` | Access or a setting would be looser: object disabled | Correct it and enable it ([After a restore](../administer/repositories.md#after-a-restore)) |
 | `unreadable` | The object could not be read | Repeat that removal |
 | `refused` | [Not written by Quader](key-ring.md#objects-quader-did-not-write), not applied | Find out who did |
 

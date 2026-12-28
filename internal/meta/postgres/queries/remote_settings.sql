@@ -13,16 +13,29 @@ SELECT field, COALESCE(sealed, '')::text AS sealed, COALESCE(secret_ref::text, '
 -- name: UpsertSealedRepositorySecret :exec
 -- The write of an inline value. The sealed text carries the repository id and the
 -- field in its associated data, so the row cannot be moved without breaking it.
-INSERT INTO repository_secrets (repo_id, field, sealed, secret_ref)
-VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(field)::text, sqlc.arg(sealed)::text, NULL)
+-- updated_at is the clock's time under the repository's lock, not the transaction's
+-- start: the replay of a replaced credential orders the writes by it (R-REPO-061).
+INSERT INTO repository_secrets (repo_id, field, sealed, secret_ref, updated_at)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(field)::text, sqlc.arg(sealed)::text, NULL, clock_timestamp())
 ON CONFLICT (repo_id, field) DO UPDATE
-   SET sealed = EXCLUDED.sealed, secret_ref = NULL, updated_at = now();
+   SET sealed = EXCLUDED.sealed, secret_ref = NULL, updated_at = EXCLUDED.updated_at;
 
 -- name: UpsertReferenceRepositorySecret :exec
-INSERT INTO repository_secrets (repo_id, field, sealed, secret_ref)
-VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(field)::text, NULL, sqlc.arg(secret_ref)::text::jsonb)
+INSERT INTO repository_secrets (repo_id, field, sealed, secret_ref, updated_at)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(field)::text, NULL, sqlc.arg(secret_ref)::text::jsonb, clock_timestamp())
 ON CONFLICT (repo_id, field) DO UPDATE
-   SET sealed = NULL, secret_ref = EXCLUDED.secret_ref, updated_at = now();
+   SET sealed = NULL, secret_ref = EXCLUDED.secret_ref, updated_at = EXCLUDED.updated_at;
+
+-- name: RepositorySecretTimes :many
+-- When each of the repository's secret fields was written, in microseconds of the epoch: what an entry of repository.narrowed carries of
+-- a replaced credential and what its replay compares (R-REPO-061).
+SELECT field, (extract(epoch FROM updated_at) * 1000000)::bigint AS updated_us
+  FROM repository_secrets
+ WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: RepositorySecretClock :one
+-- The time of a credential's removal, by the clock its row would have been written with.
+SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint AS now_us;
 
 -- name: DeleteRepositorySecretsExcept :execrows
 -- Removes the secret fields a document no longer carries. An empty list removes

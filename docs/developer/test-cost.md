@@ -8494,3 +8494,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `rpmlocal` | steps in `TestR_RPM_009_AFullFolderRefuses`: the bounds during a move | 0.3 s | rows with a recorded size | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: only RPM has a folder depth, and the bound is RPM's.
+
+## 438. What the replay of tightened settings and of removed upstream keys adds (GAP-1a, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | the six tests of `narrowed_settings_test.go`: every tightened setting, the keys of five formats, the replay's judgement, the list no new setting escapes | 0.02 s | keys made at run time | none measurable |
+| Unit, `internal/app` | one hook more in `TestR_HA_054_ARestoreOrAReplayTakesOverNoHookOfTheProcess` | none measurable | none | none |
+| Integration, `backup` | `TestR_REPO_061_ATightenedSettingClosesTheRepositoryAndARemovedKeyIsGoneAgain` | 1.1 s | five repositories without content | `integration`: about 1 s |
+| Integration, `hexremote` | one subtest in the case of a remote | 0.06 s | two stored documents | none measurable |
+| Integration, `repository` | assertions in the subtest of a replaced password | none measurable | none | none |
+
+No client and no end-to-end case. With 25 formats a format whose remotes verify with keys adds one row to the unit table.

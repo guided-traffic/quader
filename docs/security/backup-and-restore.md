@@ -331,10 +331,18 @@ one that is signed and does not say what the source did: only a holder of the ke
     other member stays (Q-REPO-248), a pin rule that a claim in effect or another rule overlaps (Q-REPO-249), a manual claim that overlaps one
     in effect together with it (Q-REPO-250). The follow-up scan of a stronger `vulnerabilities` member is a job row the handler writes
     in its own transaction (`jobs.EnqueueTx`, Q-HA-180).
+  - *How a repository reaches its upstream and what it takes* ([Q-REPO-61150](../spec/repositories-and-proxy.md#q-repo-61150--a-setting-tightened-after-the-backup-disables-its-repository-after-a-restore-until-an-administrator-has-looked-at-it)).
+    The restored sealed credential, the address it goes to and the rules of what is accepted are those of the backup. Where an
+    administrator tightened one since, the replay disables the repository, so it asks no withdrawn upstream, sends no replaced credential and
+    accepts no refused upload before somebody has looked at it. The entry holds the new values and, for a credential, its field and the
+    time only. An upstream key taken out since is taken out again
+    ([Q-REPO-61180](../spec/repositories-and-proxy.md#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled)). A setting
+    loosened since comes back tight.
   - *Tests.* Through the replayer against a restored copy, with hand-written entries and a second pass:
     `TestR_AUTH_016_ARemovedPendingLinkStaysRemovedAfterARestore`, `TestR_AUTH_018_AGroupRenamedAfterTheRestorePointIsDetached`,
     `TestR_AUTH_026_ALoweredMaximumStaysLoweredAfterARestore`, and the `TestR_REPO_061_…` tests of
-    [journal_repository_narrowing_test.go](../../test/integration/backup/journal_repository_narrowing_test.go).
+    [journal_repository_narrowing_test.go](../../test/integration/backup/journal_repository_narrowing_test.go) and
+    [journal_repository_settings_test.go](../../test/integration/backup/journal_repository_settings_test.go).
 - **Coverage.** `TestR_HA_054_EveryJournaledEventHasAReplayHandler` fails for a journaled event without a handler in the `quader` binary.
 - **Exposure rules** ([journal_replay_exposure.go](../../internal/authz/journal_replay_exposure.go), R-EP-020). A deletion deletes the rule;
   deleting a rule only removes exposure, because rules add up and exclude wins inside a rule only. An update is applied only when the
@@ -420,6 +428,8 @@ the event name and the subject quoted, because both come from the object; the su
 | `repository.narrowed` `include` | Replaces the restored include list by its intersection with the entry's, or disables the repository when none is shared: names outside both lists become unreachable | Edit the list; enable the repository |
 | `repository.narrowed` `vulnerabilities` | Raises a member to the more blocking of both values, for example `onMissingData: block` and `enabled: true`: versions of an ecosystem whose advisory data is incomplete are refused (`vulnerability_data_missing`), and a rescan is queued | Set the member back; lowering it needs `repositories:write-config` (R-VULN-002) |
 | `repository.narrowed` `membersRemoved`, `pinsAdded`, `pinMembersRemoved` | Takes members out of a virtual repository or its pin rules, or disables it: the names of a member that is gone are unreachable through that address | Add the members back; enable the repository |
+| `repository.narrowed` `settingsTightened` | Disables the repository the entry names; it writes no setting | Enable the repository |
+| `repository.narrowed` `upstreamKeysRemoved` | Takes keys out of a remote's upstream keys, and disables it when it would verify less | Save the keys again; enable the repository |
 | `repository.claims_changed` | Creates claims on a local repository (the limits of 1,000 manual and 10,000 automatic claims do not stop a replayed claim, and the replay warns about a repository above one): a broad `global` claim such as `**` makes the claimant the only source of every name of the format in every virtual repository and refuses every name at the remote repositories of the format; a manual claim that overlaps another repository's claim disables the claimant, whose claim stays in effect | Replace the claims (`PUT …/claims`, a `global` claim needs `repositories:write-config`) |
 | `group.updated` with `renamedFrom` | Detaches any group from group synchronization and deletes its `oidc:*` memberships: the members the provider filled lose the group's grants until recovery | `PATCH /api/v1/groups/<name>` with `{"syncDetached": false}`; the next sign-in of each member refills the group |
 | `user.updated` | Removes the pending identity link of any user for any provider: the provider's login no longer takes the user over | Add the link again with `PATCH /api/v1/users/<username>` |
@@ -598,7 +608,6 @@ The mechanisms of this page add:
 - [H-555](../spec/backup-and-restore.md#h-555--the-run-history-is-only-as-trustworthy-as-the-backup-role): the run history is only as trustworthy as the backup role. Narrowed by the scheduled verification (Q-BAK-85), which checks the newest backup in the target and records it where the backup login cannot write; still open: a consistent fake backup passes it when the backup pod itself signed it (H-4766), or anybody who writes to the target where no signing key is set (H-46), an installation without `database.backup_role` lets the backup write the record too, and between two verifications the run table alone speaks.
 - [H-556](../spec/backup-and-restore.md#h-556--adopting-a-target-and-writing-its-marker-are-not-atomic-on-a-store-without-conditional-writes): adopting a target and writing its marker are not atomic on a store without conditional writes.
 - [H-558](../spec/backup-and-restore.md#h-558--a-server-side-copy-into-the-blob-store-is-checked-by-size-not-by-content): a server-side copy into the blob store is checked by size, not by content.
-- [H-569](#h-569--upstream-storage-and-format-settings-of-a-repository-come-back-with-a-restore): upstream, storage and format settings of a repository come back with a restore.
 - [H-1284](#h-1284--an-entry-only-a-connection-that-cannot-be-listed-holds-is-not-replayed): an entry only a connection that cannot be listed holds is not replayed.
 - [H-568](../spec/backup-and-restore.md#h-568--the-restore-across-releases-and-across-postgresql-major-versions-is-not-run-by-the-drill): the restore across releases and across PostgreSQL major versions is not run by the drill.
 - [H-2883](#h-2883--a-copy-restored-from-a-backup-accepts-the-originals-quader-tokens): a copy restored from a backup accepts the
@@ -658,47 +667,6 @@ What makes it real: a version yanked because it is broken is offered to new reso
 ([Q-NPM-14280](../spec/formats/npm.md#q-npm-14280--a-restore-repeats-npms-dist-tags-and-deprecations-act-by-act),
 [Q-NUGET-20170](../spec/formats/nuget.md#q-nuget-20170--a-restore-repeats-nugets-listing-and-deprecations-in-their-order)). After a restore, repeat the
 `package.metadata_changed` events of the audit log stream between the backup and the restore.
-
-### H-569 · Upstream, storage and format settings of a repository come back with a restore
-
-A review of the write paths that remove access (2026-11-07, F-72) found narrowings recorded in the audit trail without a journal
-entry. They are journaled now and replayed by every restore: a pending identity link removed and a group renamed away from the name
-the identity provider fills ([R-AUTH-041](../spec/identity-and-authentication.md#r-auth-041--authentication-audit-events),
-Q-AUTH-205, Q-AUTH-206), a lowered token lifetime maximum (Q-AUTH-207), and a repository's narrowed patterns, `autoClaim`, virtual
-members, pin rules, stronger `vulnerabilities` member and added claims
-([R-REPO-061](../spec/repositories-and-proxy.md#r-repo-061--narrowings-of-a-repository-in-the-revocation-journal)). Where re-applying
-one of them could widen what a repository serves, the replay disables the repository instead; that costs availability until an
-administrator reviews the printed entry.
-
-What a restore still reverts is the rest of the repository document, by
-[Q-REPO-246](../spec/repositories-and-proxy.md#q-repo-246--patterns-auto-claims-virtual-members-pin-rules-and-the-vulnerabilities-member-are-journaled-upstream-storage-and-format-settings-are-not):
-the rule is that a setting is journaled when its tightening decides which names a repository serves or which versions it withholds,
-and that the replay can re-apply it as a removal. Settings of how Quader reaches an upstream and what it accepts from it or from
-clients are not, and some of them are security relevant: tightened after the restore point, they are loose again after a restore,
-the audit events that recorded the tightening are gone with the restored database, and the operator finds them in the log stream of
-the audit events or in his own records. A setting that was loosened after the restore point comes back tight, which costs
-availability only.
-
-- **Where a remote repository sends its credential and what it asks.** The upstream `url` (a remote re-pointed from an upstream that
-  turned hostile), an `extraHosts` entry removed or switched to `sendCredentials: false`, `forwardAuthOnRedirect` switched off, a
-  rotated upstream credential (R-REPO-024, R-REPO-039, R-REPO-043): after the restore the remote asks the earlier URL and sends the
-  earlier credential to that host again. The restored credential itself comes back with the backup's sealed secrets.
-- **What a remote repository accepts.** `integrity.checksumPolicy` raised to `require`, `integrity.blockUnexpectedContentTypes`
-  switched on, `availability.mode: offline` (R-REPO-041, R-REPO-042, R-REPO-030), and the `mirror` section: after the restore the
-  remote stores what the tightened setting refused, asks an upstream an administrator took offline, or mirrors again what was
-  excluded. Real when the upstream was compromised after the restore point.
-- **What a local repository accepts from clients.** Lowered upload limits (`storage.maxUploadSize`,
-  [R-STOR-004](../spec/storage.md#r-stor-004--upload-pipeline-admission-spool-and-single-pass-hashing)): uploads the tightened limit refused are accepted again.
-- **npm.** `serveRemovedVersions` switched off ([R-NPM-026](../spec/formats/npm.md#r-npm-026--versions-removed-upstream)): a remote
-  serves the cached tarball of a version its upstream removed again. `latestGuard` switched on, and `latestStrategy` and
-  `distTagStrategy` changed (R-NPM-030): a publish moves `latest` again, and a virtual repository merges the dist-tags as before.
-  `audit.mode` switched from `forward` to `local` and `audit.providerURL` changed (R-NPM-038): the names a client asks about reach
-  the earlier advisory provider again.
-- **NuGet.** `forwardSearch` switched off (R-NUGET-016), `vulnerabilityInfo` switched to `off`, and `deleteMode` changed: the names
-  a client searches for reach the upstream again, the service index lists the earlier vulnerability information, and a delete
-  behaves as before.
-
-Sessions are not on the list: a backup restore loads no session (R-BAK-004) and `quader admin post-restore` ends every session.
 
 ### H-1284 · An entry only a connection that cannot be listed holds is not replayed
 

@@ -33,9 +33,11 @@ const (
 	partVulnerabilities   = "vulnerabilities"
 	// partMalware is the member malware.onlyChecked switched on (R-MAL-020, Q-MAL-35).
 	partMalware = "malware"
-	// partDebUpstreamKeysRemoved lists the fingerprints an update took out of deb.upstreamKeys of a remote Debian repository
-	// (R-DEB-020, R-DEB-032, Q-REPO-274).
-	partDebUpstreamKeysRemoved = "debUpstreamKeysRemoved"
+	// partUpstreamKeysRemoved lists the keys an update took out of the upstream keys of a remote repository, in every format that has
+	// such a list (upstream_keys.go, Q-REPO-274, Q-REPO-61180).
+	partUpstreamKeysRemoved = "upstreamKeysRemoved"
+	// partSettingsTightened is a setting of the upstream, of the storage or of the format tightened (tightened.go, Q-REPO-61150).
+	partSettingsTightened = "settingsTightened"
 	// partClientsOff is the switch "ClamAV definition updates" of upstream/clamav switched off (R-REPO-075, Q-REPO-414).
 	partClientsOff = "clientsOff"
 	// partSignatures is the gate of signatures narrowed: switched on, or fewer trust anchors accepted (R-SIG-061).
@@ -105,8 +107,10 @@ type narrowedEntry struct {
 	Vulnerabilities   *vulnChange `json:"vulnerabilities,omitempty"`
 	// Malware is the member malware after a write that switched onlyChecked on; the replay sets it on.
 	Malware *MalwareSettings `json:"malware,omitempty"`
-	// DebUpstreamKeysRemoved are the fingerprints taken out of deb.upstreamKeys.
-	DebUpstreamKeysRemoved []string `json:"debUpstreamKeysRemoved,omitempty"`
+	// UpstreamKeysRemoved are the identifiers of the keys taken out of the remote's upstream keys (upstreamKeySetting.id).
+	UpstreamKeysRemoved []string `json:"upstreamKeysRemoved,omitempty"`
+	// SettingsTightened are the settings the update tightened; the replay disables the repository where the restored ones are looser.
+	SettingsTightened *tightenedSettings `json:"settingsTightened,omitempty"`
 	// ClientsOff is true for the write that switched the clients of a system repository off; the replay switches them off again.
 	ClientsOff bool `json:"clientsOff,omitempty"`
 	// Signatures is the gate of signatures before and after a write that narrowed it.
@@ -136,7 +140,8 @@ func (e narrowedEntry) parts() []string {
 	add(len(e.PinMembersRemoved) > 0, partPinMembersRemoved)
 	add(e.Vulnerabilities != nil, partVulnerabilities)
 	add(e.Malware != nil, partMalware)
-	add(len(e.DebUpstreamKeysRemoved) > 0, partDebUpstreamKeysRemoved)
+	add(len(e.UpstreamKeysRemoved) > 0, partUpstreamKeysRemoved)
+	add(!e.SettingsTightened.empty(), partSettingsTightened)
 	add(e.ClientsOff, partClientsOff)
 	add(e.Signatures != nil, partSignatures)
 	add(e.DownloadLinksOff, partDownloadLinks)
@@ -160,7 +165,8 @@ func (s *Service) narrowing(r Repository, cur, nd *Document, curRel, rel *virtua
 	e := narrowedEntry{RepositoryID: r.ID, Key: r.Name.String()}
 	e.Include = includeNarrowed(s.cat, cur.Format, cur.IncludePatterns, nd.IncludePatterns)
 	e.ExcludeAdded = addedPatterns(cur.ExcludePatterns, nd.ExcludePatterns)
-	e.DebUpstreamKeysRemoved = debKeysRemoved(cur, nd)
+	e.UpstreamKeysRemoved = upstreamKeysRemoved(cur, nd)
+	e.SettingsTightened = tightenedPart(cur, nd)
 	if r.Class == Local {
 		info, known := s.cat.Lookup(cur.Format)
 		e.AutoClaim = !effectiveAutoClaim(info, known, &cur.Settings) && effectiveAutoClaim(info, known, &nd.Settings)

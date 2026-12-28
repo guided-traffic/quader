@@ -929,6 +929,9 @@ unit `TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-18, package PGP-V3): ve
   | no armoured public key, a block that does not read, secret key material, more than 32 keys (expired ones count), a non-signing key, or only revoked or not yet valid keys | `public_key` |
   | a signing key too weak to trust (RSA or DSA below 2048 bits, [Q-DEB-380](debian.md#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)) | `weak_key` |
 
+  A key taken out stays out after a restore, which disables a remote left without one
+  ([Q-REPO-61180](../repositories-and-proxy.md#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled)).
+
 - **`rpm.acceptExpiredKeys`** (default `false`, a details setting) is for a remote of an archive that no longer changes: a key that has
   expired since verifies what it signed while it was valid, and a file whose keys have all expired is saved. Every other rule stays: a
   signature dated after the key's expiry, a revoked or weak key and a weak hash verify nothing. The repository carries the warning

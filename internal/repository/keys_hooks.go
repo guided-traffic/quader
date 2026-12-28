@@ -8,10 +8,12 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
-// KeysRemovedHook runs in the transaction of an update (and of the replay of its journal entry) that took fingerprints out of
-// deb.upstreamKeys of a remote repository (R-DEB-020, Q-DEB-42): the format's data port clears verified_by of the releases those keys
-// verified and enqueues the remote's job that verifies them again from their stored bytes. An error rolls the update back.
-type KeysRemovedHook func(ctx context.Context, tx meta.Tx, repo CreatedRepo, fingerprints []string) error
+// KeysRemovedHook runs in the transaction of the replay that takes keys out of a remote's upstream keys again (R-REPO-061), and for Debian
+// also of the update that took them out (R-DEB-020, Q-DEB-42): the format drops what those keys verified. Debian's data port clears
+// verified_by of the releases and enqueues the remote's job that verifies them again from their stored bytes; Hex's stored documents go,
+// as an update of its keys drops them (RemoteDeps.OnUpstreamChanged). keys names them as the entry does (upstreamKeySet.ids). An error
+// rolls the transaction back.
+type KeysRemovedHook func(ctx context.Context, tx meta.Tx, repo CreatedRepo, keys []string) error
 
 var keysRemovedHooks = struct {
 	mu sync.RWMutex
@@ -32,9 +34,9 @@ func RegisterKeysRemovedHook(format string, fn KeysRemovedHook) {
 	keysRemovedHooks.by[format] = fn
 }
 
-// runKeysRemovedHooks runs the hook of the repository's format; it does nothing without removed fingerprints.
-func runKeysRemovedHooks(ctx context.Context, tx meta.Tx, repo CreatedRepo, fingerprints []string) error {
-	if len(fingerprints) == 0 {
+// runKeysRemovedHooks runs the hook of the repository's format; it does nothing without removed keys.
+func runKeysRemovedHooks(ctx context.Context, tx meta.Tx, repo CreatedRepo, keys []string) error {
+	if len(keys) == 0 {
 		return nil
 	}
 	keysRemovedHooks.mu.RLock()
@@ -43,7 +45,7 @@ func runKeysRemovedHooks(ctx context.Context, tx meta.Tx, repo CreatedRepo, fing
 	if fn == nil {
 		return nil
 	}
-	return fn(ctx, tx, repo, fingerprints)
+	return fn(ctx, tx, repo, keys)
 }
 
 // ClaimsChangedHook runs in the transaction of a write of a repository's manual claims (R-REPO-023): the Debian data port enqueues the

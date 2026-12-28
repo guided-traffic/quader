@@ -1134,7 +1134,7 @@ Priority: **P2** · Covers: PKG-DEB-021
   differs, and refuses it as above when no key of it verifies; a re-verification whose signer left the set records nothing
   ([Q-DEB-133](#q-deb-133--a-release-is-recorded-under-the-keys-its-recording-transaction-reads)). A removed key never vouches for a
   release recorded after its removal. The removal of fingerprints is journaled as a part of
-  `repository.narrowed` (`debUpstreamKeysRemoved`, R-REPO-061, Q-REPO-274), so a restore removes them again (R-DEB-032).
+  `repository.narrowed` (`upstreamKeysRemoved`, R-REPO-061, Q-REPO-274), so a restore removes them again (R-DEB-032).
 - **Without keys** release documents are stored unverified and clients verify with their own keyrings (the bytes are the
   upstream's, R-DEB-019; [H-623](#h-623--a-pull-through-remote-without-upstream-keys-stores-what-its-upstream-sends)). Such a remote cannot be a mirror (422 `deb_upstream_keys_required` at `/deb/upstreamKeys` for
   `remote.mode: mirror`) and cannot be a member of a virtual repository (422 `needs_other` at the member's pointer),
@@ -1163,7 +1163,7 @@ Acceptance criteria:
   Removing A from [A, B] while the stored release was verified by A and is also signed by B: the job re-verifies it from the stored
   bytes with B and the stub records no request; when it is signed by A alone, it stays unverified, the next request revalidates
   without validators and verifies the stub's newly signed release with B, and an upstream answer of 304 to a conditional request
-  would not have marked it verified. The journal holds `repository.narrowed` with `debUpstreamKeysRemoved`. A fetch of the release
+  would not have marked it verified. The journal holds `repository.narrowed` with `upstreamKeysRemoved`. A fetch of the release
   signed by A alone that the stub holds open while `upstreamKeys` changes from [A] to [B] answers 502 and records nothing.
 - With a floor set by a verified release, the stub serving an older release signed by a key that stays in the set leaves the
   stored release served (or the directory failing closed while the stored one is unverified) and counts a rollback.
@@ -2140,9 +2140,10 @@ Priority: **P2** · Covers: quader-only
     output lists every repository with a withheld key or without a primary.
 - **Trust narrowings come back too** (Q-DEB-34).
   - A coordinate removed from a file is removed again by the entry of `deb.coordinates.changed` above.
-  - The `debUpstreamKeysRemoved` part of `repository.narrowed` (R-REPO-061, Q-REPO-274): the replay removes those fingerprints from
-    the restored `deb.upstreamKeys` and clears `verified_by` of the releases they verified; a remote left without keys that is a
-    mirror or a member of a virtual repository is disabled (`suspended`), because it may neither mirror nor be merged unverified.
+  - The `upstreamKeysRemoved` part of `repository.narrowed` (R-REPO-061, Q-REPO-274): the replay removes those fingerprints from
+    the restored `deb.upstreamKeys` and clears `verified_by` of the releases they verified; a remote left without keys is
+    disabled (`suspended`), so it never serves unverified what its keys used to check
+    ([Q-REPO-61180](../repositories-and-proxy.md#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled)).
 
 Acceptance criteria:
 
@@ -2169,7 +2170,7 @@ Priority: **P2** · Covers: quader-only
 | `deb.package.deleted` | a package file removed, beside the file's own `artifact.deleted` or `artifact.moved`, which carries the journal entry | — |
 | `deb.coordinates.changed` | coordinates replaced, or added by an upload or a copy of the stored bytes (R-DEB-009) | yes |
 | `repository.signing_key.created`, `.promoted`, `.retired`, `.reinstated` | the custody's events of every format with keys, with `format: deb` ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-080); `.promoted` and `.retired` are journaled | yes |
-| `repository.narrowed` with `debUpstreamKeysRemoved` | fingerprints removed from `deb.upstreamKeys` (R-DEB-020, R-REPO-061) | yes |
+| `repository.narrowed` with `upstreamKeysRemoved` | fingerprints removed from `deb.upstreamKeys` (R-DEB-020, R-REPO-061) | yes |
 | `deb.upstream_signature_invalid` (security) | a remote's release failed verification; at most once per repository, directory and hour for the cluster | — |
 
 | Metric | Type | Labels | Meaning |
@@ -2425,7 +2426,7 @@ IDs of other pages below are reserved for those edits and recorded there by the 
 |---|---|---|
 | [README.md](../README.md) | Pages table: the row of this page (made with this page) | Q-DEB-1 |
 | [architecture.md](../architecture.md) | R-ARCH-005 and Q-ARCH-42: a `.` segment directly after the address of a repository whose format declares a flat root reaches the format's routes uncleaned; R-ARCH-008: the optional interface `NameServer` of a remote adapter (`RemoteCaps.Names`, asked with a `NameQuery` that names the virtual repository whose scope decides) and the serve-facts kinds `index_unit` (an index that waits for a build after a restore, Q-ARCH-1534) and `deb_remote` (the digest a parsed index announces for a remote path); R-ARCH-010: the format's crafted inputs; R-ARCH-012: the format as the first job-built index, its generated items and its delay bound; R-ARCH-015: the `rev_seq` check does not apply to a job-built merged index, whose visibility is the format's delay bound; R-ARCH-016: an enqueue into a `coalesce` key with an earlier run time moves the waiting job earlier, and a reindex upgrades a waiting automatic build to a full one; R-ARCH-027: the read budget rows of the format (a plain index path of a remote costs two statements); R-ARCH-028: `untrusted.NewAr` and the xz and zstd readers; R-ARCH-032: the per-replica cache of parsed release maps; the leaf packages of the format and `internal/openpgp` in the layer table; the stale pointer of the setup templates (R-API-030) | Q-ARCH-380, Q-ARCH-381, Q-ARCH-382, Q-ARCH-383, Q-ARCH-384, Q-ARCH-385, ADR-170, ADR-172 |
-| [repositories-and-proxy.md](../repositories-and-proxy.md) | R-REPO-003: a format without a package document names its remote's `NameServer`; R-REPO-009: a format's data port may add rows in the transaction that creates a repository of the format (the first signing key); R-REPO-016: the endpoint is built, 405 for formats without a job-built index until their rebuild exists, and a reindex upgrades a waiting automatic build; R-REPO-019 and R-REPO-020: a Debian virtual repository's merged index is one stored generation for every caller (not a per-replica cache, no `rev_seq` check, visibility by the format's delay bound, a partial merge never published) and its index reads need `read` on every member; R-REPO-048: the shadowing check asks the `NameServer` in the virtual repository's scope when the format has no package document; R-REPO-050: Debian can mirror, `deb.mirror` is kept like the patterns; R-REPO-052: the well-known Debian upstream; R-REPO-061 and Q-REPO-246: the removal of fingerprints from `deb.upstreamKeys` is the part `debUpstreamKeysRemoved` of `repository.narrowed`; the background `Upstream` for one job run of one remote repository outside a pass | Q-REPO-270, Q-REPO-271, Q-REPO-272, Q-REPO-273, Q-REPO-274 |
+| [repositories-and-proxy.md](../repositories-and-proxy.md) | R-REPO-003: a format without a package document names its remote's `NameServer`; R-REPO-009: a format's data port may add rows in the transaction that creates a repository of the format (the first signing key); R-REPO-016: the endpoint is built, 405 for formats without a job-built index until their rebuild exists, and a reindex upgrades a waiting automatic build; R-REPO-019 and R-REPO-020: a Debian virtual repository's merged index is one stored generation for every caller (not a per-replica cache, no `rev_seq` check, visibility by the format's delay bound, a partial merge never published) and its index reads need `read` on every member; R-REPO-048: the shadowing check asks the `NameServer` in the virtual repository's scope when the format has no package document; R-REPO-050: Debian can mirror, `deb.mirror` is kept like the patterns; R-REPO-052: the well-known Debian upstream; R-REPO-061 and Q-REPO-246: the removal of fingerprints from `deb.upstreamKeys` is the part `upstreamKeysRemoved` of `repository.narrowed`; the background `Upstream` for one job run of one remote repository outside a pass | Q-REPO-270, Q-REPO-271, Q-REPO-272, Q-REPO-273, Q-REPO-274 |
 | [storage.md](../storage.md) | R-STOR-003: a virtual repository of a format with a job-built index holds the generated items of its indexes; the publication port that writes a generation's generated items (blobs first, one transaction with the caller's own writes, removals, `modified_at` given by the caller); R-STOR-018, R-STOR-019, R-STOR-007: generated items are never written, deleted, copied or moved by a client (409 `generated_item`); R-STOR-028: the summary lists a virtual repository that holds generated items; R-STOR-029: generated items count toward usage and are exempt from quota admission | Q-STOR-180, Q-STOR-181, Q-STOR-182 |
 | [authorization.md](../authorization.md) | R-AUTHZ-007: the per-format notes list the Debian table of R-DEB-004 and `TestR_AUTHZ_007_DebActionMap`; R-AUTHZ-009: the gate of a Debian virtual repository's index reads (rule 4 for a format whose merged index cannot depend on the caller) | Q-DEB-19, Q-DEB-20 |
 | [backup-and-restore.md](../backup-and-restore.md) | R-BAK-004: the format's tables; R-BAK-008: the remote's parsed rows go with the cache; R-BAK-022: the full build after a restore; R-BAK-024: the Debian entries (changed coordinates, key promotions and retirements) and that the key replay withholds and never erases | Q-DEB-22, Q-DEB-31, Q-DEB-34 |
@@ -3238,7 +3239,7 @@ after the review of 2026-11-08 (the class of narrowings F-72 and F-74 dealt with
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Journal both: `debUpstreamKeysRemoved` as a part of `repository.narrowed` (R-REPO-061) and `deb.coordinates.removed`; the replay removes them again, fail-closed: a remote left without keys that mirrors or is merged is disabled, a file left without coordinates is withheld (chosen) | Narrowings survive a restore | A restore does not bring back an upstream key the operator removed because it leaked, nor put a pulled package back into `stable` | Two more journal entries; an exception to Q-REPO-246's rule that format members are not journaled |
+| (a) Journal both: `upstreamKeysRemoved` as a part of `repository.narrowed` (R-REPO-061) and `deb.coordinates.removed`; the replay removes them again, fail-closed: a remote left without keys is disabled, a file left without coordinates is withheld (chosen) | Narrowings survive a restore | A restore does not bring back an upstream key the operator removed because it leaked, nor put a pulled package back into `stable` | Two more journal entries; an exception to Q-REPO-246's rule that format members are not journaled |
 | (b) Record both as gaps | Known limits | Nothing to build | A leaked upstream key or a pulled package returns with every restore |
 | (c) Journal every Debian setting change | Complete | Uniform | Widening changes are not narrowings; the journal only narrows (R-HA-054) |
 

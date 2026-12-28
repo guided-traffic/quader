@@ -171,7 +171,7 @@ deb:
   takes a release past its `Valid-Until` and carries `deb_expired_releases_accepted`. `rpm.upstreamKeys` and
   `rpm.acceptExpiredKeys` follow the same rules. A
   remote without keys carries the warning `deb_upstream_unverified` and cannot be a mirror (`422 deb_upstream_keys_required`). An
-  update that removes fingerprints is journaled as the part `debUpstreamKeysRemoved` of `repository.narrowed`.
+  update that removes fingerprints is journaled as the part `upstreamKeysRemoved` of `repository.narrowed`.
 - A virtual repository gets its own signing key at its creation and its first build at once; later builds follow a member's publication (at most
   every `deb.virtual_index_interval`), a change of the repository or its members, and the refresh task. A build that cannot merge a member
   (`member_unverified`, `member_expired`, `member_rollback`, `member_unavailable`, `member_withheld`) publishes nothing and keeps the last generation.

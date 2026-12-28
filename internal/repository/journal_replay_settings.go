@@ -1,0 +1,176 @@
+package repository
+
+import (
+	"encoding/json"
+	"slices"
+
+	"github.com/guided-traffic/quader/internal/wellknown"
+)
+
+// The replay of the parts settingsTightened and upstreamKeysRemoved of repository.narrowed (R-REPO-061, Q-REPO-61150, Q-REPO-61180).
+
+// maxEntryCredentials is more than the credentials of one remote: its password, its header secrets and the keys of its sources.
+const maxEntryCredentials = 200
+
+// checkSettingsParts reads the two parts as an update writes them; it returns why an entry is malformed.
+func checkSettingsParts(e narrowedEntry) string {
+	if len(e.UpstreamKeysRemoved) > maxEntryKeys {
+		return "a list of keys is longer than a remote can hold"
+	}
+	if !allOf(e.UpstreamKeysRemoved, validKeyID) {
+		return "an upstream key is not named by its fingerprint"
+	}
+	if e.SettingsTightened == nil {
+		return ""
+	}
+	rules := settingRules()
+	for pointer, value := range e.SettingsTightened.Values {
+		i := slices.IndexFunc(rules, func(r settingRule) bool { return r.pointer == pointer })
+		if i < 0 {
+			return "a tightened setting is not one an update journals"
+		}
+		if _, ok := rules[i].read(value); !ok {
+			return "the value of a tightened setting does not read"
+		}
+	}
+	if len(e.SettingsTightened.Credentials) > maxEntryCredentials {
+		return "more credentials than a remote can hold"
+	}
+	return ""
+}
+
+func allOf[T any](list []T, ok func(T) bool) bool {
+	return !slices.ContainsFunc(list, func(v T) bool { return !ok(v) })
+}
+
+// settingsTightened replays the part settingsTightened: where a restored setting is looser than the one the update wrote, or a restored
+// credential is older than the write that replaced or removed it, the repository is disabled. The entry names the settings and their
+// values, so an administrator sets them again and enables it. Nothing is written into the settings themselves: a URL, a credential or a
+// host list of another day may not fit the rest of the restored section.
+func (r *replayer) settingsTightened(t *tightenedSettings) error {
+	if t.empty() {
+		return nil
+	}
+	for _, rule := range settingRules() {
+		if after, ok := t.Values[rule.pointer]; ok && rule.tightened(r.doc, after) {
+			r.suspend(partSettingsTightened)
+			return nil
+		}
+	}
+	if len(t.Credentials) == 0 {
+		return nil
+	}
+	rows, err := r.qs.RepositorySecretTimes(r.ctx, r.id)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		if written, ok := t.Credentials[row.Field]; ok && row.UpdatedUs < written.UnixMicro() {
+			r.suspend(partSettingsTightened)
+			return nil
+		}
+	}
+	return nil
+}
+
+// upstreamKeysRemoved is step 8: the keys an update took out of a remote's upstream keys are taken out of the restored document again, and
+// the format's hook drops what they had verified (R-DEB-020, R-DEB-032). Keys the entry does not name stay. A remote whose restored keys
+// verify less without them (keysWeakened) is disabled, and so is one whose keys do not read.
+func (r *replayer) upstreamKeysRemoved(remove []string) error {
+	settings := upstreamKeySettings(r.format)
+	if len(remove) == 0 || len(settings) == 0 || r.class != Remote {
+		return nil
+	}
+	member := objectMembers(r.doc[r.format])
+	if member == nil {
+		member = map[string]json.RawMessage{}
+	}
+	before, left := make([]int, len(settings)), make([]int, len(settings))
+	changed := false
+	for i, k := range settings {
+		text := keyTextOf(member, k.member)
+		if text == "" {
+			continue
+		}
+		set, err := k.read(text)
+		if err != nil {
+			// Keys that do not read verify nothing.
+			r.suspend(partUpstreamKeysRemoved)
+			continue
+		}
+		places := make([]int, 0, len(set.ids))
+		for p, id := range set.ids {
+			if !slices.Contains(remove, id) {
+				places = append(places, p)
+			}
+		}
+		before[i], left[i] = len(set.ids), len(places)
+		if len(places) < len(set.ids) {
+			k.write(member, set, places)
+			changed = true
+		}
+	}
+	if changed {
+		r.setMember(r.format, member)
+		r.applied(partUpstreamKeysRemoved)
+	}
+	// Debian's releases stay marked by the key that verified them, also where the restored document no longer names it; what the other
+	// formats keep follows the document.
+	if changed || r.format == debFormat {
+		if err := runKeysRemovedHooks(r.ctx, r.tx, CreatedRepo{ID: r.id, Name: r.name, Format: r.format}, remove); err != nil {
+			return err
+		}
+	}
+	return r.closeWeakened(keysWeakened(r.format, before, left))
+}
+
+// write puts the keys at the given places of the set into the member, or takes the setting out with what needs it when none stays.
+func (k upstreamKeySetting) write(member map[string]json.RawMessage, set upstreamKeySet, places []int) {
+	if len(places) == 0 {
+		delete(member, k.member)
+		if k.format != hexFormat { // Hex has two key settings and none that needs one
+			delete(member, debKeyList)
+			delete(member, acceptExpiredMember)
+			delete(member, acceptPassedMember)
+		}
+		return
+	}
+	text, list := set.keep(places)
+	member[k.member], _ = json.Marshal(text) // a string always marshals
+	if list != nil {
+		member[debKeyList] = list
+	}
+}
+
+// keysWeakened reports whether a remote verifies its upstream less strictly with the keys left than with those before, counted per key
+// setting of the format: without a key a remote takes what its upstream sends, and a Hex remote asks for two of several root keys but for
+// one of one, and for the public key once no root key is left.
+func keysWeakened(format string, before, left []int) bool {
+	if format == hexFormat && before[0] > 0 {
+		return left[0] < min(2, before[0])
+	}
+	total := 0
+	for _, n := range left {
+		total += n
+	}
+	return total == 0
+}
+
+// closeWeakened disables a remote whose keys were weakened. A repository of the project upstream has its keys from the catalog, which
+// `quader migrate` writes before a replica serves: it is disabled only where a mirror or a Debian virtual repository needs its keys.
+func (r *replayer) closeWeakened(weakened bool) error {
+	if !weakened {
+		return nil
+	}
+	if wellknown.IsProject(r.name.Project) && remoteMode(&Document{Settings: Settings{Remote: r.doc["remote"]}}) != ModeMirror {
+		refs, err := r.qs.ListReferencingVirtuals(r.ctx, r.id)
+		if err != nil {
+			return err
+		}
+		if r.format != debFormat || len(debSigners(refs)) == 0 {
+			return nil
+		}
+	}
+	r.suspend(partUpstreamKeysRemoved)
+	return nil
+}

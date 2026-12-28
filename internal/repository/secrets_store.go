@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -190,6 +191,65 @@ func (s *Service) writeSecrets(ctx context.Context, tx meta.Tx, repoID int64, pe
 	slices.Sort(keep)
 	_, err = qs.DeleteRepositorySecretsExcept(ctx, q.DeleteRepositorySecretsExceptParams{RepoID: repoID, Keep: keep})
 	return err
+}
+
+// replacedCredentials lists the stored secret fields the writes in pending replace or take away, read before writeSecrets: a field the new
+// document no longer carries, another reference, or another value. A value sent again as it is stored, as configuration as code does with
+// every apply, replaces nothing; a stored one that does not open counts as replaced.
+func (s *Service) replacedCredentials(ctx context.Context, qs *q.Queries, repoID int64, pending []pendingSecret) ([]string, error) {
+	rows, err := qs.ListRepositorySecrets(ctx, repoID)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, r := range rows {
+		i := slices.IndexFunc(pending, func(p pendingSecret) bool { return p.field == r.Field })
+		if i < 0 || !s.keepsCredential(repoID, r, pending[i]) {
+			out = append(out, r.Field)
+		}
+	}
+	return out, nil
+}
+
+// keepsCredential reports whether the write p leaves the stored row's credential as it is.
+func (s *Service) keepsCredential(repoID int64, r q.ListRepositorySecretsRow, p pendingSecret) bool {
+	switch p.op {
+	case secretKeep:
+		return true
+	case secretReference:
+		var ref SecretRef
+		return r.SecretRef != "" && json.Unmarshal([]byte(r.SecretRef), &ref) == nil && ref == p.ref
+	}
+	if r.Sealed == "" {
+		return false
+	}
+	have, err := OpenSecret(s.remoteDeps().Ring, repoID, r.Field, r.Sealed)
+	return err == nil && subtle.ConstantTimeCompare([]byte(have.Reveal()), []byte(p.value.Reveal())) == 1
+}
+
+// credentialTimes is the time of the write of each of the fields, read after writeSecrets: its row's, or now for one that is gone.
+func credentialTimes(ctx context.Context, qs *q.Queries, repoID int64, fields []string) (map[string]time.Time, error) {
+	if len(fields) == 0 {
+		return nil, nil //nolint:nilnil // no credential was replaced
+	}
+	now, err := qs.RepositorySecretClock(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := qs.RepositorySecretTimes(ctx, repoID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]time.Time, len(fields))
+	for _, f := range fields {
+		out[f] = time.UnixMicro(now).UTC()
+	}
+	for _, r := range rows {
+		if _, ok := out[r.Field]; ok {
+			out[r.Field] = time.UnixMicro(r.UpdatedUs).UTC()
+		}
+	}
+	return out, nil
 }
 
 // hasSecretWrites reports whether the document carries a secret that must be

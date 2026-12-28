@@ -111,10 +111,10 @@ the closed section **API** with `PATCH` and `If-Match` ([Management API](../refe
 
 ## After a restore
 
-A restore returns repositories to the restore point, then re-applies what narrowed them since: patterns, pin rules, members taken
-out, claims, and stricter ownership, security, delivery and download-link settings.
-How a repository talks to its upstream is not re-applied ([Known limitations](../operate/limitations.md#backup-and-restore)). A
-repository that could otherwise serve more than before is disabled and listed as `suspended`: correct and re-enable it
+A restore re-applies what narrowed a repository since the restore point: patterns, pin rules, claims, removed members and
+upstream keys, stricter ownership, security, delivery and download-link settings.
+A repository that could serve more, or whose upstream, upload or format settings were tightened, is disabled and listed
+`suspended` with the change. Set it again, replaced credentials included, and enable it
 ([Backup and restore](../operate/backup-and-restore.md)).
 
 ## Edit, disable or delete

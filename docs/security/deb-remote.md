@@ -139,11 +139,12 @@ Until that first release, an older signed release of the new address is taken, a
 
 ## The journal and the restore
 
-The removal of fingerprints is a part of `repository.narrowed` (`debUpstreamKeysRemoved`) and is journaled: a restore to a point before
+The removal of fingerprints is a part of `repository.narrowed` (`upstreamKeysRemoved`) and is journaled: a restore to a point before
 the update brings the keys back, and the replay takes the named fingerprints out again, clears the `verified_by` they set and enqueues the
-re-verification. A restored document that holds other keys keeps them. A mirror or a member of a virtual repository that the removal
-would leave without keys is **disabled** and reported suspended, never left serving unverified content. An entry whose fingerprints are not
-forty upper-case hexadecimal digits, or are more than 32, is malformed and skipped. Integration test:
+re-verification. A restored document that holds other keys keeps them. A remote that the removal would leave without
+keys is **disabled** and reported suspended, never left serving unverified content
+([Q-REPO-61180](../spec/repositories-and-proxy.md#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled)). An entry
+with a name that is no key's, or with more than 32, is malformed and skipped. Integration test:
 `TestR_DEB_032_TheReplayOfARemovalTakesTheFingerprintsOutOfTheRestoredDocument`.
 
 The rows of a remote are cache rows. A restore with `backup.exclude.remote_caches` deletes the cache and four tables, with the unfinished generations of a parse,

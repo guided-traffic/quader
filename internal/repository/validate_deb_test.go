@@ -151,18 +151,18 @@ func TestDebKeysRemovedListsTheFingerprintsAnUpdateTakesOut(t *testing.T) {
 	cur := debDoc(Remote, map[string]any{"upstreamKeys": a + b}, "")
 	cur.Format, cur.Class = "deb", Remote
 	next := debDoc(Remote, map[string]any{"upstreamKeys": b}, "")
-	if got := debKeysRemoved(cur, next); len(got) != 1 || got[0] != fpA {
+	if got := upstreamKeysRemoved(cur, next); len(got) != 1 || got[0] != fpA {
 		t.Errorf("removing a = %v", got)
 	}
 	none := debDoc(Remote, map[string]any{}, "")
-	if got := debKeysRemoved(cur, none); len(got) != 2 {
+	if got := upstreamKeysRemoved(cur, none); len(got) != 2 {
 		t.Errorf("removing all = %v", got)
 	}
-	if got := debKeysRemoved(next, cur); len(got) != 0 {
+	if got := upstreamKeysRemoved(next, cur); len(got) != 0 {
 		t.Errorf("adding a = %v", got)
 	}
 	local := &Document{Class: Local, Format: "deb"}
-	if got := debKeysRemoved(local, none); len(got) != 0 {
+	if got := upstreamKeysRemoved(local, none); len(got) != 0 {
 		t.Errorf("a local repository = %v", got)
 	}
 	_ = fpB
@@ -170,7 +170,7 @@ func TestDebKeysRemovedListsTheFingerprintsAnUpdateTakesOut(t *testing.T) {
 	// Switching deb.acceptExpiredKeys off leaves the releases of the keys that have expired to be verified again, beside those of the
 	// removed keys; while it stays on, or was off, only the removed ones are (Q-DEB-7390).
 	old := openpgptest.PublicOf(t, "old", "keys@example.com", time.Now().Add(-1000*24*time.Hour), 365*24*time.Hour)
-	fpOld := debFingerprintsOf(debDoc(Remote, map[string]any{"upstreamKeys": old}, "").Deb)[0]
+	fpOld := upstreamKeyIDs(debDoc(Remote, map[string]any{"upstreamKeys": old}, ""))[0]
 	accepting := debDoc(Remote, map[string]any{"upstreamKeys": old + a, "acceptExpiredKeys": true}, "")
 	strict := debDoc(Remote, map[string]any{"upstreamKeys": old + a}, "")
 	if got := debKeysDistrusted(accepting, strict, []string{"X"}); len(got) != 2 || got[0] != "X" || got[1] != fpOld {
@@ -185,8 +185,8 @@ func TestDebKeysRemovedListsTheFingerprintsAnUpdateTakesOut(t *testing.T) {
 }
 
 func TestTheNarrowedEntryCarriesTheRemovedFingerprintsAsAPart(t *testing.T) {
-	e := narrowedEntry{RepositoryID: "1", Key: "p/r", DebUpstreamKeysRemoved: []string{strings.Repeat("A", 40)}}
-	if parts := e.parts(); len(parts) != 1 || parts[0] != partDebUpstreamKeysRemoved {
+	e := narrowedEntry{RepositoryID: "1", Key: "p/r", UpstreamKeysRemoved: []string{strings.Repeat("A", 40)}}
+	if parts := e.parts(); len(parts) != 1 || parts[0] != partUpstreamKeysRemoved {
 		t.Errorf("parts = %v", parts)
 	}
 	for fp, ok := range map[string]bool{strings.Repeat("A", 40): true, strings.Repeat("a", 40): false, "ABCD": false, strings.Repeat("G", 40): false} {

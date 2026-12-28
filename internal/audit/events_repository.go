@@ -117,7 +117,8 @@ const claimsEventSchema = `{
 const EventRepositoryDisabled = "repository.disabled"
 
 // EventRepositoryNarrowed is an update that narrowed what a repository serves (R-REPO-061, Q-REPO-245): fewer include
-// patterns, more exclude patterns, a virtual member taken out, a pin rule, auto claim or stronger vulnerabilities member.
+// patterns, more exclude patterns, a virtual member taken out, a pin rule, auto claim or stronger vulnerabilities member, an upstream key
+// taken out, a setting of the upstream, of uploads or of the format tightened.
 // An update records it next to repository.updated, in the same transaction, and only when it narrows. Its journal entry
 // carries the parts that narrowed; the details name them in parts.
 const EventRepositoryNarrowed = "repository.narrowed"

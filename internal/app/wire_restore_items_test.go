@@ -28,8 +28,8 @@ func (noReader) Read(context.Context, func(q.DBTX) error) error { return nil }
 // (RestoreItems, ReplayContent; testenv's replay uses the latter) composes data ports over a session that ends with it and without a
 // key ring; the process's hooks (the custody the creation hooks follow, Debian's, Terraform's, Ollama's and RPM's, every format's
 // signing-key binding) keep following the replica's. BindReplayHooks, which the restore's commands call, binds only what the replay
-// reaches: Debian's hook and the signing-key bindings, never the custody or a creation hook. Milliseconds; ports over a runner that
-// runs nothing.
+// reaches: Debian's hook, Hex's hook of removed upstream keys (R-REPO-061) and the signing-key bindings, never the custody or a creation
+// hook. Milliseconds; ports over a runner that runs nothing.
 func TestR_HA_054_ARestoreOrAReplayTakesOverNoHookOfTheProcess(t *testing.T) {
 	ctx := context.Background()
 	log := slog.New(slog.DiscardHandler)
@@ -42,7 +42,10 @@ func TestR_HA_054_ARestoreOrAReplayTakesOverNoHookOfTheProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 	followed := func() []any {
-		return []any{repokeys.Last(), debHook.store.Load(), terraformHook.store.Load(), ollamaHook.store.Load(), rpmHook.store.Load(), rubygemsHook.store.Load()}
+		return []any{
+			repokeys.Last(), debHook.store.Load(), terraformHook.store.Load(), ollamaHook.store.Load(), rpmHook.store.Load(), rubygemsHook.store.Load(),
+			hexReplayHook.docs.Load(),
+		}
 	}
 	bound := followed()
 	// The replica's binding of Debian's keys, marked so that a takeover shows.
@@ -81,6 +84,9 @@ func TestR_HA_054_ARestoreOrAReplayTakesOverNoHookOfTheProcess(t *testing.T) {
 	after := followed()
 	if after[1] == bound[1] {
 		t.Error("BindReplayHooks left Debian's hook of removed keys on the replica's port")
+	}
+	if after[6] == bound[6] {
+		t.Error("BindReplayHooks bound no hook of Hex's removed upstream keys")
 	}
 	if debChanged() == marked {
 		t.Error("BindReplayHooks left Debian's signing-key binding on the replica's port")

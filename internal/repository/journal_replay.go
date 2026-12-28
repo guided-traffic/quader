@@ -16,7 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
-	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/signatures/gateset"
 	"github.com/guided-traffic/quader/internal/vuln"
 )
@@ -41,7 +41,7 @@ const replayPayloadVersion = 1
 const (
 	maxEntryRefs = 10000                        // repositories.max_virtual_members at its highest
 	maxEntryPins = MaxPinRules * MaxPinPatterns // every pattern of every rule
-	maxEntryKeys = 32                           // the certificates deb.upstreamKeys holds at most
+	maxEntryKeys = 32                           // the keys a remote holds at most (deb.upstreamKeys, apk.upstreamKeys)
 )
 
 // validFingerprint reports whether s is a v4 fingerprint: 40 upper-case hexadecimal digits.
@@ -80,7 +80,8 @@ type replayer struct {
 
 	id      int64
 	text    string // the ID as decimal text, strconv.FormatInt(id, 10)
-	subject string // project/key
+	name    qname.Repo
+	subject string // project/key, the text of name
 	class   Class
 	format  string
 	info    catalog.Entry
@@ -149,7 +150,8 @@ func (r *replayer) opened(id int64, rows []q.JournalRepositoryLockRow) (res jour
 	}
 	row := rows[0]
 	r.id, r.text, r.class = id, text, Class(row.Class)
-	r.subject = row.ProjectKey + "/" + row.Key
+	r.name = qname.Repo{Project: row.ProjectKey, Key: row.Key}
+	r.subject = r.name.String()
 	if r.format, err = r.qs.JournalRepositoryFormat(r.ctx, id); err != nil {
 		return journal.Result{}, false, err
 	}
@@ -229,13 +231,8 @@ func readNarrowed(o journal.Object) (e narrowedEntry, id int64, why string) {
 	case len(e.parts()) == 0:
 		return e, 0, "the entry carries no part"
 	}
-	if len(e.DebUpstreamKeysRemoved) > maxEntryKeys {
-		return e, 0, "a list of fingerprints is longer than a remote can hold"
-	}
-	for _, fp := range e.DebUpstreamKeysRemoved {
-		if !validFingerprint(fp) {
-			return e, 0, "a fingerprint is not 40 hexadecimal digits"
-		}
+	if why := checkSettingsParts(e); why != "" {
+		return e, 0, why
 	}
 	if _, ok := refIDs(e.MembersRemoved); !ok {
 		return e, 0, "a member is not an ID"
@@ -347,7 +344,11 @@ func (r *replayer) narrowed() (journal.Result, error) {
 	r.malware(e.Malware)
 	r.signatures(e.Signatures)
 	r.downloadLinksOff(e.DownloadLinksOff)
-	if err := r.debUpstreamKeysRemoved(e.DebUpstreamKeysRemoved); err != nil {
+	// The settings are compared before the keys are taken out: a remote whose first keys were set after the restore point has none.
+	if err := r.settingsTightened(e.SettingsTightened); err != nil {
+		return journal.Result{}, err
+	}
+	if err := r.upstreamKeysRemoved(e.UpstreamKeysRemoved); err != nil {
 		return journal.Result{}, err
 	}
 	if err := r.clientsOff(e.ClientsOff); err != nil {
@@ -964,63 +965,6 @@ func (c *claimReplay) checkOverlap(pattern, scope string) error {
 			c.r.suspend("claims")
 			return nil
 		}
-	}
-	return nil
-}
-
-// debUpstreamKeysRemoved is step 8: the fingerprints an update took out of deb.upstreamKeys of a remote Debian repository are taken
-// out of the restored document again, and the releases they verified are unverified until a key that stays verifies them
-// (R-DEB-020, R-DEB-032). A restored document that holds keys not named in the entry keeps them. A mirror or a member of a virtual
-// repository left without a key is disabled: it would serve content nobody verifies (fail closed). The part acts on a remote Debian
-// repository only; an entry for another repository leaves nothing to do.
-func (r *replayer) debUpstreamKeysRemoved(remove []string) error {
-	if len(remove) == 0 || r.format != debFormat || r.class != Remote {
-		return nil
-	}
-	if err := runKeysRemovedHooks(r.ctx, r.tx, CreatedRepo{ID: r.id, Format: r.format}, remove); err != nil {
-		return err
-	}
-	m := debMemberMap(r.doc[debFormat])
-	keys := debKeysOf(m)
-	left := 0
-	if keys != "" {
-		certs, perr := openpgp.ParseStoredArchiveKeys([]byte(keys), openpgp.Limits{}, openpgp.KeyPolicy{})
-		if perr != nil {
-			// Keys that do not read verify nothing: the repository fails closed.
-			r.suspend(partDebUpstreamKeysRemoved)
-			return nil //nolint:nilerr // the entry is applied: the repository is disabled instead
-		}
-		kept := make([]openpgp.Certificate, 0, len(certs))
-		for _, c := range certs {
-			if !slices.Contains(remove, c.Fingerprint) {
-				kept = append(kept, c)
-			}
-		}
-		if len(kept) != len(certs) {
-			if len(kept) == 0 {
-				delete(m, "upstreamKeys")
-				delete(m, debKeyList)
-				delete(m, acceptExpiredMember) // it needs keys
-				delete(m, acceptPassedMember)  // so does this
-			} else {
-				raw, _ := json.Marshal(string(openpgp.ArmorCertificates(kept...))) // a string always marshals
-				m["upstreamKeys"], m[debKeyList] = raw, debKeyListOf(kept)
-			}
-			r.setMember(debFormat, m)
-			r.applied(partDebUpstreamKeysRemoved)
-		}
-		left = len(kept)
-	}
-	if left > 0 {
-		return nil
-	}
-	mirror := (&Document{Remote: r.doc["remote"]})
-	member, err := r.qs.ListReferencingVirtuals(r.ctx, r.id)
-	if err != nil {
-		return err
-	}
-	if remoteMode(mirror) == ModeMirror || len(debSigners(member)) > 0 {
-		r.suspend(partDebUpstreamKeysRemoved)
 	}
 	return nil
 }
