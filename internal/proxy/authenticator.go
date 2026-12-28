@@ -490,7 +490,8 @@ func tokenFailure(treq *http.Request, f failure) *handshakeError {
 	return &handshakeError{err: f.err, fail: &f}
 }
 
-// requestToken sends the token service's request through the repository's client and reads its answer, bounded.
+// requestToken sends the token service's request through the repository's client and reads its answer, bounded. It is every waiting
+// caller's and ends with none of them (tokenOnce): only the engine's own end is not the service's failure.
 func (e *Engine) requestToken(ctx context.Context, h handshake, treq *http.Request) (tokenEntry, error) {
 	rem := h.rem
 	name := rem.Repo.Name.String()
@@ -510,7 +511,7 @@ func (e *Engine) requestToken(ctx context.Context, h handshake, treq *http.Reque
 	resp, err := h.cl.HTTP().Do(out) //nolint:gosec // G704: the host was checked with Client.Allowed above and every address is checked against the egress policy (R-REPO-038)
 	if err != nil {
 		e.m.request(name, 0)
-		return tokenEntry{}, tokenFailure(treq, e.classifyError(rem, treq.URL, err, false))
+		return tokenEntry{}, tokenFailure(treq, e.classifyError(e.base, rem, treq.URL, err, false))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	e.m.request(name, resp.StatusCode)
@@ -528,7 +529,7 @@ func (e *Engine) requestToken(ctx context.Context, h handshake, treq *http.Reque
 	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxTokenAnswerBytes+1))
 	switch {
 	case err != nil:
-		return tokenEntry{}, tokenFailure(treq, e.classifyError(rem, treq.URL, err, false))
+		return tokenEntry{}, tokenFailure(treq, e.classifyError(e.base, rem, treq.URL, err, false))
 	case len(body) > MaxTokenAnswerBytes:
 		return tokenEntry{}, &handshakeError{err: tokenError(rem, "answered with more than 64 KiB")}
 	}

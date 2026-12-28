@@ -80,9 +80,8 @@ func (r *Resolver) ShadowAnswers(ctx context.Context, cands []repository.ShadowC
 	return out, nil
 }
 
-// askUntil is the context of the asking of one change: it ends at end, by a plain cancel, neither a deadline nor a cancel with a cause.
-// The engine counts a request its caller cancelled toward no circuit, and every other end as the upstream's failure: the bound of a
-// check must not open a remote's circuit for its readers.
+// askUntil is the context of the asking of one change, which ends at end. The remote engine counts no request its caller ended toward a
+// circuit (R-REPO-029), so the bound of a check opens no remote's circuit.
 func askUntil(ctx context.Context, end time.Time) (context.Context, context.CancelFunc) {
 	asking, cancel := context.WithCancel(ctx)
 	left := time.Until(end)

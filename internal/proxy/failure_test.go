@@ -59,7 +59,7 @@ func answer(t *testing.T, status int, contentType, body string, header ...string
 // transport classifies a transport error as the engine does.
 func transport(err error, target string, idle bool) remotecuration.Failure {
 	u, _ := url.Parse(target)
-	f := (&Engine{}).classifyError(testRemote(), u, err, idle)
+	f := (&Engine{}).classifyError(context.Background(), testRemote(), u, err, idle)
 	if f.x.Address == "" {
 		f.x.Address = addressOf(u)
 	}

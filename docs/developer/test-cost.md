@@ -8302,3 +8302,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `testformat`; kit, every format | one defect more in `TestR_BAS_058_KitCheck19`; the duty compares names with the routes' examples | 0.02 s; under a millisecond a format | none | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: a format that pairs documents declares two names, and the engine's tests know one pair.
+
+## 424. What the rule on requests Quader ended itself adds (SRF-CANCELCAUSECIRCUIT-1, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_REPO_029_ARequestItsCallerEndedCountsTowardNoCircuit`: a query and a probe, three ways a caller ends each, and three cases of a silent upstream that count, on a loopback stub | 0.2 s | none | none measurable |
+| Unit, `internal/proxy` | `TestR_REPO_029_WhoEndedARequestIsAskedInOnePlace` (a table) | 0.01 s | none | none measurable |
+| Integration, `proxy` | `TestProbe`: one subtest changed, one more, in which a remote waits its own 200 ms for two silent answers | 0.6 s together, 0.5 s of it the new one | one tarball of bytes | the same in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: the rule is the engine's and knows no format.

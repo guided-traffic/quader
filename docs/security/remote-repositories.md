@@ -362,7 +362,8 @@ The classification of R-REPO-029 decides what counts toward the circuit ([classi
 `500`, `502`, `503` and `504`, connection failures, timeouts and a blocked content type count; `401` and `403` (`502 upstream_auth_failed`), every
 other status, other `5xx` answers included (`502 upstream_unexpected_status`), certificate failures (`502 tls_untrusted`), egress refusals (`502 egress_denied`), redirect violations, size
 and integrity refusals do not. Neither does a body that broke off after its fetch had waited for its own client for most of the time
-(`stream.slowed`, [Q-REPO-31370](../spec/repositories-and-proxy.md#q-repo-31370--a-transfer-its-own-client-slowed-does-not-count-toward-the-circuit)). A `429`
+(`stream.slowed`, [Q-REPO-31370](../spec/repositories-and-proxy.md#q-repo-31370--a-transfer-its-own-client-slowed-does-not-count-toward-the-circuit)), nor a
+request Quader ended itself (`ownEnd`, [Q-REPO-53350](../spec/repositories-and-proxy.md#q-repo-53350--a-request-quader-ended-itself-counts-toward-no-circuit)). A `429`
 opens the circuit at once for its `Retry-After`, capped at `circuitOpenSeconds`. Egress and TLS refusals write the events `proxy.egress_denied`
 and `proxy.tls_untrusted`, at most once a minute per repository, kind and host ([engine.go](../../internal/proxy/engine.go) `securityEvent`).
 

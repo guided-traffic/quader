@@ -21,6 +21,8 @@ type failure struct {
 	err *errs.Error
 	// count: toward the circuit.
 	count bool
+	// own: Quader ended the request (ownEnd): no failed download of a client's.
+	own bool
 	// retryAfter: a 429 that opens the circuit for this long at once.
 	retryAfter time.Duration
 	// status is the upstream's HTTP status, 0 for a transport error.
@@ -139,27 +141,49 @@ func max0(d time.Duration) time.Duration {
 	return d
 }
 
-// classifyError maps a failure to send the request or to read its body.
-func (e *Engine) classifyError(rem Remote, target *url.URL, err error, idle bool) failure {
-	f := e.classifyTransport(rem, target, err, idle)
+// classifyError maps a failure to send the request or to read its body. asked is the context the engine was asked under ([Engine.ownEnd]).
+func (e *Engine) classifyError(asked context.Context, rem Remote, target *url.URL, err error, idle bool) failure {
+	f, own := e.ownEnd(asked, err, idle)
+	if !own {
+		f = e.classifyTransport(rem, target, err, idle)
+	}
 	if f.x.Step == "" && f.err != nil && f.err.Code != errs.CodeShuttingDown {
 		f.x = Exchange{Step: stepOf(err, idle), Address: addressOf(target)}
 	}
 	return f
 }
 
-// classifyTransport is classifyError without the exchange's words.
+// ownEnd is the failure of a request Quader ended itself: whoever asked the engine stopped waiting, by a cancel, a cancel with a cause or
+// a deadline, or the replica shuts down. It says nothing of the upstream, so it counts toward no circuit and is not called the upstream's
+// (R-REPO-029, Q-REPO-53350). The question is asked of the context and not of the error, which is whatever cause the caller gave. asked
+// therefore never carries a bound the engine sets for the upstream (the idle cut, the probe's time): those count while asked is alive.
+func (e *Engine) ownEnd(asked context.Context, err error, idle bool) (failure, bool) {
+	ended := asked.Err() != nil
+	switch {
+	case idle:
+		return failure{}, false
+	case errors.Is(err, errShuttingDown), ended && e.base.Err() != nil:
+		return failure{own: true, err: errs.E(errs.Unavailable, errs.CodeShuttingDown, "The replica is shutting down; retry.", errs.WithRetryAfter(time.Second))}, true
+	case !ended:
+		return failure{}, false
+	}
+	return failure{own: true, err: requestEnded(asked)}, true
+}
+
+// requestEnded is the answer of a request whose context ended before the upstream answered; the context's cause is the error's.
+func requestEnded(ctx context.Context) *errs.Error {
+	return errs.E(errs.Unavailable, errs.CodeUnavailable, "The request ended before the upstream answered.", errs.WithCause(context.Cause(ctx)))
+}
+
+// classifyTransport is classifyError of a request Quader did not end, without the exchange's words.
 func (e *Engine) classifyTransport(rem Remote, target *url.URL, err error, idle bool) failure {
 	host := target.Hostname()
 	if he, ok := asHandshakeError(err); ok {
 		return he.failure() // the token service's failure is the answer; the circuit describes the registry
 	}
-	switch {
-	case idle:
+	if idle {
 		return failure{count: true, err: errs.E(errs.UpstreamTimeout, errs.CodeUpstreamTimeout,
 			"The upstream of "+rem.Repo.Name.String()+" stopped sending.")}
-	case errors.Is(err, context.Canceled), errors.Is(err, errShuttingDown):
-		return failure{err: errs.E(errs.Unavailable, errs.CodeShuttingDown, "The replica is shutting down; retry.", errs.WithRetryAfter(time.Second))}
 	}
 	if ee, ok := errs.As(err); ok {
 		switch ee.Code {

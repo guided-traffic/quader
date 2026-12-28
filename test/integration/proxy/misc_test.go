@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -287,6 +288,7 @@ func TestProbe(t *testing.T) {
 	e := newEnv(t)
 	up := e.upstream()
 	up.Set("/pkg/there", proxytest.Route{Body: []byte("{}"), Type: "application/json"})
+	up.Set("/pkg/there/-/there-1.tgz", proxytest.Route{Body: []byte("there"), Type: "application/octet-stream"})
 	up.Set("/pkg/busy", proxytest.Route{Status: 500})
 	up.Set("/pkg/busy2", proxytest.Route{Status: 500})
 	rem := e.remote("probe", up, func(s *repository.RemoteSettings) { s.Availability.FailureThreshold = 2 })
@@ -316,21 +318,32 @@ func TestProbe(t *testing.T) {
 			t.Fatal("the probe asked more than once")
 		}
 	})
-	t.Run("R-REPO-048 a probe its caller cancels is undetermined and counts toward no circuit", func(t *testing.T) {
-		// The bound of a configuration change's check ends its probes so (Q-REPO-45760).
+	t.Run("R-REPO-029 R-REPO-048 a probe its caller ends is undetermined and counts toward no circuit", func(t *testing.T) {
+		// A bound of Quader's own ends its requests so, with a cause of its own (Q-REPO-53350).
 		for _, path := range []string{"pkg/silent", "pkg/silent2"} { // as many paths as open the circuit
-			ctx, cancel := context.WithCancel(context.Background())
+			ctx, cancel := context.WithCancelCause(context.Background())
 			up.Set("/"+path, proxytest.Route{Handler: func(_ http.ResponseWriter, r *http.Request) {
-				cancel()
+				cancel(errors.New("a bound of the caller's own work"))
 				<-r.Context().Done()
 			}})
 			if res, err := r.engine.Probe(ctx, rem, path, &proxytest.Adapter{}); err != nil || res.Outcome != proxy.Undetermined || up.Count("GET", "/"+path) != 1 {
 				t.Fatalf("%s: %+v %v after %d requests", path, res, err, up.Count("GET", "/"+path))
 			}
 		}
-		if got := probe("pkg/there").Outcome; got != proxy.Served {
-			t.Fatalf("after two cancelled probes the remote answers %v, want served", got)
+		if s := r.artifact(rem, "pkg/there/-/there-1.tgz"); s.status != 200 {
+			t.Fatalf("after two ended probes a download answers %d %s", s.status, s.body)
 		}
+	})
+	t.Run("R-REPO-029 R-REPO-048 an upstream silent for the remote's own time counts", func(t *testing.T) {
+		e, r := e.at(t), r.at(t)
+		quiet := e.remote("quiet", up, func(s *repository.RemoteSettings) { s.Availability.FailureThreshold, s.ReadTimeoutMs = 2, 200 })
+		for _, path := range []string{"pkg/quiet", "pkg/quiet2"} {
+			up.Set("/"+path, proxytest.Route{Handler: func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }})
+			if res, err := r.engine.Probe(context.Background(), quiet, path, &proxytest.Adapter{}); err != nil || res.Outcome != proxy.Undetermined {
+				t.Fatalf("%s: %+v %v", path, res, err)
+			}
+		}
+		waitFor(t, "the circuit to open", slotsBound, func() bool { return r.metric("quader_remote_upstream_up", "repo", "quiet") == 0 })
 	})
 	t.Run("R-REPO-048 a failure is undetermined, counts toward the circuit, and an open circuit asks nothing", func(t *testing.T) {
 		r := r.at(t)

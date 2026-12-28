@@ -627,7 +627,9 @@ func (f *fetcher) slotWait(attempt int) (time.Duration, bool) {
 }
 
 // transportFailure turns an error of the transfer into the fetch's result: the
-// answer, the circuit, the metrics and the security events.
+// answer, the circuit, the metrics and the security events. ctx is the context the
+// fetch was asked under, never one with a bound of the engine's own for the upstream
+// ([Engine.ownEnd]).
 func (f *fetcher) transportFailure(ctx context.Context, err error, idle bool) flightResult {
 	e, rq := f.e, f.rq
 	if res, ok := f.notSent(ctx, err); ok {
@@ -636,7 +638,7 @@ func (f *fetcher) transportFailure(ctx context.Context, err error, idle bool) fl
 	if he, ok := asHandshakeError(err); ok && he.rate != nil && rq.background() {
 		return flightResult{own: he.rate} // the token service rate limits a mirror's request: R-REPO-054 applies
 	}
-	fail := e.classifyError(rq.Remote, f.target0(), err, idle)
+	fail := e.classifyError(ctx, rq.Remote, f.target0(), err, idle)
 	return f.failed(ctx, fail)
 }
 
@@ -693,7 +695,7 @@ func (f *fetcher) failed(ctx context.Context, fail failure) flightResult {
 		}
 		fail.err = withExchange(fail.err, fail.x)
 	}
-	if fail.err != nil {
+	if fail.err != nil && !fail.own {
 		f.clientFailure(ctx, fail.err)
 	}
 	return flightResult{err: fail.err, status: fail.status}

@@ -430,19 +430,18 @@ func TestClassification(t *testing.T) {
 			"loop": {&url.Error{Op: "Get", URL: "https://up.example/x", Err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamLoop, "x")}, errs.CodeUpstreamLoop, false},
 			// R-TF-017: a module source's host, which is not the upstream, whose sentence is kept.
 			"source host": {errs.E(errs.UpstreamFailed, errs.CodeUpstreamUnreachable, "x"), errs.CodeUpstreamUnreachable, false},
-			"cancelled":   {context.Canceled, errs.CodeShuttingDown, false},
 			"unreachable": {errors.New("boom"), errs.CodeUpstreamUnreachable, true},
 		} {
-			f := e.classifyError(rem, target, tc.err, false)
+			f := e.classifyError(context.Background(), rem, target, tc.err, false)
 			if f.err.Code != tc.code || f.count != tc.count {
 				t.Errorf("%s: %s count=%v, want %s %v", name, f.err.Code, f.count, tc.code, tc.count)
 			}
 		}
 		// R-REPO-035: an untrusted certificate answers 502 tls_untrusted, is logged as a security event and is not counted.
-		if f := e.classifyError(rem, target, x509.UnknownAuthorityError{}, false); f.err.Code != "tls_untrusted" || f.err.Status() != http.StatusBadGateway || f.event != "tls" {
+		if f := e.classifyError(context.Background(), rem, target, x509.UnknownAuthorityError{}, false); f.err.Code != "tls_untrusted" || f.err.Status() != http.StatusBadGateway || f.event != "tls" {
 			t.Errorf("an untrusted certificate: %s %d event=%q", f.err.Code, f.err.Status(), f.event)
 		}
-		if f := e.classifyError(rem, target, errors.New("x"), true); f.err.Code != errs.CodeUpstreamTimeout || !f.count {
+		if f := e.classifyError(context.Background(), rem, target, errors.New("x"), true); f.err.Code != errs.CodeUpstreamTimeout || !f.count {
 			t.Errorf("a silent body: %+v", f)
 		}
 	})

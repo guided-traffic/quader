@@ -252,7 +252,7 @@ func (e *Engine) queryOnce(ctx context.Context, repoKey string, key queryKey, ca
 		select {
 		case <-c.done:
 		case <-ctx.Done():
-			return nil, errs.E(errs.Unavailable, errs.CodeUnavailable, "The request ended before the upstream answered.", errs.WithCause(ctx.Err()))
+			return nil, requestEnded(ctx)
 		}
 		if (c.abandoned || errors.Is(c.err, errCallerSlots) && !c.contest.answers(c.err, caller)) && ctx.Err() == nil {
 			continue

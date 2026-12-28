@@ -91,7 +91,7 @@ func (e *Engine) probeDocument(ctx context.Context, f *fetcher, rem Remote, read
 	defer cancel()
 	resp, rcancel, _, err := f.send(pctx, req)
 	if err != nil {
-		res := f.transportFailure(pctx, err, false)
+		res := f.transportFailure(ctx, err, false) // not pctx: the probe's own time is a bound for the upstream
 		return ProbeResult{Outcome: Undetermined, RetryAfter: retryOf(res)}, nil
 	}
 	defer rcancel()

@@ -600,6 +600,18 @@ shutdown, whichever step saw it first (the entry read, the circuit check, the wa
 a client's flight that failed with `shutting_down`.
 `flight_role` is defined in Q-REPO-92.
 
+**Who ended a request.** `ownEnd` ([classify.go](../../internal/proxy/classify.go)) is the one place that decides it, before the error is read
+(R-REPO-029, Q-REPO-53350, Q-REPO-53360). It asks the context the engine was *called* with, so a caller may end its context as it likes.
+
+| What happened | Failure | Circuit |
+|---|---|---|
+| The body was idle for `readTimeoutMs`, or the caller's context is alive | `classifyTransport`: the upstream's or the connection's | as in the table of R-REPO-029 |
+| The engine is quiesced | `shutting_down` | no |
+| The caller's context ended, by whatever cause | `unavailable`, with that cause as the error's cause; no failed download is recorded | no |
+
+A new path to the upstream passes `transportFailure` or `classifyError` the context it was given, never one it derived with a bound of the
+engine's: a probe passes its caller's and not the one with the probe's time, the token handshake passes the engine's own.
+
 A client gets the file while it arrives when the request is a `GET` and `fillHeld` says no: no `HoldFill` (a strict malware
 gate or a signature gate, set by the host; a provisional vulnerability verdict, set by `Artifact` from `GateMiss`, R-VULN-015; `unstoredMiss` then makes `BodyGate` ask the gate again for a body the object store could not take), no fill hook for the path that does not stream it (`inspectedHeld`: a `FillInspector` path without
 `StreamedFill`), an announced length longer than the withheld tail (64 KiB), and no resumed staged fill. How depends on where the bytes go:
@@ -886,6 +898,7 @@ virtual request records its allowed populate event with the grant reason of the 
 | unit | [caller_slots_test.go](../../internal/proxy/caller_slots_test.go), [slots_spooled_test.go](../../internal/proxy/slots_spooled_test.go) | R-REPO-040, R-REPO-055, R-REPO-078: one caller's part of the slots, its wait and its refusals; another caller's request for the same file or query; no take-over without room; no slot while a spooled file is written to its client. Up to 256 KiB a file, 0.1 s together |
 | unit | [slots_exchange_test.go](../../internal/proxy/slots_exchange_test.go) | R-REPO-040, R-REPO-055 (Q-REPO-235): the repository's share returns when the exchange ends and the replica's slot when the fetch ends, a background fetch past its exchange is not pre-empted by a client or the signal, the counters' invariants through the parts, a hold pre-empted before its exchange changes nothing afterwards |
 | unit | [querycircuit_test.go](../../internal/proxy/querycircuit_test.go) | R-ARCH-013, R-REPO-029, R-REPO-040 (Q-REPO-498): a failing search host opens the queries' circuit after five distinct URLs, one repeated URL counts once, the repository's circuit is not written; the probe, the 429, the bound of 100 keys; the query share of a quarter |
+| unit | [callerend_test.go](../../internal/proxy/callerend_test.go) | R-REPO-029 (Q-REPO-53350, Q-REPO-53360): a probe and a query whose caller cancels, with a cause or without, or is past its deadline count toward no circuit; a silent upstream and a patient caller count; the table of `ownEnd`; an exchange its caller left and one past its own time |
 | unit | [slots_cap_test.go](../../internal/proxy/slots_cap_test.go) | R-REPO-040 (Q-REPO-496): a repository's share is capped at `max(1, limit / 4)` of the replica whatever its budget, and a repository at its cap leaves the other slots to other repositories. A slot test that needs the replica's limit spent takes `fill` holds of repositories of their own, and one that needs a background slot takes it with `takeBackground`, which fails at once instead of waiting forever ([preempt_test.go](../../internal/proxy/preempt_test.go)) |
 | unit | [slotwait_test.go](../../internal/outbound/slotwait_test.go) | R-OPS-011: `slot_wait_ms` and `pace_wait_ms` are a remote record's fields (a wait, 0, null) and absent from other purposes |
 | unit | [pace_test.go](../../internal/proxy/pace_test.go) | R-REPO-3270 with a clock that a wait moves: who waits, who is refused and what is given back, the background, every way to the upstream within one value, a client that asks in a row, other hosts, a circuit that opens during a wait |

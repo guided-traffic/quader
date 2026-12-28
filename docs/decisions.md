@@ -23066,10 +23066,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-412 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+414 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 412 questions</summary>
+<summary>Q-REPO: 414 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23485,6 +23485,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-38640](spec/repositories-and-proxy.md#q-repo-38640--a-mirror-pass-leaves-the-last-tenth-of-its-upstreams-limit-to-the-clients) | A mirror pass leaves the last tenth of its upstream's limit to the clients | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-REPO-45760](spec/repositories-and-proxy.md#q-repo-45760--the-asking-of-a-configuration-change-ends-at-one-bound-and-what-is-late-is-confirmed-unchecked) | The asking of a configuration change ends at one bound, and what is late is confirmed unchecked | Decided by the development agent on 2026-12-27 (package SRF-MEMBERPROBEWAIT-1) | (a) with 10 s. | — |
 | [Q-REPO-45790](spec/repositories-and-proxy.md#q-repo-45790--a-second-counter-says-which-changes-of-a-repository-a-built-index-must-follow) | A second counter says which changes of a repository a built index must follow | Decided by the development agent on 2026-12-27 | (a) A second counter that every change but one of the description and the notes raises | — |
+| [Q-REPO-53350](spec/repositories-and-proxy.md#q-repo-53350--a-request-quader-ended-itself-counts-toward-no-circuit) | A request Quader ended itself counts toward no circuit | Decided by the development agent on 2026-12-28 | (a), for the caller's cancel and deadline and for the shutdown. | — |
+| [Q-REPO-53360](spec/repositories-and-proxy.md#q-repo-53360--whose-end-a-request-met-is-asked-of-the-callers-context-not-of-the-error) | Whose end a request met is asked of the caller's context, not of the error | Decided by the development agent on 2026-12-28 | (c) The engine asks whether the context it was called with has ended | — |
 
 </details>
 

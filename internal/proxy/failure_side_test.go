@@ -178,7 +178,7 @@ func TestR_CUR_034_AFailureSaysWhoseItIs(t *testing.T) {
 			t.Fatalf("the read ended with %v, want unexpected EOF", readErr)
 		}
 		u, _ := url.Parse(target + "/left-pad/-/left-pad-1.0.0.tgz?token=secret")
-		fail := (&Engine{}).classifyError(testRemote(), u, readErr, false)
+		fail := (&Engine{}).classifyError(context.Background(), testRemote(), u, readErr, false)
 		got := Describe(ctx, withExchange(fail.err, fail.x))
 		if got.Class != remotecuration.ClassNetwork || got.Side != remotecuration.SideConnection || got.Step != remotecuration.StepBody ||
 			got.Code != errs.CodeUpstreamBodyShort || got.Received != 100 || got.Expected != 300 || !fail.count {

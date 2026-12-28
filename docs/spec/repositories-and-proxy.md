@@ -2027,7 +2027,7 @@ R-NUGET-015):
    answers "not found" before any request, as a Terraform remote does for a local provider's name, or for a module when its
    upstream names no modules.v1): not served, no
    request ([Q-REPO-538](#q-repo-538--a-path-without-an-upstream-address-is-not-served)). Probe outcomes count toward R's circuit like any
-   other upstream request. The probe stores nothing, neither an entry nor a negative entry: under
+   other upstream request (R-REPO-029). The probe stores nothing, neither an entry nor a negative entry: under
    `cacheFillAction: deploy` a stored document would advertise versions on behalf of a publisher
    who need not hold that action.
 
@@ -4164,6 +4164,7 @@ Outcome classification:
 | certificate verification, egress refusal, redirect violation, other 4xx, size limit, integrity failure | no | stale if stored, else 502 with the specific code | 502 with the specific code |
 | a head above 256 KiB, where the transport names it ([Q-ARCH-1594](architecture.md#q-arch-1594--the-head-of-an-answer-is-read-up-to-256-kib)) | no | stale if stored, else 502 `upstream_item_too_large`, the bound `upstream_head_bytes`, never retried | 502, the same |
 | unexpected content type (R-REPO-042) | yes | stale if stored, else 502 | 502 |
+| none: Quader ended the request before the upstream answered ([Q-REPO-53350](#q-repo-53350--a-request-quader-ended-itself-counts-toward-no-circuit)) | no | stale if stored, else 503 `unavailable`, at the shutdown 503 `shutting_down` | the same 503 |
 
 - Stale serving is bounded by `cache.maxStaleSeconds` when that is not `0`; beyond it the failure is
   returned. The bound counts from the end of the metadata period and applies to a failed or slow
@@ -4250,6 +4251,10 @@ flowchart LR
   - A body that broke off does not count when its fetch had waited for its own client for more than half of the time since the body began
     ([Q-REPO-31370](#q-repo-31370--a-transfer-its-own-client-slowed-does-not-count-toward-the-circuit)). What the
     client is answered does not change.
+  - A request its caller ended counts toward neither this circuit nor the queries' ([Q-REPO-53350](#q-repo-53350--a-request-quader-ended-itself-counts-toward-no-circuit)): the caller left, or a bound of its own
+    was over, a cancel or a deadline alike. What counts is the engine's own time for the upstream: `connectTimeoutMs`, `readTimeoutMs` for the
+    answer's head and between two reads of the body, and the time of a probe. A path whose caller waits less than that counts no silent
+    upstream; a download into the cache does, because its flight outlives its client.
   - While open, no request reaches the upstream (R-REPO-025 step 7). After `open_until`, the first
     request on each replica probes, and the replica's other requests answer as while open until
     that probe ends; success closes the circuit for all replicas, failure reopens it. With n
@@ -4293,6 +4298,9 @@ Acceptance criteria (`failureThreshold: 5`, `circuitOpenSeconds: 300`):
 - The search host answers 503: one search repeated six times counts once; five distinct searches open the queries' circuit,
   the next search is not sent, and the repository's circuit stays closed
   (`TestR_ARCH_013_AFailingSearchHostOpensTheCircuitOfTheSearchesAlone`).
+- The upstream is silent and the caller of a probe or of a search cancels, with a cause or without, or its deadline passes: neither
+  circuit counts it, and a download after such probes is served. A caller who waits the remote's own time gets it counted
+  (`TestR_REPO_029_ARequestItsCallerEndedCountsTowardNoCircuit`, integration `TestProbe`).
 - `nuget-remote` has `Acme.Gone` `1.0.0` cached; after its period, the stub answers 404 for the
   version list: `GET …/v3/flatcontainer/acme.gone/index.json` and `GET
   …/v3/flatcontainer/acme.gone/1.0.0/acme.gone.1.0.0.nupkg` return 200 with the cached copies
@@ -13246,8 +13254,7 @@ that could not be asked unchecked, and the caller confirms it.
 | Nine tenths of the request's time | The most answers | Little left for the write itself |
 
 **Choice:** (a) with 10 s. A late name is asked about, not refused: an upstream's silence must not decide in the caller's place. The
-bound ends a probe by a cancel, not a deadline, because the engine counts a cancelled request toward no circuit: the check's impatience
-must not open a remote's circuit for its readers. A format with a `NameServer` answers a name from the index Quader holds, so such a
+bound opens no remote's circuit: the engine counts no request its caller ended ([Q-REPO-53350](#q-repo-53350--a-request-quader-ended-itself-counts-toward-no-circuit)). A format with a `NameServer` answers a name from the index Quader holds, so such a
 question counts as a stored read, and only an unread index as a probe, waited for once for all its names.
 
 **Applied in the spec:** R-REPO-048 "Configuration changes". Code: `WithShadowing` and `shadowAskEnd` of
@@ -17114,6 +17121,45 @@ hidden existence and the scanners' settings keep raising the counter. A remote t
 fetches the index it does not have yet. What is rendered at a request stays keyed by `config_version`.
 
 **Applied in the spec:** R-REPO-011, R-GEMS-020, R-DEB-026, R-RPM-021, R-CONDA-018, R-BAK-022.
+
+### Q-REPO-53350 · A request Quader ended itself counts toward no circuit
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-CANCELCAUSECIRCUIT-1) — selected from the options below; it
+stands until the owner objects. **Built:** `Engine.ownEnd` of [proxy/classify.go](../../internal/proxy/classify.go), asked by
+`classifyError` before the error is read. Tests: `TestR_REPO_029_ARequestItsCallerEndedCountsTowardNoCircuit`,
+`TestR_REPO_029_WhoEndedARequestIsAskedInOnePlace` (unit), `TestProbe` (integration `proxy`).
+
+Context: a request ends with the cause of its caller's context, and only a plain cancel was kept from the circuit. A deadline or a cancel
+with a cause of its own was counted, and answered as the upstream's failure.
+
+| Which of Quader's own ends count | For | Against |
+|---|---|---|
+| (a) None (chosen) | The circuit measures the upstream, by the engine's own time for it; a bound Quader sets for its own work says how long Quader was willing to wait | A path whose caller waits less than the engine counts no silent upstream; the downloads do |
+| (b) A deadline counts, a cancel does not | A silent upstream is counted sooner | A deadline is as much the caller's as a cancel |
+
+**Choice:** (a), for the caller's cancel and deadline and for the shutdown. The answer says that the request ended before the upstream
+answered. An exchange outside the cache has a time of its own for the service it asks; when that is over, the answer stays
+`upstream_timeout`, and it counts toward no circuit either way.
+
+**Applied in the spec:** R-REPO-029.
+
+### Q-REPO-53360 · Whose end a request met is asked of the caller's context, not of the error
+
+Status: **Decided by the development agent on 2026-12-28** (package SRF-CANCELCAUSECIRCUIT-1) — selected from the options below; it
+stands until the owner objects. **Built:** as Q-REPO-53350.
+
+Context: the error of an ended request is whatever cause its caller gave, so the error alone does not say who ended it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each caller ends its context the way the engine ignores | Nothing in the engine | The next caller with a cause or a deadline is counted again |
+| (b) The engine names the known causes | Small | It imports its callers' errors; a new cause is counted until somebody adds it |
+| (c) The engine asks whether the context it was called with has ended (chosen) | Every cause and a deadline in one test, without a list | A request that failed for the upstream's reason in the instant its caller ended is not counted |
+| (d) No probe and no query counts | Simple | Their failures within the engine's time are evidence, and the queries' circuit would never open |
+
+**Choice:** (c). One lost count is met by the next request.
+
+**Applied in the spec:** R-REPO-029.
 
 ## What this does not cover
 

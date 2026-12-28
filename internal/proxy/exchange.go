@@ -58,6 +58,7 @@ func (e *Engine) Exchange(ctx context.Context, rem Remote, req *http.Request, ca
 	if cut.Err() != nil {
 		return nil, ErrOffline
 	}
+	asked := ctx
 	ctx, cancelCut := underCut(ctx, cut)
 	ctx, cancelBound := boundExchange(ctx, upstream.ExchangeHeaderTimeout)
 	cancel := func() { cancelBound(); cancelCut() }
@@ -77,7 +78,7 @@ func (e *Engine) Exchange(ctx context.Context, rem Remote, req *http.Request, ca
 		if cut.Err() != nil {
 			return nil, ErrOffline
 		}
-		return nil, e.exchangeFailure(ctx, rem, out, caller, err)
+		return nil, e.exchangeFailure(asked, rem, out, caller, err)
 	}
 	e.m.request(rem.Repo.Name.String(), resp.StatusCode)
 	e.m.upstreamDur.WithLabelValues(rem.Repo.Name.String()).Observe(time.Since(start).Seconds())
@@ -114,9 +115,14 @@ func (c *cancelOnClose) Close() error {
 	return err
 }
 
-// exchangeFailure classifies a failed exchange. The circuit is not told.
+// exchangeFailure classifies a failed exchange asked under ctx. The circuit is not told. A plain deadline of ctx is the bound the format
+// set for the service ([boundExchange]), whose silence it measures; every other end is the caller's own.
 func (e *Engine) exchangeFailure(ctx context.Context, rem Remote, req *http.Request, caller CallerFacts, err error) error {
-	fail := e.classifyError(rem, req.URL, err, false)
+	asked := ctx
+	if errors.Is(context.Cause(ctx), context.DeadlineExceeded) {
+		asked = context.WithoutCancel(ctx)
+	}
+	fail := e.classifyError(asked, rem, req.URL, err, false)
 	if fail.sourceNetwork {
 		e.m.sourceNet.WithLabelValues(rem.Repo.Name.String()).Inc()
 	}
